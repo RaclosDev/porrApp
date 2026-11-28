@@ -14,6 +14,7 @@ import { PlayerCards } from './components/PlayerCard';
 import { useAppStore } from './store/useAppStore';
 import { useLeaguePredictions } from './hooks/useLeaguePredictions';
 import { leaderPredictionId } from './utils/demoPrediction';
+import AppToaster from './components/layout/AppToaster';
 import Layout from './components/Layout';
 import PwaUpdater from './components/PwaUpdater';
 import PushNavigation from './components/PushNavigation';
@@ -28,7 +29,6 @@ import { CONTENT_PAGES } from './seo/pages';
 import { PageSkeleton } from './components/Skeleton';
 import ConfirmDialog from './components/ConfirmDialog';
 import LeaveGuard from './components/LeaveGuard';
-import { Toaster } from 'react-hot-toast';
 import { useSessionHandoffPending } from './hooks/useSessionHandoffPending';
 import { useRequestedGroup } from './hooks/useRequestedGroup';
 import { hideSplash, isSplashVisible } from './services/splash';
@@ -431,26 +431,7 @@ const router = createBrowserRouter([{ path: '*', element: <AppShell /> }]);
 function App() {
   return (
     <AppProvider>
-      <Toaster
-        position="top-center"
-        toastOptions={{
-          className: 'paper-panel paper-toast',
-          iconTheme: { primary: 'var(--text-main)', secondary: 'var(--surface-raised)' },
-          success: { iconTheme: { primary: 'var(--hit)', secondary: 'var(--surface-raised)' } },
-          error: { iconTheme: { primary: 'var(--miss)', secondary: 'var(--surface-raised)' } },
-          style: {
-            background: 'var(--surface-raised)',
-            color: 'var(--text-main)',
-            border: '1.5px solid rgb(var(--ink-rgb) / 0.45)',
-            borderRadius: '4px',
-            fontSize: '0.95rem',
-            fontFamily: "'Inter', sans-serif",
-            padding: '14px 18px',
-            maxWidth: 'min(380px, calc(100vw - 32px))',
-            boxShadow: '4px 4px 0 rgba(0, 0, 0, 0.2)',
-          },
-        }}
-      />
+      <AppToaster />
       <RouterProvider router={router} />
     </AppProvider>
   );
