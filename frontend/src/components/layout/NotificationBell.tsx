@@ -154,35 +154,40 @@ export default function NotificationBell({ onOpenSettings }: { onOpenSettings: (
           id={panelId}
           role="dialog"
           aria-labelledby={`${panelId}-title`}
-          className="paper-panel album-sheet absolute top-full right-0 z-[100] mt-2.5 flex w-[min(320px,calc(100vw-24px))] flex-col gap-2.5 p-3"
+          className="notif-panel absolute top-full right-0 z-[100] mt-2.5 flex w-[min(340px,calc(100vw-24px))] flex-col"
         >
-          <h2 id={`${panelId}-title`} className="m-0 text-[0.95rem] font-bold text-main">
+          <h2 id={`${panelId}-title`} className="notif-panel-title">
             Últimos avisos
           </h2>
           {recent.isPending ? (
-            <p className="m-0 text-[0.85rem] text-muted">Cargando…</p>
+            <p className="notif-panel-empty">Cargando…</p>
           ) : recent.isError ? (
-            <p className="m-0 text-[0.85rem] text-muted">No se pudieron cargar los avisos.</p>
+            <p className="notif-panel-empty">No se pudieron cargar los avisos.</p>
           ) : recent.data.length === 0 ? (
-            <p className="m-0 text-[0.85rem] text-muted">
+            <p className="notif-panel-empty">
               Aún no te ha llegado ningún aviso. Te avisaremos una hora antes de que cierre un
               partido sin tu predicción.
             </p>
           ) : (
-            <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+            <ul className="notif-panel-list">
               {recent.data.map((notification) => {
                 const content = (
                   <>
-                    <span className="block text-[0.88rem] font-bold text-main">
-                      {notification.title}
+                    <span className="notif-row-icon" aria-hidden="true">
+                      <Bell size={16} strokeWidth={2.2} />
                     </span>
-                    <span className="block text-[0.82rem] text-muted">{notification.body}</span>
-                    <time
-                      dateTime={notification.sentAt}
-                      className="block text-[0.75rem] text-muted"
-                    >
-                      {timeAgo(notification.sentAt)}
-                    </time>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[0.88rem] font-bold text-main">
+                        {notification.title}
+                      </span>
+                      <span className="block text-[0.82rem] text-muted">{notification.body}</span>
+                      <time
+                        dateTime={notification.sentAt}
+                        className="mt-0.5 block text-[0.75rem] text-muted"
+                      >
+                        {timeAgo(notification.sentAt)}
+                      </time>
+                    </span>
                   </>
                 );
                 return (
@@ -191,12 +196,12 @@ export default function NotificationBell({ onOpenSettings }: { onOpenSettings: (
                       <Link
                         to={notification.url}
                         onClick={() => setOpen(false)}
-                        className="block rounded-[8px] border border-line px-2.5 py-2 no-underline hover:bg-[rgba(0,0,0,0.05)]"
+                        className="notif-row is-link"
                       >
                         {content}
                       </Link>
                     ) : (
-                      <div className="rounded-[8px] border border-line px-2.5 py-2">{content}</div>
+                      <div className="notif-row">{content}</div>
                     )}
                   </li>
                 );
@@ -209,7 +214,7 @@ export default function NotificationBell({ onOpenSettings }: { onOpenSettings: (
               setOpen(false);
               onOpenSettings();
             }}
-            className="glass-btn w-full rounded-[8px] px-3 py-2 text-[0.85rem] font-bold"
+            className="notif-panel-footer"
           >
             Ajustes de avisos
           </button>

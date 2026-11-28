@@ -10,10 +10,6 @@
   color: var(--miss);
 }
 
-.paper-toast {
-  position: relative;
-}
-
 @layer utilities {
   @media (max-width: 600px) {
     /* Cromos del álbum en una fila: el nombre parte en dos líneas antes que quedarse en «Xe…». */
