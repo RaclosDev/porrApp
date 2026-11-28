@@ -4794,3 +4794,27 @@ p > .info-tip {
   border-color: color-mix(in srgb, #8a5a00 45%, transparent);
   background: color-mix(in srgb, #f0c94c 18%, transparent);
 }
+
+/* El plan de la liga, en dorado como los planes: destaca entre las pastillas del inicio. */
+.poker .home-hero-pill.is-plan {
+  gap: 4px;
+  border-color: color-mix(in srgb, #f0c94c 60%, transparent);
+  background: color-mix(in srgb, #f0c94c 16%, transparent);
+  color: #f0c94c;
+}
+
+.poker .home-hero-pill-btn:hover .home-hero-pill.is-plan,
+.poker .home-hero-pill-btn:focus-visible .home-hero-pill.is-plan {
+  background: color-mix(in srgb, #f0c94c 26%, transparent);
+}
+
+[data-theme='light'] .poker .home-hero-pill.is-plan {
+  border-color: color-mix(in srgb, #8a5a00 45%, transparent);
+  background: color-mix(in srgb, #f0c94c 26%, transparent);
+  color: #7a4f00;
+}
+
+[data-theme='light'] .poker .home-hero-pill-btn:hover .home-hero-pill.is-plan,
+[data-theme='light'] .poker .home-hero-pill-btn:focus-visible .home-hero-pill.is-plan {
+  background: color-mix(in srgb, #f0c94c 38%, transparent);
+}

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { UserPlus } from 'lucide-react';
+import { Crown, UserPlus } from 'lucide-react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
@@ -179,7 +179,10 @@ export default function PokerLeague({
                       aria-label={`Plan ${pokerPlan(league.plan).label}: ver los límites y los planes`}
                       onClick={() => setShowPlan(true)}
                     >
-                      <span className="home-hero-pill">Plan {pokerPlan(league.plan).label}</span>
+                      <span className="home-hero-pill is-plan">
+                        <Crown size={12} strokeWidth={2.5} aria-hidden="true" />
+                        Plan {pokerPlan(league.plan).label}
+                      </span>
                     </button>
                     {league.players.length > 0 && (
                       <ParticipantsPill

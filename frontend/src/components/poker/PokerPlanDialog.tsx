@@ -42,11 +42,14 @@ export default function PokerPlanDialog({
   const [active, setActive] = useState<PokerPlanCode>(current.code);
   const bodyRef = useRef<HTMLDivElement>(null);
   const cardRefs = useRef<Partial<Record<PokerPlanCode, HTMLLIElement | null>>>({});
+  // Mientras el desplazamiento suave lleva al plan pulsado, el selector no marca los de en medio.
+  const jumping = useRef<number | undefined>(undefined);
 
   useEffect(() => {
     const body = bodyRef.current;
     if (!body) return undefined;
     const onScroll = () => {
+      if (jumping.current !== undefined) return;
       const top = body.getBoundingClientRect().top + body.clientHeight * 0.35;
       let seen: PokerPlanCode = POKER_PLANS[0].code;
       for (const option of POKER_PLANS) {
@@ -58,8 +61,17 @@ export default function PokerPlanDialog({
       }
       setActive(seen);
     };
+    const onScrollEnd = () => {
+      window.clearTimeout(jumping.current);
+      jumping.current = undefined;
+    };
     body.addEventListener('scroll', onScroll, { passive: true });
-    return () => body.removeEventListener('scroll', onScroll);
+    body.addEventListener('scrollend', onScrollEnd);
+    return () => {
+      body.removeEventListener('scroll', onScroll);
+      body.removeEventListener('scrollend', onScrollEnd);
+      window.clearTimeout(jumping.current);
+    };
   }, []);
 
   const goTo = (code: PokerPlanCode) => {
@@ -69,6 +81,11 @@ export default function PokerPlanDialog({
     if (!body || !card) return;
     const top = card.getBoundingClientRect().top - body.getBoundingClientRect().top;
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    window.clearTimeout(jumping.current);
+    // Por si el navegador no avisa del final (sin «scrollend» o sin nada que desplazar).
+    jumping.current = window.setTimeout(() => {
+      jumping.current = undefined;
+    }, 1000);
     body.scrollTo?.({ top: body.scrollTop + top - 12, behavior: reduced ? 'auto' : 'smooth' });
   };
 
