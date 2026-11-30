@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, KeyRound, Mail } from 'lucide-react';
 import {
@@ -20,6 +20,12 @@ import {
 } from '../hooks/useGoogleSignIn';
 import { appleSignInEnabled } from '../utils/appleSignIn';
 import { passkeysSupported } from '../utils/webauthn';
+import {
+  nativeGoogleSignInAvailable,
+  onNativeGoogleResult,
+  startNativeGoogleSignIn,
+  takeNativeGoogleResult,
+} from '../services/androidGoogleSignIn';
 import type { AuthIntent } from './AuthPanel';
 
 interface AppAuthScreenProps {
@@ -29,12 +35,15 @@ interface AppAuthScreenProps {
 }
 
 const GOOGLE_MAX_WIDTH = 400;
+/** Si el selector nativo no llega a abrirse, el botón vuelve a estar disponible. */
+const NATIVE_OPENING_MS = 4000;
 
 /**
  * Acceso de la app de Google Play, con la pared de papel y los titulares de cartel de la portada,
  * pero sin su cabecera ni su pie. Un solo «Continuar con…» para entrar o crear la cuenta; el email
- * se abre en su propia hoja. Al abrirse, Chrome ofrece la cuenta de Google del móvil en su hoja
- * inferior (One Tap con FedCM).
+ * se abre en su propia hoja. Las versiones de la app que lo traen abren el selector de cuentas
+ * nativo de Android (`services/androidGoogleSignIn`); las demás usan el botón de Google de la web
+ * y, al abrirse, Chrome ofrece la cuenta del móvil en su hoja inferior (One Tap con FedCM).
  */
 export default function AppAuthScreen({
   intent = 'login',
@@ -50,12 +59,40 @@ export default function AppAuthScreen({
   const passkeySignIn = usePasskeySignIn(signInOptions);
   const withApple = appleSignInEnabled();
   const withPasskeys = passkeysSupported();
+  const [nativeGoogle, setNativeGoogle] = useState(nativeGoogleSignInAvailable);
 
   const onGoogle = (response: CredentialResponse) => {
     setError('');
     void googleSignIn(response);
   };
   const onGoogleError = () => setError('No se ha podido entrar con Google. Vuelve a intentarlo.');
+
+  // Lo que devuelve el selector nativo: el token entra como el del botón de la web. Si el selector
+  // no funciona en este móvil, se pasa al botón de la web.
+  const onGoogleRef = useRef(onGoogle);
+  useEffect(() => {
+    onGoogleRef.current = onGoogle;
+  });
+  useEffect(() => {
+    const consume = () => {
+      const result = takeNativeGoogleResult();
+      if (!result) return;
+      if ('credential' in result) {
+        onGoogleRef.current({ credential: result.credential });
+      } else if (result.error === 'unexpected') {
+        setError('No se ha podido comprobar el acceso con Google. Vuelve a intentarlo.');
+      } else {
+        setNativeGoogle(false);
+        setError(
+          result.error === 'unavailable'
+            ? 'El selector de cuentas de Google no está disponible en este móvil. Prueba otra vez.'
+            : 'No se ha podido entrar con Google. Vuelve a intentarlo.',
+        );
+      }
+    };
+    consume();
+    return onNativeGoogleResult(consume);
+  }, []);
 
   const signInWithPasskey = async () => {
     setPasskeyBusy(true);
@@ -78,10 +115,14 @@ export default function AppAuthScreen({
             </div>
 
             <div className="app-auth__actions">
-              <GoogleOAuthProvider clientId={googleClientId}>
-                <GoogleOneTap onSuccess={onGoogle} />
-                <GoogleButton onSuccess={onGoogle} onError={onGoogleError} />
-              </GoogleOAuthProvider>
+              {nativeGoogle ? (
+                <NativeGoogleButton onStart={() => setError('')} />
+              ) : (
+                <GoogleOAuthProvider clientId={googleClientId}>
+                  <GoogleOneTap onSuccess={onGoogle} />
+                  <GoogleButton onSuccess={onGoogle} onError={onGoogleError} />
+                </GoogleOAuthProvider>
+              )}
               {withApple && (
                 <AppleSignInButton
                   onClick={async () => void (await appleSignIn())}
@@ -173,6 +214,35 @@ export default function AppAuthScreen({
         </>
       )}
     </div>
+  );
+}
+
+/** «Continuar con Google» que abre el selector de cuentas nativo de Android. */
+function NativeGoogleButton({ onStart }: { onStart: () => void }) {
+  const [opening, setOpening] = useState(false);
+
+  useEffect(() => {
+    if (!opening) return;
+    const timer = window.setTimeout(() => setOpening(false), NATIVE_OPENING_MS);
+    return () => window.clearTimeout(timer);
+  }, [opening]);
+
+  return (
+    <button
+      type="button"
+      className="fam-btn fam-btn--ink fam-btn--lg fam-btn--block"
+      disabled={opening}
+      onClick={() => {
+        onStart();
+        setOpening(true);
+        startNativeGoogleSignIn();
+      }}
+    >
+      <span className="app-auth__g">
+        <GoogleLogo />
+      </span>
+      Continuar con Google
+    </button>
   );
 }
 

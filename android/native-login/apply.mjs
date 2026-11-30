@@ -1,0 +1,95 @@
+#!/usr/bin/env node
+/**
+ * Añade «Continuar con Google» nativo (Credential Manager) al proyecto que genera Bubblewrap.
+ *
+ * `bubblewrap update` rehace el proyecto Gradle a partir de twa-manifest.json y borra lo que no
+ * sale de sus plantillas, así que hay que volver a aplicarlo después de cada `update`:
+ *
+ *   node native-login/apply.mjs
+ *
+ * Copia GoogleSignInActivity.java y las reglas de R8, registra la Activity en el manifiesto y
+ * añade las dependencias a app/build.gradle. Se puede ejecutar varias veces: no duplica nada.
+ */
+import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const app = join(here, '..', 'app');
+const MARK = 'porrapp-native-login';
+
+const CREDENTIALS_VERSION = '1.5.0';
+const GOOGLEID_VERSION = '1.1.1';
+
+function fail(message) {
+  console.error(`native-login: ${message}`);
+  process.exit(1);
+}
+
+function patch(file, edit) {
+  const before = readFileSync(file, 'utf8');
+  if (before.includes(MARK)) return false;
+  const after = edit(before);
+  if (after === before) fail(`no se ha encontrado dónde tocar ${file}`);
+  writeFileSync(file, after);
+  return true;
+}
+
+if (!existsSync(join(app, 'build.gradle'))) {
+  fail('no está el proyecto de Bubblewrap: ejecuta antes `bubblewrap update` en android/');
+}
+
+copyFileSync(
+  join(here, 'GoogleSignInActivity.java'),
+  join(app, 'src', 'main', 'java', 'app', 'porrapp', 'twa', 'GoogleSignInActivity.java'),
+);
+copyFileSync(join(here, 'proguard-native-login.pro'), join(app, 'proguard-native-login.pro'));
+
+const manifest = patch(join(app, 'src', 'main', 'AndroidManifest.xml'), (xml) =>
+  xml.replace(
+    /(\s*)<\/application>/,
+    `
+        <!-- ${MARK}: selector de cuentas de Google nativo (android/native-login). -->
+        <activity android:name=".GoogleSignInActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="porrapp-auth" android:host="google" />
+            </intent-filter>
+        </activity>
+$1</application>`,
+  ),
+);
+
+const gradle = patch(join(app, 'build.gradle'), (text) => {
+  if (
+    !/minifyEnabled true/.test(text) ||
+    !/androidbrowserhelper:androidbrowserhelper:/.test(text)
+  ) {
+    return text;
+  }
+  return text
+    .replace(
+      /(minifyEnabled true)/,
+      `$1\n            // ${MARK}\n            proguardFiles 'proguard-native-login.pro'`,
+    )
+    .replace(
+      /(implementation 'com\.google\.androidbrowserhelper:androidbrowserhelper:[^']+')/,
+      `$1
+
+    // ${MARK}: selector de cuentas de Google nativo (android/native-login).
+    implementation 'androidx.credentials:credentials:${CREDENTIALS_VERSION}'
+    implementation 'androidx.credentials:credentials-play-services-auth:${CREDENTIALS_VERSION}'
+    implementation 'com.google.android.libraries.identity.googleid:googleid:${GOOGLEID_VERSION}'`,
+    );
+});
+
+console.log(
+  manifest || gradle
+    ? 'native-login: aplicado al proyecto de Bubblewrap.'
+    : 'native-login: ya estaba aplicado (Java y reglas copiados de nuevo).',
+);

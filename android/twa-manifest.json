@@ -12,7 +12,7 @@
   "navigationDividerColorDark": "#0C0D10",
   "backgroundColor": "#F4F3F0",
   "enableNotifications": true,
-  "startUrl": "/?app=android",
+  "startUrl": "/?app=android&login=nativo",
   "iconUrl": "https://porrapp.app/icon-paper-512.png",
   "maskableIconUrl": "https://porrapp.app/maskable-paper-512.png",
   "monochromeIconUrl": "https://porrapp.app/notification-badge.png",
@@ -21,8 +21,8 @@
     "path": "./porrapp-upload.keystore",
     "alias": "porrapp-upload"
   },
-  "appVersionName": "1.0.0",
-  "appVersionCode": 5,
+  "appVersionName": "1.1.0",
+  "appVersionCode": 6,
   "shortcuts": [],
   "generatorApp": "bubblewrap-cli",
   "webManifestUrl": "https://porrapp.app/manifest.webmanifest",
@@ -41,5 +41,5 @@
   "additionalTrustedOrigins": [],
   "retainedBundles": [],
   "displayOverride": [],
-  "appVersion": "1.0.0"
+  "appVersion": "1.1.0"
 }

@@ -16,9 +16,12 @@ import { initInstallPrompt } from './services/installPrompt';
 import { initAnalytics } from './services/analytics';
 import { hideSplash, SPLASH_FAILSAFE_MS } from './services/splash';
 import { rememberAndroidApp } from './services/androidApp';
+import { initAndroidGoogleSignIn } from './services/androidGoogleSignIn';
 
 // Antes de pintar: los botones de pago se ocultan dentro de la app de Google Play.
 rememberAndroidApp();
+// Antes de nada: el token de Google que devuelve la app sale de la URL y del historial.
+initAndroidGoogleSignIn();
 // Antes de pintar: las consultas del primer render esperan a tener el access token.
 initSession();
 installErrorReporting();
