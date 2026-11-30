@@ -16,6 +16,7 @@ import PublicHeader from './landing/PublicHeader';
 import InstallBanner from './layout/InstallBanner';
 import PushReminderPrompt from './layout/PushReminderPrompt';
 import PasskeyPrompt from './layout/PasskeyPrompt';
+import AndroidUpdatePrompt from './layout/AndroidUpdatePrompt';
 import { usePasskeyPrompt } from '../hooks/usePasskeyPrompt';
 import { useAnalyticsConsentPending } from './layout/CookieConsent';
 import { promptInstall } from '../services/installPrompt';
@@ -300,6 +301,10 @@ function Layout({ children }: { children: React.ReactNode }) {
           }
           onVisibilityChange={setPushPromptVisible}
         />
+      )}
+
+      {isUserLoggedIn && !pushPromptVisible && !passkeyPrompt.show && bottomPromptFree && (
+        <AndroidUpdatePrompt />
       )}
 
       {showInstallBanner && !pushPromptVisible && (

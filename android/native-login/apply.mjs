@@ -44,6 +44,17 @@ function patch(file, edit, mark = MARK) {
   return true;
 }
 
+// La web sabe qué versión de la app la abre por `version=` en la URL de inicio (aviso de versión
+// nueva): tiene que ser el mismo número que el versionCode.
+const twa = JSON.parse(readFileSync(join(here, '..', 'twa-manifest.json'), 'utf8'));
+const startVersion = new URL(twa.startUrl, 'https://porrapp.app').searchParams.get('version');
+if (startVersion !== String(twa.appVersionCode)) {
+  fail(
+    `startUrl lleva version=${startVersion} y appVersionCode es ${twa.appVersionCode}: ` +
+      'ponlos iguales en twa-manifest.json',
+  );
+}
+
 if (!existsSync(join(app, 'build.gradle'))) {
   fail('no está el proyecto de Bubblewrap: ejecuta antes `bubblewrap update` en android/');
 }
