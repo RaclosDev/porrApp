@@ -73,6 +73,8 @@ interface LeagueHomeData {
     flipped?: Match[];
     /** Aplazados de otra jornada que se juegan con esta, con la jornada a la que pertenecen. */
     lateRounds?: Map<Match['id'], string>;
+    /** Adelantados de una jornada posterior que se juegan con la actual, con su jornada. */
+    earlyRounds?: Map<Match['id'], string>;
     /** Página a la que lleva cada partido y su verbo para lectores de pantalla. */
     to: string;
     action: string;
@@ -164,6 +166,14 @@ export function useLeagueHomeData(): LeagueHomeData {
     () => (leagueFixtures ? leagueFixtures.map(fixtureAsMatch) : null),
     [leagueFixtures],
   );
+  // Los partidos de otra jornada (aplazados o adelantados) que el servidor junta con la actual.
+  const otherRound = useMemo(
+    () =>
+      leagueFixtures
+        ? new Set(leagueFixtures.filter((f) => f.otherRound).map((f) => f.matchId))
+        : undefined,
+    [leagueFixtures],
+  );
 
   const { data: leagueStandings, isLoading: loadingLeagueStandings } = useQuery({
     queryKey: queryKeys.competitionStandings(activeCompetitionId),
@@ -203,7 +213,7 @@ export function useLeagueHomeData(): LeagueHomeData {
     if (format === 'matchday') {
       // La lista propia ya es la jornada actual del servidor: lo de jornadas anteriores, aplazados.
       const games = ownMatches ? (leagueGames ?? []) : allGames;
-      const current = currentRoundMatches(games, ownMatches);
+      const current = currentRoundMatches(games, ownMatches ? otherRound : undefined);
       const round = current.round;
       // UFC: la velada en el orden de su cartelera, con la pelea estelar arriba, no por hora.
       const matches = ufc ? sortFightCard(current.matches) : current.matches;
@@ -225,6 +235,7 @@ export function useLeagueHomeData(): LeagueHomeData {
           // La velada ya va entera en el orden de su cartelera.
           flipped: ufc ? [] : current.flipped,
           lateRounds: current.lateRounds,
+          earlyRounds: current.earlyRounds,
           to: '/jornadas',
           action: 'hacer tu predicción',
           allTo: ownMatches ? '/jornadas' : '/radar',
@@ -330,6 +341,7 @@ export function useLeagueHomeData(): LeagueHomeData {
     format,
     allGames,
     leagueGames,
+    otherRound,
     ownMatches,
     leagueStandings,
     sortedGroups,

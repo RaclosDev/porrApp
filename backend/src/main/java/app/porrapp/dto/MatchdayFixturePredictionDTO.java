@@ -25,6 +25,11 @@ public class MatchdayFixturePredictionDTO {
     @JsonSerialize(using = MadridDateTimeSerializer.class)
     private Instant matchDate;
     private String round;
+    /**
+     * Jornada en curso: el partido es de otra jornada que se juega con ella (un aplazado de una anterior o
+     * un adelantado de una posterior). Null en el resto.
+     */
+    private Boolean otherRound;
     private String groupName;
     /** Competición del partido, solo en las ligas que juntan varias. */
     private String competitionName;

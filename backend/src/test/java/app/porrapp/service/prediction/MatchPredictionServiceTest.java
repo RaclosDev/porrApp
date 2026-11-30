@@ -594,7 +594,7 @@ class MatchPredictionServiceTest {
     }
 
     @Test
-    @DisplayName("Un partido adelantado de una jornada posterior no se convierte en la jornada en curso")
+    @DisplayName("Un adelantado de una jornada posterior no la convierte en la actual: va con la jornada en curso")
     void advancedMatchDoesNotBecomeTheCurrentRound() {
         Instant now = Instant.now();
         Match played = roundMatch(141L, "Jornada 14", now.minusSeconds(86_400), true, MatchStatusNormalized.FINISHED);
@@ -602,8 +602,15 @@ class MatchPredictionServiceTest {
         Match first = roundMatch(151L, "Jornada 15", now.plusSeconds(4 * 86_400), false, MatchStatusNormalized.SCHEDULED);
         Match second = roundMatch(152L, "Jornada 15", now.plusSeconds(5 * 86_400), false, MatchStatusNormalized.SCHEDULED);
 
-        assertEquals(List.of(first, second),
-                MatchPredictionService.currentRound(null, List.of(played, advanced, first, second)));
+        Match afterRound = roundMatch(232L, "Jornada 23", now.plusSeconds(60 * 86_400), false, MatchStatusNormalized.SCHEDULED);
+
+        // El adelantado va con la jornada en curso; el resto de su jornada, no.
+        MatchPredictionService.CurrentRound current =
+                MatchPredictionService.currentRoundOf(null, List.of(played, advanced, first, second, afterRound));
+        assertEquals("Jornada 15", current.label());
+        assertEquals(List.of(advanced, first, second), current.matches());
+        assertTrue(current.isFromOtherRound(null, advanced));
+        assertFalse(current.isFromOtherRound(null, first));
     }
 
     private static Match roundMatch(Long id, String round, Instant date, boolean finished, MatchStatusNormalized status) {
