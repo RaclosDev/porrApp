@@ -14,6 +14,13 @@
  */
 export const ANDROID_PACKAGE = 'app.porrapp.twa';
 const STORAGE_KEY = 'porrapp:android-app';
+const VERSION_KEY = 'porrapp:android-app-version';
+
+/**
+ * Última versión de la app (versionCode) aprobada en Google Play. Se sube al publicar cada versión,
+ * cuando Google la aprueba: las que estén por debajo verán el aviso para actualizar.
+ */
+export const LATEST_ANDROID_VERSION = 9;
 
 function launchedAsStandalone(): boolean {
   return (
@@ -24,11 +31,17 @@ function launchedAsStandalone(): boolean {
 
 export function rememberAndroidApp(): void {
   try {
-    const fromQuery = new URLSearchParams(window.location.search).get('app') === 'android';
+    const query = new URLSearchParams(window.location.search);
+    const fromQuery = query.get('app') === 'android';
     const fromReferrer = document.referrer.startsWith(`android-app://${ANDROID_PACKAGE}`);
     if (fromQuery || fromReferrer) {
       sessionStorage.setItem(STORAGE_KEY, '1');
       localStorage.setItem(STORAGE_KEY, '1');
+    }
+    // Desde la versión 9, la app abre la web con su número de versión (versionCode).
+    const version = Number(query.get('version'));
+    if (fromQuery && Number.isInteger(version) && version > 0) {
+      localStorage.setItem(VERSION_KEY, String(version));
     }
   } catch {
     // Sin almacenamiento (modo privado estricto) se queda como en la web.
@@ -77,4 +90,33 @@ export function takeNotificationSettingsFallback(): boolean {
     window.location.pathname + window.location.search,
   );
   return true;
+}
+
+/**
+ * Versión de la app instalada (versionCode), o `null` si no se sabe: las versiones anteriores a la
+ * 9 no la mandan.
+ */
+export function androidAppVersion(): number | null {
+  try {
+    const version = Number(localStorage.getItem(VERSION_KEY));
+    return Number.isInteger(version) && version > 0 ? version : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Si la app instalada es más antigua que la última publicada en Google Play. */
+export function androidAppOutdated(): boolean {
+  if (!isAndroidApp()) return false;
+  const version = androidAppVersion();
+  return version !== null && version < LATEST_ANDROID_VERSION;
+}
+
+/** Abre la ficha de PorrApp en la app de Google Play (o en la web de Play si no está). */
+export function openAndroidStoreListing(): void {
+  const web = `https://play.google.com/store/apps/details?id=${ANDROID_PACKAGE}`;
+  window.location.assign(
+    `intent://details?id=${ANDROID_PACKAGE}#Intent;scheme=market;package=com.android.vending;` +
+      `S.browser_fallback_url=${encodeURIComponent(web)};end`,
+  );
 }

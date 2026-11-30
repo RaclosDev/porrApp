@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   ANDROID_PACKAGE,
+  LATEST_ANDROID_VERSION,
+  androidAppOutdated,
+  androidAppVersion,
   isAndroidApp,
   openAndroidNotificationSettings,
   rememberAndroidApp,
@@ -105,5 +108,30 @@ describe('androidApp', () => {
     expect(window.location.hash).toBe('');
     expect(window.location.pathname).toBe('/mis-ligas');
     expect(takeNotificationSettingsFallback()).toBe(false);
+  });
+
+  it('recuerda la versión de la app que manda en la URL y avisa si está atrasada', () => {
+    window.history.replaceState(null, '', `/?app=android&version=${LATEST_ANDROID_VERSION - 1}`);
+    rememberAndroidApp();
+    expect(androidAppVersion()).toBe(LATEST_ANDROID_VERSION - 1);
+    expect(androidAppOutdated()).toBe(true);
+
+    window.history.replaceState(null, '', `/?app=android&version=${LATEST_ANDROID_VERSION}`);
+    rememberAndroidApp();
+    expect(androidAppOutdated()).toBe(false);
+  });
+
+  it('sin versión (apps anteriores a la 9) o fuera de la app no avisa', () => {
+    window.history.replaceState(null, '', '/?app=android');
+    rememberAndroidApp();
+    expect(androidAppVersion()).toBeNull();
+    expect(androidAppOutdated()).toBe(false);
+
+    // Una versión en la URL de la web normal no cuenta.
+    sessionStorage.clear();
+    localStorage.clear();
+    window.history.replaceState(null, '', '/?version=1');
+    rememberAndroidApp();
+    expect(androidAppVersion()).toBeNull();
   });
 });
