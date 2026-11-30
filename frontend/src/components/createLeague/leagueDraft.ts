@@ -74,7 +74,7 @@ export const SPORT_LABELS: Record<SportChoice, string> = {
 };
 
 /** Las competiciones guardadas antes de que el servidor mandara el deporte son de fútbol. */
-const competitionSport = (competition: Competition): Sport =>
+export const competitionSport = (competition: Pick<Competition, 'sport' | 'externalId'>): Sport =>
   competition.sport ??
   (competition.externalId?.startsWith('lol.')
     ? 'LEAGUE_OF_LEGENDS'

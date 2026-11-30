@@ -300,20 +300,6 @@
     gap: 8px;
   }
 
-  /* Opciones de una palabra (el deporte): dos por fila en el móvil; la que lleva texto, a lo ancho. */
-  .create-league-options.is-tiles {
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr));
-  }
-
-  .create-league-options.is-tiles .create-league-option {
-    gap: 10px;
-    padding-inline: 12px;
-  }
-
-  .create-league-options.is-tiles .create-league-option:not(.is-compact) {
-    grid-column: 1 / -1;
-  }
-
   .create-league-options.is-row {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
     margin-bottom: 12px;
@@ -373,6 +359,34 @@
     height: 18px;
     margin: 2px 0 0;
     accent-color: var(--ink);
+  }
+
+  /* Icono del deporte o logo de la competición, delante del título y centrado con su primera línea. */
+  .create-league-option-mark {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    margin-block: -4px;
+    color: var(--ink);
+  }
+
+  .create-league-option.is-disabled .create-league-option-mark {
+    opacity: 0.5;
+  }
+
+  .create-league-option-mark img {
+    width: 28px;
+    height: 28px;
+    object-fit: contain;
+  }
+
+  /* El logo de ESPN tiene variante para fondo claro y para fondo oscuro: se ve la del tema. */
+  :root[data-theme='light'] .create-league-option-mark img.is-dark,
+  :root:not([data-theme='light']) .create-league-option-mark img.is-light {
+    display: none;
   }
 
   .create-league-option-body {

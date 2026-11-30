@@ -7,6 +7,7 @@ import {
   tennisDrawChoices,
 } from './leagueDraft';
 import { FieldError, OptionCard } from './parts';
+import SportIcon from './SportIcon';
 import type { StepProps } from './useLeagueDraft';
 
 const LEVELS: { level: TennisInfo['level']; title: string }[] = [
@@ -80,6 +81,11 @@ export default function TennisTournamentPicker({ draft, update, errors, ctx }: S
                 checked={season}
                 onChange={() => update({ tennisScope: draft.tennisScope ?? 'ALL' })}
                 title="Toda la temporada"
+                icon={
+                  <span className="create-league-option-mark">
+                    <SportIcon sport="TENNIS" size={24} />
+                  </span>
+                }
                 description="Varios torneos y una sola clasificación. Eliges cuáles en el paso siguiente."
               />
             </div>
@@ -103,6 +109,11 @@ export default function TennisTournamentPicker({ draft, update, errors, ctx }: S
                     checked={!season && selected?.tournamentId === info.tournamentId}
                     onChange={() => choose(info.tournamentId)}
                     title={info.tournament}
+                    icon={
+                      <span className="create-league-option-mark">
+                        <SportIcon sport="TENNIS" size={24} />
+                      </span>
+                    }
                     description={[
                       tennisDates(info),
                       draws.size > 1

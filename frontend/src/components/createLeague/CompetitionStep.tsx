@@ -6,7 +6,9 @@ import {
   competitionsOfSport,
   errorId,
 } from './leagueDraft';
+import CompetitionMark from './CompetitionMark';
 import { FieldError, OptionCard } from './parts';
+import SportIcon from './SportIcon';
 import TennisTournamentPicker from './TennisTournamentPicker';
 import type { StepProps } from './useLeagueDraft';
 
@@ -90,6 +92,7 @@ export default function CompetitionStep({ draft, update, errors, ctx }: StepProp
                   checked={!draft.custom && draft.competitionId === competition.id}
                   onChange={() => update({ custom: false, competitionId: competition.id })}
                   title={competition.name}
+                  icon={<CompetitionMark competition={competition} />}
                   disabledReason={competitionUnavailableReason(competition)}
                 />
               ))}
@@ -106,6 +109,13 @@ export default function CompetitionStep({ draft, update, errors, ctx }: StepProp
                 checked={draft.custom}
                 onChange={() => update({ custom: true })}
                 title="Competición personalizada"
+                icon={
+                  draft.sport && (
+                    <span className="create-league-option-mark">
+                      <SportIcon sport={draft.sport} size={24} />
+                    </span>
+                  )
+                }
                 description="Tú pones los equipos, los partidos y los resultados."
               />
             </div>
