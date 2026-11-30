@@ -734,6 +734,8 @@ export interface MatchdayFixture {
   awayTeamLogo: string | null;
   matchDate: string | null;
   round: string | null;
+  /** Jornada en curso: el partido es de otra jornada (un aplazado o un adelantado) que se juega con ella. */
+  otherRound?: boolean | null;
   groupName: string | null;
   /** Competición del partido, solo en las ligas que juntan varias. */
   competitionName?: string | null;

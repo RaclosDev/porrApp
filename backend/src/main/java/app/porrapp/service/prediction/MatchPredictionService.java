@@ -121,8 +121,10 @@ public class MatchPredictionService {
         if (MatchSelectionService.selects(edition)) {
             matches = matchSelectionService.filter(edition, matches);
         }
+        CurrentRound current = null;
         if (currentOnly) {
-            matches = currentRound(edition, matches);
+            current = currentRoundOf(edition, matches);
+            matches = current.matches();
         }
 
         Prediction userPrediction = null;
@@ -217,6 +219,7 @@ public class MatchPredictionService {
                     .awayTeamLogo(match.getAwayTeam() != null ? match.getAwayTeam().getLogoUrl() : null)
                     .matchDate(match.getMatchDate())
                     .round(MatchRound.label(edition, match))
+                    .otherRound(current != null && current.isFromOtherRound(edition, match) ? Boolean.TRUE : null)
                     // En una liga de varias competiciones la jornada es la semana, no el grupo.
                     .groupName(multiCompetition ? null : match.getGroupName())
                     .competitionName(multiCompetition && match.getCompetition() != null
@@ -248,40 +251,60 @@ public class MatchPredictionService {
         return result;
     }
 
-    /**
-     * Los partidos de la jornada en curso de una liga: la primera con algún partido por jugar en su fecha
-     * o, si ya se jugó todo, la última. Un aplazado con fecha nueva no la retiene: va con la jornada en
-     * la que se juega. Es la misma regla con la que la web elige la jornada de la portada.
-     */
+    /** Jornada en curso de una liga y sus partidos, también los de otras jornadas que se juegan con ella. */
+    record CurrentRound(String label, List<Match> matches) {
+        /** El partido es de otra jornada: un aplazado de una anterior o un adelantado de una posterior. */
+        boolean isFromOtherRound(Edition edition, Match match) {
+            return label != null && !label.equals(MatchRound.label(edition, match));
+        }
+    }
+
+    /** Los partidos de la jornada en curso (ver {@link #currentRoundOf}). */
     static List<Match> currentRound(Edition edition, List<Match> matches) {
+        return currentRoundOf(edition, matches).matches();
+    }
+
+    /**
+     * La jornada en curso de una liga: la de número más bajo con algún partido por jugar en su fecha o, si
+     * ya se jugó todo, la última. Con ella van los partidos de otras jornadas que se juegan antes de que
+     * acabe: los aplazados de una anterior y los adelantados de una posterior (dos de la 23 jugados antes
+     * de la 15). Es la misma regla con la que la web elige la jornada de la portada.
+     */
+    static CurrentRound currentRoundOf(Edition edition, List<Match> matches) {
         Map<String, List<Match>> byRound = new LinkedHashMap<>();
         matches.stream()
                 .sorted(BY_DATE)
                 .forEach(m -> byRound.computeIfAbsent(MatchRound.label(edition, m), label -> new ArrayList<>()).add(m));
-        // Manda la jornada de número más bajo con partidos por jugar en su fecha: un partido adelantado
-        // de una jornada posterior (dos de la 23 jugados antes de la 15) no la convierte en la actual.
-        List<List<Match>> open = byRound.values().stream().filter(LateMatches::hasOnTimeMatchToPlay).toList();
-        List<Match> current = open.stream()
-                .min(Comparator.comparingInt(round -> matchdayNumber(MatchRound.label(edition, round.getFirst()))))
+        String label = byRound.entrySet().stream()
+                .filter(entry -> LateMatches.hasOnTimeMatchToPlay(entry.getValue()))
+                .min(Comparator.comparingInt(entry -> matchdayNumber(entry.getKey())))
+                .map(Map.Entry::getKey)
                 .orElse(null);
-        if (current == null) {
+        if (label == null) {
             // Solo quedan aplazados: su jornada vuelve a ser la actual.
-            return byRound.values().stream()
-                    .filter(round -> round.stream().anyMatch(LateMatches::isStillToPlay))
+            String fallback = byRound.entrySet().stream()
+                    .filter(entry -> entry.getValue().stream().anyMatch(LateMatches::isStillToPlay))
+                    .map(Map.Entry::getKey)
                     .findFirst()
-                    .orElseGet(() -> byRound.isEmpty() ? List.of() : new ArrayList<>(byRound.values()).getLast());
+                    .orElseGet(() -> byRound.isEmpty() ? null : new ArrayList<>(byRound.keySet()).getLast());
+            return new CurrentRound(fallback, fallback == null ? List.of() : byRound.get(fallback));
         }
+        List<Match> current = byRound.get(label);
+        int number = matchdayNumber(label);
         Instant end = current.stream().map(Match::getMatchDate).filter(Objects::nonNull)
                 .max(Comparator.naturalOrder()).orElse(Instant.EPOCH);
         List<Match> result = new ArrayList<>(current);
-        for (List<Match> round : byRound.values()) {
-            if (round == current) continue;
+        byRound.forEach((other, round) -> {
+            if (other.equals(label)) return;
+            boolean later = number != Integer.MAX_VALUE && matchdayNumber(other) != Integer.MAX_VALUE
+                    && matchdayNumber(other) > number;
             round.stream()
-                    .filter(m -> LateMatches.isLate(m, round) && !m.getMatchDate().isAfter(end))
+                    .filter(m -> m.getMatchDate() != null && !m.getMatchDate().isAfter(end))
+                    .filter(m -> LateMatches.isLate(m, round) || (later && LateMatches.isStillToPlay(m)))
                     .forEach(result::add);
-        }
+        });
         result.sort(BY_DATE);
-        return result;
+        return new CurrentRound(label, result);
     }
 
     private static final java.util.regex.Pattern MATCHDAY =

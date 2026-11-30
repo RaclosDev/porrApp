@@ -155,6 +155,7 @@ function MatchCard({
   onShowVoters,
   twoWay = false,
   lateRound,
+  earlyRound,
 }: {
   match: Match;
   action: string;
@@ -165,6 +166,8 @@ function MatchCard({
   twoWay?: boolean;
   /** Jornada de la que viene un aplazado que se juega con la actual. */
   lateRound?: string;
+  /** Jornada posterior de la que viene un adelantado que se juega con la actual. */
+  earlyRound?: string;
 }) {
   const isLive = isLiveMatch(match);
   const home = match.home || 'Local';
@@ -210,6 +213,7 @@ function MatchCard({
           {formatMatchDate(match.date)}
           {fightTag && ` · ${fightTag}`}
           {lateRound && ` · Aplazado · ${displayRoundLabel(lateRound)}`}
+          {earlyRound && ` · Adelantado · ${displayRoundLabel(earlyRound)}`}
         </span>
         <FightTitleTag fight={match.fight} />
         {isLive && <InkStamp size="sm">En directo</InkStamp>}
@@ -580,6 +584,7 @@ export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNo
                       onShowVoters={setVotersMatch}
                       twoWay={twoWayVoters}
                       lateRound={matches.lateRounds?.get(match.id)}
+                      earlyRound={matches.earlyRounds?.get(match.id)}
                     />
                   </div>
                 ))

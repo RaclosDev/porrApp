@@ -82,13 +82,15 @@ const matchdayNumber = (label: string): number | null => {
 };
 
 /**
- * Jornada actual de una liga: la primera con partidos por jugar en su fecha (o la última si ya acabó
- * todo), con todos sus partidos, también los ya finalizados, y los aplazados que se juegan con ella.
- * `serverRound`: la lista ya es la jornada actual del servidor, y lo de jornadas anteriores, aplazados.
+ * Jornada actual de una liga: la de número más bajo con partidos por jugar en su fecha (o la última si
+ * ya acabó todo), con todos sus partidos, también los ya finalizados, y los de otras jornadas que se
+ * juegan antes de que acabe: los aplazados de una anterior y los adelantados de una posterior (dos de la
+ * 23 jugados antes de la 15). `otherRound`: la lista ya es la jornada actual del servidor, y estos son los
+ * partidos que el servidor marca como de otra jornada.
  */
 export function currentRoundMatches(
   matches: Match[],
-  serverRound = false,
+  otherRound?: ReadonlySet<Match['id']>,
 ): {
   round: string | null;
   matches: Match[];
@@ -96,6 +98,8 @@ export function currentRoundMatches(
   flipped: Match[];
   /** Aplazados de otra jornada que se juegan en esta, con la jornada a la que pertenecen. */
   lateRounds: Map<Match['id'], string>;
+  /** Adelantados de una jornada posterior que se juegan en esta, con la jornada a la que pertenecen. */
+  earlyRounds: Map<Match['id'], string>;
 } {
   const rounds: string[] = [];
   const byRound = new Map<string, Match[]>();
@@ -108,21 +112,22 @@ export function currentRoundMatches(
     }
     byRound.get(label)!.push(match);
   });
-  if (rounds.length === 0) return { round: null, matches: [], flipped: [], lateRounds: new Map() };
+  if (rounds.length === 0)
+    return { round: null, matches: [], flipped: [], lateRounds: new Map(), earlyRounds: new Map() };
 
-  const lastNumber = Math.max(...rounds.map((label) => matchdayNumber(label) ?? -Infinity));
-  const late = new Set(
-    rounds.flatMap((label) => {
-      const round = byRound.get(label) ?? [];
-      const earlier = serverRound && (matchdayNumber(label) ?? Infinity) < lastNumber;
-      return round.filter((match) => isPlayableMatch(match) && (earlier || isLateIn(match, round)));
-    }),
+  // Partidos que no retienen su jornada: los que el servidor marca o, si no, los aplazados.
+  const outside = new Set(
+    otherRound
+      ? matches.filter((match) => otherRound.has(match.id))
+      : rounds.flatMap((label) => {
+          const round = byRound.get(label) ?? [];
+          return round.filter((match) => isLateIn(match, round));
+        }),
   );
-  // Un aplazado no retiene la jornada: manda la de número más bajo con algún partido por jugar en su
-  // fecha, así un partido adelantado de una jornada posterior (dos de la 23 antes de la 15) no la
-  // convierte en la actual. Sin número, la primera por fecha.
+  // Manda la de número más bajo con algún partido por jugar en su fecha: ni un aplazado la retiene ni un
+  // adelantado de una jornada posterior la convierte en la actual. Sin número, la primera por fecha.
   const open = rounds.filter((label) =>
-    (byRound.get(label) ?? []).some((match) => isPlayableMatch(match) && !late.has(match)),
+    (byRound.get(label) ?? []).some((match) => isPlayableMatch(match) && !outside.has(match)),
   );
   const lowest = open.reduce<string | undefined>(
     (best, label) =>
@@ -137,17 +142,23 @@ export function currentRoundMatches(
   if (index === -1) index = rounds.length - 1;
   const round = rounds[index];
   const own = byRound.get(round) ?? [];
+  const number = matchdayNumber(round);
 
-  // Los aplazados que se juegan antes de que acabe esta jornada van con ella.
+  // Los de otras jornadas que se juegan antes de que acabe esta van con ella.
   const end = Math.max(...own.map(timeOf));
   const lateRounds = new Map<Match['id'], string>();
+  const earlyRounds = new Map<Match['id'], string>();
   const extra = matches.filter((match) => {
     const label = roundLabelFor(match);
-    if (label === round || !late.has(match) || timeOf(match) > end) return false;
-    lateRounds.set(match.id, label);
+    if (label === round || timeOf(match) > end) return false;
+    const other = matchdayNumber(label);
+    const later = number != null && other != null && other > number;
+    const early = later && (otherRound ? outside.has(match) : isPlayableMatch(match));
+    if (!early && (later || !outside.has(match))) return false;
+    (early ? earlyRounds : lateRounds).set(match.id, label);
     return true;
   });
-  return { round, ...inBlocks([...own, ...extra].sort(byDate)), lateRounds };
+  return { round, ...inBlocks([...own, ...extra].sort(byDate)), lateRounds, earlyRounds };
 }
 
 /** Partidos que enseña la portada de una jornada larga (una semana de la NBA trae unos 50). */

@@ -111,7 +111,7 @@ describe('currentRoundMatches', () => {
 
   const ids = (list: { id: number }[]) => list.map((m) => m.id);
 
-  it('un partido adelantado de una jornada posterior no la convierte en la actual', () => {
+  it('un adelantado de una jornada posterior no la convierte en la actual: va con ella', () => {
     const at = (id: number, round: string, date: string, finished = false) =>
       game({
         id,
@@ -122,14 +122,25 @@ describe('currentRoundMatches', () => {
         finished,
         status: finished ? 'FINISHED' : 'SCHEDULED',
       });
-    const { round, matches } = currentRoundMatches([
+    const season = [
       at(1, 'Jornada 14', '2026-11-30T20:00:00Z', true),
       at(2, 'Jornada 23', '2026-12-02T18:00:00Z'),
       at(3, 'Jornada 15', '2026-12-04T20:00:00Z'),
       at(4, 'Jornada 15', '2026-12-05T13:00:00Z'),
-    ]);
+      at(5, 'Jornada 23', '2027-02-07T20:00:00Z'),
+    ];
+    const { round, matches, earlyRounds, lateRounds } = currentRoundMatches(season);
     expect(round).toBe('Jornada 15');
-    expect(ids(matches)).toEqual([3, 4]);
+    // El adelantado va con la jornada en curso, marcado con la suya; el resto de la 23, no.
+    expect(ids(matches)).toEqual([2, 3, 4]);
+    expect(earlyRounds.get(2)).toBe('Jornada 23');
+    expect(lateRounds.size).toBe(0);
+
+    // La lista recortada del servidor marca el adelantado como de otra jornada.
+    const server = currentRoundMatches(season.slice(1, 4), new Set([2]));
+    expect(server.round).toBe('Jornada 15');
+    expect(ids(server.matches)).toEqual([2, 3, 4]);
+    expect(server.earlyRounds.get(2)).toBe('Jornada 23');
   });
 
   it('a mitad de jornada, primero lo que queda y después los resultados, el último arriba', () => {
@@ -212,7 +223,7 @@ describe('currentRoundMatches', () => {
 
     it('en la lista recortada del servidor, el de una jornada anterior va con la actual', () => {
       const current = [season[2], season[5]];
-      const { round, lateRounds } = currentRoundMatches(current, true);
+      const { round, lateRounds } = currentRoundMatches(current, new Set([83]));
       expect(round).toBe('Jornada 17');
       expect(lateRounds.get(83)).toBe('Jornada 8');
     });
