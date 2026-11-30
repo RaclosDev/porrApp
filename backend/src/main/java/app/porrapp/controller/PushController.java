@@ -5,6 +5,7 @@ import app.porrapp.dto.PushNotificationResponse;
 import app.porrapp.dto.PushPreferencesRequest;
 import app.porrapp.dto.PushSubscriptionRequest;
 import app.porrapp.dto.StatusResponse;
+import app.porrapp.service.notification.NativePushProbeService;
 import app.porrapp.service.notification.PushNotificationLogService;
 import app.porrapp.service.notification.PushSubscriptionService;
 import lombok.RequiredArgsConstructor;
@@ -21,6 +22,7 @@ public class PushController {
 
     private final PushSubscriptionService pushSubscriptionService;
     private final PushNotificationLogService notificationLogService;
+    private final NativePushProbeService nativePushProbeService;
 
     @GetMapping("/config")
     public PushConfigResponse config(Principal principal) {
@@ -52,6 +54,21 @@ public class PushController {
     public StatusResponse unsubscribeNative(@RequestBody NativeDeviceRequest request, Principal principal) {
         pushSubscriptionService.unsubscribeNative(principal.getName(), request.token());
         return StatusResponse.success();
+    }
+
+    public record NativeProbeResponse(java.util.UUID probe) {}
+
+    public record NativeStateResponse(Boolean enabled) {}
+
+    /** Pregunta a la app de este móvil si tiene los avisos activados (ver NativePushProbeService). */
+    @PostMapping("/native-devices/probes")
+    public NativeProbeResponse probeNative(@RequestBody NativeDeviceRequest request, Principal principal) {
+        return new NativeProbeResponse(nativePushProbeService.start(principal.getName(), request.token()));
+    }
+
+    @GetMapping("/native-devices/probes/{probe}")
+    public NativeStateResponse probeResult(@PathVariable java.util.UUID probe, Principal principal) {
+        return new NativeStateResponse(nativePushProbeService.result(principal.getName(), probe));
     }
 
     @PostMapping("/test")

@@ -11,6 +11,7 @@ import {
 import { errorMessage } from '../../utils/errors';
 import { isAndroidApp } from '../../services/androidApp';
 import {
+  NATIVE_PUSH_CHANGED,
   nativePushActive,
   openAppNotificationSettings,
   syncNativeDevice,
@@ -118,10 +119,12 @@ export default function PushReminderPrompt({
       });
     };
     observe();
+    window.addEventListener(NATIVE_PUSH_CHANGED, observe);
     window.addEventListener('focus', observe);
     window.addEventListener('online', observe);
     document.addEventListener('visibilitychange', observe);
     return () => {
+      window.removeEventListener(NATIVE_PUSH_CHANGED, observe);
       window.removeEventListener('focus', observe);
       window.removeEventListener('online', observe);
       document.removeEventListener('visibilitychange', observe);

@@ -11,6 +11,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class PushReceiptController {
     private final PushRetryQueue queue;
+    private final app.porrapp.service.notification.NativePushProbeService nativePushProbeService;
 
     public record Receipt(UUID token) {}
 
@@ -20,5 +21,15 @@ public class PushReceiptController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void acknowledge(@RequestBody Receipt receipt) {
         queue.acknowledge(receipt.token());
+    }
+
+    public record NativeState(UUID probe, boolean enabled) {}
+
+    // La app de Android contesta a la consulta de NativePushProbeService. El identificador aleatorio
+    // de la consulta viaja en el mensaje de FCM y es lo único que autoriza la respuesta.
+    @PostMapping("/api/push/native-state")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void nativeState(@RequestBody NativeState state) {
+        nativePushProbeService.answer(state.probe(), state.enabled());
     }
 }

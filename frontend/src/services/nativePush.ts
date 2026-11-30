@@ -185,6 +185,56 @@ async function dropChromeSubscription(): Promise<void> {
   }
 }
 
+/** Evento de `window` cuando cambia el estado de los avisos de la app. */
+export const NATIVE_PUSH_CHANGED = 'porrapp:avisos-nativos';
+
+const PROBE_INTERVAL_MS = 600;
+const PROBE_ATTEMPTS = 8;
+const PROBE_MIN_GAP_MS = 5_000;
+let lastProbe = 0;
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Al volver a la app, el código nativo no se ejecuta (se reanuda la ventana de Chrome) y la web no
+ * sabe si se han cambiado los avisos en los ajustes del móvil. Se lo pregunta a la app a través del
+ * servidor, con un mensaje silencioso de FCM, y si ha cambiado lo guarda y avisa con
+ * {@link NATIVE_PUSH_CHANGED}. Requiere sesión y el móvil registrado.
+ */
+export async function recheckNativeState(): Promise<void> {
+  const token = nativeToken();
+  if (!nativePushActive() || !token || read(REGISTERED_KEY) !== token) return;
+  if (Date.now() - lastProbe < PROBE_MIN_GAP_MS) return;
+  lastProbe = Date.now();
+  const { probe } = await request<{ probe: string }>('/push/native-devices/probes', {
+    method: 'POST',
+    json: { token },
+  });
+  for (let attempt = 0; attempt < PROBE_ATTEMPTS; attempt++) {
+    await sleep(PROBE_INTERVAL_MS);
+    const { enabled } = await request<{ enabled: boolean | null }>(
+      `/push/native-devices/probes/${encodeURIComponent(probe)}`,
+    );
+    if (enabled === null) continue;
+    const current = nativeState();
+    const next: NativeState = enabled ? 'si' : current === 'si' ? 'no' : current;
+    if (next !== current) {
+      write(STATE_KEY, next);
+      window.dispatchEvent(new Event(NATIVE_PUSH_CHANGED));
+    }
+    return;
+  }
+}
+
+/** Comprueba los avisos de la app cada vez que se vuelve a ella. */
+export function installNativePushRecheck(): void {
+  const recheck = () => {
+    if (document.visibilityState === 'visible') void recheckNativeState().catch(() => undefined);
+  };
+  document.addEventListener('visibilitychange', recheck);
+  window.addEventListener('focus', recheck);
+}
+
 /**
  * Al cerrar sesión: este móvil deja de recibir los avisos de la cuenta. Se llama antes de borrar la
  * sesión, que la petición necesita.
