@@ -19,6 +19,7 @@ import BarScene from './support/BarScene';
 import './support/support.css';
 import { useDialogFocus } from '../hooks/useDialogFocus';
 import { SUPPORT_LINKS } from '../supportLinks';
+import { isAndroidApp } from '../services/androidApp';
 
 const ICONS = { 'Ko-fi': Coffee, Revolut: Zap, PayPal: CreditCard } as const;
 
@@ -78,7 +79,8 @@ export default function SupportDialog({
 
   useDialogFocus(dialogRef, { active: open, onEscape: onClose });
 
-  if (!open) return null;
+  // En la app de Google Play no se aceptan pagos fuera de su sistema de cobro.
+  if (!open || isAndroidApp()) return null;
 
   return createPortal(
     <DialogBackdrop className="paper-dialog-overlay" onDismiss={onClose}>

@@ -5,6 +5,7 @@ import { useAppContext } from '../../context/AppContext';
 import { fetchPokerHistory } from '../../services/endpoints/poker';
 import { queryKeys } from '../../services/queryKeys';
 import { crupierHeadMarkup } from '../poker/crupier/crupierArt';
+import { isAndroidApp } from '../../services/androidApp';
 
 const svgProps = {
   width: 20,
@@ -53,6 +54,8 @@ export default function HeaderSupportButton() {
     enabled: open && pokerId !== null,
   });
   const label = pokerId ? 'Propina para el crupier' : 'Invítanos a una caña';
+  // En la app de Google Play no se aceptan pagos fuera de su sistema de cobro.
+  if (isAndroidApp()) return null;
 
   return (
     <>

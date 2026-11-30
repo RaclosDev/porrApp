@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { AFFILIATION_NOTICE, CONTENT_PAGES } from '../../seo/pages';
 import { SMOOTH_SCROLL_STATE } from '../ScrollOnNavigate';
 import { SUPPORT_LINKS } from '../../supportLinks';
+import { isAndroidApp } from '../../services/androidApp';
 
 interface SiteFooterProps {
   /** Ruta de la página actual: su enlace se marca y no se repite como destino. */
@@ -19,18 +20,22 @@ export default function SiteFooter({ current }: SiteFooterProps) {
         <span>PorrApp</span>
       </Link>
       <p className="fam-footer__links">
-        <span>Apoya el proyecto ☕</span>
-        {SUPPORT_LINKS.map((link) => (
-          <a
-            key={link.label}
-            href={link.href}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="fam-link"
-          >
-            {link.label}
-          </a>
-        ))}
+        {!isAndroidApp() && (
+          <>
+            <span>Apoya el proyecto ☕</span>
+            {SUPPORT_LINKS.map((link) => (
+              <a
+                key={link.label}
+                href={link.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="fam-link"
+              >
+                {link.label}
+              </a>
+            ))}
+          </>
+        )}
         <Link to="/privacidad" state={SMOOTH_SCROLL_STATE} className="fam-link">
           Privacidad
         </Link>

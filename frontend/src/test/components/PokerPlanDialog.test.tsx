@@ -41,3 +41,16 @@ it('sin plan conocido toma el gratuito y el tope nunca pasa del máximo del serv
   expect(maxEntries({ maxEntries: 500 })).toBe(100);
   expect(maxEntries({})).toBe(100);
 });
+
+it('en la app de Android enseña los límites, pero no los precios ni cómo contratar', () => {
+  sessionStorage.setItem('porrapp:android-app', '1');
+  try {
+    render(<PokerPlanDialog plan="FREE" leagueName="Sábados" onClose={vi.fn()} />);
+    const dialog = screen.getByRole('dialog', { name: 'Planes del póker' });
+    expect(within(dialog).getByText('Hasta 20 jugadores por torneo')).toBeVisible();
+    expect(within(dialog).queryByText('4,99 €/mes')).toBeNull();
+    expect(within(dialog).queryByRole('link')).toBeNull();
+  } finally {
+    sessionStorage.clear();
+  }
+});

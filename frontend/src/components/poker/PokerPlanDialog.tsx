@@ -3,6 +3,7 @@ import { Check, Sparkles } from 'lucide-react';
 import SheetDialog from '../SheetDialog';
 import { POKER_PLAN_CONTACT, POKER_PLANS, pokerPlan } from './pokerPlans';
 import type { PokerPlanCode } from '../../services/endpoints/poker';
+import { isAndroidApp } from '../../services/androidApp';
 
 /** Cada plan es una carta más alta: el 2, la J, la Q y la K (naipes CC0 de Dmitry Fomin). */
 const CARDS: Record<PokerPlanCode, string> = {
@@ -39,6 +40,8 @@ export default function PokerPlanDialog({
   onClose: () => void;
 }) {
   const current = pokerPlan(plan);
+  // En la app de Google Play se ven los límites de cada plan, pero no los precios ni cómo contratarlo.
+  const showPrices = !isAndroidApp();
   const [active, setActive] = useState<PokerPlanCode>(current.code);
   const bodyRef = useRef<HTMLDivElement>(null);
   const cardRefs = useRef<Partial<Record<PokerPlanCode, HTMLLIElement | null>>>({});
@@ -144,11 +147,13 @@ export default function PokerPlanDialog({
                     <small>{option.tagline}</small>
                   </div>
                 </div>
-                <div className="poker-plan-price">
-                  <strong>{option.price}</strong>
-                  {option.note && <small>{option.note}</small>}
-                  {option.perk && <span className="poker-plan-perk">{option.perk}</span>}
-                </div>
+                {showPrices && (
+                  <div className="poker-plan-price">
+                    <strong>{option.price}</strong>
+                    {option.note && <small>{option.note}</small>}
+                    {option.perk && <span className="poker-plan-perk">{option.perk}</span>}
+                  </div>
+                )}
                 <p className="poker-plan-entries">{option.entries}</p>
                 <ul className="poker-plan-features">
                   {option.features.map((feature) => (
@@ -158,7 +163,7 @@ export default function PokerPlanDialog({
                     </li>
                   ))}
                 </ul>
-                {option.cta && !isCurrent && (
+                {showPrices && option.cta && !isCurrent && (
                   <a className="poker-plan-cta" href={mailto(option.label)}>
                     {option.cta}
                   </a>
@@ -167,10 +172,12 @@ export default function PokerPlanDialog({
             );
           })}
         </ul>
-        <p className="poker-plan-contact">
-          ¿Dudas sobre qué plan os encaja? Escríbenos a{' '}
-          <a href={mailto(current.label)}>{POKER_PLAN_CONTACT}</a> y te respondemos enseguida.
-        </p>
+        {showPrices && (
+          <p className="poker-plan-contact">
+            ¿Dudas sobre qué plan os encaja? Escríbenos a{' '}
+            <a href={mailto(current.label)}>{POKER_PLAN_CONTACT}</a> y te respondemos enseguida.
+          </p>
+        )}
       </div>
     </SheetDialog>
   );
