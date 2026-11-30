@@ -109,43 +109,40 @@ describe('currentRoundMatches', () => {
       }),
     );
 
-  // Los partidos de `week` van de hora en hora desde el 2 de noviembre a medianoche.
-  const at = (hour: number, minutes = 0) =>
-    Date.parse('2026-11-02T00:00:00Z') + hour * 3_600_000 + minutes * 60_000;
   const ids = (list: { id: number }[]) => list.map((m) => m.id);
 
-  it('con el siguiente partido cerca, primero lo que queda y después los resultados, el último arriba', () => {
-    const { matches, flipped } = currentRoundMatches(week(5, 10), at(4, 50));
+  it('a mitad de jornada, primero lo que queda y después los resultados, el último arriba', () => {
+    const { matches, flipped } = currentRoundMatches(week(5, 10));
     expect(ids(matches)).toEqual([6, 7, 8, 9, 10, 5, 4, 3, 2, 1]);
     expect(ids(flipped)).toEqual([5, 4, 3, 2, 1, 6, 7, 8, 9, 10]);
   });
 
-  it('con el último resultado más cerca que el siguiente partido, primero los resultados', () => {
-    const { matches, flipped } = currentRoundMatches(week(5, 10), at(4, 10));
-    expect(ids(matches)).toEqual([5, 4, 3, 2, 1, 6, 7, 8, 9, 10]);
-    expect(ids(flipped)).toEqual([6, 7, 8, 9, 10, 5, 4, 3, 2, 1]);
+  it('con un solo partido por jugar, ese va arriba aunque el último resultado sea más reciente', () => {
+    const { matches, flipped } = currentRoundMatches(week(9, 10));
+    expect(ids(matches)).toEqual([10, 9, 8, 7, 6, 5, 4, 3, 2, 1]);
+    expect(ids(flipped)).toEqual([9, 8, 7, 6, 5, 4, 3, 2, 1, 10]);
   });
 
   it('con un partido en juego, lo pendiente va siempre primero', () => {
     const games = week(5, 10);
     games[5] = { ...games[5], status: 'IN_PROGRESS' };
-    expect(ids(currentRoundMatches(games, at(4, 10)).matches)[0]).toBe(6);
+    expect(ids(currentRoundMatches(games).matches)[0]).toBe(6);
   });
 
   it('sin nada jugado todavía, la jornada va entera y sin bloques', () => {
-    const { matches, flipped } = currentRoundMatches(week(0, 10), at(0));
+    const { matches, flipped } = currentRoundMatches(week(0, 10));
     expect(matches).toHaveLength(10);
     expect(flipped).toEqual([]);
   });
 
   it('una jornada ya acabada va entera y sin bloques', () => {
-    const { matches, flipped } = currentRoundMatches(week(10, 10), at(12));
+    const { matches, flipped } = currentRoundMatches(week(10, 10));
     expect(ids(matches)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
     expect(flipped).toEqual([]);
   });
 
   it('de una semana de la NBA enseña los siguientes partidos y guarda sitio para los últimos resultados', () => {
-    const { round, matches } = currentRoundMatches(week(46, 54), at(45, 50));
+    const { round, matches } = currentRoundMatches(week(46, 54));
     expect(round).toBe('Semana 3');
     expect(ids(matches)).toEqual([47, 48, 49, 50, 51, 52, 53, 46, 45, 44]);
   });
@@ -176,10 +173,7 @@ describe('currentRoundMatches', () => {
     ];
 
     it('no retiene la jornada: la portada enseña la que toca', () => {
-      const { round, matches, lateRounds } = currentRoundMatches(
-        season,
-        Date.parse('2026-11-26T12:00:00Z'),
-      );
+      const { round, matches, lateRounds } = currentRoundMatches(season);
       expect(round).toBe('Jornada 14');
       expect(ids(matches)).toEqual([141, 142]);
       expect(lateRounds.size).toBe(0);
@@ -189,10 +183,7 @@ describe('currentRoundMatches', () => {
       const later = season.map((match) =>
         match.round === 'Jornada 14' ? { ...match, finished: true, status: 'FINISHED' } : match,
       );
-      const { round, matches, lateRounds } = currentRoundMatches(
-        later,
-        Date.parse('2026-12-08T12:00:00Z'),
-      );
+      const { round, matches, lateRounds } = currentRoundMatches(later);
       expect(round).toBe('Jornada 17');
       expect(ids(matches)).toEqual([83, 171]);
       expect(lateRounds.get(83)).toBe('Jornada 8');
@@ -200,11 +191,7 @@ describe('currentRoundMatches', () => {
 
     it('en la lista recortada del servidor, el de una jornada anterior va con la actual', () => {
       const current = [season[2], season[5]];
-      const { round, lateRounds } = currentRoundMatches(
-        current,
-        Date.parse('2026-12-08T12:00:00Z'),
-        true,
-      );
+      const { round, lateRounds } = currentRoundMatches(current, true);
       expect(round).toBe('Jornada 17');
       expect(lateRounds.get(83)).toBe('Jornada 8');
     });

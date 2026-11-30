@@ -88,7 +88,6 @@ const matchdayNumber = (label: string): number | null => {
  */
 export function currentRoundMatches(
   matches: Match[],
-  now = Date.now(),
   serverRound = false,
 ): {
   round: string | null;
@@ -138,7 +137,7 @@ export function currentRoundMatches(
     lateRounds.set(match.id, label);
     return true;
   });
-  return { round, ...aroundNow([...own, ...extra].sort(byDate), now), lateRounds };
+  return { round, ...inBlocks([...own, ...extra].sort(byDate)), lateRounds };
 }
 
 /** Partidos que enseña la portada de una jornada larga (una semana de la NBA trae unos 50). */
@@ -148,11 +147,10 @@ const RESULTS_KEPT = 3;
 
 /**
  * A mitad de jornada la portada va en dos bloques: lo que queda por jugar, por orden de horario, y
- * los resultados, el último primero. Arriba va el bloque más cercano a ahora: los resultados si el
- * último partido queda más cerca que el siguiente y no hay nada en juego; si no, lo pendiente. Una
- * jornada sin empezar o ya acabada va entera en su orden, y una larga se corta por los dos lados.
+ * debajo los resultados, el último primero; la píldora los cambia de sitio. Una jornada sin empezar
+ * o ya acabada va entera en su orden, y una larga se corta por los dos lados.
  */
-function aroundNow(round: Match[], now: number): { matches: Match[]; flipped: Match[] } {
+function inBlocks(round: Match[]): { matches: Match[]; flipped: Match[] } {
   const pending = round.filter((match) => !match.finished);
   const played = round.filter((match) => match.finished).reverse();
   if (!round.some(isPlayableMatch) || played.length === 0) {
@@ -162,13 +160,7 @@ function aroundNow(round: Match[], now: number): { matches: Match[]; flipped: Ma
   }
   const results = played.slice(0, Math.max(RESULTS_KEPT, LONG_ROUND_SHOWN - pending.length));
   const upcoming = pending.slice(0, LONG_ROUND_SHOWN - results.length);
-  const resultsFirst =
-    !pending.some(isLiveMatch) && now - timeOf(results[0]) < timeOf(upcoming[0]) - now;
-  const pendingFirst = [...upcoming, ...results];
-  const resultsOnTop = [...results, ...upcoming];
-  return resultsFirst
-    ? { matches: resultsOnTop, flipped: pendingFirst }
-    : { matches: pendingFirst, flipped: resultsOnTop };
+  return { matches: [...upcoming, ...results], flipped: [...results, ...upcoming] };
 }
 
 /** Un resultado de hace más de tres meses es de la temporada pasada, no un «último resultado». */
