@@ -33,3 +33,7 @@ export const deleteMyAccount = () =>
     method: 'DELETE',
     fallbackError: 'No se pudo borrar la cuenta',
   });
+
+/** La versión de la app de Android con la que se usa la cuenta. */
+export const recordAndroidAppVersion = (version: number) =>
+  request<void>('/users/me/android-app', { method: 'PUT', json: { version } });

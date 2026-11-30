@@ -2,6 +2,7 @@ package app.porrapp.repository;
 
 import app.porrapp.model.UserAccount;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -34,6 +35,11 @@ public interface UserAccountRepository extends JpaRepository<UserAccount, Long>,
     /** Cuentas sin iniciar ni refrescar sesión desde {@code cutoff}. */
     @Query("select u.id from UserAccount u where u.lastActiveAt < :cutoff order by u.id")
     List<Long> findIdsInactiveSince(@Param("cutoff") Instant cutoff);
+
+    /** Apunta la versión de la app de Android con la que se ha abierto la cuenta. @return filas cambiadas */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update UserAccount u set u.androidAppVersion = :version, u.androidAppSeenAt = :seenAt where u.googleEmail = :email")
+    int recordAndroidAppVersion(@Param("email") String email, @Param("version") int version, @Param("seenAt") Instant seenAt);
 
     boolean existsByParticipantNameIgnoreCase(String participantName);
 

@@ -7,6 +7,7 @@ import {
   isAndroidApp,
   openAndroidNotificationSettings,
   rememberAndroidApp,
+  reportAndroidAppVersion,
   takeNotificationSettingsFallback,
 } from '../../services/androidApp';
 
@@ -133,5 +134,41 @@ describe('androidApp', () => {
     window.history.replaceState(null, '', '/?version=1');
     rememberAndroidApp();
     expect(androidAppVersion()).toBeNull();
+  });
+
+  it('apunta en la cuenta la versión de la app una vez por visita', () => {
+    window.history.replaceState(null, '', '/?app=android&version=12');
+    rememberAndroidApp();
+    const send = vi.fn().mockResolvedValue(undefined);
+
+    reportAndroidAppVersion('7', send);
+    reportAndroidAppVersion('7', send);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledWith(12);
+
+    reportAndroidAppVersion('8', send);
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  it('si no se ha podido apuntar, lo reintenta en la siguiente ocasión', async () => {
+    window.history.replaceState(null, '', '/?app=android&version=12');
+    rememberAndroidApp();
+    const send = vi.fn().mockRejectedValueOnce(new Error('sin red')).mockResolvedValue(undefined);
+
+    reportAndroidAppVersion('7', send);
+    await vi.waitFor(() =>
+      expect(sessionStorage.getItem('porrapp:android-app-version-enviada')).toBeNull(),
+    );
+    reportAndroidAppVersion('7', send);
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  it('en la web o sin versión conocida no apunta nada', () => {
+    const send = vi.fn();
+    reportAndroidAppVersion('7', send);
+    window.history.replaceState(null, '', '/?app=android');
+    rememberAndroidApp();
+    reportAndroidAppVersion('7', send);
+    expect(send).not.toHaveBeenCalled();
   });
 });

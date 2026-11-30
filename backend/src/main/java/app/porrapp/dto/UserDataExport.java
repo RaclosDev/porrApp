@@ -33,7 +33,7 @@ public record UserDataExport(
 
     public record Profile(String email, String participantName, Instant registeredAt,
                           java.time.Instant lastActiveAt, boolean hasAvatar, boolean matchRemindersEnabled, boolean memberJoinedAlertsEnabled,
-                          boolean matchdayFinishedAlertsEnabled) {
+                          boolean matchdayFinishedAlertsEnabled, Integer androidAppVersion, Instant androidAppSeenAt) {
     }
 
     public record LeagueMembership(Long leagueId, String leagueName, String role, String paymentStatus,
