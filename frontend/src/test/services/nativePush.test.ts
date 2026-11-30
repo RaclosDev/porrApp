@@ -49,6 +49,15 @@ describe('nativePush', () => {
     expect(window.location.hash).toBe('');
   });
 
+  it('acepta el token codificado que manda la versión 11 de la app', () => {
+    fromApp(
+      `/?app=android&version=${NATIVE_PUSH_VERSION}&avisos=si#avisos-token%3D${TOKEN.replace(':', '%3A')}`,
+    );
+
+    expect(nativeToken()).toBe(TOKEN);
+    expect(window.location.hash).toBe('');
+  });
+
   it('no acepta un token que no venga de la app', () => {
     fromApp(
       `/?app=android&version=${NATIVE_PUSH_VERSION}&avisos=si#avisos-token=${TOKEN}`,

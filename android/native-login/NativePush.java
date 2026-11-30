@@ -151,11 +151,12 @@ final class NativePush {
             for (String value : uri.getQueryParameters(name)) builder.appendQueryParameter(name, value);
         }
         builder.appendQueryParameter(STATE_PARAM, state(activity));
-        String fragment = uri.getFragment();
+        String fragment = uri.getEncodedFragment();
         if (fragment != null && fragment.startsWith(TOKEN_FRAGMENT)) fragment = null;
         String token = enabled(activity) ? token(activity) : null;
         if (fragment == null && token != null) fragment = TOKEN_FRAGMENT + token;
-        builder.fragment(fragment);
+        // Sin codificar: la web busca «#avisos-token=…» tal cual.
+        builder.encodedFragment(fragment);
         return builder.build();
     }
 }
