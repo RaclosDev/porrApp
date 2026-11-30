@@ -21,8 +21,8 @@
     "path": "./porrapp-upload.keystore",
     "alias": "porrapp-upload"
   },
-  "appVersionName": "1.2.0",
-  "appVersionCode": 7,
+  "appVersionName": "1.3.0",
+  "appVersionCode": 8,
   "shortcuts": [],
   "generatorApp": "bubblewrap-cli",
   "webManifestUrl": "https://porrapp.app/manifest.webmanifest",
@@ -41,5 +41,5 @@
   "additionalTrustedOrigins": [],
   "retainedBundles": [],
   "displayOverride": [],
-  "appVersion": "1.2.0"
+  "appVersion": "1.3.0"
 }
