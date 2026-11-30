@@ -68,15 +68,14 @@ export const ANDROID_NOTIFICATION_STEPS =
  * `NotificationSettingsActivity`). Con las notificaciones desactivadas, la web ya no puede pedir el
  * permiso otra vez: solo se activan desde ahí. Las versiones de la app sin esa pantalla vuelven con
  * `#avisos-ajustes=no-disponible` y se explica el camino a mano. Tiene que llamarse desde un toque.
- * Desde la versión 10, si al volver están activadas, la app se reabre en `ruta` para que Chrome
- * vuelva a leer el permiso (si no, la web lo sigue viendo denegado).
+ * Ojo: Chrome guarda su copia del permiso de la app y no la relee hasta que se reinicia; ni
+ * reabrir la app ni una sesión nueva lo actualizan (probado en Chrome 158, 2026-11-30).
  */
 export function openAndroidNotificationSettings(): void {
   const here = window.location.pathname + window.location.search;
   const fallback = `${window.location.origin}${here}#${SETTINGS_FALLBACK}`;
   window.location.assign(
     `intent://avisos#Intent;scheme=porrapp-auth;package=${ANDROID_PACKAGE};` +
-      `S.ruta=${encodeURIComponent(here)};` +
       `S.browser_fallback_url=${encodeURIComponent(fallback)};end`,
   );
 }

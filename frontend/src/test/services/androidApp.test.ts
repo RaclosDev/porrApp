@@ -100,8 +100,6 @@ describe('androidApp', () => {
     expect(decodeURIComponent(fallback ?? '')).toBe(
       'https://porrapp.app/mis-ligas?app=android#avisos-ajustes=no-disponible',
     );
-    const ruta = /S\.ruta=([^;]+);/.exec(url)?.[1];
-    expect(decodeURIComponent(ruta ?? '')).toBe('/mis-ligas?app=android');
   });
 
   it('recoge la vuelta de una versión sin la pantalla de ajustes y limpia la URL', () => {
