@@ -1,7 +1,8 @@
 name: CodeQL
 
 # Análisis estático de seguridad del backend (Java) y del frontend (TypeScript). Las alertas
-# aparecen en la pestaña Security del repositorio. No necesita compilar: build-mode none.
+# aparecen en la pestaña Security del repositorio. No necesita compilar: build-mode none. Los dos
+# lenguajes van en paralelo (matriz); un mismo lenguaje no se puede repartir en varios jobs.
 # En los PR solo se analiza el lenguaje cuya parte cambia; en main, el lunes y a mano, los dos.
 on:
   push:
@@ -77,6 +78,15 @@ jobs:
         with:
           languages: ${{ matrix.language }}
           build-mode: none
+          # Las dependencias de Maven que baja el análisis de Java quedan en la caché de Actions: sin
+          # ella, cada análisis pasa un par de minutos descargándolas de nuevo.
+          dependency-caching: true
+          # Los tests no llegan a producción: analizarlos solo alarga la extracción (un tercio del Java).
+          config: |
+            paths-ignore:
+              - backend/src/test
+              - frontend/src/test
+              - frontend/e2e
       - name: Analyze
         uses: github/codeql-action/analyze@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
         with:
