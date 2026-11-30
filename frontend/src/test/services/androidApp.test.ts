@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ANDROID_PACKAGE, isAndroidApp, rememberAndroidApp } from '../../services/androidApp';
+import {
+  ANDROID_PACKAGE,
+  isAndroidApp,
+  openAndroidNotificationSettings,
+  rememberAndroidApp,
+  takeNotificationSettingsFallback,
+} from '../../services/androidApp';
 
 function standalone(android = true) {
   vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(
@@ -69,5 +75,35 @@ describe('androidApp', () => {
     window.history.replaceState(null, '', '/?app=android');
     expect(() => rememberAndroidApp()).not.toThrow();
     expect(isAndroidApp()).toBe(false);
+  });
+
+  it('abre los ajustes de notificaciones de la app con la web como plan B', () => {
+    window.history.replaceState(null, '', '/mis-ligas?app=android');
+    const assign = vi.fn();
+    vi.spyOn(window, 'location', 'get').mockReturnValue({
+      ...window.location,
+      pathname: '/mis-ligas',
+      search: '?app=android',
+      origin: 'https://porrapp.app',
+      assign,
+    } as Location);
+
+    openAndroidNotificationSettings();
+
+    const url = String(assign.mock.calls[0][0]);
+    expect(url.startsWith('intent://avisos#Intent;scheme=porrapp-auth;')).toBe(true);
+    expect(url).toContain(`package=${ANDROID_PACKAGE};`);
+    const fallback = /S\.browser_fallback_url=([^;]+);/.exec(url)?.[1];
+    expect(decodeURIComponent(fallback ?? '')).toBe(
+      'https://porrapp.app/mis-ligas?app=android#avisos-ajustes=no-disponible',
+    );
+  });
+
+  it('recoge la vuelta de una versión sin la pantalla de ajustes y limpia la URL', () => {
+    window.history.replaceState(null, '', '/mis-ligas#avisos-ajustes=no-disponible');
+    expect(takeNotificationSettingsFallback()).toBe(true);
+    expect(window.location.hash).toBe('');
+    expect(window.location.pathname).toBe('/mis-ligas');
+    expect(takeNotificationSettingsFallback()).toBe(false);
   });
 });

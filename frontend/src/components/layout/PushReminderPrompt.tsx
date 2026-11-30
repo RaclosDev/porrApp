@@ -9,6 +9,7 @@ import {
   syncPushSubscription,
 } from '../../services/push';
 import { errorMessage } from '../../utils/errors';
+import { isAndroidApp, openAndroidNotificationSettings } from '../../services/androidApp';
 import {
   pushPromptDue,
   rememberPushPrompt,
@@ -21,6 +22,10 @@ export const PUSH_CONFIG_QUERY_KEY = ['push-config'] as const;
  * Recordatorios de predicción: los avisos vienen activados en la cuenta, pero el navegador exige
  * que el usuario dé permiso. Este aviso lo pide y, con el permiso ya dado, mantiene registrado el
  * dispositivo sin preguntar nada.
+ *
+ * En la app de Google Play no hay tarjeta previa: al entrar se abre directamente el diálogo de
+ * permiso de Android, como en cualquier app nativa. Si el móvil no llega a mostrarlo, queda la
+ * tarjeta para pedirlo con un toque.
  */
 export default function PushReminderPrompt({
   canPrompt,
@@ -41,6 +46,7 @@ export default function PushReminderPrompt({
   const [busy, setBusy] = useState(false);
   const [permission, setPermission] = useState(notificationPermission);
   const recorded = useRef(false);
+  const [askedDirectly, setAskedDirectly] = useState(false);
 
   const publicKey = config?.publicKey ?? null;
   const enabled = Boolean(
@@ -48,6 +54,7 @@ export default function PushReminderPrompt({
     (config?.remindersEnabled || config?.memberJoinedEnabled || config?.matchdayFinishedEnabled),
   );
   const installRequired = needsIosInstall();
+  const askDirectly = isAndroidApp() && !installRequired && permission === 'default';
   const visible = Boolean(
     canPrompt &&
     publicKey &&
@@ -66,6 +73,28 @@ export default function PushReminderPrompt({
     rememberPushPrompt(userId);
     void reportPushDeviceState(true).catch(() => {});
   }, [visible, userId]);
+
+  // App de Android: el diálogo del sistema, sin la tarjeta.
+  useEffect(() => {
+    if (!visible || !askDirectly || askedDirectly || !publicKey) return;
+    setAskedDirectly(true);
+    setBusy(true);
+    void enablePush(publicKey)
+      .then((ok) => {
+        const current = notificationPermission();
+        setPermission(current);
+        if (ok) toast.success('Avisos activados. Puedes elegir cuáles recibir en Cuenta → Avisos.');
+        // Si ha contestado (sí o no), no se insiste; si el diálogo no ha salido, queda la tarjeta.
+        if (current !== 'default') setDismissed(true);
+      })
+      .catch(() => {
+        // Queda la tarjeta para intentarlo con un toque.
+      })
+      .finally(() => {
+        void reportPushDeviceState().catch(() => {});
+        setBusy(false);
+      });
+  }, [visible, askDirectly, askedDirectly, publicKey]);
 
   useEffect(() => {
     let lastReport = 0;
@@ -144,6 +173,9 @@ export default function PushReminderPrompt({
   }, [enabled, publicKey]);
 
   if (!visible || !publicKey) return null;
+  // Mientras Android muestra su diálogo no se pinta nada encima.
+  if (askDirectly && (!askedDirectly || busy)) return null;
+  const androidBlocked = permission === 'denied' && isAndroidApp();
 
   const dismiss = () => {
     setDismissed(true);
@@ -175,16 +207,20 @@ export default function PushReminderPrompt({
       <p className="m-0 text-center font-bold text-main">
         {installRequired
           ? 'Recibe los avisos de PorrApp en tu iPhone o iPad'
-          : permission === 'denied'
-            ? 'Tienes las notificaciones bloqueadas en este dispositivo'
-            : 'Activa las notificaciones de PorrApp'}
+          : androidBlocked
+            ? 'Las notificaciones de PorrApp están desactivadas'
+            : permission === 'denied'
+              ? 'Tienes las notificaciones bloqueadas en este dispositivo'
+              : 'Activa las notificaciones de PorrApp'}
       </p>
       <p className="m-0 text-center text-sm text-main">
         {installRequired
           ? 'Abre PorrApp en Safari, pulsa Compartir → Añadir a pantalla de inicio y abre la app desde su icono para activar los avisos.'
-          : permission === 'denied'
-            ? 'Permite las notificaciones en los ajustes del navegador o, si usas la app instalada en iPhone, en Ajustes → Notificaciones → PorrApp. Al volver comprobaremos el permiso.'
-            : 'Podremos avisarte de nuevos miembros, resultados y predicciones pendientes. Tú eliges qué recibir en Cuenta → Avisos.'}
+          : androidBlocked
+            ? 'Actívalas en los ajustes del móvil para que te avisemos de resultados y predicciones pendientes.'
+            : permission === 'denied'
+              ? 'Permite las notificaciones en los ajustes del navegador o, si usas la app instalada en iPhone, en Ajustes → Notificaciones → PorrApp. Al volver comprobaremos el permiso.'
+              : 'Podremos avisarte de nuevos miembros, resultados y predicciones pendientes. Tú eliges qué recibir en Cuenta → Avisos.'}
       </p>
       <div className="mt-[5px] flex gap-2.5">
         {!installRequired && permission === 'default' && (
@@ -195,6 +231,18 @@ export default function PushReminderPrompt({
             className="glass-btn primary-btn px-[15px] py-2 font-bold text-main"
           >
             Activar avisos
+          </button>
+        )}
+        {androidBlocked && (
+          <button
+            type="button"
+            onClick={() => {
+              setDismissed(true);
+              openAndroidNotificationSettings();
+            }}
+            className="glass-btn primary-btn px-[15px] py-2 font-bold text-main"
+          >
+            Abrir ajustes
           </button>
         )}
         <button

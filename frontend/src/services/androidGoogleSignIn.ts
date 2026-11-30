@@ -64,7 +64,7 @@ function takeNonce(): string | undefined {
 }
 
 /**
- * Deja rastro en el log del backend de cada paso del acceso nativo, sin el token ni nada de la
+ * Deja rastro en el log del backend cuando el acceso nativo falla, sin el token ni nada de la
  * persona: en el móvil no hay otra forma de ver dónde se queda.
  */
 function trace(step: string): void {
@@ -117,11 +117,11 @@ function captureResult(): void {
       credential && expectedNonce && tokenNonce(credential) === expectedNonce
         ? { credential }
         : { error: 'unexpected' };
-    trace(
-      'credential' in pending
-        ? 'token recibido'
-        : `token descartado (${!credential ? 'ilegible' : !expectedNonce ? 'sin nonce guardado' : 'otro nonce'})`,
-    );
+    if (!('credential' in pending)) {
+      trace(
+        `token descartado (${!credential ? 'ilegible' : !expectedNonce ? 'sin nonce guardado' : 'otro nonce'})`,
+      );
+    }
   }
   listeners.forEach((listener) => listener());
 }
@@ -139,12 +139,9 @@ export function initAndroidGoogleSignIn(): () => void {
   } catch {
     // Sin almacenamiento se queda el botón de la web.
   }
-  if (!RESULT_PATTERN.test(window.location.hash) && awaitingResult()) {
-    trace(
-      new URLSearchParams(window.location.search).has(RETURN_MARK)
-        ? 'vuelta sin resultado en la URL'
-        : 'página cargada a la espera del selector',
-    );
+  const hasMark = new URLSearchParams(window.location.search).has(RETURN_MARK);
+  if (hasMark && !RESULT_PATTERN.test(window.location.hash) && awaitingResult()) {
+    trace('vuelta sin resultado en la URL');
   }
   if (!RESULT_PATTERN.test(window.location.hash) && window.location.search.includes(RETURN_MARK)) {
     window.history.replaceState(
@@ -154,19 +151,8 @@ export function initAndroidGoogleSignIn(): () => void {
     );
   }
   captureResult();
-  // Si la app vuelve a primer plano sin resultado, el selector no ha devuelto nada a la web.
-  const onVisible = () => {
-    if (document.visibilityState !== 'visible' || !awaitingResult()) return;
-    window.setTimeout(() => {
-      if (awaitingResult()) trace('app en primer plano sin resultado');
-    }, 1500);
-  };
   window.addEventListener('hashchange', captureResult);
-  document.addEventListener('visibilitychange', onVisible);
-  return () => {
-    window.removeEventListener('hashchange', captureResult);
-    document.removeEventListener('visibilitychange', onVisible);
-  };
+  return () => window.removeEventListener('hashchange', captureResult);
 }
 
 /** Si «Continuar con Google» debe abrir el selector de cuentas nativo de la app. */
@@ -220,6 +206,5 @@ export function startNativeGoogleSignIn(): void {
   } catch {
     // Sin almacenamiento el token que vuelva se descartará.
   }
-  trace('selector abierto');
   window.location.assign(nativeGoogleSignInUrl(nonce));
 }

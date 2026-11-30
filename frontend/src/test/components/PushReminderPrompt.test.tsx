@@ -5,6 +5,9 @@ import PushReminderPrompt from '../../components/layout/PushReminderPrompt';
 import { fetchPushConfig } from '../../services/api';
 import * as push from '../../services/push';
 import { reportPushDeviceState } from '../../services/pushPrompt';
+import { isAndroidApp } from '../../services/androidApp';
+
+vi.mock('../../services/androidApp', () => ({ isAndroidApp: vi.fn(() => false) }));
 
 vi.mock('../../services/pushPrompt', async (original) => ({
   ...(await original<typeof import('../../services/pushPrompt')>()),
@@ -44,6 +47,7 @@ beforeEach(() => {
   });
   vi.mocked(push.notificationPermission).mockReturnValue('default');
   vi.mocked(push.needsIosInstall).mockReturnValue(false);
+  vi.mocked(isAndroidApp).mockReturnValue(false);
 });
 
 it('asks for permission and subscribes the device', async () => {
@@ -54,6 +58,42 @@ it('asks for permission and subscribes the device', async () => {
 
   await waitFor(() => expect(push.enablePush).toHaveBeenCalledWith('KEY'));
   await waitFor(() => expect(prompt()).toBeNull());
+});
+
+it('in the Android app asks Android directly, without the card', async () => {
+  vi.mocked(isAndroidApp).mockReturnValue(true);
+  vi.mocked(push.enablePush).mockImplementation(async () => {
+    vi.mocked(push.notificationPermission).mockReturnValue('granted');
+    return true;
+  });
+  renderPrompt();
+
+  await waitFor(() => expect(push.enablePush).toHaveBeenCalledWith('KEY'));
+  expect(screen.queryByRole('button', { name: 'Activar avisos' })).toBeNull();
+  await waitFor(() => expect(reportPushDeviceState).toHaveBeenCalled());
+  expect(prompt()).toBeNull();
+});
+
+it('in the Android app does not insist after the person says no', async () => {
+  vi.mocked(isAndroidApp).mockReturnValue(true);
+  vi.mocked(push.enablePush).mockImplementation(async () => {
+    vi.mocked(push.notificationPermission).mockReturnValue('denied');
+    return false;
+  });
+  renderPrompt();
+
+  await waitFor(() => expect(push.enablePush).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(reportPushDeviceState).toHaveBeenCalled());
+  expect(prompt()).toBeNull();
+});
+
+it('in the Android app keeps the card if the system dialog never showed up', async () => {
+  vi.mocked(isAndroidApp).mockReturnValue(true);
+  vi.mocked(push.enablePush).mockResolvedValue(false);
+  renderPrompt();
+
+  expect(await screen.findByRole('button', { name: 'Activar avisos' })).toBeTruthy();
+  expect(push.enablePush).toHaveBeenCalledTimes(1);
 });
 
 it('remembers the weekly reminder for the same account', async () => {

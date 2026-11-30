@@ -9,7 +9,13 @@ import {
   setPushPreferences,
   type PushConfig,
 } from '../../services/api';
-import { bellAction, enablePush } from '../../services/push';
+import { bellAction, enablePush, notificationPermission } from '../../services/push';
+import {
+  ANDROID_NOTIFICATION_STEPS,
+  isAndroidApp,
+  openAndroidNotificationSettings,
+} from '../../services/androidApp';
+import { useRecheckOnReturn } from '../../hooks/useRecheckOnReturn';
 import { queryKeys } from '../../services/queryKeys';
 import { errorMessage } from '../../utils/errors';
 import { PUSH_CONFIG_QUERY_KEY } from './PushReminderPrompt';
@@ -53,6 +59,8 @@ export default function NotificationBell({ onOpenSettings }: { onOpenSettings: (
   const [showIosSteps, setShowIosSteps] = useState(false);
   // El permiso del navegador no avisa cuando cambia: se vuelve a leer tras pedirlo.
   const [, setPermissionVersion] = useState(0);
+  // Y al volver a la app, por si se ha activado en los ajustes del móvil.
+  useRecheckOnReturn();
   const buttonRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const panelId = useId();
@@ -98,7 +106,11 @@ export default function NotificationBell({ onOpenSettings }: { onOpenSettings: (
       const granted = await enablePush(publicKey);
       setPermissionVersion((version) => version + 1);
       if (!granted) {
-        toast('Sin permiso no podemos avisarte. Puedes darlo en los ajustes del navegador.');
+        toast(
+          isAndroidApp() && notificationPermission() === 'denied'
+            ? `Sin permiso no podemos avisarte. ${ANDROID_NOTIFICATION_STEPS}`
+            : 'Sin permiso no podemos avisarte. Puedes darlo en los ajustes del navegador.',
+        );
         return;
       }
       if (!accountEnabled) {
@@ -123,6 +135,8 @@ export default function NotificationBell({ onOpenSettings }: { onOpenSettings: (
   const handleClick = () => {
     if (action === 'recent') setOpen((value) => !value);
     else if (action === 'install-first') setShowIosSteps(true);
+    // En la app de Android se activan en los ajustes del móvil: se abren directamente.
+    else if (action === 'blocked' && isAndroidApp()) openAndroidNotificationSettings();
     else if (action === 'blocked')
       toast('Las notificaciones están bloqueadas en este navegador: actívalas en sus ajustes.');
     else void activate();

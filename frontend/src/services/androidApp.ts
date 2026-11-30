@@ -43,3 +43,38 @@ export function isAndroidApp(): boolean {
     return false;
   }
 }
+
+const SETTINGS_FALLBACK = 'avisos-ajustes=no-disponible';
+
+/** Cómo llegar a mano a los ajustes de notificaciones de la app. */
+export const ANDROID_NOTIFICATION_STEPS =
+  'Abre los Ajustes del móvil → Aplicaciones → PorrApp → Notificaciones y actívalas.';
+
+/**
+ * Abre los ajustes de notificaciones de PorrApp en Android (la pantalla nativa
+ * `NotificationSettingsActivity`). Con las notificaciones desactivadas, la web ya no puede pedir el
+ * permiso otra vez: solo se activan desde ahí. Las versiones de la app sin esa pantalla vuelven con
+ * `#avisos-ajustes=no-disponible` y se explica el camino a mano. Tiene que llamarse desde un toque.
+ */
+export function openAndroidNotificationSettings(): void {
+  const here = window.location.pathname + window.location.search;
+  const fallback = `${window.location.origin}${here}#${SETTINGS_FALLBACK}`;
+  window.location.assign(
+    `intent://avisos#Intent;scheme=porrapp-auth;package=${ANDROID_PACKAGE};` +
+      `S.browser_fallback_url=${encodeURIComponent(fallback)};end`,
+  );
+}
+
+/**
+ * Si la app no ha podido abrir sus ajustes, quita la marca de la URL y devuelve `true` para que se
+ * expliquen los pasos a mano.
+ */
+export function takeNotificationSettingsFallback(): boolean {
+  if (window.location.hash !== `#${SETTINGS_FALLBACK}`) return false;
+  window.history.replaceState(
+    window.history.state,
+    '',
+    window.location.pathname + window.location.search,
+  );
+  return true;
+}
