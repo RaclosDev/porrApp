@@ -104,6 +104,7 @@ public class SecurityConfig {
                 // Errores del navegador, también de visitantes sin sesión; con límite por IP.
                 .requestMatchers(HttpMethod.POST, "/api/client-errors").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/push/receipts").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/push/native-state").permitAll()
                 .requestMatchers("/actuator/health", "/actuator/health/liveness", "/actuator/info").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/ws").permitAll()
                 .requestMatchers("/api/predictions/mine", "/api/groups/mine", "/api/groups/mine/summary").authenticated()

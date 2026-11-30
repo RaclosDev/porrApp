@@ -20,6 +20,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class PushReceiptSecurityTest {
     @Autowired private MockMvc mvc;
     @MockitoBean private PushRetryQueue queue;
+    @MockitoBean private app.porrapp.service.notification.NativePushProbeService probes;
     @MockitoBean private JwtUtil jwtUtil;
     @MockitoBean private app.porrapp.repository.UserAccountRepository users;
 
@@ -39,5 +40,15 @@ class PushReceiptSecurityTest {
         mvc.perform(post("/api/push/test").contentType("application/json").content("{}"))
                 .andExpect(status().isUnauthorized());
         verifyNoInteractions(queue);
+    }
+
+    @Test
+    void theAndroidAppAnswersAProbeWithOnlyItsId() throws Exception {
+        UUID probe = UUID.randomUUID();
+        mvc.perform(post("/api/push/native-state").contentType("application/json")
+                .content("{\"probe\":\"" + probe + "\",\"enabled\":true}")).andExpect(status().isNoContent());
+        verify(probes).answer(probe, true);
+        mvc.perform(post("/api/push/native-devices/probes").contentType("application/json").content("{}"))
+                .andExpect(status().isUnauthorized());
     }
 }

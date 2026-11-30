@@ -110,6 +110,11 @@ public class FcmSender {
 
     /** Envía {@code payload} (el mismo JSON que los avisos web) al dispositivo de {@code endpoint}. */
     public WebPushSender.Result send(String endpoint, String payload, int ttlSeconds) {
+        return sendData(endpoint, java.util.Map.of("payload", payload), ttlSeconds);
+    }
+
+    /** Envía un mensaje de datos (sin notificación visible) al dispositivo de {@code endpoint}. */
+    public WebPushSender.Result sendData(String endpoint, java.util.Map<String, String> data, int ttlSeconds) {
         if (!isEnabled()) return WebPushSender.Result.FAILED;
         String token = endpoint.substring(ENDPOINT_PREFIX.length());
         if (!isValidToken(token)) return WebPushSender.Result.GONE;
@@ -117,7 +122,8 @@ public class FcmSender {
             ObjectNode message = mapper.createObjectNode();
             ObjectNode body = message.putObject("message");
             body.put("token", token);
-            body.putObject("data").put("payload", payload);
+            ObjectNode values = body.putObject("data");
+            data.forEach(values::put);
             ObjectNode android = body.putObject("android");
             android.put("priority", "high");
             android.put("ttl", Math.max(0, ttlSeconds) + "s");

@@ -13,6 +13,7 @@ vi.mock('../../services/androidApp', () => ({
 vi.mock('../../services/nativePush', async () => {
   const android = await import('../../services/androidApp');
   return {
+    NATIVE_PUSH_CHANGED: 'porrapp:avisos-nativos',
     nativePushActive: () => false,
     syncNativeDevice: vi.fn(),
     openAppNotificationSettings: () =>

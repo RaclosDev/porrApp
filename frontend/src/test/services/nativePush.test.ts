@@ -5,6 +5,7 @@ vi.mock('../../services/http', () => ({ request: (...args: unknown[]) => request
 
 import { ANDROID_PACKAGE, rememberAndroidApp } from '../../services/androidApp';
 import {
+  NATIVE_PUSH_CHANGED,
   NATIVE_PUSH_VERSION,
   captureNativePushLaunch,
   forgetNativeDevice,
@@ -13,6 +14,7 @@ import {
   nativePushActive,
   nativeToken,
   openAppNotificationSettings,
+  recheckNativeState,
   syncNativeDevice,
 } from '../../services/nativePush';
 
@@ -157,5 +159,41 @@ describe('nativePush', () => {
     expect(url).toContain(`package=${ANDROID_PACKAGE};`);
     const back = decodeURIComponent(/return=([^#]+)#/.exec(url)?.[1] ?? '');
     expect(back).toMatch(/^\/liga\/1\?app=android&version=11&vuelta-avisos=[a-z0-9]+$/);
+  });
+
+  it('al volver a la app pregunta por los avisos y avisa si han cambiado', async () => {
+    vi.useFakeTimers();
+    fromApp(`/?app=android&version=${NATIVE_PUSH_VERSION}&avisos=si#avisos-token=${TOKEN}`);
+    localStorage.setItem('porrapp:avisos-token-registrado', TOKEN);
+    request.mockImplementation((path: string) =>
+      Promise.resolve(
+        path === '/push/native-devices/probes'
+          ? { probe: 'p-1' }
+          : path === '/push/native-devices/probes/p-1' && request.mock.calls.length > 2
+            ? { enabled: false }
+            : { enabled: null },
+      ),
+    );
+    const changed = vi.fn();
+    window.addEventListener(NATIVE_PUSH_CHANGED, changed);
+
+    const done = recheckNativeState();
+    await vi.advanceTimersByTimeAsync(3_000);
+    await done;
+
+    expect(request).toHaveBeenCalledWith('/push/native-devices/probes', {
+      method: 'POST',
+      json: { token: TOKEN },
+    });
+    expect(nativePermission()).toBe('denied');
+    expect(changed).toHaveBeenCalledTimes(1);
+    window.removeEventListener(NATIVE_PUSH_CHANGED, changed);
+    vi.useRealTimers();
+  });
+
+  it('sin el móvil registrado no pregunta nada', async () => {
+    fromApp(`/?app=android&version=${NATIVE_PUSH_VERSION}&avisos=si#avisos-token=${TOKEN}`);
+    await recheckNativeState();
+    expect(request).not.toHaveBeenCalled();
   });
 });

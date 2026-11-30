@@ -22,12 +22,13 @@ import {
   takeNotificationSettingsFallback,
 } from './services/androidApp';
 import { initAndroidGoogleSignIn } from './services/androidGoogleSignIn';
-import { captureNativePushLaunch } from './services/nativePush';
+import { captureNativePushLaunch, installNativePushRecheck } from './services/nativePush';
 
 // Antes de pintar: los botones de pago se ocultan dentro de la app de Google Play.
 rememberAndroidApp();
 // La app de Android (versión 11+) cuenta en la URL cómo están sus avisos: se guarda y se quita.
 const nativePushReturn = captureNativePushLaunch();
+installNativePushRecheck();
 if (nativePushReturn === 'si') toast.success('Avisos activados en este móvil.');
 else if (nativePushReturn === 'no') {
   toast(`Sin permiso no podemos avisarte. ${ANDROID_NOTIFICATION_STEPS}`, { duration: 8000 });

@@ -41,6 +41,15 @@ public class PorrAppMessagingService extends FirebaseMessagingService {
 
     @Override
     public void onMessageReceived(RemoteMessage message) {
+        // Consulta silenciosa del servidor: la web quiere saber si los avisos siguen activados.
+        String probe = message.getData().get("estado");
+        if (probe != null) {
+            if (RECEIPT_TOKEN.matcher(probe).matches()) {
+                post("/api/push/native-state",
+                        "{\"probe\":\"" + probe + "\",\"enabled\":" + NativePush.enabled(this) + "}");
+            }
+            return;
+        }
         String raw = message.getData().get("payload");
         if (raw == null) return;
         JSONObject data;
@@ -81,28 +90,28 @@ public class PorrAppMessagingService extends FirebaseMessagingService {
             Log.w(TAG, "Sin permiso para mostrar el aviso");
             return;
         }
-        if (tracked) sendReceipt(receipt);
+        // Confirma al servidor que el aviso se ha mostrado, para que no lo reintente.
+        if (tracked) post("/api/push/receipts", "{\"token\":\"" + receipt + "\"}");
     }
 
-    /** Confirma al servidor que el aviso se ha mostrado, para que no lo reintente. */
-    private void sendReceipt(String token) {
+    private void post(String path, String json) {
         HttpURLConnection connection = null;
         try {
-            connection = (HttpURLConnection) new URL(NativePush.ORIGIN + "/api/push/receipts").openConnection();
+            connection = (HttpURLConnection) new URL(NativePush.ORIGIN + path).openConnection();
             connection.setConnectTimeout(5_000);
             connection.setReadTimeout(5_000);
             connection.setInstanceFollowRedirects(false);
             connection.setRequestMethod("POST");
             connection.setDoOutput(true);
             connection.setRequestProperty("Content-Type", "application/json");
-            byte[] body = ("{\"token\":\"" + token + "\"}").getBytes(StandardCharsets.UTF_8);
+            byte[] body = json.getBytes(StandardCharsets.UTF_8);
             try (OutputStream out = connection.getOutputStream()) {
                 out.write(body);
             }
             connection.getResponseCode();
         } catch (Exception e) {
             // El servidor lo reintentará y la tarjeta se actualizará sin volver a sonar.
-            Log.w(TAG, "No se pudo confirmar el aviso");
+            Log.w(TAG, "No se pudo avisar al servidor");
         } finally {
             if (connection != null) connection.disconnect();
         }
