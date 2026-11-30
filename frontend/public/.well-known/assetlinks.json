@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.porrapp.twa",
+      "sha256_cert_fingerprints": [
+        "7E:3C:44:00:66:59:89:7A:4E:C2:2E:A2:9C:96:1C:E8:FD:21:08:36:58:D5:30:C6:51:1A:63:46:23:47:85:B5"
+      ]
+    }
+  }
+]
