@@ -111,6 +111,27 @@ describe('currentRoundMatches', () => {
 
   const ids = (list: { id: number }[]) => list.map((m) => m.id);
 
+  it('un partido adelantado de una jornada posterior no la convierte en la actual', () => {
+    const at = (id: number, round: string, date: string, finished = false) =>
+      game({
+        id,
+        home: `Local ${id}`,
+        away: `Visitante ${id}`,
+        round,
+        date,
+        finished,
+        status: finished ? 'FINISHED' : 'SCHEDULED',
+      });
+    const { round, matches } = currentRoundMatches([
+      at(1, 'Jornada 14', '2026-11-30T20:00:00Z', true),
+      at(2, 'Jornada 23', '2026-12-02T18:00:00Z'),
+      at(3, 'Jornada 15', '2026-12-04T20:00:00Z'),
+      at(4, 'Jornada 15', '2026-12-05T13:00:00Z'),
+    ]);
+    expect(round).toBe('Jornada 15');
+    expect(ids(matches)).toEqual([3, 4]);
+  });
+
   it('a mitad de jornada, primero lo que queda y después los resultados, el último arriba', () => {
     const { matches, flipped } = currentRoundMatches(week(5, 10));
     expect(ids(matches)).toEqual([6, 7, 8, 9, 10, 5, 4, 3, 2, 1]);

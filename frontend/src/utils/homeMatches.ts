@@ -118,10 +118,20 @@ export function currentRoundMatches(
       return round.filter((match) => isPlayableMatch(match) && (earlier || isLateIn(match, round)));
     }),
   );
-  // Un aplazado no retiene la jornada: manda la primera con algún partido por jugar en su fecha.
-  let index = rounds.findIndex((label) =>
+  // Un aplazado no retiene la jornada: manda la de número más bajo con algún partido por jugar en su
+  // fecha, así un partido adelantado de una jornada posterior (dos de la 23 antes de la 15) no la
+  // convierte en la actual. Sin número, la primera por fecha.
+  const open = rounds.filter((label) =>
     (byRound.get(label) ?? []).some((match) => isPlayableMatch(match) && !late.has(match)),
   );
+  const lowest = open.reduce<string | undefined>(
+    (best, label) =>
+      best === undefined || (matchdayNumber(label) ?? Infinity) < (matchdayNumber(best) ?? Infinity)
+        ? label
+        : best,
+    undefined,
+  );
+  let index = lowest === undefined ? -1 : rounds.indexOf(lowest);
   if (index === -1)
     index = rounds.findIndex((label) => (byRound.get(label) ?? []).some(isPlayableMatch));
   if (index === -1) index = rounds.length - 1;
