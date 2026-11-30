@@ -1015,6 +1015,20 @@ export interface AdminIncident {
   resolvedBy: 'auto' | 'admin' | null;
 }
 
+/** Partido que no se juega con su jornada (adelantado o aplazado), en el panel de gestión. */
+export interface AdminMisplacedMatch {
+  /** ADVANCED: adelantado; LATE: aplazado con fecha nueva lejos de su jornada; POSTPONED: aplazado sin fecha. */
+  kind: 'ADVANCED' | 'LATE' | 'POSTPONED';
+  competition: string;
+  matchId: number;
+  match: string;
+  /** Jornada del partido («Jornada 23»). */
+  round: string;
+  matchDate: string | null;
+  /** Jornada con la que se juega de hecho; null si aún no tiene fecha. */
+  playedInRound: string | null;
+}
+
 /** Resultado de un aviso del panel de gestión. */
 export interface AdminAnnouncementResult {
   leagues: number;

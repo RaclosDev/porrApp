@@ -4,11 +4,13 @@ import app.porrapp.dto.AdminAnnouncementRequest;
 import app.porrapp.dto.AdminAnnouncementResult;
 import app.porrapp.dto.AdminIncidentDTO;
 import app.porrapp.dto.AdminLeaguePlanRequest;
+import app.porrapp.dto.AdminMisplacedMatchDTO;
 import app.porrapp.dto.AdminOverviewDTO;
 import app.porrapp.service.admin.AdminAnnouncementService;
 import app.porrapp.service.admin.AdminAccess;
 import app.porrapp.service.admin.AdminIncidentService;
 import app.porrapp.service.admin.AdminLeaguePlanService;
+import app.porrapp.service.admin.AdminMisplacedMatchService;
 import app.porrapp.service.admin.AdminService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -39,6 +41,7 @@ public class AdminController {
     private final AdminAnnouncementService announcements;
     private final AdminIncidentService incidents;
     private final AdminLeaguePlanService plans;
+    private final AdminMisplacedMatchService misplacedMatches;
 
     @GetMapping("/overview")
     public ResponseEntity<AdminOverviewDTO> overview(Principal principal) {
@@ -68,6 +71,13 @@ public class AdminController {
     public ResponseEntity<List<AdminIncidentDTO>> incidents(Principal principal) {
         access.requireAdmin(CurrentUser.email(principal));
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(incidents.list());
+    }
+
+    /** Partidos adelantados o aplazados respecto a su jornada en las competiciones de las ligas activas. */
+    @GetMapping("/misplaced-matches")
+    public ResponseEntity<List<AdminMisplacedMatchDTO>> misplacedMatches(Principal principal) {
+        access.requireAdmin(CurrentUser.email(principal));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(misplacedMatches.list());
     }
 
     /** Aplica lo que mandó el proveedor. */

@@ -7,6 +7,7 @@ import {
   applyAdminIncident,
   dismissAdminIncident,
   fetchAdminIncidents,
+  fetchAdminMisplacedMatches,
   fetchAdminOverview,
   sendAdminAnnouncement,
 } from '../../services/endpoints/admin';
@@ -17,6 +18,7 @@ vi.mock('../../services/endpoints/admin', () => ({
   fetchAdminOverview: vi.fn(),
   sendAdminAnnouncement: vi.fn(),
   fetchAdminIncidents: vi.fn(),
+  fetchAdminMisplacedMatches: vi.fn(),
   applyAdminIncident: vi.fn(),
   dismissAdminIncident: vi.fn(),
 }));
@@ -76,6 +78,7 @@ const renderPanel = (url = '/gestion-7k2q') =>
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(fetchAdminIncidents).mockResolvedValue([]);
+  vi.mocked(fetchAdminMisplacedMatches).mockResolvedValue([]);
 });
 
 const incident: AdminIncident = {
@@ -136,6 +139,66 @@ it('lists the held results and applies or dismisses them', async () => {
   fireEvent.click(within(pending).getByRole('button', { name: /Descartar/ }));
   await vi.waitFor(() => expect(dismissAdminIncident).toHaveBeenCalledTimes(1));
   expect(vi.mocked(dismissAdminIncident).mock.calls[0][0]).toBe(10);
+});
+
+it('lists the advanced and postponed matches and counts them in the tab', async () => {
+  vi.mocked(fetchAdminOverview).mockResolvedValue(overview);
+  vi.mocked(fetchAdminIncidents).mockResolvedValue([incident]);
+  vi.mocked(fetchAdminMisplacedMatches).mockResolvedValue([
+    {
+      kind: 'ADVANCED',
+      competition: 'LaLiga',
+      matchId: 840,
+      match: 'Barcelona - Atlético',
+      round: 'Jornada 23',
+      matchDate: '2026-12-02T20:00:00Z',
+      playedInRound: 'Jornada 14',
+    },
+    {
+      kind: 'LATE',
+      competition: 'LaLiga',
+      matchId: 515,
+      match: 'Rayo - Athletic',
+      round: 'Jornada 8',
+      matchDate: '2026-12-09T20:00:00Z',
+      playedInRound: 'Jornada 15',
+    },
+    {
+      kind: 'POSTPONED',
+      competition: 'LaLiga',
+      matchId: 400,
+      match: 'Valencia - Levante',
+      round: 'Jornada 13',
+      matchDate: null,
+      playedInRound: null,
+    },
+  ]);
+  renderPanel('/gestion-7k2q?seccion=incidencias');
+
+  const tab = await screen.findByRole('tab', { name: /Incidencias/ });
+  expect(await within(tab).findByText('4')).toBeInTheDocument();
+
+  const advanced = screen.getByRole('region', { name: 'Partidos adelantados' });
+  const early = within(advanced).getByText('Barcelona - Atlético').closest('li') as HTMLElement;
+  expect(within(early).getByText('Adelantado')).toBeInTheDocument();
+  expect(within(early).getByText(/LaLiga · Jornada 23/)).toBeInTheDocument();
+  expect(within(early).getByText('Se juega con la jornada 14.')).toBeInTheDocument();
+  expect(within(early).queryByRole('button')).not.toBeInTheDocument();
+
+  const postponed = screen.getByRole('region', { name: 'Partidos aplazados' });
+  const late = within(postponed).getByText('Rayo - Athletic').closest('li') as HTMLElement;
+  expect(within(late).getByText('Se juega con la jornada 15.')).toBeInTheDocument();
+  const undated = within(postponed).getByText('Valencia - Levante').closest('li') as HTMLElement;
+  expect(within(undated).getByText('Aplazado sin fecha')).toBeInTheDocument();
+  expect(within(undated).getByText('Aún sin fecha nueva.')).toBeInTheDocument();
+});
+
+it('says so when no match is out of its round', async () => {
+  vi.mocked(fetchAdminOverview).mockResolvedValue(overview);
+  renderPanel('/gestion-7k2q?seccion=incidencias');
+
+  expect(await screen.findByText('Ningún partido adelantado.')).toBeInTheDocument();
+  expect(screen.getByText('Ningún partido aplazado.')).toBeInTheDocument();
 });
 
 it('does not apply a held result when the confirmation is cancelled', async () => {
