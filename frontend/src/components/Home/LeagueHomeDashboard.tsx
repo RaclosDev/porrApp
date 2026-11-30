@@ -577,9 +577,13 @@ export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNo
                       action={
                         voters.has(match.id) ? 'ver quién ha elegido cada opción' : matches.action
                       }
-                      onOpen={() =>
-                        voters.has(match.id) ? setVotersMatch(match) : navigate(matches.to)
-                      }
+                      onOpen={() => {
+                        if (voters.has(match.id)) return setVotersMatch(match);
+                        // Un adelantado o un aplazado de otra jornada abre la suya, no la actual.
+                        const round =
+                          matches.earlyRounds?.get(match.id) ?? matches.lateRounds?.get(match.id);
+                        void navigate(matches.to, round ? { state: { round } } : undefined);
+                      }}
                       voters={voters.get(match.id)}
                       onShowVoters={setVotersMatch}
                       twoWay={twoWayVoters}

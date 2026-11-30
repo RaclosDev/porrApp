@@ -90,10 +90,10 @@ const deferred = <T,>() => {
 
 let context: Record<string, unknown>;
 
-const predictor = () => {
+const predictor = (initialState?: unknown) => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) => (
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[{ pathname: '/jornadas', state: initialState }]}>
       <QueryClientProvider client={client}>{children}</QueryClientProvider>
     </MemoryRouter>
   );
@@ -153,6 +153,20 @@ describe('useMatchdayPredictor: jornadas y partidos', () => {
       upcoming: 2,
       total: 2,
     });
+  });
+
+  it('abre la jornada que pide el enlace, no la actual (un adelantado de la portada)', async () => {
+    const { result } = predictor({ round: 'Jornada 14' });
+
+    await waitFor(() => expect(result.current.activeRound).toBe('Jornada 14'));
+    expect(api.fetchMatchdayFixtures).toHaveBeenCalledWith('10', 'Jornada 14');
+    expect(api.fetchMatchdayFixtures).not.toHaveBeenCalledWith('10', 'Jornada 13');
+  });
+
+  it('si la jornada pedida no existe abre la actual', async () => {
+    const { result } = predictor({ round: 'Jornada 40' });
+
+    await waitFor(() => expect(result.current.activeRound).toBe('Jornada 13'));
   });
 
   it('al cambiar de jornada pide los partidos de la nueva', async () => {
