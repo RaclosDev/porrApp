@@ -23,6 +23,8 @@ public class PushSubscriptionService {
     private static final int MAX_ENDPOINT_LENGTH = 2048;
     private static final int MAX_KEY_LENGTH = 255;
     static final int MAX_SUBSCRIPTIONS_PER_USER = 10;
+    /** Los dispositivos de la app no usan las claves de Web Push: la columna no admite vacíos. */
+    static final String NATIVE_KEY = "fcm";
 
     private final PushSubscriptionRepository subscriptionRepository;
     private final UserAccountRepository userAccountRepository;
@@ -32,7 +34,8 @@ public class PushSubscriptionService {
     public PushConfigResponse config(String email) {
         UserAccount user = findUser(email);
         return new PushConfigResponse(sender.publicKey(), user.isMatchRemindersEnabled(),
-                user.isMemberJoinedAlertsEnabled(), user.isMatchdayFinishedAlertsEnabled());
+                user.isMemberJoinedAlertsEnabled(), user.isMatchdayFinishedAlertsEnabled(),
+                sender.isNativeEnabled());
     }
 
     /**
@@ -76,6 +79,48 @@ public class PushSubscriptionService {
                 .build());
     }
 
+    /**
+     * Guarda el dispositivo de la app de Android (su token de FCM). El token solo lo conoce la app
+     * de ese móvil, que lo da tras comprobar quién lo pide: si estaba con otra cuenta (cambio de
+     * sesión en el mismo móvil), pasa a esta.
+     */
+    @Transactional
+    public void subscribeNative(String email, String token) {
+        if (!FcmSender.isValidToken(token)) throw BusinessException.badRequest("Dispositivo no válido.");
+        if (!sender.isNativeEnabled()) {
+            throw BusinessException.conflict("Los avisos de la app no están disponibles ahora mismo.");
+        }
+        UserAccount user = findUser(email);
+        String endpoint = FcmSender.endpointFor(token);
+        Optional<PushSubscription> existing = subscriptionRepository.findByEndpoint(endpoint);
+        if (existing.isPresent()) {
+            PushSubscription subscription = existing.get();
+            if (!subscription.getUser().getId().equals(user.getId())) {
+                subscription.setReceiptsEnabled(false);
+                subscription.setUser(user);
+                subscriptionRepository.save(subscription);
+            }
+            return;
+        }
+        List<PushSubscription> current = subscriptionRepository.findByUserIdOrderByCreatedAtAsc(user.getId());
+        int excess = current.size() - (MAX_SUBSCRIPTIONS_PER_USER - 1);
+        if (excess > 0) {
+            subscriptionRepository.deleteAll(current.subList(0, excess));
+        }
+        subscriptionRepository.save(PushSubscription.builder()
+                .endpoint(endpoint)
+                .user(user)
+                .p256dh(NATIVE_KEY)
+                .auth(NATIVE_KEY)
+                .build());
+    }
+
+    @Transactional
+    public void unsubscribeNative(String email, String token) {
+        if (!FcmSender.isValidToken(token)) return;
+        subscriptionRepository.deleteByEndpointAndUserId(FcmSender.endpointFor(token), findUser(email).getId());
+    }
+
     @Transactional
     public void unsubscribe(String email, String endpoint) {
         if (endpoint == null || endpoint.isBlank()) return;
@@ -85,7 +130,10 @@ public class PushSubscriptionService {
     @Transactional(noRollbackFor = BusinessException.class)
     public void testNotification(String email, String endpoint) {
         UserAccount user = findUser(email);
-        PushSubscription device = subscriptionRepository.findByEndpoint(validEndpoint(endpoint))
+        String deviceEndpoint = FcmSender.isNativeEndpoint(endpoint)
+                && FcmSender.isValidToken(endpoint.substring(FcmSender.ENDPOINT_PREFIX.length()))
+                ? endpoint : validEndpoint(endpoint);
+        PushSubscription device = subscriptionRepository.findByEndpoint(deviceEndpoint)
                 .filter(subscription -> subscription.getUser().getId().equals(user.getId()))
                 .orElseThrow(() -> BusinessException.badRequest("Activa primero los avisos en este dispositivo."));
         String payload = """

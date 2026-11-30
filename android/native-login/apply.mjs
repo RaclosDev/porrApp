@@ -10,15 +10,12 @@
  * Copia GoogleSignInActivity.java, NotificationSettingsActivity.java (abre los ajustes de
  * notificaciones de la app) y las reglas de R8, registra las dos Activity en el manifiesto y añade
  * las dependencias a app/build.gradle. Se puede ejecutar varias veces: no duplica nada.
+ *
+ * También los avisos nativos por Firebase Cloud Messaging (NativePush*.java,
+ * PorrAppMessagingService.java y un LauncherActivity.java propio). Necesita android/google-services.json,
+ * que se descarga de la consola de Firebase y no se sube al repositorio.
  */
-import {
-  copyFileSync,
-  cpSync,
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  writeFileSync,
-} from 'node:fs';
+import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -26,9 +23,11 @@ const here = dirname(fileURLToPath(import.meta.url));
 const app = join(here, '..', 'app');
 const MARK = 'porrapp-native-login';
 const SETTINGS_MARK = 'porrapp-notification-settings';
+const PUSH_MARK = 'porrapp-native-push';
 
 const CREDENTIALS_VERSION = '1.5.0';
 const GOOGLEID_VERSION = '1.1.1';
+const FIREBASE_MESSAGING_VERSION = '24.1.2';
 
 function fail(message) {
   console.error(`native-login: ${message}`);
@@ -68,6 +67,39 @@ copyFileSync(
   join(app, 'src', 'main', 'java', 'app', 'porrapp', 'twa', 'NotificationSettingsActivity.java'),
 );
 copyFileSync(join(here, 'proguard-native-login.pro'), join(app, 'proguard-native-login.pro'));
+// Avisos nativos: el LauncherActivity propio sustituye al que genera Bubblewrap.
+for (const file of [
+  'NativePush.java',
+  'NativePushActivity.java',
+  'PorrAppMessagingService.java',
+  'LauncherActivity.java',
+]) {
+  copyFileSync(join(here, file), join(app, 'src', 'main', 'java', 'app', 'porrapp', 'twa', file));
+}
+
+// Configuración de Firebase de la app (la que el plugin google-services sacaría del JSON).
+const googleServicesFile = join(here, '..', 'google-services.json');
+if (!existsSync(googleServicesFile)) {
+  fail(
+    'falta android/google-services.json: descárgalo de la consola de Firebase (app app.porrapp.twa)',
+  );
+}
+const googleServices = JSON.parse(readFileSync(googleServicesFile, 'utf8'));
+const firebaseClient = googleServices.client?.find(
+  (client) => client.client_info?.android_client_info?.package_name === 'app.porrapp.twa',
+);
+const firebaseValues = {
+  google_app_id: firebaseClient?.client_info?.mobilesdk_app_id,
+  gcm_defaultSenderId: googleServices.project_info?.project_number,
+  google_api_key: firebaseClient?.api_key?.[0]?.current_key,
+  project_id: googleServices.project_info?.project_id,
+  google_storage_bucket: googleServices.project_info?.storage_bucket,
+};
+for (const [name, value] of Object.entries(firebaseValues)) {
+  if (!value && name !== 'google_storage_bucket') fail(`google-services.json no trae ${name}`);
+}
+const escapeXml = (text) =>
+  String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 const manifest = patch(join(app, 'src', 'main', 'AndroidManifest.xml'), (xml) =>
   xml.replace(
@@ -164,8 +196,71 @@ const gradle = patch(join(app, 'build.gradle'), (text) => {
     );
 });
 
+mkdirSync(join(res, 'values'), { recursive: true });
+writeFileSync(
+  join(res, 'values', 'porrapp-firebase.xml'),
+  `<?xml version="1.0" encoding="utf-8"?>
+<!-- ${PUSH_MARK}: configuración de Firebase (android/google-services.json). -->
+<resources>
+${Object.entries(firebaseValues)
+  .filter(([, value]) => value)
+  .map(
+    ([name, value]) =>
+      `    <string name="${name}" translatable="false">${escapeXml(value)}</string>`,
+  )
+  .join('\n')}
+</resources>
+`,
+);
+
+const pushManifest = patch(
+  join(app, 'src', 'main', 'AndroidManifest.xml'),
+  (xml) =>
+    xml.replace(
+      /(\s*)<\/application>/,
+      `
+        <!-- ${PUSH_MARK}: avisos nativos por Firebase Cloud Messaging (android/native-login). -->
+        <activity android:name=".NativePushActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="porrapp-auth" android:host="avisos-nativos" />
+            </intent-filter>
+        </activity>
+        <service android:name=".PorrAppMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+        <meta-data android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_notification_icon" />
+        <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="avisos" />
+$1</application>`,
+    ),
+  PUSH_MARK,
+);
+
+const pushGradle = patch(
+  join(app, 'build.gradle'),
+  (text) =>
+    text.replace(
+      /(implementation 'com\.google\.androidbrowserhelper:androidbrowserhelper:[^']+')/,
+      `$1
+
+    // ${PUSH_MARK}: avisos nativos por Firebase Cloud Messaging (android/native-login).
+    implementation 'com.google.firebase:firebase-messaging:${FIREBASE_MESSAGING_VERSION}'`,
+    ),
+  PUSH_MARK,
+);
+
 console.log(
-  manifest || settings || monochrome || gradle
+  manifest || settings || monochrome || gradle || pushManifest || pushGradle
     ? 'native-login: aplicado al proyecto de Bubblewrap.'
     : 'native-login: ya estaba aplicado (Java y reglas copiados de nuevo).',
 );

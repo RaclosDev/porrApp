@@ -64,14 +64,18 @@ public class WebPushSender {
     private final String subject;
     private final PushRetryQueue retryQueue;
     private final HttpClient http;
+    /** Dispositivos de la app de Android (endpoint {@code fcm-token:…}); null en las pruebas. */
+    private FcmSender fcm;
 
     @Autowired
     public WebPushSender(@Value("${app.push.vapid-public-key:}") String publicKey,
                          @Value("${app.push.vapid-private-key:}") String privateKey,
                          @Value("${app.push.vapid-subject:https://porrapp.app}") String subject,
-                         PushRetryQueue retryQueue) {
+                         PushRetryQueue retryQueue,
+                         FcmSender fcm) {
         this(publicKey, privateKey, subject, retryQueue,
                 HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build());
+        this.fcm = fcm;
     }
 
     WebPushSender(String publicKey, String privateKey, String subject, PushRetryQueue retryQueue, HttpClient http) {
@@ -92,7 +96,7 @@ public class WebPushSender {
     }
 
     WebPushSender(String publicKey, String privateKey, String subject) {
-        this(publicKey, privateKey, subject, null);
+        this(publicKey, privateKey, subject, null, HttpClient.newHttpClient());
     }
 
     public Result send(String endpoint, String p256dh, String auth, String payload, int ttlSeconds, Long userId) {
@@ -116,6 +120,15 @@ public class WebPushSender {
         return privateKey != null;
     }
 
+    void useFcm(FcmSender fcm) {
+        this.fcm = fcm;
+    }
+
+    /** Si se pueden enviar avisos a la app de Android por FCM. */
+    public boolean isNativeEnabled() {
+        return fcm != null && fcm.isEnabled();
+    }
+
     /** Clave pública VAPID (base64url) que el navegador necesita para suscribirse; null si no hay. */
     public String publicKey() {
         return publicKeyB64;
@@ -123,6 +136,11 @@ public class WebPushSender {
 
     /** Envía {@code payload} a un dispositivo. {@code ttlSeconds}: cuánto puede esperar si está apagado. */
     public Result send(String endpoint, String p256dh, String auth, String payload, int ttlSeconds) {
+        if (FcmSender.isNativeEndpoint(endpoint)) {
+            if (fcm == null) return Result.FAILED;
+            if (payload.getBytes(StandardCharsets.UTF_8).length > 3993) return Result.FAILED;
+            return fcm.send(endpoint, payload, ttlSeconds);
+        }
         if (!isEnabled()) return Result.FAILED;
         if (payload.getBytes(StandardCharsets.UTF_8).length > 3993) {
             log.warn("Aviso push demasiado largo; se conserva la suscripción");

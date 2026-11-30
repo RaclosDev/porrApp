@@ -1,0 +1,189 @@
+/**
+ * Avisos nativos de la app de Android de Google Play (desde la versión 11).
+ *
+ * Dentro de la app, los avisos web los muestra Chrome, que guarda su propia copia del permiso de
+ * notificaciones y no se entera de que se han activado en los ajustes del móvil hasta que se
+ * reinicia. Desde la versión 11 los muestra la propia app (Firebase Cloud Messaging), con el permiso
+ * de Android al momento:
+ *
+ * - Al abrir la web, la app le dice en la URL cómo están los avisos (`?avisos=si|no|preguntar`) y su
+ *   token de FCM (`#avisos-token=…`). La web los guarda y los quita de la URL.
+ * - El token solo se acepta si la carga la ha hecho la app (referrer `android-app://…`); la app
+ *   borra los valores que traiga un enlace antes de poner los suyos. Así nadie puede colar su token
+ *   en la cuenta de otro con un enlace.
+ * - Con la sesión iniciada, el token se registra en el servidor (`/push/native-devices`) y se da de
+ *   baja la suscripción web de Chrome de este móvil, para no recibir cada aviso dos veces.
+ * - Para activarlos, la web abre la pantalla nativa `NativePushActivity`, que muestra el diálogo de
+ *   Android o los ajustes y vuelve a la web por la app, con el estado nuevo en la URL.
+ */
+import {
+  ANDROID_PACKAGE,
+  androidAppVersion,
+  isAndroidApp,
+  openAndroidNotificationSettings,
+} from './androidApp';
+import { request } from './http';
+
+/** Primera versión de la app (versionCode) con avisos nativos. */
+export const NATIVE_PUSH_VERSION = 11;
+
+const STATE_KEY = 'porrapp:avisos-nativos';
+const TOKEN_KEY = 'porrapp:avisos-token';
+const REGISTERED_KEY = 'porrapp:avisos-token-registrado';
+const STATE_PARAM = 'avisos';
+const TOKEN_PATTERN = /^#avisos-token=([A-Za-z0-9_:-]{20,4096})$/;
+const RETURN_MARK = 'vuelta-avisos';
+
+type NativeState = 'si' | 'no' | 'preguntar';
+
+function read(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function write(key: string, value: string | null): void {
+  try {
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, value);
+  } catch {
+    // Sin almacenamiento se queda como en la web.
+  }
+}
+
+function launchedByApp(): boolean {
+  return document.referrer.startsWith(`android-app://${ANDROID_PACKAGE}`);
+}
+
+/**
+ * Antes de pintar: guarda lo que la app cuenta en la URL sobre los avisos y lo quita de ella.
+ * @return el estado de los avisos si se vuelve de la pantalla nativa que los activa; si no, null
+ */
+export function captureNativePushLaunch(): NativeState | null {
+  const url = new URL(window.location.href);
+  const state = url.searchParams.get(STATE_PARAM);
+  const token = TOKEN_PATTERN.exec(url.hash)?.[1] ?? null;
+  const hadMark = url.searchParams.has(RETURN_MARK);
+  if (state === null && token === null && !hadMark) return null;
+
+  if (state === 'si' || state === 'no' || state === 'preguntar') write(STATE_KEY, state);
+  if (token && launchedByApp()) write(TOKEN_KEY, token);
+
+  url.searchParams.delete(STATE_PARAM);
+  url.searchParams.delete(RETURN_MARK);
+  if (TOKEN_PATTERN.test(url.hash)) url.hash = '';
+  window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+  return hadMark && read(STATE_KEY) !== null ? nativeState() : null;
+}
+
+/** Si esta app de Android muestra los avisos ella misma (y no Chrome). */
+export function nativePushActive(): boolean {
+  return (
+    isAndroidApp() && (androidAppVersion() ?? 0) >= NATIVE_PUSH_VERSION && read(STATE_KEY) !== null
+  );
+}
+
+function nativeState(): NativeState {
+  const state = read(STATE_KEY);
+  return state === 'si' || state === 'no' ? state : 'preguntar';
+}
+
+/** El permiso de avisos de la app, con los mismos valores que el del navegador. */
+export function nativePermission(): NotificationPermission {
+  const state = nativeState();
+  if (state === 'si') return 'granted';
+  return state === 'no' ? 'denied' : 'default';
+}
+
+export function nativeToken(): string | null {
+  const token = read(TOKEN_KEY);
+  return token && /^[A-Za-z0-9_:-]{20,4096}$/.test(token) ? token : null;
+}
+
+/** El endpoint con el que el servidor guarda este móvil (para la prueba de avisos). */
+export function nativeEndpoint(): string | null {
+  const token = nativeToken();
+  return token ? `fcm-token:${token}` : null;
+}
+
+/**
+ * Abre la pantalla nativa que activa los avisos (diálogo de Android o ajustes). Al terminar, la app
+ * vuelve a cargar esta página con el estado nuevo. Tiene que llamarse desde un toque.
+ */
+export function startNativePush(): void {
+  const here = new URL(window.location.href);
+  here.searchParams.delete(RETURN_MARK);
+  const back = new URL(here.pathname + here.search, window.location.origin);
+  // Una URL distinta de la abierta, para que la app la cargue de verdad al volver.
+  back.searchParams.set(RETURN_MARK, Date.now().toString(36));
+  const query = new URLSearchParams({ return: back.pathname + back.search });
+  const fallback = `${window.location.origin}${here.pathname}${here.search}`;
+  window.location.assign(
+    `intent://avisos-nativos?${query.toString()}#Intent;scheme=porrapp-auth;package=${ANDROID_PACKAGE};` +
+      `S.browser_fallback_url=${encodeURIComponent(fallback)};end`,
+  );
+}
+
+/**
+ * Lleva a activar los avisos en Android: con avisos nativos, a la pantalla de la app (diálogo o
+ * ajustes); en versiones anteriores de la app, a sus ajustes de notificaciones.
+ */
+export function openAppNotificationSettings(): void {
+  if (nativePushActive()) startNativePush();
+  else openAndroidNotificationSettings();
+}
+
+const saveNativeDevice = (token: string) =>
+  request<void>('/push/native-devices', {
+    method: 'POST',
+    json: { token },
+    fallbackError: 'No se pudieron activar los avisos',
+  });
+
+/**
+ * Con los avisos activados en el móvil, registra su token en el servidor (si no lo estaba ya) y da de
+ * baja la suscripción web de Chrome, que repetiría cada aviso. Requiere sesión.
+ * @return si este móvil queda registrado
+ */
+export async function syncNativeDevice(): Promise<boolean> {
+  const token = nativeToken();
+  if (nativeState() !== 'si' || !token) return false;
+  if (read(REGISTERED_KEY) !== token) {
+    await saveNativeDevice(token);
+    write(REGISTERED_KEY, token);
+  }
+  await dropChromeSubscription();
+  return true;
+}
+
+async function dropChromeSubscription(): Promise<void> {
+  try {
+    if (!('serviceWorker' in navigator)) return;
+    const registration = await navigator.serviceWorker.getRegistration();
+    const subscription = await registration?.pushManager?.getSubscription();
+    if (!subscription) return;
+    const endpoint = subscription.endpoint;
+    await subscription.unsubscribe();
+    await request<void>('/push/subscriptions', {
+      method: 'DELETE',
+      json: { endpoint },
+    }).catch(() => undefined);
+  } catch {
+    // Si no se puede, como mucho llegará algún aviso repetido hasta que el servidor la descarte.
+  }
+}
+
+/**
+ * Al cerrar sesión: este móvil deja de recibir los avisos de la cuenta. Se llama antes de borrar la
+ * sesión, que la petición necesita.
+ */
+export function forgetNativeDevice(): void {
+  const token = read(REGISTERED_KEY);
+  write(REGISTERED_KEY, null);
+  if (!token) return;
+  void request<void>('/push/native-devices', { method: 'DELETE', json: { token } }).catch(
+    () => undefined,
+  );
+}

@@ -136,4 +136,58 @@ class PushSubscriptionServiceTest {
         assertThat(dropped.getValue()).containsExactly(current.get(0));
         verify(subscriptions).save(any(PushSubscription.class));
     }
+
+    private static final String FCM_TOKEN = "dXk3:APA91bFakeTokenForTests_0123456789-abcdef";
+
+    @Test
+    void subscribeNativeStoresTheAppDeviceWithItsFcmToken() {
+        when(sender.isNativeEnabled()).thenReturn(true);
+        when(subscriptions.findByEndpoint(FcmSender.endpointFor(FCM_TOKEN))).thenReturn(Optional.empty());
+        when(subscriptions.findByUserIdOrderByCreatedAtAsc(ana.getId())).thenReturn(List.of());
+
+        service.subscribeNative("ana@test.com", FCM_TOKEN);
+
+        ArgumentCaptor<PushSubscription> saved = ArgumentCaptor.forClass(PushSubscription.class);
+        verify(subscriptions).save(saved.capture());
+        assertThat(saved.getValue().getEndpoint()).isEqualTo("fcm-token:" + FCM_TOKEN);
+        assertThat(saved.getValue().getUser()).isEqualTo(ana);
+    }
+
+    @Test
+    void subscribeNativeMovesTheDeviceToTheAccountNowSignedIn() {
+        when(sender.isNativeEnabled()).thenReturn(true);
+        PushSubscription device = PushSubscription.builder().id(9L).user(bea).receiptsEnabled(true)
+                .endpoint(FcmSender.endpointFor(FCM_TOKEN)).p256dh("fcm").auth("fcm").build();
+        when(subscriptions.findByEndpoint(FcmSender.endpointFor(FCM_TOKEN))).thenReturn(Optional.of(device));
+
+        service.subscribeNative("ana@test.com", FCM_TOKEN);
+
+        assertThat(device.getUser()).isEqualTo(ana);
+        assertThat(device.isReceiptsEnabled()).isFalse();
+        verify(subscriptions).save(device);
+    }
+
+    @Test
+    void subscribeNativeRejectsInvalidTokensAndAServerWithoutFcm() {
+        assertThatThrownBy(() -> service.subscribeNative("ana@test.com", "https://evil.example/x"))
+                .isInstanceOf(BusinessException.class);
+        when(sender.isNativeEnabled()).thenReturn(false);
+        assertThatThrownBy(() -> service.subscribeNative("ana@test.com", FCM_TOKEN))
+                .isInstanceOf(BusinessException.class);
+        verify(subscriptions, never()).save(any());
+    }
+
+    @Test
+    void testNotificationReachesTheAppDevice() {
+        String endpoint = FcmSender.endpointFor(FCM_TOKEN);
+        when(subscriptions.findByEndpoint(endpoint)).thenReturn(Optional.of(PushSubscription.builder().id(9L)
+                .user(ana).endpoint(endpoint).p256dh("fcm").auth("fcm").build()));
+        when(sender.send(org.mockito.ArgumentMatchers.eq(endpoint), any(), any(), any(),
+                org.mockito.ArgumentMatchers.anyInt(), any())).thenReturn(WebPushSender.Result.SENT);
+
+        service.testNotification("ana@test.com", endpoint);
+
+        verify(sender).send(org.mockito.ArgumentMatchers.eq(endpoint), any(), any(), any(),
+                org.mockito.ArgumentMatchers.anyInt(), any());
+    }
 }

@@ -1,5 +1,13 @@
 import { savePushSubscription, sendTestPush } from './api';
 import { isApiError } from './apiError';
+import {
+  forgetNativeDevice,
+  nativeEndpoint,
+  nativePermission,
+  nativePushActive,
+  startNativePush,
+  syncNativeDevice,
+} from './nativePush';
 
 /** El navegador puede recibir avisos push (en iOS, solo con la app añadida a la pantalla de inicio). */
 function isPushSupported(): boolean {
@@ -45,6 +53,8 @@ export function bellAction(accountEnabled: boolean): BellAction | null {
 }
 
 export function notificationPermission(): NotificationPermission | 'unsupported' {
+  // En la app de Android con avisos nativos manda el permiso de Android, no el de Chrome.
+  if (nativePushActive()) return nativePermission();
   return isPushSupported() ? Notification.permission : 'unsupported';
 }
 
@@ -127,6 +137,12 @@ export async function syncPushSubscription(publicKey: string): Promise<void> {
 
 /** Pide permiso y suscribe el dispositivo. @return si quedan activados los avisos */
 export async function enablePush(publicKey: string): Promise<boolean> {
+  if (nativePushActive()) {
+    if (nativePermission() === 'granted' && (await syncNativeDevice())) return true;
+    // La app pide el permiso (o abre sus ajustes) y vuelve a cargar la página con el resultado.
+    startNativePush();
+    return new Promise<boolean>(() => {});
+  }
   if (!isPushSupported()) return false;
   const permission =
     Notification.permission === 'default'
@@ -139,6 +155,14 @@ export async function enablePush(publicKey: string): Promise<boolean> {
 
 /** Prueba el envío desde el servidor al dispositivo que está usando esta cuenta. */
 export async function testPush(publicKey: string): Promise<void> {
+  if (nativePushActive()) {
+    const endpoint = nativeEndpoint();
+    if (!(await enablePush(publicKey)) || !endpoint) {
+      throw new Error('Para probar los avisos, permite las notificaciones en este dispositivo.');
+    }
+    await sendTestPush(endpoint);
+    return;
+  }
   if (!(await enablePush(publicKey))) {
     throw new Error('Para probar los avisos, permite las notificaciones en este dispositivo.');
   }
@@ -159,6 +183,8 @@ export async function testPush(publicKey: string): Promise<void> {
  * No necesita sesión: el servicio push responderá 410 y el servidor borrará la suscripción.
  */
 export async function unsubscribeThisDevice(): Promise<void> {
+  // Con la sesión todavía puesta: la app de Android no tiene un servicio push que avise de la baja.
+  forgetNativeDevice();
   if (!isPushSupported()) return;
   const registration = await navigator.serviceWorker.getRegistration();
   const subscription = await registration?.pushManager.getSubscription();

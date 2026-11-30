@@ -10,6 +10,17 @@ vi.mock('../../services/androidApp', () => ({
   isAndroidApp: vi.fn(() => false),
   openAndroidNotificationSettings: vi.fn(),
 }));
+vi.mock('../../services/nativePush', async () => {
+  const android = await import('../../services/androidApp');
+  return {
+    nativePushActive: () => false,
+    syncNativeDevice: vi.fn(),
+    openAppNotificationSettings: () =>
+      (
+        android as { openAndroidNotificationSettings?: () => void }
+      ).openAndroidNotificationSettings?.(),
+  };
+});
 
 vi.mock('../../services/api', () => ({ fetchPushConfig: vi.fn(), setPushPreferences: vi.fn() }));
 vi.mock('../../services/push', () => ({
