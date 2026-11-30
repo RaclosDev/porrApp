@@ -99,6 +99,7 @@ const settings = patch(
         <activity android:name=".NotificationSettingsActivity"
             android:exported="true"
             android:excludeFromRecents="true"
+            android:noHistory="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -111,18 +112,6 @@ $1</application>`,
     ),
   SETTINGS_MARK,
 );
-
-// Hasta la versión 9 la pantalla de ajustes era noHistory; ahora espera a que se vuelva de los
-// ajustes para reabrir la app, así que se quita si el manifiesto ya venía con ella.
-{
-  const file = join(app, 'src', 'main', 'AndroidManifest.xml');
-  const xml = readFileSync(file, 'utf8');
-  const fixed = xml.replace(
-    /(android:name="\.NotificationSettingsActivity"[\s\S]*?)\s*android:noHistory="true"/,
-    '$1',
-  );
-  if (fixed !== xml) writeFileSync(file, fixed);
-}
 
 // Pantalla de arranque: la marca sin fondo (clara y oscura) en vez del icono con su cuadrado crema,
 // sobre un fondo que sigue el modo oscuro del móvil. Y la capa monocroma del icono para los iconos
