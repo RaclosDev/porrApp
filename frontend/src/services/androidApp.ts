@@ -20,7 +20,7 @@ const VERSION_KEY = 'porrapp:android-app-version';
  * Última versión de la app (versionCode) aprobada en Google Play. Se sube al publicar cada versión,
  * cuando Google la aprueba: las que estén por debajo verán el aviso para actualizar.
  */
-export const LATEST_ANDROID_VERSION = 9;
+export const LATEST_ANDROID_VERSION = 12;
 
 function launchedAsStandalone(): boolean {
   return (
