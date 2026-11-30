@@ -25,7 +25,8 @@ import { useSessionHandoffPending } from '../hooks/useSessionHandoffPending';
 import { useIosSessionHandoff } from '../hooks/useIosSessionHandoff';
 import { leagueNavItems, showsFillBracketButton } from './layout/leagueNav';
 import { CONTENT_PAGES } from '../seo/pages';
-import { isAndroidApp } from '../services/androidApp';
+import { isAndroidApp, reportAndroidAppVersion } from '../services/androidApp';
+import { recordAndroidAppVersion } from '../services/endpoints/users';
 import { ArrowLeft } from 'lucide-react';
 
 const PredictionViewer = lazyPage(() => import('./PredictionViewer'));
@@ -143,6 +144,11 @@ function Layout({ children }: { children: React.ReactNode }) {
     if (noLeagueAllowed(window.location.pathname)) return;
     navigate('/mis-ligas', { replace: true });
   }, [isNavLocked, isNoLeagueAllowedPath, navigate]);
+
+  useEffect(() => {
+    if (isUserLoggedIn && userId && !isDemo)
+      reportAndroidAppVersion(userId, recordAndroidAppVersion);
+  }, [isUserLoggedIn, userId, isDemo]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {

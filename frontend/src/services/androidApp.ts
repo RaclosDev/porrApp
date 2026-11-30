@@ -122,3 +122,31 @@ export function openAndroidStoreListing(): void {
       `S.browser_fallback_url=${encodeURIComponent(web)};end`,
   );
 }
+
+const REPORTED_KEY = 'porrapp:android-app-version-enviada';
+
+/**
+ * Con la sesión iniciada en la app, apunta en la cuenta qué versión de la app usa, para saber quién
+ * la tiene y quién no la ha actualizado. Una vez por visita, cuenta y versión.
+ */
+export function reportAndroidAppVersion(
+  userId: string,
+  send: (version: number) => Promise<unknown>,
+): void {
+  const version = androidAppVersion();
+  if (!isAndroidApp() || version === null) return;
+  const mark = `${userId}:${version}`;
+  try {
+    if (sessionStorage.getItem(REPORTED_KEY) === mark) return;
+    sessionStorage.setItem(REPORTED_KEY, mark);
+  } catch {
+    return;
+  }
+  void send(version).catch(() => {
+    try {
+      sessionStorage.removeItem(REPORTED_KEY);
+    } catch {
+      // Se volverá a intentar en la próxima visita.
+    }
+  });
+}
