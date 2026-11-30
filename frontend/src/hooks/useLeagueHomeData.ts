@@ -203,7 +203,7 @@ export function useLeagueHomeData(): LeagueHomeData {
     if (format === 'matchday') {
       // La lista propia ya es la jornada actual del servidor: lo de jornadas anteriores, aplazados.
       const games = ownMatches ? (leagueGames ?? []) : allGames;
-      const current = currentRoundMatches(games, undefined, ownMatches);
+      const current = currentRoundMatches(games, ownMatches);
       const round = current.round;
       // UFC: la velada en el orden de su cartelera, con la pelea estelar arriba, no por hora.
       const matches = ufc ? sortFightCard(current.matches) : current.matches;
