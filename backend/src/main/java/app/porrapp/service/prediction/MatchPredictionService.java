@@ -258,7 +258,11 @@ public class MatchPredictionService {
         matches.stream()
                 .sorted(BY_DATE)
                 .forEach(m -> byRound.computeIfAbsent(MatchRound.label(edition, m), label -> new ArrayList<>()).add(m));
-        List<Match> current = byRound.values().stream().filter(LateMatches::hasOnTimeMatchToPlay).findFirst()
+        // Manda la jornada de número más bajo con partidos por jugar en su fecha: un partido adelantado
+        // de una jornada posterior (dos de la 23 jugados antes de la 15) no la convierte en la actual.
+        List<List<Match>> open = byRound.values().stream().filter(LateMatches::hasOnTimeMatchToPlay).toList();
+        List<Match> current = open.stream()
+                .min(Comparator.comparingInt(round -> matchdayNumber(MatchRound.label(edition, round.getFirst()))))
                 .orElse(null);
         if (current == null) {
             // Solo quedan aplazados: su jornada vuelve a ser la actual.
@@ -278,6 +282,15 @@ public class MatchPredictionService {
         }
         result.sort(BY_DATE);
         return result;
+    }
+
+    private static final java.util.regex.Pattern MATCHDAY =
+            java.util.regex.Pattern.compile("^(?:jornada|semana)\\s+(\\d+)$", java.util.regex.Pattern.CASE_INSENSITIVE);
+
+    /** Número de «Jornada 15»; las que no lo llevan empatan y conservan su orden por fecha. */
+    private static int matchdayNumber(String label) {
+        java.util.regex.Matcher m = MATCHDAY.matcher(label == null ? "" : label.trim());
+        return m.matches() ? Integer.parseInt(m.group(1)) : Integer.MAX_VALUE;
     }
 
     private static final Comparator<Match> BY_DATE =
