@@ -3,14 +3,16 @@ name: CodeQL
 # Análisis estático de seguridad del backend (Java) y del frontend (TypeScript). Las alertas
 # aparecen en la pestaña Security del repositorio. No necesita compilar: build-mode none. Los dos
 # lenguajes van en paralelo (matriz); un mismo lenguaje no se puede repartir en varios jobs.
-# En los PR solo se analiza el lenguaje cuya parte cambia; en main, el lunes y a mano, los dos.
+# En los PR solo se analiza el lenguaje cuya parte cambia; en main (cada noche y a mano), los dos.
+#
+# No se lanza en cada push a main: Railway espera a todos los checks del commit antes de desplegar, y el
+# análisis de Java retrasaba cada despliegue varios minutos. main se analiza cada noche, y esa es la
+# base con la que se comparan las alertas de los PR.
 on:
-  push:
-    branches: [ "main" ]
   pull_request:
     branches: [ "main" ]
   schedule:
-    - cron: '41 4 * * 1'
+    - cron: '41 4 * * *'
   workflow_dispatch:
 
 permissions:
