@@ -11,7 +11,14 @@
  * notificaciones de la app) y las reglas de R8, registra las dos Activity en el manifiesto y añade
  * las dependencias a app/build.gradle. Se puede ejecutar varias veces: no duplica nada.
  */
-import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -95,6 +102,34 @@ $1</application>`,
   SETTINGS_MARK,
 );
 
+// Pantalla de arranque: la marca sin fondo (clara y oscura) en vez del icono con su cuadrado crema,
+// sobre un fondo que sigue el modo oscuro del móvil. Y la capa monocroma del icono para los iconos
+// temáticos de Android 13. Las imágenes salen de make_splash.py.
+const res = join(app, 'src', 'main', 'res');
+cpSync(join(here, 'res'), res, { recursive: true });
+mkdirSync(join(res, 'values-night'), { recursive: true });
+writeFileSync(
+  join(res, 'values-night', 'porrapp-colors.xml'),
+  `<?xml version="1.0" encoding="utf-8"?>
+<!-- ${SETTINGS_MARK}: fondo de la pantalla de arranque en modo oscuro (android/native-login). -->
+<resources>
+    <color name="backgroundColor">#0C0D10</color>
+</resources>
+`,
+);
+const launcherIcon = join(res, 'mipmap-anydpi-v26', 'ic_launcher.xml');
+const monochrome = patch(
+  launcherIcon,
+  (xml) =>
+    xml.replace(
+      /(\s*)<\/adaptive-icon>/,
+      `
+    <!-- porrapp-monochrome -->
+    <monochrome android:drawable="@mipmap/ic_launcher_monochrome" />$1</adaptive-icon>`,
+    ),
+  'porrapp-monochrome',
+);
+
 const gradle = patch(join(app, 'build.gradle'), (text) => {
   if (
     !/minifyEnabled true/.test(text) ||
@@ -119,7 +154,7 @@ const gradle = patch(join(app, 'build.gradle'), (text) => {
 });
 
 console.log(
-  manifest || settings || gradle
+  manifest || settings || monochrome || gradle
     ? 'native-login: aplicado al proyecto de Bubblewrap.'
     : 'native-login: ya estaba aplicado (Java y reglas copiados de nuevo).',
 );
