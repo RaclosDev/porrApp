@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { act, render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
 import { useDialogFocus } from '../../hooks/useDialogFocus';
 
@@ -82,5 +82,35 @@ describe('useDialogFocus', () => {
     screen.getByRole('button', { name: 'Fuera' }).focus();
     fireEvent.keyDown(document, { key: 'Tab' });
     expect(first).toHaveFocus();
+  });
+});
+
+describe('useDialogFocus en la app de Google Play', () => {
+  beforeAll(() => sessionStorage.setItem('porrapp:android-app', '1'));
+  afterAll(() => sessionStorage.removeItem('porrapp:android-app'));
+
+  it('el botón atrás del móvil cierra el diálogo sin salir de la pantalla', async () => {
+    const onEscape = vi.fn();
+    render(<Harness onEscape={onEscape} />);
+    const before = window.history.length;
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir' }));
+    expect(window.history.length).toBe(before + 1);
+
+    await act(async () => {
+      window.history.back();
+      await new Promise((resolve) => window.addEventListener('popstate', resolve, { once: true }));
+    });
+    expect(onEscape).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('al cerrarlo desde la pantalla quita su entrada del historial', async () => {
+    render(<Harness />);
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir' }));
+    expect((window.history.state as { porrappDialog?: string }).porrappDialog).toBeTruthy();
+    const back = vi.spyOn(window.history, 'back');
+    fireEvent.click(screen.getByRole('button', { name: 'Fuera' }));
+    expect(back).toHaveBeenCalledTimes(1);
+    back.mockRestore();
   });
 });

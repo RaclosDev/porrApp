@@ -24,6 +24,7 @@ import { useSessionHandoffPending } from '../hooks/useSessionHandoffPending';
 import { useIosSessionHandoff } from '../hooks/useIosSessionHandoff';
 import { leagueNavItems, showsFillBracketButton } from './layout/leagueNav';
 import { CONTENT_PAGES } from '../seo/pages';
+import { isAndroidApp } from '../services/androidApp';
 
 const PredictionViewer = lazyPage(() => import('./PredictionViewer'));
 
@@ -158,6 +159,11 @@ function Layout({ children }: { children: React.ReactNode }) {
     localStorage.setItem('pwa_banner_dismissed', 'true');
     setInstallBannerDismissed(true);
   };
+
+  // La app de Google Play pinta su propio acceso a pantalla completa, sin cabecera ni barra inferior.
+  if (!isUserLoggedIn && (isAuthPage || location.pathname === '/') && isAndroidApp()) {
+    return <main className="app-container app-container--app-auth">{children}</main>;
+  }
 
   return (
     <>

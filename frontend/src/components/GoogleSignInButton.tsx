@@ -1,8 +1,5 @@
 import { GoogleLogin, GoogleOAuthProvider, type GoogleLoginProps } from '@react-oauth/google';
-
-const googleClientId =
-  import.meta.env.VITE_GOOGLE_CLIENT_ID ||
-  '498045926443-u02u6penjkggongduv26qlm7934449ee.apps.googleusercontent.com';
+import { googleClientId } from '../utils/googleClientId';
 
 /**
  * Botón de «Continuar con Google» con su propio proveedor: el SDK de Google (que envía IP y navegador a

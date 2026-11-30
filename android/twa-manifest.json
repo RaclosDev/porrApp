@@ -15,13 +15,14 @@
   "startUrl": "/?app=android",
   "iconUrl": "https://porrapp.app/icon-paper-512.png",
   "maskableIconUrl": "https://porrapp.app/maskable-paper-512.png",
+  "monochromeIconUrl": "https://porrapp.app/notification-badge.png",
   "splashScreenFadeOutDuration": 300,
   "signingKey": {
     "path": "./porrapp-upload.keystore",
     "alias": "porrapp-upload"
   },
   "appVersionName": "1.0.0",
-  "appVersionCode": 3,
+  "appVersionCode": 4,
   "shortcuts": [],
   "generatorApp": "bubblewrap-cli",
   "webManifestUrl": "https://porrapp.app/manifest.webmanifest",
@@ -40,6 +41,5 @@
   "additionalTrustedOrigins": [],
   "retainedBundles": [],
   "displayOverride": [],
-  "appVersion": "1.0.0",
-  "monochromeIconUrl": "https://porrapp.app/notification-badge.png"
+  "appVersion": "1.0.0"
 }

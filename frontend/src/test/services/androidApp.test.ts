@@ -1,8 +1,18 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ANDROID_PACKAGE, isAndroidApp, rememberAndroidApp } from '../../services/androidApp';
 
+function standalone(android = true) {
+  vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(
+    android ? 'Mozilla/5.0 (Linux; Android 14) Chrome/130' : 'Mozilla/5.0 (Windows NT 10.0)',
+  );
+  vi.spyOn(window, 'matchMedia').mockImplementation(
+    (query: string) => ({ matches: query === '(display-mode: standalone)' }) as MediaQueryList,
+  );
+}
+
 afterEach(() => {
   sessionStorage.clear();
+  localStorage.clear();
   window.history.replaceState(null, '', '/');
   vi.restoreAllMocks();
 });
@@ -25,6 +35,28 @@ describe('androidApp', () => {
     vi.spyOn(document, 'referrer', 'get').mockReturnValue(`android-app://${ANDROID_PACKAGE}/`);
     rememberAndroidApp();
     expect(isAndroidApp()).toBe(true);
+  });
+
+  it('una ventana nueva de la app (un aviso) sigue siendo la app', () => {
+    window.history.replaceState(null, '', '/?app=android');
+    rememberAndroidApp();
+    sessionStorage.clear();
+    window.history.replaceState(null, '', '/liga/1');
+    standalone();
+    expect(isAndroidApp()).toBe(true);
+  });
+
+  it('una pestaña normal de Chrome no hereda la marca de la app', () => {
+    window.history.replaceState(null, '', '/?app=android');
+    rememberAndroidApp();
+    sessionStorage.clear();
+    expect(isAndroidApp()).toBe(false);
+  });
+
+  it('fuera de Android la marca guardada no cuenta', () => {
+    localStorage.setItem('porrapp:android-app', '1');
+    standalone(false);
+    expect(isAndroidApp()).toBe(false);
   });
 
   it('sin sessionStorage se comporta como la web', () => {

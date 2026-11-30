@@ -1,6 +1,8 @@
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import type { CredentialResponse } from '@react-oauth/google';
 import AuthPanel, { type AuthIntent } from '../components/AuthPanel';
+import AppAuthScreen from '../components/AppAuthScreen';
+import { isAndroidApp } from '../services/androidApp';
 import { useAppContext } from '../context/AppContext';
 import { useAppleSignIn, useGoogleSignIn } from '../hooks/useGoogleSignIn';
 import { usePasskeyAutoSignIn } from '../hooks/usePasskeyAutoSignIn';
@@ -39,6 +41,9 @@ export default function Login({ intent = 'login' }: LoginProps) {
     const target = pendingCode ? `/join/${encodeURIComponent(pendingCode)}` : (redirectTo ?? '/');
     return <Navigate to={target} replace />;
   }
+
+  // En la app de Google Play, el acceso propio de la app en vez de la tarjeta de la web.
+  if (isAndroidApp()) return <AppAuthScreen intent={intent} signInOptions={signInOptions} />;
 
   return (
     <div className="landing-page fam">

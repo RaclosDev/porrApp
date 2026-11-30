@@ -1,3 +1,4 @@
+import { isAndroidApp } from './androidApp';
 import { isIos, isStandalone } from './push';
 
 /** Evento de instalación de la PWA (solo Chromium; no está en los tipos del DOM). */
@@ -81,7 +82,8 @@ export function subscribeInstallState(listener: () => void): () => void {
 }
 
 export function installState(): InstallState {
-  if (justInstalled || isStandalone()) return 'installed';
+  // La app de Google Play ya es la app: nunca se ofrece instalarla.
+  if (justInstalled || isStandalone() || isAndroidApp()) return 'installed';
   if (deferredPrompt) return 'native';
   if (isInAppBrowser()) return 'in-app';
   if (isIos()) return 'ios';

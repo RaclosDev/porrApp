@@ -3,6 +3,7 @@
 /* Preserve source order: shared styles, screen styles, then paper overrides. */
 @import './styles/foundation.css';
 @import './styles/components.css';
+@import './styles/app-auth.css';
 @import './styles/bracket.css';
 @import './styles/leaderboard.css';
 @import './styles/layout-responsive.css';
