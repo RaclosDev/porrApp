@@ -1,5 +1,10 @@
 /** Panel de administración: solo responde a las cuentas de administrador. */
-import type { AdminAnnouncementResult, AdminIncident, AdminOverview } from '../../types/api';
+import type {
+  AdminAnnouncementResult,
+  AdminIncident,
+  AdminMisplacedMatch,
+  AdminOverview,
+} from '../../types/api';
 import { request } from '../http';
 
 export const fetchAdminOverview = () => request<AdminOverview>('/admin/overview');
@@ -33,6 +38,10 @@ export const setAdminLeaguePlan = (
 
 /** Resultados retenidos por la sincronización: los abiertos y los últimos resueltos. */
 export const fetchAdminIncidents = () => request<AdminIncident[]>('/admin/incidents');
+
+/** Partidos adelantados o aplazados respecto a su jornada en las competiciones de las ligas activas. */
+export const fetchAdminMisplacedMatches = () =>
+  request<AdminMisplacedMatch[]>('/admin/misplaced-matches');
 
 /** Aplica lo que manda el proveedor (o cancela la pelea que ya no sale) y recalcula los puntos. */
 export const applyAdminIncident = (id: number) =>

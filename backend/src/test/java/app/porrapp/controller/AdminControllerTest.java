@@ -4,12 +4,14 @@ import app.porrapp.config.JwtUtil;
 import app.porrapp.dto.AdminAnnouncementRequest;
 import app.porrapp.dto.AdminAnnouncementResult;
 import app.porrapp.dto.AdminIncidentDTO;
+import app.porrapp.dto.AdminMisplacedMatchDTO;
 import app.porrapp.dto.AdminOverviewDTO;
 import app.porrapp.service.admin.AdminAnnouncementService;
 import app.porrapp.repository.UserAccountRepository;
 import app.porrapp.service.admin.AdminAccess;
 import app.porrapp.service.admin.AdminIncidentService;
 import app.porrapp.service.admin.AdminLeaguePlanService;
+import app.porrapp.service.admin.AdminMisplacedMatchService;
 import app.porrapp.model.LeaguePlan;
 import app.porrapp.service.admin.AdminService;
 import org.junit.jupiter.api.Test;
@@ -57,6 +59,9 @@ class AdminControllerTest {
 
     @MockitoBean
     private AdminLeaguePlanService plans;
+
+    @MockitoBean
+    private AdminMisplacedMatchService misplacedMatches;
 
     @MockitoBean
     private UserAccountRepository userAccountRepository;
@@ -136,6 +141,27 @@ class AdminControllerTest {
         mockMvc.perform(post("/api/admin/incidents/5/apply").principal(BOSS)).andExpect(status().isNotFound());
         mockMvc.perform(post("/api/admin/incidents/5/dismiss").principal(BOSS)).andExpect(status().isNotFound());
         Mockito.verifyNoInteractions(incidents);
+    }
+
+    @Test
+    void adminSeesTheMatchesPlayedOutsideTheirRound() throws Exception {
+        Mockito.when(misplacedMatches.list()).thenReturn(List.of(new AdminMisplacedMatchDTO("ADVANCED", "LaLiga",
+                840L, "Barcelona - Atlético", "Jornada 23", Instant.parse("2026-12-02T20:00:00Z"), "Jornada 14")));
+
+        mockMvc.perform(get("/api/admin/misplaced-matches").principal(BOSS))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$[0].kind").value("ADVANCED"))
+                .andExpect(jsonPath("$[0].round").value("Jornada 23"))
+                .andExpect(jsonPath("$[0].playedInRound").value("Jornada 14"));
+    }
+
+    @Test
+    void nonAdminCannotSeeTheMatchesOutsideTheirRound() throws Exception {
+        Mockito.doThrow(new ResponseStatusException(HttpStatus.NOT_FOUND)).when(access).requireAdmin("boss@example.com");
+
+        mockMvc.perform(get("/api/admin/misplaced-matches").principal(BOSS)).andExpect(status().isNotFound());
+        Mockito.verifyNoInteractions(misplacedMatches);
     }
 
     @Test

@@ -14,11 +14,18 @@ import AdminIncidents, {
   ADMIN_INCIDENTS_KEY,
   isOpenIncident,
 } from '../components/admin/AdminIncidents';
+import AdminMisplacedMatches, {
+  ADMIN_MISPLACED_MATCHES_KEY,
+} from '../components/admin/AdminMisplacedMatches';
 import AdminNotices from '../components/admin/AdminNotices';
 import AdminSummary from '../components/admin/AdminSummary';
 import { AdminAccounts, AdminLeagues } from '../components/admin/AdminTables';
 import { timeOnly } from '../components/admin/adminFormat';
-import { fetchAdminIncidents, fetchAdminOverview } from '../services/endpoints/admin';
+import {
+  fetchAdminIncidents,
+  fetchAdminMisplacedMatches,
+  fetchAdminOverview,
+} from '../services/endpoints/admin';
 
 type Section = 'resumen' | 'cuentas' | 'ligas' | 'avisos' | 'incidencias';
 const SECTIONS: Section[] = ['resumen', 'cuentas', 'ligas', 'avisos', 'incidencias'];
@@ -63,7 +70,18 @@ export default function AdminPanel() {
     retry: false,
     enabled: Boolean(data),
   });
-  const openIncidents = incidents.data?.filter(isOpenIncident).length;
+  const misplaced = useQuery({
+    queryKey: ADMIN_MISPLACED_MATCHES_KEY,
+    queryFn: fetchAdminMisplacedMatches,
+    refetchInterval: 5 * 60_000,
+    retry: false,
+    enabled: Boolean(data),
+  });
+  // Resultados retenidos por revisar más partidos fuera de su jornada.
+  const incidentCount =
+    incidents.data || misplaced.data
+      ? (incidents.data?.filter(isOpenIncident).length ?? 0) + (misplaced.data?.length ?? 0)
+      : undefined;
 
   if (isPending) {
     return (
@@ -99,7 +117,7 @@ export default function AdminPanel() {
       id: 'incidencias',
       label: 'Incidencias',
       icon: <ShieldAlert size={15} aria-hidden="true" />,
-      count: openIncidents,
+      count: incidentCount,
     },
   ];
 
@@ -140,6 +158,7 @@ export default function AdminPanel() {
             onClick={() => {
               void refetch();
               void incidents.refetch();
+              void misplaced.refetch();
             }}
             disabled={isFetching}
           >
@@ -186,7 +205,10 @@ export default function AdminPanel() {
           {section === 'ligas' && <AdminLeagues leagues={data.leagues} />}
           {section === 'avisos' && <AdminNotices leagues={data.leagues} />}
           {section === 'incidencias' && (
-            <AdminIncidents incidents={incidents.data} isError={incidents.isError} />
+            <>
+              <AdminIncidents incidents={incidents.data} isError={incidents.isError} />
+              <AdminMisplacedMatches rows={misplaced.data} isError={misplaced.isError} />
+            </>
           )}
         </div>
       </div>
