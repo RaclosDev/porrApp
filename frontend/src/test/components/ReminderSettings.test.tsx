@@ -4,6 +4,12 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import ReminderSettings from '../../components/ReminderSettings';
 import { fetchPushConfig, setPushPreferences } from '../../services/api';
 import { enablePush, needsIosInstall, notificationPermission, testPush } from '../../services/push';
+import { isAndroidApp, openAndroidNotificationSettings } from '../../services/androidApp';
+
+vi.mock('../../services/androidApp', () => ({
+  isAndroidApp: vi.fn(() => false),
+  openAndroidNotificationSettings: vi.fn(),
+}));
 
 vi.mock('../../services/api', () => ({ fetchPushConfig: vi.fn(), setPushPreferences: vi.fn() }));
 vi.mock('../../services/push', () => ({
@@ -26,6 +32,34 @@ beforeEach(() => {
     matchdayFinishedEnabled: true,
   });
   vi.mocked(setPushPreferences).mockResolvedValue(undefined);
+  vi.mocked(isAndroidApp).mockReturnValue(false);
+});
+
+it('in the Android app with notifications off, opens the phone settings', async () => {
+  vi.mocked(isAndroidApp).mockReturnValue(true);
+  vi.mocked(notificationPermission).mockReturnValue('denied');
+  vi.mocked(fetchPushConfig).mockResolvedValue({
+    publicKey: 'KEY',
+    remindersEnabled: true,
+    memberJoinedEnabled: false,
+    matchdayFinishedEnabled: true,
+  });
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ReminderSettings />
+    </QueryClientProvider>,
+  );
+
+  expect(
+    await screen.findByText('Las notificaciones de PorrApp están desactivadas en este móvil.'),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Activarlas en los ajustes del móvil' }));
+  expect(openAndroidNotificationSettings).toHaveBeenCalledTimes(1);
+
+  // Marcar un aviso también lleva a los ajustes, sin pedir un permiso que ya no se puede pedir.
+  fireEvent.click(screen.getByRole('checkbox', { name: /cuando alguien/i }));
+  await waitFor(() => expect(openAndroidNotificationSettings).toHaveBeenCalledTimes(2));
+  expect(enablePush).not.toHaveBeenCalled();
 });
 
 it('tests only this device and distinguishes acceptance from display', async () => {

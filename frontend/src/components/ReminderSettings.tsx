@@ -8,6 +8,8 @@ import {
   type PushPreferences,
 } from '../services/api';
 import { enablePush, needsIosInstall, notificationPermission, testPush } from '../services/push';
+import { isAndroidApp, openAndroidNotificationSettings } from '../services/androidApp';
+import { useRecheckOnReturn } from '../hooks/useRecheckOnReturn';
 import { PUSH_CONFIG_QUERY_KEY } from './layout/PushReminderPrompt';
 import { errorMessage } from '../utils/errors';
 
@@ -27,6 +29,8 @@ export default function ReminderSettings({ sectionRef }: { sectionRef?: Ref<HTML
   });
   const [saving, setSaving] = useState(false);
   const [deviceMessage, setDeviceMessage] = useState<string | null>(null);
+  // Al volver de los ajustes del móvil se vuelve a leer el permiso.
+  useRecheckOnReturn();
   const frame = (content: ReactNode) => (
     <section
       ref={sectionRef}
@@ -51,18 +55,26 @@ export default function ReminderSettings({ sectionRef }: { sectionRef?: Ref<HTML
   const publicKey = config.publicKey;
 
   const permission = notificationPermission();
+  // En la app de Android, con las notificaciones desactivadas, se activan en los ajustes del móvil.
+  const androidBlocked = permission === 'denied' && isAndroidApp();
   const hint = needsIosInstall()
     ? 'En iPhone y iPad llegan solo con porrApp añadida a la pantalla de inicio.'
-    : permission === 'denied'
-      ? 'Las notificaciones están bloqueadas en este navegador: actívalas en sus ajustes.'
-      : permission === 'unsupported'
-        ? 'Este navegador no admite notificaciones.'
-        : 'Te avisamos antes de que cierre un partido sin tu predicción, cuando alguien entra en tus ligas y cuando termina una jornada.';
+    : androidBlocked
+      ? 'Las notificaciones de PorrApp están desactivadas en este móvil.'
+      : permission === 'denied'
+        ? 'Las notificaciones están bloqueadas en este navegador: actívalas en sus ajustes.'
+        : permission === 'unsupported'
+          ? 'Este navegador no admite notificaciones.'
+          : 'Te avisamos antes de que cierre un partido sin tu predicción, cuando alguien entra en tus ligas y cuando termina una jornada.';
 
   const toggle = async (key: keyof PushPreferences, enabled: boolean) => {
     setSaving(true);
     setDeviceMessage(null);
     try {
+      if (enabled && androidBlocked) {
+        openAndroidNotificationSettings();
+        return;
+      }
       if (enabled && !(await enablePush(publicKey))) {
         toast('Para recibir avisos en este dispositivo, permite las notificaciones.');
         return;
@@ -147,6 +159,15 @@ export default function ReminderSettings({ sectionRef }: { sectionRef?: Ref<HTML
         </span>
       </label>
       <span className="text-[0.74rem] text-muted">{hint}</span>
+      {androidBlocked && (
+        <button
+          type="button"
+          className="glass-btn px-3 py-2 text-[0.85rem] font-bold"
+          onClick={openAndroidNotificationSettings}
+        >
+          Activarlas en los ajustes del móvil
+        </button>
+      )}
       {!needsIosInstall() &&
         (permission === 'default' || permission === 'granted') &&
         (config.remindersEnabled ||

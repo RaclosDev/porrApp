@@ -15,13 +15,24 @@ import { installChunkReload } from './services/chunkReload';
 import { initInstallPrompt } from './services/installPrompt';
 import { initAnalytics } from './services/analytics';
 import { hideSplash, SPLASH_FAILSAFE_MS } from './services/splash';
-import { rememberAndroidApp } from './services/androidApp';
+import toast from 'react-hot-toast';
+import {
+  ANDROID_NOTIFICATION_STEPS,
+  rememberAndroidApp,
+  takeNotificationSettingsFallback,
+} from './services/androidApp';
 import { initAndroidGoogleSignIn } from './services/androidGoogleSignIn';
 
 // Antes de pintar: los botones de pago se ocultan dentro de la app de Google Play.
 rememberAndroidApp();
 // Antes de nada: el token de Google que devuelve la app sale de la URL y del historial.
 initAndroidGoogleSignIn();
+// Versiones de la app sin la pantalla que abre los ajustes de notificaciones: se explica a mano.
+const explainNotificationSettings = () => {
+  if (takeNotificationSettingsFallback()) toast(ANDROID_NOTIFICATION_STEPS, { duration: 8000 });
+};
+explainNotificationSettings();
+window.addEventListener('hashchange', explainNotificationSettings);
 // Antes de pintar: las consultas del primer render esperan a tener el access token.
 initSession();
 installErrorReporting();

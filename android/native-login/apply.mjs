@@ -7,8 +7,9 @@
  *
  *   node native-login/apply.mjs
  *
- * Copia GoogleSignInActivity.java y las reglas de R8, registra la Activity en el manifiesto y
- * añade las dependencias a app/build.gradle. Se puede ejecutar varias veces: no duplica nada.
+ * Copia GoogleSignInActivity.java, NotificationSettingsActivity.java (abre los ajustes de
+ * notificaciones de la app) y las reglas de R8, registra las dos Activity en el manifiesto y añade
+ * las dependencias a app/build.gradle. Se puede ejecutar varias veces: no duplica nada.
  */
 import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -17,6 +18,7 @@ import { fileURLToPath } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url));
 const app = join(here, '..', 'app');
 const MARK = 'porrapp-native-login';
+const SETTINGS_MARK = 'porrapp-notification-settings';
 
 const CREDENTIALS_VERSION = '1.5.0';
 const GOOGLEID_VERSION = '1.1.1';
@@ -26,9 +28,9 @@ function fail(message) {
   process.exit(1);
 }
 
-function patch(file, edit) {
+function patch(file, edit, mark = MARK) {
   const before = readFileSync(file, 'utf8');
-  if (before.includes(MARK)) return false;
+  if (before.includes(mark)) return false;
   const after = edit(before);
   if (after === before) fail(`no se ha encontrado dónde tocar ${file}`);
   writeFileSync(file, after);
@@ -42,6 +44,10 @@ if (!existsSync(join(app, 'build.gradle'))) {
 copyFileSync(
   join(here, 'GoogleSignInActivity.java'),
   join(app, 'src', 'main', 'java', 'app', 'porrapp', 'twa', 'GoogleSignInActivity.java'),
+);
+copyFileSync(
+  join(here, 'NotificationSettingsActivity.java'),
+  join(app, 'src', 'main', 'java', 'app', 'porrapp', 'twa', 'NotificationSettingsActivity.java'),
 );
 copyFileSync(join(here, 'proguard-native-login.pro'), join(app, 'proguard-native-login.pro'));
 
@@ -63,6 +69,30 @@ const manifest = patch(join(app, 'src', 'main', 'AndroidManifest.xml'), (xml) =>
         </activity>
 $1</application>`,
   ),
+);
+
+const settings = patch(
+  join(app, 'src', 'main', 'AndroidManifest.xml'),
+  (xml) =>
+    xml.replace(
+      /(\s*)<\/application>/,
+      `
+        <!-- ${SETTINGS_MARK}: abre los ajustes de notificaciones de la app (android/native-login). -->
+        <activity android:name=".NotificationSettingsActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="porrapp-auth" android:host="avisos" />
+            </intent-filter>
+        </activity>
+$1</application>`,
+    ),
+  SETTINGS_MARK,
 );
 
 const gradle = patch(join(app, 'build.gradle'), (text) => {
@@ -89,7 +119,7 @@ const gradle = patch(join(app, 'build.gradle'), (text) => {
 });
 
 console.log(
-  manifest || gradle
+  manifest || settings || gradle
     ? 'native-login: aplicado al proyecto de Bubblewrap.'
     : 'native-login: ya estaba aplicado (Java y reglas copiados de nuevo).',
 );
