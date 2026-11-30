@@ -102,6 +102,26 @@ describe('androidGoogleSignIn', () => {
     expect(mod.takeNativeGoogleResult()).toEqual({ error: 'unexpected' });
   });
 
+  it('quita la marca de vuelta de la URL, con resultado o sin él', async () => {
+    let mod = await load();
+    storeNonce('nonce-de-esta-app-123');
+    const token = idToken({ nonce: 'nonce-de-esta-app-123' });
+    window.history.replaceState(
+      null,
+      '',
+      `/login?app=android&vuelta=nonce-de#google-credential=${token}`,
+    );
+    mod.initAndroidGoogleSignIn();
+    expect(window.location.pathname + window.location.search).toBe('/login?app=android');
+    expect(mod.takeNativeGoogleResult()).toEqual({ credential: token });
+
+    mod = await load();
+    window.history.replaceState(null, '', '/login?vuelta=nonce-de');
+    mod.initAndroidGoogleSignIn();
+    expect(window.location.pathname + window.location.search).toBe('/login');
+    expect(mod.takeNativeGoogleResult()).toBeNull();
+  });
+
   it('recoge los errores de la pantalla nativa', async () => {
     const mod = await load();
     window.history.replaceState(null, '', '/#google-error=unavailable');
@@ -149,7 +169,8 @@ describe('androidGoogleSignIn', () => {
     expect(url.endsWith(';end')).toBe(true);
     const query = new URLSearchParams(url.slice('intent://google?'.length, url.indexOf('#')));
     expect(query.get('nonce')).toBe('abc_DEF-123456789');
-    expect(query.get('return')).toBe('/login?redirect=%2Fcrear-liga');
+    // La vuelta lleva una marca para que la app cargue la página aunque ya esté abierta.
+    expect(query.get('return')).toBe('/login?redirect=%2Fcrear-liga&vuelta=abc_DEF-');
     const fallback = /S\.browser_fallback_url=([^;]+);/.exec(url)?.[1];
     expect(decodeURIComponent(fallback ?? '')).toBe(
       `${window.location.origin}/login?redirect=%2Fcrear-liga#google-error=unavailable`,

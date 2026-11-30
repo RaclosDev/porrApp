@@ -16,11 +16,17 @@
  * `#google-error=unavailable`.
  */
 import { ANDROID_PACKAGE, isAndroidApp } from './androidApp';
+import { reportClientError } from './errorReporting';
 
 const SUPPORT_KEY = 'porrapp:android-native-login';
 const NONCE_KEY = 'porrapp:android-google-nonce';
 const NONCE_TTL_MS = 10 * 60 * 1000;
 const RESULT_PATTERN = /^#google-(credential|error)=([^&]*)$/;
+/**
+ * Marca de un solo uso en la ruta de vuelta: hace que la vuelta sea una URL distinta de la página
+ * abierta y la app la cargue de verdad, en vez de quedarse en la misma página sin enterarse.
+ */
+const RETURN_MARK = 'vuelta';
 
 export type NativeGoogleResult =
   { credential: string } | { error: 'failed' | 'unavailable' | 'unexpected' };
@@ -58,6 +64,34 @@ function takeNonce(): string | undefined {
 }
 
 /**
+ * Deja rastro en el log del backend de cada paso del acceso nativo, sin el token ni nada de la
+ * persona: en el móvil no hay otra forma de ver dónde se queda.
+ */
+function trace(step: string): void {
+  reportClientError('error', `Acceso nativo con Google: ${step}`);
+}
+
+/** La ruta actual sin la marca de vuelta. */
+function withoutReturnMark(): string {
+  const query = new URLSearchParams(window.location.search);
+  query.delete(RETURN_MARK);
+  const search = query.toString();
+  return window.location.pathname + (search ? `?${search}` : '');
+}
+
+/** Si hay una petición al selector nativo sin respuesta todavía. */
+function awaitingResult(): boolean {
+  try {
+    const raw = localStorage.getItem(NONCE_KEY);
+    if (!raw) return false;
+    const { at } = JSON.parse(raw) as { at?: unknown };
+    return typeof at === 'number' && Date.now() - at < NONCE_TTL_MS;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Saca de la URL el resultado de la pantalla nativa, si lo trae, y lo deja para la pantalla de
  * acceso. Un token que no lleva el nonce que pidió esta app se descarta: así nadie puede meter a
  * otro en su cuenta con un enlace.
@@ -65,16 +99,13 @@ function takeNonce(): string | undefined {
 function captureResult(): void {
   const match = RESULT_PATTERN.exec(window.location.hash);
   if (!match) return;
-  window.history.replaceState(
-    window.history.state,
-    '',
-    window.location.pathname + window.location.search,
-  );
+  window.history.replaceState(window.history.state, '', withoutReturnMark());
 
   const [, kind, value] = match;
   const expectedNonce = takeNonce();
   if (kind === 'error') {
     pending = { error: value === 'unavailable' ? 'unavailable' : 'failed' };
+    trace(`error de la pantalla nativa (${value.slice(0, 20)})`);
   } else {
     let credential = '';
     try {
@@ -86,6 +117,11 @@ function captureResult(): void {
       credential && expectedNonce && tokenNonce(credential) === expectedNonce
         ? { credential }
         : { error: 'unexpected' };
+    trace(
+      'credential' in pending
+        ? 'token recibido'
+        : `token descartado (${!credential ? 'ilegible' : !expectedNonce ? 'sin nonce guardado' : 'otro nonce'})`,
+    );
   }
   listeners.forEach((listener) => listener());
 }
@@ -103,9 +139,34 @@ export function initAndroidGoogleSignIn(): () => void {
   } catch {
     // Sin almacenamiento se queda el botón de la web.
   }
+  if (!RESULT_PATTERN.test(window.location.hash) && awaitingResult()) {
+    trace(
+      new URLSearchParams(window.location.search).has(RETURN_MARK)
+        ? 'vuelta sin resultado en la URL'
+        : 'página cargada a la espera del selector',
+    );
+  }
+  if (!RESULT_PATTERN.test(window.location.hash) && window.location.search.includes(RETURN_MARK)) {
+    window.history.replaceState(
+      window.history.state,
+      '',
+      withoutReturnMark() + window.location.hash,
+    );
+  }
   captureResult();
+  // Si la app vuelve a primer plano sin resultado, el selector no ha devuelto nada a la web.
+  const onVisible = () => {
+    if (document.visibilityState !== 'visible' || !awaitingResult()) return;
+    window.setTimeout(() => {
+      if (awaitingResult()) trace('app en primer plano sin resultado');
+    }, 1500);
+  };
   window.addEventListener('hashchange', captureResult);
-  return () => window.removeEventListener('hashchange', captureResult);
+  document.addEventListener('visibilitychange', onVisible);
+  return () => {
+    window.removeEventListener('hashchange', captureResult);
+    document.removeEventListener('visibilitychange', onVisible);
+  };
 }
 
 /** Si «Continuar con Google» debe abrir el selector de cuentas nativo de la app. */
@@ -140,9 +201,11 @@ function randomNonce(): string {
 
 /** URL `intent:` que abre la pantalla nativa y vuelve a la página actual. */
 export function nativeGoogleSignInUrl(nonce: string): string {
-  const here = window.location.pathname + window.location.search;
+  const here = withoutReturnMark();
   const fallback = `${window.location.origin}${here}#google-error=unavailable`;
-  const query = new URLSearchParams({ nonce, return: here });
+  const back = new URL(here, window.location.origin);
+  back.searchParams.set(RETURN_MARK, nonce.slice(0, 8));
+  const query = new URLSearchParams({ nonce, return: back.pathname + back.search });
   return (
     `intent://google?${query.toString()}#Intent;scheme=porrapp-auth;package=${ANDROID_PACKAGE};` +
     `S.browser_fallback_url=${encodeURIComponent(fallback)};end`
@@ -157,5 +220,6 @@ export function startNativeGoogleSignIn(): void {
   } catch {
     // Sin almacenamiento el token que vuelva se descartará.
   }
+  trace('selector abierto');
   window.location.assign(nativeGoogleSignInUrl(nonce));
 }
