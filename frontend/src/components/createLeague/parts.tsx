@@ -23,6 +23,7 @@ export function OptionCard({
   title,
   description,
   disabledReason,
+  icon,
 }: {
   name: string;
   value: string;
@@ -32,6 +33,8 @@ export function OptionCard({
   description?: ReactNode;
   /** Por qué no se puede elegir; sin él, se puede. */
   disabledReason?: string | null;
+  /** Icono o logo decorativo delante del título. */
+  icon?: ReactNode;
 }) {
   const id = `${name}-${value}`;
   const described = [description && `${id}-text`, disabledReason && `${id}-reason`]
@@ -53,6 +56,7 @@ export function OptionCard({
         aria-labelledby={`${id}-title`}
         aria-describedby={described || undefined}
       />
+      {icon}
       <span className="create-league-option-body">
         <span id={`${id}-title`} className="create-league-option-title">
           {title}
