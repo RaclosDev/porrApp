@@ -78,7 +78,8 @@ self.addEventListener('push', (event) => {
       .showNotification(title, {
         body: data.body || '',
         icon: '/icon-paper-192.png',
-        badge: '/icon-paper-192.png',
+        // Android pinta el icono pequeño solo con su silueta: blanco sobre transparente.
+        badge: '/notification-badge.png',
         // Un reenvío actualiza la misma tarjeta sin volver a sonar. También hay que mostrar una
         // notificación para los pushes repetidos: Safari exige que cada push sea visible.
         tag: tracked ? 'delivery-' + data.receiptToken : data.tag || 'porrapp',
