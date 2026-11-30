@@ -53,6 +53,14 @@ function write(key: string, value: string | null): void {
   }
 }
 
+function safeDecode(text: string): string {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    return text;
+  }
+}
+
 function launchedByApp(): boolean {
   return document.referrer.startsWith(`android-app://${ANDROID_PACKAGE}`);
 }
@@ -64,7 +72,9 @@ function launchedByApp(): boolean {
 export function captureNativePushLaunch(): NativeState | null {
   const url = new URL(window.location.href);
   const state = url.searchParams.get(STATE_PARAM);
-  const token = TOKEN_PATTERN.exec(url.hash)?.[1] ?? null;
+  // La versión 11 de la app manda el fragmento codificado (`avisos-token%3D…%3A…`).
+  const hash = safeDecode(url.hash);
+  const token = TOKEN_PATTERN.exec(hash)?.[1] ?? null;
   const hadMark = url.searchParams.has(RETURN_MARK);
   if (state === null && token === null && !hadMark) return null;
 
@@ -73,7 +83,7 @@ export function captureNativePushLaunch(): NativeState | null {
 
   url.searchParams.delete(STATE_PARAM);
   url.searchParams.delete(RETURN_MARK);
-  if (TOKEN_PATTERN.test(url.hash)) url.hash = '';
+  if (TOKEN_PATTERN.test(hash)) url.hash = '';
   window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
   return hadMark && read(STATE_KEY) !== null ? nativeState() : null;
 }
