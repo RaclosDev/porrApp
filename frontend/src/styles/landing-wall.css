@@ -7,7 +7,7 @@
  */
 html:has(.landing-page),
 html:has(.landing-page) body {
-  background-color: #e6e0d3;
+  background-color: #f4f3f0;
 }
 
 html:has(.landing-page) body {
@@ -32,6 +32,13 @@ html:has(.landing-page) ::-webkit-scrollbar-track {
 
 html:has(.landing-page) ::-webkit-scrollbar-thumb {
   background: #111827;
+}
+
+/* Paleta propia de PorrApp sobre la común: blanco roto en vez de crema, como el tema claro de la
+   app. Va aquí y no en family.css, que debe seguir idéntico en las tres apps. */
+html .fam {
+  --fam-wall: #f4f3f0;
+  --fam-sheet: #ffffff;
 }
 
 /* Páginas públicas: la cabecera y el contenido usan el contenedor común (family.css), sin el
@@ -89,7 +96,7 @@ html:has(.landing-page) ::-webkit-scrollbar-thumb {
 
 @layer components {
   .landing-page {
-    --sheet: #fffdf7;
+    --sheet: #ffffff;
     --ink-soft: #3f4652;
     --rule: rgba(17, 24, 39, 0.16);
     --marker-ink: #111827;

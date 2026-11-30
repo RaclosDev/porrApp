@@ -67,8 +67,8 @@ export default defineConfig({
         start_url: '/',
         scope: '/',
         display: 'standalone',
-        background_color: '#0f172a',
-        theme_color: '#0f172a',
+        background_color: '#0c0d10',
+        theme_color: '#0c0d10',
         categories: ['sports', 'entertainment'],
         icons: [
           { src: '/icon-paper-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
@@ -106,7 +106,9 @@ export default defineConfig({
             },
           },
           {
-            urlPattern: ({ url }) => url.pathname.startsWith('/api/'),
+            // Solo la API propia: sin sameOrigin también atrapaba fotos externas como randomuser.me/api/…,
+            // y el fetch() del service worker las bloqueaba (connect-src) y salían las iniciales.
+            urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/api/'),
             handler: 'NetworkOnly',
           },
           {

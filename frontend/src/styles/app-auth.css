@@ -1,7 +1,7 @@
 /*
  * Acceso de la app de Google Play: la pared de papel y los titulares de cartel de la portada, a
  * pantalla completa y sin cabecera ni pie. La marca arriba; el titular y los botones, juntos en
- * el centro.
+ * el centro, y el aviso legal al pie.
  */
 /* Sin capa: tiene que ganar a family.css, que tampoco la lleva. */
 .app-auth {
@@ -96,6 +96,7 @@
 }
 
 .app-auth__email {
+  flex: 1;
   display: flex;
   flex-direction: column;
   gap: 20px;
@@ -159,4 +160,12 @@
   padding: 0;
   margin: 0;
   max-width: none;
+}
+
+/* Aviso legal y privacidad dentro de la app: «Volver» arriba y la hoja sin márgenes de más. */
+.app-auth--page {
+  gap: 12px;
+}
+.app-auth--page > article {
+  margin: 0 0 8px;
 }

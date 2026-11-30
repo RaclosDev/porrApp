@@ -548,7 +548,7 @@
   .matchday-podium-faces > * {
     margin-left: -12px;
     border-radius: 9999px;
-    box-shadow: 0 0 0 3px #fffdf7;
+    box-shadow: 0 0 0 3px #ffffff;
   }
   /* En el móvil el cromo es estrecho: la pila se aprieta para no tapar el número del puesto. */
   @media (max-width: 480px) {
@@ -563,7 +563,7 @@
     display: grid;
     place-items: center;
     background: var(--ink);
-    color: #fffdf7;
+    color: #ffffff;
     font-family: 'Anton', 'Outfit', sans-serif;
     font-size: 0.95rem;
   }

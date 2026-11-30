@@ -70,101 +70,107 @@ export default function AppAuthScreen({
       </p>
 
       {view === 'start' ? (
-        <div className="app-auth__start">
-          <div className="app-auth__intro">
-            <h1 className="app-auth__title fam-h1">Tus ligas.</h1>
-            <p className="app-auth__sports">Fútbol, póker, UFC, Fórmula 1, tenis y más.</p>
-          </div>
+        <>
+          <div className="app-auth__start">
+            <div className="app-auth__intro">
+              <h1 className="app-auth__title fam-h1">Tus ligas.</h1>
+              <p className="app-auth__sports">Fútbol, póker, UFC, Fórmula 1, tenis y más.</p>
+            </div>
 
-          <div className="app-auth__actions">
-            <GoogleOAuthProvider clientId={googleClientId}>
-              <GoogleOneTap onSuccess={onGoogle} />
-              <GoogleButton onSuccess={onGoogle} onError={onGoogleError} />
-            </GoogleOAuthProvider>
-            {withApple && (
-              <AppleSignInButton
-                onClick={async () => void (await appleSignIn())}
-                shape="rectangular"
-              />
-            )}
-            <button
-              type="button"
-              className="fam-btn fam-btn--lg fam-btn--block"
-              onClick={() => {
-                setError('');
-                setView('email');
-              }}
-            >
-              <Mail size={20} aria-hidden="true" />
-              Continuar con email
-            </button>
-            {error && (
-              <p role="alert" className="app-auth__error">
-                {error}
-              </p>
-            )}
-            {withPasskeys && (
+            <div className="app-auth__actions">
+              <GoogleOAuthProvider clientId={googleClientId}>
+                <GoogleOneTap onSuccess={onGoogle} />
+                <GoogleButton onSuccess={onGoogle} onError={onGoogleError} />
+              </GoogleOAuthProvider>
+              {withApple && (
+                <AppleSignInButton
+                  onClick={async () => void (await appleSignIn())}
+                  shape="rectangular"
+                />
+              )}
               <button
                 type="button"
-                className="fam-textlink app-auth__passkey"
-                disabled={passkeyBusy}
-                onClick={() => void signInWithPasskey()}
+                className="fam-btn fam-btn--lg fam-btn--block"
+                onClick={() => {
+                  setError('');
+                  setView('email');
+                }}
               >
-                <KeyRound size={18} aria-hidden="true" />
-                {passkeyBusy ? 'Comprobando…' : 'Entrar con huella'}
+                <Mail size={20} aria-hidden="true" />
+                Continuar con email
               </button>
-            )}
-            <LegalNote />
+              {error && (
+                <p role="alert" className="app-auth__error">
+                  {error}
+                </p>
+              )}
+              {withPasskeys && (
+                <button
+                  type="button"
+                  className="fam-textlink app-auth__passkey"
+                  disabled={passkeyBusy}
+                  onClick={() => void signInWithPasskey()}
+                >
+                  <KeyRound size={18} aria-hidden="true" />
+                  {passkeyBusy ? 'Comprobando…' : 'Entrar con huella'}
+                </button>
+              )}
+            </div>
           </div>
-        </div>
+          {/* Al pie, como en las apps nativas: no compite con los botones. */}
+          <LegalNote />
+        </>
       ) : (
-        <div className="app-auth__email">
-          <button
-            type="button"
-            className="app-auth__back"
-            aria-label="Volver"
-            onClick={() => {
-              setStep('form');
-              setView('start');
-            }}
-          >
-            <ArrowLeft size={24} aria-hidden="true" />
-          </button>
-          <h1 className="fam-h2">
-            {mode === 'register' ? 'Crea tu cuenta' : 'Entra con tu email'}
-          </h1>
-          <section className="fam-card" aria-label="Acceso con email">
-            {step === 'form' && (
-              <div className="app-auth__tabs" role="tablist" aria-label="Entrar o crear cuenta">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={mode === 'login'}
-                  className="app-auth__tab"
-                  onClick={() => setMode('login')}
-                >
-                  Entrar
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={mode === 'register'}
-                  className="app-auth__tab"
-                  onClick={() => setMode('register')}
-                >
-                  Crear cuenta
-                </button>
-              </div>
-            )}
-            <EmailSignInForm
-              key={mode}
-              mode={mode}
-              signInOptions={signInOptions}
-              onStepChange={setStep}
-            />
-          </section>
+        <>
+          <div className="app-auth__email">
+            <button
+              type="button"
+              className="app-auth__back"
+              aria-label="Volver"
+              onClick={() => {
+                setStep('form');
+                setView('start');
+              }}
+            >
+              <ArrowLeft size={24} aria-hidden="true" />
+            </button>
+            <h1 className="fam-h2">
+              {mode === 'register' ? 'Crea tu cuenta' : 'Entra con tu email'}
+            </h1>
+            <section className="fam-card" aria-label="Acceso con email">
+              {step === 'form' && (
+                <div className="app-auth__tabs" role="tablist" aria-label="Entrar o crear cuenta">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={mode === 'login'}
+                    className="app-auth__tab"
+                    onClick={() => setMode('login')}
+                  >
+                    Entrar
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={mode === 'register'}
+                    className="app-auth__tab"
+                    onClick={() => setMode('register')}
+                  >
+                    Crear cuenta
+                  </button>
+                </div>
+              )}
+              <EmailSignInForm
+                key={mode}
+                mode={mode}
+                signInOptions={signInOptions}
+                onStepChange={setStep}
+              />
+            </section>
+          </div>
+          {/* Al pie, a la misma altura que en la primera pantalla. */}
           {step === 'form' && <LegalNote />}
-        </div>
+        </>
       )}
     </div>
   );

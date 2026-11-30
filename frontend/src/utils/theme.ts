@@ -1,7 +1,7 @@
 export type Theme = 'dark' | 'light';
 
 const KEY = 'porrapp-theme';
-const BAR = { dark: '#0f172a', light: '#efe9da' } as const;
+const BAR = { dark: '#0c0d10', light: '#f4f3f0' } as const;
 
 /** Tema guardado; por defecto el oscuro, que es el de la marca. */
 export function getTheme(): Theme {
