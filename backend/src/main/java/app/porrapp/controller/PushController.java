@@ -39,6 +39,21 @@ public class PushController {
         return StatusResponse.success();
     }
 
+    /** Dispositivo de la app de Android: su token de Firebase Cloud Messaging. */
+    public record NativeDeviceRequest(String token) {}
+
+    @PostMapping("/native-devices")
+    public StatusResponse subscribeNative(@RequestBody NativeDeviceRequest request, Principal principal) {
+        pushSubscriptionService.subscribeNative(principal.getName(), request.token());
+        return StatusResponse.success();
+    }
+
+    @DeleteMapping("/native-devices")
+    public StatusResponse unsubscribeNative(@RequestBody NativeDeviceRequest request, Principal principal) {
+        pushSubscriptionService.unsubscribeNative(principal.getName(), request.token());
+        return StatusResponse.success();
+    }
+
     @PostMapping("/test")
     public StatusResponse test(@RequestBody PushSubscriptionRequest request, Principal principal) {
         pushSubscriptionService.testNotification(principal.getName(), request.endpoint());

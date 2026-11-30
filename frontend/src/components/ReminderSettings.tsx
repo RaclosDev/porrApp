@@ -8,7 +8,8 @@ import {
   type PushPreferences,
 } from '../services/api';
 import { enablePush, needsIosInstall, notificationPermission, testPush } from '../services/push';
-import { isAndroidApp, openAndroidNotificationSettings } from '../services/androidApp';
+import { isAndroidApp } from '../services/androidApp';
+import { openAppNotificationSettings } from '../services/nativePush';
 import { useRecheckOnReturn } from '../hooks/useRecheckOnReturn';
 import { PUSH_CONFIG_QUERY_KEY } from './layout/PushReminderPrompt';
 import { errorMessage } from '../utils/errors';
@@ -72,7 +73,7 @@ export default function ReminderSettings({ sectionRef }: { sectionRef?: Ref<HTML
     setDeviceMessage(null);
     try {
       if (enabled && androidBlocked) {
-        openAndroidNotificationSettings();
+        openAppNotificationSettings();
         return;
       }
       if (enabled && !(await enablePush(publicKey))) {
@@ -163,7 +164,7 @@ export default function ReminderSettings({ sectionRef }: { sectionRef?: Ref<HTML
         <button
           type="button"
           className="glass-btn px-3 py-2 text-[0.85rem] font-bold"
-          onClick={openAndroidNotificationSettings}
+          onClick={openAppNotificationSettings}
         >
           Activarlas en los ajustes del móvil
         </button>

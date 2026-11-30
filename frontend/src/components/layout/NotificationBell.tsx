@@ -10,11 +10,8 @@ import {
   type PushConfig,
 } from '../../services/api';
 import { bellAction, enablePush, notificationPermission } from '../../services/push';
-import {
-  ANDROID_NOTIFICATION_STEPS,
-  isAndroidApp,
-  openAndroidNotificationSettings,
-} from '../../services/androidApp';
+import { ANDROID_NOTIFICATION_STEPS, isAndroidApp } from '../../services/androidApp';
+import { openAppNotificationSettings } from '../../services/nativePush';
 import { useRecheckOnReturn } from '../../hooks/useRecheckOnReturn';
 import { queryKeys } from '../../services/queryKeys';
 import { errorMessage } from '../../utils/errors';
@@ -136,7 +133,7 @@ export default function NotificationBell({ onOpenSettings }: { onOpenSettings: (
     if (action === 'recent') setOpen((value) => !value);
     else if (action === 'install-first') setShowIosSteps(true);
     // En la app de Android se activan en los ajustes del móvil: se abren directamente.
-    else if (action === 'blocked' && isAndroidApp()) openAndroidNotificationSettings();
+    else if (action === 'blocked' && isAndroidApp()) openAppNotificationSettings();
     else if (action === 'blocked')
       toast('Las notificaciones están bloqueadas en este navegador: actívalas en sus ajustes.');
     else void activate();

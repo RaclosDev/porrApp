@@ -8,6 +8,17 @@ import { reportPushDeviceState } from '../../services/pushPrompt';
 import { isAndroidApp } from '../../services/androidApp';
 
 vi.mock('../../services/androidApp', () => ({ isAndroidApp: vi.fn(() => false) }));
+vi.mock('../../services/nativePush', async () => {
+  const android = await import('../../services/androidApp');
+  return {
+    nativePushActive: () => false,
+    syncNativeDevice: vi.fn(),
+    openAppNotificationSettings: () =>
+      (
+        android as { openAndroidNotificationSettings?: () => void }
+      ).openAndroidNotificationSettings?.(),
+  };
+});
 
 vi.mock('../../services/pushPrompt', async (original) => ({
   ...(await original<typeof import('../../services/pushPrompt')>()),

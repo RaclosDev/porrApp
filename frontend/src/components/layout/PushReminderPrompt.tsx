@@ -9,7 +9,12 @@ import {
   syncPushSubscription,
 } from '../../services/push';
 import { errorMessage } from '../../utils/errors';
-import { isAndroidApp, openAndroidNotificationSettings } from '../../services/androidApp';
+import { isAndroidApp } from '../../services/androidApp';
+import {
+  nativePushActive,
+  openAppNotificationSettings,
+  syncNativeDevice,
+} from '../../services/nativePush';
 import {
   pushPromptDue,
   rememberPushPrompt,
@@ -25,7 +30,8 @@ export const PUSH_CONFIG_QUERY_KEY = ['push-config'] as const;
  *
  * En la app de Google Play no hay tarjeta previa: al entrar se abre directamente el diálogo de
  * permiso de Android, como en cualquier app nativa. Si el móvil no llega a mostrarlo, queda la
- * tarjeta para pedirlo con un toque.
+ * tarjeta para pedirlo con un toque. Con los avisos nativos (versión 11+) el diálogo lo muestra la
+ * propia app al abrirla la primera vez, y la tarjeta solo sale si sigue sin contestar.
  */
 export default function PushReminderPrompt({
   canPrompt,
@@ -54,7 +60,8 @@ export default function PushReminderPrompt({
     (config?.remindersEnabled || config?.memberJoinedEnabled || config?.matchdayFinishedEnabled),
   );
   const installRequired = needsIosInstall();
-  const askDirectly = isAndroidApp() && !installRequired && permission === 'default';
+  const askDirectly =
+    isAndroidApp() && !nativePushActive() && !installRequired && permission === 'default';
   const visible = Boolean(
     canPrompt &&
     publicKey &&
@@ -145,7 +152,8 @@ export default function PushReminderPrompt({
       clearTimeout(retryTimer);
       inFlight = true;
       try {
-        await syncPushSubscription(publicKey);
+        if (nativePushActive()) await syncNativeDevice();
+        else await syncPushSubscription(publicKey);
         lastSuccess = Date.now();
         retryDelay = 30_000;
       } catch {
@@ -238,7 +246,7 @@ export default function PushReminderPrompt({
             type="button"
             onClick={() => {
               setDismissed(true);
-              openAndroidNotificationSettings();
+              openAppNotificationSettings();
             }}
             className="glass-btn primary-btn px-[15px] py-2 font-bold text-main"
           >
