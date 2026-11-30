@@ -138,10 +138,10 @@
     gap: 8px;
     width: 180px;
     padding: 20px 14px 16px;
-    background: #fffdf7;
+    background: #ffffff;
     color: var(--ink);
     border: 6px solid #ffffff;
-    outline: 1px solid rgba(17, 24, 39, 0.25);
+    outline: 1px solid rgba(17, 18, 20, 0.14);
     border-radius: 10px;
     overflow: hidden;
     transform-style: preserve-3d;

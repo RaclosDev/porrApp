@@ -56,7 +56,7 @@
       left: 0;
       right: 0;
       height: 12px;
-      background-color: var(--bg-color, #0f172a);
+      background-color: var(--bg-color, #0c0d10);
       -webkit-background-clip: text;
       background-clip: text;
       /* Lo más alto, para que ningún menú ni modal tape el punto que muestrea iOS. */

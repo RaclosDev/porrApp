@@ -25,6 +25,7 @@ import { useIosSessionHandoff } from '../hooks/useIosSessionHandoff';
 import { leagueNavItems, showsFillBracketButton } from './layout/leagueNav';
 import { CONTENT_PAGES } from '../seo/pages';
 import { isAndroidApp } from '../services/androidApp';
+import { ArrowLeft } from 'lucide-react';
 
 const PredictionViewer = lazyPage(() => import('./PredictionViewer'));
 
@@ -93,6 +94,7 @@ function Layout({ children }: { children: React.ReactNode }) {
   const isDemo = isDemoMode;
   // Páginas de acceso: /login (entrar) y /registro (crear la cuenta).
   const isAuthPage = location.pathname === '/login' || location.pathname === '/registro';
+  const isLegalPage = location.pathname === '/aviso-legal' || location.pathname === '/privacidad';
 
   // La portada es la portada aunque quede guardado el modo demo de una visita anterior: sin
   // sesión, «/» siempre muestra la landing, sin la barra ni el menú de la demo.
@@ -163,6 +165,30 @@ function Layout({ children }: { children: React.ReactNode }) {
   // La app de Google Play pinta su propio acceso a pantalla completa, sin cabecera ni barra inferior.
   if (!isUserLoggedIn && (isAuthPage || location.pathname === '/') && isAndroidApp()) {
     return <main className="app-container app-container--app-auth">{children}</main>;
+  }
+
+  // Aviso legal y privacidad desde ese acceso: siguen a pantalla completa, con «Volver» en vez de la
+  // cabecera y el menú de la web.
+  if (!isUserLoggedIn && isLegalPage && isAndroidApp()) {
+    return (
+      <main className="app-container app-container--app-auth">
+        <div className="landing-page fam app-auth app-auth--page">
+          <button
+            type="button"
+            className="app-auth__back"
+            aria-label="Volver"
+            onClick={() => {
+              // Abierta directamente (sin historial dentro de la app) vuelve al acceso.
+              if ((window.history.state?.idx ?? 0) > 0) navigate(-1);
+              else navigate('/', { replace: true });
+            }}
+          >
+            <ArrowLeft size={24} aria-hidden="true" />
+          </button>
+          {children}
+        </div>
+      </main>
+    );
   }
 
   return (

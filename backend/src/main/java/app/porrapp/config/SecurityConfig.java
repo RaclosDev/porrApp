@@ -150,8 +150,10 @@ public class SecurityConfig {
                             "font-src 'self' https://fonts.gstatic.com; " +
                             // blob: para la vista previa local de una foto antes de subirla.
                             "img-src 'self' data: blob: https:; " +
-                            // 'self' ya incluye el WebSocket del mismo origen (ws/wss).
+                            // 'self' ya incluye el WebSocket del mismo origen (ws/wss). flagcdn, porque el service
+                            // worker descarga las banderas con fetch() y eso lo rige connect-src, no img-src.
                             "connect-src 'self' https://accounts.google.com https://site.api.espn.com https://a.espncdn.com"
+                            + " https://flagcdn.com"
                             + " https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com"
                             + " https://appleid.apple.com; " +
                             // Reproductor de música del modo TV del póker (YouTube y Spotify incrustados).

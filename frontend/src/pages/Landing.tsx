@@ -65,7 +65,7 @@ export default function Landing() {
         <Reveal
           as="ol"
           group
-          className="grid md:grid-cols-3 mt-10 list-none p-0 rounded-[4px] border-2 border-[#111827] bg-[#f3ecdc] divide-y md:divide-y-0 md:divide-x divide-[rgba(17,24,39,0.16)]"
+          className="grid md:grid-cols-3 mt-10 list-none p-0 rounded-[4px] border-2 border-[#111827] bg-[#f9f8f6] divide-y md:divide-y-0 md:divide-x divide-[rgba(17,24,39,0.16)]"
           aria-label="Pasos para jugar"
         >
           {LANDING_COPY.steps.map((step, index) => (
