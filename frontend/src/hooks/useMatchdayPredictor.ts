@@ -1,7 +1,7 @@
 import toast from 'react-hot-toast';
 import { useState, useEffect, useEffectEvent, useMemo, useRef, useCallback } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import type { useAppContext } from '../context/AppContext';
 import {
   fetchMatchdayFixtures,
@@ -51,6 +51,12 @@ export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
 
 const EMPTY_FIXTURES: MatchdayFixture[] = [];
 
+/** Jornada que pide el enlace que trae a la pantalla: `navigate('/jornadas', { state: { round } })`. */
+const requestedRoundIn = (state: unknown): string | null =>
+  state && typeof state === 'object' && 'round' in state && typeof state.round === 'string'
+    ? state.round
+    : null;
+
 /**
  * Estado, consultas y acciones de la pantalla de jornadas de una liga.
  *
@@ -74,9 +80,14 @@ export function useMatchdayPredictor(context: ReturnType<typeof useAppContext>) 
   const isSurvivor = activeGroupPoolFormat === 'SURVIVOR';
 
   const navigate = useNavigate();
+  const location = useLocation();
   const queryClient = useQueryClient();
 
-  const [selectedRound, setSelectedRound] = useState<string | null>(null);
+  // Se abre en la jornada que pide quien enlaza (la portada, con un adelantado de la 23 que se juega en
+  // la 15, abre la 23); si no, en la actual.
+  const [selectedRound, setSelectedRound] = useState<string | null>(() =>
+    requestedRoundIn(location.state),
+  );
   const [statusFilter, setStatusFilterState] = useState<StatusFilter>('UPCOMING');
   // Jornada en la que se pulsó «Por jugar» a mano: ahí se respeta aunque esté vacía.
   const [upcomingPickedRound, setUpcomingPickedRound] = useState<string | null>(null);
