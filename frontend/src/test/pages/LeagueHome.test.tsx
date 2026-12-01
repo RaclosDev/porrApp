@@ -184,6 +184,39 @@ describe('league home', () => {
     expect(within(table).getAllByRole('listitem')[1]).toHaveTextContent('2Sevilla3 PJ6 pts');
   });
 
+  it('invites the group from the home while the creator is alone in the league', async () => {
+    vi.mocked(api.fetchMyLeagueSummaries).mockResolvedValue([
+      { groupId: 10, rank: 1, points: 0, participants: 1, pendingPredictions: 3 },
+    ]);
+    renderHome({
+      leagueKind: 'matchday',
+      activeGroupPoolFormat: 'MATCH_DAY',
+      isAuthenticated: true,
+      userGroups: [
+        { id: 10, name: 'Liga de amigos', joinCode: 'ABC123' },
+      ] as AppContextValue['userGroups'],
+    });
+    expect(await screen.findByRole('heading', { name: 'Invita a tu grupo' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'WhatsApp' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Copiar enlace' })).toBeInTheDocument();
+  });
+
+  it('does not ask to invite once friends have joined', async () => {
+    vi.mocked(api.fetchMyLeagueSummaries).mockResolvedValue([
+      { groupId: 10, rank: 1, points: 0, participants: 4, pendingPredictions: 0 },
+    ]);
+    renderHome({
+      leagueKind: 'matchday',
+      activeGroupPoolFormat: 'MATCH_DAY',
+      isAuthenticated: true,
+      userGroups: [
+        { id: 10, name: 'Liga de amigos', joinCode: 'ABC123' },
+      ] as AppContextValue['userGroups'],
+    });
+    await screen.findByRole('list', { name: 'Top del ranking' });
+    expect(screen.queryByRole('heading', { name: 'Invita a tu grupo' })).not.toBeInTheDocument();
+  });
+
   it('shows the closing once the league is over, right under the league title', async () => {
     vi.mocked(api.fetchMyLeagueSummaries).mockResolvedValue([
       {
