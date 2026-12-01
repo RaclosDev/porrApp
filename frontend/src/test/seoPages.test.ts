@@ -36,6 +36,8 @@ describe('seo pages', () => {
           !path.startsWith('/join/') &&
           !path.startsWith('/torneos/:') &&
           !path.startsWith('/t/:') &&
+          // Partida en directo sin cuenta: noindex desde el servidor.
+          !path.startsWith('/ver/:') &&
           // Redirecciones de enlaces antiguos de los marcadores.
           !path.startsWith('/marcador/:') &&
           !path.startsWith('/marcador/unirse/'),

@@ -153,7 +153,10 @@ export const ROUTE_META: Record<string, PageMeta> = {
   '/tabla': { title: 'Tabla de la liga · PorrApp', description: HOME_META.description },
   '/grupos': { title: 'Grupos · PorrApp', description: HOME_META.description },
   '/partida': { title: 'Partida · PorrApp', description: HOME_META.description },
-  '/historico': { title: 'Histórico · PorrApp', description: HOME_META.description },
+  '/historico': { title: 'Historial · PorrApp', description: HOME_META.description },
+  '/liga-juegos': { title: 'Liga de juegos · PorrApp', description: HOME_META.description },
+  '/jugador': { title: 'Ficha de jugador · PorrApp', description: HOME_META.description },
+  '/torneo': { title: 'Torneo · PorrApp', description: HOME_META.description },
   '/poker/mesa': { title: 'Mesa de póker · PorrApp', description: HOME_META.description },
   '/poker/historico': { title: 'Histórico de póker · PorrApp', description: HOME_META.description },
   '/poker/estadisticas': {
@@ -201,6 +204,9 @@ export const APP_PATHS = [
   '/jornadas',
   '/partida',
   '/historico',
+  '/liga-juegos',
+  '/jugador',
+  '/torneo',
   '/restablecer-contrasena',
   '/gestion-7k2q',
 ];

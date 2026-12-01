@@ -14,7 +14,7 @@ import { errorMessage } from '../utils/errors';
 import type { Group } from '../types/api';
 import { isMatchBasedFormat } from '../utils/poolFormat';
 import { isScoreboardLeague } from '../utils/scoreboardLeague';
-import { claimTrackerPlayer } from '../services/endpoints/trackers';
+import { claimBoardPlayer } from '../services/endpoints/board';
 
 /** Dónde empieza la liga recién abierta: las de jornadas en sus jornadas; el resto, en el inicio. */
 const landingOf = (tableLeague: boolean, poolFormat?: string | null) =>
@@ -31,7 +31,7 @@ async function claimInvited(
 ) {
   if (!playerId) return;
   try {
-    await claimTrackerPlayer(Number(groupId), playerId);
+    await claimBoardPlayer(Number(groupId), playerId);
     await queryClient.invalidateQueries({ queryKey: queryKeys.tracker(groupId) });
   } catch {
     // Se sigue sin reclamar.

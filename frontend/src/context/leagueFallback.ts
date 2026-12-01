@@ -1,6 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../services/queryKeys';
-import type { TrackerSummary } from '../services/endpoints/trackers';
+import type { BoardSummary } from '../services/endpoints/board';
 import { forgetGroupVisit, readGroupVisits } from '../store/useAppStore';
 import type { Group } from '../types/api';
 import { clearGroupDrafts } from '../utils/drafts';
@@ -83,7 +83,7 @@ export function dropFromMyGroups(queryClient: QueryClient, groupId: string | num
   queryClient.setQueryData<Group[]>(queryKeys.myGroups(true), (groups) =>
     groups?.filter((g) => String(g.id) !== String(groupId)),
   );
-  queryClient.setQueryData<TrackerSummary[]>(queryKeys.trackers(), (trackers) =>
+  queryClient.setQueryData<BoardSummary[]>(queryKeys.trackers(), (trackers) =>
     trackers?.filter((t) => String(t.id) !== String(groupId)),
   );
 }

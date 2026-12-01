@@ -103,8 +103,8 @@ vi.mock('../../components/insights/TennisSearch', () => ({
   default: () => <p>Buscador de jugadores</p>,
 }));
 vi.mock('../../pages/PokerLeague', () => ({ default: () => <p>Mesa de póker</p> }));
-vi.mock('../../pages/TrackerHome', () => ({ default: () => <p>Marcador de la liga</p> }));
-vi.mock('../../pages/TrackerRanking', () => ({ default: () => <p>Ranking del marcador</p> }));
+vi.mock('../../pages/BoardTable', () => ({ default: () => <p>Marcador de la liga</p> }));
+vi.mock('../../pages/BoardRanking', () => ({ default: () => <p>Ranking del marcador</p> }));
 vi.mock('../../components/CustomPredictionViewer', () => ({
   default: () => <p>Visor del cuadro propio</p>,
 }));

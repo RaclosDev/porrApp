@@ -5,7 +5,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import GroupsDashboard from '../../pages/GroupsDashboard';
 import { useAppContext } from '../../context/AppContext';
 import { fetchCompetitions, fetchMyGroups, fetchMyLeagueSummaries } from '../../services/api';
-import { fetchTrackers } from '../../services/endpoints/trackers';
+import { fetchBoardLeagues } from '../../services/endpoints/board';
 import { appContext, group } from '../context/fixtures';
 
 vi.mock('../../context/AppContext', () => ({ useAppContext: vi.fn() }));
@@ -15,9 +15,9 @@ vi.mock('../../services/api', async (original) => ({
   fetchMyLeagueSummaries: vi.fn(),
   fetchCompetitions: vi.fn(),
 }));
-vi.mock('../../services/endpoints/trackers', async (original) => ({
-  ...(await original<typeof import('../../services/endpoints/trackers')>()),
-  fetchTrackers: vi.fn(),
+vi.mock('../../services/endpoints/board', async (original) => ({
+  ...(await original<typeof import('../../services/endpoints/board')>()),
+  fetchBoardLeagues: vi.fn(),
 }));
 
 const showMyLeagues = () =>
@@ -47,13 +47,13 @@ it('una liga de juegos de mesa sale una sola vez, con su tarjeta, y se abre como
     group({ id: 1, name: 'Peña de LaLiga' }),
     group({ id: 9, name: 'Mus de los jueves', kind: 'SCOREBOARD', competitionName: null }),
   ]);
-  vi.mocked(fetchTrackers).mockResolvedValue([
-    { id: 9, name: 'Mus de los jueves', owner: true, players: 4, rounds: 12 },
+  vi.mocked(fetchBoardLeagues).mockResolvedValue([
+    { id: 9, name: 'Mus de los jueves', admin: true, players: 4, matches: 12, playing: 0 },
   ]);
   showMyLeagues();
 
   const scoreboard = await screen.findByRole('link', {
-    name: 'Abrir el marcador Mus de los jueves',
+    name: 'Abrir la liga de juegos Mus de los jueves',
   });
   expect(scoreboard).toHaveAttribute('href', '/?group=9');
   expect(await screen.findByText('Peña de LaLiga')).toBeInTheDocument();
@@ -65,13 +65,13 @@ it('con solo una liga de juegos de mesa no enseña el aviso de «sin ligas»', a
   vi.mocked(fetchMyGroups).mockResolvedValue([
     group({ id: 9, name: 'Mus de los jueves', kind: 'SCOREBOARD', competitionName: null }),
   ]);
-  vi.mocked(fetchTrackers).mockResolvedValue([
-    { id: 9, name: 'Mus de los jueves', owner: true, players: 4, rounds: 12 },
+  vi.mocked(fetchBoardLeagues).mockResolvedValue([
+    { id: 9, name: 'Mus de los jueves', admin: true, players: 4, matches: 12, playing: 0 },
   ]);
   showMyLeagues();
 
   expect(
-    await screen.findByRole('link', { name: 'Abrir el marcador Mus de los jueves' }),
+    await screen.findByRole('link', { name: 'Abrir la liga de juegos Mus de los jueves' }),
   ).toBeInTheDocument();
   expect(screen.getAllByText('Mus de los jueves')).toHaveLength(1);
 });

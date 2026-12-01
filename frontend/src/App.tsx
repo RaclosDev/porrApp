@@ -51,8 +51,12 @@ const PokerLeague = lazyPage(() => import('./pages/PokerLeague'));
 const CreateTracker = lazyPage(() => import('./pages/CreateTracker'));
 const CreateTournament = lazyPage(() => import('./pages/CreateTournament'));
 const OrganizedTournament = lazyPage(() => import('./pages/OrganizedTournament'));
-const TrackerView = lazyPage(() => import('./pages/TrackerView'));
-const TrackerHistoryPage = lazyPage(() => import('./pages/TrackerHistoryPage'));
+const BoardMatchPage = lazyPage(() => import('./pages/BoardMatchPage'));
+const BoardHistory = lazyPage(() => import('./pages/BoardHistory'));
+const BoardLeaguePage = lazyPage(() => import('./pages/BoardLeaguePage'));
+const BoardPlayer = lazyPage(() => import('./pages/BoardPlayer'));
+const BoardTournament = lazyPage(() => import('./pages/BoardTournament'));
+const BoardWatch = lazyPage(() => import('./pages/BoardWatch'));
 const JoinRedirect = lazyPage(() => import('./components/JoinRedirect'));
 const OfficialBracket = lazyPage(() => import('./pages/OfficialBracket'));
 const LinkedInEntry = lazyPage(() => import('./pages/LinkedInEntry'));
@@ -348,31 +352,30 @@ function AppShell() {
                   />
                 );
               })}
-              {/* Liga de juegos de mesa: la hoja de la partida y el histórico por días. */}
-              <Route
-                path="/partida"
-                element={
-                  <ProtectedRoute>
-                    <RequireLeague title="Partida" what="la partida">
-                      <ScoreboardOnly>
-                        {(leagueId) => <TrackerView leagueId={leagueId} />}
-                      </ScoreboardOnly>
-                    </RequireLeague>
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/historico"
-                element={
-                  <ProtectedRoute>
-                    <RequireLeague title="Histórico" what="el histórico">
-                      <ScoreboardOnly>
-                        {(leagueId) => <TrackerHistoryPage leagueId={leagueId} />}
-                      </ScoreboardOnly>
-                    </RequireLeague>
-                  </ProtectedRoute>
-                }
-              />
+              {/* Liga de juegos de mesa: partida (nueva u hoja), historial, liga, ficha y torneo. */}
+              {(
+                [
+                  ['/partida', 'Partida', 'la partida', BoardMatchPage],
+                  ['/historico', 'Historial', 'el historial', BoardHistory],
+                  ['/liga-juegos', 'Liga', 'la liga', BoardLeaguePage],
+                  ['/jugador', 'Jugador', 'la ficha', BoardPlayer],
+                  ['/torneo', 'Torneo', 'el torneo', BoardTournament],
+                ] as const
+              ).map(([path, title, what, Page]) => (
+                <Route
+                  key={path}
+                  path={path}
+                  element={
+                    <ProtectedRoute>
+                      <RequireLeague title={title} what={what}>
+                        <ScoreboardOnly>{(leagueId) => <Page leagueId={leagueId} />}</ScoreboardOnly>
+                      </RequireLeague>
+                    </ProtectedRoute>
+                  }
+                />
+              ))}
+              {/* Una partida en directo, sin cuenta, con su enlace de solo lectura. */}
+              <Route path="/ver/:token" element={<BoardWatch />} />
               {/* Enlaces y QR antiguos de los marcadores: la invitación es la de cualquier liga. */}
               <Route path="/marcador/unirse/:code" element={<LegacyScoreboardJoin />} />
               {/* Los ids de los marcadores antiguos ya no son los de sus ligas: se elige en Mis ligas. */}

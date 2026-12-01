@@ -23,8 +23,8 @@ public record UserDataExport(
     public record PokerSong(Long leagueId, String title, String channel, String videoId, Instant requestedAt) {
     }
 
-    /** El jugador que la cuenta tiene en cada liga de juegos de mesa, con lo que ha jugado y sumado. */
-    public record BoardGamePlayer(Long leagueId, String name, int roundsPlayed, int totalPoints) {
+    /** El jugador que la cuenta tiene en cada liga de juegos de mesa, con las partidas jugadas y los puntos de liga. */
+    public record BoardGamePlayer(Long leagueId, String name, int matchesPlayed, int leaguePoints) {
     }
 
     /** De cada llave de acceso, su nombre y fechas; la clave pública no es un dato personal útil. */

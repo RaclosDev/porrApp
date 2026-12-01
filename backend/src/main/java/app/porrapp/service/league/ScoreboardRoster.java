@@ -22,6 +22,9 @@ import java.util.List;
 public class ScoreboardRoster {
 
     static final int MAX_POKER_ROSTER = 100;
+    /** Jugadores de una liga de juegos; los que entran de más siguen siendo miembros, sin jugador. */
+    static final int MAX_BOARD_ROSTER = 40;
+    static final int MAX_NAME_LENGTH = 40;
 
     private final ScoreTrackerPlayerRepository players;
     private final PokerSessionRepository sessions;
@@ -33,14 +36,14 @@ public class ScoreboardRoster {
         Long userId = account.getId();
         if (players.findByLeagueIdAndUserId(leagueId, userId).isPresent()) return;
         List<ScoreTrackerPlayer> all = players.findByLeagueIdOrderByPositionAsc(leagueId);
-        String wanted = ScoreTrackerService.displayName(account);
-        int maxPlayers = league.isPoker() ? MAX_POKER_ROSTER : ScoreTrackerService.MAX_PLAYERS;
+        String wanted = displayName(account);
+        int maxPlayers = league.isPoker() ? MAX_POKER_ROSTER : MAX_BOARD_ROSTER;
         if (league.isPoker() && all.size() >= maxPlayers) {
             throw BusinessException.conflict("La liga ha alcanzado el máximo de jugadores");
         }
         if (all.size() < maxPlayers) {
             players.save(ScoreTrackerPlayer.builder().leagueId(leagueId)
-                    .name(ScoreTrackerService.freeName(wanted, all)).userId(userId).position(all.size()).build());
+                    .name(freeName(wanted, all)).userId(userId).position(all.size()).build());
         }
     }
 
@@ -55,7 +58,7 @@ public class ScoreboardRoster {
             Long leagueId = player.getLeagueId();
             List<ScoreTrackerPlayer> others = players.findByLeagueIdOrderByPositionAsc(leagueId).stream()
                     .filter(other -> !other.getId().equals(player.getId())).toList();
-            String newName = ScoreTrackerService.freeName(ScoreTrackerService.displayName(account), others);
+            String newName = freeName(displayName(account), others);
             player.setName(newName);
             sessions.findByLeagueIdAndClosedAtIsNullOrderByScheduledOnAscIdAsc(leagueId).forEach(session -> session.setEntries(
                     session.getEntries().stream()
@@ -70,5 +73,32 @@ public class ScoreboardRoster {
     @Transactional
     public void memberLeft(Long leagueId, Long userId) {
         // El historial sigue perteneciendo a la misma persona tras salir de la liga.
+    }
+
+    /** Cómo se llama el usuario en la liga: su nombre de jugador de la app, o el de su cuenta. */
+    static String displayName(UserAccount account) {
+        String name = clean(account.getParticipantName());
+        if (name.isEmpty()) name = clean(account.getGoogleName());
+        if (name.isEmpty()) name = "Jugador";
+        return name.length() > MAX_NAME_LENGTH ? name.substring(0, MAX_NAME_LENGTH) : name;
+    }
+
+    /** El nombre tal cual si está libre; si no, con un número para que no se repitan. */
+    static String freeName(String wanted, List<ScoreTrackerPlayer> existing) {
+        java.util.Set<String> taken = existing.stream()
+                .map(player -> player.getName().toLowerCase(java.util.Locale.ROOT))
+                .collect(java.util.stream.Collectors.toSet());
+        if (!taken.contains(wanted.toLowerCase(java.util.Locale.ROOT))) return wanted;
+        for (int number = 2; ; number++) {
+            String suffix = " (" + number + ")";
+            String base = wanted.length() + suffix.length() > MAX_NAME_LENGTH
+                    ? wanted.substring(0, MAX_NAME_LENGTH - suffix.length()) : wanted;
+            String candidate = base + suffix;
+            if (!taken.contains(candidate.toLowerCase(java.util.Locale.ROOT))) return candidate;
+        }
+    }
+
+    private static String clean(String value) {
+        return value == null ? "" : value.trim().replaceAll("\\s+", " ");
     }
 }

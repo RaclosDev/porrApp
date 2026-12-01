@@ -10,12 +10,13 @@ import app.porrapp.model.PoolFormat;
 import app.porrapp.model.Prediction;
 import app.porrapp.model.PushNotificationLog;
 import app.porrapp.model.PushSubscription;
-import app.porrapp.model.ScoreDay;
-import app.porrapp.model.ScoreGame;
 import app.porrapp.model.ScoreTrackerPlayer;
-import app.porrapp.model.ScoreTrackerRound;
-import app.porrapp.model.ScoreTrackerScore;
-import app.porrapp.model.ScoreTrackerSession;
+import app.porrapp.model.BoardGame;
+import app.porrapp.model.BoardMatch;
+import app.porrapp.model.BoardMatchSide;
+import app.porrapp.model.BoardNight;
+import app.porrapp.model.BoardSidePlayer;
+import app.porrapp.dto.BoardDTO;
 import app.porrapp.model.ScorerPick;
 import app.porrapp.model.UserAccount;
 import org.junit.jupiter.api.Test;
@@ -95,19 +96,24 @@ class UserDataExportPersistenceTest {
                 .adminUser(ana).kind(League.KIND_SCOREBOARD).build());
         em.persist(Membership.builder().id(new Membership.MembershipId(ana.getId(), league.getId()))
                 .user(ana).league(league).build());
-        ScoreGame game = em.persist(ScoreGame.builder().leagueId(league.getId()).name("Catán").build());
+        BoardGame game = em.persist(BoardGame.builder().leagueId(league.getId()).name("Catán").sheet("FINAL")
+                .rules(BoardDTO.Rules.empty()).build());
         ScoreTrackerPlayer mine = em.persist(ScoreTrackerPlayer.builder().leagueId(league.getId()).name("Ana")
                 .position(0).userId(ana.getId()).build());
         ScoreTrackerPlayer guest = em.persist(ScoreTrackerPlayer.builder().leagueId(league.getId()).name("Invitada")
                 .position(1).build());
-        ScoreDay day = em.persist(ScoreDay.builder().leagueId(league.getId()).build());
-        ScoreTrackerSession session = em.persist(ScoreTrackerSession.builder().leagueId(league.getId())
-                .gameId(game.getId()).dayId(day.getId()).build());
+        BoardNight night = em.persist(BoardNight.builder().leagueId(league.getId())
+                .playedOn(java.time.LocalDate.of(2026, 12, 4)).build());
         for (int points : new int[]{3, 5}) {
-            ScoreTrackerRound round = em.persist(ScoreTrackerRound.builder().leagueId(league.getId())
-                    .sessionId(session.getId()).build());
-            em.persist(new ScoreTrackerScore(round.getId(), mine.getId(), points));
-            em.persist(new ScoreTrackerScore(round.getId(), guest.getId(), 99));
+            BoardMatch match = em.persist(BoardMatch.builder().leagueId(league.getId()).nightId(night.getId())
+                    .gameId(game.getId()).number(points).sheet("FINAL").rules(BoardDTO.Rules.empty())
+                    .status(BoardMatch.FINISHED).watchToken("tok" + points).build());
+            BoardMatchSide side = em.persist(BoardMatchSide.builder().matchId(match.getId()).seat(0)
+                    .placement(1).leaguePoints(points).build());
+            BoardMatchSide other = em.persist(BoardMatchSide.builder().matchId(match.getId()).seat(1)
+                    .placement(2).leaguePoints(99).build());
+            em.persist(new BoardSidePlayer(side.getId(), mine.getId(), league.getId()));
+            em.persist(new BoardSidePlayer(other.getId(), guest.getId(), league.getId()));
         }
         em.flush();
         em.clear();
@@ -117,8 +123,8 @@ class UserDataExportPersistenceTest {
         assertThat(export.boardGames()).singleElement().satisfies(p -> {
             assertThat(p.leagueId()).isEqualTo(league.getId());
             assertThat(p.name()).isEqualTo("Ana");
-            assertThat(p.roundsPlayed()).isEqualTo(2);
-            assertThat(p.totalPoints()).isEqualTo(8);
+            assertThat(p.matchesPlayed()).isEqualTo(2);
+            assertThat(p.leaguePoints()).isEqualTo(8);
         });
         assertThat(export.toString()).doesNotContain("Invitada");
     }

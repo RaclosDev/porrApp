@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { createTracker } from '../services/endpoints/trackers';
+import { createBoardLeague } from '../services/endpoints/board';
 import { queryKeys } from '../services/queryKeys';
 import { errorMessage } from '../utils/errors';
 import { scoreboardPath } from '../utils/scoreboardLeague';
@@ -20,7 +20,7 @@ export default function CreateTracker() {
     setError('');
     setBusy(true);
     try {
-      const tracker = await createTracker({ name: name.trim() });
+      const tracker = await createBoardLeague(name.trim());
       // La liga nueva tiene que estar en «Mis ligas» antes de abrirla como activa.
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.trackers() }),

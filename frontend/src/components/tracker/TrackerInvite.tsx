@@ -1,9 +1,9 @@
-import type { Tracker } from '../../services/endpoints/trackers';
+import type { BoardLeague } from '../../services/endpoints/board';
 import { copyWithToast, joinLink } from '../../utils/leagueInvite';
 import TrackerQr from './TrackerQr';
 
 interface Props {
-  tracker: Pick<Tracker, 'name' | 'joinCode'>;
+  tracker: Pick<BoardLeague, 'name' | 'joinCode'>;
 }
 
 /** Cómo entra la gente a la liga: escaneando el QR, con el código o con el enlace. */

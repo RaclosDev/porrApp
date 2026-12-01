@@ -1,0 +1,254 @@
+import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import {
+  addBoardGame,
+  addBoardPlayer,
+  createMatch,
+  type BoardGame,
+  type BoardLeague,
+} from '../../services/endpoints/board';
+import type { useBoardLeague } from '../../hooks/useBoardLeague';
+import GamePicker from './GamePicker';
+import { rulesSummary } from './boardFormat';
+import FieldInput from './FieldInput';
+
+type Board = ReturnType<typeof useBoardLeague>;
+
+interface Props {
+  board: Board;
+  league: BoardLeague;
+}
+
+/** Jugadores que salen marcados: los de la última partida de hoy; si no, quien soy yo. */
+function initialPlayers(league: BoardLeague): number[] {
+  const last = [...(league.tonight?.matches ?? [])].pop();
+  if (last) return last.sides.flatMap((side) => side.playerIds);
+  return league.myPlayerId ? [league.myPlayerId] : [];
+}
+
+/**
+ * Nueva partida en una sola pantalla: juego, quién juega (y en qué equipo) y empezar. Sin días de
+ * juego ni segundas confirmaciones: la quedada de hoy se crea sola.
+ */
+export default function NewMatch({ board, league }: Props) {
+  const navigate = useNavigate();
+  const [gameId, setGameId] = useState<number | null>(league.games[0]?.id ?? null);
+  const [picking, setPicking] = useState(league.games.length === 0);
+  const [selected, setSelected] = useState<number[]>(() => initialPlayers(league));
+  const [teamOf, setTeamOf] = useState<Record<number, number>>({});
+  const [teamCount, setTeamCount] = useState(2);
+  const [newName, setNewName] = useState('');
+  const [fields, setFields] = useState<Record<string, string>>({});
+  const game: BoardGame | undefined = league.games.find((item) => item.id === gameId);
+  const teams = game && (game.rules.teams === 'TEAMS' || game.rules.teams === 'FACTIONS') && game.sheet !== 'COOP';
+  const matchFields = (game?.rules.fields ?? []).filter((field) => field.scope === 'MATCH');
+  const names = useMemo(() => new Map(league.players.map((player) => [player.id, player.name])), [league.players]);
+
+  const toggle = (id: number) =>
+    setSelected((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]));
+
+  const team = (id: number) => teamOf[id] ?? selected.indexOf(id) % teamCount;
+
+  const shuffleTeams = () => {
+    const order = [...selected].sort(() => Math.random() - 0.5);
+    setTeamOf(Object.fromEntries(order.map((id, index) => [id, index % teamCount])));
+  };
+
+  const sides = (): number[][] => {
+    if (!teams) return selected.map((id) => [id]);
+    const groups: number[][] = Array.from({ length: teamCount }, () => []);
+    selected.forEach((id) => groups[team(id)].push(id));
+    return groups.filter((group) => group.length > 0);
+  };
+
+  const addGame = async (draft: Parameters<typeof addBoardGame>[1]) => {
+    const created = await board.run(() => addBoardGame(league.id, draft), 'No se pudo añadir el juego');
+    if (!created) return;
+    await board.refresh();
+    setGameId(created.id);
+    setPicking(false);
+  };
+
+  const addPlayer = async () => {
+    const name = newName.trim();
+    if (!name) return;
+    const next = await board.change(() => addBoardPlayer(league.id, name), 'No se pudo añadir');
+    if (!next) return;
+    const added = next.players.find((player) => player.name.toLowerCase() === name.toLowerCase());
+    if (added) setSelected((current) => [...current, added.id]);
+    setNewName('');
+  };
+
+  const start = async () => {
+    if (!game) return;
+    const match = await board.changeMatch(
+      () =>
+        createMatch(league.id, {
+          gameId: game.id,
+          sides: sides(),
+          sideNames: teams && game.rules.teams === 'TEAMS' ? sides().map((_, index) => `Equipo ${index + 1}`) : undefined,
+          fields,
+        }),
+      'No se pudo empezar la partida',
+    );
+    if (match) navigate(`/partida?m=${match.id}`, { replace: true });
+  };
+
+  const minSides = game?.sheet === 'COOP' || game?.sheet === 'FINAL' || game?.sheet === 'ROUND_POINTS' ? 1 : 2;
+  const ready = game && sides().length >= minSides;
+
+  return (
+    <div className="board-new">
+      <section className="paper-panel album-sheet tracker-section" aria-labelledby="board-new-game">
+        <h2 id="board-new-game" className="tracker-heading">
+          ¿A qué jugáis?
+        </h2>
+        {picking ? (
+          <GamePicker
+            busy={board.busy}
+            taken={league.games.map((item) => item.name)}
+            onPick={(draft) => void addGame(draft)}
+            onCancel={() => setPicking(false)}
+          />
+        ) : (
+          <>
+            <div className="board-chips" role="radiogroup" aria-label="Juego">
+              {league.games.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={item.id === gameId}
+                  className={`board-chip${item.id === gameId ? ' is-on' : ''}`}
+                  onClick={() => setGameId(item.id)}
+                >
+                  {item.name}
+                </button>
+              ))}
+              <button type="button" className="board-chip is-add" onClick={() => setPicking(true)}>
+                + Otro juego
+              </button>
+            </div>
+            {game && <p className="tracker-note">{rulesSummary(game.sheet, game.rules)}</p>}
+          </>
+        )}
+      </section>
+
+      {!picking && game && (
+        <section className="paper-panel album-sheet tracker-section" aria-labelledby="board-new-players">
+          <h2 id="board-new-players" className="tracker-heading">
+            ¿Quién juega?
+          </h2>
+          <div className="board-chips" role="group" aria-label="Jugadores">
+            {league.players.map((player) => (
+              <button
+                key={player.id}
+                type="button"
+                aria-pressed={selected.includes(player.id)}
+                className={`board-chip${selected.includes(player.id) ? ' is-on' : ''}`}
+                onClick={() => toggle(player.id)}
+              >
+                {player.name}
+              </button>
+            ))}
+          </div>
+          <form
+            className="board-inline-form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void addPlayer();
+            }}
+          >
+            <input
+              className="glass-input"
+              value={newName}
+              maxLength={40}
+              onChange={(event) => setNewName(event.target.value)}
+              placeholder="Alguien nuevo"
+              aria-label="Nombre de alguien nuevo"
+            />
+            <button type="submit" className="glass-btn create-league-small-btn" disabled={board.busy || !newName.trim()}>
+              + Añadir
+            </button>
+          </form>
+
+          {teams && selected.length > 1 && (
+            <div className="board-teams">
+              <div className="board-teams-head">
+                <span className="board-label">{game.rules.teams === 'FACTIONS' ? 'Bandos' : 'Equipos'}</span>
+                <label className="board-label board-inline">
+                  <select
+                    className="glass-input"
+                    value={teamCount}
+                    onChange={(event) => setTeamCount(Number(event.target.value))}
+                    aria-label="Cuántos equipos"
+                  >
+                    {[2, 3, 4].map((count) => (
+                      <option key={count} value={count}>
+                        {count}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button type="button" className="glass-btn create-league-small-btn" onClick={shuffleTeams}>
+                  Al azar
+                </button>
+              </div>
+              {game.rules.teams === 'FACTIONS' && (
+                <p className="tracker-note">Si los bandos son secretos, déjalos así y cámbialos al acabar.</p>
+              )}
+              <ul className="board-team-list">
+                {selected.map((id) => (
+                  <li key={id}>
+                    <span>{names.get(id)}</span>
+                    <div className="board-team-buttons" role="radiogroup" aria-label={`Equipo de ${names.get(id)}`}>
+                      {Array.from({ length: teamCount }, (_, index) => (
+                        <button
+                          key={index}
+                          type="button"
+                          role="radio"
+                          aria-checked={team(id) === index}
+                          className={`board-team-btn team-${index}${team(id) === index ? ' is-on' : ''}`}
+                          onClick={() => setTeamOf((current) => ({ ...current, [id]: index }))}
+                        >
+                          {index + 1}
+                        </button>
+                      ))}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {matchFields.length > 0 && (
+            <div className="board-grid-2">
+              {matchFields.map((field) => (
+                <FieldInput
+                  key={field.key}
+                  field={field}
+                  value={fields[field.key] ?? ''}
+                  onChange={(value) => setFields((current) => ({ ...current, [field.key]: value }))}
+                />
+              ))}
+            </div>
+          )}
+
+          <button
+            type="button"
+            className="glass-btn primary-btn board-start"
+            disabled={board.busy || !ready}
+            onClick={() => void start()}
+          >
+            Empezar
+          </button>
+          {!ready && (
+            <p className="tracker-note">
+              {minSides > 1 ? 'Elige al menos dos jugadores o equipos.' : 'Elige quién juega.'}
+            </p>
+          )}
+        </section>
+      )}
+    </div>
+  );
+}
