@@ -1,0 +1,228 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import MatchSheet, { type SheetActions } from '../../components/board/MatchSheet';
+import { finished, match, names } from '../boardFixtures';
+
+function actions(overrides: Partial<SheetActions> = {}): SheetActions {
+  return {
+    busy: false,
+    add: vi.fn().mockResolvedValue(true),
+    edit: vi.fn().mockResolvedValue(true),
+    remove: vi.fn().mockResolvedValue(true),
+    finish: vi.fn(),
+    reopen: vi.fn(),
+    rematch: vi.fn(),
+    newGame: vi.fn(),
+    share: vi.fn(),
+    watchLink: vi.fn(),
+    deleteMatch: vi.fn(),
+    saveFields: vi.fn(),
+    ...overrides,
+  };
+}
+
+describe('hoja de una partida', () => {
+  it('puntos por ronda: marcador con lo que falta, Enter salta al siguiente y apunta', async () => {
+    const sheet = actions();
+    render(
+      <MatchSheet
+        match={match('ROUND_POINTS', { direction: 'LOW', target: 100, atTarget: 'OUT' })}
+        names={names}
+        actions={sheet}
+      />,
+    );
+    expect(screen.getByLabelText('Ana: 0')).toBeInTheDocument();
+    expect(screen.getByText(/Le quedan 100/)).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Puntos de Ana'), { target: { value: '7' } });
+    fireEvent.keyDown(screen.getByLabelText('Puntos de Ana'), { key: 'Enter' });
+    expect(screen.getByLabelText('Puntos de Bea')).toHaveFocus();
+    fireEvent.change(screen.getByLabelText('Puntos de Bea'), { target: { value: '3' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Cambiar el signo de Bea' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Apuntar' }));
+
+    await waitFor(() => expect(sheet.add).toHaveBeenCalled());
+    const values = vi.mocked(sheet.add).mock.calls[0][0];
+    expect(values.find((value) => value.sideId === 701)?.points).toBe(7);
+    expect(values.find((value) => value.sideId === 702)?.points).toBe(-3);
+  });
+
+  it('tocar un apunte lo corrige o lo borra', async () => {
+    const sheet = actions();
+    render(<MatchSheet match={match('ROUND_POINTS')} names={names} actions={sheet} />);
+    const table = screen.getByRole('table');
+    fireEvent.click(within(table).getAllByRole('row')[1]);
+    expect(screen.getByText('Corregir ronda 1')).toBeInTheDocument();
+    fireEvent.change(screen.getAllByLabelText('Puntos de Ana')[1], { target: { value: '2' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar corrección' }));
+    await waitFor(() => expect(sheet.edit).toHaveBeenCalledWith(901, expect.any(Array)));
+
+    fireEvent.click(within(table).getAllByRole('row')[1]);
+    fireEvent.click(screen.getByRole('button', { name: 'Borrar este apunte' }));
+    await waitFor(() => expect(sheet.remove).toHaveBeenCalledWith(901));
+  });
+
+  it('ganador: un toque en quien gana', async () => {
+    const sheet = actions();
+    render(<MatchSheet match={match('WINNER')} names={names} actions={sheet} />);
+    expect(screen.getByText('¿Quién ha ganado?')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Bea' }));
+    await waitFor(() => expect(sheet.add).toHaveBeenCalled());
+    expect(vi.mocked(sheet.add).mock.calls[0][0].find((value) => value.won)?.sideId).toBe(702);
+  });
+
+  it('rondas ganadas y enfrentamiento al mejor de N preguntan quién gana', () => {
+    const { unmount } = render(
+      <MatchSheet match={match('ROUND_WINS', { target: 3 })} names={names} actions={actions()} />,
+    );
+    expect(screen.getByText('¿Quién gana esta ronda?')).toBeInTheDocument();
+    unmount();
+    render(<MatchSheet match={match('VERSUS', { target: 2 })} names={names} actions={actions()} />);
+    expect(screen.getByText('¿Quién gana esta partida?')).toBeInTheDocument();
+  });
+
+  it('cooperativo: se gana o se pierde todos juntos', async () => {
+    const sheet = actions();
+    render(<MatchSheet match={match('COOP')} names={names} actions={sheet} />);
+    const save = screen.getByRole('button', { name: 'Guardar resultado' });
+    expect(save).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Hemos perdido' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Hemos ganado' }));
+    fireEvent.change(screen.getByLabelText('Puntuación o nivel (opcional)'), {
+      target: { value: '12' },
+    });
+    fireEvent.click(save);
+    await waitFor(() =>
+      expect(sheet.add).toHaveBeenCalledWith([
+        { sideId: 701, points: 12, won: true, extras: null },
+      ]),
+    );
+  });
+
+  it('juegos: se apunta por mano o se gana el juego de golpe', async () => {
+    const sheet = actions();
+    render(
+      <MatchSheet
+        match={match('SETS', { setPoints: 40, target: 3, teams: 'TEAMS' })}
+        names={names}
+        actions={sheet}
+      />,
+    );
+    fireEvent.click(screen.getAllByRole('button', { name: 'Gana el juego' })[0]);
+    await waitFor(() => expect(sheet.add).toHaveBeenCalled());
+  });
+
+  it('resultado final: guarda solo lo que se rellena', async () => {
+    const sheet = actions();
+    render(
+      <MatchSheet match={match('FINAL', {}, { entries: [] })} names={names} actions={sheet} />,
+    );
+    expect(screen.getByText(/Pon 1 punto al que gana/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Puntos de Carlos'), { target: { value: '1,4' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar resultado' }));
+    await waitFor(() => expect(sheet.add).toHaveBeenCalled());
+    const values = vi.mocked(sheet.add).mock.calls[0][0];
+    expect(values.map((value) => value.points)).toEqual([null, null, 1]);
+  });
+
+  it('datos extra: contadores por ronda y datos de la partida y de cada jugador', async () => {
+    const sheet = actions();
+    render(
+      <MatchSheet
+        match={match('ROUND_POINTS', {
+          fields: [
+            { key: 'chinchon', label: 'Chinchón', scope: 'ROUND', type: 'NUMBER' },
+            { key: 'mapa', label: 'Mapa', scope: 'MATCH', type: 'CHOICE', options: ['Base'] },
+            { key: 'primero', label: 'Empieza', scope: 'PLAYER', type: 'BOOL' },
+            { key: 'color', label: 'Color', scope: 'PLAYER', type: 'TEXT' },
+          ],
+        })}
+        names={names}
+        actions={sheet}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Sumar Chinchón a Ana' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sumar Chinchón a Ana' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Quitar Chinchón a Ana' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Apuntar' }));
+    await waitFor(() => expect(sheet.add).toHaveBeenCalled());
+    expect(vi.mocked(sheet.add).mock.calls[0][0][0].extras).toEqual({ chinchon: 1 });
+
+    fireEvent.change(screen.getByLabelText('Mapa'), { target: { value: 'Base' } });
+    fireEvent.click(screen.getAllByLabelText('Empieza')[0]);
+    fireEvent.change(screen.getAllByLabelText('Color')[1], { target: { value: 'Rojo' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar datos' }));
+    expect(sheet.saveFields).toHaveBeenCalledWith(
+      { mapa: 'Base' },
+      expect.objectContaining({ 701: { primero: 'true' }, 702: { color: 'Rojo' } }),
+    );
+  });
+
+  it('cuando las reglas la dan por acabada, avisa y deja terminarla', () => {
+    const sheet = actions();
+    const base = match('ROUND_POINTS', { target: 100, atTarget: 'OUT' });
+    render(
+      <MatchSheet
+        match={{ ...base, state: { ...base.state, finished: true, reason: 'LAST_STANDING' } }}
+        names={names}
+        actions={sheet}
+      />,
+    );
+    expect(screen.getByRole('status')).toHaveTextContent('Solo queda uno en pie.');
+    fireEvent.click(screen.getByRole('button', { name: 'Terminar partida' }));
+    expect(sheet.finish).toHaveBeenCalled();
+  });
+
+  it('en juego: terminar, enlace para mirar, cambiar equipos y quitar', () => {
+    const sheet = actions({ regroup: vi.fn() });
+    render(
+      <MatchSheet
+        match={match('ROUND_POINTS', { teams: 'TEAMS' }, { entries: [] })}
+        names={names}
+        actions={sheet}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Enlace para mirar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cambiar equipos' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Quitar partida' }));
+    expect(sheet.watchLink).toHaveBeenCalled();
+    expect(sheet.regroup).toHaveBeenCalled();
+    expect(sheet.deleteMatch).toHaveBeenCalled();
+  });
+
+  it('terminada: podio con puntos de liga, revancha, otro juego, compartir y reabrir', () => {
+    const sheet = actions();
+    render(<MatchSheet match={finished(match('ROUND_POINTS'))} names={names} actions={sheet} />);
+    expect(screen.getByText('Gana Ana')).toBeInTheDocument();
+    expect(screen.getByText('3 pts')).toBeInTheDocument();
+    for (const name of ['Revancha', 'Otro juego', 'Compartir', 'Reabrir', 'Borrar partida']) {
+      fireEvent.click(screen.getByRole('button', { name }));
+    }
+    expect(sheet.rematch).toHaveBeenCalled();
+    expect(sheet.newGame).toHaveBeenCalled();
+    expect(sheet.share).toHaveBeenCalled();
+    expect(sheet.reopen).toHaveBeenCalled();
+    expect(sheet.deleteMatch).toHaveBeenCalled();
+  });
+
+  it('sin acciones es de solo lectura (quien mira sin cuenta)', () => {
+    render(<MatchSheet match={match('ROUND_POINTS')} names={names} />);
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(screen.queryByText('Toca un apunte para corregirlo.')).not.toBeInTheDocument();
+  });
+
+  it('cooperativo terminado y empate dicen quién gana', () => {
+    const coop = finished(match('COOP'));
+    const { unmount } = render(<MatchSheet match={coop} names={names} />);
+    expect(screen.getByText('Ganaron todos')).toBeInTheDocument();
+    unmount();
+    const tie = finished(match('WINNER'));
+    render(
+      <MatchSheet
+        match={{ ...tie, sides: tie.sides.map((side) => ({ ...side, placement: 1 })) }}
+        names={names}
+      />,
+    );
+    expect(screen.getByText('Empate')).toBeInTheDocument();
+  });
+});

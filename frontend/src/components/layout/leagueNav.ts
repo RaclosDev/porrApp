@@ -9,6 +9,7 @@ import {
   ListOrdered,
   Spade,
   Pencil,
+  Settings,
   Swords,
   Trophy,
   Users,
@@ -47,8 +48,9 @@ const GROUP_STAGE_GROUPS: LeagueNavItem = {
 };
 const RACE_PICKS: LeagueNavItem = { to: '/jornadas', label: 'Predicciones', icon: Flag };
 
-const SCOREBOARD_PLAY: LeagueNavItem = { to: '/partida', label: 'Partida', icon: Dices };
-const SCOREBOARD_HISTORY: LeagueNavItem = { to: '/historico', label: 'Histórico', icon: History };
+const SCOREBOARD_HOME: LeagueNavItem = { to: '/', label: 'Mesa', icon: Dices, end: true };
+const SCOREBOARD_HISTORY: LeagueNavItem = { to: '/historico', label: 'Historial', icon: History };
+const SCOREBOARD_LEAGUE: LeagueNavItem = { to: '/liga-juegos', label: 'Liga', icon: Settings };
 
 const BRACKET_NAV = [HOME, MY_BRACKET, RESULTS, RANKING, MY_LEAGUES];
 const MATCHDAY_NAV = [HOME, MATCHDAYS, RANKING, TABLE, MY_LEAGUES];
@@ -70,8 +72,8 @@ const LEAGUE_NAV: Record<LeagueKind, readonly LeagueNavItem[] | null> = {
   fightCard: [HOME, MATCHDAYS, RANKING, FIGHT_CARD, MY_LEAGUES],
   tennisDraw: [HOME, MATCHDAYS, RANKING, TENNIS_DRAW, MY_LEAGUES],
   grandPrix: [HOME, RACE_PICKS, RANKING, F1_STANDINGS, MY_LEAGUES],
-  // Juegos de mesa: la hoja de la partida, su ranking y el histórico por días.
-  scoreboard: [HOME, SCOREBOARD_PLAY, RANKING, SCOREBOARD_HISTORY, MY_LEAGUES],
+  // Juegos de mesa: la Mesa (partidas en curso y nueva partida), el ranking, el historial y la liga.
+  scoreboard: [SCOREBOARD_HOME, RANKING, SCOREBOARD_HISTORY, SCOREBOARD_LEAGUE, MY_LEAGUES],
   tournament: [HOME, MY_LEAGUES],
   poker: [
     HOME,

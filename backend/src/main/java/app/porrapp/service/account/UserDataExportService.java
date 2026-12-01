@@ -5,7 +5,8 @@ import app.porrapp.exception.BusinessException;
 import app.porrapp.model.MatchPrediction;
 import app.porrapp.model.Prediction;
 import app.porrapp.model.ScoreTrackerPlayer;
-import app.porrapp.model.ScoreTrackerScore;
+import app.porrapp.model.BoardMatchSide;
+import app.porrapp.model.BoardSidePlayer;
 import app.porrapp.model.ScorerPick;
 import app.porrapp.model.UserAccount;
 import app.porrapp.repository.MatchPredictionRepository;
@@ -16,7 +17,8 @@ import app.porrapp.repository.PredictionRepository;
 import app.porrapp.repository.PushNotificationLogRepository;
 import app.porrapp.repository.PushSubscriptionRepository;
 import app.porrapp.repository.ScoreTrackerPlayerRepository;
-import app.porrapp.repository.ScoreTrackerScoreRepository;
+import app.porrapp.repository.BoardMatchSideRepository;
+import app.porrapp.repository.BoardSidePlayerRepository;
 import app.porrapp.repository.ScorerPickRepository;
 import app.porrapp.repository.UserAccountRepository;
 import lombok.RequiredArgsConstructor;
@@ -42,7 +44,8 @@ public class UserDataExportService {
     private final PushNotificationLogRepository pushNotificationLogRepository;
     private final PasskeyRepository passkeyRepository;
     private final ScoreTrackerPlayerRepository scoreTrackerPlayerRepository;
-    private final ScoreTrackerScoreRepository scoreTrackerScoreRepository;
+    private final BoardSidePlayerRepository boardSidePlayerRepository;
+    private final BoardMatchSideRepository boardMatchSideRepository;
     private final ScorerPickRepository scorerPickRepository;
     private final PokerMusicRepository pokerMusicRepository;
 
@@ -96,15 +99,20 @@ public class UserDataExportService {
                 .toList();
 
         var boardGamePlayers = scoreTrackerPlayerRepository.findByUserIdOrderByLeagueIdAsc(user.getId());
-        Map<Long, List<ScoreTrackerScore>> scoresByPlayer = boardGamePlayers.isEmpty() ? Map.of()
-                : scoreTrackerScoreRepository.findByPlayerIdIn(
+        Map<Long, List<Long>> sidesByPlayer = boardGamePlayers.isEmpty() ? Map.of()
+                : boardSidePlayerRepository.findByPlayerIdIn(
                                 boardGamePlayers.stream().map(ScoreTrackerPlayer::getId).toList()).stream()
-                        .collect(Collectors.groupingBy(ScoreTrackerScore::getPlayerId));
+                        .collect(Collectors.groupingBy(BoardSidePlayer::getPlayerId,
+                                Collectors.mapping(BoardSidePlayer::getSideId, Collectors.toList())));
+        Map<Long, BoardMatchSide> sides = boardMatchSideRepository.findAllById(sidesByPlayer.values().stream()
+                        .flatMap(List::stream).toList()).stream()
+                .collect(Collectors.toMap(BoardMatchSide::getId, side -> side));
         var boardGames = boardGamePlayers.stream()
                 .map(p -> {
-                    List<ScoreTrackerScore> scores = scoresByPlayer.getOrDefault(p.getId(), List.of());
-                    return new UserDataExport.BoardGamePlayer(p.getLeagueId(), p.getName(), scores.size(),
-                            scores.stream().mapToInt(ScoreTrackerScore::getPoints).sum());
+                    List<Long> own = sidesByPlayer.getOrDefault(p.getId(), List.of());
+                    int points = own.stream().map(sides::get).filter(java.util.Objects::nonNull)
+                            .mapToInt(side -> side.getLeaguePoints() == null ? 0 : side.getLeaguePoints()).sum();
+                    return new UserDataExport.BoardGamePlayer(p.getLeagueId(), p.getName(), own.size(), points);
                 })
                 .toList();
 

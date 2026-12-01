@@ -38,17 +38,16 @@ const scoreboardLeague = {
 const scoreboard = {
   id: 9,
   name: 'Mus de los jueves',
-  unit: 'puntos',
-  lowerWins: false,
-  owner: true,
   joinCode: 'MUS123',
+  admin: true,
   myPlayerId: null,
-  claimedPlayerIds: [],
-  currentSessionId: null,
   players: [],
-  sessions: [],
-  rounds: [],
-  overall: [],
+  games: [],
+  playing: [],
+  tonight: null,
+  upcoming: [],
+  leader: null,
+  season: '2026',
 };
 
 for (const width of [390, 1440]) {
@@ -83,10 +82,10 @@ for (const width of [390, 1440]) {
         '/api/groups/1': pool,
         '/api/groups/9': scoreboardLeague,
         '/api/groups/mine': [pool, scoreboardLeague],
-        '/api/trackers': [
-          { id: 9, name: 'Mus de los jueves', owner: true, players: 4, rounds: 12 },
+        '/api/board': [
+          { id: 9, name: 'Mus de los jueves', admin: true, players: 4, matches: 12, playing: 0 },
         ],
-        '/api/trackers/9': scoreboard,
+        '/api/board/9': scoreboard,
         '/api/matches/radar': { live: [], last: [], next: [] },
       };
       return route.fulfill({ json: responses[url.pathname] ?? [] });
@@ -119,7 +118,7 @@ for (const width of [390, 1440]) {
 
     // En Mis ligas sale una sola vez, con su tarjeta de juego de mesa.
     await page.goto('/mis-ligas');
-    const card = page.getByRole('link', { name: 'Abrir el marcador Mus de los jueves' });
+    const card = page.getByRole('link', { name: 'Abrir la liga de juegos Mus de los jueves' });
     await expect(card).toHaveCount(1);
     await expect(page.getByRole('button', { name: 'Abrir Los del barrio' })).toHaveCount(1);
     await expect(page.getByRole('button', { name: 'Abrir Mus de los jueves' })).toHaveCount(0);

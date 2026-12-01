@@ -12,7 +12,7 @@ import {
   fetchPredictionScore,
 } from './api';
 import { isApiError } from './apiError';
-import { fetchTrackers } from './endpoints/trackers';
+import { fetchBoardLeagues } from './endpoints/board';
 import { queryKeys } from './queryKeys';
 
 /**
@@ -30,7 +30,7 @@ export const myGroupsQuery = (isAuthenticated: boolean) =>
 export const myTrackersQuery = (isAuthenticated: boolean) =>
   queryOptions({
     queryKey: queryKeys.trackers(),
-    queryFn: fetchTrackers,
+    queryFn: fetchBoardLeagues,
     enabled: isAuthenticated,
     staleTime: 60_000,
   });

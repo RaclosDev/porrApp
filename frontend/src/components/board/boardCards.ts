@@ -1,0 +1,51 @@
+import type { BoardMatch, NightHistory } from '../../services/endpoints/board';
+import { formatDay, sideName, winnerText } from './boardFormat';
+import type { ResultCard } from './shareCard';
+
+/** Tarjeta de una partida terminada: ganador, puesto y puntos de cada lado. */
+export function matchCard(match: BoardMatch, names: Map<number, string>): ResultCard {
+  const state = new Map(match.state.sides.map((side) => [side.sideId, side]));
+  return {
+    title: match.leagueName,
+    subtitle: `${match.gameName} · ${formatDay(match.playedOn)}`,
+    headline: winnerText(match, names),
+    rows: [...match.sides]
+      .sort((a, b) => (a.placement ?? 99) - (b.placement ?? 99))
+      .map((side) => ({
+        rank: side.placement ?? state.get(side.id)?.placement ?? 0,
+        name: sideName(side, names),
+        value:
+          match.sheet === 'WINNER' || match.sheet === 'COOP'
+            ? `${side.leaguePoints ?? 0} pts`
+            : `${state.get(side.id)?.total ?? 0} · ${side.leaguePoints ?? 0} pts`,
+      })),
+  };
+}
+
+/** Resumen de la noche: quién sumó más puntos de liga y qué ganó cada uno. */
+export function nightCard(league: string, night: NightHistory): ResultCard {
+  const first = night.scores[0];
+  const games = night.matches.length;
+  return {
+    title: league,
+    subtitle: `${night.title ?? 'Quedada'} · ${formatDay(night.playedOn)} · ${games} ${games === 1 ? 'partida' : 'partidas'}`,
+    headline: first && first.leaguePoints > 0 ? `MVP: ${first.name}` : 'Noche de juegos',
+    rows: night.scores
+      .map((score, index) => ({
+        rank:
+          index > 0 && night.scores[index - 1].leaguePoints === score.leaguePoints ? 0 : index + 1,
+        name: score.name,
+        value: `${score.leaguePoints} pts · ${score.wins}/${score.played} ganadas`,
+      }))
+      .map((row, index, rows) => ({
+        ...row,
+        rank:
+          row.rank === 0
+            ? (rows
+                .slice(0, index)
+                .reverse()
+                .find((item) => item.rank > 0)?.rank ?? 1)
+            : row.rank,
+      })),
+  };
+}

@@ -1,0 +1,163 @@
+import { useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { fetchCatalog, type BoardTemplate, type GameDraft } from '../../services/endpoints/board';
+import { queryKeys } from '../../services/queryKeys';
+import GameEditor from './GameEditor';
+import { rulesSummary } from './boardFormat';
+
+interface Props {
+  busy: boolean;
+  /** Nombres de los juegos que ya tiene la liga, para no ofrecerlos otra vez. */
+  taken: string[];
+  onPick: (draft: GameDraft) => void;
+  onCancel: () => void;
+}
+
+const normalize = (text: string) =>
+  text
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+
+/** Puntuación de una plantilla para lo buscado: nombre exacto, empieza por, contiene; los alias cuentan algo menos. */
+function score(template: BoardTemplate, wanted: string): number {
+  const one = (text: string) => {
+    const value = normalize(text);
+    if (value === wanted) return 4;
+    if (value.startsWith(wanted)) return 3;
+    if (value.includes(` ${wanted}`)) return 2;
+    return value.includes(wanted) ? 1 : 0;
+  };
+  return Math.max(one(template.name), ...template.aliases.map((alias) => one(alias) - 1));
+}
+
+/**
+ * Elegir un juego para la liga: buscar en el catálogo (por nombre o alias, sin acentos), ver las
+ * categorías, o crear uno propio. Una plantilla se añade tal cual o retocada.
+ */
+export default function GamePicker({ busy, taken, onPick, onCancel }: Props) {
+  const [search, setSearch] = useState('');
+  const [chosen, setChosen] = useState<BoardTemplate | null>(null);
+  const [custom, setCustom] = useState(false);
+  const catalog = useQuery({
+    queryKey: queryKeys.boardCatalog(''),
+    queryFn: () => fetchCatalog(),
+    staleTime: Infinity,
+  });
+  const takenSet = useMemo(() => new Set(taken.map(normalize)), [taken]);
+  const wanted = normalize(search);
+  const results = useMemo(() => {
+    const all = (catalog.data ?? []).filter((template) => !takenSet.has(normalize(template.name)));
+    if (!wanted) return null;
+    return all
+      .map((template) => ({ template, score: score(template, wanted) }))
+      .filter((item) => item.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 20)
+      .map((item) => item.template);
+  }, [catalog.data, takenSet, wanted]);
+  const categories = useMemo(() => {
+    const groups = new Map<string, BoardTemplate[]>();
+    for (const template of catalog.data ?? []) {
+      if (takenSet.has(normalize(template.name))) continue;
+      groups.set(template.category, [...(groups.get(template.category) ?? []), template]);
+    }
+    return [...groups.entries()];
+  }, [catalog.data, takenSet]);
+
+  if (custom || chosen) {
+    return (
+      <div className="board-picker">
+        {chosen?.hint && <p className="tracker-note">{chosen.hint}</p>}
+        <GameEditor
+          initial={
+            chosen
+              ? { name: chosen.name, sheet: chosen.sheet, rules: chosen.rules }
+              : { name: search.trim(), sheet: 'ROUND_POINTS', rules: {} }
+          }
+          submitLabel="Añadir a la liga"
+          busy={busy}
+          onSubmit={(value) =>
+            onPick({
+              templateKey: chosen?.key,
+              name: value.name,
+              sheet: value.sheet,
+              rules: value.rules,
+            })
+          }
+          onCancel={() => {
+            setChosen(null);
+            setCustom(false);
+          }}
+        />
+      </div>
+    );
+  }
+
+  const card = (template: BoardTemplate) => (
+    <li key={template.key}>
+      <button
+        type="button"
+        className="board-template"
+        disabled={busy}
+        onClick={() => onPick({ templateKey: template.key })}
+      >
+        <span className="board-template-name">{template.name}</span>
+        <span className="board-template-rules">{rulesSummary(template.sheet, template.rules)}</span>
+      </button>
+      <button
+        type="button"
+        className="board-template-tweak"
+        aria-label={`Ajustar ${template.name} antes de añadirlo`}
+        onClick={() => setChosen(template)}
+      >
+        Ajustar
+      </button>
+    </li>
+  );
+
+  return (
+    <div className="board-picker">
+      <label className="board-label">
+        Buscar juego
+        <input
+          className="glass-input"
+          type="search"
+          value={search}
+          autoFocus
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder="Catán, mus, No Thanks, Magic…"
+        />
+      </label>
+      {catalog.isPending && <p className="tracker-note">Cargando el catálogo…</p>}
+      {results && (
+        <>
+          {results.length === 0 ? (
+            <p className="tracker-note">No está en el catálogo. Créalo en un momento:</p>
+          ) : (
+            <ul className="board-template-list">{results.map(card)}</ul>
+          )}
+        </>
+      )}
+      <div className="tracker-actions">
+        <button type="button" className="glass-btn" onClick={() => setCustom(true)}>
+          {search.trim() ? `Crear «${search.trim()}»` : 'Crear juego propio'}
+        </button>
+        <button type="button" className="glass-btn" onClick={onCancel}>
+          Cancelar
+        </button>
+      </div>
+      {!results &&
+        categories.map(([category, templates]) => (
+          <details key={category} className="board-category">
+            <summary>
+              {category} <span className="board-chip-sub">{templates.length}</span>
+            </summary>
+            <ul className="board-template-list">{templates.map(card)}</ul>
+          </details>
+        ))}
+    </div>
+  );
+}

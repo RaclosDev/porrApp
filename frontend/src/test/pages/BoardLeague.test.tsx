@@ -1,0 +1,621 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import BoardTable from '../../pages/BoardTable';
+import BoardMatchPage from '../../pages/BoardMatchPage';
+import BoardRanking from '../../pages/BoardRanking';
+import BoardHistory from '../../pages/BoardHistory';
+import BoardLeaguePage from '../../pages/BoardLeaguePage';
+import BoardPlayer from '../../pages/BoardPlayer';
+import BoardTournament from '../../pages/BoardTournament';
+import BoardWatch from '../../pages/BoardWatch';
+import { request } from '../../services/http';
+import { shareResult } from '../../components/board/shareCard';
+import { finished, league, match, summary } from '../boardFixtures';
+import type {
+  BoardLeague,
+  BoardMatch,
+  BoardStandings,
+  BoardTournament as Tournament,
+  NightHistory,
+  PlayerProfile,
+} from '../../services/endpoints/board';
+
+vi.mock(import('../../services/http'), async (original) => ({
+  ...(await original()),
+  request: vi.fn(),
+}));
+vi.mock('../../utils/confirmAction', () => ({ confirmAction: vi.fn().mockResolvedValue(true) }));
+vi.mock('../../utils/leagueInvite', () => ({ copyWithToast: vi.fn() }));
+vi.mock('../../components/board/shareCard', () => ({ shareResult: vi.fn() }));
+vi.mock('../../components/tracker/TrackerInvite', () => ({ default: () => <p>Invitar</p> }));
+
+const catalog = [
+  {
+    key: 'chinchon',
+    name: 'Chinchón',
+    category: 'Baraja española',
+    aliases: ['chinchon'],
+    sheet: 'ROUND_POINTS',
+    rules: { direction: 'LOW', target: 100, atTarget: 'OUT' },
+    minPlayers: 2,
+    maxPlayers: 8,
+    hint: 'Se queda fuera quien pasa de 100.',
+  },
+  {
+    key: 'catan',
+    name: 'Catán',
+    category: 'Eurogames',
+    aliases: ['catan', 'colonos'],
+    sheet: 'WINNER',
+    rules: {},
+    minPlayers: 3,
+    maxPlayers: 4,
+  },
+];
+
+const standings: BoardStandings = {
+  season: '2026',
+  seasons: ['2026', '2025'],
+  gameId: null,
+  rows: [
+    {
+      playerId: 11,
+      name: 'Ana',
+      leaguePoints: 3,
+      played: 1,
+      wins: 1,
+      winRate: 100,
+      average: 13,
+      rating: 1016,
+      streak: 2,
+    },
+    {
+      playerId: 13,
+      name: 'Carlos',
+      leaguePoints: 3,
+      played: 1,
+      wins: 0,
+      winRate: 0,
+      average: 24,
+      rating: 1000,
+      streak: 0,
+    },
+    {
+      playerId: 12,
+      name: 'Bea',
+      leaguePoints: 0,
+      played: 1,
+      wins: 0,
+      winRate: 0,
+      average: 33,
+      rating: 984,
+      streak: -1,
+    },
+  ],
+  games: [{ gameId: 301, name: 'Chinchón', played: 1, leaderPlayerId: 11, leaderName: 'Ana' }],
+};
+
+const night: NightHistory = {
+  id: 1,
+  playedOn: '2026-12-04',
+  title: 'Noche de Catan',
+  format: 'SWISS',
+  matches: [summary(), summary({ id: 503, status: 'PLAYING' })],
+  scores: [
+    { playerId: 11, name: 'Ana', leaguePoints: 3, wins: 1, played: 1 },
+    { playerId: 12, name: 'Bea', leaguePoints: 1, wins: 0, played: 1 },
+  ],
+};
+
+const profile: PlayerProfile = {
+  id: 11,
+  name: 'Ana',
+  linked: true,
+  played: 4,
+  wins: 3,
+  leaguePoints: 10,
+  bestStreak: 2,
+  streak: 1,
+  games: [
+    { gameId: 301, name: 'Chinchón', played: 4, wins: 3, rating: 1030, bestTotal: 8 },
+    { gameId: 302, name: 'Mus', played: 0, wins: 0, rating: 1000, bestTotal: null },
+  ],
+  rivals: [
+    { playerId: 12, name: 'Bea', together: 4, ahead: 3, behind: 1 },
+    { playerId: 13, name: 'Carlos', together: 3, ahead: 0, behind: 2 },
+  ],
+  fieldStats: [
+    { gameId: 301, gameName: 'Chinchón', field: 'Empieza', value: 'true', played: 2, wins: 1 },
+  ],
+  recent: [summary()],
+};
+
+const tournament = (overrides: Partial<Tournament> = {}): Tournament => ({
+  nightId: 1,
+  format: 'SWISS',
+  gameId: 301,
+  gameName: 'Magic',
+  round: 1,
+  roundOpen: false,
+  finished: false,
+  table: [
+    {
+      playerId: 11,
+      name: 'Ana',
+      points: 3,
+      played: 1,
+      wins: 1,
+      draws: 0,
+      losses: 0,
+      opponentsRate: 0,
+      scoreDiff: 2,
+      eliminated: false,
+    },
+    {
+      playerId: 12,
+      name: 'Bea',
+      points: 0,
+      played: 1,
+      wins: 0,
+      draws: 0,
+      losses: 1,
+      opponentsRate: 100,
+      scoreDiff: -2,
+      eliminated: true,
+    },
+  ],
+  matches: [
+    summary({ tournamentRound: 1 }),
+    summary({ id: 504, tournamentRound: 1, status: 'PLAYING' }),
+  ],
+  ...overrides,
+});
+
+let state: { league: BoardLeague; match: BoardMatch };
+const calls: { method: string; path: string; json?: unknown }[] = [];
+
+/** Un servidor de mentira: cada ruta de la API de juegos con su respuesta. */
+function fakeServer(path: string, options: { method?: string; json?: unknown } = {}) {
+  const method = options.method ?? 'GET';
+  calls.push({ method, path, json: options.json });
+  const bare = path.split('?')[0];
+  if (method === 'GET') {
+    if (bare === '/board/9') return state.league;
+    if (bare === '/board/catalog') return catalog;
+    if (bare === '/board/9/standings') return standings;
+    if (bare === '/board/9/history')
+      return path.includes('cursor')
+        ? { nights: [{ ...night, id: 2, title: null, format: null, scores: [] }], nextCursor: null }
+        : { nights: [night], nextCursor: 'c2' };
+    if (bare.startsWith('/board/9/players/')) return profile;
+    if (bare.endsWith('/tournament'))
+      return calls.some((call) => call.path.endsWith('/tournament/next'))
+        ? tournament({ round: 2, roundOpen: true })
+        : tournament();
+    if (bare.startsWith('/board/watch/')) {
+      if (bare.endsWith('/caducado')) throw new Error('Esta partida ya no se puede ver');
+      return { match: state.match };
+    }
+    if (bare.startsWith('/board/9/matches/')) return state.match;
+  }
+  if (bare.endsWith('/tournament/next')) return tournament({ round: 2, roundOpen: true });
+  if (bare === '/board/9/tournaments') return tournament();
+  if (bare === '/board/9/games' && method === 'POST')
+    return { ...state.league.games[0], id: 303, name: 'Catán' };
+  if (bare === '/board/9/matches' && method === 'POST') return state.match;
+  if (bare.startsWith('/board/9/matches/')) {
+    if (method === 'DELETE' && !bare.includes('/entries/')) return {};
+    if (bare.endsWith('/finish')) return finished(state.match);
+    if (bare.endsWith('/rematch')) return { ...state.match, id: 777 };
+    return state.match;
+  }
+  if (bare === '/board/9' && method === 'DELETE') return {};
+  if (bare.endsWith('/leave')) return {};
+  return state.league;
+}
+
+function show(path: string) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="/" element={<BoardTable leagueId="9" />} />
+          <Route path="/partida" element={<BoardMatchPage leagueId="9" />} />
+          <Route path="/ranking" element={<BoardRanking leagueId="9" />} />
+          <Route path="/historico" element={<BoardHistory leagueId="9" />} />
+          <Route path="/liga-juegos" element={<BoardLeaguePage leagueId="9" />} />
+          <Route path="/jugador" element={<BoardPlayer leagueId="9" />} />
+          <Route path="/torneo" element={<BoardTournament leagueId="9" />} />
+          <Route path="/ver/:token" element={<BoardWatch />} />
+          <Route path="/mis-ligas" element={<p>Mis ligas</p>} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+const sent = (method: string, fragment: string) =>
+  calls.find((call) => call.method === method && call.path.includes(fragment));
+
+beforeEach(() => {
+  calls.length = 0;
+  state = { league: league(), match: match('ROUND_POINTS') };
+  vi.mocked(request).mockImplementation(async (path, options) =>
+    fakeServer(path, options as { method?: string; json?: unknown }),
+  );
+});
+
+describe('Mesa de la liga de juegos', () => {
+  it('enseña la escena, lo que está en juego, la quedada y lo de esta noche', async () => {
+    show('/');
+    expect(await screen.findByRole('heading', { name: 'Los viernes' })).toBeInTheDocument();
+    expect(screen.getByText('Una partida en juego')).toBeInTheDocument();
+    expect(screen.getByText('Lidera')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Noche de Catan' })).toBeInTheDocument();
+    expect(screen.getByText('Van: Bea')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Esta noche' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Voy' }));
+    await waitFor(() => expect(sent('PUT', '/nights/2/answer')).toBeDefined());
+  });
+
+  it('quien entra sin jugador dice quién es; con torneo hoy, enlaza a él', async () => {
+    state.league = league({
+      myPlayerId: null,
+      playing: [summary({ id: 502, status: 'PLAYING' }), summary({ id: 505, status: 'PLAYING' })],
+      tonight: { ...league().tonight!, format: 'SWISS' },
+      upcoming: [{ ...league().upcoming[0], title: null, attendance: [] }],
+    });
+    show('/');
+    expect(await screen.findByText('2 partidas en juego')).toBeInTheDocument();
+    expect(screen.getByText('Torneo de hoy')).toBeInTheDocument();
+    expect(screen.getByText('Nadie ha dicho que va aún.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Soy Bea' }));
+    await waitFor(() => expect(sent('PUT', '/board/9/me')).toBeDefined());
+  });
+
+  it('liga vacía: la mesa libre explica que no hace falta preparar nada', async () => {
+    state.league = league({ games: [], playing: [], tonight: null, upcoming: [], leader: null });
+    show('/');
+    expect(await screen.findByText('La mesa está libre')).toBeInTheDocument();
+    expect(screen.getByText(/No hace falta preparar nada antes/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Nueva partida' }));
+    expect(await screen.findByText('Buscar juego')).toBeInTheDocument();
+  });
+
+  it('si la liga no carga, lo dice', async () => {
+    vi.mocked(request).mockRejectedValue(new Error('No encontrada'));
+    show('/');
+    expect(
+      await screen.findByText(/No encontrada|no está disponible|No se puede/i),
+    ).toBeInTheDocument();
+  });
+});
+
+describe('Nueva partida', () => {
+  it('elige juego, jugadores, equipos y empieza', async () => {
+    show('/partida');
+    expect(await screen.findByRole('heading', { name: 'Nueva partida' })).toBeInTheDocument();
+    // Mus va por parejas: salen los equipos.
+    fireEvent.click(screen.getByRole('radio', { name: 'Mus' }));
+    // Salen marcados quienes jugaron la última partida de hoy: Ana y Bea.
+    fireEvent.click(screen.getByRole('button', { name: 'Carlos' }));
+    fireEvent.change(screen.getByLabelText('Cuántos equipos'), { target: { value: '3' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Al azar' }));
+    fireEvent.click(
+      within(screen.getByRole('radiogroup', { name: 'Equipo de Bea' })).getByRole('radio', {
+        name: '1',
+      }),
+    );
+
+    fireEvent.change(screen.getByLabelText('Nombre de alguien nuevo'), {
+      target: { value: 'Dani' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: '+ Añadir' }));
+    await waitFor(() => expect(sent('POST', '/board/9/players')).toBeDefined());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Empezar' }));
+    await waitFor(() => expect(sent('POST', '/board/9/matches')).toBeDefined());
+    expect(sent('POST', '/board/9/matches')?.json).toMatchObject({ gameId: 302 });
+    expect(await screen.findByRole('heading', { name: 'Chinchón' })).toBeInTheDocument();
+  });
+
+  it('busca en el catálogo, ajusta una plantilla o crea un juego propio', async () => {
+    show('/partida');
+    fireEvent.click(await screen.findByRole('button', { name: '+ Otro juego' }));
+    fireEvent.change(await screen.findByLabelText('Buscar juego'), {
+      target: { value: 'colonos' },
+    });
+    expect(await screen.findByRole('button', { name: /^Catán/ })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ajustar Catán antes de añadirlo' }));
+    expect(screen.getByLabelText('Nombre')).toHaveValue('Catán');
+    fireEvent.click(screen.getByRole('radio', { name: /Puntos por ronda/ }));
+    fireEvent.change(screen.getByLabelText('Objetivo de puntos'), { target: { value: '10' } });
+    fireEvent.change(screen.getByLabelText('Al llegar al objetivo'), { target: { value: 'OUT' } });
+    fireEvent.change(screen.getByLabelText('Puntos de liga por puesto'), {
+      target: { value: '5, 2, 1' },
+    });
+    fireEvent.change(screen.getByLabelText('Nombre del dato'), { target: { value: 'Color' } });
+    fireEvent.change(screen.getByLabelText('Tipo'), { target: { value: 'CHOICE' } });
+    fireEvent.change(screen.getByLabelText('Opciones (separadas por comas)'), {
+      target: { value: 'Rojo, Azul' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Añadir dato' }));
+    fireEvent.change(screen.getByLabelText('Nombre del dato'), { target: { value: 'Puntos' } });
+    fireEvent.change(screen.getByLabelText('De'), { target: { value: 'ROUND' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Añadir dato' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Quitar Color' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Añadir a la liga' }));
+    await waitFor(() => expect(sent('POST', '/board/9/games')).toBeDefined());
+    expect(sent('POST', '/board/9/games')?.json).toMatchObject({
+      templateKey: 'catan',
+      sheet: 'ROUND_POINTS',
+      rules: { target: 10, atTarget: 'OUT', leaguePoints: [5, 2, 1] },
+    });
+  });
+
+  it('sin resultados ofrece crearlo y se puede cancelar', async () => {
+    show('/partida');
+    fireEvent.click(await screen.findByRole('button', { name: '+ Otro juego' }));
+    fireEvent.change(await screen.findByLabelText('Buscar juego'), { target: { value: 'zzz' } });
+    expect(
+      await screen.findByText('No está en el catálogo. Créalo en un momento:'),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Crear «zzz»' }));
+    expect(screen.getByLabelText('Nombre')).toHaveValue('zzz');
+    for (const sheet of [
+      'Ganador',
+      'Rondas ganadas',
+      'Por juegos',
+      'Resultado final',
+      'Uno contra uno',
+      'Cooperativo',
+    ]) {
+      const option = screen.queryByRole('radio', { name: new RegExp(sheet) });
+      if (option) fireEvent.click(option);
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancelar' }));
+    expect(screen.queryByLabelText('Buscar juego')).not.toBeInTheDocument();
+  });
+});
+
+describe('Hoja de la partida', () => {
+  it('apunta, termina, comparte y pide la revancha', async () => {
+    show('/partida?m=501');
+    fireEvent.change(await screen.findByLabelText('Puntos de Ana'), { target: { value: '4' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Apuntar' }));
+    await waitFor(() => expect(sent('POST', '/matches/501/entries')).toBeDefined());
+
+    fireEvent.click(screen.getByRole('row', { name: /^1/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar corrección' }));
+    await waitFor(() => expect(sent('PUT', '/matches/501/entries/901')).toBeDefined());
+    fireEvent.click(screen.getByRole('row', { name: /^1/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Borrar este apunte' }));
+    await waitFor(() => expect(sent('DELETE', '/entries/901')).toBeDefined());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Enlace para mirar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Terminar partida' }));
+    expect(await screen.findByText('Gana Ana')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Compartir' }));
+    expect(shareResult).toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Reabrir' }));
+    await waitFor(() => expect(sent('POST', '/matches/501/reopen')).toBeDefined());
+  });
+
+  it('revancha y otro juego', async () => {
+    state.match = finished(match('WINNER'));
+    show('/partida?m=501');
+    fireEvent.click(await screen.findByRole('button', { name: 'Revancha' }));
+    await waitFor(() => expect(sent('POST', '/matches/501/rematch')).toBeDefined());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Revancha' })).toBeEnabled());
+    fireEvent.click(await screen.findByRole('button', { name: 'Otro juego' }));
+    expect(await screen.findByRole('heading', { name: 'Nueva partida' })).toBeInTheDocument();
+  });
+
+  it('cambia los equipos antes de apuntar y guarda los datos extra', async () => {
+    state.match = match(
+      'SETS',
+      {
+        teams: 'TEAMS',
+        setPoints: 40,
+        fields: [{ key: 'mano', label: 'Mano', scope: 'MATCH', type: 'TEXT' }],
+      },
+      { entries: [] },
+    );
+    show('/partida?m=501');
+    fireEvent.click(await screen.findByRole('button', { name: 'Cambiar equipos' }));
+    expect(screen.getByRole('heading', { name: 'Equipos' })).toBeInTheDocument();
+    fireEvent.click(
+      within(screen.getByRole('radiogroup', { name: 'Lado de Carlos' })).getByRole('radio', {
+        name: '1',
+      }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(sent('PUT', '/matches/501/sides')).toBeDefined());
+
+    fireEvent.change(await screen.findByLabelText('Mano'), { target: { value: 'Ana' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar datos' }));
+    await waitFor(() => expect(sent('PUT', '/matches/501/fields')).toBeDefined());
+  });
+
+  it('quitar la partida vuelve a la Mesa', async () => {
+    show('/partida?m=501');
+    fireEvent.click(await screen.findByRole('button', { name: 'Quitar partida' }));
+    await waitFor(() => expect(sent('DELETE', '/board/9/matches/501')).toBeDefined());
+    expect(await screen.findByRole('heading', { name: 'Los viernes' })).toBeInTheDocument();
+  });
+
+  it('se ve en directo sin cuenta y avisa si ya no está', async () => {
+    const { unmount } = show('/ver/tok');
+    expect(await screen.findByRole('heading', { name: 'Chinchón' })).toBeInTheDocument();
+    expect(screen.getByText(/en directo/)).toBeInTheDocument();
+    unmount();
+    show('/ver/caducado');
+    expect(
+      await screen.findByRole('heading', { name: 'Partida no disponible' }),
+    ).toBeInTheDocument();
+  });
+});
+
+describe('Ranking, historial, ficha y torneo', () => {
+  it('ranking general, por juego y por temporada', async () => {
+    show('/ranking');
+    expect(await screen.findByRole('link', { name: 'Ana' })).toBeInTheDocument();
+    expect(screen.getByText('2 G')).toBeInTheDocument();
+    expect(screen.getByText('1 P')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Temporada'), { target: { value: '2025' } });
+    await waitFor(() => expect(sent('GET', 'season=2025')).toBeDefined());
+    fireEvent.click(screen.getAllByRole('button', { name: 'Chinchón' })[0]);
+    await waitFor(() => expect(sent('GET', 'game=301')).toBeDefined());
+    fireEvent.click(screen.getByRole('radio', { name: 'General' }));
+  });
+
+  it('ranking vacío', async () => {
+    vi.mocked(request).mockImplementation(async (path, options) =>
+      path.includes('/standings')
+        ? { ...standings, rows: [], games: [] }
+        : fakeServer(path, options as { method?: string }),
+    );
+    show('/ranking');
+    expect(
+      await screen.findByText('Aún no hay partidas terminadas en esta temporada.'),
+    ).toBeInTheDocument();
+  });
+
+  it('historial por noches, compartir y cargar anteriores', async () => {
+    show('/historico');
+    expect(await screen.findByRole('heading', { name: 'Noche de Catan' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Compartir la noche' }));
+    expect(shareResult).toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Ver quedadas anteriores' }));
+    await waitFor(() => expect(sent('GET', 'cursor=c2')).toBeDefined());
+  });
+
+  it('ficha de un jugador con némesis, víctima y datos extra', async () => {
+    show('/jugador?id=11');
+    expect(await screen.findByRole('heading', { name: 'Ana' })).toBeInTheDocument();
+    expect(screen.getByText(/Su némesis/)).toBeInTheDocument();
+    expect(screen.getByText(/Su víctima favorita/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Con qué gana' })).toBeInTheDocument();
+  });
+
+  it('torneo: clasificación, rondas y emparejar la siguiente', async () => {
+    show('/torneo?n=1');
+    expect(await screen.findByRole('heading', { name: 'Torneo de Magic' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Ronda 1' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Emparejar la ronda 2' }));
+    expect(await screen.findByText(/Cuando terminen todas las partidas/)).toBeInTheDocument();
+  });
+
+  it('torneo terminado dice quién gana', async () => {
+    vi.mocked(request).mockImplementation(async (path, options) =>
+      path.endsWith('/tournament')
+        ? tournament({ finished: true, format: 'KNOCKOUT' })
+        : fakeServer(path, options as { method?: string }),
+    );
+    show('/torneo?n=1');
+    expect(await screen.findByText('Gana Ana')).toBeInTheDocument();
+  });
+});
+
+describe('Ajustes de la liga', () => {
+  it('jugadores: renombrar, juntar, quitar y añadir', async () => {
+    state.league = league({
+      players: [
+        ...league().players,
+        { id: 14, name: 'Dani', linked: false, me: false, matches: 0 },
+      ],
+    });
+    show('/liga-juegos');
+    fireEvent.click(await screen.findByRole('button', { name: 'Dani' }));
+    fireEvent.change(screen.getByLabelText('Nuevo nombre de Dani'), {
+      target: { value: 'Daniel' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Cambiar nombre' }));
+    await waitFor(() => expect(sent('PUT', '/players/14')).toBeDefined());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Dani' }));
+    fireEvent.change(screen.getByLabelText('Juntar con'), { target: { value: '12' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Juntar' }));
+    await waitFor(() => expect(sent('POST', '/players/14/merge')).toBeDefined());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Dani' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Quitar a Dani' }));
+    await waitFor(() => expect(sent('DELETE', '/players/14')).toBeDefined());
+
+    fireEvent.change(screen.getByLabelText('Nombre del jugador nuevo'), {
+      target: { value: 'Eva' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Añadir' }));
+    await waitFor(() => expect(sent('POST', '/board/9/players')).toBeDefined());
+  });
+
+  it('sin jugador propio: «Soy yo»', async () => {
+    state.league = league({ myPlayerId: null });
+    show('/liga-juegos');
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Soy yo' }))[0]);
+    await waitFor(() => expect(sent('PUT', '/board/9/me')).toBeDefined());
+  });
+
+  it('juegos: cambiar las reglas, borrar y añadir del catálogo', async () => {
+    show('/liga-juegos');
+    fireEvent.click(await screen.findByRole('button', { name: 'Chinchón' }));
+    expect(screen.getByText(/Puntos de liga ahora: 1.º 3 · 2.º 1/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Gana'), { target: { value: 'HIGH' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(sent('PUT', '/games/301')).toBeDefined());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Chinchón' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Borrar juego' }));
+    await waitFor(() => expect(sent('DELETE', '/games/301')).toBeDefined());
+
+    fireEvent.click(screen.getByRole('button', { name: '+ Añadir juego' }));
+    fireEvent.click(await screen.findByText('Eurogames'));
+    fireEvent.click(await screen.findByRole('button', { name: /^Catán/ }));
+    await waitFor(() => expect(sent('POST', '/board/9/games')).toBeDefined());
+  });
+
+  it('quedadas: programar y quitar', async () => {
+    show('/liga-juegos');
+    fireEvent.change(await screen.findByLabelText('Día'), { target: { value: '2026-12-18' } });
+    fireEvent.change(screen.getByLabelText('Nombre (opcional)'), { target: { value: 'Navidad' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Programar' }));
+    await waitFor(() => expect(sent('POST', '/board/9/nights')).toBeDefined());
+    fireEvent.click(screen.getByRole('button', { name: 'Quitar' }));
+    await waitFor(() => expect(sent('DELETE', '/nights/2')).toBeDefined());
+  });
+
+  it('torneo: formato, juego y jugadores', async () => {
+    show('/liga-juegos');
+    fireEvent.click(await screen.findByRole('button', { name: 'Empezar un torneo hoy' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Liguilla' }));
+    expect(screen.getByText('Todos contra todos.')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Juego'), { target: { value: '301' } });
+    const group = screen.getByRole('group', { name: 'Jugadores del torneo' });
+    for (const name of ['Ana', 'Bea', 'Carlos'])
+      fireEvent.click(within(group).getByRole('button', { name }));
+    fireEvent.click(within(group).getByRole('button', { name: 'Carlos' }));
+    expect(screen.getByText('Hacen falta al menos 3 jugadores.')).toBeInTheDocument();
+    fireEvent.click(within(group).getByRole('button', { name: 'Carlos' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Emparejar la primera ronda' }));
+    await waitFor(() => expect(sent('POST', '/board/9/tournaments')).toBeDefined());
+    expect(await screen.findByRole('heading', { name: 'Torneo de Magic' })).toBeInTheDocument();
+  });
+
+  it('borrar la liga o salir de ella', async () => {
+    const { unmount } = show('/liga-juegos');
+    fireEvent.click(await screen.findByRole('button', { name: 'Borrar la liga' }));
+    expect(await screen.findByText('Mis ligas')).toBeInTheDocument();
+    expect(sent('DELETE', '/board/9')).toBeDefined();
+    unmount();
+    state.league = league({ admin: false });
+    show('/liga-juegos');
+    fireEvent.click(await screen.findByRole('button', { name: 'Salir de la liga' }));
+    expect(await screen.findByText('Mis ligas')).toBeInTheDocument();
+  });
+});

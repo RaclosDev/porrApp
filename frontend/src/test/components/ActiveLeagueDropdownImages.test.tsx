@@ -4,8 +4,8 @@ import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import ActiveLeagueDropdown from '../../components/ActiveLeagueDropdown';
 
-vi.mock('../../services/endpoints/trackers', () => ({
-  fetchTrackers: vi.fn().mockResolvedValue([]),
+vi.mock('../../services/endpoints/board', () => ({
+  fetchBoardLeagues: vi.fn().mockResolvedValue([]),
 }));
 vi.mock('../../context/AppContext', () => ({
   useAppContext: () => ({

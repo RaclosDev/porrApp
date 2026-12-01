@@ -14,5 +14,7 @@ public interface BoardSidePlayerRepository extends JpaRepository<BoardSidePlayer
 
     List<BoardSidePlayer> findByPlayerId(Long playerId);
 
+    List<BoardSidePlayer> findByPlayerIdIn(Collection<Long> playerIds);
+
     boolean existsByPlayerId(Long playerId);
 }

@@ -27,6 +27,16 @@ export const queryKeys = {
   pokerHistory: (id: Id) => key('poker', asText(id), 'history'),
   pokerMusic: (id: Id) => key('poker', asText(id), 'music'),
   tracker: (id: Id) => key('trackers', asText(id)),
+  /** Partes de una liga de juegos: cuelgan de la liga, así que el aviso de cambios las refresca todas. */
+  boardMatch: (id: Id, matchId: Id) => key('trackers', asText(id), 'match', asText(matchId)),
+  boardStandings: (id: Id, gameId?: number | null, season?: string) =>
+    key('trackers', asText(id), 'standings', gameId ?? null, season ?? null),
+  boardHistory: (id: Id) => key('trackers', asText(id), 'history'),
+  boardPlayer: (id: Id, playerId: Id) => key('trackers', asText(id), 'player', asText(playerId)),
+  boardTournament: (id: Id, nightId: Id) =>
+    key('trackers', asText(id), 'tournament', asText(nightId)),
+  boardCatalog: (query: string) => key('boardCatalog', query),
+  boardWatch: (token: string) => key('boardWatch', token),
   myGroups: (isAuthenticated?: boolean) => key('myGroups', isAuthenticated),
   /** Cuelga de `myGroups`: invalidar las ligas también refresca el resumen. */
   myLeagueSummaries: () => key('myGroups', 'summary'),

@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/
 import toast from 'react-hot-toast';
 import { UserAvatar } from '../Avatar';
 import { fetchPokerLeague, removePokerGuest } from '../../services/endpoints/poker';
-import { deleteTrackerPlayer, fetchTracker } from '../../services/endpoints/trackers';
+import { deleteBoardPlayer, fetchBoardLeague } from '../../services/endpoints/board';
 import { queryKeys } from '../../services/queryKeys';
 import { errorMessage } from '../../utils/errors';
 
@@ -34,13 +34,12 @@ const pokerSource = (
 
 const trackerSource = (
   leagueId: number,
-): GuestSource<Awaited<ReturnType<typeof fetchTracker>>> => ({
+): GuestSource<Awaited<ReturnType<typeof fetchBoardLeague>>> => ({
   key: queryKeys.tracker(leagueId),
-  fetch: () => fetchTracker(leagueId),
-  guests: (tracker) =>
-    tracker.players.filter((player) => !tracker.claimedPlayerIds.includes(player.id)),
-  remove: (playerId) => deleteTrackerPlayer(leagueId, playerId),
-  hint: 'Jugadores añadidos sin cuenta. Solo se puede quitar a quien aún no ha jugado; si ya jugó, júntalo con otro desde el marcador.',
+  fetch: () => fetchBoardLeague(leagueId),
+  guests: (league) => league.players.filter((player) => !player.linked),
+  remove: (playerId) => deleteBoardPlayer(leagueId, playerId),
+  hint: 'Jugadores añadidos sin cuenta. Solo se puede quitar a quien aún no ha jugado; si ya jugó, júntalo con otro desde Liga.',
 });
 
 /**

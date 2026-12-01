@@ -5,7 +5,6 @@ import TrackerInvite from '../../components/tracker/TrackerInvite';
 import TrackerAddPlayer from '../../components/tracker/TrackerAddPlayer';
 import TrackerCard from '../../components/tracker/TrackerCard';
 import { copyWithToast } from '../../utils/leagueInvite';
-import type { Tracker } from '../../services/endpoints/trackers';
 
 vi.mock('../../components/tracker/TrackerQr', () => ({
   default: ({ link }: { link: string }) => <p>QR de {link}</p>,
@@ -15,21 +14,7 @@ vi.mock(import('../../utils/leagueInvite'), async (original) => ({
   copyWithToast: vi.fn(),
 }));
 
-const tracker: Tracker = {
-  id: 1,
-  name: 'Mus',
-  unit: 'puntos',
-  lowerWins: false,
-  owner: true,
-  joinCode: 'ABCDEFGH',
-  myPlayerId: 11,
-  claimedPlayerIds: [11],
-  currentSessionId: null,
-  players: [{ id: 11, name: 'Ana' }],
-  sessions: [],
-  rounds: [],
-  overall: [],
-};
+const tracker = { name: 'Mus', joinCode: 'ABCDEFGH' };
 
 afterEach(() => vi.clearAllMocks());
 
@@ -99,11 +84,13 @@ describe('TrackerCard', () => {
     render(
       <MemoryRouter>
         <ul>
-          <TrackerCard tracker={{ id: 5, name: 'Mus', owner: true, players: 1, rounds: 3 }} />
+          <TrackerCard
+            tracker={{ id: 5, name: 'Mus', admin: true, players: 1, matches: 3, playing: 0 }}
+          />
         </ul>
       </MemoryRouter>,
     );
-    expect(screen.getByRole('link', { name: 'Abrir el marcador Mus' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Abrir la liga de juegos Mus' })).toHaveAttribute(
       'href',
       '/?group=5',
     );

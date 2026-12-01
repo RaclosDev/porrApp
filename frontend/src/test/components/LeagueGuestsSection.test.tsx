@@ -3,15 +3,15 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import LeagueGuestsSection from '../../components/league/LeagueGuestsSection';
 import { fetchPokerLeague, removePokerGuest } from '../../services/endpoints/poker';
-import { deleteTrackerPlayer, fetchTracker } from '../../services/endpoints/trackers';
+import { deleteBoardPlayer, fetchBoardLeague } from '../../services/endpoints/board';
 
 vi.mock('../../services/endpoints/poker', () => ({
   fetchPokerLeague: vi.fn(),
   removePokerGuest: vi.fn(),
 }));
-vi.mock('../../services/endpoints/trackers', () => ({
-  fetchTracker: vi.fn(),
-  deleteTrackerPlayer: vi.fn(),
+vi.mock('../../services/endpoints/board', () => ({
+  fetchBoardLeague: vi.fn(),
+  deleteBoardPlayer: vi.fn(),
 }));
 
 const player = (id: number, name: string, guest: boolean) => ({
@@ -24,8 +24,7 @@ const player = (id: number, name: string, guest: boolean) => ({
 const poker = (players: ReturnType<typeof player>[]) => ({ id: 7, players });
 const tracker = (players: { id: number; name: string }[], claimedPlayerIds: number[]) => ({
   id: 7,
-  players,
-  claimedPlayerIds,
+  players: players.map((player) => ({ ...player, linked: claimedPlayerIds.includes(player.id) })),
 });
 
 const renderSection = (leagueKind: string | undefined, isAdmin = true) =>
@@ -62,7 +61,7 @@ it('póker: quien no administra ve a los invitados sin poder quitarlos', async (
 });
 
 it('juegos de mesa: los jugadores sin reclamar son invitados y se quitan igual', async () => {
-  vi.mocked(fetchTracker).mockResolvedValue(
+  vi.mocked(fetchBoardLeague).mockResolvedValue(
     tracker(
       [
         { id: 1, name: 'Marta' },
@@ -71,15 +70,13 @@ it('juegos de mesa: los jugadores sin reclamar son invitados y se quitan igual',
       [1],
     ) as never,
   );
-  vi.mocked(deleteTrackerPlayer).mockResolvedValue(
-    tracker([{ id: 1, name: 'Marta' }], [1]) as never,
-  );
+  vi.mocked(deleteBoardPlayer).mockResolvedValue(tracker([{ id: 1, name: 'Marta' }], [1]) as never);
   renderSection('SCOREBOARD');
   expect(await screen.findByText('Abuelo')).toBeInTheDocument();
   expect(screen.queryByText('Marta')).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Quitar a Abuelo' }));
   fireEvent.click(screen.getByRole('button', { name: 'Sí' }));
-  await waitFor(() => expect(deleteTrackerPlayer).toHaveBeenCalledWith(7, 3));
+  await waitFor(() => expect(deleteBoardPlayer).toHaveBeenCalledWith(7, 3));
   await waitFor(() => expect(screen.queryByText('Abuelo')).not.toBeInTheDocument());
 });
 
@@ -87,5 +84,5 @@ it('las porras no tienen invitados: no pide nada ni pinta nada', () => {
   const { container } = renderSection('MATCHDAY');
   expect(container).toBeEmptyDOMElement();
   expect(fetchPokerLeague).not.toHaveBeenCalled();
-  expect(fetchTracker).not.toHaveBeenCalled();
+  expect(fetchBoardLeague).not.toHaveBeenCalled();
 });

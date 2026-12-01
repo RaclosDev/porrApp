@@ -32,7 +32,7 @@ const EXPECTED: Record<LeagueKind, string[] | null> = {
   fightCard: ['Inicio', 'Jornadas', 'Ranking', 'Cartelera', 'Mis Ligas'],
   tennisDraw: ['Inicio', 'Jornadas', 'Ranking', 'Cuadro', 'Mis Ligas'],
   grandPrix: ['Inicio', 'Predicciones', 'Ranking', 'Mundial', 'Mis Ligas'],
-  scoreboard: ['Inicio', 'Partida', 'Ranking', 'Histórico', 'Mis Ligas'],
+  scoreboard: ['Mesa', 'Ranking', 'Historial', 'Liga', 'Mis Ligas'],
   tournament: ['Inicio', 'Mis Ligas'],
   poker: ['Inicio', 'Mesa', 'Histórico', 'Estadísticas', 'Mis Ligas'],
 };

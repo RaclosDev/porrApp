@@ -1,0 +1,726 @@
+import { useMemo, useRef, useState } from 'react';
+import type {
+  BoardEntry,
+  BoardMatch,
+  BoardSide,
+  BoardSideState,
+  BoardValue,
+} from '../../services/endpoints/board';
+import FieldInput from './FieldInput';
+import {
+  entryLabel,
+  formatDay,
+  isSingleShot,
+  rulesSummary,
+  sideName,
+  winnerText,
+} from './boardFormat';
+
+/** Acciones de la hoja; sin ellas, la hoja es de solo lectura (quien mira sin cuenta). */
+export interface SheetActions {
+  busy: boolean;
+  add: (values: BoardValue[]) => Promise<boolean>;
+  edit: (entryId: number, values: BoardValue[]) => Promise<boolean>;
+  remove: (entryId: number) => Promise<boolean>;
+  finish: () => void;
+  reopen: () => void;
+  rematch: () => void;
+  newGame: () => void;
+  share: () => void;
+  watchLink: () => void;
+  deleteMatch: () => void;
+  saveFields: (
+    fields: Record<string, string>,
+    sideFields: Record<number, Record<string, string>>,
+  ) => void;
+  regroup?: () => void;
+}
+
+interface Props {
+  match: BoardMatch;
+  names: Map<number, string>;
+  actions?: SheetActions;
+}
+
+const signed = (value: number) => (value > 0 ? `+${value}` : String(value));
+
+/**
+ * La hoja de una partida, para cualquiera de las siete formas de apuntar: marcador arriba con el líder
+ * y lo que le falta a cada uno, cómo apuntar lo siguiente, los apuntes hechos (tocar uno lo corrige) y,
+ * al acabar, el podio. Todos los cálculos vienen del servidor.
+ */
+export default function MatchSheet({ match, names, actions }: Props) {
+  const playing = match.status === 'PLAYING';
+  const editable = !!actions && match.canEdit && playing;
+  const state = (sideId: number): BoardSideState | undefined =>
+    match.state.sides.find((side) => side.sideId === sideId);
+  const label = (side: BoardSide) => sideName(side, (id) => names.get(id) ?? '?');
+  const roundFields = (match.rules.fields ?? []).filter((field) => field.scope === 'ROUND');
+  const single = isSingleShot(match.sheet, match.rules);
+  const pointsSheet = match.sheet === 'ROUND_POINTS' || match.sheet === 'SETS';
+  const leaderTotal = useMemo(() => {
+    const leaders = match.state.sides.filter((side) =>
+      match.state.leaderSideIds.includes(side.sideId),
+    );
+    return leaders[0]?.total ?? null;
+  }, [match.state]);
+
+  return (
+    <div className="board-sheet">
+      <header className="board-sheet-head">
+        <p className="board-sheet-meta first-letter:uppercase">
+          {formatDay(match.playedOn)} · partida {match.number}
+          {match.tournamentRound ? ` · ronda ${match.tournamentRound} del torneo` : ''}
+        </p>
+        <p className="tracker-note">{rulesSummary(match.sheet, match.rules)}</p>
+      </header>
+
+      <ol className="board-score" aria-label="Marcador">
+        {match.sides.map((side) => {
+          const sideState = state(side.id);
+          const leader = match.state.leaderSideIds.includes(side.id);
+          const diff =
+            pointsSheet &&
+            match.sheet === 'ROUND_POINTS' &&
+            leaderTotal !== null &&
+            sideState &&
+            !leader
+              ? sideState.total - leaderTotal
+              : null;
+          return (
+            <li
+              key={side.id}
+              className={`board-score-side${leader ? ' is-leader' : ''}${sideState?.eliminated ? ' is-out' : ''}`}
+            >
+              <span className="board-score-name">{label(side)}</span>
+              <span
+                className="board-score-total"
+                aria-label={`${label(side)}: ${sideState?.total ?? 0}`}
+              >
+                {match.sheet === 'COOP' && !playing
+                  ? side.placement === 1
+                    ? 'Ganado'
+                    : 'Perdido'
+                  : (sideState?.total ?? 0)}
+              </span>
+              <span className="board-score-sub">
+                {match.sheet === 'SETS' && sideState && (
+                  <>
+                    {sideState.current}
+                    {match.rules.setPoints ? ` / ${match.rules.setPoints}` : ''} en este juego
+                  </>
+                )}
+                {match.sheet === 'ROUND_POINTS' && sideState?.eliminated && 'Fuera'}
+                {match.sheet === 'ROUND_POINTS' &&
+                  playing &&
+                  !sideState?.eliminated &&
+                  sideState?.toTarget !== null &&
+                  sideState?.toTarget !== undefined &&
+                  (match.rules.atTarget === 'OUT'
+                    ? `Le quedan ${sideState.toTarget} hasta ${match.rules.target}`
+                    : sideState.toTarget > 0
+                      ? `Le faltan ${sideState.toTarget}`
+                      : '¡Objetivo!')}
+                {(match.sheet === 'ROUND_WINS' || match.sheet === 'VERSUS') &&
+                  match.rules.target &&
+                  sideState &&
+                  `de ${match.rules.target}`}
+                {diff !== null && diff !== 0 && <span className="board-diff">{signed(diff)}</span>}
+                {!playing && side.leaguePoints !== null && (
+                  <span className="board-points">+{side.leaguePoints} liga</span>
+                )}
+              </span>
+              {Object.entries(sideState?.extras ?? {}).length > 0 && (
+                <span className="board-score-extras">
+                  {Object.entries(sideState?.extras ?? {}).map(([key, amount]) => (
+                    <span key={key}>
+                      {roundFields.find((field) => field.key === key)?.label ?? key}: {amount}
+                    </span>
+                  ))}
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+
+      {!playing && (
+        <section className="board-result" aria-label="Resultado">
+          <p className="marker-ink board-result-headline">{winnerText(match, names)}</p>
+          <ol className="board-podium">
+            {[...match.sides]
+              .sort((a, b) => (a.placement ?? 99) - (b.placement ?? 99))
+              .map((side) => (
+                <li key={side.id}>
+                  <span className="board-podium-place">{side.placement ?? '–'}.</span>
+                  <span>{label(side)}</span>
+                  <span className="board-points">{side.leaguePoints ?? 0} pts</span>
+                </li>
+              ))}
+          </ol>
+        </section>
+      )}
+
+      {editable && match.state.finished && !single && (
+        <div className="board-banner" role="status">
+          <span>
+            {match.state.reason === 'LAST_STANDING'
+              ? 'Solo queda uno en pie.'
+              : match.state.reason === 'ROUNDS'
+                ? 'Ya se han jugado todas las rondas.'
+                : 'Alguien ha llegado al objetivo.'}
+          </span>
+          <button
+            type="button"
+            className="glass-btn primary-btn"
+            disabled={actions.busy}
+            onClick={actions.finish}
+          >
+            Terminar partida
+          </button>
+        </div>
+      )}
+
+      {editable && <EntryInput match={match} label={label} actions={actions} />}
+
+      {match.entries.length > 0 &&
+        !(single && !playing && match.entries.length === 1 && match.sheet !== 'FINAL') && (
+          <EntryList match={match} label={label} actions={editable ? actions : undefined} />
+        )}
+
+      <FieldsPanel match={match} label={label} actions={actions} />
+
+      {actions && (
+        <div className="tracker-actions board-sheet-actions">
+          {playing && match.canEdit && match.entries.length > 0 && !match.state.finished && (
+            <button
+              type="button"
+              className="glass-btn"
+              disabled={actions.busy}
+              onClick={actions.finish}
+            >
+              Terminar partida
+            </button>
+          )}
+          {!playing && (
+            <>
+              <button
+                type="button"
+                className="glass-btn primary-btn"
+                disabled={actions.busy}
+                onClick={actions.rematch}
+              >
+                Revancha
+              </button>
+              <button type="button" className="glass-btn" onClick={actions.newGame}>
+                Otro juego
+              </button>
+              <button type="button" className="glass-btn" onClick={actions.share}>
+                Compartir
+              </button>
+            </>
+          )}
+          {!playing && match.canReopen && (
+            <button
+              type="button"
+              className="glass-btn"
+              disabled={actions.busy}
+              onClick={actions.reopen}
+            >
+              Reabrir
+            </button>
+          )}
+          {playing && match.watchToken && (
+            <button type="button" className="glass-btn" onClick={actions.watchLink}>
+              Enlace para mirar
+            </button>
+          )}
+          {playing && actions.regroup && match.entries.length === 0 && match.sides.length > 1 && (
+            <button type="button" className="glass-btn" onClick={actions.regroup}>
+              {match.rules.teams === 'FACTIONS' ? 'Cambiar bandos' : 'Cambiar equipos'}
+            </button>
+          )}
+          {match.canDelete && (
+            <button
+              type="button"
+              className="glass-btn danger-btn"
+              disabled={actions.busy}
+              onClick={actions.deleteMatch}
+            >
+              {playing ? 'Quitar partida' : 'Borrar partida'}
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ---- Apuntar ----
+
+interface InputProps {
+  match: BoardMatch;
+  label: (side: BoardSide) => string;
+  actions: SheetActions;
+  /** Si se corrige un apunte, sus valores; si no, se apunta uno nuevo. */
+  editing?: BoardEntry;
+  onDone?: () => void;
+}
+
+function EntryInput({ match, label, actions, editing, onDone }: InputProps) {
+  const initial = (sideId: number) => editing?.values.find((value) => value.sideId === sideId);
+  const [points, setPoints] = useState<Record<number, string>>(() =>
+    Object.fromEntries(
+      match.sides.map((side) => [side.id, initial(side.id)?.points?.toString() ?? '']),
+    ),
+  );
+  const [extras, setExtras] = useState<Record<number, Record<string, number>>>(() =>
+    Object.fromEntries(
+      match.sides.map((side) => [side.id, { ...(initial(side.id)?.extras ?? {}) }]),
+    ),
+  );
+  const [coopWon, setCoopWon] = useState<boolean | null>(null);
+  const inputs = useRef<(HTMLInputElement | null)[]>([]);
+  const roundFields = (match.rules.fields ?? []).filter((field) => field.scope === 'ROUND');
+  const alive = match.sides.filter(
+    (side) => !match.state.sides.find((s) => s.sideId === side.id)?.eliminated,
+  );
+
+  const reset = () => {
+    setPoints(Object.fromEntries(match.sides.map((side) => [side.id, ''])));
+    setExtras(Object.fromEntries(match.sides.map((side) => [side.id, {}])));
+    setCoopWon(null);
+    inputs.current[0]?.focus();
+  };
+
+  const send = async (values: BoardValue[]) => {
+    const ok = editing ? await actions.edit(editing.id, values) : await actions.add(values);
+    if (ok) {
+      if (onDone) onDone();
+      else reset();
+    }
+  };
+
+  const parsed = (sideId: number) => {
+    const text = (points[sideId] ?? '').replace(',', '.').trim();
+    if (text === '' || text === '-') return null;
+    const value = Number(text);
+    return Number.isFinite(value) ? Math.round(value) : null;
+  };
+
+  const withExtras = (sideId: number) => {
+    const own = extras[sideId] ?? {};
+    return Object.keys(own).length ? own : null;
+  };
+
+  const pointsValues = (winner?: number): BoardValue[] =>
+    match.sides.map((side) => ({
+      sideId: side.id,
+      points: parsed(side.id) ?? (match.sheet === 'FINAL' || match.sheet === 'VERSUS' ? null : 0),
+      won: side.id === winner,
+      extras: withExtras(side.id),
+    }));
+
+  const winnerValues = (winner: number): BoardValue[] =>
+    match.sides.map((side) => ({
+      sideId: side.id,
+      won: side.id === winner,
+      extras: withExtras(side.id),
+    }));
+
+  const anyPoints = match.sides.some((side) => parsed(side.id) !== null);
+  const invertSign = (sideId: number) =>
+    setPoints((current) => {
+      const text = current[sideId] ?? '';
+      return { ...current, [sideId]: text.startsWith('-') ? text.slice(1) : `-${text}` };
+    });
+
+  const counters = (side: BoardSide) =>
+    roundFields.length > 0 && (
+      <span className="board-counters">
+        {roundFields.map((field) => {
+          const amount = extras[side.id]?.[field.key] ?? 0;
+          const change = (delta: number) =>
+            setExtras((current) => {
+              const own = { ...(current[side.id] ?? {}) };
+              const next = Math.max(0, amount + delta);
+              if (next === 0) delete own[field.key];
+              else own[field.key] = next;
+              return { ...current, [side.id]: own };
+            });
+          return (
+            <span key={field.key} className="board-counter">
+              <button
+                type="button"
+                aria-label={`Quitar ${field.label} a ${label(side)}`}
+                onClick={() => change(-1)}
+              >
+                −
+              </button>
+              <span>
+                {field.label} {amount > 0 ? amount : ''}
+              </span>
+              <button
+                type="button"
+                aria-label={`Sumar ${field.label} a ${label(side)}`}
+                onClick={() => change(1)}
+              >
+                +
+              </button>
+            </span>
+          );
+        })}
+      </span>
+    );
+
+  const title = editing
+    ? `Corregir ${entryLabel(match.sheet).toLowerCase()} ${editing.number}`
+    : null;
+
+  // Un toque en quien gana: ganador, rondas ganadas y enfrentamientos al mejor de N.
+  if (
+    match.sheet === 'WINNER' ||
+    match.sheet === 'ROUND_WINS' ||
+    (match.sheet === 'VERSUS' && match.rules.target)
+  ) {
+    return (
+      <section className="board-input" aria-label="Apuntar">
+        <p className="board-label">
+          {title ??
+            (match.sheet === 'WINNER'
+              ? '¿Quién ha ganado?'
+              : `¿Quién gana ${match.sheet === 'VERSUS' ? 'esta partida' : 'esta ronda'}?`)}
+        </p>
+        <div className="board-winner-grid">
+          {match.sides.map((side) => (
+            <div key={side.id} className="board-winner-cell">
+              <button
+                type="button"
+                className="glass-btn board-winner-btn"
+                disabled={actions.busy}
+                onClick={() => void send(winnerValues(side.id))}
+              >
+                {label(side)}
+              </button>
+              {counters(side)}
+            </div>
+          ))}
+        </div>
+        {onDone && (
+          <button type="button" className="glass-btn" onClick={onDone}>
+            Cancelar
+          </button>
+        )}
+      </section>
+    );
+  }
+
+  if (match.sheet === 'COOP') {
+    const side = match.sides[0];
+    return (
+      <section className="board-input" aria-label="Apuntar">
+        <p className="board-label">{title ?? '¿Cómo ha ido?'}</p>
+        <div className="board-winner-grid">
+          <button
+            type="button"
+            aria-pressed={coopWon === true}
+            className={`glass-btn board-winner-btn${coopWon === true ? ' is-on' : ''}`}
+            onClick={() => setCoopWon(true)}
+          >
+            Hemos ganado
+          </button>
+          <button
+            type="button"
+            aria-pressed={coopWon === false}
+            className={`glass-btn board-winner-btn${coopWon === false ? ' is-on' : ''}`}
+            onClick={() => setCoopWon(false)}
+          >
+            Hemos perdido
+          </button>
+        </div>
+        <label className="board-label">
+          Puntuación o nivel (opcional)
+          <input
+            className="glass-input"
+            inputMode="numeric"
+            value={points[side.id] ?? ''}
+            onChange={(event) => setPoints({ [side.id]: event.target.value })}
+          />
+        </label>
+        <button
+          type="button"
+          className="glass-btn primary-btn"
+          disabled={actions.busy || coopWon === null}
+          onClick={() =>
+            void send([
+              { sideId: side.id, points: parsed(side.id), won: coopWon === true, extras: null },
+            ])
+          }
+        >
+          Guardar resultado
+        </button>
+      </section>
+    );
+  }
+
+  // Puntos por lado: puntos por ronda, por juegos, resultado final y enfrentamiento con marcador.
+  const visible = match.sides;
+  return (
+    <section className="board-input" aria-label="Apuntar">
+      <p className="board-label">
+        {title ??
+          (match.sheet === 'FINAL'
+            ? 'Puntos de cada uno al acabar'
+            : match.sheet === 'VERSUS'
+              ? 'Marcador'
+              : match.sheet === 'SETS'
+                ? `Juego ${match.state.currentSet ?? 1}: puntos de esta mano`
+                : `Ronda ${match.entries.length + 1}`)}
+      </p>
+      <ul className="board-points-list">
+        {visible.map((side, index) => {
+          const out = !alive.includes(side);
+          return (
+            <li key={side.id} className={out ? 'is-out' : undefined}>
+              <span className="board-points-name">{label(side)}</span>
+              <span className="board-points-field">
+                <button
+                  type="button"
+                  className="board-sign"
+                  aria-label={`Cambiar el signo de ${label(side)}`}
+                  onClick={() => invertSign(side.id)}
+                >
+                  ±
+                </button>
+                <input
+                  ref={(element) => {
+                    inputs.current[index] = element;
+                  }}
+                  className="glass-input board-points-input"
+                  inputMode="numeric"
+                  enterKeyHint={index === visible.length - 1 ? 'done' : 'next'}
+                  aria-label={`Puntos de ${label(side)}`}
+                  value={points[side.id] ?? ''}
+                  placeholder={out ? 'fuera' : '0'}
+                  onChange={(event) =>
+                    setPoints((current) => ({
+                      ...current,
+                      [side.id]: event.target.value.replace(/[^\d,.-]/g, ''),
+                    }))
+                  }
+                  onKeyDown={(event) => {
+                    if (event.key !== 'Enter') return;
+                    event.preventDefault();
+                    const next = inputs.current[index + 1];
+                    if (next) next.focus();
+                    else if (anyPoints) void send(pointsValues());
+                  }}
+                />
+              </span>
+              {match.sheet === 'SETS' && (
+                <button
+                  type="button"
+                  className="glass-btn create-league-small-btn"
+                  disabled={actions.busy}
+                  onClick={() => void send(pointsValues(side.id))}
+                  title="Gana el juego de golpe (órdago, leg…)"
+                >
+                  Gana el juego
+                </button>
+              )}
+              {counters(side)}
+            </li>
+          );
+        })}
+      </ul>
+      <div className="tracker-actions">
+        <button
+          type="button"
+          className="glass-btn primary-btn"
+          disabled={
+            actions.busy ||
+            (!anyPoints && !Object.values(extras).some((own) => Object.keys(own).length))
+          }
+          onClick={() => void send(pointsValues())}
+        >
+          {editing
+            ? 'Guardar corrección'
+            : match.sheet === 'FINAL' || match.sheet === 'VERSUS'
+              ? 'Guardar resultado'
+              : 'Apuntar'}
+        </button>
+        {onDone && (
+          <button type="button" className="glass-btn" onClick={onDone}>
+            Cancelar
+          </button>
+        )}
+      </div>
+      {match.sheet === 'FINAL' && !editing && (
+        <p className="tracker-note">
+          ¿Solo queréis el ganador? Pon 1 punto al que gana y deja el resto vacío.
+        </p>
+      )}
+    </section>
+  );
+}
+
+// ---- Apuntes hechos ----
+
+function EntryList({
+  match,
+  label,
+  actions,
+}: {
+  match: BoardMatch;
+  label: (side: BoardSide) => string;
+  actions?: SheetActions;
+}) {
+  const [editing, setEditing] = useState<number | null>(null);
+  const editingEntry = match.entries.find((entry) => entry.id === editing);
+  const cell = (entry: BoardEntry, side: BoardSide) => {
+    const value = entry.values.find((item) => item.sideId === side.id);
+    if (!value) return '';
+    const parts: string[] = [];
+    if (value.points !== null && value.points !== undefined) parts.push(String(value.points));
+    if (value.won) parts.push('✓');
+    return parts.join(' ');
+  };
+
+  return (
+    <section className="board-entries" aria-label="Apuntes">
+      <div className="tracker-table-wrap">
+        <table className="tracker-table board-entry-table">
+          <thead>
+            <tr>
+              <th scope="col">{match.sheet === 'SETS' ? 'Juego' : '#'}</th>
+              {match.sides.map((side) => (
+                <th key={side.id} scope="col" className="is-num">
+                  {label(side)}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {match.entries.map((entry) => (
+              <tr
+                key={entry.id}
+                className={actions ? 'is-clickable' : undefined}
+                onClick={actions ? () => setEditing(entry.id) : undefined}
+              >
+                <th scope="row">
+                  {match.sheet === 'SETS' ? `${entry.set ?? ''}·${entry.number}` : entry.number}
+                </th>
+                {match.sides.map((side) => (
+                  <td key={side.id} className="is-num">
+                    {cell(entry, side)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {actions && <p className="tracker-note">Toca un apunte para corregirlo.</p>}
+      {actions && editingEntry && (
+        <div className="board-edit">
+          <EntryInput
+            key={editingEntry.id}
+            match={match}
+            label={label}
+            actions={actions}
+            editing={editingEntry}
+            onDone={() => setEditing(null)}
+          />
+          <button
+            type="button"
+            className="glass-btn danger-btn"
+            disabled={actions.busy}
+            onClick={() =>
+              void actions.remove(editingEntry.id).then((ok) => ok && setEditing(null))
+            }
+          >
+            Borrar este apunte
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+// ---- Datos extra ----
+
+function FieldsPanel({
+  match,
+  label,
+  actions,
+}: {
+  match: BoardMatch;
+  label: (side: BoardSide) => string;
+  actions?: SheetActions;
+}) {
+  const fields = match.rules.fields ?? [];
+  const matchFields = fields.filter((field) => field.scope === 'MATCH');
+  const playerFields = fields.filter((field) => field.scope === 'PLAYER');
+  const [values, setValues] = useState<Record<string, string>>(match.fields ?? {});
+  const [sideValues, setSideValues] = useState<Record<number, Record<string, string>>>(() =>
+    Object.fromEntries(match.sides.map((side) => [side.id, { ...side.fields }])),
+  );
+  const canEdit = !!actions && match.canEdit;
+  if (matchFields.length === 0 && playerFields.length === 0) return null;
+  const filled =
+    Object.values(match.fields ?? {}).some(Boolean) ||
+    match.sides.some((side) => Object.values(side.fields).some(Boolean));
+  if (!canEdit && !filled) return null;
+
+  return (
+    <details className="board-fields" open={canEdit && !filled && match.status === 'PLAYING'}>
+      <summary>Datos extra</summary>
+      {matchFields.length > 0 && (
+        <div className="board-grid-2">
+          {matchFields.map((field) => (
+            <FieldInput
+              key={field.key}
+              field={field}
+              value={values[field.key] ?? ''}
+              disabled={!canEdit}
+              onChange={(value) => setValues((current) => ({ ...current, [field.key]: value }))}
+            />
+          ))}
+        </div>
+      )}
+      {playerFields.length > 0 &&
+        match.sides.map((side) => (
+          <fieldset key={side.id} className="board-fieldset">
+            <legend className="board-label">{label(side)}</legend>
+            <div className="board-grid-2">
+              {playerFields.map((field) => (
+                <FieldInput
+                  key={field.key}
+                  field={{ ...field, key: `${field.key}-${side.id}` }}
+                  label={field.label}
+                  value={sideValues[side.id]?.[field.key] ?? ''}
+                  disabled={!canEdit}
+                  onChange={(value) =>
+                    setSideValues((current) => ({
+                      ...current,
+                      [side.id]: { ...(current[side.id] ?? {}), [field.key]: value },
+                    }))
+                  }
+                />
+              ))}
+            </div>
+          </fieldset>
+        ))}
+      {canEdit && (
+        <button
+          type="button"
+          className="glass-btn create-league-small-btn"
+          disabled={actions.busy}
+          onClick={() => actions.saveFields(values, sideValues)}
+        >
+          Guardar datos
+        </button>
+      )}
+    </details>
+  );
+}

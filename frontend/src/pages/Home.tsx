@@ -19,7 +19,7 @@ import GrandPrixHome from '../components/grandPrix/GrandPrixHome';
 import { NoLeagueState, UnsupportedLeagueState } from '../components/NoLeagueState';
 import { useTournamentData } from '../context/leagueData';
 import type { LeagueKind } from '../context/leagueKind';
-import TrackerHome from './TrackerHome';
+import BoardTable from './BoardTable';
 import PokerLeague from './PokerLeague';
 import { Link } from 'react-router-dom';
 
@@ -55,7 +55,7 @@ function Home({ defaultMode = 'home' }: { defaultMode?: HomeMode }) {
     // Carreras: las dos próximas, el ranking, el Mundial y las ya disputadas.
     grandPrix: <GrandPrixHome afterHero={closing} />,
     // Juegos de mesa: el inicio es el resumen de la liga (hoy, podio y último día).
-    scoreboard: <TrackerHome leagueId={activeGroupId} />,
+    scoreboard: <BoardTable leagueId={activeGroupId} />,
     poker: activeGroupId && (
       <PokerLeague key={activeGroupId} leagueId={activeGroupId} view="home" />
     ),

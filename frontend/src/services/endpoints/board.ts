@@ -1,0 +1,555 @@
+/** Liga de juegos de mesa: quedadas, partidas de juegos distintos, puntos de liga y ranking. */
+import { request } from '../http';
+
+/** Cómo se apunta un juego. */
+export type BoardSheet =
+  'WINNER' | 'ROUND_WINS' | 'ROUND_POINTS' | 'SETS' | 'FINAL' | 'VERSUS' | 'COOP';
+
+export type FieldScope = 'MATCH' | 'PLAYER' | 'ROUND';
+export type FieldType = 'TEXT' | 'NUMBER' | 'BOOL' | 'CHOICE';
+
+/** Dato extra de un juego: no decide quién gana, pero da estadísticas. */
+export interface BoardField {
+  key: string;
+  label: string;
+  scope: FieldScope;
+  type: FieldType;
+  options?: string[] | null;
+}
+
+export interface BoardRules {
+  direction?: 'HIGH' | 'LOW' | null;
+  teams?: 'SOLO' | 'TEAMS' | 'FACTIONS' | null;
+  target?: number | null;
+  atTarget?: 'WIN' | 'OUT' | null;
+  rounds?: number | null;
+  setPoints?: number | null;
+  leaguePoints?: number[] | null;
+  drawPoints?: number | null;
+  fields?: BoardField[] | null;
+}
+
+interface BoardPlayer {
+  id: number;
+  name: string;
+  linked: boolean;
+  me: boolean;
+  matches: number;
+}
+
+export interface BoardGame {
+  id: number;
+  name: string;
+  templateKey: string | null;
+  sheet: BoardSheet;
+  rules: BoardRules;
+  played: number;
+  lastPlayedAt: string | null;
+}
+
+export interface BoardSideSummary {
+  id: number;
+  name: string | null;
+  playerIds: number[];
+  total: number;
+  placement: number | null;
+  leaguePoints: number | null;
+}
+
+export interface BoardMatchSummary {
+  id: number;
+  gameId: number;
+  gameName: string;
+  sheet: BoardSheet;
+  status: 'PLAYING' | 'FINISHED';
+  number: number;
+  playedOn: string | null;
+  sides: BoardSideSummary[];
+  entries: number;
+  tournamentRound: number | null;
+  startedAt: string;
+  finishedAt: string | null;
+}
+
+export interface BoardAttendance {
+  playerId: number;
+  answer: 'YES' | 'NO' | 'MAYBE';
+}
+
+export interface BoardNight {
+  id: number;
+  playedOn: string;
+  title: string | null;
+  scheduled: boolean;
+  format: TournamentFormat | null;
+  formatGameId: number | null;
+  attendance: BoardAttendance[];
+  matches: BoardMatchSummary[];
+}
+
+export interface BoardLeague {
+  id: number;
+  name: string;
+  joinCode: string;
+  admin: boolean;
+  myPlayerId: number | null;
+  players: BoardPlayer[];
+  games: BoardGame[];
+  playing: BoardMatchSummary[];
+  tonight: BoardNight | null;
+  upcoming: BoardNight[];
+  leader: { playerId: number; name: string; points: number } | null;
+  season: string;
+}
+
+export interface BoardSummary {
+  id: number;
+  name: string;
+  admin: boolean;
+  players: number;
+  matches: number;
+  playing: number;
+}
+
+export interface BoardValue {
+  sideId: number;
+  points?: number | null;
+  won?: boolean;
+  extras?: Record<string, number> | null;
+}
+
+export interface BoardSide {
+  id: number;
+  seat: number;
+  name: string | null;
+  playerIds: number[];
+  playerNames: string[];
+  fields: Record<string, string>;
+  placement: number | null;
+  leaguePoints: number | null;
+}
+
+export interface BoardEntry {
+  id: number;
+  number: number;
+  set: number | null;
+  note: string | null;
+  values: BoardValue[];
+  createdAt: string;
+}
+
+export interface BoardSideState {
+  sideId: number;
+  total: number;
+  current: number;
+  wins: number;
+  eliminated: boolean;
+  toTarget: number | null;
+  placement: number;
+  extras: Record<string, number>;
+}
+
+/** Lo que dicen las reglas: calculado en el servidor. */
+interface BoardState {
+  sides: BoardSideState[];
+  finished: boolean;
+  reason: 'TARGET' | 'LAST_STANDING' | 'ROUNDS' | 'RESULT' | null;
+  currentSet: number | null;
+  leaderSideIds: number[];
+  draw: boolean;
+}
+
+export interface BoardMatch {
+  id: number;
+  leagueId: number;
+  leagueName: string;
+  nightId: number;
+  playedOn: string | null;
+  number: number;
+  gameId: number;
+  gameName: string;
+  sheet: BoardSheet;
+  rules: BoardRules;
+  fields: Record<string, string>;
+  status: 'PLAYING' | 'FINISHED';
+  version: number;
+  tournamentRound: number | null;
+  sides: BoardSide[];
+  entries: BoardEntry[];
+  state: BoardState;
+  canEdit: boolean;
+  canReopen: boolean;
+  canDelete: boolean;
+  watchToken: string | null;
+  startedAt: string;
+  finishedAt: string | null;
+}
+
+export interface BoardTemplate {
+  key: string;
+  name: string;
+  category: string;
+  aliases: string[];
+  sheet: BoardSheet;
+  rules: BoardRules;
+  minPlayers: number;
+  maxPlayers: number;
+  hint?: string | null;
+}
+
+interface StandingRow {
+  playerId: number;
+  name: string;
+  leaguePoints: number;
+  played: number;
+  wins: number;
+  winRate: number;
+  average: number;
+  rating: number;
+  streak: number;
+}
+
+export interface BoardStandings {
+  season: string;
+  seasons: string[];
+  gameId: number | null;
+  rows: StandingRow[];
+  games: {
+    gameId: number;
+    name: string;
+    played: number;
+    leaderPlayerId: number | null;
+    leaderName: string | null;
+  }[];
+}
+
+interface NightScore {
+  playerId: number;
+  name: string;
+  leaguePoints: number;
+  wins: number;
+  played: number;
+}
+
+export interface NightHistory {
+  id: number;
+  playedOn: string;
+  title: string | null;
+  format: TournamentFormat | null;
+  matches: BoardMatchSummary[];
+  scores: NightScore[];
+}
+
+export interface PlayerProfile {
+  id: number;
+  name: string;
+  linked: boolean;
+  played: number;
+  wins: number;
+  leaguePoints: number;
+  bestStreak: number;
+  streak: number;
+  games: {
+    gameId: number;
+    name: string;
+    played: number;
+    wins: number;
+    rating: number;
+    bestTotal: number | null;
+  }[];
+  rivals: { playerId: number; name: string; together: number; ahead: number; behind: number }[];
+  fieldStats: {
+    gameId: number;
+    gameName: string;
+    field: string;
+    value: string;
+    played: number;
+    wins: number;
+  }[];
+  recent: BoardMatchSummary[];
+}
+
+export type TournamentFormat = 'SWISS' | 'LEAGUE' | 'KNOCKOUT';
+
+export interface BoardTournament {
+  nightId: number;
+  format: TournamentFormat;
+  gameId: number | null;
+  gameName: string;
+  round: number;
+  roundOpen: boolean;
+  finished: boolean;
+  table: {
+    playerId: number;
+    name: string;
+    points: number;
+    played: number;
+    wins: number;
+    draws: number;
+    losses: number;
+    opponentsRate: number;
+    scoreDiff: number;
+    eliminated: boolean;
+  }[];
+  matches: BoardMatchSummary[];
+}
+
+const base = (leagueId: number | string) => `/board/${leagueId}`;
+
+export const fetchBoardLeagues = () => request<BoardSummary[]>('/board');
+
+export const fetchBoardLeague = (leagueId: number | string) => request<BoardLeague>(base(leagueId));
+
+export const createBoardLeague = (name: string, players: string[] = []) =>
+  request<BoardLeague>('/board', {
+    method: 'POST',
+    json: { name, players },
+    fallbackError: 'No se pudo crear la liga',
+  });
+
+export const deleteBoardLeague = (leagueId: number) =>
+  request(base(leagueId), { method: 'DELETE', fallbackError: 'No se pudo borrar la liga' });
+
+export const leaveBoardLeague = (leagueId: number) =>
+  request(`${base(leagueId)}/membership`, { method: 'DELETE', fallbackError: 'No se pudo salir' });
+
+export const fetchCatalog = (query = '') =>
+  request<BoardTemplate[]>(`/board/catalog${query ? `?q=${encodeURIComponent(query)}` : ''}`);
+
+// ---- Jugadores ----
+
+export const addBoardPlayer = (leagueId: number, name: string) =>
+  request<BoardLeague>(`${base(leagueId)}/players`, {
+    method: 'POST',
+    json: { name },
+    fallbackError: 'No se pudo añadir el jugador',
+  });
+
+export const renameBoardPlayer = (leagueId: number, playerId: number, name: string) =>
+  request<BoardLeague>(`${base(leagueId)}/players/${playerId}`, {
+    method: 'PUT',
+    json: { name },
+    fallbackError: 'No se pudo cambiar el nombre',
+  });
+
+export const deleteBoardPlayer = (leagueId: number | string, playerId: number) =>
+  request<BoardLeague>(`${base(leagueId)}/players/${playerId}`, {
+    method: 'DELETE',
+    fallbackError: 'No se pudo quitar el jugador',
+  });
+
+export const mergeBoardPlayer = (leagueId: number, playerId: number, intoPlayerId: number) =>
+  request<BoardLeague>(`${base(leagueId)}/players/${playerId}/merge`, {
+    method: 'POST',
+    json: { intoPlayerId },
+    fallbackError: 'No se pudieron juntar',
+  });
+
+export const claimBoardPlayer = (leagueId: number, playerId: number) =>
+  request<BoardLeague>(`${base(leagueId)}/me`, {
+    method: 'PUT',
+    json: { playerId },
+    fallbackError: 'No se pudo elegir el jugador',
+  });
+
+export const fetchPlayerProfile = (leagueId: number | string, playerId: number) =>
+  request<PlayerProfile>(`${base(leagueId)}/players/${playerId}`);
+
+// ---- Juegos ----
+
+export interface GameDraft {
+  name?: string;
+  templateKey?: string;
+  sheet?: BoardSheet;
+  rules?: BoardRules;
+}
+
+export const addBoardGame = (leagueId: number, draft: GameDraft) =>
+  request<BoardGame>(`${base(leagueId)}/games`, {
+    method: 'POST',
+    json: draft,
+    fallbackError: 'No se pudo añadir el juego',
+  });
+
+export const updateBoardGame = (leagueId: number, gameId: number, draft: GameDraft) =>
+  request<BoardLeague>(`${base(leagueId)}/games/${gameId}`, {
+    method: 'PUT',
+    json: draft,
+    fallbackError: 'No se pudo cambiar el juego',
+  });
+
+export const deleteBoardGame = (leagueId: number, gameId: number) =>
+  request<BoardLeague>(`${base(leagueId)}/games/${gameId}`, {
+    method: 'DELETE',
+    fallbackError: 'No se pudo borrar el juego',
+  });
+
+// ---- Quedadas ----
+
+export const scheduleNight = (leagueId: number, playedOn: string, title: string) =>
+  request<BoardLeague>(`${base(leagueId)}/nights`, {
+    method: 'POST',
+    json: { playedOn, title },
+    fallbackError: 'No se pudo programar la quedada',
+  });
+
+export const answerNight = (
+  leagueId: number,
+  nightId: number,
+  playerId: number,
+  answer: BoardAttendance['answer'],
+) =>
+  request<BoardLeague>(`${base(leagueId)}/nights/${nightId}/answer`, {
+    method: 'PUT',
+    json: { playerId, answer },
+    fallbackError: 'No se pudo guardar la respuesta',
+  });
+
+export const deleteNight = (leagueId: number, nightId: number) =>
+  request<BoardLeague>(`${base(leagueId)}/nights/${nightId}`, {
+    method: 'DELETE',
+    fallbackError: 'No se pudo quitar la quedada',
+  });
+
+// ---- Partidas ----
+
+export const createMatch = (
+  leagueId: number,
+  draft: {
+    gameId: number;
+    sides: number[][];
+    sideNames?: string[];
+    fields?: Record<string, string>;
+  },
+) =>
+  request<BoardMatch>(`${base(leagueId)}/matches`, {
+    method: 'POST',
+    json: draft,
+    fallbackError: 'No se pudo empezar la partida',
+  });
+
+export const fetchMatch = (leagueId: number | string, matchId: number | string) =>
+  request<BoardMatch>(`${base(leagueId)}/matches/${matchId}`);
+
+export const fetchWatch = (token: string) =>
+  request<{ match: BoardMatch }>(`/board/watch/${token}`);
+
+export interface EntryDraft {
+  clientRequestId?: string;
+  expectedVersion?: number;
+  note?: string;
+  values: BoardValue[];
+}
+
+export const addEntry = (leagueId: number, matchId: number, draft: EntryDraft) =>
+  request<BoardMatch>(`${base(leagueId)}/matches/${matchId}/entries`, {
+    method: 'POST',
+    json: draft,
+    fallbackError: 'No se pudo apuntar',
+  });
+
+export const editEntry = (leagueId: number, matchId: number, entryId: number, draft: EntryDraft) =>
+  request<BoardMatch>(`${base(leagueId)}/matches/${matchId}/entries/${entryId}`, {
+    method: 'PUT',
+    json: draft,
+    fallbackError: 'No se pudo corregir',
+  });
+
+export const deleteEntry = (leagueId: number, matchId: number, entryId: number, version: number) =>
+  request<BoardMatch>(
+    `${base(leagueId)}/matches/${matchId}/entries/${entryId}?version=${version}`,
+    {
+      method: 'DELETE',
+      fallbackError: 'No se pudo borrar',
+    },
+  );
+
+export const setMatchFields = (
+  leagueId: number,
+  matchId: number,
+  fields: { fields?: Record<string, string>; sideFields?: Record<number, Record<string, string>> },
+) =>
+  request<BoardMatch>(`${base(leagueId)}/matches/${matchId}/fields`, {
+    method: 'PUT',
+    json: fields,
+    fallbackError: 'No se pudieron guardar los datos',
+  });
+
+export const regroupMatch = (
+  leagueId: number,
+  matchId: number,
+  sides: number[][],
+  sideNames?: string[],
+) =>
+  request<BoardMatch>(`${base(leagueId)}/matches/${matchId}/sides`, {
+    method: 'PUT',
+    json: { sides, sideNames },
+    fallbackError: 'No se pudieron cambiar los equipos',
+  });
+
+export const finishMatch = (
+  leagueId: number,
+  matchId: number,
+  placements?: Record<number, number>,
+) =>
+  request<BoardMatch>(`${base(leagueId)}/matches/${matchId}/finish`, {
+    method: 'POST',
+    json: placements ? { placements } : {},
+    fallbackError: 'No se pudo terminar la partida',
+  });
+
+export const reopenMatch = (leagueId: number, matchId: number) =>
+  request<BoardMatch>(`${base(leagueId)}/matches/${matchId}/reopen`, {
+    method: 'POST',
+    fallbackError: 'No se pudo reabrir la partida',
+  });
+
+export const rematch = (leagueId: number, matchId: number) =>
+  request<BoardMatch>(`${base(leagueId)}/matches/${matchId}/rematch`, {
+    method: 'POST',
+    fallbackError: 'No se pudo empezar la revancha',
+  });
+
+export const deleteMatch = (leagueId: number, matchId: number) =>
+  request(`${base(leagueId)}/matches/${matchId}`, {
+    method: 'DELETE',
+    fallbackError: 'No se pudo quitar la partida',
+  });
+
+// ---- Ranking, historial y torneos ----
+
+export const fetchStandings = (
+  leagueId: number | string,
+  gameId?: number | null,
+  season?: string,
+) => {
+  const params = new URLSearchParams();
+  if (gameId) params.set('game', String(gameId));
+  if (season) params.set('season', season);
+  const query = params.toString();
+  return request<BoardStandings>(`${base(leagueId)}/standings${query ? `?${query}` : ''}`);
+};
+
+export const fetchHistory = (leagueId: number | string, cursor?: string | null) =>
+  request<{ nights: NightHistory[]; nextCursor: string | null }>(
+    `${base(leagueId)}/history${cursor ? `?cursor=${cursor}` : ''}`,
+  );
+
+export const startTournament = (
+  leagueId: number,
+  draft: { format: TournamentFormat; gameId: number; playerIds: number[]; title?: string },
+) =>
+  request<BoardTournament>(`${base(leagueId)}/tournaments`, {
+    method: 'POST',
+    json: draft,
+    fallbackError: 'No se pudo empezar el torneo',
+  });
+
+export const fetchTournament = (leagueId: number | string, nightId: number | string) =>
+  request<BoardTournament>(`${base(leagueId)}/nights/${nightId}/tournament`);
+
+export const nextTournamentRound = (leagueId: number, nightId: number) =>
+  request<BoardTournament>(`${base(leagueId)}/nights/${nightId}/tournament/next`, {
+    method: 'POST',
+    fallbackError: 'No se pudo emparejar la ronda',
+  });

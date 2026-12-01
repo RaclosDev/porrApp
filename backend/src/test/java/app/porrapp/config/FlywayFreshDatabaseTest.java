@@ -123,6 +123,11 @@ class FlywayFreshDatabaseTest {
             assertThat(queryLong(st, "SELECT count(*) FROM score_tracker_sessions s JOIN score_games g ON g.id = s.game_id AND g.league_id = s.league_id WHERE s.id = 80")).isEqualTo(1);
             assertThat(queryLong(st, "SELECT count(*) FROM score_tracker_rounds r JOIN leagues l ON l.id = r.league_id WHERE r.id = 90 AND l.kind = 'SCOREBOARD'")).isEqualTo(1);
             assertThat(queryLong(st, "SELECT count(*) FROM score_tracker_scores")).isEqualTo(2);
+            // V70 copia lo apuntado al modelo nuevo de la liga de juegos.
+            assertThat(queryLong(st, "SELECT count(*) FROM board_games WHERE name = 'Mus' AND sheet = 'ROUND_POINTS' AND rules ->> 'direction' = 'LOW' AND NOT rules ? 'legacyId'")).isEqualTo(1);
+            assertThat(queryLong(st, "SELECT count(*) FROM board_matches WHERE status = 'FINISHED' AND number = 1")).isEqualTo(1);
+            assertThat(queryLong(st, "SELECT count(*) FROM board_side_players sp JOIN board_match_sides s ON s.id = sp.side_id")).isEqualTo(2);
+            assertThat(queryLong(st, "SELECT sum(points) FROM board_entry_values")).isEqualTo(4);
             assertThat(queryLong(st, "SELECT count(*) FROM leagues WHERE kind = 'POOL'")).isZero();
             // Borrar la liga se lleva jugadores, juegos, sesiones y partidas.
             st.execute("DELETE FROM memberships WHERE league_id IN (SELECT id FROM leagues WHERE join_code = 'ABCDEFGH')");
@@ -130,6 +135,8 @@ class FlywayFreshDatabaseTest {
             assertThat(queryLong(st, "SELECT count(*) FROM score_tracker_players")).isZero();
             assertThat(queryLong(st, "SELECT count(*) FROM score_games")).isZero();
             assertThat(queryLong(st, "SELECT count(*) FROM score_tracker_scores")).isZero();
+            assertThat(queryLong(st, "SELECT count(*) FROM board_matches")).isZero();
+            assertThat(queryLong(st, "SELECT count(*) FROM board_entry_values")).isZero();
         }
     }
 
