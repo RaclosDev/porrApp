@@ -70,7 +70,7 @@ export default function GamePicker({ busy, taken, onPick, onCancel }: Props) {
   if (custom || chosen) {
     return (
       <div className="board-picker">
-        {chosen?.hint && <p className="tracker-note">{chosen.hint}</p>}
+        {chosen?.hint && <p className="poker-note">{chosen.hint}</p>}
         <GameEditor
           initial={
             chosen
@@ -131,11 +131,11 @@ export default function GamePicker({ busy, taken, onPick, onCancel }: Props) {
           placeholder="Catán, mus, No Thanks, Magic…"
         />
       </label>
-      {catalog.isPending && <p className="tracker-note">Cargando el catálogo…</p>}
+      {catalog.isPending && <p className="poker-note">Cargando el catálogo…</p>}
       {results && (
         <>
           {results.length === 0 ? (
-            <p className="tracker-note">No está en el catálogo. Créalo en un momento:</p>
+            <p className="poker-note">No está en el catálogo. Créalo en un momento:</p>
           ) : (
             <ul className="board-template-list">{results.map(card)}</ul>
           )}

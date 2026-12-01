@@ -3,7 +3,12 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import PaperLoading from '../components/PaperLoading';
 import TrackerUnavailable from '../components/tracker/TrackerUnavailable';
-import { nameMap, sideName } from '../components/board/boardFormat';
+import { BoardPeople } from '../components/board/BoardPlayerCard';
+import { nameMap, pointsLabel, sideName } from '../components/board/boardFormat';
+import { PokerAvatar } from '../components/poker/PokerFaces';
+import { PlaceBadge } from '../components/poker/PokerHistory';
+import { PokerPlayerName } from '../components/poker/PokerPlayerCard';
+import PokerPodium from '../components/poker/PokerPodium';
 import { useBoardLeague } from '../hooks/useBoardLeague';
 import { fetchTournament, nextTournamentRound } from '../services/endpoints/board';
 import { queryKeys } from '../services/queryKeys';
@@ -43,108 +48,130 @@ export default function BoardTournament({ leagueId }: { leagueId: string }) {
     }
   };
 
+  const draws = data.table.some((row) => row.draws > 0);
+
   return (
-    <section className="view-section active create-league tracker board">
-      <header className="create-league-header tracker-head">
-        <div>
-          <h1 className="m-0 poster-title text-[1.8rem] text-[var(--text-main)]">
-            Torneo de {data.gameName}
-          </h1>
-          <p className="create-league-progress">
+    <BoardPeople league={board.league}>
+      <section className="poker board board-ranking">
+        <section className="paper-panel album-sheet poker-panel">
+          <header className="home-list-header">
+            <h2>Torneo de {data.gameName}</h2>
+            <Link className="home-link-btn" to="/">
+              Mesa
+            </Link>
+          </header>
+          <p className="poker-note">
             {FORMATS[data.format]} · {data.finished ? 'terminado' : `ronda ${data.round}`}
           </p>
-        </div>
-        <Link to="/" className="glass-btn create-league-small-btn">
-          Mesa
-        </Link>
-      </header>
-
-      <section
-        className="paper-panel album-sheet tracker-section"
-        aria-labelledby="board-tournament-table"
-      >
-        <h2 id="board-tournament-table" className="tracker-heading">
-          Clasificación
-        </h2>
-        <div className="tracker-table-wrap">
-          <table className="tracker-table">
-            <thead>
-              <tr>
-                <th scope="col">#</th>
-                <th scope="col">Jugador</th>
-                <th scope="col" className="is-num">
-                  Pts
-                </th>
-                <th scope="col" className="is-num">
-                  V-E-D
-                </th>
-                <th scope="col" className="is-num" title="Porcentaje de victorias de los rivales">
-                  % riv.
-                </th>
-                <th scope="col" className="is-num">
-                  Dif.
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.table.map((row, index) => (
-                <tr
-                  key={row.playerId}
-                  className={row.eliminated ? 'is-out' : index === 0 ? 'is-leader' : undefined}
-                >
-                  <td>{index + 1}</td>
-                  <th scope="row">{row.name}</th>
-                  <td className="is-num">{row.points}</td>
-                  <td className="is-num">
-                    {row.wins}-{row.draws}-{row.losses}
-                  </td>
-                  <td className="is-num">{row.opponentsRate}</td>
-                  <td className="is-num">{row.scoreDiff}</td>
+          {data.finished && data.table.length > 0 && (
+            <>
+              <p className="marker-ink board-result-headline">Gana {data.table[0].name}</p>
+              <PokerPodium
+                label="Podio del torneo"
+                places={data.table.slice(0, 3).map((row) => ({
+                  playerId: row.playerId,
+                  name: row.name,
+                  value: `${pointsLabel(row.points)} · ${row.wins} ${row.wins === 1 ? 'victoria' : 'victorias'}`,
+                }))}
+              />
+            </>
+          )}
+          <div className="poker-table-scroll">
+            <table className="poker-table board-ranking-table">
+              <thead>
+                <tr>
+                  <th scope="col">Jugador</th>
+                  <th scope="col">Puntos</th>
+                  <th scope="col">Ganadas</th>
+                  {draws && <th scope="col">Empates</th>}
+                  <th scope="col">Perdidas</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {!data.finished && !data.roundOpen && (
-          <button
-            type="button"
-            className="glass-btn primary-btn"
-            disabled={board.busy}
-            onClick={() => void next()}
-          >
-            Emparejar la ronda {data.round + 1}
-          </button>
-        )}
-        {data.roundOpen && (
-          <p className="tracker-note">
-            Cuando terminen todas las partidas de la ronda, se empareja la siguiente.
+              </thead>
+              <tbody>
+                {data.table.map((row, index) => (
+                  <tr key={row.playerId} className={row.eliminated ? 'is-out' : undefined}>
+                    <th scope="row">
+                      <span className="poker-player">
+                        <PlaceBadge place={index + 1} />
+                        <PokerAvatar playerId={row.playerId} name={row.name} size={28} zoomable />
+                        <PokerPlayerName
+                          playerId={row.playerId}
+                          name={row.name}
+                          className="poker-stats-name"
+                        />
+                      </span>
+                    </th>
+                    <td className="poker-strong">{row.points}</td>
+                    <td>{row.wins}</td>
+                    {draws && <td>{row.draws}</td>}
+                    <td>{row.losses}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="poker-note">
+            Ganar da 3 puntos y empatar, 1. A igualdad, va delante quien ha jugado contra rivales
+            más fuertes.
           </p>
-        )}
-        {data.finished && data.table[0] && (
-          <p className="marker-ink board-result-headline">Gana {data.table[0].name}</p>
-        )}
-      </section>
-
-      {rounds.map((round) => (
-        <section key={round} className="paper-panel album-sheet tracker-section">
-          <h2 className="tracker-heading">Ronda {round}</h2>
-          <ul className="board-match-list">
-            {data.matches
-              .filter((match) => match.tournamentRound === round)
-              .map((match) => (
-                <li key={match.id}>
-                  <Link to={`/partida?m=${match.id}`}>
-                    {match.sides.map((side) => sideName(side, names)).join(' contra ')}
-                    {' · '}
-                    {match.status === 'PLAYING'
-                      ? 'en juego'
-                      : match.sides.map((side) => side.total).join('-')}
-                  </Link>
-                </li>
-              ))}
-          </ul>
+          {!data.finished && !data.roundOpen && (
+            <button
+              type="button"
+              className="glass-btn primary-btn"
+              disabled={board.busy}
+              onClick={() => void next()}
+            >
+              Emparejar la ronda {data.round + 1}
+            </button>
+          )}
+          {data.roundOpen && (
+            <p className="poker-note">
+              Cuando terminen todas las partidas de la ronda, se empareja la siguiente.
+            </p>
+          )}
         </section>
-      ))}
-    </section>
+
+        {rounds.map((round) => (
+          <section key={round} className="paper-panel album-sheet poker-panel">
+            <header className="home-list-header">
+              <h2>Ronda {round}</h2>
+            </header>
+            <ul className="board-results">
+              {data.matches
+                .filter((match) => match.tournamentRound === round)
+                .map((match) => (
+                  <li key={match.id}>
+                    <Link to={`/partida?m=${match.id}`} className="board-duel">
+                      {match.sides.map((side, index) => (
+                        <span
+                          key={side.id}
+                          className={`board-duel-side${side.placement === 1 && match.status === 'FINISHED' ? ' is-winner' : ''}${index === 1 ? ' is-right' : ''}`}
+                        >
+                          <span className="board-score-faces">
+                            {side.playerIds.map((id) => (
+                              <PokerAvatar
+                                key={id}
+                                playerId={id}
+                                name={names.get(id) ?? '?'}
+                                size={36}
+                              />
+                            ))}
+                          </span>
+                          <span className="board-duel-name">{sideName(side, names)}</span>
+                        </span>
+                      ))}
+                      <strong className="board-duel-score">
+                        {match.status === 'PLAYING'
+                          ? 'En juego'
+                          : match.sides.map((side) => side.total).join(' - ')}
+                      </strong>
+                    </Link>
+                  </li>
+                ))}
+            </ul>
+          </section>
+        ))}
+      </section>
+    </BoardPeople>
   );
 }

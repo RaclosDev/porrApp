@@ -5,7 +5,9 @@ import toast from 'react-hot-toast';
 import PaperLoading from '../components/PaperLoading';
 import TrackerInvite from '../components/tracker/TrackerInvite';
 import TrackerUnavailable from '../components/tracker/TrackerUnavailable';
+import { BoardPeople } from '../components/board/BoardPlayerCard';
 import GameEditor from '../components/board/GameEditor';
+import { PokerAvatar } from '../components/poker/PokerFaces';
 import GamePicker from '../components/board/GamePicker';
 import { formatDay, leaguePointsSummary, rulesSummary } from '../components/board/boardFormat';
 import { useBoardLeague } from '../hooks/useBoardLeague';
@@ -40,20 +42,16 @@ export default function BoardLeaguePage({ leagueId }: { leagueId: string }) {
   if (!league) return <TrackerUnavailable error={query.error} />;
 
   return (
-    <section className="view-section active create-league tracker board">
-      <header className="create-league-header tracker-head">
-        <div>
-          <h1 className="m-0 poster-title text-[1.8rem] text-[var(--text-main)]">Liga</h1>
-          <p className="create-league-progress">{league.name}</p>
-        </div>
-      </header>
-      <Players board={board} league={league} />
-      <TrackerInvite tracker={league} />
-      <Games board={board} league={league} />
-      <Nights board={board} league={league} />
-      <Tournament board={board} league={league} />
-      <Danger board={board} league={league} />
-    </section>
+    <BoardPeople league={league}>
+      <section className="poker board board-settings">
+        <Players board={board} league={league} />
+        <TrackerInvite tracker={league} />
+        <Games board={board} league={league} />
+        <Nights board={board} league={league} />
+        <Tournament board={board} league={league} />
+        <Danger board={board} league={league} />
+      </section>
+    </BoardPeople>
   );
 }
 
@@ -65,16 +63,12 @@ function Players({ board, league }: { board: Board; league: BoardLeague }) {
   const editingPlayer = league.players.find((player) => player.id === editing);
 
   return (
-    <section
-      className="paper-panel album-sheet tracker-section"
-      aria-labelledby="board-players-title"
-    >
-      <h2 id="board-players-title" className="tracker-heading">
-        Jugadores ({league.players.length})
-      </h2>
+    <section className="paper-panel album-sheet poker-panel" aria-labelledby="board-players-title">
+      <h2 id="board-players-title">Jugadores ({league.players.length})</h2>
       <ul className="board-player-list">
         {league.players.map((player) => (
           <li key={player.id}>
+            <PokerAvatar playerId={player.id} name={player.name} size={36} zoomable />
             <button
               type="button"
               className="create-league-link"
@@ -88,7 +82,7 @@ function Players({ board, league }: { board: Board; league: BoardLeague }) {
             </button>
             <span className="board-chip-sub">
               {player.me ? 'tú' : player.linked ? 'con cuenta' : 'sin cuenta'} · {player.matches}{' '}
-              partidas
+              {player.matches === 1 ? 'partida' : 'partidas'}
             </span>
             {!player.linked && !league.myPlayerId && (
               <button
@@ -231,15 +225,10 @@ function Games({ board, league }: { board: Board; league: BoardLeague }) {
   const game = league.games.find((item) => item.id === editing);
 
   return (
-    <section
-      className="paper-panel album-sheet tracker-section"
-      aria-labelledby="board-games-title"
-    >
-      <h2 id="board-games-title" className="tracker-heading">
-        Juegos ({league.games.length})
-      </h2>
+    <section className="paper-panel album-sheet poker-panel" aria-labelledby="board-games-title">
+      <h2 id="board-games-title">Juegos ({league.games.length})</h2>
       {league.games.length === 0 && !adding && (
-        <p className="tracker-note">
+        <p className="poker-note">
           Añade los juegos a los que jugáis; también se añaden al empezar una partida.
         </p>
       )}
@@ -254,14 +243,15 @@ function Games({ board, league }: { board: Board; league: BoardLeague }) {
               {item.name}
             </button>
             <span className="board-chip-sub">
-              {rulesSummary(item.sheet, item.rules)} · {item.played} partidas
+              {rulesSummary(item.sheet, item.rules)} · {item.played}{' '}
+              {item.played === 1 ? 'partida' : 'partidas'}
             </span>
           </li>
         ))}
       </ul>
       {game && (
         <div className="board-edit">
-          <p className="tracker-note">
+          <p className="poker-note">
             Los cambios valen para las partidas nuevas; las ya jugadas no cambian. Puntos de liga
             ahora: {leaguePointsSummary(game.rules)}.
           </p>
@@ -335,14 +325,9 @@ function Nights({ board, league }: { board: Board; league: BoardLeague }) {
   const [day, setDay] = useState('');
   const [title, setTitle] = useState('');
   return (
-    <section
-      className="paper-panel album-sheet tracker-section"
-      aria-labelledby="board-nights-title"
-    >
-      <h2 id="board-nights-title" className="tracker-heading">
-        Programar una quedada
-      </h2>
-      <p className="tracker-note">
+    <section className="paper-panel album-sheet poker-panel" aria-labelledby="board-nights-title">
+      <h2 id="board-nights-title">Programar una quedada</h2>
+      <p className="poker-note">
         Opcional: sale en la Mesa con su «¿vienes?». Si no, la quedada de hoy se crea sola con la
         primera partida.
       </p>
@@ -434,13 +419,11 @@ function Tournament({ board, league }: { board: Board; league: BoardLeague }) {
 
   return (
     <section
-      className="paper-panel album-sheet tracker-section"
+      className="paper-panel album-sheet poker-panel"
       aria-labelledby="board-tournament-title"
     >
-      <h2 id="board-tournament-title" className="tracker-heading">
-        Torneo
-      </h2>
-      <p className="tracker-note">
+      <h2 id="board-tournament-title">Torneo</h2>
+      <p className="poker-note">
         Para tardes de Magic, Warhammer, ajedrez o futbolín: la app empareja cada ronda, uno contra
         uno, y lleva la clasificación.
       </p>
@@ -469,7 +452,7 @@ function Tournament({ board, league }: { board: Board; league: BoardLeague }) {
               </button>
             ))}
           </div>
-          <p className="tracker-note">
+          <p className="poker-note">
             {TOURNAMENT_FORMATS.find((item) => item.value === format)?.hint}
           </p>
           <label className="board-label">
@@ -533,7 +516,7 @@ function Tournament({ board, league }: { board: Board; league: BoardLeague }) {
               Cancelar
             </button>
           </div>
-          {players.length < 3 && <p className="tracker-note">Hacen falta al menos 3 jugadores.</p>}
+          {players.length < 3 && <p className="poker-note">Hacen falta al menos 3 jugadores.</p>}
         </div>
       )}
     </section>

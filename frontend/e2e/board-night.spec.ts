@@ -318,6 +318,6 @@ test('una noche de chinchón: elegir juego, apuntar, terminar y verlo en el rank
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
   await page.goto('/ranking');
-  await expect(page.getByRole('link', { name: 'Ana' })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Podio de la liga por puntos' })).toBeVisible();
   await expect(page.getByRole('row', { name: /Ana/ })).toContainText('3');
 });

@@ -28,6 +28,9 @@ vi.mock(import('../../services/http'), async (original) => ({
 vi.mock('../../utils/confirmAction', () => ({ confirmAction: vi.fn().mockResolvedValue(true) }));
 vi.mock('../../utils/leagueInvite', () => ({ copyWithToast: vi.fn() }));
 vi.mock('../../components/board/shareCard', () => ({ shareResult: vi.fn() }));
+vi.mock('../../components/ActiveLeagueDropdown', () => ({
+  default: ({ fallbackName }: { fallbackName: string }) => <h1>{fallbackName}</h1>,
+}));
 vi.mock('../../components/tracker/TrackerInvite', () => ({ default: () => <p>Invitar</p> }));
 
 const catalog = [
@@ -247,10 +250,10 @@ describe('Mesa de la liga de juegos', () => {
   it('enseña la escena, lo que está en juego, la quedada y lo de esta noche', async () => {
     show('/');
     expect(await screen.findByRole('heading', { name: 'Los viernes' })).toBeInTheDocument();
-    expect(screen.getByText('Una partida en juego')).toBeInTheDocument();
+    expect(screen.getByText('Mus en juego')).toBeInTheDocument();
     expect(screen.getByText('Lidera')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Noche de Catan' })).toBeInTheDocument();
-    expect(screen.getByText('Van: Bea')).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'Van' })).toHaveTextContent('Bea');
     expect(screen.getByRole('heading', { name: 'Esta noche' })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('radio', { name: 'Voy' }));
@@ -267,13 +270,18 @@ describe('Mesa de la liga de juegos', () => {
     show('/');
     expect(await screen.findByText('2 partidas en juego')).toBeInTheDocument();
     expect(screen.getByText('Torneo de hoy')).toBeInTheDocument();
-    expect(screen.getByText('Nadie ha dicho que va aún.')).toBeInTheDocument();
+    expect(screen.getByText('Nadie ha dicho que va todavía.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Soy Bea' }));
     await waitFor(() => expect(sent('PUT', '/board/9/me')).toBeDefined());
   });
 
   it('liga vacía: la mesa libre explica que no hace falta preparar nada', async () => {
     state.league = league({ games: [], playing: [], tonight: null, upcoming: [], leader: null });
+    vi.mocked(request).mockImplementation(async (path, options) =>
+      path.includes('/standings')
+        ? { ...standings, rows: [], games: [] }
+        : fakeServer(path, options as { method?: string }),
+    );
     show('/');
     expect(await screen.findByText('La mesa está libre')).toBeInTheDocument();
     expect(screen.getByText(/No hace falta preparar nada antes/)).toBeInTheDocument();
@@ -320,7 +328,7 @@ describe('Nueva partida', () => {
 
   it('busca en el catálogo, ajusta una plantilla o crea un juego propio', async () => {
     show('/partida');
-    fireEvent.click(await screen.findByRole('button', { name: '+ Otro juego' }));
+    fireEvent.click(await screen.findByRole('button', { name: /Otro juego/ }));
     fireEvent.change(await screen.findByLabelText('Buscar juego'), {
       target: { value: 'colonos' },
     });
@@ -355,7 +363,7 @@ describe('Nueva partida', () => {
 
   it('sin resultados ofrece crearlo y se puede cancelar', async () => {
     show('/partida');
-    fireEvent.click(await screen.findByRole('button', { name: '+ Otro juego' }));
+    fireEvent.click(await screen.findByRole('button', { name: /Otro juego/ }));
     fireEvent.change(await screen.findByLabelText('Buscar juego'), { target: { value: 'zzz' } });
     expect(
       await screen.findByText('No está en el catálogo. Créalo en un momento:'),

@@ -60,7 +60,7 @@ export default function BoardTable({ leagueId }: { leagueId: string | null }) {
     (match) => match.status === 'FINISHED',
   );
   const playing = league.playing;
-  const podium = standings.data?.rows.slice(0, 3) ?? [];
+  const podium = standings.data?.rows?.slice(0, 3) ?? [];
   const started = podium.length > 0 || playing.length > 0 || finishedTonight.length > 0;
 
   return (
@@ -245,9 +245,7 @@ function Tonight({
       }
     }
   }
-  const scores = [...points.entries()]
-    .filter(([id]) => names.has(id))
-    .sort((a, b) => b[1] - a[1]);
+  const scores = [...points.entries()].filter(([id]) => names.has(id)).sort((a, b) => b[1] - a[1]);
   return (
     <section className="paper-panel album-sheet poker-panel">
       <header className="home-list-header">
@@ -261,7 +259,9 @@ function Tonight({
           const winners =
             match.sheet === 'COOP'
               ? []
-              : match.sides.filter((side) => side.placement === 1).flatMap((side) => side.playerIds);
+              : match.sides
+                  .filter((side) => side.placement === 1)
+                  .flatMap((side) => side.playerIds);
           return (
             <li key={match.id}>
               <Link to={`/partida?m=${match.id}`} className="board-result-row">
@@ -378,10 +378,7 @@ function WhoAmI({ league, board }: { league: BoardLeague; board: Board }) {
               disabled={board.busy}
               aria-label={`Soy ${player.name}`}
               onClick={() =>
-                void board.change(
-                  () => claimBoardPlayer(league.id, player.id),
-                  'No se pudo elegir',
-                )
+                void board.change(() => claimBoardPlayer(league.id, player.id), 'No se pudo elegir')
               }
             >
               <PokerAvatar playerId={player.id} name={player.name} size={44} />

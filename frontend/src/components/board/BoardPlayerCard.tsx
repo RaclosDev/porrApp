@@ -63,7 +63,7 @@ function BoardPlayerCard({
     queryFn: () => fetchStandings(leagueId),
   });
   const data = profile.data;
-  const index = standings.data?.rows.findIndex((row) => row.playerId === playerId) ?? -1;
+  const index = standings.data?.rows?.findIndex((row) => row.playerId === playerId) ?? -1;
   const rank = index >= 0 ? index + 1 : null;
   const best = data?.games.find((game) => game.wins > 0);
   const nemesis = [...(data?.rivals ?? [])]
