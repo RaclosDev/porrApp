@@ -1,0 +1,210 @@
+package app.porrapp.service.board;
+
+import app.porrapp.dto.BoardDTO.Rules;
+import app.porrapp.dto.BoardDTO.SideState;
+import app.porrapp.dto.BoardDTO.Value;
+import app.porrapp.service.board.BoardRules.EntryInput;
+import app.porrapp.service.board.BoardRules.Outcome;
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class BoardRulesTest {
+
+    private static final List<Long> FOUR = List.of(1L, 2L, 3L, 4L);
+    private static final List<Long> TWO = List.of(1L, 2L);
+
+    private static Rules rules(String direction, Long target, String atTarget, Integer rounds, Long setPoints) {
+        return new Rules(direction, null, target, atTarget, rounds, setPoints, null, null, null);
+    }
+
+    /** Un apunte con los puntos de cada lado, en orden. */
+    private static EntryInput points(long... values) {
+        List<Value> list = new ArrayList<>();
+        for (int i = 0; i < values.length; i++) list.add(new Value((long) i + 1, values[i], false, null));
+        return new EntryInput(list);
+    }
+
+    private static EntryInput won(long sideId, int sides) {
+        List<Value> list = new ArrayList<>();
+        for (long id = 1; id <= sides; id++) list.add(new Value(id, null, id == sideId, null));
+        return new EntryInput(list);
+    }
+
+    private static List<Integer> placements(Outcome outcome) {
+        return outcome.state().sides().stream().map(SideState::placement).toList();
+    }
+
+    @Test
+    void chinchonEliminatesWhoeverPassesTheTargetAndTheLastOneStandingWins() {
+        Rules chinchon = rules("LOW", 100L, "OUT", null, null);
+        Outcome outcome = BoardRules.evaluate(BoardRules.ROUND_POINTS, chinchon, List.of(1L, 2L, 3L), List.of(
+                points(40, 20, 10), points(70, 30, -10), points(5, 30, 40)));
+
+        assertThat(outcome.side(1L).eliminated()).isTrue();
+        assertThat(outcome.side(1L).total()).isEqualTo(115);
+        assertThat(outcome.state().finished()).isFalse();
+        assertThat(placements(outcome)).containsExactly(3, 2, 1);
+        assertThat(outcome.side(2L).toTarget()).isEqualTo(20);
+
+        Outcome over = BoardRules.evaluate(BoardRules.ROUND_POINTS, chinchon, List.of(1L, 2L, 3L), List.of(
+                points(40, 20, 10), points(70, 30, -10), points(5, 30, 40), points(0, 30, 10)));
+        assertThat(over.state().finished()).isTrue();
+        assertThat(over.state().reason()).isEqualTo("LAST_STANDING");
+        assertThat(over.state().leaderSideIds()).containsExactly(3L);
+        // El que cayó después queda por delante del que cayó antes.
+        assertThat(placements(over)).containsExactly(3, 2, 1);
+        assertThat(over.leaguePoints()).containsEntry(3L, 3).containsEntry(2L, 1).containsEntry(1L, 0);
+    }
+
+    @Test
+    void noThanksIsLowestTotalAfterFixedRounds() {
+        Rules noThanks = rules("LOW", null, null, 2, null);
+        Outcome outcome = BoardRules.evaluate(BoardRules.ROUND_POINTS, noThanks, FOUR,
+                List.of(points(30, 12, 45, 12), points(10, 20, 5, 20)));
+
+        assertThat(outcome.state().finished()).isTrue();
+        assertThat(outcome.state().reason()).isEqualTo("ROUNDS");
+        assertThat(outcome.side(2L).total()).isEqualTo(32);
+        // Empatados a 32 comparten el primer puesto; el siguiente es el 3.º.
+        assertThat(placements(outcome)).containsExactly(3, 1, 4, 1);
+        assertThat(outcome.leaguePoints()).containsEntry(2L, 3).containsEntry(4L, 3).containsEntry(1L, 0);
+    }
+
+    @Test
+    void highestWinsWhenSomeoneReachesTheTarget() {
+        Outcome outcome = BoardRules.evaluate(BoardRules.ROUND_POINTS, rules(null, 500L, "WIN", null, null), TWO,
+                List.of(points(300, 120), points(220, 50)));
+
+        assertThat(outcome.state().finished()).isTrue();
+        assertThat(outcome.state().reason()).isEqualTo("TARGET");
+        assertThat(outcome.state().leaderSideIds()).containsExactly(1L);
+        assertThat(outcome.leaguePoints()).containsEntry(1L, 3).containsEntry(2L, 0);
+    }
+
+    @Test
+    void musClosesAGameAtFortyStonesAndTheCowAtThreeGames() {
+        Rules mus = rules(null, 3L, null, null, 40L);
+        List<EntryInput> hands = new ArrayList<>();
+        hands.add(points(25, 10));
+        hands.add(points(16, 5));   // 41-15: juego para la pareja 1
+        hands.add(won(2, 2));       // órdago: juego para la pareja 2
+        hands.add(points(10, 0));
+        Outcome partial = BoardRules.evaluate(BoardRules.SETS, mus, TWO, hands);
+
+        assertThat(partial.entrySets()).containsExactly(1, 1, 2, 3);
+        assertThat(partial.side(1L).total()).isEqualTo(1);
+        assertThat(partial.side(2L).total()).isEqualTo(1);
+        assertThat(partial.side(1L).current()).isEqualTo(10);
+        assertThat(partial.side(1L).toTarget()).isEqualTo(30);
+        assertThat(partial.state().currentSet()).isEqualTo(3);
+        assertThat(partial.state().finished()).isFalse();
+
+        hands.add(points(30, 0));   // 40: segundo juego para la pareja 1
+        hands.add(points(40, 0));   // tercero: vaca
+        Outcome done = BoardRules.evaluate(BoardRules.SETS, mus, TWO, hands);
+        assertThat(done.state().finished()).isTrue();
+        assertThat(done.side(1L).wins()).isEqualTo(3);
+        assertThat(placements(done)).containsExactly(1, 2);
+    }
+
+    @Test
+    void roundWinsEndsWhenSomeoneReachesTheTarget() {
+        Rules tute = rules(null, 2L, null, null, null);
+        Outcome outcome = BoardRules.evaluate(BoardRules.ROUND_WINS, tute, List.of(1L, 2L, 3L),
+                List.of(won(1, 3), won(3, 3), won(1, 3)));
+
+        assertThat(outcome.state().finished()).isTrue();
+        assertThat(outcome.side(1L).total()).isEqualTo(2);
+        assertThat(placements(outcome)).containsExactly(1, 3, 2);
+    }
+
+    @Test
+    void winnerSheetIsOneTapAndTheRestShareSecondPlace() {
+        Outcome outcome = BoardRules.evaluate(BoardRules.WINNER, Rules.empty(), FOUR, List.of(won(3, 4)));
+
+        assertThat(outcome.state().finished()).isTrue();
+        assertThat(placements(outcome)).containsExactly(2, 2, 1, 2);
+        assertThat(outcome.leaguePoints()).containsEntry(3L, 3).containsEntry(1L, 1);
+        assertThat(BoardRules.singleShot(BoardRules.WINNER, Rules.empty())).isTrue();
+    }
+
+    @Test
+    void finalScoreRanksByPoints() {
+        Outcome catan = BoardRules.evaluate(BoardRules.FINAL, Rules.empty(), FOUR, List.of(points(10, 7, 8, 7)));
+
+        assertThat(placements(catan)).containsExactly(1, 3, 2, 3);
+        assertThat(catan.leaguePoints()).containsEntry(1L, 3).containsEntry(3L, 1).containsEntry(2L, 0);
+    }
+
+    @Test
+    void versusBestOfThreeCountsGamesAndASingleResultCanBeADraw() {
+        Rules bestOfThree = rules(null, 2L, null, null, null);
+        Outcome magic = BoardRules.evaluate(BoardRules.VERSUS, bestOfThree, TWO,
+                List.of(won(1, 2), won(2, 2)));
+        assertThat(magic.state().finished()).isFalse();
+        assertThat(BoardRules.singleShot(BoardRules.VERSUS, bestOfThree)).isFalse();
+
+        Outcome decided = BoardRules.evaluate(BoardRules.VERSUS, bestOfThree, TWO,
+                List.of(won(1, 2), won(2, 2), won(1, 2)));
+        assertThat(decided.state().finished()).isTrue();
+        assertThat(placements(decided)).containsExactly(1, 2);
+
+        Outcome warhammer = BoardRules.evaluate(BoardRules.VERSUS, Rules.empty(), TWO, List.of(points(85, 60)));
+        assertThat(placements(warhammer)).containsExactly(1, 2);
+        assertThat(warhammer.leaguePoints()).containsEntry(1L, 3).containsEntry(2L, 0);
+
+        Outcome draw = BoardRules.evaluate(BoardRules.VERSUS, Rules.empty(), TWO, List.of(points(2, 2)));
+        assertThat(draw.state().draw()).isTrue();
+        assertThat(draw.leaguePoints()).containsEntry(1L, 1).containsEntry(2L, 1);
+    }
+
+    @Test
+    void cooperativeEveryoneWinsOrLosesTogether() {
+        Outcome win = BoardRules.evaluate(BoardRules.COOP, Rules.empty(), List.of(1L),
+                List.of(new EntryInput(List.of(new Value(1L, 22L, true, null)))));
+        assertThat(win.leaguePoints()).containsEntry(1L, 3);
+        assertThat(win.state().leaderSideIds()).containsExactly(1L);
+
+        Outcome loss = BoardRules.evaluate(BoardRules.COOP, Rules.empty(), List.of(1L),
+                List.of(new EntryInput(List.of(new Value(1L, null, false, null)))));
+        assertThat(loss.leaguePoints()).containsEntry(1L, 0);
+        assertThat(loss.state().leaderSideIds()).isEmpty();
+    }
+
+    @Test
+    void extrasAreAddedUpAndManualPlacementsWin() {
+        EntryInput first = new EntryInput(List.of(new Value(1L, 10L, false, Map.of("ordagos", 1L)),
+                new Value(2L, 5L, false, null)));
+        EntryInput second = new EntryInput(List.of(new Value(1L, 10L, false, Map.of("ordagos", 2L)),
+                new Value(2L, 5L, false, null)));
+        Outcome outcome = BoardRules.evaluate(BoardRules.ROUND_POINTS, Rules.empty(), TWO, List.of(first, second),
+                Map.of(2L, 1, 1L, 2));
+
+        assertThat(outcome.side(1L).extras()).containsEntry("ordagos", 3L);
+        assertThat(placements(outcome)).containsExactly(2, 1);
+        assertThat(outcome.leaguePoints()).containsEntry(2L, 3).containsEntry(1L, 0);
+    }
+
+    @Test
+    void customLeaguePointsTableApplies() {
+        Rules table = new Rules(null, null, null, null, null, null, List.of(10, 6, 3), null, null);
+        Outcome outcome = BoardRules.evaluate(BoardRules.FINAL, table, FOUR, List.of(points(4, 3, 2, 1)));
+
+        assertThat(outcome.leaguePoints()).containsEntry(1L, 10).containsEntry(2L, 6).containsEntry(3L, 3)
+                .containsEntry(4L, 0);
+    }
+
+    @Test
+    void nothingRecordedMeansNoLeaderAndNotFinished() {
+        Outcome outcome = BoardRules.evaluate(BoardRules.ROUND_POINTS, Rules.empty(), FOUR, List.of());
+
+        assertThat(outcome.state().finished()).isFalse();
+        assertThat(outcome.state().leaderSideIds()).isEmpty();
+        assertThat(outcome.state().draw()).isFalse();
+    }
+}

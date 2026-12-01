@@ -1,0 +1,387 @@
+package app.porrapp;
+
+import app.porrapp.config.DataInitializer;
+import app.porrapp.config.JwtUtil;
+import app.porrapp.model.UserAccount;
+import app.porrapp.repository.UserAccountRepository;
+import app.porrapp.service.sync.SyncService;
+import app.porrapp.service.tournament.TopScorerService;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/** La liga de juegos de punta a punta por HTTP: crear, apuntar varias hojas, ranking, historial, ver sin cuenta y torneo. */
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@TestPropertySource(locations = "file:src/main/resources/application.properties",
+        properties = "app.jwt.secret=board-league-test-secret-0123456789-abcdefghijklmnop")
+@Testcontainers(disabledWithoutDocker = true)
+class BoardLeagueIntegrationTest {
+    @Container @ServiceConnection
+    static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16-alpine")
+            .withTmpFs(Map.of("/var/lib/postgresql/data", "rw"))
+            .withCommand("postgres", "-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off");
+
+    @MockitoBean DataInitializer dataInitializer;
+    @MockitoBean SyncService syncService;
+    @MockitoBean TopScorerService topScorerService;
+    @Autowired UserAccountRepository users;
+    @Autowired JwtUtil jwt;
+    @LocalServerPort int port;
+    private final ObjectMapper json = new ObjectMapper();
+    private final HttpClient http = HttpClient.newHttpClient();
+
+    @Test
+    void aNightWithMusAndPolillaEndsInTheSeasonRanking() throws Exception {
+        UserAccount ana = user("Ana");
+        UserAccount bea = user("Bea");
+        UserAccount outsider = user("Ajeno");
+        JsonNode league = ok(send("POST", "/api/board", ana, Map.of("name", "Los viernes",
+                "players", List.of("Carlos", "Dani"))), 201);
+        long id = league.get("id").asLong();
+        String base = "/api/board/" + id;
+        ok(send("POST", "/api/board/join", bea, Map.of("code", league.get("joinCode").asText())), 200);
+
+        assertThat(send("GET", base, outsider, null).statusCode()).isEqualTo(404);
+
+        JsonNode overview = ok(send("GET", base, ana, null), 200);
+        Map<String, Long> player = new java.util.HashMap<>();
+        overview.get("players").forEach(p -> player.put(p.get("name").asText(), p.get("id").asLong()));
+        assertThat(player).containsKeys("Ana", "Bea", "Carlos", "Dani");
+        assertThat(overview.get("myPlayerId").asLong()).isEqualTo(player.get("Ana"));
+
+        // Catálogo sin cuenta y juegos desde plantilla.
+        JsonNode found = ok(send("GET", "/api/board/catalog?q=polilla", null, null), 200);
+        assertThat(found.get(0).get("key").asText()).isEqualTo("polilla-tramposa");
+        long mus = ok(send("POST", base + "/games", bea, Map.of("templateKey", "mus")), 201).get("id").asLong();
+        long polilla = ok(send("POST", base + "/games", ana, Map.of("templateKey", "polilla-tramposa")), 201)
+                .get("id").asLong();
+
+        // Mus por parejas: Ana y Bea contra Carlos y Dani, a 1 juego de 40 para acortar.
+        ok(send("PUT", base + "/games/" + mus, ana, Map.of("rules", Map.of("teams", "TEAMS", "target", 1,
+                "setPoints", 40, "fields", List.of(Map.of("key", "ordagos", "label", "Órdagos", "scope", "ROUND",
+                        "type", "NUMBER"))))), 200);
+        JsonNode musMatch = ok(send("POST", base + "/matches", bea, Map.of("gameId", mus,
+                "sides", List.of(List.of(player.get("Ana"), player.get("Bea")),
+                        List.of(player.get("Carlos"), player.get("Dani"))))), 201);
+        long musId = musMatch.get("id").asLong();
+        long us = musMatch.get("sides").get(0).get("id").asLong();
+        long them = musMatch.get("sides").get(1).get("id").asLong();
+        UUID retry = UUID.randomUUID();
+        Map<String, Object> hand = Map.of("clientRequestId", retry, "values", List.of(
+                Map.of("sideId", us, "points", 25, "extras", Map.of("ordagos", 1)),
+                Map.of("sideId", them, "points", 10)));
+        ok(send("POST", base + "/matches/" + musId + "/entries", bea, hand), 201);
+        JsonNode again = ok(send("POST", base + "/matches/" + musId + "/entries", bea, hand), 201);
+        assertThat(again.get("entries")).hasSize(1);
+        JsonNode sheet = ok(send("POST", base + "/matches/" + musId + "/entries", ana, Map.of("values", List.of(
+                Map.of("sideId", us, "points", 15), Map.of("sideId", them, "points", 0)))), 201);
+        assertThat(sheet.get("state").get("finished").asBoolean()).isTrue();
+        assertThat(sheet.get("state").get("sides").get(0).get("extras").get("ordagos").asInt()).isEqualTo(1);
+        assertThat(sheet.get("status").asText()).isEqualTo("PLAYING");
+
+        // Una corrección con versión vieja no pisa lo de otro móvil.
+        long firstEntry = sheet.get("entries").get(0).get("id").asLong();
+        assertThat(send("PUT", base + "/matches/" + musId + "/entries/" + firstEntry, ana, Map.of(
+                "expectedVersion", 0, "values", List.of(Map.of("sideId", us, "points", 1)))).statusCode()).isEqualTo(409);
+
+        JsonNode finished = ok(send("POST", base + "/matches/" + musId + "/finish", bea, Map.of()), 200);
+        assertThat(finished.get("status").asText()).isEqualTo("FINISHED");
+        assertThat(finished.get("sides").get(0).get("leaguePoints").asInt()).isEqualTo(3);
+        assertThat(finished.get("canReopen").asBoolean()).isTrue();
+
+        // Polilla tramposa: gana quien menos cartas tiene; dos partidas a la vez en la misma noche.
+        JsonNode moth = ok(send("POST", base + "/matches", ana, Map.of("gameId", polilla, "sides", List.of(
+                List.of(player.get("Ana")), List.of(player.get("Bea")), List.of(player.get("Carlos"))))), 201);
+        long mothId = moth.get("id").asLong();
+        List<Long> sides = new ArrayList<>();
+        moth.get("sides").forEach(side -> sides.add(side.get("id").asLong()));
+        ok(send("POST", base + "/matches/" + mothId + "/entries", ana, Map.of("values", List.of(
+                Map.of("sideId", sides.get(0), "points", 4),
+                Map.of("sideId", sides.get(1), "points", 0, "extras", Map.of("pillado", 1)),
+                Map.of("sideId", sides.get(2), "points", 2)))), 201);
+        assertThat(moth.get("number").asInt()).isEqualTo(2);
+        JsonNode table = ok(send("GET", base, bea, null), 200);
+        assertThat(table.get("playing")).hasSize(1);
+        assertThat(table.get("tonight").get("matches")).hasSize(2);
+
+        // Quien no tiene cuenta ve la hoja con el enlace, sin poder tocar nada.
+        String token = moth.get("watchToken").asText();
+        JsonNode watched = ok(send("GET", "/api/board/watch/" + token, null, null), 200);
+        assertThat(watched.get("match").get("canEdit").asBoolean()).isFalse();
+        assertThat(watched.get("match").get("watchToken").isNull()).isTrue();
+        assertThat(send("GET", "/api/board/watch/nope", null, null).statusCode()).isEqualTo(404);
+
+        ok(send("POST", base + "/matches/" + mothId + "/finish", bea, null), 200);
+
+        // Ranking de la temporada: Bea ganó las dos (3 + 3), Ana el mus (3) y fue última en la polilla.
+        JsonNode standings = ok(send("GET", base + "/standings", ana, null), 200);
+        JsonNode first = standings.get("rows").get(0);
+        assertThat(first.get("name").asText()).isEqualTo("Bea");
+        assertThat(first.get("leaguePoints").asInt()).isEqualTo(6);
+        assertThat(first.get("wins").asInt()).isEqualTo(2);
+        List<String> ranked = new ArrayList<>();
+        standings.get("rows").forEach(row -> ranked.add(row.get("name").asText()));
+        assertThat(ranked).hasSize(4).startsWith("Bea", "Ana");
+        JsonNode musOnly = ok(send("GET", base + "/standings?game=" + mus, ana, null), 200);
+        assertThat(musOnly.get("rows")).hasSize(4);
+
+        JsonNode history = ok(send("GET", base + "/history", ana, null), 200);
+        assertThat(history.get("nights")).hasSize(1);
+        assertThat(history.get("nights").get(0).get("scores").get(0).get("name").asText()).isEqualTo("Bea");
+
+        JsonNode profile = ok(send("GET", base + "/players/" + player.get("Bea"), ana, null), 200);
+        assertThat(profile.get("played").asInt()).isEqualTo(2);
+        assertThat(profile.get("wins").asInt()).isEqualTo(2);
+        assertThat(profile.get("streak").asInt()).isEqualTo(2);
+
+        // Revancha y reabrir.
+        JsonNode rematch = ok(send("POST", base + "/matches/" + musId + "/rematch", ana, null), 201);
+        assertThat(rematch.get("sides")).hasSize(2);
+        assertThat(rematch.get("sides").get(0).get("playerIds")).hasSize(2);
+        JsonNode reopened = ok(send("POST", base + "/matches/" + musId + "/reopen", bea, null), 200);
+        assertThat(reopened.get("status").asText()).isEqualTo("PLAYING");
+        assertThat(reopened.get("sides").get(0).get("leaguePoints").isNull()).isTrue();
+
+        // Solo el administrador borra una partida terminada.
+        assertThat(send("DELETE", base + "/matches/" + mothId, bea, null).statusCode()).isEqualTo(403);
+        assertThat(send("DELETE", base + "/matches/" + mothId, ana, null).statusCode()).isEqualTo(200);
+    }
+
+    @Test
+    void anOneOnOneTournamentPairsRoundsAndBuildsATable() throws Exception {
+        UserAccount owner = user("Organiza");
+        JsonNode league = ok(send("POST", "/api/board", owner, Map.of("name", "Magic los jueves",
+                "players", List.of("Bruno", "Cris", "Diego"))), 201);
+        String base = "/api/board/" + league.get("id").asLong();
+        List<Long> everyone = new ArrayList<>();
+        league.get("players").forEach(p -> everyone.add(p.get("id").asLong()));
+        long magic = ok(send("POST", base + "/games", owner, Map.of("templateKey", "magic-the-gathering")), 201)
+                .get("id").asLong();
+
+        JsonNode tournament = ok(send("POST", base + "/tournaments", owner, Map.of("format", "LEAGUE",
+                "gameId", magic, "playerIds", everyone)), 201);
+        long nightId = tournament.get("nightId").asLong();
+        assertThat(tournament.get("round").asInt()).isEqualTo(1);
+        assertThat(tournament.get("matches")).hasSize(2);
+        assertThat(send("POST", base + "/nights/" + nightId + "/tournament/next", owner, null).statusCode())
+                .isEqualTo(409);
+
+        for (int round = 1; round <= 3; round++) {
+            JsonNode current = ok(send("GET", base + "/nights/" + nightId + "/tournament", owner, null), 200);
+            for (JsonNode match : current.get("matches")) {
+                if (!"PLAYING".equals(match.get("status").asText())) continue;
+                long matchId = match.get("id").asLong();
+                long winner = match.get("sides").get(0).get("id").asLong();
+                long loser = match.get("sides").get(1).get("id").asLong();
+                for (int game = 0; game < 2; game++) {
+                    ok(send("POST", base + "/matches/" + matchId + "/entries", owner, Map.of("values", List.of(
+                            Map.of("sideId", winner, "won", true), Map.of("sideId", loser, "won", false)))), 201);
+                }
+                ok(send("POST", base + "/matches/" + matchId + "/finish", owner, null), 200);
+            }
+            if (round < 3) ok(send("POST", base + "/nights/" + nightId + "/tournament/next", owner, null), 200);
+        }
+        JsonNode done = ok(send("GET", base + "/nights/" + nightId + "/tournament", owner, null), 200);
+        assertThat(done.get("finished").asBoolean()).isTrue();
+        assertThat(done.get("matches")).hasSize(6);
+        int points = 0;
+        for (JsonNode row : done.get("table")) points += row.get("points").asInt();
+        assertThat(points).isEqualTo(18);
+    }
+
+    @Test
+    void swissAndKnockoutTournamentsAdvanceRoundByRound() throws Exception {
+        UserAccount owner = user("Juez");
+        JsonNode league = ok(send("POST", "/api/board", owner, Map.of("name", "Ajedrez",
+                "players", List.of("B", "C", "D", "E"))), 201);
+        String base = "/api/board/" + league.get("id").asLong();
+        List<Long> everyone = new ArrayList<>();
+        league.get("players").forEach(p -> everyone.add(p.get("id").asLong()));
+        long chess = ok(send("POST", base + "/games", owner, Map.of("templateKey", "ajedrez")), 201).get("id").asLong();
+
+        JsonNode swiss = ok(send("POST", base + "/tournaments", owner, Map.of("format", "SWISS", "gameId", chess,
+                "playerIds", everyone, "title", "Suizo de diciembre")), 201);
+        long nightId = swiss.get("nightId").asLong();
+        assertThat(send("POST", base + "/tournaments", owner, Map.of("format", "KNOCKOUT", "gameId", chess,
+                "playerIds", everyone)).statusCode()).isEqualTo(409);
+        playRound(base, owner, nightId, true);
+        JsonNode second = ok(send("POST", base + "/nights/" + nightId + "/tournament/next", owner, null), 200);
+        assertThat(second.get("round").asInt()).isEqualTo(2);
+        playRound(base, owner, nightId, false);
+        ok(send("POST", base + "/nights/" + nightId + "/tournament/next", owner, null), 200);
+        playRound(base, owner, nightId, true);
+        JsonNode afterSwiss = ok(send("GET", base + "/nights/" + nightId + "/tournament", owner, null), 200);
+        assertThat(afterSwiss.get("finished").asBoolean()).isTrue();
+        assertThat(afterSwiss.get("table")).hasSize(5);
+
+        // Eliminatoria en otra liga (una quedada con torneo por día).
+        JsonNode other = ok(send("POST", "/api/board", owner, Map.of("name", "Futbolín",
+                "players", List.of("X", "Y", "Z"))), 201);
+        String otherBase = "/api/board/" + other.get("id").asLong();
+        List<Long> four = new ArrayList<>();
+        other.get("players").forEach(p -> four.add(p.get("id").asLong()));
+        long foos = ok(send("POST", otherBase + "/games", owner, Map.of("templateKey", "futbolin")), 201).get("id").asLong();
+        JsonNode knockout = ok(send("POST", otherBase + "/tournaments", owner, Map.of("format", "KNOCKOUT",
+                "gameId", foos, "playerIds", four)), 201);
+        long koNight = knockout.get("nightId").asLong();
+        playRound(otherBase, owner, koNight, true);
+        JsonNode final_ = ok(send("POST", otherBase + "/nights/" + koNight + "/tournament/next", owner, null), 200);
+        assertThat(final_.get("round").asInt()).isEqualTo(2);
+        playRound(otherBase, owner, koNight, true);
+        JsonNode champion = ok(send("GET", otherBase + "/nights/" + koNight + "/tournament", owner, null), 200);
+        assertThat(champion.get("finished").asBoolean()).isTrue();
+        assertThat(send("POST", otherBase + "/nights/" + koNight + "/tournament/next", owner, null).statusCode())
+                .isEqualTo(409);
+    }
+
+    /** Termina las partidas en juego del torneo: gana el primero o, si se pide, empatan a puntos. */
+    private void playRound(String base, UserAccount owner, long nightId, boolean decisive) throws Exception {
+        JsonNode current = ok(send("GET", base + "/nights/" + nightId + "/tournament", owner, null), 200);
+        for (JsonNode match : current.get("matches")) {
+            if (!"PLAYING".equals(match.get("status").asText())) continue;
+            long matchId = match.get("id").asLong();
+            long a = match.get("sides").get(0).get("id").asLong();
+            long b = match.get("sides").get(1).get("id").asLong();
+            ok(send("POST", base + "/matches/" + matchId + "/entries", owner, Map.of("values", List.of(
+                    Map.of("sideId", a, "points", decisive ? 3 : 1), Map.of("sideId", b, "points", 1)))), 201);
+            JsonNode after = ok(send("GET", base + "/matches/" + matchId, owner, null), 200);
+            assertThat(after.get("status").asText()).isEqualTo("FINISHED");
+        }
+    }
+
+    @Test
+    void playersGamesNightsAndFieldsAreManagedByMembers() throws Exception {
+        UserAccount admin = user("Admin");
+        UserAccount member = user("Miembro");
+        JsonNode league = ok(send("POST", "/api/board", admin, Map.of("name", "Catán semanal",
+                "players", List.of("Invitado"))), 201);
+        long id = league.get("id").asLong();
+        String base = "/api/board/" + id;
+        ok(send("POST", "/api/board/join", member, Map.of("code", league.get("joinCode").asText())), 200);
+        assertThat(ok(send("GET", "/api/board", member, null), 200)).hasSize(1);
+
+        JsonNode withExtra = ok(send("POST", base + "/players", member, Map.of("name", "Repetido")), 201);
+        assertThat(send("POST", base + "/players", member, Map.of("name", "repetido")).statusCode()).isEqualTo(400);
+        Map<String, Long> player = new java.util.HashMap<>();
+        withExtra.get("players").forEach(p -> player.put(p.get("name").asText(), p.get("id").asLong()));
+        ok(send("PUT", base + "/players/" + player.get("Repetido"), admin, Map.of("name", "Otro")), 200);
+        assertThat(send("PUT", base + "/players/" + player.get("Invitado"), member, Map.of("name", "X")).statusCode())
+                .isEqualTo(403);
+
+        // El miembro dice que es «Invitado»: el jugador que se le creó al entrar sobra y se quita.
+        JsonNode claimed = ok(send("PUT", base + "/me", member, Map.of("playerId", player.get("Invitado"))), 200);
+        assertThat(claimed.get("myPlayerId").asLong()).isEqualTo(player.get("Invitado"));
+        assertThat(claimed.get("players")).hasSize(3);
+
+        // Catán con datos extra: color de cada uno y expansión de la partida.
+        long catan = ok(send("POST", base + "/games", member, Map.of("templateKey", "catan")), 201).get("id").asLong();
+        assertThat(send("POST", base + "/games", member, Map.of("name", "catán", "sheet", "FINAL")).statusCode())
+                .isEqualTo(400);
+        JsonNode match = ok(send("POST", base + "/matches", member, Map.of("gameId", catan,
+                "sides", List.of(List.of(player.get("Admin")), List.of(player.get("Invitado")), List.of(player.get("Repetido"))),
+                "fields", Map.of("expansion", "Navegantes"))), 201);
+        long matchId = match.get("id").asLong();
+        long first = match.get("sides").get(0).get("id").asLong();
+        long second = match.get("sides").get(1).get("id").asLong();
+        long third = match.get("sides").get(2).get("id").asLong();
+        assertThat(match.get("fields").get("expansion").asText()).isEqualTo("Navegantes");
+        assertThat(send("PUT", base + "/matches/" + matchId + "/fields", member, Map.of("fields",
+                Map.of("inventado", "x"))).statusCode()).isEqualTo(400);
+        ok(send("PUT", base + "/matches/" + matchId + "/fields", member, Map.of("sideFields", Map.of(
+                String.valueOf(first), Map.of("color", "Rojo", "empezo", "true"),
+                String.valueOf(second), Map.of("color", "Azul")))), 200);
+        ok(send("PUT", base + "/matches/" + matchId + "/sides", member, Map.of("sides", List.of(
+                List.of(player.get("Admin")), List.of(player.get("Invitado")), List.of(player.get("Repetido"))))), 200);
+        JsonNode regrouped = ok(send("GET", base + "/matches/" + matchId, member, null), 200);
+        first = regrouped.get("sides").get(0).get("id").asLong();
+        second = regrouped.get("sides").get(1).get("id").asLong();
+        third = regrouped.get("sides").get(2).get("id").asLong();
+        ok(send("PUT", base + "/matches/" + matchId + "/fields", member, Map.of("sideFields", Map.of(
+                String.valueOf(first), Map.of("color", "Rojo")))), 200);
+        JsonNode result = ok(send("POST", base + "/matches/" + matchId + "/entries", member, Map.of("values", List.of(
+                Map.of("sideId", first, "points", 10), Map.of("sideId", second, "points", 8),
+                Map.of("sideId", third, "points", 6)))), 201);
+        assertThat(result.get("status").asText()).isEqualTo("FINISHED");
+        assertThat(send("POST", base + "/matches/" + matchId + "/entries", member, Map.of("values", List.of(
+                Map.of("sideId", first, "points", 1)))).statusCode()).isEqualTo(409);
+
+        // El administrador corrige los puestos a mano; un miembro no puede.
+        assertThat(send("POST", base + "/matches/" + matchId + "/finish", member, Map.of("placements",
+                Map.of(String.valueOf(second), 1))).statusCode()).isEqualTo(403);
+        JsonNode fixed = ok(send("POST", base + "/matches/" + matchId + "/finish", admin, Map.of("placements",
+                Map.of(String.valueOf(first), 2, String.valueOf(second), 1, String.valueOf(third), 3))), 200);
+        assertThat(fixed.get("sides").get(1).get("placement").asInt()).isEqualTo(1);
+
+        JsonNode profile = ok(send("GET", base + "/players/" + player.get("Admin"), member, null), 200);
+        assertThat(profile.get("fieldStats")).isNotEmpty();
+        assertThat(profile.get("rivals")).hasSize(2);
+        assertThat(ok(send("GET", base + "/standings?season=all", member, null), 200).get("games")).hasSize(1);
+        assertThat(send("GET", base + "/history?cursor=mal", member, null).statusCode()).isEqualTo(400);
+
+        // Quedada programada con asistencia.
+        String nextWeek = java.time.LocalDate.now().plusDays(7).toString();
+        JsonNode scheduled = ok(send("POST", base + "/nights", member, Map.of("playedOn", nextWeek,
+                "title", "Catán del viernes")), 201);
+        long nightId = scheduled.get("upcoming").get(0).get("id").asLong();
+        ok(send("PUT", base + "/nights/" + nightId + "/answer", member, Map.of("playerId", player.get("Invitado"),
+                "answer", "YES")), 200);
+        assertThat(send("PUT", base + "/nights/" + nightId + "/answer", member, Map.of("playerId",
+                player.get("Admin"), "answer", "YES")).statusCode()).isEqualTo(403);
+        assertThat(send("POST", base + "/nights", member, Map.of("playedOn", "2000-01-01")).statusCode()).isEqualTo(400);
+        ok(send("DELETE", base + "/nights/" + nightId, member, null), 200);
+
+        // Juntar jugadores, borrar juego y salir.
+        ok(send("PUT", base + "/games/" + catan, member, Map.of("name", "Catán con amigos")), 200);
+        long spare = ok(send("POST", base + "/players", admin, Map.of("name", "Sobra")), 201).get("players")
+                .get(3).get("id").asLong();
+        ok(send("DELETE", base + "/players/" + spare, admin, null), 200);
+        assertThat(send("POST", base + "/players/" + player.get("Repetido") + "/merge", admin,
+                Map.of("intoPlayerId", player.get("Invitado"))).statusCode()).isEqualTo(409);
+        assertThat(send("DELETE", base + "/games/" + catan, member, null).statusCode()).isEqualTo(403);
+        ok(send("DELETE", base + "/games/" + catan, admin, null), 200);
+        ok(send("DELETE", base + "/membership", member, null), 200);
+        assertThat(send("GET", base, member, null).statusCode()).isEqualTo(404);
+        ok(send("DELETE", base, admin, null), 200);
+    }
+
+    private JsonNode ok(HttpResponse<String> response, int status) throws Exception {
+        assertThat(response.statusCode()).as(response.body()).isEqualTo(status);
+        return json.readTree(response.body());
+    }
+
+    private UserAccount user(String label) {
+        return users.save(UserAccount.builder().googleEmail(UUID.randomUUID() + "@test.invalid")
+                .googleName(label).participantName(label).profileSetupCompleted(true).build());
+    }
+
+    private HttpResponse<String> send(String method, String path, UserAccount user, Object body) throws Exception {
+        var request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+                .header("Content-Type", "application/json");
+        if (user != null) {
+            request.header("Authorization", "Bearer " + jwt.generateAccessToken(user.getId(), user.getGoogleEmail()));
+        }
+        request.method(method, body == null ? HttpRequest.BodyPublishers.noBody()
+                : HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body)));
+        return http.send(request.build(), HttpResponse.BodyHandlers.ofString());
+    }
+}

@@ -1,0 +1,73 @@
+package app.porrapp.service.board;
+
+import app.porrapp.dto.BoardDTO.SideState;
+import app.porrapp.model.BoardMatch;
+import app.porrapp.model.BoardMatchSide;
+import app.porrapp.repository.BoardMatchRepository;
+import app.porrapp.repository.BoardMatchSideRepository;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Guarda el resultado de una partida al terminarla (total, puesto y puntos de liga de cada lado) para que el
+ * ranking, el historial y las fichas lean resultados ya calculados en vez de rehacer toda la historia.
+ */
+@Slf4j
+@Component
+@RequiredArgsConstructor
+public class BoardResults {
+
+    private final BoardMatchRepository matches;
+    private final BoardMatchSideRepository sides;
+    private final BoardViews views;
+
+    /** Termina la partida y guarda su resultado; {@code manual} son puestos fijados a mano (lado → puesto). */
+    public void finish(BoardViews.MatchData data, Map<Long, Integer> manual, Instant at) {
+        BoardMatch match = data.match();
+        BoardRules.Outcome outcome = BoardRules.evaluate(match.getSheet(), match.getRules(), data.sideIds(),
+                data.inputs(), manual == null ? Map.of() : manual);
+        for (BoardMatchSide side : data.sides()) {
+            SideState state = outcome.side(side.getId());
+            side.setFinalTotal(state.total());
+            side.setPlacement(state.placement());
+            side.setLeaguePoints(outcome.leaguePoints().getOrDefault(side.getId(), 0));
+        }
+        sides.saveAll(data.sides());
+        match.setStatus(BoardMatch.FINISHED);
+        if (match.getFinishedAt() == null) match.setFinishedAt(at);
+        matches.save(match);
+    }
+
+    /** Al reabrir, el resultado deja de contar hasta que se vuelva a terminar. */
+    public void clear(BoardViews.MatchData data) {
+        for (BoardMatchSide side : data.sides()) {
+            side.setFinalTotal(null);
+            side.setPlacement(null);
+            side.setLeaguePoints(null);
+        }
+        sides.saveAll(data.sides());
+        BoardMatch match = data.match();
+        match.setStatus(BoardMatch.PLAYING);
+        match.setFinishedAt(null);
+        matches.save(match);
+    }
+
+    /** Las partidas copiadas del marcador anterior llegan terminadas sin resultado: se calcula al arrancar. */
+    @EventListener(ApplicationReadyEvent.class)
+    @Transactional
+    public void backfill() {
+        List<Long> pending = sides.findFinishedMatchIdsWithoutResult().stream().distinct().toList();
+        if (pending.isEmpty()) return;
+        List<BoardMatch> list = matches.findAllById(pending);
+        views.loadAll(list).values().forEach(data -> finish(data, Map.of(), data.match().getFinishedAt()));
+        log.info("Resultado calculado para {} partidas de juegos de mesa", list.size());
+    }
+}

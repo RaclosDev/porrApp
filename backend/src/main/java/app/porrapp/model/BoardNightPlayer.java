@@ -1,0 +1,31 @@
+package app.porrapp.model;
+
+import jakarta.persistence.*;
+import lombok.*;
+
+import java.io.Serializable;
+
+/** Respuesta de un jugador a una quedada programada: viene, no viene o quizá. */
+@Entity
+@Table(name = "board_night_players")
+@IdClass(BoardNightPlayer.Key.class)
+@Getter @Setter @NoArgsConstructor @AllArgsConstructor
+public class BoardNightPlayer {
+
+    @Id
+    @Column(name = "night_id")
+    private Long nightId;
+
+    @Id
+    @Column(name = "player_id")
+    private Long playerId;
+
+    @Column(nullable = false, length = 5)
+    private String answer;
+
+    @EqualsAndHashCode @NoArgsConstructor @AllArgsConstructor
+    public static class Key implements Serializable {
+        private Long nightId;
+        private Long playerId;
+    }
+}
