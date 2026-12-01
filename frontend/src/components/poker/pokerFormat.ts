@@ -28,6 +28,10 @@ const signedMoneyFormat = new Intl.NumberFormat('es-ES', {
   signDisplay: 'exceptZero',
 });
 
+/** Junto a las cantidades en euros: PorrApp las apunta, pero no mueve dinero. */
+export const MONEY_NOTE =
+  'PorrApp solo apunta las cuentas: el dinero lo gestionáis vosotros, fuera de la app.';
+
 export const euros = (cents: number) => moneyFormat.format(cents / 100);
 export const signedEuros = (cents: number) => signedMoneyFormat.format(cents / 100);
 export const chips = (count: number) => numberFormat.format(count);
