@@ -35,7 +35,7 @@ export default function GrandPrixInsightsGate({
   }
   if (insights.races.length === 0) {
     return (
-      <InsightsNotice title="Todavía no hay ningún Gran Premio cerrado">
+      <InsightsNotice title="Todavía no hay ningún Gran Premio cerrado" illustration="closing">
         Las predicciones de los demás se ven cuando empieza la clasificación de cada Gran Premio.
         Entonces aparecerá aquí qué ha puesto la liga.
       </InsightsNotice>

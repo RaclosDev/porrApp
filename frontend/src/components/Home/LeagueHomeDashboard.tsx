@@ -31,6 +31,7 @@ import { MATCH_KINDS } from '../../context/leagueKind';
 import { boutBilling, fightOutcomes, fightResultText, weightClassLabel } from '../../utils/fights';
 import { FightBadge, FightResultLine, FightTitleTag } from '../fight/FightResult';
 import { PlayerAvatar, PlayerName, type PlayerRef } from '../PlayerCard';
+import EmptyIllustration from '../EmptyIllustration';
 
 const RANKING_SIZE = 5;
 /** Filas de ranking y de tabla en escritorio: un número fijo, no lo que quepa en la pantalla. */
@@ -408,6 +409,9 @@ export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNo
     me && rankingLimit > 0 && !firstParticipants.includes(me)
       ? [...firstParticipants.slice(0, rankingLimit - 1), me]
       : firstParticipants;
+  // Solo en la liga y sin puntos, una fila con tu 0 no dice nada: se enseña qué saldrá aquí. Con
+  // amigos se ve la lista aunque vayan a cero, porque enseña quién está en la liga.
+  const showRanking = topParticipants.length > 1 || topParticipants.some((p) => (p.total || 0) > 0);
   // En el móvil la lista larga de partidos no entierra el ranking: se enseñan los primeros.
   const [allMatchesGroup, setAllMatchesGroup] = useState<string | null>(null);
   const collapsed =
@@ -609,7 +613,7 @@ export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNo
             <div className="home-dashboard-sidebar">
               <div className="home-summary-panel flat-panel p-4">
                 <PanelHeader title="Ranking" onSeeAll={() => navigate('/ranking')} />
-                {topParticipants.length > 0 ? (
+                {showRanking ? (
                   <ol
                     className="flex flex-col gap-1.5 m-0 p-0 list-none"
                     aria-label="Top del ranking"
@@ -634,8 +638,21 @@ export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNo
                     })}
                   </ol>
                 ) : (
-                  <div className="text-center text-muted text-[0.85rem] p-3">
-                    Aún no hay puntuaciones en esta liga.
+                  <div className="text-center p-2">
+                    <EmptyIllustration kind="ranking" className="is-compact" />
+                    <p className="m-0 font-bold text-main text-balance">Aún no hay puntuaciones</p>
+                    <p className="mt-1 mb-0 text-muted text-[0.85rem] text-pretty">
+                      El ranking se llena con los primeros resultados.
+                    </p>
+                    {pending > 0 && (
+                      <button
+                        type="button"
+                        className="home-status-cta mt-3"
+                        onClick={() => navigate(matches.to)}
+                      >
+                        Predecir ({pending}) →
+                      </button>
+                    )}
                   </div>
                 )}
               </div>

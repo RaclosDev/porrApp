@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useAppContext } from '../context/AppContext';
+import EmptyIllustration from './EmptyIllustration';
 import LeagueLoadState from './LeagueLoadState';
 
 /** Sin liga activa: qué hacer para tenerla. Es el mismo aviso en todas las pantallas de liga. */
@@ -9,7 +10,8 @@ export function NoLeagueState({ title, what }: { title: string; what: string }) 
   const signedIn = isAuthenticated && Boolean(userName);
   return (
     <section className="view-section active">
-      <div className="paper-panel album-sheet text-center py-10 px-6 max-w-140 mx-auto my-5">
+      <div className="paper-panel album-sheet text-center pt-6 pb-10 px-6 max-w-140 mx-auto my-5">
+        <EmptyIllustration kind="league" />
         <h2 className="poster-title mt-0 mb-2 text-[1.5rem]">{title}</h2>
         <p className="text-muted text-[0.92rem] mt-0 mb-5">
           {signedIn

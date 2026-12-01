@@ -1,4 +1,5 @@
 import { useId, useState, type ReactNode } from 'react';
+import EmptyIllustration, { type EmptyIllustrationKind } from '../EmptyIllustration';
 
 interface InsightCardProps {
   title: string;
@@ -104,14 +105,24 @@ export function ChoiceChips<T extends string>({
 }
 
 /** Aviso centrado para los estados sin datos. */
-export function InsightsNotice({ title, children }: { title: string; children?: ReactNode }) {
+export function InsightsNotice({
+  title,
+  children,
+  illustration,
+}: {
+  title: string;
+  children?: ReactNode;
+  /** Dibujo encima del título, solo cuando el vacío es lo normal (aún no se ha cerrado nada). */
+  illustration?: EmptyIllustrationKind;
+}) {
   return (
     <div
       role="status"
       className="mx-auto max-w-130 rounded-[14px] border border-line bg-panel px-5 py-8 text-center"
     >
-      <p className="m-0 text-[1.05rem] font-bold text-main">{title}</p>
-      {children && <div className="mt-2 text-[0.92rem] text-muted">{children}</div>}
+      {illustration && <EmptyIllustration kind={illustration} className="is-compact" />}
+      <p className="m-0 text-[1.05rem] font-bold text-main text-balance">{title}</p>
+      {children && <div className="mt-2 text-[0.92rem] text-muted text-pretty">{children}</div>}
     </div>
   );
 }

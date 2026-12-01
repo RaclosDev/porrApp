@@ -19,6 +19,7 @@ import { myTrackersQuery } from '../services/queries';
 import { isScoreboardLeague } from '../utils/scoreboardLeague';
 import type { Group } from '../types/api';
 import { sortGroupsByRecent } from '../utils/groupOrder';
+import EmptyIllustration from '../components/EmptyIllustration';
 
 /** Mis ligas: crear, unirse con código y administrar. */
 export default function GroupsDashboard() {
@@ -195,7 +196,8 @@ export default function GroupsDashboard() {
         <PaperLoading label="Cargando tus ligas" />
       ) : groupsError && groups.length === 0 ? null : groups.length === 0 &&
         trackerList.length === 0 ? (
-        <div className="paper-panel album-sheet text-center py-12 px-6 max-w-140 mt-5 mb-10 mx-auto">
+        <div className="paper-panel album-sheet text-center pt-7 pb-12 px-6 max-w-140 mt-5 mb-10 mx-auto">
+          <EmptyIllustration kind="league" />
           <h3 className="poster-title mt-0 mb-2 mx-0 text-[1.5rem]">
             Aún no te has unido a ninguna liga privada
           </h3>

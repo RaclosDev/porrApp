@@ -52,7 +52,7 @@ export default function KnockoutInsightsGate({
     const lock = formatLock(insights.nextLockAt);
     const sent = insights.sentCount;
     return (
-      <InsightsNotice title="Todavía no hay predicciones cerradas">
+      <InsightsNotice title="Todavía no hay predicciones cerradas" illustration="closing">
         Lo que pone cada uno se ve cuando se cierra cada cruce.
         {lock && ` El próximo cierre es el ${lock}.`}
         {sent > 0 &&

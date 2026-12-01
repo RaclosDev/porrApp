@@ -74,7 +74,7 @@ describe('league home', () => {
     expect(screen.getByRole('heading', { name: 'Liga de amigos' })).toBeInTheDocument();
     expect(screen.getByRole('status', { name: 'Cargando la liga' })).toBeInTheDocument();
     expect(screen.queryByRole('list', { name: 'Top del ranking' })).not.toBeInTheDocument();
-    expect(screen.queryByText('Aún no hay puntuaciones en esta liga.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Aún no hay puntuaciones')).not.toBeInTheDocument();
   });
 
   it('shows the top five of the ranking with plain positions, without medals', () => {
@@ -100,6 +100,21 @@ describe('league home', () => {
       'listitem',
     );
     rows.forEach((row) => expect(row).toHaveTextContent(/^1/));
+  });
+
+  it('explains the empty ranking while you are alone in the league and without points', () => {
+    renderHome({
+      leagueKind: 'matchday',
+      activeGroupPoolFormat: 'MATCH_DAY',
+      leaderboardData: [
+        { id: 1, userId: 7, name: 'Ana', total: 0 },
+      ] as AppContextValue['leaderboardData'],
+    });
+    expect(screen.queryByRole('list', { name: 'Top del ranking' })).not.toBeInTheDocument();
+    expect(screen.getByText('Aún no hay puntuaciones')).toBeInTheDocument();
+    expect(
+      screen.getByText('El ranking se llena con los primeros resultados.'),
+    ).toBeInTheDocument();
   });
 
   it('gives a bracket league the same home, with upcoming matches instead of the bracket', () => {
