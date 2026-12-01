@@ -1272,3 +1272,111 @@
   min-height: 0;
   padding: 0.35rem 0;
 }
+
+/* ---- Maneras de apuntar y orden del ranking ---- */
+.board-ranking-order {
+  margin: 0.6rem 0 0.2rem;
+}
+
+.board-ranking-order > * {
+  width: 100%;
+}
+
+.board-no-place {
+  display: inline-grid;
+  place-items: center;
+  width: 1.6rem;
+  color: var(--text-muted);
+  font-weight: 800;
+}
+
+.board-bid-fields {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.board-bid-fields label {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.board-small-input.glass-input {
+  width: 3.4rem;
+  min-height: 44px;
+  padding-inline: 0.35rem;
+  font-size: 1.05rem;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.board-bid-points {
+  min-width: 2.6rem;
+  font-family: 'Anton', 'Arial Narrow', sans-serif;
+  font-size: 1.15rem;
+  font-weight: 400;
+  text-align: right;
+}
+
+.board-bid-points.is-miss,
+.poker-note.board-unbalanced {
+  color: var(--danger, #b3261e);
+}
+
+.board-category-table th[scope='col'] {
+  font-size: 0.72rem;
+  vertical-align: bottom;
+}
+
+.board-category-table th[scope='col'] > span:last-child {
+  display: block;
+  overflow: hidden;
+  max-width: 4rem;
+  margin-left: auto;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.board-category-table td {
+  padding-block: 0.2rem;
+}
+
+.board-category-total {
+  font-family: 'Anton', 'Arial Narrow', sans-serif;
+  font-size: 1.2rem;
+}
+
+.board-falls {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0 0 0.6rem;
+  padding: 0;
+  list-style: none;
+}
+
+.board-falls li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.45rem 0;
+  border-bottom: 1px solid rgb(var(--ink-rgb) / 0.14);
+}
+
+.board-falls li > span {
+  color: var(--text-muted);
+}
+
+.board-manual {
+  padding-top: 0.8rem;
+  border-top: 2px solid var(--border-color);
+}
+
+.board-sheet .board-score-total.is-word {
+  font-size: 1.15rem;
+  line-height: 1.5;
+  white-space: nowrap;
+}

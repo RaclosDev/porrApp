@@ -31,9 +31,14 @@ public class BoardResults {
 
     /** Termina la partida y guarda su resultado; {@code manual} son puestos fijados a mano (lado → puesto). */
     public void finish(BoardViews.MatchData data, Map<Long, Integer> manual, Instant at) {
+        finish(data, manual, Map.of(), at);
+    }
+
+    /** {@code points}: puntos de liga repartidos a mano, para los juegos que no los calculan solos. */
+    public void finish(BoardViews.MatchData data, Map<Long, Integer> manual, Map<Long, Integer> points, Instant at) {
         BoardMatch match = data.match();
         BoardRules.Outcome outcome = BoardRules.evaluate(match.getSheet(), match.getRules(), data.sideIds(),
-                data.inputs(), manual == null ? Map.of() : manual);
+                data.inputs(), manual == null ? Map.of() : manual, points == null ? Map.of() : points);
         for (BoardMatchSide side : data.sides()) {
             SideState state = outcome.side(side.getId());
             side.setFinalTotal(state.total());

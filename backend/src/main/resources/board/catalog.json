@@ -189,17 +189,26 @@
   ],
   "sheet": "ROUND_POINTS",
   "rules": {
+   "mode": "BIDS",
+   "direction": "HIGH",
    "fields": [
     {
-     "key": "aciertos",
-     "label": "Bazas pedidas acertadas",
+     "key": "bid",
+     "label": "Pide",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    },
+    {
+     "key": "made",
+     "label": "Hace",
      "scope": "ROUND",
      "type": "NUMBER"
     }
    ]
   },
   "minPlayers": 3,
-  "maxPlayers": 8
+  "maxPlayers": 8,
+  "hint": "En cada ronda, las bazas que pide y las que hace cada uno: acertar da 10 puntos y 5 más por baza; fallar resta 5 por baza de diferencia."
  },
  {
   "key": "cinquillo",
@@ -827,8 +836,10 @@
   "name": "Risk",
   "category": "Clásicos",
   "aliases": [],
-  "sheet": "WINNER",
+  "sheet": "ROUND_POINTS",
   "rules": {
+   "mode": "ELIMINATION",
+   "direction": "HIGH",
    "fields": [
     {
      "key": "color",
@@ -855,7 +866,8 @@
    ]
   },
   "minPlayers": 2,
-  "maxPlayers": 6
+  "maxPlayers": 6,
+  "hint": "Toca a quien va cayendo: gana el último en pie y el resto queda por orden de caída."
  },
  {
   "key": "stratego",
@@ -1334,8 +1346,10 @@
   "aliases": [
    "king of new york"
   ],
-  "sheet": "WINNER",
+  "sheet": "ROUND_POINTS",
   "rules": {
+   "mode": "ELIMINATION",
+   "direction": "HIGH",
    "fields": [
     {
      "key": "monstruo",
@@ -1346,7 +1360,8 @@
    ]
   },
   "minPlayers": 2,
-  "maxPlayers": 6
+  "maxPlayers": 6,
+  "hint": "Toca a quien va cayendo: gana el último en pie y el resto queda por orden de caída."
  },
  {
   "key": "camel-up",
@@ -1655,17 +1670,61 @@
   ],
   "sheet": "FINAL",
   "rules": {
+   "mode": "CATEGORIES",
    "fields": [
     {
      "key": "maravilla",
      "label": "Maravilla",
      "scope": "PLAYER",
      "type": "TEXT"
+    },
+    {
+     "key": "militar",
+     "label": "Militar",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    },
+    {
+     "key": "monedas",
+     "label": "Monedas",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    },
+    {
+     "key": "maravilla-puntos",
+     "label": "Maravilla",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    },
+    {
+     "key": "civil",
+     "label": "Civil",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    },
+    {
+     "key": "comercio",
+     "label": "Comercio",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    },
+    {
+     "key": "ciencia",
+     "label": "Ciencia",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    },
+    {
+     "key": "gremios",
+     "label": "Gremios",
+     "scope": "ROUND",
+     "type": "NUMBER"
     }
    ]
   },
   "minPlayers": 2,
-  "maxPlayers": 7
+  "maxPlayers": 7,
+  "hint": "Los puntos de cada apartado al acabar; la suma sale sola."
  },
  {
   "key": "wingspan",
@@ -2500,8 +2559,10 @@
    "commander",
    "edh"
   ],
-  "sheet": "WINNER",
+  "sheet": "ROUND_POINTS",
   "rules": {
+   "mode": "ELIMINATION",
+   "direction": "HIGH",
    "fields": [
     {
      "key": "comandante",
@@ -2512,7 +2573,8 @@
    ]
   },
   "minPlayers": 2,
-  "maxPlayers": 6
+  "maxPlayers": 6,
+  "hint": "Toca a quien va cayendo: gana el último en pie y el resto queda por orden de caída."
  },
  {
   "key": "pokemon-jcc",
@@ -2937,6 +2999,46 @@
   "minPlayers": 2,
   "maxPlayers": 8,
   "hint": "Cada leg es un juego: toca quién lo gana. Gana la partida quien gana 3."
+ },
+ {
+  "key": "dardos-301",
+  "name": "Dardos 301",
+  "category": "Bar, deporte y videojuegos",
+  "aliases": [
+   "301",
+   "cuenta atrás",
+   "x01"
+  ],
+  "sheet": "ROUND_POINTS",
+  "rules": {
+   "mode": "COUNTDOWN",
+   "start": 301,
+   "target": 301,
+   "atTarget": "WIN",
+   "direction": "HIGH"
+  },
+  "minPlayers": 1,
+  "maxPlayers": 8,
+  "hint": "Cada uno empieza en 301 y se apunta lo que resta en cada ronda: gana quien llega a cero."
+ },
+ {
+  "key": "contrarreloj",
+  "name": "Contrarreloj",
+  "category": "Bar, deporte y videojuegos",
+  "aliases": [
+   "puzle",
+   "cubo de rubik",
+   "speedrun",
+   "carrera"
+  ],
+  "sheet": "FINAL",
+  "rules": {
+   "mode": "TIME",
+   "direction": "LOW"
+  },
+  "minPlayers": 1,
+  "maxPlayers": 12,
+  "hint": "El tiempo de cada uno, en minutos y segundos: gana el más rápido."
  },
  {
   "key": "billar",

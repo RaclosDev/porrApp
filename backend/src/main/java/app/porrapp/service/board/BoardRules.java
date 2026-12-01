@@ -31,6 +31,8 @@ public final class BoardRules {
 
     /** Puntos de liga por defecto: 1.º 3, 2.º 1, el resto 0; con dos lados solo suma el ganador. */
     public static final List<Integer> DEFAULT_LEAGUE_POINTS = List.of(3, 1);
+    static final int MAX_MANUAL_POINTS = 100;
+    static final int MAX_GAME_POINTS = 100_000;
     public static final int DEFAULT_DRAW_POINTS = 1;
 
     private BoardRules() {
@@ -58,11 +60,17 @@ public final class BoardRules {
         return evaluate(sheet, rules, sideIds, entries, Map.of());
     }
 
-    /**
-     * @param manualPlacements puestos fijados a mano por el administrador (lado → puesto); mandan sobre las reglas
-     */
     public static Outcome evaluate(String sheet, Rules rules, List<Long> sideIds, List<EntryInput> entries,
                                    Map<Long, Integer> manualPlacements) {
+        return evaluate(sheet, rules, sideIds, entries, manualPlacements, Map.of());
+    }
+
+    /**
+     * @param manualPlacements puestos fijados a mano por el administrador (lado → puesto); mandan sobre las reglas
+     * @param manualPoints     puntos de liga repartidos a mano (lado → puntos), para los juegos que lo piden
+     */
+    public static Outcome evaluate(String sheet, Rules rules, List<Long> sideIds, List<EntryInput> entries,
+                                   Map<Long, Integer> manualPlacements, Map<Long, Integer> manualPoints) {
         Rules r = rules == null ? Rules.empty() : rules;
         Calc calc = new Calc(sideIds);
         for (EntryInput entry : entries) calc.sumExtras(entry);
@@ -83,7 +91,8 @@ public final class BoardRules {
         }
         boolean draw = sideIds.size() > 1 && !entries.isEmpty()
                 && sideIds.stream().allMatch(id -> calc.placement.getOrDefault(id, 1) == 1);
-        Map<Long, Integer> leaguePoints = leaguePoints(sheet, r, calc, draw);
+        Map<Long, Integer> leaguePoints = leaguePoints(sheet, r, calc, draw,
+                manualPoints == null ? Map.of() : manualPoints);
         List<Long> leaders = entries.isEmpty() ? List.of()
                 : sideIds.stream().filter(id -> calc.placement.getOrDefault(id, 1) == 1
                 && !(COOP.equals(sheet) && !calc.coopWon)).toList();
@@ -133,6 +142,10 @@ public final class BoardRules {
     }
 
     private static void roundPoints(Rules rules, Calc calc, List<EntryInput> entries) {
+        if ("ELIMINATION".equals(rules.mode())) {
+            elimination(calc, entries);
+            return;
+        }
         boolean low = rules.low();
         boolean out = rules.target() != null && rules.outAtTarget();
         Map<Long, Integer> outAt = new HashMap<>();
@@ -169,6 +182,32 @@ public final class BoardRules {
             long points = low ? -calc.total.get(id) : calc.total.get(id);
             return base * 1_000_000_000L + points;
         }, false);
+    }
+
+    /**
+     * Orden de caída: en cada apunte cae quien no suma y los demás suman uno por seguir en pie. Gana el último
+     * que queda; quienes caen a la vez comparten puesto.
+     */
+    private static void elimination(Calc calc, List<EntryInput> entries) {
+        Map<Long, Integer> outAt = new HashMap<>();
+        int number = 0;
+        for (EntryInput entry : entries) {
+            number++;
+            Map<Long, Long> points = new HashMap<>();
+            for (Value value : entry.values()) points.put(value.sideId(), nz(value.points()));
+            for (Long id : calc.sideIds) {
+                if (outAt.containsKey(id)) continue;
+                if (points.getOrDefault(id, 0L) > 0) calc.total.merge(id, 1L, Long::sum);
+                else outAt.put(id, number);
+            }
+        }
+        for (Long id : calc.sideIds) {
+            calc.current.put(id, calc.total.get(id));
+            if (outAt.containsKey(id)) calc.eliminated.put(id, true);
+        }
+        long alive = calc.sideIds.stream().filter(id -> !outAt.containsKey(id)).count();
+        if (calc.sideIds.size() > 1 && alive <= 1 && !entries.isEmpty()) calc.finish("LAST_STANDING");
+        calc.rankBy(id -> outAt.containsKey(id) ? (long) outAt.get(id) : Long.MAX_VALUE / 2, false);
     }
 
     private static void sets(Rules rules, Calc calc, List<EntryInput> entries) {
@@ -277,23 +316,43 @@ public final class BoardRules {
 
     // ---- Puntos de liga ----
 
-    private static Map<Long, Integer> leaguePoints(String sheet, Rules rules, Calc calc, boolean draw) {
+    /**
+     * Puntos de liga de cada lado. La tabla de puestos es lo normal; «SIZE» da un punto por cada lado superado
+     * (ganar a cinco vale más que ganar a dos), «GAME» los puntos de la propia partida y «MANUAL» lo que reparta
+     * quien organiza. Encima van el peso del juego y, si la liga lo quiere, un punto solo por jugar.
+     */
+    private static Map<Long, Integer> leaguePoints(String sheet, Rules rules, Calc calc, boolean draw,
+                                                   Map<Long, Integer> manualPoints) {
         List<Integer> table = rules.leaguePoints() == null || rules.leaguePoints().isEmpty()
                 ? DEFAULT_LEAGUE_POINTS : rules.leaguePoints();
         int drawPoints = rules.drawPoints() == null ? DEFAULT_DRAW_POINTS : rules.drawPoints();
+        String system = rules.system();
+        int bonus = rules.attendance() ? 1 : 0;
+        int weight = rules.weightOrOne();
         Map<Long, Integer> points = new LinkedHashMap<>();
-        if (COOP.equals(sheet)) {
-            for (Long id : calc.sideIds) points.put(id, calc.coopWon ? table.getFirst() : 0);
-            return points;
-        }
         int sides = calc.sideIds.size();
         for (Long id : calc.sideIds) {
             int placement = calc.placement.getOrDefault(id, 1);
             int value;
-            if (draw) value = drawPoints;
-            else if (sides == 2) value = placement == 1 ? table.getFirst() : 0;
-            else value = placement - 1 < table.size() ? table.get(placement - 1) : 0;
-            points.put(id, value);
+            if ("MANUAL".equals(system)) {
+                points.put(id, Math.max(0, Math.min(MAX_MANUAL_POINTS, manualPoints.getOrDefault(id, 0))));
+                continue;
+            }
+            if (COOP.equals(sheet)) {
+                value = !calc.coopWon ? 0 : "TABLE".equals(system) ? table.getFirst() : 1;
+            } else if ("GAME".equals(system)) {
+                value = (int) Math.max(0, Math.min(MAX_GAME_POINTS, nz(calc.total.get(id))));
+            } else if ("SIZE".equals(system)) {
+                value = (int) calc.sideIds.stream()
+                        .filter(other -> calc.placement.getOrDefault(other, 1) > placement).count();
+            } else if (draw) {
+                value = drawPoints;
+            } else if (sides == 2) {
+                value = placement == 1 ? table.getFirst() : 0;
+            } else {
+                value = placement - 1 < table.size() ? table.get(placement - 1) : 0;
+            }
+            points.put(id, value * weight + bonus);
         }
         return points;
     }

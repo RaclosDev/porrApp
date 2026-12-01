@@ -49,6 +49,13 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class BoardStatsService {
 
+    static final String TOTAL = "TOTAL";
+    static final String AVERAGE = "AVERAGE";
+    static final String BEST = "BEST";
+    static final List<String> MODES = List.of(TOTAL, AVERAGE, BEST);
+    /** En «mejores noches» cuentan las cinco mejores de cada uno. */
+    static final int BEST_NIGHTS = 5;
+
     static final int HISTORY_PAGE = 10;
 
     private final BoardAccess access;
@@ -126,13 +133,17 @@ public class BoardStatsService {
     // ---- Ranking ----
 
     @Transactional(readOnly = true)
-    public BoardDTO.Standings standings(String email, Long leagueId, Long gameId, String season) {
+    public BoardDTO.Standings standings(String email, Long leagueId, Long gameId, String season, String mode) {
         Long userId = access.userId(email);
         League league = access.visible(userId, leagueId);
-        return standings(league, gameId, season);
+        return standings(league, gameId, season, mode != null && MODES.contains(mode) ? mode : TOTAL);
     }
 
     BoardDTO.Standings standings(League league, Long gameId, String season) {
+        return standings(league, gameId, season, TOTAL);
+    }
+
+    BoardDTO.Standings standings(League league, Long gameId, String season, String mode) {
         List<Result> all = results(league.getId());
         Set<String> seasons = new TreeSet<>(Comparator.reverseOrder());
         all.forEach(result -> seasons.add(season(result.playedOn())));
@@ -144,27 +155,38 @@ public class BoardStatsService {
         List<Result> filtered = gameId == null ? inSeason
                 : inSeason.stream().filter(result -> gameId.equals(result.gameId())).toList();
         Map<Long, ScoreTrackerPlayer> roster = views.players(league.getId());
-        List<StandingRow> rows = rows(filtered, roster);
+        List<StandingRow> rows = rows(filtered, roster, mode);
         Map<Long, BoardGame> gameById = games.findByLeagueIdOrderByIdAsc(league.getId()).stream()
                 .collect(Collectors.toMap(BoardGame::getId, Function.identity()));
         List<GameStanding> perGame = new ArrayList<>();
         Map<Long, List<Result>> byGame = inSeason.stream().collect(Collectors.groupingBy(Result::gameId,
                 LinkedHashMap::new, Collectors.toList()));
         byGame.forEach((id, list) -> {
-            List<StandingRow> gameRows = rows(list, roster);
+            List<StandingRow> gameRows = rows(list, roster, TOTAL);
             StandingRow leader = gameRows.isEmpty() ? null : gameRows.getFirst();
             BoardGame game = gameById.get(id);
             perGame.add(new GameStanding(id, game == null ? "Juego" : game.getName(), list.size(),
                     leader == null ? null : leader.playerId(), leader == null ? null : leader.name()));
         });
         perGame.sort(Comparator.comparingInt(GameStanding::played).reversed());
-        return new BoardDTO.Standings(wanted, List.copyOf(seasons), gameId, rows, perGame);
+        return new BoardDTO.Standings(wanted, List.copyOf(seasons), gameId, rows, perGame, mode, minPlayed(rows));
     }
 
-    /** Orden: más puntos; a igualdad, más victorias y, después, menos partidas jugadas. */
-    private List<StandingRow> rows(List<Result> results, Map<Long, ScoreTrackerPlayer> roster) {
+    /** Para entrar en la media hace falta haber jugado un tercio de lo que ha jugado quien más. */
+    static int minPlayed(List<StandingRow> rows) {
+        int most = rows.stream().mapToInt(StandingRow::played).max().orElse(0);
+        return Math.max(1, (most + 2) / 3);
+    }
+
+    /**
+     * Orden: más puntos; a igualdad, más victorias y, después, menos partidas jugadas. Con «BEST» los puntos son
+     * los de las mejores noches de cada uno; con «AVERAGE» manda la media por partida y quien ha jugado poco va
+     * al final.
+     */
+    private List<StandingRow> rows(List<Result> results, Map<Long, ScoreTrackerPlayer> roster, String mode) {
         Map<Long, int[]> totals = new LinkedHashMap<>(); // puntos, jugadas, ganadas
         Map<Long, List<Boolean>> sequence = new HashMap<>();
+        Map<Long, Map<LocalDate, Integer>> nights = new HashMap<>();
         for (Result result : results) {
             for (SideResult side : result.sides()) {
                 boolean won = result.won(side);
@@ -174,21 +196,37 @@ public class BoardStatsService {
                     row[1]++;
                     if (won) row[2]++;
                     sequence.computeIfAbsent(playerId, id -> new ArrayList<>()).add(won);
+                    if (result.playedOn() != null) {
+                        nights.computeIfAbsent(playerId, id -> new HashMap<>())
+                                .merge(result.playedOn(), side.leaguePoints(), Integer::sum);
+                    }
                 }
             }
         }
+        int most = totals.values().stream().mapToInt(row -> row[1]).max().orElse(0);
+        int minimum = Math.max(1, (most + 2) / 3);
         List<StandingRow> rows = new ArrayList<>();
         totals.forEach((playerId, row) -> {
             ScoreTrackerPlayer player = roster.get(playerId);
             if (player == null) return;
-            rows.add(new StandingRow(playerId, player.getName(), row[0], row[1], row[2],
+            int points = row[0];
+            if (BEST.equals(mode)) {
+                points = nights.getOrDefault(playerId, Map.of()).values().stream()
+                        .sorted(Comparator.reverseOrder()).limit(BEST_NIGHTS).mapToInt(Integer::intValue).sum();
+            }
+            rows.add(new StandingRow(playerId, player.getName(), points, row[1], row[2],
                     row[1] == 0 ? 0 : Math.round(row[2] * 1000.0 / row[1]) / 10.0,
                     row[1] == 0 ? 0 : Math.round(row[0] * 100.0 / row[1]) / 100.0,
-                    streak(sequence.getOrDefault(playerId, List.of()))));
+                    streak(sequence.getOrDefault(playerId, List.of())),
+                    !AVERAGE.equals(mode) || row[1] >= minimum));
         });
-        Comparator<StandingRow> order = Comparator.comparingInt(StandingRow::leaguePoints).reversed()
+        Comparator<StandingRow> byPoints = Comparator.comparingInt(StandingRow::leaguePoints).reversed()
                 .thenComparing(Comparator.comparingInt(StandingRow::wins).reversed())
                 .thenComparingInt(StandingRow::played);
+        Comparator<StandingRow> order = AVERAGE.equals(mode)
+                ? Comparator.comparing(StandingRow::qualified).reversed()
+                .thenComparing(Comparator.comparingDouble(StandingRow::average).reversed()).thenComparing(byPoints)
+                : byPoints;
         rows.sort(order.thenComparing(StandingRow::name));
         return rows;
     }

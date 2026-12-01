@@ -144,6 +144,16 @@ class BoardLeagueIntegrationTest {
         assertThat(ranked).hasSize(4).startsWith("Bea", "Ana");
         JsonNode musOnly = ok(send("GET", base + "/standings?game=" + mus, ana, null), 200);
         assertThat(musOnly.get("rows")).hasSize(4);
+        // La misma temporada contada por la media por partida y por las mejores noches.
+        JsonNode average = ok(send("GET", base + "/standings?mode=AVERAGE", ana, null), 200);
+        assertThat(average.get("mode").asText()).isEqualTo("AVERAGE");
+        assertThat(average.get("minPlayed").asInt()).isEqualTo(1);
+        assertThat(average.get("rows").get(0).get("name").asText()).isEqualTo("Bea");
+        assertThat(average.get("rows").get(0).get("qualified").asBoolean()).isTrue();
+        JsonNode best = ok(send("GET", base + "/standings?mode=BEST", ana, null), 200);
+        assertThat(best.get("rows").get(0).get("leaguePoints").asInt()).isEqualTo(6);
+        assertThat(ok(send("GET", base + "/standings?mode=raro", ana, null), 200).get("mode").asText())
+                .isEqualTo("TOTAL");
 
         JsonNode history = ok(send("GET", base + "/history", ana, null), 200);
         assertThat(history.get("nights")).hasSize(1);
@@ -337,6 +347,27 @@ class BoardLeagueIntegrationTest {
         assertThat(profile.get("rivals")).hasSize(2);
         assertThat(ok(send("GET", base + "/standings?season=all", member, null), 200).get("games")).hasSize(1);
         assertThat(send("GET", base + "/history?cursor=mal", member, null).statusCode()).isEqualTo(400);
+
+        // Con los puntos de liga a mano, la partida no se cierra sola: los reparte quien la termina.
+        long byHand = ok(send("POST", base + "/games", member, Map.of("name", "A mano", "sheet", "FINAL",
+                "rules", Map.of("leagueSystem", "MANUAL"))), 201).get("id").asLong();
+        JsonNode handMatch = ok(send("POST", base + "/matches", member, Map.of("gameId", byHand, "sides", List.of(
+                List.of(player.get("Admin")), List.of(player.get("Invitado"))))), 201);
+        long handId = handMatch.get("id").asLong();
+        long one = handMatch.get("sides").get(0).get("id").asLong();
+        long two = handMatch.get("sides").get(1).get("id").asLong();
+        JsonNode stillOpen = ok(send("POST", base + "/matches/" + handId + "/entries", member, Map.of("values",
+                List.of(Map.of("sideId", one, "points", 5), Map.of("sideId", two, "points", 9)))), 201);
+        assertThat(stillOpen.get("status").asText()).isEqualTo("PLAYING");
+        JsonNode closed = ok(send("POST", base + "/matches/" + handId + "/finish", member, Map.of("points",
+                Map.of(String.valueOf(one), 4, String.valueOf(two), 7))), 200);
+        assertThat(closed.get("status").asText()).isEqualTo("FINISHED");
+        assertThat(closed.get("sides").get(0).get("leaguePoints").asInt()).isEqualTo(4);
+        assertThat(closed.get("sides").get(1).get("leaguePoints").asInt()).isEqualTo(7);
+        assertThat(send("POST", base + "/games", member, Map.of("name", "Raro", "sheet", "FINAL",
+                "rules", Map.of("mode", "INVENTADO"))).statusCode()).isEqualTo(400);
+        assertThat(send("POST", base + "/games", member, Map.of("name", "Pesado", "sheet", "FINAL",
+                "rules", Map.of("weight", 9))).statusCode()).isEqualTo(400);
 
         // Quedada programada con asistencia.
         String nextWeek = java.time.LocalDate.now().plusDays(7).toString();

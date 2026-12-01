@@ -5,6 +5,15 @@ import { request } from '../http';
 export type BoardSheet =
   'WINNER' | 'ROUND_WINS' | 'ROUND_POINTS' | 'SETS' | 'FINAL' | 'VERSUS' | 'COOP';
 
+/** Cómo reparte un juego los puntos de liga: tabla por puesto, por rivales superados, los del juego o a mano. */
+type LeagueSystem = 'TABLE' | 'SIZE' | 'GAME' | 'MANUAL';
+
+/** Variantes de una hoja que se apuntan de otra manera. */
+export type BoardMode = 'ELIMINATION' | 'COUNTDOWN' | 'BIDS' | 'CATEGORIES' | 'CHIPS' | 'TIME';
+
+/** Cómo se ordena el ranking: puntos, media por partida o las mejores noches de cada uno. */
+export type RankingMode = 'TOTAL' | 'AVERAGE' | 'BEST';
+
 export type FieldScope = 'MATCH' | 'PLAYER' | 'ROUND';
 export type FieldType = 'TEXT' | 'NUMBER' | 'BOOL' | 'CHOICE';
 
@@ -27,6 +36,14 @@ export interface BoardRules {
   leaguePoints?: number[] | null;
   drawPoints?: number | null;
   fields?: BoardField[] | null;
+  leagueSystem?: LeagueSystem | null;
+  /** Un punto de liga solo por jugar. */
+  attendancePoint?: boolean | null;
+  /** Por cuánto se multiplican los puntos de liga de este juego. */
+  weight?: number | null;
+  mode?: BoardMode | null;
+  /** Con lo que empieza cada uno en una cuenta atrás. */
+  start?: number | null;
 }
 
 interface BoardPlayer {
@@ -209,6 +226,8 @@ interface StandingRow {
   winRate: number;
   average: number;
   streak: number;
+  /** En el ranking por media: si ha jugado lo bastante para entrar. */
+  qualified: boolean;
 }
 
 export interface BoardStandings {
@@ -223,6 +242,9 @@ export interface BoardStandings {
     leaderPlayerId: number | null;
     leaderName: string | null;
   }[];
+  mode: RankingMode;
+  /** Partidas que hacen falta para entrar en el ranking por media. */
+  minPlayed: number;
 }
 
 interface NightScore {
@@ -492,10 +514,11 @@ export const finishMatch = (
   leagueId: number,
   matchId: number,
   placements?: Record<number, number>,
+  points?: Record<number, number>,
 ) =>
   request<BoardMatch>(`${base(leagueId)}/matches/${matchId}/finish`, {
     method: 'POST',
-    json: placements ? { placements } : {},
+    json: { ...(placements ? { placements } : {}), ...(points ? { points } : {}) },
     fallbackError: 'No se pudo terminar la partida',
   });
 
@@ -523,8 +546,10 @@ export const fetchStandings = (
   leagueId: number | string,
   gameId?: number | null,
   season?: string,
+  mode?: RankingMode,
 ) => {
   const params = new URLSearchParams();
+  if (mode && mode !== 'TOTAL') params.set('mode', mode);
   if (gameId) params.set('game', String(gameId));
   if (season) params.set('season', season);
   const query = params.toString();

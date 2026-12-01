@@ -29,8 +29,8 @@ export const queryKeys = {
   tracker: (id: Id) => key('trackers', asText(id)),
   /** Partes de una liga de juegos: cuelgan de la liga, así que el aviso de cambios las refresca todas. */
   boardMatch: (id: Id, matchId: Id) => key('trackers', asText(id), 'match', asText(matchId)),
-  boardStandings: (id: Id, gameId?: number | null, season?: string) =>
-    key('trackers', asText(id), 'standings', gameId ?? null, season ?? null),
+  boardStandings: (id: Id, gameId?: number | null, season?: string, mode?: string) =>
+    key('trackers', asText(id), 'standings', gameId ?? null, season ?? null, mode ?? 'TOTAL'),
   boardHistory: (id: Id) => key('trackers', asText(id), 'history'),
   boardPlayer: (id: Id, playerId: Id) => key('trackers', asText(id), 'player', asText(playerId)),
   boardTournament: (id: Id, nightId: Id) =>

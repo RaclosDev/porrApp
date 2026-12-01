@@ -11,11 +11,14 @@ import { PlaceBadge } from '../poker/PokerHistory';
 import PokerPodium from '../poker/PokerPodium';
 import FieldInput from './FieldInput';
 import {
+  bidPoints,
   entryLabel,
   formatDay,
+  formatTime,
   isSingleShot,
   pointsLabel,
   rulesSummary,
+  shownTotal,
   sideName,
   winnerText,
 } from './boardFormat';
@@ -26,7 +29,8 @@ export interface SheetActions {
   add: (values: BoardValue[]) => Promise<boolean>;
   edit: (entryId: number, values: BoardValue[]) => Promise<boolean>;
   remove: (entryId: number) => Promise<boolean>;
-  finish: () => void;
+  /** Con los puntos de liga a mano, los que se lleva cada lado. */
+  finish: (points?: Record<number, number>) => void;
   reopen: () => void;
   rematch: () => void;
   newGame: () => void;
@@ -61,6 +65,8 @@ export default function MatchSheet({ match, names, actions }: Props) {
   const label = (side: BoardSide) => sideName(side, (id) => names.get(id) ?? '?');
   const roundFields = (match.rules.fields ?? []).filter((field) => field.scope === 'ROUND');
   const single = isSingleShot(match.sheet, match.rules);
+  const mode = match.rules.mode ?? null;
+  const manual = match.rules.leagueSystem === 'MANUAL';
   const pointsSheet = match.sheet === 'ROUND_POINTS' || match.sheet === 'SETS';
   const leaderTotal = useMemo(() => {
     const leaders = match.state.sides.filter((side) =>
@@ -75,7 +81,8 @@ export default function MatchSheet({ match, names, actions }: Props) {
     const points = `+${pointsLabel(side.leaguePoints ?? 0)}`;
     if (match.sheet === 'WINNER') return points;
     if (match.sheet === 'COOP') return side.placement === 1 ? `Ganado · ${points}` : 'Perdido';
-    return `${state(side.id)?.total ?? 0} · ${points}`;
+    if (mode === 'ELIMINATION') return points;
+    return `${shownTotal(match.rules, state(side.id)?.total ?? 0)} · ${points}`;
   };
 
   return (
@@ -95,6 +102,7 @@ export default function MatchSheet({ match, names, actions }: Props) {
             const leader = match.state.leaderSideIds.includes(side.id);
             const diff =
               pointsSheet &&
+              (!mode || mode === 'BIDS') &&
               match.sheet === 'ROUND_POINTS' &&
               leaderTotal !== null &&
               sideState &&
@@ -119,14 +127,14 @@ export default function MatchSheet({ match, names, actions }: Props) {
                 </span>
                 <span className="board-score-name">{label(side)}</span>
                 <span
-                  className="board-score-total"
+                  className={`board-score-total${mode === 'ELIMINATION' ? ' is-word' : ''}`}
                   aria-label={`${label(side)}: ${sideState?.total ?? 0}`}
                 >
-                  {match.sheet === 'COOP' && !playing
-                    ? side.placement === 1
-                      ? 'Ganado'
-                      : 'Perdido'
-                    : (sideState?.total ?? 0)}
+                  {mode === 'ELIMINATION'
+                    ? sideState?.eliminated
+                      ? 'Fuera'
+                      : 'En pie'
+                    : shownTotal(match.rules, sideState?.total ?? 0)}
                 </span>
                 <span className="board-score-sub">
                   {match.sheet === 'SETS' && sideState && (
@@ -135,8 +143,14 @@ export default function MatchSheet({ match, names, actions }: Props) {
                       {match.rules.setPoints ? ` / ${match.rules.setPoints}` : ''} en este juego
                     </>
                   )}
-                  {match.sheet === 'ROUND_POINTS' && sideState?.eliminated && 'Fuera'}
-                  {match.sheet === 'ROUND_POINTS' &&
+                  {mode === 'ELIMINATION' &&
+                    sideState?.eliminated &&
+                    `${sideState.placement}.º puesto`}
+                  {mode === 'COUNTDOWN' &&
+                    (sideState?.eliminated ? 'Fuera' : `de ${match.rules.start ?? '?'}`)}
+                  {!mode && match.sheet === 'ROUND_POINTS' && sideState?.eliminated && 'Fuera'}
+                  {!mode &&
+                    match.sheet === 'ROUND_POINTS' &&
                     playing &&
                     !sideState?.eliminated &&
                     sideState?.toTarget !== null &&
@@ -157,7 +171,7 @@ export default function MatchSheet({ match, names, actions }: Props) {
                     <span className="board-points">+{side.leaguePoints} liga</span>
                   )}
                 </span>
-                {Object.entries(sideState?.extras ?? {}).length > 0 && (
+                {mode !== 'BIDS' && Object.entries(sideState?.extras ?? {}).length > 0 && (
                   <span className="board-score-extras">
                     {Object.entries(sideState?.extras ?? {}).map(([key, amount]) => (
                       <span key={key}>
@@ -206,7 +220,7 @@ export default function MatchSheet({ match, names, actions }: Props) {
         </section>
       )}
 
-      {editable && match.state.finished && !single && (
+      {editable && match.state.finished && !single && !manual && (
         <div className="board-banner" role="status">
           <span>
             {match.state.reason === 'LAST_STANDING'
@@ -219,14 +233,22 @@ export default function MatchSheet({ match, names, actions }: Props) {
             type="button"
             className="glass-btn primary-btn"
             disabled={actions.busy}
-            onClick={actions.finish}
+            onClick={() => actions.finish()}
           >
             Terminar partida
           </button>
         </div>
       )}
 
-      {editable && <EntryInput match={match} label={label} actions={actions} />}
+      {editable &&
+        !(single && manual && match.entries.length > 0) &&
+        !(mode === 'ELIMINATION' && match.state.finished) && (
+          <EntryInput match={match} label={label} actions={actions} />
+        )}
+
+      {editable && manual && match.entries.length > 0 && (
+        <ManualPoints match={match} label={label} actions={actions} />
+      )}
 
       {match.entries.length > 0 &&
         !(single && !playing && match.entries.length === 1 && match.sheet !== 'FINAL') && (
@@ -237,16 +259,20 @@ export default function MatchSheet({ match, names, actions }: Props) {
 
       {actions && (
         <div className="tracker-actions board-sheet-actions">
-          {playing && match.canEdit && match.entries.length > 0 && !match.state.finished && (
-            <button
-              type="button"
-              className="glass-btn"
-              disabled={actions.busy}
-              onClick={actions.finish}
-            >
-              Terminar partida
-            </button>
-          )}
+          {playing &&
+            match.canEdit &&
+            match.entries.length > 0 &&
+            !match.state.finished &&
+            !manual && (
+              <button
+                type="button"
+                className="glass-btn"
+                disabled={actions.busy}
+                onClick={() => actions.finish()}
+              >
+                Terminar partida
+              </button>
+            )}
           {!playing && (
             <>
               <button
@@ -325,6 +351,35 @@ function EntryInput({ match, label, actions, editing, onDone }: InputProps) {
     ),
   );
   const [coopWon, setCoopWon] = useState<boolean | null>(null);
+  const mode = match.rules.mode ?? null;
+  // Tiempo: minutos y segundos de cada lado, que se guardan en segundos.
+  const [times, setTimes] = useState<Record<number, { m: string; s: string }>>(() =>
+    Object.fromEntries(
+      match.sides.map((side) => {
+        const saved = initial(side.id)?.points;
+        return [
+          side.id,
+          saved === null || saved === undefined
+            ? { m: '', s: '' }
+            : { m: String(Math.floor(saved / 60)), s: String(saved % 60) },
+        ];
+      }),
+    ),
+  );
+  // Bazas y categorías: un número por lado y dato.
+  const [cells, setCells] = useState<Record<number, Record<string, string>>>(() =>
+    Object.fromEntries(
+      match.sides.map((side) => [
+        side.id,
+        Object.fromEntries(
+          Object.entries(initial(side.id)?.extras ?? {}).map(([key, amount]) => [
+            key,
+            String(amount),
+          ]),
+        ),
+      ]),
+    ),
+  );
   const faceName = (id: number) =>
     match.sides
       .flatMap((side) => side.playerIds.map((pid, i) => [pid, side.playerNames[i]] as const))
@@ -339,6 +394,8 @@ function EntryInput({ match, label, actions, editing, onDone }: InputProps) {
     setPoints(Object.fromEntries(match.sides.map((side) => [side.id, ''])));
     setExtras(Object.fromEntries(match.sides.map((side) => [side.id, {}])));
     setCoopWon(null);
+    setTimes(Object.fromEntries(match.sides.map((side) => [side.id, { m: '', s: '' }])));
+    setCells(Object.fromEntries(match.sides.map((side) => [side.id, {}])));
     inputs.current[0]?.focus();
   };
 
@@ -425,6 +482,281 @@ function EntryInput({ match, label, actions, editing, onDone }: InputProps) {
   const title = editing
     ? `Corregir ${entryLabel(match.sheet).toLowerCase()} ${editing.number}`
     : null;
+
+  const cell = (sideId: number, key: string) => {
+    const text = (cells[sideId]?.[key] ?? '').trim();
+    if (text === '' || text === '-') return null;
+    const value = Number(text);
+    return Number.isFinite(value) ? Math.round(value) : null;
+  };
+  const setCell = (sideId: number, key: string, text: string) =>
+    setCells((current) => ({
+      ...current,
+      [sideId]: { ...(current[sideId] ?? {}), [key]: text.replace(/[^\d-]/g, '') },
+    }));
+  const face = (side: BoardSide, size: number) => (
+    <span className="board-score-faces">
+      {side.playerIds.map((id) => (
+        <PokerAvatar key={id} playerId={id} name={faceName(id)} size={size} />
+      ))}
+    </span>
+  );
+  const cancel = onDone && (
+    <button type="button" className="glass-btn" onClick={onDone}>
+      Cancelar
+    </button>
+  );
+
+  // Orden de caída: un toque en quien cae; los que siguen suman uno.
+  if (mode === 'ELIMINATION') {
+    const fall = (fallen: number) =>
+      send(
+        match.sides.map((side) => ({
+          sideId: side.id,
+          points: alive.includes(side) && side.id !== fallen ? 1 : 0,
+          won: false,
+          extras: null,
+        })),
+      );
+    return (
+      <section className="board-input" aria-label="Apuntar">
+        <p className="board-label">¿Quién cae?</p>
+        <div className="board-winner-grid">
+          {alive.map((side) => (
+            <button
+              key={side.id}
+              type="button"
+              className="glass-btn board-winner-btn"
+              disabled={actions.busy}
+              onClick={() => void fall(side.id)}
+            >
+              {face(side, 36)}
+              {label(side)}
+            </button>
+          ))}
+        </div>
+        <p className="poker-note">Gana el último que quede en pie.</p>
+      </section>
+    );
+  }
+
+  // Bazas pedidas: lo que pide y lo que hace cada uno; los puntos salen solos.
+  if (mode === 'BIDS') {
+    const round = (side: BoardSide) => {
+      const bid = cell(side.id, 'bid');
+      const made = cell(side.id, 'made');
+      return bid === null || made === null ? null : { bid, made, points: bidPoints(bid, made) };
+    };
+    const complete = match.sides.every((side) => round(side) !== null);
+    return (
+      <section className="board-input" aria-label="Apuntar">
+        <p className="board-label">{title ?? `Ronda ${match.entries.length + 1}`}</p>
+        <ul className="board-points-list board-bids">
+          {match.sides.map((side) => {
+            const result = round(side);
+            return (
+              <li key={side.id}>
+                <span className="board-points-name">
+                  {face(side, 32)}
+                  {label(side)}
+                </span>
+                <span className="board-bid-fields">
+                  {(['bid', 'made'] as const).map((key) => (
+                    <label key={key}>
+                      <span>{key === 'bid' ? 'Pide' : 'Hace'}</span>
+                      <input
+                        className="glass-input board-small-input"
+                        inputMode="numeric"
+                        aria-label={`Bazas que ${key === 'bid' ? 'pide' : 'hace'} ${label(side)}`}
+                        value={cells[side.id]?.[key] ?? ''}
+                        onChange={(event) =>
+                          setCell(side.id, key, event.target.value.replace('-', ''))
+                        }
+                      />
+                    </label>
+                  ))}
+                  <strong
+                    className={`board-bid-points${result && result.points < 0 ? ' is-miss' : ''}`}
+                  >
+                    {result ? signed(result.points) : '·'}
+                  </strong>
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+        <div className="tracker-actions">
+          <button
+            type="button"
+            className="glass-btn primary-btn"
+            disabled={actions.busy || !complete}
+            onClick={() =>
+              void send(
+                match.sides.map((side) => {
+                  const result = round(side);
+                  return {
+                    sideId: side.id,
+                    points: result?.points ?? 0,
+                    won: false,
+                    extras: { bid: result?.bid ?? 0, made: result?.made ?? 0 },
+                  };
+                }),
+              )
+            }
+          >
+            {editing ? 'Guardar corrección' : 'Apuntar ronda'}
+          </button>
+          {cancel}
+        </div>
+      </section>
+    );
+  }
+
+  // Por categorías: los puntos de cada apartado; la suma es el resultado.
+  if (mode === 'CATEGORIES') {
+    const sum = (side: BoardSide) =>
+      roundFields.reduce((total, field) => total + (cell(side.id, field.key) ?? 0), 0);
+    const any = match.sides.some((side) =>
+      roundFields.some((field) => cell(side.id, field.key) !== null),
+    );
+    return (
+      <section className="board-input" aria-label="Apuntar">
+        <p className="board-label">{title ?? 'Puntos de cada apartado'}</p>
+        <div className="tracker-table-wrap">
+          <table className="tracker-table board-category-table">
+            <thead>
+              <tr>
+                <th scope="col">Apartado</th>
+                {match.sides.map((side) => (
+                  <th key={side.id} scope="col" className="is-num">
+                    {face(side, 28)}
+                    <span>{label(side)}</span>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {roundFields.map((field) => (
+                <tr key={field.key}>
+                  <th scope="row">{field.label}</th>
+                  {match.sides.map((side) => (
+                    <td key={side.id} className="is-num">
+                      <input
+                        className="glass-input board-small-input"
+                        inputMode="numeric"
+                        aria-label={`${field.label} de ${label(side)}`}
+                        value={cells[side.id]?.[field.key] ?? ''}
+                        placeholder="0"
+                        onChange={(event) => setCell(side.id, field.key, event.target.value)}
+                      />
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr>
+                <th scope="row">Total</th>
+                {match.sides.map((side) => (
+                  <td key={side.id} className="is-num board-category-total">
+                    {sum(side)}
+                  </td>
+                ))}
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+        <div className="tracker-actions">
+          <button
+            type="button"
+            className="glass-btn primary-btn"
+            disabled={actions.busy || !any}
+            onClick={() =>
+              void send(
+                match.sides.map((side) => ({
+                  sideId: side.id,
+                  points: sum(side),
+                  won: false,
+                  extras: Object.fromEntries(
+                    roundFields.map((field) => [field.key, cell(side.id, field.key) ?? 0]),
+                  ),
+                })),
+              )
+            }
+          >
+            {editing ? 'Guardar corrección' : 'Guardar resultado'}
+          </button>
+          {cancel}
+        </div>
+      </section>
+    );
+  }
+
+  // Tiempo: minutos y segundos de cada uno; gana el más rápido.
+  if (mode === 'TIME') {
+    const seconds = (sideId: number) => {
+      const own = times[sideId] ?? { m: '', s: '' };
+      if (own.m.trim() === '' && own.s.trim() === '') return null;
+      const value = Number(own.m || 0) * 60 + Number(own.s || 0);
+      return Number.isFinite(value) ? Math.round(value) : null;
+    };
+    const complete = match.sides.every((side) => seconds(side.id) !== null);
+    const setTime = (sideId: number, part: 'm' | 's', text: string) =>
+      setTimes((current) => ({
+        ...current,
+        [sideId]: { ...(current[sideId] ?? { m: '', s: '' }), [part]: text.replace(/\D/g, '') },
+      }));
+    return (
+      <section className="board-input" aria-label="Apuntar">
+        <p className="board-label">{title ?? 'Tiempo de cada uno'}</p>
+        <ul className="board-points-list">
+          {match.sides.map((side) => (
+            <li key={side.id}>
+              <span className="board-points-name">
+                {face(side, 32)}
+                {label(side)}
+              </span>
+              <span className="board-bid-fields">
+                {(['m', 's'] as const).map((part) => (
+                  <label key={part}>
+                    <input
+                      className="glass-input board-small-input"
+                      inputMode="numeric"
+                      aria-label={`${part === 'm' ? 'Minutos' : 'Segundos'} de ${label(side)}`}
+                      value={times[side.id]?.[part] ?? ''}
+                      placeholder="0"
+                      onChange={(event) => setTime(side.id, part, event.target.value)}
+                    />
+                    <span>{part === 'm' ? 'min' : 's'}</span>
+                  </label>
+                ))}
+              </span>
+            </li>
+          ))}
+        </ul>
+        <div className="tracker-actions">
+          <button
+            type="button"
+            className="glass-btn primary-btn"
+            disabled={actions.busy || !complete}
+            onClick={() =>
+              void send(
+                match.sides.map((side) => ({
+                  sideId: side.id,
+                  points: seconds(side.id),
+                  won: false,
+                  extras: null,
+                })),
+              )
+            }
+          >
+            {editing ? 'Guardar corrección' : 'Guardar resultado'}
+          </button>
+          {cancel}
+        </div>
+      </section>
+    );
+  }
 
   // Un toque en quien gana: ganador, rondas ganadas y enfrentamientos al mejor de N.
   if (
@@ -519,17 +851,23 @@ function EntryInput({ match, label, actions, editing, onDone }: InputProps) {
 
   // Puntos por lado: puntos por ronda, por juegos, resultado final y enfrentamiento con marcador.
   const visible = match.sides;
+  const balance = match.sides.reduce((total, side) => total + (parsed(side.id) ?? 0), 0);
+  const unbalanced = mode === 'CHIPS' && balance !== 0;
   return (
     <section className="board-input" aria-label="Apuntar">
       <p className="board-label">
         {title ??
-          (match.sheet === 'FINAL'
-            ? 'Puntos de cada uno al acabar'
-            : match.sheet === 'VERSUS'
-              ? 'Marcador'
-              : match.sheet === 'SETS'
-                ? `Juego ${match.state.currentSet ?? 1}: puntos de esta mano`
-                : `Ronda ${match.entries.length + 1}`)}
+          (mode === 'CHIPS'
+            ? 'Lo que gana o pierde cada uno'
+            : mode === 'COUNTDOWN'
+              ? `Ronda ${match.entries.length + 1}: lo que resta cada uno`
+              : match.sheet === 'FINAL'
+                ? 'Puntos de cada uno al acabar'
+                : match.sheet === 'VERSUS'
+                  ? 'Marcador'
+                  : match.sheet === 'SETS'
+                    ? `Juego ${match.state.currentSet ?? 1}: puntos de esta mano`
+                    : `Ronda ${match.entries.length + 1}`)}
       </p>
       <ul className="board-points-list">
         {visible.map((side, index) => {
@@ -600,6 +938,7 @@ function EntryInput({ match, label, actions, editing, onDone }: InputProps) {
           className="glass-btn primary-btn"
           disabled={
             actions.busy ||
+            unbalanced ||
             (!anyPoints && !Object.values(extras).some((own) => Object.keys(own).length))
           }
           onClick={() => void send(pointsValues())}
@@ -616,7 +955,18 @@ function EntryInput({ match, label, actions, editing, onDone }: InputProps) {
           </button>
         )}
       </div>
-      {match.sheet === 'FINAL' && !editing && (
+      {mode === 'CHIPS' && (
+        <p className={`poker-note${unbalanced ? ' board-unbalanced' : ''}`} role="status">
+          {!anyPoints
+            ? 'Con menos lo que se pierde. Entre todos tiene que dar cero.'
+            : unbalanced
+              ? balance > 0
+                ? `Sobran ${balance}: entre todos tiene que dar cero.`
+                : `Faltan ${-balance}: entre todos tiene que dar cero.`
+              : 'Cuadra: lo que ganan unos lo pierden otros.'}
+        </p>
+      )}
+      {match.sheet === 'FINAL' && !mode && !editing && (
         <p className="poker-note">
           ¿Solo queréis el ganador? Pon 1 punto al que gana y deja el resto vacío.
         </p>
@@ -638,10 +988,55 @@ function EntryList({
 }) {
   const [editing, setEditing] = useState<number | null>(null);
   const editingEntry = match.entries.find((entry) => entry.id === editing);
+  const mode = match.rules.mode ?? null;
+  const categories = (match.rules.fields ?? []).filter((field) => field.scope === 'ROUND');
+
+  // Orden de caída: la lista de quién cayó; solo se deshace la última.
+  if (mode === 'ELIMINATION') {
+    const out = new Set<number>();
+    const falls = match.entries.map((entry) => {
+      const fallen = match.sides.filter(
+        (side) =>
+          !out.has(side.id) && !entry.values.find((value) => value.sideId === side.id)?.points,
+      );
+      fallen.forEach((side) => out.add(side.id));
+      return { entry, fallen };
+    });
+    const last = match.entries[match.entries.length - 1];
+    return (
+      <section className="board-entries" aria-label="Apuntes">
+        <ol className="board-falls">
+          {falls.map(({ entry, fallen }) => (
+            <li key={entry.id}>
+              <span>{entry.number}.ª caída</span>
+              <strong>{fallen.map(label).join(' y ')}</strong>
+            </li>
+          ))}
+        </ol>
+        {actions && last && (
+          <button
+            type="button"
+            className="glass-btn create-league-small-btn"
+            disabled={actions.busy}
+            onClick={() => void actions.remove(last.id)}
+          >
+            Deshacer la última caída
+          </button>
+        )}
+      </section>
+    );
+  }
+
   const cell = (entry: BoardEntry, side: BoardSide) => {
     const value = entry.values.find((item) => item.sideId === side.id);
     if (!value) return '';
     const parts: string[] = [];
+    if (mode === 'BIDS') {
+      return `${value.extras?.bid ?? 0}/${value.extras?.made ?? 0} · ${signed(value.points ?? 0)}`;
+    }
+    if (mode === 'TIME' && value.points !== null && value.points !== undefined) {
+      return formatTime(value.points);
+    }
     if (value.points !== null && value.points !== undefined) parts.push(String(value.points));
     if (value.won) parts.push('✓');
     return parts.join(' ');
@@ -653,7 +1048,9 @@ function EntryList({
         <table className="tracker-table board-entry-table">
           <thead>
             <tr>
-              <th scope="col">{match.sheet === 'SETS' ? 'Juego' : '#'}</th>
+              <th scope="col">
+                {mode === 'CATEGORIES' ? 'Apartado' : match.sheet === 'SETS' ? 'Juego' : '#'}
+              </th>
               {match.sides.map((side) => (
                 <th key={side.id} scope="col" className="is-num">
                   {label(side)}
@@ -662,6 +1059,25 @@ function EntryList({
             </tr>
           </thead>
           <tbody>
+            {mode === 'CATEGORIES' &&
+              match.entries.slice(-1).flatMap((entry) =>
+                categories.map((field) => (
+                  <tr
+                    key={field.key}
+                    className={actions ? 'is-clickable' : undefined}
+                    onClick={actions ? () => setEditing(entry.id) : undefined}
+                  >
+                    <th scope="row">{field.label}</th>
+                    {match.sides.map((side) => (
+                      <td key={side.id} className="is-num">
+                        {entry.values.find((value) => value.sideId === side.id)?.extras?.[
+                          field.key
+                        ] ?? 0}
+                      </td>
+                    ))}
+                  </tr>
+                )),
+              )}
             {match.entries.map((entry) => (
               <tr
                 key={entry.id}
@@ -669,7 +1085,11 @@ function EntryList({
                 onClick={actions ? () => setEditing(entry.id) : undefined}
               >
                 <th scope="row">
-                  {match.sheet === 'SETS' ? `${entry.set ?? ''}·${entry.number}` : entry.number}
+                  {mode === 'CATEGORIES'
+                    ? 'Total'
+                    : match.sheet === 'SETS'
+                      ? `${entry.set ?? ''}·${entry.number}`
+                      : entry.number}
                 </th>
                 {match.sides.map((side) => (
                   <td key={side.id} className="is-num">
@@ -704,6 +1124,65 @@ function EntryList({
           </button>
         </div>
       )}
+    </section>
+  );
+}
+
+// ---- Puntos de liga a mano ----
+
+/** En los juegos que reparten los puntos de liga a mano: cuántos se lleva cada lado, y se termina. */
+function ManualPoints({
+  match,
+  label,
+  actions,
+}: {
+  match: BoardMatch;
+  label: (side: BoardSide) => string;
+  actions: SheetActions;
+}) {
+  const [given, setGiven] = useState<Record<number, string>>({});
+  return (
+    <section className="board-input board-manual" aria-label="Puntos de liga">
+      <p className="board-label">Puntos de liga de esta partida</p>
+      <ul className="board-points-list">
+        {match.sides.map((side) => (
+          <li key={side.id}>
+            <span className="board-points-name">
+              <span className="board-score-faces">
+                {side.playerIds.map((id, index) => (
+                  <PokerAvatar key={id} playerId={id} name={side.playerNames[index]} size={32} />
+                ))}
+              </span>
+              {label(side)}
+            </span>
+            <input
+              className="glass-input board-points-input"
+              inputMode="numeric"
+              aria-label={`Puntos de liga de ${label(side)}`}
+              value={given[side.id] ?? ''}
+              placeholder="0"
+              onChange={(event) =>
+                setGiven((current) => ({
+                  ...current,
+                  [side.id]: event.target.value.replace(/\D/g, '').slice(0, 3),
+                }))
+              }
+            />
+          </li>
+        ))}
+      </ul>
+      <button
+        type="button"
+        className="glass-btn primary-btn"
+        disabled={actions.busy}
+        onClick={() =>
+          actions.finish(
+            Object.fromEntries(match.sides.map((side) => [side.id, Number(given[side.id] || 0)])),
+          )
+        }
+      >
+        Repartir y terminar
+      </button>
     </section>
   );
 }

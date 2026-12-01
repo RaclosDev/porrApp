@@ -224,8 +224,9 @@ public class BoardController {
 
     @GetMapping("/{leagueId}/standings")
     public BoardDTO.Standings standings(@PathVariable Long leagueId, @RequestParam(required = false) Long game,
-                                        @RequestParam(required = false) String season, Principal principal) {
-        return stats.standings(principal.getName(), leagueId, game, season);
+                                        @RequestParam(required = false) String season,
+                                        @RequestParam(required = false) String mode, Principal principal) {
+        return stats.standings(principal.getName(), leagueId, game, season, mode);
     }
 
     @GetMapping("/{leagueId}/history")
