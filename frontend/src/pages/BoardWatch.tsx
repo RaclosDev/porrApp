@@ -3,6 +3,8 @@ import { Link, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import PaperLoading from '../components/PaperLoading';
 import MatchSheet from '../components/board/MatchSheet';
+import { PokerFaces } from '../components/poker/PokerFaces';
+import '../styles/poker.css';
 import { fetchWatch } from '../services/endpoints/board';
 import { queryKeys } from '../services/queryKeys';
 import { errorMessage } from '../utils/errors';
@@ -44,23 +46,25 @@ export default function BoardWatch() {
   const match = watch.data.match;
 
   return (
-    <section className="view-section active create-league tracker board">
-      <header className="create-league-header tracker-head">
-        <div>
-          <h1 className="m-0 poster-title text-[1.8rem] text-[var(--text-main)]">
-            {match.gameName}
-          </h1>
-          <p className="create-league-progress">
-            {match.leagueName} · {match.status === 'PLAYING' ? 'en directo' : 'terminada'}
-          </p>
-        </div>
-      </header>
-      <section className="paper-panel album-sheet tracker-section">
-        <MatchSheet match={match} names={names} />
+    <PokerFaces players={[...names.keys()].map((id) => ({ id }))}>
+      <section className="poker board board-play board-watch">
+        <header className="create-league-header tracker-head">
+          <div>
+            <h1 className="m-0 poster-title text-[1.8rem] text-[var(--text-main)]">
+              {match.gameName}
+            </h1>
+            <p className="create-league-progress">
+              {match.leagueName} · {match.status === 'PLAYING' ? 'en directo' : 'terminada'}
+            </p>
+          </div>
+        </header>
+        <section className="paper-panel album-sheet poker-panel">
+          <MatchSheet match={match} names={names} />
+        </section>
+        <p className="poker-note board-center">
+          ¿Quieres apuntar tú también? Pide el enlace de la liga a quien la lleva.
+        </p>
       </section>
-      <p className="tracker-note board-center">
-        ¿Quieres apuntar tú también? Pide el enlace de la liga a quien la lleva.
-      </p>
-    </section>
+    </PokerFaces>
   );
 }

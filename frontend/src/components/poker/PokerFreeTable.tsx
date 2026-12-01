@@ -14,6 +14,7 @@ export default function PokerFreeTable({
   asleep = false,
   cue = null,
   corner,
+  scene,
   children,
 }: {
   /** Título pintado en la pared, sobre el crupier, cuando no lo pone ya el panel que la contiene. */
@@ -30,9 +31,21 @@ export default function PokerFreeTable({
   cue?: CrupierCue | null;
   /** Botón pequeño en la esquina de arriba a la derecha de la pared (p. ej. editar el torneo). */
   corner?: ReactNode;
+  /** Otro dibujo en vez del crupier: la mesa de la liga de juegos. */
+  scene?: ReactNode;
   children: ReactNode;
 }) {
   const headingId = useId();
+  const figure = scene ?? (
+    <Crupier
+      bare
+      holding={holding}
+      asleep={asleep}
+      cue={cue}
+      auto={!holding}
+      className="poker-empty-crupier"
+    />
+  );
   return (
     <section
       className={className ? `poker-felt poker-empty ${className}` : 'poker-felt poker-empty'}
@@ -45,25 +58,11 @@ export default function PokerFreeTable({
         {sides ? (
           <div className="poker-empty-row">
             <div className="poker-empty-side">{sides[0]}</div>
-            <Crupier
-              bare
-              holding={holding}
-              asleep={asleep}
-              cue={cue}
-              auto={!holding}
-              className="poker-empty-crupier"
-            />
+            {figure}
             <div className="poker-empty-side">{sides[1]}</div>
           </div>
         ) : (
-          <Crupier
-            bare
-            holding={holding}
-            asleep={asleep}
-            cue={cue}
-            auto={!holding}
-            className="poker-empty-crupier"
-          />
+          figure
         )}
       </div>
       {title && <p className="poster-title poker-empty-title first-letter:uppercase">{title}</p>}

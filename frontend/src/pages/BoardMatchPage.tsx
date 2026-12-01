@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import PaperLoading from '../components/PaperLoading';
 import TrackerUnavailable from '../components/tracker/TrackerUnavailable';
+import { BoardPeople } from '../components/board/BoardPlayerCard';
 import MatchSheet, { type SheetActions } from '../components/board/MatchSheet';
 import NewMatch from '../components/board/NewMatch';
 import { matchCard } from '../components/board/boardCards';
@@ -42,26 +43,28 @@ export default function BoardMatchPage({ leagueId }: { leagueId: string }) {
   if (!league) return <TrackerUnavailable error={query.error} />;
 
   return (
-    <section className="view-section active create-league tracker board">
-      {matchId ? (
-        <SheetView key={matchId} board={board} matchId={matchId} />
-      ) : (
-        <>
-          <header className="create-league-header tracker-head">
-            <div>
-              <h1 className="m-0 poster-title text-[1.8rem] text-[var(--text-main)]">
-                Nueva partida
-              </h1>
-              <p className="create-league-progress">{league.name}</p>
-            </div>
-            <Link to="/" className="glass-btn create-league-small-btn">
-              Volver a la mesa
-            </Link>
-          </header>
-          <NewMatch board={board} league={league} />
-        </>
-      )}
-    </section>
+    <BoardPeople league={league}>
+      <section className="poker board board-play">
+        {matchId ? (
+          <SheetView key={matchId} board={board} matchId={matchId} />
+        ) : (
+          <>
+            <header className="create-league-header tracker-head">
+              <div>
+                <h1 className="m-0 poster-title text-[1.8rem] text-[var(--text-main)]">
+                  Nueva partida
+                </h1>
+                <p className="create-league-progress">{league.name}</p>
+              </div>
+              <Link to="/" className="glass-btn create-league-small-btn">
+                Volver a la mesa
+              </Link>
+            </header>
+            <NewMatch board={board} league={league} />
+          </>
+        )}
+      </section>
+    </BoardPeople>
   );
 }
 
@@ -175,7 +178,7 @@ function SheetView({
           }}
         />
       ) : (
-        <section className="paper-panel album-sheet tracker-section">
+        <section className="paper-panel album-sheet poker-panel">
           <MatchSheet match={current} names={names} actions={actions} />
         </section>
       )}

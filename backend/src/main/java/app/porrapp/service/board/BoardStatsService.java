@@ -49,8 +49,6 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class BoardStatsService {
 
-    static final int ELO_START = 1000;
-    static final int ELO_K = 32;
     static final int HISTORY_PAGE = 10;
 
     private final BoardAccess access;
@@ -146,15 +144,14 @@ public class BoardStatsService {
         List<Result> filtered = gameId == null ? inSeason
                 : inSeason.stream().filter(result -> gameId.equals(result.gameId())).toList();
         Map<Long, ScoreTrackerPlayer> roster = views.players(league.getId());
-        Map<Long, Map<Long, Double>> ratings = ratings(filtered);
-        List<StandingRow> rows = rows(filtered, roster, ratings, gameId);
+        List<StandingRow> rows = rows(filtered, roster);
         Map<Long, BoardGame> gameById = games.findByLeagueIdOrderByIdAsc(league.getId()).stream()
                 .collect(Collectors.toMap(BoardGame::getId, Function.identity()));
         List<GameStanding> perGame = new ArrayList<>();
         Map<Long, List<Result>> byGame = inSeason.stream().collect(Collectors.groupingBy(Result::gameId,
                 LinkedHashMap::new, Collectors.toList()));
         byGame.forEach((id, list) -> {
-            List<StandingRow> gameRows = rows(list, roster, ratings(list), id);
+            List<StandingRow> gameRows = rows(list, roster);
             StandingRow leader = gameRows.isEmpty() ? null : gameRows.getFirst();
             BoardGame game = gameById.get(id);
             perGame.add(new GameStanding(id, game == null ? "Juego" : game.getName(), list.size(),
@@ -164,8 +161,8 @@ public class BoardStatsService {
         return new BoardDTO.Standings(wanted, List.copyOf(seasons), gameId, rows, perGame);
     }
 
-    private List<StandingRow> rows(List<Result> results, Map<Long, ScoreTrackerPlayer> roster,
-                                   Map<Long, Map<Long, Double>> ratings, Long gameId) {
+    /** Orden: más puntos; a igualdad, más victorias y, después, menos partidas jugadas. */
+    private List<StandingRow> rows(List<Result> results, Map<Long, ScoreTrackerPlayer> roster) {
         Map<Long, int[]> totals = new LinkedHashMap<>(); // puntos, jugadas, ganadas
         Map<Long, List<Boolean>> sequence = new HashMap<>();
         for (Result result : results) {
@@ -184,19 +181,14 @@ public class BoardStatsService {
         totals.forEach((playerId, row) -> {
             ScoreTrackerPlayer player = roster.get(playerId);
             if (player == null) return;
-            int rating = rating(ratings, playerId, gameId);
             rows.add(new StandingRow(playerId, player.getName(), row[0], row[1], row[2],
                     row[1] == 0 ? 0 : Math.round(row[2] * 1000.0 / row[1]) / 10.0,
-                    row[1] == 0 ? 0 : Math.round(row[0] * 100.0 / row[1]) / 100.0, rating,
+                    row[1] == 0 ? 0 : Math.round(row[0] * 100.0 / row[1]) / 100.0,
                     streak(sequence.getOrDefault(playerId, List.of()))));
         });
-        Comparator<StandingRow> order = gameId == null
-                ? Comparator.comparingInt(StandingRow::leaguePoints).reversed()
+        Comparator<StandingRow> order = Comparator.comparingInt(StandingRow::leaguePoints).reversed()
                 .thenComparing(Comparator.comparingInt(StandingRow::wins).reversed())
-                .thenComparing(Comparator.comparingInt(StandingRow::rating).reversed())
-                : Comparator.comparingInt(StandingRow::leaguePoints).reversed()
-                .thenComparing(Comparator.comparingInt(StandingRow::rating).reversed())
-                .thenComparing(Comparator.comparingInt(StandingRow::wins).reversed());
+                .thenComparingInt(StandingRow::played);
         rows.sort(order.thenComparing(StandingRow::name));
         return rows;
     }
@@ -218,55 +210,6 @@ public class BoardStatsService {
             best = Math.max(best, run);
         }
         return best;
-    }
-
-    /**
-     * Rating tipo Elo por juego: cada partida se cuenta como enfrentamientos de cada lado contra cada otro según
-     * el puesto (ganar a cinco cuenta más que ganar a uno). Los cooperativos no cuentan.
-     *
-     * @return juego → jugador → rating
-     */
-    static Map<Long, Map<Long, Double>> ratings(List<Result> results) {
-        Map<Long, Map<Long, Double>> byGame = new HashMap<>();
-        for (Result result : results) {
-            if (result.coop() || result.sides().size() < 2) continue;
-            Map<Long, Double> rating = byGame.computeIfAbsent(result.gameId(), id -> new HashMap<>());
-            List<SideResult> list = result.sides();
-            double[] sideRating = new double[list.size()];
-            for (int i = 0; i < list.size(); i++) {
-                sideRating[i] = list.get(i).playerIds().stream()
-                        .mapToDouble(id -> rating.getOrDefault(id, (double) ELO_START)).average().orElse(ELO_START);
-            }
-            double[] delta = new double[list.size()];
-            double k = (double) ELO_K / (list.size() - 1);
-            for (int i = 0; i < list.size(); i++) {
-                for (int j = 0; j < list.size(); j++) {
-                    if (i == j) continue;
-                    double expected = 1 / (1 + Math.pow(10, (sideRating[j] - sideRating[i]) / 400));
-                    int a = list.get(i).placement();
-                    int b = list.get(j).placement();
-                    double score = a < b ? 1 : a == b ? 0.5 : 0;
-                    delta[i] += k * (score - expected);
-                }
-            }
-            for (int i = 0; i < list.size(); i++) {
-                double change = delta[i];
-                for (Long playerId : list.get(i).playerIds()) {
-                    rating.put(playerId, rating.getOrDefault(playerId, (double) ELO_START) + change);
-                }
-            }
-        }
-        return byGame;
-    }
-
-    private static int rating(Map<Long, Map<Long, Double>> ratings, Long playerId, Long gameId) {
-        if (gameId != null) {
-            Double value = ratings.getOrDefault(gameId, Map.of()).get(playerId);
-            return (int) Math.round(value == null ? ELO_START : value);
-        }
-        double average = ratings.values().stream().map(map -> map.get(playerId)).filter(Objects::nonNull)
-                .mapToDouble(Double::doubleValue).average().orElse(ELO_START);
-        return (int) Math.round(average);
     }
 
     /** El que más puntos de liga lleva esta temporada. */
@@ -353,7 +296,6 @@ public class BoardStatsService {
         List<Result> all = results(league.getId()).stream().filter(result -> result.sideOf(playerId) != null).toList();
         Map<Long, BoardGame> gameById = games.findByLeagueIdOrderByIdAsc(leagueId).stream()
                 .collect(Collectors.toMap(BoardGame::getId, Function.identity()));
-        Map<Long, Map<Long, Double>> ratings = ratings(results(league.getId()));
         List<Boolean> sequence = new ArrayList<>();
         int points = 0;
         Map<Long, int[]> perGame = new LinkedHashMap<>();
@@ -388,8 +330,7 @@ public class BoardStatsService {
         }
         List<GameRecord> gameRecords = perGame.entrySet().stream()
                 .map(entry -> new GameRecord(entry.getKey(), gameName(gameById, entry.getKey()), entry.getValue()[0],
-                        entry.getValue()[1], (int) Math.round(ratings.getOrDefault(entry.getKey(), Map.of())
-                        .getOrDefault(playerId, (double) ELO_START)), bestTotal.get(entry.getKey())))
+                        entry.getValue()[1], bestTotal.get(entry.getKey())))
                 .sorted(Comparator.comparingInt(GameRecord::played).reversed()).toList();
         List<Rival> rivalList = rivals.entrySet().stream().filter(entry -> roster.containsKey(entry.getKey()))
                 .map(entry -> new Rival(entry.getKey(), roster.get(entry.getKey()).getName(), entry.getValue()[0],

@@ -16,8 +16,8 @@ export function matchCard(match: BoardMatch, names: Map<number, string>): Result
         name: sideName(side, names),
         value:
           match.sheet === 'WINNER' || match.sheet === 'COOP'
-            ? `${side.leaguePoints ?? 0} pts`
-            : `${state.get(side.id)?.total ?? 0} · ${side.leaguePoints ?? 0} pts`,
+            ? `+${side.leaguePoints ?? 0} puntos`
+            : `${state.get(side.id)?.total ?? 0} · +${side.leaguePoints ?? 0}`,
       })),
   };
 }
@@ -29,13 +29,13 @@ export function nightCard(league: string, night: NightHistory): ResultCard {
   return {
     title: league,
     subtitle: `${night.title ?? 'Quedada'} · ${formatDay(night.playedOn)} · ${games} ${games === 1 ? 'partida' : 'partidas'}`,
-    headline: first && first.leaguePoints > 0 ? `MVP: ${first.name}` : 'Noche de juegos',
+    headline: first && first.leaguePoints > 0 ? `Gana la noche ${first.name}` : 'Noche de juegos',
     rows: night.scores
       .map((score, index) => ({
         rank:
           index > 0 && night.scores[index - 1].leaguePoints === score.leaguePoints ? 0 : index + 1,
         name: score.name,
-        value: `${score.leaguePoints} pts · ${score.wins}/${score.played} ganadas`,
+        value: `+${score.leaguePoints} · ${score.wins} de ${score.played}`,
       }))
       .map((row, index, rows) => ({
         ...row,

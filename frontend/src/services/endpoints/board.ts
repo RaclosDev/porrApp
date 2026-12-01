@@ -35,6 +35,9 @@ interface BoardPlayer {
   linked: boolean;
   me: boolean;
   matches: number;
+  /** Cuenta y foto de quien la tiene; los invitados salen con sus letras. */
+  userId?: number | null;
+  avatarUrl?: string | null;
 }
 
 export interface BoardGame {
@@ -205,7 +208,6 @@ interface StandingRow {
   wins: number;
   winRate: number;
   average: number;
-  rating: number;
   streak: number;
 }
 
@@ -254,7 +256,6 @@ export interface PlayerProfile {
     name: string;
     played: number;
     wins: number;
-    rating: number;
     bestTotal: number | null;
   }[];
   rivals: { playerId: number; name: string; together: number; ahead: number; behind: number }[];

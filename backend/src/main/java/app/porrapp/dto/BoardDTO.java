@@ -75,7 +75,9 @@ public final class BoardDTO {
                          NightView tonight, List<NightView> upcoming, Leader leader, String season) {
     }
 
-    public record Player(Long id, String name, boolean linked, boolean me, int matches) {
+    /** @param avatarUrl foto de quien tiene cuenta; los invitados salen con sus letras */
+    public record Player(Long id, String name, boolean linked, boolean me, int matches, Long userId,
+                         String avatarUrl) {
     }
 
     public record Game(Long id, String name, String templateKey, String sheet, Rules rules, int played,
@@ -155,11 +157,10 @@ public final class BoardDTO {
     }
 
     /**
-     * @param rating rating tipo Elo dentro del juego (o la media de los juegos en el ranking general)
      * @param streak racha: positiva si lleva victorias seguidas, negativa si lleva partidas sin ganar
      */
     public record StandingRow(Long playerId, String name, int leaguePoints, int played, int wins,
-                              double winRate, double average, int rating, int streak) {
+                              double winRate, double average, int streak) {
     }
 
     public record GameStanding(Long gameId, String name, int played, Long leaderPlayerId, String leaderName) {
@@ -181,7 +182,7 @@ public final class BoardDTO {
                                 List<FieldStat> fieldStats, List<MatchSummary> recent) {
     }
 
-    public record GameRecord(Long gameId, String name, int played, int wins, int rating, Long bestTotal) {
+    public record GameRecord(Long gameId, String name, int played, int wins, Long bestTotal) {
     }
 
     /** Cara a cara contra otro jugador: partidas juntos y cuántas veces quedó cada uno por delante. */

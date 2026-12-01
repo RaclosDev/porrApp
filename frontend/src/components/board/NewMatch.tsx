@@ -9,7 +9,8 @@ import {
 } from '../../services/endpoints/board';
 import type { useBoardLeague } from '../../hooks/useBoardLeague';
 import GamePicker from './GamePicker';
-import { rulesSummary } from './boardFormat';
+import { SHEETS, leaguePointsSummary, rulesSummary } from './boardFormat';
+import { PokerAvatar } from '../poker/PokerFaces';
 import FieldInput from './FieldInput';
 
 type Board = ReturnType<typeof useBoardLeague>;
@@ -114,10 +115,8 @@ export default function NewMatch({ board, league }: Props) {
 
   return (
     <div className="board-new">
-      <section className="paper-panel album-sheet tracker-section" aria-labelledby="board-new-game">
-        <h2 id="board-new-game" className="tracker-heading">
-          ¿A qué jugáis?
-        </h2>
+      <section className="paper-panel album-sheet poker-panel" aria-labelledby="board-new-game">
+        <h2 id="board-new-game">¿A qué jugáis?</h2>
         {picking ? (
           <GamePicker
             busy={board.busy}
@@ -127,46 +126,58 @@ export default function NewMatch({ board, league }: Props) {
           />
         ) : (
           <>
-            <div className="board-chips" role="radiogroup" aria-label="Juego">
+            <div className="board-game-tiles" role="radiogroup" aria-label="Juego">
               {league.games.map((item) => (
                 <button
                   key={item.id}
                   type="button"
                   role="radio"
                   aria-checked={item.id === gameId}
-                  className={`board-chip${item.id === gameId ? ' is-on' : ''}`}
+                  aria-label={item.name}
+                  className={`board-game-tile${item.id === gameId ? ' is-on' : ''}`}
                   onClick={() => setGameId(item.id)}
                 >
-                  {item.name}
+                  <strong>{item.name}</strong>
+                  <small>{SHEETS.find((sheet) => sheet.value === item.sheet)?.label}</small>
                 </button>
               ))}
-              <button type="button" className="board-chip is-add" onClick={() => setPicking(true)}>
-                + Otro juego
+              <button
+                type="button"
+                className="board-game-tile is-add"
+                onClick={() => setPicking(true)}
+              >
+                <strong>+ Otro juego</strong>
+                <small>Del catálogo o propio</small>
               </button>
             </div>
-            {game && <p className="tracker-note">{rulesSummary(game.sheet, game.rules)}</p>}
+            {game && (
+              <p className="poker-note">
+                {rulesSummary(game.sheet, game.rules)}. Puntos de liga:{' '}
+                {leaguePointsSummary(game.rules)}.
+              </p>
+            )}
           </>
         )}
       </section>
 
       {!picking && game && (
         <section
-          className="paper-panel album-sheet tracker-section"
+          className="paper-panel album-sheet poker-panel"
           aria-labelledby="board-new-players"
         >
-          <h2 id="board-new-players" className="tracker-heading">
-            ¿Quién juega?
-          </h2>
-          <div className="board-chips" role="group" aria-label="Jugadores">
+          <h2 id="board-new-players">¿Quién juega?</h2>
+          <div className="board-face-grid" role="group" aria-label="Jugadores">
             {league.players.map((player) => (
               <button
                 key={player.id}
                 type="button"
                 aria-pressed={selected.includes(player.id)}
-                className={`board-chip${selected.includes(player.id) ? ' is-on' : ''}`}
+                aria-label={player.name}
+                className={`board-face-toggle${selected.includes(player.id) ? ' is-on' : ''}`}
                 onClick={() => toggle(player.id)}
               >
-                {player.name}
+                <PokerAvatar playerId={player.id} name={player.name} size={48} />
+                <span>{player.name}</span>
               </button>
             ))}
           </div>
@@ -223,14 +234,17 @@ export default function NewMatch({ board, league }: Props) {
                 </button>
               </div>
               {game.rules.teams === 'FACTIONS' && (
-                <p className="tracker-note">
+                <p className="poker-note">
                   Si los bandos son secretos, déjalos así y cámbialos al acabar.
                 </p>
               )}
               <ul className="board-team-list">
                 {selected.map((id) => (
                   <li key={id}>
-                    <span>{names.get(id)}</span>
+                    <span className="poker-player">
+                      <PokerAvatar playerId={id} name={names.get(id) ?? '?'} size={28} />
+                      {names.get(id)}
+                    </span>
                     <div
                       className="board-team-buttons"
                       role="radiogroup"
@@ -277,7 +291,7 @@ export default function NewMatch({ board, league }: Props) {
             Empezar
           </button>
           {!ready && (
-            <p className="tracker-note">
+            <p className="poker-note">
               {minSides > 1 ? 'Elige al menos dos jugadores o equipos.' : 'Elige quién juega.'}
             </p>
           )}

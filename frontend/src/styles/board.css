@@ -717,3 +717,558 @@
     opacity: 0.55;
   }
 }
+
+/* Sin capa: afinan piezas del póker (poker.css va sin capa y ganaría a las de components). */
+/* Ranking: los filtros van juntos a la derecha del titular y bajan enteros si no caben. */
+.board-ranking-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.board-ranking-table td {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.board-ranking-table thead th:not(:first-child) {
+  text-align: right;
+}
+
+/* Cromo del jugador: su juego, su némesis y su víctima, uno por fila. */
+.board-card-facts {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.board-card-facts li {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+}
+
+.board-card-facts li > span {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.board-card-facts .player-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.board-card-facts small {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+
+/* Cuatro columnas caben enteras en el móvil: sin la anchura mínima del nombre que pide la tabla del póker. */
+.board-ranking .board-ranking-filters {
+  flex-wrap: nowrap;
+  width: 100%;
+}
+
+.board-ranking .board-ranking-filters > * {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.board-ranking .board-ranking-filters > :last-child {
+  flex: 0 0 auto;
+}
+
+.board-ranking .board-ranking-table {
+  width: 100%;
+  table-layout: fixed;
+}
+
+.board-ranking .board-ranking-table thead th:not(:first-child) {
+  width: 4.3rem;
+  font-size: 0.7rem;
+  letter-spacing: 0;
+}
+
+.board-ranking .board-ranking-table th,
+.board-ranking .board-ranking-table td {
+  padding-inline: 0.4rem;
+}
+
+.board-ranking .board-ranking-table [scope='row'] {
+  min-width: 0;
+}
+
+.board-ranking .poker-table-scroll {
+  overflow-x: clip;
+}
+
+.board-ranking .board-ranking-table {
+  min-width: 0;
+}
+
+.board-ranking .board-ranking-table .poker-stats-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- Mesa ---- */
+.board-home .board-wall-leader {
+  max-width: 6.5rem;
+  margin-inline: auto;
+  overflow: hidden;
+  font-size: clamp(1rem, 4.4vw, 1.6rem);
+  text-overflow: ellipsis;
+}
+
+/* Marcador en directo: una cara por lado con su nombre y lo que lleva. */
+.board-scoreline {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem 1rem;
+  margin: 0.8rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.board-scoreline li {
+  display: grid;
+  justify-items: center;
+  gap: 0.15rem;
+  min-width: 3.6rem;
+  max-width: 6rem;
+}
+
+.board-scoreline-faces {
+  display: inline-flex;
+}
+
+.board-scoreline-faces > * + * {
+  margin-left: -0.6rem;
+}
+
+.board-scoreline-name {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 0.8rem;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.board-scoreline strong {
+  font-family: 'Anton', 'Arial Narrow', sans-serif;
+  font-size: 1.5rem;
+  font-weight: 400;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.board-live-list,
+.board-results,
+.board-night-points {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.board-live-list > li + li,
+.board-results > li + li {
+  border-top: 1px solid var(--border-color);
+}
+
+.board-live {
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.75rem 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.board-live > strong {
+  font-family: 'Anton', 'Arial Narrow', sans-serif;
+  font-size: 1.1rem;
+  font-weight: 400;
+  text-transform: uppercase;
+}
+
+.board-live .board-scoreline {
+  justify-content: flex-start;
+  margin-top: 0.3rem;
+}
+
+/* Esta noche: la cara de quien ganó cada partida. */
+.board-result-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3.25rem;
+  padding: 0.5rem 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.board-result-row .poker-champion-faces {
+  flex: 0 0 auto;
+  min-width: 36px;
+}
+
+.board-result-row > span:last-child {
+  display: grid;
+  min-width: 0;
+}
+
+.board-result-row small {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.board-night-points {
+  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  gap: 0.4rem 0.75rem;
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 2px solid var(--border-color);
+}
+
+.board-night-points li {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.board-night-points strong {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Caras de quien viene, sin el hueco que la lista del póker deja para la mesa del dibujo. */
+.poker-faces.board-going {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 0.9rem;
+  margin: 0.6rem 0;
+  padding-bottom: 0;
+}
+
+.poker-faces.board-going li,
+.board-face-btn {
+  display: grid;
+  justify-items: center;
+  gap: 0.2rem;
+  width: 4.2rem;
+  font-size: 0.8rem;
+  font-weight: 650;
+}
+
+.board-face-btn {
+  padding: 0;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.board-answers {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+}
+
+.board-answers > .glass-btn {
+  justify-content: center;
+  min-width: 0;
+  padding-inline: 0.4rem;
+}
+
+/* ---- Jugar: nueva partida y hoja ---- */
+.board-play > .create-league-header {
+  margin-bottom: 0.85rem;
+}
+
+.board-new {
+  display: grid;
+  gap: 0.85rem;
+}
+
+/* Juegos de la liga como fichas grandes; la elegida, en tinta. */
+.board-game-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: 0.5rem;
+  margin: 0.6rem 0;
+}
+
+.board-game-tile {
+  display: grid;
+  gap: 0.15rem;
+  align-content: center;
+  min-height: 4rem;
+  padding: 0.6rem 0.75rem;
+  color: var(--text-main);
+  text-align: left;
+  background: rgb(var(--ink-rgb) / 0.04);
+  border: 2px solid rgb(var(--ink-rgb) / 0.2);
+  border-radius: 0.75rem;
+  cursor: pointer;
+}
+
+.board-game-tile strong {
+  overflow: hidden;
+  font-family: 'Anton', 'Arial Narrow', sans-serif;
+  font-size: 1.1rem;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.board-game-tile small {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+
+.board-game-tile.is-on {
+  border-color: #d4a82c;
+  background: rgb(212 168 44 / 0.14);
+}
+
+.board-game-tile.is-add {
+  border-style: dashed;
+}
+
+/* Quién juega: una cara por jugador; las marcadas, con anillo dorado. */
+.board-face-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(4.4rem, 1fr));
+  gap: 0.75rem 0.4rem;
+  margin: 0.7rem 0;
+}
+
+.board-face-toggle {
+  display: grid;
+  justify-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+  padding: 0.3rem 0;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 650;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  opacity: 0.55;
+}
+
+.board-face-toggle > :first-child {
+  border-radius: 50%;
+  outline: 3px solid transparent;
+  outline-offset: 2px;
+}
+
+.board-face-toggle span:last-child {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.board-face-toggle.is-on {
+  color: var(--text-main);
+  opacity: 1;
+}
+
+.board-face-toggle.is-on > :first-child {
+  outline-color: #d4a82c;
+}
+
+.board-team-list .poker-player {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+/* Hoja: cada lado con sus caras encima del nombre y la cifra. */
+.board-sheet .board-score-side {
+  justify-items: center;
+  text-align: center;
+}
+
+.board-score-faces {
+  display: inline-flex;
+  flex: 0 0 auto;
+}
+
+.board-score-faces > * + * {
+  margin-left: -0.55rem;
+}
+
+.board-sheet .board-score-sub,
+.board-sheet .board-score-extras {
+  justify-content: center;
+}
+
+.board-sheet .board-points-name {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.board-sheet .board-winner-btn {
+  flex-direction: column;
+  gap: 0.3rem;
+  justify-content: center;
+  width: 100%;
+  min-height: 5.2rem;
+}
+
+.board-sheet .board-result-headline {
+  text-align: center;
+}
+
+.board-rest {
+  display: grid;
+  margin: 0.4rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.board-rest li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--border-color);
+}
+
+.board-rest .poker-player {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* ---- Historial ---- */
+.board-history .poker-champion {
+  margin-top: 0.6rem;
+}
+
+.board-history-matches {
+  margin-top: 0.75rem;
+  border-top: 2px solid var(--border-color);
+}
+
+.board-history .home-link-btn {
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.board-history .poker-champion {
+  margin-top: 1.4rem;
+}
+
+/* ---- Ajustes, torneo y ver sin cuenta ---- */
+.board-settings {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.board-settings > .poker-panel,
+.board-settings > .tracker-invite {
+  margin: 0;
+}
+
+.board-settings .board-player-list li {
+  gap: 0.6rem;
+}
+
+.board-watch {
+  max-width: 34rem;
+  margin-inline: auto;
+  padding: 1rem;
+}
+
+/* Emparejamiento: un lado a cada extremo y el marcador en medio. */
+.board-duel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.7rem 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.board-duel-side {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  color: var(--text-muted);
+}
+
+.board-duel-side.is-right {
+  flex-direction: row-reverse;
+  grid-column: 3;
+  text-align: right;
+}
+
+.board-duel-side.is-winner {
+  color: var(--text-main);
+  font-weight: 800;
+}
+
+.board-duel-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.board-duel-score {
+  grid-column: 2;
+  grid-row: 1;
+  font-family: 'Anton', 'Arial Narrow', sans-serif;
+  font-size: 1.2rem;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.board-ranking tr.is-out th,
+.board-ranking tr.is-out td {
+  opacity: 0.55;
+}
+
+.board-settings .board-grid-2 > * {
+  min-width: 0;
+}
+
+.board-settings .board-grid-2 .glass-input {
+  width: 100%;
+  min-width: 0;
+}
+
+.board-settings [aria-labelledby='board-games-title'] .board-player-list li {
+  display: grid;
+  gap: 0.1rem;
+  justify-items: start;
+  min-height: 0;
+  padding: 0.35rem 0;
+}

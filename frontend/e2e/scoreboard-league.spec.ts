@@ -94,7 +94,7 @@ for (const width of [390, 1440]) {
     await page.goto('/');
 
     // Sigue siendo la liga activa y su inicio es el marcador.
-    const selector = page.locator('#btn-active-league-dropdown');
+    const selector = page.locator('#btn-league-title');
     await expect(selector).toContainText('Mus de los jueves');
     await expect(page.getByRole('heading', { name: 'Mus de los jueves' })).toBeVisible();
     expect(await page.evaluate(() => localStorage.getItem('activeGroupId'))).toBe('9');
@@ -125,7 +125,12 @@ for (const width of [390, 1440]) {
 
     // Se cambia a la porra y se vuelve al marcador desde su tarjeta.
     await page.getByRole('button', { name: 'Abrir Los del barrio' }).click();
-    await expect(selector).toContainText('Los del barrio');
+    await expect(
+      page
+        .locator('#btn-active-league-dropdown, #btn-league-title')
+        .filter({ visible: true })
+        .first(),
+    ).toContainText('Los del barrio');
     await page.goto('/mis-ligas');
     await card.click();
     await expect(page).toHaveURL(new RegExp(`^${ORIGIN}/$`));

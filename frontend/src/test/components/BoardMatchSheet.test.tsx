@@ -194,7 +194,9 @@ describe('hoja de una partida', () => {
     const sheet = actions();
     render(<MatchSheet match={finished(match('ROUND_POINTS'))} names={names} actions={sheet} />);
     expect(screen.getByText('Gana Ana')).toBeInTheDocument();
-    expect(screen.getByText('3 pts')).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'Podio de la partida' })).toHaveTextContent(
+      '+3 puntos',
+    );
     for (const name of ['Revancha', 'Otro juego', 'Compartir', 'Reabrir', 'Borrar partida']) {
       fireEvent.click(screen.getByRole('button', { name }));
     }

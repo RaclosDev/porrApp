@@ -41,7 +41,7 @@ public class SpaPageController {
     public static final Set<String> APP = Set.of(
             "/demo", "/login", "/registro", "/linkedin", "/radar", "/ranking", "/clasificacion", "/grupos", "/stats", "/search",
             "/mis-ligas", "/crear-liga", "/marcador/nuevo", "/poker/nueva", "/bracket", "/tabla", "/prediction", "/jornadas",
-            "/partida", "/historico", "/liga-juegos", "/jugador", "/torneo", "/torneos/nuevo",
+            "/partida", "/historico", "/liga-juegos", "/torneo", "/torneos/nuevo",
             "/poker/mesa", "/poker/historico", "/poker/estadisticas",
             "/restablecer-contrasena", "/gestion-7k2q");
 
@@ -58,7 +58,7 @@ public class SpaPageController {
             "/privacidad", "/aviso-legal",
             "/demo", "/login", "/registro", "/linkedin", "/radar", "/ranking", "/clasificacion", "/grupos", "/stats", "/search",
             "/mis-ligas", "/crear-liga", "/marcador/nuevo", "/poker/nueva", "/bracket", "/tabla", "/prediction", "/jornadas",
-            "/partida", "/historico", "/liga-juegos", "/jugador", "/torneo", "/ver/{token}",
+            "/partida", "/historico", "/liga-juegos", "/torneo", "/ver/{token}",
             "/torneos/nuevo", "/torneos/{id:[0-9]+}", "/t/{publicId}",
             "/poker/mesa", "/poker/historico", "/poker/estadisticas",
             "/restablecer-contrasena", "/gestion-7k2q"})

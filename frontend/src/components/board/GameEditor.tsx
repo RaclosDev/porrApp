@@ -231,7 +231,7 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
 
       <fieldset className="board-fieldset">
         <legend className="board-label">Datos extra (opcional)</legend>
-        <p className="tracker-note">
+        <p className="poker-note">
           Cosas que no deciden quién gana pero queréis guardar: color, facción, mazo, quién empezó,
           órdagos…
         </p>

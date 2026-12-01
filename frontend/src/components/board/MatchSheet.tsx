@@ -6,11 +6,15 @@ import type {
   BoardSideState,
   BoardValue,
 } from '../../services/endpoints/board';
+import { PokerAvatar } from '../poker/PokerFaces';
+import { PlaceBadge } from '../poker/PokerHistory';
+import PokerPodium from '../poker/PokerPodium';
 import FieldInput from './FieldInput';
 import {
   entryLabel,
   formatDay,
   isSingleShot,
+  pointsLabel,
   rulesSummary,
   sideName,
   winnerText,
@@ -65,6 +69,15 @@ export default function MatchSheet({ match, names, actions }: Props) {
     return leaders[0]?.total ?? null;
   }, [match.state]);
 
+  const ranked = [...match.sides].sort((a, b) => (a.placement ?? 99) - (b.placement ?? 99));
+  // En el cromo del podio: lo que hizo en la partida y los puntos de liga que se lleva.
+  const resultValue = (side: BoardSide) => {
+    const points = `+${pointsLabel(side.leaguePoints ?? 0)}`;
+    if (match.sheet === 'WINNER') return points;
+    if (match.sheet === 'COOP') return side.placement === 1 ? `Ganado · ${points}` : 'Perdido';
+    return `${state(side.id)?.total ?? 0} · ${points}`;
+  };
+
   return (
     <div className="board-sheet">
       <header className="board-sheet-head">
@@ -72,92 +85,124 @@ export default function MatchSheet({ match, names, actions }: Props) {
           {formatDay(match.playedOn)} · partida {match.number}
           {match.tournamentRound ? ` · ronda ${match.tournamentRound} del torneo` : ''}
         </p>
-        <p className="tracker-note">{rulesSummary(match.sheet, match.rules)}</p>
+        <p className="poker-note">{rulesSummary(match.sheet, match.rules)}</p>
       </header>
 
-      <ol className="board-score" aria-label="Marcador">
-        {match.sides.map((side) => {
-          const sideState = state(side.id);
-          const leader = match.state.leaderSideIds.includes(side.id);
-          const diff =
-            pointsSheet &&
-            match.sheet === 'ROUND_POINTS' &&
-            leaderTotal !== null &&
-            sideState &&
-            !leader
-              ? sideState.total - leaderTotal
-              : null;
-          return (
-            <li
-              key={side.id}
-              className={`board-score-side${leader ? ' is-leader' : ''}${sideState?.eliminated ? ' is-out' : ''}`}
-            >
-              <span className="board-score-name">{label(side)}</span>
-              <span
-                className="board-score-total"
-                aria-label={`${label(side)}: ${sideState?.total ?? 0}`}
+      {playing && (
+        <ol className="board-score" aria-label="Marcador">
+          {match.sides.map((side) => {
+            const sideState = state(side.id);
+            const leader = match.state.leaderSideIds.includes(side.id);
+            const diff =
+              pointsSheet &&
+              match.sheet === 'ROUND_POINTS' &&
+              leaderTotal !== null &&
+              sideState &&
+              !leader
+                ? sideState.total - leaderTotal
+                : null;
+            return (
+              <li
+                key={side.id}
+                className={`board-score-side${leader ? ' is-leader' : ''}${sideState?.eliminated ? ' is-out' : ''}`}
               >
-                {match.sheet === 'COOP' && !playing
-                  ? side.placement === 1
-                    ? 'Ganado'
-                    : 'Perdido'
-                  : (sideState?.total ?? 0)}
-              </span>
-              <span className="board-score-sub">
-                {match.sheet === 'SETS' && sideState && (
-                  <>
-                    {sideState.current}
-                    {match.rules.setPoints ? ` / ${match.rules.setPoints}` : ''} en este juego
-                  </>
-                )}
-                {match.sheet === 'ROUND_POINTS' && sideState?.eliminated && 'Fuera'}
-                {match.sheet === 'ROUND_POINTS' &&
-                  playing &&
-                  !sideState?.eliminated &&
-                  sideState?.toTarget !== null &&
-                  sideState?.toTarget !== undefined &&
-                  (match.rules.atTarget === 'OUT'
-                    ? `Le quedan ${sideState.toTarget} hasta ${match.rules.target}`
-                    : sideState.toTarget > 0
-                      ? `Le faltan ${sideState.toTarget}`
-                      : '¡Objetivo!')}
-                {(match.sheet === 'ROUND_WINS' || match.sheet === 'VERSUS') &&
-                  match.rules.target &&
-                  sideState &&
-                  `de ${match.rules.target}`}
-                {diff !== null && diff !== 0 && <span className="board-diff">{signed(diff)}</span>}
-                {!playing && side.leaguePoints !== null && (
-                  <span className="board-points">+{side.leaguePoints} liga</span>
-                )}
-              </span>
-              {Object.entries(sideState?.extras ?? {}).length > 0 && (
-                <span className="board-score-extras">
-                  {Object.entries(sideState?.extras ?? {}).map(([key, amount]) => (
-                    <span key={key}>
-                      {roundFields.find((field) => field.key === key)?.label ?? key}: {amount}
-                    </span>
+                <span className="board-score-faces">
+                  {side.playerIds.map((id) => (
+                    <PokerAvatar
+                      key={id}
+                      playerId={id}
+                      name={names.get(id) ?? '?'}
+                      size={40}
+                      zoomable
+                    />
                   ))}
                 </span>
-              )}
-            </li>
-          );
-        })}
-      </ol>
+                <span className="board-score-name">{label(side)}</span>
+                <span
+                  className="board-score-total"
+                  aria-label={`${label(side)}: ${sideState?.total ?? 0}`}
+                >
+                  {match.sheet === 'COOP' && !playing
+                    ? side.placement === 1
+                      ? 'Ganado'
+                      : 'Perdido'
+                    : (sideState?.total ?? 0)}
+                </span>
+                <span className="board-score-sub">
+                  {match.sheet === 'SETS' && sideState && (
+                    <>
+                      {sideState.current}
+                      {match.rules.setPoints ? ` / ${match.rules.setPoints}` : ''} en este juego
+                    </>
+                  )}
+                  {match.sheet === 'ROUND_POINTS' && sideState?.eliminated && 'Fuera'}
+                  {match.sheet === 'ROUND_POINTS' &&
+                    playing &&
+                    !sideState?.eliminated &&
+                    sideState?.toTarget !== null &&
+                    sideState?.toTarget !== undefined &&
+                    (match.rules.atTarget === 'OUT'
+                      ? `Le quedan ${sideState.toTarget} hasta ${match.rules.target}`
+                      : sideState.toTarget > 0
+                        ? `Le faltan ${sideState.toTarget}`
+                        : '¡Objetivo!')}
+                  {(match.sheet === 'ROUND_WINS' || match.sheet === 'VERSUS') &&
+                    match.rules.target &&
+                    sideState &&
+                    `de ${match.rules.target}`}
+                  {diff !== null && diff !== 0 && (
+                    <span className="board-diff">{signed(diff)}</span>
+                  )}
+                  {!playing && side.leaguePoints !== null && (
+                    <span className="board-points">+{side.leaguePoints} liga</span>
+                  )}
+                </span>
+                {Object.entries(sideState?.extras ?? {}).length > 0 && (
+                  <span className="board-score-extras">
+                    {Object.entries(sideState?.extras ?? {}).map(([key, amount]) => (
+                      <span key={key}>
+                        {roundFields.find((field) => field.key === key)?.label ?? key}: {amount}
+                      </span>
+                    ))}
+                  </span>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+      )}
 
       {!playing && (
         <section className="board-result" aria-label="Resultado">
           <p className="marker-ink board-result-headline">{winnerText(match, names)}</p>
-          <ol className="board-podium">
-            {[...match.sides]
-              .sort((a, b) => (a.placement ?? 99) - (b.placement ?? 99))
-              .map((side) => (
+          <PokerPodium
+            label="Podio de la partida"
+            places={ranked.slice(0, 3).map((side) => ({
+              playerId: side.playerIds[0],
+              place: side.placement ?? undefined,
+              name: label(side),
+              value: resultValue(side),
+            }))}
+          />
+          {ranked.length > 3 && (
+            <ol className="board-rest" start={4}>
+              {ranked.slice(3).map((side) => (
                 <li key={side.id}>
-                  <span className="board-podium-place">{side.placement ?? '–'}.</span>
-                  <span>{label(side)}</span>
-                  <span className="board-points">{side.leaguePoints ?? 0} pts</span>
+                  <span className="poker-player">
+                    <PlaceBadge place={side.placement ?? 0} />
+                    <PokerAvatar
+                      playerId={side.playerIds[0]}
+                      name={label(side)}
+                      size={28}
+                      zoomable
+                    />
+                    {label(side)}
+                  </span>
+                  <span>{resultValue(side)}</span>
                 </li>
               ))}
-          </ol>
+            </ol>
+          )}
         </section>
       )}
 
@@ -280,6 +325,10 @@ function EntryInput({ match, label, actions, editing, onDone }: InputProps) {
     ),
   );
   const [coopWon, setCoopWon] = useState<boolean | null>(null);
+  const faceName = (id: number) =>
+    match.sides
+      .flatMap((side) => side.playerIds.map((pid, i) => [pid, side.playerNames[i]] as const))
+      .find(([pid]) => pid === id)?.[1] ?? '?';
   const inputs = useRef<(HTMLInputElement | null)[]>([]);
   const roundFields = (match.rules.fields ?? []).filter((field) => field.scope === 'ROUND');
   const alive = match.sides.filter(
@@ -400,6 +449,11 @@ function EntryInput({ match, label, actions, editing, onDone }: InputProps) {
                 disabled={actions.busy}
                 onClick={() => void send(winnerValues(side.id))}
               >
+                <span className="board-score-faces">
+                  {side.playerIds.map((id) => (
+                    <PokerAvatar key={id} playerId={id} name={faceName(id)} size={36} />
+                  ))}
+                </span>
                 {label(side)}
               </button>
               {counters(side)}
@@ -482,7 +536,14 @@ function EntryInput({ match, label, actions, editing, onDone }: InputProps) {
           const out = !alive.includes(side);
           return (
             <li key={side.id} className={out ? 'is-out' : undefined}>
-              <span className="board-points-name">{label(side)}</span>
+              <span className="board-points-name">
+                <span className="board-score-faces">
+                  {side.playerIds.map((id) => (
+                    <PokerAvatar key={id} playerId={id} name={faceName(id)} size={32} />
+                  ))}
+                </span>
+                {label(side)}
+              </span>
               <span className="board-points-field">
                 <button
                   type="button"
@@ -556,7 +617,7 @@ function EntryInput({ match, label, actions, editing, onDone }: InputProps) {
         )}
       </div>
       {match.sheet === 'FINAL' && !editing && (
-        <p className="tracker-note">
+        <p className="poker-note">
           ¿Solo queréis el ganador? Pon 1 punto al que gana y deja el resto vacío.
         </p>
       )}
@@ -620,7 +681,7 @@ function EntryList({
           </tbody>
         </table>
       </div>
-      {actions && <p className="tracker-note">Toca un apunte para corregirlo.</p>}
+      {actions && <p className="poker-note">Toca un apunte para corregirlo.</p>}
       {actions && editingEntry && (
         <div className="board-edit">
           <EntryInput
