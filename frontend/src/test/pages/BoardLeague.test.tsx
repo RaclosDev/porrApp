@@ -415,9 +415,13 @@ describe('Hoja de la partida', () => {
     show('/partida?m=501');
     fireEvent.click(await screen.findByRole('button', { name: 'Revancha' }));
     await waitFor(() => expect(sent('POST', '/matches/501/rematch')).toBeDefined());
+    // La revancha abre su propia hoja; hasta que no carga, «Otro juego» sería el de la partida anterior.
+    await waitFor(() => expect(sent('GET', '/matches/777')).toBeDefined(), { timeout: 5000 });
     await waitFor(() => expect(screen.getByRole('button', { name: 'Revancha' })).toBeEnabled());
     fireEvent.click(await screen.findByRole('button', { name: 'Otro juego' }));
-    expect(await screen.findByRole('heading', { name: 'Nueva partida' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: 'Nueva partida' }, { timeout: 5000 }),
+    ).toBeInTheDocument();
   });
 
   it('cambia los equipos antes de apuntar y guarda los datos extra', async () => {
