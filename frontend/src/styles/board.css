@@ -10,13 +10,51 @@
     text-align: center;
   }
 
-  .board-kicker {
+  /* Titulares de cada hoja en Anton, como los paneles del póker. */
+  .board .tracker-heading {
+    margin: 0 0 10px;
+    font-family: 'Anton', 'Arial Narrow', sans-serif;
+    font-size: 1.35rem;
+    font-weight: 400;
+    letter-spacing: 0.01em;
+    line-height: 1.15;
+    text-transform: uppercase;
+  }
+
+  .board .tracker-section-head .tracker-heading {
+    margin: 0;
+  }
+
+  .board-sheet-meta {
     margin: 0;
     color: var(--text-muted);
-    font-size: 0.78rem;
-    font-weight: 700;
-    letter-spacing: 0.04em;
+    font-size: 0.85rem;
+    font-weight: 600;
+  }
+
+  /* Mesa: la escena del crupier del póker, con la noche pintada en la pared. */
+  .board-hero {
+    margin-bottom: 14px;
+  }
+
+  .board-hero .poker-felt h2::first-letter {
     text-transform: uppercase;
+  }
+
+  .board-hero .board-hero-leader {
+    max-width: 7.5rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .board-hero .poker-next-actions {
+    position: relative;
+    z-index: 1;
+  }
+
+  .board-hero .poker-next-actions > .glass-btn {
+    min-height: 52px;
+    font-size: 1.1rem;
   }
 
   .board-label {
@@ -136,15 +174,6 @@
     cursor: pointer;
   }
 
-  /* Mesa */
-  .board-new-btn {
-    display: block;
-    width: 100%;
-    min-height: 56px;
-    margin-block: 8px 14px;
-    font-size: 1.15rem;
-  }
-
   .board-match-cards {
     display: grid;
     gap: 10px;
@@ -162,8 +191,23 @@
     text-decoration: none;
   }
 
+  .board-match-card {
+    min-height: 44px;
+    padding: 12px 14px;
+    background: rgb(var(--ink-rgb) / 0.04);
+    border: 1px solid rgb(var(--ink-rgb) / 0.15);
+    border-radius: 10px;
+  }
+
+  .board-match-card:hover {
+    border-color: rgb(var(--ink-rgb) / 0.4);
+  }
+
   .board-match-card-title {
-    font-weight: 800;
+    font-family: 'Anton', 'Arial Narrow', sans-serif;
+    font-size: 1.1rem;
+    font-weight: 400;
+    text-transform: uppercase;
   }
 
   .board-match-card-score {
@@ -377,9 +421,9 @@
 
   .board-score {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
     gap: 8px;
-    margin: 0 0 14px;
+    margin: 12px 0 14px;
     padding: 0;
     list-style: none;
   }
@@ -393,8 +437,10 @@
     border-radius: 10px;
   }
 
+  /* Quien va primero, con el borde dorado de la mesa del póker. */
   .board-score-side.is-leader {
-    border: 2px solid var(--ink);
+    border: 2px solid #d4a82c;
+    background: rgb(212 168 44 / 0.1);
   }
 
   .board-score-side.is-out {
@@ -409,8 +455,9 @@
   }
 
   .board-score-total {
-    font-size: 2rem;
-    font-weight: 900;
+    font-family: 'Anton', 'Arial Narrow', sans-serif;
+    font-size: 2.2rem;
+    font-weight: 400;
     line-height: 1.1;
     font-variant-numeric: tabular-nums;
   }
@@ -581,9 +628,10 @@
   }
 
   .board-result-headline {
-    margin: 0 0 8px;
-    font-size: 1.4rem;
-    font-weight: 900;
+    margin: 0 0 10px;
+    font-size: 1.9rem;
+    line-height: 1.05;
+    text-transform: uppercase;
   }
 
   .board-podium,
@@ -616,8 +664,19 @@
     font-weight: 800;
   }
 
+  /* Botones de la hoja en rejilla de dos, todos del mismo ancho. */
   .board-sheet-actions {
-    margin-top: 8px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 12px;
+  }
+
+  .board-sheet-actions > .glass-btn {
+    justify-content: center;
+    width: 100%;
+    min-height: 44px;
+    margin: 0;
   }
 
   /* Ficha */
@@ -642,8 +701,9 @@
 
   .board-stats dd {
     margin: 0;
-    font-size: 1.5rem;
-    font-weight: 900;
+    font-family: 'Anton', 'Arial Narrow', sans-serif;
+    font-size: 1.7rem;
+    font-weight: 400;
     font-variant-numeric: tabular-nums;
   }
 

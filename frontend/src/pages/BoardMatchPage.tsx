@@ -49,7 +49,9 @@ export default function BoardMatchPage({ leagueId }: { leagueId: string }) {
         <>
           <header className="create-league-header tracker-head">
             <div>
-              <h1 className="m-0 poster-title text-[1.8rem] text-[var(--text-main)]">Nueva partida</h1>
+              <h1 className="m-0 poster-title text-[1.8rem] text-[var(--text-main)]">
+                Nueva partida
+              </h1>
               <p className="create-league-progress">{league.name}</p>
             </div>
             <Link to="/" className="glass-btn create-league-small-btn">
@@ -63,7 +65,13 @@ export default function BoardMatchPage({ leagueId }: { leagueId: string }) {
   );
 }
 
-function SheetView({ board, matchId }: { board: ReturnType<typeof useBoardLeague>; matchId: string }) {
+function SheetView({
+  board,
+  matchId,
+}: {
+  board: ReturnType<typeof useBoardLeague>;
+  matchId: string;
+}) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const league = board.league!;
@@ -93,11 +101,17 @@ function SheetView({ board, matchId }: { board: ReturnType<typeof useBoardLeague
         'No se pudo corregir',
       )),
     remove: async (entryId) =>
-      !!(await board.changeMatch(() => deleteEntry(league.id, id, entryId, current.version), 'No se pudo borrar')),
+      !!(await board.changeMatch(
+        () => deleteEntry(league.id, id, entryId, current.version),
+        'No se pudo borrar',
+      )),
     finish: () => void board.changeMatch(() => finishMatch(league.id, id), 'No se pudo terminar'),
     reopen: () => void board.changeMatch(() => reopenMatch(league.id, id), 'No se pudo reabrir'),
     rematch: async () => {
-      const next = await board.changeMatch(() => rematch(league.id, id), 'No se pudo empezar la revancha');
+      const next = await board.changeMatch(
+        () => rematch(league.id, id),
+        'No se pudo empezar la revancha',
+      );
       if (next) navigate(`/partida?m=${next.id}`);
     },
     newGame: () => navigate('/partida'),
@@ -121,16 +135,23 @@ function SheetView({ board, matchId }: { board: ReturnType<typeof useBoardLeague
       navigate('/', { replace: true });
     },
     saveFields: (fields, sideFields) =>
-      void board.changeMatch(() => setMatchFields(league.id, id, { fields, sideFields }), 'No se pudieron guardar'),
+      void board.changeMatch(
+        () => setMatchFields(league.id, id, { fields, sideFields }),
+        'No se pudieron guardar',
+      ),
     regroup:
-      current.rules.teams === 'TEAMS' || current.rules.teams === 'FACTIONS' ? () => setRegrouping(true) : undefined,
+      current.rules.teams === 'TEAMS' || current.rules.teams === 'FACTIONS'
+        ? () => setRegrouping(true)
+        : undefined,
   };
 
   return (
     <>
       <header className="create-league-header tracker-head">
         <div>
-          <h1 className="m-0 poster-title text-[1.8rem] text-[var(--text-main)]">{current.gameName}</h1>
+          <h1 className="m-0 poster-title text-[1.8rem] text-[var(--text-main)]">
+            {current.gameName}
+          </h1>
           <p className="create-league-progress">
             {current.status === 'PLAYING' ? 'En juego' : 'Terminada'} · {league.name}
           </p>
@@ -179,7 +200,9 @@ function Regroup({
   const players = match.sides.flatMap((side) => side.playerIds);
   const count = Math.max(2, match.sides.length);
   const [teamOf, setTeamOf] = useState<Record<number, number>>(() =>
-    Object.fromEntries(match.sides.flatMap((side, index) => side.playerIds.map((id) => [id, index]))),
+    Object.fromEntries(
+      match.sides.flatMap((side, index) => side.playerIds.map((id) => [id, index])),
+    ),
   );
   const sides = Array.from({ length: count }, (_, index) =>
     players.filter((id) => (teamOf[id] ?? 0) === index),
@@ -192,7 +215,11 @@ function Regroup({
         {players.map((id) => (
           <li key={id}>
             <span>{names.get(id)}</span>
-            <div className="board-team-buttons" role="radiogroup" aria-label={`Lado de ${names.get(id)}`}>
+            <div
+              className="board-team-buttons"
+              role="radiogroup"
+              aria-label={`Lado de ${names.get(id)}`}
+            >
               {Array.from({ length: count }, (_, index) => (
                 <button
                   key={index}

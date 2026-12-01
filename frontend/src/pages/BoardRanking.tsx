@@ -7,7 +7,9 @@ import { useBoardLeague } from '../hooks/useBoardLeague';
 import { fetchStandings } from '../services/endpoints/board';
 import { queryKeys } from '../services/queryKeys';
 
-const streakText = (streak: number) => (streak > 0 ? `${streak} G` : streak < 0 ? `${-streak} sin ganar` : '–');
+/** Racha corta para que quepa la columna: «3 G» son tres ganadas seguidas; «2 P», dos sin ganar. */
+const streakText = (streak: number) =>
+  streak > 0 ? `${streak} G` : streak < 0 ? `${-streak} P` : '–';
 
 /**
  * Ranking de una liga de juegos: puntos de liga de la temporada (como el póker) con partidas, victorias
@@ -24,7 +26,8 @@ export default function BoardRanking({ leagueId }: { leagueId: string | null }) 
     placeholderData: keepPreviousData,
   });
 
-  if (board.query.isPending || standings.isPending) return <PaperLoading label="Cargando el ranking" />;
+  if (board.query.isPending || standings.isPending)
+    return <PaperLoading label="Cargando el ranking" />;
   if (!board.league) return <TrackerUnavailable error={board.query.error} />;
   if (!standings.data) return <TrackerUnavailable error={standings.error} />;
   const data = standings.data;
@@ -39,7 +42,11 @@ export default function BoardRanking({ leagueId }: { leagueId: string | null }) 
         </div>
         <label className="board-label board-inline">
           <span className="sr-only">Temporada</span>
-          <select className="glass-input" value={data.season} onChange={(event) => setSeason(event.target.value)}>
+          <select
+            className="glass-input"
+            value={data.season}
+            onChange={(event) => setSeason(event.target.value)}
+          >
             {data.seasons.map((item) => (
               <option key={item} value={item}>
                 {item}
@@ -98,10 +105,18 @@ export default function BoardRanking({ leagueId }: { leagueId: string | null }) 
                   <th scope="col" className="is-num">
                     %
                   </th>
-                  <th scope="col" className="is-num" title="Rating tipo Elo: ganar a más gente cuenta más">
+                  <th
+                    scope="col"
+                    className="is-num"
+                    title="Rating tipo Elo: ganar a más gente cuenta más"
+                  >
                     Elo
                   </th>
-                  <th scope="col" className="is-num">
+                  <th
+                    scope="col"
+                    className="is-num"
+                    title="G: ganadas seguidas · P: seguidas sin ganar"
+                  >
                     Racha
                   </th>
                 </tr>
@@ -134,20 +149,27 @@ export default function BoardRanking({ leagueId }: { leagueId: string | null }) 
           </div>
         )}
         <p className="tracker-note">
-          Puntos de liga por puesto en cada partida (por defecto 1.º 3, 2.º 1). El Elo cuenta a quién ganas: ganar a
-          cinco vale más que ganar a uno.
+          Puntos de liga por puesto en cada partida (por defecto 1.º 3, 2.º 1). El Elo cuenta a
+          quién ganas: ganar a cinco vale más que ganar a uno.
         </p>
       </section>
 
       {gameId === null && games.length > 0 && (
-        <section className="paper-panel album-sheet tracker-section" aria-labelledby="board-games-title">
+        <section
+          className="paper-panel album-sheet tracker-section"
+          aria-labelledby="board-games-title"
+        >
           <h2 id="board-games-title" className="tracker-heading">
             Por juego
           </h2>
           <ul className="board-match-list">
             {games.map((game) => (
               <li key={game.gameId}>
-                <button type="button" className="create-league-link" onClick={() => setGameId(game.gameId)}>
+                <button
+                  type="button"
+                  className="create-league-link"
+                  onClick={() => setGameId(game.gameId)}
+                >
                   <strong>{game.name}</strong>
                 </button>{' '}
                 · {game.played} {game.played === 1 ? 'partida' : 'partidas'}

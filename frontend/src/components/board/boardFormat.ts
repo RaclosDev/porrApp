@@ -9,16 +9,45 @@ import type {
 
 /** Las siete hojas, con el nombre y la explicación que ve el usuario. */
 export const SHEETS: { value: BoardSheet; label: string; hint: string }[] = [
-  { value: 'WINNER', label: 'Ganador', hint: 'Un toque en quien gana. Catán rápido, parchís, Hombres lobo.' },
-  { value: 'ROUND_POINTS', label: 'Puntos por ronda', hint: 'Los puntos de cada uno en cada ronda. Chinchón, Uno, polilla.' },
-  { value: 'ROUND_WINS', label: 'Rondas ganadas', hint: 'Quién gana cada ronda; gana quien llega antes a N. Tute, billar.' },
-  { value: 'SETS', label: 'Por juegos', hint: 'Puntos hasta cerrar un juego; gana quien gana N juegos. Mus, dardos.' },
-  { value: 'FINAL', label: 'Resultado final', hint: 'Al acabar, los puntos de cada uno. Catán, Carcassonne, Wingspan.' },
-  { value: 'VERSUS', label: 'Enfrentamiento', hint: 'Uno contra uno o equipos, con empate y marcador. Magic, ajedrez.' },
-  { value: 'COOP', label: 'Cooperativo', hint: 'Todos contra el juego: se gana o se pierde juntos. Pandemic.' },
+  {
+    value: 'WINNER',
+    label: 'Ganador',
+    hint: 'Un toque en quien gana. Catán rápido, parchís, Hombres lobo.',
+  },
+  {
+    value: 'ROUND_POINTS',
+    label: 'Puntos por ronda',
+    hint: 'Los puntos de cada uno en cada ronda. Chinchón, Uno, polilla.',
+  },
+  {
+    value: 'ROUND_WINS',
+    label: 'Rondas ganadas',
+    hint: 'Quién gana cada ronda; gana quien llega antes a N. Tute, billar.',
+  },
+  {
+    value: 'SETS',
+    label: 'Por juegos',
+    hint: 'Puntos hasta cerrar un juego; gana quien gana N juegos. Mus, dardos.',
+  },
+  {
+    value: 'FINAL',
+    label: 'Resultado final',
+    hint: 'Al acabar, los puntos de cada uno. Catán, Carcassonne, Wingspan.',
+  },
+  {
+    value: 'VERSUS',
+    label: 'Enfrentamiento',
+    hint: 'Uno contra uno o equipos, con empate y marcador. Magic, ajedrez.',
+  },
+  {
+    value: 'COOP',
+    label: 'Cooperativo',
+    hint: 'Todos contra el juego: se gana o se pierde juntos. Pandemic.',
+  },
 ];
 
-const sheetLabel = (sheet: BoardSheet) => SHEETS.find((item) => item.value === sheet)?.label ?? sheet;
+const sheetLabel = (sheet: BoardSheet) =>
+  SHEETS.find((item) => item.value === sheet)?.label ?? sheet;
 
 /** Resumen corto de las reglas: «gana quien menos · fuera al pasar de 100». */
 export function rulesSummary(sheet: BoardSheet, rules: BoardRules): string {
@@ -30,7 +59,9 @@ export function rulesSummary(sheet: BoardSheet, rules: BoardRules): string {
   }
   if (rules.target) {
     if (sheet === 'ROUND_POINTS') {
-      parts.push(rules.atTarget === 'OUT' ? `fuera al pasar de ${rules.target}` : `a ${rules.target} puntos`);
+      parts.push(
+        rules.atTarget === 'OUT' ? `fuera al pasar de ${rules.target}` : `a ${rules.target} puntos`,
+      );
     } else if (sheet === 'SETS') {
       parts.push(`juegos a ${rules.setPoints ?? '?'}, gana quien gana ${rules.target}`);
     } else {
@@ -49,7 +80,11 @@ export function leaguePointsSummary(rules: BoardRules): string {
   return table.map((points, index) => `${index + 1}.º ${points}`).join(' · ');
 }
 
-const dayFormat = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
+const dayFormat = new Intl.DateTimeFormat('es-ES', {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+});
 
 /** «viernes, 5 de diciembre» a partir de «2026-12-05». */
 export function formatDay(day: string | null | undefined): string {
@@ -61,7 +96,10 @@ export function formatDay(day: string | null | undefined): string {
 type AnySide = BoardSide | BoardSideSummary;
 
 /** Nombre de un lado: el del equipo si lo tiene; si no, sus jugadores («Ana y Bea»). */
-export function sideName(side: AnySide, names: Map<number, string> | ((id: number) => string)): string {
+export function sideName(
+  side: AnySide,
+  names: Map<number, string> | ((id: number) => string),
+): string {
   if (side.name) return side.name;
   const lookup = typeof names === 'function' ? names : (id: number) => names.get(id) ?? '?';
   const list = side.playerIds.map(lookup);
@@ -70,7 +108,10 @@ export function sideName(side: AnySide, names: Map<number, string> | ((id: numbe
 }
 
 /** Quién ha ganado una partida terminada, en texto. */
-export function winnerText(match: BoardMatchSummary | BoardMatch, names: Map<number, string>): string {
+export function winnerText(
+  match: BoardMatchSummary | BoardMatch,
+  names: Map<number, string>,
+): string {
   const sides = match.sides as AnySide[];
   if (match.status !== 'FINISHED') return 'En juego';
   if (match.sheet === 'COOP') return sides[0]?.placement === 1 ? 'Ganaron todos' : 'Ganó el juego';
@@ -100,4 +141,7 @@ export function entryLabel(sheet: BoardSheet): string {
 }
 
 export const isSingleShot = (sheet: BoardSheet, rules: BoardRules) =>
-  sheet === 'WINNER' || sheet === 'FINAL' || sheet === 'COOP' || (sheet === 'VERSUS' && !rules.target);
+  sheet === 'WINNER' ||
+  sheet === 'FINAL' ||
+  sheet === 'COOP' ||
+  (sheet === 'VERSUS' && !rules.target);

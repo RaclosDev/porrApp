@@ -24,8 +24,12 @@ export default function BoardPlayer({ leagueId }: { leagueId: string }) {
   if (board.query.isPending || profile.isPending) return <PaperLoading label="Cargando la ficha" />;
   if (!profile.data) return <TrackerUnavailable error={profile.error} />;
   const data = profile.data;
-  const nemesis = [...data.rivals].filter((rival) => rival.behind > rival.ahead).sort((a, b) => b.behind - a.behind)[0];
-  const victim = [...data.rivals].filter((rival) => rival.ahead > rival.behind).sort((a, b) => b.ahead - a.ahead)[0];
+  const nemesis = [...data.rivals]
+    .filter((rival) => rival.behind > rival.ahead)
+    .sort((a, b) => b.behind - a.behind)[0];
+  const victim = [...data.rivals]
+    .filter((rival) => rival.ahead > rival.behind)
+    .sort((a, b) => b.ahead - a.ahead)[0];
 
   return (
     <section className="view-section active create-league tracker board">
@@ -62,12 +66,14 @@ export default function BoardPlayer({ leagueId }: { leagueId: string }) {
           <p className="tracker-note">
             {nemesis && (
               <>
-                Su némesis: <strong>{nemesis.name}</strong> (le gana {nemesis.behind} de {nemesis.together}).{' '}
+                Su némesis: <strong>{nemesis.name}</strong> (le gana {nemesis.behind} de{' '}
+                {nemesis.together}).{' '}
               </>
             )}
             {victim && (
               <>
-                Su víctima favorita: <strong>{victim.name}</strong> ({victim.ahead} de {victim.together}).
+                Su víctima favorita: <strong>{victim.name}</strong> ({victim.ahead} de{' '}
+                {victim.together}).
               </>
             )}
           </p>
@@ -75,7 +81,10 @@ export default function BoardPlayer({ leagueId }: { leagueId: string }) {
       </section>
 
       {data.games.length > 0 && (
-        <section className="paper-panel album-sheet tracker-section" aria-labelledby="board-player-games">
+        <section
+          className="paper-panel album-sheet tracker-section"
+          aria-labelledby="board-player-games"
+        >
           <h2 id="board-player-games" className="tracker-heading">
             Por juego
           </h2>
@@ -113,7 +122,10 @@ export default function BoardPlayer({ leagueId }: { leagueId: string }) {
       )}
 
       {data.rivals.length > 0 && (
-        <section className="paper-panel album-sheet tracker-section" aria-labelledby="board-player-rivals">
+        <section
+          className="paper-panel album-sheet tracker-section"
+          aria-labelledby="board-player-rivals"
+        >
           <h2 id="board-player-rivals" className="tracker-heading">
             Cara a cara
           </h2>
@@ -131,15 +143,19 @@ export default function BoardPlayer({ leagueId }: { leagueId: string }) {
       )}
 
       {data.fieldStats.length > 0 && (
-        <section className="paper-panel album-sheet tracker-section" aria-labelledby="board-player-fields">
+        <section
+          className="paper-panel album-sheet tracker-section"
+          aria-labelledby="board-player-fields"
+        >
           <h2 id="board-player-fields" className="tracker-heading">
             Con qué gana
           </h2>
           <ul className="board-match-list">
             {data.fieldStats.map((stat) => (
               <li key={`${stat.gameId}-${stat.field}-${stat.value}`}>
-                {stat.gameName} · {stat.field}: <strong>{stat.value === 'true' ? 'sí' : stat.value}</strong> ·{' '}
-                {stat.wins} de {stat.played} ganadas ({Math.round((stat.wins * 100) / stat.played)} %)
+                {stat.gameName} · {stat.field}:{' '}
+                <strong>{stat.value === 'true' ? 'sí' : stat.value}</strong> · {stat.wins} de{' '}
+                {stat.played} ganadas ({Math.round((stat.wins * 100) / stat.played)} %)
               </li>
             ))}
           </ul>
@@ -147,7 +163,10 @@ export default function BoardPlayer({ leagueId }: { leagueId: string }) {
       )}
 
       {data.recent.length > 0 && (
-        <section className="paper-panel album-sheet tracker-section" aria-labelledby="board-player-recent">
+        <section
+          className="paper-panel album-sheet tracker-section"
+          aria-labelledby="board-player-recent"
+        >
           <h2 id="board-player-recent" className="tracker-heading">
             Últimas partidas
           </h2>

@@ -65,7 +65,10 @@ function Players({ board, league }: { board: Board; league: BoardLeague }) {
   const editingPlayer = league.players.find((player) => player.id === editing);
 
   return (
-    <section className="paper-panel album-sheet tracker-section" aria-labelledby="board-players-title">
+    <section
+      className="paper-panel album-sheet tracker-section"
+      aria-labelledby="board-players-title"
+    >
       <h2 id="board-players-title" className="tracker-heading">
         Jugadores ({league.players.length})
       </h2>
@@ -84,14 +87,20 @@ function Players({ board, league }: { board: Board; league: BoardLeague }) {
               {player.name}
             </button>
             <span className="board-chip-sub">
-              {player.me ? 'tú' : player.linked ? 'con cuenta' : 'sin cuenta'} · {player.matches} partidas
+              {player.me ? 'tú' : player.linked ? 'con cuenta' : 'sin cuenta'} · {player.matches}{' '}
+              partidas
             </span>
             {!player.linked && !league.myPlayerId && (
               <button
                 type="button"
                 className="glass-btn create-league-small-btn"
                 disabled={board.busy}
-                onClick={() => void board.change(() => claimBoardPlayer(league.id, player.id), 'No se pudo elegir')}
+                onClick={() =>
+                  void board.change(
+                    () => claimBoardPlayer(league.id, player.id),
+                    'No se pudo elegir',
+                  )
+                }
               >
                 Soy yo
               </button>
@@ -107,7 +116,10 @@ function Players({ board, league }: { board: Board; league: BoardLeague }) {
             onSubmit={(event) => {
               event.preventDefault();
               void board
-                .change(() => renameBoardPlayer(league.id, editingPlayer.id, rename), 'No se pudo cambiar')
+                .change(
+                  () => renameBoardPlayer(league.id, editingPlayer.id, rename),
+                  'No se pudo cambiar',
+                )
                 .then((next) => next && setEditing(null));
             }}
           >
@@ -118,7 +130,11 @@ function Players({ board, league }: { board: Board; league: BoardLeague }) {
               onChange={(event) => setRename(event.target.value)}
               aria-label={`Nuevo nombre de ${editingPlayer.name}`}
             />
-            <button type="submit" className="glass-btn create-league-small-btn" disabled={board.busy}>
+            <button
+              type="submit"
+              className="glass-btn create-league-small-btn"
+              disabled={board.busy}
+            >
               Cambiar nombre
             </button>
           </form>
@@ -128,7 +144,9 @@ function Players({ board, league }: { board: Board; league: BoardLeague }) {
                 <select
                   className="glass-input"
                   value={mergeInto}
-                  onChange={(event) => setMergeInto(event.target.value ? Number(event.target.value) : '')}
+                  onChange={(event) =>
+                    setMergeInto(event.target.value ? Number(event.target.value) : '')
+                  }
                   aria-label="Juntar con"
                 >
                   <option value="">Es la misma persona que…</option>
@@ -163,7 +181,10 @@ function Players({ board, league }: { board: Board; league: BoardLeague }) {
                   disabled={board.busy}
                   onClick={() =>
                     void board
-                      .change(() => deleteBoardPlayer(league.id, editingPlayer.id), 'No se pudo quitar')
+                      .change(
+                        () => deleteBoardPlayer(league.id, editingPlayer.id),
+                        'No se pudo quitar',
+                      )
                       .then((next) => next && setEditing(null))
                   }
                 >
@@ -192,7 +213,11 @@ function Players({ board, league }: { board: Board; league: BoardLeague }) {
           placeholder="Nombre (no hace falta cuenta)"
           aria-label="Nombre del jugador nuevo"
         />
-        <button type="submit" className="glass-btn create-league-small-btn" disabled={board.busy || !name.trim()}>
+        <button
+          type="submit"
+          className="glass-btn create-league-small-btn"
+          disabled={board.busy || !name.trim()}
+        >
           Añadir
         </button>
       </form>
@@ -206,12 +231,17 @@ function Games({ board, league }: { board: Board; league: BoardLeague }) {
   const game = league.games.find((item) => item.id === editing);
 
   return (
-    <section className="paper-panel album-sheet tracker-section" aria-labelledby="board-games-title">
+    <section
+      className="paper-panel album-sheet tracker-section"
+      aria-labelledby="board-games-title"
+    >
       <h2 id="board-games-title" className="tracker-heading">
         Juegos ({league.games.length})
       </h2>
       {league.games.length === 0 && !adding && (
-        <p className="tracker-note">Añade los juegos a los que jugáis; también se añaden al empezar una partida.</p>
+        <p className="tracker-note">
+          Añade los juegos a los que jugáis; también se añaden al empezar una partida.
+        </p>
       )}
       <ul className="board-player-list">
         {league.games.map((item) => (
@@ -232,8 +262,8 @@ function Games({ board, league }: { board: Board; league: BoardLeague }) {
       {game && (
         <div className="board-edit">
           <p className="tracker-note">
-            Los cambios valen para las partidas nuevas; las ya jugadas no cambian. Puntos de liga ahora:{' '}
-            {leaguePointsSummary(game.rules)}.
+            Los cambios valen para las partidas nuevas; las ya jugadas no cambian. Puntos de liga
+            ahora: {leaguePointsSummary(game.rules)}.
           </p>
           <GameEditor
             key={game.id}
@@ -259,7 +289,10 @@ function Games({ board, league }: { board: Board; league: BoardLeague }) {
                   confirmLabel: 'Borrar juego',
                 });
                 if (confirmed) {
-                  const next = await board.change(() => deleteBoardGame(league.id, game.id), 'No se pudo borrar');
+                  const next = await board.change(
+                    () => deleteBoardGame(league.id, game.id),
+                    'No se pudo borrar',
+                  );
                   if (next) setEditing(null);
                 }
               }}
@@ -274,7 +307,10 @@ function Games({ board, league }: { board: Board; league: BoardLeague }) {
           busy={board.busy}
           taken={league.games.map((item) => item.name)}
           onPick={async (draft) => {
-            const created = await board.run(() => addBoardGame(league.id, draft), 'No se pudo añadir');
+            const created = await board.run(
+              () => addBoardGame(league.id, draft),
+              'No se pudo añadir',
+            );
             if (created) {
               setAdding(false);
               await board.refresh();
@@ -283,7 +319,11 @@ function Games({ board, league }: { board: Board; league: BoardLeague }) {
           onCancel={() => setAdding(false)}
         />
       ) : (
-        <button type="button" className="glass-btn create-league-small-btn" onClick={() => setAdding(true)}>
+        <button
+          type="button"
+          className="glass-btn create-league-small-btn"
+          onClick={() => setAdding(true)}
+        >
           + Añadir juego
         </button>
       )}
@@ -295,28 +335,39 @@ function Nights({ board, league }: { board: Board; league: BoardLeague }) {
   const [day, setDay] = useState('');
   const [title, setTitle] = useState('');
   return (
-    <section className="paper-panel album-sheet tracker-section" aria-labelledby="board-nights-title">
+    <section
+      className="paper-panel album-sheet tracker-section"
+      aria-labelledby="board-nights-title"
+    >
       <h2 id="board-nights-title" className="tracker-heading">
         Programar una quedada
       </h2>
       <p className="tracker-note">
-        Opcional: sale en la Mesa con su «¿vienes?». Si no, la quedada de hoy se crea sola con la primera partida.
+        Opcional: sale en la Mesa con su «¿vienes?». Si no, la quedada de hoy se crea sola con la
+        primera partida.
       </p>
       <form
         className="board-grid-2"
         onSubmit={(event) => {
           event.preventDefault();
-          void board.change(() => scheduleNight(league.id, day, title), 'No se pudo programar').then((next) => {
-            if (next) {
-              setDay('');
-              setTitle('');
-            }
-          });
+          void board
+            .change(() => scheduleNight(league.id, day, title), 'No se pudo programar')
+            .then((next) => {
+              if (next) {
+                setDay('');
+                setTitle('');
+              }
+            });
         }}
       >
         <label className="board-label">
           Día
-          <input className="glass-input" type="date" value={day} onChange={(event) => setDay(event.target.value)} />
+          <input
+            className="glass-input"
+            type="date"
+            value={day}
+            onChange={(event) => setDay(event.target.value)}
+          />
         </label>
         <label className="board-label">
           Nombre (opcional)
@@ -328,7 +379,11 @@ function Nights({ board, league }: { board: Board; league: BoardLeague }) {
             placeholder="Catán del viernes"
           />
         </label>
-        <button type="submit" className="glass-btn create-league-small-btn" disabled={board.busy || !day}>
+        <button
+          type="submit"
+          className="glass-btn create-league-small-btn"
+          disabled={board.busy || !day}
+        >
           Programar
         </button>
       </form>
@@ -344,7 +399,9 @@ function Nights({ board, league }: { board: Board; league: BoardLeague }) {
                 type="button"
                 className="glass-btn create-league-small-btn"
                 disabled={board.busy}
-                onClick={() => void board.change(() => deleteNight(league.id, night.id), 'No se pudo quitar')}
+                onClick={() =>
+                  void board.change(() => deleteNight(league.id, night.id), 'No se pudo quitar')
+                }
               >
                 Quitar
               </button>
@@ -357,7 +414,11 @@ function Nights({ board, league }: { board: Board; league: BoardLeague }) {
 }
 
 const TOURNAMENT_FORMATS: { value: TournamentFormat; label: string; hint: string }[] = [
-  { value: 'SWISS', label: 'Suizo', hint: 'Unas pocas rondas; cada ronda juegas con alguien de tu nivel.' },
+  {
+    value: 'SWISS',
+    label: 'Suizo',
+    hint: 'Unas pocas rondas; cada ronda juegas con alguien de tu nivel.',
+  },
   { value: 'LEAGUE', label: 'Liguilla', hint: 'Todos contra todos.' },
   { value: 'KNOCKOUT', label: 'Eliminatoria', hint: 'Quien pierde, fuera.' },
 ];
@@ -372,13 +433,16 @@ function Tournament({ board, league }: { board: Board; league: BoardLeague }) {
   if (league.tonight?.format) return null;
 
   return (
-    <section className="paper-panel album-sheet tracker-section" aria-labelledby="board-tournament-title">
+    <section
+      className="paper-panel album-sheet tracker-section"
+      aria-labelledby="board-tournament-title"
+    >
       <h2 id="board-tournament-title" className="tracker-heading">
         Torneo
       </h2>
       <p className="tracker-note">
-        Para tardes de Magic, Warhammer, ajedrez o futbolín: la app empareja cada ronda, uno contra uno, y lleva la
-        clasificación.
+        Para tardes de Magic, Warhammer, ajedrez o futbolín: la app empareja cada ronda, uno contra
+        uno, y lleva la clasificación.
       </p>
       {!open ? (
         <button
@@ -405,7 +469,9 @@ function Tournament({ board, league }: { board: Board; league: BoardLeague }) {
               </button>
             ))}
           </div>
-          <p className="tracker-note">{TOURNAMENT_FORMATS.find((item) => item.value === format)?.hint}</p>
+          <p className="tracker-note">
+            {TOURNAMENT_FORMATS.find((item) => item.value === format)?.hint}
+          </p>
           <label className="board-label">
             Juego
             <select
@@ -430,7 +496,9 @@ function Tournament({ board, league }: { board: Board; league: BoardLeague }) {
                 className={`board-chip${players.includes(player.id) ? ' is-on' : ''}`}
                 onClick={() =>
                   setPlayers((current) =>
-                    current.includes(player.id) ? current.filter((id) => id !== player.id) : [...current, player.id],
+                    current.includes(player.id)
+                      ? current.filter((id) => id !== player.id)
+                      : [...current, player.id],
                   )
                 }
               >
@@ -445,7 +513,12 @@ function Tournament({ board, league }: { board: Board; league: BoardLeague }) {
               disabled={board.busy || gameId === '' || players.length < 3}
               onClick={async () => {
                 const created = await board.run(
-                  () => startTournament(league.id, { format, gameId: Number(gameId), playerIds: players }),
+                  () =>
+                    startTournament(league.id, {
+                      format,
+                      gameId: Number(gameId),
+                      playerIds: players,
+                    }),
                   'No se pudo empezar el torneo',
                 );
                 if (created) {

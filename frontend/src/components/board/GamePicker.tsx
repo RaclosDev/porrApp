@@ -80,7 +80,12 @@ export default function GamePicker({ busy, taken, onPick, onCancel }: Props) {
           submitLabel="Añadir a la liga"
           busy={busy}
           onSubmit={(value) =>
-            onPick({ templateKey: chosen?.key, name: value.name, sheet: value.sheet, rules: value.rules })
+            onPick({
+              templateKey: chosen?.key,
+              name: value.name,
+              sheet: value.sheet,
+              rules: value.rules,
+            })
           }
           onCancel={() => {
             setChosen(null);

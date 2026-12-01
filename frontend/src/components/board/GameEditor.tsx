@@ -1,5 +1,11 @@
 import { useState } from 'react';
-import type { BoardField, BoardRules, BoardSheet, FieldScope, FieldType } from '../../services/endpoints/board';
+import type {
+  BoardField,
+  BoardRules,
+  BoardSheet,
+  FieldScope,
+  FieldType,
+} from '../../services/endpoints/board';
 import { SHEETS } from './boardFormat';
 
 interface GameDraftValue {
@@ -58,7 +64,8 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
   const [fieldOptions, setFieldOptions] = useState('');
   const fields = rules.fields ?? [];
   const set = (patch: Partial<BoardRules>) => setRules((current) => ({ ...current, ...patch }));
-  const usesPoints = sheet === 'ROUND_POINTS' || sheet === 'FINAL' || sheet === 'VERSUS' || sheet === 'SETS';
+  const usesPoints =
+    sheet === 'ROUND_POINTS' || sheet === 'FINAL' || sheet === 'VERSUS' || sheet === 'SETS';
   const usesTarget = sheet !== 'WINNER' && sheet !== 'FINAL' && sheet !== 'COOP';
 
   const addField = () => {
@@ -86,7 +93,11 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
       .map((part) => Number(part))
       .filter((value) => Number.isFinite(value) && value >= 0)
       .map(Math.round);
-    onSubmit({ name: name.trim(), sheet, rules: { ...rules, leaguePoints: table.length ? table : null } });
+    onSubmit({
+      name: name.trim(),
+      sheet,
+      rules: { ...rules, leaguePoints: table.length ? table : null },
+    });
   };
 
   return (
@@ -106,7 +117,10 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
         <legend className="board-label">Cómo se apunta</legend>
         <div className="board-sheet-options">
           {SHEETS.map((option) => (
-            <label key={option.value} className={`board-sheet-option${sheet === option.value ? ' is-on' : ''}`}>
+            <label
+              key={option.value}
+              className={`board-sheet-option${sheet === option.value ? ' is-on' : ''}`}
+            >
               <input
                 type="radio"
                 name="sheet"
@@ -218,7 +232,8 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
       <fieldset className="board-fieldset">
         <legend className="board-label">Datos extra (opcional)</legend>
         <p className="tracker-note">
-          Cosas que no deciden quién gana pero queréis guardar: color, facción, mazo, quién empezó, órdagos…
+          Cosas que no deciden quién gana pero queréis guardar: color, facción, mazo, quién empezó,
+          órdagos…
         </p>
         {fields.length > 0 && (
           <ul className="board-chip-list">

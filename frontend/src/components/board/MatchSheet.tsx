@@ -7,7 +7,14 @@ import type {
   BoardValue,
 } from '../../services/endpoints/board';
 import FieldInput from './FieldInput';
-import { entryLabel, formatDay, isSingleShot, rulesSummary, sideName, winnerText } from './boardFormat';
+import {
+  entryLabel,
+  formatDay,
+  isSingleShot,
+  rulesSummary,
+  sideName,
+  winnerText,
+} from './boardFormat';
 
 /** Acciones de la hoja; sin ellas, la hoja es de solo lectura (quien mira sin cuenta). */
 export interface SheetActions {
@@ -22,7 +29,10 @@ export interface SheetActions {
   share: () => void;
   watchLink: () => void;
   deleteMatch: () => void;
-  saveFields: (fields: Record<string, string>, sideFields: Record<number, Record<string, string>>) => void;
+  saveFields: (
+    fields: Record<string, string>,
+    sideFields: Record<number, Record<string, string>>,
+  ) => void;
   regroup?: () => void;
 }
 
@@ -49,14 +59,16 @@ export default function MatchSheet({ match, names, actions }: Props) {
   const single = isSingleShot(match.sheet, match.rules);
   const pointsSheet = match.sheet === 'ROUND_POINTS' || match.sheet === 'SETS';
   const leaderTotal = useMemo(() => {
-    const leaders = match.state.sides.filter((side) => match.state.leaderSideIds.includes(side.sideId));
+    const leaders = match.state.sides.filter((side) =>
+      match.state.leaderSideIds.includes(side.sideId),
+    );
     return leaders[0]?.total ?? null;
   }, [match.state]);
 
   return (
     <div className="board-sheet">
       <header className="board-sheet-head">
-        <p className="board-kicker">
+        <p className="board-sheet-meta first-letter:uppercase">
           {formatDay(match.playedOn)} · partida {match.number}
           {match.tournamentRound ? ` · ronda ${match.tournamentRound} del torneo` : ''}
         </p>
@@ -68,7 +80,11 @@ export default function MatchSheet({ match, names, actions }: Props) {
           const sideState = state(side.id);
           const leader = match.state.leaderSideIds.includes(side.id);
           const diff =
-            pointsSheet && match.sheet === 'ROUND_POINTS' && leaderTotal !== null && sideState && !leader
+            pointsSheet &&
+            match.sheet === 'ROUND_POINTS' &&
+            leaderTotal !== null &&
+            sideState &&
+            !leader
               ? sideState.total - leaderTotal
               : null;
           return (
@@ -77,7 +93,10 @@ export default function MatchSheet({ match, names, actions }: Props) {
               className={`board-score-side${leader ? ' is-leader' : ''}${sideState?.eliminated ? ' is-out' : ''}`}
             >
               <span className="board-score-name">{label(side)}</span>
-              <span className="board-score-total" aria-label={`${label(side)}: ${sideState?.total ?? 0}`}>
+              <span
+                className="board-score-total"
+                aria-label={`${label(side)}: ${sideState?.total ?? 0}`}
+              >
                 {match.sheet === 'COOP' && !playing
                   ? side.placement === 1
                     ? 'Ganado'
@@ -127,7 +146,7 @@ export default function MatchSheet({ match, names, actions }: Props) {
 
       {!playing && (
         <section className="board-result" aria-label="Resultado">
-          <p className="board-result-headline">{winnerText(match, names)}</p>
+          <p className="marker-ink board-result-headline">{winnerText(match, names)}</p>
           <ol className="board-podium">
             {[...match.sides]
               .sort((a, b) => (a.placement ?? 99) - (b.placement ?? 99))
@@ -151,7 +170,12 @@ export default function MatchSheet({ match, names, actions }: Props) {
                 ? 'Ya se han jugado todas las rondas.'
                 : 'Alguien ha llegado al objetivo.'}
           </span>
-          <button type="button" className="glass-btn primary-btn" disabled={actions.busy} onClick={actions.finish}>
+          <button
+            type="button"
+            className="glass-btn primary-btn"
+            disabled={actions.busy}
+            onClick={actions.finish}
+          >
             Terminar partida
           </button>
         </div>
@@ -159,22 +183,33 @@ export default function MatchSheet({ match, names, actions }: Props) {
 
       {editable && <EntryInput match={match} label={label} actions={actions} />}
 
-      {match.entries.length > 0 && !(single && !playing && match.entries.length === 1 && match.sheet !== 'FINAL') && (
-        <EntryList match={match} label={label} actions={editable ? actions : undefined} />
-      )}
+      {match.entries.length > 0 &&
+        !(single && !playing && match.entries.length === 1 && match.sheet !== 'FINAL') && (
+          <EntryList match={match} label={label} actions={editable ? actions : undefined} />
+        )}
 
       <FieldsPanel match={match} label={label} actions={actions} />
 
       {actions && (
         <div className="tracker-actions board-sheet-actions">
           {playing && match.canEdit && match.entries.length > 0 && !match.state.finished && (
-            <button type="button" className="glass-btn" disabled={actions.busy} onClick={actions.finish}>
+            <button
+              type="button"
+              className="glass-btn"
+              disabled={actions.busy}
+              onClick={actions.finish}
+            >
               Terminar partida
             </button>
           )}
           {!playing && (
             <>
-              <button type="button" className="glass-btn primary-btn" disabled={actions.busy} onClick={actions.rematch}>
+              <button
+                type="button"
+                className="glass-btn primary-btn"
+                disabled={actions.busy}
+                onClick={actions.rematch}
+              >
                 Revancha
               </button>
               <button type="button" className="glass-btn" onClick={actions.newGame}>
@@ -186,7 +221,12 @@ export default function MatchSheet({ match, names, actions }: Props) {
             </>
           )}
           {!playing && match.canReopen && (
-            <button type="button" className="glass-btn" disabled={actions.busy} onClick={actions.reopen}>
+            <button
+              type="button"
+              className="glass-btn"
+              disabled={actions.busy}
+              onClick={actions.reopen}
+            >
               Reabrir
             </button>
           )}
@@ -201,7 +241,12 @@ export default function MatchSheet({ match, names, actions }: Props) {
             </button>
           )}
           {match.canDelete && (
-            <button type="button" className="glass-btn danger-btn" disabled={actions.busy} onClick={actions.deleteMatch}>
+            <button
+              type="button"
+              className="glass-btn danger-btn"
+              disabled={actions.busy}
+              onClick={actions.deleteMatch}
+            >
               {playing ? 'Quitar partida' : 'Borrar partida'}
             </button>
           )}
@@ -230,12 +275,16 @@ function EntryInput({ match, label, actions, editing, onDone }: InputProps) {
     ),
   );
   const [extras, setExtras] = useState<Record<number, Record<string, number>>>(() =>
-    Object.fromEntries(match.sides.map((side) => [side.id, { ...(initial(side.id)?.extras ?? {}) }])),
+    Object.fromEntries(
+      match.sides.map((side) => [side.id, { ...(initial(side.id)?.extras ?? {}) }]),
+    ),
   );
   const [coopWon, setCoopWon] = useState<boolean | null>(null);
   const inputs = useRef<(HTMLInputElement | null)[]>([]);
   const roundFields = (match.rules.fields ?? []).filter((field) => field.scope === 'ROUND');
-  const alive = match.sides.filter((side) => !match.state.sides.find((s) => s.sideId === side.id)?.eliminated);
+  const alive = match.sides.filter(
+    (side) => !match.state.sides.find((s) => s.sideId === side.id)?.eliminated,
+  );
 
   const reset = () => {
     setPoints(Object.fromEntries(match.sides.map((side) => [side.id, ''])));
@@ -273,7 +322,11 @@ function EntryInput({ match, label, actions, editing, onDone }: InputProps) {
     }));
 
   const winnerValues = (winner: number): BoardValue[] =>
-    match.sides.map((side) => ({ sideId: side.id, won: side.id === winner, extras: withExtras(side.id) }));
+    match.sides.map((side) => ({
+      sideId: side.id,
+      won: side.id === winner,
+      extras: withExtras(side.id),
+    }));
 
   const anyPoints = match.sides.some((side) => parsed(side.id) !== null);
   const invertSign = (sideId: number) =>
@@ -297,13 +350,21 @@ function EntryInput({ match, label, actions, editing, onDone }: InputProps) {
             });
           return (
             <span key={field.key} className="board-counter">
-              <button type="button" aria-label={`Quitar ${field.label} a ${label(side)}`} onClick={() => change(-1)}>
+              <button
+                type="button"
+                aria-label={`Quitar ${field.label} a ${label(side)}`}
+                onClick={() => change(-1)}
+              >
                 −
               </button>
               <span>
                 {field.label} {amount > 0 ? amount : ''}
               </span>
-              <button type="button" aria-label={`Sumar ${field.label} a ${label(side)}`} onClick={() => change(1)}>
+              <button
+                type="button"
+                aria-label={`Sumar ${field.label} a ${label(side)}`}
+                onClick={() => change(1)}
+              >
                 +
               </button>
             </span>
@@ -312,7 +373,9 @@ function EntryInput({ match, label, actions, editing, onDone }: InputProps) {
       </span>
     );
 
-  const title = editing ? `Corregir ${entryLabel(match.sheet).toLowerCase()} ${editing.number}` : null;
+  const title = editing
+    ? `Corregir ${entryLabel(match.sheet).toLowerCase()} ${editing.number}`
+    : null;
 
   // Un toque en quien gana: ganador, rondas ganadas y enfrentamientos al mejor de N.
   if (
@@ -389,7 +452,9 @@ function EntryInput({ match, label, actions, editing, onDone }: InputProps) {
           className="glass-btn primary-btn"
           disabled={actions.busy || coopWon === null}
           onClick={() =>
-            void send([{ sideId: side.id, points: parsed(side.id), won: coopWon === true, extras: null }])
+            void send([
+              { sideId: side.id, points: parsed(side.id), won: coopWon === true, extras: null },
+            ])
           }
         >
           Guardar resultado
@@ -438,7 +503,10 @@ function EntryInput({ match, label, actions, editing, onDone }: InputProps) {
                   value={points[side.id] ?? ''}
                   placeholder={out ? 'fuera' : '0'}
                   onChange={(event) =>
-                    setPoints((current) => ({ ...current, [side.id]: event.target.value.replace(/[^\d,.-]/g, '') }))
+                    setPoints((current) => ({
+                      ...current,
+                      [side.id]: event.target.value.replace(/[^\d,.-]/g, ''),
+                    }))
                   }
                   onKeyDown={(event) => {
                     if (event.key !== 'Enter') return;
@@ -469,10 +537,17 @@ function EntryInput({ match, label, actions, editing, onDone }: InputProps) {
         <button
           type="button"
           className="glass-btn primary-btn"
-          disabled={actions.busy || (!anyPoints && !Object.values(extras).some((own) => Object.keys(own).length))}
+          disabled={
+            actions.busy ||
+            (!anyPoints && !Object.values(extras).some((own) => Object.keys(own).length))
+          }
           onClick={() => void send(pointsValues())}
         >
-          {editing ? 'Guardar corrección' : match.sheet === 'FINAL' || match.sheet === 'VERSUS' ? 'Guardar resultado' : 'Apuntar'}
+          {editing
+            ? 'Guardar corrección'
+            : match.sheet === 'FINAL' || match.sheet === 'VERSUS'
+              ? 'Guardar resultado'
+              : 'Apuntar'}
         </button>
         {onDone && (
           <button type="button" className="glass-btn" onClick={onDone}>
@@ -481,7 +556,9 @@ function EntryInput({ match, label, actions, editing, onDone }: InputProps) {
         )}
       </div>
       {match.sheet === 'FINAL' && !editing && (
-        <p className="tracker-note">¿Solo queréis el ganador? Pon 1 punto al que gana y deja el resto vacío.</p>
+        <p className="tracker-note">
+          ¿Solo queréis el ganador? Pon 1 punto al que gana y deja el resto vacío.
+        </p>
       )}
     </section>
   );
@@ -558,7 +635,9 @@ function EntryList({
             type="button"
             className="glass-btn danger-btn"
             disabled={actions.busy}
-            onClick={() => void actions.remove(editingEntry.id).then((ok) => ok && setEditing(null))}
+            onClick={() =>
+              void actions.remove(editingEntry.id).then((ok) => ok && setEditing(null))
+            }
           >
             Borrar este apunte
           </button>

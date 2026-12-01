@@ -23,7 +23,8 @@ export default function BoardHistory({ leagueId }: { leagueId: string }) {
     getNextPageParam: (page) => page.nextCursor,
   });
 
-  if (board.query.isPending || history.isPending) return <PaperLoading label="Cargando el historial" />;
+  if (board.query.isPending || history.isPending)
+    return <PaperLoading label="Cargando el historial" />;
   if (!board.league) return <TrackerUnavailable error={board.query.error} />;
   if (!history.data) return <TrackerUnavailable error={history.error} />;
   const league = board.league;
@@ -40,16 +41,21 @@ export default function BoardHistory({ leagueId }: { leagueId: string }) {
 
       {nights.length === 0 && (
         <section className="paper-panel album-sheet tracker-section">
-          <p className="tracker-note">Aquí saldrá cada quedada con sus partidas en cuanto juguéis la primera.</p>
+          <p className="tracker-note">
+            Aquí saldrá cada quedada con sus partidas en cuanto juguéis la primera.
+          </p>
         </section>
       )}
 
       {nights.map((night) => (
-        <section key={night.id} className="paper-panel album-sheet tracker-section board-night-history">
+        <section
+          key={night.id}
+          className="paper-panel album-sheet tracker-section board-night-history"
+        >
           <div className="tracker-section-head">
             <div>
               <h2 className="tracker-heading">{night.title ?? formatDay(night.playedOn)}</h2>
-              <p className="board-kicker">
+              <p className="board-sheet-meta first-letter:uppercase">
                 {night.title ? `${formatDay(night.playedOn)} · ` : ''}
                 {night.format ? `${FORMATS[night.format]} · ` : ''}
                 {night.matches.length} {night.matches.length === 1 ? 'partida' : 'partidas'}
@@ -68,7 +74,10 @@ export default function BoardHistory({ leagueId }: { leagueId: string }) {
           {night.scores.length > 0 && (
             <ol className="board-night-scores">
               {night.scores.map((score, index) => (
-                <li key={score.playerId} className={index === 0 && score.leaguePoints > 0 ? 'is-mvp' : undefined}>
+                <li
+                  key={score.playerId}
+                  className={index === 0 && score.leaguePoints > 0 ? 'is-mvp' : undefined}
+                >
                   <span>{score.name}</span>
                   <span className="board-points">
                     {score.leaguePoints} pts · {score.wins}/{score.played}

@@ -47,7 +47,9 @@ export default function BoardWatch() {
     <section className="view-section active create-league tracker board">
       <header className="create-league-header tracker-head">
         <div>
-          <h1 className="m-0 poster-title text-[1.8rem] text-[var(--text-main)]">{match.gameName}</h1>
+          <h1 className="m-0 poster-title text-[1.8rem] text-[var(--text-main)]">
+            {match.gameName}
+          </h1>
           <p className="create-league-progress">
             {match.leagueName} · {match.status === 'PLAYING' ? 'en directo' : 'terminada'}
           </p>

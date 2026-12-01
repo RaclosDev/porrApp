@@ -30,13 +30,22 @@ export function nightCard(league: string, night: NightHistory): ResultCard {
     title: league,
     subtitle: `${night.title ?? 'Quedada'} · ${formatDay(night.playedOn)} · ${games} ${games === 1 ? 'partida' : 'partidas'}`,
     headline: first && first.leaguePoints > 0 ? `MVP: ${first.name}` : 'Noche de juegos',
-    rows: night.scores.map((score, index) => ({
-      rank: index > 0 && night.scores[index - 1].leaguePoints === score.leaguePoints ? 0 : index + 1,
-      name: score.name,
-      value: `${score.leaguePoints} pts · ${score.wins}/${score.played} ganadas`,
-    })).map((row, index, rows) => ({
-      ...row,
-      rank: row.rank === 0 ? rows.slice(0, index).reverse().find((item) => item.rank > 0)?.rank ?? 1 : row.rank,
-    })),
+    rows: night.scores
+      .map((score, index) => ({
+        rank:
+          index > 0 && night.scores[index - 1].leaguePoints === score.leaguePoints ? 0 : index + 1,
+        name: score.name,
+        value: `${score.leaguePoints} pts · ${score.wins}/${score.played} ganadas`,
+      }))
+      .map((row, index, rows) => ({
+        ...row,
+        rank:
+          row.rank === 0
+            ? (rows
+                .slice(0, index)
+                .reverse()
+                .find((item) => item.rank > 0)?.rank ?? 1)
+            : row.rank,
+      })),
   };
 }

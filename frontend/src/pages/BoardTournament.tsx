@@ -24,10 +24,13 @@ export default function BoardTournament({ leagueId }: { leagueId: string }) {
     retry: false,
   });
 
-  if (board.query.isPending || tournament.isPending) return <PaperLoading label="Cargando el torneo" />;
+  if (board.query.isPending || tournament.isPending)
+    return <PaperLoading label="Cargando el torneo" />;
   if (!board.league || !tournament.data) return <TrackerUnavailable error={tournament.error} />;
   const data = tournament.data;
-  const rounds = [...new Set(data.matches.map((match) => match.tournamentRound ?? 0))].sort((a, b) => b - a);
+  const rounds = [...new Set(data.matches.map((match) => match.tournamentRound ?? 0))].sort(
+    (a, b) => b - a,
+  );
 
   const next = async () => {
     const result = await board.run(
@@ -44,7 +47,9 @@ export default function BoardTournament({ leagueId }: { leagueId: string }) {
     <section className="view-section active create-league tracker board">
       <header className="create-league-header tracker-head">
         <div>
-          <h1 className="m-0 poster-title text-[1.8rem] text-[var(--text-main)]">Torneo de {data.gameName}</h1>
+          <h1 className="m-0 poster-title text-[1.8rem] text-[var(--text-main)]">
+            Torneo de {data.gameName}
+          </h1>
           <p className="create-league-progress">
             {FORMATS[data.format]} · {data.finished ? 'terminado' : `ronda ${data.round}`}
           </p>
@@ -54,7 +59,10 @@ export default function BoardTournament({ leagueId }: { leagueId: string }) {
         </Link>
       </header>
 
-      <section className="paper-panel album-sheet tracker-section" aria-labelledby="board-tournament-table">
+      <section
+        className="paper-panel album-sheet tracker-section"
+        aria-labelledby="board-tournament-table"
+      >
         <h2 id="board-tournament-table" className="tracker-heading">
           Clasificación
         </h2>
@@ -80,7 +88,10 @@ export default function BoardTournament({ leagueId }: { leagueId: string }) {
             </thead>
             <tbody>
               {data.table.map((row, index) => (
-                <tr key={row.playerId} className={row.eliminated ? 'is-out' : index === 0 ? 'is-leader' : undefined}>
+                <tr
+                  key={row.playerId}
+                  className={row.eliminated ? 'is-out' : index === 0 ? 'is-leader' : undefined}
+                >
                   <td>{index + 1}</td>
                   <th scope="row">{row.name}</th>
                   <td className="is-num">{row.points}</td>
@@ -95,13 +106,22 @@ export default function BoardTournament({ leagueId }: { leagueId: string }) {
           </table>
         </div>
         {!data.finished && !data.roundOpen && (
-          <button type="button" className="glass-btn primary-btn" disabled={board.busy} onClick={() => void next()}>
+          <button
+            type="button"
+            className="glass-btn primary-btn"
+            disabled={board.busy}
+            onClick={() => void next()}
+          >
             Emparejar la ronda {data.round + 1}
           </button>
         )}
-        {data.roundOpen && <p className="tracker-note">Cuando terminen todas las partidas de la ronda, se empareja la siguiente.</p>}
+        {data.roundOpen && (
+          <p className="tracker-note">
+            Cuando terminen todas las partidas de la ronda, se empareja la siguiente.
+          </p>
+        )}
         {data.finished && data.table[0] && (
-          <p className="board-result-headline">Gana {data.table[0].name}</p>
+          <p className="marker-ink board-result-headline">Gana {data.table[0].name}</p>
         )}
       </section>
 

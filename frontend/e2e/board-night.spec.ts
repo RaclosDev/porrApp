@@ -145,7 +145,18 @@ function fakeBoard() {
     players,
     games,
     playing: match && status === 'PLAYING' ? [summary()] : [],
-    tonight: match ? { id: 1, playedOn: '2026-12-04', title: null, scheduled: false, format: null, formatGameId: null, attendance: [], matches: [summary()] } : null,
+    tonight: match
+      ? {
+          id: 1,
+          playedOn: '2026-12-04',
+          title: null,
+          scheduled: false,
+          format: null,
+          formatGameId: null,
+          attendance: [],
+          matches: [summary()],
+        }
+      : null,
     upcoming: [],
     leader: null,
     season: '2026',
@@ -177,12 +188,22 @@ function fakeBoard() {
     await page.route('**/*', async (route) => {
       const request = route.request();
       const url = new URL(request.url());
+      if (['fonts.googleapis.com', 'fonts.gstatic.com'].includes(url.hostname))
+        return route.continue();
       if (url.origin !== ORIGIN) return route.abort();
       if (!url.pathname.startsWith('/api/')) return route.continue();
       const path = url.pathname;
       const method = request.method();
       if (path === '/api/board/9/games' && method === 'POST') {
-        const game = { id: 301, name: 'Chinchón', templateKey: 'chinchon', sheet: 'ROUND_POINTS', rules: chinchon.rules, played: 0, lastPlayedAt: null };
+        const game = {
+          id: 301,
+          name: 'Chinchón',
+          templateKey: 'chinchon',
+          sheet: 'ROUND_POINTS',
+          rules: chinchon.rules,
+          played: 0,
+          lastPlayedAt: null,
+        };
         games.push(game);
         return route.fulfill({ status: 201, json: game });
       }
@@ -190,15 +211,32 @@ function fakeBoard() {
         const body = request.postDataJSON() as { sides: number[][] };
         sides = body.sides.map((playerIds, seat) => ({ id: 700 + seat, seat, playerIds }));
         match = {
-          id: 501, leagueId: 9, leagueName: 'Los viernes', nightId: 1, playedOn: '2026-12-04', number: 1,
-          gameId: 301, gameName: 'Chinchón', sheet: 'ROUND_POINTS', rules: chinchon.rules, fields: {},
-          tournamentRound: null, startedAt: '2026-12-04T20:00:00Z',
+          id: 501,
+          leagueId: 9,
+          leagueName: 'Los viernes',
+          nightId: 1,
+          playedOn: '2026-12-04',
+          number: 1,
+          gameId: 301,
+          gameName: 'Chinchón',
+          sheet: 'ROUND_POINTS',
+          rules: chinchon.rules,
+          fields: {},
+          tournamentRound: null,
+          startedAt: '2026-12-04T20:00:00Z',
         };
         return route.fulfill({ status: 201, json: view() });
       }
       if (path === '/api/board/9/matches/501/entries' && method === 'POST') {
         const body = request.postDataJSON() as { values: FakeEntry['values'] };
-        entries.push({ id: 900 + entries.length, number: entries.length + 1, set: null, note: null, values: body.values, createdAt: '2026-12-04T20:10:00Z' });
+        entries.push({
+          id: 900 + entries.length,
+          number: entries.length + 1,
+          set: null,
+          note: null,
+          values: body.values,
+          createdAt: '2026-12-04T20:10:00Z',
+        });
         return route.fulfill({ status: 201, json: view() });
       }
       if (path === '/api/board/9/matches/501/finish') {
@@ -207,10 +245,18 @@ function fakeBoard() {
       }
       const responses: Record<string, unknown> = {
         '/api/auth/session/refresh': { token: 'local-fixture' },
-        '/api/users/me': { userId: 7, participantName: 'Ana', profileSetupCompleted: true, lastSelectedGroupId: 9, avatarUrl: null },
+        '/api/users/me': {
+          userId: 7,
+          participantName: 'Ana',
+          profileSetupCompleted: true,
+          lastSelectedGroupId: 9,
+          avatarUrl: null,
+        },
         '/api/groups/9': group,
         '/api/groups/mine': [group],
-        '/api/board': [{ id: 9, name: 'Los viernes', admin: true, players: 3, matches: 0, playing: 0 }],
+        '/api/board': [
+          { id: 9, name: 'Los viernes', admin: true, players: 3, matches: 0, playing: 0 },
+        ],
         '/api/board/9': league(),
         '/api/board/catalog': [chinchon],
         '/api/board/9/matches/501': match ? view() : null,
@@ -222,7 +268,9 @@ function fakeBoard() {
   };
 }
 
-test('una noche de chinchón: elegir juego, apuntar, terminar y verlo en el ranking (móvil)', async ({ page }) => {
+test('una noche de chinchón: elegir juego, apuntar, terminar y verlo en el ranking (móvil)', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 390, height: 860 });
   await page.addInitScript(() => {
     localStorage.setItem('has_session', '1');
