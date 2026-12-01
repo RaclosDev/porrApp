@@ -996,3 +996,171 @@
   min-width: 0;
   padding-inline: 0.4rem;
 }
+
+/* ---- Jugar: nueva partida y hoja ---- */
+.board-play > .create-league-header {
+  margin-bottom: 0.85rem;
+}
+
+.board-new {
+  display: grid;
+  gap: 0.85rem;
+}
+
+/* Juegos de la liga como fichas grandes; la elegida, en tinta. */
+.board-game-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: 0.5rem;
+  margin: 0.6rem 0;
+}
+
+.board-game-tile {
+  display: grid;
+  gap: 0.15rem;
+  align-content: center;
+  min-height: 4rem;
+  padding: 0.6rem 0.75rem;
+  color: var(--text-main);
+  text-align: left;
+  background: rgb(var(--ink-rgb) / 0.04);
+  border: 2px solid rgb(var(--ink-rgb) / 0.2);
+  border-radius: 0.75rem;
+  cursor: pointer;
+}
+
+.board-game-tile strong {
+  overflow: hidden;
+  font-family: 'Anton', 'Arial Narrow', sans-serif;
+  font-size: 1.1rem;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.board-game-tile small {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+
+.board-game-tile.is-on {
+  border-color: #d4a82c;
+  background: rgb(212 168 44 / 0.14);
+}
+
+.board-game-tile.is-add {
+  border-style: dashed;
+}
+
+/* Quién juega: una cara por jugador; las marcadas, con anillo dorado. */
+.board-face-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(4.4rem, 1fr));
+  gap: 0.75rem 0.4rem;
+  margin: 0.7rem 0;
+}
+
+.board-face-toggle {
+  display: grid;
+  justify-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+  padding: 0.3rem 0;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 650;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  opacity: 0.55;
+}
+
+.board-face-toggle > :first-child {
+  border-radius: 50%;
+  outline: 3px solid transparent;
+  outline-offset: 2px;
+}
+
+.board-face-toggle span:last-child {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.board-face-toggle.is-on {
+  color: var(--text-main);
+  opacity: 1;
+}
+
+.board-face-toggle.is-on > :first-child {
+  outline-color: #d4a82c;
+}
+
+.board-team-list .poker-player {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+/* Hoja: cada lado con sus caras encima del nombre y la cifra. */
+.board-sheet .board-score-side {
+  justify-items: center;
+  text-align: center;
+}
+
+.board-score-faces {
+  display: inline-flex;
+  flex: 0 0 auto;
+}
+
+.board-score-faces > * + * {
+  margin-left: -0.55rem;
+}
+
+.board-sheet .board-score-sub,
+.board-sheet .board-score-extras {
+  justify-content: center;
+}
+
+.board-sheet .board-points-name {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.board-sheet .board-winner-btn {
+  flex-direction: column;
+  gap: 0.3rem;
+  justify-content: center;
+  width: 100%;
+  min-height: 5.2rem;
+}
+
+.board-sheet .board-result-headline {
+  text-align: center;
+}
+
+.board-rest {
+  display: grid;
+  margin: 0.4rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.board-rest li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--border-color);
+}
+
+.board-rest .poker-player {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
