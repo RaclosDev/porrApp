@@ -23,6 +23,7 @@ import app.porrapp.repository.BoardNightPlayerRepository;
 import app.porrapp.repository.BoardNightRepository;
 import app.porrapp.repository.BoardSidePlayerRepository;
 import app.porrapp.repository.LeagueRepository;
+import app.porrapp.repository.UserAccountRepository;
 import app.porrapp.repository.MembershipRepository;
 import app.porrapp.repository.ScoreTrackerPlayerRepository;
 import app.porrapp.service.league.LeagueMembershipService;
@@ -42,6 +43,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -71,6 +73,7 @@ public class BoardLeagueService {
     private final BoardResults results;
     private final BoardStatsService stats;
     private final LeagueRepository leagues;
+    private final UserAccountRepository users;
     private final MembershipRepository memberships;
     private final LeagueMembershipService membershipService;
     private final LeagueService leagueService;
@@ -234,9 +237,13 @@ public class BoardLeagueService {
                 .collect(Collectors.groupingBy(BoardSidePlayer::getPlayerId, Collectors.counting()));
         Long me = roster.values().stream().filter(player -> userId.equals(player.getUserId()))
                 .map(ScoreTrackerPlayer::getId).findFirst().orElse(null);
+        Map<Long, String> avatars = new HashMap<>();
+        users.findAllById(roster.values().stream().map(ScoreTrackerPlayer::getUserId).filter(Objects::nonNull).toList())
+                .forEach(user -> avatars.put(user.getId(), user.getAvatarUrl()));
         List<BoardDTO.Player> playerViews = roster.values().stream().map(player -> new BoardDTO.Player(player.getId(),
                 player.getName(), player.getUserId() != null, player.getId().equals(me),
-                matchesByPlayer.getOrDefault(player.getId(), 0L).intValue())).toList();
+                matchesByPlayer.getOrDefault(player.getId(), 0L).intValue(), player.getUserId(),
+                avatars.get(player.getUserId()))).toList();
         List<BoardMatch> all = matches.findByLeagueIdOrderByIdAsc(leagueId);
         List<BoardGame> gameList = games.findByLeagueIdOrderByIdAsc(leagueId);
         Map<Long, BoardGame> gameById = gameList.stream().collect(Collectors.toMap(BoardGame::getId, Function.identity()));

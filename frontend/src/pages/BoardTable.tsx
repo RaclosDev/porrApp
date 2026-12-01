@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import PaperLoading from '../components/PaperLoading';
 import TrackerUnavailable from '../components/tracker/TrackerUnavailable';
+import '../styles/poker.css';
 import PokerFreeTable from '../components/poker/PokerFreeTable';
 import { formatDay, nameMap, sideName, winnerText } from '../components/board/boardFormat';
 import { useBoardLeague } from '../hooks/useBoardLeague';

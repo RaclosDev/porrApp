@@ -7,7 +7,6 @@ import BoardMatchPage from '../../pages/BoardMatchPage';
 import BoardRanking from '../../pages/BoardRanking';
 import BoardHistory from '../../pages/BoardHistory';
 import BoardLeaguePage from '../../pages/BoardLeaguePage';
-import BoardPlayer from '../../pages/BoardPlayer';
 import BoardTournament from '../../pages/BoardTournament';
 import BoardWatch from '../../pages/BoardWatch';
 import { request } from '../../services/http';
@@ -68,7 +67,6 @@ const standings: BoardStandings = {
       wins: 1,
       winRate: 100,
       average: 13,
-      rating: 1016,
       streak: 2,
     },
     {
@@ -79,7 +77,6 @@ const standings: BoardStandings = {
       wins: 0,
       winRate: 0,
       average: 24,
-      rating: 1000,
       streak: 0,
     },
     {
@@ -90,7 +87,6 @@ const standings: BoardStandings = {
       wins: 0,
       winRate: 0,
       average: 33,
-      rating: 984,
       streak: -1,
     },
   ],
@@ -119,8 +115,8 @@ const profile: PlayerProfile = {
   bestStreak: 2,
   streak: 1,
   games: [
-    { gameId: 301, name: 'Chinchón', played: 4, wins: 3, rating: 1030, bestTotal: 8 },
-    { gameId: 302, name: 'Mus', played: 0, wins: 0, rating: 1000, bestTotal: null },
+    { gameId: 301, name: 'Chinchón', played: 4, wins: 3, bestTotal: 8 },
+    { gameId: 302, name: 'Mus', played: 0, wins: 0, bestTotal: null },
   ],
   rivals: [
     { playerId: 12, name: 'Bea', together: 4, ahead: 3, behind: 1 },
@@ -227,7 +223,6 @@ function show(path: string) {
           <Route path="/ranking" element={<BoardRanking leagueId="9" />} />
           <Route path="/historico" element={<BoardHistory leagueId="9" />} />
           <Route path="/liga-juegos" element={<BoardLeaguePage leagueId="9" />} />
-          <Route path="/jugador" element={<BoardPlayer leagueId="9" />} />
           <Route path="/torneo" element={<BoardTournament leagueId="9" />} />
           <Route path="/ver/:token" element={<BoardWatch />} />
           <Route path="/mis-ligas" element={<p>Mis ligas</p>} />
@@ -463,16 +458,33 @@ describe('Hoja de la partida', () => {
 });
 
 describe('Ranking, historial, ficha y torneo', () => {
-  it('ranking general, por juego y por temporada', async () => {
+  it('ranking por puntos con podio, sin Elo, por juego y por temporada', async () => {
     show('/ranking');
-    expect(await screen.findByRole('link', { name: 'Ana' })).toBeInTheDocument();
-    expect(screen.getByText('2 G')).toBeInTheDocument();
-    expect(screen.getByText('1 P')).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Temporada'), { target: { value: '2025' } });
-    await waitFor(() => expect(sent('GET', 'season=2025')).toBeDefined());
-    fireEvent.click(screen.getAllByRole('button', { name: 'Chinchón' })[0]);
-    await waitFor(() => expect(sent('GET', 'game=301')).toBeDefined());
-    fireEvent.click(screen.getByRole('radio', { name: 'General' }));
+    expect(
+      await screen.findByRole('list', { name: 'Podio de la liga por puntos' }),
+    ).toBeInTheDocument();
+    const table = screen.getByRole('table');
+    expect(
+      within(table)
+        .getAllByRole('columnheader')
+        .map((cell) => cell.textContent),
+    ).toEqual(['Jugador', 'Puntos', 'Partidas', 'Victorias']);
+    expect(screen.queryByText(/elo/i)).not.toBeInTheDocument();
+    // Ana y Carlos empatan a puntos: manda quien tiene más victorias.
+    expect(within(table).getAllByRole('row')[1]).toHaveTextContent('Ana');
+  });
+
+  it('desde el ranking se abre el cromo de cada jugador', async () => {
+    show('/ranking');
+    const table = await screen.findByRole('table');
+    fireEvent.click(within(table).getAllByRole('button', { name: 'Ver el perfil de Ana' })[0]);
+    const card = await screen.findByRole('dialog', { name: 'Perfil de Ana' });
+    expect(await within(card).findByText('Su némesis')).toBeInTheDocument();
+    expect(within(card).getByText('Su víctima')).toBeInTheDocument();
+    expect(within(card).getByText('Su juego')).toBeInTheDocument();
+    expect(within(card).queryByText(/elo/i)).not.toBeInTheDocument();
+    fireEvent.click(within(card).getByRole('button', { name: /Bea/ }));
+    expect(await screen.findByRole('dialog', { name: 'Perfil de Bea' })).toBeInTheDocument();
   });
 
   it('ranking vacío', async () => {
@@ -482,9 +494,7 @@ describe('Ranking, historial, ficha y torneo', () => {
         : fakeServer(path, options as { method?: string }),
     );
     show('/ranking');
-    expect(
-      await screen.findByText('Aún no hay partidas terminadas en esta temporada.'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Sin ranking todavía')).toBeInTheDocument();
   });
 
   it('historial por noches, compartir y cargar anteriores', async () => {
@@ -494,14 +504,6 @@ describe('Ranking, historial, ficha y torneo', () => {
     expect(shareResult).toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Ver quedadas anteriores' }));
     await waitFor(() => expect(sent('GET', 'cursor=c2')).toBeDefined());
-  });
-
-  it('ficha de un jugador con némesis, víctima y datos extra', async () => {
-    show('/jugador?id=11');
-    expect(await screen.findByRole('heading', { name: 'Ana' })).toBeInTheDocument();
-    expect(screen.getByText(/Su némesis/)).toBeInTheDocument();
-    expect(screen.getByText(/Su víctima favorita/)).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Con qué gana' })).toBeInTheDocument();
   });
 
   it('torneo: clasificación, rondas y emparejar la siguiente', async () => {

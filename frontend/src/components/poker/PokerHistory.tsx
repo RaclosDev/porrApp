@@ -410,7 +410,7 @@ function SortIcon() {
 }
 
 /** Puesto con medalla para los tres primeros. */
-function PlaceBadge({ place }: { place: number }) {
+export function PlaceBadge({ place }: { place: number }) {
   return (
     <span className={`poker-place-badge${place <= 3 ? ` is-podium-${place}` : ''}`}>{place}</span>
   );

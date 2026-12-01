@@ -717,3 +717,107 @@
     opacity: 0.55;
   }
 }
+
+/* Sin capa: afinan piezas del póker (poker.css va sin capa y ganaría a las de components). */
+/* Ranking: los filtros van juntos a la derecha del titular y bajan enteros si no caben. */
+.board-ranking-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.board-ranking-table td {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.board-ranking-table thead th:not(:first-child) {
+  text-align: right;
+}
+
+/* Cromo del jugador: su juego, su némesis y su víctima, uno por fila. */
+.board-card-facts {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.board-card-facts li {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+}
+
+.board-card-facts li > span {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.board-card-facts .player-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.board-card-facts small {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+
+/* Cuatro columnas caben enteras en el móvil: sin la anchura mínima del nombre que pide la tabla del póker. */
+.board-ranking .board-ranking-filters {
+  flex-wrap: nowrap;
+  width: 100%;
+}
+
+.board-ranking .board-ranking-filters > * {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.board-ranking .board-ranking-filters > :last-child {
+  flex: 0 0 auto;
+}
+
+.board-ranking .board-ranking-table {
+  width: 100%;
+  table-layout: fixed;
+}
+
+.board-ranking .board-ranking-table thead th:not(:first-child) {
+  width: 4.3rem;
+  font-size: 0.7rem;
+  letter-spacing: 0;
+}
+
+.board-ranking .board-ranking-table th,
+.board-ranking .board-ranking-table td {
+  padding-inline: 0.4rem;
+}
+
+.board-ranking .board-ranking-table [scope='row'] {
+  min-width: 0;
+}
+
+.board-ranking .poker-table-scroll {
+  overflow-x: clip;
+}
+
+.board-ranking .board-ranking-table {
+  min-width: 0;
+}
+
+.board-ranking .board-ranking-table .poker-stats-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

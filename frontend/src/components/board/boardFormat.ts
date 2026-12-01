@@ -145,3 +145,6 @@ export const isSingleShot = (sheet: BoardSheet, rules: BoardRules) =>
   sheet === 'FINAL' ||
   sheet === 'COOP' ||
   (sheet === 'VERSUS' && !rules.target);
+
+/** «3 puntos», «1 punto». */
+export const pointsLabel = (points: number) => `${points} ${points === 1 ? 'punto' : 'puntos'}`;
