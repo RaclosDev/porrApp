@@ -152,7 +152,8 @@ export default function NewMatch({ board, league }: Props) {
             </div>
             {game && (
               <p className="poker-note">
-                {rulesSummary(game.sheet, game.rules)}. Puntos de liga: {leaguePointsSummary(game.rules)}.
+                {rulesSummary(game.sheet, game.rules)}. Puntos de liga:{' '}
+                {leaguePointsSummary(game.rules)}.
               </p>
             )}
           </>

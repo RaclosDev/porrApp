@@ -12,40 +12,68 @@ export interface ResultCard {
 }
 
 const WIDTH = 1080;
-const ROW = 84;
+const ROW = 104;
 const PAPER = '#f3ecdc';
-const INK = '#1f2a1f';
-const ACCENT = '#b5412b';
+const INK = '#111827';
+const GOLD = '#f0c94c';
+const INKS = ['#113a46', '#7a1f5c', '#8a3b12', '#5c4a12', '#1f3a7a'];
+const DISPLAY = "'Anton', 'Arial Narrow', sans-serif";
+const TEXT = "'Inter', system-ui, sans-serif";
 
+const initials = (name: string) => name.trim().slice(0, 2);
+
+/** Tarjeta con el aspecto de la app: titular en Anton y una cara a rotulador por fila. */
 function draw(card: ResultCard): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   canvas.width = WIDTH;
-  canvas.height = 380 + card.rows.length * ROW;
+  canvas.height = 400 + card.rows.length * ROW;
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Este navegador no puede crear la imagen');
   ctx.fillStyle = PAPER;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 8;
+  ctx.strokeRect(20, 20, WIDTH - 40, canvas.height - 40);
   ctx.fillStyle = INK;
   ctx.textBaseline = 'alphabetic';
-  ctx.font = '600 36px system-ui, sans-serif';
-  ctx.fillText(card.title, 72, 100, WIDTH - 144);
-  ctx.font = '400 32px system-ui, sans-serif';
-  ctx.fillText(card.subtitle, 72, 150, WIDTH - 144);
-  ctx.fillStyle = ACCENT;
-  ctx.font = '800 64px system-ui, sans-serif';
-  ctx.fillText(card.headline, 72, 240, WIDTH - 144);
+  ctx.font = `400 44px ${DISPLAY}`;
+  ctx.fillText(card.title.toUpperCase(), 72, 110, WIDTH - 144);
+  ctx.font = `500 30px ${TEXT}`;
+  ctx.fillText(card.subtitle, 72, 160, WIDTH - 144);
+  ctx.font = `400 84px ${DISPLAY}`;
+  ctx.fillText(card.headline.toUpperCase(), 72, 270, WIDTH - 144);
   card.rows.forEach((row, index) => {
     const y = 330 + index * ROW;
+    if (row.rank === 1) {
+      ctx.fillStyle = GOLD;
+      ctx.fillRect(48, y, WIDTH - 96, ROW - 12);
+    }
+    const middle = y + (ROW - 12) / 2;
+    ctx.textBaseline = 'middle';
     ctx.fillStyle = INK;
-    ctx.font = `${row.rank === 1 ? 800 : 500} 40px system-ui, sans-serif`;
-    ctx.fillText(`${row.rank}.`, 72, y);
-    ctx.fillText(row.name, 160, y, 520);
+    ctx.font = `400 44px ${DISPLAY}`;
+    ctx.fillText(`${row.rank}.º`, 72, middle);
+    ctx.fillStyle = INKS[index % INKS.length];
+    ctx.beginPath();
+    ctx.arc(210, middle, 36, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = PAPER;
+    ctx.textAlign = 'center';
+    ctx.font = `400 34px ${DISPLAY}`;
+    ctx.fillText(initials(row.name), 210, middle + 2);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = INK;
+    ctx.font = `700 40px ${TEXT}`;
+    ctx.fillText(row.name, 270, middle, 420);
     ctx.textAlign = 'right';
-    ctx.fillText(row.value, WIDTH - 72, y);
+    ctx.font = `600 34px ${TEXT}`;
+    ctx.fillText(row.value, WIDTH - 72, middle, 330);
     ctx.textAlign = 'left';
   });
-  ctx.font = '400 26px system-ui, sans-serif';
-  ctx.fillText('Apuntado con porrApp', 72, canvas.height - 40);
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = INK;
+  ctx.font = `400 30px ${DISPLAY}`;
+  ctx.fillText('PORRAPP', 72, canvas.height - 52);
   return canvas;
 }
 

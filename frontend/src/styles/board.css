@@ -1164,3 +1164,19 @@
   align-items: center;
   gap: 0.5rem;
 }
+
+/* ---- Historial ---- */
+.board-history .poker-champion {
+  margin-top: 0.6rem;
+}
+
+.board-history-matches {
+  margin-top: 0.75rem;
+  border-top: 2px solid var(--border-color);
+}
+
+.board-history .home-link-btn {
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
