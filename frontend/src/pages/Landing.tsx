@@ -51,8 +51,8 @@ export default function Landing() {
         <Reveal
           onLoad
           id="pruebalo"
-          style={revealStyle({ '--from-y': '40px', '--dur': '0.7s', '--base': '400ms' })}
-          className="fam-hero__demo"
+          style={revealStyle({ '--from-y': '40px', '--dur': '0.7s' })}
+          className="fam-hero__demo reveal-no-fade"
         >
           <LandingLiveDemo />
         </Reveal>
