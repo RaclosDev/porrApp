@@ -14,6 +14,12 @@
         calc(var(--base, 0ms) + var(--i, 0) * var(--step, 80ms));
   }
 
+  /* Lo más grande de la portada (la captura de la demo) solo sube: un fundido lo dejaría invisible y
+     retrasaría el LCP aunque la imagen ya estuviera descargada. */
+  .reveal.reveal-no-fade {
+    opacity: 1;
+  }
+
   .reveal[data-in],
   [data-in] .reveal {
     opacity: 1;
