@@ -519,6 +519,10 @@ public class BoardLeagueService {
         if (rules.leaguePoints() != null && (rules.leaguePoints().size() > 20
                 || rules.leaguePoints().stream().anyMatch(p -> p == null || p < 0 || p > 100))) throw invalid();
         if (rules.drawPoints() != null && (rules.drawPoints() < 0 || rules.drawPoints() > 100)) throw invalid();
+        if (rules.leagueSystem() != null && !Rules.SYSTEMS.contains(rules.leagueSystem())) throw invalid();
+        if (rules.weight() != null && (rules.weight() < 1 || rules.weight() > 5)) throw invalid();
+        if (rules.mode() != null && !Rules.MODES.contains(rules.mode())) throw invalid();
+        if (rules.start() != null && (rules.start() < 1 || rules.start() > 1_000_000)) throw invalid();
         List<Field> fields = rules.fieldList();
         if (fields.size() > MAX_FIELDS) throw BusinessException.badRequest("Máximo " + MAX_FIELDS + " datos extra");
         Set<String> keys = new HashSet<>();

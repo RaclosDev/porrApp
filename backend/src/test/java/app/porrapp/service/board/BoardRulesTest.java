@@ -19,7 +19,8 @@ class BoardRulesTest {
     private static final List<Long> TWO = List.of(1L, 2L);
 
     private static Rules rules(String direction, Long target, String atTarget, Integer rounds, Long setPoints) {
-        return new Rules(direction, null, target, atTarget, rounds, setPoints, null, null, null);
+        return new Rules(direction, null, target, atTarget, rounds, setPoints, null, null, null, null, null, null,
+                null, null);
     }
 
     /** Un apunte con los puntos de cada lado, en orden. */
@@ -192,7 +193,8 @@ class BoardRulesTest {
 
     @Test
     void customLeaguePointsTableApplies() {
-        Rules table = new Rules(null, null, null, null, null, null, List.of(10, 6, 3), null, null);
+        Rules table = new Rules(null, null, null, null, null, null, List.of(10, 6, 3), null, null, null, null, null,
+                null, null);
         Outcome outcome = BoardRules.evaluate(BoardRules.FINAL, table, FOUR, List.of(points(4, 3, 2, 1)));
 
         assertThat(outcome.leaguePoints()).containsEntry(1L, 10).containsEntry(2L, 6).containsEntry(3L, 3)
@@ -206,5 +208,62 @@ class BoardRulesTest {
         assertThat(outcome.state().finished()).isFalse();
         assertThat(outcome.state().leaderSideIds()).isEmpty();
         assertThat(outcome.state().draw()).isFalse();
+    }
+
+    private static Rules league(String system, Boolean attendance, Integer weight) {
+        return new Rules(null, null, null, null, null, null, null, null, null, system, attendance, weight, null,
+                null);
+    }
+
+    @Test
+    void sizeSystemGivesOnePointPerSideBeaten() {
+        Outcome outcome = BoardRules.evaluate(BoardRules.FINAL, league("SIZE", null, null), FOUR,
+                List.of(points(40, 30, 20, 10)));
+
+        assertThat(outcome.leaguePoints()).containsEntry(1L, 3).containsEntry(2L, 2).containsEntry(3L, 1)
+                .containsEntry(4L, 0);
+    }
+
+    @Test
+    void gameSystemUsesTheScoreOfTheMatch() {
+        Outcome outcome = BoardRules.evaluate(BoardRules.FINAL, league("GAME", null, null), FOUR,
+                List.of(points(10, 8, 6, 2)));
+
+        assertThat(outcome.leaguePoints()).containsEntry(1L, 10).containsEntry(4L, 2);
+    }
+
+    @Test
+    void weightMultipliesAndAttendanceAddsOnePoint() {
+        Outcome outcome = BoardRules.evaluate(BoardRules.FINAL, league(null, true, 2), FOUR,
+                List.of(points(4, 3, 2, 1)));
+
+        assertThat(outcome.leaguePoints()).containsEntry(1L, 7).containsEntry(2L, 3).containsEntry(3L, 1)
+                .containsEntry(4L, 1);
+    }
+
+    @Test
+    void manualSystemTakesThePointsGivenAtTheEnd() {
+        Outcome outcome = BoardRules.evaluate(BoardRules.FINAL, league("MANUAL", true, 3), FOUR,
+                List.of(points(4, 3, 2, 1)), java.util.Map.of(), java.util.Map.of(1L, 5, 3L, 2));
+
+        assertThat(outcome.leaguePoints()).containsEntry(1L, 5).containsEntry(2L, 0).containsEntry(3L, 2);
+    }
+
+    @Test
+    void eliminationRanksByTheOrderInWhichEachOneFalls() {
+        Rules elimination = new Rules(null, null, null, null, null, null, null, null, null, null, null, null,
+                "ELIMINATION", null);
+        Outcome outcome = BoardRules.evaluate(BoardRules.ROUND_POINTS, elimination, FOUR,
+                List.of(points(1, 1, 0, 1), points(1, 0, 0, 1), points(0, 0, 0, 1)));
+
+        assertThat(outcome.state().finished()).isTrue();
+        assertThat(outcome.state().reason()).isEqualTo("LAST_STANDING");
+        assertThat(outcome.side(4L).placement()).isEqualTo(1);
+        assertThat(outcome.side(1L).placement()).isEqualTo(2);
+        assertThat(outcome.side(2L).placement()).isEqualTo(3);
+        assertThat(outcome.side(3L).placement()).isEqualTo(4);
+        assertThat(outcome.side(3L).eliminated()).isTrue();
+        assertThat(outcome.side(4L).eliminated()).isFalse();
+        assertThat(outcome.leaguePoints()).containsEntry(4L, 3).containsEntry(1L, 1).containsEntry(2L, 0);
     }
 }

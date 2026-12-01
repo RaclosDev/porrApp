@@ -108,7 +108,11 @@ function SheetView({
         () => deleteEntry(league.id, id, entryId, current.version),
         'No se pudo borrar',
       )),
-    finish: () => void board.changeMatch(() => finishMatch(league.id, id), 'No se pudo terminar'),
+    finish: (points) =>
+      void board.changeMatch(
+        () => finishMatch(league.id, id, undefined, points),
+        'No se pudo terminar',
+      ),
     reopen: () => void board.changeMatch(() => reopenMatch(league.id, id), 'No se pudo reabrir'),
     rematch: async () => {
       const next = await board.changeMatch(

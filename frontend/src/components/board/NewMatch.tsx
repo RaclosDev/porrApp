@@ -9,7 +9,7 @@ import {
 } from '../../services/endpoints/board';
 import type { useBoardLeague } from '../../hooks/useBoardLeague';
 import GamePicker from './GamePicker';
-import { SHEETS, leaguePointsSummary, rulesSummary } from './boardFormat';
+import { formOf, leaguePointsSummary, rulesSummary } from './boardFormat';
 import { PokerAvatar } from '../poker/PokerFaces';
 import FieldInput from './FieldInput';
 
@@ -138,7 +138,7 @@ export default function NewMatch({ board, league }: Props) {
                   onClick={() => setGameId(item.id)}
                 >
                   <strong>{item.name}</strong>
-                  <small>{SHEETS.find((sheet) => sheet.value === item.sheet)?.label}</small>
+                  <small>{formOf(item.sheet, item.rules).label}</small>
                 </button>
               ))}
               <button

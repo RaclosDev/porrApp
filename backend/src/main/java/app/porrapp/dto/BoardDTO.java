@@ -32,13 +32,36 @@ public final class BoardDTO {
      * @param leaguePoints puntos de liga por puesto (1.º, 2.º…)
      * @param drawPoints   puntos de liga de cada uno en un empate
      * @param fields       datos extra que no deciden quién gana
+     * @param leagueSystem cómo se reparten los puntos de liga: por tabla de puestos (TABLE), uno por cada rival
+     *                     superado (SIZE), los puntos de la propia partida (GAME) o a mano al terminar (MANUAL)
+     * @param attendancePoint un punto más a cada uno solo por jugar
+     * @param weight       multiplicador de los puntos de liga de este juego
+     * @param mode         variante de la hoja en pantalla (orden de caída, cuenta atrás, bazas…); no cambia el cálculo
+     * @param start        número del que parte cada uno en una cuenta atrás
      */
     public record Rules(String direction, String teams, Long target, String atTarget, Integer rounds,
                         Long setPoints, List<Integer> leaguePoints, Integer drawPoints,
-                        @Valid List<Field> fields) {
+                        @Valid List<Field> fields, String leagueSystem, Boolean attendancePoint, Integer weight,
+                        @Size(max = 16) String mode, Long start) {
+
+        public static final List<String> SYSTEMS = List.of("TABLE", "SIZE", "GAME", "MANUAL");
+        public static final List<String> MODES = List.of("ELIMINATION", "COUNTDOWN", "BIDS", "CATEGORIES", "CHIPS",
+                "TIME");
 
         public static Rules empty() {
-            return new Rules(null, null, null, null, null, null, null, null, null);
+            return new Rules(null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+        }
+
+        public String system() {
+            return leagueSystem == null ? "TABLE" : leagueSystem;
+        }
+
+        public int weightOrOne() {
+            return weight == null ? 1 : weight;
+        }
+
+        public boolean attendance() {
+            return Boolean.TRUE.equals(attendancePoint);
         }
 
         public boolean low() {
@@ -152,15 +175,19 @@ public final class BoardDTO {
 
     // ---- Ranking, historial y fichas ----
 
+    /**
+     * @param mode      cómo se ordena: suma de puntos (TOTAL), media por partida (AVERAGE) o mejores noches (BEST)
+     * @param minPlayed partidas mínimas para entrar en la media
+     */
     public record Standings(String season, List<String> seasons, Long gameId, List<StandingRow> rows,
-                            List<GameStanding> games) {
+                            List<GameStanding> games, String mode, int minPlayed) {
     }
 
     /**
      * @param streak racha: positiva si lleva victorias seguidas, negativa si lleva partidas sin ganar
      */
     public record StandingRow(Long playerId, String name, int leaguePoints, int played, int wins,
-                              double winRate, double average, int streak) {
+                              double winRate, double average, int streak, boolean qualified) {
     }
 
     public record GameStanding(Long gameId, String name, int played, Long leaderPlayerId, String leaderName) {
@@ -257,7 +284,8 @@ public final class BoardDTO {
     }
 
     /** Terminar una partida; el administrador puede fijar los puestos a mano (id del lado → puesto). */
-    public record FinishRequest(Integer expectedVersion, Map<Long, Integer> placements) {
+    /** {@code points}: puntos de liga de cada lado cuando el juego los reparte a mano (id del lado → puntos). */
+    public record FinishRequest(Integer expectedVersion, Map<Long, Integer> placements, Map<Long, Integer> points) {
     }
 
     public record NightRequest(@NotNull LocalDate playedOn, @Size(max = 80) String title) {

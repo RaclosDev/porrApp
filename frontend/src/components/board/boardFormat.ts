@@ -1,6 +1,7 @@
 import type {
   BoardMatch,
   BoardMatchSummary,
+  BoardMode,
   BoardRules,
   BoardSheet,
   BoardSide,
@@ -8,7 +9,7 @@ import type {
 } from '../../services/endpoints/board';
 
 /** Las siete hojas, con el nombre y la explicación que ve el usuario. */
-export const SHEETS: { value: BoardSheet; label: string; hint: string }[] = [
+const SHEETS: { value: BoardSheet; label: string; hint: string }[] = [
   {
     value: 'WINNER',
     label: 'Ganador',
@@ -46,38 +47,202 @@ export const SHEETS: { value: BoardSheet; label: string; hint: string }[] = [
   },
 ];
 
-const sheetLabel = (sheet: BoardSheet) =>
-  SHEETS.find((item) => item.value === sheet)?.label ?? sheet;
+/** Una manera de apuntar: una de las siete hojas o una variante suya con su propia pantalla. */
+export interface BoardForm {
+  id: BoardSheet | BoardMode;
+  sheet: BoardSheet;
+  mode: BoardMode | null;
+  label: string;
+  hint: string;
+}
+
+const MODE_FORMS: BoardForm[] = [
+  {
+    id: 'ELIMINATION',
+    sheet: 'ROUND_POINTS',
+    mode: 'ELIMINATION',
+    label: 'Orden de caída',
+    hint: 'Un toque en quien va cayendo; gana el último en pie. King of Tokyo, Risk, Jenga.',
+  },
+  {
+    id: 'COUNTDOWN',
+    sheet: 'ROUND_POINTS',
+    mode: 'COUNTDOWN',
+    label: 'Cuenta atrás',
+    hint: 'Se parte de un número y se va restando. Dardos 301, las vidas de Magic.',
+  },
+  {
+    id: 'BIDS',
+    sheet: 'ROUND_POINTS',
+    mode: 'BIDS',
+    label: 'Bazas pedidas',
+    hint: 'Cada uno dice las bazas que hará y los puntos salen solos. La pocha, Wizard.',
+  },
+  {
+    id: 'CATEGORIES',
+    sheet: 'FINAL',
+    mode: 'CATEGORIES',
+    label: 'Por categorías',
+    hint: 'Los puntos de cada apartado y la suma sale sola. 7 Wonders, Agricola.',
+  },
+  {
+    id: 'CHIPS',
+    sheet: 'FINAL',
+    mode: 'CHIPS',
+    label: 'Fichas',
+    hint: 'Lo que gana o pierde cada uno; entre todos tiene que cuadrar a cero. Mahjong, cartas con fichas.',
+  },
+  {
+    id: 'TIME',
+    sheet: 'FINAL',
+    mode: 'TIME',
+    label: 'Tiempo',
+    hint: 'El tiempo de cada uno; gana el más rápido. Puzles, salas de escape, carreras.',
+  },
+];
+
+/** Todas las maneras de apuntar, en el orden en que se ofrecen al crear un juego. */
+export const FORMS: BoardForm[] = [
+  ...SHEETS.map((sheet) => ({
+    id: sheet.value,
+    sheet: sheet.value,
+    mode: null,
+    label: sheet.label,
+    hint: sheet.hint,
+  })),
+  ...MODE_FORMS,
+];
+
+export const formOf = (sheet: BoardSheet, rules: BoardRules | null | undefined): BoardForm =>
+  FORMS.find((form) => form.id === (rules?.mode ?? sheet)) ?? FORMS[0];
+
+/** «2:05», «1:02:05»: un tiempo guardado en segundos. */
+export function formatTime(seconds: number): string {
+  const total = Math.max(0, Math.round(seconds));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const rest = String(total % 60).padStart(2, '0');
+  return hours > 0 ? `${hours}:${String(minutes).padStart(2, '0')}:${rest}` : `${minutes}:${rest}`;
+}
+
+/** Puntos de una ronda de bazas pedidas: acertar da 10 y 5 más por baza; fallar resta 5 por baza de diferencia. */
+export const bidPoints = (bid: number, made: number) =>
+  bid === made ? 10 + 5 * made : -5 * Math.abs(bid - made);
+
+/** Lo que se enseña como marcador de un lado: lo que le queda en una cuenta atrás, el tiempo o el total. */
+export function shownTotal(rules: BoardRules, total: number): string {
+  if (rules.mode === 'COUNTDOWN' && rules.start) return String(rules.start - total);
+  if (rules.mode === 'TIME') return total > 0 ? formatTime(total) : '–';
+  return String(total);
+}
 
 /** Resumen corto de las reglas: «gana quien menos · fuera al pasar de 100». */
 export function rulesSummary(sheet: BoardSheet, rules: BoardRules): string {
-  const parts: string[] = [sheetLabel(sheet)];
+  const parts: string[] = [formOf(sheet, rules).label];
   if (rules.teams === 'TEAMS') parts.push('por parejas o equipos');
   if (rules.teams === 'FACTIONS') parts.push('por bandos');
-  if (sheet === 'ROUND_POINTS' || sheet === 'FINAL') {
-    parts.push(rules.direction === 'LOW' ? 'gana quien menos' : 'gana quien más');
-  }
-  if (rules.target) {
-    if (sheet === 'ROUND_POINTS') {
-      parts.push(
-        rules.atTarget === 'OUT' ? `fuera al pasar de ${rules.target}` : `a ${rules.target} puntos`,
-      );
-    } else if (sheet === 'SETS') {
-      parts.push(`juegos a ${rules.setPoints ?? '?'}, gana quien gana ${rules.target}`);
-    } else {
-      parts.push(`gana quien llega a ${rules.target}`);
+  if (rules.mode === 'ELIMINATION') parts.push('gana el último en pie');
+  else if (rules.mode === 'COUNTDOWN') {
+    parts.push(`desde ${rules.start ?? '?'}`);
+    parts.push(
+      rules.atTarget === 'OUT' ? 'quien llega a cero queda fuera' : 'gana quien llega a cero',
+    );
+  } else if (rules.mode === 'CHIPS') parts.push('tiene que cuadrar a cero');
+  else if (rules.mode === 'TIME') parts.push('gana el más rápido');
+  else if (rules.mode === 'BIDS') parts.push('gana quien más');
+  else {
+    if (sheet === 'ROUND_POINTS' || sheet === 'FINAL') {
+      parts.push(rules.direction === 'LOW' ? 'gana quien menos' : 'gana quien más');
     }
-  } else if (sheet === 'SETS' && rules.setPoints) {
-    parts.push(`juegos a ${rules.setPoints}`);
+    if (rules.target) {
+      if (sheet === 'ROUND_POINTS') {
+        parts.push(
+          rules.atTarget === 'OUT'
+            ? `fuera al pasar de ${rules.target}`
+            : `a ${rules.target} puntos`,
+        );
+      } else if (sheet === 'SETS') {
+        parts.push(`juegos a ${rules.setPoints ?? '?'}, gana quien gana ${rules.target}`);
+      } else {
+        parts.push(`gana quien llega a ${rules.target}`);
+      }
+    } else if (sheet === 'SETS' && rules.setPoints) {
+      parts.push(`juegos a ${rules.setPoints}`);
+    }
   }
   if (rules.rounds) parts.push(`${rules.rounds} rondas`);
   return parts.join(' · ');
 }
 
-/** Puntos de liga por puesto, en texto: «1.º 3 · 2.º 1». */
+/** Maneras de repartir los puntos de liga de un juego. */
+export type PointSystemId = 'PODIUM' | 'ONE' | 'LONG' | 'SIZE' | 'GAME' | 'MANUAL' | 'CUSTOM';
+
+export const POINT_SYSTEMS: {
+  id: PointSystemId;
+  label: string;
+  hint: string;
+  table?: number[];
+}[] = [
+  {
+    id: 'PODIUM',
+    label: 'Podio',
+    hint: '3 al primero y 1 al segundo. En un duelo, 3 por ganar y 1 por empatar.',
+  },
+  { id: 'ONE', label: 'Solo gana uno', hint: '1 punto a quien gana y nada al resto.', table: [1] },
+  {
+    id: 'LONG',
+    label: 'Podio largo',
+    hint: '5, 3, 2 y 1 a los cuatro primeros, para mesas grandes.',
+    table: [5, 3, 2, 1],
+  },
+  {
+    id: 'SIZE',
+    label: 'Según la mesa',
+    hint: '1 punto por cada rival al que superas: ganar a cinco vale más que ganar a dos.',
+  },
+  {
+    id: 'GAME',
+    label: 'Los puntos del juego',
+    hint: 'Lo que haces en la partida va tal cual al ranking.',
+  },
+  {
+    id: 'MANUAL',
+    label: 'A mano',
+    hint: 'Al terminar repartís los puntos como queráis.',
+  },
+  { id: 'CUSTOM', label: 'Otra tabla', hint: 'Tus propios puntos por puesto.' },
+];
+
+const sameTable = (a: number[], b: number[]) =>
+  a.length === b.length && a.every((value, index) => value === b[index]);
+
+export function pointSystemOf(rules: BoardRules): PointSystemId {
+  if (rules.leagueSystem === 'SIZE' || rules.leagueSystem === 'GAME') return rules.leagueSystem;
+  if (rules.leagueSystem === 'MANUAL') return 'MANUAL';
+  const table = rules.leaguePoints;
+  if (!table?.length || sameTable(table, [3, 1])) return 'PODIUM';
+  return (
+    POINT_SYSTEMS.find((system) => system.table && sameTable(system.table, table))?.id ?? 'CUSTOM'
+  );
+}
+
+/** Puntos de liga de un juego, en texto: «1.º 3 · 2.º 1», «1 por cada rival superado · cuenta doble». */
 export function leaguePointsSummary(rules: BoardRules): string {
+  if (rules.leagueSystem === 'MANUAL') return 'se reparten a mano al terminar';
   const table = rules.leaguePoints?.length ? rules.leaguePoints : [3, 1];
-  return table.map((points, index) => `${index + 1}.º ${points}`).join(' · ');
+  const parts = [
+    rules.leagueSystem === 'SIZE'
+      ? '1 por cada rival superado'
+      : rules.leagueSystem === 'GAME'
+        ? 'los de la propia partida'
+        : table.map((points, index) => `${index + 1}.º ${points}`).join(' · '),
+  ];
+  const weight = rules.weight ?? 1;
+  if (weight === 2) parts.push('cuenta doble');
+  else if (weight === 3) parts.push('cuenta triple');
+  else if (weight > 3) parts.push(`cuenta por ${weight}`);
+  if (rules.attendancePoint) parts.push('+1 por jugar');
+  return parts.join(' · ');
 }
 
 const dayFormat = new Intl.DateTimeFormat('es-ES', {

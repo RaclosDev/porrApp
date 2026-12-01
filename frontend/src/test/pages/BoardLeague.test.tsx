@@ -70,6 +70,7 @@ const standings: BoardStandings = {
       wins: 1,
       winRate: 100,
       average: 13,
+      qualified: true,
       streak: 2,
     },
     {
@@ -80,6 +81,7 @@ const standings: BoardStandings = {
       wins: 0,
       winRate: 0,
       average: 24,
+      qualified: true,
       streak: 0,
     },
     {
@@ -90,10 +92,13 @@ const standings: BoardStandings = {
       wins: 0,
       winRate: 0,
       average: 33,
+      qualified: true,
       streak: -1,
     },
   ],
   games: [{ gameId: 301, name: 'Chinchón', played: 1, leaderPlayerId: 11, leaderName: 'Ana' }],
+  mode: 'TOTAL',
+  minPlayed: 1,
 };
 
 const night: NightHistory = {
@@ -339,7 +344,8 @@ describe('Nueva partida', () => {
     fireEvent.click(screen.getByRole('radio', { name: /Puntos por ronda/ }));
     fireEvent.change(screen.getByLabelText('Objetivo de puntos'), { target: { value: '10' } });
     fireEvent.change(screen.getByLabelText('Al llegar al objetivo'), { target: { value: 'OUT' } });
-    fireEvent.change(screen.getByLabelText('Puntos de liga por puesto'), {
+    fireEvent.change(screen.getByLabelText('Cómo se reparten'), { target: { value: 'CUSTOM' } });
+    fireEvent.change(screen.getByLabelText('Puntos por puesto'), {
       target: { value: '5, 2, 1' },
     });
     fireEvent.change(screen.getByLabelText('Nombre del dato'), { target: { value: 'Color' } });
@@ -484,6 +490,28 @@ describe('Ranking, historial, ficha y torneo', () => {
     expect(screen.queryByText(/elo/i)).not.toBeInTheDocument();
     // Ana y Carlos empatan a puntos: manda quien tiene más victorias.
     expect(within(table).getAllByRole('row')[1]).toHaveTextContent('Ana');
+  });
+
+  it('el ranking se puede ordenar por la media: quien ha jugado poco queda sin puesto', async () => {
+    show('/ranking');
+    fireEvent.click(await screen.findByRole('button', { name: 'Orden del ranking: Por puntos' }));
+    vi.mocked(request).mockImplementation(async (path, options) =>
+      path.includes('mode=AVERAGE')
+        ? {
+            ...standings,
+            mode: 'AVERAGE',
+            minPlayed: 2,
+            rows: standings.rows.map((row, index) => ({ ...row, qualified: index === 0 })),
+          }
+        : fakeServer(path, options as { method?: string; json?: unknown }),
+    );
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Media por partida', hidden: true }));
+    expect(await screen.findByRole('columnheader', { name: 'Media' })).toBeInTheDocument();
+    expect(screen.getByText(/Para tener puesto hacen falta 2 partidas/)).toBeInTheDocument();
+    expect(screen.getAllByLabelText('Sin puesto todavía').length).toBe(standings.rows.length - 1);
+    expect(screen.getByRole('list', { name: 'Podio de la liga por puntos' })).toHaveTextContent(
+      'de media',
+    );
   });
 
   it('desde el ranking se abre el cromo de cada jugador', async () => {

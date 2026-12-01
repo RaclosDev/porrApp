@@ -301,6 +301,8 @@ public class BoardMatchService {
     /** Las hojas de un solo apunte (ganador, resultado final, cooperativo) terminan la partida al apuntarlo. */
     private void autoFinish(BoardMatch match) {
         if (!BoardRules.singleShot(match.getSheet(), match.getRules())) return;
+        // Con los puntos de liga a mano, la partida espera a que alguien los reparta.
+        if ("MANUAL".equals(match.getRules().system())) return;
         BoardViews.MatchData data = views.load(match);
         if (data.outcome().state().finished()) results.finish(data, Map.of(), access.now());
     }
@@ -437,7 +439,9 @@ public class BoardMatchService {
         BoardViews.MatchData data = views.load(match);
         if (data.entries().isEmpty() && manual.isEmpty()) throw BusinessException.badRequest("Apunta algo antes de terminar");
         if (!manual.keySet().stream().allMatch(data.sideIds()::contains)) throw BusinessException.badRequest("Jugador no válido");
-        results.finish(data, manual, access.now());
+        Map<Long, Integer> points = request == null || request.points() == null ? Map.of() : request.points();
+        if (!points.keySet().stream().allMatch(data.sideIds()::contains)) throw BusinessException.badRequest("Jugador no válido");
+        results.finish(data, manual, points, access.now());
         bump(match);
         access.changed(league);
         return view(league, match, userId);
