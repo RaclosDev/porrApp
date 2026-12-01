@@ -1,0 +1,44 @@
+package app.porrapp.repository;
+
+import app.porrapp.model.BoardMatch;
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+
+public interface BoardMatchRepository extends JpaRepository<BoardMatch, Long> {
+
+    List<BoardMatch> findByLeagueIdAndStatusOrderByIdAsc(Long leagueId, String status);
+
+    List<BoardMatch> findByLeagueIdOrderByIdAsc(Long leagueId);
+
+    List<BoardMatch> findByNightIdInOrderByIdAsc(Collection<Long> nightIds);
+
+    List<BoardMatch> findByNightIdOrderByIdAsc(Long nightId);
+
+    long countByNightId(Long nightId);
+
+    long countByLeagueId(Long leagueId);
+
+    long countByGameId(Long gameId);
+
+    long countByLeagueIdAndStatus(Long leagueId, String status);
+
+    Optional<BoardMatch> findByWatchToken(String watchToken);
+
+    /** La partida con su fila bloqueada: dos apuntes a la vez se ordenan en vez de pisarse. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT m FROM BoardMatch m WHERE m.id = :id")
+    Optional<BoardMatch> findWithLockById(@Param("id") Long id);
+
+    @Query("SELECT m.leagueId, count(m) FROM BoardMatch m WHERE m.leagueId IN :leagueIds GROUP BY m.leagueId")
+    List<Object[]> countByLeague(@Param("leagueIds") Collection<Long> leagueIds);
+
+    @Query("SELECT m.leagueId, count(m) FROM BoardMatch m WHERE m.leagueId IN :leagueIds AND m.status = :status GROUP BY m.leagueId")
+    List<Object[]> countByLeagueAndStatus(@Param("leagueIds") Collection<Long> leagueIds, @Param("status") String status);
+}

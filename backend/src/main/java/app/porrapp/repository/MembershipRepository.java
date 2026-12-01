@@ -18,6 +18,10 @@ public interface MembershipRepository extends JpaRepository<Membership, Membersh
 
     long countByLeagueId(Long leagueId);
 
+    /** Solo los ids de los miembros, sin cargar las filas (sirve justo antes de borrar la liga). */
+    @Query("SELECT m.id.userId FROM Membership m WHERE m.id.leagueId = :leagueId")
+    List<Long> findUserIdsByLeagueId(@Param("leagueId") Long leagueId);
+
     List<Membership> findByUserId(Long userId);
 
     /** Borra en una sentencia todas las pertenencias a una liga. */

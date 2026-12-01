@@ -34,6 +34,8 @@ public class SecurityConfig {
     /** Lecturas que no exigen sesión (GET y HEAD). */
     private static final String[] PUBLIC_READS = {
             "/api/tournaments/public/*",
+            "/api/board/watch/*",
+            "/api/board/catalog",
             "/api/predictions/**",
             "/api/matches/**",
             "/api/rules/**",

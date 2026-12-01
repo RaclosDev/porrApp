@@ -1,0 +1,3227 @@
+[
+ {
+  "key": "mus",
+  "name": "Mus",
+  "category": "Baraja española",
+  "aliases": [
+   "mus vasco"
+  ],
+  "sheet": "SETS",
+  "rules": {
+   "teams": "TEAMS",
+   "target": 3,
+   "setPoints": 40,
+   "fields": [
+    {
+     "key": "ordagos",
+     "label": "Órdagos ganados",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    },
+    {
+     "key": "amarracos",
+     "label": "Amarracos",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    }
+   ]
+  },
+  "minPlayers": 4,
+  "maxPlayers": 4,
+  "hint": "Apunta las piedras de cada mano; el juego se cierra a 40 y la vaca al ganar 3 juegos. Un órdago ganado cierra el juego."
+ },
+ {
+  "key": "tute",
+  "name": "Tute",
+  "category": "Baraja española",
+  "aliases": [
+   "tute cabrero",
+   "tute subastado"
+  ],
+  "sheet": "ROUND_WINS",
+  "rules": {
+   "target": 3,
+   "fields": [
+    {
+     "key": "cantes40",
+     "label": "Cantes de 40",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    },
+    {
+     "key": "tute",
+     "label": "Tute cantado",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    }
+   ]
+  },
+  "minPlayers": 2,
+  "maxPlayers": 4
+ },
+ {
+  "key": "chinchon",
+  "name": "Chinchón",
+  "category": "Baraja española",
+  "aliases": [
+   "chinchon"
+  ],
+  "sheet": "ROUND_POINTS",
+  "rules": {
+   "direction": "LOW",
+   "target": 100,
+   "atTarget": "OUT",
+   "fields": [
+    {
+     "key": "chinchon",
+     "label": "Chinchón",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    },
+    {
+     "key": "cierres",
+     "label": "Cierres con −10",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    }
+   ]
+  },
+  "minPlayers": 2,
+  "maxPlayers": 8,
+  "hint": "Puntos que le quedan a cada uno; quien cierra apunta −10. Se queda fuera quien pasa de 100."
+ },
+ {
+  "key": "brisca",
+  "name": "Brisca",
+  "category": "Baraja española",
+  "aliases": [],
+  "sheet": "ROUND_WINS",
+  "rules": {
+   "target": 3
+  },
+  "minPlayers": 2,
+  "maxPlayers": 4
+ },
+ {
+  "key": "escoba",
+  "name": "Escoba",
+  "category": "Baraja española",
+  "aliases": [
+   "escoba del 15"
+  ],
+  "sheet": "ROUND_POINTS",
+  "rules": {
+   "target": 21,
+   "atTarget": "WIN",
+   "fields": [
+    {
+     "key": "escobas",
+     "label": "Escobas",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    }
+   ]
+  },
+  "minPlayers": 2,
+  "maxPlayers": 4
+ },
+ {
+  "key": "guinote",
+  "name": "Guiñote",
+  "category": "Baraja española",
+  "aliases": [
+   "guinote"
+  ],
+  "sheet": "SETS",
+  "rules": {
+   "teams": "TEAMS",
+   "target": 2,
+   "setPoints": 101,
+   "fields": [
+    {
+     "key": "cantes",
+     "label": "Cantes",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    }
+   ]
+  },
+  "minPlayers": 4,
+  "maxPlayers": 4
+ },
+ {
+  "key": "butifarra",
+  "name": "Butifarra",
+  "category": "Baraja española",
+  "aliases": [
+   "botifarra"
+  ],
+  "sheet": "ROUND_POINTS",
+  "rules": {
+   "teams": "TEAMS",
+   "target": 101,
+   "atTarget": "WIN",
+   "fields": [
+    {
+     "key": "contrada",
+     "label": "Contradas",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    },
+    {
+     "key": "recontrada",
+     "label": "Recontradas",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    }
+   ]
+  },
+  "minPlayers": 4,
+  "maxPlayers": 4
+ },
+ {
+  "key": "pocha",
+  "name": "Pocha",
+  "category": "Baraja española",
+  "aliases": [
+   "podrida",
+   "oh hell"
+  ],
+  "sheet": "ROUND_POINTS",
+  "rules": {
+   "fields": [
+    {
+     "key": "aciertos",
+     "label": "Bazas pedidas acertadas",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    }
+   ]
+  },
+  "minPlayers": 3,
+  "maxPlayers": 8
+ },
+ {
+  "key": "cinquillo",
+  "name": "Cinquillo",
+  "category": "Baraja española",
+  "aliases": [],
+  "sheet": "ROUND_WINS",
+  "rules": {
+   "target": 5
+  },
+  "minPlayers": 3,
+  "maxPlayers": 6
+ },
+ {
+  "key": "siete-y-media",
+  "name": "Siete y media",
+  "category": "Baraja española",
+  "aliases": [
+   "7 y media"
+  ],
+  "sheet": "ROUND_POINTS",
+  "rules": {},
+  "minPlayers": 2,
+  "maxPlayers": 8,
+  "hint": "Fichas ganadas o perdidas en cada mano."
+ },
+ {
+  "key": "truc",
+  "name": "Truc",
+  "category": "Baraja española",
+  "aliases": [
+   "truco",
+   "truque"
+  ],
+  "sheet": "SETS",
+  "rules": {
+   "teams": "TEAMS",
+   "target": 2,
+   "setPoints": 12,
+   "fields": [
+    {
+     "key": "trucos",
+     "label": "Trucos ganados",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    },
+    {
+     "key": "envites",
+     "label": "Envites ganados",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    }
+   ]
+  },
+  "minPlayers": 2,
+  "maxPlayers": 6
+ },
+ {
+  "key": "julepe",
+  "name": "Julepe",
+  "category": "Baraja española",
+  "aliases": [],
+  "sheet": "ROUND_POINTS",
+  "rules": {},
+  "minPlayers": 3,
+  "maxPlayers": 8,
+  "hint": "Fichas ganadas o perdidas en cada mano."
+ },
+ {
+  "key": "cuatrola",
+  "name": "Cuatrola",
+  "category": "Baraja española",
+  "aliases": [],
+  "sheet": "ROUND_POINTS",
+  "rules": {
+   "teams": "TEAMS"
+  },
+  "minPlayers": 4,
+  "maxPlayers": 4
+ },
+ {
+  "key": "burro",
+  "name": "Burro",
+  "category": "Baraja española",
+  "aliases": [
+   "mentiroso",
+   "culo",
+   "presidente"
+  ],
+  "sheet": "WINNER",
+  "rules": {},
+  "minPlayers": 3,
+  "maxPlayers": 8
+ },
+ {
+  "key": "rummy",
+  "name": "Rummy",
+  "category": "Baraja francesa",
+  "aliases": [
+   "remigio",
+   "rumy"
+  ],
+  "sheet": "ROUND_POINTS",
+  "rules": {
+   "direction": "LOW",
+   "target": 100,
+   "atTarget": "OUT"
+  },
+  "minPlayers": 2,
+  "maxPlayers": 6
+ },
+ {
+  "key": "continental",
+  "name": "Continental",
+  "category": "Baraja francesa",
+  "aliases": [],
+  "sheet": "ROUND_POINTS",
+  "rules": {
+   "direction": "LOW",
+   "rounds": 7
+  },
+  "minPlayers": 2,
+  "maxPlayers": 8,
+  "hint": "Una ronda por contrato; gana quien menos suma."
+ },
+ {
+  "key": "canasta",
+  "name": "Canasta",
+  "category": "Baraja francesa",
+  "aliases": [],
+  "sheet": "ROUND_POINTS",
+  "rules": {
+   "teams": "TEAMS",
+   "target": 5000,
+   "atTarget": "WIN",
+   "fields": [
+    {
+     "key": "limpias",
+     "label": "Canastas limpias",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    }
+   ]
+  },
+  "minPlayers": 4,
+  "maxPlayers": 4
+ },
+ {
+  "key": "corazones",
+  "name": "Corazones",
+  "category": "Baraja francesa",
+  "aliases": [
+   "hearts"
+  ],
+  "sheet": "ROUND_POINTS",
+  "rules": {
+   "direction": "LOW",
+   "target": 100,
+   "atTarget": "WIN",
+   "fields": [
+    {
+     "key": "luna",
+     "label": "Disparar a la luna",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    }
+   ]
+  },
+  "minPlayers": 3,
+  "maxPlayers": 6,
+  "hint": "Acaba cuando alguien llega a 100; gana quien menos tiene."
+ },
+ {
+  "key": "spades",
+  "name": "Spades",
+  "category": "Baraja francesa",
+  "aliases": [
+   "picas"
+  ],
+  "sheet": "ROUND_POINTS",
+  "rules": {
+   "teams": "TEAMS",
+   "target": 500,
+   "atTarget": "WIN"
+  },
+  "minPlayers": 4,
+  "maxPlayers": 4
+ },
+ {
+  "key": "bridge",
+  "name": "Bridge",
+  "category": "Baraja francesa",
+  "aliases": [],
+  "sheet": "ROUND_POINTS",
+  "rules": {
+   "teams": "TEAMS",
+   "fields": [
+    {
+     "key": "contrato",
+     "label": "Contrato",
+     "scope": "MATCH",
+     "type": "TEXT"
+    }
+   ]
+  },
+  "minPlayers": 4,
+  "maxPlayers": 4
+ },
+ {
+  "key": "gin-rummy",
+  "name": "Gin Rummy",
+  "category": "Baraja francesa",
+  "aliases": [
+   "gin"
+  ],
+  "sheet": "ROUND_POINTS",
+  "rules": {
+   "target": 100,
+   "atTarget": "WIN",
+   "fields": [
+    {
+     "key": "gin",
+     "label": "Gin",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    }
+   ]
+  },
+  "minPlayers": 2,
+  "maxPlayers": 2
+ },
+ {
+  "key": "belote",
+  "name": "Belote",
+  "category": "Baraja francesa",
+  "aliases": [
+   "belot"
+  ],
+  "sheet": "ROUND_POINTS",
+  "rules": {
+   "teams": "TEAMS",
+   "target": 1000,
+   "atTarget": "WIN"
+  },
+  "minPlayers": 4,
+  "maxPlayers": 4
+ },
+ {
+  "key": "ocho-locos",
+  "name": "Ocho locos",
+  "category": "Baraja francesa",
+  "aliases": [
+   "crazy eights",
+   "8 locos"
+  ],
+  "sheet": "ROUND_POINTS",
+  "rules": {
+   "direction": "LOW"
+  },
+  "minPlayers": 2,
+  "maxPlayers": 8
+ },
+ {
+  "key": "poker-casual",
+  "name": "Póker casual",
+  "category": "Baraja francesa",
+  "aliases": [
+   "poker",
+   "texas holdem"
+  ],
+  "sheet": "FINAL",
+  "rules": {},
+  "minPlayers": 2,
+  "maxPlayers": 10,
+  "hint": "Fichas al acabar o el puesto de cada uno. Para torneos con ciegas y premios, usa una liga de póker."
+ },
+ {
+  "key": "parchis",
+  "name": "Parchís",
+  "category": "Clásicos",
+  "aliases": [
+   "parchis",
+   "ludo"
+  ],
+  "sheet": "WINNER",
+  "rules": {
+   "fields": [
+    {
+     "key": "color",
+     "label": "Color",
+     "scope": "PLAYER",
+     "type": "CHOICE",
+     "options": [
+      "Rojo",
+      "Azul",
+      "Verde",
+      "Amarillo",
+      "Blanco",
+      "Negro",
+      "Naranja",
+      "Morado"
+     ]
+    }
+   ]
+  },
+  "minPlayers": 2,
+  "maxPlayers": 8,
+  "hint": "Toca quién gana."
+ },
+ {
+  "key": "oca",
+  "name": "Oca",
+  "category": "Clásicos",
+  "aliases": [
+   "juego de la oca"
+  ],
+  "sheet": "WINNER",
+  "rules": {},
+  "minPlayers": 2,
+  "maxPlayers": 6
+ },
+ {
+  "key": "domino",
+  "name": "Dominó",
+  "category": "Clásicos",
+  "aliases": [
+   "domino"
+  ],
+  "sheet": "ROUND_POINTS",
+  "rules": {
+   "teams": "TEAMS",
+   "target": 100,
+   "atTarget": "WIN",
+   "fields": [
+    {
+     "key": "capicuas",
+     "label": "Capicúas",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    },
+    {
+     "key": "cierres",
+     "label": "Cierres",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    }
+   ]
+  },
+  "minPlayers": 2,
+  "maxPlayers": 4
+ },
+ {
+  "key": "ajedrez",
+  "name": "Ajedrez",
+  "category": "Clásicos",
+  "aliases": [
+   "chess"
+  ],
+  "sheet": "VERSUS",
+  "rules": {
+   "fields": [
+    {
+     "key": "piezas",
+     "label": "Piezas",
+     "scope": "PLAYER",
+     "type": "CHOICE",
+     "options": [
+      "Blancas",
+      "Negras"
+     ]
+    },
+    {
+     "key": "apertura",
+     "label": "Apertura",
+     "scope": "MATCH",
+     "type": "TEXT"
+    },
+    {
+     "key": "ritmo",
+     "label": "Ritmo",
+     "scope": "MATCH",
+     "type": "CHOICE",
+     "options": [
+      "Bala",
+      "Relámpago",
+      "Rápidas",
+      "Clásicas"
+     ]
+    }
+   ]
+  },
+  "minPlayers": 2,
+  "maxPlayers": 2
+ },
+ {
+  "key": "damas",
+  "name": "Damas",
+  "category": "Clásicos",
+  "aliases": [
+   "checkers"
+  ],
+  "sheet": "VERSUS",
+  "rules": {
+   "fields": [
+    {
+     "key": "piezas",
+     "label": "Piezas",
+     "scope": "PLAYER",
+     "type": "CHOICE",
+     "options": [
+      "Blancas",
+      "Negras"
+     ]
+    }
+   ]
+  },
+  "minPlayers": 2,
+  "maxPlayers": 2
+ },
+ {
+  "key": "backgammon",
+  "name": "Backgammon",
+  "category": "Clásicos",
+  "aliases": [],
+  "sheet": "SETS",
+  "rules": {
+   "target": 1,
+   "setPoints": 7,
+   "fields": [
+    {
+     "key": "gammon",
+     "label": "Gammon",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    },
+    {
+     "key": "backgammon",
+     "label": "Backgammon",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    }
+   ]
+  },
+  "minPlayers": 2,
+  "maxPlayers": 2,
+  "hint": "Puntos de cada juego hasta 7."
+ },
+ {
+  "key": "go",
+  "name": "Go",
+  "category": "Clásicos",
+  "aliases": [
+   "igo",
+   "baduk"
+  ],
+  "sheet": "VERSUS",
+  "rules": {
+   "fields": [
+    {
+     "key": "tablero",
+     "label": "Tablero",
+     "scope": "MATCH",
+     "type": "CHOICE",
+     "options": [
+      "9×9",
+      "13×13",
+      "19×19"
+     ]
+    },
+    {
+     "key": "komi",
+     "label": "Komi",
+     "scope": "MATCH",
+     "type": "NUMBER"
+    }
+   ]
+  },
+  "minPlayers": 2,
+  "maxPlayers": 2
+ },
+ {
+  "key": "monopoly",
+  "name": "Monopoly",
+  "category": "Clásicos",
+  "aliases": [
+   "monopoli"
+  ],
+  "sheet": "FINAL",
+  "rules": {},
+  "minPlayers": 2,
+  "maxPlayers": 8,
+  "hint": "Apunta el dinero final de cada uno, o solo quién gana."
+ },
+ {
+  "key": "scrabble",
+  "name": "Scrabble",
+  "category": "Clásicos",
+  "aliases": [
+   "apalabrados",
+   "intelect"
+  ],
+  "sheet": "FINAL",
+  "rules": {
+   "fields": [
+    {
+     "key": "idioma",
+     "label": "Idioma",
+     "scope": "MATCH",
+     "type": "TEXT"
+    },
+    {
+     "key": "palabra",
+     "label": "Mejor palabra",
+     "scope": "PLAYER",
+     "type": "TEXT"
+    }
+   ]
+  },
+  "minPlayers": 2,
+  "maxPlayers": 4
+ },
+ {
+  "key": "trivial-pursuit",
+  "name": "Trivial Pursuit",
+  "category": "Clásicos",
+  "aliases": [
+   "trivial"
+  ],
+  "sheet": "WINNER",
+  "rules": {
+   "fields": [
+    {
+     "key": "quesitos",
+     "label": "Quesitos al acabar",
+     "scope": "PLAYER",
+     "type": "NUMBER"
+    }
+   ]
+  },
+  "minPlayers": 2,
+  "maxPlayers": 6
+ },
+ {
+  "key": "pictionary",
+  "name": "Pictionary",
+  "category": "Clásicos",
+  "aliases": [],
+  "sheet": "WINNER",
+  "rules": {
+   "teams": "TEAMS"
+  },
+  "minPlayers": 4,
+  "maxPlayers": 16
+ },
+ {
+  "key": "rummikub",
+  "name": "Rummikub",
+  "category": "Clásicos",
+  "aliases": [
+   "rummy-o"
+  ],
+  "sheet": "ROUND_POINTS",
+  "rules": {},
+  "minPlayers": 2,
+  "maxPlayers": 4
+ },
+ {
+  "key": "yahtzee",
+  "name": "Yahtzee",
+  "category": "Clásicos",
+  "aliases": [
+   "generala",
+   "yatzy",
+   "póker de dados"
+  ],
+  "sheet": "FINAL",
+  "rules": {
+   "fields": [
+    {
+     "key": "yahtzees",
+     "label": "Yahtzees",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    }
+   ]
+  },
+  "minPlayers": 1,
+  "maxPlayers": 8
+ },
+ {
+  "key": "cluedo",
+  "name": "Cluedo",
+  "category": "Clásicos",
+  "aliases": [
+   "clue"
+  ],
+  "sheet": "WINNER",
+  "rules": {
+   "fields": [
+    {
+     "key": "culpable",
+     "label": "Culpable",
+     "scope": "MATCH",
+     "type": "TEXT"
+    },
+    {
+     "key": "arma",
+     "label": "Arma",
+     "scope": "MATCH",
+     "type": "TEXT"
+    },
+    {
+     "key": "sala",
+     "label": "Sala",
+     "scope": "MATCH",
+     "type": "TEXT"
+    }
+   ]
+  },
+  "minPlayers": 3,
+  "maxPlayers": 6
+ },
+ {
+  "key": "risk",
+  "name": "Risk",
+  "category": "Clásicos",
+  "aliases": [],
+  "sheet": "WINNER",
+  "rules": {
+   "fields": [
+    {
+     "key": "color",
+     "label": "Color",
+     "scope": "PLAYER",
+     "type": "CHOICE",
+     "options": [
+      "Rojo",
+      "Azul",
+      "Verde",
+      "Amarillo",
+      "Blanco",
+      "Negro",
+      "Naranja",
+      "Morado"
+     ]
+    },
+    {
+     "key": "continente",
+     "label": "Continente inicial",
+     "scope": "PLAYER",
+     "type": "TEXT"
+    }
+   ]
+  },
+  "minPlayers": 2,
+  "maxPlayers": 6
+ },
+ {
+  "key": "stratego",
+  "name": "Stratego",
+  "category": "Clásicos",
+  "aliases": [],
+  "sheet": "VERSUS",
+  "rules": {},
+  "minPlayers": 2,
+  "maxPlayers": 2
+ },
+ {
+  "key": "conecta-4",
+  "name": "Conecta 4",
+  "category": "Clásicos",
+  "aliases": [
+   "4 en raya",
+   "connect four"
+  ],
+  "sheet": "ROUND_WINS",
+  "rules": {
+   "target": 3
+  },
+  "minPlayers": 2,
+  "maxPlayers": 2
+ },
+ {
+  "key": "hundir-la-flota",
+  "name": "Hundir la flota",
+  "category": "Clásicos",
+  "aliases": [
+   "battleship",
+   "batalla naval"
+  ],
+  "sheet": "ROUND_WINS",
+  "rules": {
+   "target": 3
+  },
+  "minPlayers": 2,
+  "maxPlayers": 2
+ },
+ {
+  "key": "mahjong",
+  "name": "Mahjong",
+  "category": "Clásicos",
+  "aliases": [
+   "mah-jong",
+   "majong"
+  ],
+  "sheet": "ROUND_POINTS",
+  "rules": {
+   "rounds": 16
+  },
+  "minPlayers": 4,
+  "maxPlayers": 4
+ },
+ {
+  "key": "no-gracias",
+  "name": "¡No, gracias!",
+  "category": "Familiares y fiesta",
+  "aliases": [
+   "no thanks",
+   "no gracias",
+   "geschenkt"
+  ],
+  "sheet": "ROUND_POINTS",
+  "rules": {
+   "direction": "LOW"
+  },
+  "minPlayers": 3,
+  "maxPlayers": 7,
+  "hint": "Al acabar cada partida: suma de las cartas (de cada escalera solo cuenta la más baja) menos las fichas que te quedan. Gana quien menos."
+ },
+ {
+  "key": "polilla-tramposa",
+  "name": "Polilla tramposa",
+  "category": "Familiares y fiesta",
+  "aliases": [
+   "mogel motte",
+   "cheating moth"
+  ],
+  "sheet": "ROUND_POINTS",
+  "rules": {
+   "direction": "LOW",
+   "fields": [
+    {
+     "key": "pillado",
+     "label": "Pillado haciendo trampa",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    }
+   ]
+  },
+  "minPlayers": 3,
+  "maxPlayers": 5,
+  "hint": "Cartas que le quedan a cada uno al acabar la ronda; gana quien menos."
+ },
+ {
+  "key": "uno",
+  "name": "Uno",
+  "category": "Familiares y fiesta",
+  "aliases": [
+   "uno flip",
+   "dos"
+  ],
+  "sheet": "ROUND_POINTS",
+  "rules": {
+   "target": 500,
+   "atTarget": "WIN"
+  },
+  "minPlayers": 2,
+  "maxPlayers": 10,
+  "hint": "Quien cierra suma las cartas de los demás; gana quien llega a 500."
+ },
+ {
+  "key": "skip-bo",
+  "name": "Skip-Bo",
+  "category": "Familiares y fiesta",
+  "aliases": [
+   "skipbo"
+  ],
+  "sheet": "WINNER",
+  "rules": {},
+  "minPlayers": 2,
+  "maxPlayers": 6
+ },
+ {
+  "key": "toma-6",
+  "name": "Toma 6",
+  "category": "Familiares y fiesta",
+  "aliases": [
+   "6 nimmt",
+   "take 6",
+   "toma seis"
+  ],
+  "sheet": "ROUND_POINTS",
+  "rules": {
+   "direction": "LOW",
+   "target": 66,
+   "atTarget": "WIN"
+  },
+  "minPlayers": 2,
+  "maxPlayers": 10,
+  "hint": "Cabezas de toro de cada ronda; acaba cuando alguien llega a 66 y gana quien menos tiene."
+ },
+ {
+  "key": "flip-7",
+  "name": "Flip 7",
+  "category": "Familiares y fiesta",
+  "aliases": [
+   "flip seven"
+  ],
+  "sheet": "ROUND_POINTS",
+  "rules": {
+   "target": 200,
+   "atTarget": "WIN",
+   "fields": [
+    {
+     "key": "flip7",
+     "label": "Flip 7",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    }
+   ]
+  },
+  "minPlayers": 3,
+  "maxPlayers": 18
+ },
+ {
+  "key": "sushi-go",
+  "name": "Sushi Go!",
+  "category": "Familiares y fiesta",
+  "aliases": [
+   "sushi go",
+   "sushi go party"
+  ],
+  "sheet": "ROUND_POINTS",
+  "rules": {
+   "rounds": 3
+  },
+  "minPlayers": 2,
+  "maxPlayers": 8
+ },
+ {
+  "key": "love-letter",
+  "name": "Love Letter",
+  "category": "Familiares y fiesta",
+  "aliases": [
+   "carta de amor"
+  ],
+  "sheet": "ROUND_WINS",
+  "rules": {
+   "target": 4
+  },
+  "minPlayers": 2,
+  "maxPlayers": 6
+ },
+ {
+  "key": "skull",
+  "name": "Skull",
+  "category": "Familiares y fiesta",
+  "aliases": [
+   "skull and roses"
+  ],
+  "sheet": "ROUND_WINS",
+  "rules": {
+   "target": 2
+  },
+  "minPlayers": 3,
+  "maxPlayers": 6
+ },
+ {
+  "key": "saboteur",
+  "name": "Saboteur",
+  "category": "Familiares y fiesta",
+  "aliases": [
+   "saboteador"
+  ],
+  "sheet": "ROUND_POINTS",
+  "rules": {
+   "rounds": 3,
+   "fields": [
+    {
+     "key": "rol",
+     "label": "Rol",
+     "scope": "PLAYER",
+     "type": "CHOICE",
+     "options": [
+      "Minero",
+      "Saboteador"
+     ]
+    }
+   ]
+  },
+  "minPlayers": 3,
+  "maxPlayers": 10
+ },
+ {
+  "key": "virus",
+  "name": "Virus!",
+  "category": "Familiares y fiesta",
+  "aliases": [
+   "virus"
+  ],
+  "sheet": "WINNER",
+  "rules": {},
+  "minPlayers": 2,
+  "maxPlayers": 6
+ },
+ {
+  "key": "exploding-kittens",
+  "name": "Exploding Kittens",
+  "category": "Familiares y fiesta",
+  "aliases": [
+   "gatitos explosivos"
+  ],
+  "sheet": "WINNER",
+  "rules": {},
+  "minPlayers": 2,
+  "maxPlayers": 5
+ },
+ {
+  "key": "dobble",
+  "name": "Dobble",
+  "category": "Familiares y fiesta",
+  "aliases": [
+   "spot it"
+  ],
+  "sheet": "FINAL",
+  "rules": {
+   "fields": [
+    {
+     "key": "minijuego",
+     "label": "Minijuego",
+     "scope": "MATCH",
+     "type": "TEXT"
+    }
+   ]
+  },
+  "minPlayers": 2,
+  "maxPlayers": 8
+ },
+ {
+  "key": "jungle-speed",
+  "name": "Jungle Speed",
+  "category": "Familiares y fiesta",
+  "aliases": [],
+  "sheet": "WINNER",
+  "rules": {},
+  "minPlayers": 2,
+  "maxPlayers": 10
+ },
+ {
+  "key": "halli-galli",
+  "name": "Halli Galli",
+  "category": "Familiares y fiesta",
+  "aliases": [],
+  "sheet": "FINAL",
+  "rules": {},
+  "minPlayers": 2,
+  "maxPlayers": 6
+ },
+ {
+  "key": "ligretto",
+  "name": "Ligretto",
+  "category": "Familiares y fiesta",
+  "aliases": [],
+  "sheet": "ROUND_POINTS",
+  "rules": {
+   "target": 99,
+   "atTarget": "WIN"
+  },
+  "minPlayers": 2,
+  "maxPlayers": 12
+ },
+ {
+  "key": "fantasma-blitz",
+  "name": "Fantasma Blitz",
+  "category": "Familiares y fiesta",
+  "aliases": [
+   "geistesblitz",
+   "ghost blitz"
+  ],
+  "sheet": "FINAL",
+  "rules": {},
+  "minPlayers": 2,
+  "maxPlayers": 8
+ },
+ {
+  "key": "dixit",
+  "name": "Dixit",
+  "category": "Familiares y fiesta",
+  "aliases": [],
+  "sheet": "FINAL",
+  "rules": {},
+  "minPlayers": 3,
+  "maxPlayers": 12
+ },
+ {
+  "key": "codigo-secreto",
+  "name": "Código Secreto",
+  "category": "Familiares y fiesta",
+  "aliases": [
+   "codenames",
+   "codigo secreto"
+  ],
+  "sheet": "ROUND_WINS",
+  "rules": {
+   "teams": "TEAMS"
+  },
+  "minPlayers": 4,
+  "maxPlayers": 12
+ },
+ {
+  "key": "coup",
+  "name": "Coup",
+  "category": "Familiares y fiesta",
+  "aliases": [],
+  "sheet": "WINNER",
+  "rules": {},
+  "minPlayers": 2,
+  "maxPlayers": 6
+ },
+ {
+  "key": "timeline",
+  "name": "Timeline",
+  "category": "Familiares y fiesta",
+  "aliases": [],
+  "sheet": "WINNER",
+  "rules": {
+   "fields": [
+    {
+     "key": "tematica",
+     "label": "Temática",
+     "scope": "MATCH",
+     "type": "TEXT"
+    }
+   ]
+  },
+  "minPlayers": 2,
+  "maxPlayers": 8
+ },
+ {
+  "key": "bang",
+  "name": "Bang!",
+  "category": "Familiares y fiesta",
+  "aliases": [
+   "bang"
+  ],
+  "sheet": "WINNER",
+  "rules": {
+   "teams": "FACTIONS",
+   "fields": [
+    {
+     "key": "rol",
+     "label": "Rol",
+     "scope": "PLAYER",
+     "type": "CHOICE",
+     "options": [
+      "Sheriff",
+      "Ayudante",
+      "Forajido",
+      "Renegado"
+     ]
+    },
+    {
+     "key": "personaje",
+     "label": "Personaje",
+     "scope": "PLAYER",
+     "type": "TEXT"
+    }
+   ]
+  },
+  "minPlayers": 4,
+  "maxPlayers": 8,
+  "hint": "Al acabar, forma los bandos y toca el que gana."
+ },
+ {
+  "key": "hombres-lobo",
+  "name": "Hombres lobo",
+  "category": "Familiares y fiesta",
+  "aliases": [
+   "lobos de castronegro",
+   "werewolf",
+   "los hombres lobo de castronegro"
+  ],
+  "sheet": "WINNER",
+  "rules": {
+   "teams": "FACTIONS",
+   "fields": [
+    {
+     "key": "rol",
+     "label": "Rol",
+     "scope": "PLAYER",
+     "type": "TEXT"
+    }
+   ]
+  },
+  "minPlayers": 6,
+  "maxPlayers": 20,
+  "hint": "Al acabar, forma los bandos (aldea, lobos…) y toca el que gana."
+ },
+ {
+  "key": "la-resistencia",
+  "name": "La Resistencia",
+  "category": "Familiares y fiesta",
+  "aliases": [
+   "avalon",
+   "the resistance"
+  ],
+  "sheet": "WINNER",
+  "rules": {
+   "teams": "FACTIONS",
+   "fields": [
+    {
+     "key": "rol",
+     "label": "Rol",
+     "scope": "PLAYER",
+     "type": "TEXT"
+    },
+    {
+     "key": "misiones",
+     "label": "Misiones ganadas",
+     "scope": "MATCH",
+     "type": "NUMBER"
+    }
+   ]
+  },
+  "minPlayers": 5,
+  "maxPlayers": 10
+ },
+ {
+  "key": "king-of-tokyo",
+  "name": "King of Tokyo",
+  "category": "Familiares y fiesta",
+  "aliases": [
+   "king of new york"
+  ],
+  "sheet": "WINNER",
+  "rules": {
+   "fields": [
+    {
+     "key": "monstruo",
+     "label": "Monstruo",
+     "scope": "PLAYER",
+     "type": "TEXT"
+    }
+   ]
+  },
+  "minPlayers": 2,
+  "maxPlayers": 6
+ },
+ {
+  "key": "camel-up",
+  "name": "Camel Up",
+  "category": "Familiares y fiesta",
+  "aliases": [],
+  "sheet": "FINAL",
+  "rules": {},
+  "minPlayers": 2,
+  "maxPlayers": 8
+ },
+ {
+  "key": "cortex",
+  "name": "Cortex",
+  "category": "Familiares y fiesta",
+  "aliases": [
+   "cortex challenge"
+  ],
+  "sheet": "FINAL",
+  "rules": {},
+  "minPlayers": 2,
+  "maxPlayers": 6
+ },
+ {
+  "key": "ubongo",
+  "name": "Ubongo",
+  "category": "Familiares y fiesta",
+  "aliases": [],
+  "sheet": "FINAL",
+  "rules": {},
+  "minPlayers": 1,
+  "maxPlayers": 4
+ },
+ {
+  "key": "party-co",
+  "name": "Party & Co",
+  "category": "Familiares y fiesta",
+  "aliases": [
+   "party and co"
+  ],
+  "sheet": "WINNER",
+  "rules": {
+   "teams": "TEAMS"
+  },
+  "minPlayers": 4,
+  "maxPlayers": 20
+ },
+ {
+  "key": "tabu",
+  "name": "Tabú",
+  "category": "Familiares y fiesta",
+  "aliases": [
+   "taboo",
+   "tabu"
+  ],
+  "sheet": "ROUND_POINTS",
+  "rules": {
+   "teams": "TEAMS"
+  },
+  "minPlayers": 4,
+  "maxPlayers": 12
+ },
+ {
+  "key": "times-up",
+  "name": "Time’s Up!",
+  "category": "Familiares y fiesta",
+  "aliases": [
+   "times up"
+  ],
+  "sheet": "ROUND_POINTS",
+  "rules": {
+   "teams": "TEAMS",
+   "rounds": 3
+  },
+  "minPlayers": 4,
+  "maxPlayers": 12
+ },
+ {
+  "key": "catan",
+  "name": "Catán",
+  "category": "Juegos modernos",
+  "aliases": [
+   "catan",
+   "colonos de catan",
+   "settlers of catan"
+  ],
+  "sheet": "FINAL",
+  "rules": {
+   "fields": [
+    {
+     "key": "color",
+     "label": "Color",
+     "scope": "PLAYER",
+     "type": "CHOICE",
+     "options": [
+      "Rojo",
+      "Azul",
+      "Verde",
+      "Amarillo",
+      "Blanco",
+      "Negro",
+      "Naranja",
+      "Morado"
+     ]
+    },
+    {
+     "key": "empezo",
+     "label": "Empezó",
+     "scope": "PLAYER",
+     "type": "BOOL"
+    },
+    {
+     "key": "ruta",
+     "label": "Gran ruta comercial",
+     "scope": "PLAYER",
+     "type": "BOOL"
+    },
+    {
+     "key": "ejercito",
+     "label": "Gran ejército",
+     "scope": "PLAYER",
+     "type": "BOOL"
+    },
+    {
+     "key": "expansion",
+     "label": "Expansión",
+     "scope": "MATCH",
+     "type": "CHOICE",
+     "options": [
+      "Base",
+      "Navegantes",
+      "Ciudades y caballeros",
+      "Mercaderes y bárbaros",
+      "Exploradores y piratas"
+     ]
+    }
+   ]
+  },
+  "minPlayers": 3,
+  "maxPlayers": 6,
+  "hint": "Puntos de victoria de cada uno al acabar, o solo quién gana."
+ },
+ {
+  "key": "carcassonne",
+  "name": "Carcassonne",
+  "category": "Juegos modernos",
+  "aliases": [
+   "carcasona"
+  ],
+  "sheet": "FINAL",
+  "rules": {
+   "fields": [
+    {
+     "key": "color",
+     "label": "Color",
+     "scope": "PLAYER",
+     "type": "CHOICE",
+     "options": [
+      "Rojo",
+      "Azul",
+      "Verde",
+      "Amarillo",
+      "Blanco",
+      "Negro",
+      "Naranja",
+      "Morado"
+     ]
+    },
+    {
+     "key": "expansiones",
+     "label": "Expansiones",
+     "scope": "MATCH",
+     "type": "TEXT"
+    }
+   ]
+  },
+  "minPlayers": 2,
+  "maxPlayers": 6
+ },
+ {
+  "key": "aventureros-al-tren",
+  "name": "¡Aventureros al tren!",
+  "category": "Juegos modernos",
+  "aliases": [
+   "ticket to ride",
+   "aventureros al tren"
+  ],
+  "sheet": "FINAL",
+  "rules": {
+   "fields": [
+    {
+     "key": "color",
+     "label": "Color",
+     "scope": "PLAYER",
+     "type": "CHOICE",
+     "options": [
+      "Rojo",
+      "Azul",
+      "Verde",
+      "Amarillo",
+      "Blanco",
+      "Negro",
+      "Naranja",
+      "Morado"
+     ]
+    },
+    {
+     "key": "ruta",
+     "label": "Ruta más larga",
+     "scope": "PLAYER",
+     "type": "BOOL"
+    },
+    {
+     "key": "mapa",
+     "label": "Mapa",
+     "scope": "MATCH",
+     "type": "CHOICE",
+     "options": [
+      "Estados Unidos",
+      "Europa",
+      "Nórdicos",
+      "Otro"
+     ]
+    }
+   ]
+  },
+  "minPlayers": 2,
+  "maxPlayers": 5
+ },
+ {
+  "key": "splendor",
+  "name": "Splendor",
+  "category": "Juegos modernos",
+  "aliases": [],
+  "sheet": "FINAL",
+  "rules": {
+   "fields": [
+    {
+     "key": "empezo",
+     "label": "Empezó",
+     "scope": "PLAYER",
+     "type": "BOOL"
+    }
+   ]
+  },
+  "minPlayers": 2,
+  "maxPlayers": 4
+ },
+ {
+  "key": "azul",
+  "name": "Azul",
+  "category": "Juegos modernos",
+  "aliases": [],
+  "sheet": "FINAL",
+  "rules": {
+   "fields": [
+    {
+     "key": "empezo",
+     "label": "Empezó",
+     "scope": "PLAYER",
+     "type": "BOOL"
+    }
+   ]
+  },
+  "minPlayers": 2,
+  "maxPlayers": 4
+ },
+ {
+  "key": "kingdomino",
+  "name": "Kingdomino",
+  "category": "Juegos modernos",
+  "aliases": [
+   "queendomino"
+  ],
+  "sheet": "FINAL",
+  "rules": {},
+  "minPlayers": 2,
+  "maxPlayers": 4
+ },
+ {
+  "key": "dominion",
+  "name": "Dominion",
+  "category": "Juegos modernos",
+  "aliases": [],
+  "sheet": "FINAL",
+  "rules": {
+   "fields": [
+    {
+     "key": "reino",
+     "label": "Cartas de reino o expansión",
+     "scope": "MATCH",
+     "type": "TEXT"
+    }
+   ]
+  },
+  "minPlayers": 2,
+  "maxPlayers": 4
+ },
+ {
+  "key": "7-wonders",
+  "name": "7 Wonders",
+  "category": "Juegos modernos",
+  "aliases": [
+   "siete maravillas",
+   "7 wonders duel"
+  ],
+  "sheet": "FINAL",
+  "rules": {
+   "fields": [
+    {
+     "key": "maravilla",
+     "label": "Maravilla",
+     "scope": "PLAYER",
+     "type": "TEXT"
+    }
+   ]
+  },
+  "minPlayers": 2,
+  "maxPlayers": 7
+ },
+ {
+  "key": "wingspan",
+  "name": "Wingspan",
+  "category": "Juegos modernos",
+  "aliases": [
+   "aves",
+   "wingspan aves"
+  ],
+  "sheet": "FINAL",
+  "rules": {},
+  "minPlayers": 1,
+  "maxPlayers": 5
+ },
+ {
+  "key": "terraforming-mars",
+  "name": "Terraforming Mars",
+  "category": "Juegos modernos",
+  "aliases": [
+   "terraformar marte"
+  ],
+  "sheet": "FINAL",
+  "rules": {
+   "fields": [
+    {
+     "key": "corporacion",
+     "label": "Corporación",
+     "scope": "PLAYER",
+     "type": "TEXT"
+    },
+    {
+     "key": "mapa",
+     "label": "Mapa",
+     "scope": "MATCH",
+     "type": "TEXT"
+    },
+    {
+     "key": "expansiones",
+     "label": "Expansiones",
+     "scope": "MATCH",
+     "type": "TEXT"
+    }
+   ]
+  },
+  "minPlayers": 1,
+  "maxPlayers": 5
+ },
+ {
+  "key": "agricola",
+  "name": "Agricola",
+  "category": "Juegos modernos",
+  "aliases": [
+   "agrícola"
+  ],
+  "sheet": "FINAL",
+  "rules": {},
+  "minPlayers": 1,
+  "maxPlayers": 4
+ },
+ {
+  "key": "puerto-rico",
+  "name": "Puerto Rico",
+  "category": "Juegos modernos",
+  "aliases": [],
+  "sheet": "FINAL",
+  "rules": {},
+  "minPlayers": 2,
+  "maxPlayers": 5
+ },
+ {
+  "key": "bohnanza",
+  "name": "Bohnanza",
+  "category": "Juegos modernos",
+  "aliases": [
+   "habas"
+  ],
+  "sheet": "FINAL",
+  "rules": {},
+  "minPlayers": 2,
+  "maxPlayers": 7
+ },
+ {
+  "key": "takenoko",
+  "name": "Takenoko",
+  "category": "Juegos modernos",
+  "aliases": [],
+  "sheet": "FINAL",
+  "rules": {},
+  "minPlayers": 2,
+  "maxPlayers": 4
+ },
+ {
+  "key": "cascadia",
+  "name": "Cascadia",
+  "category": "Juegos modernos",
+  "aliases": [],
+  "sheet": "FINAL",
+  "rules": {},
+  "minPlayers": 1,
+  "maxPlayers": 4
+ },
+ {
+  "key": "everdell",
+  "name": "Everdell",
+  "category": "Juegos modernos",
+  "aliases": [],
+  "sheet": "FINAL",
+  "rules": {},
+  "minPlayers": 1,
+  "maxPlayers": 4
+ },
+ {
+  "key": "los-charlatanes-de-quedlinburg",
+  "name": "Los charlatanes de Quedlinburg",
+  "category": "Juegos modernos",
+  "aliases": [
+   "quacks of quedlinburg",
+   "charlatanes"
+  ],
+  "sheet": "FINAL",
+  "rules": {},
+  "minPlayers": 2,
+  "maxPlayers": 4
+ },
+ {
+  "key": "century-la-ruta-de-las-especias",
+  "name": "Century: La Ruta de las Especias",
+  "category": "Juegos modernos",
+  "aliases": [
+   "century spice road",
+   "century"
+  ],
+  "sheet": "FINAL",
+  "rules": {},
+  "minPlayers": 2,
+  "maxPlayers": 5
+ },
+ {
+  "key": "small-world",
+  "name": "Small World",
+  "category": "Juegos modernos",
+  "aliases": [
+   "smallworld"
+  ],
+  "sheet": "FINAL",
+  "rules": {
+   "fields": [
+    {
+     "key": "razas",
+     "label": "Razas",
+     "scope": "PLAYER",
+     "type": "TEXT"
+    }
+   ]
+  },
+  "minPlayers": 2,
+  "maxPlayers": 5
+ },
+ {
+  "key": "root",
+  "name": "Root",
+  "category": "Juegos modernos",
+  "aliases": [],
+  "sheet": "FINAL",
+  "rules": {
+   "fields": [
+    {
+     "key": "faccion",
+     "label": "Facción",
+     "scope": "PLAYER",
+     "type": "CHOICE",
+     "options": [
+      "Marquesa de Gato",
+      "Dinastías del Águila",
+      "Alianza del Bosque",
+      "Vagabundo",
+      "Otra"
+     ]
+    }
+   ]
+  },
+  "minPlayers": 2,
+  "maxPlayers": 4
+ },
+ {
+  "key": "scythe",
+  "name": "Scythe",
+  "category": "Juegos modernos",
+  "aliases": [],
+  "sheet": "FINAL",
+  "rules": {
+   "fields": [
+    {
+     "key": "faccion",
+     "label": "Facción",
+     "scope": "PLAYER",
+     "type": "TEXT"
+    },
+    {
+     "key": "tablero",
+     "label": "Tablero de jugador",
+     "scope": "PLAYER",
+     "type": "TEXT"
+    }
+   ]
+  },
+  "minPlayers": 1,
+  "maxPlayers": 5
+ },
+ {
+  "key": "dune-imperium",
+  "name": "Dune: Imperium",
+  "category": "Juegos modernos",
+  "aliases": [
+   "dune imperium"
+  ],
+  "sheet": "FINAL",
+  "rules": {
+   "fields": [
+    {
+     "key": "lider",
+     "label": "Líder",
+     "scope": "PLAYER",
+     "type": "TEXT"
+    }
+   ]
+  },
+  "minPlayers": 1,
+  "maxPlayers": 4
+ },
+ {
+  "key": "ark-nova",
+  "name": "Ark Nova",
+  "category": "Juegos modernos",
+  "aliases": [],
+  "sheet": "FINAL",
+  "rules": {},
+  "minPlayers": 1,
+  "maxPlayers": 4
+ },
+ {
+  "key": "brass",
+  "name": "Brass",
+  "category": "Juegos modernos",
+  "aliases": [
+   "brass birmingham",
+   "brass lancashire"
+  ],
+  "sheet": "FINAL",
+  "rules": {},
+  "minPlayers": 2,
+  "maxPlayers": 4
+ },
+ {
+  "key": "heat",
+  "name": "Heat",
+  "category": "Juegos modernos",
+  "aliases": [
+   "heat pedal to the metal"
+  ],
+  "sheet": "FINAL",
+  "rules": {
+   "direction": "LOW",
+   "fields": [
+    {
+     "key": "circuito",
+     "label": "Circuito",
+     "scope": "MATCH",
+     "type": "TEXT"
+    }
+   ]
+  },
+  "minPlayers": 1,
+  "maxPlayers": 6,
+  "hint": "Apunta el puesto de cada uno en la carrera (1 el primero)."
+ },
+ {
+  "key": "harmonies",
+  "name": "Harmonies",
+  "category": "Juegos modernos",
+  "aliases": [],
+  "sheet": "FINAL",
+  "rules": {},
+  "minPlayers": 1,
+  "maxPlayers": 4
+ },
+ {
+  "key": "patchwork",
+  "name": "Patchwork",
+  "category": "Juegos modernos",
+  "aliases": [],
+  "sheet": "FINAL",
+  "rules": {},
+  "minPlayers": 2,
+  "maxPlayers": 2
+ },
+ {
+  "key": "jaipur",
+  "name": "Jaipur",
+  "category": "Juegos modernos",
+  "aliases": [],
+  "sheet": "ROUND_WINS",
+  "rules": {
+   "target": 2
+  },
+  "minPlayers": 2,
+  "maxPlayers": 2,
+  "hint": "Gana quien consigue antes 2 sellos de excelencia."
+ },
+ {
+  "key": "lost-cities",
+  "name": "Lost Cities",
+  "category": "Juegos modernos",
+  "aliases": [
+   "exploradores",
+   "las ciudades perdidas"
+  ],
+  "sheet": "ROUND_POINTS",
+  "rules": {
+   "rounds": 3
+  },
+  "minPlayers": 2,
+  "maxPlayers": 2
+ },
+ {
+  "key": "hive",
+  "name": "Hive",
+  "category": "Juegos modernos",
+  "aliases": [
+   "colmena"
+  ],
+  "sheet": "VERSUS",
+  "rules": {},
+  "minPlayers": 2,
+  "maxPlayers": 2
+ },
+ {
+  "key": "santorini",
+  "name": "Santorini",
+  "category": "Juegos modernos",
+  "aliases": [],
+  "sheet": "VERSUS",
+  "rules": {
+   "fields": [
+    {
+     "key": "dios",
+     "label": "Dios",
+     "scope": "PLAYER",
+     "type": "TEXT"
+    }
+   ]
+  },
+  "minPlayers": 2,
+  "maxPlayers": 2
+ },
+ {
+  "key": "kingdom-builder",
+  "name": "Kingdom Builder",
+  "category": "Juegos modernos",
+  "aliases": [],
+  "sheet": "FINAL",
+  "rules": {},
+  "minPlayers": 2,
+  "maxPlayers": 4
+ },
+ {
+  "key": "viticulture",
+  "name": "Viticulture",
+  "category": "Juegos modernos",
+  "aliases": [],
+  "sheet": "FINAL",
+  "rules": {},
+  "minPlayers": 1,
+  "maxPlayers": 6
+ },
+ {
+  "key": "istanbul",
+  "name": "Istanbul",
+  "category": "Juegos modernos",
+  "aliases": [
+   "estambul"
+  ],
+  "sheet": "FINAL",
+  "rules": {},
+  "minPlayers": 2,
+  "maxPlayers": 5
+ },
+ {
+  "key": "concordia",
+  "name": "Concordia",
+  "category": "Juegos modernos",
+  "aliases": [],
+  "sheet": "FINAL",
+  "rules": {},
+  "minPlayers": 2,
+  "maxPlayers": 5
+ },
+ {
+  "key": "las-ruinas-perdidas-de-arnak",
+  "name": "Las ruinas perdidas de Arnak",
+  "category": "Juegos modernos",
+  "aliases": [
+   "arnak",
+   "lost ruins of arnak"
+  ],
+  "sheet": "FINAL",
+  "rules": {},
+  "minPlayers": 1,
+  "maxPlayers": 4
+ },
+ {
+  "key": "calico",
+  "name": "Calico",
+  "category": "Juegos modernos",
+  "aliases": [],
+  "sheet": "FINAL",
+  "rules": {},
+  "minPlayers": 1,
+  "maxPlayers": 4
+ },
+ {
+  "key": "parks",
+  "name": "Parks",
+  "category": "Juegos modernos",
+  "aliases": [],
+  "sheet": "FINAL",
+  "rules": {},
+  "minPlayers": 1,
+  "maxPlayers": 5
+ },
+ {
+  "key": "sagrada",
+  "name": "Sagrada",
+  "category": "Juegos modernos",
+  "aliases": [],
+  "sheet": "FINAL",
+  "rules": {},
+  "minPlayers": 1,
+  "maxPlayers": 4
+ },
+ {
+  "key": "castillos-del-rey-loco-luis",
+  "name": "Castillos del rey loco Luis",
+  "category": "Juegos modernos",
+  "aliases": [
+   "castles of mad king ludwig"
+  ],
+  "sheet": "FINAL",
+  "rules": {},
+  "minPlayers": 1,
+  "maxPlayers": 4
+ },
+ {
+  "key": "codenames-duet",
+  "name": "Codenames Duet",
+  "category": "Juegos modernos",
+  "aliases": [
+   "codigo secreto duo"
+  ],
+  "sheet": "COOP",
+  "rules": {},
+  "minPlayers": 2,
+  "maxPlayers": 2
+ },
+ {
+  "key": "pandemic",
+  "name": "Pandemic",
+  "category": "Cooperativos",
+  "aliases": [
+   "pandemia",
+   "pandemic legacy"
+  ],
+  "sheet": "COOP",
+  "rules": {
+   "fields": [
+    {
+     "key": "epidemias",
+     "label": "Epidemias",
+     "scope": "MATCH",
+     "type": "NUMBER"
+    },
+    {
+     "key": "rol",
+     "label": "Rol",
+     "scope": "PLAYER",
+     "type": "TEXT"
+    }
+   ]
+  },
+  "minPlayers": 1,
+  "maxPlayers": 4
+ },
+ {
+  "key": "la-tripulacion",
+  "name": "La tripulación",
+  "category": "Cooperativos",
+  "aliases": [
+   "the crew",
+   "la tripulacion"
+  ],
+  "sheet": "COOP",
+  "rules": {
+   "fields": [
+    {
+     "key": "mision",
+     "label": "Misión",
+     "scope": "MATCH",
+     "type": "NUMBER"
+    }
+   ]
+  },
+  "minPlayers": 2,
+  "maxPlayers": 5,
+  "hint": "Apunta si se supera la misión y su número."
+ },
+ {
+  "key": "the-mind",
+  "name": "The Mind",
+  "category": "Cooperativos",
+  "aliases": [
+   "mind"
+  ],
+  "sheet": "COOP",
+  "rules": {},
+  "minPlayers": 2,
+  "maxPlayers": 4,
+  "hint": "Nivel alcanzado como puntuación."
+ },
+ {
+  "key": "hanabi",
+  "name": "Hanabi",
+  "category": "Cooperativos",
+  "aliases": [],
+  "sheet": "COOP",
+  "rules": {},
+  "minPlayers": 2,
+  "maxPlayers": 5,
+  "hint": "Puntuación final de 0 a 25."
+ },
+ {
+  "key": "just-one",
+  "name": "Just One",
+  "category": "Cooperativos",
+  "aliases": [
+   "solo una"
+  ],
+  "sheet": "COOP",
+  "rules": {},
+  "minPlayers": 3,
+  "maxPlayers": 7,
+  "hint": "Aciertos sobre 13."
+ },
+ {
+  "key": "sky-team",
+  "name": "Sky Team",
+  "category": "Cooperativos",
+  "aliases": [],
+  "sheet": "COOP",
+  "rules": {
+   "fields": [
+    {
+     "key": "aeropuerto",
+     "label": "Aeropuerto",
+     "scope": "MATCH",
+     "type": "TEXT"
+    }
+   ]
+  },
+  "minPlayers": 2,
+  "maxPlayers": 2
+ },
+ {
+  "key": "la-isla-prohibida",
+  "name": "La isla prohibida",
+  "category": "Cooperativos",
+  "aliases": [
+   "forbidden island",
+   "el desierto prohibido"
+  ],
+  "sheet": "COOP",
+  "rules": {
+   "fields": [
+    {
+     "key": "dificultad",
+     "label": "Dificultad",
+     "scope": "MATCH",
+     "type": "CHOICE",
+     "options": [
+      "Novato",
+      "Normal",
+      "Élite",
+      "Legendario"
+     ]
+    }
+   ]
+  },
+  "minPlayers": 2,
+  "maxPlayers": 4
+ },
+ {
+  "key": "mysterium",
+  "name": "Mysterium",
+  "category": "Cooperativos",
+  "aliases": [],
+  "sheet": "COOP",
+  "rules": {},
+  "minPlayers": 2,
+  "maxPlayers": 7
+ },
+ {
+  "key": "spirit-island",
+  "name": "Spirit Island",
+  "category": "Cooperativos",
+  "aliases": [
+   "isla espiritu"
+  ],
+  "sheet": "COOP",
+  "rules": {
+   "fields": [
+    {
+     "key": "espiritu",
+     "label": "Espíritu",
+     "scope": "PLAYER",
+     "type": "TEXT"
+    },
+    {
+     "key": "adversario",
+     "label": "Adversario",
+     "scope": "MATCH",
+     "type": "TEXT"
+    },
+    {
+     "key": "nivel",
+     "label": "Nivel",
+     "scope": "MATCH",
+     "type": "NUMBER"
+    }
+   ]
+  },
+  "minPlayers": 1,
+  "maxPlayers": 4
+ },
+ {
+  "key": "gloomhaven",
+  "name": "Gloomhaven",
+  "category": "Cooperativos",
+  "aliases": [
+   "frosthaven",
+   "fauces del leon"
+  ],
+  "sheet": "COOP",
+  "rules": {
+   "fields": [
+    {
+     "key": "escenario",
+     "label": "Escenario",
+     "scope": "MATCH",
+     "type": "TEXT"
+    },
+    {
+     "key": "personaje",
+     "label": "Personaje",
+     "scope": "PLAYER",
+     "type": "TEXT"
+    }
+   ]
+  },
+  "minPlayers": 1,
+  "maxPlayers": 4
+ },
+ {
+  "key": "arkham-horror-el-juego-de-cartas",
+  "name": "Arkham Horror: El juego de cartas",
+  "category": "Cooperativos",
+  "aliases": [
+   "arkham horror lcg",
+   "arkham horror"
+  ],
+  "sheet": "COOP",
+  "rules": {
+   "fields": [
+    {
+     "key": "escenario",
+     "label": "Escenario",
+     "scope": "MATCH",
+     "type": "TEXT"
+    },
+    {
+     "key": "investigador",
+     "label": "Investigador",
+     "scope": "PLAYER",
+     "type": "TEXT"
+    }
+   ]
+  },
+  "minPlayers": 1,
+  "maxPlayers": 4
+ },
+ {
+  "key": "marvel-champions",
+  "name": "Marvel Champions",
+  "category": "Cooperativos",
+  "aliases": [],
+  "sheet": "COOP",
+  "rules": {
+   "fields": [
+    {
+     "key": "villano",
+     "label": "Villano",
+     "scope": "MATCH",
+     "type": "TEXT"
+    },
+    {
+     "key": "heroe",
+     "label": "Héroe",
+     "scope": "PLAYER",
+     "type": "TEXT"
+    },
+    {
+     "key": "aspecto",
+     "label": "Aspecto",
+     "scope": "PLAYER",
+     "type": "CHOICE",
+     "options": [
+      "Agresividad",
+      "Justicia",
+      "Liderazgo",
+      "Protección",
+      "Masacre"
+     ]
+    }
+   ]
+  },
+  "minPlayers": 1,
+  "maxPlayers": 4
+ },
+ {
+  "key": "exit-escape-room",
+  "name": "Exit / Escape room",
+  "category": "Cooperativos",
+  "aliases": [
+   "exit el juego",
+   "unlock",
+   "escape room"
+  ],
+  "sheet": "COOP",
+  "rules": {
+   "fields": [
+    {
+     "key": "caso",
+     "label": "Caso",
+     "scope": "MATCH",
+     "type": "TEXT"
+    }
+   ]
+  },
+  "minPlayers": 1,
+  "maxPlayers": 6,
+  "hint": "Apunta si se resuelve y, si quieres, los minutos."
+ },
+ {
+  "key": "las-mansiones-de-la-locura",
+  "name": "Las mansiones de la locura",
+  "category": "Cooperativos",
+  "aliases": [
+   "mansions of madness"
+  ],
+  "sheet": "COOP",
+  "rules": {
+   "fields": [
+    {
+     "key": "escenario",
+     "label": "Escenario",
+     "scope": "MATCH",
+     "type": "TEXT"
+    }
+   ]
+  },
+  "minPlayers": 1,
+  "maxPlayers": 5
+ },
+ {
+  "key": "magic-the-gathering",
+  "name": "Magic: The Gathering",
+  "category": "Cartas coleccionables y miniaturas",
+  "aliases": [
+   "magic",
+   "mtg"
+  ],
+  "sheet": "VERSUS",
+  "rules": {
+   "target": 2,
+   "fields": [
+    {
+     "key": "mazo",
+     "label": "Mazo",
+     "scope": "PLAYER",
+     "type": "TEXT"
+    },
+    {
+     "key": "colores",
+     "label": "Colores",
+     "scope": "PLAYER",
+     "type": "TEXT"
+    },
+    {
+     "key": "formato",
+     "label": "Formato",
+     "scope": "MATCH",
+     "type": "CHOICE",
+     "options": [
+      "Estándar",
+      "Modern",
+      "Pioneer",
+      "Legacy",
+      "Draft",
+      "Sellado",
+      "Pauper"
+     ]
+    }
+   ]
+  },
+  "minPlayers": 2,
+  "maxPlayers": 2,
+  "hint": "Cada partida del enfrentamiento es un apunte; gana quien gana 2."
+ },
+ {
+  "key": "magic-commander",
+  "name": "Magic: Commander",
+  "category": "Cartas coleccionables y miniaturas",
+  "aliases": [
+   "commander",
+   "edh"
+  ],
+  "sheet": "WINNER",
+  "rules": {
+   "fields": [
+    {
+     "key": "comandante",
+     "label": "Comandante",
+     "scope": "PLAYER",
+     "type": "TEXT"
+    }
+   ]
+  },
+  "minPlayers": 2,
+  "maxPlayers": 6
+ },
+ {
+  "key": "pokemon-jcc",
+  "name": "Pokémon JCC",
+  "category": "Cartas coleccionables y miniaturas",
+  "aliases": [
+   "pokemon tcg",
+   "pokemon"
+  ],
+  "sheet": "VERSUS",
+  "rules": {
+   "target": 2,
+   "fields": [
+    {
+     "key": "mazo",
+     "label": "Mazo",
+     "scope": "PLAYER",
+     "type": "TEXT"
+    }
+   ]
+  },
+  "minPlayers": 2,
+  "maxPlayers": 2
+ },
+ {
+  "key": "yu-gi-oh",
+  "name": "Yu-Gi-Oh!",
+  "category": "Cartas coleccionables y miniaturas",
+  "aliases": [
+   "yugioh",
+   "yu-gi-oh"
+  ],
+  "sheet": "VERSUS",
+  "rules": {
+   "target": 2,
+   "fields": [
+    {
+     "key": "mazo",
+     "label": "Mazo",
+     "scope": "PLAYER",
+     "type": "TEXT"
+    }
+   ]
+  },
+  "minPlayers": 2,
+  "maxPlayers": 2
+ },
+ {
+  "key": "disney-lorcana",
+  "name": "Disney Lorcana",
+  "category": "Cartas coleccionables y miniaturas",
+  "aliases": [
+   "lorcana"
+  ],
+  "sheet": "VERSUS",
+  "rules": {
+   "target": 2,
+   "fields": [
+    {
+     "key": "tintas",
+     "label": "Tintas",
+     "scope": "PLAYER",
+     "type": "TEXT"
+    }
+   ]
+  },
+  "minPlayers": 2,
+  "maxPlayers": 2
+ },
+ {
+  "key": "one-piece-tcg",
+  "name": "One Piece TCG",
+  "category": "Cartas coleccionables y miniaturas",
+  "aliases": [
+   "one piece card game"
+  ],
+  "sheet": "VERSUS",
+  "rules": {
+   "fields": [
+    {
+     "key": "lider",
+     "label": "Líder",
+     "scope": "PLAYER",
+     "type": "TEXT"
+    }
+   ]
+  },
+  "minPlayers": 2,
+  "maxPlayers": 2
+ },
+ {
+  "key": "flesh-and-blood",
+  "name": "Flesh and Blood",
+  "category": "Cartas coleccionables y miniaturas",
+  "aliases": [
+   "fab"
+  ],
+  "sheet": "VERSUS",
+  "rules": {
+   "fields": [
+    {
+     "key": "heroe",
+     "label": "Héroe",
+     "scope": "PLAYER",
+     "type": "TEXT"
+    }
+   ]
+  },
+  "minPlayers": 2,
+  "maxPlayers": 2
+ },
+ {
+  "key": "star-wars-unlimited",
+  "name": "Star Wars: Unlimited",
+  "category": "Cartas coleccionables y miniaturas",
+  "aliases": [
+   "swu"
+  ],
+  "sheet": "VERSUS",
+  "rules": {
+   "target": 2,
+   "fields": [
+    {
+     "key": "lider",
+     "label": "Líder",
+     "scope": "PLAYER",
+     "type": "TEXT"
+    },
+    {
+     "key": "base",
+     "label": "Base",
+     "scope": "PLAYER",
+     "type": "TEXT"
+    }
+   ]
+  },
+  "minPlayers": 2,
+  "maxPlayers": 2
+ },
+ {
+  "key": "warhammer-40-000",
+  "name": "Warhammer 40.000",
+  "category": "Cartas coleccionables y miniaturas",
+  "aliases": [
+   "warhammer 40k",
+   "40k",
+   "wh40k"
+  ],
+  "sheet": "VERSUS",
+  "rules": {
+   "fields": [
+    {
+     "key": "faccion",
+     "label": "Facción",
+     "scope": "PLAYER",
+     "type": "TEXT"
+    },
+    {
+     "key": "destacamento",
+     "label": "Destacamento",
+     "scope": "PLAYER",
+     "type": "TEXT"
+    },
+    {
+     "key": "mision",
+     "label": "Misión",
+     "scope": "MATCH",
+     "type": "TEXT"
+    },
+    {
+     "key": "puntos",
+     "label": "Puntos de lista",
+     "scope": "MATCH",
+     "type": "NUMBER"
+    }
+   ]
+  },
+  "minPlayers": 2,
+  "maxPlayers": 2,
+  "hint": "Apunta los puntos de victoria de cada uno; gana quien más."
+ },
+ {
+  "key": "warhammer-age-of-sigmar",
+  "name": "Warhammer Age of Sigmar",
+  "category": "Cartas coleccionables y miniaturas",
+  "aliases": [
+   "age of sigmar",
+   "aos"
+  ],
+  "sheet": "VERSUS",
+  "rules": {
+   "fields": [
+    {
+     "key": "alianza",
+     "label": "Gran alianza",
+     "scope": "PLAYER",
+     "type": "CHOICE",
+     "options": [
+      "Orden",
+      "Caos",
+      "Muerte",
+      "Destrucción"
+     ]
+    },
+    {
+     "key": "faccion",
+     "label": "Facción",
+     "scope": "PLAYER",
+     "type": "TEXT"
+    },
+    {
+     "key": "mision",
+     "label": "Misión",
+     "scope": "MATCH",
+     "type": "TEXT"
+    }
+   ]
+  },
+  "minPlayers": 2,
+  "maxPlayers": 2
+ },
+ {
+  "key": "kill-team",
+  "name": "Kill Team",
+  "category": "Cartas coleccionables y miniaturas",
+  "aliases": [],
+  "sheet": "VERSUS",
+  "rules": {
+   "fields": [
+    {
+     "key": "equipo",
+     "label": "Equipo",
+     "scope": "PLAYER",
+     "type": "TEXT"
+    }
+   ]
+  },
+  "minPlayers": 2,
+  "maxPlayers": 2
+ },
+ {
+  "key": "warhammer-the-old-world",
+  "name": "Warhammer: The Old World",
+  "category": "Cartas coleccionables y miniaturas",
+  "aliases": [
+   "old world"
+  ],
+  "sheet": "VERSUS",
+  "rules": {
+   "fields": [
+    {
+     "key": "ejercito",
+     "label": "Ejército",
+     "scope": "PLAYER",
+     "type": "TEXT"
+    }
+   ]
+  },
+  "minPlayers": 2,
+  "maxPlayers": 2
+ },
+ {
+  "key": "blood-bowl",
+  "name": "Blood Bowl",
+  "category": "Cartas coleccionables y miniaturas",
+  "aliases": [],
+  "sheet": "VERSUS",
+  "rules": {
+   "fields": [
+    {
+     "key": "equipo",
+     "label": "Equipo",
+     "scope": "PLAYER",
+     "type": "TEXT"
+    },
+    {
+     "key": "bajas",
+     "label": "Bajas causadas",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    }
+   ]
+  },
+  "minPlayers": 2,
+  "maxPlayers": 2,
+  "hint": "Touchdowns de cada equipo."
+ },
+ {
+  "key": "star-wars-x-wing",
+  "name": "Star Wars: X-Wing",
+  "category": "Cartas coleccionables y miniaturas",
+  "aliases": [
+   "x-wing",
+   "star wars legion",
+   "legion"
+  ],
+  "sheet": "VERSUS",
+  "rules": {
+   "fields": [
+    {
+     "key": "faccion",
+     "label": "Facción",
+     "scope": "PLAYER",
+     "type": "TEXT"
+    }
+   ]
+  },
+  "minPlayers": 2,
+  "maxPlayers": 2
+ },
+ {
+  "key": "marvel-crisis-protocol",
+  "name": "Marvel: Crisis Protocol",
+  "category": "Cartas coleccionables y miniaturas",
+  "aliases": [
+   "crisis protocol"
+  ],
+  "sheet": "VERSUS",
+  "rules": {
+   "fields": [
+    {
+     "key": "afiliacion",
+     "label": "Afiliación",
+     "scope": "PLAYER",
+     "type": "TEXT"
+    }
+   ]
+  },
+  "minPlayers": 2,
+  "maxPlayers": 2
+ },
+ {
+  "key": "bolt-action",
+  "name": "Bolt Action",
+  "category": "Cartas coleccionables y miniaturas",
+  "aliases": [],
+  "sheet": "VERSUS",
+  "rules": {
+   "fields": [
+    {
+     "key": "ejercito",
+     "label": "Ejército",
+     "scope": "PLAYER",
+     "type": "TEXT"
+    }
+   ]
+  },
+  "minPlayers": 2,
+  "maxPlayers": 2
+ },
+ {
+  "key": "netrunner",
+  "name": "Netrunner",
+  "category": "Cartas coleccionables y miniaturas",
+  "aliases": [
+   "android netrunner"
+  ],
+  "sheet": "VERSUS",
+  "rules": {
+   "target": 2,
+   "fields": [
+    {
+     "key": "identidad",
+     "label": "Identidad",
+     "scope": "PLAYER",
+     "type": "TEXT"
+    }
+   ]
+  },
+  "minPlayers": 2,
+  "maxPlayers": 2
+ },
+ {
+  "key": "digimon-card-game",
+  "name": "Digimon Card Game",
+  "category": "Cartas coleccionables y miniaturas",
+  "aliases": [
+   "digimon"
+  ],
+  "sheet": "VERSUS",
+  "rules": {
+   "target": 2,
+   "fields": [
+    {
+     "key": "mazo",
+     "label": "Mazo",
+     "scope": "PLAYER",
+     "type": "TEXT"
+    }
+   ]
+  },
+  "minPlayers": 2,
+  "maxPlayers": 2
+ },
+ {
+  "key": "dardos",
+  "name": "Dardos",
+  "category": "Bar, deporte y videojuegos",
+  "aliases": [
+   "diana",
+   "darts",
+   "501"
+  ],
+  "sheet": "SETS",
+  "rules": {
+   "target": 3,
+   "fields": [
+    {
+     "key": "ciento80",
+     "label": "180",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    },
+    {
+     "key": "cierres",
+     "label": "Cierres altos",
+     "scope": "ROUND",
+     "type": "NUMBER"
+    }
+   ]
+  },
+  "minPlayers": 2,
+  "maxPlayers": 8,
+  "hint": "Cada leg es un juego: toca quién lo gana. Gana la partida quien gana 3."
+ },
+ {
+  "key": "billar",
+  "name": "Billar",
+  "category": "Bar, deporte y videojuegos",
+  "aliases": [
+   "pool",
+   "bola 8"
+  ],
+  "sheet": "ROUND_WINS",
+  "rules": {
+   "target": 3,
+   "fields": [
+    {
+     "key": "modalidad",
+     "label": "Modalidad",
+     "scope": "MATCH",
+     "type": "CHOICE",
+     "options": [
+      "Bola 8",
+      "Bola 9",
+      "Carambola",
+      "Snooker"
+     ]
+    }
+   ]
+  },
+  "minPlayers": 2,
+  "maxPlayers": 4
+ },
+ {
+  "key": "futbolin",
+  "name": "Futbolín",
+  "category": "Bar, deporte y videojuegos",
+  "aliases": [
+   "futbolin",
+   "foosball"
+  ],
+  "sheet": "VERSUS",
+  "rules": {
+   "teams": "TEAMS"
+  },
+  "minPlayers": 2,
+  "maxPlayers": 4,
+  "hint": "Goles de cada pareja."
+ },
+ {
+  "key": "ping-pong",
+  "name": "Ping-pong",
+  "category": "Bar, deporte y videojuegos",
+  "aliases": [
+   "tenis de mesa",
+   "pingpong"
+  ],
+  "sheet": "SETS",
+  "rules": {
+   "target": 3,
+   "setPoints": 11
+  },
+  "minPlayers": 2,
+  "maxPlayers": 4
+ },
+ {
+  "key": "padel",
+  "name": "Pádel",
+  "category": "Bar, deporte y videojuegos",
+  "aliases": [
+   "padel",
+   "tenis"
+  ],
+  "sheet": "SETS",
+  "rules": {
+   "teams": "TEAMS",
+   "target": 2,
+   "setPoints": 6
+  },
+  "minPlayers": 2,
+  "maxPlayers": 4,
+  "hint": "Juegos de cada set; gana quien gana 2 sets."
+ },
+ {
+  "key": "petanca",
+  "name": "Petanca",
+  "category": "Bar, deporte y videojuegos",
+  "aliases": [
+   "petanque",
+   "bolas"
+  ],
+  "sheet": "ROUND_POINTS",
+  "rules": {
+   "teams": "TEAMS",
+   "target": 13,
+   "atTarget": "WIN"
+  },
+  "minPlayers": 2,
+  "maxPlayers": 6
+ },
+ {
+  "key": "bolos",
+  "name": "Bolos",
+  "category": "Bar, deporte y videojuegos",
+  "aliases": [
+   "bowling"
+  ],
+  "sheet": "FINAL",
+  "rules": {},
+  "minPlayers": 1,
+  "maxPlayers": 8
+ },
+ {
+  "key": "minigolf",
+  "name": "Minigolf",
+  "category": "Bar, deporte y videojuegos",
+  "aliases": [
+   "mini golf"
+  ],
+  "sheet": "ROUND_POINTS",
+  "rules": {
+   "direction": "LOW",
+   "rounds": 18
+  },
+  "minPlayers": 1,
+  "maxPlayers": 8,
+  "hint": "Golpes en cada hoyo; gana quien menos."
+ },
+ {
+  "key": "beer-pong",
+  "name": "Beer pong",
+  "category": "Bar, deporte y videojuegos",
+  "aliases": [
+   "birra pong"
+  ],
+  "sheet": "VERSUS",
+  "rules": {
+   "teams": "TEAMS"
+  },
+  "minPlayers": 2,
+  "maxPlayers": 4
+ },
+ {
+  "key": "mario-kart",
+  "name": "Mario Kart",
+  "category": "Bar, deporte y videojuegos",
+  "aliases": [
+   "mariokart"
+  ],
+  "sheet": "ROUND_POINTS",
+  "rules": {
+   "rounds": 4,
+   "fields": [
+    {
+     "key": "personaje",
+     "label": "Personaje",
+     "scope": "PLAYER",
+     "type": "TEXT"
+    }
+   ]
+  },
+  "minPlayers": 2,
+  "maxPlayers": 12,
+  "hint": "Puntos de cada carrera."
+ },
+ {
+  "key": "ea-sports-fc",
+  "name": "EA Sports FC",
+  "category": "Bar, deporte y videojuegos",
+  "aliases": [
+   "fifa",
+   "fc 25",
+   "fc 26"
+  ],
+  "sheet": "VERSUS",
+  "rules": {
+   "fields": [
+    {
+     "key": "equipo",
+     "label": "Equipo",
+     "scope": "PLAYER",
+     "type": "TEXT"
+    }
+   ]
+  },
+  "minPlayers": 2,
+  "maxPlayers": 2,
+  "hint": "Goles de cada uno."
+ },
+ {
+  "key": "super-smash-bros",
+  "name": "Super Smash Bros.",
+  "category": "Bar, deporte y videojuegos",
+  "aliases": [
+   "smash",
+   "smash bros"
+  ],
+  "sheet": "WINNER",
+  "rules": {
+   "fields": [
+    {
+     "key": "personaje",
+     "label": "Personaje",
+     "scope": "PLAYER",
+     "type": "TEXT"
+    }
+   ]
+  },
+  "minPlayers": 2,
+  "maxPlayers": 8
+ },
+ {
+  "key": "quiz-de-bar",
+  "name": "Quiz de bar",
+  "category": "Bar, deporte y videojuegos",
+  "aliases": [
+   "trivial de bar",
+   "pub quiz"
+  ],
+  "sheet": "FINAL",
+  "rules": {
+   "teams": "TEAMS"
+  },
+  "minPlayers": 2,
+  "maxPlayers": 20
+ },
+ {
+  "key": "futbol-sala",
+  "name": "Fútbol sala",
+  "category": "Bar, deporte y videojuegos",
+  "aliases": [
+   "futbol sala",
+   "pachanga",
+   "fútbol 7"
+  ],
+  "sheet": "VERSUS",
+  "rules": {
+   "teams": "TEAMS"
+  },
+  "minPlayers": 2,
+  "maxPlayers": 20,
+  "hint": "Goles de cada equipo."
+ },
+ {
+  "key": "karaoke",
+  "name": "Karaoke",
+  "category": "Bar, deporte y videojuegos",
+  "aliases": [
+   "singstar"
+  ],
+  "sheet": "FINAL",
+  "rules": {},
+  "minPlayers": 2,
+  "maxPlayers": 12
+ },
+ {
+  "key": "rocket-league",
+  "name": "Rocket League",
+  "category": "Bar, deporte y videojuegos",
+  "aliases": [],
+  "sheet": "VERSUS",
+  "rules": {
+   "teams": "TEAMS"
+  },
+  "minPlayers": 2,
+  "maxPlayers": 6
+ },
+ {
+  "key": "street-fighter",
+  "name": "Street Fighter",
+  "category": "Bar, deporte y videojuegos",
+  "aliases": [
+   "tekken",
+   "mortal kombat"
+  ],
+  "sheet": "VERSUS",
+  "rules": {
+   "target": 2,
+   "fields": [
+    {
+     "key": "personaje",
+     "label": "Personaje",
+     "scope": "PLAYER",
+     "type": "TEXT"
+    }
+   ]
+  },
+  "minPlayers": 2,
+  "maxPlayers": 2
+ }
+]
