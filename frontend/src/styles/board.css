@@ -821,3 +821,178 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* ---- Mesa ---- */
+.board-home .board-wall-leader {
+  max-width: 6.5rem;
+  margin-inline: auto;
+  overflow: hidden;
+  font-size: clamp(1rem, 4.4vw, 1.6rem);
+  text-overflow: ellipsis;
+}
+
+/* Marcador en directo: una cara por lado con su nombre y lo que lleva. */
+.board-scoreline {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem 1rem;
+  margin: 0.8rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.board-scoreline li {
+  display: grid;
+  justify-items: center;
+  gap: 0.15rem;
+  min-width: 3.6rem;
+  max-width: 6rem;
+}
+
+.board-scoreline-faces {
+  display: inline-flex;
+}
+
+.board-scoreline-faces > * + * {
+  margin-left: -0.6rem;
+}
+
+.board-scoreline-name {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 0.8rem;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.board-scoreline strong {
+  font-family: 'Anton', 'Arial Narrow', sans-serif;
+  font-size: 1.5rem;
+  font-weight: 400;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.board-live-list,
+.board-results,
+.board-night-points {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.board-live-list > li + li,
+.board-results > li + li {
+  border-top: 1px solid var(--border-color);
+}
+
+.board-live {
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.75rem 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.board-live > strong {
+  font-family: 'Anton', 'Arial Narrow', sans-serif;
+  font-size: 1.1rem;
+  font-weight: 400;
+  text-transform: uppercase;
+}
+
+.board-live .board-scoreline {
+  justify-content: flex-start;
+  margin-top: 0.3rem;
+}
+
+/* Esta noche: la cara de quien ganó cada partida. */
+.board-result-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3.25rem;
+  padding: 0.5rem 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.board-result-row .poker-champion-faces {
+  flex: 0 0 auto;
+  min-width: 36px;
+}
+
+.board-result-row > span:last-child {
+  display: grid;
+  min-width: 0;
+}
+
+.board-result-row small {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.board-night-points {
+  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  gap: 0.4rem 0.75rem;
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 2px solid var(--border-color);
+}
+
+.board-night-points li {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.board-night-points strong {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Caras de quien viene, sin el hueco que la lista del póker deja para la mesa del dibujo. */
+.poker-faces.board-going {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 0.9rem;
+  margin: 0.6rem 0;
+  padding-bottom: 0;
+}
+
+.poker-faces.board-going li,
+.board-face-btn {
+  display: grid;
+  justify-items: center;
+  gap: 0.2rem;
+  width: 4.2rem;
+  font-size: 0.8rem;
+  font-weight: 650;
+}
+
+.board-face-btn {
+  padding: 0;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.board-answers {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+}
+
+.board-answers > .glass-btn {
+  justify-content: center;
+  min-width: 0;
+  padding-inline: 0.4rem;
+}
