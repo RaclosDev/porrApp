@@ -427,9 +427,11 @@
     justify-self: end;
   }
 
-  .home-match-card:hover {
-    border-color: color-mix(in srgb, var(--accent-cyan) 45%, transparent);
-    background: var(--panel-bg);
+  @media (hover: hover) and (pointer: fine) {
+    .home-match-card:hover {
+      border-color: color-mix(in srgb, var(--accent-cyan) 45%, transparent);
+      background: var(--panel-bg);
+    }
   }
 
   .home-match-card.is-live {

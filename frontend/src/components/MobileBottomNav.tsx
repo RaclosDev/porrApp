@@ -96,7 +96,7 @@ export default function MobileBottomNav() {
               minWidth: 0,
               borderRadius: '999px',
               color: isActive ? 'var(--ink)' : 'var(--text-muted)',
-              transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
+              transition: 'color 0.2s ease-out, transform 0.1s ease-out',
               WebkitTapHighlightColor: 'transparent',
             })}
           >
@@ -105,7 +105,7 @@ export default function MobileBottomNav() {
                 <span className="flex items-center justify-center leading-[1]">
                   <IconComponent
                     size={24}
-                    strokeWidth={isActive ? 2.4 : 1.8}
+                    strokeWidth={2}
                     color={isActive ? 'var(--ink)' : 'var(--text-muted)'}
                   />
                 </span>

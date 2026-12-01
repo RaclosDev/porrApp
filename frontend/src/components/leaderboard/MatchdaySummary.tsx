@@ -76,7 +76,12 @@ export default function MatchdaySummary({
             aria-label={`Tus puntos en esta ${round.toLowerCase()}: ${myPoints}${myRank ? `, puesto ${myRank}` : ''}`}
           >
             <strong>{myPoints}</strong> pts
-            {myRank && <span className="lb-matchday-rank">{myRank}º</span>}
+            {myRank && (
+              <span className="lb-matchday-rank">
+                {myRank}
+                <span className="ordinal">º</span>
+              </span>
+            )}
           </span>
           {insights.stats && (
             <Link

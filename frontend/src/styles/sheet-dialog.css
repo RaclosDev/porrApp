@@ -626,6 +626,7 @@
 
   /* Nombre o foto que abre el cromo del jugador: parece texto hasta que se pasa por encima. */
   .player-link {
+    position: relative;
     min-width: 0;
     padding: 0;
     border: 0;
@@ -636,6 +637,13 @@
     /* break-word y no anywhere: anywhere baja el ancho mínimo a una letra y las tablas dejaban el nombre en vertical. */
     overflow-wrap: break-word;
     cursor: pointer;
+  }
+
+  /* El nombre es pequeño: el área de toque crece hasta 44 px de alto sin mover nada. */
+  .player-link::after {
+    content: '';
+    position: absolute;
+    inset: -12px -4px;
   }
 
   .player-link:hover {

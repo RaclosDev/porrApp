@@ -17,7 +17,7 @@
 
   .standings-eyebrow {
     display: inline-block;
-    font-size: 0.7rem;
+    font-size: 0.75rem;
     font-weight: 800;
     letter-spacing: 0.04em;
     text-transform: uppercase;
@@ -117,10 +117,14 @@
     border-bottom: 1px solid var(--border-color);
   }
 
+  .standings-table td {
+    font-variant-numeric: tabular-nums;
+  }
+
   .standings-table th {
     padding: 12px 12px;
     color: var(--text-muted);
-    font-size: 0.72rem;
+    font-size: 0.75rem;
     font-weight: 800;
     letter-spacing: 0.06em;
     text-transform: uppercase;
@@ -368,6 +372,9 @@
   }
 
   .standings-link {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
     border: 0;
     background: transparent;
     color: var(--accent-cyan);

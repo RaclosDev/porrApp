@@ -26,7 +26,14 @@
     letter-spacing: 0.5px;
   }
 
+  .leaderboard-table td,
+  .lb-total-value {
+    font-variant-numeric: tabular-nums;
+  }
+
   .leaderboard-sort-button {
+    min-width: 44px;
+    justify-content: center;
     appearance: none;
     border: 0;
     padding: 0;
@@ -93,7 +100,7 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    font-size: 0.72rem;
+    font-size: 0.75rem;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.08em;

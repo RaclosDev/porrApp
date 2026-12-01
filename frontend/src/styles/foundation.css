@@ -97,6 +97,11 @@
     margin: 0;
     padding: 0;
   }
+
+  /* El toque no pinta el rectángulo azul de Android: cada control ya marca su pulsado. */
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
 }
 
 /*
