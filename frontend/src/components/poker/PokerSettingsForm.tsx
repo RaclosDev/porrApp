@@ -10,6 +10,7 @@ import type {
 } from '../../services/endpoints/poker';
 import PokerPrizeShares, { sharesTotal } from './PokerPrizeShares';
 import {
+  MONEY_NOTE,
   chips,
   cutoffText,
   euros,
@@ -252,6 +253,7 @@ export default function PokerSettingsForm({
               value={draft.startingChips}
               onChange={(startingChips) => patch({ startingChips })}
             />
+            <p className="poker-note poker-money-note">{MONEY_NOTE}</p>
           </div>
         )}
         {step === 1 && (

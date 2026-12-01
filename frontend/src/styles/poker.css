@@ -770,6 +770,11 @@
 }
 
 /* La fecha y sus atajos van a lo ancho; debajo, entrada y fichas lado a lado. */
+.poker-money-note {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
 .poker-basics {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }

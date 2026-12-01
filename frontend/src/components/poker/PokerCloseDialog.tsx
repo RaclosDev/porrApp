@@ -6,7 +6,7 @@ import InfoTip from '../InfoTip';
 import { useDialogFocus } from '../../hooks/useDialogFocus';
 import type { PactPoints, PokerPayout } from '../../services/endpoints/poker';
 import { draftPrizes, draftValid, type PrizeDraft } from './PokerPrizeShares';
-import { euros, fullPrizes } from './pokerFormat';
+import { MONEY_NOTE, euros, fullPrizes } from './pokerFormat';
 import { suggestPayouts, type MoneySplit } from './pokerPayouts';
 
 /** Puesto final de un jugador; `tied` son los ids que comparten ese puesto (él incluido). */
@@ -311,6 +311,7 @@ export default function PokerCloseDialog({
                 <dd>{pointsLabel(totalPoints)}</dd>
               </div>
             </dl>
+            <p className="poker-note poker-money-note">{MONEY_NOTE}</p>
           </fieldset>
           <div className="league-admin-confirm-actions">
             <button type="button" className="league-admin-btn is-ghost" onClick={onCancel}>
