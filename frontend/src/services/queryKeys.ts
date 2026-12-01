@@ -33,7 +33,8 @@ export const queryKeys = {
     key('trackers', asText(id), 'standings', gameId ?? null, season ?? null),
   boardHistory: (id: Id) => key('trackers', asText(id), 'history'),
   boardPlayer: (id: Id, playerId: Id) => key('trackers', asText(id), 'player', asText(playerId)),
-  boardTournament: (id: Id, nightId: Id) => key('trackers', asText(id), 'tournament', asText(nightId)),
+  boardTournament: (id: Id, nightId: Id) =>
+    key('trackers', asText(id), 'tournament', asText(nightId)),
   boardCatalog: (query: string) => key('boardCatalog', query),
   boardWatch: (token: string) => key('boardWatch', token),
   myGroups: (isAuthenticated?: boolean) => key('myGroups', isAuthenticated),

@@ -368,7 +368,9 @@ function AppShell() {
                   element={
                     <ProtectedRoute>
                       <RequireLeague title={title} what={what}>
-                        <ScoreboardOnly>{(leagueId) => <Page leagueId={leagueId} />}</ScoreboardOnly>
+                        <ScoreboardOnly>
+                          {(leagueId) => <Page leagueId={leagueId} />}
+                        </ScoreboardOnly>
                       </RequireLeague>
                     </ProtectedRoute>
                   }

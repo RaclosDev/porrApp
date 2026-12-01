@@ -84,7 +84,9 @@ describe('TrackerCard', () => {
     render(
       <MemoryRouter>
         <ul>
-          <TrackerCard tracker={{ id: 5, name: 'Mus', admin: true, players: 1, matches: 3, playing: 0 }} />
+          <TrackerCard
+            tracker={{ id: 5, name: 'Mus', admin: true, players: 1, matches: 3, playing: 0 }}
+          />
         </ul>
       </MemoryRouter>,
     );

@@ -70,9 +70,7 @@ it('juegos de mesa: los jugadores sin reclamar son invitados y se quitan igual',
       [1],
     ) as never,
   );
-  vi.mocked(deleteBoardPlayer).mockResolvedValue(
-    tracker([{ id: 1, name: 'Marta' }], [1]) as never,
-  );
+  vi.mocked(deleteBoardPlayer).mockResolvedValue(tracker([{ id: 1, name: 'Marta' }], [1]) as never);
   renderSection('SCOREBOARD');
   expect(await screen.findByText('Abuelo')).toBeInTheDocument();
   expect(screen.queryByText('Marta')).not.toBeInTheDocument();
