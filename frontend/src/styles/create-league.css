@@ -67,9 +67,11 @@
     line-height: 1.35;
   }
 
-  .create-league-kind:hover {
-    border-color: var(--ink);
-    transform: translateY(-1px);
+  @media (hover: hover) and (pointer: fine) {
+    .create-league-kind:hover {
+      border-color: var(--ink);
+      transform: translateY(-1px);
+    }
   }
 
   .create-league-kind:focus-visible {

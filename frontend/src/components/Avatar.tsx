@@ -29,6 +29,9 @@ function Img({ src, size, radius, fallback, label = '' }: ImgProps) {
           className="w-full h-full object-cover block"
           src={src}
           alt={label || ''}
+          width={size}
+          height={size}
+          loading="lazy"
           decoding="async"
           onError={() => setFailed(true)}
         />

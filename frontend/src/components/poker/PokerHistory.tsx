@@ -1,4 +1,4 @@
-import { Coins, HandCoins, Pencil, Trash2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Coins, HandCoins, Pencil, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import type { PokerResultsEdit, PokerSession } from '../../services/endpoints/poker';
 import { confirmAction } from '../../utils/confirmAction';
@@ -93,7 +93,7 @@ export function PokerHistory({
               disabled={index === 0}
               aria-label="Torneo anterior"
             >
-              ‹
+              <ChevronLeft size={20} strokeWidth={2} aria-hidden="true" />
             </button>
             <SelectMenu
               className="md-round-select"
@@ -112,7 +112,7 @@ export function PokerHistory({
               disabled={index === ordered.length - 1}
               aria-label="Torneo siguiente"
             >
-              ›
+              <ChevronRight size={20} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
           <dl className="poker-history-facts">

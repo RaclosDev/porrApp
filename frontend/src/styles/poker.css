@@ -1048,6 +1048,7 @@
 }
 
 .poker-net {
+  font-variant-numeric: tabular-nums;
   font-weight: 700;
 }
 
@@ -3626,6 +3627,7 @@ p > .info-tip {
 
 .poker-felt.poker-next-card .poker-state {
   margin-top: 0.6rem;
+  font-size: 1.5rem;
   color: #f0c94c;
 }
 
@@ -4442,9 +4444,9 @@ p > .info-tip {
   grid-column: 1 / -1;
   margin: 0.75rem auto 0;
   max-width: 40rem;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   text-align: center;
-  opacity: 0.75;
+  color: var(--text-muted);
 }
 
 /* Hoja del plan de la liga: una tarjeta por plan, la recomendada en dorado y la actual marcada. */

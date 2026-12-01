@@ -120,7 +120,9 @@ export function MiniRow({
       className={`home-mini-row${highlighted ? ' is-me' : ''} flex items-center justify-between gap-2 py-1.5 px-2.5 rounded-[8px] border bg-none ${highlighted ? 'border-[var(--marker-ink)]' : 'bg-[rgb(var(--ink-rgb)/0.04)] border-transparent'}`}
     >
       <div className="flex items-center gap-2 min-w-0">
-        <span className="w-4 text-center text-[0.78rem] text-muted shrink-0">{rank}</span>
+        <span className="w-4 text-center text-[0.78rem] text-muted shrink-0 tabular-nums">
+          {rank}
+        </span>
         {crest}
         {player ? (
           <>
@@ -141,7 +143,7 @@ export function MiniRow({
       </div>
       <div className="flex gap-2.5 text-[0.85rem] items-baseline shrink-0">
         {detail && <span className="text-muted text-[0.75rem]">{detail}</span>}
-        <span className="font-extrabold text-main">{value}</span>
+        <span className="font-extrabold text-main tabular-nums">{value}</span>
       </div>
     </li>
   );
@@ -490,7 +492,10 @@ export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNo
                   <span className="home-status-value">
                     {myRank ? (
                       <>
-                        <strong>{myRank}.º</strong> de {rankedTotal} · {me.total || 0} pts
+                        <strong>
+                          {myRank}.<span className="ordinal">º</span>
+                        </strong>{' '}
+                        de {rankedTotal} · {me.total || 0} pts
                       </>
                     ) : (
                       <>Sin puesto hasta pagar la cuota · {me.total || 0} pts</>

@@ -25,9 +25,11 @@
       transform 0.15s ease;
   }
 
-  .last-match-card:hover {
-    transform: translateY(-2px);
-    border-color: var(--accent-cyan);
+  @media (hover: hover) and (pointer: fine) {
+    .last-match-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--accent-cyan);
+    }
   }
 
   .last-match-date {
@@ -174,11 +176,11 @@
 
     /* Con los iconos de instalar y avisos, la liga activa conserva el sitio en 375 px. */
     .header-right:has(.header-icon-btn) {
-      gap: 4px !important;
+      gap: 2px !important;
     }
 
     .header-icon-btn {
-      width: 40px;
+      width: 44px;
     }
 
     /* El selector de liga cede sitio (y trunca el nombre) en vez de tapar los iconos. */
@@ -596,7 +598,7 @@
     }
 
     .mobile-bottom-nav .mobile-nav-item:active {
-      transform: scale(0.92);
+      transform: scale(0.96);
     }
 
     /*

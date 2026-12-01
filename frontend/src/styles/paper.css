@@ -109,8 +109,10 @@
       transform 0.15s ease;
   }
 
-  .landing-btn:hover {
-    transform: translateY(-1px);
+  @media (hover: hover) and (pointer: fine) {
+    .landing-btn:hover {
+      transform: translateY(-1px);
+    }
   }
 
   .landing-btn-ink {

@@ -1,3 +1,4 @@
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { displayRoundLabel } from '../../utils/matchday';
 import SelectMenu from '../SelectMenu';
 
@@ -20,7 +21,7 @@ export default function RoundSelector({ rounds, selected, index, onSelect }: Rou
         disabled={index <= 0}
         aria-label="Jornada anterior"
       >
-        ‹
+        <ChevronLeft size={20} strokeWidth={2} aria-hidden="true" />
       </button>
 
       <SelectMenu
@@ -38,7 +39,7 @@ export default function RoundSelector({ rounds, selected, index, onSelect }: Rou
         disabled={index === -1 || index >= rounds.length - 1}
         aria-label="Jornada siguiente"
       >
-        ›
+        <ChevronRight size={20} strokeWidth={2} aria-hidden="true" />
       </button>
     </div>
   );
