@@ -1,0 +1,52 @@
+/*
+ * Dibujos de los estados vacíos (EmptyIllustration): tinta del tema para el objeto principal,
+ * líneas suaves para lo secundario y el verde de acierto como único acento. Oscuro por defecto.
+ */
+@layer components {
+  .empty-il {
+    --il-surface: var(--surface-raised);
+    --il-line: rgb(var(--ink-rgb) / 0.32);
+    --il-stroke: rgb(var(--ink-rgb) / 0.78);
+    --il-stroke-soft: var(--text-muted);
+    --il-fill: rgb(var(--ink-rgb) / 0.24);
+    --il-fill-soft: rgb(var(--ink-rgb) / 0.08);
+    --il-accent: var(--hit);
+    --il-on-accent: var(--surface);
+    --il-shadow-c: #000;
+    --il-shadow-o: 0.45;
+    display: block;
+    inline-size: 128px;
+    block-size: 90px;
+    margin: 0 auto 0.75rem;
+  }
+
+  /* En claro el dibujo va sobre tarjetas blancas: el relleno es gris cálido para separarse. */
+  [data-theme='light'] .empty-il {
+    --il-surface: var(--bg-color);
+    --il-line: rgb(var(--ink-rgb) / 0.38);
+    --il-stroke: rgb(var(--ink-rgb) / 0.82);
+    --il-fill: rgb(var(--ink-rgb) / 0.2);
+    --il-fill-soft: rgb(var(--ink-rgb) / 0.07);
+    --il-shadow-o: 0.12;
+  }
+
+  /* Dentro de una tarjeta pequeña (ranking del inicio, póker, estadísticas). */
+  .empty-il.is-compact {
+    inline-size: 112px;
+    block-size: 78px;
+    margin-bottom: 0.6rem;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .empty-il {
+      animation: empty-il-in 320ms cubic-bezier(0.2, 0, 0, 1) both;
+    }
+  }
+
+  @keyframes empty-il-in {
+    from {
+      opacity: 0;
+      translate: 0 4px;
+    }
+  }
+}

@@ -2116,7 +2116,7 @@
   white-space: nowrap;
 }
 
-/* Sección aún sin datos: un icono dibujado, qué saldrá aquí y el camino para llegar. */
+/* Sección aún sin datos: un dibujo, qué saldrá aquí y el camino para llegar. */
 .poker-blank {
   display: grid;
   justify-items: center;
@@ -2125,26 +2125,16 @@
   text-align: center;
 }
 
-.poker-blank-icon {
-  display: inline-grid;
-  place-items: center;
-  inline-size: 56px;
-  block-size: 56px;
-  margin-bottom: 0.25rem;
-  border: 1.5px dashed currentColor;
-  border-radius: 50%;
-  color: var(--ink);
-  opacity: 0.75;
-}
-
 .poker-blank-title {
   margin: 0;
+  text-wrap: balance;
   font-weight: 800;
   font-size: 1rem;
 }
 
 .poker-blank .poker-note {
   max-inline-size: 32ch;
+  text-wrap: pretty;
   margin: 0;
 }
 
