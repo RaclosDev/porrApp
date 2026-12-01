@@ -648,6 +648,45 @@
 .flat-panel .home-match-score {
   background: rgb(var(--ink-rgb) / 0.08);
 }
+.home-invite {
+  display: grid;
+  gap: 12px;
+  padding: 14px 16px;
+  margin-bottom: 18px;
+  border-color: color-mix(in srgb, var(--hit) 45%, var(--border-color));
+}
+.home-invite-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--text-main);
+}
+.home-invite-text {
+  margin: 4px 0 0;
+  font-size: 0.875rem;
+  color: var(--text-muted);
+  text-wrap: pretty;
+}
+.home-invite-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.home-invite-actions > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+}
+.home-invite-copy {
+  border-radius: 10px;
+  font-family: 'Inter', sans-serif;
+  text-transform: none;
+  letter-spacing: normal;
+  font-weight: 700;
+  font-size: 0.9rem;
+}
 .flat-panel .home-status-cta {
   border-color: var(--accent-fill);
   border-radius: 10px;

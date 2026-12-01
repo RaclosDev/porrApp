@@ -32,6 +32,7 @@ import { boutBilling, fightOutcomes, fightResultText, weightClassLabel } from '.
 import { FightBadge, FightResultLine, FightTitleTag } from '../fight/FightResult';
 import { PlayerAvatar, PlayerName, type PlayerRef } from '../PlayerCard';
 import EmptyIllustration from '../EmptyIllustration';
+import InviteFriendsCard from './InviteFriendsCard';
 
 const RANKING_SIZE = 5;
 /** Filas de ranking y de tabla en escritorio: un número fijo, no lo que quepa en la pantalla. */
@@ -333,13 +334,17 @@ export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNo
     activeGroupWinnerOnly,
     loading: loadingOfficialData,
     loadingLeaderboard,
+    userGroups,
+    isDemoMode,
   } = useAppContext();
   const { data: summaries, isLoading: loadingSummaries } = useQuery(
     myLeagueSummariesQuery(isAuthenticated),
   );
-  const pending =
-    summaries?.find((s) => s.groupId.toString() === activeGroupId?.toString())
-      ?.pendingPredictions ?? 0;
+  const summary = summaries?.find((s) => s.groupId.toString() === activeGroupId?.toString());
+  const pending = summary?.pendingPredictions ?? 0;
+  // Solo quien la creó: el inicio invita al grupo antes que nada.
+  const joinCode = userGroups?.find((g) => g.id.toString() === activeGroupId?.toString())?.joinCode;
+  const inviteCode = !isDemoMode && summary?.participants === 1 ? joinCode : null;
   const { subtitle, matches, standings, loading: loadingHomeData } = useLeagueHomeData();
   const settling = loadingOfficialData || loadingLeaderboard || loadingHomeData || loadingSummaries;
   const navigate = useNavigate();
@@ -477,6 +482,7 @@ export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNo
         </div>
       </header>
       {afterHero}
+      {!settling && inviteCode && <InviteFriendsCard joinCode={inviteCode} />}
 
       {settling ? (
         <DashboardSkeleton />
