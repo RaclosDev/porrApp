@@ -138,6 +138,10 @@ function Leaderboard() {
   } = useLeaderboard();
 
   const navigate = useNavigate();
+  // Importe de la cuota y cómo pagarla, si quien administra lo ha indicado.
+  const feeNote = state.userGroups.find(
+    (group) => String(group.id) === String(activeGroupId),
+  )?.entryFeeNote;
   const [activeTab, setActiveTab] = useState<RankingTab>('table');
   // En móvil el desglose por fase va oculto hasta que se pide.
   const [showDetail, setShowDetail] = useState(false);
@@ -187,7 +191,14 @@ function Leaderboard() {
     else if (layout.openRow) {
       void navigate(
         layout.openRow,
-        summaryMatchday ? { state: { round: summaryMatchday.label } } : undefined,
+        summaryMatchday
+          ? {
+              state: {
+                round: summaryMatchday.label,
+                focus: row.userId != null ? { userId: row.userId, name: row.name } : undefined,
+              },
+            }
+          : undefined,
       );
     }
   };
@@ -284,6 +295,11 @@ function Leaderboard() {
           </div>
         ) : (
           <>
+            {feeNote && (
+              <p className="lb-fee-note">
+                <strong>Cuota:</strong> {feeNote}
+              </p>
+            )}
             {isMatchday && summaryMatchday && (
               <MatchdaySummary
                 matchday={summaryMatchday}
@@ -368,7 +384,7 @@ function Leaderboard() {
                   openRowLabel={
                     layout.openRow === '/jornadas'
                       ? matchdayName
-                        ? `Ver lo que predijo cada uno en ${matchdayName}`
+                        ? `Ver lo que predijo en ${matchdayName}`
                         : 'Ver las jornadas'
                       : undefined
                   }

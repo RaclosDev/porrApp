@@ -1,3 +1,4 @@
+import SelectMenu from '../SelectMenu';
 import { useState } from 'react';
 import type {
   BoardField,
@@ -211,31 +212,35 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
 
       <div className="board-grid-2">
         {usesPoints && (
-          <label className="board-label">
+          <div className="board-label">
             Gana
-            <select
+            <SelectMenu
               className="glass-input"
+              label="Gana"
               value={rules.direction ?? 'HIGH'}
-              onChange={(event) => set({ direction: event.target.value as 'HIGH' | 'LOW' })}
-            >
-              <option value="HIGH">Quien más puntos</option>
-              <option value="LOW">Quien menos puntos</option>
-            </select>
-          </label>
+              onChange={(value) => set({ direction: value as 'HIGH' | 'LOW' })}
+              items={[
+                { value: 'HIGH', label: 'Quien más puntos' },
+                { value: 'LOW', label: 'Quien menos puntos' },
+              ]}
+            />
+          </div>
         )}
         {sheet !== 'COOP' && (
-          <label className="board-label">
+          <div className="board-label">
             Se juega
-            <select
+            <SelectMenu
               className="glass-input"
+              label="Se juega"
               value={rules.teams ?? 'SOLO'}
-              onChange={(event) => set({ teams: event.target.value as BoardRules['teams'] })}
-            >
-              <option value="SOLO">Cada uno por su cuenta</option>
-              <option value="TEAMS">Por parejas o equipos</option>
-              <option value="FACTIONS">Por bandos (al acabar)</option>
-            </select>
-          </label>
+              onChange={(value) => set({ teams: value as BoardRules['teams'] })}
+              items={[
+                { value: 'SOLO', label: 'Cada uno por su cuenta' },
+                { value: 'TEAMS', label: 'Por parejas o equipos' },
+                { value: 'FACTIONS', label: 'Por bandos (al acabar)' },
+              ]}
+            />
+          </div>
         )}
         {mode === 'COUNTDOWN' && (
           <>
@@ -249,17 +254,19 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
                 placeholder="301, 20 vidas…"
               />
             </label>
-            <label className="board-label">
+            <div className="board-label">
               Quien llega a cero
-              <select
+              <SelectMenu
                 className="glass-input"
+                label="Quien llega a cero"
                 value={rules.atTarget === 'OUT' ? 'OUT' : 'WIN'}
-                onChange={(event) => set({ atTarget: event.target.value as 'WIN' | 'OUT' })}
-              >
-                <option value="WIN">Gana la partida</option>
-                <option value="OUT">Queda fuera</option>
-              </select>
-            </label>
+                onChange={(value) => set({ atTarget: value as 'WIN' | 'OUT' })}
+                items={[
+                  { value: 'WIN', label: 'Gana la partida' },
+                  { value: 'OUT', label: 'Queda fuera' },
+                ]}
+              />
+            </div>
           </>
         )}
         {mode === 'CATEGORIES' && (
@@ -304,17 +311,19 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
           </label>
         )}
         {usesTarget && sheet === 'ROUND_POINTS' && rules.target ? (
-          <label className="board-label">
+          <div className="board-label">
             Al llegar al objetivo
-            <select
+            <SelectMenu
               className="glass-input"
+              label="Al llegar al objetivo"
               value={rules.atTarget ?? 'WIN'}
-              onChange={(event) => set({ atTarget: event.target.value as 'WIN' | 'OUT' })}
-            >
-              <option value="WIN">Se acaba la partida</option>
-              <option value="OUT">Quien se pasa queda fuera</option>
-            </select>
-          </label>
+              onChange={(value) => set({ atTarget: value as 'WIN' | 'OUT' })}
+              items={[
+                { value: 'WIN', label: 'Se acaba la partida' },
+                { value: 'OUT', label: 'Quien se pasa queda fuera' },
+              ]}
+            />
+          </div>
         ) : null}
         {usesRounds && (
           <label className="board-label">
@@ -339,20 +348,16 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
       <fieldset className="board-fieldset">
         <legend className="board-label">Puntos de liga</legend>
         <div className="board-grid-2">
-          <label className="board-label">
+          <div className="board-label">
             Cómo se reparten
-            <select
+            <SelectMenu
               className="glass-input"
+              label="Cómo se reparten"
               value={system}
-              onChange={(event) => setSystem(event.target.value as PointSystemId)}
-            >
-              {POINT_SYSTEMS.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.label}
-                </option>
-              ))}
-            </select>
-          </label>
+              onChange={(value) => setSystem(value as PointSystemId)}
+              items={POINT_SYSTEMS.map((item) => ({ value: item.id, label: item.label }))}
+            />
+          </div>
           {system === 'CUSTOM' && (
             <label className="board-label">
               Puntos por puesto
@@ -365,20 +370,19 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
             </label>
           )}
           {system !== 'MANUAL' && (
-            <label className="board-label">
+            <div className="board-label">
               Peso del juego
-              <select
+              <SelectMenu
                 className="glass-input"
-                value={rules.weight ?? 1}
-                onChange={(event) => set({ weight: Number(event.target.value) })}
-              >
-                {WEIGHTS.map((weight) => (
-                  <option key={weight.value} value={weight.value}>
-                    {weight.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+                label="Peso del juego"
+                value={String(rules.weight ?? 1)}
+                onChange={(value) => set({ weight: Number(value) })}
+                items={WEIGHTS.map((weight) => ({
+                  value: String(weight.value),
+                  label: weight.label,
+                }))}
+              />
+            </div>
           )}
         </div>
         <p className="poker-note">{systemInfo.hint}</p>
@@ -431,35 +435,27 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
               placeholder="Facción"
             />
           </label>
-          <label className="board-label">
+          <div className="board-label">
             De
-            <select
+            <SelectMenu
               className="glass-input"
+              label="De"
               value={scope}
-              onChange={(event) => setFieldScope(event.target.value as FieldScope)}
-            >
-              {scopes.map((item) => (
-                <option key={item.value} value={item.value}>
-                  {item.label}
-                </option>
-              ))}
-            </select>
-          </label>
+              onChange={(value) => setFieldScope(value as FieldScope)}
+              items={scopes.map((item) => ({ value: item.value, label: item.label }))}
+            />
+          </div>
           {scope !== 'ROUND' && (
-            <label className="board-label">
+            <div className="board-label">
               Tipo
-              <select
+              <SelectMenu
                 className="glass-input"
+                label="Tipo"
                 value={fieldType}
-                onChange={(event) => setFieldType(event.target.value as FieldType)}
-              >
-                {TYPES.map((type) => (
-                  <option key={type.value} value={type.value}>
-                    {type.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+                onChange={(value) => setFieldType(value as FieldType)}
+                items={TYPES.map((type) => ({ value: type.value, label: type.label }))}
+              />
+            </div>
           )}
           {scope !== 'ROUND' && fieldType === 'CHOICE' && (
             <label className="board-label">

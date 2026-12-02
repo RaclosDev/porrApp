@@ -104,7 +104,8 @@ public class LeagueController {
     /** Cambia el nombre, las reglas o la cuota de una liga. Solo el administrador. */
     @PutMapping("/{id}")
     public LeagueResponseDTO updateLeague(@PathVariable Long id, @Valid @RequestBody LeagueUpdateDTO payload, Principal principal) {
-        League group = leagueService.updateLeague(id, payload.getName(), payload.getRules(), payload.getEntryFee(), principal.getName());
+        League group = leagueService.updateLeague(id, payload.getName(), payload.getRules(), payload.getEntryFee(),
+                payload.getEntryFeeNote(), principal.getName());
         return leagueService.toResponse(group, true);
     }
 

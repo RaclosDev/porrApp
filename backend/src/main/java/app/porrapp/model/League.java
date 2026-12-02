@@ -53,6 +53,10 @@ public class League {
     @Column(name = "entry_fee", nullable = false)
     private boolean entryFee = false;
 
+    /** Importe de la cuota y cómo pagarla, en texto libre; null si no se ha indicado. */
+    @Column(name = "entry_fee_note", length = 80)
+    private String entryFeeNote;
+
     /** Liga de póker abierta: cualquier miembro prepara, edita y dirige los torneos (el histórico sigue en la administración). */
     @Builder.Default
     @Column(name = "poker_everyone_organizes", nullable = false)

@@ -220,6 +220,14 @@ public class LeagueService {
     @Transactional
     @org.springframework.cache.annotation.CacheEvict(value = {"userGroups", "groupById", "groupByCode", "leaderboard"}, allEntries = true)
     public League updateLeague(Long groupId, String newName, String newRules, Boolean entryFee, String email) {
+        return updateLeague(groupId, newName, newRules, entryFee, null, email);
+    }
+
+    /** Como el anterior, y además el texto de la cuota: vacío lo borra, null lo deja como está. */
+    @Transactional
+    @org.springframework.cache.annotation.CacheEvict(value = {"userGroups", "groupById", "groupByCode", "leaderboard"}, allEntries = true)
+    public League updateLeague(Long groupId, String newName, String newRules, Boolean entryFee,
+            String entryFeeNote, String email) {
         League group = LeagueAdmins.require(leagueRepository, groupId, email);
 
         boolean changed = false;
@@ -242,6 +250,12 @@ public class LeagueService {
                 throw BusinessException.badRequest("Una liga pública no puede tener cuota");
             }
             group.setEntryFee(entryFee);
+            changed = true;
+        }
+
+        if (entryFeeNote != null) {
+            String note = entryFeeNote.trim();
+            group.setEntryFeeNote(note.isEmpty() ? null : note);
             changed = true;
         }
 

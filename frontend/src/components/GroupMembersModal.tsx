@@ -19,7 +19,7 @@ import {
 } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
-import { updateGroupEntryFee } from '../services/api';
+import { updateGroupEntryFee, updateGroupEntryFeeNote } from '../services/api';
 import LeagueMembersTab from './league/LeagueMembersTab';
 import LeagueGuestsSection from './league/LeagueGuestsSection';
 import LeagueSettingsTab, { type LeagueSettingsSection } from './league/LeagueSettingsTab';
@@ -56,6 +56,8 @@ export default function GroupMembersModal({
   lockSection,
   entryFee,
   onEntryFeeChanged,
+  entryFeeNote,
+  onEntryFeeNoteChanged,
 }: {
   groupId: number;
   groupName: string;
@@ -79,6 +81,8 @@ export default function GroupMembersModal({
   /** Cuota de inscripción; undefined en ligas públicas, que no la admiten. */
   entryFee?: boolean;
   onEntryFeeChanged?: (entryFee: boolean) => void;
+  entryFeeNote?: string;
+  onEntryFeeNoteChanged?: (entryFeeNote: string) => void;
 }) {
   const queryClient = useQueryClient();
   const [tab, setTab] = useState<AdminTab>('members');
@@ -111,6 +115,17 @@ export default function GroupMembersModal({
     setActionError,
   });
   const { confirmRegenerate, setConfirmRegenerate } = invite;
+  const entryFeeNoteMutation = useMutation({
+    mutationFn: (value: string) => updateGroupEntryFeeNote(groupId, value),
+    onSuccess: (_group, value) => {
+      onEntryFeeNoteChanged?.(value.trim());
+      queryClient.invalidateQueries({ queryKey: queryKeys.myGroups() });
+      queryClient.invalidateQueries({ queryKey: queryKeys.group() });
+      toast.success(value.trim() ? 'Importe de la cuota guardado' : 'Importe de la cuota borrado');
+    },
+    onError: (e) =>
+      setActionError(e instanceof Error ? e.message : 'No se pudo guardar el importe de la cuota'),
+  });
   const entryFeeMutation = useMutation({
     mutationFn: (value: boolean) => updateGroupEntryFee(groupId, value),
     onSuccess: (_group, value) => {
@@ -372,6 +387,9 @@ export default function GroupMembersModal({
               entryFee={entryFee}
               entryFeeSaving={entryFeeMutation.isPending}
               onToggleEntryFee={(value) => entryFeeMutation.mutate(value)}
+              entryFeeNote={entryFeeNote}
+              entryFeeNoteSaving={entryFeeNoteMutation.isPending}
+              onSaveEntryFeeNote={(value) => entryFeeNoteMutation.mutate(value)}
             />
           )}
           {currentTab === 'members' && (

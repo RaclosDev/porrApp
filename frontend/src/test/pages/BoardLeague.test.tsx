@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { chooseOption, getSelectMenu } from '../selectMenu';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -311,7 +312,7 @@ describe('Nueva partida', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Mus' }));
     // Salen marcados quienes jugaron la última partida de hoy: Ana y Bea.
     fireEvent.click(screen.getByRole('button', { name: 'Carlos' }));
-    fireEvent.change(screen.getByLabelText('Cuántos equipos'), { target: { value: '3' } });
+    chooseOption(getSelectMenu('Cuántos equipos'), '3');
     fireEvent.click(screen.getByRole('button', { name: 'Al azar' }));
     fireEvent.click(
       within(screen.getByRole('radiogroup', { name: 'Equipo de Bea' })).getByRole('radio', {
@@ -343,19 +344,19 @@ describe('Nueva partida', () => {
     expect(screen.getByLabelText('Nombre')).toHaveValue('Catán');
     fireEvent.click(screen.getByRole('radio', { name: /Puntos por ronda/ }));
     fireEvent.change(screen.getByLabelText('Objetivo de puntos'), { target: { value: '10' } });
-    fireEvent.change(screen.getByLabelText('Al llegar al objetivo'), { target: { value: 'OUT' } });
-    fireEvent.change(screen.getByLabelText('Cómo se reparten'), { target: { value: 'CUSTOM' } });
+    chooseOption(getSelectMenu('Al llegar al objetivo'), 'OUT');
+    chooseOption(getSelectMenu('Cómo se reparten'), 'CUSTOM');
     fireEvent.change(screen.getByLabelText('Puntos por puesto'), {
       target: { value: '5, 2, 1' },
     });
     fireEvent.change(screen.getByLabelText('Nombre del dato'), { target: { value: 'Color' } });
-    fireEvent.change(screen.getByLabelText('Tipo'), { target: { value: 'CHOICE' } });
+    chooseOption(getSelectMenu('Tipo'), 'CHOICE');
     fireEvent.change(screen.getByLabelText('Opciones (separadas por comas)'), {
       target: { value: 'Rojo, Azul' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Añadir dato' }));
     fireEvent.change(screen.getByLabelText('Nombre del dato'), { target: { value: 'Puntos' } });
-    fireEvent.change(screen.getByLabelText('De'), { target: { value: 'ROUND' } });
+    chooseOption(getSelectMenu('De'), 'ROUND');
     fireEvent.click(screen.getByRole('button', { name: 'Añadir dato' }));
     fireEvent.click(screen.getByRole('button', { name: 'Quitar Color' }));
     fireEvent.click(screen.getByRole('button', { name: 'Añadir a la liga' }));
@@ -582,7 +583,7 @@ describe('Ajustes de la liga', () => {
     await waitFor(() => expect(sent('PUT', '/players/14')).toBeDefined());
 
     fireEvent.click(screen.getByRole('button', { name: 'Dani' }));
-    fireEvent.change(screen.getByLabelText('Juntar con'), { target: { value: '12' } });
+    chooseOption(getSelectMenu('Juntar con'), '12');
     fireEvent.click(screen.getByRole('button', { name: 'Juntar' }));
     await waitFor(() => expect(sent('POST', '/players/14/merge')).toBeDefined());
 
@@ -608,7 +609,7 @@ describe('Ajustes de la liga', () => {
     show('/liga-juegos');
     fireEvent.click(await screen.findByRole('button', { name: 'Chinchón' }));
     expect(screen.getByText(/Puntos de liga ahora: 1.º 3 · 2.º 1/)).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Gana'), { target: { value: 'HIGH' } });
+    chooseOption(getSelectMenu('Gana'), 'HIGH');
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
     await waitFor(() => expect(sent('PUT', '/games/301')).toBeDefined());
 
@@ -637,7 +638,7 @@ describe('Ajustes de la liga', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Empezar un torneo hoy' }));
     fireEvent.click(screen.getByRole('radio', { name: 'Liguilla' }));
     expect(screen.getByText('Todos contra todos.')).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Juego'), { target: { value: '301' } });
+    chooseOption(getSelectMenu('Juego'), '301');
     const group = screen.getByRole('group', { name: 'Jugadores del torneo' });
     for (const name of ['Ana', 'Bea', 'Carlos'])
       fireEvent.click(within(group).getByRole('button', { name }));

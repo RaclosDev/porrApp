@@ -30,6 +30,39 @@
     text-align: center;
   }
 
+  .md-focus-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin: 0;
+    padding: 8px 12px;
+    border: 1px solid var(--accent-color);
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--marker-ink) 8%, transparent);
+    font-size: 0.85rem;
+  }
+
+  .md-focus-bar button {
+    flex-shrink: 0;
+    min-height: 32px;
+    padding: 4px 12px;
+    border: 1px solid var(--border-color);
+    border-radius: 999px;
+    background: var(--surface-color, transparent);
+    color: var(--text-main);
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .md-focus-pick {
+    margin: 8px 0 0;
+    padding: 6px 10px;
+    border-left: 3px solid var(--accent-color);
+    background: color-mix(in srgb, var(--marker-ink) 6%, transparent);
+    font-size: 0.85rem;
+  }
+
   .md-sign-legend strong {
     color: var(--text-main);
   }

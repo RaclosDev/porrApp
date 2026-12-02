@@ -16,4 +16,8 @@ public class LeagueUpdateDTO {
 
     /** Activa o quita la cuota de inscripción. Si se omite, no se modifica. */
     private Boolean entryFee;
+
+    /** Importe de la cuota y cómo pagarla. Vacío lo borra; si se omite, no se modifica. */
+    @Size(max = 80, message = "El texto de la cuota es demasiado largo")
+    private String entryFeeNote;
 }

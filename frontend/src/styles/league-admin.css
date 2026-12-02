@@ -250,6 +250,55 @@
     accent-color: var(--accent, currentColor);
   }
 
+  .league-admin-fee-note {
+    display: grid;
+    gap: 4px;
+    margin-top: 12px;
+    font-size: 0.85rem;
+  }
+
+  .league-admin-fee-note > div {
+    display: flex;
+    gap: 8px;
+  }
+
+  .league-admin-fee-note input {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .league-admin-fee-note small {
+    color: var(--text-muted);
+  }
+
+  .league-admin-kick {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .league-admin-qr {
+    margin-top: 10px;
+    font-size: 0.85rem;
+  }
+
+  .league-admin-qr summary {
+    cursor: pointer;
+    font-weight: 600;
+  }
+
+  .league-admin-qr img,
+  .league-admin-qr .tracker-qr {
+    display: block;
+    inline-size: min(220px, 100%);
+    block-size: auto;
+    aspect-ratio: 1;
+    margin: 10px auto 0;
+    padding: 6px;
+    border-radius: 12px;
+    background: #fff;
+  }
+
   .league-admin-card-head {
     display: flex;
     align-items: center;

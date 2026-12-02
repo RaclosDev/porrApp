@@ -101,7 +101,7 @@ export default function ScoringRulesPanel({
                       <span className="scoring-row-label">{label}</span>
                     )}
                     <span className="scoring-row-hint" id={`${inputId}-hint`}>
-                      {paused ? `Pausado temporalmente. ${hint}` : hint}
+                      {paused ? `No se usa en esta liga (solo se predice el signo). ${hint}` : hint}
                     </span>
                     {error && (
                       <span className="scoring-row-error" id={`${inputId}-error`}>

@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { chooseOption, getSelectMenu } from '../selectMenu';
 import { describe, expect, it, vi } from 'vitest';
 import GameEditor from '../../components/board/GameEditor';
 import MatchSheet, { type SheetActions } from '../../components/board/MatchSheet';
@@ -296,7 +297,7 @@ describe('editor de un juego', () => {
     fireEvent.click(screen.getByRole('radio', { name: /Cuenta atrás/ }));
     expect(screen.getByRole('button', { name: 'Guardar' })).toBeDisabled();
     fireEvent.change(screen.getByLabelText('Cada uno empieza con'), { target: { value: '20' } });
-    fireEvent.change(screen.getByLabelText('Quien llega a cero'), { target: { value: 'OUT' } });
+    chooseOption(getSelectMenu('Quien llega a cero'), 'OUT');
     save();
     expect(onSubmit.mock.calls[0][0]).toMatchObject({
       sheet: 'ROUND_POINTS',
@@ -353,7 +354,7 @@ describe('editor de un juego', () => {
   it('fichas, tiempo y orden de caída fijan quién gana', () => {
     const onSubmit = open({ sheet: 'FINAL', rules: { direction: 'LOW' } });
     fireEvent.click(screen.getByRole('radio', { name: /Fichas/ }));
-    expect(screen.queryByLabelText('Gana')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Gana: / })).not.toBeInTheDocument();
     save();
     fireEvent.click(screen.getByRole('radio', { name: /Tiempo/ }));
     save();
@@ -368,11 +369,11 @@ describe('editor de un juego', () => {
 
   it('puntos de liga: se elige el sistema de una lista, con su peso y el punto por venir', () => {
     const onSubmit = open({ sheet: 'FINAL', rules: {} });
-    const system = screen.getByLabelText('Cómo se reparten');
-    expect(system).toHaveValue('PODIUM');
-    fireEvent.change(system, { target: { value: 'LONG' } });
+    const system = getSelectMenu('Cómo se reparten');
+    expect(system).toHaveAttribute('data-value', 'PODIUM');
+    chooseOption(system, 'LONG');
     expect(screen.getByText(/5, 3, 2 y 1 a los cuatro primeros/)).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Peso del juego'), { target: { value: '2' } });
+    chooseOption(getSelectMenu('Peso del juego'), '2');
     fireEvent.click(screen.getByLabelText(/Punto por venir/));
     save();
     expect(onSubmit.mock.calls[0][0].rules).toMatchObject({
@@ -382,20 +383,20 @@ describe('editor de un juego', () => {
       attendancePoint: true,
     });
 
-    fireEvent.change(system, { target: { value: 'SIZE' } });
+    chooseOption(getSelectMenu('Cómo se reparten'), 'SIZE');
     save();
     expect(onSubmit.mock.calls[1][0].rules).toMatchObject({
       leagueSystem: 'SIZE',
       leaguePoints: null,
     });
 
-    fireEvent.change(system, { target: { value: 'CUSTOM' } });
+    chooseOption(getSelectMenu('Cómo se reparten'), 'CUSTOM');
     fireEvent.change(screen.getByLabelText('Puntos por puesto'), { target: { value: '4, 2 1' } });
     save();
     expect(onSubmit.mock.calls[2][0].rules.leaguePoints).toEqual([4, 2, 1]);
 
-    fireEvent.change(system, { target: { value: 'MANUAL' } });
-    expect(screen.queryByLabelText('Peso del juego')).not.toBeInTheDocument();
+    chooseOption(getSelectMenu('Cómo se reparten'), 'MANUAL');
+    expect(screen.queryByRole('button', { name: /^Peso del juego: / })).not.toBeInTheDocument();
     save();
     expect(onSubmit.mock.calls[3][0].rules).toMatchObject({
       leagueSystem: 'MANUAL',

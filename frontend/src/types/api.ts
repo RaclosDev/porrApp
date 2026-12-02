@@ -367,6 +367,8 @@ export interface Group {
   publicLeague?: boolean;
   /** Liga con cuota de inscripción: el ranking marca a quien no ha pagado. */
   entryFee?: boolean;
+  /** Importe de la cuota y cómo pagarla, en texto libre. */
+  entryFeeNote?: string | null;
   adminParticipantName: string | null;
   adminUserId: number | null;
   adminUserIds?: number[];

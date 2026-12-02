@@ -79,9 +79,9 @@ export default function MatchSheet({ match, names, actions }: Props) {
   // En el cromo del podio: lo que hizo en la partida y los puntos de liga que se lleva.
   const resultValue = (side: BoardSide) => {
     const points = `+${pointsLabel(side.leaguePoints ?? 0)}`;
-    if (match.sheet === 'WINNER') return points;
+    if (match.sheet === 'WINNER') return side.leaguePoints ? points : '';
     if (match.sheet === 'COOP') return side.placement === 1 ? `Ganado · ${points}` : 'Perdido';
-    if (mode === 'ELIMINATION') return points;
+    if (mode === 'ELIMINATION') return side.leaguePoints ? points : '';
     const total = shownTotal(match.rules, state(side.id)?.total ?? 0);
     // Quien no suma en la liga solo enseña lo que hizo en la partida.
     return side.leaguePoints ? `${total} · ${points}` : total;
@@ -225,16 +225,22 @@ export default function MatchSheet({ match, names, actions }: Props) {
       {editable && match.state.finished && !single && !manual && (
         <div className="board-banner" role="status">
           <span>
-            {match.state.reason === 'LAST_STANDING'
-              ? 'Solo queda uno en pie.'
-              : match.state.reason === 'ROUNDS'
-                ? 'Ya se han jugado todas las rondas.'
-                : `${
-                    match.sides
-                      .filter((side) => match.state.leaderSideIds.includes(side.id))
-                      .map(label)
-                      .join(' y ') || 'Alguien'
-                  } ha llegado al objetivo.`}
+            {(() => {
+              if (match.state.reason === 'ROUNDS') return 'Ya se han jugado todas las rondas.';
+              const standing = match.sides.filter((side) => !state(side.id)?.eliminated);
+              const who =
+                match.state.reason === 'LAST_STANDING'
+                  ? standing
+                  : match.sides.filter((side) => match.state.leaderSideIds.includes(side.id));
+              const several = who.length > 1 || who.some((side) => side.playerIds.length > 1);
+              const names = who.map(label).join(' y ');
+              if (match.state.reason === 'LAST_STANDING') {
+                return who.length === 1
+                  ? `Solo ${several ? 'quedan' : 'queda'} ${names} en pie.`
+                  : 'Solo queda uno en pie.';
+              }
+              return `${names || 'Alguien'} ${several ? 'han' : 'ha'} llegado al objetivo.`;
+            })()}
           </span>
           <button
             type="button"
@@ -1047,9 +1053,23 @@ function EntryList({
     );
   }
 
+  // Cuenta atrás a cero: apuntes en los que alguien tiró más de lo que le quedaba.
+  const busts = new Set<string>();
+  if (mode === 'COUNTDOWN' && match.rules.atTarget !== 'OUT' && match.rules.start) {
+    const done = new Map<number, number>();
+    for (const entry of match.entries) {
+      for (const value of entry.values) {
+        const before = done.get(value.sideId) ?? 0;
+        const points = value.points ?? 0;
+        if (before + points > match.rules.start) busts.add(`${entry.id}-${value.sideId}`);
+        else done.set(value.sideId, before + points);
+      }
+    }
+  }
   const cell = (entry: BoardEntry, side: BoardSide) => {
     const value = entry.values.find((item) => item.sideId === side.id);
     if (!value) return '';
+    if (busts.has(`${entry.id}-${side.id}`)) return `${value.points} · se pasó`;
     const parts: string[] = [];
     if (mode === 'BIDS') {
       return `${value.extras?.bid ?? 0}/${value.extras?.made ?? 0} · ${signed(value.points ?? 0)}`;
@@ -1108,7 +1128,7 @@ function EntryList({
                   {mode === 'CATEGORIES'
                     ? 'Total'
                     : match.sheet === 'SETS'
-                      ? `${entry.set ?? ''}·${entry.number}`
+                      ? `J${entry.set ?? ''} · M${entry.number}`
                       : entry.number}
                 </th>
                 {match.sides.map((side) => (

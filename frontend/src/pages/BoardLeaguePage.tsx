@@ -1,3 +1,4 @@
+import SelectMenu from '../components/SelectMenu';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
@@ -135,23 +136,16 @@ function Players({ board, league }: { board: Board; league: BoardLeague }) {
           {league.admin && (
             <>
               <div className="board-inline-form">
-                <select
+                <SelectMenu
                   className="glass-input"
-                  value={mergeInto}
-                  onChange={(event) =>
-                    setMergeInto(event.target.value ? Number(event.target.value) : '')
-                  }
-                  aria-label="Juntar con"
-                >
-                  <option value="">Es la misma persona que…</option>
-                  {league.players
+                  label="Juntar con"
+                  placeholder="Es la misma persona que…"
+                  value={String(mergeInto)}
+                  onChange={(value) => setMergeInto(Number(value))}
+                  items={league.players
                     .filter((player) => player.id !== editingPlayer.id)
-                    .map((player) => (
-                      <option key={player.id} value={player.id}>
-                        {player.name}
-                      </option>
-                    ))}
-                </select>
+                    .map((player) => ({ value: String(player.id), label: player.name }))}
+                />
                 <button
                   type="button"
                   className="glass-btn create-league-small-btn"
@@ -455,21 +449,17 @@ function Tournament({ board, league }: { board: Board; league: BoardLeague }) {
           <p className="poker-note">
             {TOURNAMENT_FORMATS.find((item) => item.value === format)?.hint}
           </p>
-          <label className="board-label">
+          <div className="board-label">
             Juego
-            <select
+            <SelectMenu
               className="glass-input"
-              value={gameId}
-              onChange={(event) => setGameId(event.target.value ? Number(event.target.value) : '')}
-            >
-              <option value="">Elige juego</option>
-              {games.map((game) => (
-                <option key={game.id} value={game.id}>
-                  {game.name}
-                </option>
-              ))}
-            </select>
-          </label>
+              label="Juego"
+              placeholder="Elige juego"
+              value={String(gameId)}
+              onChange={(value) => setGameId(Number(value))}
+              items={games.map((game) => ({ value: String(game.id), label: game.name }))}
+            />
+          </div>
           <div className="board-chips" role="group" aria-label="Jugadores del torneo">
             {league.players.map((player) => (
               <button

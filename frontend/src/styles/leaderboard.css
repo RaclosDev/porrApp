@@ -1,5 +1,13 @@
 @layer components {
   /* Leaderboard */
+  .lb-fee-note {
+    margin: 0 0 10px;
+    padding: 8px 12px;
+    border: 1px dashed var(--border-color);
+    border-radius: 10px;
+    font-size: 0.85rem;
+  }
+
   .table-container {
     background: var(--panel-bg);
     border-radius: 12px;
