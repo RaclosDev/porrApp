@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import LandingLiveDemo from '../components/landing/LandingLiveDemo';
+import LandingHero, { LANDING_PAGE_CLASS } from '../components/landing/LandingHero';
 import MarkerHeading from '../components/landing/MarkerHeading';
 import StickerCard from '../components/StickerCard';
 import NetLine from '../components/landing/NetLine';
@@ -21,42 +21,8 @@ export default function Landing() {
   const leagueLabel = leagueName ?? 'la liga pública';
 
   return (
-    <div className="landing-page fam fam-container pb-15">
-      <section className="fam-hero">
-        <div className="flex flex-col gap-6">
-          <MarkerHeading
-            as="h1"
-            onLoad
-            text={LANDING_COPY.h1}
-            marked={LANDING_COPY.h1Marked}
-            className="fam-h1"
-          />
-          {/* Sin fundido: es el elemento más grande de la primera pantalla (LCP) y debe pintarse ya. */}
-          <p className="fam-lede">{LANDING_COPY.lede}</p>
-          <Reveal onLoad className="flex flex-col gap-3">
-            <div className="flex flex-wrap gap-3">
-              <Link
-                id="btn-hero-login"
-                to={SIGNUP_TO_CREATE_LEAGUE}
-                className="fam-btn fam-btn--ink fam-btn--lg"
-              >
-                Crear mi liga gratis
-              </Link>
-              <Link to="/demo" className="fam-btn fam-btn--lg">
-                Probar la demo
-              </Link>
-            </div>
-          </Reveal>
-        </div>
-        <Reveal
-          onLoad
-          id="pruebalo"
-          style={revealStyle({ '--from-y': '40px', '--dur': '0.7s' })}
-          className="fam-hero__demo reveal-no-fade"
-        >
-          <LandingLiveDemo />
-        </Reveal>
-      </section>
+    <div className={LANDING_PAGE_CLASS}>
+      <LandingHero />
 
       <NetLine />
 

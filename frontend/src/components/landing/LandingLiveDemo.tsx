@@ -11,7 +11,10 @@ const IPHONE_W = 402;
 // principio, sin una captura delante que luego haya que cambiar por ella. En móviles y tabletas el móvil enseña una
 // captura de la misma pantalla que abre la demo: allí a pantalla completa ya es de móvil.
 export default function LandingLiveDemo() {
-  const [desktop, setDesktop] = useState(() => window.matchMedia(DESKTOP).matches);
+  // En la build (vite/seoPrerender.ts) no hay ventana: se pinta la del móvil, la única que se prerenderiza.
+  const [desktop, setDesktop] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia(DESKTOP).matches,
+  );
 
   useEffect(() => {
     const mq = window.matchMedia(DESKTOP);

@@ -53,6 +53,37 @@
         }
       } catch (e) {}
     </script>
+    <script>
+      // La portada viene ya pintada en el HTML (#landing-prerender, ver vite/seoPrerender.ts) y se
+      // enseña en vez de la pantalla de arranque solo donde la app va a abrir la portada: en `/`, en
+      // el móvil (en el ordenador lleva la demo en vivo), sin sesión guardada y fuera de la app de
+      // Android, de la app instalada, de la demo y del visor de la portada.
+      try {
+        if (
+          location.pathname === '/' &&
+          !/[?&]app=android/.test(location.search) &&
+          document.referrer.indexOf('android-app://') !== 0 &&
+          window.parent === window &&
+          !navigator.standalone &&
+          !matchMedia('(min-width: 1024px), (display-mode: standalone)').matches &&
+          localStorage.getItem('has_session') === null &&
+          sessionStorage.getItem('porrapp:android-app') === null &&
+          sessionStorage.getItem('porrapp-demo') === null
+        ) {
+          document.documentElement.dataset.landing = '';
+          // Su captura (la de LandingLiveDemo) es lo más grande de la pantalla: se pide ya. La <img>
+          // va con loading="lazy" para no descargarla en las demás páginas, donde está oculta.
+          var poster = document.createElement('link');
+          poster.rel = 'preload';
+          poster.as = 'image';
+          poster.fetchPriority = 'high';
+          poster.imageSizes = '390px';
+          poster.imageSrcset =
+            '/landing/porras/laliga-inicio-300.webp 300w, /landing/porras/laliga-inicio-600.webp 600w';
+          document.head.appendChild(poster);
+        }
+      } catch (e) {}
+    </script>
     <style>
       html[data-theme='light'] {
         --bg-color: #f4f3f0;
@@ -69,6 +100,16 @@
         place-items: center;
         background-color: var(--bg-color, #0c0d10);
         transition: opacity 200ms ease-out;
+      }
+      #landing-prerender {
+        display: none;
+      }
+      html[data-landing] #landing-prerender {
+        display: block;
+      }
+      html[data-landing] #landing-prerender ~ #root,
+      html[data-landing]:has(#landing-prerender) #app-splash {
+        display: none;
       }
       #app-splash.is-leaving {
         opacity: 0;

@@ -1,4 +1,5 @@
-import type { Plugin, Rolldown } from 'vite';
+import { fileURLToPath } from 'url';
+import { runnerImport, type Plugin, type Rolldown } from 'vite';
 import {
   AFFILIATION_NOTICE,
   CONTENT_PAGES,
@@ -72,6 +73,34 @@ const withRoot = (html: string, content: string) =>
     /<div id="root"><\/div>/,
     `<div id="root">${content}</div>`,
     '<div id="root"></div>',
+  );
+
+/**
+ * La primera pantalla de la portada (cabecera y hero) renderizada con React desde los mismos
+ * componentes que la app (src/seo/landingShell.tsx). Va fuera de #root: el script de index.html
+ * la enseña solo en `/`, en el móvil y sin sesión, y la app la quita al montar la portada
+ * (src/services/splash.ts), así que su captura y su texto se pintan sin esperar al JS.
+ */
+const landingShell = async () => {
+  const { module } = await runnerImport<{ renderLandingShell: () => string }>(
+    fileURLToPath(new URL('../src/seo/landingShell.tsx', import.meta.url)),
+    {
+      configFile: false,
+      logLevel: 'error',
+      oxc: { jsx: { runtime: 'automatic' } },
+      resolve: { alias: { '@': fileURLToPath(new URL('../src', import.meta.url)) } },
+    },
+  );
+  return `<div id="landing-prerender">${module.renderLandingShell()}</div>`;
+};
+
+const withLandingShell = (html: string, shell: string) =>
+  replaceOrFail(
+    html,
+    /<div id="root">/,
+    `${shell}
+    <div id="root">`,
+    '<div id="root">',
   );
 
 const jsonLd = (data: unknown) =>
@@ -203,7 +232,7 @@ export default function seoPrerender(): Plugin {
     name: 'porrapp-seo-prerender',
     apply: 'build',
     enforce: 'post',
-    generateBundle(_options, bundle) {
+    async generateBundle(_options, bundle) {
       const index = bundle['index.html'] as Rolldown.OutputAsset | undefined;
       if (!index || typeof index.source !== 'string') {
         throw new Error('seoPrerender: falta index.html en la build');
@@ -213,15 +242,18 @@ export default function seoPrerender(): Plugin {
       // La portada: sin canonical, porque este mismo HTML es el que reciben las pantallas de la
       // app sin HTML propio (ver RouteHead).
       index.source = withRoot(
-        withHead(
-          shell,
-          HOME_META,
-          null,
-          modulePreloads(bundle, shell, '/src/pages/Landing.tsx') +
-            jsonLd({
-              '@context': 'https://schema.org',
-              ...faqStructuredData(HOME_FAQ, `${SITE_ORIGIN}/`),
-            }),
+        withLandingShell(
+          withHead(
+            shell,
+            HOME_META,
+            null,
+            modulePreloads(bundle, shell, '/src/pages/Landing.tsx') +
+              jsonLd({
+                '@context': 'https://schema.org',
+                ...faqStructuredData(HOME_FAQ, `${SITE_ORIGIN}/`),
+              }),
+          ),
+          await landingShell(),
         ),
         landingMarkup(),
       );

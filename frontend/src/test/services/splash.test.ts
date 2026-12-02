@@ -13,6 +13,7 @@ describe('pantalla de arranque', () => {
 
   afterEach(() => {
     document.body.innerHTML = '';
+    delete document.documentElement.dataset.landing;
   });
 
   it('se retira con un fundido y desaparece del documento', async () => {
@@ -47,5 +48,36 @@ describe('pantalla de arranque', () => {
     act(() => hideSplash());
 
     await waitFor(() => expect(result.current).toBe(true));
+  });
+
+  describe('con la portada prerenderizada', () => {
+    const PRERENDER =
+      '<div id="app-splash"></div><div id="landing-prerender"><h1>Portada</h1></div>' +
+      '<div id="root"><img alt=""></div>';
+
+    it('la cambia por la app en un fotograma y quita también la pantalla de arranque', async () => {
+      document.body.innerHTML = PRERENDER;
+      document.documentElement.dataset.landing = '';
+      const { hideSplash, isSplashGone } = await loadSplash();
+      // Las animaciones de carga se dan por hechas: la app tiene que salir igual que la portada.
+      expect(isSplashGone()).toBe(true);
+
+      hideSplash();
+
+      await waitFor(() => expect(document.getElementById('landing-prerender')).toBeNull());
+      expect(document.getElementById('app-splash')).toBeNull();
+      expect('landing' in document.documentElement.dataset).toBe(false);
+    });
+
+    it('en las demás páginas la quita sin tocar el fundido de la pantalla de arranque', async () => {
+      document.body.innerHTML = PRERENDER;
+      const { hideSplash, isSplashGone } = await loadSplash();
+      expect(isSplashGone()).toBe(false);
+
+      hideSplash();
+
+      expect(document.getElementById('landing-prerender')).toBeNull();
+      await waitFor(() => expect(document.getElementById('app-splash')).toHaveClass('is-leaving'));
+    });
   });
 });
