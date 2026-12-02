@@ -1,5 +1,5 @@
 import type { BoardMatch, NightHistory } from '../../services/endpoints/board';
-import { formatDay, sideName, winnerText } from './boardFormat';
+import { formatDay, shownTotal, sideName, winnerText } from './boardFormat';
 import type { ResultCard } from './shareCard';
 
 /** Tarjeta de una partida terminada: ganador, puesto y puntos de cada lado. */
@@ -15,9 +15,9 @@ export function matchCard(match: BoardMatch, names: Map<number, string>): Result
         rank: side.placement ?? state.get(side.id)?.placement ?? 0,
         name: sideName(side, names),
         value:
-          match.sheet === 'WINNER' || match.sheet === 'COOP'
+          match.sheet === 'WINNER' || match.sheet === 'COOP' || match.rules.mode === 'ELIMINATION'
             ? `+${side.leaguePoints ?? 0} puntos`
-            : `${state.get(side.id)?.total ?? 0} · +${side.leaguePoints ?? 0}`,
+            : `${shownTotal(match.rules, state.get(side.id)?.total ?? 0)} · +${side.leaguePoints ?? 0}`,
       })),
   };
 }
