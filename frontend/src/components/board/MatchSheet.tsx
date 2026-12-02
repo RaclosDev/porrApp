@@ -82,7 +82,9 @@ export default function MatchSheet({ match, names, actions }: Props) {
     if (match.sheet === 'WINNER') return points;
     if (match.sheet === 'COOP') return side.placement === 1 ? `Ganado · ${points}` : 'Perdido';
     if (mode === 'ELIMINATION') return points;
-    return `${shownTotal(match.rules, state(side.id)?.total ?? 0)} · ${points}`;
+    const total = shownTotal(match.rules, state(side.id)?.total ?? 0);
+    // Quien no suma en la liga solo enseña lo que hizo en la partida.
+    return side.leaguePoints ? `${total} · ${points}` : total;
   };
 
   return (
@@ -156,7 +158,7 @@ export default function MatchSheet({ match, names, actions }: Props) {
                     sideState?.toTarget !== null &&
                     sideState?.toTarget !== undefined &&
                     (match.rules.atTarget === 'OUT'
-                      ? `Le quedan ${sideState.toTarget} hasta ${match.rules.target}`
+                      ? `Le quedan ${sideState.toTarget}`
                       : sideState.toTarget > 0
                         ? `Le faltan ${sideState.toTarget}`
                         : '¡Objetivo!')}
@@ -227,7 +229,12 @@ export default function MatchSheet({ match, names, actions }: Props) {
               ? 'Solo queda uno en pie.'
               : match.state.reason === 'ROUNDS'
                 ? 'Ya se han jugado todas las rondas.'
-                : 'Alguien ha llegado al objetivo.'}
+                : `${
+                    match.sides
+                      .filter((side) => match.state.leaderSideIds.includes(side.id))
+                      .map(label)
+                      .join(' y ') || 'Alguien'
+                  } ha llegado al objetivo.`}
           </span>
           <button
             type="button"
@@ -242,7 +249,8 @@ export default function MatchSheet({ match, names, actions }: Props) {
 
       {editable &&
         !(single && manual && match.entries.length > 0) &&
-        !(mode === 'ELIMINATION' && match.state.finished) && (
+        // Con la partida ya decidida solo queda terminarla (o corregir un apunte de la lista).
+        !(match.state.finished && !single) && (
           <EntryInput match={match} label={label} actions={actions} />
         )}
 
@@ -860,7 +868,7 @@ function EntryInput({ match, label, actions, editing, onDone }: InputProps) {
           (mode === 'CHIPS'
             ? 'Lo que gana o pierde cada uno'
             : mode === 'COUNTDOWN'
-              ? `Ronda ${match.entries.length + 1}: lo que resta cada uno`
+              ? `Ronda ${match.entries.length + 1}: puntos que hace cada uno`
               : match.sheet === 'FINAL'
                 ? 'Puntos de cada uno al acabar'
                 : match.sheet === 'VERSUS'
@@ -955,10 +963,22 @@ function EntryInput({ match, label, actions, editing, onDone }: InputProps) {
           </button>
         )}
       </div>
+      {mode === 'COUNTDOWN' && match.rules.atTarget !== 'OUT' && (
+        <p className="poker-note">
+          {match.sides.some((side) => {
+            const left =
+              (match.rules.start ?? 0) -
+              (match.state.sides.find((item) => item.sideId === side.id)?.total ?? 0);
+            return (parsed(side.id) ?? 0) > left;
+          })
+            ? 'Quien se pasa de cero no resta nada en esta ronda.'
+            : 'Gana quien llega justo a cero; quien se pasa no resta nada en esa ronda.'}
+        </p>
+      )}
       {mode === 'CHIPS' && (
         <p className={`poker-note${unbalanced ? ' board-unbalanced' : ''}`} role="status">
           {!anyPoints
-            ? 'Con menos lo que se pierde. Entre todos tiene que dar cero.'
+            ? 'Lo que se pierde va en negativo (botón ±). Entre todos tiene que dar cero.'
             : unbalanced
               ? balance > 0
                 ? `Sobran ${balance}: entre todos tiene que dar cero.`
@@ -1049,7 +1069,7 @@ function EntryList({
           <thead>
             <tr>
               <th scope="col">
-                {mode === 'CATEGORIES' ? 'Apartado' : match.sheet === 'SETS' ? 'Juego' : '#'}
+                {mode === 'CATEGORIES' ? 'Apartado' : match.sheet === 'SETS' ? 'Juego · mano' : '#'}
               </th>
               {match.sides.map((side) => (
                 <th key={side.id} scope="col" className="is-num">
@@ -1099,11 +1119,35 @@ function EntryList({
               </tr>
             ))}
           </tbody>
+          {match.sheet === 'ROUND_POINTS' && match.entries.length > 1 && (
+            <tfoot>
+              <tr>
+                <th scope="row">{mode === 'COUNTDOWN' ? 'Queda' : 'Total'}</th>
+                {match.sides.map((side) => (
+                  <td key={side.id} className="is-num board-category-total">
+                    {shownTotal(
+                      match.rules,
+                      match.state.sides.find((item) => item.sideId === side.id)?.total ?? 0,
+                    )}
+                  </td>
+                ))}
+              </tr>
+            </tfoot>
+          )}
         </table>
       </div>
-      {actions && <p className="poker-note">Toca un apunte para corregirlo.</p>}
+      {actions && (
+        <p className="poker-note">
+          {match.entries.length === 1 && isSingleShot(match.sheet, match.rules)
+            ? 'Toca el resultado para cambiarlo.'
+            : 'Toca un apunte para corregirlo.'}
+        </p>
+      )}
       {actions && editingEntry && (
-        <div className="board-edit">
+        <div
+          className="board-edit"
+          ref={(element) => element?.scrollIntoView?.({ block: 'center', behavior: 'smooth' })}
+        >
           <EntryInput
             key={editingEntry.id}
             match={match}

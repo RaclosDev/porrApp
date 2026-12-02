@@ -99,6 +99,7 @@ export async function shareResult(card: ResultCard): Promise<void> {
     link.href = url;
     link.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast.success('Imagen descargada: ya puedes mandarla al grupo');
   } catch {
     toast.error('No se pudo crear la imagen del resultado');
   }

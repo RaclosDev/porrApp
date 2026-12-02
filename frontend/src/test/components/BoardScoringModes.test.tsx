@@ -12,6 +12,7 @@ import {
   shownTotal,
 } from '../../components/board/boardFormat';
 import type { BoardField, BoardMatch, BoardRules } from '../../services/endpoints/board';
+import { sideName } from '../../components/board/boardFormat';
 import { finished, match, names } from '../boardFixtures';
 
 function actions(overrides: Partial<SheetActions> = {}): SheetActions {
@@ -99,7 +100,7 @@ describe('maneras nuevas de apuntar una partida', () => {
     const base = match('ROUND_POINTS', { mode: 'COUNTDOWN', start: 301, target: 301 });
     render(<MatchSheet match={base} names={names} actions={sheet} />);
     expect(screen.getByLabelText('Bea: 5')).toHaveTextContent('296');
-    expect(screen.getByText('Ronda 2: lo que resta cada uno')).toBeInTheDocument();
+    expect(screen.getByText('Ronda 2: puntos que hace cada uno')).toBeInTheDocument();
     expect(screen.getAllByText('de 301').length).toBeGreaterThan(0);
     fireEvent.change(screen.getByLabelText('Puntos de Ana'), { target: { value: '60' } });
     fireEvent.click(screen.getByRole('button', { name: 'Apuntar' }));
@@ -453,5 +454,45 @@ describe('textos de las reglas y de los puntos', () => {
     expect(shownTotal({ mode: 'COUNTDOWN', start: 301 }, 61)).toBe('240');
     expect(shownTotal({ mode: 'TIME' }, 125)).toBe('2:05');
     expect(shownTotal({}, 7)).toBe('7');
+  });
+});
+
+describe('lo que pidieron quienes la probaron', () => {
+  it('una pareja sin nombre propio se llama como sus jugadores', () => {
+    const pair = { id: 1, name: 'Equipo 1', playerIds: [11, 12], total: 0, placement: null };
+    expect(sideName({ ...pair, leaguePoints: null }, names)).toBe('Ana y Bea');
+    expect(sideName({ ...pair, name: 'Las Leonas', leaguePoints: null }, names)).toBe('Las Leonas');
+  });
+
+  it('con la partida decidida dice quién ha llegado y ya no pide otra ronda', () => {
+    const base = match('ROUND_POINTS', { target: 100 });
+    render(
+      <MatchSheet
+        match={{ ...base, state: { ...base.state, finished: true, reason: 'TARGET' } }}
+        names={names}
+        actions={actions()}
+      />,
+    );
+    expect(screen.getByRole('status')).toHaveTextContent('Ana ha llegado al objetivo.');
+    expect(screen.queryByRole('region', { name: 'Apuntar' })).not.toBeInTheDocument();
+  });
+
+  it('con varias rondas la tabla suma el total, y quien no puntúa no enseña «+0»', () => {
+    const base = match('ROUND_POINTS');
+    base.entries.push({ ...base.entries[0], id: 902, number: 2 });
+    render(<MatchSheet match={finished(base)} names={names} />);
+    const rows = within(screen.getByRole('table')).getAllByRole('row');
+    expect(rows.at(-1)).toHaveTextContent('Total0510');
+    const podium = screen.getByRole('list', { name: 'Podio de la partida' });
+    expect(podium).toHaveTextContent('+3 puntos');
+    expect(podium).not.toHaveTextContent('+0 puntos');
+  });
+
+  it('en los dardos avisa de que pasarse de cero no resta', () => {
+    const base = match('ROUND_POINTS', { mode: 'COUNTDOWN', start: 301, target: 301 });
+    render(<MatchSheet match={base} names={names} actions={actions()} />);
+    expect(screen.getByText(/quien se pasa no resta nada/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Puntos de Ana'), { target: { value: '400' } });
+    expect(screen.getByText('Quien se pasa de cero no resta nada en esta ronda.')).toBeVisible();
   });
 });

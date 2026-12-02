@@ -1380,3 +1380,29 @@
   line-height: 1.5;
   white-space: nowrap;
 }
+
+/* ---- Editor de juego: nada se sale de la tarjeta en el móvil ---- */
+.board-editor .board-grid-2 > *,
+.board-editor .board-label {
+  min-width: 0;
+}
+
+.board-editor .board-label > .glass-input,
+.board-editor select.glass-input {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.board-watch-cta {
+  display: block;
+  width: fit-content;
+  margin: 0.6rem auto 0;
+  text-decoration: none;
+}
+
+.board-entry-table tfoot th,
+.board-entry-table tfoot td {
+  border-top: 2px solid var(--border-color);
+}

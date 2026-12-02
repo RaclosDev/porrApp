@@ -62,8 +62,11 @@ export default function BoardWatch() {
           <MatchSheet match={match} names={names} />
         </section>
         <p className="poker-note board-center">
-          ¿Quieres apuntar tú también? Pide el enlace de la liga a quien la lleva.
+          ¿Quieres apuntar tú también? Pide el enlace de la liga a quien la lleva, o monta la tuya.
         </p>
+        <a className="glass-btn primary-btn board-watch-cta" href="/">
+          Crear mi liga gratis
+        </a>
       </section>
     </PokerFaces>
   );

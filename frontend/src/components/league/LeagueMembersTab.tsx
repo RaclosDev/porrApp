@@ -19,6 +19,7 @@ import {
   Users,
   Wallet,
 } from 'lucide-react';
+import { confirmAction } from '../../utils/confirmAction';
 import SelectMenu from '../SelectMenu';
 import { PlayerAvatar, PlayerName } from '../PlayerCard';
 
@@ -137,7 +138,16 @@ export default function LeagueMembersTab({
               role="switch"
               checked={entryFee}
               disabled={entryFeeSaving}
-              onChange={(event) => onToggleEntryFee(event.target.checked)}
+              onChange={(event) => {
+                const wanted = event.target.checked;
+                if (!wanted) return onToggleEntryFee(false);
+                void confirmAction({
+                  title: '¿Activar la cuota?',
+                  message:
+                    'Todos los miembros saldrán como pendientes de pago y sin puesto en el ranking hasta que los marques como pagados. El importe y cómo pagarlo, ponlo en las normas de la liga.',
+                  confirmLabel: 'Activar la cuota',
+                }).then((confirmed) => confirmed && onToggleEntryFee(true));
+              }}
             />
           </label>
         </section>

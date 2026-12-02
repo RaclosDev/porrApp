@@ -2,7 +2,7 @@ import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ScrollText } from 'lucide-react';
+import { ScrollText, Settings } from 'lucide-react';
 import { useAppContext } from '../../context/AppContext';
 import { useLeagueHomeData, type MiniStandingRow } from '../../hooks/useLeagueHomeData';
 import { hasShownScore, isLiveMatch } from '../../utils/homeMatches';
@@ -391,6 +391,38 @@ export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNo
     isAuthenticated && MATCH_KINDS[leagueKind],
   );
 
+  // Quién falta por predecir la jornada abierta: lo que antes había que perseguir por WhatsApp.
+  const predictedIds = new Set(participants.map((participant) => String(participant.userId)));
+  const missingNames =
+    activeGroupPoolFormat === 'MATCH_DAY' &&
+    participants.length > 0 &&
+    matches.items.some((match) => !match.finished)
+      ? (leaderboardData ?? [])
+          .filter((row) => row.userId != null && !predictedIds.has(String(row.userId)))
+          .map((row) => row.name)
+      : [];
+  const missingText =
+    missingNames.length > 6
+      ? `${missingNames.length} personas`
+      : missingNames.length > 1
+        ? `${missingNames.slice(0, -1).join(', ')} y ${missingNames[missingNames.length - 1]}`
+        : (missingNames[0] ?? '');
+  const remindMissing = () =>
+    window.open(
+      `https://wa.me/?text=${encodeURIComponent(
+        `Faltan por predecir en «${activeGroupName || 'la porra'}»: ${missingText}. ${window.location.origin}`,
+      )}`,
+      '_blank',
+      'noopener,noreferrer',
+    );
+  const activeGroup = userGroups?.find((g) => g.id.toString() === activeGroupId?.toString());
+  const administers = Boolean(
+    activeGroup &&
+    userId &&
+    (String(activeGroup.adminUserId) === String(userId) ||
+      activeGroup.adminUserIds?.some((id) => String(id) === String(userId))),
+  );
+
   // La competición solo se muestra si aporta información nueva respecto al nombre de la liga.
   const showCompetition =
     Boolean(activeCompetitionName) &&
@@ -485,6 +517,16 @@ export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNo
               <ScrollText size={15} strokeWidth={2.25} aria-hidden="true" />
               Reglas
             </button>
+            {administers && (
+              <button
+                type="button"
+                className="home-hero-rules"
+                onClick={() => void navigate(`/mis-ligas?administrar=${activeGroupId}`)}
+              >
+                <Settings size={15} strokeWidth={2.25} aria-hidden="true" />
+                Administrar
+              </button>
+            )}
           </div>
         </div>
       </header>
@@ -569,6 +611,16 @@ export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNo
               >
                 <RoundParticipants participants={participants} roundLabel={matches.title} />
               </PanelHeader>
+              {missingNames.length > 0 && (
+                <p className="home-round-missing">
+                  <span>
+                    Faltan por predecir: <strong>{missingText}</strong>
+                  </span>
+                  <button type="button" className="home-link-btn" onClick={remindMissing}>
+                    Avisar por WhatsApp
+                  </button>
+                </p>
+              )}
               {shownMatches.length > 0 ? (
                 shownMatches.map((match, index) => (
                   <div

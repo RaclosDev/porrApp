@@ -53,6 +53,8 @@ export default function BoardHistory({ leagueId }: { leagueId: string }) {
 
         {nights.map((night) => {
           const best = night.scores[0];
+          const open = night.matches.filter((match) => match.status === 'PLAYING').length;
+          const done = night.matches.length - open;
           const winners =
             best && best.leaguePoints > 0
               ? night.scores.filter((score) => score.leaguePoints === best.leaguePoints)
@@ -76,7 +78,8 @@ export default function BoardHistory({ leagueId }: { leagueId: string }) {
               <p className="poker-note first-letter:uppercase">
                 {night.title ? `${formatDay(night.playedOn)} · ` : ''}
                 {night.format ? `${FORMATS[night.format]} · ` : ''}
-                {night.matches.length} {night.matches.length === 1 ? 'partida' : 'partidas'}
+                {done} {done === 1 ? 'partida' : 'partidas'}
+                {open > 0 ? ` · ${open} en juego` : ''}
               </p>
 
               {winners.length > 0 && (
@@ -95,7 +98,13 @@ export default function BoardHistory({ leagueId }: { leagueId: string }) {
                   </span>
                   <div>
                     <p className="poker-champion-name">
-                      {winners.length > 1 ? 'Ganaron la noche ' : 'Ganó la noche '}
+                      {open > 0
+                        ? winners.length > 1
+                          ? 'Van ganando la noche '
+                          : 'Va ganando la noche '
+                        : winners.length > 1
+                          ? 'Ganaron la noche '
+                          : 'Ganó la noche '}
                       {winners.map((winner, index) => (
                         <span key={winner.playerId}>
                           {index > 0 && (index === winners.length - 1 ? ' y ' : ', ')}

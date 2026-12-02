@@ -13,11 +13,11 @@ const TABS: {
   count: keyof StatusFilterTabsProps['counts'];
 }[] = [
   { filter: 'UPCOMING', label: 'Por jugar', modifier: '', count: 'upcoming' },
-  { filter: 'PENDING', label: 'Pendientes', modifier: ' is-pending', count: 'pending' },
+  { filter: 'PENDING', label: 'Sin predecir', modifier: ' is-pending', count: 'pending' },
   { filter: 'FINISHED', label: 'Finalizados', modifier: ' is-finished', count: 'finished' },
 ];
 
-/** Pestañas de filtro: por jugar, sin pronosticar («Pendientes») y finalizados. */
+/** Pestañas de filtro: por jugar, los que aún no tienen predicción y finalizados. */
 export default function StatusFilterTabs({ value, onChange, counts }: StatusFilterTabsProps) {
   return (
     <div className="md-filters" role="tablist" aria-label="Filtro de partidos">

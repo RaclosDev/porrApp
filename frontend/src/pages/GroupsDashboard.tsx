@@ -74,12 +74,6 @@ export default function GroupsDashboard() {
     );
   }, [searchParams, setSearchParams]);
 
-  const manageId = searchParams.get('gestionar');
-  const competitionToManage =
-    selectedCustomCompetition ??
-    groups.find((group) => group.customCompetition && String(group.id) === manageId) ??
-    null;
-
   /** El nombre público puede repetirse; la administración pertenece al id de usuario. */
   const isGroupAdmin = (group: Group) =>
     Boolean(
@@ -87,6 +81,28 @@ export default function GroupsDashboard() {
       (String(group.adminUserId) === String(userId) ||
         group.adminUserIds?.some((id) => String(id) === String(userId))),
     );
+
+  // Desde la portada de la liga, «Administrar» llega con ?administrar=<id>: se abre su panel.
+  const administerId = searchParams.get('administrar');
+  const groupToAdminister =
+    groups.find((group) => String(group.id) === administerId && isGroupAdmin(group)) ?? null;
+  useEffect(() => {
+    if (!groupToAdminister) return;
+    setSelectedGroupForMembers(groupToAdminister);
+    setSearchParams(
+      (current) => {
+        current.delete('administrar');
+        return current;
+      },
+      { replace: true },
+    );
+  }, [groupToAdminister, setSearchParams]);
+
+  const manageId = searchParams.get('gestionar');
+  const competitionToManage =
+    selectedCustomCompetition ??
+    groups.find((group) => group.customCompetition && String(group.id) === manageId) ??
+    null;
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {

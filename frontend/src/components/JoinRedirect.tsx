@@ -1,3 +1,4 @@
+import toast from 'react-hot-toast';
 import PaperLoading from './PaperLoading';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -119,6 +120,8 @@ export default function JoinRedirect() {
       localStorage.removeItem('pendingJoinCode');
       await claimInvited(queryClient, scoreboard ? invitedPlayer : null, group.id);
       if (!tournament) changeGroup(String(group.id));
+      // Quien entra por un enlace no sabía si había funcionado: se le dice dónde está.
+      toast.success(`Ya estás en «${group.name}»`);
       navigate(
         tournament
           ? `/torneos/${group.id}`

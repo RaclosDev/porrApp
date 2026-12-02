@@ -266,4 +266,28 @@ class BoardRulesTest {
         assertThat(outcome.side(4L).eliminated()).isFalse();
         assertThat(outcome.leaguePoints()).containsEntry(4L, 3).containsEntry(1L, 1).containsEntry(2L, 0);
     }
+
+    @Test
+    void countdownToZeroIgnoresARoundThatGoesPastZero() {
+        Rules darts = new Rules("HIGH", null, 301L, "WIN", null, null, null, null, null, null, null, null,
+                "COUNTDOWN", 301L);
+        Outcome outcome = BoardRules.evaluate(BoardRules.ROUND_POINTS, darts, List.of(1L, 2L),
+                List.of(points(200, 250), points(101, 60)));
+
+        assertThat(outcome.side(1L).total()).isEqualTo(301);
+        assertThat(outcome.side(2L).total()).isEqualTo(250);
+        assertThat(outcome.side(1L).placement()).isEqualTo(1);
+        assertThat(outcome.state().finished()).isTrue();
+    }
+
+    @Test
+    void manualPointsAlsoDecideThePlacement() {
+        Outcome outcome = BoardRules.evaluate(BoardRules.WINNER, league("MANUAL", false, 1), FOUR,
+                List.of(points(1, 0, 0, 0)), java.util.Map.of(), java.util.Map.of(1L, 2, 2L, 5, 3L, 2));
+
+        assertThat(outcome.side(2L).placement()).isEqualTo(1);
+        assertThat(outcome.side(1L).placement()).isEqualTo(2);
+        assertThat(outcome.side(3L).placement()).isEqualTo(2);
+        assertThat(outcome.side(4L).placement()).isEqualTo(4);
+    }
 }
