@@ -310,7 +310,8 @@ test('una noche de chinchón: elegir juego, apuntar, terminar y verlo en el rank
   await page.getByLabel('Puntos de Carlos').fill('20');
   await page.getByLabel('Puntos de Carlos').press('Enter');
   await expect(page.getByLabel('Ana: 13')).toBeVisible();
-  await expect(page.getByRole('row')).toHaveCount(3);
+  // Cabecera, dos rondas y la fila de totales.
+  await expect(page.getByRole('row')).toHaveCount(4);
 
   await page.getByRole('button', { name: 'Terminar partida' }).click();
   await expect(page.getByText('Gana Ana')).toBeVisible();

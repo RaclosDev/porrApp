@@ -19,7 +19,7 @@ import { useRequestedGroup } from '../hooks/useRequestedGroup';
 import { NoLeagueState, UnsupportedLeagueState } from '../components/NoLeagueState';
 import type { LeagueKind } from '../context/leagueKind';
 import { isNbaRegularSeason } from '../utils/nbaPlayoffs';
-import type { StatusFilter } from '../utils/matchday';
+import { allowsDraw, type StatusFilter } from '../utils/matchday';
 
 /** Qué decir cuando la pestaña elegida no tiene partidos, en vez de dejar la lista en blanco. */
 const EMPTY_FILTER_TEXT: Record<StatusFilter, string> = {
@@ -141,6 +141,14 @@ function MatchdayLeague({ context }: { context: ReturnType<typeof useAppContext>
           counts={md.counts}
         />
       )}
+
+      {!md.isSurvivor &&
+        md.displayedFixtures.some((fixture) => !fixture.fight && allowsDraw(fixture.sport)) && (
+          <p className="md-sign-legend">
+            <strong>1</strong> gana el de casa · <strong>X</strong> empate · <strong>2</strong> gana
+            el de fuera
+          </p>
+        )}
 
       {md.isLoading && <PaperLoading label="Cargando partidos y predicciones" embedded />}
 

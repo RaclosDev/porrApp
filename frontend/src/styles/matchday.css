@@ -23,6 +23,17 @@
     line-height: 1.2;
   }
 
+  .md-sign-legend {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 0.8rem;
+    text-align: center;
+  }
+
+  .md-sign-legend strong {
+    color: var(--text-main);
+  }
+
   .md-page-sub {
     margin: 4px 0 0;
     font-size: 0.8rem;

@@ -183,7 +183,13 @@ function Leaderboard() {
   const matchdayName = summaryMatchday ? displayRoundLabel(summaryMatchday.label) : '';
   const openRow = (row: LeaderboardRow) => {
     if (layout.openRow === 'viewer') state.setViewerPredictionId(row.id ?? null);
-    else if (layout.openRow) navigate(layout.openRow);
+    // En las ligas por jornadas se abre la jornada del ranking: ahí se ve qué predijo cada uno.
+    else if (layout.openRow) {
+      void navigate(
+        layout.openRow,
+        summaryMatchday ? { state: { round: summaryMatchday.label } } : undefined,
+      );
+    }
   };
 
   const shareButton = (className: string, iconSize: number) => (
@@ -359,7 +365,13 @@ function Leaderboard() {
                   sortDirection={sortDirection}
                   onSort={handleSort}
                   onOpenRow={layout.openRow ? openRow : undefined}
-                  openRowLabel={layout.openRow === '/jornadas' ? 'Ver las jornadas' : undefined}
+                  openRowLabel={
+                    layout.openRow === '/jornadas'
+                      ? matchdayName
+                        ? `Ver lo que predijo cada uno en ${matchdayName}`
+                        : 'Ver las jornadas'
+                      : undefined
+                  }
                 />
               </div>
             </div>

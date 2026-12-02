@@ -260,12 +260,15 @@ export function formatDay(day: string | null | undefined): string {
 
 type AnySide = BoardSide | BoardSideSummary;
 
+const GENERIC_SIDE = /^(Equipo|Bando|Pareja) \d+$/;
+
 /** Nombre de un lado: el del equipo si lo tiene; si no, sus jugadores («Ana y Bea»). */
 export function sideName(
   side: AnySide,
   names: Map<number, string> | ((id: number) => string),
 ): string {
-  if (side.name) return side.name;
+  // «Equipo 1» es el nombre que se pone solo: dice más quiénes son.
+  if (side.name && !(GENERIC_SIDE.test(side.name) && side.playerIds.length > 0)) return side.name;
   const lookup = typeof names === 'function' ? names : (id: number) => names.get(id) ?? '?';
   const list = side.playerIds.map(lookup);
   if (list.length <= 1) return list[0] ?? '?';

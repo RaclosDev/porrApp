@@ -1,3 +1,4 @@
+import { useConfirmStore } from '../../utils/confirmAction';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -99,6 +100,12 @@ describe('GroupMembersModal', () => {
     expect(await screen.findByText('Bruno')).toBeInTheDocument();
     expect(screen.queryByText('Resumen de pagos')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('switch', { name: /Cuota de inscripción/ }));
+    // Activarla deja a todos pendientes de pago: se pide confirmación antes.
+    expect(api.updateGroupEntryFee).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(useConfirmStore.getState().request?.title).toBe('¿Activar la cuota?'),
+    );
+    useConfirmStore.getState().request?.resolve(true);
 
     await waitFor(() => expect(api.updateGroupEntryFee).toHaveBeenCalledWith(1, true));
     await waitFor(() => expect(onEntryFeeChanged).toHaveBeenCalledWith(true));

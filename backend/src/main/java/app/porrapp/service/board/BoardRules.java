@@ -89,6 +89,12 @@ public final class BoardRules {
                 if (placement != null && placement > 0) calc.placement.put(id, placement);
             }
         }
+        // Con los puntos de liga repartidos a mano, el puesto lo dan esos puntos.
+        if ("MANUAL".equals(r.system()) && manualPoints != null && !manualPoints.isEmpty()
+                && (manualPlacements == null || manualPlacements.isEmpty())) {
+            Map<Long, Integer> given = manualPoints;
+            calc.rankBy(id -> (long) given.getOrDefault(id, 0), false);
+        }
         boolean draw = sideIds.size() > 1 && !entries.isEmpty()
                 && sideIds.stream().allMatch(id -> calc.placement.getOrDefault(id, 1) == 1);
         Map<Long, Integer> leaguePoints = leaguePoints(sheet, r, calc, draw,
@@ -148,13 +154,17 @@ public final class BoardRules {
         }
         boolean low = rules.low();
         boolean out = rules.target() != null && rules.outAtTarget();
+        boolean bust = "COUNTDOWN".equals(rules.mode()) && rules.target() != null && !out;
         Map<Long, Integer> outAt = new HashMap<>();
         int number = 0;
         for (EntryInput entry : entries) {
             number++;
             for (Value value : entry.values()) {
                 if (!calc.has(value.sideId())) continue;
-                calc.total.merge(value.sideId(), nz(value.points()), Long::sum);
+                long points = nz(value.points());
+                // Cuenta atrás a cero (dardos): quien se pasa no resta nada en esa ronda.
+                if (bust && calc.total.get(value.sideId()) + points > rules.target()) points = 0;
+                calc.total.merge(value.sideId(), points, Long::sum);
                 if (value.won()) calc.add(calc.wins, value.sideId(), 1);
             }
             if (out) {
