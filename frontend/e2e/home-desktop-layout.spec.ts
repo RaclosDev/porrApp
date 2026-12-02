@@ -155,6 +155,9 @@ test('home previews split the column evenly and fill at least the screen', async
   await expect(blocks).toHaveText(['Resultados', 'Por jugar']);
   await expect(cards.first()).toContainText('Casa 1');
   await expect(cards.last()).toContainText('Local 3');
+  // Los menús solo llevan nombre de transición mientras dura el cambio.
+  await expect(page.locator('html')).not.toHaveClass(/is-reordering/);
+  await expect(page.locator('.top-bar')).toHaveCSS('view-transition-name', 'none');
   await page.getByRole('button', { name: 'Por jugar' }).click();
   await expect(cards.first()).toContainText('Local 1');
 });

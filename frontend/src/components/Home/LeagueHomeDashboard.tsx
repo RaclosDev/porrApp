@@ -368,7 +368,12 @@ export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNo
       document.visibilityState === 'visible' &&
       !window.matchMedia('(prefers-reduced-motion: reduce)').matches
     ) {
-      document.startViewTransition(() => flushSync(apply));
+      // Los menús solo llevan nombre de transición mientras dura: puesto siempre, la barra fija
+      // del iPhone se descolocaba al hacer scroll.
+      const root = document.documentElement;
+      root.classList.add('is-reordering');
+      const done = () => root.classList.remove('is-reordering');
+      document.startViewTransition(() => flushSync(apply)).finished.then(done, done);
     } else {
       apply();
     }
