@@ -26,6 +26,13 @@
     transform: translateY(0) rotate(var(--rot, 0deg));
   }
 
+  /* La primera pantalla prerenderizada (vite/seoPrerender.ts) ya sale en su sitio: no hay JS que la anime. */
+  #landing-prerender .reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+
   /* Cromo: se inclina siguiendo el puntero, con un reflejo que lo acompaña. */
   .sticker-tilt {
     transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
