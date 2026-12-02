@@ -79,6 +79,8 @@ public class LeagueResponseDTO {
     private boolean publicLeague;
     /** Liga con cuota de inscripción. */
     private boolean entryFee;
+    /** Importe de la cuota y cómo pagarla; null si la liga no tiene cuota o no lo ha indicado. */
+    private String entryFeeNote;
     /** Temporada de la competición que juega la liga ("2025/26", "2026"); null si no se sabe. */
     private String season;
     /** Esa temporada ya ha terminado: la liga se queda con su clasificación final. */
@@ -111,6 +113,7 @@ public class LeagueResponseDTO {
                 .imageUrl(league.getImageUrl())
                 .publicLeague(league.isPublicLeague())
                 .entryFee(league.isEntryFee())
+                .entryFeeNote(league.isEntryFee() ? league.getEntryFeeNote() : null)
                 .isLocked(edition != null && edition.isLocked());
         if (edition != null) {
             withEdition(builder, edition)

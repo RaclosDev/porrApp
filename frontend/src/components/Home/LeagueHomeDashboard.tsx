@@ -521,7 +521,9 @@ export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNo
               <button
                 type="button"
                 className="home-hero-rules"
-                onClick={() => void navigate(`/mis-ligas?administrar=${activeGroupId}`)}
+                onClick={() =>
+                  void navigate(`/mis-ligas?administrar=${activeGroupId}&desde=inicio`)
+                }
               >
                 <Settings size={15} strokeWidth={2.25} aria-hidden="true" />
                 Administrar

@@ -2,7 +2,7 @@ import PaperLoading from '../components/PaperLoading';
 import { useState, useEffect } from 'react';
 import GroupMembersModal from '../components/GroupMembersModal';
 import LeagueRulesModal from '../components/LeagueRulesModal';
-import { Link, Navigate, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import type { CredentialResponse } from '@react-oauth/google';
 import AuthPanel from '../components/AuthPanel';
@@ -86,17 +86,22 @@ export default function GroupsDashboard() {
   const administerId = searchParams.get('administrar');
   const groupToAdminister =
     groups.find((group) => String(group.id) === administerId && isGroupAdmin(group)) ?? null;
+  // Quien vino de la portada vuelve a ella al cerrar, no se queda en Mis ligas.
+  const [backHome, setBackHome] = useState(false);
+  const navigate = useNavigate();
   useEffect(() => {
     if (!groupToAdminister) return;
     setSelectedGroupForMembers(groupToAdminister);
+    setBackHome(searchParams.get('desde') === 'inicio');
     setSearchParams(
       (current) => {
         current.delete('administrar');
+        current.delete('desde');
         return current;
       },
       { replace: true },
     );
-  }, [groupToAdminister, setSearchParams]);
+  }, [groupToAdminister, searchParams, setSearchParams]);
 
   const manageId = searchParams.get('gestionar');
   const competitionToManage =
@@ -320,7 +325,10 @@ export default function GroupsDashboard() {
             </>
           }
           currentUserId={userId}
-          onClose={() => setSelectedGroupForMembers(null)}
+          onClose={() => {
+            setSelectedGroupForMembers(null);
+            if (backHome) void navigate('/');
+          }}
           onCodeRegenerated={(newCode) => {
             setSelectedGroupForMembers((prev) =>
               prev?.id === selectedGroupForMembers.id ? { ...prev, joinCode: newCode } : prev,
@@ -331,6 +339,12 @@ export default function GroupsDashboard() {
               ? undefined
               : Boolean(selectedGroupForMembers.entryFee)
           }
+          entryFeeNote={selectedGroupForMembers.entryFeeNote ?? ''}
+          onEntryFeeNoteChanged={(entryFeeNote) => {
+            setSelectedGroupForMembers((prev) =>
+              prev?.id === selectedGroupForMembers.id ? { ...prev, entryFeeNote } : prev,
+            );
+          }}
           onEntryFeeChanged={(entryFee) => {
             setSelectedGroupForMembers((prev) =>
               prev?.id === selectedGroupForMembers.id ? { ...prev, entryFee } : prev,

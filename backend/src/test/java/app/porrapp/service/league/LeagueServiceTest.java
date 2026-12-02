@@ -292,6 +292,19 @@ class LeagueServiceTest {
     }
 
     @Test
+    @DisplayName("updateLeague guarda el texto de la cuota sin espacios y lo borra si llega vacío")
+    void updateGroup_SavesAndClearsTheFeeNote() {
+        when(leagueRepository.findById(10L)).thenReturn(Optional.of(league));
+        when(leagueRepository.save(league)).thenReturn(league);
+
+        leagueService.updateLeague(10L, null, null, null, "  5 € por Bizum  ", "admin@test.com");
+        assertEquals("5 € por Bizum", league.getEntryFeeNote());
+
+        leagueService.updateLeague(10L, null, null, null, " ", "admin@test.com");
+        assertNull(league.getEntryFeeNote());
+    }
+
+    @Test
     @DisplayName("updateLeague activa la cuota de una liga privada")
     void updateGroup_EnablesEntryFee() {
         when(leagueRepository.findById(10L)).thenReturn(Optional.of(league));

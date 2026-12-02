@@ -1406,3 +1406,21 @@
 .board-entry-table tfoot td {
   border-top: 2px solid var(--border-color);
 }
+
+/* Desplegables de la app en los formularios de juegos: ocupan el ancho del campo. */
+.board-label > .select-menu-trigger,
+.board-inline-form > .select-menu-trigger {
+  width: 100%;
+  min-width: 0;
+  font-weight: 400;
+}
+
+.board-inline-form > .select-menu-trigger {
+  flex: 1;
+  width: auto;
+}
+
+.select-menu-trigger.board-inline {
+  width: auto;
+  min-width: 64px;
+}

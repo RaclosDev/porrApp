@@ -223,6 +223,14 @@ export const updateGroupEntryFee = (id: number | string, entryFee: boolean) =>
     fallbackError: 'No se pudo cambiar la cuota',
   });
 
+/** Guarda el importe de la cuota y cómo pagarla; vacío lo borra. */
+export const updateGroupEntryFeeNote = (id: number | string, entryFeeNote: string) =>
+  request<Group>(`/groups/${id}`, {
+    method: 'PUT',
+    json: { entryFeeNote },
+    fallbackError: 'No se pudo guardar el importe de la cuota',
+  });
+
 export const deleteGroup = (id: number | string) =>
   request<StatusResponse>(`/groups/${id}`, {
     method: 'DELETE',

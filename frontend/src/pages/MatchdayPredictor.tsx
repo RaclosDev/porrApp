@@ -1,7 +1,8 @@
 import PaperLoading from '../components/PaperLoading';
 import LeagueLoadState from '../components/LeagueLoadState';
 import { type ReactNode } from 'react';
-import { Navigate } from 'react-router-dom';
+import { useState } from 'react';
+import { Navigate, useLocation } from 'react-router-dom';
 import { useAppContext } from '../context/AppContext';
 import MatchFriendsPredictionsModal from '../components/MatchFriendsPredictionsModal';
 import MatchdayHeader from '../components/matchday/MatchdayHeader';
@@ -61,6 +62,14 @@ function MatchdayPredictor() {
   return views[context.leagueKind];
 }
 
+/** Persona cuyas predicciones se vienen a mirar desde el ranking. */
+function focusIn(state: unknown): { userId: number; name: string } | null {
+  const focus = (state as { focus?: { userId?: unknown; name?: unknown } } | null)?.focus;
+  return focus && typeof focus.userId === 'number' && typeof focus.name === 'string'
+    ? { userId: focus.userId, name: focus.name }
+    : null;
+}
+
 /**
  * Pronósticos por jornada (1X2 y marcador exacto), partido a partido: cada uno se cierra al
  * empezar y muestra los puntos obtenidos.
@@ -79,6 +88,9 @@ function MatchdayLeague({ context }: { context: ReturnType<typeof useAppContext>
   // Los descansos solo se deducen si la liga lleva todos los partidos de la semana.
   const nflWeeks = activeCompetitionExternalId === 'nfl' && !activeGroupPicksMatches;
   const md = useMatchdayPredictor(context);
+  // Desde el ranking se llega mirando a una persona: su signo se marca en cada partido cerrado.
+  const location = useLocation();
+  const [focus, setFocus] = useState(() => focusIn(location.state));
   const voters = useMatchVoters(
     activeGroupId,
     md.fixtures
@@ -142,6 +154,18 @@ function MatchdayLeague({ context }: { context: ReturnType<typeof useAppContext>
         />
       )}
 
+      {focus && (
+        <p className="md-focus-bar" role="status">
+          <span>
+            Viendo lo que predijo <strong>{focus.name}</strong>. Solo se ve en los partidos ya
+            cerrados.
+          </span>
+          <button type="button" onClick={() => setFocus(null)}>
+            Quitar
+          </button>
+        </p>
+      )}
+
       {!md.isSurvivor &&
         md.displayedFixtures.some((fixture) => !fixture.fight && allowsDraw(fixture.sport)) && (
           <p className="md-sign-legend">
@@ -194,6 +218,7 @@ function MatchdayLeague({ context }: { context: ReturnType<typeof useAppContext>
               onShowFriends={md.setSelectedMatchForFriends}
               voters={voters.get(fixture.matchId)}
               onShowVoters={md.setSelectedMatchForFriends}
+              focus={focus ?? undefined}
               survivor={
                 md.isSurvivor
                   ? {

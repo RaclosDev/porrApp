@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { confirmAction } from '../../utils/confirmAction';
 import SelectMenu from '../SelectMenu';
+import TrackerQr from '../tracker/TrackerQr';
 import { PlayerAvatar, PlayerName } from '../PlayerCard';
 
 const PAYMENT_FILTERS: { id: PaymentFilter; label: string }[] = [
@@ -65,6 +66,9 @@ interface LeagueMembersTabProps {
   entryFee?: boolean;
   entryFeeSaving?: boolean;
   onToggleEntryFee?: (value: boolean) => void;
+  entryFeeNote?: string;
+  entryFeeNoteSaving?: boolean;
+  onSaveEntryFeeNote?: (value: string) => void;
 }
 
 /** Miembros de la liga, invitación y control de pagos. */
@@ -103,8 +107,14 @@ export default function LeagueMembersTab({
   entryFee,
   entryFeeSaving = false,
   onToggleEntryFee,
+  entryFeeNote = '',
+  entryFeeNoteSaving = false,
+  onSaveEntryFeeNote,
 }: LeagueMembersTabProps) {
   const [transferTargetId, setTransferTargetId] = useState<number | null>(null);
+  // null: se enseña lo guardado; al escribir, el borrador.
+  const [feeNoteDraft, setFeeNoteDraft] = useState<string | null>(null);
+  const feeNote = feeNoteDraft ?? entryFeeNote;
   // Solo las ligas con cuota llevan control de pagos; el backend no manda estado de pago en las demás.
   const tracksPayments = entryFee === true && members.some((m) => m.paymentStatus != null);
 
@@ -144,12 +154,42 @@ export default function LeagueMembersTab({
                 void confirmAction({
                   title: '¿Activar la cuota?',
                   message:
-                    'Todos los miembros saldrán como pendientes de pago y sin puesto en el ranking hasta que los marques como pagados. El importe y cómo pagarlo, ponlo en las normas de la liga.',
+                    'Todos los miembros saldrán como pendientes de pago y sin puesto en el ranking hasta que los marques como pagados. Después podrás indicar el importe y cómo pagarlo.',
                   confirmLabel: 'Activar la cuota',
                 }).then((confirmed) => confirmed && onToggleEntryFee(true));
               }}
             />
           </label>
+          {entryFee && onSaveEntryFeeNote && (
+            <form
+              className="league-admin-fee-note"
+              onSubmit={(event) => {
+                event.preventDefault();
+                onSaveEntryFeeNote(feeNote);
+                setFeeNoteDraft(null);
+              }}
+            >
+              <label htmlFor="league-fee-note">Importe y cómo pagar</label>
+              <div>
+                <input
+                  id="league-fee-note"
+                  className="glass-input"
+                  value={feeNote}
+                  maxLength={80}
+                  placeholder="5 € por Bizum a Olga"
+                  onChange={(event) => setFeeNoteDraft(event.target.value)}
+                />
+                <button
+                  type="submit"
+                  className="league-admin-btn"
+                  disabled={entryFeeNoteSaving || feeNote.trim() === entryFeeNote.trim()}
+                >
+                  Guardar
+                </button>
+              </div>
+              <small>Lo ven todos los miembros en el ranking.</small>
+            </form>
+          )}
         </section>
       )}
       {tracksPayments && (
@@ -256,6 +296,13 @@ export default function LeagueMembersTab({
             </button>
           </div>
         </div>
+
+        {activeCode && (
+          <details className="league-admin-qr">
+            <summary>Enseñar el código QR</summary>
+            <TrackerQr link={inviteLink} name="la liga" label="Código QR para unirse a la liga" />
+          </details>
+        )}
 
         {isAdmin && confirmRegenerate && (
           <div className="league-admin-confirm-box">
@@ -534,14 +581,14 @@ export default function LeagueMembersTab({
                     ) : (
                       <button
                         type="button"
-                        className="league-admin-icon-btn is-danger"
+                        className="league-admin-mini-btn is-danger league-admin-kick"
                         onClick={() => {
                           setKickTargetId(member.userId);
                         }}
-                        title={`Expulsar a ${member.participantName}`}
                         aria-label={`Expulsar a ${member.participantName}`}
                       >
-                        <UserMinus size={16} aria-hidden="true" />
+                        <UserMinus size={14} aria-hidden="true" />
+                        Expulsar
                       </button>
                     ))}
                 </div>

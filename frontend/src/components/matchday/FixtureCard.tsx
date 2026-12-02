@@ -30,6 +30,8 @@ interface FixtureCardProps {
   /** Quién ha votado cada signo; solo llega cuando el partido está cerrado. */
   voters?: MatchVoters;
   onShowVoters?: (fixture: MatchdayFixture) => void;
+  /** Persona a la que se está mirando: se dice qué predijo en este partido. */
+  focus?: { userId: number; name: string };
   /** Liga superviviente: se elige un equipo que gane en vez de un signo 1X2. */
   survivor?: SurvivorOptions;
   /** Tenis: se elige quién gana y, si se quiere, los sets. */
@@ -42,6 +44,15 @@ export interface SurvivorOptions {
   /** Eliminado: ya no puede elegir. */
   eliminated: boolean;
   onPick: (matchId: number, sign: '1' | '2') => void;
+}
+
+/** «Cierra en 3 h 20 min» cuando falta menos de un día; antes basta con «Abierto». */
+function closesIn(lockAt: string | null | undefined): string | null {
+  if (!lockAt) return null;
+  const minutes = Math.floor((new Date(lockAt).getTime() - Date.now()) / 60_000);
+  if (!Number.isFinite(minutes) || minutes <= 0 || minutes >= 24 * 60) return null;
+  const hours = Math.floor(minutes / 60);
+  return hours > 0 ? `Cierra en ${hours} h ${minutes % 60} min` : `Cierra en ${minutes} min`;
 }
 
 const SIGNS: MatchSign[] = ['1', 'X', '2'];
@@ -58,6 +69,7 @@ export default function FixtureCard({
   onShowFriends,
   voters,
   onShowVoters,
+  focus,
   survivor,
   onTennisPick,
 }: FixtureCardProps) {
@@ -148,7 +160,9 @@ export default function FixtureCard({
               Cerrado
             </span>
           ) : (
-            <span className="md-badge is-open">Abierto</span>
+            <span className="md-badge is-open">
+              {closesIn(fixture.lockAt ?? fixture.matchDate) ?? 'Abierto'}
+            </span>
           )}
         </div>
       </div>
@@ -242,6 +256,31 @@ export default function FixtureCard({
           onOpen={() => onShowVoters(fixture)}
           twoWay={winnerOnly}
         />
+      )}
+
+      {focus && voters && (
+        <p className="md-focus-pick">
+          {(() => {
+            const has = (list: { userId: number }[]) =>
+              list.some((voter) => voter.userId === focus.userId);
+            const pick = has(voters.home)
+              ? `gana ${fixture.homeTeam} (1)`
+              : has(voters.away)
+                ? `gana ${fixture.awayTeam} (2)`
+                : has(voters.draw)
+                  ? 'empate (X)'
+                  : null;
+            return pick ? (
+              <>
+                <strong>{focus.name}</strong> predijo {pick}
+              </>
+            ) : (
+              <>
+                <strong>{focus.name}</strong> no predijo este partido
+              </>
+            );
+          })()}
+        </p>
       )}
 
       {/* Desglose de puntos si el partido ya ha finalizado */}

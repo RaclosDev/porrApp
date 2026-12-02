@@ -1,3 +1,4 @@
+import SelectMenu from '../SelectMenu';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -154,6 +155,8 @@ export default function NewMatch({ board, league }: Props) {
               <p className="poker-note">
                 {rulesSummary(game.sheet, game.rules)}. Puntos de liga:{' '}
                 {leaguePointsSummary(game.rules)}.
+                {!game.rules.leagueSystem &&
+                  ' En un duelo de dos lados solo puntúa quien gana; si empatan, 1 cada uno.'}
               </p>
             )}
           </>
@@ -211,20 +214,13 @@ export default function NewMatch({ board, league }: Props) {
                 <span className="board-label">
                   {game.rules.teams === 'FACTIONS' ? 'Bandos' : 'Equipos'}
                 </span>
-                <label className="board-label board-inline">
-                  <select
-                    className="glass-input"
-                    value={teamCount}
-                    onChange={(event) => setTeamCount(Number(event.target.value))}
-                    aria-label="Cuántos equipos"
-                  >
-                    {[2, 3, 4].map((count) => (
-                      <option key={count} value={count}>
-                        {count}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                <SelectMenu
+                  className="glass-input board-inline"
+                  label="Cuántos equipos"
+                  value={String(teamCount)}
+                  onChange={(value) => setTeamCount(Number(value))}
+                  items={[2, 3, 4].map((count) => ({ value: String(count), label: String(count) }))}
+                />
                 <button
                   type="button"
                   className="glass-btn create-league-small-btn"
