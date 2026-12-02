@@ -7,7 +7,13 @@ import ParticipantsPill from '../components/league/ParticipantsPill';
 import TrackerUnavailable from '../components/tracker/TrackerUnavailable';
 import { BoardPeople } from '../components/board/BoardPlayerCard';
 import BoardScene from '../components/board/BoardScene';
-import { formatDay, pointsLabel, sideName, winnerText } from '../components/board/boardFormat';
+import {
+  formatDay,
+  pointsLabel,
+  shownTotal,
+  sideName,
+  winnerText,
+} from '../components/board/boardFormat';
 import { PokerAvatar } from '../components/poker/PokerFaces';
 import PokerFreeTable from '../components/poker/PokerFreeTable';
 import { PokerPlayerName } from '../components/poker/PokerPlayerCard';
@@ -21,6 +27,7 @@ import {
   type BoardLeague,
   type BoardMatchSummary,
   type BoardNight,
+  type BoardRules,
 } from '../services/endpoints/board';
 import { queryKeys } from '../services/queryKeys';
 
@@ -60,6 +67,9 @@ export default function BoardTable({ leagueId }: { leagueId: string | null }) {
     (match) => match.status === 'FINISHED',
   );
   const playing = league.playing;
+  // El resumen de una partida no trae sus reglas: se miran en su juego.
+  const rulesOf = (match: BoardMatchSummary): BoardRules =>
+    league.games.find((game) => game.id === match.gameId)?.rules ?? {};
   const podium = standings.data?.rows?.slice(0, 3) ?? [];
   const started = podium.length > 0 || playing.length > 0 || finishedTonight.length > 0;
 
@@ -108,7 +118,9 @@ export default function BoardTable({ leagueId }: { leagueId: string | null }) {
                     ? `${playing[0].gameName} en juego`
                     : `${playing.length} partidas en juego`}
               </p>
-              {playing.length === 1 && <Scoreline match={playing[0]} names={names} />}
+              {playing.length === 1 && (
+                <Scoreline match={playing[0]} names={names} rules={rulesOf(playing[0])} />
+              )}
               {!started && (
                 <p className="poker-empty-text">
                   Elige juego y quién juega, y a apuntar. No hace falta preparar nada antes.
@@ -159,7 +171,7 @@ export default function BoardTable({ leagueId }: { leagueId: string | null }) {
                   <li key={match.id}>
                     <Link to={`/partida?m=${match.id}`} className="board-live">
                       <strong>{match.gameName}</strong>
-                      <Scoreline match={match} names={names} />
+                      <Scoreline match={match} names={names} rules={rulesOf(match)} />
                     </Link>
                   </li>
                 ))}
@@ -207,9 +219,18 @@ export default function BoardTable({ leagueId }: { leagueId: string | null }) {
 }
 
 /** Las caras de una partida con lo que lleva cada lado, de quien va primero al último. */
-function Scoreline({ match, names }: { match: BoardMatchSummary; names: Map<number, string> }) {
+function Scoreline({
+  match,
+  names,
+  rules,
+}: {
+  match: BoardMatchSummary;
+  names: Map<number, string>;
+  rules: BoardRules;
+}) {
   const sides = [...match.sides].sort((a, b) => (a.placement ?? 99) - (b.placement ?? 99));
-  const counts = match.sheet !== 'WINNER' && match.sheet !== 'COOP';
+  // En el orden de caída no hay tanteo: se ve quién sigue en la hoja.
+  const counts = match.sheet !== 'WINNER' && match.sheet !== 'COOP' && rules.mode !== 'ELIMINATION';
   return (
     <ul className="board-scoreline" aria-label={`Marcador de ${match.gameName}`}>
       {sides.map((side) => (
@@ -220,7 +241,7 @@ function Scoreline({ match, names }: { match: BoardMatchSummary; names: Map<numb
             ))}
           </span>
           <span className="board-scoreline-name">{sideName(side, names)}</span>
-          {counts && <strong>{side.total}</strong>}
+          {counts && <strong>{shownTotal(rules, side.total)}</strong>}
         </li>
       ))}
     </ul>
