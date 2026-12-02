@@ -6,6 +6,7 @@
 import type { LoginResponse } from '../types/api';
 import type { BrowserOptions } from '../utils/webauthn';
 import { ApiError, NETWORK_ERROR_MESSAGE, TIMEOUT_ERROR_MESSAGE } from './apiError';
+import { MISSING_ROUTE_MESSAGE, reloadForMissingRoute } from './chunkReload';
 import {
   hasStoredSession,
   LEGACY_TOKEN_KEY,
@@ -346,6 +347,8 @@ export async function request<T>(
   if (!res.ok) {
     const body = await res.json?.().catch(() => ({}));
     ensureCurrentSession();
+    // Una dirección que el servidor ya no tiene: esta pestaña es de antes del último despliegue.
+    if (res.status === 404 && body?.error === MISSING_ROUTE_MESSAGE) reloadForMissingRoute();
     throw new ApiError(
       res.status,
       body?.error || body?.message || options.fallbackError || defaultErrorMessage(res.status),
