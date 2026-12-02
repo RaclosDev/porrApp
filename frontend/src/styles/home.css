@@ -175,34 +175,6 @@
     grid-area: 1 / 1;
   }
 
-  .home-round-missing {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 4px 12px;
-    margin: 0;
-    color: var(--text-muted);
-    font-size: 0.85rem;
-  }
-
-  .home-round-missing strong {
-    color: var(--text-main);
-  }
-
-  .home-round-missing .home-link-btn {
-    min-height: 32px;
-    padding: 4px 12px;
-    border: 1px solid var(--border-color);
-    border-radius: 999px;
-    background: var(--surface-color, transparent);
-    color: var(--text-main);
-    font-size: 0.8rem;
-    font-weight: 600;
-    text-decoration: none;
-    cursor: pointer;
-  }
-
   /*
    * Mientras las tarjetas cambian de sitio, los menús siguen por encima de ellas. Solo durante la
    * transición: con el nombre puesto siempre, Safari de iOS descolocaba la barra fija al hacer
