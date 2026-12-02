@@ -175,12 +175,16 @@
     grid-area: 1 / 1;
   }
 
-  /* Mientras las tarjetas cambian de sitio, los menús siguen por encima de ellas. */
-  .mobile-bottom-nav {
+  /*
+   * Mientras las tarjetas cambian de sitio, los menús siguen por encima de ellas. Solo durante la
+   * transición: con el nombre puesto siempre, Safari de iOS descolocaba la barra fija al hacer
+   * scroll en páginas largas.
+   */
+  html.is-reordering .mobile-bottom-nav {
     view-transition-name: mobile-bottom-nav;
   }
 
-  .top-bar {
+  html.is-reordering .top-bar {
     view-transition-name: top-bar;
   }
 
