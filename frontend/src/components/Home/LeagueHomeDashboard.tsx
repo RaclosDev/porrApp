@@ -391,30 +391,6 @@ export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNo
     isAuthenticated && MATCH_KINDS[leagueKind],
   );
 
-  // Quién falta por predecir la jornada abierta: lo que antes había que perseguir por WhatsApp.
-  const predictedIds = new Set(participants.map((participant) => String(participant.userId)));
-  const missingNames =
-    activeGroupPoolFormat === 'MATCH_DAY' &&
-    participants.length > 0 &&
-    matches.items.some((match) => !match.finished)
-      ? (leaderboardData ?? [])
-          .filter((row) => row.userId != null && !predictedIds.has(String(row.userId)))
-          .map((row) => row.name)
-      : [];
-  const missingText =
-    missingNames.length > 6
-      ? `${missingNames.length} personas`
-      : missingNames.length > 1
-        ? `${missingNames.slice(0, -1).join(', ')} y ${missingNames[missingNames.length - 1]}`
-        : (missingNames[0] ?? '');
-  const remindMissing = () =>
-    window.open(
-      `https://wa.me/?text=${encodeURIComponent(
-        `Faltan por predecir en «${activeGroupName || 'la porra'}»: ${missingText}. ${window.location.origin}`,
-      )}`,
-      '_blank',
-      'noopener,noreferrer',
-    );
   const activeGroup = userGroups?.find((g) => g.id.toString() === activeGroupId?.toString());
   const administers = Boolean(
     activeGroup &&
@@ -613,16 +589,6 @@ export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNo
               >
                 <RoundParticipants participants={participants} roundLabel={matches.title} />
               </PanelHeader>
-              {missingNames.length > 0 && (
-                <p className="home-round-missing">
-                  <span>
-                    Faltan por predecir: <strong>{missingText}</strong>
-                  </span>
-                  <button type="button" className="home-link-btn" onClick={remindMissing}>
-                    Avisar por WhatsApp
-                  </button>
-                </p>
-              )}
               {shownMatches.length > 0 ? (
                 shownMatches.map((match, index) => (
                   <div
