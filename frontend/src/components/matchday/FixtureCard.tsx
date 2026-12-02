@@ -46,15 +46,6 @@ export interface SurvivorOptions {
   onPick: (matchId: number, sign: '1' | '2') => void;
 }
 
-/** «Cierra en 3 h 20 min» cuando falta menos de un día; antes basta con «Abierto». */
-function closesIn(lockAt: string | null | undefined): string | null {
-  if (!lockAt) return null;
-  const minutes = Math.floor((new Date(lockAt).getTime() - Date.now()) / 60_000);
-  if (!Number.isFinite(minutes) || minutes <= 0 || minutes >= 24 * 60) return null;
-  const hours = Math.floor(minutes / 60);
-  return hours > 0 ? `Cierra en ${hours} h ${minutes % 60} min` : `Cierra en ${minutes} min`;
-}
-
 const SIGNS: MatchSign[] = ['1', 'X', '2'];
 /** Sin empate (NFL): se elige quién gana. */
 const WINNER_SIGNS: MatchSign[] = ['1', '2'];
@@ -160,9 +151,7 @@ export default function FixtureCard({
               Cerrado
             </span>
           ) : (
-            <span className="md-badge is-open">
-              {closesIn(fixture.lockAt ?? fixture.matchDate) ?? 'Abierto'}
-            </span>
+            <span className="md-badge is-open">Abierto</span>
           )}
         </div>
       </div>
