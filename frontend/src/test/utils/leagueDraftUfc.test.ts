@@ -43,7 +43,7 @@ describe('liga de la UFC en el asistente', () => {
     expect(formatUnavailableReason('MATCH_DAY', draft, ctx)).toBeNull();
     expect(formatUnavailableReason('SURVIVOR', draft, ctx)).toMatch(/velada a velada/);
     expect(formatUnavailableReason('FULL_BRACKET', draft, ctx)).toMatch(/velada a velada/);
-    expect(ufcDraft({ poolFormat: 'SURVIVOR' }).poolFormat).toBeNull();
+    expect(ufcDraft({ poolFormat: 'SURVIVOR' }).poolFormat).toBe('MATCH_DAY');
   });
 
   it('cierra por defecto toda la velada al empezar, o por bloques', () => {

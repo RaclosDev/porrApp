@@ -572,6 +572,28 @@
     width: 100%;
   }
 
+  /* En oscuro el cromo blanco deslumbraba: toma la superficie de las demás tarjetas. La imagen
+     que se comparte sigue siendo el cromo blanco. */
+  [data-theme='dark'] .ranking-podium:not(.share-image-podium) .sticker {
+    --ink: #f4f4f5;
+    --text-main: #f4f4f5;
+    --text-muted: #a1a1aa;
+    --marker-ink: #f4f4f5;
+    --stamp-ink: #f4f4f5;
+    background: var(--surface-raised);
+    border-color: var(--surface-raised);
+    outline-color: rgb(255 255 255 / 0.14);
+  }
+
+  [data-theme='dark'] .ranking-podium:not(.share-image-podium) .sticker-featured {
+    border-color: var(--champion-gold);
+    outline-color: #b45309;
+  }
+
+  [data-theme='dark'] .ranking-podium:not(.share-image-podium) .sticker-rank {
+    color: #a1a1aa;
+  }
+
   @media (max-width: 600px) {
     .ranking-podium {
       max-width: 390px;

@@ -238,7 +238,7 @@ describe('borrador de liga', () => {
     ).toBeUndefined();
   });
 
-  it('al cambiar de competición quita el formato y el pichichi que ya no encajan', () => {
+  it('al cambiar de competición cambia el formato al habitual y quita el pichichi que ya no encaja', () => {
     // El pichichi se juega con los goleadores del Mundial: solo en su cuadro.
     const tournament = draftWith({
       competitionId: 3,
@@ -252,7 +252,7 @@ describe('borrador de liga', () => {
     const custom = normalizeDraft({ ...tournament, custom: true }, ctx);
     expect(custom.competitionId).toBeNull();
     expect(custom.pichichi).toBe(false);
-    expect(normalizeDraft({ ...tournament, competitionId: 1 }, ctx).poolFormat).toBeNull();
+    expect(normalizeDraft({ ...tournament, competitionId: 1 }, ctx).poolFormat).toBe('MATCH_DAY');
   });
 
   it('propone un cierre que encaja con cada formato', () => {

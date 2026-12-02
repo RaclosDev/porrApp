@@ -83,6 +83,8 @@ export default function ScoringRulesPanel({
             {section.fields.map(({ key, label, hint, kind = 'points' }) => {
               const paused =
                 signOnly && (key === 'exactScorePoints' || key === 'goalDiffBonusPoints');
+              // Lo pausado no da puntos: al leer las reglas basta con el aviso de arriba.
+              if (paused && !editing) return null;
               const inputId = `scoring-input-${key}`;
               const value = current(key);
               const error = editing ? scoringFieldError(key, value, scoring.maxPoints) : null;

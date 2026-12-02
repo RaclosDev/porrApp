@@ -634,14 +634,12 @@ export function normalizeDraft(draft: LeagueDraft, ctx: DraftContext): LeagueDra
   if (next.sport === 'TENNIS') normalizeTennis(next, ctx);
   if (next.poolFormat && formatUnavailableReason(next.poolFormat, next, ctx))
     next.poolFormat = null;
-  // Un solo modo posible (la Fórmula 1): queda elegido.
-  const formats = formatsForSport(next.sport);
-  if (
-    next.poolFormat == null &&
-    formats.length === 1 &&
-    !formatUnavailableReason(formats[0], next, ctx)
-  )
-    next.poolFormat = formats[0];
+  // Con la competición elegida, el primer modo que admite (el habitual) queda marcado: quien
+  // quiera otro lo cambia, y nadie se topa con «Elige un modo de juego» al pulsar Siguiente.
+  if (next.poolFormat == null && (next.competitionId != null || next.custom))
+    next.poolFormat =
+      formatsOffered(next, ctx).find((format) => !formatUnavailableReason(format, next, ctx)) ??
+      null;
   const modes = lockModesFor(next, ctx);
   if (!modes.some((item) => item.value === next.lockMode))
     next.lockMode = defaultLockMode(next, ctx);
