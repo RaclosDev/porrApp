@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   isChunkLoadError,
   lazyPage,
+  reloadForMissingRoute,
   reloadForStaleChunk,
   resetChunkReloadForTests,
 } from '../../services/chunkReload';
@@ -75,5 +76,38 @@ describe('recarga por trozo obsoleto tras un despliegue', () => {
 
     await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
     expect(screen.getByText('Cargando')).toBeInTheDocument();
+  });
+
+  it('una dirección de la API que ya no existe recarga una vez, y no otra vez seguida', async () => {
+    reloadForMissingRoute();
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+
+    resetChunkReloadForTests();
+    reloadForMissingRoute();
+    await Promise.resolve();
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('antes de recargar espera a que el service worker nuevo tome el control', async () => {
+    const update = vi.fn().mockResolvedValue(undefined);
+    let takeControl = () => {};
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: {
+        getRegistration: () => Promise.resolve({ update, installing: {}, waiting: null }),
+        addEventListener: (_type: string, listener: () => void) => {
+          takeControl = listener;
+        },
+      },
+    });
+    try {
+      reloadForMissingRoute();
+      await waitFor(() => expect(update).toHaveBeenCalled());
+      expect(reload).not.toHaveBeenCalled();
+      takeControl();
+      await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+    } finally {
+      Reflect.deleteProperty(navigator, 'serviceWorker');
+    }
   });
 });

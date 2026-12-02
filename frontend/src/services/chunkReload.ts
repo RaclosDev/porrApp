@@ -33,6 +33,49 @@ export function reloadForStaleChunk(): boolean {
   return true;
 }
 
+/**
+ * Lo que responde el servidor a una dirección de la API que no tiene. La app al día solo llama a
+ * direcciones que existen: si llega, es que esta pestaña quedó abierta con una versión anterior a un
+ * despliegue que retiró esa parte de la API.
+ */
+export const MISSING_ROUTE_MESSAGE = 'No se ha encontrado el recurso.';
+const ROUTE_RELOAD_KEY = 'porrapp:route-reload-at';
+/** Margen largo: si el fallo fuera de la versión actual, recargar no lo arregla y no debe repetirse. */
+const MIN_ROUTE_RELOAD_GAP_MS = 10 * 60_000;
+const WORKER_WAIT_MS = 4_000;
+
+/** Busca la versión nueva y recarga, una vez como mucho cada diez minutos. */
+export function reloadForMissingRoute(): void {
+  if (reloading) return;
+  try {
+    const last = Number(sessionStorage.getItem(ROUTE_RELOAD_KEY) ?? 0);
+    if (Date.now() - last < MIN_ROUTE_RELOAD_GAP_MS) return;
+    sessionStorage.setItem(ROUTE_RELOAD_KEY, String(Date.now()));
+  } catch {
+    return;
+  }
+  reloading = true;
+  void freshWorker().finally(() => window.location.reload());
+}
+
+/** Espera a que el service worker nuevo tome el control, para que la recarga no traiga el índice viejo. */
+async function freshWorker(): Promise<void> {
+  const workers = navigator.serviceWorker;
+  if (!workers) return;
+  try {
+    const registration = await workers.getRegistration();
+    if (!registration) return;
+    await registration.update();
+    if (!registration.installing && !registration.waiting) return;
+    await new Promise<void>((resolve) => {
+      workers.addEventListener('controllerchange', () => resolve(), { once: true });
+      window.setTimeout(resolve, WORKER_WAIT_MS);
+    });
+  } catch {
+    // Sin red o sin service worker: se recarga igual.
+  }
+}
+
 /** `React.lazy` que, si el trozo ya no existe tras un despliegue, recarga en vez de fallar. */
 export const lazyPage: typeof React.lazy = (factory) =>
   React.lazy(() =>
