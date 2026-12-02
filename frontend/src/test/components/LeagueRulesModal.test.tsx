@@ -64,9 +64,11 @@ describe('LeagueRulesModal', () => {
     );
     setup({ id: 7, name: 'Jornadas' });
 
-    expect(await screen.findByText('Resultado exacto')).toBeInTheDocument();
+    expect(await screen.findByText('Signo 1X2')).toBeInTheDocument();
     expect(screen.getByText(/Por ahora solo puntúa el 1X2/)).toBeInTheDocument();
-    expect(screen.getAllByText('Pausado')).toHaveLength(2);
+    // Lo pausado no sale como fila: lo dice el aviso.
+    expect(screen.queryByText('Resultado exacto')).not.toBeInTheDocument();
+    expect(screen.queryByText('Pausado')).not.toBeInTheDocument();
     expect(
       screen.getByText('Signo 1X2').closest('.scoring-row')?.querySelector('.scoring-points'),
     ).toHaveTextContent('3 pts');

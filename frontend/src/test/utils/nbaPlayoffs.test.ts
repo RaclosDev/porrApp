@@ -133,8 +133,10 @@ describe('crear una liga de la NBA', () => {
       'Por series',
       'Por rondas',
     ]);
-    // Un modo de fútbol que ya no aplica se quita.
-    expect(normalizeDraft({ ...chosen, poolFormat: 'MATCH_DAY' }, ctx).poolFormat).toBeNull();
+    // Un modo de fútbol que ya no aplica se cambia por el de la NBA.
+    expect(normalizeDraft({ ...chosen, poolFormat: 'MATCH_DAY' }, ctx).poolFormat).toBe(
+      'KNOCKOUTS_ONLY',
+    );
   });
 });
 
