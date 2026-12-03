@@ -32,7 +32,7 @@ public class JoinPreviewController {
     private String baseUrl = "https://porrapp.app";
     private static final String DEFAULT_TITLE = "Invitación a una porra";
     private static final String DEFAULT_DESCRIPTION = "Porra de fútbol";
-    private static final String IMAGE_VERSION = "4";
+    private static final String IMAGE_VERSION = "5";
 
     private final LeagueService leagueService;
     private final ProfileImageService profileImageService;
