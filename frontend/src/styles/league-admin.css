@@ -289,6 +289,30 @@
     margin: 0 0 8px;
   }
 
+  .league-rules-basics {
+    display: grid;
+    gap: 8px;
+    margin: 0 0 16px;
+    padding: 12px 14px;
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    font-size: 0.9rem;
+  }
+
+  .league-rules-basics > div {
+    display: grid;
+    gap: 2px;
+  }
+
+  .league-rules-basics dt {
+    font-weight: 700;
+  }
+
+  .league-rules-basics dd {
+    margin: 0;
+    color: var(--text-muted);
+  }
+
   .league-admin-fee-note {
     display: grid;
     gap: 4px;

@@ -118,6 +118,34 @@ describe('hoja de una partida', () => {
     expect(screen.queryByRole('button', { name: 'Deshacer' })).not.toBeInTheDocument();
   });
 
+  it('juegos: una mano ganada de golpe sale como tal y al corregirla se marca, no se guarda sola', async () => {
+    const sheet = actions();
+    const base = match('SETS', { setPoints: 40, target: 3, teams: 'TEAMS' });
+    const [first, second] = base.sides;
+    const entry = {
+      ...base.entries[0],
+      id: 77,
+      values: [
+        { sideId: first.id, points: 0, won: true, extras: null },
+        { sideId: second.id, points: 0, won: false, extras: null },
+      ],
+    };
+    render(<MatchSheet match={{ ...base, entries: [entry] }} names={names} actions={sheet} />);
+    expect(screen.getByText('Gana el juego', { selector: 'td' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText('Gana el juego', { selector: 'td' }).closest('tr')!);
+    const edit = await screen.findByRole('button', { name: 'Guardar corrección' });
+    const wins = screen.getAllByRole('button', { name: 'Gana el juego', pressed: true });
+    expect(wins).toHaveLength(1);
+    // Pasar el juego al otro lado se marca; se guarda con «Guardar corrección».
+    fireEvent.click(screen.getAllByRole('button', { name: 'Gana el juego', pressed: false })[0]);
+    expect(sheet.edit).not.toHaveBeenCalled();
+    fireEvent.click(edit);
+    await waitFor(() => expect(sheet.edit).toHaveBeenCalled());
+    const values = vi.mocked(sheet.edit).mock.calls[0][1];
+    expect(values.map((value) => value.won)).toEqual([false, true, false]);
+  });
+
   it('resultado final: guarda solo lo que se rellena', async () => {
     const sheet = actions();
     render(

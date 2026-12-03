@@ -13,12 +13,35 @@ interface Props {
 /** Etiqueta «Sin pagar» que quien administra pulsa para apuntar el pago sin salir del ranking. */
 export default function MarkPaidButton({ groupId, userId, name }: Props) {
   const queryClient = useQueryClient();
+  const refresh = () => {
+    void queryClient.invalidateQueries({ queryKey: queryKeys.leaderboard(groupId) });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.groupMembers(groupId) });
+  };
+  // Un toque de más en el móvil sale caro cuando hay dinero por medio: el aviso deja deshacerlo.
+  const undo = (id: string) => {
+    toast.dismiss(id);
+    toggleGroupMemberPayment(groupId, userId, 'PENDING')
+      .then(() => {
+        toast.success(`${name} vuelve a estar sin pagar`);
+        refresh();
+      })
+      .catch((reason: unknown) => toast.error(errorMessage(reason, 'No se pudo deshacer')));
+  };
   const markPaid = useMutation({
     mutationFn: () => toggleGroupMemberPayment(groupId, userId, 'PAID'),
     onSuccess: () => {
-      toast.success(`${name} figura como pagado`);
-      void queryClient.invalidateQueries({ queryKey: queryKeys.leaderboard(groupId) });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.groupMembers(groupId) });
+      toast.success(
+        (shown) => (
+          <span className="lb-paid-toast">
+            {name} figura como pagado
+            <button type="button" onClick={() => undo(shown.id)}>
+              Deshacer
+            </button>
+          </span>
+        ),
+        { duration: 8000 },
+      );
+      refresh();
     },
     onError: (reason) => toast.error(errorMessage(reason, 'No se pudo marcar el pago')),
   });

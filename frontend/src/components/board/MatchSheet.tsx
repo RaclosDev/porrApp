@@ -386,9 +386,19 @@ interface InputProps {
 
 function EntryInput({ match, label, actions, editing, onDone, onInstantWin }: InputProps) {
   const initial = (sideId: number) => editing?.values.find((value) => value.sideId === sideId);
+  // Un juego ganado de golpe se guarda como «ganó» con la mano a cero: al corregirlo, eso es lo que se ve.
+  const instantWinner =
+    match.sheet === 'SETS' &&
+    editing &&
+    editing.values.every((value) => !value.points) &&
+    editing.values.find((value) => value.won)?.sideId;
+  const [setWinner, setSetWinner] = useState<number | null>(instantWinner || null);
   const [points, setPoints] = useState<Record<number, string>>(() =>
     Object.fromEntries(
-      match.sides.map((side) => [side.id, initial(side.id)?.points?.toString() ?? '']),
+      match.sides.map((side) => [
+        side.id,
+        instantWinner ? '' : (initial(side.id)?.points?.toString() ?? ''),
+      ]),
     ),
   );
   const [extras, setExtras] = useState<Record<number, Record<string, number>>>(() =>
@@ -898,10 +908,25 @@ function EntryInput({ match, label, actions, editing, onDone, onInstantWin }: In
 
   // Puntos por lado: puntos por ronda, por juegos, resultado final y enfrentamiento con marcador.
   const visible = match.sides;
+  // Marcador a la vista del dedo: con el móvil en la mano, el de arriba se queda fuera de pantalla.
+  const miniScore =
+    !editing && match.entries.length > 0
+      ? match.sides
+          .map((side) => {
+            const own = match.state.sides.find((item) => item.sideId === side.id);
+            return `${label(side)} ${match.sheet === 'SETS' ? (own?.total ?? 0) : shownTotal(match.rules, own?.total ?? 0)}`;
+          })
+          .join(' · ')
+      : null;
   const balance = match.sides.reduce((total, side) => total + (parsed(side.id) ?? 0), 0);
   const unbalanced = mode === 'CHIPS' && balance !== 0;
   return (
     <section className="board-input" aria-label="Apuntar">
+      {miniScore && (
+        <p className="board-mini-score" aria-label="Cómo va">
+          {miniScore}
+        </p>
+      )}
       <p className="board-label">
         {title ??
           (mode === 'CHIPS'
@@ -966,12 +991,16 @@ function EntryInput({ match, label, actions, editing, onDone, onInstantWin }: In
               {match.sheet === 'SETS' && (
                 <button
                   type="button"
-                  className="glass-btn create-league-small-btn"
+                  className={`glass-btn create-league-small-btn${setWinner === side.id ? ' is-on' : ''}`}
                   disabled={actions.busy}
+                  aria-pressed={editing ? setWinner === side.id : undefined}
                   onClick={() =>
-                    void send(pointsValues(side.id)).then(
-                      (ok) => ok && !editing && onInstantWin?.(label(side)),
-                    )
+                    editing
+                      ? // Corrigiendo se marca y se guarda con «Guardar corrección», como lo demás.
+                        setSetWinner((current) => (current === side.id ? null : side.id))
+                      : void send(pointsValues(side.id)).then(
+                          (ok) => ok && onInstantWin?.(label(side)),
+                        )
                   }
                   title="Gana el juego de golpe (órdago, leg…)"
                 >
@@ -990,9 +1019,11 @@ function EntryInput({ match, label, actions, editing, onDone, onInstantWin }: In
           disabled={
             actions.busy ||
             unbalanced ||
-            (!anyPoints && !Object.values(extras).some((own) => Object.keys(own).length))
+            (!anyPoints &&
+              setWinner === null &&
+              !Object.values(extras).some((own) => Object.keys(own).length))
           }
-          onClick={() => void send(pointsValues())}
+          onClick={() => void send(pointsValues(setWinner ?? undefined))}
         >
           {editing
             ? 'Guardar corrección'
@@ -1107,6 +1138,9 @@ function EntryList({
     const value = entry.values.find((item) => item.sideId === side.id);
     if (!value) return '';
     if (busts.has(`${entry.id}-${side.id}`)) return `${value.points} · se pasó`;
+    if (match.sheet === 'SETS' && entry.values.every((item) => !item.points)) {
+      return value.won ? 'Gana el juego' : '–';
+    }
     const parts: string[] = [];
     if (mode === 'BIDS') {
       return `${value.extras?.bid ?? 0}/${value.extras?.made ?? 0} · ${signed(value.points ?? 0)}`;

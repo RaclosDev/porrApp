@@ -71,7 +71,7 @@ for (const viewport of [
     });
 
     await page.goto('/ranking');
-    await page.getByRole('button', { name: 'Ver porra' }).click();
+    await page.getByRole('button', { name: 'Ver la porra de Ana' }).click();
     const dialog = page.getByRole('dialog', { name: 'Visor de porra' });
     await expect(dialog.getByRole('heading', { name: 'Porra de Ana' })).toBeVisible();
     await expect(dialog.getByText('Campeón elegido')).toBeVisible();

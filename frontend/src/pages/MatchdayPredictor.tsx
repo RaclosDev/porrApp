@@ -1,7 +1,7 @@
 import PaperLoading from '../components/PaperLoading';
 import LeagueLoadState from '../components/LeagueLoadState';
 import { type ReactNode } from 'react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAppContext } from '../context/AppContext';
 import MatchFriendsPredictionsModal from '../components/MatchFriendsPredictionsModal';
@@ -91,6 +91,18 @@ function MatchdayLeague({ context }: { context: ReturnType<typeof useAppContext>
   // Desde el ranking se llega mirando a una persona: su signo se marca en cada partido cerrado.
   const location = useLocation();
   const [focus, setFocus] = useState(() => focusIn(location.state));
+  const focusSlot = useRef<HTMLDivElement>(null);
+  const [focusFloating, setFocusFloating] = useState(false);
+  useEffect(() => {
+    const slot = focusSlot.current;
+    if (!focus || !slot || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      ([entry]) => setFocusFloating(!entry.isIntersecting && entry.boundingClientRect.top < 0),
+      { rootMargin: '-64px 0px 0px 0px' },
+    );
+    observer.observe(slot);
+    return () => observer.disconnect();
+  }, [focus]);
   const voters = useMatchVoters(
     activeGroupId,
     md.fixtures
@@ -156,22 +168,23 @@ function MatchdayLeague({ context }: { context: ReturnType<typeof useAppContext>
         />
       )}
 
-      {focus && <div className="md-focus-spacer" aria-hidden="true" />}
       {focus && (
-        <p className="md-focus-bar" role="status">
-          <span>
-            Viendo lo que predijo <strong>{focus.name}</strong> en los partidos ya cerrados.
-          </span>
-          <button
-            type="button"
-            onClick={() => {
-              setFocus(null);
-              md.setSelectedRound(null);
-            }}
-          >
-            Volver a lo mío
-          </button>
-        </p>
+        <div ref={focusSlot} className="md-focus-slot">
+          <p className={`md-focus-bar${focusFloating ? ' is-floating' : ''}`} role="status">
+            <span>
+              Viendo lo que predijo <strong>{focus.name}</strong> en los partidos ya cerrados.
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setFocus(null);
+                md.setSelectedRound(null);
+              }}
+            >
+              Volver a lo mío
+            </button>
+          </p>
+        </div>
       )}
 
       {md.isLoading && <PaperLoading label="Cargando partidos y predicciones" embedded />}

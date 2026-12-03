@@ -68,7 +68,7 @@ export default function BoardRanking({ leagueId }: { leagueId: string | null }) 
   const waiting = data.rows.filter((row) => !row.qualified).length;
 
   return (
-    <BoardPeople league={board.league}>
+    <BoardPeople league={board.league} gameId={gameId}>
       <section className="poker board-ranking">
         <section className="paper-panel album-sheet poker-panel">
           <div className="poker-section-head">

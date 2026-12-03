@@ -249,7 +249,7 @@ function PlayerCard({ player, onClose }: { player: PlayerRef; onClose: () => voi
         {player.action && (
           <button
             type="button"
-            className="glass-btn player-card-action"
+            className="glass-btn primary-btn player-card-action"
             onClick={() => {
               const run = player.action?.run;
               onClose();

@@ -55,10 +55,12 @@ export default function NewMatch({ board, league }: Props) {
     [league.players],
   );
 
-  const toggle = (id: number) =>
+  const toggle = (id: number) => {
+    setPrefilled(false);
     setSelected((current) =>
       current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
     );
+  };
 
   const team = (id: number) => teamOf[id] ?? selected.indexOf(id) % teamCount;
 

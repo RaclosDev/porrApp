@@ -98,7 +98,8 @@ describe('MatchdayHeader', () => {
 
   it('muestra el progreso y ningún botón de guardar fijo', () => {
     header(false);
-    expect(screen.getByText('3/3 predicciones')).toBeInTheDocument();
+    // Con todo predicho se dice: es el cierre que buscaba quien entra con prisa.
+    expect(screen.getByText('✓ Todo predicho (3/3)')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Guardar/ })).not.toBeInTheDocument();
   });
 
@@ -146,6 +147,8 @@ describe('MatchdayHeader', () => {
       watch();
 
       expect(screen.getByTestId('focus-pick')).toHaveTextContent('Dani no predijo este partido');
+      // Nada en verde: parecería que eligió el resultado.
+      expect(screen.getByRole('button', { name: /Predecir 1 / })).not.toHaveClass('is-result');
       expect(screen.getByRole('button', { name: /Predecir 1 / })).not.toHaveClass('is-active');
     });
   });

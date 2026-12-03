@@ -187,12 +187,16 @@ export default function LeaderboardTable({
                           e.stopPropagation();
                           open();
                         }}
-                        title={isMatchday ? 'Ver partidos de la jornada' : 'Ver porra'}
+                        title={isMatchday ? `Ver lo que predijo ${r.name}` : 'Ver porra'}
                       >
                         <span aria-hidden="true" className="poster-title text-[0.75rem]">
                           Ver
                         </span>
-                        <span className="sr-only">{isMatchday ? 'Ver jornadas' : 'Ver porra'}</span>
+                        <span className="sr-only">
+                          {isMatchday
+                            ? `Ver lo que predijo ${r.name}`
+                            : `Ver la porra de ${r.name}`}
+                        </span>
                       </button>
                     )}
                   </div>

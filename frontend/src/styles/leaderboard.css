@@ -256,6 +256,24 @@
   }
 
   /* Superviviente: ya ha caído. Mismo distintivo que «Sin pagar», en gris. */
+  .lb-paid-toast {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .lb-paid-toast button {
+    min-height: 32px;
+    padding: 4px 12px;
+    border: 1px solid currentColor;
+    border-radius: 999px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
   .lb-unpaid-action {
     min-height: 26px;
     font-family: inherit;

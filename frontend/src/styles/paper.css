@@ -572,6 +572,17 @@
     width: 100%;
   }
 
+  /* Con una sola persona, el cromo en el centro; con dos, el hueco del tercero guarda el sitio. */
+  .ranking-podium-place-1:only-child {
+    margin-inline: 0;
+  }
+
+  .ranking-podium:has(> :nth-child(2):last-child)::after {
+    content: '';
+    flex: 0 1 180px;
+    order: 3;
+  }
+
   /* En oscuro el cromo blanco deslumbraba: toma la superficie de las demás tarjetas. La imagen
      que se comparte sigue siendo el cromo blanco. */
   [data-theme='dark'] .ranking-podium:not(.share-image-podium) .sticker {

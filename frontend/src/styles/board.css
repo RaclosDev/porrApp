@@ -1491,3 +1491,23 @@
 .poker-podium-faces > * + * {
   margin-left: -10px;
 }
+
+/* El marcador encima de donde se apunta, a la vista del dedo. */
+.board-mini-score {
+  margin: 0 0 4px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgb(var(--ink-rgb) / 0.05);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.board-points-list .create-league-small-btn.is-on {
+  background: var(--accent-fill);
+  color: var(--accent-on);
+}
+
+.board-card-filter {
+  margin: 0;
+  font-size: 0.9rem;
+}
