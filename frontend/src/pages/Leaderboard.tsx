@@ -139,9 +139,14 @@ function Leaderboard() {
 
   const navigate = useNavigate();
   // Importe de la cuota y cómo pagarla, si quien administra lo ha indicado.
-  const feeNote = state.userGroups.find(
-    (group) => String(group.id) === String(activeGroupId),
-  )?.entryFeeNote;
+  const activeGroup = state.userGroups.find((group) => String(group.id) === String(activeGroupId));
+  const feeNote = activeGroup?.entryFeeNote;
+  const administers = Boolean(
+    activeGroup &&
+    userId &&
+    (String(activeGroup.adminUserId) === String(userId) ||
+      activeGroup.adminUserIds?.some((id) => String(id) === String(userId))),
+  );
   const [activeTab, setActiveTab] = useState<RankingTab>('table');
   // En móvil el desglose por fase va oculto hasta que se pide.
   const [showDetail, setShowDetail] = useState(false);
@@ -295,6 +300,15 @@ function Leaderboard() {
           </div>
         ) : (
           <>
+            {administers &&
+              activeGroup?.entryFee &&
+              results.length > 0 &&
+              !results.some((row) => row.paid) && (
+                <p className="lb-fee-hint" role="note">
+                  Nadie figura como pagado todavía, así que el ranking no enseña puntos. Pulsa «Sin
+                  pagar» en cada persona cuando te pague.
+                </p>
+              )}
             {feeNote && (
               <p className="lb-fee-note">
                 <strong>Cuota:</strong> {feeNote}
@@ -381,6 +395,9 @@ function Leaderboard() {
                   sortDirection={sortDirection}
                   onSort={handleSort}
                   onOpenRow={layout.openRow ? openRow : undefined}
+                  markPaidIn={
+                    administers && activeGroup?.entryFee ? (activeGroupId ?? undefined) : undefined
+                  }
                   openRowLabel={
                     layout.openRow === '/jornadas'
                       ? matchdayName

@@ -1,5 +1,6 @@
 import Flag from '../Flag';
 import { CalendarDays, Users } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import SignVoters from '../voters/SignVoters';
 import type { MatchdayFixture, MatchVoters } from '../../types/api';
 import {
@@ -66,6 +67,24 @@ export default function FixtureCard({
 }: FixtureCardProps) {
   const tennisSets = onTennisPick && fixture.setsToWin ? fixture.setsToWin : null;
   const inputDisabled = locked;
+  // El signo recién pulsado da un pequeño salto con su marca: se ve que ha quedado apuntado.
+  const [justPicked, setJustPicked] = useState<MatchSign | null>(null);
+  useEffect(() => {
+    if (!justPicked) return;
+    const timer = window.setTimeout(() => setJustPicked(null), 900);
+    return () => window.clearTimeout(timer);
+  }, [justPicked]);
+  // Mirando a otra persona, en un partido cerrado se enseña lo suyo en vez de lo mío.
+  const watching = focus && locked && !tennisSets && !survivor ? focus : null;
+  const voted = (list: { userId: number }[] | undefined) =>
+    Boolean(watching && list?.some((voter) => voter.userId === watching.userId));
+  const watchedSign: MatchSign | null = voted(voters?.home)
+    ? '1'
+    : voted(voters?.away)
+      ? '2'
+      : voted(voters?.draw)
+        ? 'X'
+        : null;
   const teams = [
     { side: 'home', team: fixture.homeTeam, logo: fixture.homeTeamLogo },
     { side: 'away', team: fixture.awayTeam, logo: fixture.awayTeamLogo },
@@ -219,7 +238,7 @@ export default function FixtureCard({
           aria-label={`Predicción de ${matchName}`}
         >
           {(winnerOnly ? WINNER_SIGNS : SIGNS).map((s) => {
-            const isSelected = prediction.sign === s;
+            const isSelected = (watching ? watchedSign : prediction.sign) === s;
             const isResult = resultSign === s;
             const winner = s === '1' ? fixture.homeTeam : fixture.awayTeam;
             return (
@@ -227,8 +246,11 @@ export default function FixtureCard({
                 key={s}
                 type="button"
                 disabled={inputDisabled}
-                onClick={() => onQuickSign(fixture.matchId, s)}
-                className={`md-sign-btn${winnerOnly ? ' md-survivor-btn' : ''}${isSelected ? ' is-active' : ''}${isResult ? ' is-result' : ''}${isSelected && resultSign && !isResult ? ' is-miss' : ''}`}
+                onClick={() => {
+                  if (prediction.sign !== s) setJustPicked(s);
+                  onQuickSign(fixture.matchId, s);
+                }}
+                className={`md-sign-btn${winnerOnly ? ' md-survivor-btn' : ''}${justPicked === s && isSelected ? ' is-just-picked' : ''}${isSelected ? ' is-active' : ''}${isResult ? ' is-result' : ''}${isSelected && resultSign && !isResult ? ' is-miss' : ''}`}
                 aria-label={`${winnerOnly ? `Predecir que gana ${winner}` : `Predecir ${s}`} en ${matchName}${isResult ? ' (resultado final)' : ''}`}
                 aria-pressed={isSelected}
               >
@@ -247,33 +269,32 @@ export default function FixtureCard({
         />
       )}
 
-      {focus && voters && (
-        <p className="md-focus-pick">
-          {(() => {
-            const has = (list: { userId: number }[]) =>
-              list.some((voter) => voter.userId === focus.userId);
-            const pick = has(voters.home)
+      {watching &&
+        (() => {
+          const pick =
+            watchedSign === '1'
               ? `gana ${fixture.homeTeam} (1)`
-              : has(voters.away)
+              : watchedSign === '2'
                 ? `gana ${fixture.awayTeam} (2)`
-                : has(voters.draw)
+                : watchedSign === 'X'
                   ? 'empate (X)'
                   : null;
-            return pick ? (
-              <>
-                <strong>{focus.name}</strong> predijo {pick}
-              </>
-            ) : (
-              <>
-                <strong>{focus.name}</strong> no predijo este partido
-              </>
-            );
-          })()}
-        </p>
-      )}
+          const hit = Boolean(resultSign && watchedSign === resultSign);
+          const settled = Boolean(resultSign && pick);
+          return (
+            <p
+              className={`md-focus-pick${settled ? (hit ? ' is-hit' : ' is-miss') : ''}`}
+              data-testid="focus-pick"
+            >
+              {settled && (hit ? '✓ ' : '✗ ')}
+              <strong>{watching.name}</strong>{' '}
+              {pick ? `predijo ${pick}` : 'no predijo este partido'}
+            </p>
+          );
+        })()}
 
       {/* Desglose de puntos si el partido ya ha finalizado */}
-      {showPoints && (
+      {showPoints && !watching && (
         <div
           className={`mt-2.5 py-2 px-3 rounded-[8px] flex items-center justify-between gap-2 text-[0.85rem] ${scored ? 'bg-[rgba(21,_128,_61,_0.08)] bg-none' : 'bg-[rgb(var(--ink-rgb)/0.04)] bg-none'} ${scored ? 'border border-[var(--hit)]' : 'border border-line'}`}
         >

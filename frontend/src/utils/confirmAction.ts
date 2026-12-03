@@ -8,6 +8,8 @@ export interface ConfirmOptions {
   /** Líneas de detalle que se listan bajo el mensaje, p. ej. el reparto de premios. */
   details?: string[];
   cancelLabel?: string;
+  /** `neutral` para lo que no borra nada: el botón no sale en rojo. */
+  tone?: 'danger' | 'neutral';
 }
 
 interface ConfirmRequest extends ConfirmOptions {

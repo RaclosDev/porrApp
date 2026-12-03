@@ -1,5 +1,5 @@
 import { BadgedAvatar } from './PokerBadges';
-import { usePokerProfile } from './PokerFaces';
+import { PokerAvatar, usePokerProfile } from './PokerFaces';
 
 interface Place {
   playerId: number;
@@ -9,6 +9,8 @@ interface Place {
   value: string;
   rebuys?: number;
   addOns?: number;
+  /** Una pareja o un equipo: sus caras, una junto a otra, en vez de un solo avatar. */
+  faces?: { playerId: number; name: string }[];
 }
 
 /** Podio de cromos, como el de la clasificación de las ligas de predicciones. */
@@ -17,7 +19,7 @@ export default function PokerPodium({ places, label }: { places: Place[]; label:
   const openProfile = usePokerProfile();
   return (
     <ol className="ranking-podium poker-podium" aria-label={label}>
-      {places.slice(0, 3).map(({ playerId, name, value, place, rebuys, addOns }, index) => (
+      {places.slice(0, 3).map(({ playerId, name, value, place, rebuys, addOns, faces }, index) => (
         <li key={playerId} className={`ranking-podium-place ranking-podium-place-${index + 1}`}>
           <div
             className={`${index === 0 ? 'sticker sticker-featured' : 'sticker'}${openProfile ? ' sticker-zoomable' : ''}`}
@@ -36,13 +38,26 @@ export default function PokerPodium({ places, label }: { places: Place[]; label:
                 }
               : {})}
           >
-            <BadgedAvatar
-              playerId={playerId}
-              name={name}
-              size={index === 0 ? 64 : 44}
-              rebuys={rebuys}
-              addOns={addOns}
-            />
+            {faces && faces.length > 1 ? (
+              <span className="poker-podium-faces">
+                {faces.map((face) => (
+                  <PokerAvatar
+                    key={face.playerId}
+                    playerId={face.playerId}
+                    name={face.name}
+                    size={index === 0 ? 46 : 34}
+                  />
+                ))}
+              </span>
+            ) : (
+              <BadgedAvatar
+                playerId={playerId}
+                name={faces?.[0]?.name ?? name}
+                size={index === 0 ? 64 : 44}
+                rebuys={rebuys}
+                addOns={addOns}
+              />
+            )}
             <span
               className={
                 name.split(/\s+/).some((word) => word.length > 8)

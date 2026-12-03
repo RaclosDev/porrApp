@@ -125,13 +125,6 @@ export default function LeagueMembersTab({
       role={isAdmin ? 'tabpanel' : undefined}
       aria-labelledby={isAdmin ? 'league-admin-tab-members' : undefined}
     >
-      {isCreator && (
-        <p className="league-admin-muted">
-          Al nombrar administradores, conservas el control como creador.
-          {supportsOrganizers &&
-            ' Los organizadores preparan y dirigen sus torneos, sin cambiar los ajustes ni los permisos de la liga.'}
-        </p>
-      )}
       {isAdmin && entryFee !== undefined && onToggleEntryFee && (
         <section className="league-admin-card">
           <label className="league-admin-fee-toggle">
@@ -156,6 +149,7 @@ export default function LeagueMembersTab({
                   message:
                     'Todos los miembros saldrán como pendientes de pago y sin puesto en el ranking hasta que los marques como pagados. Después podrás indicar el importe y cómo pagarlo.',
                   confirmLabel: 'Activar la cuota',
+                  tone: 'neutral',
                 }).then((confirmed) => confirmed && onToggleEntryFee(true));
               }}
             />
@@ -390,6 +384,14 @@ export default function LeagueMembersTab({
                 : 'Prueba con otro nombre o cambia el filtro de pago.'}
             </span>
           </div>
+        )}
+
+        {isCreator && visibleMembers.some((member) => !member.creator) && (
+          <p className="league-admin-muted league-admin-roles-note">
+            Permisos: al nombrar administradores, conservas el control como creador.
+            {supportsOrganizers &&
+              ' Los organizadores preparan y dirigen sus torneos, sin cambiar los ajustes ni los permisos de la liga.'}
+          </p>
         )}
 
         {!isLoading &&

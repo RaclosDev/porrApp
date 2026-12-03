@@ -1,3 +1,4 @@
+import MarkPaidButton from './MarkPaidButton';
 import type { CSSProperties } from 'react';
 import { PlayerAvatar, PlayerName } from '../PlayerCard';
 import type { LeaderboardRow, SortColumn } from '../../hooks/useLeaderboard';
@@ -18,6 +19,8 @@ interface LeaderboardTableProps {
   onOpenRow?: (row: LeaderboardRow) => void;
   /** Texto del botón del cromo que hace lo mismo que pulsar la fila. */
   openRowLabel?: string;
+  /** Solo para quien administra: la liga en la que puede marcar como pagada la cuota de una fila. */
+  markPaidIn?: number | string;
 }
 
 const TOTAL_CELL_STYLE: CSSProperties = {
@@ -40,6 +43,7 @@ export default function LeaderboardTable({
   onSort,
   onOpenRow,
   openRowLabel = 'Ver su predicción',
+  markPaidIn,
 }: LeaderboardTableProps) {
   const sortIndicator = (key: SortColumn) =>
     sortColumn !== key ? '' : sortDirection === 'desc' ? ' ▼' : ' ▲';
@@ -154,14 +158,17 @@ export default function LeaderboardTable({
                             )}
                           </strong>
                         </span>
-                        {isPending && (
-                          <span
-                            className="lb-unpaid-badge"
-                            title="Pago pendiente. El administrador debe marcarlo como pagado para mostrar sus puntos."
-                          >
-                            Sin pagar
-                          </span>
-                        )}
+                        {isPending &&
+                          (markPaidIn != null && r.userId != null ? (
+                            <MarkPaidButton groupId={markPaidIn} userId={r.userId} name={r.name} />
+                          ) : (
+                            <span
+                              className="lb-unpaid-badge"
+                              title="Pago pendiente. El administrador debe marcarlo como pagado para mostrar sus puntos."
+                            >
+                              Sin pagar
+                            </span>
+                          ))}
                         {r.points.eliminated && (
                           <span
                             className="lb-unpaid-badge lb-out-badge"

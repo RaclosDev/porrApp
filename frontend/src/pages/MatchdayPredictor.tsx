@@ -20,7 +20,7 @@ import { useRequestedGroup } from '../hooks/useRequestedGroup';
 import { NoLeagueState, UnsupportedLeagueState } from '../components/NoLeagueState';
 import type { LeagueKind } from '../context/leagueKind';
 import { isNbaRegularSeason } from '../utils/nbaPlayoffs';
-import { allowsDraw, type StatusFilter } from '../utils/matchday';
+import { type StatusFilter } from '../utils/matchday';
 
 /** Qué decir cuando la pestaña elegida no tiene partidos, en vez de dejar la lista en blanco. */
 const EMPTY_FILTER_TEXT: Record<StatusFilter, string> = {
@@ -104,8 +104,10 @@ function MatchdayLeague({ context }: { context: ReturnType<typeof useAppContext>
         title={activeGroupName || 'Jornadas'}
         isLocked={activeGroupIsLocked}
         isLoading={md.isLoading}
+        // Cuenta lo que se puede predecir: lo que ya se cerró sin predicción no entra.
         predicted={md.counts.predicted}
-        total={md.counts.total}
+        total={md.counts.predicted + md.counts.pending}
+        watching={focus?.name}
         survivor={md.isSurvivor}
         saveStatus={md.saveStatus}
         errorMsg={md.saveErrorMsg}
@@ -154,25 +156,23 @@ function MatchdayLeague({ context }: { context: ReturnType<typeof useAppContext>
         />
       )}
 
+      {focus && <div className="md-focus-spacer" aria-hidden="true" />}
       {focus && (
         <p className="md-focus-bar" role="status">
           <span>
-            Viendo lo que predijo <strong>{focus.name}</strong>. Solo se ve en los partidos ya
-            cerrados.
+            Viendo lo que predijo <strong>{focus.name}</strong> en los partidos ya cerrados.
           </span>
-          <button type="button" onClick={() => setFocus(null)}>
-            Quitar
+          <button
+            type="button"
+            onClick={() => {
+              setFocus(null);
+              md.setSelectedRound(null);
+            }}
+          >
+            Volver a lo mío
           </button>
         </p>
       )}
-
-      {!md.isSurvivor &&
-        md.displayedFixtures.some((fixture) => !fixture.fight && allowsDraw(fixture.sport)) && (
-          <p className="md-sign-legend">
-            <strong>1</strong> gana el de casa · <strong>X</strong> empate · <strong>2</strong> gana
-            el de fuera
-          </p>
-        )}
 
       {md.isLoading && <PaperLoading label="Cargando partidos y predicciones" embedded />}
 

@@ -1,5 +1,5 @@
 import InkStamp from '../InkStamp';
-import { Check, TriangleAlert } from 'lucide-react';
+import { TriangleAlert } from 'lucide-react';
 import type { SaveStatus } from '../../hooks/useMatchdayPredictor';
 
 interface MatchdayHeaderProps {
@@ -11,6 +11,8 @@ interface MatchdayHeaderProps {
   total: number;
   /** Superviviente: se elige un equipo por jornada, no se predicen todos los partidos. */
   survivor?: boolean;
+  /** Se está mirando lo que predijo otra persona: mi cuenta no viene a cuento. */
+  watching?: string;
   saveStatus: SaveStatus;
   errorMsg: string;
   onRetry: () => void;
@@ -27,6 +29,7 @@ export default function MatchdayHeader({
   predicted,
   total,
   survivor = false,
+  watching,
   saveStatus,
   errorMsg,
   onRetry,
@@ -41,6 +44,8 @@ export default function MatchdayHeader({
               <InkStamp>Porra cerrada</InkStamp>
             ) : isLoading ? (
               <span className="skeleton inline-block h-[0.9em] w-24 rounded" aria-hidden="true" />
+            ) : watching ? (
+              `Predicciones de ${watching}`
             ) : (
               <>
                 {survivor
@@ -48,14 +53,10 @@ export default function MatchdayHeader({
                     ? 'Equipo elegido'
                     : 'Sin equipo elegido'
                   : `${predicted}/${total} predicciones`}
-                <span className="md-save-status" role="status" aria-live="polite">
-                  {saveStatus === 'saving' && ' · Guardando…'}
-                  {saveStatus === 'saved' && (
-                    <>
-                      {' · '}
-                      <Check size={13} aria-hidden="true" /> Guardado
-                    </>
-                  )}
+                {/* El signo pulsado ya enseña que se ha apuntado: esto queda para lectores de pantalla. */}
+                <span className="sr-only" role="status" aria-live="polite">
+                  {saveStatus === 'saving' && 'Guardando…'}
+                  {saveStatus === 'saved' && 'Guardado'}
                 </span>
               </>
             )}

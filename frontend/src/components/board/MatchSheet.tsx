@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type {
   BoardEntry,
   BoardMatch,
@@ -65,6 +65,13 @@ export default function MatchSheet({ match, names, actions }: Props) {
   const label = (side: BoardSide) => sideName(side, (id) => names.get(id) ?? '?');
   const roundFields = (match.rules.fields ?? []).filter((field) => field.scope === 'ROUND');
   const single = isSingleShot(match.sheet, match.rules);
+  // «Gana el juego» apunta de un toque: unos segundos para deshacerlo si fue sin querer.
+  const [undoWin, setUndoWin] = useState<string | null>(null);
+  useEffect(() => {
+    if (!undoWin) return;
+    const timer = window.setTimeout(() => setUndoWin(null), 8000);
+    return () => window.clearTimeout(timer);
+  }, [undoWin]);
   const mode = match.rules.mode ?? null;
   const manual = match.rules.leagueSystem === 'MANUAL';
   const pointsSheet = match.sheet === 'ROUND_POINTS' || match.sheet === 'SETS';
@@ -198,6 +205,10 @@ export default function MatchSheet({ match, names, actions }: Props) {
               place: side.placement ?? undefined,
               name: label(side),
               value: resultValue(side),
+              faces: side.playerIds.map((id, index) => ({
+                playerId: id,
+                name: side.playerNames[index] ?? '?',
+              })),
             }))}
           />
           {ranked.length > 3 && (
@@ -257,8 +268,27 @@ export default function MatchSheet({ match, names, actions }: Props) {
         !(single && manual && match.entries.length > 0) &&
         // Con la partida ya decidida solo queda terminarla (o corregir un apunte de la lista).
         !(match.state.finished && !single) && (
-          <EntryInput match={match} label={label} actions={actions} />
+          <EntryInput match={match} label={label} actions={actions} onInstantWin={setUndoWin} />
         )}
+
+      {editable && undoWin && match.entries.length > 0 && (
+        <p className="board-undo" role="status">
+          <span>
+            Juego para <strong>{undoWin}</strong>.
+          </span>
+          <button
+            type="button"
+            disabled={actions.busy}
+            onClick={() => {
+              const last = match.entries[match.entries.length - 1];
+              setUndoWin(null);
+              void actions.remove(last.id);
+            }}
+          >
+            Deshacer
+          </button>
+        </p>
+      )}
 
       {editable && manual && match.entries.length > 0 && (
         <ManualPoints match={match} label={label} actions={actions} />
@@ -350,9 +380,11 @@ interface InputProps {
   /** Si se corrige un apunte, sus valores; si no, se apunta uno nuevo. */
   editing?: BoardEntry;
   onDone?: () => void;
+  /** «Gana el juego» apuntado de un toque: quién se lo lleva, para ofrecer deshacerlo. */
+  onInstantWin?: (name: string) => void;
 }
 
-function EntryInput({ match, label, actions, editing, onDone }: InputProps) {
+function EntryInput({ match, label, actions, editing, onDone, onInstantWin }: InputProps) {
   const initial = (sideId: number) => editing?.values.find((value) => value.sideId === sideId);
   const [points, setPoints] = useState<Record<number, string>>(() =>
     Object.fromEntries(
@@ -419,6 +451,7 @@ function EntryInput({ match, label, actions, editing, onDone }: InputProps) {
       if (onDone) onDone();
       else reset();
     }
+    return ok;
   };
 
   const parsed = (sideId: number) => {
@@ -935,7 +968,11 @@ function EntryInput({ match, label, actions, editing, onDone }: InputProps) {
                   type="button"
                   className="glass-btn create-league-small-btn"
                   disabled={actions.busy}
-                  onClick={() => void send(pointsValues(side.id))}
+                  onClick={() =>
+                    void send(pointsValues(side.id)).then(
+                      (ok) => ok && !editing && onInstantWin?.(label(side)),
+                    )
+                  }
                   title="Gana el juego de golpe (órdago, leg…)"
                 >
                   Gana el juego
