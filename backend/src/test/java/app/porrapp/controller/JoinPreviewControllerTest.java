@@ -32,7 +32,7 @@ class JoinPreviewControllerTest {
     private final InvitationImageRenderer renderer = new InvitationImageRenderer("https://porrapp.app");
 
     @Test
-    void invitationUsesVersionedPaperArtworkAndMatchingMetadata() throws Exception {
+    void invitationUsesVersionedLandingArtworkAndMatchingMetadata() throws Exception {
         LeagueService leagueService = mock(LeagueService.class);
         League league = League.builder().id(5L).name("La peña de Raclos").joinCode("ABCDEFGH23").build();
         when(leagueService.getLeagueByJoinCode("ABCDEFGH23")).thenReturn(Optional.of(league));
@@ -40,17 +40,17 @@ class JoinPreviewControllerTest {
         JoinPreviewController controller = new JoinPreviewController(leagueService, mock(ProfileImageService.class), renderer);
 
         String html = controller.preview("ABCDEFGH23");
-        assertThat(html).contains("image.png?v=4", "property=\"og:image:width\" content=\"1200\"",
+        assertThat(html).contains("image.png?v=5", "property=\"og:image:width\" content=\"1200\"",
                 "property=\"og:image:height\" content=\"630\"");
 
         byte[] png = controller.invitationImage("ABCDEFGH23");
         var image = ImageIO.read(new ByteArrayInputStream(png));
         assertThat(image.getWidth()).isEqualTo(1200);
         assertThat(image.getHeight()).isEqualTo(630);
-        assertThat(new Color(image.getRGB(0, 0), true)).isEqualTo(new Color(15, 23, 42));
-        assertThat(new Color(image.getRGB(1100, 420), true)).isEqualTo(new Color(243, 236, 220));
+        assertThat(new Color(image.getRGB(0, 0), true)).isEqualTo(new Color(244, 243, 240));
+        assertThat(new Color(image.getRGB(1100, 420), true)).isEqualTo(Color.WHITE);
         Files.createDirectories(Path.of("target", "invitation-preview"));
-        Files.write(Path.of("target", "invitation-preview", "paper.png"), png);
+        Files.write(Path.of("target", "invitation-preview", "invitation.png"), png);
     }
 
     @ParameterizedTest

@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <!--
+      Imagen para redes y buscadores (og:image) de la portada, 1200×630.
+      No se edita la JPG a mano: se cambia esta plantilla y se vuelve a generar con
+      `npm run og:render` desde frontend/. Colores, letra y sombras son los de la portada
+      (foundation.css y paper.css), para que la miniatura de Google y de WhatsApp sea la web de hoy.
+    -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;600&display=block"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --paper: #f4f3f0;
+        --ink: #111827;
+        --muted: #3f4652;
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+      }
+      html,
+      body {
+        width: 1200px;
+        height: 630px;
+        overflow: hidden;
+        background: var(--paper);
+        color: var(--ink);
+        font-family: Inter, sans-serif;
+      }
+      .card {
+        position: relative;
+        width: 1200px;
+        height: 630px;
+        padding: 56px 0 0 72px;
+      }
+      .brand {
+        font-family: Anton, 'Arial Narrow', sans-serif;
+        font-size: 34px;
+        letter-spacing: 0.02em;
+      }
+      h1 {
+        margin-top: 32px;
+        width: 640px;
+        font-family: Anton, 'Arial Narrow', sans-serif;
+        font-weight: 400;
+        font-size: 84px;
+        line-height: 1.02;
+        letter-spacing: 0.01em;
+        text-transform: uppercase;
+      }
+      .sports {
+        margin-top: 24px;
+        width: 640px;
+        font-size: 25px;
+        line-height: 1.4;
+        color: var(--muted);
+      }
+      .domain {
+        position: absolute;
+        left: 72px;
+        bottom: 52px;
+        padding: 10px 20px;
+        background: var(--ink);
+        color: #fff;
+        border-radius: 4px;
+        box-shadow: 4px 5px 0 0 rgb(17 24 39 / 0.25);
+        font-family: Anton, 'Arial Narrow', sans-serif;
+        font-size: 26px;
+        letter-spacing: 0.04em;
+      }
+      .phone {
+        position: absolute;
+        right: 92px;
+        top: 52px;
+        width: 330px;
+        height: 700px;
+        padding: 10px;
+        border-radius: 46px;
+        background: var(--ink);
+        box-shadow: 10px 12px 0 0 rgb(17 24 39 / 0.18);
+        transform: rotate(3deg);
+      }
+      .phone img {
+        display: block;
+        width: 100%;
+        border-radius: 36px;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <div class="brand">PORRAPP.</div>
+      <h1>La porra con tus amigos, pero bien hecha.</h1>
+      <p class="sports">Fútbol, F1, UFC, NBA, tenis, póker y juegos de mesa. Gratis.</p>
+      <div class="domain">PORRAPP.APP</div>
+      <div class="phone"><img src="../../../docs/screenshots/league-home.png" alt="" /></div>
+    </main>
+  </body>
+</html>

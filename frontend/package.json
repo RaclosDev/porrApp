@@ -15,7 +15,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "og:render": "node scripts/og/render.mjs"
   },
   "dependencies": {
     "@react-oauth/google": "^0.13.5",

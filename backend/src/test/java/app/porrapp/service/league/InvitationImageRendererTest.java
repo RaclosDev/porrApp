@@ -27,4 +27,12 @@ class InvitationImageRendererTest {
         InvitationImageRenderer renderer = new InvitationImageRenderer("https://porrapp.app");
         assertThat(renderer.generic()).isSameAs(renderer.generic());
     }
+
+    @Test
+    void cardWithoutPhotoShowsTheInitialsOfTheFirstTwoWords() {
+        assertThat(InvitationImageRenderer.initials("Los del bar")).isEqualTo("LD");
+        assertThat(InvitationImageRenderer.initials("  póker ")).isEqualTo("P");
+        assertThat(InvitationImageRenderer.initials("¡Ñandú 2026!")).isEqualTo("Ñ2");
+        assertThat(InvitationImageRenderer.initials("🎲 🎲")).isEqualTo("P");
+    }
 }

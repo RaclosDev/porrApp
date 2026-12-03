@@ -90,7 +90,7 @@ export default defineConfig({
         // Las banderas y logos (≈650 KB) se guardan al verlos, no todos en la primera visita.
         globIgnores: [
           '**/updates/**',
-          '**/og-paper.jpg',
+          '**/og-portada.jpg',
           '**/assets/html2canvas-*.js',
           '**/flags/**',
           '**/logos/**',
