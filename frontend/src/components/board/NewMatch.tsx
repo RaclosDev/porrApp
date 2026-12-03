@@ -37,6 +37,9 @@ export default function NewMatch({ board, league }: Props) {
   const [gameId, setGameId] = useState<number | null>(league.games[0]?.id ?? null);
   const [picking, setPicking] = useState(league.games.length === 0);
   const [selected, setSelected] = useState<number[]>(() => initialPlayers(league));
+  // Vienen marcados los de la última partida: se dice, y se pueden quitar de golpe.
+  const [prefilled, setPrefilled] = useState(() => (league.tonight?.matches ?? []).length > 0);
+  const [teamNames, setTeamNames] = useState<Record<number, string>>({});
   const [teamOf, setTeamOf] = useState<Record<number, number>>({});
   const [teamCount, setTeamCount] = useState(2);
   const [newName, setNewName] = useState('');
@@ -64,12 +67,15 @@ export default function NewMatch({ board, league }: Props) {
     setTeamOf(Object.fromEntries(order.map((id, index) => [id, index % teamCount])));
   };
 
-  const sides = (): number[][] => {
-    if (!teams) return selected.map((id) => [id]);
+  /** Equipos con gente, cada uno con el número que tiene en pantalla. */
+  const filledTeams = () => {
     const groups: number[][] = Array.from({ length: teamCount }, () => []);
     selected.forEach((id) => groups[team(id)].push(id));
-    return groups.filter((group) => group.length > 0);
+    return groups.map((players, index) => ({ players, index })).filter((g) => g.players.length);
   };
+
+  const sides = (): number[][] =>
+    teams ? filledTeams().map((group) => group.players) : selected.map((id) => [id]);
 
   const addGame = async (draft: Parameters<typeof addBoardGame>[1]) => {
     const created = await board.run(
@@ -101,7 +107,9 @@ export default function NewMatch({ board, league }: Props) {
           sides: sides(),
           sideNames:
             teams && game.rules.teams === 'TEAMS'
-              ? sides().map((_, index) => `Equipo ${index + 1}`)
+              ? filledTeams().map(
+                  (group, index) => teamNames[group.index]?.trim() || `Equipo ${index + 1}`,
+                )
               : undefined,
           fields,
         }),
@@ -184,6 +192,20 @@ export default function NewMatch({ board, league }: Props) {
               </button>
             ))}
           </div>
+          {prefilled && selected.length > 1 && (
+            <p className="poker-note board-prefilled">
+              Vienen marcados los de la última partida.
+              <button
+                type="button"
+                onClick={() => {
+                  setSelected([]);
+                  setPrefilled(false);
+                }}
+              >
+                Vaciar
+              </button>
+            </p>
+          )}
           <form
             className="board-inline-form"
             onSubmit={(event) => {
@@ -262,6 +284,23 @@ export default function NewMatch({ board, league }: Props) {
                   </li>
                 ))}
               </ul>
+              {game.rules.teams === 'TEAMS' && (
+                <div className="board-team-names">
+                  {Array.from({ length: teamCount }, (_, index) => (
+                    <input
+                      key={index}
+                      className="glass-input"
+                      value={teamNames[index] ?? ''}
+                      maxLength={30}
+                      placeholder={`Nombre del equipo ${index + 1} (opcional)`}
+                      aria-label={`Nombre del equipo ${index + 1}`}
+                      onChange={(event) =>
+                        setTeamNames((current) => ({ ...current, [index]: event.target.value }))
+                      }
+                    />
+                  ))}
+                </div>
+              )}
             </div>
           )}
 

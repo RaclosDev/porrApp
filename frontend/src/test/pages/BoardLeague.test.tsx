@@ -326,10 +326,25 @@ describe('Nueva partida', () => {
     fireEvent.click(screen.getByRole('button', { name: '+ Añadir' }));
     await waitFor(() => expect(sent('POST', '/board/9/players')).toBeDefined());
 
+    fireEvent.change(screen.getByLabelText('Nombre del equipo 1'), {
+      target: { value: 'Los de siempre' },
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Empezar' }));
     await waitFor(() => expect(sent('POST', '/board/9/matches')).toBeDefined());
-    expect(sent('POST', '/board/9/matches')?.json).toMatchObject({ gameId: 302 });
+    expect(sent('POST', '/board/9/matches')?.json).toMatchObject({
+      gameId: 302,
+      sideNames: expect.arrayContaining(['Los de siempre']),
+    });
     expect(await screen.findByRole('heading', { name: 'Chinchón' })).toBeInTheDocument();
+  });
+
+  it('los de la última partida vienen marcados y se quitan de golpe', async () => {
+    show('/partida');
+    expect(await screen.findByText(/Vienen marcados los de la última partida/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ana' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Vaciar' }));
+    expect(screen.getByRole('button', { name: 'Ana' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.queryByText(/Vienen marcados/)).not.toBeInTheDocument();
   });
 
   it('busca en el catálogo, ajusta una plantilla o crea un juego propio', async () => {

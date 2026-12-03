@@ -101,4 +101,70 @@ describe('MatchdayHeader', () => {
     expect(screen.getByText('3/3 predicciones')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Guardar/ })).not.toBeInTheDocument();
   });
+
+  describe('mirando lo que predijo otra persona', () => {
+    const watch = (voters?: { home: number[]; draw: number[]; away: number[] }) =>
+      render(
+        <FixtureCard
+          fixture={matchdayFixture({
+            matchId: 9,
+            homeTeam: 'Sevilla',
+            awayTeam: 'Betis',
+            finished: true,
+            actualHomeScore: 2,
+            actualAwayScore: 0,
+            pointsAwarded: 3,
+          })}
+          prediction={{ homeScore: '', awayScore: '', sign: '1' }}
+          locked
+          onQuickSign={vi.fn()}
+          focus={{ userId: 7, name: 'Dani' }}
+          voters={
+            voters && {
+              matchId: 9,
+              home: voters.home.map((userId) => ({ userId, name: 'x', avatarUrl: null })),
+              draw: voters.draw.map((userId) => ({ userId, name: 'x', avatarUrl: null })),
+              away: voters.away.map((userId) => ({ userId, name: 'x', avatarUrl: null })),
+            }
+          }
+        />,
+      );
+
+    it('el botón marcado es el suyo y lo mío (mis puntos) no sale', () => {
+      watch({ home: [1], draw: [], away: [7] });
+
+      expect(screen.getByRole('button', { name: 'Predecir 2 en Sevilla - Betis' })).toHaveClass(
+        'is-active',
+        'is-miss',
+      );
+      expect(screen.getByRole('button', { name: /Predecir 1 / })).not.toHaveClass('is-active');
+      expect(screen.getByTestId('focus-pick')).toHaveTextContent('✗ Dani predijo gana Betis (2)');
+      expect(screen.queryByText('+3 pts')).not.toBeInTheDocument();
+    });
+
+    it('dice que no predijo aunque el servidor no mande votantes de ese partido', () => {
+      watch();
+
+      expect(screen.getByTestId('focus-pick')).toHaveTextContent('Dani no predijo este partido');
+      expect(screen.getByRole('button', { name: /Predecir 1 / })).not.toHaveClass('is-active');
+    });
+  });
+
+  it('la cabecera, mirando a otra persona, dice de quién son las predicciones', () => {
+    render(
+      <MatchdayHeader
+        title="Porra"
+        isLocked={false}
+        isLoading={false}
+        predicted={3}
+        total={5}
+        watching="Dani"
+        saveStatus="idle"
+        errorMsg=""
+        onRetry={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('Predicciones de Dani')).toBeInTheDocument();
+    expect(screen.queryByText(/3\/5/)).not.toBeInTheDocument();
+  });
 });

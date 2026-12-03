@@ -47,7 +47,7 @@ export default function ConfirmDialog() {
           </button>
           <button
             type="button"
-            className="league-admin-btn is-danger"
+            className={`league-admin-btn ${request.tone === 'neutral' ? 'is-primary' : 'is-danger'}`}
             onClick={() => answerConfirm(true)}
           >
             {request.confirmLabel}

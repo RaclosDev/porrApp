@@ -243,11 +243,50 @@
     color: var(--text-muted);
   }
 
+  /* Interruptor, como el resto de ajustes que se encienden y se apagan. */
   .league-admin-fee-toggle input {
-    width: 20px;
-    height: 20px;
-    flex-shrink: 0;
-    accent-color: var(--accent, currentColor);
+    position: relative;
+    flex: none;
+    width: 2.75rem;
+    height: 1.6rem;
+    margin: 0;
+    border: 1px solid var(--border-color);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--text-main) 12%, transparent);
+    cursor: pointer;
+    transition: background-color 0.2s ease;
+    appearance: none;
+  }
+
+  .league-admin-fee-toggle input::after {
+    position: absolute;
+    top: 0.15rem;
+    left: 0.15rem;
+    width: 1.2rem;
+    height: 1.2rem;
+    border-radius: 50%;
+    background: var(--text-main);
+    content: '';
+    transition: transform 0.2s ease;
+  }
+
+  .league-admin-fee-toggle input:checked {
+    border-color: var(--accent-fill);
+    background: var(--accent-fill);
+  }
+
+  .league-admin-fee-toggle input:checked::after {
+    background: var(--accent-on);
+    transform: translateX(1.15rem);
+  }
+
+  .league-admin-fee-toggle input:focus-visible {
+    outline: 2px solid var(--accent-fill);
+    outline-offset: 2px;
+  }
+
+  .league-admin-roles-note {
+    margin: 0 0 8px;
   }
 
   .league-admin-fee-note {

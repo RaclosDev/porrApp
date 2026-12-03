@@ -110,6 +110,12 @@ describe('hoja de una partida', () => {
     );
     fireEvent.click(screen.getAllByRole('button', { name: 'Gana el juego' })[0]);
     await waitFor(() => expect(sheet.add).toHaveBeenCalled());
+    // Se apunta de un toque: unos segundos para deshacer el último apunte.
+    const undo = await screen.findByRole('button', { name: 'Deshacer' });
+    expect(screen.getByRole('status')).toHaveTextContent(/Juego para /);
+    fireEvent.click(undo);
+    expect(sheet.remove).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button', { name: 'Deshacer' })).not.toBeInTheDocument();
   });
 
   it('resultado final: guarda solo lo que se rellena', async () => {

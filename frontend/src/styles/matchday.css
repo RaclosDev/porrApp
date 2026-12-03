@@ -23,14 +23,16 @@
     line-height: 1.2;
   }
 
-  .md-sign-legend {
-    margin: 0;
-    color: var(--text-muted);
-    font-size: 0.8rem;
-    text-align: center;
-  }
-
   .md-focus-bar {
+    /* Fija bajo la cabecera: el contenedor de la página recorta lo que se pega con sticky. */
+    position: fixed;
+    top: calc(56px + env(safe-area-inset-top, 0px) + 8px);
+    left: 12px;
+    right: 12px;
+    z-index: 20;
+    max-width: 640px;
+    margin-inline: auto;
+    box-shadow: 0 6px 18px rgb(0 0 0 / 0.14);
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -39,7 +41,7 @@
     padding: 8px 12px;
     border: 1px solid var(--accent-color);
     border-radius: 10px;
-    background: color-mix(in srgb, var(--marker-ink) 8%, transparent);
+    background: color-mix(in srgb, var(--marker-ink) 8%, var(--panel-bg));
     font-size: 0.85rem;
   }
 
@@ -55,16 +57,33 @@
     cursor: pointer;
   }
 
+  /* Hueco que deja en la página la barra fija de arriba. */
+  .md-focus-spacer {
+    height: 72px;
+  }
+
   .md-focus-pick {
-    margin: 8px 0 0;
-    padding: 6px 10px;
-    border-left: 3px solid var(--accent-color);
-    background: color-mix(in srgb, var(--marker-ink) 6%, transparent);
+    margin: 10px 0 0;
+    padding: 8px 12px;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    background: rgb(var(--ink-rgb) / 0.04);
+    color: var(--text-muted);
     font-size: 0.85rem;
   }
 
-  .md-sign-legend strong {
+  .md-focus-pick strong {
     color: var(--text-main);
+  }
+
+  .md-focus-pick.is-hit {
+    border-color: var(--hit);
+    background: rgb(21 128 61 / 0.08);
+    color: var(--hit);
+  }
+
+  .md-focus-pick.is-hit strong {
+    color: inherit;
   }
 
   .md-page-sub {
@@ -385,6 +404,54 @@
     background: var(--ink);
     color: var(--paper);
     border-color: var(--accent-cyan);
+  }
+
+  /* Recién elegido: un salto corto y una marca que aparece y se va. */
+  .md-sign-btn.is-just-picked {
+    position: relative;
+    animation: md-sign-pop 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .md-sign-btn.is-just-picked::after {
+    content: '✓';
+    position: absolute;
+    top: 3px;
+    right: 7px;
+    font-size: 0.7rem;
+    animation: md-sign-check 0.9s ease-out forwards;
+  }
+
+  @keyframes md-sign-pop {
+    0% {
+      transform: scale(0.94);
+    }
+    60% {
+      transform: scale(1.04);
+    }
+    100% {
+      transform: scale(1);
+    }
+  }
+
+  @keyframes md-sign-check {
+    0% {
+      opacity: 0;
+      transform: translateY(3px);
+    }
+    25%,
+    70% {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    100% {
+      opacity: 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .md-sign-btn.is-just-picked {
+      animation: none;
+    }
   }
 
   .md-sign-btn:disabled {
