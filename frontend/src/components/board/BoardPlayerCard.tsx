@@ -19,7 +19,16 @@ const percent = new Intl.NumberFormat('es-ES', { style: 'percent', maximumFracti
  * Da a toda la liga de juegos las caras de sus jugadores y el cromo de cada uno: cualquier avatar o
  * nombre lo abre, como en el póker.
  */
-export function BoardPeople({ league, children }: { league: BoardLeague; children: ReactNode }) {
+export function BoardPeople({
+  league,
+  children,
+  gameId = null,
+}: {
+  league: BoardLeague;
+  children: ReactNode;
+  /** El ranking filtrado por un juego: la ficha dice también cómo va en ese juego. */
+  gameId?: number | null;
+}) {
   const [player, setPlayer] = useState<{ playerId: number; name: string } | null>(null);
   return (
     <PokerFaces players={league.players}>
@@ -30,6 +39,7 @@ export function BoardPeople({ league, children }: { league: BoardLeague; childre
             leagueId={league.id}
             playerId={player.playerId}
             name={player.name}
+            gameId={gameId}
             onOpen={setPlayer}
             onClose={() => setPlayer(null)}
           />
@@ -43,12 +53,14 @@ function BoardPlayerCard({
   leagueId,
   playerId,
   name,
+  gameId,
   onOpen,
   onClose,
 }: {
   leagueId: number;
   playerId: number;
   name: string;
+  gameId: number | null;
   onOpen: (player: { playerId: number; name: string }) => void;
   onClose: () => void;
 }) {
@@ -66,6 +78,7 @@ function BoardPlayerCard({
   const index = standings.data?.rows?.findIndex((row) => row.playerId === playerId) ?? -1;
   const rank = index >= 0 ? index + 1 : null;
   const best = data?.games.find((game) => game.wins > 0);
+  const inGame = gameId === null ? null : data?.games.find((game) => game.gameId === gameId);
   const nemesis = [...(data?.rivals ?? [])]
     .filter((rival) => rival.behind > rival.ahead)
     .sort((a, b) => b.behind - a.behind)[0];
@@ -104,6 +117,13 @@ function BoardPlayerCard({
               {rank !== null ? `${rank}.º de la liga · ` : ''}
               {pointsLabel(data.leaguePoints)}
             </p>
+            {inGame && (
+              <p className="board-card-filter">
+                En <strong>{inGame.name}</strong>: {inGame.played}{' '}
+                {inGame.played === 1 ? 'partida' : 'partidas'}, {inGame.wins}{' '}
+                {inGame.wins === 1 ? 'ganada' : 'ganadas'}. Abajo, sus números en todos los juegos.
+              </p>
+            )}
             <dl className="player-card-stats">
               {stats.map((stat) => (
                 <div key={stat.label}>

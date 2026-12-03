@@ -369,6 +369,10 @@ export interface Group {
   entryFee?: boolean;
   /** Importe de la cuota y cómo pagarla, en texto libre. */
   entryFeeNote?: string | null;
+  /** Cuándo se cierran las predicciones (PER_MATCH, PER_DAY, PER_ROUND…). */
+  lockMode?: string | null;
+  /** Minutos antes de cada cierre; 0 o nulo, justo al empezar. */
+  lockOffsetMinutes?: number | null;
   adminParticipantName: string | null;
   adminUserId: number | null;
   adminUserIds?: number[];

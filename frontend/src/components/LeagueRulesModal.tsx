@@ -4,11 +4,74 @@ import { useRef, useState } from 'react';
 import type { Group } from '../types/api';
 import { useQuery } from '@tanstack/react-query';
 import { useDialogFocus } from '../hooks/useDialogFocus';
-import { fetchLeagueScoring } from '../services/api';
+import { fetchGroup, fetchLeagueScoring } from '../services/api';
 import { queryKeys } from '../services/queryKeys';
 import { errorMessage } from '../utils/errors';
 import RulesTabs, { type RulesTab } from './league/RulesTabs';
 import ScoringRulesPanel from './league/ScoringRulesPanel';
+
+/** Quién se cierra y, según haya margen o no, cuándo. */
+const LOCK_TEXT: Record<string, [string, string, string]> = {
+  PER_MATCH: ['Cada partido se cierra', 'al empezar', 'antes de empezar'],
+  PER_DAY: [
+    'Los partidos de cada día se cierran',
+    'con el primero del día',
+    'antes del primero del día',
+  ],
+  PER_ROUND: ['Toda la jornada se cierra', 'con su primer partido', 'antes de su primer partido'],
+  FIRST_MATCH: ['Todo se cierra', 'con el primer partido', 'antes del primer partido'],
+};
+
+/** Cuándo se cierran las predicciones, dicho como en el asistente de crear liga. */
+function lockText(
+  mode: string | null | undefined,
+  offset: number | null | undefined,
+  date: string | null | undefined,
+): string | null {
+  if (mode === 'FIXED_DATE') {
+    return date
+      ? `Todo se cierra el ${new Date(date).toLocaleString('es-ES', {
+          day: 'numeric',
+          month: 'long',
+          hour: '2-digit',
+          minute: '2-digit',
+        })}.`
+      : null;
+  }
+  const phrase = mode ? LOCK_TEXT[mode] : null;
+  if (!phrase) return null;
+  const [who, atStart, before] = phrase;
+  if (!offset) return `${who} ${atStart}.`;
+  const hours = offset / 60;
+  const ahead =
+    offset % 1440 === 0
+      ? `${offset / 1440} ${offset === 1440 ? 'día' : 'días'}`
+      : Number.isInteger(hours)
+        ? `${hours} ${hours === 1 ? 'hora' : 'horas'}`
+        : `${offset} minutos`;
+  return `${who} ${ahead} ${before}.`;
+}
+
+/** Lo básico de la liga antes de la puntuación: cuándo se cierra y la cuota. */
+function LeagueBasics({ lock, fee }: { lock: string | null; fee: string | null }) {
+  if (!lock && !fee) return null;
+  return (
+    <dl className="league-rules-basics">
+      {lock && (
+        <div>
+          <dt>Cierre</dt>
+          <dd>{lock}</dd>
+        </div>
+      )}
+      {fee && (
+        <div>
+          <dt>Cuota</dt>
+          <dd>{fee}. Hasta que quien administra te marque como pagado, no sales en el ranking.</dd>
+        </div>
+      )}
+    </dl>
+  );
+}
 
 /**
  * Modal de solo lectura con las reglas de una liga: cuánto da cada acierto ("Puntuación") y las
@@ -24,6 +87,11 @@ export default function LeagueRulesModal({
         name?: string;
         rules?: string | null;
         kind?: Group['kind'];
+        lockMode?: string | null;
+        lockOffsetMinutes?: number | null;
+        lockDate?: string | null;
+        entryFee?: boolean;
+        entryFeeNote?: string | null;
       }
     | null
     | undefined;
@@ -47,6 +115,16 @@ export default function LeagueRulesModal({
     queryFn: () => fetchLeagueScoring(groupId as number | string),
     enabled: groupId != null && !tournament,
   });
+
+  // La lista de ligas no trae el cierre: sale de la ficha de la liga (la que ya tiene la app en caché).
+  const { data: detail } = useQuery({
+    queryKey: queryKeys.group(groupId),
+    queryFn: () => fetchGroup(groupId as number | string),
+    enabled: groupId != null && !tournament && !group?.lockMode,
+  });
+  const lockMode = group?.lockMode ?? detail?.lockMode;
+  const lockOffset = group?.lockOffsetMinutes ?? detail?.lockOffsetMinutes;
+  const lockDate = group?.lockDate ?? detail?.lockDate;
 
   return (
     <DialogBackdrop className="paper-dialog-overlay" onDismiss={onClose}>
@@ -100,6 +178,12 @@ export default function LeagueRulesModal({
                 <p className="m-0 text-[var(--text-muted)] text-[0.9rem]" role="alert">
                   {errorMessage(error, 'No se pudo cargar la puntuación.')}
                 </p>
+              )}
+              {scoring && (
+                <LeagueBasics
+                  lock={lockText(lockMode, lockOffset, lockDate)}
+                  fee={group?.entryFee ? group.entryFeeNote || 'la indica quien administra' : null}
+                />
               )}
               {scoring && <ScoringRulesPanel scoring={scoring} />}
             </div>

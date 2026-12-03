@@ -4,12 +4,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import LeagueRulesModal from '../../components/LeagueRulesModal';
 import { DEFAULT_SCORING, leagueScoring } from '../fixtures';
 
-const api = vi.hoisted(() => ({ fetchLeagueScoring: vi.fn() }));
+const api = vi.hoisted(() => ({ fetchLeagueScoring: vi.fn(), fetchGroup: vi.fn() }));
 vi.mock('../../services/api', () => api);
 
 describe('LeagueRulesModal', () => {
   beforeEach(() => {
     api.fetchLeagueScoring.mockReset().mockResolvedValue(leagueScoring());
+    api.fetchGroup.mockReset().mockResolvedValue({ lockMode: null });
   });
 
   const setup = (group: Parameters<typeof LeagueRulesModal>[0]['group']) =>
@@ -110,5 +111,31 @@ describe('LeagueRulesModal', () => {
 
     expect(screen.getByText('Elige una liga para ver su puntuación.')).toBeInTheDocument();
     expect(api.fetchLeagueScoring).not.toHaveBeenCalled();
+  });
+
+  it('cuenta cuándo se cierra cada partido y la cuota con cómo pagarla', async () => {
+    setup({
+      id: 7,
+      name: 'Oficina',
+      lockMode: 'PER_MATCH',
+      lockOffsetMinutes: 60,
+      entryFee: true,
+      entryFeeNote: '10 € por Bizum',
+    });
+
+    expect(
+      await screen.findByText('Cada partido se cierra 1 hora antes de empezar.'),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/10 € por Bizum\. Hasta que quien administra/)).toBeInTheDocument();
+    expect(api.fetchGroup).not.toHaveBeenCalled();
+  });
+
+  it('si la lista de ligas no trae el cierre, lo saca de la ficha de la liga', async () => {
+    api.fetchGroup.mockResolvedValue({ lockMode: 'PER_ROUND', lockOffsetMinutes: 0 });
+    setup({ id: 7, name: 'Oficina' });
+
+    expect(
+      await screen.findByText('Toda la jornada se cierra con su primer partido.'),
+    ).toBeInTheDocument();
   });
 });

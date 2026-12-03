@@ -239,7 +239,8 @@ export default function FixtureCard({
         >
           {(winnerOnly ? WINNER_SIGNS : SIGNS).map((s) => {
             const isSelected = (watching ? watchedSign : prediction.sign) === s;
-            const isResult = resultSign === s;
+            // Mirando a otra persona solo se pinta en verde su acierto: el resultado ya sale arriba.
+            const isResult = resultSign === s && (!watching || watchedSign === s);
             const winner = s === '1' ? fixture.homeTeam : fixture.awayTeam;
             return (
               <button

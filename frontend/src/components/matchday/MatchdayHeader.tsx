@@ -52,7 +52,9 @@ export default function MatchdayHeader({
                   ? predicted > 0
                     ? 'Equipo elegido'
                     : 'Sin equipo elegido'
-                  : `${predicted}/${total} predicciones`}
+                  : total > 0 && predicted >= total
+                    ? `✓ Todo predicho (${predicted}/${total})`
+                    : `${predicted}/${total} predicciones`}
                 {/* El signo pulsado ya enseña que se ha apuntado: esto queda para lectores de pantalla. */}
                 <span className="sr-only" role="status" aria-live="polite">
                   {saveStatus === 'saving' && 'Guardando…'}

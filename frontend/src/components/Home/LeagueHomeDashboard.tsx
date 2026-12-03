@@ -346,7 +346,11 @@ export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNo
   const pending = summary?.pendingPredictions ?? 0;
   // Solo quien la creó: el inicio invita al grupo antes que nada.
   const joinCode = userGroups?.find((g) => g.id.toString() === activeGroupId?.toString())?.joinCode;
-  const inviteCode = !isDemoMode && summary?.participants === 1 ? joinCode : null;
+  // Con cuota, el resumen cuenta solo a quien ha pagado: «estás tú solo» saldría con la liga llena.
+  const feeGroup = userGroups?.find((g) => g.id.toString() === activeGroupId?.toString());
+  const alone =
+    summary?.participants === 1 && !(feeGroup?.entryFee && (leaderboardData?.length ?? 0) > 1);
+  const inviteCode = !isDemoMode && alone ? joinCode : null;
   const { subtitle, matches, standings, loading: loadingHomeData } = useLeagueHomeData();
   const settling = loadingOfficialData || loadingLeaderboard || loadingHomeData || loadingSummaries;
   const navigate = useNavigate();
@@ -424,7 +428,10 @@ export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNo
   const me = (leaderboardData ?? []).find(isMine);
   const myRank = me ? ranks.get(me) : null;
   // Si quedas fuera de los primeros, tu fila ocupa la última: siempre te ves en el ranking.
-  const firstParticipants = (leaderboardData ?? []).slice(0, rankingLimit);
+  // Quien tiene la cuota pendiente no tiene puesto: va detrás de los que sí, como en el ranking.
+  const firstParticipants = [...(leaderboardData ?? [])]
+    .sort((a, b) => Number(Boolean(a.pending)) - Number(Boolean(b.pending)))
+    .slice(0, rankingLimit);
   const topParticipants =
     me && rankingLimit > 0 && !firstParticipants.includes(me)
       ? [...firstParticipants.slice(0, rankingLimit - 1), me]
@@ -469,7 +476,12 @@ export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNo
       )}
       {showRules && (
         <LeagueRulesModal
-          group={{ id: activeGroupId, name: activeGroupName, rules: activeGroupRules }}
+          group={{
+            ...activeGroup,
+            id: activeGroupId,
+            name: activeGroupName,
+            rules: activeGroupRules,
+          }}
           onClose={() => setShowRules(false)}
         />
       )}
@@ -533,9 +545,12 @@ export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNo
                         de {rankedTotal} · {me.total || 0} pts
                       </>
                     ) : (
-                      <>Sin puesto hasta pagar la cuota · {me.total || 0} pts</>
+                      <>Falta pagar la cuota</>
                     )}
                   </span>
+                  {!myRank && activeGroup?.entryFeeNote && (
+                    <span className="home-status-fee">{activeGroup.entryFeeNote}</span>
+                  )}
                 </button>
               )}
               {pending > 0 ? (
