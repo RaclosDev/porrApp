@@ -410,37 +410,51 @@ class EspnSportsDataProviderTest {
         return response;
     }
 
+    private static final String URL = "https://site.api.espn.com/apis/site/v2/sports/soccer/esp.1/scoreboard";
+
     @Test
-    @DisplayName("Un 403 del host principal se reintenta en el espejo, y se sigue por él")
-    void blockedPrimaryHostFallsBackToMirror() throws Exception {
+    @DisplayName("Un 403 de ESPN se repite por el proxy, y se sigue por él")
+    void blockedRequestGoesThroughProxy() throws Exception {
+        provider.configureProxy("https://proxy.example/api/espn", "clave");
         HttpResponse<byte[]> blocked = response(403, "<HTML>Access Denied</HTML>");
         HttpResponse<byte[]> ok = response(200, "{\"ok\":true}");
         ArgumentCaptor<HttpRequest> requests = ArgumentCaptor.forClass(HttpRequest.class);
         when(httpClient.<byte[]>send(requests.capture(), any())).thenReturn(blocked, ok, ok);
 
-        String url = "https://site.api.espn.com/apis/site/v2/sports/soccer/esp.1/scoreboard";
-        assertTrue(provider.fetchEspnJson(url).path("ok").asBoolean());
-        assertTrue(provider.fetchEspnJson(url).path("ok").asBoolean());
+        assertTrue(provider.fetchEspnJson(URL).path("ok").asBoolean());
+        assertTrue(provider.fetchEspnJson(URL).path("ok").asBoolean());
 
-        List<String> hosts = requests.getAllValues().stream().map(r -> r.uri().getHost()).toList();
-        assertEquals(List.of("site.api.espn.com", "site.web.api.espn.com", "site.web.api.espn.com"), hosts);
+        List<HttpRequest> sent = requests.getAllValues();
+        assertEquals(List.of("site.api.espn.com", "proxy.example", "proxy.example"),
+                sent.stream().map(r -> r.uri().getHost()).toList());
+        assertEquals("clave", sent.get(1).headers().firstValue("X-Proxy-Key").orElse(null));
+        assertTrue(sent.get(1).uri().getRawQuery().startsWith("url=https%3A%2F%2Fsite.api.espn.com"));
     }
 
     @Test
-    @DisplayName("Si los dos hosts rechazan, no hay datos y no se cambia de host")
-    void bothHostsBlockedReturnsNoData() throws Exception {
+    @DisplayName("Sin proxy configurado, un 403 no trae datos")
+    void blockedWithoutProxyReturnsNoData() throws Exception {
         HttpResponse<byte[]> blocked = response(403, "denied");
         when(httpClient.<byte[]>send(any(HttpRequest.class), any())).thenReturn(blocked);
 
-        assertThrows(Exception.class, () -> provider.fetchEspnJson(
-                "https://site.api.espn.com/apis/site/v2/sports/soccer/esp.1/scoreboard"));
-        verify(httpClient, times(2)).send(any(HttpRequest.class), any());
+        assertThrows(Exception.class, () -> provider.fetchEspnJson(URL));
+        verify(httpClient, times(1)).send(any(HttpRequest.class), any());
     }
 
     @Test
-    @DisplayName("Las URL del API core no tienen espejo")
-    void coreApiHasNoMirror() {
-        assertEquals("https://sports.core.api.espn.com/v2/x", EspnSportsDataProvider.mirrorOf("https://sports.core.api.espn.com/v2/x"));
-        assertEquals("https://site.web.api.espn.com/apis/v2/x", EspnSportsDataProvider.mirrorOf("https://site.api.espn.com/apis/v2/x"));
+    @DisplayName("Si el proxy falla, se vuelve a probar ESPN directamente")
+    void failingProxyFallsBackToDirect() throws Exception {
+        provider.configureProxy("https://proxy.example/api/espn", "clave");
+        HttpResponse<byte[]> blocked = response(403, "denied");
+        HttpResponse<byte[]> ok = response(200, "{\"ok\":true}");
+        HttpResponse<byte[]> proxyDown = response(502, "{}");
+        ArgumentCaptor<HttpRequest> requests = ArgumentCaptor.forClass(HttpRequest.class);
+        when(httpClient.<byte[]>send(requests.capture(), any())).thenReturn(blocked, ok, proxyDown, ok);
+
+        assertTrue(provider.fetchEspnJson(URL).path("ok").asBoolean());
+        assertTrue(provider.fetchEspnJson(URL).path("ok").asBoolean());
+
+        assertEquals(List.of("site.api.espn.com", "proxy.example", "proxy.example", "site.api.espn.com"),
+                requests.getAllValues().stream().map(r -> r.uri().getHost()).toList());
     }
 }
