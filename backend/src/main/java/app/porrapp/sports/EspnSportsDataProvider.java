@@ -276,46 +276,75 @@ public class EspnSportsDataProvider implements SportsDataProvider {
         return CIRCUIT_BREAKER;
     }
 
-    static final String PRIMARY_HOST = "https://site.api.espn.com/";
-    /** Sirve la misma API; ESPN no siempre filtra a los dos igual (dic. 2026: 403 al primero desde Railway). */
-    static final String MIRROR_HOST = "https://site.web.api.espn.com/";
     private static final List<String> DIAGNOSTIC_HEADERS = List.of(
             "server", "content-type", "x-cache", "via", "akamai-grn", "x-reference-error", "x-amz-cf-id",
             "x-amz-cf-pop", "cf-ray", "x-akamai-request-id");
     private static final int MAX_BLOCK_DIAGNOSTICS = 5;
+    /** Tras pasar por el proxy, cuánto se sigue por él antes de volver a probar ESPN directamente. */
+    static final Duration PROXY_STICKINESS = Duration.ofMinutes(30);
 
-    /** Si el host principal nos rechaza y el espejo no, se sigue por el espejo hasta que también falle. */
-    private volatile boolean useMirror;
+    /**
+     * Proxy propio (función de Vercel) por el que se repite una petición que ESPN rechaza con 403: desde el
+     * 2-dic-2026 ESPN bloquea las IP de Railway y responde con normalidad a las de Vercel. Vacío = sin proxy.
+     */
+    @org.springframework.beans.factory.annotation.Value("${app.espn.proxy-url:}")
+    private String proxyUrl = "";
+    @org.springframework.beans.factory.annotation.Value("${app.espn.proxy-key:}")
+    private String proxyKey = "";
+
+    private volatile java.time.Instant proxyUntil = java.time.Instant.EPOCH;
     private final java.util.concurrent.atomic.AtomicInteger blockDiagnostics = new java.util.concurrent.atomic.AtomicInteger();
 
-    static String mirrorOf(String url) {
-        return url.startsWith(PRIMARY_HOST) ? MIRROR_HOST + url.substring(PRIMARY_HOST.length()) : url;
+    void configureProxy(String url, String key) {
+        this.proxyUrl = url;
+        this.proxyKey = key;
+    }
+
+    private boolean hasProxy() {
+        return proxyUrl != null && !proxyUrl.isBlank() && proxyKey != null && !proxyKey.isBlank();
     }
 
     private JsonNode request(String url) throws Exception {
-        String mirror = mirrorOf(url);
-        boolean hasMirror = !mirror.equals(url);
-        String target = useMirror && hasMirror ? mirror : url;
-        HttpResponse<byte[]> response = send(target);
-        int status = response.statusCode();
-
-        if (status == 403 && hasMirror) {
-            logBlocked(target, response);
-            String other = target.equals(url) ? mirror : url;
-            HttpResponse<byte[]> retry = send(other);
-            int retryStatus = retry.statusCode();
-            if (retryStatus >= 200 && retryStatus < 300) {
-                boolean nowMirror = other.equals(mirror);
-                if (nowMirror != useMirror) {
-                    log.warn("ESPN rechaza {} con 403; las peticiones siguen por {}",
-                            nowMirror ? PRIMARY_HOST : MIRROR_HOST, nowMirror ? MIRROR_HOST : PRIMARY_HOST);
-                }
-                useMirror = nowMirror;
-                return parse(other, retry, retryStatus);
-            }
-            logBlocked(other, retry);
+        if (hasProxy() && java.time.Instant.now().isBefore(proxyUntil)) {
+            HttpResponse<byte[]> viaProxy = sendViaProxy(url);
+            int status = viaProxy.statusCode();
+            if (status >= 200 && status < 300) return parse(url, viaProxy, status);
+            log.warn("El proxy de ESPN respondió {} para {}; se prueba directo", status, url);
+            proxyUntil = java.time.Instant.EPOCH;
         }
-        return parse(target, response, status);
+
+        HttpResponse<byte[]> response = send(url);
+        int status = response.statusCode();
+        if (status == 403 && hasProxy()) {
+            logBlocked(url, response);
+            HttpResponse<byte[]> viaProxy = sendViaProxy(url);
+            int proxyStatus = viaProxy.statusCode();
+            if (proxyStatus >= 200 && proxyStatus < 300) {
+                if (!java.time.Instant.now().isBefore(proxyUntil)) {
+                    log.warn("ESPN rechaza la conexión directa con 403; las peticiones van por el proxy {} minutos",
+                            PROXY_STICKINESS.toMinutes());
+                }
+                proxyUntil = java.time.Instant.now().plus(PROXY_STICKINESS);
+                return parse(url, viaProxy, proxyStatus);
+            }
+            log.warn("El proxy de ESPN tampoco sirve {}: HTTP {}", url, proxyStatus);
+        } else if (status == 403) {
+            logBlocked(url, response);
+        }
+        return parse(url, response, status);
+    }
+
+    private HttpResponse<byte[]> sendViaProxy(String url) throws Exception {
+        String target = proxyUrl + (proxyUrl.contains("?") ? "&" : "?") + "url="
+                + java.net.URLEncoder.encode(url, StandardCharsets.UTF_8);
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create(target))
+                .timeout(Duration.ofSeconds(20))
+                .header("Accept", "application/json")
+                .header("X-Proxy-Key", proxyKey)
+                .GET()
+                .build();
+        return httpClient.send(request, HttpResponse.BodyHandlers.ofByteArray());
     }
 
     private HttpResponse<byte[]> send(String url) throws Exception {
