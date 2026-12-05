@@ -399,4 +399,48 @@ class EspnSportsDataProviderTest {
         assertNull(provider.fetchTeamRoster("xxx.1", "86"));
         verify(httpClient, times(1)).send(any(HttpRequest.class), any());
     }
+
+    @SuppressWarnings("unchecked")
+    private static HttpResponse<byte[]> response(int status, String body) {
+        HttpResponse<byte[]> response = org.mockito.Mockito.mock(HttpResponse.class);
+        when(response.statusCode()).thenReturn(status);
+        org.mockito.Mockito.lenient().when(response.body()).thenReturn(body.getBytes(StandardCharsets.UTF_8));
+        org.mockito.Mockito.lenient().when(response.headers()).thenReturn(HttpHeaders.of(
+                Map.of("server", List.of("AkamaiGHost")), (key, value) -> true));
+        return response;
+    }
+
+    @Test
+    @DisplayName("Un 403 del host principal se reintenta en el espejo, y se sigue por él")
+    void blockedPrimaryHostFallsBackToMirror() throws Exception {
+        HttpResponse<byte[]> blocked = response(403, "<HTML>Access Denied</HTML>");
+        HttpResponse<byte[]> ok = response(200, "{\"ok\":true}");
+        ArgumentCaptor<HttpRequest> requests = ArgumentCaptor.forClass(HttpRequest.class);
+        when(httpClient.<byte[]>send(requests.capture(), any())).thenReturn(blocked, ok, ok);
+
+        String url = "https://site.api.espn.com/apis/site/v2/sports/soccer/esp.1/scoreboard";
+        assertTrue(provider.fetchEspnJson(url).path("ok").asBoolean());
+        assertTrue(provider.fetchEspnJson(url).path("ok").asBoolean());
+
+        List<String> hosts = requests.getAllValues().stream().map(r -> r.uri().getHost()).toList();
+        assertEquals(List.of("site.api.espn.com", "site.web.api.espn.com", "site.web.api.espn.com"), hosts);
+    }
+
+    @Test
+    @DisplayName("Si los dos hosts rechazan, no hay datos y no se cambia de host")
+    void bothHostsBlockedReturnsNoData() throws Exception {
+        HttpResponse<byte[]> blocked = response(403, "denied");
+        when(httpClient.<byte[]>send(any(HttpRequest.class), any())).thenReturn(blocked);
+
+        assertThrows(Exception.class, () -> provider.fetchEspnJson(
+                "https://site.api.espn.com/apis/site/v2/sports/soccer/esp.1/scoreboard"));
+        verify(httpClient, times(2)).send(any(HttpRequest.class), any());
+    }
+
+    @Test
+    @DisplayName("Las URL del API core no tienen espejo")
+    void coreApiHasNoMirror() {
+        assertEquals("https://sports.core.api.espn.com/v2/x", EspnSportsDataProvider.mirrorOf("https://sports.core.api.espn.com/v2/x"));
+        assertEquals("https://site.web.api.espn.com/apis/v2/x", EspnSportsDataProvider.mirrorOf("https://site.api.espn.com/apis/v2/x"));
+    }
 }
