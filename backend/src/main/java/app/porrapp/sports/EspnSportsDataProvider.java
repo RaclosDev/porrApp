@@ -276,7 +276,47 @@ public class EspnSportsDataProvider implements SportsDataProvider {
         return CIRCUIT_BREAKER;
     }
 
+    static final String PRIMARY_HOST = "https://site.api.espn.com/";
+    /** Sirve la misma API; ESPN no siempre filtra a los dos igual (dic. 2026: 403 al primero desde Railway). */
+    static final String MIRROR_HOST = "https://site.web.api.espn.com/";
+    private static final List<String> DIAGNOSTIC_HEADERS = List.of(
+            "server", "content-type", "x-cache", "via", "akamai-grn", "x-reference-error", "x-amz-cf-id",
+            "x-amz-cf-pop", "cf-ray", "x-akamai-request-id");
+    private static final int MAX_BLOCK_DIAGNOSTICS = 5;
+
+    /** Si el host principal nos rechaza y el espejo no, se sigue por el espejo hasta que también falle. */
+    private volatile boolean useMirror;
+    private final java.util.concurrent.atomic.AtomicInteger blockDiagnostics = new java.util.concurrent.atomic.AtomicInteger();
+
+    static String mirrorOf(String url) {
+        return url.startsWith(PRIMARY_HOST) ? MIRROR_HOST + url.substring(PRIMARY_HOST.length()) : url;
+    }
+
     private JsonNode request(String url) throws Exception {
+        String mirror = mirrorOf(url);
+        boolean hasMirror = !mirror.equals(url);
+        String target = useMirror && hasMirror ? mirror : url;
+        HttpResponse<byte[]> response = send(target);
+
+        if (response.statusCode() == 403 && hasMirror) {
+            logBlocked(target, response);
+            String other = target.equals(url) ? mirror : url;
+            HttpResponse<byte[]> retry = send(other);
+            if (retry.statusCode() >= 200 && retry.statusCode() < 300) {
+                boolean nowMirror = other.equals(mirror);
+                if (nowMirror != useMirror) {
+                    log.warn("ESPN rechaza {} con 403; las peticiones siguen por {}",
+                            nowMirror ? PRIMARY_HOST : MIRROR_HOST, nowMirror ? MIRROR_HOST : PRIMARY_HOST);
+                }
+                useMirror = nowMirror;
+                return parse(other, retry);
+            }
+            logBlocked(other, retry);
+        }
+        return parse(target, response);
+    }
+
+    private HttpResponse<byte[]> send(String url) throws Exception {
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(URI.create(url))
                 .timeout(Duration.ofSeconds(15))
@@ -285,8 +325,23 @@ public class EspnSportsDataProvider implements SportsDataProvider {
                 .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
                 .GET()
                 .build();
+        return httpClient.send(request, HttpResponse.BodyHandlers.ofByteArray());
+    }
 
-        HttpResponse<byte[]> response = httpClient.send(request, HttpResponse.BodyHandlers.ofByteArray());
+    /** Quién rechaza y con qué mensaje: las primeras veces tras cada arranque, para no llenar el log. */
+    private void logBlocked(String url, HttpResponse<byte[]> response) {
+        if (blockDiagnostics.incrementAndGet() > MAX_BLOCK_DIAGNOSTICS) return;
+        StringBuilder headers = new StringBuilder();
+        for (String name : DIAGNOSTIC_HEADERS) {
+            response.headers().firstValue(name).ifPresent(value -> headers.append(name).append('=').append(value).append("; "));
+        }
+        byte[] body = response.body();
+        String text = body == null ? "" : new String(body, 0, Math.min(body.length, 400), StandardCharsets.UTF_8)
+                .replaceAll("\\s+", " ");
+        log.warn("ESPN 403 en {} | cabeceras: {}| cuerpo: {}", url, headers, text);
+    }
+
+    private JsonNode parse(String url, HttpResponse<byte[]> response) throws Exception {
         byte[] bodyBytes = response.body();
 
         int status = response.statusCode();
