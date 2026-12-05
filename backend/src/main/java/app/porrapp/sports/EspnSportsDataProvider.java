@@ -297,23 +297,25 @@ public class EspnSportsDataProvider implements SportsDataProvider {
         boolean hasMirror = !mirror.equals(url);
         String target = useMirror && hasMirror ? mirror : url;
         HttpResponse<byte[]> response = send(target);
+        int status = response.statusCode();
 
-        if (response.statusCode() == 403 && hasMirror) {
+        if (status == 403 && hasMirror) {
             logBlocked(target, response);
             String other = target.equals(url) ? mirror : url;
             HttpResponse<byte[]> retry = send(other);
-            if (retry.statusCode() >= 200 && retry.statusCode() < 300) {
+            int retryStatus = retry.statusCode();
+            if (retryStatus >= 200 && retryStatus < 300) {
                 boolean nowMirror = other.equals(mirror);
                 if (nowMirror != useMirror) {
                     log.warn("ESPN rechaza {} con 403; las peticiones siguen por {}",
                             nowMirror ? PRIMARY_HOST : MIRROR_HOST, nowMirror ? MIRROR_HOST : PRIMARY_HOST);
                 }
                 useMirror = nowMirror;
-                return parse(other, retry);
+                return parse(other, retry, retryStatus);
             }
             logBlocked(other, retry);
         }
-        return parse(target, response);
+        return parse(target, response, status);
     }
 
     private HttpResponse<byte[]> send(String url) throws Exception {
@@ -341,10 +343,9 @@ public class EspnSportsDataProvider implements SportsDataProvider {
         log.warn("ESPN 403 en {} | cabeceras: {}| cuerpo: {}", url, headers, text);
     }
 
-    private JsonNode parse(String url, HttpResponse<byte[]> response) throws Exception {
+    private JsonNode parse(String url, HttpResponse<byte[]> response, int status) throws Exception {
         byte[] bodyBytes = response.body();
 
-        int status = response.statusCode();
         if (status >= 500 || status == 429) {
             throw new IOException("ESPN API returned HTTP " + status);
         }
