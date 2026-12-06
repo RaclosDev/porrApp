@@ -20,7 +20,7 @@
     <properties>
         <surefire.forks>2</surefire.forks>
         <shedlock.version>7.12.0</shedlock.version>
-        <sentry.version>8.65.1</sentry.version>
+        <sentry.version>8.67.0</sentry.version>
         <java.version>21</java.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
@@ -149,7 +149,7 @@
         <dependency>
             <groupId>com.google.api-client</groupId>
             <artifactId>google-api-client</artifactId>
-            <version>2.9.2</version>
+            <version>2.9.3</version>
         </dependency>
 
         <!-- Reglas de arquitectura (ArchitectureTest) -->
