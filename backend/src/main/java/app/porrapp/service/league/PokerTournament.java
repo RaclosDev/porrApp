@@ -435,7 +435,7 @@ final class PokerTournament {
         return new Session(session.getId(), session.getRevision(), session.getScheduledOn(),
                 session.getStartedAt(), session.getClosedAt(), settings, entries, order,
                 clockAt(session.getBlindClock(), settings.levels(), now), pot, prizes, results, leftover,
-                Place.of(session.getPlaceName(), session.getPlaceAddress()));
+                Place.of(session.getPlaceName(), session.getPlaceAddress()), session.getStartTime());
     }
 
     /** Guarda dónde se juega; con null se queda sin lugar. */

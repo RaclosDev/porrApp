@@ -44,6 +44,9 @@ export const tournamentDate = (date: string) => {
   return (thisYear(day) ? longDate : longDateWithYear).format(day);
 };
 export const upcomingTournamentDate = (date: string) => longDate.format(noon(date));
+/** Fecha del próximo torneo y, si se ha dicho, su hora: «miércoles, 9 de diciembre · 21:00». */
+export const upcomingTournamentWhen = ({ date, time }: { date: string; time?: string | null }) =>
+  time ? `${upcomingTournamentDate(date)} · ${time}` : upcomingTournamentDate(date);
 export const shortDate = (date: string) => {
   const day = noon(date);
   return (thisYear(day) ? shortDateFormat : shortDateWithYear).format(day);

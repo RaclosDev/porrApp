@@ -32,6 +32,9 @@ public class PokerSession {
     /** Dirección para abrirla en un mapa; solo la ven los miembros de la liga. */
     private String placeAddress;
 
+    /** Hora de empezar; null si no se ha dicho. */
+    private java.time.LocalTime startTime;
+
     private Long startedAt;
     private Long closedAt;
 

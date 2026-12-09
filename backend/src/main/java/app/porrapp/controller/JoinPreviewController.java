@@ -194,6 +194,9 @@ public class JoinPreviewController {
                 .map(session -> {
                     String date = TOURNAMENT_DATE.format(session.getScheduledOn());
                     date = Character.toUpperCase(date.charAt(0)) + date.substring(1);
+                    if (session.getStartTime() != null) {
+                        date += " · " + session.getStartTime().format(DateTimeFormatter.ofPattern("HH:mm"));
+                    }
                     String state = session.getStartedAt() != null ? "En juego" : "Inscripciones abiertas";
                     String place = session.getPlaceName() == null || session.getPlaceName().isBlank()
                             ? null : session.getPlaceName();

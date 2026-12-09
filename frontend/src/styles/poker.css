@@ -4924,3 +4924,10 @@ p > .info-tip {
   font-size: 0.85rem;
   text-align: center;
 }
+
+/* La hora del torneo va en su propia línea, bajo la fecha pintada en la pared. */
+.poker-when-time {
+  display: block;
+  margin-top: 0.1em;
+  font-size: 0.8em;
+}

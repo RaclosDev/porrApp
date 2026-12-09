@@ -340,6 +340,7 @@ export default function PokerLeague({
                     }
                     date={(form === 'edit' && current?.date) || today()}
                     place={form === 'edit' ? current?.place : undefined}
+                    time={form === 'edit' ? current?.time : undefined}
                     places={savedPlaces([...upcoming, ...(history.data ?? [])])}
                     templates={form === 'new' ? history.data : undefined}
                     settings={
@@ -352,7 +353,7 @@ export default function PokerLeague({
                       setForm(null);
                       if (searchParams.has('nuevo')) navigate(location.pathname, { replace: true });
                     }}
-                    onSave={async (date, settings, place) => {
+                    onSave={async (date, settings, place, time) => {
                       const before = new Set(upcoming.map((session) => session.id));
                       const saved = await change(() =>
                         savePokerSession(
@@ -361,6 +362,7 @@ export default function PokerLeague({
                           settings,
                           form === 'edit' ? (current ?? undefined) : undefined,
                           place,
+                          time,
                         ),
                       );
                       if (saved) {

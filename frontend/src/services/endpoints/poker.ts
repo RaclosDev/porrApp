@@ -80,6 +80,8 @@ export interface PokerSession {
   date: string;
   /** Dónde se juega; null o ausente si no se ha dicho. */
   place?: PokerPlace | null;
+  /** Hora de empezar («21:00»); null o ausente si no se ha dicho. */
+  time?: string | null;
   startedAt: number | null;
   closedAt: number | null;
   settings: PokerSettings;
@@ -207,12 +209,13 @@ export const savePokerSession = (
   settings: PokerSettings,
   session?: PokerSession,
   place: PokerPlace | null = null,
+  time: string | null = null,
 ) =>
   request<PokerLeagueData>(
     session ? `/poker/${id}/sessions/${session.id}` : `/poker/${id}/sessions`,
     {
       method: session ? 'PUT' : 'POST',
-      json: { date, settings, place, ...(session && { revision: session.revision }) },
+      json: { date, settings, place, time, ...(session && { revision: session.revision }) },
     },
   );
 

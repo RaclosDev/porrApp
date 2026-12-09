@@ -13,7 +13,8 @@ import {
 } from '../../services/endpoints/poker';
 import { confirmAction } from '../../utils/confirmAction';
 import { PokerAvatar } from './PokerFaces';
-import { chips, euros, maxEntries, upcomingTournamentDate } from './pokerFormat';
+import { chips, euros, maxEntries } from './pokerFormat';
+import PokerWhen from './PokerWhen';
 
 interface Props {
   league: PokerLeagueData;
@@ -56,7 +57,7 @@ export default function PokerRegistration({ league, session, busy, change, onEdi
         heading={
           <>
             <span className="sr-only">Inscripciones abiertas:</span>{' '}
-            {upcomingTournamentDate(session.date)}
+            <PokerWhen date={session.date} time={session.time} />
           </>
         }
         title={null}

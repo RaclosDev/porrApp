@@ -8,15 +8,9 @@ import PokerHands from './PokerHands';
 import { PokerAvatar } from './PokerFaces';
 import PokerPodium from './PokerPodium';
 import PokerPlaceChip from './PokerPlaceChip';
+import PokerWhen from './PokerWhen';
 import { PokerPlayerName } from './PokerPlayerCard';
-import {
-  euros,
-  maxEntries,
-  pokerStandings,
-  standingLabel,
-  tournamentDate,
-  upcomingTournamentDate,
-} from './pokerFormat';
+import { euros, maxEntries, pokerStandings, standingLabel, tournamentDate } from './pokerFormat';
 import { pokerRoutes } from './pokerRoutes';
 import PokerSessionTabs, {
   MAX_OPEN_SESSIONS,
@@ -78,7 +72,7 @@ export default function PokerHome({
             heading={
               <>
                 <span className="sr-only">{live ? 'Torneo en juego:' : 'Próximo torneo:'}</span>{' '}
-                {upcomingTournamentDate(current.date)}
+                <PokerWhen date={current.date} time={current.time} />
               </>
             }
             title={null}
