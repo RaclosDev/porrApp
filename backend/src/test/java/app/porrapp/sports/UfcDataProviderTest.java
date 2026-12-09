@@ -34,6 +34,8 @@ class UfcDataProviderTest {
 
     private UfcDataProvider provider;
     private final List<String> requested = new ArrayList<>();
+    /** Simula el bloqueo de Akamai: site.api.espn.com responde 403 y su espejo no. */
+    private boolean primaryBlocked;
 
     @BeforeEach
     void setUp() throws Exception {
@@ -45,7 +47,9 @@ class UfcDataProviderTest {
             String url = request.uri().toString();
             requested.add(url);
             HttpResponse<byte[]> response = org.mockito.Mockito.mock();
-            when(response.statusCode()).thenReturn(url.contains("fightcenter/600061420") || url.contains("scoreboard") ? 200 : 404);
+            boolean blocked = primaryBlocked && url.startsWith(EspnSportsDataProvider.PRIMARY_HOST);
+            when(response.statusCode()).thenReturn(blocked ? 403
+                    : url.contains("fightcenter/600061420") || url.contains("scoreboard") ? 200 : 404);
             when(response.body()).thenReturn(url.contains("scoreboard") ? scoreboard : fightcenter);
             return response;
         });
@@ -74,6 +78,15 @@ class UfcDataProviderTest {
         assertEquals(List.of("UFC Fight Night: Moicano vs. Nolan", "UFC 334: Gane vs. Hokit"),
                 calendar.stream().map(UfcDataProvider.CalendarEvent::name).toList());
         assertEquals("600061420", calendar.get(0).id());
+    }
+
+    @Test
+    void aBlockedPrimaryHostIsRetriedOnTheEspnMirror() throws Exception {
+        primaryBlocked = true;
+
+        assertEquals(4, provider.fetchScoreboardEvents("mma.ufc", "20261031").size());
+        assertTrue(requested.stream().anyMatch(url -> url.startsWith(EspnSportsDataProvider.mirrorOf(
+                "https://site.api.espn.com/apis/site/v2/sports/mma/ufc/scoreboard"))));
     }
 
     @Test

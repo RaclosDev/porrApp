@@ -411,13 +411,11 @@ public class UfcDataProvider implements SportsDataProvider {
         CircuitBreaker breaker = circuitBreakerRegistry.circuitBreaker(CIRCUIT_BREAKER);
         try {
             return breaker.executeCallable(() -> {
-                HttpRequest request = HttpRequest.newBuilder()
-                        .uri(URI.create(url))
-                        .timeout(Duration.ofSeconds(15))
-                        .header("Accept", "application/json")
-                        .GET()
-                        .build();
-                HttpResponse<byte[]> response = httpClient.send(request, HttpResponse.BodyHandlers.ofByteArray());
+                HttpResponse<byte[]> response = send(url);
+                // Desde el 2-dic-2026 Akamai rechaza site.api.espn.com desde Railway; su espejo responde.
+                if (response.statusCode() == 403 && !EspnSportsDataProvider.mirrorOf(url).equals(url)) {
+                    response = send(EspnSportsDataProvider.mirrorOf(url));
+                }
                 int status = response.statusCode();
                 if (status < 200 || status >= 300) throw new IOException("ESPN (UFC) devolvió HTTP " + status);
                 byte[] body = response.body();
@@ -428,5 +426,15 @@ public class UfcDataProvider implements SportsDataProvider {
             Thread.currentThread().interrupt();
             throw e;
         }
+    }
+
+    private HttpResponse<byte[]> send(String url) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create(url))
+                .timeout(Duration.ofSeconds(15))
+                .header("Accept", "application/json")
+                .GET()
+                .build();
+        return httpClient.send(request, HttpResponse.BodyHandlers.ofByteArray());
     }
 }
