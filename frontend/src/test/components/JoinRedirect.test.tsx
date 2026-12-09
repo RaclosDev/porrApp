@@ -8,6 +8,7 @@ import JoinRedirect from '../../components/JoinRedirect';
 import { useAppContext } from '../../context/AppContext';
 import { fetchGroupInvitationPreview, fetchMyGroups, joinGroup } from '../../services/api';
 import { claimBoardPlayer } from '../../services/endpoints/board';
+import { setPokerAttendance } from '../../services/endpoints/poker';
 
 const signIn = vi.hoisted(() => vi.fn());
 const emailSignIn = vi.hoisted(() => vi.fn());
@@ -30,6 +31,7 @@ vi.mock('@react-oauth/google', () => ({
   ),
 }));
 vi.mock('../../services/endpoints/board', () => ({ claimBoardPlayer: vi.fn() }));
+vi.mock('../../services/endpoints/poker', () => ({ setPokerAttendance: vi.fn() }));
 vi.mock('../../services/api', () => ({
   fetchGroupInvitationPreview: vi.fn(),
   fetchMyGroups: vi.fn(),
@@ -187,4 +189,34 @@ it('en una liga normal el parámetro de jugador no hace nada', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Continuar con Google' }));
   expect(await screen.findByText('Tu jornada')).toBeInTheDocument();
   expect(claimBoardPlayer).not.toHaveBeenCalled();
+});
+
+it('el enlace de un torneo de póker une a la liga y apunta al torneo', async () => {
+  const poker = group({ id: 7, name: 'Sábados', kind: 'POKER' });
+  vi.mocked(fetchGroupInvitationPreview).mockResolvedValue(poker);
+  vi.mocked(joinGroup).mockResolvedValue(poker);
+  vi.mocked(setPokerAttendance).mockResolvedValue({} as never);
+  vi.mocked(useAppContext).mockReturnValue(
+    appContext({ isAuthenticated: true, userName: 'Ana', changeGroup }),
+  );
+  showInvitation('/join/p0ker8?torneo=31');
+  fireEvent.click(await screen.findByRole('button', { name: 'Apuntarme al torneo' }));
+  expect(await screen.findByText('Inicio de la liga')).toBeInTheDocument();
+  expect(joinGroup).toHaveBeenCalledExactlyOnceWith('P0KER8');
+  expect(setPokerAttendance).toHaveBeenCalledExactlyOnceWith(7, 31, true);
+});
+
+it('quien ya es de la liga queda apuntado al torneo al abrir el enlace', async () => {
+  const poker = group({ id: 7, name: 'Sábados', kind: 'POKER' });
+  vi.mocked(fetchGroupInvitationPreview).mockResolvedValue(poker);
+  vi.mocked(fetchMyGroups).mockResolvedValue([poker]);
+  vi.mocked(setPokerAttendance).mockRejectedValue(new Error('El torneo está completo'));
+  vi.mocked(useAppContext).mockReturnValue(
+    appContext({ isAuthenticated: true, userName: 'Ana', changeGroup }),
+  );
+  showInvitation('/join/p0ker8?torneo=31');
+  // Si no se puede apuntar, entra igual en la liga.
+  expect(await screen.findByText('Inicio de la liga')).toBeInTheDocument();
+  expect(joinGroup).not.toHaveBeenCalled();
+  expect(setPokerAttendance).toHaveBeenCalledExactlyOnceWith(7, 31, true);
 });

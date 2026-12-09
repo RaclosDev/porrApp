@@ -56,7 +56,8 @@ export default function PokerLeague({
 }) {
   const client = useQueryClient();
   const navigate = useNavigate();
-  const [invite, setInvite] = useState(false);
+  // Invitar a la liga (true) o a un torneo concreto.
+  const [invite, setInvite] = useState<boolean | PokerSession>(false);
   const [showPlayers, setShowPlayers] = useState(false);
   const [showPlan, setShowPlan] = useState(false);
   const location = useLocation();
@@ -222,6 +223,7 @@ export default function PokerLeague({
                 <PokerInviteDialog
                   league={league}
                   busy={busy}
+                  tournament={typeof invite === 'object' ? invite : undefined}
                   onEveryoneOrganizes={(everyone) =>
                     void change(() => setPokerOrganizing(league.id, everyone))
                   }
@@ -239,6 +241,7 @@ export default function PokerLeague({
                 }
                 onRetry={() => void history.refetch()}
                 onInvite={() => setInvite(true)}
+                onInviteTournament={setInvite}
               />
             </>
           ) : view !== 'table' ? (

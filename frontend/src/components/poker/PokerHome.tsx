@@ -1,3 +1,4 @@
+import { UserPlus } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { PokerLeagueData, PokerSession } from '../../services/endpoints/poker';
 import { BadgedAvatar, lastWinnerIds } from './PokerBadges';
@@ -31,6 +32,7 @@ export default function PokerHome({
   onAttend,
   onRetry,
   onInvite,
+  onInviteTournament,
 }: {
   league: PokerLeagueData;
   /** Torneo abierto que se muestra; con varios, el elegido en las pestañas. */
@@ -42,6 +44,8 @@ export default function PokerHome({
   onAttend: (session: PokerSession, attending: boolean) => void;
   onRetry: () => void;
   onInvite: () => void;
+  /** Comparte el enlace que apunta directamente a ese torneo. */
+  onInviteTournament: (session: PokerSession) => void;
 }) {
   const upcoming = league.upcoming ?? (current ? [current] : []);
   const live = Boolean(current && current.startedAt !== null);
@@ -140,6 +144,14 @@ export default function PokerHome({
               >
                 Ir a la mesa
               </Link>
+              <button
+                type="button"
+                className="glass-btn poker-next-invite"
+                onClick={() => onInviteTournament(current)}
+              >
+                <UserPlus size={15} strokeWidth={2.25} aria-hidden="true" />
+                Invitar al torneo
+              </button>
             </div>
           </PokerFreeTable>
           {league.owner && upcoming.length < MAX_OPEN_SESSIONS && (

@@ -3734,6 +3734,7 @@ p > .info-tip {
 
 .poker-next-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
   width: min(100%, 24rem);
   margin-top: 1.1rem;
@@ -3744,6 +3745,11 @@ p > .info-tip {
   gap: 6px;
   justify-content: center;
   min-width: 0;
+}
+
+/* Invitar al torneo va en su propia fila, bajo apuntarse e ir a la mesa. */
+.poker-next-actions > .poker-next-invite {
+  flex-basis: 100%;
 }
 
 /* Lo del organizador, bajo los botones de todos y con su mismo ancho. */
