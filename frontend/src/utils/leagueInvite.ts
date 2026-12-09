@@ -1,8 +1,10 @@
 import toast from 'react-hot-toast';
 
-/** Enlace que abre la invitación a una liga. */
-export const joinLink = (code: string) =>
-  `${window.location.origin}/join/${encodeURIComponent(code)}`;
+/** Enlace que abre la invitación a una liga; con torneo, además apunta a ese torneo de póker. */
+export const joinLink = (code: string, tournamentId?: number) =>
+  `${window.location.origin}/join/${encodeURIComponent(code)}${
+    tournamentId ? `?torneo=${tournamentId}` : ''
+  }`;
 
 /** Copia un texto y lo confirma con un aviso; si el navegador no deja, lo dice. */
 export async function copyWithToast(text: string, success: string) {

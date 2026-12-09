@@ -354,6 +354,7 @@ it('corona en inicio al último ganador y marca compras en los cromos del histó
         onAttend={onAttend}
         onRetry={vi.fn()}
         onInvite={vi.fn()}
+        onInviteTournament={vi.fn()}
       />
     </MemoryRouter>,
   );
@@ -464,6 +465,7 @@ it('con varios torneos programados los enseña en inicio y deja apuntarse al ele
         onAttend={onAttend}
         onRetry={vi.fn()}
         onInvite={vi.fn()}
+        onInviteTournament={vi.fn()}
       />
     </MemoryRouter>,
   );
@@ -512,6 +514,7 @@ it('el organizador programa otro torneo desde inicio', async () => {
         onAttend={onAttend}
         onRetry={vi.fn()}
         onInvite={vi.fn()}
+        onInviteTournament={vi.fn()}
       />
     </MemoryRouter>,
   );
@@ -530,6 +533,7 @@ it('el organizador programa otro torneo desde inicio', async () => {
         onAttend={onAttend}
         onRetry={vi.fn()}
         onInvite={vi.fn()}
+        onInviteTournament={vi.fn()}
       />
     </MemoryRouter>,
   );
@@ -1322,6 +1326,7 @@ it('sin torneos cerrados guía los primeros pasos y explica cada sección vacía
         onAttend={onAttend}
         onRetry={vi.fn()}
         onInvite={onInvite}
+        onInviteTournament={vi.fn()}
       />
     </MemoryRouter>,
   );
@@ -1368,6 +1373,7 @@ it('en el último torneo muestra a todos los empatados en cabeza, primero quien 
         onAttend={onAttend}
         onRetry={vi.fn()}
         onInvite={vi.fn()}
+        onInviteTournament={vi.fn()}
       />
     </MemoryRouter>,
   );

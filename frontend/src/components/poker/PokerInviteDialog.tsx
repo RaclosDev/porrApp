@@ -3,26 +3,49 @@ import SheetDialog from '../SheetDialog';
 import TrackerQr from '../tracker/TrackerQr';
 import PokerFreeTable from './PokerFreeTable';
 import { copyWithToast, joinLink } from '../../utils/leagueInvite';
+import { upcomingTournamentDate } from './pokerFormat';
 
 interface Props {
   league: { name: string; joinCode: string; admin?: boolean; everyoneOrganizes?: boolean };
   /** Solo para la administración: abre o cierra la organización de torneos a todos los miembros. */
   onEveryoneOrganizes?: (everyone: boolean) => void;
   busy?: boolean;
+  /** Con torneo, el enlace además apunta a quien lo abre a ese torneo. */
+  tournament?: { id: number; date: string };
   onClose: () => void;
 }
 
-/** Invitar a la liga: el crupier enseña el QR en un cartel y debajo van el código y los enlaces. */
-export default function PokerInviteDialog({ league, onEveryoneOrganizes, busy, onClose }: Props) {
-  const link = joinLink(league.joinCode);
+/**
+ * Invitar a la liga o a un torneo: el crupier enseña el QR en un cartel y debajo van el código y los
+ * enlaces. El enlace de un torneo une a la liga si hace falta y apunta al torneo.
+ */
+export default function PokerInviteDialog({
+  league,
+  onEveryoneOrganizes,
+  busy,
+  tournament,
+  onClose,
+}: Props) {
+  const link = joinLink(league.joinCode, tournament?.id);
+  const message = tournament
+    ? `Torneo de póker de ${league.name}, ${upcomingTournamentDate(tournament.date)}. Apúntate aquí:`
+    : `Únete a ${league.name}`;
   const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
 
   return (
-    <SheetDialog title="Invitar a la liga" onClose={onClose} className="poker-invite-sheet">
+    <SheetDialog
+      title={tournament ? 'Invitar al torneo' : 'Invitar a la liga'}
+      onClose={onClose}
+      className="poker-invite-sheet"
+    >
       <div className="sheet-dialog-body poker">
         <PokerFreeTable
           className="poker-invite"
-          heading="¡Siéntate a la mesa!"
+          heading={
+            tournament
+              ? `¡Te guardo sitio! ${upcomingTournamentDate(tournament.date)}`
+              : '¡Siéntate a la mesa!'
+          }
           title={null}
           holding
         >
@@ -30,20 +53,30 @@ export default function PokerInviteDialog({ league, onEveryoneOrganizes, busy, o
             <TrackerQr
               link={link}
               name={league.name}
-              label={`Código QR para unirse a ${league.name}`}
+              label={
+                tournament
+                  ? `Código QR para apuntarse al torneo de ${league.name}`
+                  : `Código QR para unirse a ${league.name}`
+              }
             />
-            <span className="poker-invite-sign-text">Escanéalo para entrar</span>
+            <span className="poker-invite-sign-text">
+              {tournament ? 'Escanéalo y quedas apuntado' : 'Escanéalo para entrar'}
+            </span>
           </div>
-          <button
-            type="button"
-            className="poker-invite-code"
-            aria-label={`Copiar el código ${league.joinCode}`}
-            onClick={() => void copyWithToast(league.joinCode, `Código ${league.joinCode} copiado`)}
-          >
-            <span className="poker-invite-code-label">Código</span>
-            <span className="poker-invite-code-value">{league.joinCode}</span>
-            <Copy size={18} strokeWidth={2} aria-hidden="true" />
-          </button>
+          {!tournament && (
+            <button
+              type="button"
+              className="poker-invite-code"
+              aria-label={`Copiar el código ${league.joinCode}`}
+              onClick={() =>
+                void copyWithToast(league.joinCode, `Código ${league.joinCode} copiado`)
+              }
+            >
+              <span className="poker-invite-code-label">Código</span>
+              <span className="poker-invite-code-value">{league.joinCode}</span>
+              <Copy size={18} strokeWidth={2} aria-hidden="true" />
+            </button>
+          )}
           <div className="poker-invite-actions">
             {canShare && (
               <button
@@ -51,7 +84,7 @@ export default function PokerInviteDialog({ league, onEveryoneOrganizes, busy, o
                 className="glass-btn primary-btn"
                 onClick={() =>
                   void navigator
-                    .share({ title: league.name, text: `Únete a ${league.name}`, url: link })
+                    .share({ title: league.name, text: message, url: link })
                     .catch(() => {})
                 }
               >
@@ -70,7 +103,7 @@ export default function PokerInviteDialog({ league, onEveryoneOrganizes, busy, o
               className="glass-btn"
               onClick={() =>
                 window.open(
-                  `https://wa.me/?text=${encodeURIComponent(link)}`,
+                  `https://wa.me/?text=${encodeURIComponent(tournament ? `${message} ${link}` : link)}`,
                   '_blank',
                   'noopener,noreferrer',
                 )
@@ -79,7 +112,7 @@ export default function PokerInviteDialog({ league, onEveryoneOrganizes, busy, o
               WhatsApp
             </button>
           </div>
-          {league.admin && onEveryoneOrganizes && (
+          {!tournament && league.admin && onEveryoneOrganizes && (
             <label className="poker-invite-organizing">
               <span>
                 <strong>Todos organizan</strong>
