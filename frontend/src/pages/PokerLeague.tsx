@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Crown, UserPlus } from 'lucide-react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -14,6 +14,7 @@ import PokerLive from '../components/poker/PokerLive';
 import PokerLateEntry from '../components/poker/PokerLateEntry';
 import PokerHome from '../components/poker/PokerHome';
 import PokerInviteDialog from '../components/poker/PokerInviteDialog';
+import PokerTournamentInviteDialog from '../components/poker/PokerTournamentInviteDialog';
 import ParticipantsPill from '../components/league/ParticipantsPill';
 import PokerPlayersDialog from '../components/poker/PokerPlayersDialog';
 import PokerPlanDialog from '../components/poker/PokerPlanDialog';
@@ -23,7 +24,7 @@ import { lastWinnerIds } from '../components/poker/PokerBadges';
 import { PokerFaces } from '../components/poker/PokerFaces';
 import { PokerProfiles } from '../components/poker/PokerPlayerCard';
 import { PokerHistory, PokerStatistics } from '../components/poker/PokerHistory';
-import { defaultSettings, today } from '../components/poker/pokerFormat';
+import { defaultSettings, maxEntries, today } from '../components/poker/pokerFormat';
 import { pokerRoutes, type PokerSection } from '../components/poker/pokerRoutes';
 import PokerFreeTable from '../components/poker/PokerFreeTable';
 import PokerLivePlayers from '../components/poker/PokerLivePlayers';
@@ -61,8 +62,10 @@ export default function PokerLeague({
   const [showPlayers, setShowPlayers] = useState(false);
   const [showPlan, setShowPlan] = useState(false);
   const location = useLocation();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const requestedSession = searchParams.get('torneo');
+  // Quien llega con el enlace de un torneo: se le pregunta si se apunta antes de hacerlo.
+  const invitedTo = searchParams.get('invitacion') === '1' ? requestedSession : null;
   // Desde Inicio, «Programar otro torneo» llega a la mesa con el formulario ya abierto.
   const [form, setForm] = useState<'new' | 'edit' | null>(() =>
     searchParams.get('nuevo') === '1' ? 'new' : null,
@@ -134,6 +137,40 @@ export default function PokerLeague({
       return false;
     }
   }
+
+  const invitedSession = invitedTo
+    ? (openSessions(query.data).find((session) => String(session.id) === invitedTo) ?? null)
+    : null;
+  const invitedAttending = Boolean(
+    invitedSession?.entries.some((entry) => entry.playerId === query.data?.myPlayerId),
+  );
+  const closeInvitation = () =>
+    setSearchParams(
+      (params) => {
+        params.delete('invitacion');
+        return params;
+      },
+      { replace: true },
+    );
+  // Si ya no hace falta preguntar (torneo cerrado o ya apuntado), se dice y se sigue en inicio.
+  const pendingInvitation = Boolean(invitedTo && query.data);
+  const invitationAnswer = !pendingInvitation
+    ? null
+    : !invitedSession
+      ? 'closed'
+      : invitedAttending
+        ? 'attending'
+        : query.data?.myPlayerId == null
+          ? 'spectator'
+          : null;
+  useEffect(() => {
+    if (!invitationAnswer) return;
+    if (invitationAnswer === 'closed') toast.error('Ese torneo ya no está abierto');
+    if (invitationAnswer === 'attending') toast.success('Ya estás apuntado a este torneo');
+    closeInvitation();
+    // closeInvitation cambia en cada render; basta con reaccionar a la respuesta.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [invitationAnswer]);
 
   if (query.isPending) return <PaperLoading label="Cargando la liga de póker" />;
   if (!query.data) return <TrackerUnavailable error={query.error} />;
@@ -217,6 +254,23 @@ export default function PokerLeague({
                   players={league.players}
                   leagueName={league.name}
                   onClose={() => setShowPlayers(false)}
+                />
+              )}
+              {invitedSession && !invitationAnswer && (
+                <PokerTournamentInviteDialog
+                  session={invitedSession}
+                  capacity={maxEntries(league)}
+                  busy={busy}
+                  onAttend={() =>
+                    void change(() => setPokerAttendance(league.id, invitedSession.id, true)).then(
+                      (done) => {
+                        if (!done) return;
+                        toast.success('Te has apuntado al torneo');
+                        closeInvitation();
+                      },
+                    )
+                  }
+                  onClose={closeInvitation}
                 />
               )}
               {invite && (

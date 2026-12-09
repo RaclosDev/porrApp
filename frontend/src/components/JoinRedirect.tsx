@@ -16,11 +16,13 @@ import type { Group } from '../types/api';
 import { isMatchBasedFormat } from '../utils/poolFormat';
 import { isScoreboardLeague } from '../utils/scoreboardLeague';
 import { claimBoardPlayer } from '../services/endpoints/board';
-import { setPokerAttendance } from '../services/endpoints/poker';
 
 /** Dónde empieza la liga recién abierta: las de jornadas en sus jornadas; el resto, en el inicio. */
 const landingOf = (tableLeague: boolean, poolFormat?: string | null) =>
   !tableLeague && isMatchBasedFormat(poolFormat) ? '/jornadas' : '/';
+
+/** El enlace de un torneo de póker abre ese torneo en inicio y pregunta allí si te apuntas. */
+const pokerInvitationLanding = (tournamentId: number) => `/?torneo=${tournamentId}&invitacion=1`;
 
 /**
  * Quien entra con el enlace «este eres tú» de una liga de juegos de mesa hereda el histórico de ese
@@ -37,25 +39,6 @@ async function claimInvited(
     await queryClient.invalidateQueries({ queryKey: queryKeys.tracker(groupId) });
   } catch {
     // Se sigue sin reclamar.
-  }
-}
-
-/**
- * Quien entra con el enlace de un torneo de póker queda apuntado a él. Si ya no se puede (lleno,
- * cerrado o borrado), entra igual en la liga y se le dice por qué.
- */
-async function attendInvited(
-  queryClient: QueryClient,
-  tournamentId: number | null,
-  groupId: number | string,
-) {
-  if (!tournamentId) return;
-  try {
-    const league = await setPokerAttendance(Number(groupId), tournamentId, true);
-    queryClient.setQueryData(queryKeys.poker(groupId), league);
-    toast.success('Te has apuntado al torneo');
-  } catch (cause) {
-    toast.error(errorMessage(cause, 'No se ha podido apuntarte al torneo. Hazlo desde la mesa.'));
   }
 }
 
@@ -101,16 +84,15 @@ export default function JoinRedirect() {
     if (!existing) return;
     localStorage.removeItem('pendingJoinCode');
     joining.current = true;
-    void Promise.all([
-      claimInvited(queryClient, scoreboard ? invitedPlayer : null, existing.id),
-      attendInvited(queryClient, poker ? invitedTournament : null, existing.id),
-    ]).finally(() => {
+    void claimInvited(queryClient, scoreboard ? invitedPlayer : null, existing.id).finally(() => {
       // Sigue marcado: al navegar cambia `navigate` y el efecto no debe volver a entrar.
       if (!tournament) changeGroup(String(existing.id));
       navigate(
         tournament
           ? `/torneos/${existing.id}`
-          : landingOf(scoreboard || poker, preview.poolFormat || existing.poolFormat),
+          : poker && invitedTournament
+            ? pokerInvitationLanding(invitedTournament)
+            : landingOf(scoreboard || poker, preview.poolFormat || existing.poolFormat),
         { replace: true },
       );
     });
@@ -146,7 +128,6 @@ export default function JoinRedirect() {
       queryClient.setQueryData(queryKeys.group(String(group.id)), group);
       localStorage.removeItem('pendingJoinCode');
       await claimInvited(queryClient, scoreboard ? invitedPlayer : null, group.id);
-      await attendInvited(queryClient, poker ? invitedTournament : null, group.id);
       if (!tournament) changeGroup(String(group.id));
       // Quien entra por un enlace no sabía si había funcionado: se le dice dónde está.
       toast.success(`Ya estás en «${group.name}»`);
@@ -154,7 +135,9 @@ export default function JoinRedirect() {
       navigate(
         tournament
           ? `/torneos/${group.id}`
-          : landingOf(scoreboard || poker, group.poolFormat || preview.poolFormat),
+          : poker && invitedTournament
+            ? pokerInvitationLanding(invitedTournament)
+            : landingOf(scoreboard || poker, group.poolFormat || preview.poolFormat),
         { replace: true },
       );
     } catch (cause) {
@@ -219,7 +202,7 @@ export default function JoinRedirect() {
                 {tournament
                   ? 'Seguir el torneo'
                   : poker && invitedTournament
-                    ? 'Apuntarme al torneo'
+                    ? 'Unirme y ver el torneo'
                     : 'Unirme a la liga'}
               </button>
             ) : (
@@ -229,7 +212,7 @@ export default function JoinRedirect() {
                 lede={
                   tournament
                     ? 'Crea tu cuenta o entra para ver el torneo.'
-                    : `Crea tu cuenta o entra para unirte a esta liga. Después te llevaremos directamente ${poker ? (invitedTournament ? 'a la mesa y quedarás apuntado al torneo' : 'a la mesa') : scoreboard ? 'al marcador' : 'a tu porra'}.`
+                    : `Crea tu cuenta o entra para unirte a esta liga. Después te llevaremos directamente ${poker ? (invitedTournament ? 'al torneo y decides si te apuntas' : 'a la mesa') : scoreboard ? 'al marcador' : 'a tu porra'}.`
                 }
                 onGoogleSuccess={(response) => accept(() => signIn(response))}
                 onApple={() => accept(appleSignIn)}

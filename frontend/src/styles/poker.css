@@ -4906,3 +4906,21 @@ p > .info-tip {
 [data-theme='light'] .poker .home-hero-pill-btn:focus-visible .home-hero-pill.is-plan {
   background: color-mix(in srgb, #f0c94c 38%, transparent);
 }
+
+/* ¿Te apuntas? El mismo cartel que «Invitar»: fecha en la pared, cifras a los lados y dos botones apilados. */
+.poker-felt.poker-invite.poker-rsvp {
+  --crupier-size: clamp(150px, 44vw, 230px);
+}
+
+.poker-felt.poker-rsvp .poker-invite-actions {
+  grid-template-columns: 1fr;
+  margin-top: 1.1rem;
+}
+
+.poker-rsvp-note {
+  max-width: 20rem;
+  margin: 0.6rem 0 0;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  text-align: center;
+}

@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
 import PokerHome from '../../components/poker/PokerHome';
+import PokerTournamentInviteDialog from '../../components/poker/PokerTournamentInviteDialog';
 import PokerLive from '../../components/poker/PokerLive';
 import PokerLateEntry from '../../components/poker/PokerLateEntry';
 import { PokerHistory, PokerStatistics } from '../../components/poker/PokerHistory';
@@ -1502,4 +1503,39 @@ it('con mucha gente apuntada, inicio enseña los botones antes que las caras y d
   expect(within(faces).queryByText('Jugador 6')).not.toBeInTheDocument();
   fireEvent.click(within(faces).getByRole('button', { name: 'Ver los 11 confirmados' }));
   expect(within(faces).getByText('Jugador 11')).toBeInTheDocument();
+});
+
+it('el enlace de un torneo pregunta antes de apuntar y solo apunta al confirmarlo', async () => {
+  const attend = vi.fn(() => Promise.resolve());
+  render(
+    <MemoryRouter>
+      <PokerTournamentInviteDialog
+        session={{ ...session, entries: entries.slice(0, 2), place: { name: 'VillaPoker' } }}
+        capacity={20}
+        onAttend={attend}
+        onClose={vi.fn()}
+      />
+    </MemoryRouter>,
+  );
+  const dialog = screen.getByRole('dialog', { name: 'Te invitan a un torneo' });
+  expect(within(dialog).getByText('¿Te apuntas?')).toBeInTheDocument();
+  expect(within(dialog).getByText('VillaPoker')).toBeInTheDocument();
+  expect(attend).not.toHaveBeenCalled();
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Me apunto' }));
+  expect(attend).toHaveBeenCalledOnce();
+});
+
+it('si el torneo está completo no ofrece apuntarse', () => {
+  render(
+    <MemoryRouter>
+      <PokerTournamentInviteDialog
+        session={session}
+        capacity={session.entries.length}
+        onAttend={vi.fn()}
+        onClose={vi.fn()}
+      />
+    </MemoryRouter>,
+  );
+  expect(screen.getByText('Torneo completo')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Me apunto' })).not.toBeInTheDocument();
 });
