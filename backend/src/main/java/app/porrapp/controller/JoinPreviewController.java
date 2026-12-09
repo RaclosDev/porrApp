@@ -155,7 +155,7 @@ public class JoinPreviewController {
             TournamentCard card = tournament.get();
             // Fecha en grande, el estado debajo y en la etiqueta el sitio (o la liga si no se ha dicho).
             InvitationImageRenderer.Card drawn = new InvitationImageRenderer.Card(card.date(), card.state(),
-                    card.place() != null ? card.place() : name);
+                    card.place() != null ? card.place() : name, name);
             String cacheKey = league.getId() + "|t|" + drawn + "|" + league.getImageUpdatedAt();
             return imageRenderer.render(cacheKey, drawn,
                     () -> profileImageService.getLeagueImage(league.getId())

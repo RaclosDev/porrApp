@@ -45,7 +45,11 @@ public class InvitationImageRenderer {
     private static final Card GENERIC_CARD = new Card("Invitación a una porra", "Fútbol", "Cuadro completo");
 
     /** Lo que se escribe en la tarjeta. */
-    public record Card(String name, String competition, String format) {
+    public record Card(String name, String competition, String format, String initialsOf) {
+        /** Sin foto, las iniciales salen del propio título. */
+        public Card(String name, String competition, String format) {
+            this(name, competition, format, name);
+        }
     }
 
     /** Imágenes ya dibujadas; una liga ocupa unos 100 KB. */
@@ -103,7 +107,7 @@ public class InvitationImageRenderer {
             graphics.drawRoundRect(cardX, cardY, cardWidth, cardHeight, 8, 8);
 
             if (!drawLeaguePhoto(graphics, leagueImage)) {
-                drawInitials(graphics, card.name());
+                drawInitials(graphics, card.initialsOf());
             }
 
             int textX = PHOTO_X + PHOTO_SIZE + 44;

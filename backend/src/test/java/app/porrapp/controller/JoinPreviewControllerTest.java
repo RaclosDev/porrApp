@@ -156,7 +156,7 @@ class JoinPreviewControllerTest {
         assertThat(html).doesNotContain("Calle secreta");
         controller.invitationImage("POKER9", 31L);
         verify(images).render(anyString(), eq(new InvitationImageRenderer.Card("Miércoles, 9 de diciembre",
-                "Inscripciones abiertas", "VillaPoker")), any());
+                "Inscripciones abiertas", "VillaPoker", "Villa Brothers")), any());
     }
 
     @Test
