@@ -1,4 +1,5 @@
 import { UserPlus } from 'lucide-react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { PokerLeagueData, PokerSession } from '../../services/endpoints/poker';
 import { BadgedAvatar, lastWinnerIds } from './PokerBadges';
@@ -22,6 +23,9 @@ import PokerSessionTabs, {
   pokerNewSessionLink,
   pokerTableLink,
 } from './PokerSessionTabs';
+
+/** Caras que caben sin desplegar: dos filas de tres en el móvil. */
+const FACES_PREVIEW = 6;
 
 export default function PokerHome({
   league,
@@ -52,6 +56,11 @@ export default function PokerHome({
   const attending = current?.entries.some((entry) => entry.playerId === league.myPlayerId);
   const eliminated = new Set(current?.eliminations);
   const seated = current?.entries.filter((entry) => !eliminated.has(entry.playerId)) ?? [];
+  // Con mucha gente, la lista se abre a petición para no alargar la tarjeta sin fin.
+  const [allFaces, setAllFaces] = useState(false);
+  const shownFaces =
+    allFaces || seated.length <= FACES_PREVIEW ? seated : seated.slice(0, FACES_PREVIEW - 1);
+  const hiddenFaces = seated.length - shownFaces.length;
   const latest = sessions?.[0];
   // Si hay empate en cabeza salen todos, primero quien más neto se llevó.
   const champions = (latest?.results ?? [])
@@ -93,24 +102,6 @@ export default function PokerHome({
               selectedId={current.id}
               myPlayerId={league.myPlayerId}
             />
-            {seated.length > 0 && (
-              <ul className="poker-faces" aria-label={live ? 'En mesa' : 'Confirmados'}>
-                {seated.map((entry) => (
-                  <li key={entry.playerId}>
-                    <BadgedAvatar
-                      playerId={entry.playerId}
-                      name={entry.name}
-                      size={48}
-                      rebuys={live ? entry.rebuys : 0}
-                      addOns={live ? entry.addOns : 0}
-                      crowned={crowned.includes(entry.playerId)}
-                      zoomable
-                    />
-                    <PokerPlayerName playerId={entry.playerId} name={entry.name} />
-                  </li>
-                ))}
-              </ul>
-            )}
             <div className="poker-next-actions">
               {!live && league.myPlayerId !== null && (
                 <button
@@ -153,6 +144,37 @@ export default function PokerHome({
                 Invitar al torneo
               </button>
             </div>
+            {seated.length > 0 && (
+              <ul className="poker-faces" aria-label={live ? 'En mesa' : 'Confirmados'}>
+                {shownFaces.map((entry) => (
+                  <li key={entry.playerId}>
+                    <BadgedAvatar
+                      playerId={entry.playerId}
+                      name={entry.name}
+                      size={48}
+                      rebuys={live ? entry.rebuys : 0}
+                      addOns={live ? entry.addOns : 0}
+                      crowned={crowned.includes(entry.playerId)}
+                      zoomable
+                    />
+                    <PokerPlayerName playerId={entry.playerId} name={entry.name} />
+                  </li>
+                ))}
+                {hiddenFaces > 0 && (
+                  <li>
+                    <button
+                      type="button"
+                      className="poker-faces-more"
+                      aria-label={`Ver los ${seated.length} ${live ? 'jugadores en mesa' : 'confirmados'}`}
+                      onClick={() => setAllFaces(true)}
+                    >
+                      +{hiddenFaces}
+                    </button>
+                    <span>Ver todos</span>
+                  </li>
+                )}
+              </ul>
+            )}
           </PokerFreeTable>
           {league.owner && upcoming.length < MAX_OPEN_SESSIONS && (
             <Link className="glass-btn poker-schedule-another" to={pokerNewSessionLink}>
