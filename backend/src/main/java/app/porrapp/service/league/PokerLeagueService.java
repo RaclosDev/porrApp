@@ -364,6 +364,12 @@ public class PokerLeagueService {
         }
     }
 
+    /** Torneo abierto de esa liga para la vista previa pública de su enlace; vacío si está cerrado o es de otra. */
+    @Transactional(readOnly = true)
+    public java.util.Optional<PokerSession> openTournament(Long leagueId, Long sessionId) {
+        return sessions.findByIdAndLeagueId(sessionId, leagueId).filter(session -> session.getClosedAt() == null);
+    }
+
     private PokerSession openSession(Long leagueId, Long sessionId) {
         PokerSession session = sessions.findByIdAndLeagueId(sessionId, leagueId)
                 .orElseThrow(() -> BusinessException.notFound("Torneo no encontrado"));

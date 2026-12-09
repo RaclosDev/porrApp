@@ -3,7 +3,7 @@ package app.porrapp.controller;
 import app.porrapp.model.Edition;
 import app.porrapp.model.League;
 import app.porrapp.model.PokerSession;
-import app.porrapp.repository.PokerSessionRepository;
+import app.porrapp.service.league.PokerLeagueService;
 import app.porrapp.service.league.LeagueService;
 import app.porrapp.service.league.InvitationImageRenderer;
 import app.porrapp.service.account.ProfileImageService;
@@ -42,7 +42,7 @@ public class JoinPreviewController {
     private final LeagueService leagueService;
     private final ProfileImageService profileImageService;
     private final InvitationImageRenderer imageRenderer;
-    private final PokerSessionRepository pokerSessions;
+    private final PokerLeagueService pokerLeagues;
 
     private static final DateTimeFormatter TOURNAMENT_DATE =
             DateTimeFormatter.ofPattern("EEEE, d 'de' MMMM", Locale.forLanguageTag("es-ES"));
@@ -190,8 +190,7 @@ public class JoinPreviewController {
     /** El torneo abierto de esa liga de póker; los cerrados o de otra liga no se enseñan. */
     private Optional<TournamentCard> tournament(League league, Long torneo) {
         if (torneo == null || !league.isPoker()) return Optional.empty();
-        return pokerSessions.findByIdAndLeagueId(torneo, league.getId())
-                .filter(session -> session.getClosedAt() == null)
+        return pokerLeagues.openTournament(league.getId(), torneo)
                 .map(session -> {
                     String date = TOURNAMENT_DATE.format(session.getScheduledOn());
                     date = Character.toUpperCase(date.charAt(0)) + date.substring(1);
