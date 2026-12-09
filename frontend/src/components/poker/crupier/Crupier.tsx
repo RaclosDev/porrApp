@@ -21,8 +21,13 @@ interface CrupierProps {
   bare?: boolean;
   /** Sujeta con las dos manos un cartel que se pinta delante, a partir del 74 % de su alto. */
   holding?: boolean;
+  /** Se queda parado, sin gastar fotogramas: está tapado por otra vista (el reloj a pantalla completa). */
+  paused?: boolean;
   className?: string;
 }
+
+/** Un dibujo animado no necesita más: a 30 fotogramas por segundo cuesta la mitad en una tele o un equipo viejo. */
+const FRAME_MS = 1000 / 30;
 
 const seconds = () => performance.now() / 1000;
 const reducedMotion = () =>
@@ -37,14 +42,16 @@ export function Crupier({
   auto = true,
   bare = false,
   holding = false,
+  paused = false,
   className,
 }: CrupierProps) {
   const box = useRef<HTMLDivElement>(null);
   const engine = useRef<CrupierEngine | null>(null);
   const suffix = useId().replace(/[^a-zA-Z0-9]/g, '');
-  const state = useRef({ asleep, auto, cue, holding });
+  const state = useRef({ asleep, auto, cue, holding, paused });
+  const syncRef = useRef<(() => void) | null>(null);
   useEffect(() => {
-    state.current = { asleep, auto, cue, holding };
+    state.current = { asleep, auto, cue, holding, paused };
   });
 
   useEffect(() => {
@@ -68,12 +75,17 @@ export function Crupier({
     // tiene sentido gastar batería en algo que no se ve.
     let raf = 0;
     let onScreen = true;
-    const tick = () => {
-      crupier.frame(seconds());
+    let painted = -Infinity;
+    const tick = (time = performance.now()) => {
+      // Con margen de 1 ms: en una pantalla de 60 Hz pinta uno de cada dos fotogramas, no uno de cada tres.
+      if (time - painted >= FRAME_MS - 1) {
+        painted = time;
+        crupier.frame(seconds());
+      }
       raf = requestAnimationFrame(tick);
     };
     const sync = () => {
-      const run = onScreen && document.visibilityState !== 'hidden';
+      const run = onScreen && !state.current.paused && document.visibilityState !== 'hidden';
       if (run && !raf) raf = requestAnimationFrame(tick);
       if (!run && raf) {
         cancelAnimationFrame(raf);
@@ -89,8 +101,10 @@ export function Crupier({
           });
     observer?.observe(node);
     document.addEventListener('visibilitychange', sync);
+    syncRef.current = sync;
     sync();
     return () => {
+      syncRef.current = null;
       cancelAnimationFrame(raf);
       observer?.disconnect();
       document.removeEventListener('visibilitychange', sync);
@@ -111,6 +125,10 @@ export function Crupier({
   useEffect(() => {
     if (engine.current) engine.current.holding = holding;
   }, [holding]);
+
+  useEffect(() => {
+    syncRef.current?.();
+  }, [paused]);
 
   // Solo cuenta un aviso nuevo, no cada render con el mismo.
   const cueId = cue?.id;

@@ -488,6 +488,7 @@ export default function PokerLive({
             ? { id: alert.id, action: CRUPIER_ACTION[alert.kind], audioDelay: AUDIO_DELAY }
             : null
         }
+        paused={tv}
       >
         {!winner && !finishView && buyTimers.length > 0 && (
           <ul className="poker-buy-timers">
