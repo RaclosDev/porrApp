@@ -182,6 +182,7 @@ public class PokerLeagueService {
         var session = new PokerSession();
         session.setLeagueId(leagueId);
         session.setScheduledOn(request.date());
+        session.setStartTime(request.time());
         session.setSettings(request.settings());
         PokerTournament.place(session, request.place());
         sessions.save(session);
@@ -191,6 +192,7 @@ public class PokerLeagueService {
         events.publishEvent(new PokerNotificationEvent(recipients,
                 new app.porrapp.service.notification.PushMessage("Nuevo torneo de póker",
                         league.getName() + " · " + request.date().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+                                + (request.time() == null ? "" : " a las " + request.time().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")))
                                 + (session.getPlaceName() == null ? "" : " · " + session.getPlaceName())
                                 + ". Apúntate y confirma tu asistencia.",
                         "/?group=" + leagueId, "poker-scheduled-" + session.getId()),
@@ -212,6 +214,7 @@ public class PokerLeagueService {
         }
         PokerTournament.validate(request.settings());
         session.setScheduledOn(request.date());
+        session.setStartTime(request.time());
         session.setSettings(request.settings());
         return changed(league, userId, session);
     }

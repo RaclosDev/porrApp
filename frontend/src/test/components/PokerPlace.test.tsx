@@ -3,6 +3,7 @@ import { expect, it, vi } from 'vitest';
 import PokerPlaceChip from '../../components/poker/PokerPlaceChip';
 import PokerSettingsForm from '../../components/poker/PokerSettingsForm';
 import { placeFrom, savedPlaces } from '../../components/poker/pokerPlace';
+import { upcomingTournamentWhen } from '../../components/poker/pokerFormat';
 import type { PokerSession, PokerSettings } from '../../services/endpoints/poker';
 
 const settings: PokerSettings = {
@@ -42,7 +43,9 @@ it('rellena el lugar con un sitio de otro torneo y lo guarda con el torneo', asy
     'true',
   );
   fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }));
-  await vi.waitFor(() => expect(save).toHaveBeenCalledWith('2099-01-10', expect.anything(), dani));
+  await vi.waitFor(() =>
+    expect(save).toHaveBeenCalledWith('2099-01-10', expect.anything(), dani, null),
+  );
 });
 
 it('al vaciar el lugar de un torneo, se guarda sin él', async () => {
@@ -51,7 +54,9 @@ it('al vaciar el lugar de un torneo, se guarda sin él', async () => {
   fireEvent.change(screen.getByLabelText('Lugar (opcional)'), { target: { value: ' ' } });
   fireEvent.change(screen.getByLabelText('Dirección (opcional)'), { target: { value: '' } });
   fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }));
-  await vi.waitFor(() => expect(save).toHaveBeenCalledWith('2099-01-10', expect.anything(), null));
+  await vi.waitFor(() =>
+    expect(save).toHaveBeenCalledWith('2099-01-10', expect.anything(), null, null),
+  );
 });
 
 it('la ficha del lugar abre la dirección con los enlaces al mapa y a WhatsApp', () => {
@@ -84,4 +89,20 @@ it('sin dirección busca el nombre del sitio; y los sitios guardados no se repit
   expect(
     savedPlaces([at(dani), at(null), at({ name: 'casa de dani' }), at({ name: 'El bar' })]),
   ).toEqual([dani, { name: 'El bar' }]);
+});
+
+it('guarda la hora del torneo y la enseña junto a la fecha', async () => {
+  const save = vi.fn().mockResolvedValue(true);
+  form(save);
+  fireEvent.change(screen.getByLabelText('Hora (opcional)'), { target: { value: '21:30' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+  await vi.waitFor(() =>
+    expect(save).toHaveBeenCalledWith('2099-01-10', expect.anything(), null, '21:30'),
+  );
+  expect(upcomingTournamentWhen({ date: '2026-12-09', time: '21:30' })).toBe(
+    'miércoles, 9 de diciembre · 21:30',
+  );
+  expect(upcomingTournamentWhen({ date: '2026-12-09', time: null })).toBe(
+    'miércoles, 9 de diciembre',
+  );
 });

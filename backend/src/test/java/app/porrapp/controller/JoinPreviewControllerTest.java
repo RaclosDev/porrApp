@@ -142,6 +142,7 @@ class JoinPreviewControllerTest {
         session.setScheduledOn(java.time.LocalDate.of(2026, 12, 9));
         session.setPlaceName("VillaPoker");
         session.setPlaceAddress("Calle secreta 1");
+        session.setStartTime(java.time.LocalTime.of(21, 30));
         when(leagues.getLeagueByJoinCode("POKER9")).thenReturn(Optional.of(league));
         when(sessions.openTournament(7L, 31L)).thenReturn(Optional.of(session));
         JoinPreviewController controller = new JoinPreviewController(leagues, mock(ProfileImageService.class), images,
@@ -149,13 +150,13 @@ class JoinPreviewControllerTest {
 
         String html = HtmlUtils.htmlUnescape(controller.preview("POKER9", 31L));
         assertThat(html).contains(
-                "property=\"og:title\" content=\"Torneo de póker · Miércoles, 9 de diciembre\"",
+                "property=\"og:title\" content=\"Torneo de póker · Miércoles, 9 de diciembre · 21:30\"",
                 "property=\"og:description\" content=\"Inscripciones abiertas · VillaPoker · Villa Brothers\"",
                 "image.png?torneo=31&v=");
         // La dirección no sale en la vista previa: solo el nombre del sitio.
         assertThat(html).doesNotContain("Calle secreta");
         controller.invitationImage("POKER9", 31L);
-        verify(images).render(anyString(), eq(new InvitationImageRenderer.Card("Miércoles, 9 de diciembre",
+        verify(images).render(anyString(), eq(new InvitationImageRenderer.Card("Miércoles, 9 de diciembre · 21:30",
                 "Inscripciones abiertas", "VillaPoker", "Villa Brothers")), any());
     }
 

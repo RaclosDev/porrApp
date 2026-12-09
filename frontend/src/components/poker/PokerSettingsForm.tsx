@@ -32,6 +32,8 @@ interface Props {
   settings: PokerSettings;
   /** Dónde se juega el torneo que se edita. */
   place?: PokerPlace | null;
+  /** Hora de empezar del torneo que se edita («21:00»). */
+  time?: string | null;
   /** Sitios donde ya se ha jugado, para elegirlos de un toque. */
   places?: PokerPlace[];
   editing: boolean;
@@ -41,13 +43,19 @@ interface Props {
   live?: ReactNode;
   busy: boolean;
   onCancel: () => void;
-  onSave: (date: string, settings: PokerSettings, place: PokerPlace | null) => Promise<boolean>;
+  onSave: (
+    date: string,
+    settings: PokerSettings,
+    place: PokerPlace | null,
+    time: string | null,
+  ) => Promise<boolean>;
 }
 
 export default function PokerSettingsForm({
   date,
   settings,
   place,
+  time,
   places = [],
   editing,
   templates = [],
@@ -57,6 +65,7 @@ export default function PokerSettingsForm({
   onSave,
 }: Props) {
   const [day, setDay] = useState(date);
+  const [hour, setHour] = useState(time ?? '');
   const [placeName, setPlaceName] = useState(place?.name ?? '');
   const [placeAddress, setPlaceAddress] = useState(place?.address ?? '');
   const [draft, setDraft] = useState(() => draftFrom(settings));
@@ -179,7 +188,7 @@ export default function PokerSettingsForm({
         ante: anteEnabled && level.big > 0 ? level.ante : 0,
       })),
     };
-    await onSave(day, settingsToSave, placeFrom(placeName, placeAddress));
+    await onSave(day, settingsToSave, placeFrom(placeName, placeAddress), hour || null);
   }
 
   return (
@@ -251,6 +260,18 @@ export default function PokerSettingsForm({
                 </button>
               ))}
             </div>
+            {!live && (
+              <label className="poker-place-field">
+                Hora (opcional)
+                <input
+                  type="time"
+                  className="glass-input poker-time-input"
+                  step={300}
+                  value={hour}
+                  onChange={(event) => setHour(event.currentTarget.value)}
+                />
+              </label>
+            )}
             <label className="poker-place-field">
               Lugar (opcional)
               <input

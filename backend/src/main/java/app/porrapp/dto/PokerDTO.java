@@ -11,7 +11,10 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
+import com.fasterxml.jackson.annotation.JsonFormat;
+
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -27,16 +30,27 @@ public final class PokerDTO {
     public record CreateLeague(@NotBlank @Size(max = 60) String name, @NotNull UUID creationKey) {
     }
 
-    public record CreateSession(@NotNull LocalDate date, @NotNull @Valid Settings settings, @Valid Place place) {
+    /** {@code time}: hora de empezar («21:00»); null si no se ha dicho. */
+    public record CreateSession(@NotNull LocalDate date, @NotNull @Valid Settings settings, @Valid Place place,
+                                @JsonFormat(pattern = "HH:mm") LocalTime time) {
         public CreateSession(LocalDate date, Settings settings) {
-            this(date, settings, null);
+            this(date, settings, null, null);
+        }
+
+        public CreateSession(LocalDate date, Settings settings, Place place) {
+            this(date, settings, place, null);
         }
     }
 
     public record EditSession(@NotNull LocalDate date, @NotNull @Valid Settings settings,
-                              @NotNull @Min(0) Long revision, @Valid Place place) {
+                              @NotNull @Min(0) Long revision, @Valid Place place,
+                              @JsonFormat(pattern = "HH:mm") LocalTime time) {
         public EditSession(LocalDate date, Settings settings, Long revision) {
-            this(date, settings, revision, null);
+            this(date, settings, revision, null, null);
+        }
+
+        public EditSession(LocalDate date, Settings settings, Long revision, Place place) {
+            this(date, settings, revision, place, null);
         }
     }
 
@@ -263,7 +277,9 @@ public final class PokerDTO {
                           /** Bote menos lo repartido al cerrar; negativo si se repartió más que el bote. */
                           long leftoverCents,
                           /** Dónde se juega; null si no se ha dicho. */
-                          Place place) {
+                          Place place,
+                          /** Hora de empezar; null si no se ha dicho. */
+                          @JsonFormat(pattern = "HH:mm") LocalTime time) {
     }
 
     public record LeagueView(long id, String name, String joinCode, boolean owner, boolean admin,

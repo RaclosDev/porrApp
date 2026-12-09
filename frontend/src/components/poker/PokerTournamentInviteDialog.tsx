@@ -2,7 +2,8 @@ import SheetDialog from '../SheetDialog';
 import type { PokerSession } from '../../services/endpoints/poker';
 import PokerFreeTable from './PokerFreeTable';
 import PokerPlaceChip from './PokerPlaceChip';
-import { euros, upcomingTournamentDate } from './pokerFormat';
+import { euros } from './pokerFormat';
+import PokerWhen from './PokerWhen';
 
 interface Props {
   session: PokerSession;
@@ -34,7 +35,7 @@ export default function PokerTournamentInviteDialog({
       <div className="sheet-dialog-body poker">
         <PokerFreeTable
           className="poker-invite poker-rsvp"
-          heading={upcomingTournamentDate(session.date)}
+          heading={<PokerWhen date={session.date} time={session.time} />}
           title={null}
           sides={[
             <dl key="players" className="poker-wall-metric">

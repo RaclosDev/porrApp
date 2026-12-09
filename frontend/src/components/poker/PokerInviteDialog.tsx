@@ -3,7 +3,7 @@ import SheetDialog from '../SheetDialog';
 import TrackerQr from '../tracker/TrackerQr';
 import PokerFreeTable from './PokerFreeTable';
 import { copyWithToast, joinLink } from '../../utils/leagueInvite';
-import { upcomingTournamentDate } from './pokerFormat';
+import { upcomingTournamentWhen } from './pokerFormat';
 
 interface Props {
   league: { name: string; joinCode: string; admin?: boolean; everyoneOrganizes?: boolean };
@@ -11,7 +11,7 @@ interface Props {
   onEveryoneOrganizes?: (everyone: boolean) => void;
   busy?: boolean;
   /** Con torneo, el enlace además apunta a quien lo abre a ese torneo. */
-  tournament?: { id: number; date: string };
+  tournament?: { id: number; date: string; time?: string | null };
   onClose: () => void;
 }
 
@@ -28,7 +28,7 @@ export default function PokerInviteDialog({
 }: Props) {
   const link = joinLink(league.joinCode, tournament?.id);
   const message = tournament
-    ? `Torneo de póker de ${league.name}, ${upcomingTournamentDate(tournament.date)}. Apúntate aquí:`
+    ? `Torneo de póker de ${league.name}, ${upcomingTournamentWhen(tournament)}. Apúntate aquí:`
     : `Únete a ${league.name}`;
   const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
 
@@ -43,7 +43,7 @@ export default function PokerInviteDialog({
           className="poker-invite"
           heading={
             tournament
-              ? `¡Te guardo sitio! ${upcomingTournamentDate(tournament.date)}`
+              ? `¡Te guardo sitio! ${upcomingTournamentWhen(tournament)}`
               : '¡Siéntate a la mesa!'
           }
           title={null}
