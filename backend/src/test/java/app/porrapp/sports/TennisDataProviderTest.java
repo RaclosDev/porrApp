@@ -40,6 +40,8 @@ class TennisDataProviderTest {
     private HttpClient httpClient;
 
     private final List<String> requested = new ArrayList<>();
+    /** Simula el bloqueo de Akamai: site.api.espn.com responde 403 y su espejo no. */
+    private boolean primaryBlocked;
     private TennisDataProvider provider;
 
     @BeforeEach
@@ -74,7 +76,8 @@ class TennisDataProviderTest {
             HttpResponse<byte[]> response = mock();
             byte[] body = responses.entrySet().stream().filter(entry -> url.endsWith(entry.getKey()))
                     .map(Map.Entry::getValue).findFirst().orElse(null);
-            when(response.statusCode()).thenReturn(body == null ? 404 : 200);
+            boolean blocked = primaryBlocked && url.startsWith(EspnSportsDataProvider.PRIMARY_HOST);
+            when(response.statusCode()).thenReturn(blocked ? 403 : body == null ? 404 : 200);
             lenient().when(response.body()).thenReturn(body == null ? new byte[0] : body);
             return response;
         });
@@ -116,6 +119,14 @@ class TennisDataProviderTest {
         assertEquals(0, provider.fetchTeams(FINALS).size());
         // Las fechas sí: la sincronización sigue consultando esos días y recoge el cuadro en cuanto sale.
         assertEquals("2026-11-13T05:00:00Z", provider.fetchSeasonWindow(FINALS).start());
+    }
+
+    @Test
+    void aBlockedPrimaryHostIsRetriedOnTheEspnMirror() throws Exception {
+        primaryBlocked = true;
+
+        assertTrue(provider.fetchScoreboardEvents(FINALS, "2025").size() > 0);
+        assertTrue(requested.stream().anyMatch(url -> url.startsWith(EspnSportsDataProvider.MIRROR_HOST)));
     }
 
     @Test

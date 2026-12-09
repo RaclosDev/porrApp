@@ -461,14 +461,11 @@ public class TennisDataProvider implements SportsDataProvider {
     }
 
     private JsonNode request(String url) throws Exception {
-        HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create(url))
-                .timeout(Duration.ofSeconds(20))
-                .header("Accept", "application/json")
-                .header("Accept-Encoding", "identity")
-                .GET()
-                .build();
-        HttpResponse<byte[]> response = httpClient.send(request, HttpResponse.BodyHandlers.ofByteArray());
+        HttpResponse<byte[]> response = send(url);
+        // Desde el 2-dic-2026 Akamai rechaza site.api.espn.com desde Railway; su espejo responde.
+        if (response.statusCode() == 403 && !EspnSportsDataProvider.mirrorOf(url).equals(url)) {
+            response = send(EspnSportsDataProvider.mirrorOf(url));
+        }
         int status = response.statusCode();
         if (status >= 500 || status == 429) throw new IOException("ESPN tenis devolvió HTTP " + status);
         if (status < 200 || status >= 300) {
@@ -480,5 +477,16 @@ public class TennisDataProvider implements SportsDataProvider {
         String json = new String(body, StandardCharsets.UTF_8);
         if (!json.trim().startsWith("{")) throw new IOException("ESPN tenis no devolvió JSON");
         return objectMapper.readTree(json);
+    }
+
+    private HttpResponse<byte[]> send(String url) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create(url))
+                .timeout(Duration.ofSeconds(20))
+                .header("Accept", "application/json")
+                .header("Accept-Encoding", "identity")
+                .GET()
+                .build();
+        return httpClient.send(request, HttpResponse.BodyHandlers.ofByteArray());
     }
 }
