@@ -434,6 +434,14 @@ final class PokerTournament {
         long leftover = results.isEmpty() ? 0 : pot - results.stream().mapToLong(Result::prizeCents).sum();
         return new Session(session.getId(), session.getRevision(), session.getScheduledOn(),
                 session.getStartedAt(), session.getClosedAt(), settings, entries, order,
-                clockAt(session.getBlindClock(), settings.levels(), now), pot, prizes, results, leftover);
+                clockAt(session.getBlindClock(), settings.levels(), now), pot, prizes, results, leftover,
+                Place.of(session.getPlaceName(), session.getPlaceAddress()));
+    }
+
+    /** Guarda dónde se juega; con null se queda sin lugar. */
+    static void place(PokerSession session, Place place) {
+        Place clean = place == null ? null : Place.of(place.name(), place.address());
+        session.setPlaceName(clean == null ? null : clean.name());
+        session.setPlaceAddress(clean == null ? null : clean.address());
     }
 }

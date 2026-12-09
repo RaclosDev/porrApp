@@ -183,6 +183,7 @@ public class PokerLeagueService {
         session.setLeagueId(leagueId);
         session.setScheduledOn(request.date());
         session.setSettings(request.settings());
+        PokerTournament.place(session, request.place());
         sessions.save(session);
         var recipients = memberships.findByLeagueId(leagueId).stream()
                 .map(member -> member.getUser().getId()).filter(id -> !id.equals(userId))
@@ -190,6 +191,7 @@ public class PokerLeagueService {
         events.publishEvent(new PokerNotificationEvent(recipients,
                 new app.porrapp.service.notification.PushMessage("Nuevo torneo de póker",
                         league.getName() + " · " + request.date().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+                                + (session.getPlaceName() == null ? "" : " · " + session.getPlaceName())
                                 + ". Apúntate y confirma tu asistencia.",
                         "/?group=" + leagueId, "poker-scheduled-" + session.getId()),
                 System.currentTimeMillis() + 24 * 60 * 60 * 1000L));
@@ -202,6 +204,7 @@ public class PokerLeagueService {
         League league = owned(leagueId, userId);
         PokerSession session = openSession(leagueId, sessionId);
         checkRevision(session, request.revision());
+        PokerTournament.place(session, request.place());
         if (session.getStartedAt() != null) {
             // Con la mesa en juego se corrigen los ajustes sobre la marcha; la fecha ya no cambia.
             PokerTournament.editLive(session, request.settings(), System.currentTimeMillis());

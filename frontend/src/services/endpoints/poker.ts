@@ -68,10 +68,18 @@ interface PokerResult extends PokerEntry {
   points?: number;
 }
 
+/** Dónde se juega un torneo: un nombre corto y, si se sabe, la dirección para el mapa. */
+export interface PokerPlace {
+  name: string;
+  address?: string | null;
+}
+
 export interface PokerSession {
   id: number;
   revision: number;
   date: string;
+  /** Dónde se juega; null o ausente si no se ha dicho. */
+  place?: PokerPlace | null;
   startedAt: number | null;
   closedAt: number | null;
   settings: PokerSettings;
@@ -198,12 +206,13 @@ export const savePokerSession = (
   date: string,
   settings: PokerSettings,
   session?: PokerSession,
+  place: PokerPlace | null = null,
 ) =>
   request<PokerLeagueData>(
     session ? `/poker/${id}/sessions/${session.id}` : `/poker/${id}/sessions`,
     {
       method: session ? 'PUT' : 'POST',
-      json: { date, settings, ...(session && { revision: session.revision }) },
+      json: { date, settings, place, ...(session && { revision: session.revision }) },
     },
   );
 

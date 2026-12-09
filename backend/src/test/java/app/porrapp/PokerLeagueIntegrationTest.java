@@ -125,10 +125,20 @@ class PokerLeagueIntegrationTest {
                 .everyoneOrganizes()).isTrue();
         assertThat(decode(send("GET", poker, member, null), 200).owner()).isTrue();
         var scheduled = decode(send("POST", poker + "/sessions", member,
-                new CreateSession(LocalDate.of(2026, 12, 5), settings)), 201).current();
+                new CreateSession(LocalDate.of(2026, 12, 5), settings,
+                        new Place(" Casa de Dani ", "Calle Mayor 1, Madrid"))), 201).current();
+        assertThat(scheduled.place()).isEqualTo(new Place("Casa de Dani", "Calle Mayor 1, Madrid"));
         var edited = decode(send("PUT", poker + "/sessions/" + scheduled.id(), member,
-                new EditSession(LocalDate.of(2026, 12, 6), settings, scheduled.revision())), 200);
+                new EditSession(LocalDate.of(2026, 12, 6), settings, scheduled.revision(),
+                        new Place("El bar", null))), 200);
         assertThat(edited.current().date()).isEqualTo(LocalDate.of(2026, 12, 6));
+        assertThat(edited.current().place()).isEqualTo(new Place("El bar", null));
+        assertThat(send("PUT", poker + "/sessions/" + scheduled.id(), member,
+                new EditSession(LocalDate.of(2026, 12, 6), settings, edited.current().revision(),
+                        new Place("x".repeat(61), null))).statusCode()).isEqualTo(400);
+        var cleared = decode(send("PUT", poker + "/sessions/" + scheduled.id(), member,
+                new EditSession(LocalDate.of(2026, 12, 6), settings, edited.current().revision())), 200);
+        assertThat(cleared.current().place()).isNull();
         assertThat(send("PUT", poker + "/organizing", member, new Organizing(false)).statusCode()).isEqualTo(403);
 
         decode(send("PUT", poker + "/organizing", creator, new Organizing(false)), 200);

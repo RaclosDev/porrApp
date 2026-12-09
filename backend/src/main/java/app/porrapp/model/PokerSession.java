@@ -27,6 +27,11 @@ public class PokerSession {
     @Column(nullable = false)
     private LocalDate scheduledOn;
 
+    /** Dónde se juega («Casa de Dani»); null si no se ha dicho. */
+    private String placeName;
+    /** Dirección para abrirla en un mapa; solo la ven los miembros de la liga. */
+    private String placeAddress;
+
     private Long startedAt;
     private Long closedAt;
 
