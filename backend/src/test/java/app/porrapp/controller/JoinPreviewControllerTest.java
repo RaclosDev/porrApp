@@ -1,6 +1,8 @@
 package app.porrapp.controller;
 
 import app.porrapp.model.League;
+import app.porrapp.model.PokerSession;
+import app.porrapp.repository.PokerSessionRepository;
 import app.porrapp.service.league.LeagueService;
 import app.porrapp.service.league.InvitationImageRenderer;
 import app.porrapp.service.account.ProfileImageService;
@@ -37,7 +39,7 @@ class JoinPreviewControllerTest {
         League league = League.builder().id(5L).name("La peña de Raclos").joinCode("ABCDEFGH23").build();
         when(leagueService.getLeagueByJoinCode("ABCDEFGH23")).thenReturn(Optional.of(league));
         when(leagueService.findActiveEdition(anyLong())).thenReturn(Optional.empty());
-        JoinPreviewController controller = new JoinPreviewController(leagueService, mock(ProfileImageService.class), renderer);
+        JoinPreviewController controller = new JoinPreviewController(leagueService, mock(ProfileImageService.class), renderer, mock(PokerSessionRepository.class));
 
         String html = controller.preview("ABCDEFGH23");
         assertThat(html).contains("image.png?v=5", "property=\"og:image:width\" content=\"1200\"",
@@ -65,7 +67,7 @@ class JoinPreviewControllerTest {
         InvitationImageRenderer images = mock(InvitationImageRenderer.class);
         League league = League.builder().id(7L).name(name).kind(kind).build();
         when(leagues.getLeagueByJoinCode("INVITATION")).thenReturn(Optional.of(league));
-        JoinPreviewController controller = new JoinPreviewController(leagues, mock(ProfileImageService.class), images);
+        JoinPreviewController controller = new JoinPreviewController(leagues, mock(ProfileImageService.class), images, mock(PokerSessionRepository.class));
 
         assertThat(HtmlUtils.htmlUnescape(controller.preview("INVITATION"))).contains(
                 "property=\"og:title\" content=\"" + name + "\"",
@@ -83,7 +85,7 @@ class JoinPreviewControllerTest {
         when(leagueService.getLeagueByJoinCode("ABCDEFGH24")).thenReturn(Optional.of(league));
         when(leagueService.findActiveEdition(anyLong())).thenReturn(Optional.empty());
         when(images.getLeagueImage(6L)).thenReturn(Optional.empty());
-        JoinPreviewController controller = new JoinPreviewController(leagueService, images, renderer);
+        JoinPreviewController controller = new JoinPreviewController(leagueService, images, renderer, mock(PokerSessionRepository.class));
 
         byte[] first = controller.invitationImage("ABCDEFGH24");
         assertThat(controller.invitationImage("ABCDEFGH24")).isSameAs(first);
@@ -101,7 +103,8 @@ class JoinPreviewControllerTest {
         when(leagueService.getLeagueByJoinCode("ABCDEFGH23")).thenReturn(Optional.of(league));
         when(leagueService.findActiveEdition(anyLong())).thenReturn(Optional.empty());
 
-        String html = new JoinPreviewController(leagueService, mock(ProfileImageService.class), renderer).preview("abcdefgh23");
+        String html = new JoinPreviewController(leagueService, mock(ProfileImageService.class), renderer,
+                mock(PokerSessionRepository.class)).preview("abcdefgh23");
 
         assertThat(html).contains("<title>Liga $1 \\ &lt;b&gt;</title>");
         assertThat(html).contains("content=\"Liga $1 \\ &lt;b&gt;\"");
@@ -120,10 +123,76 @@ class JoinPreviewControllerTest {
                 new ProfileImageService.StoredImage(bytes.toByteArray(), "image/png", null)));
 
         var rendered = ImageIO.read(new ByteArrayInputStream(
-                new JoinPreviewController(groups, images, renderer).invitationImage("LOCAL")));
+                new JoinPreviewController(groups, images, renderer, mock(PokerSessionRepository.class)).invitationImage("LOCAL")));
 
         assertThat(new Color(rendered.getRGB(190, 280))).isEqualTo(Color.MAGENTA);
         org.mockito.Mockito.verify(images).getLeagueImage(5L);
     }
 
+
+    @Test
+    void pokerTournamentLinkShowsTheTournamentInsteadOfTheLeague() throws Exception {
+        LeagueService leagues = mock(LeagueService.class);
+        PokerSessionRepository sessions = mock(PokerSessionRepository.class);
+        InvitationImageRenderer images = mock(InvitationImageRenderer.class);
+        League league = League.builder().id(7L).name("Villa Brothers").kind(League.KIND_POKER).build();
+        PokerSession session = new PokerSession();
+        session.setId(31L);
+        session.setLeagueId(7L);
+        session.setScheduledOn(java.time.LocalDate.of(2026, 12, 9));
+        session.setPlaceName("VillaPoker");
+        session.setPlaceAddress("Calle secreta 1");
+        when(leagues.getLeagueByJoinCode("POKER9")).thenReturn(Optional.of(league));
+        when(sessions.findByIdAndLeagueId(31L, 7L)).thenReturn(Optional.of(session));
+        JoinPreviewController controller = new JoinPreviewController(leagues, mock(ProfileImageService.class), images,
+                sessions);
+
+        String html = HtmlUtils.htmlUnescape(controller.preview("POKER9", 31L));
+        assertThat(html).contains(
+                "property=\"og:title\" content=\"Torneo de póker · Miércoles, 9 de diciembre\"",
+                "property=\"og:description\" content=\"Inscripciones abiertas · VillaPoker · Villa Brothers\"",
+                "image.png?torneo=31&v=");
+        // La dirección no sale en la vista previa: solo el nombre del sitio.
+        assertThat(html).doesNotContain("Calle secreta");
+        controller.invitationImage("POKER9", 31L);
+        verify(images).render(anyString(), eq(new InvitationImageRenderer.Card("Miércoles, 9 de diciembre",
+                "Inscripciones abiertas", "VillaPoker")), any());
+    }
+
+    @Test
+    void closedOrForeignTournamentFallsBackToTheLeague() throws Exception {
+        LeagueService leagues = mock(LeagueService.class);
+        PokerSessionRepository sessions = mock(PokerSessionRepository.class);
+        League league = League.builder().id(7L).name("Villa Brothers").kind(League.KIND_POKER).build();
+        PokerSession closed = new PokerSession();
+        closed.setId(31L);
+        closed.setScheduledOn(java.time.LocalDate.of(2026, 12, 9));
+        closed.setClosedAt(1L);
+        when(leagues.getLeagueByJoinCode("POKER9")).thenReturn(Optional.of(league));
+        when(sessions.findByIdAndLeagueId(31L, 7L)).thenReturn(Optional.of(closed));
+        JoinPreviewController controller = new JoinPreviewController(leagues, mock(ProfileImageService.class),
+                mock(InvitationImageRenderer.class), sessions);
+
+        assertThat(HtmlUtils.htmlUnescape(controller.preview("POKER9", 31L)))
+                .contains("property=\"og:title\" content=\"Villa Brothers\"")
+                .doesNotContain("torneo=31");
+    }
+
+    @Test
+    void tournamentCardImageRenders() throws Exception {
+        LeagueService leagues = mock(LeagueService.class);
+        PokerSessionRepository sessions = mock(PokerSessionRepository.class);
+        League league = League.builder().id(7L).name("Villa Brothers Poker League").kind(League.KIND_POKER).build();
+        PokerSession session = new PokerSession();
+        session.setId(31L);
+        session.setScheduledOn(java.time.LocalDate.of(2026, 12, 9));
+        session.setPlaceName("VillaPoker");
+        when(leagues.getLeagueByJoinCode("POKER9")).thenReturn(Optional.of(league));
+        when(sessions.findByIdAndLeagueId(31L, 7L)).thenReturn(Optional.of(session));
+        byte[] png = new JoinPreviewController(leagues, mock(ProfileImageService.class), renderer, sessions)
+                .invitationImage("POKER9", 31L);
+        Files.createDirectories(Path.of("target", "invitation-preview"));
+        Files.write(Path.of("target", "invitation-preview", "tournament.png"), png);
+        assertThat(ImageIO.read(new ByteArrayInputStream(png)).getWidth()).isEqualTo(1200);
+    }
 }

@@ -2,6 +2,8 @@ package app.porrapp.controller;
 
 import app.porrapp.model.Edition;
 import app.porrapp.model.League;
+import app.porrapp.model.PokerSession;
+import app.porrapp.repository.PokerSessionRepository;
 import app.porrapp.service.league.LeagueService;
 import app.porrapp.service.league.InvitationImageRenderer;
 import app.porrapp.service.account.ProfileImageService;
@@ -11,11 +13,14 @@ import org.springframework.http.MediaType;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.util.HtmlUtils;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
@@ -37,9 +42,22 @@ public class JoinPreviewController {
     private final LeagueService leagueService;
     private final ProfileImageService profileImageService;
     private final InvitationImageRenderer imageRenderer;
+    private final PokerSessionRepository pokerSessions;
+
+    private static final DateTimeFormatter TOURNAMENT_DATE =
+            DateTimeFormatter.ofPattern("EEEE, d 'de' MMMM", Locale.forLanguageTag("es-ES"));
+
+    /** Lo que enseña la vista previa del enlace de un torneo de póker abierto. */
+    private record TournamentCard(long id, long revision, String date, String state, String place) {
+    }
+
+    public String preview(String code) throws IOException {
+        return preview(code, null);
+    }
 
     @GetMapping(value = "/join/{code}", produces = MediaType.TEXT_HTML_VALUE)
-    public String preview(@PathVariable String code) throws IOException {
+    public String preview(@PathVariable String code, @RequestParam(name = "torneo", required = false) Long torneo)
+            throws IOException {
         String html = new ClassPathResource("static/index.html")
                 .getContentAsString(StandardCharsets.UTF_8);
 
@@ -48,6 +66,7 @@ public class JoinPreviewController {
         String description = DEFAULT_DESCRIPTION;
         String imageAlt = "Invitación a una porra de PorrApp";
         String imageVersion = IMAGE_VERSION;
+        String imageQuery = "";
 
         Optional<League> leagueOptional = findLeague(code);
         if (leagueOptional.isPresent()) {
@@ -77,11 +96,23 @@ public class JoinPreviewController {
             if (league.getImageUpdatedAt() != null) {
                 imageVersion += "-" + league.getImageUpdatedAt().getEpochSecond();
             }
+            // El enlace de un torneo enseña el torneo: fecha, si quedan plazas y dónde se juega.
+            Optional<TournamentCard> tournament = tournament(league, torneo);
+            if (tournament.isPresent()) {
+                TournamentCard card = tournament.get();
+                title = "Torneo de póker · " + card.date();
+                description = card.state() + " · " + (card.place() != null ? card.place() + " · " : "") + leagueName;
+                imageAlt = title;
+                canonicalUrl += "?torneo=" + card.id();
+                imageQuery = "torneo=" + card.id() + "&";
+                imageVersion += "-t" + card.revision();
+            }
         }
 
         // Mismo PNG que se adjunta al compartir por WhatsApp, con versión para
         // evitar que WhatsApp reutilice una vista previa antigua en caché.
-        String imageUrl = baseUrl + "/join/" + encodePathSegment(code) + "/image.png?v=" + imageVersion;
+        String imageUrl = baseUrl + "/join/" + encodePathSegment(code) + "/image.png?" + imageQuery
+                + "v=" + imageVersion;
 
         html = replaceTitle(html, title);
         html = replaceMeta(html, "property", "og:title", title);
@@ -105,8 +136,13 @@ public class JoinPreviewController {
     }
 
     /** Public PNG endpoint used by WhatsApp and other Open Graph crawlers. */
+    public byte[] invitationImage(String code) throws IOException {
+        return invitationImage(code, null);
+    }
+
     @GetMapping(value = "/join/{code}/image.png", produces = MediaType.IMAGE_PNG_VALUE)
-    public byte[] invitationImage(@PathVariable String code) throws IOException {
+    public byte[] invitationImage(@PathVariable String code,
+                                  @RequestParam(name = "torneo", required = false) Long torneo) throws IOException {
         Optional<League> leagueOptional = findLeague(code);
         if (leagueOptional.isEmpty()) {
             // Todos los códigos inexistentes comparten la misma imagen genérica.
@@ -114,6 +150,17 @@ public class JoinPreviewController {
         }
         League league = leagueOptional.get();
         String name = league.getName() == null || league.getName().isBlank() ? "Mi liga" : league.getName();
+        Optional<TournamentCard> tournament = tournament(league, torneo);
+        if (tournament.isPresent()) {
+            TournamentCard card = tournament.get();
+            // Fecha en grande, el estado debajo y en la etiqueta el sitio (o la liga si no se ha dicho).
+            InvitationImageRenderer.Card drawn = new InvitationImageRenderer.Card(card.date(), card.state(),
+                    card.place() != null ? card.place() : name);
+            String cacheKey = league.getId() + "|t|" + drawn + "|" + league.getImageUpdatedAt();
+            return imageRenderer.render(cacheKey, drawn,
+                    () -> profileImageService.getLeagueImage(league.getId())
+                            .map(ProfileImageService.StoredImage::data).orElse(null));
+        }
         String leagueType = nonPoolDescription(league);
         String competition = leagueType != null ? leagueType : "Fútbol";
         String format = leagueType != null ? "Invitación" : "Cuadro completo";
@@ -138,6 +185,21 @@ public class JoinPreviewController {
         return imageRenderer.render(cacheKey, new InvitationImageRenderer.Card(name, competition, format),
                 () -> profileImageService.getLeagueImage(league.getId())
                         .map(ProfileImageService.StoredImage::data).orElse(null));
+    }
+
+    /** El torneo abierto de esa liga de póker; los cerrados o de otra liga no se enseñan. */
+    private Optional<TournamentCard> tournament(League league, Long torneo) {
+        if (torneo == null || !league.isPoker()) return Optional.empty();
+        return pokerSessions.findByIdAndLeagueId(torneo, league.getId())
+                .filter(session -> session.getClosedAt() == null)
+                .map(session -> {
+                    String date = TOURNAMENT_DATE.format(session.getScheduledOn());
+                    date = Character.toUpperCase(date.charAt(0)) + date.substring(1);
+                    String state = session.getStartedAt() != null ? "En juego" : "Inscripciones abiertas";
+                    String place = session.getPlaceName() == null || session.getPlaceName().isBlank()
+                            ? null : session.getPlaceName();
+                    return new TournamentCard(session.getId(), session.getRevision(), date, state, place);
+                });
     }
 
     private String nonPoolDescription(League league) {
