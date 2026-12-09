@@ -5,6 +5,7 @@ import type {
   BlindLevel,
   PactPoints,
   PokerExtra,
+  PokerPlace,
   PokerSession,
   PokerSettings,
 } from '../../services/endpoints/poker';
@@ -21,6 +22,7 @@ import {
 } from './pokerFormat';
 import { DEFAULT_ROUNDING_CENTS, placePoints } from './pokerPayouts';
 import SelectMenu from '../SelectMenu';
+import { placeFrom } from './pokerPlace';
 
 /** Pasos del formulario, para no enseñarlo todo de golpe. */
 const STEPS = ['Torneo', 'Ciegas', 'Premios'];
@@ -28,6 +30,10 @@ const STEPS = ['Torneo', 'Ciegas', 'Premios'];
 interface Props {
   date: string;
   settings: PokerSettings;
+  /** Dónde se juega el torneo que se edita. */
+  place?: PokerPlace | null;
+  /** Sitios donde ya se ha jugado, para elegirlos de un toque. */
+  places?: PokerPlace[];
   editing: boolean;
   /** Torneos cerrados de los que copiar el formato, del más reciente al más antiguo. */
   templates?: PokerSession[];
@@ -35,12 +41,14 @@ interface Props {
   live?: ReactNode;
   busy: boolean;
   onCancel: () => void;
-  onSave: (date: string, settings: PokerSettings) => Promise<boolean>;
+  onSave: (date: string, settings: PokerSettings, place: PokerPlace | null) => Promise<boolean>;
 }
 
 export default function PokerSettingsForm({
   date,
   settings,
+  place,
+  places = [],
   editing,
   templates = [],
   live,
@@ -49,6 +57,8 @@ export default function PokerSettingsForm({
   onSave,
 }: Props) {
   const [day, setDay] = useState(date);
+  const [placeName, setPlaceName] = useState(place?.name ?? '');
+  const [placeAddress, setPlaceAddress] = useState(place?.address ?? '');
   const [draft, setDraft] = useState(() => draftFrom(settings));
   const [anteEnabled, setAnteEnabled] = useState(() => hasAnte(settings));
   /** El torneo del que salen los ajustes con los que se abre el formulario. */
@@ -159,7 +169,7 @@ export default function PokerSettingsForm({
       return setError('El reparto de premios debe sumar el 100 %.');
     }
     setError('');
-    await onSave(day, {
+    const settingsToSave = {
       ...draft,
       // Aquí el reparto va por porcentajes; las cantidades fijas solo se fijan en juego y no
       // deben heredarse del torneo anterior, cuyo bote era otro. En juego se conservan.
@@ -168,7 +178,8 @@ export default function PokerSettingsForm({
         ...level,
         ante: anteEnabled && level.big > 0 ? level.ante : 0,
       })),
-    });
+    };
+    await onSave(day, settingsToSave, placeFrom(placeName, placeAddress));
   }
 
   return (
@@ -240,6 +251,52 @@ export default function PokerSettingsForm({
                 </button>
               ))}
             </div>
+            <label className="poker-place-field">
+              Lugar (opcional)
+              <input
+                type="text"
+                className="glass-input"
+                maxLength={60}
+                placeholder="Casa de Dani"
+                value={placeName}
+                onChange={(event) => setPlaceName(event.currentTarget.value)}
+              />
+            </label>
+            {places.length > 0 && (
+              <div className="poker-date-picks" role="group" aria-label="Lugares de otros torneos">
+                {places.map((saved) => {
+                  const active =
+                    placeName.trim() === saved.name &&
+                    placeAddress.trim() === (saved.address ?? '');
+                  return (
+                    <button
+                      key={saved.name}
+                      type="button"
+                      className={active ? 'is-active' : undefined}
+                      aria-pressed={active}
+                      onClick={() => {
+                        setPlaceName(active ? '' : saved.name);
+                        setPlaceAddress(active ? '' : (saved.address ?? ''));
+                      }}
+                    >
+                      {saved.name}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            <label className="poker-place-field">
+              Dirección (opcional)
+              <input
+                type="text"
+                className="glass-input"
+                maxLength={200}
+                autoComplete="off"
+                placeholder="Calle, número y ciudad"
+                value={placeAddress}
+                onChange={(event) => setPlaceAddress(event.currentTarget.value)}
+              />
+            </label>
             <NumberField
               label="Entrada"
               unit="€"

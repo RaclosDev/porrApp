@@ -27,11 +27,29 @@ public final class PokerDTO {
     public record CreateLeague(@NotBlank @Size(max = 60) String name, @NotNull UUID creationKey) {
     }
 
-    public record CreateSession(@NotNull LocalDate date, @NotNull @Valid Settings settings) {
+    public record CreateSession(@NotNull LocalDate date, @NotNull @Valid Settings settings, @Valid Place place) {
+        public CreateSession(LocalDate date, Settings settings) {
+            this(date, settings, null);
+        }
     }
 
     public record EditSession(@NotNull LocalDate date, @NotNull @Valid Settings settings,
-                              @NotNull @Min(0) Long revision) {
+                              @NotNull @Min(0) Long revision, @Valid Place place) {
+        public EditSession(LocalDate date, Settings settings, Long revision) {
+            this(date, settings, revision, null);
+        }
+    }
+
+    /** Dónde se juega un torneo: un nombre corto y, si se quiere, la dirección para abrirla en un mapa. */
+    public record Place(@NotBlank @Size(max = 60) String name, @Size(max = 200) String address) {
+        /** Con los espacios recortados; null si no hay nombre ni dirección. */
+        public static Place of(String name, String address) {
+            String cleanName = name == null ? "" : name.strip();
+            String cleanAddress = address == null ? "" : address.strip();
+            if (cleanName.isEmpty() && cleanAddress.isEmpty()) return null;
+            return new Place(cleanName.isEmpty() ? cleanAddress : cleanName,
+                    cleanName.isEmpty() || cleanAddress.isEmpty() ? null : cleanAddress);
+        }
     }
 
     /**
@@ -243,7 +261,9 @@ public final class PokerDTO {
                           Settings settings, List<Entry> entries, List<Long> eliminations,
                           BlindClock clock, long potCents, List<Long> prizes, List<Result> results,
                           /** Bote menos lo repartido al cerrar; negativo si se repartió más que el bote. */
-                          long leftoverCents) {
+                          long leftoverCents,
+                          /** Dónde se juega; null si no se ha dicho. */
+                          Place place) {
     }
 
     public record LeagueView(long id, String name, String joinCode, boolean owner, boolean admin,

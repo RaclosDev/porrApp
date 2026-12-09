@@ -3618,6 +3618,66 @@ p > .info-tip {
   color: #f0c94c;
 }
 
+/* Dónde se juega: una ficha con chincheta que abre el mapa y las formas de compartirlo. */
+.poker-place-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  max-width: 100%;
+  min-height: 40px;
+  margin-top: 0.5rem;
+  padding: 0 0.9rem;
+  border: 1px solid rgb(255 255 255 / 28%);
+  border-radius: 999px;
+  background: rgb(0 0 0 / 22%);
+  color: inherit;
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.poker-place-chip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.poker-place-chip svg {
+  flex: none;
+}
+
+.poker-place-chip:hover {
+  background: rgb(0 0 0 / 34%);
+}
+
+.poker-place-chip:focus-visible {
+  outline: 2px solid #f0c94c;
+  outline-offset: 2px;
+}
+
+.poker-place-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+  padding-bottom: 1rem;
+}
+
+.poker-place-actions .glass-btn {
+  justify-content: center;
+  margin: 0;
+  text-align: center;
+  text-decoration: none;
+}
+
+.poker-place-actions .primary-btn {
+  grid-column: 1 / -1;
+}
+
+.poker-basics > .poker-place-field {
+  grid-column: 1 / -1;
+}
+
 .poker-felt.poker-next-card .poker-faces {
   display: flex;
   flex-wrap: wrap;

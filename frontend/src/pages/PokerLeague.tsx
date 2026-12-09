@@ -9,6 +9,7 @@ import SupportDialog from '../components/SupportDialog';
 import TrackerUnavailable from '../components/tracker/TrackerUnavailable';
 import PokerRegistration from '../components/poker/PokerRegistration';
 import PokerSettingsForm from '../components/poker/PokerSettingsForm';
+import { savedPlaces } from '../components/poker/pokerPlace';
 import PokerLive from '../components/poker/PokerLive';
 import PokerLateEntry from '../components/poker/PokerLateEntry';
 import PokerHome from '../components/poker/PokerHome';
@@ -281,6 +282,8 @@ export default function PokerLeague({
                       ) : undefined
                     }
                     date={(form === 'edit' && current?.date) || today()}
+                    place={form === 'edit' ? current?.place : undefined}
+                    places={savedPlaces([...upcoming, ...(history.data ?? [])])}
                     templates={form === 'new' ? history.data : undefined}
                     settings={
                       (form === 'edit' ? current?.settings : undefined) ??
@@ -292,7 +295,7 @@ export default function PokerLeague({
                       setForm(null);
                       if (searchParams.has('nuevo')) navigate(location.pathname, { replace: true });
                     }}
-                    onSave={async (date, settings) => {
+                    onSave={async (date, settings, place) => {
                       const before = new Set(upcoming.map((session) => session.id));
                       const saved = await change(() =>
                         savePokerSession(
@@ -300,6 +303,7 @@ export default function PokerLeague({
                           date,
                           settings,
                           form === 'edit' ? (current ?? undefined) : undefined,
+                          place,
                         ),
                       );
                       if (saved) {

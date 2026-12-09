@@ -5,6 +5,7 @@ import PokerFreeTable from './PokerFreeTable';
 import PokerHands from './PokerHands';
 import { PokerAvatar } from './PokerFaces';
 import PokerPodium from './PokerPodium';
+import PokerPlaceChip from './PokerPlaceChip';
 import { PokerPlayerName } from './PokerPlayerCard';
 import {
   euros,
@@ -82,6 +83,7 @@ export default function PokerHome({
             <p className="marker-ink poker-state">
               {live ? 'En juego' : attending ? 'Asistencia confirmada' : 'Inscripciones abiertas'}
             </p>
+            {current.place && <PokerPlaceChip place={current.place} />}
             <PokerSessionTabs
               sessions={upcoming}
               selectedId={current.id}

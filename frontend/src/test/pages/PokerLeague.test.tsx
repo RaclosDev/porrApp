@@ -154,19 +154,23 @@ it('valida el reparto y guarda la estructura, los límites y los importes en cé
   set('Puesto 2 (%)', '25');
   click('Abrir inscripciones');
   await waitFor(() =>
-    expect(save).toHaveBeenCalledWith('2026-11-21', {
-      buyInCents: 1245,
-      startingChips: 8000,
-      prizeShares: [75, 25],
-      prizeAmounts: null,
-      levels: [
-        { ...settings.levels[0], ante: 50 },
-        { small: 0, big: 0, ante: 0, minutes: 10 },
-        { small: 75, big: 150, ante: 10, minutes: 20 },
-      ],
-      rebuy: { costCents: 950, chips: 6000, limit: 2, throughLevel: 2 },
-      addOn: { costCents: 1245, chips: 8000, limit: 2, throughLevel: 3 },
-    }),
+    expect(save).toHaveBeenCalledWith(
+      '2026-11-21',
+      {
+        buyInCents: 1245,
+        startingChips: 8000,
+        prizeShares: [75, 25],
+        prizeAmounts: null,
+        levels: [
+          { ...settings.levels[0], ante: 50 },
+          { small: 0, big: 0, ante: 0, minutes: 10 },
+          { small: 75, big: 150, ante: 10, minutes: 20 },
+        ],
+        rebuy: { costCents: 950, chips: 6000, limit: 2, throughLevel: 2 },
+        addOn: { costCents: 1245, chips: 8000, limit: 2, throughLevel: 3 },
+      },
+      null,
+    ),
   );
   click('Atrás');
   click('Atrás');
@@ -261,6 +265,7 @@ it('añade un descanso tras el corte de recompras para comprar en él', async ()
         rebuy: expect.objectContaining({ throughLevel: 1 }),
         addOn: expect.objectContaining({ throughLevel: 3 }),
       }),
+      null,
     ),
   );
 });
@@ -579,7 +584,7 @@ it('guarda asistencia, edita con revisión y cancela un torneo abierto', async (
   await screen.findByRole('heading', { name: /Inscripciones abiertas/ });
   expect(api).toHaveBeenLastCalledWith('/poker/8/sessions/13', {
     method: 'PUT',
-    json: { date, settings: { ...settings, prizeAmounts: null }, revision: 2 },
+    json: { date, settings: { ...settings, prizeAmounts: null }, place: null, revision: 2 },
   });
   api.mockResolvedValueOnce({ ...league, current: null });
   click('Cancelar torneo');
@@ -756,6 +761,7 @@ it('reutiliza las reglas del torneo anterior', async () => {
       json: {
         date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
         settings: { ...settings, prizeAmounts: null },
+        place: null,
       },
     }),
   );
@@ -819,7 +825,7 @@ it('copia el formato de cualquier torneo jugado sin tocar la fecha ni heredar im
   await waitFor(() =>
     expect(api).toHaveBeenCalledWith('/poker/8/sessions', {
       method: 'POST',
-      json: { date: '2026-11-21', settings: { ...older, prizeAmounts: null } },
+      json: { date: '2026-11-21', settings: { ...older, prizeAmounts: null }, place: null },
     }),
   );
 });
@@ -1137,7 +1143,11 @@ it('deja elegir los puntos de liga de cada puesto y los guarda con el torneo', a
   click('Quitar premio');
   click('Guardar cambios');
   await waitFor(() =>
-    expect(save).toHaveBeenCalledWith(date, expect.objectContaining({ prizePoints: [10, 4] })),
+    expect(save).toHaveBeenCalledWith(
+      date,
+      expect.objectContaining({ prizePoints: [10, 4] }),
+      null,
+    ),
   );
 });
 

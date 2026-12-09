@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Users } from 'lucide-react';
 import SheetDialog from '../SheetDialog';
 import PokerFreeTable from './PokerFreeTable';
+import PokerPlaceChip from './PokerPlaceChip';
 import TrackerAddPlayer from '../tracker/TrackerAddPlayer';
 import {
   addPokerGuest,
@@ -75,6 +76,7 @@ export default function PokerRegistration({ league, session, busy, change, onEdi
         <p className="marker-ink poker-state" role={playing ? 'status' : undefined}>
           {playing ? 'Asistencia confirmada' : 'Inscripciones abiertas'}
         </p>
+        {session.place && <PokerPlaceChip place={session.place} />}
         <dl className="poker-felt-facts">
           <div>
             <dt>Fichas iniciales</dt>
