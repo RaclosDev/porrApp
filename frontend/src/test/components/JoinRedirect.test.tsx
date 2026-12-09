@@ -2,13 +2,12 @@ import type { ReactNode } from 'react';
 import { appContext, group } from '../context/fixtures';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import JoinRedirect from '../../components/JoinRedirect';
 import { useAppContext } from '../../context/AppContext';
 import { fetchGroupInvitationPreview, fetchMyGroups, joinGroup } from '../../services/api';
 import { claimBoardPlayer } from '../../services/endpoints/board';
-import { setPokerAttendance } from '../../services/endpoints/poker';
 
 const signIn = vi.hoisted(() => vi.fn());
 const emailSignIn = vi.hoisted(() => vi.fn());
@@ -31,7 +30,6 @@ vi.mock('@react-oauth/google', () => ({
   ),
 }));
 vi.mock('../../services/endpoints/board', () => ({ claimBoardPlayer: vi.fn() }));
-vi.mock('../../services/endpoints/poker', () => ({ setPokerAttendance: vi.fn() }));
 vi.mock('../../services/api', () => ({
   fetchGroupInvitationPreview: vi.fn(),
   fetchMyGroups: vi.fn(),
@@ -56,6 +54,11 @@ beforeEach(() => {
   emailSignIn.mockResolvedValue('signed-in');
 });
 
+function HomeProbe() {
+  const { search } = useLocation();
+  return <p>{search ? `Inicio ${search}` : 'Inicio de la liga'}</p>;
+}
+
 function showInvitation(path = '/join/abc123') {
   return render(
     <QueryClientProvider
@@ -66,7 +69,7 @@ function showInvitation(path = '/join/abc123') {
           <Route path="/join/:code" element={<JoinRedirect />} />
           <Route path="/jornadas" element={<p>Tu jornada</p>} />
           <Route path="/torneos/:id" element={<p>Panel del torneo</p>} />
-          <Route path="/" element={<p>Inicio de la liga</p>} />
+          <Route path="/" element={<HomeProbe />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -191,32 +194,27 @@ it('en una liga normal el parámetro de jugador no hace nada', async () => {
   expect(claimBoardPlayer).not.toHaveBeenCalled();
 });
 
-it('el enlace de un torneo de póker une a la liga y apunta al torneo', async () => {
+it('el enlace de un torneo de póker une a la liga y abre el torneo para preguntar', async () => {
   const poker = group({ id: 7, name: 'Sábados', kind: 'POKER' });
   vi.mocked(fetchGroupInvitationPreview).mockResolvedValue(poker);
   vi.mocked(joinGroup).mockResolvedValue(poker);
-  vi.mocked(setPokerAttendance).mockResolvedValue({} as never);
   vi.mocked(useAppContext).mockReturnValue(
     appContext({ isAuthenticated: true, userName: 'Ana', changeGroup }),
   );
   showInvitation('/join/p0ker8?torneo=31');
-  fireEvent.click(await screen.findByRole('button', { name: 'Apuntarme al torneo' }));
-  expect(await screen.findByText('Inicio de la liga')).toBeInTheDocument();
+  fireEvent.click(await screen.findByRole('button', { name: 'Unirme y ver el torneo' }));
+  expect(await screen.findByText('Inicio ?torneo=31&invitacion=1')).toBeInTheDocument();
   expect(joinGroup).toHaveBeenCalledExactlyOnceWith('P0KER8');
-  expect(setPokerAttendance).toHaveBeenCalledExactlyOnceWith(7, 31, true);
 });
 
-it('quien ya es de la liga queda apuntado al torneo al abrir el enlace', async () => {
+it('quien ya es de la liga va al torneo sin quedar apuntado', async () => {
   const poker = group({ id: 7, name: 'Sábados', kind: 'POKER' });
   vi.mocked(fetchGroupInvitationPreview).mockResolvedValue(poker);
   vi.mocked(fetchMyGroups).mockResolvedValue([poker]);
-  vi.mocked(setPokerAttendance).mockRejectedValue(new Error('El torneo está completo'));
   vi.mocked(useAppContext).mockReturnValue(
     appContext({ isAuthenticated: true, userName: 'Ana', changeGroup }),
   );
   showInvitation('/join/p0ker8?torneo=31');
-  // Si no se puede apuntar, entra igual en la liga.
-  expect(await screen.findByText('Inicio de la liga')).toBeInTheDocument();
+  expect(await screen.findByText('Inicio ?torneo=31&invitacion=1')).toBeInTheDocument();
   expect(joinGroup).not.toHaveBeenCalled();
-  expect(setPokerAttendance).toHaveBeenCalledExactlyOnceWith(7, 31, true);
 });
