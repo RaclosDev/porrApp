@@ -61,4 +61,31 @@ describe('Crupier', () => {
     expect(raf).not.toHaveBeenCalled();
     expect(shown(container, 'p-zzz')).toBe(true);
   });
+
+  it('pinta como mucho 30 fotogramas por segundo, aunque la pantalla vaya más rápida', () => {
+    const frames: ((time: number) => void)[] = [];
+    vi.stubGlobal(
+      'requestAnimationFrame',
+      vi.fn((callback: (time: number) => void) => frames.push(callback)),
+    );
+    const { container } = render(<Crupier auto={false} />);
+    const head = container.querySelector('.head')!;
+    const setAttribute = vi.spyOn(head, 'setAttribute');
+    // Una pantalla de 144 Hz: un fotograma cada 7 ms durante 100 ms.
+    for (let time = 0; time <= 100; time += 7) frames.at(-1)!(time);
+    expect(setAttribute).toHaveBeenCalledTimes(3);
+  });
+
+  it('tapado por otra vista se para y, al destaparse, sigue', () => {
+    const raf = vi.fn(() => 1);
+    const cancel = vi.fn();
+    vi.stubGlobal('requestAnimationFrame', raf);
+    vi.stubGlobal('cancelAnimationFrame', cancel);
+    const { rerender } = render(<Crupier paused />);
+    expect(raf).not.toHaveBeenCalled();
+    rerender(<Crupier />);
+    expect(raf).toHaveBeenCalledTimes(1);
+    rerender(<Crupier paused />);
+    expect(cancel).toHaveBeenCalledWith(1);
+  });
 });

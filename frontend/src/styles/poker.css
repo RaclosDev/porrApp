@@ -2394,23 +2394,20 @@
 }
 
 .poker-tv-video {
-  /* Vídeo de fondo a pantalla completa y a medias de opacidad, detrás de todo el reloj. */
+  /* Solo se oye: un reproductor mínimo en una esquina, tapado por la escena. Así YouTube manda la calidad más baja
+     y la tele no gasta en decodificar ni en componer un vídeo que nadie ve. */
   position: fixed;
-  inset: 0;
+  bottom: 0;
+  left: 0;
   z-index: -1;
+  width: 200px;
+  height: 113px;
   overflow: hidden;
-  opacity: 0.5;
-  filter: blur(4px);
   pointer-events: none;
 }
 .poker-tv-video iframe {
-  /* «cover»: el vídeo 16:9 llena la pantalla recortando lo que sobre. */
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: max(100vw, 177.78vh);
-  height: max(100vh, 56.25vw);
-  transform: translate(-50%, -50%);
+  width: 100%;
+  height: 100%;
   border: 0;
   border-radius: 0;
 }
@@ -3956,8 +3953,13 @@ p > .info-tip {
   border: 0;
   border-radius: 0;
   box-shadow: none;
-  /* El tapete deja ver un poco el vídeo de la música que suena. */
-  background: rgb(110 110 110 / 0.88);
+  /* Opaco: tapa del todo el reproductor de la música, que queda detrás. */
+  background: #6e6e6e;
+}
+
+/* En su propia capa: cada fotograma del crupier no obliga a repintar la pared y el grano que tiene alrededor. */
+.poker-tv-scene .crupier {
+  will-change: transform;
 }
 
 .poker-tv-scene .poker-empty-stage,

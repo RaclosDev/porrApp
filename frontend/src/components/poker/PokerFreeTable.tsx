@@ -13,6 +13,7 @@ export default function PokerFreeTable({
   holding = false,
   asleep = false,
   cue = null,
+  paused = false,
   corner,
   scene,
   children,
@@ -29,6 +30,8 @@ export default function PokerFreeTable({
   /** Con el torneo en marcha: duerme en los descansos y reacciona a los avisos. */
   asleep?: boolean;
   cue?: CrupierCue | null;
+  /** El crupier se para mientras otra vista tapa la tarjeta. */
+  paused?: boolean;
   /** Botón pequeño en la esquina de arriba a la derecha de la pared (p. ej. editar el torneo). */
   corner?: ReactNode;
   /** Otro dibujo en vez del crupier: la mesa de la liga de juegos. */
@@ -42,6 +45,7 @@ export default function PokerFreeTable({
       holding={holding}
       asleep={asleep}
       cue={cue}
+      paused={paused}
       auto={!holding}
       className="poker-empty-crupier"
     />
