@@ -3689,6 +3689,29 @@ p > .info-tip {
   width: 5.6rem;
 }
 
+/* Los botones van antes que las caras: la lista queda debajo, separada de ellos. */
+.poker-felt.poker-next-card .poker-next-actions + .poker-faces {
+  margin-top: 1.2rem;
+}
+
+.poker-faces-more {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  border: 2px dashed currentColor;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 18%);
+  color: inherit;
+  font: 750 0.95rem/1 inherit;
+  cursor: pointer;
+}
+
+.poker-faces-more:focus-visible {
+  outline: 2px solid var(--poker-gold, #e8c15a);
+  outline-offset: 2px;
+}
+
 /* Crupier con una cifra pintada en la pared a cada lado, a la altura de los hombros. */
 .poker-empty-stage:has(.poker-empty-row) {
   --crupier-size: clamp(150px, 44vw, 250px);

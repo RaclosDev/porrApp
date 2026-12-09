@@ -1472,3 +1472,34 @@ it('la portada enseña el plan de la liga y abre sus límites', async () => {
   const dialog = screen.getByRole('dialog', { name: 'Planes del póker' });
   expect(within(dialog).getByText('Hasta 10 jugadores por torneo')).toBeVisible();
 });
+
+it('con mucha gente apuntada, inicio enseña los botones antes que las caras y despliega el resto', () => {
+  const crowd = Array.from({ length: 11 }, (_, index) => ({
+    playerId: 100 + index,
+    name: `Jugador ${index + 1}`,
+    rebuys: 0,
+    addOns: 0,
+  }));
+  const busy: PokerSession = { ...session, entries: crowd };
+  const { container } = render(
+    <MemoryRouter>
+      <PokerHome
+        league={{ ...league, current: busy }}
+        current={busy}
+        sessions={[]}
+        loading={false}
+        busy={false}
+        onAttend={vi.fn()}
+        onRetry={vi.fn()}
+        onInvite={vi.fn()}
+        onInviteTournament={vi.fn()}
+      />
+    </MemoryRouter>,
+  );
+  const actions = container.querySelector('.poker-next-actions')!;
+  const faces = screen.getByRole('list', { name: 'Confirmados' });
+  expect(actions.compareDocumentPosition(faces) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(within(faces).queryByText('Jugador 6')).not.toBeInTheDocument();
+  fireEvent.click(within(faces).getByRole('button', { name: 'Ver los 11 confirmados' }));
+  expect(within(faces).getByText('Jugador 11')).toBeInTheDocument();
+});
