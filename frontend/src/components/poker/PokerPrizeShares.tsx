@@ -2,9 +2,10 @@ import type { PokerCommandExtra, PokerSettings } from '../../services/endpoints/
 import { Minus, Plus } from 'lucide-react';
 import { euros, noLeadingZero } from './pokerFormat';
 
-type PrizeMode = 'percent' | 'amount';
+/** `entries`: el reparto según entradas que calcula el servidor; no se edita y no se reenvía. */
+type PrizeMode = 'percent' | 'amount' | 'entries';
 
-/** Reparto en edición: porcentajes por puesto o cantidades fijas en céntimos. */
+/** Reparto en edición: porcentajes por puesto, cantidades fijas o premios según entradas, en céntimos. */
 export interface PrizeDraft {
   mode: PrizeMode;
   values: number[];
@@ -21,7 +22,20 @@ function splitPot(pot: number, shares: number[]) {
   return prizes;
 }
 
-export function draftFromSettings({ prizeAmounts, prizeShares }: PokerSettings): PrizeDraft {
+/**
+ * Reparto de partida. Con el reparto según entradas, `prizes` son los premios que da el servidor: al
+ * cerrar se usan tal cual y, para cambiarlo a mano, `editable` los pasa a cantidades fijas.
+ */
+export function draftFromSettings(
+  { prizeAmounts, prizeShares, prizesByEntries }: PokerSettings,
+  prizes: number[] = [],
+  editable = false,
+): PrizeDraft {
+  if (prizesByEntries) {
+    return editable
+      ? { mode: 'amount', values: prizes.map((prize) => Math.max(1, prize)) }
+      : { mode: 'entries', values: [...prizes] };
+  }
   return prizeAmounts
     ? { mode: 'amount', values: [...prizeAmounts] }
     : { mode: 'percent', values: [...prizeShares] };
@@ -29,6 +43,9 @@ export function draftFromSettings({ prizeAmounts, prizeShares }: PokerSettings):
 
 /** Si el reparto se puede guardar: porcentajes que suman 100 o cantidades que caben en el bote. */
 export function draftValid({ mode, values }: PrizeDraft, pot: number) {
+  if (mode === 'entries') {
+    return values.length > 0 && values.every((value) => value >= 0) && sharesTotal(values) <= pot;
+  }
   if (values.length === 0 || !values.every((value) => Number.isInteger(value) && value >= 1)) {
     return false;
   }
@@ -40,6 +57,7 @@ export function draftValid({ mode, values }: PrizeDraft, pot: number) {
  * se suma al primer puesto (igual que los céntimos de los porcentajes): el bote se reparte entero.
  */
 export function draftPrizes(draft: PrizeDraft, pot: number) {
+  if (draft.mode === 'entries') return [...draft.values];
   if (draft.mode === 'percent') return splitPot(pot, draft.values);
   const prizes = [...draft.values];
   const rest = pot - sharesTotal(prizes);
@@ -48,6 +66,7 @@ export function draftPrizes(draft: PrizeDraft, pot: number) {
 }
 
 export function prizeCommand(draft: PrizeDraft): PokerCommandExtra {
+  if (draft.mode === 'entries') return {};
   return draft.mode === 'percent' ? { prizeShares: draft.values } : { prizeAmounts: draft.values };
 }
 

@@ -344,4 +344,51 @@ class PokerTournamentTest {
     void allCentsArePaidEvenWhenPercentagesRoundDown() {
         assertThat(PokerTournament.prizes(8027, List.of(60, 30, 10))).containsExactly(4817L, 2408L, 802L);
     }
+
+    @Test
+    void prizesByEntriesPayMorePlacesAsEntriesGrow() {
+        assertThat(PokerTournament.placesByEntries(8, 8)).isEqualTo(2);
+        assertThat(PokerTournament.placesByEntries(9, 9)).isEqualTo(3);
+        assertThat(PokerTournament.placesByEntries(17, 12)).isEqualTo(3);
+        assertThat(PokerTournament.placesByEntries(18, 12)).isEqualTo(4);
+        assertThat(PokerTournament.placesByEntries(27, 20)).isEqualTo(5);
+        assertThat(PokerTournament.placesByEntries(4, 2)).isEqualTo(1);
+    }
+
+    @Test
+    void prizesByEntriesStepUpByFortyFivePercentAndLeaveTheRoundingAsLeftover() {
+        double[] shares = PokerTournament.sharesByEntries(3);
+        assertThat(shares[0] / shares[1]).isCloseTo(1.45, org.assertj.core.data.Offset.offset(1e-9));
+        assertThat(shares[1] / shares[2]).isCloseTo(1.45, org.assertj.core.data.Offset.offset(1e-9));
+        assertThat(PokerTournament.prizesByEntries(9000, 3, 100)).containsExactly(4100L, 2800L, 1900L);
+        assertThat(PokerTournament.pointsByEntries(15, 3)).containsExactly(700L, 500L, 300L);
+    }
+
+    @Test
+    void prizesByEntriesGiveAPointForPlayingAndOnePerEntryToThoseWhoCash() {
+        var session = new PokerSession();
+        session.setId(1L);
+        session.setStartedAt(1L);
+        session.setSettings(new Settings(400, 100, new Extra(400, 100, null, 1), null, List.of(70, 30),
+                List.of(new BlindLevel(10, 1, 2, 0)), null, null, 100, null, true));
+        session.setEntries(List.of(new Entry(1, "Ana", 0, 0), new Entry(2, "Luis", 1, 0),
+                new Entry(3, "Paz", 1, 0), new Entry(4, "Eva", 0, 0)));
+        session.setEliminations(List.of(4L, 3L, 2L));
+        session.setBlindClock(new BlindClock(0, 600001L, 600000));
+        PokerTournament.apply(session, new Command(Action.CLOSE, 0L, null), 1000);
+
+        var view = PokerTournament.view(session, 1000);
+        assertThat(view.prizes()).containsExactly(1400L, 900L);
+        assertThat(view.leftoverCents()).isEqualTo(100);
+        assertThat(view.results()).extracting(Result::points).containsExactly(
+                new BigDecimal("5.00"), new BigDecimal("3.00"), new BigDecimal("1.00"), new BigDecimal("1.00"));
+    }
+
+    @Test
+    void choosingTheSplitByHandStopsSplittingByEntries() {
+        var settings = new Settings(400, 100, null, null, List.of(70, 30),
+                List.of(new BlindLevel(10, 1, 2, 0)), null, null, 100, null, true);
+        assertThat(settings.withPrizes(List.of(100), null).byEntries()).isFalse();
+        assertThat(settings.withCosts(500, null, null).byEntries()).isTrue();
+    }
 }

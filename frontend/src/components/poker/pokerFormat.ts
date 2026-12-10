@@ -92,6 +92,7 @@ export const defaultSettings: PokerSettings = {
   rebuy: null,
   addOn: null,
   prizeShares: [60, 30, 10],
+  prizesByEntries: true,
   levels: [
     { small: 25, big: 50, ante: 0, minutes: 15 },
     { small: 50, big: 100, ante: 0, minutes: 15 },

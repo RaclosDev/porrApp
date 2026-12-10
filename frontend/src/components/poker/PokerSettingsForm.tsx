@@ -485,32 +485,55 @@ export default function PokerSettingsForm({
             <legend>Reparto de premios</legend>
             <label className="poker-points-toggle">
               <span>
-                Puntos de liga
+                Según las entradas
                 <span className="poker-note">
-                  Elige cuántos suma cada puesto en la clasificación
+                  Cobran 2, 3 desde 9 entradas, 4 desde 18 y uno más cada 9. Cada puesto se lleva un
+                  45 % más que el siguiente. Puntos: 1 por jugar y 1 por entrada para los que cobran
                 </span>
               </span>
               <input
                 type="checkbox"
                 role="switch"
                 className="poker-switch"
-                checked={showPoints}
-                onChange={(event) => setShowPoints(event.currentTarget.checked)}
+                checked={Boolean(draft.prizesByEntries)}
+                onChange={(event) => patch({ prizesByEntries: event.currentTarget.checked })}
               />
             </label>
-            <PokerPrizeShares
-              draft={{ mode: 'percent', values: draft.prizeShares }}
-              onChange={({ values }) =>
-                patch({
-                  prizeShares: values,
-                  prizePoints: draft.prizePoints && placePoints(values.length, draft.prizePoints),
-                })
-              }
-              points={
-                showPoints ? placePoints(draft.prizeShares.length, draft.prizePoints) : undefined
-              }
-              onPointsChange={(prizePoints) => patch({ prizePoints })}
-            />
+            {!draft.prizesByEntries && (
+              <>
+                <label className="poker-points-toggle">
+                  <span>
+                    Puntos de liga
+                    <span className="poker-note">
+                      Elige cuántos suma cada puesto en la clasificación
+                    </span>
+                  </span>
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    className="poker-switch"
+                    checked={showPoints}
+                    onChange={(event) => setShowPoints(event.currentTarget.checked)}
+                  />
+                </label>
+                <PokerPrizeShares
+                  draft={{ mode: 'percent', values: draft.prizeShares }}
+                  onChange={({ values }) =>
+                    patch({
+                      prizeShares: values,
+                      prizePoints:
+                        draft.prizePoints && placePoints(values.length, draft.prizePoints),
+                    })
+                  }
+                  points={
+                    showPoints
+                      ? placePoints(draft.prizeShares.length, draft.prizePoints)
+                      : undefined
+                  }
+                  onPointsChange={(prizePoints) => patch({ prizePoints })}
+                />
+              </>
+            )}
             <div className="poker-fields">
               <NumberField
                 label="Redondear el reparto a"

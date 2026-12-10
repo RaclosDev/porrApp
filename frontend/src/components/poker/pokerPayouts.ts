@@ -3,6 +3,40 @@ import type { PactPoints, PokerPayout } from '../../services/endpoints/poker';
 /** Redondeo del dinero sugerido si el torneo no fija otro: 1 €. */
 export const DEFAULT_ROUNDING_CENTS = 100;
 
+/** Cuánto más se lleva cada puesto que el siguiente en el reparto según entradas (igual que el servidor). */
+const PRIZE_STEP_UP = 1.45;
+
+/** Puntos por estar en un torneo con reparto según entradas. */
+export const POINTS_FOR_PLAYING = 1;
+
+/** Entradas del torneo: la inscripción de cada jugador más sus recompras y add-ons. */
+export function entryCount(entries: { rebuys: number; addOns: number }[]) {
+  return entries.reduce((sum, entry) => sum + 1 + entry.rebuys + entry.addOns, 0);
+}
+
+/** Puestos que cobran: 3 desde 9 entradas, 4 desde 18, 5 desde 27 y 2 por debajo; nunca todos. */
+export function placesByEntries(entries: number, players: number) {
+  return Math.max(1, Math.min(20, Math.floor(entries / 9) + 2, players - 1));
+}
+
+/** Parte del bote de cada puesto: cada uno se lleva un 45 % más que el siguiente. */
+export function sharesByEntries(places: number) {
+  const weights = Array.from(
+    { length: places },
+    (_, index) => PRIZE_STEP_UP ** (places - 1 - index),
+  );
+  const total = weights.reduce((sum, weight) => sum + weight, 0);
+  return weights.map((weight) => weight / total);
+}
+
+/** Puntos enteros por puesto: uno por entrada, repartidos con los mismos porcentajes que el dinero. */
+export function pointsByEntries(entries: number, places: number) {
+  return roundToStep(
+    sharesByEntries(places).map((share) => entries * share),
+    1,
+  );
+}
+
 /** Puntos de la liga por puesto, en centésimas (igual que el servidor): siempre suman 9. */
 export function pointsScale(prizePlaces: number) {
   if (prizePlaces <= 1) return [900];
@@ -100,7 +134,14 @@ export type MoneySplit = 'ICM' | 'EQUAL';
 export function suggestPayouts(
   standings: PayoutStanding[],
   prizes: number[],
-  options: { step: number; money: MoneySplit; points: PactPoints; prizePoints?: number[] | null },
+  options: {
+    step: number;
+    money: MoneySplit;
+    points: PactPoints;
+    prizePoints?: number[] | null;
+    /** Puntos que se lleva cada jugador por presentarse, además de los de su puesto. */
+    forPlaying?: number;
+  },
 ): PokerPayout[] {
   const scale = placePoints(prizes.length, options.prizePoints).map((points) => points * 100);
   const sumOf = (list: number[], from: number, count: number) =>
@@ -138,6 +179,10 @@ export function suggestPayouts(
 
   return standings.map((row) => {
     const payout = result.get(row.playerId) ?? { prizeCents: 0, points: 0 };
-    return { playerId: row.playerId, prizeCents: payout.prizeCents, points: payout.points / 100 };
+    return {
+      playerId: row.playerId,
+      prizeCents: payout.prizeCents,
+      points: payout.points / 100 + (options.forPlaying ?? 0),
+    };
   });
 }

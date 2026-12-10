@@ -15,6 +15,7 @@ import { confirmAction } from '../../utils/confirmAction';
 import { PokerAvatar } from './PokerFaces';
 import { chips, euros, maxEntries } from './pokerFormat';
 import PokerWhen from './PokerWhen';
+import { sharesByEntries } from './pokerPayouts';
 
 interface Props {
   league: PokerLeagueData;
@@ -31,7 +32,12 @@ export default function PokerRegistration({ league, session, busy, change, onEdi
   const playing = league.myPlayerId !== null && confirmed.has(league.myPlayerId);
   const count = confirmed.size;
   const full = count >= maxEntries(league);
-  const prizesFit = session.settings.prizeShares.length <= count;
+  const byEntries = Boolean(session.settings.prizesByEntries);
+  const prizesFit = byEntries || session.settings.prizeShares.length <= count;
+  // Con el reparto según entradas, lo que saldría ahora con los apuntados.
+  const shares = byEntries
+    ? sharesByEntries(session.prizes.length).map((share) => Math.round(share * 100))
+    : session.settings.prizeShares;
   const canStart = count >= 2 && prizesFit;
 
   async function cancel() {
@@ -89,9 +95,9 @@ export default function PokerRegistration({ league, session, busy, change, onEdi
           </div>
         </dl>
         <div className="poker-split">
-          <span>Reparto</span>
+          <span>{byEntries ? 'Reparto según entradas' : 'Reparto'}</span>
           <ul aria-label="Reparto del bote">
-            {session.settings.prizeShares.map((share, index) => (
+            {shares.map((share, index) => (
               <li key={index}>
                 {index + 1}.º · {share} %
               </li>

@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  entryCount,
   equalSplit,
+  placesByEntries,
+  pointsByEntries,
+  sharesByEntries,
   icm,
   placePoints,
   pointsScale,
@@ -90,5 +94,40 @@ describe('pokerPayouts', () => {
       { step: 100, money: 'EQUAL', points: 'EQUAL', prizePoints: [12, 7] },
     );
     expect(payouts.map((payout) => payout.points)).toEqual([12, 7]);
+  });
+
+  it('según entradas cobran más puestos cuantas más entradas hay', () => {
+    expect(
+      entryCount([
+        { rebuys: 2, addOns: 1 },
+        { rebuys: 0, addOns: 0 },
+      ]),
+    ).toBe(5);
+    expect(placesByEntries(8, 8)).toBe(2);
+    expect(placesByEntries(9, 9)).toBe(3);
+    expect(placesByEntries(18, 12)).toBe(4);
+    expect(placesByEntries(27, 20)).toBe(5);
+    expect(placesByEntries(4, 2)).toBe(1);
+  });
+
+  it('según entradas cada puesto lleva un 45 % más y los puntos siguen el mismo reparto', () => {
+    const [first, second, third] = sharesByEntries(3);
+    expect(first / second).toBeCloseTo(1.45);
+    expect(second / third).toBeCloseTo(1.45);
+    expect(pointsByEntries(15, 3)).toEqual([7, 5, 3]);
+  });
+
+  it('suma a todos el punto por jugar', () => {
+    const payouts = suggestPayouts(
+      [
+        { place: 1, playerId: 1, tied: [1] },
+        { place: 2, playerId: 2, tied: [2] },
+        { place: 3, playerId: 3, tied: [3] },
+      ],
+      [1400, 900],
+      { step: 100, money: 'EQUAL', points: 'EQUAL', prizePoints: [4, 2], forPlaying: 1 },
+    );
+    expect(payouts.map((row) => row.points)).toEqual([5, 3, 1]);
+    expect(payouts.map((row) => row.prizeCents)).toEqual([1400, 900, 0]);
   });
 });

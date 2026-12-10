@@ -31,6 +31,8 @@ interface Props {
   pactPoints: PactPoints;
   /** Puntos por puesto elegidos al preparar el torneo; null, la escala de siempre. */
   prizePoints?: number[] | null;
+  /** Puntos de cada jugador por presentarse, además de los de su puesto. */
+  forPlaying?: number;
   /** Si se contaron las fichas; sin contarlas no hay ICM y se sugiere a partes iguales. */
   counted: boolean;
   busy: boolean;
@@ -77,6 +79,7 @@ export default function PokerCloseDialog({
   step,
   pactPoints,
   prizePoints,
+  forPlaying = 0,
   counted,
   busy,
   onCancel,
@@ -94,6 +97,7 @@ export default function PokerCloseDialog({
       money: nextMoney,
       points: counted ? pactPoints : 'EQUAL',
       prizePoints,
+      forPlaying,
     });
   const [payouts, setPayouts] = useState(() =>
     draftValid(initial, pot) ? suggest(initial, money) : [],
