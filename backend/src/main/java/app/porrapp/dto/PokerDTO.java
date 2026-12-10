@@ -157,12 +157,29 @@ public final class PokerDTO {
                            /** Redondeo del dinero sugerido al cerrar, en céntimos; null equivale a 1 €. */
                            @Min(1) @Max(100000) Integer roundingCents,
                            /** Puntos de liga enteros por puesto; null usa la escala de siempre (5-3-1). */
-                           @Size(min = 1, max = 20) List<@NotNull @Min(0) @Max(1000) Integer> prizePoints) {
+                           @Size(min = 1, max = 20) List<@NotNull @Min(0) @Max(1000) Integer> prizePoints,
+                           /**
+                            * Reparto según entradas: cuántos cobran y cuánto sale de las entradas (con recompras y
+                            * add-ons) y los puntos son uno por jugador más uno por entrada, para los que cobran.
+                            * Manda sobre {@code prizeShares}, {@code prizeAmounts} y {@code prizePoints}.
+                            */
+                           Boolean prizesByEntries) {
+        public Settings(int buyInCents, int startingChips, Extra rebuy, Extra addOn, List<Integer> prizeShares,
+                        List<BlindLevel> levels, List<Long> prizeAmounts, PactPoints pactPoints,
+                        Integer roundingCents, List<Integer> prizePoints) {
+            this(buyInCents, startingChips, rebuy, addOn, prizeShares, levels, prizeAmounts, pactPoints,
+                    roundingCents, prizePoints, null);
+        }
+
         public Settings(int buyInCents, int startingChips, Extra rebuy, Extra addOn, List<Integer> prizeShares,
                         List<BlindLevel> levels, List<Long> prizeAmounts, PactPoints pactPoints,
                         Integer roundingCents) {
             this(buyInCents, startingChips, rebuy, addOn, prizeShares, levels, prizeAmounts, pactPoints,
                     roundingCents, null);
+        }
+
+        public boolean byEntries() {
+            return Boolean.TRUE.equals(prizesByEntries);
         }
 
         public Settings(int buyInCents, int startingChips, Extra rebuy, Extra addOn, List<Integer> prizeShares,
@@ -182,13 +199,13 @@ public final class PokerDTO {
             Extra newAddOn = addOn == null || addOnCost == null ? addOn
                     : new Extra(addOnCost, addOn.chips(), addOn.limit(), addOn.throughLevel());
             return new Settings(newBuyIn, startingChips, newRebuy, newAddOn, prizeShares, levels, prizeAmounts,
-                    pactPoints, roundingCents, prizePoints);
+                    pactPoints, roundingCents, prizePoints, prizesByEntries);
         }
 
-        /** El mismo torneo con otro reparto del bote. */
+        /** El mismo torneo con otro reparto del bote, elegido a mano: deja de ir según las entradas. */
         public Settings withPrizes(List<Integer> shares, List<Long> amounts) {
             return new Settings(buyInCents, startingChips, rebuy, addOn, shares, levels, amounts, pactPoints,
-                    roundingCents, prizePoints);
+                    roundingCents, prizePoints, null);
         }
 
         /** Puestos con premio, sea cual sea el modo del reparto. */

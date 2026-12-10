@@ -30,6 +30,11 @@ export interface PokerSettings {
   roundingCents?: number | null;
   /** Puntos de liga enteros por puesto; null o ausente usa la escala de siempre (5-3-1). */
   prizePoints?: number[] | null;
+  /**
+   * Reparto según entradas: cuántos cobran y cuánto sale de las entradas (con recompras y add-ons) y
+   * los puntos son uno por jugador más uno por entrada para los que cobran. Manda sobre el resto.
+   */
+  prizesByEntries?: boolean | null;
 }
 
 export type PactPoints = 'EQUAL' | 'ICM';

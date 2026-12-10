@@ -23,7 +23,13 @@ import InfoTip from '../InfoTip';
 import { BagIcon, BulletIcon, Purchases, SeatBadges, SkullIcon } from './PokerBadges';
 import { PokerAvatar, usePokerProfile } from './PokerFaces';
 import PokerCloseDialog, { type Standing } from './PokerCloseDialog';
-import { DEFAULT_ROUNDING_CENTS } from './pokerPayouts';
+import {
+  DEFAULT_ROUNDING_CENTS,
+  POINTS_FOR_PLAYING,
+  entryCount,
+  pointsByEntries,
+  sharesByEntries,
+} from './pokerPayouts';
 import PokerPrizeShares, {
   draftFromSettings,
   draftPrizes,
@@ -126,6 +132,7 @@ export default function PokerLive({
   const [now, setNow] = useState(() => Date.now());
   const [tv, setTv] = useState(false);
   const { levels, rebuy, addOn, prizeShares, prizeAmounts, startingChips } = session.settings;
+  const byEntries = Boolean(session.settings.prizesByEntries);
   const eliminated = new Set(session.eliminations);
   const active = session.entries.filter((entry) => !eliminated.has(entry.playerId));
   const selectedPlayer = session.entries.find((entry) => entry.playerId === selectedPlayerId);
@@ -399,10 +406,15 @@ export default function PokerLive({
         <PokerCloseDialog
           {...closeDialog}
           pot={session.potCents}
-          initial={draftFromSettings(session.settings)}
+          initial={draftFromSettings(session.settings, session.prizes)}
           step={session.settings.roundingCents ?? DEFAULT_ROUNDING_CENTS}
           pactPoints={session.settings.pactPoints ?? 'EQUAL'}
-          prizePoints={session.settings.prizePoints}
+          prizePoints={
+            byEntries
+              ? pointsByEntries(entryCount(session.entries), session.prizes.length)
+              : session.settings.prizePoints
+          }
+          forPlaying={byEntries ? POINTS_FOR_PLAYING : 0}
           busy={busy}
           onCancel={() => setClosing(null)}
           onConfirm={(draft, payouts) => void confirmClose(draft, payouts)}
@@ -1005,7 +1017,11 @@ export default function PokerLive({
                         <span className="poker-note">Por decidir</span>
                       )}
                       <small>
-                        {prizeAmounts ? 'Cantidad fija' : `${prizeShares[index]} % del bote`}
+                        {byEntries
+                          ? `${Math.round(sharesByEntries(session.prizes.length)[index] * 100)} % del bote`
+                          : prizeAmounts
+                            ? 'Cantidad fija'
+                            : `${prizeShares[index]} % del bote`}
                       </small>
                     </span>
                     <strong>{euros(prize)}</strong>
@@ -1089,7 +1105,9 @@ export default function PokerLive({
                   type="button"
                   className="poker-link-btn poker-prize-edit"
                   disabled={busy}
-                  onClick={() => setPrizeDraft(draftFromSettings(session.settings))}
+                  onClick={() =>
+                    setPrizeDraft(draftFromSettings(session.settings, session.prizes, true))
+                  }
                 >
                   Cambiar reparto
                 </button>
