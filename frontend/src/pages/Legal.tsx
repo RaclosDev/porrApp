@@ -81,6 +81,11 @@ function PrivacyContent() {
           para poder corregirlo.
         </li>
         <li>
+          Visitas anónimas que cuenta Umami, una analítica sin cookies: página vista, de dónde
+          llegas, país, navegador y tipo de dispositivo. No guarda nada en tu navegador, no te
+          identifica y no se cruza con tu cuenta.
+        </li>
+        <li>
           Solo si aceptas la analítica: datos de uso que recoge Google Analytics (páginas que ves,
           tipo de dispositivo y navegador, país o ciudad aproximados y de dónde llegas), asociados a
           un identificador aleatorio de tu navegador, no a tu cuenta.
@@ -103,6 +108,10 @@ function PrivacyContent() {
         <li>Proteger el servicio frente a abusos: interés legítimo (art. 6.1.f RGPD).</li>
         <li>Corregir errores técnicos de la app: interés legítimo (art. 6.1.f RGPD).</li>
         <li>
+          Contar visitas anónimas con Umami: interés legítimo (art. 6.1.f RGPD), porque no usa
+          cookies ni identifica a nadie.
+        </li>
+        <li>
           Medir cuánta gente usa PorrApp y qué mejorar con Google Analytics: tu consentimiento (art.
           6.1.a RGPD), que puedes retirar cuando quieras desde el botón de esta página.
         </li>
@@ -121,10 +130,10 @@ function PrivacyContent() {
           Google (inicio de sesión; su código solo se carga cuando abres el botón de «Continuar con
           Google»), Resend (manda el código para crear la cuenta, el enlace para cambiar la
           contraseña y avisos sobre tu cuenta), Sentry (recibe los errores técnicos de la app, sin
-          tu email, tu IP ni tu cuenta) y, solo si aceptas la analítica, Google Analytics, sin
-          compartir los datos con otros servicios de Google ni usarlos para publicidad. Los
-          servicios de avisos push del navegador (Google, Apple o Mozilla) solo reciben el aviso
-          cifrado.
+          tu email, tu IP ni tu cuenta), Umami (cuenta visitas anónimas, alojado en la UE) y, solo
+          si aceptas la analítica, Google Analytics, sin compartir los datos con otros servicios de
+          Google ni usarlos para publicidad. Los servicios de avisos push del navegador (Google,
+          Apple o Mozilla) solo reciben el aviso cifrado.
         </li>
         <li>
           Algunos de estos proveedores están en EE. UU. Las transferencias se amparan en el Marco de
@@ -141,7 +150,8 @@ function PrivacyContent() {
       <p>
         Si aceptas la analítica, Google Analytics guarda las cookies <code>_ga</code> y{' '}
         <code>_ga_*</code> para distinguir visitas, durante un máximo de 2 años. Si la rechazas, no
-        se carga ningún código de Google Analytics. No usamos cookies de publicidad.
+        se carga ningún código de Google Analytics. Umami no usa cookies. No usamos cookies de
+        publicidad.
       </p>
       <p>
         <button type="button" onClick={resetAnalyticsConsent} className="glass-btn px-[15px] py-2">

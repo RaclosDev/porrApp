@@ -147,6 +147,8 @@ public class SecurityConfig {
                             + INDEX_FONT_ONLOAD_HASH + " https://accounts.google.com https://apis.google.com"
                             // Google Analytics: solo se carga si el visitante acepta la analítica.
                             + " https://www.googletagmanager.com"
+                            // Umami: analítica sin cookies, se carga siempre (no necesita consentimiento).
+                            + " https://cloud.umami.is"
                             // «Iniciar sesión con Apple»: su script solo se carga al pintar el botón.
                             + " https://appleid.cdn-apple.com"
                             // API de reproductor de YouTube: avisa al modo TV del póker cuando acaba cada canción.
@@ -161,6 +163,7 @@ public class SecurityConfig {
                             "connect-src 'self' https://accounts.google.com https://site.api.espn.com https://a.espncdn.com"
                             + " https://flagcdn.com"
                             + " https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com"
+                            + " https://gateway.umami.is"
                             + " https://appleid.apple.com; " +
                             // Reproductor de música del modo TV del póker (YouTube y Spotify incrustados).
                             "frame-src 'self' https://accounts.google.com https://appleid.apple.com"
