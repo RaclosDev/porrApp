@@ -1,4 +1,3 @@
-import PaperLoading from '../components/PaperLoading';
 import { useState, useEffect } from 'react';
 import GroupMembersModal from '../components/GroupMembersModal';
 import LeagueRulesModal from '../components/LeagueRulesModal';
@@ -225,10 +224,31 @@ export default function GroupsDashboard() {
       )}
 
       {loading ? (
-        <PaperLoading label="Cargando tus ligas" />
+        // Esqueleto con la forma de las tarjetas de liga (O5).
+        <div
+          role="status"
+          aria-busy="true"
+          className="grid gap-2.5 md:grid-cols-2 max-w-240 mx-auto"
+        >
+          <span className="sr-only">Cargando tus ligas</span>
+          {[0, 1, 2].map((item) => (
+            <div
+              key={item}
+              aria-hidden="true"
+              className="paper-panel flex items-center gap-3 p-3.5 min-h-24"
+            >
+              <span className="skeleton w-14 h-14 shrink-0 rounded-full" />
+              <span className="flex flex-col gap-2 flex-1">
+                <span className="skeleton h-4 w-3/5" />
+                <span className="skeleton h-3 w-2/5" />
+                <span className="skeleton h-3 w-4/5" />
+              </span>
+            </div>
+          ))}
+        </div>
       ) : groupsError && groups.length === 0 ? null : groups.length === 0 &&
         trackerList.length === 0 ? (
-        <div className="paper-panel album-sheet text-center pt-7 pb-12 px-6 max-w-140 mt-5 mb-10 mx-auto">
+        <div className="content-in paper-panel album-sheet text-center pt-7 pb-12 px-6 max-w-140 mt-5 mb-10 mx-auto">
           <EmptyIllustration kind="league" />
           <h3 className="poster-title mt-0 mb-2 mx-0 text-[1.5rem]">
             Aún no te has unido a ninguna liga privada
@@ -256,7 +276,7 @@ export default function GroupsDashboard() {
       ) : (
         <ul
           ref={listRef}
-          className="grid gap-2.5 md:grid-cols-2 max-w-240 mx-auto my-0 p-0 list-none"
+          className="content-in grid gap-2.5 md:grid-cols-2 max-w-240 mx-auto my-0 p-0 list-none"
         >
           {orderedGroups.map((group) => {
             const isSelected = Boolean(activeGroupId) && activeGroupId === group.id.toString();

@@ -1435,6 +1435,8 @@
 
 /* Aviso de unos segundos tras «Gana el juego», para deshacer un toque equivocado. */
 .board-undo {
+  position: relative;
+  overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1445,6 +1447,10 @@
   border-radius: 10px;
   background: rgb(var(--ink-rgb) / 0.05);
   font-size: 0.9rem;
+}
+
+.board-undo .undo-toast-timer {
+  bottom: 0;
 }
 
 .board-undo button,

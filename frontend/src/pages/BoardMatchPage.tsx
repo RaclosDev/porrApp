@@ -108,6 +108,19 @@ function SheetView({
         () => deleteEntry(league.id, id, entryId, current.version),
         'No se pudo borrar',
       )),
+    removeLast: async (entryNumber) => {
+      // Lo último de la partida tal como está ahora, no como estaba al apuntar.
+      const latest =
+        queryClient.getQueryData<BoardMatch>(queryKeys.boardMatch(board.id, matchId)) ?? current;
+      const last = latest.entries[latest.entries.length - 1];
+      if (!last || last.number !== entryNumber) {
+        throw new Error('Ya se ha apuntado algo después, no se puede deshacer');
+      }
+      return !!(await board.changeMatch(
+        () => deleteEntry(league.id, id, last.id, latest.version),
+        'No se pudo deshacer',
+      ));
+    },
     finish: (points) =>
       void board.changeMatch(
         () => finishMatch(league.id, id, undefined, points),

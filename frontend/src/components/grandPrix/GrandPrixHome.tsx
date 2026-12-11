@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Check, ChevronRight, Lock } from 'lucide-react';
@@ -12,6 +12,7 @@ import { MiniRow, PanelHeader } from '../Home/LeagueHomeDashboard';
 import RaceClassificationSheet from './RaceClassificationSheet';
 import { DriverFace } from './DriverFace';
 import AnimatedNumber from '../AnimatedNumber';
+import { celebrate } from '../../utils/celebrate';
 import { driverShortName, formatWhen, placeLabel, splitGrandsPrix } from './grandPrix';
 
 type Drivers = Map<number, RaceDriver>;
@@ -336,6 +337,16 @@ function DoneRaceRow({
     const id = gp.result?.[slot];
     return id != null ? drivers.get(id) : undefined;
   });
+  // Podio exacto (los tres pilotos en su puesto): hito raro, se celebra una vez por carrera.
+  const row = useRef<HTMLLIElement>(null);
+  const exactPodium =
+    gp.status !== 'CANCELLED' &&
+    gp.pick != null &&
+    gp.result != null &&
+    PODIUM.every((slot) => gp.pick?.[slot] != null && gp.pick[slot] === gp.result?.[slot]);
+  useEffect(() => {
+    if (exactPodium) celebrate({ key: `grand-prix:${gp.id}:exact-podium`, from: row.current });
+  }, [exactPodium, gp.id]);
   const body = (
     <>
       <span className="gp-done-copy">
@@ -372,7 +383,7 @@ function DoneRaceRow({
     </>
   );
   return (
-    <li className={enter ? 'panel-in' : undefined}>
+    <li ref={row} className={enter ? 'panel-in' : undefined}>
       {onOpen ? (
         <button type="button" className="gp-done" onClick={onOpen}>
           {body}

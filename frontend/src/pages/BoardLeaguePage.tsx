@@ -32,6 +32,7 @@ import {
 import { queryKeys } from '../services/queryKeys';
 import { confirmAction } from '../utils/confirmAction';
 import { errorMessage } from '../utils/errors';
+import { undoToast } from '../utils/undoToast';
 
 type Board = ReturnType<typeof useBoardLeague>;
 
@@ -167,14 +168,25 @@ function Players({ board, league }: { board: Board; league: BoardLeague }) {
                   type="button"
                   className="glass-btn danger-btn create-league-small-btn"
                   disabled={board.busy}
-                  onClick={() =>
+                  onClick={() => {
+                    // Sin cuenta ni partidas solo tiene nombre: volver a añadirlo lo deja igual (T13).
+                    const removed = editingPlayer.name;
                     void board
                       .change(
                         () => deleteBoardPlayer(league.id, editingPlayer.id),
                         'No se pudo quitar',
                       )
-                      .then((next) => next && setEditing(null))
-                  }
+                      .then((next) => {
+                        if (!next) return;
+                        setEditing(null);
+                        undoToast(`${removed} quitado`, async () => {
+                          await board.change(
+                            () => addBoardPlayer(league.id, removed),
+                            'No se pudo deshacer',
+                          );
+                        });
+                      });
+                  }}
                 >
                   Quitar a {editingPlayer.name}
                 </button>
@@ -378,9 +390,33 @@ function Nights({ board, league }: { board: Board; league: BoardLeague }) {
                 type="button"
                 className="glass-btn create-league-small-btn"
                 disabled={board.busy}
-                onClick={() =>
-                  void board.change(() => deleteNight(league.id, night.id), 'No se pudo quitar')
-                }
+                onClick={async () => {
+                  const label = night.title || formatDay(night.playedOn);
+                  // Sin respuestas ni partidas, programarla otra vez la deja igual: se deshace.
+                  // Si ya hay respuestas se perderían, así que se confirma antes.
+                  const restorable =
+                    night.attendance.length === 0 && night.matches.length === 0 && !night.format;
+                  if (!restorable) {
+                    const confirmed = await confirmAction({
+                      title: '¿Quitar la quedada?',
+                      message: 'Se pierden las respuestas de quien ya ha contestado.',
+                      confirmLabel: 'Quitar',
+                    });
+                    if (!confirmed) return;
+                  }
+                  const next = await board.change(
+                    () => deleteNight(league.id, night.id),
+                    'No se pudo quitar',
+                  );
+                  if (next && restorable) {
+                    undoToast(`Quedada «${label}» quitada`, async () => {
+                      await board.change(
+                        () => scheduleNight(league.id, night.playedOn, night.title ?? ''),
+                        'No se pudo deshacer',
+                      );
+                    });
+                  }
+                }}
               >
                 Quitar
               </button>

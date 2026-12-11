@@ -54,6 +54,9 @@ import {
 import PokerMusicPanel from './PokerMusicPanel';
 import PokerFreeTable from './PokerFreeTable';
 import PokerTv, { AUDIO_DELAY, CRUPIER_ACTION } from './PokerTv';
+import toast from 'react-hot-toast';
+import { celebrate } from '../../utils/celebrate';
+import { undoToast } from '../../utils/undoToast';
 import { useLevelFlash } from './useLevelFlash';
 import { usePokerAlerts } from './usePokerAlerts';
 
@@ -126,6 +129,18 @@ function WallBlinds({ level, className }: { level: BlindLevel; className?: strin
   );
 }
 
+/** Lo que se puede deshacer al momento en la mesa y la orden que lo revierte. «Corregir» queda aparte. */
+const UNDOABLE: Partial<
+  Record<PokerAction, { message: (name: string) => string; command: PokerAction }>
+> = {
+  ELIMINATE: { message: (name) => `${name} eliminada`, command: 'UNDO_ELIMINATION' },
+  REBUY: { message: (name) => `Recompra de ${name}`, command: 'UNDO_REBUY' },
+  ADD_ON: { message: (name) => `Add-on de ${name}`, command: 'UNDO_ADD_ON' },
+};
+
+/** Hitos de la mesa ya avisados en esta sesión del navegador: uno por torneo y estado (O2). */
+const announcedMilestones = new Set<string>();
+
 export default function PokerLive({
   leagueId,
   session,
@@ -193,6 +208,27 @@ export default function PokerLive({
   const finishSlide = useSlideDirection(countChips ? 1 : 0);
   const rosterRef = useFlip<HTMLElement>(session.eliminations.join(','));
 
+  // Hitos de la mesa (O2): burbuja y entrada en premios, avisados una vez por torneo. Solo cuando
+  // alguien cae mientras se mira: al abrir con la mesa ya en ese punto no se avisa.
+  const previousActive = useRef<number | null>(null);
+  const prizePlaces = session.prizes.length;
+  useEffect(() => {
+    const before = previousActive.current;
+    previousActive.current = active.length;
+    if (before === null || active.length >= before || prizePlaces < 2) return;
+    const milestone =
+      active.length === prizePlaces + 1 ? 'bubble' : active.length === prizePlaces ? 'money' : null;
+    if (!milestone || active.length < 2) return;
+    const key = `${session.id}:${milestone}`;
+    if (announcedMilestones.has(key)) return;
+    announcedMilestones.add(key);
+    toast(
+      milestone === 'bubble'
+        ? 'Burbuja: quien caiga ahora se queda sin premio'
+        : 'Ya estáis todos en premios',
+    );
+  }, [active.length, prizePlaces, session.id]);
+
   const { soundOn, toggleSound, alert } = usePokerAlerts({
     running: Boolean(clock && clock.endsAt !== null && !winner),
     level: clock ? clock.level : null,
@@ -246,7 +282,13 @@ export default function PokerLive({
         onClick={() => {
           // Hecha la acción, el panel del jugador se cierra solo.
           setSelectedPlayerId(null);
-          void onCommand(action, entry.playerId);
+          void onCommand(action, entry.playerId).then((saved) => {
+            // Hecho al momento; el aviso deja deshacerlo con la orden contraria (T13).
+            const undo = UNDOABLE[action];
+            if (saved && undo) {
+              undoToast(undo.message(entry.name), () => onCommand(undo.command, entry.playerId));
+            }
+          });
         }}
       >
         {icon}
@@ -379,7 +421,19 @@ export default function PokerLive({
       ...prizeCommand(draft),
       payouts,
     });
-    if (saved) setClosing(null);
+    if (saved) {
+      setClosing(null);
+      // Papelitos desde el cromo del ganador (O6) si el torneo lo gana una sola persona.
+      const top = stacksClose ? Math.max(...finalStacks.map((stack) => stack.chips)) : null;
+      const alone =
+        winner ?? (top !== null && finalStacks.filter((stack) => stack.chips === top).length === 1);
+      if (alone) {
+        celebrate({
+          key: `poker-winner-${session.id}`,
+          from: document.querySelector('.poker-winner .sticker'),
+        });
+      }
+    }
   }
 
   const closeDialog =

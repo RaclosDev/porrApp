@@ -5,6 +5,8 @@ import { useMyLeaguePrediction } from '../hooks/useLeaguePredictions';
 import { createPrediction } from '../services/api';
 import { queryKeys } from '../services/queryKeys';
 import { errorMessage } from '../utils/errors';
+import { undoToast } from '../utils/undoToast';
+import { celebrate } from '../utils/celebrate';
 import {
   computeCustomBracketRounds,
   customRoundMatchIndex,
@@ -138,8 +140,37 @@ export default function CustomBracket() {
       ? finalPick
       : null;
 
+  // Elegir al campeón es el hito del cuadro: papelitos una vez por liga, y solo si lo ha elegido
+  // la persona ahora (no al abrir un cuadro que ya tenía campeón).
+  const hadChampion = useRef<boolean | undefined>(undefined);
+  useEffect(() => {
+    if (loadingData) return;
+    if (hadChampion.current === false && champion && revision > 0 && editable) {
+      celebrate({ key: `custom-bracket:${activeGroupId}:champion` });
+    }
+    hadChampion.current = Boolean(champion);
+  }, [champion, loadingData, revision, editable, activeGroupId]);
+
   const selectWinner = (round: number, match: number, name: string) => {
     if (picks[round]?.[match] === name) return;
+    // Cambiar un ganador borra las elecciones de las rondas siguientes: se avisa y se puede deshacer.
+    const dropped = picks
+      .slice(round + 1)
+      .reduce((sum, items) => sum + items.filter(Boolean).length, 0);
+    if (dropped > 0) {
+      const before = picks;
+      undoToast(
+        dropped === 1
+          ? 'Se ha borrado 1 elección posterior'
+          : `Se han borrado ${dropped} elecciones posteriores`,
+        () => {
+          setRevision((current) => current + 1);
+          setSaveState('idle');
+          setPicks(before);
+        },
+        { undoneMessage: 'Elecciones recuperadas' },
+      );
+    }
     setRevision((current) => current + 1);
     setSaveState('idle');
     setError('');

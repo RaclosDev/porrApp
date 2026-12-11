@@ -41,7 +41,10 @@ export function useLeagueDraft(ctx: DraftContext | null) {
     setDraft(emptyDraft());
   }, []);
 
-  return { draft: view, update, reset };
+  /** Devuelve un borrador guardado antes (deshacer «Empezar de nuevo»). */
+  const restore = useCallback((previous: LeagueDraft) => setDraft(previous), []);
+
+  return { draft: view, update, reset, restore };
 }
 
 type DraftUpdate = ReturnType<typeof useLeagueDraft>['update'];

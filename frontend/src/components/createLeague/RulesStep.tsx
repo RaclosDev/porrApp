@@ -4,6 +4,7 @@ import type { LeagueScoring } from '../../types/api';
 import { SCORING_MAX_POINTS, defaultScoringRules, toDraft } from '../../utils/scoringRules';
 import { LOCK_UNIT_ITEMS, type LockUnit } from '../groups/custom/lockModes';
 import SelectMenu from '../SelectMenu';
+import { undoToast } from '../../utils/undoToast';
 import {
   FIELD_IDS,
   errorId,
@@ -176,7 +177,11 @@ function ScoringSection({ draft, update, errors, ctx }: StepProps) {
         <button
           type="button"
           className="glass-btn create-league-small-btn"
-          onClick={() => update({ scoring: toDraft(defaults) })}
+          onClick={() => {
+            const previous = draft.scoring;
+            update({ scoring: toDraft(defaults) });
+            undoToast('Puntuación restablecida', () => update({ scoring: previous }));
+          }}
         >
           <RotateCcw size={14} aria-hidden="true" />
           Restaurar valores por defecto

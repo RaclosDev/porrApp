@@ -28,6 +28,7 @@ import { CONTENT_PAGES } from '../seo/pages';
 import { isAndroidApp, reportAndroidAppVersion } from '../services/androidApp';
 import { recordAndroidAppVersion } from '../services/endpoints/users';
 import { ArrowLeft } from 'lucide-react';
+import { usePageFade } from '../hooks/usePageFade';
 
 const PredictionViewer = lazyPage(() => import('./PredictionViewer'));
 
@@ -93,6 +94,7 @@ function Layout({ children }: { children: React.ReactNode }) {
   useIosSessionHandoff();
 
   const location = useLocation();
+  const mainRef = usePageFade<HTMLElement>(location.pathname);
   const isDemo = isDemoMode;
   // Páginas de acceso: /login (entrar) y /registro (crear la cuenta).
   const isAuthPage = location.pathname === '/login' || location.pathname === '/registro';
@@ -277,6 +279,7 @@ function Layout({ children }: { children: React.ReactNode }) {
       )}
 
       <main
+        ref={mainRef}
         className={`app-container${isPaperHeader ? ' app-container--public' : ''}${isLanding ? '' : ' has-mobile-bottom-nav'}`}
       >
         {isNavLocked && !isNoLeagueAllowedPath ? null : children}

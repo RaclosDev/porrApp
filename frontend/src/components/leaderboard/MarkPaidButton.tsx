@@ -3,6 +3,7 @@ import toast from 'react-hot-toast';
 import { toggleGroupMemberPayment } from '../../services/api';
 import { queryKeys } from '../../services/queryKeys';
 import { errorMessage } from '../../utils/errors';
+import { undoToast } from '../../utils/undoToast';
 
 interface Props {
   groupId: number | string;
@@ -18,28 +19,16 @@ export default function MarkPaidButton({ groupId, userId, name }: Props) {
     void queryClient.invalidateQueries({ queryKey: queryKeys.groupMembers(groupId) });
   };
   // Un toque de más en el móvil sale caro cuando hay dinero por medio: el aviso deja deshacerlo.
-  const undo = (id: string) => {
-    toast.dismiss(id);
-    toggleGroupMemberPayment(groupId, userId, 'PENDING')
-      .then(() => {
-        toast.success(`${name} vuelve a estar sin pagar`);
-        refresh();
-      })
-      .catch((reason: unknown) => toast.error(errorMessage(reason, 'No se pudo deshacer')));
-  };
   const markPaid = useMutation({
     mutationFn: () => toggleGroupMemberPayment(groupId, userId, 'PAID'),
     onSuccess: () => {
-      toast.success(
-        (shown) => (
-          <span className="lb-paid-toast">
-            {name} figura como pagado
-            <button type="button" onClick={() => undo(shown.id)}>
-              Deshacer
-            </button>
-          </span>
-        ),
-        { duration: 8000 },
+      undoToast(
+        `${name} figura como pagado`,
+        async () => {
+          await toggleGroupMemberPayment(groupId, userId, 'PENDING');
+          refresh();
+        },
+        { undoneMessage: `${name} vuelve a estar sin pagar` },
       );
       refresh();
     },

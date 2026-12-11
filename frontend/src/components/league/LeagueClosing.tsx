@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Check, Share2 } from 'lucide-react';
@@ -7,6 +7,7 @@ import { useLeaderboard } from '../../hooks/useLeaderboard';
 import { myLeagueSummariesQuery } from '../../services/queries';
 import { useCopiedFlag } from '../../hooks/useCopiedFlag';
 import { copyWithToast } from '../../utils/leagueInvite';
+import { celebrate } from '../../utils/celebrate';
 import {
   closingHeadline,
   closingLink,
@@ -35,6 +36,13 @@ export default function LeagueClosing() {
     () => leagueClosing(generalValidResults, userId),
     [generalValidResults, userId],
   );
+
+  // Hito raro (O6): acabar la liga como campeón. Una vez por liga y persona.
+  const champion = finished && !loading && closing.me?.rank === 1 && closing.me.points > 0;
+  useEffect(() => {
+    if (!champion || !activeGroupId || !userId) return;
+    celebrate({ key: `league-champion:${activeGroupId}:${userId}` });
+  }, [champion, activeGroupId, userId]);
 
   if (!finished || !activeGroupId || loading) return null;
 

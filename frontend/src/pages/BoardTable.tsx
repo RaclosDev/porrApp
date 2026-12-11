@@ -1,5 +1,5 @@
 import { Link, useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { UserPlus } from 'lucide-react';
 import ActiveLeagueDropdown from '../components/ActiveLeagueDropdown';
 import AnimatedNumber from '../components/AnimatedNumber';
@@ -333,6 +333,35 @@ function NightCard({
   league: BoardLeague;
   board: Board;
 }) {
+  const queryClient = useQueryClient();
+  /** O1: la respuesta se ve al instante y vuelve a como estaba si el servidor no la guarda. */
+  function answer(value: BoardAttendance['answer']) {
+    const key = queryKeys.tracker(board.id);
+    const previous = queryClient.getQueryData<BoardLeague>(key);
+    const playerId = league.myPlayerId!;
+    const withAnswer = (item: BoardNight): BoardNight =>
+      item.id === night.id
+        ? {
+            ...item,
+            attendance: [
+              ...item.attendance.filter((row) => row.playerId !== playerId),
+              { playerId, answer: value },
+            ],
+          }
+        : item;
+    if (previous) {
+      queryClient.setQueryData<BoardLeague>(key, {
+        ...previous,
+        tonight: previous.tonight && withAnswer(previous.tonight),
+        upcoming: previous.upcoming.map(withAnswer),
+      });
+    }
+    void board
+      .change(() => answerNight(league.id, night.id, playerId, value), 'No se pudo guardar')
+      .then((next) => {
+        if (!next && previous) queryClient.setQueryData(key, previous);
+      });
+  }
   const mine = night.attendance.find((row) => row.playerId === league.myPlayerId)?.answer;
   const going = night.attendance.filter((row) => row.answer === 'YES');
   const names = new Map(league.players.map((player) => [player.id, player.name]));
@@ -364,22 +393,17 @@ function NightCard({
       )}
       {league.myPlayerId && (
         <div className="board-answers" role="radiogroup" aria-label="¿Vienes?">
-          {ANSWERS.map((answer) => (
+          {ANSWERS.map((item) => (
             <button
-              key={answer.value}
+              key={item.value}
               type="button"
               role="radio"
-              aria-checked={mine === answer.value}
-              className={mine === answer.value ? 'glass-btn primary-btn' : 'glass-btn'}
+              aria-checked={mine === item.value}
+              className={mine === item.value ? 'glass-btn primary-btn' : 'glass-btn'}
               disabled={board.busy}
-              onClick={() =>
-                void board.change(
-                  () => answerNight(league.id, night.id, league.myPlayerId!, answer.value),
-                  'No se pudo guardar',
-                )
-              }
+              onClick={() => answer(item.value)}
             >
-              {answer.label}
+              {item.label}
             </button>
           ))}
         </div>

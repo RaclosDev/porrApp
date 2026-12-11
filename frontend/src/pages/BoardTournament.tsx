@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import AnimatedNumber from '../components/AnimatedNumber';
@@ -14,6 +14,7 @@ import { useBoardLeague } from '../hooks/useBoardLeague';
 import { useFlip } from '../hooks/useFlip';
 import { fetchTournament, nextTournamentRound } from '../services/endpoints/board';
 import { queryKeys } from '../services/queryKeys';
+import { celebrate } from '../utils/celebrate';
 
 const FORMATS = { SWISS: 'Suizo', LEAGUE: 'Liguilla', KNOCKOUT: 'Eliminatoria' } as const;
 
@@ -35,6 +36,19 @@ export default function BoardTournament({ leagueId }: { leagueId: string }) {
   const tableBody = useFlip<HTMLTableSectionElement>(
     tournament.data?.table.map((row) => row.playerId).join(',') ?? '',
   );
+
+  // Al terminarse el torneo mientras se mira, papelitos desde el cromo del ganador (O6), una vez.
+  const finished = tournament.data?.finished ?? null;
+  const wasFinished = useRef(finished);
+  useEffect(() => {
+    const justFinished = wasFinished.current === false && finished === true;
+    wasFinished.current = finished;
+    if (!justFinished) return;
+    celebrate({
+      key: `board-tournament-${board.id}-${nightId}`,
+      from: document.querySelector('.poker-podium .ranking-podium-place-1 .sticker'),
+    });
+  }, [finished, board.id, nightId]);
 
   if (board.query.isPending || tournament.isPending)
     return <PaperLoading label="Cargando el torneo" />;

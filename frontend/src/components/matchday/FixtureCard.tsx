@@ -1,7 +1,7 @@
 import Flag from '../Flag';
 import AnimatedNumber from '../AnimatedNumber';
 import { CalendarDays, Users } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import SignVoters from '../voters/SignVoters';
 import type { MatchdayFixture, MatchVoters } from '../../types/api';
 import {
@@ -18,6 +18,7 @@ import {
   type DraftPrediction,
   type MatchSign,
 } from '../../utils/matchday';
+import { celebrate } from '../../utils/celebrate';
 import { parseTennisScore, tennisEndingLabel } from '../../utils/tennisScore';
 
 interface FixtureCardProps {
@@ -36,6 +37,11 @@ interface FixtureCardProps {
   focus?: { userId: number; name: string };
   /** Liga superviviente: se elige un equipo que gane en vez de un signo 1X2. */
   survivor?: SurvivorOptions;
+  /**
+   * Clave estable (liga, persona y partido) para celebrar una sola vez un resultado exacto. Sin
+   * ella, la tarjeta no celebra (la demo de la portada).
+   */
+  celebrateKey?: string;
   /** Tenis: se elige quién gana y, si se quiere, los sets. */
   onTennisPick?: (matchId: number, prediction: DraftPrediction) => void;
 }
@@ -64,8 +70,10 @@ export default function FixtureCard({
   onShowVoters,
   focus,
   survivor,
+  celebrateKey,
   onTennisPick,
 }: FixtureCardProps) {
+  const card = useRef<HTMLDivElement>(null);
   const tennisSets = onTennisPick && fixture.setsToWin ? fixture.setsToWin : null;
   const inputDisabled = locked;
   // El signo recién pulsado da un pequeño salto con su marca: se ve que ha quedado apuntado.
@@ -118,8 +126,19 @@ export default function FixtureCard({
     ? (fixture.finished || inPlay) && points != null
     : (fixture.finished || inPlay) && (points != null || fixture.finished);
 
+  // Hito raro (O6): resultado exacto. Solo de un partido reciente, para que una jornada antigua
+  // no suelte una lluvia de papelitos al abrirla; el resto de veces la clave ya está gastada.
+  const exactHit = fixture.finished && fixture.isExactScore === true && !survivor;
+  const matchDate = fixture.matchDate;
+  useEffect(() => {
+    if (!celebrateKey || !exactHit || !matchDate) return;
+    const ago = Date.now() - new Date(matchDate).getTime();
+    if (ago < 0 || ago > 48 * 3600 * 1000) return;
+    celebrate({ key: celebrateKey, from: card.current });
+  }, [celebrateKey, exactHit, matchDate]);
+
   return (
-    <div className={`md-match${locked ? ' is-locked' : ''}`}>
+    <div ref={card} className={`md-match${locked ? ' is-locked' : ''}`}>
       {fixture.competitionName && <p className="md-match-competition">{fixture.competitionName}</p>}
       <div className="md-match-top">
         <span className="inline-flex items-center gap-1.5">
