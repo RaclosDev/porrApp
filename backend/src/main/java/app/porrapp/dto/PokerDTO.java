@@ -208,6 +208,12 @@ public final class PokerDTO {
                     roundingCents, prizePoints, null);
         }
 
+        /** El mismo torneo repartiendo según las entradas. */
+        public Settings withPrizesByEntries() {
+            return new Settings(buyInCents, startingChips, rebuy, addOn, prizeShares, levels, prizeAmounts,
+                    pactPoints, roundingCents, prizePoints, true);
+        }
+
         /** Puestos con premio, sea cual sea el modo del reparto. */
         public int prizePlaces() {
             return prizeAmounts != null ? prizeAmounts.size() : prizeShares.size();
