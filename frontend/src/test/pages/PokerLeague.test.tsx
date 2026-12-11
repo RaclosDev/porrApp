@@ -1272,10 +1272,11 @@ it('ordena cada columna por su valor y alterna el sentido sin cambiar el podio',
     click(label);
     expect(order()).toEqual([...names].reverse());
   }
+  // Empatan en podios: en los dos sentidos siguen la clasificación (Luis, mismos puntos en menos torneos).
   click('Podios');
-  expect(order()).toEqual(['Ana', 'Luis']);
+  expect(order()).toEqual(['Luis', 'Ana']);
   click('Podios');
-  expect(order()).toEqual(['Ana', 'Luis']);
+  expect(order()).toEqual(['Luis', 'Ana']);
   expect(screen.getByRole('list', { name: 'Podio de la liga por puntos' }).textContent).toBe(
     podium,
   );

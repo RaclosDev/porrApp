@@ -88,6 +88,19 @@ describe('pokerStandings: empates', () => {
       ['Toto', 2],
     ]);
   });
+
+  it('con los mismos puntos va delante quien ha jugado menos torneos', () => {
+    const scored = (row: Result, points: number) => ({ ...row, points });
+    const history = [
+      session(1, [scored(result(1, 'Bea', 1, 0, 0), 6), scored(result(2, 'Ana', 2, 0, 0), 3)]),
+      session(2, [scored(result(2, 'Ana', 1, 0, 0), 3)]),
+    ];
+    // Las dos suman 6 puntos y una victoria; Bea en un solo torneo.
+    expect(pokerStandings(history).map(({ name, rank }) => [name, rank])).toEqual([
+      ['Bea', 1],
+      ['Ana', 2],
+    ]);
+  });
 });
 
 describe('fullPrizes: el sobrante cuenta en las estadísticas', () => {
