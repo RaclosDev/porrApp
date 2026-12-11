@@ -434,6 +434,12 @@ html:has(.landing-page) body {
   color: var(--fam-ink-soft);
 }
 
+/* Los enlaces del menú aterrizan bajo la cabecera fija (72 px), no debajo de ella. */
+.landing-page #como-se-juega,
+.landing-page #deportes {
+  scroll-margin-top: 88px;
+}
+
 /* ---- Respiro entre secciones ---- */
 /* El muro llega hasta el borde del héroe: la anatomía empieza con aire, no pegada a las tarjetas. */
 .landing-anatomy {

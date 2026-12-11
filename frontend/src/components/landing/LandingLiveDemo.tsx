@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 const START = '/demo';
-const POSTER = '/landing/porras/laliga-inicio';
+const POSTER = '/landing/demo-inicio';
 const DESKTOP = '(min-width: 1024px)';
 
 // Ancho real en puntos de la pantalla de un iPhone 17 (402 × 874): la app se pinta a ese tamaño y se escala.

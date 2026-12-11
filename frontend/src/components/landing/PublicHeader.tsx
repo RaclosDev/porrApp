@@ -1,9 +1,10 @@
 import { Link } from 'react-router-dom';
 import { SMOOTH_SCROLL_STATE } from '../ScrollOnNavigate';
 
+// En el orden en que aparecen en la portada.
 const SECTIONS = [
-  { href: '/#pruebalo', label: 'Pruébalo' },
   { href: '/#como-se-juega', label: 'Cómo se juega' },
+  { href: '/#pruebalo', label: 'Pruébalo' },
   { href: '/#deportes', label: 'Deportes' },
 ];
 

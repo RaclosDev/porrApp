@@ -27,5 +27,6 @@ describe('portada prerenderizada', () => {
 
   it('index.html ya no precarga la captura de la demo, que ahora va más abajo', () => {
     expect(indexHtml).not.toContain('laliga-inicio-300.webp');
+    expect(indexHtml).not.toContain('demo-inicio-300.webp');
   });
 });
