@@ -47,7 +47,7 @@ public class SecurityConfig {
     };
 
     /** Hash del script inline de frontend/index.html que aplica el tema guardado antes de pintar. */
-    static final String INDEX_THEME_SCRIPT_HASH = "'sha256-aDvCFw8XTsxou68jjCxx1o2P65TbAJs+NJTSxx8iOns='";
+    static final String INDEX_THEME_SCRIPT_HASH = "'sha256-X2F+3mRGyT2za0kNPqnsMV0zZWAXuCbYvl0X81EM4WI='";
     /** Hash del script inline de frontend/index.html que decide si se enseña la portada prerenderizada. */
     static final String INDEX_LANDING_SCRIPT_HASH = "'sha256-gkTnp/vH9H1LXw1xX4p9pMSVFc4bSwq2nnbBfsCgDJM='";
     /** Hash del contenido de &lt;script type="speculationrules"&gt; de frontend/index.html. */

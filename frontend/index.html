@@ -51,7 +51,12 @@
         if (localStorage.getItem('porrapp-theme') === 'light') {
           document.documentElement.dataset.theme = 'light';
         }
-        if (localStorage.getItem('porrapp-landing-theme') === 'dark') {
+        // La portada: el tema elegido con su botón o, si no hay, el del sistema.
+        var landing = localStorage.getItem('porrapp-landing-theme');
+        if (
+          landing === 'dark' ||
+          (landing !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)
+        ) {
           document.documentElement.dataset.landingTheme = 'dark';
         }
       } catch (e) {}

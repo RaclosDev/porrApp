@@ -32,7 +32,7 @@ export const HOME_META: PageMeta = {
 export const LANDING_COPY = {
   h1: 'La porra con tus amigos,',
   h1Marked: 'pero bien hecha.',
-  lede: 'Porras gratis con tus amigos de fútbol, Fórmula 1, UFC, NBA, NFL y tenis. Predice LaLiga jornada a jornada, el podio de cada Gran Premio o el ganador de cada combate. Los puntos se calculan solos con los resultados reales.',
+  lede: 'Porras gratis con tus amigos de fútbol, Fórmula 1, UFC, NBA, NFL y tenis. Los puntos se calculan solos con los resultados reales.',
   stepsTitle: 'Cómo se juega',
   steps: [
     {

@@ -254,43 +254,30 @@ html:has(.landing-page) body {
 }
 
 @media (max-width: 760px) {
-  /* En el móvil el muro se parte: una fila bajo la cabecera, el titular limpio y dos filas debajo. */
+  /* En el móvil, igual que en el ordenador: el muro entero pasa por detrás del titular. */
   .landing-page .fam-hero.landing-muro {
-    min-height: 0;
-    place-items: start;
-    align-content: start;
-    row-gap: 12px;
-    padding: 12px 0 20px;
+    min-height: max(660px, calc(100svh - 72px));
+    padding: 24px 0 56px;
   }
   .match-wall {
-    display: contents;
+    /* Abajo queda sitio para la nota: no se pinta encima de la última fila. */
+    inset: 0 0 52px;
+    gap: 12px;
+    justify-content: space-evenly;
   }
-  .match-wall::after,
-  .match-wall__row--4 {
-    display: none;
+  .match-wall::after {
+    background:
+      radial-gradient(ellipse 62% 42% at 50% 48%, var(--fam-wall) 52%, transparent 100%),
+      color-mix(in srgb, var(--fam-wall) 50%, transparent);
   }
   .match-wall__row {
     gap: 12px;
   }
-  .match-wall__row--1 {
-    order: 1;
-  }
   .landing-muro__copy {
-    order: 2;
-    justify-self: center;
-    padding: 24px 20px 22px;
-  }
-  .match-wall__row--2 {
-    order: 3;
-  }
-  .match-wall__row--3 {
-    order: 4;
+    padding: 0 20px;
   }
   .landing-muro__note {
-    order: 5;
-    position: static;
-    justify-self: center;
-    transform: none;
+    bottom: 16px;
     font-size: 0.72rem;
   }
   .match-card {
