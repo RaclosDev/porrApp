@@ -107,6 +107,8 @@ html:has(.landing-page) body {
   flex-direction: column;
   justify-content: center;
   gap: 18px;
+  /* Se funde arriba y abajo: el héroe no acaba en un corte recto contra el papel. */
+  mask-image: linear-gradient(to bottom, transparent, #000 8%, #000 86%, transparent);
 }
 /* Velo: deja leer el titular sin tapar el muro de los lados. */
 .match-wall::after {
@@ -430,4 +432,22 @@ html:has(.landing-page) body {
   max-width: 38ch;
   line-height: 1.5;
   color: var(--fam-ink-soft);
+}
+
+/* ---- Respiro entre secciones ---- */
+/* El muro llega hasta el borde del héroe: la anatomía empieza con aire, no pegada a las tarjetas. */
+.landing-anatomy {
+  padding-top: clamp(56px, 7vw, 104px);
+}
+/* El titular de «Pruébalo» no pega con su entradilla. */
+.landing-try .fam-lede {
+  margin-top: 18px;
+}
+@media (max-width: 760px) {
+  /* La nota del muro, en dos líneas si hace falta, sin tocar los bordes de la pantalla. */
+  .landing-muro__note {
+    max-width: calc(100% - 40px);
+    white-space: normal;
+    text-align: center;
+  }
 }
