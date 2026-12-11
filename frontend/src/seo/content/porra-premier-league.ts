@@ -1,4 +1,4 @@
-import { appScreen, FREE_ANSWER, type ContentPage } from './shared';
+import { FREE_ANSWER, type ContentPage } from './shared';
 
 export const porraPremierLeague: ContentPage = {
   path: '/porra-premier-league',
@@ -9,23 +9,7 @@ export const porraPremierLeague: ContentPage = {
   h1: 'Tu porra de la Premier,',
   h1Marked: 'sin hojas de cálculo.',
   lede: 'Crea una liga privada para la Premier League, invita a tus amigos y predice cada partido, a 1X2 o a marcador exacto. PorrApp se encarga de los resultados y los puntos.',
-  screens: {
-    title: 'Así se ve una porra de la Premier',
-    shots: [
-      appScreen(
-        'premier-inicio',
-        'Inicio de una liga de la Premier League en PorrApp: los partidos de la jornada 11, como el Manchester City-Fulham.',
-      ),
-      appScreen(
-        'premier-jornada',
-        'Jornada 11 de la Premier League en PorrApp: Manchester City-Fulham y los demás partidos abiertos, con los botones 1, X y 2.',
-      ),
-      appScreen(
-        'premier-tabla',
-        'Clasificación de la Premier League dentro de PorrApp, con el Arsenal líder y los puntos de cada equipo.',
-      ),
-    ],
-  },
+  wall: 'premier',
   sections: [
     {
       heading: 'Cada jornada, con su horario',

@@ -1,4 +1,4 @@
-import { appScreen, FREE_ANSWER, type ContentPage, POT_SECTION, setupSection } from './shared';
+import { FREE_ANSWER, type ContentPage, POT_SECTION, setupSection } from './shared';
 
 export const porraTenis: ContentPage = {
   path: '/porra-tenis',
@@ -9,23 +9,6 @@ export const porraTenis: ContentPage = {
   h1: 'La porra de tenis,',
   h1Marked: 'torneo a torneo.',
   lede: 'Crea una liga privada de tenis, invita a tus amigos y predice los partidos de los grandes torneos de la ATP y la WTA, del Open de Australia a las Finals.',
-  screens: {
-    title: 'Así se ve una porra de tenis',
-    shots: [
-      appScreen(
-        'tenis-inicio',
-        'Inicio de una liga de tenis en PorrApp: la fase de grupos de las ATP Finals, con el resultado en sets de cada partido.',
-      ),
-      appScreen(
-        'tenis-jornada',
-        'Fase de grupos de las ATP Finals en PorrApp: en Zverev-Shelton se elige quién gana y, si quieres, los sets.',
-      ),
-      appScreen(
-        'tenis-cuadro',
-        'Cuadro del Masters de París en PorrApp: octavos de final con el resultado en sets de cada partido.',
-      ),
-    ],
-  },
   sections: [
     {
       heading: 'Qué torneos',

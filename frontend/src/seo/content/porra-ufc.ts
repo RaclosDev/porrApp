@@ -1,4 +1,4 @@
-import { appScreen, FREE_ANSWER, type ContentPage } from './shared';
+import { FREE_ANSWER, type ContentPage } from './shared';
 
 export const porraUfc: ContentPage = {
   path: '/porra-ufc',
@@ -9,23 +9,8 @@ export const porraUfc: ContentPage = {
   h1: 'La porra de la UFC,',
   h1Marked: 'combate a combate.',
   lede: 'Noches de UFC con algo en juego: crea una liga privada, invita a tus amigos y predice cada pelea de la cartelera, de los preliminares al combate estelar.',
-  screens: {
-    title: 'Así se ve una porra de la UFC',
-    shots: [
-      appScreen(
-        'ufc-inicio',
-        'Inicio de una liga de la UFC en PorrApp: los combates de la velada Procházka vs. Stirling con la foto de cada luchador.',
-      ),
-      appScreen(
-        'ufc-jornada',
-        'Velada de la UFC en PorrApp: en cada combate, como Procházka contra Stirling, se elige ganador y, si quieres, método.',
-      ),
-      appScreen(
-        'ufc-cartelera',
-        'Cartelera de la velada Procházka vs. Stirling de la UFC en PorrApp, con tus aciertos, tus puntos y la pelea estelar.',
-      ),
-    ],
-  },
+  wall: 'ufc',
+  demoLeague: 'ufc',
   sections: [
     {
       heading: 'Ganador, método y asalto',

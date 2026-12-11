@@ -15,22 +15,7 @@ export interface FaqEntry {
   answer: string;
 }
 
-/** Captura de la app en un móvil; `src` sin el sufijo de anchura (`-300.webp`, `-600.webp`). */
-export interface AppScreen {
-  src: string;
-  alt: string;
-}
-
-/** Capturas de la app con partidos reales de la competición, debajo del titular. */
-export interface PageScreens {
-  title: string;
-  shots: AppScreen[];
-}
-
-export const appScreen = (slug: string, alt: string): AppScreen => ({
-  src: `/landing/porras/${slug}`,
-  alt,
-});
+import type { WallKey } from '../../components/landing/matchWallData';
 
 export interface ContentPage extends PageMeta {
   path: string;
@@ -42,7 +27,8 @@ export interface ContentPage extends PageMeta {
   lede: string;
   sections: ContentSection[];
   faq?: FaqEntry[];
-  screens?: PageScreens;
+  /** Competición de la página: su fila va arriba en el muro de partidos del titular. */
+  wall?: WallKey;
   /** Archivo que se descarga desde la página (la plantilla de Excel). */
   download?: { href: string; label: string };
   /** Hoja de juegos de mesa de prueba, para tocarla sin registrarse. */

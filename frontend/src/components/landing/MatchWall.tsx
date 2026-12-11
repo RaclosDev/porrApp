@@ -1,16 +1,23 @@
 import { useEffect, useState } from 'react';
-import { fetchRows, snapshotRows, type WallCard, type WallRow } from './matchWallData';
+import {
+  fetchRows,
+  snapshotRows,
+  wallKeys,
+  type WallCard,
+  type WallKey,
+  type WallRow,
+} from './matchWallData';
 
 /**
- * Muro de la portada: una fila por competición (LaLiga, Premier, UFC y Champions) con los partidos de
- * su ronda en juego, que pasan despacio detrás del titular. Es decorativo (aria-hidden) y solo CSS.
+ * Muro de partidos: una fila por competición (en la portada, LaLiga, Premier, UFC y Champions; en una
+ * página de contenido, la suya arriba) con los partidos de su ronda en juego, que pasan despacio detrás del titular. Es decorativo (aria-hidden) y solo CSS.
  * Sale con una foto guardada y, ya en el navegador, se cambia por los partidos del momento. Los escudos
  * van como fondo y no como <img>: esta primera pantalla se prerenderiza oculta en todas las páginas
  * (seo/landingShell.tsx) y un fondo de un elemento oculto no se descarga.
  */
 
 /** Segundos que tarda en pasar cada tarjeta: la velocidad no depende de cuántos partidos tenga la ronda. */
-const SECONDS_PER_CARD = [20, 16, 23, 14];
+const SECONDS_PER_CARD = [20, 16, 23, 14, 18];
 /** Tarjetas mínimas por vuelta, para que la fila cubra pantallas anchas sin hueco antes de repetirse. */
 const MIN_CARDS_PER_LOOP = 8;
 
@@ -41,7 +48,7 @@ function MatchCard({ card }: { card: WallCard }) {
       <Side side={card.away} fight={card.fight} />
       <div className="match-card__foot">
         <span>{card.when}</span>
-        {card.state === 'open' && !card.fight && (
+        {card.state === 'open' && card.signs && (
           <span className="match-card__signs">
             <i>1</i>
             <i>X</i>
@@ -61,8 +68,13 @@ function loop(cards: WallCard[]): WallCard[] {
   return [...once, ...once];
 }
 
-export default function MatchWall() {
-  const [rows, setRows] = useState<WallRow[]>(snapshotRows);
+interface MatchWallProps {
+  /** Competición de la página, en la fila de arriba. */
+  lead?: WallKey;
+}
+
+export default function MatchWall({ lead }: MatchWallProps) {
+  const [rows, setRows] = useState<WallRow[]>(() => snapshotRows(wallKeys(lead)));
   // Solo en el navegador: en el HTML prerenderizado el muro sería texto repetido (cientos de marcadores)
   // delante del titular, y es lo primero que leería un buscador. Ahí va el contenedor vacío.
   const [mounted, setMounted] = useState(false);

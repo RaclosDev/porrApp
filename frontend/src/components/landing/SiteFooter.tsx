@@ -50,7 +50,7 @@ export default function SiteFooter({ current }: SiteFooterProps) {
               {page.path === current ? (
                 <span
                   aria-current="page"
-                  className="inline-flex items-center min-h-11 font-semibold text-[#111827]"
+                  className="inline-flex items-center min-h-11 font-semibold text-(--fam-ink)"
                 >
                   {page.navLabel}
                 </span>

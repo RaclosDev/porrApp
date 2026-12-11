@@ -1,4 +1,4 @@
-import { appScreen, FREE_ANSWER, type ContentPage } from './shared';
+import { FREE_ANSWER, type ContentPage } from './shared';
 
 export const porraNfl: ContentPage = {
   path: '/porra-nfl',
@@ -9,23 +9,7 @@ export const porraNfl: ContentPage = {
   h1: 'La porra de la NFL,',
   h1Marked: 'semana a semana.',
   lede: 'Crea una liga privada de la NFL, invita a tus amigos y predice quién gana cada partido de la semana, del jueves al lunes por la noche.',
-  screens: {
-    title: 'Así se ve una porra de la NFL',
-    shots: [
-      appScreen(
-        'nfl-inicio',
-        'Inicio de una liga de la NFL en PorrApp: los partidos de la semana 11, como el Texans-Colts.',
-      ),
-      appScreen(
-        'nfl-jornada',
-        'Semana 11 de la NFL en PorrApp: los equipos que descansan y, en cada partido, como Texans-Colts, qué equipo gana.',
-      ),
-      appScreen(
-        'nfl-tabla',
-        'Clasificación de la NFL por divisiones dentro de PorrApp, con victorias, derrotas y puesto de playoffs.',
-      ),
-    ],
-  },
+  wall: 'nfl',
   sections: [
     {
       heading: 'Cada semana, sus partidos',

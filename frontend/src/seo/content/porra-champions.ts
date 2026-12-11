@@ -1,4 +1,4 @@
-import { appScreen, FREE_ANSWER, type ContentPage } from './shared';
+import { FREE_ANSWER, type ContentPage } from './shared';
 
 export const porraChampions: ContentPage = {
   path: '/porra-champions',
@@ -9,23 +9,7 @@ export const porraChampions: ContentPage = {
   h1: 'La porra de la Champions,',
   h1Marked: 'partido a partido.',
   lede: 'Martes y miércoles de Champions con algo más en juego: crea una liga privada, invita a tus amigos y predice cada partido de la UEFA Champions League.',
-  screens: {
-    title: 'Así se ve una porra de la Champions',
-    shots: [
-      appScreen(
-        'champions-inicio',
-        'Inicio de una liga de la Champions en PorrApp: las predicciones que te faltan y los partidos de la jornada 5 de la fase de liga.',
-      ),
-      appScreen(
-        'champions-jornada',
-        'Jornada 5 de la fase de liga de la Champions en PorrApp: Bodo/Glimt-LASK y los demás partidos abiertos, con los botones 1, X y 2.',
-      ),
-      appScreen(
-        'champions-tabla',
-        'Clasificación de la fase de liga de la Champions dentro de PorrApp, con el escudo y los puntos de cada equipo.',
-      ),
-    ],
-  },
+  wall: 'champions',
   sections: [
     {
       heading: 'De la fase de liga a la final',

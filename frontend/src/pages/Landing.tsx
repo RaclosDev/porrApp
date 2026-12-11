@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
-import LandingHero, { LANDING_PAGE_CLASS } from '../components/landing/LandingHero';
-import LandingLiveDemo from '../components/landing/LandingLiveDemo';
+import LandingHero from '../components/landing/LandingHero';
+import { LANDING_PAGE_CLASS } from '../components/landing/pageClass';
+import { ClosingCta, LandingFaq, TrySection } from '../components/landing/LandingSections';
 import MarkerHeading from '../components/landing/MarkerHeading';
 import ExampleFixture from '../components/landing/ExampleFixture';
 import NetLine from '../components/landing/NetLine';
@@ -8,7 +9,6 @@ import Reveal from '../components/landing/Reveal';
 import { revealStyle } from '../components/landing/motion';
 import SiteFooter from '../components/landing/SiteFooter';
 import { HOME_FAQ, LANDING_COPY } from '../seo/pages';
-import { SIGNUP_TO_CREATE_LEAGUE } from '../utils/authRoutes';
 
 const SPORT_GROUPS = (['football', 'more'] as const).map((group) => ({
   group,
@@ -114,21 +114,7 @@ export default function Landing() {
 
       <NetLine />
 
-      <section id="pruebalo" className="landing-try" aria-labelledby="landing-try-title">
-        <div className="landing-try__copy">
-          <MarkerHeading id="landing-try-title" text={LANDING_COPY.demoTitle} className="fam-h2" />
-          <p className="fam-lede">{LANDING_COPY.demoText}</p>
-          <Link to="/demo" className="fam-btn fam-btn--lg landing-try__btn">
-            Abrir la demo a pantalla completa
-          </Link>
-        </div>
-        <Reveal
-          style={revealStyle({ '--from-y': '40px', '--dur': '0.7s' })}
-          className="fam-hero__demo reveal-no-fade"
-        >
-          <LandingLiveDemo />
-        </Reveal>
-      </section>
+      <TrySection id="pruebalo" />
 
       <NetLine />
 
@@ -178,56 +164,9 @@ export default function Landing() {
 
       <NetLine />
 
-      <section className="landing-faq" aria-labelledby="landing-faq-title">
-        <h2 id="landing-faq-title" className="fam-h2 landing-faq__title">
-          Preguntas frecuentes
-        </h2>
-        <div className="landing-faq__list">
-          {HOME_FAQ.map((entry) => (
-            <details key={entry.question} className="landing-faq__item">
-              <summary>
-                <span>{entry.question}</span>
-                <svg
-                  className="landing-faq__icon"
-                  width="18"
-                  height="18"
-                  viewBox="0 0 18 18"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  aria-hidden="true"
-                >
-                  <path d="M9 3v12M3 9h12" />
-                </svg>
-              </summary>
-              <p>{entry.answer}</p>
-            </details>
-          ))}
-        </div>
-      </section>
+      <LandingFaq faq={HOME_FAQ} />
 
-      <Reveal
-        as="section"
-        aria-labelledby="landing-final-cta"
-        className="landing-poster mt-16 px-6 py-8 sm:px-10 sm:py-10 flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between"
-      >
-        <div className="flex flex-col gap-3">
-          <h2 id="landing-final-cta" className="fam-h2">
-            {LANDING_COPY.closingTitle}{' '}
-            <span className="fam-mark">{LANDING_COPY.closingMarked}</span>
-          </h2>
-          <p className="fam-lede">{LANDING_COPY.closing}</p>
-        </div>
-        <div className="flex flex-wrap gap-3 lg:shrink-0">
-          <Link to={SIGNUP_TO_CREATE_LEAGUE} className="fam-btn fam-btn--ink fam-btn--lg">
-            Crear mi liga gratis
-          </Link>
-          <Link to="/demo" className="fam-btn fam-btn--lg">
-            Probar la demo
-          </Link>
-        </div>
-      </Reveal>
+      <ClosingCta />
 
       <SiteFooter />
     </div>

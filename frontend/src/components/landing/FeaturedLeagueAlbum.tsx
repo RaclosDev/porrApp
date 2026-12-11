@@ -27,7 +27,7 @@ export default function FeaturedLeagueAlbum() {
         <div className="landing-sticker-album-slot mt-10" aria-hidden="true" />
       ) : null}
       {leaders.length === 0 && (error || !loading) ? (
-        <p className="text-[#48505c] text-sm text-center mt-10" role="status">
+        <p className="text-(--fam-muted) text-sm text-center mt-10" role="status">
           {error
             ? 'La clasificación no responde ahora mismo.'
             : `Todavía no hay cuadros en ${leagueLabel}.`}

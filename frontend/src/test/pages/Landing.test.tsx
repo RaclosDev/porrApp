@@ -2,7 +2,6 @@ import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import Landing from '../../pages/Landing';
-import { LANDING_COPY } from '../../seo/pages';
 
 describe('Landing', () => {
   const renderLanding = () =>
@@ -67,7 +66,7 @@ describe('Landing', () => {
   it('opens with the wall of example matches and says they are examples', () => {
     renderLanding();
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/pero bien hecha/i);
-    expect(screen.getByText(LANDING_COPY.wallNote)).toBeInTheDocument();
+    expect(screen.getByText('Partidos reales de LaLiga, la Premier, la UFC y la Champions')).toBeInTheDocument();
     // El muro es decoración: no se lee ni lleva «pronóstico», que en PorrApp es «predicción».
     expect(document.querySelector('.match-wall')).toHaveAttribute('aria-hidden', 'true');
     expect(document.body.textContent).not.toMatch(/pronóstico|apuesta/i);

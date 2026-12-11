@@ -5,6 +5,8 @@ import {
   shortRound,
   snapshotRows,
   toCards,
+  wallKeys,
+  wallNote,
 } from '../../components/landing/matchWallData';
 
 const match = (
@@ -29,6 +31,17 @@ const match = (
 });
 
 describe('muro de la portada', () => {
+  it('pone la competición de la página arriba y cuenta cuáles salen', () => {
+    expect(wallKeys('nba')).toEqual(['nba', 'laliga', 'premier', 'ufc', 'nfl']);
+    expect(wallKeys('ufc')).toEqual(['ufc', 'laliga', 'premier', 'champions', 'nba']);
+    expect(wallNote(wallKeys().slice(0, 4))).toBe('Partidos reales de LaLiga, la Premier, la UFC y la Champions');
+  });
+
+  it('solo el fútbol lleva 1 X 2', () => {
+    expect(toCards('nba', [match(1, '2026-12-10T21:00:00+01:00')])[0].signs).toBe(false);
+    expect(toCards('laliga', [match(1, '2026-12-10T21:00:00+01:00')])[0].signs).toBe(true);
+  });
+
   afterEach(() => vi.unstubAllGlobals());
 
   it('acorta la ronda: jornada y velada de la UFC', () => {
@@ -42,7 +55,7 @@ describe('muro de la portada', () => {
   });
 
   it('ordena los partidos por fecha y quita los cancelados', () => {
-    const cards = toCards('Champions', [
+    const cards = toCards('champions', [
       match(2, '2026-12-10T21:00:00+01:00'),
       match(1, '2026-12-09T21:00:00+01:00', 'FINISHED'),
       match(3, '2026-12-09T18:45:00+01:00', 'CANCELLED'),
@@ -52,7 +65,7 @@ describe('muro de la portada', () => {
   });
 
   it('las peleas van en el orden del cartel: la estelar, al final', () => {
-    const cards = toCards('UFC', [
+    const cards = toCards('ufc', [
       match(1, '2026-12-13T03:00:00+01:00', 'SCHEDULED', { order: 1 }),
       match(13, '2026-12-12T23:00:00+01:00', 'SCHEDULED', { order: 13 }),
       match(5, '2026-12-13T01:00:00+01:00', 'SCHEDULED', { order: 5 }),
@@ -60,9 +73,9 @@ describe('muro de la portada', () => {
     expect(cards.map((card) => card.id)).toEqual([13, 5, 1]);
   });
 
-  it('la foto guardada da las cuatro filas con partidos', () => {
+  it('la foto guardada da las cinco filas con partidos (la quinta, solo en el móvil)', () => {
     const rows = snapshotRows();
-    expect(rows.map((row) => row.key)).toEqual(['laliga', 'premier', 'ufc', 'champions']);
+    expect(rows.map((row) => row.key)).toEqual(['laliga', 'premier', 'ufc', 'champions', 'nba']);
     for (const row of rows) expect(row.cards.length).toBeGreaterThan(0);
   });
 

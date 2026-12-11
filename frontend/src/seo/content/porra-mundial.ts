@@ -1,4 +1,4 @@
-import { appScreen, FREE_ANSWER, type ContentPage } from './shared';
+import { FREE_ANSWER, type ContentPage } from './shared';
 
 export const porraMundial: ContentPage = {
   path: '/porra-mundial',
@@ -9,24 +9,8 @@ export const porraMundial: ContentPage = {
   h1: 'La porra del Mundial,',
   h1Marked: 'con cuadro completo.',
   lede: 'En el Mundial no se predice partido a partido: se rellena el cuadro entero antes de que empiece, de la fase de grupos a la final, y se elige al máximo goleador.',
+  demoLeague: 'mundial',
   featuredLeague: true,
-  screens: {
-    title: 'Así se ve una porra del Mundial',
-    shots: [
-      appScreen(
-        'mundial-inicio',
-        'Inicio de una porra del Mundial 2026 ya terminada en PorrApp: el podio de la liga con los puntos de cada participante.',
-      ),
-      appScreen(
-        'mundial-resultados',
-        'Cuadro del Mundial 2026 en PorrApp: las semifinales Francia-España e Inglaterra-Argentina, con quién se clasifica y quién cae.',
-      ),
-      appScreen(
-        'mundial-grupos',
-        'Grupos del Mundial 2026 en PorrApp, con la tabla de cada grupo y qué selecciones pasan.',
-      ),
-    ],
-  },
   sections: [
     {
       heading: 'Cómo es el cuadro',

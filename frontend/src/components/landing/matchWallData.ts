@@ -1,11 +1,13 @@
 import type { Match } from '../../types/api';
+import { displayRoundLabel } from '../../utils/matchday';
 import SNAPSHOT from './matchWallSnapshot.json';
 
 /**
- * Datos del muro de la portada: una fila por competición con su ronda entera (la que se juega, la que
+ * Datos del muro de partidos: una fila por competición con su ronda entera (la que se juega, la que
  * empieza esta semana o la última jugada). La primera pantalla sale con una foto guardada
  * (matchWallSnapshot.json) y en el navegador se cambia por la del momento (/api/matches/showcase,
- * público y en caché en el servidor).
+ * público y en caché en el servidor). La portada lleva cuatro competiciones; cada página de contenido
+ * pone la suya arriba.
  */
 
 type WallMatch = Pick<
@@ -34,21 +36,51 @@ export interface WallCard {
   clock: string | null;
   when: string;
   fight: boolean;
+  /** Se elige 1, X o 2: solo en el fútbol. */
+  signs: boolean;
   home: { name: string; logo: string | null; score: string };
   away: { name: string; logo: string | null; score: string };
 }
 
 export interface WallRow {
-  key: string;
+  key: WallKey;
   cards: WallCard[];
 }
 
-const WALL_COMPETITIONS = [
-  { key: 'laliga', id: 4, label: 'LaLiga' },
-  { key: 'premier', id: 6, label: 'Premier' },
-  { key: 'ufc', id: 47, label: 'UFC' },
-  { key: 'champions', id: 5, label: 'Champions' },
-] as const;
+/** Competiciones que pueden salir en un muro, con su nombre en la tarjeta y en la nota. */
+const COMPETITIONS = {
+  laliga: { id: 4, label: 'LaLiga', name: 'LaLiga', kind: 'football' },
+  premier: { id: 6, label: 'Premier', name: 'la Premier', kind: 'football' },
+  ufc: { id: 47, label: 'UFC', name: 'la UFC', kind: 'fight' },
+  champions: { id: 5, label: 'Champions', name: 'la Champions', kind: 'football' },
+  copa: { id: 10, label: 'Copa', name: 'la Copa del Rey', kind: 'football' },
+  nba: { id: 53, label: 'NBA', name: 'la NBA', kind: 'other' },
+  nfl: { id: 20, label: 'NFL', name: 'la NFL', kind: 'other' },
+} as const;
+
+export type WallKey = keyof typeof COMPETITIONS;
+
+/** Las cuatro filas de la portada, de arriba abajo. */
+const HOME_WALL: WallKey[] = ['laliga', 'premier', 'ufc', 'champions'];
+/** Filas que se ven en el ordenador; el móvil, más alto que ancho, lleva una más. */
+export const DESKTOP_ROWS = HOME_WALL.length;
+/** La quinta fila del móvil: otro deporte, el primero de estos que no esté ya. */
+const MOBILE_EXTRA: WallKey[] = ['nba', 'nfl'];
+
+/** Filas del muro: la competición de la página arriba, debajo las de la portada que falten y, al final, la del móvil. */
+export function wallKeys(lead?: WallKey): WallKey[] {
+  const rows = lead
+    ? [lead, ...HOME_WALL.filter((key) => key !== lead)].slice(0, DESKTOP_ROWS)
+    : HOME_WALL;
+  const extra = MOBILE_EXTRA.find((key) => !rows.includes(key));
+  return extra ? [...rows, extra] : rows;
+}
+
+/** «Partidos reales de la NBA, LaLiga, la Premier y la UFC». */
+export function wallNote(keys: WallKey[]): string {
+  const names = keys.map((key) => COMPETITIONS[key].name);
+  return `Partidos reales de ${names.slice(0, -1).join(', ')} y ${names[names.length - 1]}`;
+}
 
 const SKIPPED = new Set(['CANCELLED', 'POSTPONED']);
 
@@ -74,11 +106,11 @@ export function formatWhen(iso: string | null): string {
   return `${weekday} ${part('day')} ${month} · ${part('hour')}:${part('minute')}`;
 }
 
-/** «Jornada 16» → «J16»; «UFC 335: Oliveira vs. Lopes» → «UFC 335». */
+/** «Jornada 16» → «J16»; «Semana 8» → «S8»; «UFC 335: Oliveira vs. Lopes» → «UFC 335»; «r32» → «Dieciseisavos». */
 export function shortRound(round: string): string {
-  const jornada = /^Jornada\s+(\d+)/i.exec(round);
-  if (jornada) return `J${jornada[1]}`;
-  return round.split(':')[0].trim();
+  const numbered = /^(Jornada|Semana)\s+(\d+)/i.exec(round);
+  if (numbered) return `${numbered[1][0].toUpperCase()}${numbered[2]}`;
+  return displayRoundLabel(round.split(':')[0].trim());
 }
 
 function stateOf(match: WallMatch): WallState {
@@ -99,7 +131,8 @@ function billing(a: WallMatch, b: WallMatch): number {
   return byDate;
 }
 
-export function toCards(label: string, matches: WallMatch[]): WallCard[] {
+export function toCards(key: WallKey, matches: WallMatch[]): WallCard[] {
+  const { label, kind } = COMPETITIONS[key];
   return matches
     .filter((m) => !SKIPPED.has(m.status))
     .sort(billing)
@@ -110,28 +143,28 @@ export function toCards(label: string, matches: WallMatch[]): WallCard[] {
       state: stateOf(m),
       clock: m.displayClock,
       when: formatWhen(m.date),
-      fight: label === 'UFC',
+      fight: kind === 'fight',
+      signs: kind === 'football',
       home: { name: m.home, logo: m.homeTeamLogo, score: score(m.homeScore) },
       away: { name: m.away, logo: m.awayTeamLogo, score: score(m.awayScore) },
     }));
 }
 
 /** Las filas de la foto guardada, para la primera pantalla y por si la API no responde. */
-export function snapshotRows(): WallRow[] {
+export function snapshotRows(keys: WallKey[] = wallKeys()): WallRow[] {
   const snapshot = SNAPSHOT as Record<string, WallMatch[]>;
-  return WALL_COMPETITIONS.map(({ key, label }) => ({
-    key,
-    cards: toCards(label, snapshot[key]),
-  }));
+  return keys.map((key) => ({ key, cards: toCards(key, snapshot[key] ?? []) }));
 }
 
 /** Pide la ronda de cada competición; la fila que falle o venga casi vacía se queda como estaba. */
 export async function fetchRows(current: WallRow[]): Promise<WallRow[]> {
   const results = await Promise.allSettled(
-    WALL_COMPETITIONS.map(async ({ id, label }) => {
-      const response = await fetch(`/api/matches/showcase?competitionId=${id}`);
+    current.map(async ({ key }) => {
+      const response = await fetch(
+        `/api/matches/showcase?competitionId=${COMPETITIONS[key].id}`,
+      );
       if (!response.ok) throw new Error(String(response.status));
-      return toCards(label, (await response.json()) as WallMatch[]);
+      return toCards(key, (await response.json()) as WallMatch[]);
     }),
   );
   return current.map((row, index) => {

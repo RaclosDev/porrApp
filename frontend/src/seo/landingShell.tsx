@@ -1,7 +1,8 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import PublicHeader from '../components/landing/PublicHeader';
-import LandingHero, { LANDING_PAGE_CLASS } from '../components/landing/LandingHero';
+import LandingHero from '../components/landing/LandingHero';
+import { LANDING_PAGE_CLASS } from '../components/landing/pageClass';
 
 /**
  * Primera pantalla de la portada tal como la pinta la app (cabecera y hero), en HTML. La usa la
