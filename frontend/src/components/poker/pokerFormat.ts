@@ -332,8 +332,10 @@ export function pokerStandings(history: PokerSession[]) {
     points: hundredths / 100,
   }));
   type Row = (typeof rows)[number];
+  // Con los mismos puntos va delante quien ha jugado menos torneos: saca más por torneo.
   const byMerit = (a: Row, b: Row) =>
     b.points - a.points ||
+    a.played - b.played ||
     b.wins - a.wins ||
     b.podiums - a.podiums ||
     a.places / a.played - b.places / b.played;

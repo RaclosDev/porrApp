@@ -437,6 +437,8 @@ export function PokerStatistics({ sessions }: { sessions: PokerSession[] }) {
           : Number(left) - Number(right);
       return (
         (sort.ascending ? comparison : -comparison) ||
+        // Los empates siguen la clasificación, para que el número de puesto cuadre con el orden.
+        (rankOf.get(a.playerId) ?? 0) - (rankOf.get(b.playerId) ?? 0) ||
         a.name.localeCompare(b.name, 'es') ||
         a.playerId - b.playerId
       );
