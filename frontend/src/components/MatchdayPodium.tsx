@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from 'react';
 import StickerCard from './StickerCard';
 import { UserAvatar } from './Avatar';
+import { useSettledRef } from '../hooks/useSettled';
 import type { LeaderboardRow } from '../hooks/useLeaderboard';
 
 /** Puntos que cuentan para el podio: el total o los de la jornada elegida. */
@@ -48,12 +49,14 @@ const canAnimate = () =>
 function usePodiumSwap<T extends HTMLElement>(trigger: string) {
   const list = useRef<T>(null);
   const boxes = useRef(new Map<string, { x: number; y: number }>());
+  // Los escalones que se colocan al llegar los datos no se deslizan.
+  const settled = useSettledRef();
   useLayoutEffect(() => {
     const root = list.current;
     if (!root) return;
     const previous = boxes.current;
     const next = new Map<string, { x: number; y: number }>();
-    const animate = previous.size > 0 && canAnimate();
+    const animate = previous.size > 0 && settled.current && canAnimate();
     root.querySelectorAll<HTMLElement>('[data-flip-key]').forEach((place) => {
       const key = place.dataset.flipKey ?? '';
       // La animación a medias desplaza la caja: se mide sin ella.
@@ -71,7 +74,7 @@ function usePodiumSwap<T extends HTMLElement>(trigger: string) {
       );
     });
     boxes.current = next;
-  }, [trigger]);
+  }, [trigger, settled]);
   return list;
 }
 

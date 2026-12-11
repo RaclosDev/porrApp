@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 
 const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
 
+/** Tiempo tras montar en el que los cambios son de la carga, no del usuario. */
+const SETTLE_MS = 1000;
+
 /**
  * Solo se cuenta en navegadores con Web Animations y sin movimiento reducido. Los muy viejos (y
  * jsdom, en los tests) enseñan el valor nuevo directamente.
@@ -21,10 +24,18 @@ function useAnimatedNumber(value: number, duration = 600) {
   const [shown, setShown] = useState(value);
   // Lo que se ve ahora: si el valor cambia a mitad de la cuenta, sigue desde ahí sin saltar.
   const current = useRef(value);
+  // Al entrar en una pantalla los números se ajustan mientras llegan los datos (todos los partidos
+  // «sin predecir» hasta que cargan tus predicciones, y luego 0). Eso no es un cambio que contar:
+  // durante el primer segundo se enseña el valor nuevo directamente.
+  const mountedAt = useRef(0);
+  useEffect(() => {
+    mountedAt.current = performance.now();
+  }, []);
   useEffect(() => {
     const start = current.current;
     if (start === value) return;
-    if (!canAnimate() || document.visibilityState === 'hidden') {
+    const settling = performance.now() - mountedAt.current < SETTLE_MS;
+    if (settling || !canAnimate() || document.visibilityState === 'hidden') {
       current.current = value;
       setShown(value);
       return;

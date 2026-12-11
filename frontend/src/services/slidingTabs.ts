@@ -63,12 +63,16 @@ function place(group: HTMLElement) {
     return;
   }
   active.classList.add(MARK);
+  // has-slider pone position: relative en el grupo. Tiene que estar antes de medir: si no, la
+  // primera medida sale respecto a otro antepasado (cientos de píxeles más abajo) y el resalte
+  // llegaba deslizándose desde ahí al entrar en la pantalla.
+  const first = !group.classList.contains('has-slider');
+  if (first) group.classList.add('has-slider');
   group.style.setProperty('--ind-x', `${active.offsetLeft}px`);
   group.style.setProperty('--ind-y', `${active.offsetTop}px`);
   group.style.setProperty('--ind-w', `${active.offsetWidth}px`);
   group.style.setProperty('--ind-h', `${active.offsetHeight}px`);
-  if (!group.classList.contains('has-slider')) {
-    group.classList.add('has-slider');
+  if (first) {
     // La primera vez el resalte aparece en su sitio; a partir de ahí, se desliza.
     requestAnimationFrame(() => group.classList.add('slider-ready'));
   }

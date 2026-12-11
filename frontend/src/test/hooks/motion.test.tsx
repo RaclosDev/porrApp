@@ -7,16 +7,22 @@ import { useSlideDirection } from '../../hooks/useSlideDirection';
 
 describe('useSlideDirection', () => {
   it('entra por la derecha al avanzar y por la izquierda al retroceder', () => {
+    vi.useFakeTimers();
     const { result, rerender } = renderHook(({ position }) => useSlideDirection(position), {
       initialProps: { position: 3 },
     });
     expect(result.current).toBe('');
-    rerender({ position: 4 });
+    // La jornada que llega con los datos al entrar no se desliza.
+    rerender({ position: 13 });
+    expect(result.current).toBe('');
+    act(() => vi.advanceTimersByTime(800));
+    rerender({ position: 14 });
     expect(result.current).toBe('slide-from-right');
-    rerender({ position: 4 });
+    rerender({ position: 14 });
     expect(result.current).toBe('slide-from-right');
     rerender({ position: 1 });
     expect(result.current).toBe('slide-from-left');
+    vi.useRealTimers();
   });
 });
 
@@ -79,8 +85,13 @@ describe('useFlip', () => {
       .mockImplementation(function (this: HTMLElement) {
         return Array.from(this.parentElement?.children ?? []).indexOf(this) * 40;
       });
+    const now = vi.spyOn(performance, 'now').mockReturnValue(0);
     const { rerender } = render(<Rows order={['a', 'b', 'c']} />);
+    // Lo que se recoloca mientras cargan los datos no se anima.
+    rerender(<Rows order={['b', 'a', 'c']} />);
     expect(animate).not.toHaveBeenCalled();
+    rerender(<Rows order={['a', 'b', 'c']} />);
+    now.mockReturnValue(2000);
     rerender(<Rows order={['c', 'a', 'b', 'd']} />);
     // c sube 80 px; a y b bajan 40; d es nueva y no se anima.
     expect(animate).toHaveBeenCalledTimes(3);
@@ -89,6 +100,7 @@ describe('useFlip', () => {
       { transform: 'translateY(0)' },
     ]);
     offsetTop.mockRestore();
+    now.mockRestore();
   });
 
   it('no anima sin Web Animations', () => {
@@ -116,15 +128,20 @@ describe('AnimatedNumber', () => {
       return frames.length;
     });
     vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {});
-    vi.spyOn(performance, 'now').mockReturnValue(0);
-    const { container, rerender } = render(<AnimatedNumber value={0} />);
+    const now = vi.spyOn(performance, 'now').mockReturnValue(0);
+    const { container, rerender } = render(<AnimatedNumber value={10} />);
+    // El ajuste de la carga (todos «sin predecir» y luego 0) se enseña directamente.
+    rerender(<AnimatedNumber value={0} />);
+    expect(container.textContent).toBe('0');
+    now.mockReturnValue(2000);
     rerender(<AnimatedNumber value={100} duration={100} />);
-    act(() => frames.shift()?.(50));
+    now.mockReturnValue(2000);
+    act(() => frames.shift()?.(2050));
     const hidden = container.querySelector('[aria-hidden="true"]');
     expect(Number(hidden?.textContent)).toBeGreaterThan(0);
     expect(Number(hidden?.textContent)).toBeLessThan(100);
     expect(container.querySelector('.sr-only')?.textContent).toBe('100');
-    act(() => frames.shift()?.(100));
+    act(() => frames.shift()?.(2100));
     expect(container.textContent).toBe('100');
     vi.restoreAllMocks();
   });

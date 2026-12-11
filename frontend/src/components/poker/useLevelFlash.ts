@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useSettled } from '../../hooks/useSettled';
 
 /**
  * Verdadero durante 600 ms cuando `key` cambia (no en el primer pintado): el destello de las ciegas
@@ -6,7 +7,9 @@ import { useEffect, useState } from 'react';
  */
 export function useLevelFlash(key: string) {
   const [state, setState] = useState({ key, flash: false });
-  if (state.key !== key) setState({ key, flash: true });
+  // El nivel que llega con los datos al entrar en la mesa no destella.
+  const settled = useSettled();
+  if (state.key !== key) setState({ key, flash: settled });
   useEffect(() => {
     if (!state.flash) return;
     const timer = window.setTimeout(
