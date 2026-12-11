@@ -23,7 +23,7 @@ function systemTheme(): Theme {
   return window.matchMedia?.(SYSTEM_DARK).matches ? 'dark' : 'light';
 }
 
-export function getLandingTheme(): Theme {
+function getLandingTheme(): Theme {
   if (typeof window === 'undefined') return 'light';
   return storedTheme() ?? systemTheme();
 }

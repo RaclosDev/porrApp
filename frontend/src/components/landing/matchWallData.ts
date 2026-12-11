@@ -24,7 +24,7 @@ type WallMatch = Pick<
   | 'displayClock'
 > & { fight?: { order: number } | null };
 
-export type WallState = 'final' | 'live' | 'open';
+type WallState = 'final' | 'live' | 'open';
 
 export interface WallCard {
   id: number;
@@ -43,7 +43,7 @@ export interface WallRow {
   cards: WallCard[];
 }
 
-export const WALL_COMPETITIONS = [
+const WALL_COMPETITIONS = [
   { key: 'laliga', id: 4, label: 'LaLiga' },
   { key: 'premier', id: 6, label: 'Premier' },
   { key: 'ufc', id: 47, label: 'UFC' },
