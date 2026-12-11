@@ -1,7 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
+import { THEME_MESSAGE, type Theme } from '../../utils/theme';
 
 const START = '/demo';
-const POSTER = '/landing/demo-inicio';
+/** Captura de la demo en cada tema, para el móvil en pantallas pequeñas. */
+const POSTER: Record<Theme, string> = {
+  dark: '/landing/demo-inicio',
+  light: '/landing/demo-inicio-claro',
+};
+const THEMES: { value: Theme; label: string }[] = [
+  { value: 'dark', label: 'Oscuro' },
+  { value: 'light', label: 'Claro' },
+];
 const DESKTOP = '(min-width: 1024px)';
 
 // Ancho real en puntos de la pantalla de un iPhone 17 (402 × 874): la app se pinta a ese tamaño y se escala.
@@ -35,17 +44,35 @@ export default function LandingLiveDemo() {
     return () => ro.disconnect();
   }, [desktop]);
 
+  // El tema de la demo se elige aquí fuera y se le manda al iframe; empieza en el oscuro, el de la marca.
+  const [theme, setTheme] = useState<Theme>('dark');
+  const frame = useRef<HTMLIFrameElement>(null);
+  const sendTheme = () =>
+    frame.current?.contentWindow?.postMessage(
+      { type: THEME_MESSAGE, theme },
+      window.location.origin,
+    );
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(sendTheme, [theme, desktop]);
+  const poster = POSTER[theme];
+
   return (
     <figure className="landing-live-wrap">
       <div className="app-phone landing-live">
         <div ref={screen} className="landing-live__screen">
           {desktop ? (
-            <iframe src={START} title="Demo de PorrApp" className="landing-live__frame" />
+            <iframe
+              ref={frame}
+              src={START}
+              title="Demo de PorrApp"
+              className="landing-live__frame"
+              onLoad={sendTheme}
+            />
           ) : (
             <>
               <img
-                src={`${POSTER}-300.webp`}
-                srcSet={`${POSTER}-300.webp 300w, ${POSTER}-600.webp 600w`}
+                src={`${poster}-300.webp`}
+                srcSet={`${poster}-300.webp 300w, ${poster}-600.webp 600w`}
                 sizes="390px"
                 alt="Inicio de la demo: la porra de LaLiga con los partidos de la jornada en curso"
                 width="600"
@@ -60,6 +87,18 @@ export default function LandingLiveDemo() {
             </>
           )}
         </div>
+      </div>
+      <div className="landing-live__themes" role="group" aria-label="Tema de la demo">
+        {THEMES.map((option) => (
+          <button
+            key={option.value}
+            type="button"
+            aria-pressed={theme === option.value}
+            onClick={() => setTheme(option.value)}
+          >
+            {option.label}
+          </button>
+        ))}
       </div>
     </figure>
   );

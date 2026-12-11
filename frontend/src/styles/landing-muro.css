@@ -479,3 +479,41 @@ html:has(.landing-page) body {
     height: 18px;
   }
 }
+
+/* Tema de la demo: dos botones pegados bajo el móvil, el elegido en tinta. */
+.landing-live__themes {
+  display: flex;
+  justify-content: center;
+  margin-top: 18px;
+}
+.landing-live__themes button {
+  min-width: 88px;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1.5px solid var(--fam-ink);
+  background: var(--fam-sheet);
+  color: var(--fam-ink);
+  font-family: var(--fam-display);
+  font-size: 0.95rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
+}
+.landing-live__themes button:first-child {
+  border-radius: 6px 0 0 6px;
+}
+.landing-live__themes button:last-child {
+  margin-left: -1.5px;
+  border-radius: 0 6px 6px 0;
+}
+.landing-live__themes button[aria-pressed='true'] {
+  background: var(--fam-ink);
+  color: var(--fam-sheet);
+}
+.landing-live__themes button:focus-visible {
+  outline: 2px solid var(--fam-ink);
+  outline-offset: 3px;
+}
