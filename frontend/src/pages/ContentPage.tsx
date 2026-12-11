@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import AppScreens from '../components/landing/AppScreens';
+import FeaturedLeagueAlbum from '../components/landing/FeaturedLeagueAlbum';
 import MarkerHeading from '../components/landing/MarkerHeading';
 import NetLine from '../components/landing/NetLine';
 import ScoreboardDemo from '../components/landing/ScoreboardDemo';
@@ -78,6 +79,8 @@ export default function ContentPage({ page }: ContentPageProps) {
           ))}
         </div>
       ) : null}
+
+      {page.featuredLeague ? <FeaturedLeagueAlbum /> : null}
 
       {page.faq ? (
         <>

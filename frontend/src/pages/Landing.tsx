@@ -1,50 +1,67 @@
 import { Link } from 'react-router-dom';
 import LandingHero, { LANDING_PAGE_CLASS } from '../components/landing/LandingHero';
 import MarkerHeading from '../components/landing/MarkerHeading';
-import StickerCard from '../components/StickerCard';
 import NetLine from '../components/landing/NetLine';
 import Reveal from '../components/landing/Reveal';
 import { revealStyle } from '../components/landing/motion';
-import { useLandingData } from '../hooks/useLandingData';
 import SiteFooter from '../components/landing/SiteFooter';
 import { HOME_FAQ, LANDING_COPY } from '../seo/pages';
 import { SIGNUP_TO_CREATE_LEAGUE } from '../utils/authRoutes';
 
-const FAN_ANGLES = [-8, -3, 0, 3, 8];
+const SPORT_GROUPS = (['football', 'more'] as const).map((group) => ({
+  group,
+  title: LANDING_COPY.sportGroups[group],
+  sports: LANDING_COPY.sports.filter((sport) => sport.group === group),
+}));
+
+/** Flecha de las filas de deportes y de los enlaces: avanza un poco al pasar el puntero. */
+function Arrow() {
+  return (
+    <svg
+      className="landing-arrow"
+      width="20"
+      height="20"
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M4 10h12M11 5l5 5-5 5" />
+    </svg>
+  );
+}
 
 /**
- * Portada para quien aún no ha entrado: qué es, cómo se ve en el móvil, cómo se juega, los deportes
- * y formatos de liga, los cromos de la liga pública destacada y una última llamada a crear la liga.
+ * Portada para quien aún no ha entrado: qué es y la demo en un móvil, cómo se juega en una franja,
+ * los deportes en dos índices con los dos formatos de liga, las preguntas frecuentes y una última
+ * llamada a crear la liga. Los cromos de la liga pública viven en la página del Mundial.
  */
 export default function Landing() {
-  const { leaders, leagueName, champion, loading, error } = useLandingData();
-  const leagueLabel = leagueName ?? 'la liga pública';
-
   return (
     <div className={LANDING_PAGE_CLASS}>
       <LandingHero />
 
       <NetLine />
 
-      <section id="como-se-juega" className="py-10 scroll-mt-4">
-        <MarkerHeading text={LANDING_COPY.stepsTitle} className="fam-h2" />
-        <Reveal
-          as="ol"
-          group
-          className="grid md:grid-cols-3 mt-10 list-none p-0 rounded-[4px] border-2 border-[#111827] bg-[#f9f8f6] divide-y md:divide-y-0 md:divide-x divide-[rgba(17,24,39,0.16)]"
-          aria-label="Pasos para jugar"
-        >
+      <section id="como-se-juega" className="landing-steps">
+        <MarkerHeading text={LANDING_COPY.stepsTitle} className="fam-h2 landing-steps__title" />
+        <Reveal as="ol" group className="landing-steps__list" aria-label="Pasos para jugar">
           {LANDING_COPY.steps.map((step, index) => (
             <li
               key={step.title}
-              style={revealStyle({ '--i': index })}
-              className="reveal p-6 sm:p-8 flex flex-col gap-3"
+              style={revealStyle({ '--i': index, '--from-y': '16px' })}
+              className="reveal landing-step"
             >
-              <span className="poster-title text-5xl text-[#111827]" aria-hidden="true">
+              <span className="landing-step__num" aria-hidden="true">
                 {index + 1}
               </span>
-              <h3 className="poster-title text-3xl">{step.title}</h3>
-              <p className="text-[#3f4652] leading-snug">{step.text}</p>
+              <div>
+                <h3 className="landing-step__title">{step.title}</h3>
+                <p className="landing-step__text">{step.text}</p>
+              </div>
             </li>
           ))}
         </Reveal>
@@ -52,110 +69,80 @@ export default function Landing() {
 
       <NetLine />
 
-      <section id="deportes" className="py-10 scroll-mt-4">
-        <MarkerHeading text={LANDING_COPY.formatsTitle} className="fam-h2" />
-        <div className="grid gap-10 lg:grid-cols-[1.15fr_1fr] mt-10 items-start">
-          <Reveal
-            as="ul"
-            className="list-none p-0 m-0 border-b border-[rgba(17,24,39,0.16)]"
-            aria-label="Deportes y competiciones"
-          >
-            {LANDING_COPY.sports.map((sport) => (
-              <li key={sport.path} className="border-t border-[rgba(17,24,39,0.16)]">
-                <Link to={sport.path} className="landing-sport-row">
-                  <span className="poster-title landing-sport-name">{sport.name}</span>
-                  <span className="text-[#3f4652] leading-snug">{sport.text}</span>
-                </Link>
-              </li>
-            ))}
-          </Reveal>
-
-          <Reveal as="article" className="landing-poster p-6 sm:p-8 flex flex-col gap-4">
-            <h3 className="poster-title text-4xl">{LANDING_COPY.matchdayTitle}</h3>
-            <p className="text-[#3f4652] leading-snug">{LANDING_COPY.matchdayText}</p>
-            <h3 className="poster-title text-4xl mt-4 pt-6 border-t border-[rgba(17,24,39,0.16)]">
-              {LANDING_COPY.bracketTitle}
-            </h3>
-            <p className="text-[#3f4652] leading-snug">{LANDING_COPY.bracketText}</p>
-            <Link to="/demo" className="landing-link self-start">
-              Ver un cuadro de ejemplo
-            </Link>
-          </Reveal>
+      <section id="deportes" aria-labelledby="deportes-title">
+        <MarkerHeading id="deportes-title" text={LANDING_COPY.formatsTitle} className="fam-h2" />
+        <div className="landing-sports">
+          {SPORT_GROUPS.map(({ group, title, sports }) => (
+            <Reveal key={group} className="landing-sports__group">
+              <h3 id={`deportes-${group}`} className="landing-sports__label">
+                {title}
+              </h3>
+              <ul className="landing-sport-list" aria-labelledby={`deportes-${group}`}>
+                {sports.map((sport) => (
+                  <li key={sport.path}>
+                    <Link to={sport.path} className="landing-sport-row">
+                      <span className="landing-sport-name">{sport.name}</span>
+                      <span className="landing-sport-text">{sport.text}</span>
+                      <Arrow />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </Reveal>
+          ))}
         </div>
-      </section>
 
-      <NetLine />
-
-      <section className="py-10">
-        <MarkerHeading text={`Los cromos de ${leagueLabel}`} className="fam-h2" />
-        {leaders.length === 0 && loading && !error ? (
-          // Mismo alto que el álbum: al llegar los cromos la página no crece de golpe.
-          <div className="landing-sticker-album-slot mt-10" aria-hidden="true" />
-        ) : null}
-        {leaders.length === 0 && (error || !loading) ? (
-          <p className="text-[#48505c] text-sm text-center mt-10" role="status">
-            {error
-              ? 'La clasificación no responde ahora mismo.'
-              : `Todavía no hay cuadros en ${leagueLabel}.`}
-          </p>
-        ) : null}
-        {leaders.length > 0 ? (
-          <Reveal
-            as="ul"
-            group
-            className="landing-sticker-album mt-10 list-none"
-            aria-label={`Cromos de ${leagueLabel}`}
-          >
-            {leaders.map((row, index) => (
-              <li
-                key={row.userId ?? row.name}
-                style={revealStyle({
-                  '--from-y': '60px',
-                  '--dur': '0.6s',
-                  '--i': index,
-                  '--rot': `${FAN_ANGLES[index] ?? 0}deg`,
-                })}
-                className="reveal lg:-ml-6 lg:first:ml-0"
-              >
-                <StickerCard leader={row} zoomable />
-              </li>
-            ))}
-          </Reveal>
-        ) : null}
-        <Reveal className="mt-10 flex flex-wrap items-center justify-center gap-6">
-          {champion ? (
-            <span className="ink-stamp ink-stamp-paper">
-              {champion.team} campeona en {champion.count} de {champion.total} cuadros
-            </span>
-          ) : null}
-          <Link to="/demo" className="landing-link">
-            Ver la clasificación completa
-          </Link>
+        <Reveal as="div" className="landing-poster landing-formats">
+          <div className="landing-format">
+            <h3 className="fam-h3">{LANDING_COPY.matchdayTitle}</h3>
+            <p>{LANDING_COPY.matchdayText}</p>
+          </div>
+          <div className="landing-format">
+            <h3 className="fam-h3">{LANDING_COPY.bracketTitle}</h3>
+            <p>{LANDING_COPY.bracketText}</p>
+            <Link to="/demo" className="landing-more">
+              Ver un cuadro de ejemplo
+              <Arrow />
+            </Link>
+          </div>
         </Reveal>
       </section>
 
       <NetLine />
 
-      <section className="max-w-200 mx-auto py-6" aria-labelledby="landing-faq-title">
-        <h2 id="landing-faq-title" className="poster-title text-3xl sm:text-4xl">
+      <section className="landing-faq" aria-labelledby="landing-faq-title">
+        <h2 id="landing-faq-title" className="fam-h2 landing-faq__title">
           Preguntas frecuentes
         </h2>
-        <dl className="mt-6 flex flex-col border-b border-[rgba(17,24,39,0.16)]">
+        <div className="landing-faq__list">
           {HOME_FAQ.map((entry) => (
-            <div key={entry.question} className="py-5 border-t border-[rgba(17,24,39,0.16)]">
-              <dt className="font-bold text-[#111827] text-lg">{entry.question}</dt>
-              <dd className="m-0 mt-1 max-w-[70ch] text-[#3f4652] leading-relaxed">
-                {entry.answer}
-              </dd>
-            </div>
+            <details key={entry.question} className="landing-faq__item">
+              <summary>
+                <span>{entry.question}</span>
+                <svg
+                  className="landing-faq__icon"
+                  width="18"
+                  height="18"
+                  viewBox="0 0 18 18"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  aria-hidden="true"
+                >
+                  <path d="M9 3v12M3 9h12" />
+                </svg>
+              </summary>
+              <p>{entry.answer}</p>
+            </details>
           ))}
-        </dl>
+        </div>
       </section>
 
       <Reveal
         as="section"
         aria-labelledby="landing-final-cta"
-        className="landing-poster mt-10 px-6 py-8 sm:px-10 sm:py-10 flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between"
+        className="landing-poster mt-16 px-6 py-8 sm:px-10 sm:py-10 flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between"
       >
         <div className="flex flex-col gap-3">
           <h2 id="landing-final-cta" className="fam-h2">

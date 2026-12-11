@@ -9,6 +9,7 @@ export const porraMundial: ContentPage = {
   h1: 'La porra del Mundial,',
   h1Marked: 'con cuadro completo.',
   lede: 'En el Mundial no se predice partido a partido: se rellena el cuadro entero antes de que empiece, de la fase de grupos a la final, y se elige al máximo goleador.',
+  featuredLeague: true,
   screens: {
     title: 'Así se ve una porra del Mundial',
     shots: [
