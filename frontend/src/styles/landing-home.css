@@ -1,0 +1,312 @@
+/*
+ * Portada de PorrApp: lo que es solo suyo (pasos, índice de deportes, formatos y preguntas).
+ * Va fuera de capas y después de family.css, que comparten las tres webs de la familia y no se
+ * toca aquí.
+ */
+
+/* «Pruébalo» lleva al móvil de la demo: aterriza bajo la cabecera fija (72 px), no debajo de ella. */
+.landing-page .fam-hero__demo {
+  scroll-margin-top: 88px;
+}
+
+/* ---- Cómo se juega: una franja, el título a la izquierda y los tres pasos en fila. ---- */
+.landing-steps {
+  display: grid;
+  gap: 28px;
+}
+.landing-steps__list {
+  display: grid;
+  gap: 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.landing-step {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  align-items: start;
+  gap: 14px;
+}
+.landing-step__num {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  background: var(--fam-ink);
+  color: var(--fam-sheet);
+  font-family: var(--fam-display);
+  font-size: 1.25rem;
+  line-height: 1;
+}
+.landing-step__title {
+  margin: 0;
+  font-family: var(--fam-display);
+  font-weight: 400;
+  font-size: 1.35rem;
+  line-height: 1.1;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--fam-ink);
+}
+.landing-step__text {
+  margin: 6px 0 0;
+  max-width: 34ch;
+  line-height: 1.5;
+  color: var(--fam-ink-soft);
+  text-wrap: pretty;
+}
+@media (min-width: 640px) and (max-width: 1023px) {
+  .landing-steps__list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 24px;
+  }
+  .landing-step {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (min-width: 1024px) {
+  .landing-steps {
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 3fr);
+    align-items: start;
+    gap: 40px;
+  }
+  .landing-steps__title {
+    font-size: 2.75rem;
+  }
+  .landing-steps__list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 32px;
+  }
+}
+
+/* ---- Deportes: dos índices, fútbol y el resto, con los dos formatos de liga debajo. ---- */
+.landing-sports {
+  display: grid;
+  gap: 32px;
+  margin-top: 32px;
+}
+@media (min-width: 1024px) {
+  .landing-sports {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 56px;
+    margin-top: 40px;
+  }
+}
+.landing-sports__label {
+  margin: 0 0 8px;
+  font-family: var(--fam-display);
+  font-weight: 400;
+  font-size: 1.05rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--fam-muted);
+}
+.landing-sport-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 2px solid var(--fam-ink);
+}
+.landing-sport-list > li {
+  border-bottom: 1px solid var(--fam-rule);
+}
+.landing-sport-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 20px;
+  grid-template-areas:
+    'name arrow'
+    'text arrow';
+  align-items: center;
+  gap: 2px 16px;
+  min-height: 56px;
+  padding: 12px 4px;
+  color: var(--fam-ink);
+  text-decoration: none;
+  border-radius: 2px;
+  transition: background-color 160ms var(--fam-ease);
+}
+.landing-sport-name {
+  grid-area: name;
+  font-family: var(--fam-display);
+  font-size: 1.4rem;
+  line-height: 1.1;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.landing-sport-text {
+  grid-area: text;
+  font-size: 0.95rem;
+  line-height: 1.4;
+  color: var(--fam-ink-soft);
+}
+.landing-sport-row .landing-arrow {
+  grid-area: arrow;
+}
+@media (min-width: 640px) {
+  .landing-sport-row {
+    grid-template-columns: 9.5rem minmax(0, 1fr) 20px;
+    grid-template-areas: 'name text arrow';
+    align-items: baseline;
+  }
+  .landing-sport-row .landing-arrow {
+    align-self: center;
+  }
+}
+.landing-arrow {
+  flex: none;
+  color: var(--fam-muted);
+  transition:
+    transform 200ms var(--fam-ease),
+    color 160ms var(--fam-ease);
+}
+@media (hover: hover) {
+  .landing-sport-row:hover {
+    background-color: rgba(17, 24, 39, 0.05);
+  }
+  .landing-sport-row:hover .landing-arrow,
+  .landing-more:hover .landing-arrow {
+    color: var(--fam-ink);
+    transform: translateX(4px);
+  }
+}
+.landing-sport-row:focus-visible,
+.landing-more:focus-visible,
+.landing-faq__item summary:focus-visible {
+  outline: 3px solid var(--fam-accent);
+  outline-offset: 2px;
+}
+
+.landing-formats {
+  display: grid;
+  gap: 24px;
+  margin-top: 40px;
+  padding: 24px;
+}
+.landing-format {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.landing-format p {
+  margin: 0;
+  max-width: 52ch;
+  line-height: 1.55;
+  color: var(--fam-ink-soft);
+}
+.landing-format + .landing-format {
+  padding-top: 24px;
+  border-top: 1px solid var(--fam-rule);
+}
+@media (min-width: 768px) {
+  .landing-formats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 40px;
+    padding: 32px;
+  }
+  .landing-format + .landing-format {
+    padding-top: 0;
+    padding-left: 40px;
+    border-top: 0;
+    border-left: 1px solid var(--fam-rule);
+  }
+}
+.landing-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  align-self: flex-start;
+  min-height: 44px;
+  margin-top: 4px;
+  font-weight: 700;
+  color: var(--fam-ink);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
+/* ---- Preguntas frecuentes: acordeón; en escritorio, el título fijo a la izquierda. ---- */
+.landing-faq {
+  display: grid;
+  gap: 24px;
+}
+@media (min-width: 1024px) {
+  .landing-faq {
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 2fr);
+    align-items: start;
+    gap: 40px;
+  }
+  .landing-faq__title {
+    position: sticky;
+    top: 96px;
+    font-size: 2.75rem;
+  }
+}
+.landing-faq__list {
+  border-top: 2px solid var(--fam-ink);
+}
+.landing-faq__item {
+  border-bottom: 1px solid var(--fam-rule);
+  interpolate-size: allow-keywords;
+}
+.landing-faq__item summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 60px;
+  padding: 14px 4px;
+  font-size: 1.075rem;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--fam-ink);
+  cursor: pointer;
+  list-style: none;
+  border-radius: 2px;
+}
+.landing-faq__item summary::-webkit-details-marker {
+  display: none;
+}
+.landing-faq__icon {
+  flex: none;
+  color: var(--fam-muted);
+  transition:
+    transform 240ms var(--fam-ease),
+    color 160ms var(--fam-ease);
+}
+.landing-faq__item[open] .landing-faq__icon {
+  transform: rotate(45deg);
+  color: var(--fam-ink);
+}
+@media (hover: hover) {
+  .landing-faq__item summary:hover .landing-faq__icon {
+    color: var(--fam-ink);
+  }
+}
+.landing-faq__item p {
+  margin: 0;
+  padding: 0 40px 20px 4px;
+  max-width: 68ch;
+  line-height: 1.6;
+  color: var(--fam-ink-soft);
+}
+/* Donde el navegador lo permite, la respuesta se despliega en vez de aparecer de golpe. */
+.landing-faq__item::details-content {
+  block-size: 0;
+  overflow: hidden;
+  transition:
+    block-size 280ms var(--fam-ease),
+    content-visibility 280ms allow-discrete;
+}
+.landing-faq__item[open]::details-content {
+  block-size: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-arrow,
+  .landing-faq__icon,
+  .landing-sport-row,
+  .landing-faq__item::details-content {
+    transition: none;
+  }
+}

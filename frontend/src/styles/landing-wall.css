@@ -152,38 +152,6 @@ html .fam {
     box-shadow: none;
   }
 
-  /* Fila del índice de deportes: nombre en cartel y qué se predice, todo el renglón es enlace. */
-  .landing-sport-row {
-    display: grid;
-    gap: 2px 20px;
-    padding: 14px 4px;
-    color: var(--ink);
-    text-decoration: none;
-    transition: color 0.15s cubic-bezier(0.4, 0, 0.2, 1);
-  }
-
-  .landing-sport-name {
-    font-size: 1.6rem;
-    line-height: 1.1;
-  }
-
-  .landing-sport-row:hover .landing-sport-name {
-    color: #111827;
-  }
-
-  .landing-sport-row:focus-visible {
-    outline: 2px solid #111827;
-    outline-offset: 2px;
-    border-radius: 4px;
-  }
-
-  @media (min-width: 640px) {
-    .landing-sport-row {
-      grid-template-columns: 12rem 1fr;
-      align-items: baseline;
-    }
-  }
-
   .landing-page .sticker {
     box-shadow: 3px 4px 0 rgba(17, 24, 39, 0.14);
   }
