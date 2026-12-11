@@ -5,6 +5,8 @@
 
 import { withAvatars } from './avatars';
 import { withPoker } from './poker';
+import { rankByTotal } from '../utils/leaderboardRank';
+import type { ParticipantScore } from '../types/api';
 
 interface DemoFixture {
   matchId: number;
@@ -229,6 +231,21 @@ function matchPicks(
 }
 
 /** Respuesta de la demo a una petición de /api (`path` va sin el prefijo /api). */
+interface DemoSummary {
+  groupId: number;
+  rank: number | null;
+  points: number;
+  pendingPredictions: number;
+}
+
+/** Tu puesto y tus puntos en la clasificación de la liga, con el criterio de la app (los empates comparten puesto). */
+function withLiveRank(data: DemoData, summary: DemoSummary): DemoSummary {
+  const rows = data.exact[`/leaderboard?groupId=${summary.groupId}`] as ParticipantScore[] | undefined;
+  const me = rows?.find((row) => row.userId === myId(data));
+  if (!rows || !me) return summary;
+  return { ...summary, rank: rankByTotal(rows).get(me) ?? null, points: me.total || 0 };
+}
+
 export function demoResponse(
   data: DemoData,
   method: string,
@@ -281,6 +298,13 @@ export function demoResponse(
   if (url.pathname === '/users/me') {
     const me = data.exact['/users/me'] as object;
     return json({ ...me, lastSelectedGroupId: Number(localStorage.getItem('activeGroupId')) });
+  }
+
+  // «Mis ligas» saca tu puesto y tus puntos de la misma clasificación que el resto de pantallas:
+  // la copia fija del resumen puede ir por detrás de la clasificación que llega en vivo.
+  if (url.pathname === '/groups/mine/summary') {
+    const summaries = (data.exact['/groups/mine/summary'] ?? []) as DemoSummary[];
+    return json(summaries.map((summary) => withLiveRank(data, summary)));
   }
 
   const found = data.exact[url.pathname + url.search];
