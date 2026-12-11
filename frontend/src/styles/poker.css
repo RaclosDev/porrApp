@@ -503,6 +503,7 @@
 .poker-table [scope='row'] {
   position: sticky;
   left: 0;
+  z-index: 1;
   background: var(--paper);
   white-space: normal;
   min-width: 7rem;
@@ -4436,10 +4437,31 @@ p > .info-tip {
   color: #2a1d0a;
 }
 
-/* Clasificación desplazada en horizontal: de la columna fija quedan el puesto y la foto. */
-.poker-table-scroll.is-scrolled .poker-stats-table [scope='row'] {
-  min-width: 0;
+/*
+ * Clasificación desplazada en horizontal: de la columna fija quedan el puesto y la foto, con un ancho fijo
+ * y opaca por encima de lo que pasa por debajo; los títulos de los grupos se quedan a la vista a su lado.
+ */
+.poker-table-scroll.is-scrolled .poker-stats-table :is([scope='row'], thead > tr > :first-child) {
+  z-index: 2;
+  width: 5.5rem;
+  min-width: 5.5rem;
+  max-width: 5.5rem;
   box-shadow: 6px 0 8px -6px rgb(0 0 0 / 0.35);
+}
+
+.poker-table-scroll.is-scrolled
+  .poker-stats-table
+  thead
+  tr:last-child
+  > :first-child
+  .poker-sort-icon {
+  visibility: hidden;
+}
+
+.poker-table-groups th > span {
+  position: sticky;
+  left: 6rem;
+  display: inline-block;
 }
 
 .poker-table-scroll.is-scrolled .poker-stats-name,
@@ -4453,7 +4475,11 @@ p > .info-tip {
   position: absolute;
   width: 1px;
   height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
   overflow: hidden;
+  clip: rect(0 0 0 0);
   clip-path: inset(50%);
   white-space: nowrap;
 }

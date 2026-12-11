@@ -311,14 +311,9 @@
   }
 
   @media (max-width: 760px) {
-    .paper-panel .standings-table.is-complete th:nth-child(2),
-    .paper-panel .standings-table.is-complete td:nth-child(2) {
+    /* El equipo se fija justo a la derecha del puesto (columna de 52 px). */
+    .paper-panel .standings-table :is(th, td):nth-child(2) {
       left: 52px;
-      background: var(--paper);
-    }
-
-    .paper-panel .standings-table.is-complete .standings-row:hover td:nth-child(2) {
-      background: color-mix(in srgb, var(--text-main) 7%, var(--surface));
     }
   }
 }

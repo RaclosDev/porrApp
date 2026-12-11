@@ -488,7 +488,7 @@ export function PokerStatistics({ sessions }: { sessions: PokerSession[] }) {
                   <td />
                   {statisticGroups.map((group) => (
                     <th key={group.label} scope="colgroup" colSpan={group.span}>
-                      {group.label}
+                      <span>{group.label}</span>
                     </th>
                   ))}
                 </tr>
