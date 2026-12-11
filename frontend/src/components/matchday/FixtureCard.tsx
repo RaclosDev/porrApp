@@ -1,4 +1,5 @@
 import Flag from '../Flag';
+import AnimatedNumber from '../AnimatedNumber';
 import { CalendarDays, Users } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import SignVoters from '../voters/SignVoters';
@@ -157,6 +158,7 @@ export default function FixtureCard({
             </span>
           ) : isLiveFixture(fixture) ? (
             <span className="md-badge is-live">
+              <span className="live-dot" aria-hidden="true" />
               {tennisGames
                 ? 'En juego'
                 : tennisSets && home != null && away != null
@@ -310,7 +312,10 @@ export default function FixtureCard({
             <span
               className={`font-extrabold text-[0.95rem] shrink-0 ${scored ? 'text-[var(--hit)]' : 'text-muted'}`}
             >
-              {scored ? `+${points}` : '0'} pts
+              <AnimatedNumber
+                value={scored ? (points ?? 0) : 0}
+                format={(n) => `${scored ? '+' : ''}${Math.round(n)} pts`}
+              />
             </span>
           )}
         </div>
@@ -379,7 +384,7 @@ function TennisPick({
       </div>
       {sign && winnerName && (
         <div
-          className="md-sets"
+          className="md-sets panel-in"
           role="group"
           aria-label={
             unit === 'Sets'

@@ -115,6 +115,10 @@
     color: var(--text-muted);
   }
 
+  .gp-card-side svg {
+    transition: transform var(--motion-base, 200ms) var(--ease-out, ease-out);
+  }
+
   .gp-card-side svg.is-open {
     transform: rotate(180deg);
   }
@@ -185,6 +189,8 @@
     color: var(--text-main);
     font: inherit;
     font-size: 0.92rem;
+    /* La franja del color de la escudería cambia con un fundido al elegir otro piloto. */
+    transition: border-left-color var(--motion-base, 200ms) ease;
   }
 
   .gp-select:focus-visible {

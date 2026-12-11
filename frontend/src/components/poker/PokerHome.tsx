@@ -1,5 +1,7 @@
 import { UserPlus } from 'lucide-react';
+import AnimatedNumber from '../AnimatedNumber';
 import { useState } from 'react';
+import { useSlideDirection } from '../../hooks/useSlideDirection';
 import { Link } from 'react-router-dom';
 import type { PokerLeagueData, PokerSession } from '../../services/endpoints/poker';
 import { BadgedAvatar, lastWinnerIds } from './PokerBadges';
@@ -10,7 +12,14 @@ import PokerPodium from './PokerPodium';
 import PokerPlaceChip from './PokerPlaceChip';
 import PokerWhen from './PokerWhen';
 import { PokerPlayerName } from './PokerPlayerCard';
-import { euros, maxEntries, pokerStandings, standingLabel, tournamentDate } from './pokerFormat';
+import {
+  euros,
+  eurosRounded,
+  maxEntries,
+  pokerStandings,
+  standingLabel,
+  tournamentDate,
+} from './pokerFormat';
 import { pokerRoutes } from './pokerRoutes';
 import PokerSessionTabs, {
   MAX_OPEN_SESSIONS,
@@ -46,6 +55,8 @@ export default function PokerHome({
   onInviteTournament: (session: PokerSession) => void;
 }) {
   const upcoming = league.upcoming ?? (current ? [current] : []);
+  // Al cambiar de torneo en las pestañas, las caras entran desde el lado al que se ha ido.
+  const slide = useSlideDirection(upcoming.findIndex((session) => session.id === current?.id));
   const live = Boolean(current && current.startedAt !== null);
   const attending = current?.entries.some((entry) => entry.playerId === league.myPlayerId);
   const eliminated = new Set(current?.eliminations);
@@ -79,11 +90,19 @@ export default function PokerHome({
             sides={[
               <dl key="players" className="poker-wall-metric">
                 <dt>{live ? 'En mesa' : 'Confirmados'}</dt>
-                <dd>{seated.length}</dd>
+                <dd>
+                  <AnimatedNumber value={seated.length} />
+                </dd>
               </dl>,
               <dl key="money" className="poker-wall-metric">
                 <dt>{live ? 'Bote' : 'Entrada'}</dt>
-                <dd>{euros(live ? current.potCents : current.settings.buyInCents)}</dd>
+                <dd>
+                  {live ? (
+                    <AnimatedNumber value={current.potCents} format={eurosRounded} />
+                  ) : (
+                    euros(current.settings.buyInCents)
+                  )}
+                </dd>
               </dl>,
             ]}
           >
@@ -139,7 +158,11 @@ export default function PokerHome({
               </button>
             </div>
             {seated.length > 0 && (
-              <ul className="poker-faces" aria-label={live ? 'En mesa' : 'Confirmados'}>
+              <ul
+                key={current.id}
+                className={`poker-faces ${slide}`}
+                aria-label={live ? 'En mesa' : 'Confirmados'}
+              >
                 {shownFaces.map((entry) => (
                   <li key={entry.playerId}>
                     <BadgedAvatar

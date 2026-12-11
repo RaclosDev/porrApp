@@ -66,7 +66,7 @@ export default function PokerMusicPanel({ leagueId }: { leagueId: string | numbe
             {showQueue ? 'Ocultar la cola' : `Ver la cola (${waiting} más)`}
           </button>
           {showQueue && (
-            <ol className="poker-music-queue" start={2}>
+            <ol className="poker-music-queue panel-in" start={2}>
               {queue.items.slice(1).map((item) => (
                 <li key={item.id}>
                   <span>

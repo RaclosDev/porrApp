@@ -75,8 +75,11 @@ describe('PokerTv', () => {
     renderTv();
     expect(screen.getByText('Nivel 1')).toBeInTheDocument();
     expect(screen.getByRole('timer')).toHaveTextContent('01:30');
-    expect(screen.getByText(`${chips(25)} / ${chips(50)}`)).toBeInTheDocument();
-    expect(screen.getByText(`${chips(50)} / ${chips(100)}`)).toBeInTheDocument();
+    // Las cifras van en spans propios (cuentan al cambiar): se busca por el texto completo del dd.
+    const blinds = (text: string) =>
+      screen.getByText((_, element) => element?.tagName === 'DD' && element.textContent === text);
+    expect(blinds(`${chips(25)} / ${chips(50)}`)).toBeInTheDocument();
+    expect(blinds(`${chips(50)} / ${chips(100)}`)).toBeInTheDocument();
     expect(screen.getByText('En mesa').nextElementSibling).toHaveTextContent('3 / 5');
     expect(screen.getByText('bote').previousElementSibling).toHaveTextContent(/50,00/);
     expect(screen.getByText('tiempo de recompras')).toBeInTheDocument();

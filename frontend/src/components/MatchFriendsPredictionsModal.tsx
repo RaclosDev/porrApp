@@ -4,6 +4,7 @@ import { fetchMatchdayFriendPredictions } from '../services/api';
 import { PlayerAvatar, PlayerName } from './PlayerCard';
 import type { FriendPrediction, MatchdayFixture } from '../types/api';
 import SheetDialog from './SheetDialog';
+import AnimatedNumber from './AnimatedNumber';
 import { fightOutcomes, methodRoundText } from '../utils/fights';
 import { FightBadge, FightJudgesLine, FightResultLine } from './fight/FightResult';
 
@@ -192,7 +193,10 @@ export default function MatchFriendsPredictionsModal({
         {matchDate && <span>{matchDate}</span>}
         {!isLoading && !error && (
           <span className="friends-predictions-count">
-            {predictedCount}/{predictions.length} con predicción
+            <AnimatedNumber
+              value={predictedCount}
+              format={(n) => `${Math.round(n)}/${predictions.length} con predicción`}
+            />
           </span>
         )}
       </div>

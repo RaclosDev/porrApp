@@ -151,7 +151,10 @@ export default function CustomSelect({
             <span className="text-muted">{placeholder}</span>
           )}
         </div>
-        <span className="text-[0.7rem] text-muted" aria-hidden="true">
+        <span
+          className={`inline-block text-[0.7rem] text-muted transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`}
+          aria-hidden="true"
+        >
           ▼
         </span>
       </div>
@@ -162,7 +165,7 @@ export default function CustomSelect({
           role="listbox"
           aria-label={labelledBy ? undefined : label || placeholder}
           aria-labelledby={labelledBy}
-          className="absolute top-full left-0 right-0 bg-panel bg-none border border-line rounded-[8px] mt-1 shadow-[0_4px_12px_rgba(0,0,0,0.5)] z-[100] overflow-hidden"
+          className="custom-select-list absolute top-full left-0 right-0 bg-panel bg-none border border-line rounded-[8px] mt-1 shadow-[0_4px_12px_rgba(0,0,0,0.5)] z-[100] overflow-hidden"
         >
           {options.map((opt, idx) => (
             // Patrón combobox de WAI-ARIA: el foco se queda en el combobox y el teclado mueve

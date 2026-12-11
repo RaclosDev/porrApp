@@ -7,6 +7,7 @@ import { useAppContext } from '../context/AppContext';
 import PaperLoading from '../components/PaperLoading';
 import { confirmAction } from '../utils/confirmAction';
 import { errorMessage } from '../utils/errors';
+import { useSlideDirection } from '../hooks/useSlideDirection';
 import type { Group } from '../types/api';
 import {
   FIELD_IDS,
@@ -99,6 +100,8 @@ export default function CreateLeague() {
   const requested = Math.max(1, Math.trunc(Number(params.get('paso'))) || 1) - 1;
   const current = Math.min(requested, reachable, LEAGUE_STEPS.length - 1);
   const step = LEAGUE_STEPS[current];
+  // Siguiente entra desde la derecha y Atrás desde la izquierda (T09).
+  const slide = useSlideDirection(current);
   const isLast = current === LEAGUE_STEPS.length - 1;
   const errors: StepErrors = attempted && ctx ? validateStep(step.id, draft, ctx) : {};
 
@@ -239,7 +242,7 @@ export default function CreateLeague() {
         {!ctx ? (
           <PaperLoading label="Cargando competiciones" embedded />
         ) : (
-          <>
+          <div key={step.id} className={`flex flex-col gap-[18px] ${slide}`}>
             {competitions.isError && step.id === 'sport' && (
               <div className="create-league-error is-block" role="alert">
                 <span>No se pudieron cargar las competiciones.</span>
@@ -264,7 +267,7 @@ export default function CreateLeague() {
                 goTo={(id) => goTo(LEAGUE_STEPS.findIndex((item) => item.id === id))}
               />
             )}
-          </>
+          </div>
         )}
 
         {submitError && (

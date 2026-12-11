@@ -14,6 +14,7 @@ import { installErrorReporting } from './services/errorReporting';
 import { installChunkReload } from './services/chunkReload';
 import { initInstallPrompt } from './services/installPrompt';
 import { initAnalytics } from './services/analytics';
+import { installSlidingTabs } from './services/slidingTabs';
 import { hideSplash, SPLASH_FAILSAFE_MS } from './services/splash';
 import toast from 'react-hot-toast';
 import {
@@ -61,6 +62,8 @@ if (rootElement) {
     </StrictMode>,
   );
 }
+
+installSlidingTabs();
 
 // La app retira la pantalla de arranque al pintar la primera pantalla; esto es solo por si no llega.
 setTimeout(hideSplash, SPLASH_FAILSAFE_MS);

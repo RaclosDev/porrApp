@@ -4,6 +4,7 @@ import { PeopleList } from '../PeopleListDialog';
 import Flag from '../Flag';
 import type { MatchVoter, MatchVoters } from '../../types/api';
 import { foldText } from '../../utils/text';
+import { useFlip } from '../../hooks/useFlip';
 
 interface MatchVotersModalProps {
   voters: MatchVoters | null;
@@ -115,6 +116,9 @@ function MatchVotersSheet({
     // Al buscar se ocultan las opciones sin nadie con ese nombre.
     .filter((group) => !needle || group.visible.length > 0);
 
+  // Al filtrar o buscar, los bloques que siguen se deslizan a su sitio.
+  const bodyRef = useFlip<HTMLDivElement>(`${filter}|${needle}`);
+
   const filters: { key: Filter; label: string; name: string; count: number }[] = [
     { key: 'all', label: 'Todos', name: 'Todos', count: total },
     ...groups.map(({ key, sign, title, list }) => ({
@@ -168,10 +172,15 @@ function MatchVotersSheet({
         )}
       </div>
 
-      <div className="sheet-dialog-body">
+      <div className="sheet-dialog-body" ref={bodyRef}>
         {shown.length === 0 && <p className="sheet-dialog-status">Nadie se llama así.</p>}
         {shown.map(({ key, sign, title, list, visible }) => (
-          <section key={key} className="match-voters-group" aria-label={`${sign} · ${title}`}>
+          <section
+            key={key}
+            data-flip-key={key}
+            className="match-voters-group"
+            aria-label={`${sign} · ${title}`}
+          >
             <h3 className="match-voters-heading">
               {!twoWay && <span className="match-voters-sign">{sign}</span>}
               <span className="min-w-0 truncate">{title}</span>

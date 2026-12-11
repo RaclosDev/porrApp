@@ -12,6 +12,7 @@ import ShareImageTemplate from '../components/leaderboard/ShareImageTemplate';
 import { leaderboardColumns } from '../components/leaderboard/leaderboardColumns';
 import { useLeaderboard, type LeaderboardRow } from '../hooks/useLeaderboard';
 import { useRequestedGroup } from '../hooks/useRequestedGroup';
+import { useSlideDirection } from '../hooks/useSlideDirection';
 import type { MatchdayPoints } from '../types/api';
 import { displayRoundLabel } from '../utils/matchday';
 import type { LeagueKind } from '../context/leagueKind';
@@ -148,6 +149,8 @@ function Leaderboard() {
       activeGroup.adminUserIds?.some((id) => String(id) === String(userId))),
   );
   const [activeTab, setActiveTab] = useState<RankingTab>('table');
+  // Tabla y Gráfica entran por el lado hacia el que se cambia de pestaña (T09).
+  const tabSlide = useSlideDirection(activeTab === 'table' ? 0 : 1);
   // En móvil el desglose por fase va oculto hasta que se pide.
   const [showDetail, setShowDetail] = useState(false);
   const switchingGroup = useRequestedGroup(state);
@@ -286,130 +289,134 @@ function Leaderboard() {
         aria-labelledby={isMatchday ? undefined : `leaderboard-tab-${activeTab}`}
         tabIndex={isMatchday ? undefined : 0}
       >
-        {!isMatchday && activeTab === 'evolution' ? (
-          <div className="w-full mt-2.5">
-            <Suspense fallback={<PaperLoading label="Cargando gráfica" />}>
-              <EvolutionChart
-                groupId={activeGroupId}
-                validResults={validResults}
-                userName={userName}
-                allGames={state.allGames}
-                tournament={state.activeTournamentRounds}
-              />
-            </Suspense>
-          </div>
-        ) : (
-          <>
-            {administers &&
-              activeGroup?.entryFee &&
-              results.length > 0 &&
-              !results.some((row) => row.paid) && (
-                <p className="lb-fee-hint" role="note">
-                  Nadie figura como pagado todavía, así que el ranking no enseña puntos. Pulsa «Sin
-                  pagar» en cada persona cuando te pague.
+        <div key={activeTab} className={tabSlide}>
+          {!isMatchday && activeTab === 'evolution' ? (
+            <div className="w-full mt-2.5">
+              <Suspense fallback={<PaperLoading label="Cargando gráfica" />}>
+                <EvolutionChart
+                  groupId={activeGroupId}
+                  validResults={validResults}
+                  userName={userName}
+                  allGames={state.allGames}
+                  tournament={state.activeTournamentRounds}
+                />
+              </Suspense>
+            </div>
+          ) : (
+            <>
+              {administers &&
+                activeGroup?.entryFee &&
+                results.length > 0 &&
+                !results.some((row) => row.paid) && (
+                  <p className="lb-fee-hint" role="note">
+                    Nadie figura como pagado todavía, así que el ranking no enseña puntos. Pulsa
+                    «Sin pagar» en cada persona cuando te pague.
+                  </p>
+                )}
+              {feeNote && (
+                <p className="lb-fee-note">
+                  <strong>Cuota:</strong> {feeNote}
                 </p>
               )}
-            {feeNote && (
-              <p className="lb-fee-note">
-                <strong>Cuota:</strong> {feeNote}
-              </p>
-            )}
-            {isMatchday && summaryMatchday && (
-              <MatchdaySummary
-                matchday={summaryMatchday}
-                selected={selectedMatchdayInfo}
-                matchdays={matchdays}
-                selectedLabel={selectedMatchday}
-                myPoints={matchdayStats?.myPoints ?? 0}
-                myRank={matchdayStats?.myRank ?? null}
-                canGoPrev={canGoPrevMatchday}
-                canGoNext={canGoNextMatchday}
-                onSelect={handleSelectMatchday}
-                onStep={handleStepMatchday}
-                fightCard={state.leagueKind === 'fightCard'}
-                insights={insights}
-              />
-            )}
-
-            {!isMatchday && <MatchdayPodium rows={results} />}
-            <div className="flex gap-5 items-start flex-wrap justify-center w-full">
-              <div
-                className={`table-container paper-panel album-sheet flex-1 min-w-75 max-w-350 my-0 mx-auto ${showDetail ? 'show-detail' : ''}`}
-              >
-                {isMatchday && (
-                  <>
-                    <div className="matchday-ranking-heading">
-                      <h2 className="poster-title">
-                        {byMatchday ? `Clasificación · ${matchdayName}` : 'Clasificación general'}
-                      </h2>
-                      {shareButton('matchday-ranking-share', 18)}
-                    </div>
-                    {summaryMatchday && (
-                      <div className="md-filters matchday-ranking-toggle">
-                        {(['general', 'matchday'] as const).map((view) => (
-                          <button
-                            key={view}
-                            type="button"
-                            aria-pressed={byMatchday === (view === 'matchday')}
-                            onClick={() => handleRankingView(view)}
-                            className={`md-filter${byMatchday === (view === 'matchday') ? ' is-active' : ''}`}
-                            title={view === 'general' ? undefined : matchdayName}
-                          >
-                            <span className="truncate">
-                              {view === 'general' ? 'General' : matchdayName}
-                            </span>
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                    <MatchdayPodium
-                      rows={results}
-                      by={byMatchday ? 'matchday' : 'total'}
-                      label={
-                        byMatchday
-                          ? `Podio de la ${matchdayName}`
-                          : 'Podio de la clasificación general'
-                      }
-                    />
-                    {!summaryMatchday && insightLinks}
-                  </>
-                )}
-                {!isMatchday && (
-                  <button
-                    type="button"
-                    className="lb-detail-toggle glass-btn py-1.5 px-3 text-[0.8rem]"
-                    aria-pressed={showDetail}
-                    onClick={() => setShowDetail((v) => !v)}
-                  >
-                    {showDetail ? 'Ocultar desglose' : 'Ver desglose por fase'}
-                  </button>
-                )}
-                <LeaderboardTable
-                  rows={results}
-                  columns={columns}
-                  isMatchday={isMatchday}
-                  lowestPaidRank={lowestPaidRank}
-                  userId={userId}
-                  userName={userName}
-                  sortColumn={sortColumn}
-                  sortDirection={sortDirection}
-                  onSort={handleSort}
-                  onOpenRow={layout.openRow ? openRow : undefined}
-                  markPaidIn={
-                    administers && activeGroup?.entryFee ? (activeGroupId ?? undefined) : undefined
-                  }
-                  openRowLabel={
-                    layout.openRow === '/jornadas'
-                      ? matchdayName
-                        ? `Ver lo que predijo en ${matchdayName}`
-                        : 'Ver las jornadas'
-                      : undefined
-                  }
+              {isMatchday && summaryMatchday && (
+                <MatchdaySummary
+                  matchday={summaryMatchday}
+                  selected={selectedMatchdayInfo}
+                  matchdays={matchdays}
+                  selectedLabel={selectedMatchday}
+                  myPoints={matchdayStats?.myPoints ?? 0}
+                  myRank={matchdayStats?.myRank ?? null}
+                  canGoPrev={canGoPrevMatchday}
+                  canGoNext={canGoNextMatchday}
+                  onSelect={handleSelectMatchday}
+                  onStep={handleStepMatchday}
+                  fightCard={state.leagueKind === 'fightCard'}
+                  insights={insights}
                 />
+              )}
+
+              {!isMatchday && <MatchdayPodium rows={results} />}
+              <div className="flex gap-5 items-start flex-wrap justify-center w-full">
+                <div
+                  className={`table-container paper-panel album-sheet flex-1 min-w-75 max-w-350 my-0 mx-auto ${showDetail ? 'show-detail' : ''}`}
+                >
+                  {isMatchday && (
+                    <>
+                      <div className="matchday-ranking-heading">
+                        <h2 className="poster-title">
+                          {byMatchday ? `Clasificación · ${matchdayName}` : 'Clasificación general'}
+                        </h2>
+                        {shareButton('matchday-ranking-share', 18)}
+                      </div>
+                      {summaryMatchday && (
+                        <div className="md-filters matchday-ranking-toggle">
+                          {(['general', 'matchday'] as const).map((view) => (
+                            <button
+                              key={view}
+                              type="button"
+                              aria-pressed={byMatchday === (view === 'matchday')}
+                              onClick={() => handleRankingView(view)}
+                              className={`md-filter${byMatchday === (view === 'matchday') ? ' is-active' : ''}`}
+                              title={view === 'general' ? undefined : matchdayName}
+                            >
+                              <span className="truncate">
+                                {view === 'general' ? 'General' : matchdayName}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                      <MatchdayPodium
+                        rows={results}
+                        by={byMatchday ? 'matchday' : 'total'}
+                        label={
+                          byMatchday
+                            ? `Podio de la ${matchdayName}`
+                            : 'Podio de la clasificación general'
+                        }
+                      />
+                      {!summaryMatchday && insightLinks}
+                    </>
+                  )}
+                  {!isMatchday && (
+                    <button
+                      type="button"
+                      className="lb-detail-toggle glass-btn py-1.5 px-3 text-[0.8rem]"
+                      aria-pressed={showDetail}
+                      onClick={() => setShowDetail((v) => !v)}
+                    >
+                      {showDetail ? 'Ocultar desglose' : 'Ver desglose por fase'}
+                    </button>
+                  )}
+                  <LeaderboardTable
+                    rows={results}
+                    columns={columns}
+                    isMatchday={isMatchday}
+                    lowestPaidRank={lowestPaidRank}
+                    userId={userId}
+                    userName={userName}
+                    sortColumn={sortColumn}
+                    sortDirection={sortDirection}
+                    onSort={handleSort}
+                    onOpenRow={layout.openRow ? openRow : undefined}
+                    markPaidIn={
+                      administers && activeGroup?.entryFee
+                        ? (activeGroupId ?? undefined)
+                        : undefined
+                    }
+                    openRowLabel={
+                      layout.openRow === '/jornadas'
+                        ? matchdayName
+                          ? `Ver lo que predijo en ${matchdayName}`
+                          : 'Ver las jornadas'
+                        : undefined
+                    }
+                  />
+                </div>
               </div>
-            </div>
-          </>
-        )}
+            </>
+          )}
+        </div>
       </div>
 
       <ShareImageTemplate

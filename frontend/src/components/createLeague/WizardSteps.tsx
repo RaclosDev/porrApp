@@ -25,7 +25,9 @@ export default function WizardSteps({
           const content = (
             <>
               <span className="create-league-step-num" aria-hidden="true">
-                {done ? <Check size={14} strokeWidth={3} /> : index + 1}
+                <span key={done ? 'done' : 'num'} className="icon-swap inline-flex">
+                  {done ? <Check size={14} strokeWidth={3} /> : index + 1}
+                </span>
               </span>
               <span className="create-league-step-label">{step.label}</span>
             </>

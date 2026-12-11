@@ -1,5 +1,29 @@
 @layer components {
   /* Leaderboard */
+
+  /*
+   * Barras de porcentaje de las estadísticas (MatchStatsCard, PickRow, PickFunnel): crecen desde la
+   * izquierda al montarse y, si cambia el reparto, el ancho se transiciona en vez de saltar.
+   */
+  @keyframes grow-bar {
+    from {
+      transform: scaleX(0);
+    }
+  }
+
+  .grow-bar {
+    transform-origin: left center;
+    animation: grow-bar 520ms var(--ease-out, ease-out) both;
+    transition: width var(--motion-slow, 320ms) var(--ease-out, ease-out);
+  }
+
+  /* «Ver desglose por fase» (móvil): las columnas que aparecen entran con un fundido corto. */
+  @media (max-width: 600px) {
+    #view-leaderboard .table-container.show-detail .leaderboard-mobile-detail {
+      animation: panel-in var(--motion-base, 200ms) var(--ease-out, ease-out);
+    }
+  }
+
   .lb-fee-hint {
     margin: 0 0 10px;
     padding: 8px 12px;

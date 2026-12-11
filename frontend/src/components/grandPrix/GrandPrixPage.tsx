@@ -29,9 +29,13 @@ import {
 } from './grandPrix';
 import { useUnsavedChanges } from '../../utils/unsavedChanges';
 import SelectMenu from '../SelectMenu';
+import AnimatedNumber from '../AnimatedNumber';
 import { PlayerAvatar, PlayerName } from '../PlayerCard';
 
 type Drivers = Map<number, RaceDriver>;
+
+/** Puntos ganados con su «+» dentro del número animado. */
+const signed = (value: number) => `+${Math.round(value)}`;
 
 /**
  * Liga de Fórmula 1: el próximo Gran Premio con su predicción (podio, pole y vuelta rápida), los
@@ -249,7 +253,9 @@ function GrandPrixCard({
         </span>
         <span className="gp-card-side">
           {gp.points != null ? (
-            <span className="gp-points">+{gp.points}</span>
+            <span className="gp-points">
+              <AnimatedNumber value={gp.points} format={signed} />
+            </span>
           ) : gp.pick ? (
             <span className="gp-badge">
               <Check size={12} aria-hidden="true" /> Predicho
@@ -262,7 +268,7 @@ function GrandPrixCard({
       </button>
 
       {open && (
-        <div id={bodyId} className="gp-card-body">
+        <div id={bodyId} className="gp-card-body panel-in">
           {gp.status === 'CANCELLED' ? (
             <p className="gp-note">Este Gran Premio se ha cancelado: no cuenta para la liga.</p>
           ) : gp.locked ? (
@@ -347,12 +353,15 @@ function PickForm({
             </label>
             <div className="gp-select-row">
               {value != null && drivers.get(value) && (
-                <DriverFace
-                  name={shortName(drivers.get(value))}
-                  url={drivers.get(value)?.headshotUrl}
-                  color={drivers.get(value)?.teamColor}
-                  size={36}
-                />
+                // La key vuelve a montar la cara al cambiar de piloto y así entra con un fundido.
+                <span key={value} className="content-in inline-flex">
+                  <DriverFace
+                    name={shortName(drivers.get(value))}
+                    url={drivers.get(value)?.headshotUrl}
+                    color={drivers.get(value)?.teamColor}
+                    size={36}
+                  />
+                </span>
               )}
               <SelectMenu
                 id={id}
@@ -528,7 +537,11 @@ function MemberPicksSheet({
                 {member.pick.fastestLap != null ? ` · VR ${name(member.pick.fastestLap)}` : ''}
               </span>
             </div>
-            {member.points != null && <span className="gp-points">+{member.points}</span>}
+            {member.points != null && (
+              <span className="gp-points">
+                <AnimatedNumber value={member.points} format={signed} />
+              </span>
+            )}
           </div>
         ))}
       </div>

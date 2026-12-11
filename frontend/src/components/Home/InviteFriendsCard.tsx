@@ -1,4 +1,5 @@
-import { Link2, Send } from 'lucide-react';
+import { Check, Link2, Send } from 'lucide-react';
+import { useCopiedFlag } from '../../hooks/useCopiedFlag';
 import { copyWithToast, joinLink, shareJoinLinkOnWhatsApp } from '../../utils/leagueInvite';
 
 /**
@@ -6,6 +7,7 @@ import { copyWithToast, joinLink, shareJoinLinkOnWhatsApp } from '../../utils/le
  * inicio lo dice y deja compartir la invitación sin ir a buscar el código.
  */
 export default function InviteFriendsCard({ joinCode }: { joinCode: string }) {
+  const [copied, flag] = useCopiedFlag<'link'>();
   return (
     <section className="home-invite flat-panel" aria-labelledby="home-invite-title">
       <div className="min-w-0">
@@ -28,10 +30,18 @@ export default function InviteFriendsCard({ joinCode }: { joinCode: string }) {
         <button
           type="button"
           className="glass-btn home-invite-copy"
-          onClick={() => void copyWithToast(joinLink(joinCode), 'Enlace copiado')}
+          onClick={async () => {
+            if (await copyWithToast(joinLink(joinCode), 'Enlace copiado')) flag('link');
+          }}
         >
-          <Link2 size={16} strokeWidth={2} aria-hidden="true" />
-          Copiar enlace
+          {copied === 'link' ? (
+            <span className="icon-swap">
+              <Check size={16} strokeWidth={2} aria-hidden="true" />
+            </span>
+          ) : (
+            <Link2 size={16} strokeWidth={2} aria-hidden="true" />
+          )}
+          {copied === 'link' ? 'Copiado' : 'Copiar enlace'}
         </button>
       </div>
     </section>

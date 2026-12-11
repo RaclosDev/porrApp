@@ -1,4 +1,4 @@
-import React, { type ReactNode } from 'react';
+import React, { useEffect, useRef, type ReactNode } from 'react';
 import { getCountryCode } from '../utils/constants';
 import Flag from './Flag';
 import MobileBracket from './MobileBracket';
@@ -112,6 +112,24 @@ export function TeamSlot({
         name === '?' ||
         getCountryCode(name) === 'xx'));
   const clickable = !!onClick && !isEmpty && !isPlaceholder;
+  // Pop corto cuando la casilla recibe un equipo nuevo (el ganador que llega a la ronda siguiente).
+  const slotRef = useRef<HTMLElement | null>(null);
+  const previousName = useRef(name);
+  const hasTeam = !isEmpty && !isPlaceholder;
+  useEffect(() => {
+    const before = previousName.current;
+    previousName.current = name;
+    const element = slotRef.current;
+    if (before === name || !hasTeam || !element || typeof element.animate !== 'function') return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    element.animate([{ transform: 'scale(0.96)' }, { transform: 'scale(1)' }], {
+      duration: 180,
+      easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+    });
+  }, [name, hasTeam]);
+  const setSlotRef = (element: HTMLElement | null) => {
+    slotRef.current = element;
+  };
   // El elegido se sombrea; is-hit / is-miss, si llegan, cambian el color del sombreado.
   const stateClass = `${pressed ? 'is-picked ' : ''}${className}`.trim();
 
@@ -171,6 +189,7 @@ export function TeamSlot({
   if (clickable) {
     return (
       <button
+        ref={setSlotRef}
         type="button"
         className={`team-slot team-slot-btn ${stateClass}`.trim()}
         onClick={onClick}
@@ -185,6 +204,7 @@ export function TeamSlot({
 
   return (
     <div
+      ref={setSlotRef}
       className={`team-slot${isEmpty || isPlaceholder ? ' empty' : ''} ${stateClass}`.trim()}
       style={style}
     >

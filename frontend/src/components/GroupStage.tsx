@@ -2,6 +2,8 @@ import toast from 'react-hot-toast';
 import { useState, useEffect } from 'react';
 import Flag from './Flag';
 import CustomSelect from './CustomSelect';
+import AnimatedNumber from './AnimatedNumber';
+import { useSlideDirection } from '../hooks/useSlideDirection';
 import {
   hasValidGroupSelections,
   normalizeGroupsDraft as normalizeSelections,
@@ -61,6 +63,8 @@ function GroupStageForm({
   );
 
   const [mobileStep, setMobileStep] = useState('groups'); // 'groups' | 'thirds'
+  // En móvil, cada paso entra por el lado hacia el que se avanza (T09).
+  const stepSlide = useSlideDirection(mobileStep === 'groups' ? 0 : 1);
 
   /** Los datos remotos completan un formulario sin borrador; una edición local tiene prioridad. */
   useEffect(() => {
@@ -199,7 +203,7 @@ function GroupStageForm({
       </div>
 
       <div
-        className={`groups-grid ${mobileStep === 'groups' ? '' : 'mobile-step-hidden'}`}
+        className={`groups-grid ${mobileStep === 'groups' ? '' : 'mobile-step-hidden'} ${stepSlide}`}
         style={{ marginBottom: '30px' }}
       >
         {Object.keys(groupOdds)
@@ -311,16 +315,19 @@ function GroupStageForm({
         </button>
       </div>
 
-      <div className={mobileStep === 'thirds' ? '' : 'mobile-step-hidden'}>
+      <div className={`${mobileStep === 'thirds' ? '' : 'mobile-step-hidden'} ${stepSlide}`}>
         <div className="paper-panel album-sheet p-5 mb-7.5">
           <h3 className="text-center marker-ink mt-0">Elige los {bestThirds} mejores terceros</h3>
           <p className="text-center text-[0.9rem] text-muted">
             Has marcado {selectedThirds.length} terceros en los grupos. Haz clic en los {bestThirds}{' '}
             que pasarán a las eliminatorias (
             <strong
-              className={`${advancingThirds.length === bestThirds ? 'text-[var(--hit)]' : 'text-[var(--miss)]'}`}
+              className={`transition-colors duration-200 ${advancingThirds.length === bestThirds ? 'text-[var(--hit)]' : 'text-[var(--miss)]'}`}
             >
-              {advancingThirds.length}/{bestThirds}
+              <AnimatedNumber
+                value={advancingThirds.length}
+                format={(n) => `${Math.round(n)}/${bestThirds}`}
+              />
             </strong>
             ).
           </p>

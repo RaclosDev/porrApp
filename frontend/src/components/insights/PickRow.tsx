@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Check, X } from 'lucide-react';
 import type { RealStatus } from '../../utils/pickStats';
+import AnimatedNumber from '../AnimatedNumber';
 
 /** Marca de lo que ya ha pasado de verdad: acertado, fallado o nada si aún no se sabe. */
 export function RealMark({ status, yes, no }: { status: RealStatus; yes: string; no: string }) {
@@ -56,12 +57,14 @@ export default function PickRow({
         {icon}
         <span className="min-w-0 flex-1 truncate font-semibold text-main">{label}</span>
         <RealMark status={status} yes={statusText.yes} no={statusText.no} />
-        <span className="shrink-0 font-bold tabular-nums text-main">{percent} %</span>
+        <span className="shrink-0 font-bold tabular-nums text-main">
+          <AnimatedNumber value={percent} format={(n) => `${Math.round(n)} %`} />
+        </span>
       </div>
       <div className="mt-1.5 flex items-center gap-2">
         <div className="h-2 flex-1 overflow-hidden rounded-full bg-[rgba(100,116,139,0.15)]">
           <div
-            className={`h-full rounded-full ${highlight ? 'bg-[var(--hit)]' : 'bg-cyan'}`}
+            className={`grow-bar h-full rounded-full ${highlight ? 'bg-[var(--hit)]' : 'bg-cyan'}`}
             style={{ width: `${percent}%` }}
           />
         </div>

@@ -11,6 +11,8 @@ import {
   type SaveAction,
 } from './customCompetition';
 import SelectMenu from '../../SelectMenu';
+import AnimatedNumber from '../../AnimatedNumber';
+import { useFlip } from '../../../hooks/useFlip';
 
 type ResultFilter = 'PENDING' | 'DONE' | 'ALL';
 
@@ -36,6 +38,8 @@ export default function CustomResultsTab({
   const visible = playable.filter((match) =>
     filter === 'ALL' ? true : filter === 'DONE' ? match.finished : !match.finished,
   );
+  // Al cambiar el filtro, los partidos que siguen a la vista se deslizan a su nuevo sitio.
+  const listRef = useFlip<HTMLDivElement>(filter);
 
   return (
     <>
@@ -50,7 +54,13 @@ export default function CustomResultsTab({
               onClick={() => setFilter(id)}
             >
               {label}
-              {id === 'PENDING' ? ` (${pending})` : ''}
+              {id === 'PENDING' && (
+                <>
+                  {' ('}
+                  <AnimatedNumber value={pending} />
+                  {')'}
+                </>
+              )}
             </button>
           ))}
         </div>
@@ -73,19 +83,21 @@ export default function CustomResultsTab({
           </span>
         </div>
       ) : (
-        groupByPhase(visible).map((section) => (
-          <section key={section.label} className="league-admin-card">
-            <div className="league-admin-card-head">
-              <h3>{section.label}</h3>
-              <span className="league-admin-card-meta">{section.matches.length}</span>
-            </div>
-            <ul className="league-admin-member-list custom-admin-list">
-              {section.matches.map((match) => (
-                <ResultRow key={match.id} group={group} match={match} save={save} />
-              ))}
-            </ul>
-          </section>
-        ))
+        <div ref={listRef}>
+          {groupByPhase(visible).map((section) => (
+            <section key={section.label} className="league-admin-card">
+              <div className="league-admin-card-head">
+                <h3>{section.label}</h3>
+                <span className="league-admin-card-meta">{section.matches.length}</span>
+              </div>
+              <ul className="league-admin-member-list custom-admin-list">
+                {section.matches.map((match) => (
+                  <ResultRow key={match.id} group={group} match={match} save={save} />
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
       )}
     </>
   );
@@ -109,7 +121,7 @@ function ResultRow({ group, match, save }: { group: Group; match: Match; save: S
   const prefix = `custom-admin-result-${match.id}`;
 
   return (
-    <li className="league-admin-member custom-admin-result">
+    <li className="league-admin-member custom-admin-result" data-flip-key={match.id}>
       <div className="league-admin-member-main">
         <div className="league-admin-member-info">
           <div className="league-admin-member-name custom-admin-fixture">

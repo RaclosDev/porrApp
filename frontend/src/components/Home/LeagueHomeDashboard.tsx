@@ -33,6 +33,8 @@ import { FightBadge, FightResultLine, FightTitleTag } from '../fight/FightResult
 import { PlayerAvatar, PlayerName, type PlayerRef } from '../PlayerCard';
 import EmptyIllustration from '../EmptyIllustration';
 import InviteFriendsCard from './InviteFriendsCard';
+import AnimatedNumber from '../AnimatedNumber';
+import { useFlip } from '../../hooks/useFlip';
 
 const RANKING_SIZE = 5;
 /** Filas de ranking y de tabla en escritorio: un número fijo, no lo que quepa en la pantalla. */
@@ -108,7 +110,13 @@ export function MiniRow({
   value,
   highlighted = false,
   player,
+  points,
+  flipKey,
 }: Pick<MiniStandingRow, 'name' | 'detail' | 'value'> & {
+  /** Puntos de la fila: cuentan del valor anterior al nuevo en vez de saltar (sustituye a `value`). */
+  points?: number;
+  /** Clave de la fila para que se deslice al reordenarse (useFlip del contenedor). */
+  flipKey?: string;
   /** Puesto, o «-» para quien no tiene puesto (cuota pendiente). */
   rank: number | string;
   crest?: ReactNode;
@@ -119,6 +127,7 @@ export function MiniRow({
   const nameClass = `text-[0.85rem] text-main overflow-hidden text-ellipsis whitespace-nowrap ${highlighted ? 'font-bold' : 'font-semibold'}`;
   return (
     <li
+      data-flip-key={flipKey}
       className={`home-mini-row${highlighted ? ' is-me' : ''} flex items-center justify-between gap-2 py-1.5 px-2.5 rounded-[8px] border bg-none ${highlighted ? 'border-[var(--marker-ink)]' : 'bg-[rgb(var(--ink-rgb)/0.04)] border-transparent'}`}
     >
       <div className="flex items-center gap-2 min-w-0">
@@ -145,7 +154,15 @@ export function MiniRow({
       </div>
       <div className="flex gap-2.5 text-[0.85rem] items-baseline shrink-0">
         {detail && <span className="text-muted text-[0.75rem]">{detail}</span>}
-        <span className="font-extrabold text-main tabular-nums">{value}</span>
+        <span className="font-extrabold text-main tabular-nums">
+          {points === undefined ? (
+            value
+          ) : (
+            <>
+              <AnimatedNumber value={points} /> pts
+            </>
+          )}
+        </span>
       </div>
     </li>
   );
@@ -160,9 +177,12 @@ function MatchCard({
   twoWay = false,
   lateRound,
   earlyRound,
+  reveal = false,
 }: {
   match: Match;
   action: string;
+  /** Tarjeta que acaba de aparecer con «Ver N más»: entra con un fundido corto. */
+  reveal?: boolean;
   onOpen: () => void;
   /** Quién ha votado cada signo (o cada equipo en los cruces de cuadro), con el partido cerrado. */
   voters?: MatchVoters;
@@ -202,7 +222,7 @@ function MatchCard({
     ) : null;
   return (
     <div
-      className={`home-match-card${isLive ? ' is-live' : ''}`}
+      className={`home-match-card${isLive ? ' is-live' : ''}${reveal ? ' panel-in' : ''}`}
       // Nombre propio para que la tarjeta viaje a su sitio al reordenar la jornada.
       style={match.id ? { viewTransitionName: `home-match-${match.id}` } : undefined}
     >
@@ -220,7 +240,12 @@ function MatchCard({
           {earlyRound && ` · Adelantado · ${displayRoundLabel(earlyRound)}`}
         </span>
         <FightTitleTag fight={match.fight} />
-        {isLive && <InkStamp size="sm">En directo</InkStamp>}
+        {isLive && (
+          <InkStamp size="sm">
+            <span className="live-dot" aria-hidden="true" />
+            En directo
+          </InkStamp>
+        )}
       </div>
       <div className="home-match-teams">
         <div className="home-match-side home">
@@ -443,6 +468,10 @@ export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNo
   const [allMatchesGroup, setAllMatchesGroup] = useState<string | null>(null);
   const collapsed =
     shownMatches.length > MOBILE_MATCHES && allMatchesGroup !== String(activeGroupId);
+  // La mini clasificación se desliza al cambiar el orden o quién la forma.
+  const rankingFlip = useFlip<HTMLOListElement>(
+    topParticipants.map((p) => `${p.id ?? p.userId}:${p.total ?? 0}`).join('|'),
+  );
 
   return (
     <section className="view-section active max-w-270 my-0 mx-auto pt-1 pb-6 px-0">
@@ -528,7 +557,7 @@ export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNo
       ) : (
         <>
           {(me || pending > 0) && (
-            <div className="home-status flat-panel">
+            <div className="home-status flat-panel content-in">
               {me && (
                 <button
                   type="button"
@@ -540,9 +569,9 @@ export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNo
                     {myRank ? (
                       <>
                         <strong>
-                          {myRank}.<span className="ordinal">º</span>
+                          <AnimatedNumber value={myRank} />.<span className="ordinal">º</span>
                         </strong>{' '}
-                        de {rankedTotal} · {me.total || 0} pts
+                        de {rankedTotal} · <AnimatedNumber value={me.total || 0} /> pts
                       </>
                     ) : (
                       <>Falta pagar la cuota</>
@@ -559,7 +588,7 @@ export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNo
                   className="home-status-cta"
                   onClick={() => navigate(matches.to)}
                 >
-                  Predecir ({pending}) →
+                  Predecir (<AnimatedNumber value={pending} />) →
                 </button>
               ) : (
                 me && matches.items.length > 0 && <span className="home-status-ok">Al día</span>
@@ -567,7 +596,7 @@ export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNo
             </div>
           )}
 
-          <div className="home-dashboard-grid">
+          <div className="home-dashboard-grid content-in">
             <div
               className={`home-matches flat-panel flex flex-col gap-2 min-w-0${collapsed ? ' is-collapsed' : ''}`}
             >
@@ -591,7 +620,7 @@ export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNo
                             <span
                               key={label}
                               aria-hidden={!current}
-                              className={current ? '' : 'invisible'}
+                              className={current ? '' : 'is-off'}
                             >
                               {label}
                             </span>
@@ -644,6 +673,7 @@ export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNo
                       twoWay={twoWayVoters}
                       lateRound={matches.lateRounds?.get(match.id)}
                       earlyRound={matches.earlyRounds?.get(match.id)}
+                      reveal={index >= MOBILE_MATCHES && allMatchesGroup === String(activeGroupId)}
                     />
                   </div>
                 ))
@@ -666,6 +696,7 @@ export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNo
                 <PanelHeader title="Ranking" onSeeAll={() => navigate('/ranking')} />
                 {showRanking ? (
                   <ol
+                    ref={rankingFlip}
                     className="flex flex-col gap-1.5 m-0 p-0 list-none"
                     aria-label="Top del ranking"
                   >
@@ -677,6 +708,8 @@ export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNo
                           rank={ranks.get(p) ?? '-'}
                           name={`${p.name}${isMe ? ' (Tú)' : ''}`}
                           value={`${p.total || 0} pts`}
+                          points={p.total || 0}
+                          flipKey={String(p.id ?? `member-${p.userId ?? index}`)}
                           highlighted={isMe}
                           player={{
                             name: p.name,
@@ -701,7 +734,7 @@ export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNo
                         className="home-status-cta mt-3"
                         onClick={() => navigate(matches.to)}
                       >
-                        Predecir ({pending}) →
+                        Predecir (<AnimatedNumber value={pending} />) →
                       </button>
                     )}
                   </div>

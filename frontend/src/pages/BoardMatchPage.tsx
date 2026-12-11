@@ -124,7 +124,7 @@ function SheetView({
     newGame: () => navigate('/partida'),
     share: () => void shareResult(matchCard(current, names)),
     watchLink: () =>
-      void copyWithToast(
+      copyWithToast(
         `${window.location.origin}/ver/${current.watchToken}`,
         'Enlace copiado: quien lo abra ve la partida en directo, sin cuenta',
       ),

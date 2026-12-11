@@ -5,6 +5,8 @@ import type { LeagueInsights } from '../../context/leagueInsights';
 import { displayRoundLabel } from '../../utils/matchday';
 import type { MatchdayPoints } from '../../types/api';
 import SelectMenu from '../SelectMenu';
+import AnimatedNumber from '../AnimatedNumber';
+import { useSlideDirection } from '../../hooks/useSlideDirection';
 
 interface MatchdaySummaryProps {
   matchday: MatchdayPoints;
@@ -43,6 +45,8 @@ export default function MatchdaySummary({
   // La UFC va por veladas de peleas; la NFL (y las ligas de varias competiciones), por semanas: «Semana 9».
   const round = fightCard ? 'Velada' : /^Semana \d/.test(matchday.label) ? 'Semana' : 'Jornada';
   const items = fightCard ? ['pelea', 'peleas'] : ['partido', 'partidos'];
+  // El resumen entra por el lado hacia el que se cambia de jornada (T09).
+  const slide = useSlideDirection(matchdays.findIndex((option) => option.label === matchday.label));
   // Hora fijada al montar: basta para distinguir una jornada abierta de una en juego.
   const [now] = useState(() => Date.now());
   // «En juego» solo cuando ya ha empezado algún partido; antes, la jornada sigue abierta.
@@ -54,7 +58,7 @@ export default function MatchdaySummary({
 
   return (
     <div className="lb-matchday-panel paper-panel album-sheet">
-      <div className="lb-matchday-summary">
+      <div key={matchday.label} className={`lb-matchday-summary ${slide}`}>
         <div className="lb-matchday-heading">
           <span className="lb-matchday-eyebrow">
             <CalendarDays size={14} aria-hidden="true" />
@@ -75,10 +79,13 @@ export default function MatchdaySummary({
             className="lb-matchday-me"
             aria-label={`Tus puntos en esta ${round.toLowerCase()}: ${myPoints}${myRank ? `, puesto ${myRank}` : ''}`}
           >
-            <strong>{myPoints}</strong> pts
+            <strong>
+              <AnimatedNumber value={myPoints} />
+            </strong>{' '}
+            pts
             {myRank && (
               <span className="lb-matchday-rank">
-                {myRank}
+                <AnimatedNumber value={myRank} />
                 <span className="ordinal">º</span>
               </span>
             )}

@@ -105,7 +105,7 @@ function Players({ board, league }: { board: Board; league: BoardLeague }) {
       </ul>
 
       {editingPlayer && (league.admin || editingPlayer.me) && (
-        <div className="board-edit">
+        <div className="board-edit panel-in">
           <form
             className="board-inline-form"
             onSubmit={(event) => {
@@ -244,7 +244,7 @@ function Games({ board, league }: { board: Board; league: BoardLeague }) {
         ))}
       </ul>
       {game && (
-        <div className="board-edit">
+        <div className="board-edit panel-in">
           <p className="poker-note">
             Los cambios valen para las partidas nuevas; las ya jugadas no cambian. Puntos de liga
             ahora: {leaguePointsSummary(game.rules)}.
@@ -431,8 +431,8 @@ function Tournament({ board, league }: { board: Board; league: BoardLeague }) {
           Empezar un torneo hoy
         </button>
       ) : (
-        <div className="board-editor">
-          <div className="board-chips" role="radiogroup" aria-label="Formato">
+        <div className="board-editor panel-in">
+          <div className="board-chips board-format-chips" role="radiogroup" aria-label="Formato">
             {TOURNAMENT_FORMATS.map((item) => (
               <button
                 key={item.value}

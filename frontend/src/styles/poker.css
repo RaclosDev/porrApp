@@ -4957,3 +4957,33 @@ p > .info-tip {
   margin-top: 0.1em;
   font-size: 0.8em;
 }
+
+/* Microinteracciones: la tarjeta de acciones del jugador sube desde abajo (O7), sin salida. */
+@keyframes poker-seat-actions-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 1.25rem);
+  }
+}
+
+.poker-felt.poker-empty.poker-seat-actions {
+  animation: poker-seat-actions-in var(--motion-base, 200ms) var(--ease-out, ease-out);
+}
+
+/* Destello de las ciegas al cambiar de nivel: dura lo que la clase temporal (600 ms). */
+@keyframes poker-blinds-flash {
+  0% {
+    opacity: 0.2;
+    transform: scale(1.12);
+    text-shadow: 0 0 0.6em rgb(240 201 76 / 0.9);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+    text-shadow: 0 0 0 transparent;
+  }
+}
+
+.poker-wall-metric dd.is-flash {
+  animation: poker-blinds-flash 600ms var(--ease-out, ease-out);
+}

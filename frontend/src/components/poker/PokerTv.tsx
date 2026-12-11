@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import AnimatedNumber from '../AnimatedNumber';
 import type { BlindClock, BlindLevel } from '../../services/endpoints/poker';
 import { BagIcon, BulletIcon } from './PokerBadges';
 import type { CrupierAction } from './crupier/crupierEngine';
-import { chips, euros, levelHeading, timeLabel } from './pokerFormat';
+import { chips, chipsRounded, eurosRounded, levelHeading, timeLabel } from './pokerFormat';
+import { useLevelFlash } from './useLevelFlash';
 import PokerFreeTable from './PokerFreeTable';
 import PokerTvQueue from './PokerTvQueue';
 import { PokerAvatar } from './PokerFaces';
@@ -40,6 +42,19 @@ export const AUDIO_DELAY = (POKER_DUCK_FADE_MS + 20) / 1000;
 
 function blindsText(level: BlindLevel) {
   return level.big === 0 ? 'Descanso' : `${chips(level.small)} / ${chips(level.big)}`;
+}
+
+/** Ciegas de la pantalla grande: los números cuentan y, al subir de nivel, destellan. */
+function TvBlinds({ level, className }: { level: BlindLevel; className?: string }) {
+  const flash = useLevelFlash(`${level.small}/${level.big}`);
+  const classes = `${className ?? ''}${flash ? ' is-flash' : ''}`.trim() || undefined;
+  if (level.big === 0) return <dd className={classes}>Descanso</dd>;
+  return (
+    <dd className={classes}>
+      <AnimatedNumber value={level.small} format={chipsRounded} /> /{' '}
+      <AnimatedNumber value={level.big} format={chipsRounded} />
+    </dd>
+  );
 }
 
 function alertText(alert: PokerAlert, level: BlindLevel, next: BlindLevel | undefined) {
@@ -168,13 +183,13 @@ export default function PokerTv({
         sides={[
           <dl key="level" className="poker-wall-metric">
             <dt>{levelHeading(levels, clock.level)}</dt>
-            <dd>{blindsText(level)}</dd>
-            {next && <dd className="poker-wall-metric-next">{blindsText(next)}</dd>}
+            <TvBlinds level={level} />
+            {next && <TvBlinds level={next} className="poker-wall-metric-next" />}
           </dl>,
           <dl key="seated" className="poker-wall-metric">
             <dt>En mesa</dt>
             <dd>
-              {playersLeft} / {playersTotal}
+              <AnimatedNumber value={playersLeft} /> / <AnimatedNumber value={playersTotal} />
             </dd>
           </dl>,
         ]}
@@ -197,11 +212,15 @@ export default function PokerTv({
         )}
         <ul className="poker-tv-facts">
           <li>
-            <strong>{chips(averageChips)}</strong>
+            <strong>
+              <AnimatedNumber value={averageChips} format={chipsRounded} />
+            </strong>
             <span>media de fichas</span>
           </li>
           <li>
-            <strong>{euros(potCents)}</strong>
+            <strong>
+              <AnimatedNumber value={potCents} format={eurosRounded} />
+            </strong>
             <span>bote</span>
           </li>
           {buyTimers.map((timer) => (

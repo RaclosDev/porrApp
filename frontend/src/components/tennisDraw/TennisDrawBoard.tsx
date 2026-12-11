@@ -19,6 +19,9 @@ import {
   type DrawView,
 } from '../../utils/tennisDraw';
 import { parseTennisScore, tennisEndingLabel } from '../../utils/tennisScore';
+import AnimatedNumber from '../AnimatedNumber';
+import { useSlideDirection } from '../../hooks/useSlideDirection';
+import { useFlip } from '../../hooks/useFlip';
 
 const EMPTY: MatchdayFixture[] = [];
 
@@ -90,7 +93,10 @@ function MatchCard({ slot, view }: { slot: DrawSlot; view: DrawView }) {
   return (
     <div className={`knockout-tie tennis-draw-match${live ? ' is-live' : ''}`}>
       <p className="knockout-tie-legs">
-        <span>{note}</span>
+        <span>
+          {live && !fixture.finished && <span className="live-dot" aria-hidden="true" />}
+          {note}
+        </span>
         {missing && <span className="knockout-tie-closed">{missing}</span>}
       </p>
       <div className="knockout-tie-teams">
@@ -124,14 +130,18 @@ function MatchCard({ slot, view }: { slot: DrawSlot; view: DrawView }) {
                         const rival = side === 'home' ? set.away : set.home;
                         return (
                           <span key={index} className={own > rival ? 'is-won' : undefined}>
-                            {own}
+                            <AnimatedNumber value={own} />
                             {set.tiebreak != null && own < rival && <sup>{set.tiebreak}</sup>}
                           </span>
                         );
                       })}
                     </span>
                   ) : (
-                    sets != null && <span className="knockout-tie-goals">{sets}</span>
+                    sets != null && (
+                      <span className="knockout-tie-goals">
+                        <AnimatedNumber value={sets} />
+                      </span>
+                    )
                   )}
                 </>
               }
@@ -174,6 +184,8 @@ function GroupTable({
   view: DrawView;
 }) {
   const merged = group.name === GROUP_STAGE;
+  // Si cambia el orden de la tabla, las filas se deslizan a su nuevo puesto.
+  const bodyRef = useFlip<HTMLTableSectionElement>(group.rows.map((row) => row.key).join('|'));
   return (
     <section className="standings-card tennis-draw-group" aria-label={group.name}>
       <h2 className="tennis-draw-round-title">{group.name}</h2>
@@ -204,11 +216,15 @@ function GroupTable({
               <th scope="col">Sets</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody ref={bodyRef}>
             {group.rows.map((row, index) => {
               const through = qualified.has(row.key);
               return (
-                <tr key={row.key} className={through ? 'is-qualified' : undefined}>
+                <tr
+                  key={row.key}
+                  data-flip-key={row.key}
+                  className={through ? 'is-qualified' : undefined}
+                >
                   <td className="standings-pos-col">{index + 1}</td>
                   <td>
                     <span className="tennis-draw-player">
@@ -221,10 +237,14 @@ function GroupTable({
                       )}
                     </span>
                   </td>
-                  <td>{row.won}</td>
-                  <td>{row.lost}</td>
                   <td>
-                    {row.setsWon}-{row.setsLost}
+                    <AnimatedNumber value={row.won} />
+                  </td>
+                  <td>
+                    <AnimatedNumber value={row.lost} />
+                  </td>
+                  <td>
+                    <AnimatedNumber value={row.setsWon} />-<AnimatedNumber value={row.setsLost} />
                   </td>
                 </tr>
               );
@@ -269,6 +289,8 @@ export default function TennisDrawBoard() {
   } = useAppContext();
   const [view, setView] = useState<DrawView>('results');
   const [selected, setSelected] = useState<string | null>(null);
+  // Resultados / Mis predicciones: el cuadro entra por el lado hacia el que se cambia.
+  const viewSlide = useSlideDirection(view === 'results' ? 0 : 1);
   const groupId = activeGroupId ?? '';
 
   const fixturesQuery = useQuery({
@@ -354,7 +376,7 @@ export default function TennisDrawBoard() {
           </p>
         </div>
       ) : (
-        <>
+        <div key={view} className={viewSlide}>
           {view === 'predictions' && (
             <p className="tennis-draw-note">
               Cada partido muestra a quién has dado como ganador.{' '}
@@ -384,7 +406,7 @@ export default function TennisDrawBoard() {
               </p>
             )
           )}
-        </>
+        </div>
       )}
     </section>
   );

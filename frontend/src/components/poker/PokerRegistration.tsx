@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Users } from 'lucide-react';
+import AnimatedNumber from '../AnimatedNumber';
 import SheetDialog from '../SheetDialog';
 import PokerFreeTable from './PokerFreeTable';
 import PokerPlaceChip from './PokerPlaceChip';
@@ -13,7 +14,7 @@ import {
 } from '../../services/endpoints/poker';
 import { confirmAction } from '../../utils/confirmAction';
 import { PokerAvatar } from './PokerFaces';
-import { chips, euros, maxEntries } from './pokerFormat';
+import { chips, euros, eurosRounded, maxEntries } from './pokerFormat';
 import PokerWhen from './PokerWhen';
 import { sharesByEntries } from './pokerPayouts';
 
@@ -71,7 +72,7 @@ export default function PokerRegistration({ league, session, busy, change, onEdi
           <dl key="players" className="poker-wall-metric">
             <dt>Confirmados</dt>
             <dd>
-              {count} / {maxEntries(league)}
+              <AnimatedNumber value={count} /> / {maxEntries(league)}
             </dd>
           </dl>,
           <dl key="money" className="poker-wall-metric">
@@ -91,7 +92,9 @@ export default function PokerRegistration({ league, session, busy, change, onEdi
           </div>
           <div>
             <dt>Bote de premios</dt>
-            <dd>{euros(session.potCents)}</dd>
+            <dd>
+              <AnimatedNumber value={session.potCents} format={eurosRounded} />
+            </dd>
           </div>
         </dl>
         <div className="poker-split">
@@ -217,7 +220,11 @@ export default function PokerRegistration({ league, session, busy, change, onEdi
             >
               {addingGuest ? 'Cerrar formulario' : 'Añadir invitado sin cuenta'}
             </button>
-            {addingGuest && <TrackerAddPlayer busy={busy || full} onAddPlayer={addGuest} />}
+            {addingGuest && (
+              <div className="panel-in">
+                <TrackerAddPlayer busy={busy || full} onAddPlayer={addGuest} />
+              </div>
+            )}
           </div>
         </SheetDialog>
       )}

@@ -3,6 +3,8 @@ import type { KnockoutRound, KnockoutTie } from '../../services/api';
 import type { Match } from '../../types/api';
 import { TeamSlot } from '../BracketCanvas';
 import BracketTeamStatus from '../BracketTeamStatus';
+import AnimatedNumber from '../AnimatedNumber';
+import { useSlideDirection } from '../../hooks/useSlideDirection';
 import {
   defaultKnockoutRound,
   knockoutRoundTitle,
@@ -105,6 +107,8 @@ export default function KnockoutDrawBoard({
 }: Props) {
   const [selected, setSelected] = useState<number | null>(null);
   const active = Math.min(selected ?? defaultKnockoutRound(rounds), Math.max(0, rounds.length - 1));
+  // La ronda entra por el lado hacia el que se navega.
+  const slide = useSlideDirection(active);
   const byId = useMemo(() => new Map(matches.map((match) => [match.id, match])), [matches]);
   const round = rounds[active];
   if (!round) return null;
@@ -154,7 +158,11 @@ export default function KnockoutDrawBoard({
                 {ownPicks ? PICK_LABELS[outcome] : PICK_LABELS[outcome].replace('tu ', 'su ')}
               </span>
             )}
-            {score != null && <span className="knockout-tie-goals">{score}</span>}
+            {score != null && (
+              <span className="knockout-tie-goals">
+                <AnimatedNumber value={score} />
+              </span>
+            )}
             <BracketTeamStatus
               outcome={qualified ? 'qualified' : eliminated ? 'eliminated' : null}
             />
@@ -184,7 +192,7 @@ export default function KnockoutDrawBoard({
       );
     }
     return (
-      <fieldset className="knockout-series-games">
+      <fieldset className="knockout-series-games panel-in">
         <legend>¿En cuántos partidos gana {pick}?</legend>
         <div className="knockout-series-options">
           {lengths.map((length) => (
@@ -265,10 +273,11 @@ export default function KnockoutDrawBoard({
       </div>
 
       <section
+        key={active}
         id="knockout-round-panel"
         role="tabpanel"
         aria-labelledby={`knockout-tab-${round.round}`}
-        className="knockout-round"
+        className={`knockout-round ${slide}`.trim()}
       >
         {series && (
           <h3 className="knockout-round-title">{knockoutRoundTitle(round.round, true)}</h3>

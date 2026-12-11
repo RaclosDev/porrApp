@@ -1,5 +1,7 @@
+import { Check } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { Group } from '../../types/api';
+import { useCopiedFlag } from '../../hooks/useCopiedFlag';
 import { copyWithToast, joinLink, shareJoinLinkOnWhatsApp } from '../../utils/leagueInvite';
 
 /** A dónde lleva el primer paso tras crear la liga, según su formato. */
@@ -27,6 +29,7 @@ export default function LeagueInvitePanel({
   group: Group;
   imageFailed: boolean;
 }) {
+  const [copied, flagCopied] = useCopiedFlag<'code' | 'link'>();
   const code = group.joinCode ?? '';
   const next = nextAction(group);
   return (
@@ -46,16 +49,20 @@ export default function LeagueInvitePanel({
             <button
               type="button"
               className="glass-btn create-league-small-btn"
-              onClick={() => void copyWithToast(code, `Código ${code} copiado`)}
+              onClick={async () => {
+                if (await copyWithToast(code, `Código ${code} copiado`)) flagCopied('code');
+              }}
             >
-              Copiar código
+              {copied === 'code' ? <CopiedLabel /> : 'Copiar código'}
             </button>
             <button
               type="button"
               className="glass-btn create-league-small-btn"
-              onClick={() => void copyWithToast(joinLink(code), 'Enlace copiado')}
+              onClick={async () => {
+                if (await copyWithToast(joinLink(code), 'Enlace copiado')) flagCopied('link');
+              }}
             >
-              Copiar enlace
+              {copied === 'link' ? <CopiedLabel /> : 'Copiar enlace'}
             </button>
           </div>
         </div>
@@ -79,5 +86,17 @@ export default function LeagueInvitePanel({
         </Link>
       </div>
     </div>
+  );
+}
+
+/** «Copiado» con un ✓ que entra girando (O9). */
+function CopiedLabel() {
+  return (
+    <span className="inline-flex items-center gap-1">
+      <span className="icon-swap inline-flex">
+        <Check size={14} strokeWidth={3} aria-hidden="true" />
+      </span>
+      Copiado
+    </span>
   );
 }

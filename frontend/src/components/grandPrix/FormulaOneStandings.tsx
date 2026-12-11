@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import AnimatedNumber from '../AnimatedNumber';
 import { useQuery } from '@tanstack/react-query';
 import { Trophy } from 'lucide-react';
 import { useAppContext } from '../../context/AppContext';
@@ -82,7 +83,7 @@ export default function FormulaOneStandings() {
       {rows.length === 0 ? (
         <p className="gp-empty">El Mundial empieza con la primera carrera de la temporada.</p>
       ) : (
-        <table className="gp-table gp-standings">
+        <table key={table} className="gp-table gp-standings content-in">
           <caption className="sr-only">
             {table === 'drivers' ? 'Mundial de pilotos' : 'Mundial de constructores'}
           </caption>
@@ -121,7 +122,9 @@ export default function FormulaOneStandings() {
                       {driver.team && <span className="gp-standings-team">{driver.team}</span>}
                     </td>
                     <td className="gp-num">
-                      <strong>{driver.points}</strong>
+                      <strong>
+                        <AnimatedNumber value={driver.points} />
+                      </strong>
                     </td>
                     <td className="gp-num gp-standings-gap">
                       {standingsGap(driver.points, leader)}
@@ -151,7 +154,9 @@ export default function FormulaOneStandings() {
                       </span>
                     </td>
                     <td className="gp-num">
-                      <strong>{team.points}</strong>
+                      <strong>
+                        <AnimatedNumber value={team.points} />
+                      </strong>
                     </td>
                     <td className="gp-num gp-standings-gap">{standingsGap(team.points, leader)}</td>
                   </tr>

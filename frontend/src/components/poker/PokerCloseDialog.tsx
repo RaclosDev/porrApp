@@ -1,12 +1,13 @@
 import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Plus } from 'lucide-react';
+import AnimatedNumber from '../AnimatedNumber';
 import DialogBackdrop from '../DialogBackdrop';
 import InfoTip from '../InfoTip';
 import { useDialogFocus } from '../../hooks/useDialogFocus';
 import type { PactPoints, PokerPayout } from '../../services/endpoints/poker';
 import { draftPrizes, draftValid, type PrizeDraft } from './PokerPrizeShares';
-import { MONEY_NOTE, euros, fullPrizes } from './pokerFormat';
+import { MONEY_NOTE, euros, eurosRounded, fullPrizes } from './pokerFormat';
 import { suggestPayouts, type MoneySplit } from './pokerPayouts';
 
 /** Puesto final de un jugador; `tied` son los ids que comparten ese puesto (él incluido). */
@@ -297,22 +298,33 @@ export default function PokerCloseDialog({
             >
               <div>
                 <dt>Bote</dt>
-                <dd>{euros(pot)}</dd>
+                <dd>
+                  <AnimatedNumber value={pot} format={eurosRounded} />
+                </dd>
               </div>
               <div>
                 <dt>Repartido</dt>
-                <dd>{euros(handedOut)}</dd>
+                <dd>
+                  <AnimatedNumber value={handedOut} format={eurosRounded} />
+                </dd>
               </div>
               <div className="poker-payout-leftover">
                 <dt>
                   {leftover < 0 ? 'Te pasas' : 'Sobran'}
                   {fullTip}
                 </dt>
-                <dd>{euros(Math.abs(leftover))}</dd>
+                <dd>
+                  <AnimatedNumber value={Math.abs(leftover)} format={eurosRounded} />
+                </dd>
               </div>
               <div>
                 <dt>Puntos</dt>
-                <dd>{pointsLabel(totalPoints)}</dd>
+                <dd>
+                  <AnimatedNumber
+                    value={totalPoints}
+                    format={(points) => pointsLabel(Math.round(points * 100) / 100)}
+                  />
+                </dd>
               </div>
             </dl>
             <p className="poker-note poker-money-note">{MONEY_NOTE}</p>

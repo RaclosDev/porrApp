@@ -23,6 +23,8 @@ import { confirmAction } from '../../utils/confirmAction';
 import SelectMenu from '../SelectMenu';
 import TrackerQr from '../tracker/TrackerQr';
 import { PlayerAvatar, PlayerName } from '../PlayerCard';
+import AnimatedNumber from '../AnimatedNumber';
+import { useFlip } from '../../hooks/useFlip';
 
 const PAYMENT_FILTERS: { id: PaymentFilter; label: string }[] = [
   { id: 'ALL', label: 'Todos' },
@@ -117,6 +119,8 @@ export default function LeagueMembersTab({
   const feeNote = feeNoteDraft ?? entryFeeNote;
   // Solo las ligas con cuota llevan control de pagos; el backend no manda estado de pago en las demás.
   const tracksPayments = entryFee === true && members.some((m) => m.paymentStatus != null);
+  // Al buscar o filtrar por pago, las filas que siguen se deslizan a su sitio.
+  const memberList = useFlip<HTMLDivElement>(`${search}|${paymentFilter}`);
 
   return (
     <div
@@ -194,7 +198,10 @@ export default function LeagueMembersTab({
               Resumen de pagos
             </h3>
             <span className="league-admin-card-meta">
-              {paidCount}/{members.length} pagados
+              <AnimatedNumber
+                value={paidCount}
+                format={(n) => `${Math.round(n)}/${members.length} pagados`}
+              />
             </span>
           </div>
           <div className="league-admin-stats">
@@ -210,14 +217,18 @@ export default function LeagueMembersTab({
                 <Wallet size={12} aria-hidden="true" />
                 Pagados
               </span>
-              <strong>{paidCount}</strong>
+              <strong>
+                <AnimatedNumber value={paidCount} />
+              </strong>
             </div>
             <div className="league-admin-stat is-pending">
               <span>
                 <Clock3 size={12} aria-hidden="true" />
                 Pendientes
               </span>
-              <strong>{pendingCount}</strong>
+              <strong>
+                <AnimatedNumber value={pendingCount} />
+              </strong>
             </div>
           </div>
           <div className="league-admin-progress" aria-hidden="true">
@@ -260,7 +271,9 @@ export default function LeagueMembersTab({
           >
             <span>{activeCode || 'Sin código'}</span>
             {copiedTarget === 'code' ? (
-              <Check size={15} aria-hidden="true" />
+              <span className="icon-swap">
+                <Check size={15} aria-hidden="true" />
+              </span>
             ) : (
               <Copy size={15} aria-hidden="true" />
             )}
@@ -273,7 +286,9 @@ export default function LeagueMembersTab({
               disabled={!activeCode}
             >
               {copiedTarget === 'link' ? (
-                <Check size={15} aria-hidden="true" />
+                <span className="icon-swap">
+                  <Check size={15} aria-hidden="true" />
+                </span>
               ) : (
                 <Copy size={15} aria-hidden="true" />
               )}
@@ -299,7 +314,7 @@ export default function LeagueMembersTab({
         )}
 
         {isAdmin && confirmRegenerate && (
-          <div className="league-admin-confirm-box">
+          <div className="league-admin-confirm-box panel-in">
             <span>
               <TriangleAlert size={14} aria-hidden="true" />
               El código actual dejará de funcionar para nuevas altas.
@@ -360,7 +375,7 @@ export default function LeagueMembersTab({
         )}
       </div>
 
-      <div className="league-admin-member-list">
+      <div className="league-admin-member-list" ref={memberList}>
         {isLoading &&
           [0, 1, 2].map((row) => (
             <div key={row} className="league-admin-member-skeleton skeleton" />
@@ -409,6 +424,7 @@ export default function LeagueMembersTab({
             return (
               <article
                 key={member.userId}
+                data-flip-key={member.userId}
                 className={`league-admin-member ${confirmingKick ? 'is-confirming' : ''}`}
               >
                 <div className="league-admin-member-main">
@@ -509,7 +525,7 @@ export default function LeagueMembersTab({
                     !confirmingKick &&
                     (transferTargetId === member.userId ? (
                       <div
-                        className="league-admin-inline-confirm"
+                        className="league-admin-inline-confirm panel-in"
                         role="group"
                         aria-label={`Confirmar cesión de la liga a ${member.participantName}`}
                       >
@@ -554,7 +570,7 @@ export default function LeagueMembersTab({
                     transferTargetId !== member.userId &&
                     (confirmingKick ? (
                       <div
-                        className="league-admin-inline-confirm"
+                        className="league-admin-inline-confirm panel-in"
                         role="group"
                         aria-label={`Confirmar expulsión de ${member.participantName}`}
                       >

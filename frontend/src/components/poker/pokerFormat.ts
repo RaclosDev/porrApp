@@ -35,6 +35,9 @@ export const MONEY_NOTE =
 export const euros = (cents: number) => moneyFormat.format(cents / 100);
 export const signedEuros = (cents: number) => signedMoneyFormat.format(cents / 100);
 export const chips = (count: number) => numberFormat.format(count);
+/** Para <AnimatedNumber>: mientras cuenta, el valor intermedio llega con decimales. */
+export const eurosRounded = (cents: number) => euros(Math.round(cents));
+export const chipsRounded = (count: number) => chips(Math.round(count));
 export const percent = (value: number) => percentFormat.format(value);
 const noon = (date: string) => new Date(`${date}T12:00:00`);
 /** El año solo se muestra si no es el actual: la mayoría de timbas son de esta temporada. */

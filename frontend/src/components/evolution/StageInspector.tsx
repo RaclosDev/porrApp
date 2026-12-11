@@ -29,7 +29,7 @@ export default function StageInspector({
       }}
     >
       {currentInspectedStage ? (
-        <div>
+        <div className="panel-in">
           <div className="flex justify-between items-center flex-wrap gap-2.5 border-b border-b-[rgb(var(--ink-rgb)/0.08)] pb-2 mb-2.5">
             <div className="flex items-center gap-3 flex-wrap">
               <span className="font-bold text-accent-text text-[0.95rem] bg-[color-mix(in_srgb,var(--marker-ink)_15%,transparent)] bg-none py-[3px] px-2.5 rounded-[15px] border border-[color-mix(in_srgb,var(--marker-ink)_40%,transparent)]">

@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { useEffect, type KeyboardEvent, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import AnimatedNumber from '../components/AnimatedNumber';
 import AdminIncidents, {
   ADMIN_INCIDENTS_KEY,
   isOpenIncident,
@@ -26,6 +27,7 @@ import {
   fetchAdminMisplacedMatches,
   fetchAdminOverview,
 } from '../services/endpoints/admin';
+import { useSlideDirection } from '../hooks/useSlideDirection';
 
 type Section = 'resumen' | 'cuentas' | 'ligas' | 'avisos' | 'incidencias';
 const SECTIONS: Section[] = ['resumen', 'cuentas', 'ligas', 'avisos', 'incidencias'];
@@ -45,6 +47,8 @@ export default function AdminPanel() {
   const [params, setParams] = useSearchParams();
   const requested = params.get('seccion');
   const section: Section = isSection(requested) ? requested : 'resumen';
+  // Al cambiar de pestaña el contenido entra desde el lado hacia el que se va.
+  const slide = useSlideDirection(SECTIONS.indexOf(section));
   const setSection = (next: Section) =>
     setParams(
       (current) => {
@@ -188,14 +192,17 @@ export default function AdminPanel() {
               {tab.icon}
               {tab.label}
               {tab.count !== undefined && (
-                <span className="league-admin-tab-count">{tab.count}</span>
+                <span className="league-admin-tab-count">
+                  <AnimatedNumber value={tab.count} />
+                </span>
               )}
             </button>
           ))}
         </div>
 
         <div
-          className="admin-sheet-body"
+          key={section}
+          className={`admin-sheet-body ${slide}`}
           role="tabpanel"
           id={`admin-panel-${section}`}
           aria-labelledby={`admin-tab-${section}`}

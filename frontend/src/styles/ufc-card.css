@@ -247,6 +247,18 @@
     background: rgb(var(--ink-rgb) / 0.08);
   }
 
+  /* La barra crece desde cero al aparecer y se reajusta con transición si cambia el reparto. */
+  @keyframes ufc-split-grow {
+    from {
+      width: 0;
+    }
+  }
+
+  .ufc-split-bar > span {
+    transition: width var(--motion-slow, 320ms) var(--ease-out, ease-out);
+    animation: ufc-split-grow 480ms var(--ease-out, ease-out);
+  }
+
   .ufc-split-bar .is-red {
     background: var(--corner-red);
   }

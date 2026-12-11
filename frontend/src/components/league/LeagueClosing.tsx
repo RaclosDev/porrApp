@@ -1,10 +1,11 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Share2 } from 'lucide-react';
+import { Check, Share2 } from 'lucide-react';
 import { useAppContext } from '../../context/AppContext';
 import { useLeaderboard } from '../../hooks/useLeaderboard';
 import { myLeagueSummariesQuery } from '../../services/queries';
+import { useCopiedFlag } from '../../hooks/useCopiedFlag';
 import { copyWithToast } from '../../utils/leagueInvite';
 import {
   closingHeadline,
@@ -29,6 +30,7 @@ export default function LeagueClosing() {
     summaries?.find((summary) => String(summary.groupId) === String(activeGroupId))?.finished,
   );
   const { generalValidResults, loading } = useLeaderboard();
+  const [copied, flag] = useCopiedFlag<'summary'>();
   const closing = useMemo(
     () => leagueClosing(generalValidResults, userId),
     [generalValidResults, userId],
@@ -50,7 +52,7 @@ export default function LeagueClosing() {
         if (error instanceof DOMException && error.name === 'AbortError') return;
       }
     }
-    await copyWithToast(`${text}\n${url}`, 'Resumen copiado');
+    if (await copyWithToast(`${text}\n${url}`, 'Resumen copiado')) flag('summary');
   };
 
   return (
@@ -72,8 +74,14 @@ export default function LeagueClosing() {
       {/* Acciones del cierre. Aquí irá «Repetir liga» cuando una liga pueda seguir en otra temporada. */}
       <div className="league-closing-actions">
         <button type="button" className="league-closing-share" onClick={share}>
-          <Share2 size={18} aria-hidden="true" />
-          Compartir resultado
+          {copied === 'summary' ? (
+            <span className="icon-swap">
+              <Check size={18} aria-hidden="true" />
+            </span>
+          ) : (
+            <Share2 size={18} aria-hidden="true" />
+          )}
+          {copied === 'summary' ? 'Copiado' : 'Compartir resultado'}
         </button>
         <Link to="/ranking" className="league-closing-link">
           Ver clasificación

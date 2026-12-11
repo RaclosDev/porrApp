@@ -54,6 +54,7 @@ export default function CreatePokerLeague() {
             required
             maxLength={60}
             autoComplete="off"
+            aria-invalid={error && !name.trim() ? true : undefined}
           />
         </div>
         {error && (

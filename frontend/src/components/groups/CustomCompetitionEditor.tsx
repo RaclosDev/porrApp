@@ -21,6 +21,7 @@ import CustomSummaryTab from './custom/CustomSummaryTab';
 import CustomTeamsTab from './custom/CustomTeamsTab';
 import CustomMatchesTab from './custom/CustomMatchesTab';
 import CustomResultsTab from './custom/CustomResultsTab';
+import AnimatedNumber from '../AnimatedNumber';
 import { isBye, type CustomTab, type SaveAction } from './custom/customCompetition';
 
 const TABS: { id: CustomTab; label: string; icon: typeof Shield }[] = [
@@ -198,7 +199,7 @@ export default function CustomCompetitionEditor({
                   className={`league-admin-tab-count ${id === 'results' ? '' : 'is-total'}`}
                   aria-label={id === 'results' ? `${counts[id]} pendientes` : undefined}
                 >
-                  {counts[id]}
+                  <AnimatedNumber value={counts[id]} />
                 </span>
               )}
             </button>

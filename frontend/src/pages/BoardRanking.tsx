@@ -11,6 +11,7 @@ import { PlaceBadge } from '../components/poker/PokerHistory';
 import { PokerPlayerName } from '../components/poker/PokerPlayerCard';
 import PokerPodium from '../components/poker/PokerPodium';
 import { useBoardLeague } from '../hooks/useBoardLeague';
+import { useFlip } from '../hooks/useFlip';
 import { fetchStandings, type RankingMode } from '../services/endpoints/board';
 import { queryKeys } from '../services/queryKeys';
 
@@ -43,6 +44,11 @@ export default function BoardRanking({ leagueId }: { leagueId: string | null }) 
     enabled: board.id !== '',
     placeholderData: keepPreviousData,
   });
+
+  // Al cambiar juego, temporada u orden, las filas se deslizan a su nuevo puesto.
+  const bodyRef = useFlip<HTMLTableSectionElement>(
+    standings.data?.rows.map((row) => row.playerId).join(',') ?? '',
+  );
 
   if (board.query.isPending || standings.isPending)
     return <PaperLoading label="Cargando el ranking" />;
@@ -145,9 +151,13 @@ export default function BoardRanking({ leagueId }: { leagueId: string | null }) 
                       <th scope="col">Victorias</th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody ref={bodyRef}>
                     {data.rows.map((row, index) => (
-                      <tr key={row.playerId} className={row.qualified ? undefined : 'is-out'}>
+                      <tr
+                        key={row.playerId}
+                        data-flip-key={row.playerId}
+                        className={row.qualified ? undefined : 'is-out'}
+                      >
                         <th scope="row">
                           <span className="poker-player">
                             {row.qualified ? (

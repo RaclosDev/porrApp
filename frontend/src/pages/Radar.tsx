@@ -2,6 +2,7 @@ import PaperLoading from '../components/PaperLoading';
 import { finishedLabel } from '../utils/matchday';
 import { isLiveMatch } from '../utils/homeMatches';
 import { useState } from 'react';
+import { useSlideDirection } from '../hooks/useSlideDirection';
 import { useAppContext } from '../context/AppContext';
 import { openStats } from '../utils/navigation';
 import Flag from '../components/Flag';
@@ -119,6 +120,8 @@ function Radar() {
 
 export function RadarView({ matchRadar }: { matchRadar: MatchRadar | null | undefined }) {
   const [activeTab, setActiveTab] = useState<Tab>('next');
+  // Próximos y Resultados entran por el lado hacia el que se cambia de pestaña (T09).
+  const tabSlide = useSlideDirection(activeTab === 'next' ? 0 : 1);
 
   const liveMatches = matchRadar?.live || [];
   const lastMatches = (matchRadar?.last || []).slice(0, 10);
@@ -188,7 +191,7 @@ export function RadarView({ matchRadar }: { matchRadar: MatchRadar | null | unde
               id={`radar-panel-${tab}`}
               role="tabpanel"
               aria-labelledby={`radar-tab-${tab}`}
-              className={`radar-block${activeTab === tab ? ' is-active' : ''}`}
+              className={`radar-block${activeTab === tab ? ' is-active' : ''} ${tabSlide}`}
             >
               <h3 className="radar-block-title radar-column-title">{title}</h3>
               {matches.length === 0 ? (

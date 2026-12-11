@@ -688,3 +688,15 @@
     gap: 4px;
   }
 }
+
+/* Las barras de altas crecen desde la base al aparecer (solo transform: la altura ya es la final). */
+@keyframes admin-bar-grow {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+.admin-chart-bar {
+  transform-origin: bottom;
+  animation: admin-bar-grow 420ms var(--ease-out, ease-out) backwards;
+}

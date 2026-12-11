@@ -2,23 +2,20 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { UserPlus } from 'lucide-react';
 import ActiveLeagueDropdown from '../components/ActiveLeagueDropdown';
+import AnimatedNumber from '../components/AnimatedNumber';
 import PaperLoading from '../components/PaperLoading';
 import ParticipantsPill from '../components/league/ParticipantsPill';
 import TrackerUnavailable from '../components/tracker/TrackerUnavailable';
 import { BoardPeople } from '../components/board/BoardPlayerCard';
 import BoardScene from '../components/board/BoardScene';
-import {
-  formatDay,
-  pointsLabel,
-  shownTotal,
-  sideName,
-  winnerText,
-} from '../components/board/boardFormat';
+import ShownTotal from '../components/board/ShownTotal';
+import { formatDay, pointsLabel, sideName, winnerText } from '../components/board/boardFormat';
 import { PokerAvatar } from '../components/poker/PokerFaces';
 import PokerFreeTable from '../components/poker/PokerFreeTable';
 import { PokerPlayerName } from '../components/poker/PokerPlayerCard';
 import PokerPodium from '../components/poker/PokerPodium';
 import { useBoardLeague } from '../hooks/useBoardLeague';
+import { useFlip } from '../hooks/useFlip';
 import {
   answerNight,
   claimBoardPlayer,
@@ -103,7 +100,9 @@ export default function BoardTable({ leagueId }: { leagueId: string | null }) {
               sides={[
                 <dl key="played" className="poker-wall-metric">
                   <dt>Partidas hoy</dt>
-                  <dd>{finishedTonight.length + playing.length}</dd>
+                  <dd>
+                    <AnimatedNumber value={finishedTonight.length + playing.length} />
+                  </dd>
                 </dl>,
                 <dl key="leader" className="poker-wall-metric">
                   <dt>Lidera</dt>
@@ -230,18 +229,24 @@ function Scoreline({
 }) {
   const sides = [...match.sides].sort((a, b) => (a.placement ?? 99) - (b.placement ?? 99));
   // En el orden de caída no hay tanteo: se ve quién sigue en la hoja.
+  // Cuando alguien adelanta a otro, su fila se desliza a su nuevo sitio.
+  const listRef = useFlip<HTMLUListElement>(sides.map((side) => side.id).join(','));
   const counts = match.sheet !== 'WINNER' && match.sheet !== 'COOP' && rules.mode !== 'ELIMINATION';
   return (
-    <ul className="board-scoreline" aria-label={`Marcador de ${match.gameName}`}>
+    <ul ref={listRef} className="board-scoreline" aria-label={`Marcador de ${match.gameName}`}>
       {sides.map((side) => (
-        <li key={side.id}>
+        <li key={side.id} data-flip-key={side.id}>
           <span className="board-scoreline-faces">
             {side.playerIds.map((id) => (
               <PokerAvatar key={id} playerId={id} name={names.get(id) ?? '?'} size={36} />
             ))}
           </span>
           <span className="board-scoreline-name">{sideName(side, names)}</span>
-          {counts && <strong>{shownTotal(rules, side.total)}</strong>}
+          {counts && (
+            <strong>
+              <ShownTotal rules={rules} total={side.total} />
+            </strong>
+          )}
         </li>
       ))}
     </ul>
@@ -306,7 +311,10 @@ function Tonight({
             <li key={id}>
               <PokerAvatar playerId={id} name={names.get(id) ?? '?'} size={28} zoomable />
               <PokerPlayerName playerId={id} name={names.get(id) ?? '?'} />
-              <strong>+{total}</strong>
+              <strong>
+                +
+                <AnimatedNumber value={total} format={(n) => String(Math.round(n * 100) / 100)} />
+              </strong>
             </li>
           ))}
         </ol>

@@ -1,9 +1,11 @@
 import { useState } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { Check, ChevronDown } from 'lucide-react';
 import type { GroupsDashboardState } from '../../hooks/useGroupsDashboard';
 import type { Group, LeagueSummary } from '../../types/api';
 import { LeagueAvatar } from '../Avatar';
+import AnimatedNumber from '../AnimatedNumber';
 import InkStamp from '../InkStamp';
+import { useCopiedFlag } from '../../hooks/useCopiedFlag';
 import { competitionLabel, poolFormatShortLabel } from '../../utils/poolFormat';
 
 interface GroupCardProps {
@@ -43,6 +45,7 @@ export default function GroupCard({
 }: GroupCardProps) {
   const [expanded, setExpanded] = useState(false);
   const [repeating, setRepeating] = useState(false);
+  const [copied, flagCopied] = useCopiedFlag<'code' | 'link'>();
   const actionsId = `group-actions-${group.id}`;
   // Terminada desde que se juega su último partido, antes de que se archive la temporada.
   const ended = Boolean(group.seasonEnded || summary?.finished);
@@ -70,6 +73,7 @@ export default function GroupCard({
 
   return (
     <li
+      data-flip-key={group.id}
       className={`paper-panel album-sheet list-none min-w-0 !p-0 ${isSelected ? '[outline:2px_solid_var(--accent-cyan)] outline-offset-2' : ''}`}
     >
       <div className="flex items-center gap-1 p-2">
@@ -96,14 +100,23 @@ export default function GroupCard({
             {summary && (summary.rank != null || pending > 0) && (
               <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1 text-[0.8rem]">
                 {summary.rank != null && (
-                  <span className="font-bold">
-                    {summary.rank}.º de {summary.participants} · {summary.points ?? 0} pts
-                  </span>
+                  <AnimatedNumber
+                    className="font-bold"
+                    value={summary.points ?? 0}
+                    format={(points) =>
+                      `${summary.rank}.º de ${summary.participants} · ${Math.round(points)} pts`
+                    }
+                  />
                 )}
                 {pending > 0 && (
-                  <span className="text-[var(--stamp-red)] font-bold">
-                    Te {pending === 1 ? 'falta 1 predicción' : `faltan ${pending} predicciones`}
-                  </span>
+                  <AnimatedNumber
+                    className="text-[var(--stamp-red)] font-bold"
+                    value={pending}
+                    format={(count) => {
+                      const left = Math.round(count);
+                      return `Te ${left === 1 ? 'falta 1 predicción' : `faltan ${left} predicciones`}`;
+                    }}
+                  />
                 )}
               </span>
             )}
@@ -166,7 +179,7 @@ export default function GroupCard({
       ) : null}
 
       {expanded && (
-        <div id={actionsId} className="flex flex-col gap-2 px-3 pb-3 pt-1">
+        <div id={actionsId} className="panel-in flex flex-col gap-2 px-3 pb-3 pt-1">
           {canAdminister && group.customCompetition && (
             <button
               type="button"
@@ -199,21 +212,25 @@ export default function GroupCard({
               </button>
               <button
                 type="button"
-                onClick={() => handleCopyCode(group.joinCode)}
+                onClick={async () => {
+                  if (await handleCopyCode(group.joinCode)) flagCopied('code');
+                }}
                 className="glass-btn flex-[0_0_auto] py-2.5 px-3 rounded-[10px] font-extrabold text-[0.85rem] whitespace-nowrap"
                 title="Copiar código de invitación"
                 aria-label={`Copiar código ${group.joinCode} de ${group.name}`}
               >
-                {group.joinCode}
+                {copied === 'code' ? <CopiedLabel /> : group.joinCode}
               </button>
               <button
                 type="button"
-                onClick={() => handleCopyLink(group.joinCode)}
+                onClick={async () => {
+                  if (await handleCopyLink(group.joinCode)) flagCopied('link');
+                }}
                 className="glass-btn flex-[0_0_auto] py-2.5 px-3 rounded-[10px] text-[0.85rem] font-extrabold"
                 title="Copiar enlace de invitación"
                 aria-label={`Copiar enlace de invitación de ${group.name}`}
               >
-                Enlace
+                {copied === 'link' ? <CopiedLabel /> : 'Enlace'}
               </button>
             </div>
           )}
@@ -253,5 +270,17 @@ export default function GroupCard({
         </div>
       )}
     </li>
+  );
+}
+
+/** «Copiado» con un ✓ que entra girando (O9). */
+function CopiedLabel() {
+  return (
+    <span className="inline-flex items-center gap-1">
+      <span className="icon-swap inline-flex">
+        <Check size={14} strokeWidth={3} aria-hidden="true" />
+      </span>
+      Copiado
+    </span>
   );
 }

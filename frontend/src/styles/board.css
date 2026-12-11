@@ -565,6 +565,14 @@
     border: 1px solid rgb(var(--ink-rgb) / 0.25);
     border-radius: 8px;
     cursor: pointer;
+    transition:
+      transform var(--motion-base, 200ms) var(--ease-out, ease-out),
+      scale var(--motion-fast, 120ms) ease-out;
+  }
+
+  /* Con una cantidad en negativo, el ± se da la vuelta (∓): se ve a qué lado está. */
+  .board-sign.is-negative {
+    transform: rotate(180deg);
   }
 
   .board-points-input {

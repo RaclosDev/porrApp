@@ -1,6 +1,8 @@
 import MarkPaidButton from './MarkPaidButton';
 import type { CSSProperties } from 'react';
 import { PlayerAvatar, PlayerName } from '../PlayerCard';
+import AnimatedNumber from '../AnimatedNumber';
+import { useFlip } from '../../hooks/useFlip';
 import type { LeaderboardRow, SortColumn } from '../../hooks/useLeaderboard';
 import { isOwnRow, rankLabel, type LeaderboardColumn } from './leaderboardColumns';
 
@@ -45,8 +47,15 @@ export default function LeaderboardTable({
   openRowLabel = 'Ver su predicción',
   markPaidIn,
 }: LeaderboardTableProps) {
+  // Al ordenar una columna o cambiar de vista (General/Jornada), las filas se deslizan a su puesto.
+  const bodyRef = useFlip<HTMLTableSectionElement>(
+    `${sortColumn}|${sortDirection}|${isMatchday}|${rows.map((r) => r.key).join(',')}`,
+  );
+  // La flecha de la columna ordenada gira al cambiar de sentido en vez de cambiar de golpe.
   const sortIndicator = (key: SortColumn) =>
-    sortColumn !== key ? '' : sortDirection === 'desc' ? ' ▼' : ' ▲';
+    sortColumn !== key ? null : (
+      <span className={`sort-arrow${sortDirection === 'desc' ? ' is-desc' : ''}`}> ▲</span>
+    );
 
   const headerStyle = (key: SortColumn): CSSProperties => ({
     userSelect: 'none',
@@ -97,7 +106,7 @@ export default function LeaderboardTable({
             ))}
           </tr>
         </thead>
-        <tbody id="leaderboard-body-tab">
+        <tbody id="leaderboard-body-tab" ref={bodyRef}>
           {rows.length === 0 && (
             <tr>
               <td colSpan={columns.length + 2}>
@@ -124,6 +133,7 @@ export default function LeaderboardTable({
             return (
               <tr
                 key={r.key}
+                data-flip-key={r.key}
                 style={open ? { ...rowStyle, cursor: 'pointer' } : rowStyle}
                 onClick={open}
               >
@@ -209,7 +219,14 @@ export default function LeaderboardTable({
                   >
                     {col.kind === 'total' ? (
                       <span className="lb-total-value">
-                        {r.paid ? `${r.points.total ?? 0} pts` : '-'}
+                        {r.paid ? (
+                          <AnimatedNumber
+                            value={r.points.total ?? 0}
+                            format={(n) => `${Math.round(n)} pts`}
+                          />
+                        ) : (
+                          '-'
+                        )}
                       </span>
                     ) : r.paid ? (
                       `${r.points[col.key] ?? 0}`

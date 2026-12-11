@@ -30,6 +30,7 @@ import { useLeagueMembersAdmin } from './league/useLeagueMembersAdmin';
 import { errorMessage } from '../utils/errors';
 import { useDialogFocus } from '../hooks/useDialogFocus';
 import { useScoringEditor } from '../hooks/useScoringEditor';
+import { useSlideDirection } from '../hooks/useSlideDirection';
 import { queryKeys } from '../services/queryKeys';
 
 /**
@@ -281,6 +282,8 @@ export default function GroupMembersModal({
     },
   ];
   const visibleTabs = isTournament ? adminTabs.filter(({ id }) => id !== 'scoring') : adminTabs;
+  // El contenido entra por el lado hacia el que se cambia de pestaña (T09).
+  const tabSlide = useSlideDirection(visibleTabs.findIndex((item) => item.id === currentTab));
 
   const handleTabKeyDown = (event: ReactKeyboardEvent<HTMLElement>) => {
     const ids = visibleTabs.map((item) => item.id);
@@ -375,60 +378,62 @@ export default function GroupMembersModal({
             </div>
           )}
 
-          {currentTab === 'members' && (
-            <LeagueMembersTab
-              {...membersAdmin}
-              {...invite}
-              currentUserId={currentUserId}
-              isAdmin={isAdmin}
-              isCreator={isCreator}
-              supportsOrganizers={isTournament || leagueKind === 'POKER'}
-              setActionError={setActionError}
-              entryFee={entryFee}
-              entryFeeSaving={entryFeeMutation.isPending}
-              onToggleEntryFee={(value) => entryFeeMutation.mutate(value)}
-              entryFeeNote={entryFeeNote}
-              entryFeeNoteSaving={entryFeeNoteMutation.isPending}
-              onSaveEntryFeeNote={(value) => entryFeeNoteMutation.mutate(value)}
-            />
-          )}
-          {currentTab === 'members' && (
-            <LeagueGuestsSection leagueId={groupId} leagueKind={leagueKind} isAdmin={isAdmin} />
-          )}
+          <div key={currentTab} className={`league-admin-panel-section ${tabSlide}`}>
+            {currentTab === 'members' && (
+              <LeagueMembersTab
+                {...membersAdmin}
+                {...invite}
+                currentUserId={currentUserId}
+                isAdmin={isAdmin}
+                isCreator={isCreator}
+                supportsOrganizers={isTournament || leagueKind === 'POKER'}
+                setActionError={setActionError}
+                entryFee={entryFee}
+                entryFeeSaving={entryFeeMutation.isPending}
+                onToggleEntryFee={(value) => entryFeeMutation.mutate(value)}
+                entryFeeNote={entryFeeNote}
+                entryFeeNoteSaving={entryFeeNoteMutation.isPending}
+                onSaveEntryFeeNote={(value) => entryFeeNoteMutation.mutate(value)}
+              />
+            )}
+            {currentTab === 'members' && (
+              <LeagueGuestsSection leagueId={groupId} leagueKind={leagueKind} isAdmin={isAdmin} />
+            )}
 
-          {currentTab !== 'members' && (
-            <LeagueSettingsTab
-              section={currentTab}
-              isTournament={isTournament}
-              canDelete={isCreator}
-              deleteConfirmName={deleteConfirmName}
-              deleteOpen={deleteOpen}
-              deleting={deleting}
-              saving={savingConfig}
-              groupName={groupName}
-              handleDelete={handleDelete}
-              imageUrl={imageUrl}
-              isNameValid={isNameValid}
-              name={name}
-              notice={notice}
-              onRemoveImage={onRemoveImage}
-              onUploadImage={onUploadImage}
-              rulesText={rulesText}
-              scoringEditor={scoringEditor}
-              setDeleteConfirmName={setDeleteConfirmName}
-              setDeleteOpen={setDeleteOpen}
-              setName={setName}
-              setNotice={setNotice}
-              setRulesText={setRulesText}
-              lockSection={lockSection}
-            />
-          )}
+            {currentTab !== 'members' && (
+              <LeagueSettingsTab
+                section={currentTab}
+                isTournament={isTournament}
+                canDelete={isCreator}
+                deleteConfirmName={deleteConfirmName}
+                deleteOpen={deleteOpen}
+                deleting={deleting}
+                saving={savingConfig}
+                groupName={groupName}
+                handleDelete={handleDelete}
+                imageUrl={imageUrl}
+                isNameValid={isNameValid}
+                name={name}
+                notice={notice}
+                onRemoveImage={onRemoveImage}
+                onUploadImage={onUploadImage}
+                rulesText={rulesText}
+                scoringEditor={scoringEditor}
+                setDeleteConfirmName={setDeleteConfirmName}
+                setDeleteOpen={setDeleteOpen}
+                setName={setName}
+                setNotice={setNotice}
+                setRulesText={setRulesText}
+                lockSection={lockSection}
+              />
+            )}
 
-          {currentTab === 'scoring' && <ScorerPicksReview groupId={groupId} />}
+            {currentTab === 'scoring' && <ScorerPicksReview groupId={groupId} />}
+          </div>
         </div>
 
         {isAdmin && isDirty && (
-          <footer className="league-admin-footer">
+          <footer className="league-admin-footer panel-in">
             <span className="league-admin-dirty">
               <span className="league-admin-unsaved-dot" aria-hidden="true" />
               Cambios sin guardar

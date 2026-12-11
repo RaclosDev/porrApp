@@ -20,6 +20,7 @@ import KnockoutDrawPending from '../components/knockout/KnockoutDrawPending';
 import PaperLoading from '../components/PaperLoading';
 import InkStamp from '../components/InkStamp';
 import { useUnsavedChanges } from '../utils/unsavedChanges';
+import AutosaveStatus from '../components/tournament/AutosaveStatus';
 
 const START = new Intl.DateTimeFormat('es-ES', {
   timeZone: 'Europe/Madrid',
@@ -166,9 +167,9 @@ export default function KnockoutDrawPredictor() {
               </button>
             </>
           ) : saving ? (
-            'Guardando…'
+            <AutosaveStatus state="saving" />
           ) : data ? (
-            '✓ Guardado'
+            <AutosaveStatus state="saved" />
           ) : null}
         </p>
       )}

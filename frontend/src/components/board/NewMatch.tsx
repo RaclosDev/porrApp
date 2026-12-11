@@ -1,5 +1,6 @@
 import SelectMenu from '../SelectMenu';
 import { useMemo, useState } from 'react';
+import { useFlip } from '../../hooks/useFlip';
 import { useNavigate } from 'react-router-dom';
 import {
   addBoardGame,
@@ -62,11 +63,20 @@ export default function NewMatch({ board, league }: Props) {
     );
   };
 
+  const teamListRef = useFlip<HTMLUListElement>(selected.join(','));
   const team = (id: number) => teamOf[id] ?? selected.indexOf(id) % teamCount;
 
   const shuffleTeams = () => {
     const order = [...selected].sort(() => Math.random() - 0.5);
     setTeamOf(Object.fromEntries(order.map((id, index) => [id, index % teamCount])));
+    // Las filas se agrupan por equipo y se deslizan a su sitio (useFlip); el orden de los
+    // lados en la partida sigue siendo cosa de quien apunta.
+    setSelected(
+      order
+        .map((id, index) => ({ id, team: index % teamCount }))
+        .sort((a, b) => a.team - b.team)
+        .map((item) => item.id),
+    );
   };
 
   /** Equipos con gente, cada uno con el número que tiene en pantalla. */
@@ -258,9 +268,9 @@ export default function NewMatch({ board, league }: Props) {
                   Si los bandos son secretos, déjalos así y cámbialos al acabar.
                 </p>
               )}
-              <ul className="board-team-list">
+              <ul ref={teamListRef} className="board-team-list">
                 {selected.map((id) => (
-                  <li key={id}>
+                  <li key={id} data-flip-key={id}>
                     <span className="poker-player">
                       <PokerAvatar playerId={id} name={names.get(id) ?? '?'} size={28} />
                       {names.get(id)}

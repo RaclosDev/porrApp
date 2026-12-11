@@ -1,5 +1,6 @@
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
+import { useSlideDirection } from '../../hooks/useSlideDirection';
 
 const WEEK = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 
@@ -41,6 +42,8 @@ export default function PokerDatePicker({
   const [month, setMonth] = useState(
     () => new Date(selected.getFullYear(), selected.getMonth(), 1),
   );
+  // Los días entran desde el lado hacia el que se pasa de mes.
+  const slide = useSlideDirection(month.getFullYear() * 12 + month.getMonth());
   const todayIso = isoDay(today);
   const firstMonth = new Date(today.getFullYear(), today.getMonth(), 1);
 
@@ -108,7 +111,7 @@ export default function PokerDatePicker({
               <ChevronRight size={18} aria-hidden="true" />
             </button>
           </div>
-          <div className="poker-calendar-grid">
+          <div key={monthName} className={`poker-calendar-grid ${slide}`}>
             {WEEK.map((weekday) => (
               <span key={weekday} className="poker-calendar-weekday" aria-hidden="true">
                 {weekday}

@@ -3,6 +3,7 @@ import type { CustomCanvasLayout, CustomResultSlot } from '../../utils/customBra
 import BracketCanvas, { TeamSlot, type CanvasMatch } from '../BracketCanvas';
 import { BracketFinalMatch } from '../BracketFinale';
 import BracketTeamStatus from '../BracketTeamStatus';
+import AnimatedNumber from '../AnimatedNumber';
 
 const toCanvasMatch = (slot: CustomResultSlot): CanvasMatch<string | null> => ({
   home: slot.home,
@@ -55,7 +56,7 @@ export default function ResultBracket({
             <>
               <BracketTeamStatus outcome={isWinner ? 'qualified' : isLoser ? 'eliminated' : null} />
               <span className="team-slot-score">
-                {isHome ? match?.homeScore : match?.awayScore}
+                <AnimatedNumber value={(isHome ? match?.homeScore : match?.awayScore) ?? 0} />
               </span>
             </>
           ) : null
