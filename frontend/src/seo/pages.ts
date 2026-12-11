@@ -97,7 +97,7 @@ export const LANDING_COPY = {
     { path: '/porra-nfl', group: 'more', name: 'NFL', text: 'Los partidos de cada semana.' },
     { path: '/porra-tenis', group: 'more', name: 'Tenis', text: 'Grand Slams y Masters 1000.' },
   ],
-  wallNote: 'Resultados reales de LaLiga con las predicciones de la liga de la demo',
+  wallNote: 'Partidos reales de LaLiga, la Premier, la UFC y la Champions',
   anatomyEyebrow: 'Una tarjeta por partido',
   anatomyTitle: 'Tú pones la predicción. El resto se rellena solo.',
   anatomyCardNote: 'Tarjeta de ejemplo: pulsa 1, X o 2',

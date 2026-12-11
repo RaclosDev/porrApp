@@ -110,14 +110,14 @@ html:has(.landing-page) body {
   /* Se funde arriba y abajo: el héroe no acaba en un corte recto contra el papel. */
   mask-image: linear-gradient(to bottom, transparent, #000 8%, #000 86%, transparent);
 }
-/* Velo: deja leer el titular sin tapar el muro de los lados. */
+/* Velo: un halo justo detrás del texto; el resto del muro se ve. */
 .match-wall::after {
   content: '';
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(ellipse 46% 46% at 50% 50%, var(--fam-wall) 62%, transparent 100%),
-    color-mix(in srgb, var(--fam-wall) 62%, transparent);
+    radial-gradient(ellipse 40% 50% at 50% 50%, var(--fam-wall) 58%, transparent 100%),
+    color-mix(in srgb, var(--fam-wall) 50%, transparent);
 }
 .match-wall__row {
   display: flex;
@@ -193,23 +193,33 @@ html:has(.landing-page) body {
   font-size: 0.78rem;
   color: var(--fam-ink-soft);
 }
-.match-card__points {
-  padding: 2px 7px;
+/* Ya en el muro, la foto del luchador: se encuadra la cara, no el centro del retrato. */
+.match-card__crest--face {
+  background-size: 160%;
+  background-position: 50% 12%;
+}
+/* Partido abierto: las tres casillas donde se elige, vacías. */
+.match-card__signs {
+  display: flex;
+  gap: 4px;
+}
+.match-card__signs i {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 20px;
   border: 1.5px solid var(--fam-ink);
   border-radius: 4px;
+  font-style: normal;
   font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+  font-size: 0.7rem;
   color: var(--fam-ink);
 }
-.match-card__points--won {
-  background: var(--fam-ink);
+.match-card--live .match-card__head b {
   color: var(--fam-sheet);
-}
-.match-card__points--pending {
-  border-color: var(--fam-rule);
-  color: var(--fam-muted);
-  font-weight: 600;
+  background: var(--fam-ink);
+  padding: 0 5px;
+  border-radius: 3px;
 }
 
 @media (max-width: 760px) {
@@ -455,5 +465,17 @@ html:has(.landing-page) body {
     max-width: calc(100% - 40px);
     white-space: normal;
     text-align: center;
+  }
+}
+.match-card__foot > span:first-child {
+  white-space: nowrap;
+}
+@media (max-width: 760px) {
+  .match-card__foot {
+    font-size: 0.7rem;
+  }
+  .match-card__signs i {
+    width: 19px;
+    height: 18px;
   }
 }
