@@ -154,10 +154,19 @@ html:has(.landing-page) body {
   display: flex;
   gap: 18px;
   width: max-content;
-  animation: match-wall-slide var(--wall-seconds, 100s) linear infinite;
+  animation:
+    match-wall-in 700ms ease-out both,
+    match-wall-slide var(--wall-seconds, 100s) linear infinite;
+}
+/* El muro llega con la app: entra con un fundido, no de golpe. */
+@keyframes match-wall-in {
+  from {
+    opacity: 0;
+  }
 }
 .match-wall__row--reverse {
-  animation-direction: reverse;
+  /* Solo el desplazamiento va al revés; el fundido de entrada, no. */
+  animation-direction: normal, reverse;
 }
 @keyframes match-wall-slide {
   to {

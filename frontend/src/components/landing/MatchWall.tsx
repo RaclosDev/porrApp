@@ -63,6 +63,10 @@ function loop(cards: WallCard[]): WallCard[] {
 
 export default function MatchWall() {
   const [rows, setRows] = useState<WallRow[]>(snapshotRows);
+  // Solo en el navegador: en el HTML prerenderizado el muro sería texto repetido (cientos de marcadores)
+  // delante del titular, y es lo primero que leería un buscador. Ahí va el contenedor vacío.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
 
   useEffect(() => {
     let active = true;
@@ -78,24 +82,25 @@ export default function MatchWall() {
 
   return (
     <div className="match-wall" aria-hidden="true">
-      {rows.map((row, index) => {
-        const cards = loop(row.cards);
-        return (
-          <div
-            key={row.key}
-            className={`match-wall__row match-wall__row--${index + 1}${index % 2 ? ' match-wall__row--reverse' : ''}`}
-            style={
-              {
-                '--wall-seconds': `${(cards.length / 2) * SECONDS_PER_CARD[index]}s`,
-              } as React.CSSProperties
-            }
-          >
-            {cards.map((card, n) => (
-              <MatchCard key={`${card.id}-${n}`} card={card} />
-            ))}
-          </div>
-        );
-      })}
+      {mounted &&
+        rows.map((row, index) => {
+          const cards = loop(row.cards);
+          return (
+            <div
+              key={row.key}
+              className={`match-wall__row match-wall__row--${index + 1}${index % 2 ? ' match-wall__row--reverse' : ''}`}
+              style={
+                {
+                  '--wall-seconds': `${(cards.length / 2) * SECONDS_PER_CARD[index]}s`,
+                } as React.CSSProperties
+              }
+            >
+              {cards.map((card, n) => (
+                <MatchCard key={`${card.id}-${n}`} card={card} />
+              ))}
+            </div>
+          );
+        })}
     </div>
   );
 }

@@ -17,8 +17,9 @@ describe('portada prerenderizada', () => {
     expect(container.querySelector('#btn-hero-login')).not.toBeNull();
   });
 
-  it('pinta el muro de partidos sin imágenes ni precargas, que irían a todas las páginas', () => {
-    expect(container.querySelectorAll('.match-wall .match-card').length).toBeGreaterThan(20);
+  it('deja el muro vacío (lo pinta el navegador) y sin imágenes ni precargas, que irían a todas las páginas', () => {
+    expect(container.querySelector('.match-wall')).not.toBeNull();
+    expect(container.querySelectorAll('.match-wall .match-card')).toHaveLength(0);
     expect(container.querySelector('.match-wall')?.getAttribute('aria-hidden')).toBe('true');
     expect(container.querySelector('img')).toBeNull();
     expect(container.querySelector('link[rel="preload"]')).toBeNull();

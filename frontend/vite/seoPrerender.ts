@@ -149,9 +149,14 @@ const landingMarkup = () =>
   `<main><h1>${escapeHtml(`${LANDING_COPY.h1} ${LANDING_COPY.h1Marked}`)}</h1>` +
   paragraphs([LANDING_COPY.lede]) +
   `<p><a href="/demo">Ver una porra de ejemplo</a></p>` +
+  `<h2>${escapeHtml(LANDING_COPY.anatomyTitle)}</h2><ul>${LANDING_COPY.anatomyNotes
+    .map((note) => `<li><strong>${escapeHtml(note.title)}</strong>: ${escapeHtml(note.text)}</li>`)
+    .join('')}</ul>` +
   `<h2>${escapeHtml(LANDING_COPY.stepsTitle)}</h2><ol>${LANDING_COPY.steps
     .map((step) => `<li><h3>${escapeHtml(step.title)}</h3>${paragraphs([step.text])}</li>`)
     .join('')}</ol>` +
+  `<h2>${escapeHtml(LANDING_COPY.demoTitle)}</h2>` +
+  paragraphs([LANDING_COPY.demoText]) +
   `<h2>${escapeHtml(LANDING_COPY.formatsTitle)}</h2><ul>${LANDING_COPY.sports
     .map(
       (sport) =>
@@ -162,9 +167,9 @@ const landingMarkup = () =>
   LANDING_COPY.formatsPlay
     .map((format) => `<h4>${escapeHtml(format.title)}</h4>${paragraphs([format.text])}`)
     .join('') +
+  faqMarkup(HOME_FAQ) +
   `<h2>${escapeHtml(`${LANDING_COPY.closingTitle} ${LANDING_COPY.closingMarked}`)}</h2>` +
   paragraphs([LANDING_COPY.closing]) +
-  faqMarkup(HOME_FAQ) +
   `</main>${footerNav()}`;
 
 const contentMarkup = (page: ContentPage) =>
