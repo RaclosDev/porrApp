@@ -487,8 +487,9 @@ export default function PokerSettingsForm({
               <span>
                 Según las entradas
                 <span className="poker-note">
-                  Cobran 2, 3 desde 9 entradas, 4 desde 18 y uno más cada 9. Cada puesto se lleva un
-                  45 % más que el siguiente. Puntos: 1 por jugar y 1 por entrada para los que cobran
+                  Cobran 2, 3 desde 9 jugadores, 4 desde 18 y uno más cada 9; uno más o menos según
+                  el bote. Cada puesto se lleva un 45 % más que el siguiente. Puntos: 1 por jugar y
+                  1 por entrada para los que cobran
                 </span>
               </span>
               <input

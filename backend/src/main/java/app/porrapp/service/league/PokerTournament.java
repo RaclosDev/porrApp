@@ -399,11 +399,22 @@ final class PokerTournament {
     }
 
     /**
-     * Puestos que cobran según las entradas: 3 desde 9, 4 desde 18, 5 desde 27 (uno más cada 9) y 2 por
-     * debajo de 9. Nunca cobran todos los jugadores, salvo si solo hay uno.
+     * Puestos que cobran: por jugadores, 2 por debajo de 9, 3 desde 9, 4 desde 18 y uno más cada 9. Luego,
+     * según el bote: uno más si aun así el último se llevaría 3 entradas o más (sin pasar de un tercio de la
+     * mesa) y uno menos mientras el último no llegue a 1,5 entradas. Nunca cobran todos los jugadores.
      */
-    static int placesByEntries(int entries, int players) {
-        return Math.max(1, Math.min(Math.min(20, entries / 9 + 2), players - 1));
+    static int placesByEntries(int players, long pot, long buyInCents) {
+        int most = Math.max(1, Math.min(20, players - 1));
+        int places = Math.min(most, players / 9 + 2);
+        if (buyInCents <= 0) return places;
+        int cap = Math.min(most, Math.max(places, (players + 2) / 3));
+        if (places < cap && last(pot, places + 1) >= 3.0 * buyInCents) places++;
+        while (places > 1 && last(pot, places) < 1.5 * buyInCents) places--;
+        return places;
+    }
+
+    private static double last(long pot, int places) {
+        return pot * sharesByEntries(places)[places - 1];
     }
 
     /** Parte del bote de cada puesto: cada uno se lleva un 45 % más que el siguiente. */
@@ -416,14 +427,30 @@ final class PokerTournament {
     }
 
     /**
-     * Premios según entradas, redondeados hacia abajo al paso del torneo. Lo que no llega a un paso no va
-     * al primero: queda como sobrante, a la vista, por si la mesa lo dona.
+     * Premios según entradas, cada uno al billete más cercano del paso del torneo (justo en la mitad, hacia
+     * abajo) y sin que un puesto cobre más que el de arriba. Si así se pasa del bote, baja el que menos subió
+     * al redondear. Lo que no se reparte no va al primero: queda como sobrante, por si la mesa lo dona.
      */
     static List<Long> prizesByEntries(long pot, int places, long step) {
-        double[] shares = sharesByEntries(places);
-        var prizes = new ArrayList<Long>(places);
-        for (double share : shares) prizes.add((long) Math.floor(pot * share / step + 1e-9) * step);
-        return List.copyOf(prizes);
+        double[] exact = sharesByEntries(places);
+        long[] prizes = new long[places];
+        for (int i = 0; i < places; i++) {
+            exact[i] *= pot;
+            prizes[i] = (long) Math.ceil(exact[i] / step - 0.5 - 1e-9) * step;
+            if (i > 0) prizes[i] = Math.min(prizes[i], prizes[i - 1]);
+        }
+        while (java.util.Arrays.stream(prizes).sum() > pot) {
+            int lower = -1;
+            for (int i = 0; i < places; i++) {
+                if (prizes[i] > exact[i] && (lower < 0 || prizes[i] - exact[i] < prizes[lower] - exact[lower])) lower = i;
+            }
+            if (lower < 0) lower = places - 1;
+            prizes[lower] -= step;
+            for (int i = lower + 1; i < places; i++) prizes[i] = Math.min(prizes[i], prizes[i - 1]);
+        }
+        var result = new ArrayList<Long>(places);
+        for (long prize : prizes) result.add(Math.max(0, prize));
+        return List.copyOf(result);
     }
 
     /**
@@ -453,14 +480,35 @@ final class PokerTournament {
     static List<Long> prizes(long pot, Settings settings, List<Entry> entries) {
         if (!settings.byEntries()) return prizes(pot, settings);
         long step = settings.roundingCents() == null ? 100 : settings.roundingCents();
-        return prizesByEntries(pot, placesByEntries(entryCount(entries), entries.size()), step);
+        return prizesByEntries(pot, placesByEntries(entries.size(), pot, settings.buyInCents()), step);
     }
 
     /** Puntos por puesto del torneo, en centésimas, sea cual sea el modo del reparto. */
     static List<Long> points(Settings settings, List<Entry> entries) {
         if (!settings.byEntries()) return points(settings);
-        int count = entryCount(entries);
-        return pointsByEntries(count, placesByEntries(count, entries.size()));
+        long pot = entries.stream().mapToLong(entry -> paid(entry, settings)).sum();
+        return pointsByEntries(entryCount(entries),
+                placesByEntries(entries.size(), pot, settings.buyInCents()));
+    }
+
+    /**
+     * Rehace los puntos de un torneo cerrado con el reparto según entradas, por el puesto en que acabó cada
+     * uno (los empatados se reparten lo de sus puestos). El dinero se queda como estaba: ya se repartió y
+     * queda fijado en cada jugador. El torneo pasa a ir según entradas, así no se vuelve a rehacer.
+     */
+    static void recalculatePoints(PokerSession session, long now) {
+        var results = view(session, now).results();
+        List<Long> byPlace = points(session.getSettings().withPrizesByEntries(), session.getEntries());
+        session.setEntries(session.getEntries().stream().map(entry -> {
+            Result result = results.stream().filter(row -> row.playerId() == entry.playerId()).findFirst()
+                    .orElseThrow();
+            var tied = results.stream().filter(row -> row.place() == result.place())
+                    .map(Result::playerId).sorted().toList();
+            long points = POINTS_FOR_PLAYING
+                    + share(byPlace, result.place(), tied.size(), tied.indexOf(entry.playerId()));
+            return entry.withPayout(result.prizeCents(), BigDecimal.valueOf(points, 2));
+        }).toList());
+        session.setSettings(session.getSettings().withPrizesByEntries());
     }
 
     /** Puntos por puesto del torneo, en centésimas: los que eligió el organizador o la escala de siempre. */
