@@ -1,4 +1,5 @@
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
+import LandingThemeToggle from './LandingThemeToggle';
 import { SMOOTH_SCROLL_STATE } from '../ScrollOnNavigate';
 
 // En el orden en que aparecen en la portada.
@@ -18,6 +19,8 @@ interface PublicHeaderProps {
  * LoopDeck: marca a la izquierda, secciones y «Demo» en medio, «Iniciar sesión» a la derecha.
  */
 export default function PublicHeader({ auth = false }: PublicHeaderProps) {
+  // El cambio de tema, de momento, solo en la portada: las páginas de contenido siguen en claro.
+  const onLanding = useLocation().pathname === '/';
   return (
     <header className="fam fam-container fam-header">
       <Link to="/" state={SMOOTH_SCROLL_STATE} className="fam-brand" aria-label="PorrApp, inicio">
@@ -45,6 +48,7 @@ export default function PublicHeader({ auth = false }: PublicHeaderProps) {
                 Demo
               </Link>
             </nav>
+            {onLanding && <LandingThemeToggle />}
             <Link id="btn-login-header" to="/login" className="fam-btn fam-btn--ink">
               Iniciar sesión
             </Link>

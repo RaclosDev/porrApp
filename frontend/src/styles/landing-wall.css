@@ -164,3 +164,58 @@ html .fam {
     color: var(--ink);
   }
 }
+
+/* ---- Portada en oscuro (interruptor de la cabecera; index.html pone data-landing-theme antes de
+   pintar). Pared casi negra, hojas grafito y tinta crema: la misma tinta, al revés. ---- */
+html[data-landing-theme='dark']:has(.landing-page),
+html[data-landing-theme='dark']:has(.landing-page) body {
+  background-color: #0e1014;
+  color-scheme: dark;
+}
+html[data-landing-theme='dark']:has(.landing-page) body {
+  color: #f3ecdc;
+}
+html[data-landing-theme='dark']:has(.landing-page) .fam {
+  --fam-wall: #0e1014;
+  --fam-sheet: #181b21;
+  --fam-ink: #f3ecdc;
+  --fam-ink-soft: #cfc8ba;
+  --fam-muted: #a39d92;
+  --fam-accent: #f3ecdc;
+  --fam-rule: rgba(243, 236, 220, 0.14);
+}
+html[data-landing-theme='dark']:has(.landing-page) {
+  scrollbar-color: #f3ecdc rgba(243, 236, 220, 0.08);
+}
+html[data-landing-theme='dark']:has(.landing-page) ::-webkit-scrollbar-track {
+  background: rgba(243, 236, 220, 0.08);
+}
+html[data-landing-theme='dark']:has(.landing-page) ::-webkit-scrollbar-thumb {
+  background: #f3ecdc;
+}
+html[data-landing-theme='dark']:has(.landing-page) .fam-header::before {
+  box-shadow:
+    0 1px 0 var(--fam-rule),
+    0 10px 24px -18px rgba(0, 0, 0, 0.8);
+}
+
+/* Botón del tema en la cabecera: un icono con su área de toque, del color de la tinta. */
+.fam-theme-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--fam-ink);
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+.fam-theme-btn:hover {
+  background: var(--fam-rule);
+}
+.fam-theme-btn:focus-visible {
+  outline: 2px solid var(--fam-ink);
+  outline-offset: 2px;
+}

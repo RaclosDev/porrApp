@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { THEME_MESSAGE, type Theme } from '../../utils/theme';
+import { useLandingTheme } from '../../utils/landingTheme';
 
 const START = '/demo';
 /** Captura de la demo en cada tema, para el móvil en pantallas pequeñas. */
@@ -7,10 +8,6 @@ const POSTER: Record<Theme, string> = {
   dark: '/landing/demo-inicio',
   light: '/landing/demo-inicio-claro',
 };
-const THEMES: { value: Theme; label: string }[] = [
-  { value: 'dark', label: 'Oscuro' },
-  { value: 'light', label: 'Claro' },
-];
 const DESKTOP = '(min-width: 1024px)';
 
 // Ancho real en puntos de la pantalla de un iPhone 17 (402 × 874): la app se pinta a ese tamaño y se escala.
@@ -44,8 +41,8 @@ export default function LandingLiveDemo() {
     return () => ro.disconnect();
   }, [desktop]);
 
-  // El tema de la demo se elige aquí fuera y se le manda al iframe; empieza en el oscuro, el de la marca.
-  const [theme, setTheme] = useState<Theme>('dark');
+  // La demo va en el tema de la portada: se le manda al iframe cada vez que cambia.
+  const theme = useLandingTheme();
   const frame = useRef<HTMLIFrameElement>(null);
   const sendTheme = () =>
     frame.current?.contentWindow?.postMessage(
@@ -87,18 +84,6 @@ export default function LandingLiveDemo() {
             </>
           )}
         </div>
-      </div>
-      <div className="landing-live__themes" role="group" aria-label="Tema de la demo">
-        {THEMES.map((option) => (
-          <button
-            key={option.value}
-            type="button"
-            aria-pressed={theme === option.value}
-            onClick={() => setTheme(option.value)}
-          >
-            {option.label}
-          </button>
-        ))}
       </div>
     </figure>
   );

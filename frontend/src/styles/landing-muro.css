@@ -6,6 +6,38 @@
 .landing-page {
   --muro-highlight: #ffe68c;
   --muro-shadow: rgba(17, 24, 39, 0.16);
+  --muro-underline: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 20' preserveAspectRatio='none'%3E%3Cpath d='M4 13 C 70 6, 170 5, 296 9' fill='none' stroke='%230b5f74' stroke-width='9' stroke-linecap='round'/%3E%3C/svg%3E");
+  --muro-hover: rgba(17, 24, 39, 0.05);
+}
+/* En oscuro: sombras negras y el subrayado en un petróleo más claro, que se lea sobre la pared. */
+html[data-landing-theme='dark'] .landing-page {
+  --muro-shadow: rgba(0, 0, 0, 0.55);
+  --muro-underline: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 20' preserveAspectRatio='none'%3E%3Cpath d='M4 13 C 70 6, 170 5, 296 9' fill='none' stroke='%234fb0c6' stroke-width='9' stroke-linecap='round'/%3E%3C/svg%3E");
+  --muro-hover: rgba(243, 236, 220, 0.05);
+}
+/* Las fichas de papel de la portada (paper.css y landing-wall.css) también en su versión oscura. */
+html[data-landing-theme='dark'] .landing-page,
+html[data-landing-theme='dark'] .landing-page .landing-poster {
+  --paper: #0e1014;
+  --sheet: #181b21;
+  --ink: #f3ecdc;
+  --ink-soft: #cfc8ba;
+  --rule: rgba(243, 236, 220, 0.14);
+  --marker-ink: #f3ecdc;
+  --stamp-ink: #f3ecdc;
+  --stamp-red: #ff8a7a;
+  --accent-cyan: #f3ecdc;
+  --text-main: #f3ecdc;
+  --text-muted: #a39d92;
+}
+html[data-landing-theme='dark'] .landing-page .landing-net {
+  border-top-color: var(--fam-ink);
+}
+html[data-landing-theme='dark'] .landing-page .landing-poster::before {
+  box-shadow: 6px 8px 0 var(--muro-shadow);
+}
+html[data-landing-theme='dark'] .landing-page .landing-btn:not(.landing-btn-ink):hover {
+  background: rgba(243, 236, 220, 0.08);
 }
 
 /* Lo que sangra a todo el ancho (muro y cierre) no debe abrir scroll lateral. */
@@ -57,8 +89,7 @@ html:has(.landing-page) body {
   bottom: -0.16em;
   width: 106%;
   height: 0.26em;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 20' preserveAspectRatio='none'%3E%3Cpath d='M4 13 C 70 6, 170 5, 296 9' fill='none' stroke='%230b5f74' stroke-width='9' stroke-linecap='round'/%3E%3C/svg%3E")
-    no-repeat center / 100% 100%;
+  background: var(--muro-underline) no-repeat center / 100% 100%;
   clip-path: inset(0 100% 0 0);
   animation: muro-subrayado 900ms cubic-bezier(0.65, 0, 0.35, 1) 700ms forwards;
 }
@@ -478,42 +509,4 @@ html:has(.landing-page) body {
     width: 19px;
     height: 18px;
   }
-}
-
-/* Tema de la demo: dos botones pegados bajo el móvil, el elegido en tinta. */
-.landing-live__themes {
-  display: flex;
-  justify-content: center;
-  margin-top: 18px;
-}
-.landing-live__themes button {
-  min-width: 88px;
-  min-height: 40px;
-  padding: 0 16px;
-  border: 1.5px solid var(--fam-ink);
-  background: var(--fam-sheet);
-  color: var(--fam-ink);
-  font-family: var(--fam-display);
-  font-size: 0.95rem;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  cursor: pointer;
-  transition:
-    background-color 150ms ease,
-    color 150ms ease;
-}
-.landing-live__themes button:first-child {
-  border-radius: 6px 0 0 6px;
-}
-.landing-live__themes button:last-child {
-  margin-left: -1.5px;
-  border-radius: 0 6px 6px 0;
-}
-.landing-live__themes button[aria-pressed='true'] {
-  background: var(--fam-ink);
-  color: var(--fam-sheet);
-}
-.landing-live__themes button:focus-visible {
-  outline: 2px solid var(--fam-ink);
-  outline-offset: 3px;
 }

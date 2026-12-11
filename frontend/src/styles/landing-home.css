@@ -162,7 +162,7 @@
 }
 @media (hover: hover) {
   .landing-sport-row:hover {
-    background-color: rgba(17, 24, 39, 0.05);
+    background-color: var(--muro-hover, rgba(17, 24, 39, 0.05));
   }
   .landing-sport-row:hover .landing-arrow,
   .landing-more:hover .landing-arrow {
