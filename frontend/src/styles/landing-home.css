@@ -80,7 +80,7 @@
   }
 }
 
-/* ---- Deportes: dos índices, fútbol y el resto, con los dos formatos de liga debajo. ---- */
+/* ---- Deportes: dos índices, fútbol y el resto, con los formatos de liga debajo (landing-muro.css). ---- */
 .landing-sports {
   display: grid;
   gap: 32px;
@@ -177,40 +177,6 @@
   outline-offset: 2px;
 }
 
-.landing-formats {
-  display: grid;
-  gap: 24px;
-  margin-top: 40px;
-  padding: 24px;
-}
-.landing-format {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.landing-format p {
-  margin: 0;
-  max-width: 52ch;
-  line-height: 1.55;
-  color: var(--fam-ink-soft);
-}
-.landing-format + .landing-format {
-  padding-top: 24px;
-  border-top: 1px solid var(--fam-rule);
-}
-@media (min-width: 768px) {
-  .landing-formats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 40px;
-    padding: 32px;
-  }
-  .landing-format + .landing-format {
-    padding-top: 0;
-    padding-left: 40px;
-    border-top: 0;
-    border-left: 1px solid var(--fam-rule);
-  }
-}
 .landing-more {
   display: inline-flex;
   align-items: center;

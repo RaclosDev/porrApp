@@ -1,6 +1,8 @@
 import { Link } from 'react-router-dom';
 import LandingHero, { LANDING_PAGE_CLASS } from '../components/landing/LandingHero';
+import LandingLiveDemo from '../components/landing/LandingLiveDemo';
 import MarkerHeading from '../components/landing/MarkerHeading';
+import ExampleFixture from '../components/landing/ExampleFixture';
 import NetLine from '../components/landing/NetLine';
 import Reveal from '../components/landing/Reveal';
 import { revealStyle } from '../components/landing/motion';
@@ -35,14 +37,57 @@ function Arrow() {
 }
 
 /**
- * Portada para quien aún no ha entrado: qué es y la demo en un móvil, cómo se juega en una franja,
- * los deportes en dos índices con los dos formatos de liga, las preguntas frecuentes y una última
- * llamada a crear la liga. Los cromos de la liga pública viven en la página del Mundial.
+ * Portada para quien aún no ha entrado: el titular sobre un muro de partidos, la tarjeta de un partido
+ * para probarla, cómo se juega, la demo en un móvil, los deportes en dos índices con los formatos de
+ * liga, las preguntas frecuentes y una última llamada a crear la liga. Los cromos de la liga pública
+ * viven en la página del Mundial.
  */
 export default function Landing() {
   return (
     <div className={LANDING_PAGE_CLASS}>
       <LandingHero />
+
+      <section className="landing-anatomy" aria-labelledby="landing-anatomy-title">
+        <p className="landing-eyebrow">{LANDING_COPY.anatomyEyebrow}</p>
+        <MarkerHeading
+          id="landing-anatomy-title"
+          text={LANDING_COPY.anatomyTitle}
+          className="fam-h2"
+        />
+        <div className="landing-anatomy__grid">
+          {[LANDING_COPY.anatomyNotes.slice(0, 2), LANDING_COPY.anatomyNotes.slice(2)].map(
+            (notes, side) => (
+              <Reveal
+                key={side}
+                as="ul"
+                group
+                className={`landing-anatomy__notes landing-anatomy__notes--${side ? 'right' : 'left'}`}
+              >
+                {notes.map((note, index) => (
+                  <li
+                    key={note.title}
+                    className="reveal"
+                    style={revealStyle({ '--i': index, '--from-y': '16px' })}
+                  >
+                    <strong>{note.title}</strong>
+                    <span>{note.text}</span>
+                  </li>
+                ))}
+              </Reveal>
+            ),
+          )}
+          <Reveal
+            as="figure"
+            className="landing-anatomy__card"
+            style={revealStyle({ '--from-y': '24px' })}
+          >
+            <div className="paper-panel landing-anatomy__panel">
+              <ExampleFixture />
+            </div>
+            <figcaption>{LANDING_COPY.anatomyCardNote}</figcaption>
+          </Reveal>
+        </div>
+      </section>
 
       <NetLine />
 
@@ -64,6 +109,24 @@ export default function Landing() {
               </div>
             </li>
           ))}
+        </Reveal>
+      </section>
+
+      <NetLine />
+
+      <section id="pruebalo" className="landing-try" aria-labelledby="landing-try-title">
+        <div className="landing-try__copy">
+          <MarkerHeading id="landing-try-title" text={LANDING_COPY.demoTitle} className="fam-h2" />
+          <p className="fam-lede">{LANDING_COPY.demoText}</p>
+          <Link to="/demo" className="fam-btn fam-btn--lg landing-try__btn">
+            Abrir la demo a pantalla completa
+          </Link>
+        </div>
+        <Reveal
+          style={revealStyle({ '--from-y': '40px', '--dur': '0.7s' })}
+          className="fam-hero__demo reveal-no-fade"
+        >
+          <LandingLiveDemo />
         </Reveal>
       </section>
 
@@ -92,20 +155,25 @@ export default function Landing() {
           ))}
         </div>
 
-        <Reveal as="div" className="landing-poster landing-formats">
-          <div className="landing-format">
-            <h3 className="fam-h3">{LANDING_COPY.matchdayTitle}</h3>
-            <p>{LANDING_COPY.matchdayText}</p>
-          </div>
-          <div className="landing-format">
-            <h3 className="fam-h3">{LANDING_COPY.bracketTitle}</h3>
-            <p>{LANDING_COPY.bracketText}</p>
-            <Link to="/demo" className="landing-more">
-              Ver un cuadro de ejemplo
-              <Arrow />
-            </Link>
-          </div>
-        </Reveal>
+        <div className="landing-play">
+          <h3 className="landing-play__title">{LANDING_COPY.formatsPlayTitle}</h3>
+          <Reveal as="ol" group className="landing-play__list" aria-label="Formatos de liga">
+            {LANDING_COPY.formatsPlay.map((format, index) => (
+              <li
+                key={format.title}
+                className="reveal landing-play__item"
+                style={revealStyle({ '--i': index, '--from-y': '16px' })}
+              >
+                <h4>{format.title}</h4>
+                <p>{format.text}</p>
+              </li>
+            ))}
+          </Reveal>
+          <Link to="/demo" className="landing-more">
+            Ver un cuadro de ejemplo
+            <Arrow />
+          </Link>
+        </div>
       </section>
 
       <NetLine />

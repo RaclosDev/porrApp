@@ -97,12 +97,46 @@ export const LANDING_COPY = {
     { path: '/porra-nfl', group: 'more', name: 'NFL', text: 'Los partidos de cada semana.' },
     { path: '/porra-tenis', group: 'more', name: 'Tenis', text: 'Grand Slams y Masters 1000.' },
   ],
-  bracketTitle: 'Cuadro',
-  bracketText:
-    'Para las eliminatorias, como la Champions o el Mundial. Rellenas los cruces hasta el campeón y los puntos llegan solos con cada partido.',
-  matchdayTitle: 'Jornadas',
-  matchdayText:
-    'Para LaLiga, la Premier, la Champions y otras ocho competiciones. Predices el signo (1X2) o el marcador exacto, según elija la liga, y cada partido se cierra solo cuando empieza.',
+  wallNote: 'Resultados reales de LaLiga con las predicciones de la liga de la demo',
+  anatomyEyebrow: 'Una tarjeta por partido',
+  anatomyTitle: 'Tú pones la predicción. El resto se rellena solo.',
+  anatomyCardNote: 'Tarjeta de ejemplo: pulsa 1, X o 2',
+  anatomyNotes: [
+    {
+      title: '1, X o 2',
+      text: 'O el marcador exacto, si la liga lo juega así. Lo elige quien la crea.',
+    },
+    {
+      title: 'Hasta que empieza',
+      text: 'Puedes cambiarla hasta el inicio del partido. Después se cierra para todos.',
+    },
+    {
+      title: 'El resultado llega solo',
+      text: 'Nadie tiene que apuntarlo: entra el resultado real al acabar.',
+    },
+    { title: 'Y los puntos, sumados', text: 'La clasificación se actualiza sin tocar nada.' },
+  ],
+  formatsPlayTitle: 'Una liga, el formato que queráis',
+  formatsPlay: [
+    {
+      title: 'Jornada a jornada',
+      text: 'Predices cada partido de la jornada, a 1X2 o a marcador exacto. Para LaLiga, la Premier, la Champions y más.',
+    },
+    {
+      title: 'Cuadro completo',
+      text: 'Grupos y eliminatorias hasta la final, como en el Mundial. Rellenas el cuadro y los puntos llegan con cada partido.',
+    },
+    { title: 'Solo eliminatorias', text: 'Eliges quién pasa cada ronda, como en la Copa del Rey.' },
+    {
+      title: 'Superviviente',
+      text: 'Un equipo ganador por jornada, sin repetir, con las vidas que decida el administrador.',
+    },
+    { title: 'Gran Premio', text: 'Podio, pole y vuelta rápida de cada carrera de Fórmula 1.' },
+    { title: 'Veladas', text: 'Ganador, método y asalto de cada combate de la UFC.' },
+  ],
+  demoTitle: 'Pruébalo aquí mismo',
+  demoText:
+    'La app de verdad, con una liga de ejemplo y sin registrarte. Toca los partidos, haz tus predicciones y mira la clasificación.',
   closingTitle: 'Tu grupo ya discute de deporte.',
   closingMarked: 'Que cuente para algo.',
   closing:

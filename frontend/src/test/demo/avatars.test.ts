@@ -18,4 +18,21 @@ describe('withAvatars', () => {
   it('deja en blanco a usuarios desconocidos', () => {
     expect(withAvatars({ userId: 999, avatarUrl: null }).avatarUrl).toBeNull();
   });
+
+  it('pone a cada liga de la demo el logo oficial de su competición', () => {
+    const laliga = withAvatars({
+      id: 6,
+      adminUserId: 101,
+      imageUrl: null,
+      competitionExternalId: 'esp.1',
+    });
+    expect(laliga.imageUrl).toMatch(/a\.espncdn\.com.*leaguelogos\/soccer\/500\/15\.png/);
+    const poker = withAvatars({
+      id: 77,
+      adminUserId: 101,
+      imageUrl: null,
+      competitionExternalId: null,
+    });
+    expect(poker.imageUrl).toBe('/demo-ligas/poker.svg');
+  });
 });

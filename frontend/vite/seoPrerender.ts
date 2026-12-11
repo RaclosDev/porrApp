@@ -158,8 +158,10 @@ const landingMarkup = () =>
         `<li><a href="${sport.path}">${escapeHtml(sport.name)}</a>: ${escapeHtml(sport.text)}</li>`,
     )
     .join('')}</ul>` +
-  `<h3>${escapeHtml(LANDING_COPY.bracketTitle)}</h3>${paragraphs([LANDING_COPY.bracketText])}` +
-  `<h3>${escapeHtml(LANDING_COPY.matchdayTitle)}</h3>${paragraphs([LANDING_COPY.matchdayText])}` +
+  `<h3>${escapeHtml(LANDING_COPY.formatsPlayTitle)}</h3>` +
+  LANDING_COPY.formatsPlay
+    .map((format) => `<h4>${escapeHtml(format.title)}</h4>${paragraphs([format.text])}`)
+    .join('') +
   `<h2>${escapeHtml(`${LANDING_COPY.closingTitle} ${LANDING_COPY.closingMarked}`)}</h2>` +
   paragraphs([LANDING_COPY.closing]) +
   faqMarkup(HOME_FAQ) +

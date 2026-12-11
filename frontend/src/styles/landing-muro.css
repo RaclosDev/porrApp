@@ -1,0 +1,433 @@
+/*
+ * Portada: el muro de partidos del héroe, la clasificación de ejemplo, la anatomía de una tarjeta,
+ * «Pruébalo», el cierre en tinta y el nombre a todo el ancho. Solo con los colores de la portada
+ * (papel, hoja y tinta de family.css y el amarillo de subrayar de landing-wall.css).
+ */
+.landing-page {
+  --muro-highlight: #ffe68c;
+  --muro-shadow: rgba(17, 24, 39, 0.16);
+}
+
+/* Lo que sangra a todo el ancho (muro y cierre) no debe abrir scroll lateral. */
+html:has(.landing-page),
+html:has(.landing-page) body {
+  overflow-x: clip;
+}
+
+.landing-eyebrow {
+  margin: 0 0 12px;
+  font-family: var(--fam-display);
+  font-size: 0.95rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--fam-muted);
+}
+
+/* ---- Héroe: el titular sobre el muro de partidos ---- */
+.landing-page .fam-hero.landing-muro {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  width: 100vw;
+  margin-inline: calc(50% - 50vw);
+  min-height: max(640px, calc(100svh - 72px));
+  padding: 48px 24px 72px;
+  overflow: hidden;
+  text-align: center;
+}
+.landing-muro__copy {
+  position: relative;
+  max-width: 920px;
+}
+.landing-muro .fam-h1 {
+  font-size: clamp(3.2rem, 7.4vw, 7.6rem);
+  line-height: 0.98;
+}
+/* «pero bien hecha.» subrayado a rotulador en el azul petróleo de la app («Abierto»), que se dibuja de izquierda a derecha al cargar. */
+.landing-muro .marker-ink {
+  position: relative;
+  white-space: nowrap;
+}
+.landing-muro .marker-ink::after {
+  content: '';
+  position: absolute;
+  left: -3%;
+  bottom: -0.16em;
+  width: 106%;
+  height: 0.26em;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 20' preserveAspectRatio='none'%3E%3Cpath d='M4 13 C 70 6, 170 5, 296 9' fill='none' stroke='%230b5f74' stroke-width='9' stroke-linecap='round'/%3E%3C/svg%3E")
+    no-repeat center / 100% 100%;
+  clip-path: inset(0 100% 0 0);
+  animation: muro-subrayado 900ms cubic-bezier(0.65, 0, 0.35, 1) 700ms forwards;
+}
+@keyframes muro-subrayado {
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+/* La primera pantalla prerenderizada no se anima: el subrayado ya está puesto. */
+#landing-prerender .landing-muro .marker-ink::after {
+  clip-path: none;
+  animation: none;
+}
+.landing-muro .fam-lede {
+  max-width: 50ch;
+  margin: 26px auto 0;
+  font-size: 1.18rem;
+  font-weight: 500;
+}
+.landing-muro__cta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 32px;
+}
+.landing-muro__note {
+  position: absolute;
+  left: 50%;
+  bottom: 20px;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 4px 10px;
+  border-radius: 4px;
+  background: var(--fam-wall);
+  font-size: 0.78rem;
+  color: var(--fam-muted);
+  white-space: nowrap;
+}
+
+.match-wall {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 18px;
+}
+/* Velo: deja leer el titular sin tapar el muro de los lados. */
+.match-wall::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 46% 46% at 50% 50%, var(--fam-wall) 62%, transparent 100%),
+    color-mix(in srgb, var(--fam-wall) 62%, transparent);
+}
+.match-wall__row {
+  display: flex;
+  gap: 18px;
+  width: max-content;
+  animation: match-wall-slide var(--wall-seconds, 100s) linear infinite;
+}
+.match-wall__row--reverse {
+  animation-direction: reverse;
+}
+@keyframes match-wall-slide {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+/* Tarjeta de partido: la del muro y, más grande, la de la anatomía. */
+.match-card {
+  flex: none;
+  width: 262px;
+  padding: 12px 14px;
+  border: 1.5px solid var(--fam-rule);
+  border-radius: 10px;
+  background: var(--fam-sheet);
+  color: var(--fam-ink);
+  text-align: left;
+  font-size: 0.92rem;
+}
+.match-card__head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--fam-muted);
+}
+.match-card__head b {
+  color: var(--fam-ink);
+}
+.match-card__team {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+  margin-top: 9px;
+  font-weight: 600;
+}
+.match-card__crest {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid var(--fam-rule);
+  background: center / cover no-repeat var(--fam-wall);
+}
+.match-card__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.match-card__score {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.match-card__foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-top: 11px;
+  padding-top: 9px;
+  border-top: 1px dashed var(--fam-rule);
+  font-size: 0.78rem;
+  color: var(--fam-ink-soft);
+}
+.match-card__points {
+  padding: 2px 7px;
+  border: 1.5px solid var(--fam-ink);
+  border-radius: 4px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--fam-ink);
+}
+.match-card__points--won {
+  background: var(--fam-ink);
+  color: var(--fam-sheet);
+}
+.match-card__points--pending {
+  border-color: var(--fam-rule);
+  color: var(--fam-muted);
+  font-weight: 600;
+}
+
+@media (max-width: 760px) {
+  /* En el móvil el muro se parte: una fila bajo la cabecera, el titular limpio y dos filas debajo. */
+  .landing-page .fam-hero.landing-muro {
+    min-height: 0;
+    place-items: start;
+    align-content: start;
+    row-gap: 12px;
+    padding: 12px 0 20px;
+  }
+  .match-wall {
+    display: contents;
+  }
+  .match-wall::after,
+  .match-wall__row--4 {
+    display: none;
+  }
+  .match-wall__row {
+    gap: 12px;
+  }
+  .match-wall__row--1 {
+    order: 1;
+  }
+  .landing-muro__copy {
+    order: 2;
+    justify-self: center;
+    padding: 24px 20px 22px;
+  }
+  .match-wall__row--2 {
+    order: 3;
+  }
+  .match-wall__row--3 {
+    order: 4;
+  }
+  .landing-muro__note {
+    order: 5;
+    position: static;
+    justify-self: center;
+    transform: none;
+    font-size: 0.72rem;
+  }
+  .match-card {
+    width: 206px;
+    padding: 10px 11px;
+    font-size: 0.8rem;
+  }
+  .landing-muro .fam-h1 {
+    font-size: 3.3rem;
+  }
+  .landing-muro .fam-lede {
+    font-size: 1.02rem;
+  }
+  .landing-muro__cta {
+    gap: 10px;
+    margin-top: 26px;
+  }
+}
+
+/* ---- Anatomía de una tarjeta ---- */
+.landing-anatomy__grid {
+  display: grid;
+  gap: 28px;
+  margin-top: 40px;
+}
+.landing-anatomy__notes {
+  display: grid;
+  gap: 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.landing-anatomy__notes strong {
+  display: block;
+  font-family: var(--fam-display);
+  font-weight: 400;
+  font-size: 1.35rem;
+  line-height: 1.1;
+  text-transform: uppercase;
+}
+.landing-anatomy__notes span {
+  display: block;
+  margin-top: 6px;
+  color: var(--fam-ink-soft);
+  line-height: 1.5;
+}
+.landing-anatomy__card {
+  margin: 0;
+}
+/* La tarjeta es la de la jornada de la app, en su piel de papel: hoja clara, tinta y borde de tinta. */
+.landing-page .landing-anatomy__panel {
+  --surface: var(--fam-wall);
+  --surface-raised: var(--fam-sheet);
+  --text-main: var(--fam-ink);
+  --text-muted: var(--fam-muted);
+  --border-color: var(--fam-ink);
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.landing-page .landing-anatomy__panel .md-match {
+  border-width: 1.5px;
+  box-shadow: 6px 8px 0 var(--muro-shadow);
+}
+.landing-anatomy__card figcaption {
+  margin-top: 14px;
+  text-align: center;
+  font-size: 0.8rem;
+  color: var(--fam-muted);
+}
+
+@media (min-width: 1024px) {
+  .landing-anatomy__grid {
+    grid-template-columns: minmax(0, 1fr) 440px minmax(0, 1fr);
+    align-items: center;
+    gap: 48px;
+  }
+  .landing-anatomy__notes--left {
+    order: 1;
+    text-align: right;
+  }
+  .landing-anatomy__card {
+    order: 2;
+  }
+  .landing-anatomy__notes--right {
+    order: 3;
+  }
+  .landing-anatomy__notes {
+    gap: 56px;
+  }
+}
+@media (max-width: 1023px) {
+  .landing-anatomy__card {
+    order: -1;
+    max-width: 440px;
+  }
+}
+
+/* ---- Pruébalo: la demo en vivo ---- */
+/* El marco del móvil, fino: 3 px de cuerpo alrededor de la pantalla, sin borde aparte. */
+.landing-page .landing-live {
+  --bezel: 3px;
+  border: 0;
+}
+.landing-try {
+  display: grid;
+  gap: 40px;
+  align-items: center;
+  scroll-margin-top: 88px;
+}
+.landing-try__btn {
+  margin-top: 28px;
+}
+@media (min-width: 961px) {
+  .landing-try {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr);
+    gap: clamp(40px, 6vw, 88px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .match-wall__row {
+    animation: none;
+  }
+  .landing-muro .marker-ink::after {
+    clip-path: none;
+    animation: none;
+  }
+}
+
+/* ---- Formatos de liga: todos, en una rejilla bajo el índice de deportes ---- */
+.landing-play {
+  margin-top: 48px;
+  padding-top: 28px;
+  border-top: 2px solid var(--fam-ink);
+}
+.landing-play__title {
+  margin: 0;
+  font-family: var(--fam-display);
+  font-weight: 400;
+  font-size: 1.6rem;
+  line-height: 1.05;
+  text-transform: uppercase;
+}
+.landing-play__list {
+  display: grid;
+  gap: 24px 32px;
+  margin: 24px 0 20px;
+  padding: 0;
+  list-style: none;
+  counter-reset: formato;
+}
+@media (min-width: 640px) {
+  .landing-play__list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1024px) {
+  .landing-play__list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.landing-play__item {
+  counter-increment: formato;
+}
+.landing-play__item h4 {
+  margin: 0;
+  font-family: var(--fam-display);
+  font-weight: 400;
+  font-size: 1.3rem;
+  line-height: 1.1;
+  text-transform: uppercase;
+}
+.landing-play__item h4::before {
+  content: counter(formato, decimal-leading-zero) ' ';
+  color: var(--fam-muted);
+}
+.landing-play__item p {
+  margin: 6px 0 0;
+  max-width: 38ch;
+  line-height: 1.5;
+  color: var(--fam-ink-soft);
+}

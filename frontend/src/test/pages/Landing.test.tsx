@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import Landing from '../../pages/Landing';
+import { LANDING_COPY } from '../../seo/pages';
 
 describe('Landing', () => {
   const renderLanding = () =>
@@ -61,6 +62,35 @@ describe('Landing', () => {
       '/porra-f1',
     );
     expect(within(more).getAllByRole('link')).toHaveLength(5);
+  });
+
+  it('opens with the wall of example matches and says they are examples', () => {
+    renderLanding();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/pero bien hecha/i);
+    expect(screen.getByText(LANDING_COPY.wallNote)).toBeInTheDocument();
+    // El muro es decoración: no se lee ni lleva «pronóstico», que en PorrApp es «predicción».
+    expect(document.querySelector('.match-wall')).toHaveAttribute('aria-hidden', 'true');
+    expect(document.body.textContent).not.toMatch(/pronóstico|apuesta/i);
+  });
+
+  it('lets you try the real match card and lists every league format', () => {
+    renderLanding();
+    expect(
+      screen.getByRole('heading', { name: 'Tú pones la predicción. El resto se rellena solo.' }),
+    ).toBeInTheDocument();
+    const formats = screen.getByRole('list', { name: 'Formatos de liga' });
+    expect(
+      within(formats)
+        .getAllByRole('heading', { level: 4 })
+        .map((heading) => heading.textContent),
+    ).toEqual([
+      'Jornada a jornada',
+      'Cuadro completo',
+      'Solo eliminatorias',
+      'Superviviente',
+      'Gran Premio',
+      'Veladas',
+    ]);
   });
 
   it('keeps every frequent question in the page, folded', () => {

@@ -71,16 +71,6 @@
           sessionStorage.getItem('porrapp-demo') === null
         ) {
           document.documentElement.dataset.landing = '';
-          // Su captura (la de LandingLiveDemo) es lo más grande de la pantalla: se pide ya. La <img>
-          // va con loading="lazy" para no descargarla en las demás páginas, donde está oculta.
-          var poster = document.createElement('link');
-          poster.rel = 'preload';
-          poster.as = 'image';
-          poster.fetchPriority = 'high';
-          poster.imageSizes = '390px';
-          poster.imageSrcset =
-            '/landing/porras/laliga-inicio-300.webp 300w, /landing/porras/laliga-inicio-600.webp 600w';
-          document.head.appendChild(poster);
         }
       } catch (e) {}
     </script>

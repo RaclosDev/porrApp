@@ -50,7 +50,7 @@ export default function LandingLiveDemo() {
                 alt="Inicio de la demo: la porra de LaLiga con los partidos de la jornada en curso"
                 width="600"
                 height="1298"
-                fetchPriority="high"
+                loading="lazy"
                 className="landing-live__poster"
               />
               {/* En el móvil la captura también abre la demo; «Probar la demo», al lado, es la entrada accesible. */}
