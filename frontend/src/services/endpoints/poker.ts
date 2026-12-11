@@ -1,4 +1,5 @@
 import { request } from '../http';
+import { trackEvent } from '../analytics';
 
 export interface BlindLevel {
   minutes: number;
@@ -190,7 +191,12 @@ export const deletePokerResult = (id: number, sessionId: number) =>
   request<PokerSession[]>(`/poker/${id}/history/${sessionId}`, { method: 'DELETE' });
 
 export const createPokerLeague = (name: string, creationKey: string) =>
-  request<PokerLeagueData>('/poker', { method: 'POST', json: { name, creationKey } });
+  request<PokerLeagueData>('/poker', { method: 'POST', json: { name, creationKey } }).then(
+    (data) => {
+      trackEvent('crear_mesa_poker');
+      return data;
+    },
+  );
 
 export const setPokerOrganizing = (id: number, everyoneOrganizes: boolean) =>
   request<PokerLeagueData>(`/poker/${id}/organizing`, {
