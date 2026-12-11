@@ -7,6 +7,9 @@ const canAnimate = () =>
   typeof Element !== 'undefined' &&
   typeof Element.prototype.animate === 'function';
 
+/** Tiempo tras la primera medida en el que los cambios son de la carga, no del usuario. */
+const SETTLE_MS = 800;
+
 /** Desplazamiento vertical que se ve ahora mismo por una animación a medias. */
 function currentShift(element: HTMLElement) {
   const transform = getComputedStyle(element).transform;
@@ -23,6 +26,8 @@ function currentShift(element: HTMLElement) {
 export function useFlip<T extends HTMLElement>(trigger: unknown) {
   const container = useRef<T>(null);
   const positions = useRef(new Map<string, number>());
+  // Las filas que se recolocan mientras llegan los datos al entrar no se animan.
+  const firstMeasure = useRef<number | null>(null);
 
   useLayoutEffect(() => {
     const root = container.current;
@@ -30,7 +35,9 @@ export function useFlip<T extends HTMLElement>(trigger: unknown) {
     const rows = root.querySelectorAll<HTMLElement>('[data-flip-key]');
     const previous = positions.current;
     const next = new Map<string, number>();
-    const animate = previous.size > 0 && canAnimate();
+    firstMeasure.current ??= performance.now();
+    const settled = performance.now() - firstMeasure.current > SETTLE_MS;
+    const animate = previous.size > 0 && settled && canAnimate();
     rows.forEach((row) => {
       const key = row.dataset.flipKey ?? '';
       const top = row.offsetTop;

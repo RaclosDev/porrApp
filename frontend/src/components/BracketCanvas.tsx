@@ -3,6 +3,7 @@ import { getCountryCode } from '../utils/constants';
 import Flag from './Flag';
 import MobileBracket from './MobileBracket';
 import BracketFinale from './BracketFinale';
+import { useSettledRef } from '../hooks/useSettled';
 import type { BracketTeam } from '../store/useAppStore';
 
 const SLOT_H = 36;
@@ -115,18 +116,21 @@ export function TeamSlot({
   // Pop corto cuando la casilla recibe un equipo nuevo (el ganador que llega a la ronda siguiente).
   const slotRef = useRef<HTMLElement | null>(null);
   const previousName = useRef(name);
+  // Al abrir el cuadro guardado todas las casillas reciben su equipo: eso no salta.
+  const settled = useSettledRef();
   const hasTeam = !isEmpty && !isPlaceholder;
   useEffect(() => {
     const before = previousName.current;
     previousName.current = name;
     const element = slotRef.current;
     if (before === name || !hasTeam || !element || typeof element.animate !== 'function') return;
+    if (!settled.current) return;
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
     element.animate([{ transform: 'scale(0.96)' }, { transform: 'scale(1)' }], {
       duration: 180,
       easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
     });
-  }, [name, hasTeam]);
+  }, [name, hasTeam, settled]);
   const setSlotRef = (element: HTMLElement | null) => {
     slotRef.current = element;
   };

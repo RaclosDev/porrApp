@@ -1,4 +1,4 @@
-import { fireEvent, render, renderHook } from '@testing-library/react';
+import { act, fireEvent, render, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import DialogBackdrop from '../../components/DialogBackdrop';
 import { useDragReorder } from '../../hooks/useDragReorder';
@@ -117,5 +117,20 @@ describe('useDragReorder', () => {
     const { getByTestId } = render(<List onMove={onMove} />);
     fireEvent.pointerDown(getByTestId('handle-b'), { button: 2 });
     expect(getByTestId('handle-b').closest('li')?.classList.contains('is-dragging')).toBe(false);
+  });
+});
+
+describe('useSettled', () => {
+  it('pasa a asentado cuando acaba la carga', async () => {
+    vi.useFakeTimers();
+    const { useSettled, useSettledRef } = await import('../../hooks/useSettled');
+    const { result } = renderHook(() => ({ state: useSettled(500), ref: useSettledRef(500) }));
+    expect(result.current.state).toBe(false);
+    expect(result.current.ref.current).toBe(false);
+    await act(async () => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(result.current.state).toBe(true);
+    expect(result.current.ref.current).toBe(true);
   });
 });

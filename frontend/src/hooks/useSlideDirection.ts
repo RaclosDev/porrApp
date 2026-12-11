@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useSettled } from './useSettled';
 
 /**
  * Dirección del deslizamiento (T09): al avanzar (jornada, ronda o paso siguiente) el contenido
@@ -10,8 +11,12 @@ export function useSlideDirection(position: number) {
     position,
     className: '',
   });
+  // Al entrar, la posición se ajusta cuando llegan los datos (la jornada actual): eso no es
+  // navegar y no se desliza.
+  const settled = useSettled();
   if (state.position !== position) {
-    const className = position > state.position ? 'slide-from-right' : 'slide-from-left';
+    const direction = position > state.position ? 'slide-from-right' : 'slide-from-left';
+    const className = settled ? direction : '';
     setState({ position, className });
     return className;
   }
