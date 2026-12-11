@@ -216,4 +216,23 @@ describe('instalación del servidor de la demo', () => {
     expect(await (await fetch('/api/x')).json()).toEqual({ live: true });
     expect(await (await fetch('/api/y')).json()).toEqual({ fixed: true });
   });
+
+  it('saca tu puesto de «Mis ligas» de la clasificación, con empates compartidos', async () => {
+    const data = sample();
+    data.exact['/leaderboard?groupId=39'] = [
+      { userId: 1, total: 177 },
+      { userId: 2, total: 177 },
+      { userId: 3, total: 172 },
+      { userId: 7, total: 154 },
+      { userId: 9, total: 0, pending: true },
+    ];
+    data.exact['/groups/mine/summary'] = [
+      { groupId: 39, rank: 7, points: 150, pendingPredictions: 3 },
+      { groupId: 99, rank: 2, points: 10, pendingPredictions: 0 },
+    ];
+    expect(await body(demoResponse(data, 'GET', '/groups/mine/summary'))).toEqual([
+      { groupId: 39, rank: 3, points: 154, pendingPredictions: 3 },
+      { groupId: 99, rank: 2, points: 10, pendingPredictions: 0 },
+    ]);
+  });
 });
