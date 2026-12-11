@@ -5,6 +5,7 @@ import {
   resetAnalyticsConsent,
   setAnalyticsConsent,
   subscribeAnalyticsConsent,
+  trackEvent,
 } from '../../services/analytics';
 
 const gaScripts = () => document.querySelectorAll('script[src*="googletagmanager.com"]');
@@ -42,5 +43,40 @@ describe('analytics', () => {
     setAnalyticsConsent('granted');
     initAnalytics();
     expect(gaScripts()).toHaveLength(0);
+  });
+
+  describe('trackEvent', () => {
+    afterEach(() => {
+      delete window.umami;
+      delete window.gtag;
+    });
+
+    it('manda el evento a Umami con su detalle', () => {
+      const track = vi.fn();
+      window.umami = { track };
+
+      trackEvent('acceso', { metodo: 'google' });
+
+      expect(track).toHaveBeenCalledWith('acceso', { metodo: 'google' });
+    });
+
+    it('no toca Google Analytics si no se ha cargado por consentimiento', () => {
+      const gtag = vi.fn();
+      window.gtag = gtag;
+
+      trackEvent('crear_liga');
+
+      expect(gtag).not.toHaveBeenCalled();
+    });
+
+    it('sin Umami (bloqueador) o si falla, la app sigue sin errores', () => {
+      expect(() => trackEvent('prediccion')).not.toThrow();
+      window.umami = {
+        track: () => {
+          throw new Error('bloqueado');
+        },
+      };
+      expect(() => trackEvent('prediccion')).not.toThrow();
+    });
   });
 });

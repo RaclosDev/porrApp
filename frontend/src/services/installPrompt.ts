@@ -1,4 +1,5 @@
 import { isAndroidApp } from './androidApp';
+import { trackEvent } from './analytics';
 import { isIos, isStandalone } from './push';
 
 /** Evento de instalación de la PWA (solo Chromium; no está en los tipos del DOM). */
@@ -71,6 +72,7 @@ export function initInstallPrompt(): void {
   window.addEventListener('appinstalled', () => {
     deferredPrompt = null;
     justInstalled = true;
+    trackEvent('instalar_app');
     notify();
   });
   window.matchMedia?.('(display-mode: standalone)').addEventListener?.('change', notify);

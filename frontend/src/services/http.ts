@@ -7,6 +7,7 @@ import type { LoginResponse } from '../types/api';
 import type { BrowserOptions } from '../utils/webauthn';
 import { ApiError, NETWORK_ERROR_MESSAGE, TIMEOUT_ERROR_MESSAGE } from './apiError';
 import { MISSING_ROUTE_MESSAGE, reloadForMissingRoute } from './chunkReload';
+import { trackEvent } from './analytics';
 import {
   hasStoredSession,
   LEGACY_TOKEN_KEY,
@@ -386,12 +387,16 @@ export const imageForm = (blob: Blob): FormData => {
 
 /** Inicia sesión con la credencial de Google y guarda el access token. */
 export function loginWithGoogle(credential: string): Promise<LoginResponse> {
-  return login('/auth/google/login', { credential }, 'Error al iniciar sesión con Google');
+  return login('/auth/google/login', { credential }, 'Error al iniciar sesión con Google').then(
+    tracked('acceso', 'google'),
+  );
 }
 
 /** Inicia sesión con el ID token de «Iniciar sesión con Apple» y guarda el access token. */
 export function loginWithApple(idToken: string, name?: string): Promise<LoginResponse> {
-  return login('/auth/apple/login', { idToken, name }, 'Error al iniciar sesión con Apple');
+  return login('/auth/apple/login', { idToken, name }, 'Error al iniciar sesión con Apple').then(
+    tracked('acceso', 'apple'),
+  );
 }
 
 /** Respuesta al registrarse: la sesión, o que hay que escribir el código que llega al email. */
@@ -406,7 +411,11 @@ export function registerWithPassword(email: string, password: string): Promise<R
     '/auth/password/register',
     { email, password },
     'No se ha podido crear la cuenta',
-  );
+  ).then((result) => {
+    // Sin código por correo la cuenta ya está creada; con código, cuenta al confirmarlo.
+    if ('token' in result) trackEvent('registro', { metodo: 'email' });
+    return result;
+  });
 }
 
 /** Termina el registro con el código del correo y la misma contraseña, y guarda el access token. */
@@ -419,7 +428,7 @@ export function confirmRegistration(
     '/auth/password/register/confirm',
     { email, code, password },
     'No se ha podido crear la cuenta',
-  );
+  ).then(tracked('registro', 'email'));
 }
 
 /** Pide el enlace para cambiar la contraseña. Responde igual exista o no la cuenta. */
@@ -442,7 +451,9 @@ export function resetPassword(token: string, password: string): Promise<LoginRes
 
 /** Inicia sesión con email y contraseña y guarda el access token. */
 export function loginWithPassword(email: string, password: string): Promise<LoginResponse> {
-  return login('/auth/password/login', { email, password }, 'No se ha podido iniciar sesión');
+  return login('/auth/password/login', { email, password }, 'No se ha podido iniciar sesión').then(
+    tracked('acceso', 'email'),
+  );
 }
 /** Reto para entrar con una llave de acceso: el dispositivo ofrecerá las que tenga guardadas. */
 export function startPasskeyLogin(): Promise<{ requestId: string; options: BrowserOptions }> {
@@ -459,7 +470,15 @@ export function loginWithPasskey(requestId: string, credential: unknown): Promis
     '/auth/passkeys/login',
     { requestId, credential },
     'No se ha podido entrar con esta llave de acceso',
-  );
+  ).then(tracked('acceso', 'passkey'));
+}
+
+/** Anota el evento cuando la petición sale bien y devuelve la respuesta tal cual. */
+function tracked<T>(event: 'registro' | 'acceso', metodo: string): (data: T) => T {
+  return (data) => {
+    trackEvent(event, { metodo });
+    return data;
+  };
 }
 
 async function login<T extends object = LoginResponse>(

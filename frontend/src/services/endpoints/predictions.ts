@@ -20,6 +20,7 @@ import type {
   SurvivorStatus,
 } from '../../types/api';
 import { request, query } from '../http';
+import { trackEvent } from '../analytics';
 
 export const fetchPrediction = (id: number | string) =>
   request<PredictionData>(`/predictions/${id}`, { fallbackError: 'Error al cargar la porra' });
@@ -38,6 +39,7 @@ export const PREDICTION_SAVED_EVENT = 'prediction-saved';
 
 function announceSaved<T>(result: T): T {
   window.dispatchEvent(new Event(PREDICTION_SAVED_EVENT));
+  trackEvent('prediccion');
   return result;
 }
 

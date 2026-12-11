@@ -18,6 +18,7 @@ import type {
   StatusResponse,
 } from '../../types/api';
 import { request, imageForm } from '../http';
+import { trackEvent } from '../analytics';
 
 export const fetchMyGroups = () => request<Group[]>('/groups/mine');
 
@@ -84,6 +85,9 @@ export const createGroup = (league: CreateGroupRequest, idempotencyKey?: string)
     json: league,
     headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined,
     fallbackError: 'Error al crear la liga',
+  }).then((group) => {
+    trackEvent('crear_liga');
+    return group;
   });
 
 export interface CustomTeam {
@@ -252,6 +256,9 @@ export const joinGroup = (joinCode: string) =>
     method: 'POST',
     json: { joinCode },
     fallbackError: 'Grupo no encontrado o código inválido',
+  }).then((group) => {
+    trackEvent('unirse_liga');
+    return group;
   });
 
 export const leaveGroup = (id: number | string) =>

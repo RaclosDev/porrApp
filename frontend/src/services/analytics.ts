@@ -18,6 +18,7 @@ declare global {
   interface Window {
     dataLayer?: unknown[];
     gtag?: Gtag;
+    umami?: { track: (event: string, data?: Record<string, string | number>) => void };
   }
 }
 
@@ -108,4 +109,27 @@ function clearAnalyticsCookies(): void {
       }
     }
   });
+}
+
+/**
+ * Acciones clave del embudo (registro, crear liga, predicción…). Van siempre a Umami, que no usa
+ * cookies ni identifica a nadie, y a Google Analytics solo si el visitante aceptó la analítica.
+ * Nunca lleva datos personales: solo el nombre del evento y, como mucho, un detalle genérico.
+ */
+export type AnalyticsEvent =
+  | 'registro'
+  | 'acceso'
+  | 'crear_liga'
+  | 'unirse_liga'
+  | 'prediccion'
+  | 'crear_mesa_poker'
+  | 'instalar_app';
+
+export function trackEvent(event: AnalyticsEvent, data?: Record<string, string | number>): void {
+  try {
+    window.umami?.track(event, data);
+    if (loaded) window.gtag?.('event', event, data);
+  } catch {
+    // La analítica nunca debe romper la app.
+  }
 }
