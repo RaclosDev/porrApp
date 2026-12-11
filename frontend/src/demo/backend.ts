@@ -240,7 +240,8 @@ interface DemoSummary {
 
 /** Tu puesto y tus puntos en la clasificación de la liga, con el criterio de la app (los empates comparten puesto). */
 function withLiveRank(data: DemoData, summary: DemoSummary): DemoSummary {
-  const rows = data.exact[`/leaderboard?groupId=${summary.groupId}`] as ParticipantScore[] | undefined;
+  const rows = data.exact[`/leaderboard?groupId=${summary.groupId}`] as
+    ParticipantScore[] | undefined;
   const me = rows?.find((row) => row.userId === myId(data));
   if (!rows || !me) return summary;
   return { ...summary, rank: rankByTotal(rows).get(me) ?? null, points: me.total || 0 };
