@@ -142,10 +142,10 @@ public class WebSocketService {
     static final List<String> LEAGUE_CACHES = List.of("userGroups", "groupByCode");
     /** Cachés que dependen de los resultados y equipos que llegan de la sincronización. */
     static final List<String> RESULT_CACHES = List.of(
-            "matches", "matchRadar", "standings", "officialPoints", "leaderboard",
+            "matches", "matchRadar", "matchShowcase", "standings", "officialPoints", "leaderboard",
             "competitionStandings", "groupOdds");
     /** Cachés que muestran el minuto de juego. */
-    static final List<String> CLOCK_CACHES = List.of("matches", "matchRadar");
+    static final List<String> CLOCK_CACHES = List.of("matches", "matchRadar", "matchShowcase");
 
     /**
      * Avisos de liga pendientes de enviar. En el pico antes de un partido llegan muchos guardados
@@ -279,8 +279,8 @@ public class WebSocketService {
     }
 
     /** Cachés con una entrada por competición. */
-    static final List<String> COMPETITION_RESULT_CACHES = List.of("matchRadar", "competitionStandings");
-    static final List<String> COMPETITION_CLOCK_CACHES = List.of("matchRadar");
+    static final List<String> COMPETITION_RESULT_CACHES = List.of("matchRadar", "matchShowcase", "competitionStandings");
+    static final List<String> COMPETITION_CLOCK_CACHES = List.of("matchRadar", "matchShowcase");
 
     /**
      * Han cambiado resultados o equipos solo de esas competiciones: se borran sus entradas de caché y el

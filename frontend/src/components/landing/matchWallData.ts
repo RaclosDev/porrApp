@@ -1,13 +1,14 @@
-import type { Match, MatchRadar } from '../../types/api';
+import type { Match } from '../../types/api';
 import SNAPSHOT from './matchWallSnapshot.json';
 
 /**
- * Datos del muro de la portada: una fila por competición con su ronda en juego. La primera pantalla
- * sale con una foto del radar (matchWallSnapshot.json) y en el navegador se cambia por el radar del
- * momento (/api/matches/radar, público y en caché en el servidor).
+ * Datos del muro de la portada: una fila por competición con su ronda entera (la que se juega, la que
+ * empieza esta semana o la última jugada). La primera pantalla sale con una foto guardada
+ * (matchWallSnapshot.json) y en el navegador se cambia por la del momento (/api/matches/showcase,
+ * público y en caché en el servidor).
  */
 
-type RadarMatch = Pick<
+type WallMatch = Pick<
   Match,
   | 'id'
   | 'home'
@@ -21,8 +22,7 @@ type RadarMatch = Pick<
   | 'status'
   | 'finished'
   | 'displayClock'
->;
-type Radar = Record<keyof MatchRadar, RadarMatch[]>;
+> & { fight?: { order: number } | null };
 
 export type WallState = 'final' | 'live' | 'open';
 
@@ -50,9 +50,6 @@ export const WALL_COMPETITIONS = [
   { key: 'champions', id: 5, label: 'Champions' },
 ] as const;
 
-const DAY_MS = 24 * 3600 * 1000;
-/** Una ronda que empieza dentro de esta ventana ya es «la de ahora»; si no, se enseña la última jugada. */
-const UPCOMING_WINDOW_MS = 7 * DAY_MS;
 const SKIPPED = new Set(['CANCELLED', 'POSTPONED']);
 
 const DATE_FORMAT = new Intl.DateTimeFormat('es-ES', {
@@ -84,59 +81,57 @@ export function shortRound(round: string): string {
   return round.split(':')[0].trim();
 }
 
-function stateOf(match: RadarMatch): WallState {
+function stateOf(match: WallMatch): WallState {
   if (match.finished || match.status === 'FINISHED') return 'final';
   if (match.status === 'SCHEDULED') return 'open';
   return 'live';
 }
 
-/** La ronda que toca enseñar: la que se juega, la que empieza esta semana o la última jugada. */
-export function currentRound(radar: Radar, now: number): RadarMatch[] {
-  const ok = (m: RadarMatch) => !SKIPPED.has(m.status);
-  const live = radar.live.filter(ok);
-  const last = radar.last.filter(ok);
-  const next = radar.next.filter(ok);
-  const soon = next.find((m) => m.date && Date.parse(m.date) - now < UPCOMING_WINDOW_MS);
-  const round = live[0]?.round ?? soon?.round ?? last[0]?.round ?? next[0]?.round;
-  if (!round) return [];
-  const seen = new Set<number>();
-  return [...last, ...live, ...next]
-    .filter((m) => m.round === round && !seen.has(m.id) && seen.add(m.id))
-    .sort((a, b) => Date.parse(a.date ?? '') - Date.parse(b.date ?? ''));
-}
-
 const score = (value: number | null) => (value === null ? '–' : String(value));
 
-export function toCards(label: string, radar: Radar, now: number): WallCard[] {
-  return currentRound(radar, now).map((m) => ({
-    id: m.id,
-    label,
-    round: shortRound(m.round),
-    state: stateOf(m),
-    clock: m.displayClock,
-    when: formatWhen(m.date),
-    fight: label === 'UFC',
-    home: { name: m.home, logo: m.homeTeamLogo, score: score(m.homeScore) },
-    away: { name: m.away, logo: m.awayTeamLogo, score: score(m.awayScore) },
-  }));
+/**
+ * Las peleas van en el orden del cartel, de los preliminares a la estelar, que cierra la fila; los
+ * partidos, por fecha.
+ */
+function billing(a: WallMatch, b: WallMatch): number {
+  const byDate = Date.parse(a.date ?? '') - Date.parse(b.date ?? '');
+  if (a.fight && b.fight) return b.fight.order - a.fight.order || byDate;
+  return byDate;
+}
+
+export function toCards(label: string, matches: WallMatch[]): WallCard[] {
+  return matches
+    .filter((m) => !SKIPPED.has(m.status))
+    .sort(billing)
+    .map((m) => ({
+      id: m.id,
+      label,
+      round: shortRound(m.round),
+      state: stateOf(m),
+      clock: m.displayClock,
+      when: formatWhen(m.date),
+      fight: label === 'UFC',
+      home: { name: m.home, logo: m.homeTeamLogo, score: score(m.homeScore) },
+      away: { name: m.away, logo: m.awayTeamLogo, score: score(m.awayScore) },
+    }));
 }
 
 /** Las filas de la foto guardada, para la primera pantalla y por si la API no responde. */
-export function snapshotRows(now: number): WallRow[] {
-  const snapshot = SNAPSHOT as Record<string, Radar>;
+export function snapshotRows(): WallRow[] {
+  const snapshot = SNAPSHOT as Record<string, WallMatch[]>;
   return WALL_COMPETITIONS.map(({ key, label }) => ({
     key,
-    cards: toCards(label, snapshot[key], now),
+    cards: toCards(label, snapshot[key]),
   }));
 }
 
-/** Pide el radar de cada competición; la fila que falle o venga casi vacía se queda como estaba. */
-export async function fetchRows(current: WallRow[], now: number): Promise<WallRow[]> {
+/** Pide la ronda de cada competición; la fila que falle o venga casi vacía se queda como estaba. */
+export async function fetchRows(current: WallRow[]): Promise<WallRow[]> {
   const results = await Promise.allSettled(
     WALL_COMPETITIONS.map(async ({ id, label }) => {
-      const response = await fetch(`/api/matches/radar?competitionId=${id}`);
+      const response = await fetch(`/api/matches/showcase?competitionId=${id}`);
       if (!response.ok) throw new Error(String(response.status));
-      return toCards(label, (await response.json()) as Radar, now);
+      return toCards(label, (await response.json()) as WallMatch[]);
     }),
   );
   return current.map((row, index) => {

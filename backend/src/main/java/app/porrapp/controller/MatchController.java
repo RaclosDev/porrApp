@@ -42,6 +42,14 @@ public class MatchController {
                 publicDtos(next));
     }
 
+    /** La ronda entera en juego (o la última jugada) de una competición, para el muro de la portada. */
+    @GetMapping("/showcase")
+    @Cacheable(value = "matchShowcase", key = "#competitionId", sync = true)
+    public List<MatchResponseDTO> getShowcase(@RequestParam Long competitionId) {
+        matchService.requirePublicCompetition(competitionId);
+        return publicDtos(matchService.getShowcaseMatches(competitionId));
+    }
+
     private List<MatchResponseDTO> publicDtos(List<Match> matches) {
         List<Match> visible = matchService.publicOnly(matches);
         // Las peleas de la UFC llevan su resultado (ganador, método, asalto y tiempo), no un marcador.

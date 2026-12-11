@@ -9,7 +9,8 @@ import { fetchRows, snapshotRows, type WallCard, type WallRow } from './matchWal
  * (seo/landingShell.tsx) y un fondo de un elemento oculto no se descarga.
  */
 
-const ROW_SECONDS = [118, 96, 140, 84];
+/** Segundos que tarda en pasar cada tarjeta: la velocidad no depende de cuántos partidos tenga la ronda. */
+const SECONDS_PER_CARD = [20, 16, 23, 14];
 /** Tarjetas mínimas por vuelta, para que la fila cubra pantallas anchas sin hueco antes de repetirse. */
 const MIN_CARDS_PER_LOOP = 8;
 
@@ -33,9 +34,7 @@ function MatchCard({ card }: { card: WallCard }) {
   return (
     <div className={`match-card match-card--${card.state}`}>
       <div className="match-card__head">
-        <span>
-          {card.fight ? card.round : `${card.label} · ${card.round}`}
-        </span>
+        <span>{card.fight ? card.round : `${card.label} · ${card.round}`}</span>
         <b>{card.state === 'live' && card.clock ? card.clock : STATE_LABEL[card.state]}</b>
       </div>
       <Side side={card.home} fight={card.fight} />
@@ -63,11 +62,11 @@ function loop(cards: WallCard[]): WallCard[] {
 }
 
 export default function MatchWall() {
-  const [rows, setRows] = useState<WallRow[]>(() => snapshotRows(Date.now()));
+  const [rows, setRows] = useState<WallRow[]>(snapshotRows);
 
   useEffect(() => {
     let active = true;
-    fetchRows(rows, Date.now())
+    fetchRows(rows)
       .then((next) => active && setRows(next))
       .catch(() => {});
     return () => {
@@ -79,17 +78,24 @@ export default function MatchWall() {
 
   return (
     <div className="match-wall" aria-hidden="true">
-      {rows.map((row, index) => (
-        <div
-          key={row.key}
-          className={`match-wall__row match-wall__row--${index + 1}${index % 2 ? ' match-wall__row--reverse' : ''}`}
-          style={{ '--wall-seconds': `${ROW_SECONDS[index]}s` } as React.CSSProperties}
-        >
-          {loop(row.cards).map((card, n) => (
-            <MatchCard key={`${card.id}-${n}`} card={card} />
-          ))}
-        </div>
-      ))}
+      {rows.map((row, index) => {
+        const cards = loop(row.cards);
+        return (
+          <div
+            key={row.key}
+            className={`match-wall__row match-wall__row--${index + 1}${index % 2 ? ' match-wall__row--reverse' : ''}`}
+            style={
+              {
+                '--wall-seconds': `${(cards.length / 2) * SECONDS_PER_CARD[index]}s`,
+              } as React.CSSProperties
+            }
+          >
+            {cards.map((card, n) => (
+              <MatchCard key={`${card.id}-${n}`} card={card} />
+            ))}
+          </div>
+        );
+      })}
     </div>
   );
 }

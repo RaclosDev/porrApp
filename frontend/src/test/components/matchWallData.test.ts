@@ -1,6 +1,5 @@
 import { describe, expect, it, vi, afterEach } from 'vitest';
 import {
-  currentRound,
   fetchRows,
   formatWhen,
   shortRound,
@@ -8,22 +7,26 @@ import {
   toCards,
 } from '../../components/landing/matchWallData';
 
-const match = (id: number, round: string, date: string, status = 'SCHEDULED', score = false) => ({
+const match = (
+  id: number,
+  date: string,
+  status = 'SCHEDULED',
+  fight: { order: number } | null = null,
+) => ({
   id,
   home: `Local ${id}`,
   away: `Visitante ${id}`,
   homeTeamLogo: null,
   awayTeamLogo: null,
-  homeScore: score ? 1 : null,
-  awayScore: score ? 0 : null,
+  homeScore: status === 'FINISHED' ? 1 : null,
+  awayScore: status === 'FINISHED' ? 0 : null,
   date,
-  round,
+  round: 'Jornada 6',
   status,
   finished: status === 'FINISHED',
   displayClock: null,
+  fight,
 });
-
-const NOW = Date.parse('2026-12-11T12:00:00+01:00');
 
 describe('muro de la portada', () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -38,42 +41,34 @@ describe('muro de la portada', () => {
     expect(formatWhen(null)).toBe('');
   });
 
-  it('enseña la ronda que empieza esta semana, con lo ya jugado de ella', () => {
-    const radar = {
-      live: [],
-      last: [
-        match(1, 'Jornada 16', '2026-12-10T21:00:00+01:00', 'FINISHED', true),
-        match(2, 'Jornada 15', '2026-12-07T21:00:00+01:00', 'FINISHED', true),
-      ],
-      next: [
-        match(3, 'Jornada 16', '2026-12-12T14:00:00+01:00'),
-        match(4, 'Jornada 16', '2026-12-12T16:00:00+01:00', 'CANCELLED'),
-      ],
-    };
-    expect(currentRound(radar, NOW).map((m) => m.id)).toEqual([1, 3]);
+  it('ordena los partidos por fecha y quita los cancelados', () => {
+    const cards = toCards('Champions', [
+      match(2, '2026-12-10T21:00:00+01:00'),
+      match(1, '2026-12-09T21:00:00+01:00', 'FINISHED'),
+      match(3, '2026-12-09T18:45:00+01:00', 'CANCELLED'),
+    ]);
+    expect(cards.map((card) => card.id)).toEqual([1, 2]);
+    expect(cards[0]).toMatchObject({ round: 'J6', state: 'final', label: 'Champions' });
   });
 
-  it('si la próxima ronda queda lejos, enseña la última jugada', () => {
-    const radar = {
-      live: [],
-      last: [match(1, 'Jornada 6', '2026-12-09T21:00:00+01:00', 'FINISHED', true)],
-      next: [match(2, 'Jornada 7', '2027-01-19T21:00:00+01:00')],
-    };
-    const cards = toCards('Champions', radar, NOW);
-    expect(cards).toHaveLength(1);
-    expect(cards[0]).toMatchObject({ round: 'J6', state: 'final', label: 'Champions' });
-    expect(cards[0].home.score).toBe('1');
+  it('las peleas van en el orden del cartel: la estelar, al final', () => {
+    const cards = toCards('UFC', [
+      match(1, '2026-12-13T03:00:00+01:00', 'SCHEDULED', { order: 1 }),
+      match(13, '2026-12-12T23:00:00+01:00', 'SCHEDULED', { order: 13 }),
+      match(5, '2026-12-13T01:00:00+01:00', 'SCHEDULED', { order: 5 }),
+    ]);
+    expect(cards.map((card) => card.id)).toEqual([13, 5, 1]);
   });
 
   it('la foto guardada da las cuatro filas con partidos', () => {
-    const rows = snapshotRows(NOW);
+    const rows = snapshotRows();
     expect(rows.map((row) => row.key)).toEqual(['laliga', 'premier', 'ufc', 'champions']);
     for (const row of rows) expect(row.cards.length).toBeGreaterThan(0);
   });
 
   it('si la API falla, cada fila se queda con la foto', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('sin red')));
-    const rows = snapshotRows(NOW);
-    expect(await fetchRows(rows, NOW)).toEqual(rows);
+    const rows = snapshotRows();
+    expect(await fetchRows(rows)).toEqual(rows);
   });
 });
