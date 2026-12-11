@@ -1,5 +1,6 @@
 import { useId, useMemo, useState } from 'react';
 import { Lock, Search } from 'lucide-react';
+import AnimatedNumber from '../AnimatedNumber';
 import type { SelectableMatch, SelectableTeam } from '../../types/api';
 import { displayRoundLabel, formatMatchDate } from '../../utils/matchday';
 import {
@@ -251,7 +252,11 @@ export default function MatchSelectionPicker({
             <h4>
               Partidos{' '}
               <span className="match-picker-count" aria-live="polite">
-                {selectedCount} en la liga
+                <AnimatedNumber
+                  value={selectedCount}
+                  format={(count) => `${Math.round(count)} en la liga`}
+                  duration={350}
+                />
               </span>
             </h4>
             {value.mode === 'TEAMS' && (

@@ -26,6 +26,7 @@ import BracketCanvas, { TeamSlot, type CanvasMatch } from '../components/Bracket
 import { BracketFinalMatch } from '../components/BracketFinale';
 import BracketTeamStatus from '../components/BracketTeamStatus';
 import { useUnsavedChanges } from '../utils/unsavedChanges';
+import AutosaveStatus from '../components/tournament/AutosaveStatus';
 
 /** Texto para el lector de pantalla del equipo elegido en cada cruce. */
 const PICK_LABELS = {
@@ -294,13 +295,13 @@ export default function CustomBracket() {
               </button>
             </>
           ) : busy ? (
-            'Guardando…'
+            <AutosaveStatus state="saving" />
           ) : revision === 0 ? null : saveState === 'saved' &&
             completeData &&
             JSON.stringify(completeData) === lastSaved ? (
-            '✓ Guardado'
+            <AutosaveStatus state="saved" />
           ) : completeData ? (
-            'Guardando…'
+            <AutosaveStatus state="saving" />
           ) : null}
         </p>
       )}

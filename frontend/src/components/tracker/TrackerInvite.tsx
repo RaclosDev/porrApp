@@ -1,6 +1,8 @@
+import { Check } from 'lucide-react';
 import type { BoardLeague } from '../../services/endpoints/board';
 import { copyWithToast, joinLink } from '../../utils/leagueInvite';
 import TrackerQr from './TrackerQr';
+import { useCopiedFlag } from '../../hooks/useCopiedFlag';
 
 interface Props {
   tracker: Pick<BoardLeague, 'name' | 'joinCode'>;
@@ -9,6 +11,7 @@ interface Props {
 /** Cómo entra la gente a la liga: escaneando el QR, con el código o con el enlace. */
 export default function TrackerInvite({ tracker }: Props) {
   const link = joinLink(tracker.joinCode);
+  const [copied, flag] = useCopiedFlag<'code' | 'link'>();
   const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
 
   return (
@@ -29,13 +32,19 @@ export default function TrackerInvite({ tracker }: Props) {
             type="button"
             className="tracker-invite-code"
             aria-label={`Copiar el código ${tracker.joinCode}`}
-            onClick={() =>
-              void copyWithToast(tracker.joinCode, `Código ${tracker.joinCode} copiado`)
-            }
+            onClick={async () => {
+              if (await copyWithToast(tracker.joinCode, `Código ${tracker.joinCode} copiado`))
+                flag('code');
+            }}
           >
-            <span className="tracker-invite-code-label">Código</span>
+            <span className="tracker-invite-code-label">
+              {copied === 'code' ? 'Copiado' : 'Código'}
+            </span>
             <span className="tracker-invite-code-value">{tracker.joinCode}</span>
-            <CopyIcon />
+            {/* El icono gira al cambiar de copiar a copiado. */}
+            <span key={copied === 'code' ? 'done' : 'copy'} className="icon-swap inline-flex">
+              {copied === 'code' ? <Check size={18} aria-hidden="true" /> : <CopyIcon />}
+            </span>
           </button>
 
           <div className="tracker-invite-actions">
@@ -55,9 +64,20 @@ export default function TrackerInvite({ tracker }: Props) {
             <button
               type="button"
               className="glass-btn"
-              onClick={() => void copyWithToast(link, 'Enlace copiado')}
+              onClick={async () => {
+                if (await copyWithToast(link, 'Enlace copiado')) flag('link');
+              }}
             >
-              Copiar enlace
+              {copied === 'link' ? (
+                <>
+                  <span key="done" className="icon-swap inline-flex" aria-hidden="true">
+                    <Check size={16} />
+                  </span>{' '}
+                  Copiado
+                </>
+              ) : (
+                'Copiar enlace'
+              )}
             </button>
             <button
               type="button"

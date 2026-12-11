@@ -2,6 +2,7 @@ import type { Match } from '../../types/api';
 import type { SwissDay } from '../../utils/officialTournament';
 import { officialMatchWinner } from '../../utils/officialTournament';
 import Flag from '../Flag';
+import AnimatedNumber from '../AnimatedNumber';
 
 const timeFormat = new Intl.DateTimeFormat('es-ES', {
   timeZone: 'Europe/Madrid',
@@ -35,7 +36,9 @@ function SwissMatchRow({ match, logos }: { match: Match; logos: Record<string, s
       >
         {hasScore ? (
           <>
-            {match.homeScore}–{match.awayScore}
+            {live && <span className="live-dot" aria-hidden="true" />}
+            <AnimatedNumber value={match.homeScore ?? 0} />–
+            <AnimatedNumber value={match.awayScore ?? 0} />
             {live && <span className="sr-only"> en juego</span>}
           </>
         ) : (

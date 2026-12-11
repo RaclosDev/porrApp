@@ -1,4 +1,5 @@
 import InkStamp from '../InkStamp';
+import AnimatedNumber from '../AnimatedNumber';
 import { TriangleAlert } from 'lucide-react';
 import type { SaveStatus } from '../../hooks/useMatchdayPredictor';
 
@@ -48,13 +49,20 @@ export default function MatchdayHeader({
               `Predicciones de ${watching}`
             ) : (
               <>
-                {survivor
-                  ? predicted > 0
-                    ? 'Equipo elegido'
-                    : 'Sin equipo elegido'
-                  : total > 0 && predicted >= total
-                    ? `✓ Todo predicho (${predicted}/${total})`
-                    : `${predicted}/${total} predicciones`}
+                {survivor ? (
+                  predicted > 0 ? (
+                    'Equipo elegido'
+                  ) : (
+                    'Sin equipo elegido'
+                  )
+                ) : total > 0 && predicted >= total ? (
+                  `✓ Todo predicho (${predicted}/${total})`
+                ) : (
+                  <AnimatedNumber
+                    value={predicted}
+                    format={(n) => `${Math.round(n)}/${total} predicciones`}
+                  />
+                )}
                 {/* El signo pulsado ya enseña que se ha apuntado: esto queda para lectores de pantalla. */}
                 <span className="sr-only" role="status" aria-live="polite">
                   {saveStatus === 'saving' && 'Guardando…'}

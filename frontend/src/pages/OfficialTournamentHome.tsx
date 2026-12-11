@@ -19,6 +19,9 @@ import BracketInfoPanel from '../components/official/BracketInfoPanel';
 import ResultBracket from '../components/official/ResultBracket';
 import SwissMatches from '../components/official/SwissMatches';
 import LiveMatchesPanel from '../components/Home/LiveMatchesPanel';
+import AnimatedNumber from '../components/AnimatedNumber';
+import { useSlideDirection } from '../hooks/useSlideDirection';
+import { useFlip } from '../hooks/useFlip';
 
 /**
  * Portada de una competición oficial con cuadro propio (Worlds de LoL…): el cuadro se monta con las
@@ -52,6 +55,11 @@ export default function OfficialTournamentHome() {
     round.slots.some((slot) => slot.match?.id === featuredMatch?.id),
   );
   const hasSwiss = swiss.length > 0;
+  // La vista entra por el lado hacia el que se cambia; las filas de la suiza se deslizan al reordenarse.
+  const tabSlide = useSlideDirection(activeTab === 'cuadro' ? 0 : 1);
+  const swissRef = useFlip<HTMLOListElement>(
+    `${activeTab}|${swiss.map((row) => row.team).join('|')}`,
+  );
 
   if (loading && !allGames.length) return <PaperLoading label="Cargando competición…" />;
 
@@ -70,7 +78,10 @@ export default function OfficialTournamentHome() {
       />
 
       {activeTab === 'grupos' && hasSwiss && (
-        <div className="grid gap-4 max-w-245 mx-auto md:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] md:items-start">
+        <div
+          key="grupos"
+          className={`grid gap-4 max-w-245 mx-auto md:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] md:items-start ${tabSlide}`}
+        >
           {swissDays.length > 0 && <SwissMatches days={swissDays} logos={logos} />}
           <div
             className={`paper-panel album-sheet p-4 ${swissDays.length ? '' : 'md:col-span-2 w-full max-w-145 mx-auto'}`}
@@ -86,13 +97,18 @@ export default function OfficialTournamentHome() {
                 </span>
               </div>
             </div>
-            <ol className="m-0 p-0 list-none" aria-label="Clasificación de la fase suiza">
+            <ol
+              ref={swissRef}
+              className="m-0 p-0 list-none"
+              aria-label="Clasificación de la fase suiza"
+            >
               {swiss.map((row, index) => {
                 const through = row.wins >= SWISS_WINS_TO_ADVANCE;
                 const out = row.losses >= SWISS_LOSSES_TO_EXIT;
                 return (
                   <li
                     key={row.team}
+                    data-flip-key={row.team}
                     className={`flex items-center py-1.5 px-2 mb-1 rounded-[6px] ${through ? 'bg-[rgb(var(--ink-rgb)/0.04)] bg-none' : ''}`}
                   >
                     <span className="w-5 font-bold text-muted text-[0.85em] shrink-0">
@@ -118,9 +134,11 @@ export default function OfficialTournamentHome() {
                     )}
                     <div className="flex gap-2 text-[0.85em] ml-2">
                       <span className="w-6 text-center font-bold text-[var(--hit)]">
-                        {row.wins}
+                        <AnimatedNumber value={row.wins} />
                       </span>
-                      <span className="w-6 text-center text-[var(--miss)]">{row.losses}</span>
+                      <span className="w-6 text-center text-[var(--miss)]">
+                        <AnimatedNumber value={row.losses} />
+                      </span>
                     </div>
                   </li>
                 );
@@ -131,7 +149,7 @@ export default function OfficialTournamentHome() {
       )}
 
       {(activeTab === 'cuadro' || !hasSwiss) && (
-        <>
+        <div key="cuadro" className={tabSlide}>
           {featuredMatch && (
             <FeaturedMatchBanner
               featuredMatch={featuredMatch}
@@ -167,7 +185,7 @@ export default function OfficialTournamentHome() {
               Aún no hay cruces de eliminatorias.
             </p>
           )}
-        </>
+        </div>
       )}
     </section>
   );

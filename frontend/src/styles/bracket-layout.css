@@ -192,10 +192,14 @@
 }
 .finale-third summary::after {
   content: '+';
+  display: inline-block;
   font-size: 1.2rem;
+  /* El + / − da media vuelta al abrir y cerrar. */
+  transition: transform var(--motion-base, 200ms) var(--ease-out, ease-out);
 }
 .finale-third[open] summary::after {
   content: '−';
+  transform: rotate(180deg);
 }
 .finale-points {
   margin: 16px 0 0;

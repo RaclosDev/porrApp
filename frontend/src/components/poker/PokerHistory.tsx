@@ -4,6 +4,8 @@ import type { PokerResultsEdit, PokerSession } from '../../services/endpoints/po
 import { confirmAction } from '../../utils/confirmAction';
 import InfoTip from '../InfoTip';
 import SheetDialog from '../SheetDialog';
+import { useFlip } from '../../hooks/useFlip';
+import { useSlideDirection } from '../../hooks/useSlideDirection';
 import { Purchases } from './PokerBadges';
 import PokerEmpty from './PokerEmpty';
 import { PokerAvatar } from './PokerFaces';
@@ -59,6 +61,8 @@ export function PokerHistory({
   const found = ordered.findIndex((session) => session.id === selectedId);
   const index = found === -1 ? ordered.length - 1 : found;
   const session = ordered[index];
+  // ‹ ›: el torneo entra por el lado hacia el que se avanza.
+  const slide = useSlideDirection(index);
   // Solo los torneos finalizados por fichas tienen esa columna; en móvil va bajo el nombre.
   const hasChips = session?.results.some((result) => result.finalChips != null) ?? false;
   const payments = session ? settlements(session.results) : [];
@@ -115,7 +119,7 @@ export function PokerHistory({
               <ChevronRight size={20} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
-          <dl className="poker-history-facts">
+          <dl key={`facts-${session.id}`} className={`poker-history-facts ${slide}`}>
             <div>
               <dt>Jugadores</dt>
               <dd>{session.results.length}</dd>
@@ -255,7 +259,8 @@ export function PokerHistory({
             }))}
           />
           <div
-            className="poker-table-scroll"
+            key={`results-${session.id}`}
+            className={`poker-table-scroll ${slide}`}
             role="region"
             aria-label={`Resultados del ${tournamentDate(session.date)}`}
             tabIndex={0}
@@ -444,6 +449,10 @@ export function PokerStatistics({ sessions }: { sessions: PokerSession[] }) {
       );
     });
   }
+  // Al ordenar una columna las filas se deslizan a su nuevo sitio.
+  const bodyRef = useFlip<HTMLTableSectionElement>(
+    `${sort?.column}-${sort?.ascending}-${sorted.map((row) => row.playerId).join(',')}`,
+  );
   const formatPlace = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 1 });
   return (
     <section className="paper-panel album-sheet poker-panel">
@@ -532,9 +541,9 @@ export function PokerStatistics({ sessions }: { sessions: PokerSession[] }) {
                   ))}
                 </tr>
               </thead>
-              <tbody>
+              <tbody ref={bodyRef}>
                 {sorted.map((row) => (
-                  <tr key={row.playerId}>
+                  <tr key={row.playerId} data-flip-key={row.playerId}>
                     <th scope="row">
                       <span className="poker-player">
                         <PlaceBadge place={rankOf.get(row.playerId) ?? 0} />

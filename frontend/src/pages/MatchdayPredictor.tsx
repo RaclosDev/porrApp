@@ -16,6 +16,7 @@ import ScorerPickCard from '../components/matchday/ScorerPickCard';
 import GrandPrixPage from '../components/grandPrix/GrandPrixPage';
 import { useMatchdayPredictor } from '../hooks/useMatchdayPredictor';
 import { useMatchVoters } from '../hooks/useMatchVoters';
+import { useSlideDirection } from '../hooks/useSlideDirection';
 import { useRequestedGroup } from '../hooks/useRequestedGroup';
 import { NoLeagueState, UnsupportedLeagueState } from '../components/NoLeagueState';
 import type { LeagueKind } from '../context/leagueKind';
@@ -103,6 +104,16 @@ function MatchdayLeague({ context }: { context: ReturnType<typeof useAppContext>
     observer.observe(slot);
     return () => observer.disconnect();
   }, [focus]);
+  // Los partidos entran por el lado hacia el que se cambia de jornada (T09). La primera jornada que
+  // llega al cargar no es un cambio: ni se desliza ni se remontan las tarjetas (se perdería el foco
+  // o un toque en curso).
+  const [firstRound, setFirstRound] = useState(md.selectedRound);
+  const [navigated, setNavigated] = useState(false);
+  if (firstRound === null && md.selectedRound !== null) setFirstRound(md.selectedRound);
+  else if (!navigated && firstRound !== null && md.selectedRound !== firstRound) {
+    setNavigated(true);
+  }
+  const roundSlide = useSlideDirection(md.roundIndex);
   const voters = useMatchVoters(
     activeGroupId,
     md.fixtures
@@ -209,7 +220,10 @@ function MatchdayLeague({ context }: { context: ReturnType<typeof useAppContext>
         <p className="m-0 py-6 text-center text-muted">{EMPTY_FILTER_TEXT[md.statusFilter]}</p>
       )}
 
-      <div className="flex flex-col gap-3.5">
+      <div
+        key={navigated ? md.selectedRound : 'first'}
+        className={`flex flex-col gap-3.5 ${navigated ? roundSlide : ''}`}
+      >
         {md.displayedFixtures.map((fixture) =>
           fixture.fight ? (
             <FightCard

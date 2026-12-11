@@ -1,4 +1,6 @@
+import { Check } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCopiedFlag } from '../../hooks/useCopiedFlag';
 import type {
   BoardEntry,
   BoardMatch,
@@ -10,6 +12,7 @@ import { PokerAvatar } from '../poker/PokerFaces';
 import { PlaceBadge } from '../poker/PokerHistory';
 import PokerPodium from '../poker/PokerPodium';
 import FieldInput from './FieldInput';
+import ShownTotal from './ShownTotal';
 import {
   bidPoints,
   entryLabel,
@@ -35,7 +38,8 @@ export interface SheetActions {
   rematch: () => void;
   newGame: () => void;
   share: () => void;
-  watchLink: () => void;
+  /** Copia el enlace para mirar; resuelve true si se ha copiado. */
+  watchLink: () => Promise<boolean> | void;
   deleteMatch: () => void;
   saveFields: (
     fields: Record<string, string>,
@@ -72,6 +76,8 @@ export default function MatchSheet({ match, names, actions }: Props) {
     const timer = window.setTimeout(() => setUndoWin(null), 8000);
     return () => window.clearTimeout(timer);
   }, [undoWin]);
+  // «Enlace para mirar» dice «Copiado» 2 s tras copiar.
+  const [copied, copiedFlag] = useCopiedFlag<'watch'>();
   const mode = match.rules.mode ?? null;
   const manual = match.rules.leagueSystem === 'MANUAL';
   const pointsSheet = match.sheet === 'ROUND_POINTS' || match.sheet === 'SETS';
@@ -139,11 +145,15 @@ export default function MatchSheet({ match, names, actions }: Props) {
                   className={`board-score-total${mode === 'ELIMINATION' ? ' is-word' : ''}`}
                   aria-label={`${label(side)}: ${sideState?.total ?? 0}`}
                 >
-                  {mode === 'ELIMINATION'
-                    ? sideState?.eliminated
-                      ? 'Fuera'
-                      : 'En pie'
-                    : shownTotal(match.rules, sideState?.total ?? 0)}
+                  {mode === 'ELIMINATION' ? (
+                    sideState?.eliminated ? (
+                      'Fuera'
+                    ) : (
+                      'En pie'
+                    )
+                  ) : (
+                    <ShownTotal rules={match.rules} total={sideState?.total ?? 0} />
+                  )}
                 </span>
                 <span className="board-score-sub">
                   {match.sheet === 'SETS' && sideState && (
@@ -234,7 +244,7 @@ export default function MatchSheet({ match, names, actions }: Props) {
       )}
 
       {editable && match.state.finished && !single && !manual && (
-        <div className="board-banner" role="status">
+        <div className="board-banner panel-in" role="status">
           <span>
             {(() => {
               if (match.state.reason === 'ROUNDS') return 'Ya se han jugado todas las rondas.';
@@ -272,7 +282,7 @@ export default function MatchSheet({ match, names, actions }: Props) {
         )}
 
       {editable && undoWin && match.entries.length > 0 && (
-        <p className="board-undo" role="status">
+        <p className="board-undo panel-in" role="status">
           <span>
             Juego para <strong>{undoWin}</strong>.
           </span>
@@ -346,8 +356,20 @@ export default function MatchSheet({ match, names, actions }: Props) {
             </button>
           )}
           {playing && match.watchToken && (
-            <button type="button" className="glass-btn" onClick={actions.watchLink}>
-              Enlace para mirar
+            <button
+              type="button"
+              className="glass-btn"
+              onClick={async () => {
+                if ((await actions.watchLink()) === true) copiedFlag('watch');
+              }}
+            >
+              {copied === 'watch' ? (
+                <span className="icon-swap">
+                  <Check size={16} strokeWidth={2.25} aria-hidden="true" /> Copiado
+                </span>
+              ) : (
+                'Enlace para mirar'
+              )}
             </button>
           )}
           {playing && actions.regroup && match.entries.length === 0 && match.sides.length > 1 && (
@@ -957,7 +979,7 @@ function EntryInput({ match, label, actions, editing, onDone, onInstantWin }: In
               <span className="board-points-field">
                 <button
                   type="button"
-                  className="board-sign"
+                  className={`board-sign${(points[side.id] ?? '').trim().startsWith('-') ? ' is-negative' : ''}`}
                   aria-label={`Cambiar el signo de ${label(side)}`}
                   onClick={() => invertSign(side.id)}
                 >
@@ -1216,10 +1238,10 @@ function EntryList({
                 <th scope="row">{mode === 'COUNTDOWN' ? 'Queda' : 'Total'}</th>
                 {match.sides.map((side) => (
                   <td key={side.id} className="is-num board-category-total">
-                    {shownTotal(
-                      match.rules,
-                      match.state.sides.find((item) => item.sideId === side.id)?.total ?? 0,
-                    )}
+                    <ShownTotal
+                      rules={match.rules}
+                      total={match.state.sides.find((item) => item.sideId === side.id)?.total ?? 0}
+                    />
                   </td>
                 ))}
               </tr>
@@ -1236,7 +1258,7 @@ function EntryList({
       )}
       {actions && editingEntry && (
         <div
-          className="board-edit"
+          className="board-edit panel-in"
           ref={(element) => element?.scrollIntoView?.({ block: 'center', behavior: 'smooth' })}
         >
           <EntryInput

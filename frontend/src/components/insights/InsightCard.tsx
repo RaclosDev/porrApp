@@ -57,7 +57,10 @@ export function ExpandableList<T>({
   const visible = expanded ? items : items.slice(0, initial);
   return (
     <>
-      <ul id={listId} className="m-0 flex list-none flex-col gap-1 p-0">
+      <ul
+        id={listId}
+        className={`m-0 flex list-none flex-col gap-1 p-0${expanded ? ' panel-in' : ''}`}
+      >
         {visible.map(render)}
       </ul>
       {items.length > initial && (

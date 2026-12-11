@@ -58,6 +58,7 @@ export default function CreateTracker() {
             placeholder="Por ejemplo: Gym o Los del viernes"
             value={name}
             onChange={(event) => setName(event.target.value)}
+            aria-invalid={error && !name.trim() ? true : undefined}
           />
         </div>
 

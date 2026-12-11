@@ -6,14 +6,19 @@ export const joinLink = (code: string, tournamentId?: number) =>
     tournamentId ? `?torneo=${tournamentId}` : ''
   }`;
 
-/** Copia un texto y lo confirma con un aviso; si el navegador no deja, lo dice. */
+/**
+ * Copia un texto y lo confirma con un aviso; si el navegador no deja, lo dice. Devuelve si ha
+ * copiado, para que el botón pueda enseñar «Copiado ✓» (useCopiedFlag).
+ */
 export async function copyWithToast(text: string, success: string) {
   try {
     if (!navigator.clipboard?.writeText) throw new Error('Portapapeles no disponible');
     await navigator.clipboard.writeText(text);
     toast.success(success);
+    return true;
   } catch {
     toast.error('No se pudo copiar. Cópialo a mano.');
+    return false;
   }
 }
 

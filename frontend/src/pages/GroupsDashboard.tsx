@@ -20,6 +20,7 @@ import { isScoreboardLeague } from '../utils/scoreboardLeague';
 import type { Group } from '../types/api';
 import { sortGroupsByRecent } from '../utils/groupOrder';
 import EmptyIllustration from '../components/EmptyIllustration';
+import { useFlip } from '../hooks/useFlip';
 
 /** Mis ligas: crear, unirse con código y administrar. */
 export default function GroupsDashboard() {
@@ -36,6 +37,7 @@ export default function GroupsDashboard() {
     summaries,
     loading,
     error,
+    joinFailed,
     groupsError,
     retryGroups,
     joinCode,
@@ -60,6 +62,14 @@ export default function GroupsDashboard() {
   // Los marcadores de juegos de mesa van en la misma lista que las ligas.
   const trackers = useQuery(myTrackersQuery(isAuthenticated));
   const trackerList = trackers.data ?? [];
+
+  // Las de juegos de mesa tienen su tarjeta, con jugadores y partidas.
+  const orderedGroups = sortGroupsByRecent(
+    groups.filter((group) => !isScoreboardLeague(group)),
+    activeGroupId,
+  );
+  // Al cambiar de liga activa o llegar actividad, las tarjetas se deslizan a su sitio (T10).
+  const listRef = useFlip<HTMLUListElement>(orderedGroups.map((group) => group.id).join(','));
 
   // ?unirse se consume al abrir el modal, para que el selector pueda volver a abrirlo estando ya aquí.
   useEffect(() => {
@@ -184,6 +194,7 @@ export default function GroupsDashboard() {
           setJoinCode={setJoinCode}
           handleJoin={handleJoin}
           setShowJoinModal={setShowJoinModal}
+          invalid={joinFailed}
         />
       )}
 
@@ -243,12 +254,11 @@ export default function GroupsDashboard() {
           </div>
         </div>
       ) : (
-        <ul className="grid gap-2.5 md:grid-cols-2 max-w-240 mx-auto my-0 p-0 list-none">
-          {sortGroupsByRecent(
-            // Las de juegos de mesa tienen su tarjeta, con jugadores y partidas.
-            groups.filter((group) => !isScoreboardLeague(group)),
-            activeGroupId,
-          ).map((group) => {
+        <ul
+          ref={listRef}
+          className="grid gap-2.5 md:grid-cols-2 max-w-240 mx-auto my-0 p-0 list-none"
+        >
+          {orderedGroups.map((group) => {
             const isSelected = Boolean(activeGroupId) && activeGroupId === group.id.toString();
             const isCreator = String(group.adminUserId) === String(userId);
             return (

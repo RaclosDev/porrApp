@@ -75,6 +75,22 @@ export default function MobileBracket<T extends SlotTeam>({
   const [slideDir, setSlideDir] = useState('right');
   const [animKey, setAnimKey] = useState(0);
   const hasUserNavigated = useRef(false);
+  const tabsRef = useRef<HTMLDivElement>(null);
+  const firstRender = useRef(true);
+
+  // La pestaña de ronda activa se desplaza a la vista en la barra de pestañas (no la primera vez).
+  useEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false;
+      return;
+    }
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    tabsRef.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView?.({
+      inline: 'nearest',
+      block: 'nearest',
+      behavior: reduced ? 'auto' : 'smooth',
+    });
+  }, [activeTab]);
 
   useEffect(() => {
     if (!hasUserNavigated.current) {
@@ -158,7 +174,7 @@ export default function MobileBracket<T extends SlotTeam>({
 
   return (
     <div className="mobile-bracket">
-      <div className="mb-tabs" role="tablist" aria-label="Rondas del cuadro">
+      <div ref={tabsRef} className="mb-tabs" role="tablist" aria-label="Rondas del cuadro">
         {tabs.map((t, i) => (
           <button
             key={t.key}

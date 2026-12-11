@@ -1,7 +1,8 @@
-import { Copy } from 'lucide-react';
+import { Check, Copy } from 'lucide-react';
 import SheetDialog from '../SheetDialog';
 import TrackerQr from '../tracker/TrackerQr';
 import PokerFreeTable from './PokerFreeTable';
+import { useCopiedFlag } from '../../hooks/useCopiedFlag';
 import { copyWithToast, joinLink } from '../../utils/leagueInvite';
 import { upcomingTournamentWhen } from './pokerFormat';
 
@@ -31,6 +32,8 @@ export default function PokerInviteDialog({
     ? `Torneo de póker de ${league.name}, ${upcomingTournamentWhen(tournament)}. Apúntate aquí:`
     : `Únete a ${league.name}`;
   const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+  // Qué botón acaba de copiar: durante 2 s dice «Copiado» con un ✓.
+  const [copied, flag] = useCopiedFlag<'code' | 'link'>();
 
   return (
     <SheetDialog
@@ -68,13 +71,23 @@ export default function PokerInviteDialog({
               type="button"
               className="poker-invite-code"
               aria-label={`Copiar el código ${league.joinCode}`}
-              onClick={() =>
-                void copyWithToast(league.joinCode, `Código ${league.joinCode} copiado`)
-              }
+              onClick={async () => {
+                if (await copyWithToast(league.joinCode, `Código ${league.joinCode} copiado`)) {
+                  flag('code');
+                }
+              }}
             >
-              <span className="poker-invite-code-label">Código</span>
+              <span className="poker-invite-code-label">
+                {copied === 'code' ? 'Copiado' : 'Código'}
+              </span>
               <span className="poker-invite-code-value">{league.joinCode}</span>
-              <Copy size={18} strokeWidth={2} aria-hidden="true" />
+              <span className="icon-swap" key={copied === 'code' ? 'ok' : 'copy'}>
+                {copied === 'code' ? (
+                  <Check size={18} strokeWidth={2} aria-hidden="true" />
+                ) : (
+                  <Copy size={18} strokeWidth={2} aria-hidden="true" />
+                )}
+              </span>
             </button>
           )}
           <div className="poker-invite-actions">
@@ -94,9 +107,17 @@ export default function PokerInviteDialog({
             <button
               type="button"
               className="glass-btn"
-              onClick={() => void copyWithToast(link, 'Enlace copiado')}
+              onClick={async () => {
+                if (await copyWithToast(link, 'Enlace copiado')) flag('link');
+              }}
             >
-              Copiar enlace
+              {copied === 'link' ? (
+                <span className="icon-swap">
+                  <Check size={16} strokeWidth={2.25} aria-hidden="true" /> Copiado
+                </span>
+              ) : (
+                'Copiar enlace'
+              )}
             </button>
             <button
               type="button"

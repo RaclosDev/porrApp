@@ -1,0 +1,604 @@
+/*
+ * Microinteracciones comunes (audit/porrapp-microinteracciones.md). Va sin capa y la última, para
+ * ganar a los estilos de cada componente en lo que toca: solo el movimiento.
+ *
+ * Reglas: solo transform y opacity (y el ancho del indicador), entre 120 y 320 ms, la salida más
+ * corta que la entrada. La regla global de foundation.css anula todo esto con movimiento reducido.
+ */
+
+:root {
+  --motion-fast: 120ms;
+  --motion-base: 200ms;
+  --motion-slow: 320ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+}
+
+/* ---------- T01: los botones encogen un poco al tocarlos ---------- */
+
+:is(
+  .landing-btn,
+  .league-admin-btn,
+  .league-admin-tab,
+  .league-admin-text-btn,
+  .league-admin-icon-btn,
+  .league-admin-mini-btn,
+  .team-slot-btn,
+  .knockout-series-option,
+  .ufc-round-step,
+  .gp-card-head,
+  .gp-next,
+  .gp-done,
+  .tracker-invite-code,
+  .paper-tab,
+  .mb-tab,
+  .mb-next-btn,
+  .standings-toggle button,
+  .ranking-view-tab,
+  .ranking-share-button,
+  .lb-matchday-step,
+  .home-match-open,
+  .md-friends-btn,
+  .match-voters-filter,
+  .rules-tabs button,
+  .poker-tool,
+  .poker-seat-button,
+  .poker-sort,
+  .poker-session-tab,
+  .poker-form-steps button,
+  .poker-prize-mode button,
+  .poker-corner-btn,
+  .poker-faces-more,
+  .poker-invite-code,
+  .poker-plan-tabs button,
+  .poker-link-btn,
+  .board-chip,
+  .board-face-toggle,
+  .board-game-tile,
+  .board-team-btn,
+  .board-counter button,
+  .board-sign,
+  .board-template,
+  .board-face-btn,
+  .board-winner-btn,
+  .admin-sort-btn,
+  .create-league-kind,
+  .create-league-option,
+  .create-league-small-btn,
+  .match-picker-mode,
+  .match-picker-team,
+  .league-menu-action,
+  .sheet-dialog-close,
+  .photo-viewer-close,
+  .paper-dialog-close,
+  .app-auth__tab,
+  .app-auth__back,
+  .home-link-btn,
+  .home-hero-pill-btn,
+  .header-brand-link
+) {
+  transition:
+    background-color var(--motion-base) ease,
+    border-color var(--motion-base) ease,
+    color var(--motion-base) ease,
+    box-shadow var(--motion-base) ease,
+    opacity var(--motion-base) ease,
+    transform var(--motion-base) var(--ease-out),
+    scale var(--motion-fast) ease-out;
+}
+
+:is(
+    .landing-btn,
+    .league-admin-btn,
+    .league-admin-tab,
+    .league-admin-text-btn,
+    .league-admin-icon-btn,
+    .league-admin-mini-btn,
+    .team-slot-btn,
+    .knockout-series-option,
+    .ufc-round-step,
+    .gp-card-head,
+    .gp-next,
+    .gp-done,
+    .tracker-invite-code,
+    .paper-tab,
+    .mb-tab,
+    .mb-next-btn,
+    .standings-toggle button,
+    .ranking-view-tab,
+    .ranking-share-button,
+    .lb-matchday-step,
+    .home-match-open,
+    .md-friends-btn,
+    .match-voters-filter,
+    .rules-tabs button,
+    .poker-tool,
+    .poker-seat-button,
+    .poker-sort,
+    .poker-session-tab,
+    .poker-form-steps button,
+    .poker-prize-mode button,
+    .poker-corner-btn,
+    .poker-faces-more,
+    .poker-invite-code,
+    .poker-plan-tabs button,
+    .poker-link-btn,
+    .board-chip,
+    .board-face-toggle,
+    .board-game-tile,
+    .board-team-btn,
+    .board-counter button,
+    .board-sign,
+    .board-template,
+    .board-face-btn,
+    .board-winner-btn,
+    .admin-sort-btn,
+    .create-league-kind,
+    .create-league-option,
+    .create-league-small-btn,
+    .match-picker-mode,
+    .match-picker-team,
+    .league-menu-action,
+    .sheet-dialog-close,
+    .photo-viewer-close,
+    .paper-dialog-close,
+    .app-auth__tab,
+    .app-auth__back,
+    .home-link-btn,
+    .home-hero-pill-btn,
+    .header-brand-link
+  ):active:not(:disabled, [aria-disabled='true']) {
+  scale: 0.96;
+}
+
+/* .league-admin-btn bajaba 1 px al pulsar; ahora encoge como el resto. */
+.league-admin-btn:active:not(:disabled) {
+  transform: none;
+}
+
+/* Los botones de la tarjeta de acceso quitaban scale de su transición y la pulsación saltaba. */
+.fam-card .glass-btn.primary-btn {
+  transition:
+    background-color var(--motion-base) ease,
+    filter var(--motion-base) ease,
+    transform var(--motion-base) var(--ease-out),
+    scale var(--motion-fast) ease-out;
+}
+
+/* Las filas y casillas que se eligen cambian de tinte con transición (antes, de golpe). */
+.team-slot {
+  transition:
+    background-color var(--motion-base) ease,
+    border-color var(--motion-base) ease,
+    box-shadow var(--motion-base) ease,
+    opacity var(--motion-base) ease,
+    scale var(--motion-fast) ease-out;
+}
+
+.poker-seat-button,
+.board-score-row,
+.lb-row {
+  transition:
+    background-color var(--motion-base) ease,
+    color var(--motion-base) ease,
+    opacity var(--motion-slow) ease,
+    filter var(--motion-slow) ease,
+    scale var(--motion-fast) ease-out;
+}
+
+/* ---------- T02: el resalte de la pestaña activa se desliza (services/slidingTabs.ts) ---------- */
+
+.has-slider {
+  position: relative;
+  isolation: isolate;
+  --slider-bg: var(--tab-active-bg);
+  --slider-radius: 7px;
+  --slider-border: transparent;
+}
+
+.has-slider::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  width: var(--ind-w, 0);
+  height: var(--ind-h, 0);
+  transform: translate(var(--ind-x, 0), var(--ind-y, 0));
+  border: 1px solid var(--slider-border);
+  border-radius: var(--slider-radius);
+  background: var(--slider-bg);
+  box-sizing: border-box;
+  pointer-events: none;
+}
+
+.has-slider.slider-ready::before {
+  transition:
+    transform var(--motion-slow) var(--ease-out),
+    width var(--motion-slow) var(--ease-out),
+    height var(--motion-slow) var(--ease-out),
+    background-color var(--motion-base) ease,
+    border-color var(--motion-base) ease;
+}
+
+/* La pestaña activa deja de pintar su fondo: lo pone el resalte. El texto cambia a la vez. */
+.has-slider > .slider-active {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+.has-slider > * {
+  transition-property: color, background-color, border-color, box-shadow, opacity, transform, scale;
+  transition-duration: var(--motion-slow);
+}
+
+.standings-toggle.has-slider,
+.knockout-series-options.has-slider,
+.match-voters-filters.has-slider {
+  --slider-bg: var(--ink);
+  --slider-radius: 9px;
+}
+
+.knockout-series-options.has-slider,
+.match-voters-filters.has-slider {
+  --slider-border: var(--ink);
+  --slider-radius: 999px;
+}
+
+.rules-tabs.has-slider,
+.poker-prize-mode.has-slider {
+  --slider-bg: color-mix(in srgb, var(--accent-cyan) 16%, transparent);
+}
+
+.app-auth__tabs.has-slider {
+  --slider-bg: var(--fam-ink);
+}
+
+.poker-session-tabs.has-slider {
+  --slider-bg: var(--tab-active-bg, #1f2937);
+}
+
+.md-filters.has-slider {
+  --slider-bg: var(--accent-cyan);
+  --slider-border: var(--accent-cyan);
+  --slider-radius: 10px;
+}
+
+.md-filters.has-slider:has(> .is-pending.slider-active) {
+  --slider-bg: var(--champion-gold);
+  --slider-border: var(--champion-gold);
+}
+
+.md-filters.has-slider:has(> .is-finished.slider-active) {
+  --slider-bg: var(--hit);
+  --slider-border: var(--hit);
+}
+
+/* Póker, juegos de mesa y administración: planes, formato del torneo y filtro de clase. */
+.poker-plan-tabs.has-slider {
+  --slider-bg: color-mix(in srgb, #f0c94c 12%, transparent);
+  --slider-border: color-mix(in srgb, var(--plan-gold, #f0c94c) 55%, transparent);
+  --slider-radius: 10px;
+}
+
+.board-format-chips.has-slider {
+  --slider-bg: var(--ink);
+  --slider-border: var(--ink);
+  --slider-radius: 999px;
+}
+
+.admin-kind-filter.has-slider {
+  --slider-bg: color-mix(in srgb, var(--accent-cyan) 16%, transparent);
+}
+
+/* Pestañas subrayadas: el resalte es una raya de 2 px bajo la activa. */
+.ranking-view-tabs.has-slider::before,
+.league-admin-tabs.has-slider::before {
+  height: 2px;
+  transform: translate(var(--ind-x, 0), calc(var(--ind-y, 0px) + var(--ind-h, 0px) - 2px));
+  border: 0;
+  border-radius: 2px;
+}
+
+.ranking-view-tabs.has-slider {
+  --slider-bg: var(--paper);
+}
+
+.league-admin-tabs.has-slider {
+  --slider-bg: var(--accent-cyan);
+  /* El ::before va por encima del borde inferior del grupo. */
+  z-index: 0;
+}
+
+.league-admin-tabs.has-slider::before {
+  z-index: 1;
+}
+
+/* ---------- T09: el contenido entra por el lado hacia el que se navega ---------- */
+
+@keyframes slide-from-right {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+
+@keyframes slide-from-left {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+}
+
+.slide-from-right,
+.mb-slide-right {
+  animation: slide-from-right 240ms var(--ease-out);
+}
+
+.slide-from-left,
+.mb-slide-left {
+  animation: slide-from-left 240ms var(--ease-out);
+}
+
+/* ---------- O10: diálogos y hojas aparecen con un fundido corto ---------- */
+
+@keyframes overlay-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+}
+
+.paper-dialog-overlay,
+.app-confirm-overlay,
+.friends-predictions-overlay {
+  animation: overlay-in 160ms ease-out;
+}
+
+.paper-dialog,
+.league-admin-confirm-dialog {
+  animation: dialog-in 200ms var(--ease-out);
+}
+
+.info-tip-bubble,
+.profile-menu,
+.notif-panel,
+.custom-select-list {
+  animation: pop-in 160ms var(--ease-out);
+}
+
+/* ---------- O7: los desplegables abren y cierran con altura animada ---------- */
+
+@supports (interpolate-size: allow-keywords) {
+  details {
+    interpolate-size: allow-keywords;
+  }
+
+  details::details-content {
+    block-size: 0;
+    overflow-y: clip;
+    transition:
+      block-size var(--motion-base) var(--ease-out),
+      content-visibility var(--motion-base) allow-discrete;
+  }
+
+  details[open]::details-content {
+    block-size: auto;
+  }
+}
+
+/* ---------- O8: el campo con error da una sacudida corta ---------- */
+
+@keyframes field-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20%,
+  60% {
+    transform: translateX(-4px);
+  }
+  40%,
+  80% {
+    transform: translateX(4px);
+  }
+}
+
+.glass-input[aria-invalid='true'],
+.create-league-error,
+.tournament-feedback[role='alert'],
+.gp-error,
+.md-save-notice.is-error,
+.poker-total.is-off {
+  animation: field-shake 280ms ease-in-out;
+}
+
+.glass-input[aria-invalid='true'] {
+  border-color: var(--miss);
+}
+
+/* ---------- O9 y T07: copiar y otros cambios de icono ---------- */
+
+@keyframes icon-swap {
+  from {
+    opacity: 0;
+    transform: scale(0.6) rotate(-20deg);
+  }
+}
+
+.icon-swap > svg {
+  animation: icon-swap 220ms var(--ease-out);
+}
+
+/* ---------- O4: la cabecera se separa del contenido al hacer scroll ---------- */
+
+@supports (animation-timeline: scroll()) {
+  @keyframes top-bar-lift {
+    from {
+      box-shadow: 0 0 0 transparent;
+    }
+    to {
+      box-shadow: 0 8px 24px -16px rgba(0, 0, 0, 0.55);
+    }
+  }
+
+  .top-bar {
+    animation: top-bar-lift linear both;
+    animation-timeline: scroll(root);
+    animation-range: 0 80px;
+  }
+}
+
+/* ---------- O5: el contenido entra con un fundido al sustituir a la carga ---------- */
+
+@keyframes content-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.content-in {
+  animation: content-in 220ms ease-out;
+}
+
+/* ---------- Puntos «en directo»: laten despacio, como el de Partidos ---------- */
+
+@keyframes live-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.live-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: var(--miss);
+  vertical-align: middle;
+  animation: live-pulse 1.6s ease-in-out infinite;
+}
+
+/* ---------- O7 sin <details>: paneles que se montan al abrir un botón ---------- */
+
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+.panel-in {
+  animation: panel-in var(--motion-base) var(--ease-out);
+}
+
+/* Flecha de orden de una columna: gira en vez de cambiar de golpe (T07). */
+.sort-arrow {
+  display: inline-block;
+  transition:
+    transform var(--motion-base) var(--ease-out),
+    opacity var(--motion-base) ease;
+}
+
+.sort-arrow.is-desc {
+  transform: rotate(180deg);
+}
+
+/* ---------- T13: aviso con «Deshacer» y barra del tiempo que queda (utils/undoToast) ---------- */
+
+.undo-toast,
+.lb-paid-toast {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 4px;
+}
+
+.undo-toast button {
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  transition: scale var(--motion-fast) ease-out;
+}
+
+.undo-toast button:active {
+  scale: 0.96;
+}
+
+@keyframes undo-toast-timer {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+.undo-toast-timer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -4px;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+  opacity: 0.35;
+  transform-origin: left center;
+  animation: undo-toast-timer linear forwards;
+}
+
+/* ---------- O6: celebración de un hito raro (utils/celebrate) ---------- */
+
+@keyframes celebrate-piece {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, -50%) rotate(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy) + 120px)) rotate(var(--rot))
+      scale(0.8);
+  }
+}
+
+.celebrate-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 100002;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.celebrate-layer span {
+  position: absolute;
+  width: 8px;
+  height: 12px;
+  border-radius: 2px;
+  animation: celebrate-piece 1100ms cubic-bezier(0.2, 0.7, 0.4, 1) var(--delay) both;
+}

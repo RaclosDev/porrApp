@@ -1,13 +1,15 @@
 import { createPortal } from 'react-dom';
 import {
   type CSSProperties,
-  Fragment,
   type KeyboardEvent,
   type ReactNode,
   useEffect,
   useRef,
   useState,
 } from 'react';
+import AnimatedNumber from '../AnimatedNumber';
+import { useFlip } from '../../hooks/useFlip';
+import { useSlideDirection } from '../../hooks/useSlideDirection';
 import { Flag, Maximize, Pause, Pencil, Play, SkipForward, Volume2, VolumeX } from 'lucide-react';
 import type {
   BlindLevel,
@@ -40,9 +42,11 @@ import PokerPrizeShares, {
 import {
   buyUntil,
   chips,
+  chipsRounded,
   clockAt,
   cutoffText,
   euros,
+  eurosRounded,
   levelHeading,
   playLevelNumber,
   timeLabel,
@@ -50,6 +54,7 @@ import {
 import PokerMusicPanel from './PokerMusicPanel';
 import PokerFreeTable from './PokerFreeTable';
 import PokerTv, { AUDIO_DELAY, CRUPIER_ACTION } from './PokerTv';
+import { useLevelFlash } from './useLevelFlash';
 import { usePokerAlerts } from './usePokerAlerts';
 
 interface Props {
@@ -92,14 +97,31 @@ function wallChars(...texts: string[]) {
 /** Cifra de la pared junto al crupier: encoge para caber en su columna y nunca parte las ciegas. */
 function WallBlinds({ level, className }: { level: BlindLevel; className?: string }) {
   const parts = blindParts(level);
+  // Destello corto cuando cambian las ciegas (el nivel); la primera vez no.
+  const flash = useLevelFlash(`${level.small}/${level.big}/${level.ante ?? 0}`);
   return (
-    <dd className={className} style={{ '--wall-chars': wallChars(...parts) } as CSSProperties}>
-      {parts.map((part, index) => (
-        <Fragment key={part}>
-          {index > 0 && ' '}
-          <span className="poker-wall-chunk">{part}</span>
-        </Fragment>
-      ))}
+    <dd
+      className={`${className ?? ''}${flash ? ' is-flash' : ''}`.trim() || undefined}
+      style={{ '--wall-chars': wallChars(...parts) } as CSSProperties}
+    >
+      {level.big === 0 ? (
+        <span className="poker-wall-chunk">{parts[0]}</span>
+      ) : (
+        <>
+          <span className="poker-wall-chunk">
+            <AnimatedNumber value={level.small} format={chipsRounded} /> /{' '}
+            <AnimatedNumber value={level.big} format={chipsRounded} />
+          </span>
+          {level.ante ? (
+            <>
+              {' '}
+              <span className="poker-wall-chunk">
+                · ante <AnimatedNumber value={level.ante} format={chipsRounded} />
+              </span>
+            </>
+          ) : null}
+        </>
+      )}
     </dd>
   );
 }
@@ -166,6 +188,10 @@ export default function PokerLive({
   );
 
   const averageChips = active.length ? Math.round(chipsInPlay / active.length) : 0;
+  // Al eliminar a alguien (o quitarle la eliminación) su fila se desliza de «en mesa» a «eliminados».
+  // «Sin contar» ↔ «Contando fichas»: el contenido entra desde el lado hacia el que se ha pasado.
+  const finishSlide = useSlideDirection(countChips ? 1 : 0);
+  const rosterRef = useFlip<HTMLElement>(session.eliminations.join(','));
 
   const { soundOn, toggleSound, alert } = usePokerAlerts({
     running: Boolean(clock && clock.endsAt !== null && !winner),
@@ -488,7 +514,8 @@ export default function PokerLive({
                       } as CSSProperties
                     }
                   >
-                    {active.length} / {session.entries.length}
+                    <AnimatedNumber value={active.length} /> /{' '}
+                    <AnimatedNumber value={session.entries.length} />
                   </dd>
                 </dl>,
               ]
@@ -609,8 +636,12 @@ export default function PokerLive({
                   title={soundOn ? 'Sonido activado' : 'Sonido silenciado'}
                   onClick={toggleSound}
                 >
-                  <span className="poker-tool-icon">
-                    {soundOn ? <Volume2 aria-hidden="true" /> : <VolumeX aria-hidden="true" />}
+                  <span className="poker-tool-icon icon-swap">
+                    {soundOn ? (
+                      <Volume2 key="on" aria-hidden="true" />
+                    ) : (
+                      <VolumeX key="off" aria-hidden="true" />
+                    )}
                   </span>
                   <span className="poker-tool-label" aria-hidden="true">
                     Sonido
@@ -635,11 +666,11 @@ export default function PokerLive({
                       disabled={busy || clock.remainingMs === 0}
                       onClick={() => void onCommand(clock.endsAt === null ? 'RESUME' : 'PAUSE')}
                     >
-                      <span className="poker-tool-icon">
+                      <span className="poker-tool-icon icon-swap">
                         {clock.endsAt === null ? (
-                          <Play aria-hidden="true" />
+                          <Play key="play" aria-hidden="true" />
                         ) : (
-                          <Pause aria-hidden="true" />
+                          <Pause key="pause" aria-hidden="true" />
                         )}
                       </span>
                       <span className="poker-tool-label">
@@ -753,17 +784,22 @@ export default function PokerLive({
             <div>
               <dt>En mesa</dt>
               <dd>
-                {active.length} / {session.entries.length}
+                <AnimatedNumber value={active.length} /> /{' '}
+                <AnimatedNumber value={session.entries.length} />
               </dd>
             </div>
           )}
           <div>
             <dt>Media de fichas</dt>
-            <dd>{chips(averageChips)}</dd>
+            <dd>
+              <AnimatedNumber value={averageChips} format={chipsRounded} />
+            </dd>
           </div>
           <div>
             <dt>Bote</dt>
-            <dd>{euros(session.potCents)}</dd>
+            <dd>
+              <AnimatedNumber value={session.potCents} format={eurosRounded} />
+            </dd>
           </div>
         </dl>
       </PokerFreeTable>
@@ -807,7 +843,7 @@ export default function PokerLive({
             ))}
           </div>
           {!countChips && (
-            <ul className="poker-finish-chop">
+            <ul className={`poker-finish-chop ${finishSlide}`}>
               {active.map((entry) => (
                 <li key={entry.playerId} className="poker-player">
                   <PokerAvatar playerId={entry.playerId} name={entry.name} size={28} />
@@ -818,7 +854,7 @@ export default function PokerLive({
           )}
           {countChips && (
             <>
-              <div className="poker-fields poker-finish-fields">
+              <div className={`poker-fields poker-finish-fields ${finishSlide}`}>
                 {active.map((entry) => (
                   <label key={entry.playerId}>
                     <span className="poker-player">
@@ -882,23 +918,29 @@ export default function PokerLive({
 
       {!finishView && (
         <div className="poker-live-grid">
-          <section className="paper-panel album-sheet poker-panel">
+          <section ref={rosterRef} className="paper-panel album-sheet poker-panel">
             <header className="poker-roster-head">
               <h2>Jugadores</h2>
               <p className="poker-roster-count">
                 <span>
-                  <strong>{active.length}</strong> en mesa
+                  <strong>
+                    <AnimatedNumber value={active.length} />
+                  </strong>{' '}
+                  en mesa
                 </span>
                 {fallen.length > 0 && (
                   <span>
-                    <strong>{fallen.length}</strong> fuera
+                    <strong>
+                      <AnimatedNumber value={fallen.length} />
+                    </strong>{' '}
+                    fuera
                   </span>
                 )}
               </p>
             </header>
             <ul className="poker-roster">
               {active.map((entry) => (
-                <li key={entry.playerId}>
+                <li key={entry.playerId} data-flip-key={entry.playerId}>
                   <PokerAvatar playerId={entry.playerId} name={entry.name} size={40} />
                   <div className="poker-roster-name">
                     <strong>{entry.name}</strong>
@@ -917,7 +959,7 @@ export default function PokerLive({
                 <h3 className="poker-roster-subhead">Eliminados</h3>
                 <ul className="poker-roster is-out">
                   {fallen.map(({ entry, place }) => (
-                    <li key={entry.playerId}>
+                    <li key={entry.playerId} data-flip-key={entry.playerId}>
                       <span className="poker-roster-place">{place}.º</span>
                       <PokerAvatar playerId={entry.playerId} name={entry.name} size={32} />
                       <div className="poker-roster-name">
@@ -992,7 +1034,9 @@ export default function PokerLive({
             <h2>Premios</h2>
             <p className="poker-pot">
               <span>Bote</span>
-              <strong>{euros(session.potCents)}</strong>
+              <strong>
+                <AnimatedNumber value={session.potCents} format={eurosRounded} />
+              </strong>
             </p>
             <ol className="poker-prizes">
               {session.prizes.map((prize, index) => {
@@ -1024,7 +1068,9 @@ export default function PokerLive({
                             : `${prizeShares[index]} % del bote`}
                       </small>
                     </span>
-                    <strong>{euros(prize)}</strong>
+                    <strong>
+                      <AnimatedNumber value={prize} format={eurosRounded} />
+                    </strong>
                   </li>
                 );
               })}
@@ -1060,7 +1106,7 @@ export default function PokerLive({
             {owner &&
               (prizeDraft ? (
                 <form
-                  className="poker-form poker-prize-editor"
+                  className="poker-form poker-prize-editor panel-in"
                   aria-label="Cambiar el reparto de premios"
                   onSubmit={(event) => {
                     event.preventDefault();

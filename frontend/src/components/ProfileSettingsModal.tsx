@@ -350,7 +350,11 @@ export default function ProfileSettingsModal({
                 {exporting ? 'Preparando…' : 'Descargar mis datos'}
               </button>
               {confirmingDelete ? (
-                <div className="flex flex-col gap-2" role="group" aria-label="Confirmar borrado">
+                <div
+                  className="panel-in flex flex-col gap-2"
+                  role="group"
+                  aria-label="Confirmar borrado"
+                >
                   <p className="m-0 text-[0.85rem]">
                     Se borrarán tu perfil, tu foto, tus predicciones y tus avisos, y saldrás de
                     todas tus ligas. No se puede deshacer.
@@ -387,7 +391,7 @@ export default function ProfileSettingsModal({
                 </button>
               )}
               {deleteError && (
-                <span className="text-[0.8rem] text-[var(--miss)]" role="alert">
+                <span className="panel-in text-[0.8rem] text-[var(--miss)]" role="alert">
                   {deleteError}
                 </span>
               )}

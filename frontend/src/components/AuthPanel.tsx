@@ -12,6 +12,7 @@ import {
 import { useConditionalPasskey } from '../hooks/usePasskeyAutoSignIn';
 import { appleSignInEnabled } from '../utils/appleSignIn';
 import { passkeysSupported } from '../utils/webauthn';
+import { useSlideDirection } from '../hooks/useSlideDirection';
 
 export type AuthIntent = 'signup' | 'login';
 
@@ -71,6 +72,8 @@ export default function AuthPanel({
   const [socialError, setSocialError] = useState('');
   const [passkeyBusy, setPasskeyBusy] = useState(false);
   const registering = mode === 'register';
+  // Entrar → crear cuenta avanza (entra por la derecha); volver, retrocede (T09).
+  const slide = useSlideDirection(registering ? 1 : 0);
   const withApple = appleSignInEnabled();
   const withPasskeys = passkeysSupported();
   const providers = withApple ? 'Google, Apple o tu email' : 'Google o tu email';
@@ -130,7 +133,7 @@ export default function AuthPanel({
             shape={shape}
           />
           {socialError && (
-            <p role="alert" className="m-0 text-[0.82rem] text-[#b91c1c] text-center">
+            <p role="alert" className="panel-in m-0 text-[0.82rem] text-[#b91c1c] text-center">
               {socialError}
             </p>
           )}
@@ -147,15 +150,16 @@ export default function AuthPanel({
         </>
       )}
 
-      <EmailSignInForm
-        key={mode}
-        mode={mode}
-        signInOptions={signInOptions}
-        onSignedIn={onSignedIn}
-        passkeyAutofill={withPasskeys}
-        onBeforeSubmit={stopPasskeyAutofill}
-        onStepChange={setStep}
-      />
+      <div key={mode} className={slide}>
+        <EmailSignInForm
+          mode={mode}
+          signInOptions={signInOptions}
+          onSignedIn={onSignedIn}
+          passkeyAutofill={withPasskeys}
+          onBeforeSubmit={stopPasskeyAutofill}
+          onStepChange={setStep}
+        />
+      </div>
 
       {!focused && (
         <>

@@ -85,6 +85,8 @@ export function useGroupsDashboard() {
 
   const [joinCode, setJoinCode] = useState('');
   const [error, setError] = useState('');
+  // El código de «Unirse» falló: marca el campo con aria-invalid (sacudida de O8).
+  const [joinFailed, setJoinFailed] = useState(false);
   const [visibleCodes, setVisibleCodes] = useState(new Set<GroupId>());
 
   const navigate = useNavigate();
@@ -232,6 +234,7 @@ export function useGroupsDashboard() {
   const handleJoin = async (e?: { preventDefault?: () => void }) => {
     e?.preventDefault?.();
     if (!joinCode.trim()) return;
+    setJoinFailed(false);
     try {
       const group = await joinGroup(joinCode);
 
@@ -255,6 +258,7 @@ export function useGroupsDashboard() {
       // La portada adapta automáticamente el contenido al formato de esta liga.
       navigate(fullGroup.kind === 'TOURNAMENT' ? `/torneos/${groupId}` : '/', { replace: true });
     } catch (e) {
+      setJoinFailed(true);
       setError(errorMessage(e, 'No se pudo unir a la liga'));
     }
   };
@@ -314,19 +318,19 @@ export function useGroupsDashboard() {
     });
   };
 
-  const handleCopyCode = (code: string | null) => {
-    if (code) void copyWithToast(code, `Código "${code}" copiado al portapapeles`);
-  };
+  // Devuelven si han copiado, para que el botón enseñe «Copiado» (O9).
+  const handleCopyCode = async (code: string | null) =>
+    code ? copyWithToast(code, `Código "${code}" copiado al portapapeles`) : false;
 
-  const handleCopyLink = (code: string | null) => {
-    if (code) void copyWithToast(joinLink(code), 'Enlace de invitación copiado al portapapeles');
-  };
+  const handleCopyLink = async (code: string | null) =>
+    code ? copyWithToast(joinLink(code), 'Enlace de invitación copiado al portapapeles') : false;
 
   return {
     summaries,
     groups,
     loading,
     error,
+    joinFailed,
     groupsError,
     retryGroups,
     joinCode,

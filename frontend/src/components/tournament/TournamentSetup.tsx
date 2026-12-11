@@ -3,6 +3,7 @@ import type { OrganizedTournament } from '../../services/endpoints/organizedTour
 import type { TournamentUpdate } from './MatchEditor';
 import { confirmAction } from '../../utils/confirmAction';
 import SelectMenu from '../SelectMenu';
+import { useFlip } from '../../hooks/useFlip';
 
 export default function TournamentSetup({
   tournament: t,
@@ -14,6 +15,8 @@ export default function TournamentSetup({
   busy: boolean;
 }) {
   const [name, setName] = useState('');
+  // Al subir o bajar un participante, las filas se deslizan a su sitio en vez de saltar.
+  const participantsRef = useFlip<HTMLOListElement>(t.participants.map((p) => p.id).join('|'));
   const [format, setFormat] = useState('LEAGUE');
   const [draw, setDraw] = useState('RANDOM');
   const [legs, setLegs] = useState(1);
@@ -69,9 +72,9 @@ export default function TournamentSetup({
         {!t.participants.length && (
           <p>Añade personas, equipos o parejas. Solo necesitas sus nombres.</p>
         )}
-        <ol className="tournament-participants">
+        <ol ref={participantsRef} className="tournament-participants">
           {t.participants.map((p, i) => (
-            <li key={p.id}>
+            <li key={p.id} data-flip-key={p.id}>
               <form
                 className="tournament-inline"
                 onSubmit={(event) => {

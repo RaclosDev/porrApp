@@ -156,7 +156,9 @@ export default function NotificationBell({ onOpenSettings }: { onOpenSettings: (
         aria-expanded={action === 'recent' ? open : undefined}
         aria-controls={action === 'recent' && open ? panelId : undefined}
       >
-        <Icon size={20} aria-hidden="true" />
+        <span key={action} className="icon-swap inline-flex">
+          <Icon size={20} aria-hidden="true" />
+        </span>
       </button>
 
       {open && action === 'recent' && (

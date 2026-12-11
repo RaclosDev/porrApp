@@ -21,6 +21,7 @@ import { NoLeagueState, UnsupportedLeagueState } from '../components/NoLeagueSta
 import type { LeagueKind } from '../context/leagueKind';
 import { useUnsavedChanges } from '../utils/unsavedChanges';
 import SelectMenu from '../components/SelectMenu';
+import { useSlideDirection } from '../hooks/useSlideDirection';
 
 /** «Mi porra»: dónde se rellena la predicción de cada clase de liga. */
 function Bracket() {
@@ -96,6 +97,8 @@ function GroupStageBracket() {
 
   const [mobileStep, setMobileStep] = useState('bracket'); // 'bracket' | 'save'
   const [isEditing, setIsEditing] = useState(false);
+  // El paso que se muestra entra por el lado hacia el que se avanza (Cuadro → Guardar y al revés).
+  const stepSlide = useSlideDirection(mobileStep === 'bracket' ? 0 : 1);
 
   const effectivePredictionId = savedPredictionId || myPred?.key;
 
@@ -258,7 +261,7 @@ function GroupStageBracket() {
             </button>
           </div>
 
-          <div className={mobileStep === 'bracket' ? '' : 'mobile-step-hidden'}>
+          <div className={mobileStep === 'bracket' ? stepSlide : 'mobile-step-hidden'}>
             <BracketCanvas
               roundLabels={roundLabelsOf(format)}
               leftRounds={roundsOf(format).map((round) => bracketState[round].left)}
@@ -334,7 +337,7 @@ function GroupStageBracket() {
 
           <div
             id="controls-section"
-            className={`paper-panel album-sheet mt-7.5 p-5 ${mobileStep === 'save' ? '' : 'mobile-step-hidden'}`}
+            className={`paper-panel album-sheet mt-7.5 p-5 ${mobileStep === 'save' ? stepSlide : 'mobile-step-hidden'}`}
           >
             <h3 className="mt-0 text-accent-text">Guardar porra</h3>
             <div className="flex gap-[15px] flex-wrap mb-[15px]">

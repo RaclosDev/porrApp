@@ -1,0 +1,23 @@
+import { Check } from 'lucide-react';
+
+/**
+ * Estado del autoguardado («Guardando…» / «Guardado»). Al cambiar de uno a otro el texto se
+ * desvanece (la `key` repite la entrada) y el ✓ aparece girando.
+ */
+export default function AutosaveStatus({ state }: { state: 'saving' | 'saved' | null }) {
+  if (!state) return null;
+  return (
+    <span key={state} className="content-in inline-flex items-center gap-1">
+      {state === 'saved' ? (
+        <>
+          <span className="icon-swap inline-flex" aria-hidden="true">
+            <Check size={14} />
+          </span>
+          <span>Guardado</span>
+        </>
+      ) : (
+        'Guardando…'
+      )}
+    </span>
+  );
+}

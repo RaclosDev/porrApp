@@ -29,7 +29,7 @@ function ResultCard({ result }: { result: AdminAnnouncementResult }) {
   const hasFailures = result.failed > 0;
   return (
     <div
-      className={`league-admin-card admin-result ${hasFailures ? 'has-failures' : ''}`}
+      className={`league-admin-card admin-result panel-in ${hasFailures ? 'has-failures' : ''}`}
       role="status"
     >
       <h3 className="admin-section-title">

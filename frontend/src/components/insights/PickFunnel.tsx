@@ -1,5 +1,6 @@
 import type { RealStatus } from '../../utils/pickStats';
 import { RealMark } from './PickRow';
+import AnimatedNumber from '../AnimatedNumber';
 
 export interface FunnelRow<T extends string> {
   id: T;
@@ -59,12 +60,14 @@ export default function PickFunnel<T extends string>({
                   yes="Se ha cumplido"
                   no="No se ha cumplido"
                 />
-                <span className="shrink-0 font-bold tabular-nums text-main">{row.percent} %</span>
+                <span className="shrink-0 font-bold tabular-nums text-main">
+                  <AnimatedNumber value={row.percent} format={(n) => `${Math.round(n)} %`} />
+                </span>
               </span>
               <span className="mt-1.5 flex items-center gap-2">
                 <span className="h-2 flex-1 overflow-hidden rounded-full bg-[rgb(var(--ink-rgb)/0.08)]">
                   <span
-                    className={`block h-full rounded-full ${row.sub ? 'bg-accent-text' : 'bg-cyan'}`}
+                    className={`grow-bar block h-full rounded-full ${row.sub ? 'bg-accent-text' : 'bg-cyan'}`}
                     style={{ width: `${row.percent}%` }}
                   />
                 </span>

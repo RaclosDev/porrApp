@@ -1,3 +1,4 @@
+import AnimatedNumber from '../AnimatedNumber';
 import { CalendarDays, Users } from 'lucide-react';
 import type { FightMethod, MatchdayFixture } from '../../types/api';
 import {
@@ -98,7 +99,10 @@ export default function FightCard({
           ) : fixture.finished ? (
             <span className="md-badge is-finished">Final</span>
           ) : isLiveFixture(fixture) ? (
-            <span className="md-badge is-live">En juego</span>
+            <span className="md-badge is-live">
+              <span className="live-dot" aria-hidden="true" />
+              En juego
+            </span>
           ) : fixture.awaitingTeams ? (
             <span className="md-badge is-pending">Por definir</span>
           ) : locked ? (
@@ -235,7 +239,10 @@ export default function FightCard({
           <span
             className={`font-extrabold text-[0.95rem] shrink-0 ${scored ? 'text-[var(--hit)]' : 'text-muted'}`}
           >
-            {scored ? `+${points}` : '0'} pts
+            <AnimatedNumber
+              value={scored ? (points ?? 0) : 0}
+              format={(n) => `${scored ? '+' : ''}${Math.round(n)} pts`}
+            />
           </span>
         </div>
       )}

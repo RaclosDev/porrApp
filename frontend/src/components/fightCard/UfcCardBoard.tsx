@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from 'react';
+import { useId, useMemo, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
@@ -34,6 +34,8 @@ import {
   type CardSummary,
 } from '../../utils/fightCard';
 import SelectMenu from '../SelectMenu';
+import AnimatedNumber from '../AnimatedNumber';
+import { useSlideDirection } from '../../hooks/useSlideDirection';
 
 const EMPTY: MatchdayFixture[] = [];
 
@@ -184,6 +186,9 @@ function Bout({ fixture, stats }: { fixture: MatchdayFixture; stats?: MatchStats
           <span
             className={`ufc-bout-status${isLiveFixture(fixture) ? ' is-live' : ''}${cancelled ? ' is-cancelled' : ''}`}
           >
+            {isLiveFixture(fixture) && !fixture.finished && !cancelled && (
+              <span className="live-dot" aria-hidden="true" />
+            )}
             {status}
           </span>
         </div>
@@ -219,14 +224,20 @@ function Bout({ fixture, stats }: { fixture: MatchdayFixture; stats?: MatchStats
 
 function Summary({ summary }: { summary: CardSummary }) {
   const items = [
-    { label: 'Peleas', value: String(summary.fights) },
-    { label: 'Terminadas', value: String(summary.finished) },
+    { label: 'Peleas', value: <AnimatedNumber value={summary.fights} /> },
+    { label: 'Terminadas', value: <AnimatedNumber value={summary.finished} /> },
     {
       label: 'Tus aciertos',
-      value: summary.predicted ? `${summary.hits} de ${summary.predicted}` : '—',
+      value: summary.predicted ? (
+        <>
+          <AnimatedNumber value={summary.hits} /> de <AnimatedNumber value={summary.predicted} />
+        </>
+      ) : (
+        '—'
+      ),
     },
-    { label: 'Tus puntos', value: String(summary.points) },
-  ];
+    { label: 'Tus puntos', value: <AnimatedNumber value={summary.points} /> },
+  ] satisfies { label: string; value: ReactNode }[];
   return (
     <dl className="ufc-summary">
       {items.map((item) => (
@@ -260,6 +271,8 @@ export default function UfcCardBoard() {
   const round = resolveRound(selected, roundList);
   const rounds = roundList.rounds;
   const index = round ? rounds.indexOf(round) : -1;
+  // Velada anterior / siguiente: la cartelera entra por el lado del chevron pulsado.
+  const slide = useSlideDirection(index);
 
   const fixturesQuery = useQuery({
     // La misma clave que la pestaña Jornadas: comparten caché y lo que la refresca refresca esto.
@@ -350,7 +363,7 @@ export default function UfcCardBoard() {
           </p>
         </div>
       ) : (
-        <>
+        <div key={round} className={slide}>
           <Summary summary={summary} />
           {segments.map(({ segment, fights }) => (
             <section key={segment} className="ufc-segment" aria-label={segmentLabel(segment)}>
@@ -366,7 +379,7 @@ export default function UfcCardBoard() {
               </ol>
             </section>
           ))}
-        </>
+        </div>
       )}
     </section>
   );

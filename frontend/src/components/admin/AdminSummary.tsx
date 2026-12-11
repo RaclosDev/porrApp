@@ -1,10 +1,13 @@
 import type { AdminOverview } from '../../types/api';
+import AnimatedNumber from '../AnimatedNumber';
 import { kindLabel, shortDay } from './adminFormat';
 
 function Stat({ label, value, hint }: { label: string; value: number; hint?: string }) {
   return (
     <li className="admin-stat">
-      <span className="admin-stat-value">{value.toLocaleString('es-ES')}</span>
+      <span className="admin-stat-value">
+        <AnimatedNumber value={value} format={(n) => Math.round(n).toLocaleString('es-ES')} />
+      </span>
       <span className="admin-stat-label">{label}</span>
       {hint ? <span className="admin-stat-hint">{hint}</span> : null}
     </li>

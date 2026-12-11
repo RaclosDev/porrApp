@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { isLiveMatch } from '../../utils/homeMatches';
 import Flag from '../Flag';
+import AnimatedNumber from '../AnimatedNumber';
 import InkStamp from '../InkStamp';
 import { finishedLabel, formatMatchDate } from '../../utils/matchday';
 import { VoterStack } from '../voters/SignVoters';
@@ -85,7 +86,10 @@ export default function FeaturedMatchBanner({
       className="paper-panel album-sheet w-full max-w-145 mt-0 mb-3 mx-auto py-3 px-4 flex flex-col gap-3"
     >
       <div className="flex items-start justify-between gap-x-3 gap-y-1 flex-wrap">
-        <h2 className="album-sheet-title m-0 text-[1.05rem]">{heading}</h2>
+        <h2 className="album-sheet-title m-0 text-[1.05rem]">
+          {live && !manualResults && <span className="live-dot" aria-hidden="true" />}
+          {heading}
+        </h2>
         <div className="flex items-center gap-2 flex-wrap justify-end text-muted font-bold text-[0.8rem]">
           {featuredMatch.finished && (
             <InkStamp tone="ink" size="sm">
@@ -103,7 +107,8 @@ export default function FeaturedMatchBanner({
         {renderTeam(home, resolvedHomeLogo, voters?.home)}
         {hasScore ? (
           <span className="last-match-score min-w-0">
-            {featuredMatch.homeScore} - {featuredMatch.awayScore}
+            <AnimatedNumber value={featuredMatch.homeScore ?? 0} /> -{' '}
+            <AnimatedNumber value={featuredMatch.awayScore ?? 0} />
           </span>
         ) : (
           <span className="text-[0.9em] text-muted font-bold">VS</span>

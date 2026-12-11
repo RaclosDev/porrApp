@@ -102,7 +102,10 @@ function LiveMatchesPanel({
         <div className="flex flex-col gap-2">
           <div className="text-center">
             {isActuallyLive ? (
-              <InkStamp>En directo</InkStamp>
+              <InkStamp>
+                <span className="live-dot" aria-hidden="true" />
+                En directo
+              </InkStamp>
             ) : (
               <InkStamp tone="ink">A punto de empezar</InkStamp>
             )}

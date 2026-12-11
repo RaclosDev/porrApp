@@ -1,4 +1,5 @@
 import Flag from '../Flag';
+import AnimatedNumber from '../AnimatedNumber';
 import type { MatchStats } from '../../types/api';
 import { realSign, signShares, type Sign } from '../../utils/matchdayStats';
 
@@ -78,7 +79,7 @@ export default function MatchStatsCard({ match, members }: { match: MatchStats; 
           s.percent > 0 ? (
             <span
               key={s.sign}
-              className={`${SIGN_STYLE[s.sign].bar} h-full`}
+              className={`${SIGN_STYLE[s.sign].bar} grow-bar h-full`}
               style={{ width: `${s.percent}%` }}
             />
           ) : null,
@@ -93,7 +94,10 @@ export default function MatchStatsCard({ match, members }: { match: MatchStats; 
               className={`rounded-[8px] px-1 py-1.5 ${isReal ? 'bg-[rgba(22,101,52,0.1)] ring-1 ring-[rgba(22,101,52,0.4)]' : ''}`}
             >
               <span className="block text-[0.95rem] font-extrabold tabular-nums text-main">
-                {s.sign} · {s.percent} %
+                <AnimatedNumber
+                  value={s.percent}
+                  format={(n) => `${s.sign} · ${Math.round(n)} %`}
+                />
               </span>
               <span
                 className={`block text-[0.72rem] ${isReal ? 'text-[var(--hit)]' : 'text-muted'}`}

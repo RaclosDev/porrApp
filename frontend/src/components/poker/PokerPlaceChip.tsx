@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { MapPin } from 'lucide-react';
+import { Check, MapPin } from 'lucide-react';
 import SheetDialog from '../SheetDialog';
 import type { PokerPlace } from '../../services/endpoints/poker';
+import { useCopiedFlag } from '../../hooks/useCopiedFlag';
 import { copyWithToast } from '../../utils/leagueInvite';
 import { appleMapsUrl, googleMapsUrl, placeShareText, wazeUrl } from './pokerPlace';
 
@@ -10,6 +11,7 @@ const external = { target: '_blank', rel: 'noopener noreferrer' };
 /** Dónde se juega el torneo: al tocarlo ofrece abrirlo en un mapa o mandárselo a alguien. */
 export default function PokerPlaceChip({ place }: { place: PokerPlace }) {
   const [open, setOpen] = useState(false);
+  const [copied, flag] = useCopiedFlag<'address'>();
   const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
   const apple =
     typeof navigator !== 'undefined' && /iPad|iPhone|iPod|Mac/.test(navigator.userAgent);
@@ -65,14 +67,23 @@ export default function PokerPlaceChip({ place }: { place: PokerPlace }) {
             <button
               type="button"
               className="glass-btn"
-              onClick={() =>
-                void copyWithToast(
+              onClick={async () => {
+                const done = await copyWithToast(
                   place.address ?? place.name,
                   place.address ? 'Dirección copiada' : 'Lugar copiado',
-                )
-              }
+                );
+                if (done) flag('address');
+              }}
             >
-              {place.address ? 'Copiar dirección' : 'Copiar'}
+              {copied ? (
+                <span className="icon-swap">
+                  <Check size={16} strokeWidth={2.25} aria-hidden="true" /> Copiado
+                </span>
+              ) : place.address ? (
+                'Copiar dirección'
+              ) : (
+                'Copiar'
+              )}
             </button>
           </div>
         </SheetDialog>

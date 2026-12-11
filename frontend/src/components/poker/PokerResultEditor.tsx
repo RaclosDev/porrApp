@@ -1,9 +1,11 @@
 import { useState, type FormEvent } from 'react';
+import AnimatedNumber from '../AnimatedNumber';
 import SheetDialog from '../SheetDialog';
+import { useFlip } from '../../hooks/useFlip';
 import type { PokerResultsEdit, PokerSession } from '../../services/endpoints/poker';
 import PokerDatePicker from './PokerDatePicker';
 import { PokerAvatar } from './PokerFaces';
-import { euros } from './pokerFormat';
+import { eurosRounded } from './pokerFormat';
 
 interface Props {
   session: PokerSession;
@@ -47,6 +49,9 @@ export default function PokerResultEditor({ session, busy, onSave, onClose }: Pr
       points: String(result.points ?? 0),
     })),
   );
+
+  // ↑/↓: las filas se deslizan a su nuevo puesto en vez de saltar.
+  const listRef = useFlip<HTMLOListElement>(rows.map((row) => row.playerId).join(','));
 
   function move(index: number, step: -1 | 1) {
     const next = [...rows];
@@ -161,20 +166,26 @@ export default function PokerResultEditor({ session, busy, onSave, onClose }: Pr
         <dl className="poker-edit-totals" aria-live="polite">
           <div>
             <dt>Bote</dt>
-            <dd>{euros(pot)}</dd>
+            <dd>
+              <AnimatedNumber value={pot} format={eurosRounded} />
+            </dd>
           </div>
           <div>
             <dt>Repartido</dt>
-            <dd>{euros(shared)}</dd>
+            <dd>
+              <AnimatedNumber value={shared} format={eurosRounded} />
+            </dd>
           </div>
           <div className={leftover < 0 ? 'is-over' : undefined}>
             <dt>{leftover < 0 ? 'Se pasa' : 'Sobra'}</dt>
-            <dd>{euros(Math.abs(leftover))}</dd>
+            <dd>
+              <AnimatedNumber value={Math.abs(leftover)} format={eurosRounded} />
+            </dd>
           </div>
         </dl>
-        <ol className="poker-edit-list" aria-label="Clasificación final">
+        <ol ref={listRef} className="poker-edit-list" aria-label="Clasificación final">
           {rows.map((row, index) => (
-            <li key={row.playerId}>
+            <li key={row.playerId} data-flip-key={row.playerId}>
               <span className="poker-edit-place">{index + 1}.º</span>
               <span className="poker-player">
                 <PokerAvatar playerId={row.playerId} name={row.name} size={28} />

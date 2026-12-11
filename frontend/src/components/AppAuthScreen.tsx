@@ -11,6 +11,7 @@ import AppleSignInButton from './AppleSignInButton';
 import EmailSignInForm, { type Step } from './EmailSignInForm';
 import { GoogleLogo } from './SocialSignInButtons';
 import { googleClientId } from '../utils/googleClientId';
+import { useSlideDirection } from '../hooks/useSlideDirection';
 import {
   useAppleSignIn,
   useGoogleSignIn,
@@ -52,6 +53,8 @@ export default function AppAuthScreen({
   const [view, setView] = useState<'start' | 'email'>('start');
   const [mode, setMode] = useState<EmailSignInMode>(intent === 'signup' ? 'register' : 'login');
   const [step, setStep] = useState<Step>('form');
+  // Entrar → Crear cuenta avanza y vuelve (T09).
+  const slide = useSlideDirection(mode === 'register' ? 1 : 0);
   const [error, setError] = useState('');
   const [passkeyBusy, setPasskeyBusy] = useState(false);
   const googleSignIn = useGoogleSignIn(signInOptions);
@@ -141,7 +144,7 @@ export default function AppAuthScreen({
                 Continuar con email
               </button>
               {error && (
-                <p role="alert" className="app-auth__error">
+                <p role="alert" className="app-auth__error panel-in">
                   {error}
                 </p>
               )}
@@ -201,12 +204,9 @@ export default function AppAuthScreen({
                   </button>
                 </div>
               )}
-              <EmailSignInForm
-                key={mode}
-                mode={mode}
-                signInOptions={signInOptions}
-                onStepChange={setStep}
-              />
+              <div key={mode} className={slide}>
+                <EmailSignInForm mode={mode} signInOptions={signInOptions} onStepChange={setStep} />
+              </div>
             </section>
           </div>
           {/* Al pie, a la misma altura que en la primera pantalla. */}

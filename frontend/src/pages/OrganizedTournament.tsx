@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { Check } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -13,6 +14,10 @@ import TournamentSetup from '../components/tournament/TournamentSetup';
 import MatchEditor, { type TournamentUpdate } from '../components/tournament/MatchEditor';
 import { errorMessage } from '../utils/errors';
 import SelectMenu from '../components/SelectMenu';
+import AnimatedNumber from '../components/AnimatedNumber';
+import { useSlideDirection } from '../hooks/useSlideDirection';
+import { useFlip } from '../hooks/useFlip';
+import { useCopiedFlag } from '../hooks/useCopiedFlag';
 import '../styles/organized-tournament.css';
 
 type TournamentTab = 'results' | 'setup';
@@ -35,6 +40,14 @@ export default function OrganizedTournament({ publicView = false }: { publicView
   const [round, setRound] = useState(1);
   const [selection, setSelection] = useState<{ id: string; tab: TournamentTab } | null>(null);
   const t = query.data;
+  // Animaciones: la sección y la jornada entran por el lado hacia el que se navega, la tabla
+  // reordena sus filas deslizándolas y el botón de copiar confirma con «Copiado».
+  const sectionSlide = useSlideDirection(selection?.tab === 'setup' ? 1 : 0);
+  const roundSlide = useSlideDirection(round);
+  const standingsRef = useFlip<HTMLTableSectionElement>(
+    `${selection?.tab}|${t?.standings.map((s) => s.participantId).join('|')}`,
+  );
+  const [copied, flagCopied] = useCopiedFlag<'link'>();
   const canEdit = !publicView && t?.canEdit === true;
   if (t && selection?.id !== id) {
     setSelection({ id, tab: t.matches.length ? 'results' : 'setup' });
@@ -217,11 +230,23 @@ export default function OrganizedTournament({ publicView = false }: { publicView
                   onClick={() =>
                     void navigator.clipboard
                       .writeText(link)
-                      .then(() => setNotice('Enlace copiado.'))
+                      .then(() => {
+                        setNotice('Enlace copiado.');
+                        flagCopied('link');
+                      })
                       .catch(() => setError('No se pudo copiar. Selecciona el enlace y cópialo.'))
                   }
                 >
-                  Copiar enlace
+                  {copied === 'link' ? (
+                    <>
+                      <span className="icon-swap inline-flex" aria-hidden="true">
+                        <Check size={16} />
+                      </span>{' '}
+                      Copiado
+                    </>
+                  ) : (
+                    'Copiar enlace'
+                  )}
                 </button>
                 {typeof navigator.share === 'function' && (
                   <button
@@ -278,9 +303,11 @@ export default function OrganizedTournament({ publicView = false }: { publicView
         </nav>
       )}
       {canEdit && activeTab === 'setup' ? (
-        <TournamentSetup tournament={t} update={update} busy={busy} />
+        <div key="setup" className={sectionSlide}>
+          <TournamentSetup tournament={t} update={update} busy={busy} />
+        </div>
       ) : (
-        <>
+        <div key="results" className={sectionSlide}>
           {winnerId && (
             <p className="paper-panel album-sheet tournament-champion">
               Ganador del torneo: <strong>{name(winnerId)}</strong>
@@ -303,7 +330,7 @@ export default function OrganizedTournament({ publicView = false }: { publicView
           )}
           {currentMatch && canEdit && (
             <section
-              className="paper-panel album-sheet tournament-section"
+              className="paper-panel album-sheet tournament-section panel-in"
               aria-label="Editar encuentro"
             >
               <MatchEditor
@@ -347,7 +374,7 @@ export default function OrganizedTournament({ publicView = false }: { publicView
                     }))}
                   />
                 </label>
-                <ol className="tournament-matches">
+                <ol key={selectedRound} className={`tournament-matches ${roundSlide}`.trim()}>
                   {t.matches.filter((m) => m.round === selectedRound).map(matchCard)}
                 </ol>
               </section>
@@ -380,7 +407,7 @@ export default function OrganizedTournament({ publicView = false }: { publicView
                       <th scope="col">Puntos</th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody ref={standingsRef}>
                     {t.standings.map((s, i, rows) => {
                       const same = (a: typeof s) =>
                         a.points === s.points &&
@@ -388,17 +415,31 @@ export default function OrganizedTournament({ publicView = false }: { publicView
                         a.scored === s.scored;
                       const rank = rows.findIndex(same) + 1;
                       return (
-                        <tr key={s.participantId}>
+                        <tr key={s.participantId} data-flip-key={s.participantId}>
                           <td>{rank || i + 1}</td>
                           <th scope="row">{name(s.participantId)}</th>
-                          <td>{s.played}</td>
-                          <td>{s.won}</td>
-                          <td>{s.drawn}</td>
-                          <td>{s.lost}</td>
-                          <td>{s.scored}</td>
-                          <td>{s.conceded}</td>
                           <td>
-                            <strong>{s.points}</strong>
+                            <AnimatedNumber value={s.played} />
+                          </td>
+                          <td>
+                            <AnimatedNumber value={s.won} />
+                          </td>
+                          <td>
+                            <AnimatedNumber value={s.drawn} />
+                          </td>
+                          <td>
+                            <AnimatedNumber value={s.lost} />
+                          </td>
+                          <td>
+                            <AnimatedNumber value={s.scored} />
+                          </td>
+                          <td>
+                            <AnimatedNumber value={s.conceded} />
+                          </td>
+                          <td>
+                            <strong>
+                              <AnimatedNumber value={s.points} />
+                            </strong>
                           </td>
                         </tr>
                       );
@@ -418,7 +459,7 @@ export default function OrganizedTournament({ publicView = false }: { publicView
               </ol>
             </section>
           )}
-        </>
+        </div>
       )}
     </section>
   );

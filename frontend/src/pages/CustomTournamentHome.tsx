@@ -20,6 +20,7 @@ import BracketInfoPanel from '../components/official/BracketInfoPanel';
 import LiveMatchesPanel from '../components/Home/LiveMatchesPanel';
 import GroupStandingsCard from '../components/Home/GroupStandingsCard';
 import GroupMatchesModal, { type SelectedGroup } from '../components/GroupMatchesModal';
+import { useSlideDirection } from '../hooks/useSlideDirection';
 
 /**
  * Portada de una competición personalizada con el aspecto del cuadro oficial: pestañas de cuadro y
@@ -31,6 +32,8 @@ export default function CustomTournamentHome() {
   const [activeTab, setActiveTab] = useState<'cuadro' | 'grupos'>('cuadro');
   const [activePanel, setActivePanel] = useState<'live' | 'scorers' | null>(null);
   const [selectedGroup, setSelectedGroup] = useState<SelectedGroup | null>(null);
+  // Cuadro / Grupos: la vista entra por el lado hacia el que se cambia.
+  const tabSlide = useSlideDirection(activeTab === 'cuadro' ? 0 : 1);
 
   const teamsQuery = useQuery({
     queryKey: queryKeys.customTeams(activeGroupId),
@@ -100,7 +103,7 @@ export default function CustomTournamentHome() {
       {loading && <PaperLoading label="Cargando competición…" />}
 
       {!loading && !loadError && activeTab === 'grupos' && hasGroups && (
-        <div className="w-full">
+        <div key="grupos" className={`w-full ${tabSlide}`}>
           <div className="flex justify-center mb-7.5 w-full">
             <LiveMatchesPanel
               liveMatches={[]}
@@ -134,7 +137,7 @@ export default function CustomTournamentHome() {
       )}
 
       {!loading && !loadError && (activeTab === 'cuadro' || !hasGroups) && (
-        <>
+        <div key="cuadro" className={tabSlide}>
           {featuredMatch && (
             <FeaturedMatchBanner
               featuredMatch={featuredMatch}
@@ -171,7 +174,7 @@ export default function CustomTournamentHome() {
               El administrador aún no ha configurado los cruces.
             </p>
           )}
-        </>
+        </div>
       )}
     </section>
   );

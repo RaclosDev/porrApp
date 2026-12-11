@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowDown, ArrowUp, Ellipsis, Menu, Share, SquarePlus } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, Ellipsis, Menu, Share, SquarePlus } from 'lucide-react';
 import toast from 'react-hot-toast';
 import DialogBackdrop from '../DialogBackdrop';
 import { useDialogFocus } from '../../hooks/useDialogFocus';
@@ -12,6 +12,7 @@ import {
 import { isIos } from '../../services/push';
 import { prepareSessionHandoff } from '../../services/api';
 import { useAppStore } from '../../store/useAppStore';
+import { useCopiedFlag } from '../../hooks/useCopiedFlag';
 
 interface InstallGuideProps {
   onClose: () => void;
@@ -58,12 +59,15 @@ const FIRST_STEP: Record<ShareButtonPlace, ReactNode> = {
   ),
 };
 
+/** Copia el enlace de la página; devuelve si ha copiado (para el «Copiado» del botón). */
 async function copyLink(browser: string) {
   try {
     await navigator.clipboard.writeText(window.location.href);
     toast.success(`Enlace copiado: pégalo en ${browser}.`);
+    return true;
   } catch {
     toast(`Copia este enlace: ${window.location.href}`);
+    return false;
   }
 }
 
@@ -106,6 +110,7 @@ export default function InstallGuide({ onClose, reason }: InstallGuideProps) {
     'address-menu': 'self-start ml-[20%]',
   };
   const browser = isIos() ? 'Safari' : 'tu navegador';
+  const [copied, flagCopied] = useCopiedFlag<'link'>();
   const keepsSession = useSessionHandoff(!inApp && installState() === 'ios');
 
   const arrow =
@@ -114,6 +119,8 @@ export default function InstallGuide({ onClose, reason }: InstallGuideProps) {
         aria-hidden="true"
         data-testid="install-guide-arrow"
         className={`text-[var(--paper)] motion-safe:animate-bounce ${arrowPosition[place] ?? 'mr-1 self-end'}`}
+        // La flecha llama la atención tres rebotes y se queda quieta.
+        style={{ animationIterationCount: 3 }}
       >
         {arrowAtTop ? (
           <ArrowUp size={44} strokeWidth={2.5} />
@@ -175,9 +182,20 @@ export default function InstallGuide({ onClose, reason }: InstallGuideProps) {
             <button
               type="button"
               className="glass-btn primary-btn w-full rounded-[8px] px-3 py-2 font-bold"
-              onClick={() => void copyLink(browser)}
+              onClick={async () => {
+                if (await copyLink(browser)) flagCopied('link');
+              }}
             >
-              Copiar enlace
+              {copied === 'link' ? (
+                <span className="inline-flex items-center justify-center gap-1.5">
+                  <span className="icon-swap inline-flex">
+                    <Check size={16} strokeWidth={3} aria-hidden="true" />
+                  </span>
+                  Copiado
+                </span>
+              ) : (
+                'Copiar enlace'
+              )}
             </button>
           )}
           <button

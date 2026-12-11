@@ -97,7 +97,7 @@ describe('KnockoutDrawPredictor', () => {
         '10',
       ),
     );
-    expect(await screen.findByText('✓ Guardado')).toBeInTheDocument();
+    expect(await screen.findByText('Guardado')).toBeInTheDocument();
   });
 
   it('no deja cambiar un cruce cerrado ni elegir en una ronda sin sortear', async () => {

@@ -1,4 +1,5 @@
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useSlideDirection } from '../../hooks/useSlideDirection';
 import PokerDatePicker, { isoDay } from './PokerDatePicker';
 import InfoTip from '../InfoTip';
 import type {
@@ -79,6 +80,8 @@ export default function PokerSettingsForm({
   const [showPoints, setShowPoints] = useState(Boolean(settings.prizePoints));
   const [levelsOpen, setLevelsOpen] = useState(false);
   const stepRef = useRef<HTMLDivElement>(null);
+  // Al pasar de paso, el contenido entra desde el lado hacia el que se avanza.
+  const slide = useSlideDirection(step);
   /** Sustituye todos los ajustes por los de un torneo jugado; la fecha elegida se queda. */
   function copyFormat(source: PokerSession) {
     setTemplateId(source.id);
@@ -213,8 +216,9 @@ export default function PokerSettingsForm({
         ))}
       </ol>
       <div
+        key={step}
         ref={stepRef}
-        className="poker-form-step"
+        className={`poker-form-step ${slide}`}
         // Un campo mal puesto dentro de los niveles plegados los despliega para verlo.
         onInvalidCapture={(event) => {
           if ((event.target as HTMLElement).closest('details')) setLevelsOpen(true);

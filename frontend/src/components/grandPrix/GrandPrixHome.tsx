@@ -11,9 +11,13 @@ import PaperLoading from '../PaperLoading';
 import { MiniRow, PanelHeader } from '../Home/LeagueHomeDashboard';
 import RaceClassificationSheet from './RaceClassificationSheet';
 import { DriverFace } from './DriverFace';
+import AnimatedNumber from '../AnimatedNumber';
 import { driverShortName, formatWhen, placeLabel, splitGrandsPrix } from './grandPrix';
 
 type Drivers = Map<number, RaceDriver>;
+
+/** Puntos ganados con su «+» dentro del número animado. */
+const signed = (value: number) => `+${Math.round(value)}`;
 
 /** Próximas carreras en el inicio: la que está en juego y las dos siguientes. */
 const NEXT_COUNT = 2;
@@ -104,8 +108,11 @@ export default function GrandPrixHome({ afterHero }: { afterHero?: ReactNode }) 
               {season ? ` · ${season}` : ''}
             </span>
             <span className="home-hero-pill muted">
-              {done.filter((gp) => gp.status === 'FINISHED').length} de{' '}
-              {board.data.grandsPrix.filter((gp) => gp.status !== 'CANCELLED').length} carreras
+              <AnimatedNumber value={done.filter((gp) => gp.status === 'FINISHED').length} /> de{' '}
+              <AnimatedNumber
+                value={board.data.grandsPrix.filter((gp) => gp.status !== 'CANCELLED').length}
+              />{' '}
+              carreras
             </span>
           </div>
         </div>
@@ -152,9 +159,11 @@ export default function GrandPrixHome({ afterHero }: { afterHero?: ReactNode }) 
             <div className="paper-panel album-sheet flex flex-col gap-2 min-w-0 p-4">
               <PanelHeader title="Disputadas" onSeeAll={() => navigate('/jornadas')} />
               <ul className="gp-done-list">
-                {shownDone.map((gp) => (
+                {shownDone.map((gp, index) => (
                   <DoneRaceRow
                     key={gp.id}
+                    // Las que aparecen al pulsar «Ver las N disputadas» entran con un fundido.
+                    enter={index >= DONE_COUNT}
                     gp={gp}
                     drivers={drivers}
                     onOpen={gp.status === 'FINISHED' ? () => setClassificationOf(gp) : undefined}
@@ -316,10 +325,12 @@ function DoneRaceRow({
   gp,
   drivers,
   onOpen,
+  enter = false,
 }: {
   gp: GrandPrix;
   drivers: Drivers;
   onOpen?: () => void;
+  enter?: boolean;
 }) {
   const podium = PODIUM.map((slot) => {
     const id = gp.result?.[slot];
@@ -353,11 +364,15 @@ function DoneRaceRow({
           )}
         </span>
       )}
-      {gp.points != null && <span className="gp-points">+{gp.points}</span>}
+      {gp.points != null && (
+        <span className="gp-points">
+          <AnimatedNumber value={gp.points} format={signed} />
+        </span>
+      )}
     </>
   );
   return (
-    <li>
+    <li className={enter ? 'panel-in' : undefined}>
       {onOpen ? (
         <button type="button" className="gp-done" onClick={onOpen}>
           {body}

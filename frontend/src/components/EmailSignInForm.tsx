@@ -1,3 +1,4 @@
+import { Check, Eye, EyeOff } from 'lucide-react';
 import { useId, useState, type FormEvent } from 'react';
 import { useEmailSignIn, type EmailSignInMode, type SignInOptions } from '../hooks/useGoogleSignIn';
 import { requestPasswordReset } from '../services/api';
@@ -24,6 +25,8 @@ interface EmailSignInFormProps {
 
 export type Step = 'form' | 'code' | 'forgot';
 
+const codeLengthError = `El código tiene ${CODE_LENGTH} cifras.`;
+const emailShapeError = 'Escribe un email válido, como nombre@ejemplo.com.';
 const errorText = 'm-0 text-[0.82rem] text-[#b91c1c]';
 const fieldLabel = 'flex flex-col gap-1 text-[0.85rem] font-bold';
 const linkButton =
@@ -48,12 +51,18 @@ export default function EmailSignInForm({
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // Campo culpable del último error de validación: lo marca aria-invalid (sacudida de O8).
+  const [invalidField, setInvalidField] = useState<'email' | 'password' | null>(null);
   const [step, setStepState] = useState<Step>('form');
+  // Al volver del código o del «olvidé» el formulario entra desde la izquierda (T09).
+  const [cameBack, setCameBack] = useState(false);
   const registering = mode === 'register';
 
   const setStep = (next: Step) => {
     setError('');
+    setInvalidField(null);
     setStepState(next);
+    setCameBack(next === 'form');
     onStepChange?.(next);
   };
 
@@ -75,15 +84,20 @@ export default function EmailSignInForm({
     );
   }
 
-  const validate = (): string => {
+  const validate = (): { message: string; field: 'email' | 'password' } | null => {
     const trimmed = email.trim();
-    if (!trimmed) return 'Escribe tu email.';
-    if (!EMAIL_SHAPE.test(trimmed)) return 'Escribe un email válido, como nombre@ejemplo.com.';
-    if (!password) return 'Escribe tu contraseña.';
-    if (registering && password.length < MIN_PASSWORD_LENGTH) {
-      return `La contraseña debe tener al menos ${MIN_PASSWORD_LENGTH} caracteres.`;
+    if (!trimmed) return { message: 'Escribe tu email.', field: 'email' };
+    if (!EMAIL_SHAPE.test(trimmed)) {
+      return { message: 'Escribe un email válido, como nombre@ejemplo.com.', field: 'email' };
     }
-    return '';
+    if (!password) return { message: 'Escribe tu contraseña.', field: 'password' };
+    if (registering && password.length < MIN_PASSWORD_LENGTH) {
+      return {
+        message: `La contraseña debe tener al menos ${MIN_PASSWORD_LENGTH} caracteres.`,
+        field: 'password',
+      };
+    }
+    return null;
   };
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
@@ -91,12 +105,14 @@ export default function EmailSignInForm({
     if (busy) return;
     const problem = validate();
     if (problem) {
-      setError(problem);
+      setError(problem.message);
+      setInvalidField(problem.field);
       return;
     }
     onBeforeSubmit?.();
     setBusy(true);
     setError('');
+    setInvalidField(null);
     try {
       const result = await signIn(mode, email.trim(), password);
       if (result === 'code-sent') {
@@ -120,7 +136,7 @@ export default function EmailSignInForm({
 
   return (
     <form
-      className="flex flex-col gap-3 text-left w-full"
+      className={`flex flex-col gap-3 text-left w-full${cameBack ? ' slide-from-left' : ''}`}
       onSubmit={(event) => void submit(event)}
       aria-label={registering ? 'Crear cuenta con email' : 'Entrar con email'}
       noValidate
@@ -138,6 +154,7 @@ export default function EmailSignInForm({
           maxLength={254}
           value={email}
           onChange={(event) => setEmail(event.target.value)}
+          aria-invalid={invalidField === 'email' ? true : undefined}
           className="glass-input font-normal"
         />
       </label>
@@ -154,15 +171,23 @@ export default function EmailSignInForm({
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             aria-describedby={registering ? `${id}-password-hint` : undefined}
+            aria-invalid={invalidField === 'password' ? true : undefined}
             className="glass-input font-normal flex-1 min-w-0"
           />
           <button
             type="button"
-            className="glass-btn text-[0.78rem] px-2.5 min-h-11 font-normal"
+            className="glass-btn text-[0.78rem] px-2.5 min-h-11 font-normal inline-flex items-center gap-1"
             aria-pressed={showPassword}
             aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
             onClick={() => setShowPassword((shown) => !shown)}
           >
+            <span key={showPassword ? 'on' : 'off'} className="icon-swap inline-flex">
+              {showPassword ? (
+                <EyeOff size={14} aria-hidden="true" />
+              ) : (
+                <Eye size={14} aria-hidden="true" />
+              )}
+            </span>
             {showPassword ? 'Ocultar' : 'Mostrar'}
           </button>
         </span>
@@ -172,9 +197,16 @@ export default function EmailSignInForm({
           id={`${id}-password-hint`}
           className={`m-0 text-[0.76rem] leading-[1.4] ${longEnough ? 'text-[#166534]' : 'text-muted'}`}
         >
-          {longEnough
-            ? '✓ Longitud correcta. Evita las contraseñas fáciles de adivinar.'
-            : `Al menos ${MIN_PASSWORD_LENGTH} caracteres${password ? ` (llevas ${password.length})` : ''}.`}
+          {longEnough ? (
+            <>
+              <span className="icon-swap inline-flex align-middle mr-1">
+                <Check size={12} strokeWidth={3} aria-hidden="true" />
+              </span>
+              Longitud correcta. Evita las contraseñas fáciles de adivinar.
+            </>
+          ) : (
+            `Al menos ${MIN_PASSWORD_LENGTH} caracteres${password ? ` (llevas ${password.length})` : ''}.`
+          )}
         </p>
       ) : (
         <button
@@ -217,7 +249,7 @@ function CodeForm({ email, onConfirm, onResend, onBack }: CodeFormProps) {
     if (busy) return;
     const digits = code.replace(/\D/g, '');
     if (digits.length !== CODE_LENGTH) {
-      setError(`El código tiene ${CODE_LENGTH} cifras.`);
+      setError(codeLengthError);
       return;
     }
     setBusy(true);
@@ -244,7 +276,7 @@ function CodeForm({ email, onConfirm, onResend, onBack }: CodeFormProps) {
 
   return (
     <form
-      className="flex flex-col gap-3 text-left w-full"
+      className="flex flex-col gap-3 text-left w-full slide-from-right"
       onSubmit={(event) => void submit(event)}
       aria-labelledby={`${id}-title`}
       noValidate
@@ -267,6 +299,7 @@ function CodeForm({ email, onConfirm, onResend, onBack }: CodeFormProps) {
           maxLength={CODE_LENGTH + 2}
           value={code}
           onChange={(event) => setCode(event.target.value)}
+          aria-invalid={error === codeLengthError ? true : undefined}
           className="glass-input font-normal text-center text-[1.4rem] tracking-[0.4em]"
           autoFocus
         />
@@ -277,7 +310,7 @@ function CodeForm({ email, onConfirm, onResend, onBack }: CodeFormProps) {
         </p>
       )}
       {resent && !error && (
-        <p role="status" className="m-0 text-[0.8rem] text-[#166534]">
+        <p role="status" className="panel-in m-0 text-[0.8rem] text-[#166534]">
           Te hemos mandado otro código.
         </p>
       )}
@@ -315,7 +348,7 @@ function ForgotPasswordForm({ initialEmail, onBack }: ForgotPasswordFormProps) {
     event.preventDefault();
     if (busy) return;
     if (!EMAIL_SHAPE.test(email.trim())) {
-      setError('Escribe un email válido, como nombre@ejemplo.com.');
+      setError(emailShapeError);
       return;
     }
     setBusy(true);
@@ -332,7 +365,7 @@ function ForgotPasswordForm({ initialEmail, onBack }: ForgotPasswordFormProps) {
 
   return (
     <form
-      className="flex flex-col gap-3 text-left w-full"
+      className="flex flex-col gap-3 text-left w-full slide-from-right"
       onSubmit={(event) => void submit(event)}
       aria-labelledby={`${id}-title`}
       noValidate
@@ -364,6 +397,7 @@ function ForgotPasswordForm({ initialEmail, onBack }: ForgotPasswordFormProps) {
               maxLength={254}
               value={email}
               onChange={(event) => setEmail(event.target.value)}
+              aria-invalid={error === emailShapeError ? true : undefined}
               className="glass-input font-normal"
             />
           </label>

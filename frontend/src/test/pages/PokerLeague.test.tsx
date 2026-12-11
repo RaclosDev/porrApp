@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import PokerHome from '../../components/poker/PokerHome';
 import PokerTournamentInviteDialog from '../../components/poker/PokerTournamentInviteDialog';
 import PokerLive from '../../components/poker/PokerLive';
@@ -65,6 +65,16 @@ const league: PokerLeagueData = {
   current: session,
   serverNow: 1_000,
 };
+
+beforeEach(() => {
+  // resetAllMocks vacía el mock global de matchMedia y los hooks de movimiento lo consultan.
+  window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+    matches: false,
+    media: query,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  })) as unknown as typeof window.matchMedia;
+});
 
 afterEach(() => {
   vi.resetAllMocks();

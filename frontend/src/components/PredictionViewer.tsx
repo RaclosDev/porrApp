@@ -21,6 +21,7 @@ import { advancingThirds, thirdPlacedTeams } from '../utils/predictionViewer';
 import { featuredSlot, groupTeamPoints } from '../utils/viewerScoring';
 import { isMathematicallyQualified } from '../utils/groupStatus';
 import CustomPredictionViewer from './CustomPredictionViewer';
+import { useSlideDirection } from '../hooks/useSlideDirection';
 
 interface PredictionViewerProps {
   /** Se pinta dentro de la página en vez de como modal. */
@@ -123,6 +124,9 @@ function GroupStagePredictionViewer({
   const [activeTab, setActiveTab] = useState<ViewerTab>(() =>
     initialSection === 'knockout' ? 'bracket' : 'groups',
   );
+
+  // La sección entra por el lado hacia el que se cambia de pestaña (T09).
+  const tabSlide = useSlideDirection(['groups', 'thirds', 'bracket'].indexOf(activeTab));
 
   const featuredMatch = useMemo(() => nextKnockoutMatch(allGames), [allGames]);
 
@@ -233,7 +237,7 @@ function GroupStagePredictionViewer({
         {hasGroups && <ViewerTabs activeTab={activeTab} setActiveTab={setActiveTab} />}
       </div>
 
-      <div className="flex flex-col">
+      <div key={activeTab} className={`flex flex-col ${tabSlide}`}>
         {hasGroups && activeTab === 'groups' && (
           <GroupsView part={part} points={points} renderGroupTeam={renderGroupTeam} />
         )}

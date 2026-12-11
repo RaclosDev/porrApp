@@ -1,4 +1,5 @@
 import type { SurvivorStatus } from '../../types/api';
+import AnimatedNumber from '../AnimatedNumber';
 
 interface SurvivorStatusBarProps {
   status: SurvivorStatus | null;
@@ -36,11 +37,16 @@ export default function SurvivorStatusBar({ status, weeks = false }: SurvivorSta
         <strong>Sigues vivo</strong>
       )}
       <span>
-        {survived} {survived === 1 ? `${unit} superada` : `${unit}s superadas`}
+        <AnimatedNumber
+          value={survived}
+          format={(n) =>
+            `${Math.round(n)} ${survived === 1 ? `${unit} superada` : `${unit}s superadas`}`
+          }
+        />
       </span>
       {lives > 1 && !status?.eliminated && (
         <span>
-          {livesLeft} de {lives} vidas
+          <AnimatedNumber value={livesLeft} format={(n) => `${Math.round(n)} de ${lives} vidas`} />
         </span>
       )}
       <span className="text-muted">

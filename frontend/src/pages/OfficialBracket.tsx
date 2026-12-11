@@ -28,6 +28,8 @@ import { NoLeagueState, UnsupportedLeagueState } from '../components/NoLeagueSta
 import { useTournamentData } from '../context/leagueData';
 import type { LeagueKind } from '../context/leagueKind';
 import { WORLD_CUP_2026_FORMAT } from '../utils/firstKnockoutRound';
+import AnimatedNumber from '../components/AnimatedNumber';
+import { useSlideDirection } from '../hooks/useSlideDirection';
 
 /** «Resultados»: el cuadro o los cruces reales de cada clase de liga. */
 function OfficialBracket() {
@@ -70,6 +72,8 @@ function GroupStageOfficialBracket() {
 
   const [activePanel, setActivePanel] = useState<'live' | 'scorers' | null>(null);
   const [activeTab, setActiveTab] = useState<'cuadro' | 'grupos'>('cuadro');
+  // Cuadro / Grupos: la vista entra por el lado hacia el que se cambia.
+  const tabSlide = useSlideDirection(activeTab === 'cuadro' ? 0 : 1);
 
   const part = useMemo(
     () => buildBracketData(groupStandings, groupOdds, allGames, format),
@@ -168,7 +172,9 @@ function GroupStageOfficialBracket() {
         scoreContent = (
           <>
             {decided && <BracketTeamStatus outcome={isWinner ? 'qualified' : 'eliminated'} />}
-            <span className="team-slot-score">{score}</span>
+            <span className="team-slot-score">
+              <AnimatedNumber value={score} />
+            </span>
           </>
         );
       }
@@ -218,9 +224,11 @@ function GroupStageOfficialBracket() {
       />
 
       {activeTab === 'grupos' ? (
-        <OfficialGroupsView />
+        <div key="grupos" className={tabSlide}>
+          <OfficialGroupsView />
+        </div>
       ) : (
-        <>
+        <div key="cuadro" className={tabSlide}>
           {featuredMatch && <FeaturedMatchBanner featuredMatch={featuredMatch} />}
 
           <div className="flex flex-col items-center mb-2.5 relative z-[50]">
@@ -255,7 +263,7 @@ function GroupStageOfficialBracket() {
               )}
             />
           </div>
-        </>
+        </div>
       )}
     </section>
   );

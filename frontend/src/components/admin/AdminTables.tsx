@@ -1,5 +1,6 @@
-import { ArrowDown, ArrowUp, Search } from 'lucide-react';
+import { ArrowUp, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { useFlip } from '../../hooks/useFlip';
 import { useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import type { AdminOverview } from '../../types/api';
@@ -95,6 +96,9 @@ export function AdminAccounts({ users }: { users: AdminOverview['recentUsers'] }
     });
   }, [users, search, sort]);
 
+  // Al ordenar o buscar, las filas se deslizan a su sitio en vez de saltar.
+  const accountsBody = useFlip<HTMLTableSectionElement>(visible.map((u) => u.id).join(','));
+
   return (
     <section className="league-admin-card" aria-labelledby="admin-accounts-title">
       <div className="league-admin-card-head">
@@ -126,7 +130,7 @@ export function AdminAccounts({ users }: { users: AdminOverview['recentUsers'] }
             onClick={() => sortBy(sort.key)}
             aria-label={sort.desc ? 'Orden descendente: cambiar' : 'Orden ascendente: cambiar'}
           >
-            {sort.desc ? <ArrowDown size={15} /> : <ArrowUp size={15} />}
+            <ArrowUp size={15} className={`sort-arrow${sort.desc ? ' is-desc' : ''}`} />
           </button>
         </div>
       </div>
@@ -152,20 +156,20 @@ export function AdminAccounts({ users }: { users: AdminOverview['recentUsers'] }
                       onClick={() => sortBy(column.key)}
                     >
                       {column.label}
-                      {active && sort.desc ? (
-                        <ArrowDown size={12} aria-hidden="true" />
-                      ) : (
-                        <ArrowUp size={12} aria-hidden="true" />
-                      )}
+                      <ArrowUp
+                        size={12}
+                        aria-hidden="true"
+                        className={`sort-arrow${active && sort.desc ? ' is-desc' : ''}`}
+                      />
                     </button>
                   </th>
                 );
               })}
             </tr>
           </thead>
-          <tbody>
+          <tbody ref={accountsBody}>
             {visible.map((u) => (
-              <tr key={u.id}>
+              <tr key={u.id} data-flip-key={u.id}>
                 <td className="is-head is-strong">{u.name}</td>
                 <td className="is-wide is-muted" data-label="Email">
                   {u.email}
@@ -263,6 +267,8 @@ export function AdminLeagues({ leagues }: { leagues: AdminOverview['leagues'] })
     );
   }, [leagues, search, kind]);
 
+  const leaguesBody = useFlip<HTMLTableSectionElement>(visible.map((l) => l.id).join(','));
+
   return (
     <section className="league-admin-card" aria-labelledby="admin-leagues-list-title">
       <div className="league-admin-card-head">
@@ -274,7 +280,11 @@ export function AdminLeagues({ leagues }: { leagues: AdminOverview['leagues'] })
       <div className="league-admin-toolbar">
         <SearchBox value={search} onChange={setSearch} label="Buscar liga o creador" />
         {kinds.length > 1 && (
-          <div className="league-admin-filter" role="group" aria-label="Filtrar por clase">
+          <div
+            className="league-admin-filter admin-kind-filter"
+            role="group"
+            aria-label="Filtrar por clase"
+          >
             {['ALL', ...kinds].map((k) => (
               <button
                 key={k}
@@ -305,9 +315,9 @@ export function AdminLeagues({ leagues }: { leagues: AdminOverview['leagues'] })
               <th scope="col">Plan</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody ref={leaguesBody}>
             {visible.map((l) => (
-              <tr key={l.id}>
+              <tr key={l.id} data-flip-key={l.id}>
                 <td className="is-head is-strong">{l.name}</td>
                 <td data-label="Clase">
                   <span className="admin-pill">{kindLabel(l.kind)}</span>

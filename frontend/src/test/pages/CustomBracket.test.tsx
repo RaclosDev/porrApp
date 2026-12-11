@@ -116,7 +116,7 @@ describe('CustomBracket', () => {
         '10',
       ),
     );
-    expect(await screen.findByText('✓ Guardado')).toBeInTheDocument();
+    expect(await screen.findByText('Guardado')).toBeInTheDocument();
 
     fireEvent.click(center.getAllByRole('button', { name: 'Pasar a BLG' })[1]);
     await waitFor(() =>

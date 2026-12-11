@@ -14,6 +14,7 @@ import { DriverName, TeamStripe } from './DriverTag';
 import { ExpandableList, InsightCard, InsightsNotice } from './InsightCard';
 import PickRow from './PickRow';
 import StepSelect from './StepSelect';
+import { useSlideDirection } from '../../hooks/useSlideDirection';
 
 type Drivers = Map<number, RaceDriver>;
 
@@ -95,6 +96,8 @@ export default function GrandPrixStats({
   // Sin Gran Premio pedido, el último cerrado.
   const race = races.find((r) => String(r.gp.id) === params.get('gp')) ?? races[races.length - 1];
   const total = race.picks.length;
+  // Las tarjetas entran por el lado hacia el que se cambia de Gran Premio (T09).
+  const slide = useSlideDirection(races.indexOf(race));
 
   return (
     <div className="flex flex-col gap-4">
@@ -111,7 +114,10 @@ export default function GrandPrixStats({
       {total === 0 ? (
         <InsightsNotice title="Nadie hizo predicción en este Gran Premio" />
       ) : (
-        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+        <div
+          key={race.gp.id}
+          className={`grid grid-cols-1 items-start gap-4 lg:grid-cols-2 ${slide}`}
+        >
           {CARDS.map(({ slot, copy }) => (
             <SlotCard key={slot} race={race} slot={slot} copy={copy} drivers={drivers} />
           ))}

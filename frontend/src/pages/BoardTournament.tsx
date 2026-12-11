@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import AnimatedNumber from '../components/AnimatedNumber';
 import PaperLoading from '../components/PaperLoading';
 import TrackerUnavailable from '../components/tracker/TrackerUnavailable';
 import { BoardPeople } from '../components/board/BoardPlayerCard';
@@ -10,6 +11,7 @@ import { PlaceBadge } from '../components/poker/PokerHistory';
 import { PokerPlayerName } from '../components/poker/PokerPlayerCard';
 import PokerPodium from '../components/poker/PokerPodium';
 import { useBoardLeague } from '../hooks/useBoardLeague';
+import { useFlip } from '../hooks/useFlip';
 import { fetchTournament, nextTournamentRound } from '../services/endpoints/board';
 import { queryKeys } from '../services/queryKeys';
 
@@ -28,6 +30,11 @@ export default function BoardTournament({ leagueId }: { leagueId: string }) {
     enabled: nightId !== '',
     retry: false,
   });
+
+  // Al terminar una ronda, la clasificación reordena sus filas con un deslizamiento.
+  const tableBody = useFlip<HTMLTableSectionElement>(
+    tournament.data?.table.map((row) => row.playerId).join(',') ?? '',
+  );
 
   if (board.query.isPending || tournament.isPending)
     return <PaperLoading label="Cargando el torneo" />;
@@ -87,9 +94,13 @@ export default function BoardTournament({ leagueId }: { leagueId: string }) {
                   <th scope="col">Perdidas</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody ref={tableBody}>
                 {data.table.map((row, index) => (
-                  <tr key={row.playerId} className={row.eliminated ? 'is-out' : undefined}>
+                  <tr
+                    key={row.playerId}
+                    data-flip-key={row.playerId}
+                    className={row.eliminated ? 'is-out' : undefined}
+                  >
                     <th scope="row">
                       <span className="poker-player">
                         <PlaceBadge place={index + 1} />
@@ -101,10 +112,23 @@ export default function BoardTournament({ leagueId }: { leagueId: string }) {
                         />
                       </span>
                     </th>
-                    <td className="poker-strong">{row.points}</td>
-                    <td>{row.wins}</td>
-                    {draws && <td>{row.draws}</td>}
-                    <td>{row.losses}</td>
+                    <td className="poker-strong">
+                      <AnimatedNumber
+                        value={row.points}
+                        format={(n) => String(Math.round(n * 100) / 100)}
+                      />
+                    </td>
+                    <td>
+                      <AnimatedNumber value={row.wins} />
+                    </td>
+                    {draws && (
+                      <td>
+                        <AnimatedNumber value={row.draws} />
+                      </td>
+                    )}
+                    <td>
+                      <AnimatedNumber value={row.losses} />
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -131,8 +155,12 @@ export default function BoardTournament({ leagueId }: { leagueId: string }) {
           )}
         </section>
 
-        {rounds.map((round) => (
-          <section key={round} className="paper-panel album-sheet poker-panel">
+        {rounds.map((round, position) => (
+          <section
+            key={round}
+            // La ronda recién emparejada (la primera de la lista) entra con un fundido.
+            className={`paper-panel album-sheet poker-panel${position === 0 ? ' panel-in' : ''}`}
+          >
             <header className="home-list-header">
               <h2>Ronda {round}</h2>
             </header>

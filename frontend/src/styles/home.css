@@ -178,6 +178,12 @@
 
   .home-hero-pill.is-swap > span {
     grid-area: 1 / 1;
+    transition: opacity var(--motion-base, 200ms) ease;
+  }
+
+  /* El rótulo que no toca se desvanece (fundido cruzado) en vez de desaparecer de golpe. */
+  .home-hero-pill.is-swap > span.is-off {
+    opacity: 0;
   }
 
   /*

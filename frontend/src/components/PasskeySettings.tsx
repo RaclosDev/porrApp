@@ -11,6 +11,7 @@ import {
   markPasskeyPromptAnswered,
 } from '../utils/passkeyPrompt';
 import { errorMessage } from '../utils/errors';
+import { useFlip } from '../hooks/useFlip';
 
 const PASSKEYS_QUERY_KEY = ['passkeys'] as const;
 
@@ -35,6 +36,10 @@ export default function PasskeySettings() {
     retry: false,
   });
   const [busy, setBusy] = useState(false);
+  // Al borrar o añadir una llave, las demás filas se deslizan a su sitio (T10).
+  const listRef = useFlip<HTMLUListElement>(
+    (passkeys ?? []).map((passkey) => passkey.id).join(','),
+  );
   if (!supported) return null;
 
   const setPasskeys = (list: PasskeySummary[]) =>
@@ -80,9 +85,13 @@ export default function PasskeySettings() {
         Entra con Face ID, huella o el PIN del dispositivo, sin escribir tu cuenta ni tu contraseña.
       </span>
       {passkeys && passkeys.length > 0 && (
-        <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+        <ul ref={listRef} className="m-0 flex list-none flex-col gap-1.5 p-0">
           {passkeys.map((passkey) => (
-            <li key={passkey.id} className="flex items-center gap-2 text-[0.85rem] text-main">
+            <li
+              key={passkey.id}
+              data-flip-key={passkey.id}
+              className="panel-in flex items-center gap-2 text-[0.85rem] text-main"
+            >
               <KeyRound size={16} aria-hidden="true" className="shrink-0" />
               <span className="min-w-0 flex-1">
                 <span className="font-bold">{passkey.name}</span>

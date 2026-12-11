@@ -3,6 +3,7 @@ import { displayRoundLabel } from '../../utils/matchday';
 import { useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMatchdayStats } from '../../hooks/useMatchdayStats';
+import { useSlideDirection } from '../../hooks/useSlideDirection';
 import { groupByRound, latestRound } from '../../utils/matchdayStats';
 import { isApiError } from '../../services/apiError';
 import MatchStatsCard from './MatchStatsCard';
@@ -24,6 +25,8 @@ export default function MatchdayStatsView({ groupId }: { groupId: string }) {
     rounds.find((r) => r.label === latestRound(rounds));
 
   const select = (label: string) => setParams({ jornada: label }, { replace: true });
+  // Los partidos entran por el lado hacia el que se cambia de jornada (T09).
+  const slide = useSlideDirection(rounds.findIndex((r) => r.label === selected?.label));
 
   if (isPending) {
     return <PaperLoading label="Cargando estadísticas de la jornada" embedded />;
@@ -58,7 +61,10 @@ export default function MatchdayStatsView({ groupId }: { groupId: string }) {
         Solo salen los partidos que ya han empezado: antes, las predicciones de los demás están
         ocultas.
       </p>
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+      <div
+        key={selected.label}
+        className={`grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 ${slide}`}
+      >
         {selected.matches.map((m) => (
           <MatchStatsCard key={m.matchId} match={m} members={data.members} />
         ))}

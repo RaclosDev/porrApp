@@ -1,3 +1,4 @@
+import { Eye, EyeOff } from 'lucide-react';
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { usePasswordReset } from '../hooks/useGoogleSignIn';
@@ -65,14 +66,22 @@ export default function ResetPassword() {
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 aria-describedby={`${id}-hint`}
+                aria-invalid={error.startsWith('La contraseña debe') ? true : undefined}
                 className="glass-input font-normal flex-1 min-w-0"
               />
               <button
                 type="button"
-                className="glass-btn text-[0.78rem] px-2.5 min-h-11 font-normal"
+                className="glass-btn text-[0.78rem] px-2.5 min-h-11 font-normal inline-flex items-center gap-1"
                 aria-pressed={showPassword}
                 onClick={() => setShowPassword((shown) => !shown)}
               >
+                <span key={showPassword ? 'on' : 'off'} className="icon-swap inline-flex">
+                  {showPassword ? (
+                    <EyeOff size={14} aria-hidden="true" />
+                  ) : (
+                    <Eye size={14} aria-hidden="true" />
+                  )}
+                </span>
                 {showPassword ? 'Ocultar' : 'Mostrar'}
               </button>
             </span>

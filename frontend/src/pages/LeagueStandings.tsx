@@ -1,6 +1,7 @@
 import PaperLoading from '../components/PaperLoading';
 import LeagueLoadState from '../components/LeagueLoadState';
 import { useState, type ReactNode } from 'react';
+import { useFlip } from '../hooks/useFlip';
 import { useQuery } from '@tanstack/react-query';
 import { Link, Navigate } from 'react-router-dom';
 import { useAppContext } from '../context/AppContext';
@@ -113,6 +114,8 @@ export function CompetitionTable() {
   const zones =
     groups.length === 1 && !groups[0].title ? standingsZones(activeCompetitionExternalId) : [];
   const tableSize = groups[0]?.rows.length ?? 0;
+  // Al cambiar de vista (divisiones/conferencias, competición) las filas se deslizan a su sitio.
+  const cardRef = useFlip<HTMLDivElement>(`${byConference}|${activeCompetitionId}|${rows.length}`);
 
   return (
     <section className="standings-page paper-panel album-sheet">
@@ -214,7 +217,7 @@ export function CompetitionTable() {
           competitionName={activeCompetitionName || 'la NBA'}
         />
       ) : (
-        <div className="standings-card">
+        <div className="standings-card" ref={cardRef}>
           {groups.map((group) => (
             <div key={group.title ?? 'tabla'} className="standings-group">
               {group.title && <h2 className="standings-group-title">{group.title}</h2>}
@@ -280,6 +283,7 @@ export function CompetitionTable() {
                       return (
                         <tr
                           key={`${row.rank}-${row.teamName}`}
+                          data-flip-key={`${group.title ?? ''}|${row.teamName}`}
                           className={`standings-row${cutline ? ' is-playoff-cutline' : ''}`}
                           data-zone={zone?.tone}
                         >
