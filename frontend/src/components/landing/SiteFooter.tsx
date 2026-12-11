@@ -44,7 +44,7 @@ export default function SiteFooter({ current }: SiteFooterProps) {
         </Link>
       </p>
       <nav aria-label="Porras de PorrApp" className="basis-full">
-        <ul className="fam-footer__links list-none p-0">
+        <ul className="fam-footer__links fam-footer__pages list-none p-0">
           {CONTENT_PAGES.map((page) => (
             <li key={page.path}>
               {page.path === current ? (

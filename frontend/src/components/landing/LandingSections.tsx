@@ -84,7 +84,7 @@ export function ClosingCta({ demoHref = '/demo' }: { demoHref?: string }) {
         </h2>
         <p className="fam-lede">{LANDING_COPY.closing}</p>
       </div>
-      <div className="flex flex-wrap gap-3 lg:shrink-0">
+      <div className="landing-final__actions flex flex-wrap gap-3 lg:shrink-0">
         <Link to={SIGNUP_TO_CREATE_LEAGUE} className="fam-btn fam-btn--ink fam-btn--lg">
           Crear mi liga gratis
         </Link>
