@@ -1,4 +1,4 @@
-import { appScreen, FREE_ANSWER, type ContentPage } from './shared';
+import { appScreen, FREE_ANSWER, type ContentPage, POT_SECTION, setupSection } from './shared';
 
 export const porraNba: ContentPage = {
   path: '/porra-nba',
@@ -40,6 +40,8 @@ export const porraNba: ContentPage = {
         'En los playoffs predices quién gana cada serie y en cuántos partidos, desde el play-in hasta las Finales.',
       ],
     },
+    setupSection('la NBA', 'la NBA'),
+    POT_SECTION,
   ],
   faq: [
     {

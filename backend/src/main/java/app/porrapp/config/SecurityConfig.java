@@ -137,7 +137,7 @@ public class SecurityConfig {
                     .preload(true)
                 )
                 .contentSecurityPolicy(csp -> csp
-                    .policyDirectives("default-src 'self'; " +
+                    .policyDirectives("default-src 'self'; object-src 'none'; base-uri 'self'; " +
                             // Sin 'unsafe-inline': solo los scripts inline de index.html (tema, portada
                             // prerenderizada y reglas de precarga) y el onload de las fuentes, por su hash. Si cambian, hay que
                             // actualizar los hashes (lo comprueba cspHashes.test.ts en el frontend).

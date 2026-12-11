@@ -219,3 +219,9 @@ html[data-landing-theme='dark']:has(.landing-page) .fam-header::before {
   outline: 2px solid var(--fam-ink);
   outline-offset: 2px;
 }
+
+/* Aviso de cookies en las páginas públicas: no hay barra de navegación abajo, así que va pegado al
+   borde y no tapa los botones del héroe en el móvil. */
+html:has(.fam) .cookie-consent {
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+}

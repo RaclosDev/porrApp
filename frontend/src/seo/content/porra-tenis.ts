@@ -1,4 +1,4 @@
-import { appScreen, FREE_ANSWER, type ContentPage } from './shared';
+import { appScreen, FREE_ANSWER, type ContentPage, POT_SECTION, setupSection } from './shared';
 
 export const porraTenis: ContentPage = {
   path: '/porra-tenis',
@@ -39,6 +39,14 @@ export const porraTenis: ContentPage = {
         'En cada partido eliges quién gana y, si quieres, por cuántos sets. El cuadro del torneo se va completando con los resultados reales y tus predicciones.',
       ],
     },
+    {
+      heading: 'Cuándo se cierra',
+      paragraphs: [
+        'Cada partido se cierra a su hora de inicio. Puedes ir prediciendo ronda a ronda según avanza el cuadro, sin tener que acertar el torneo entero antes de que empiece.',
+      ],
+    },
+    setupSection('tenis', 'los torneos que queréis seguir'),
+    POT_SECTION,
   ],
   faq: [
     {

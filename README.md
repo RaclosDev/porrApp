@@ -4,7 +4,7 @@
 
 # PorrApp
 
-**Tu liga con amigos. Del pronóstico del domingo a la partida del jueves.**
+**Tu liga con amigos. De la predicción del domingo a la partida del jueves.**
 
 Porras multideporte, torneos propios, ligas de póker y marcadores de juegos de mesa, en una PWA con Java y React.
 
@@ -23,7 +23,7 @@ Proyecto personal de **Carlos Sanz Tomero**, desarrollador full-stack. PorrApp r
 
 <table>
   <tr>
-    <td align="center" width="33%"><img src="docs/screenshots/league-home.png" alt="Inicio de una liga de LaLiga con tu puesto, quién ha pronosticado ya y los partidos de la próxima jornada" width="240"><br><sub><b>Tu liga</b> · la jornada que viene</sub></td>
+    <td align="center" width="33%"><img src="docs/screenshots/league-home.png" alt="Inicio de una liga de LaLiga con tu puesto, quién ha hecho ya su predicción y los partidos de la próxima jornada" width="240"><br><sub><b>Tu liga</b> · la jornada que viene</sub></td>
     <td align="center" width="33%"><img src="docs/screenshots/matchday.png" alt="Predicciones 1X2 de una jornada con las elecciones guardadas y cada partido abierto" width="240"><br><sub><b>Jornadas</b> · cada partido tiene su cierre</sub></td>
     <td align="center" width="33%"><img src="docs/screenshots/league-ranking.png" alt="Podio y clasificación general de una liga de LaLiga, con los puntos de cada participante en la última jornada" width="240"><br><sub><b>Ranking</b> · general y por jornada</sub></td>
   </tr>

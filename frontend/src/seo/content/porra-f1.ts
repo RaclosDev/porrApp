@@ -1,4 +1,4 @@
-import { appScreen, FREE_ANSWER, type ContentPage } from './shared';
+import { appScreen, FREE_ANSWER, type ContentPage, POT_SECTION, setupSection } from './shared';
 
 export const porraF1: ContentPage = {
   path: '/porra-f1',
@@ -39,6 +39,14 @@ export const porraF1: ContentPage = {
         'Cuando termina la carrera llegan la clasificación completa y los puntos de tu liga. También tienes el Mundial de pilotos y el de constructores sin salir de la app.',
       ],
     },
+    {
+      heading: 'Cuándo se cierra',
+      paragraphs: [
+        'La predicción de cada Gran Premio se cierra al empezar la clasificación, cuando todavía no se sabe quién saldrá desde la pole. Hasta entonces puedes cambiarla las veces que quieras.',
+      ],
+    },
+    setupSection('F1', 'la Fórmula 1'),
+    POT_SECTION,
   ],
   faq: [
     {

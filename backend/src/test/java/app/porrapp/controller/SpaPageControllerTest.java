@@ -78,6 +78,14 @@ class SpaPageControllerTest {
     }
 
     @Test
+    void homeCarriesItsCanonicalInTheHeaderAndAppScreensDoNot() throws Exception {
+        mockMvc.perform(get("/"))
+                .andExpect(header().string("Link", "<https://porrapp.app/>; rel=\"canonical\""));
+        mockMvc.perform(get("/login"))
+                .andExpect(header().doesNotExist("Link"));
+    }
+
+    @Test
     void unknownPageReturnsRealNotFoundWithTheAppShell() throws Exception {
         mockMvc.perform(get("/no-existe"))
                 .andExpect(status().isNotFound())

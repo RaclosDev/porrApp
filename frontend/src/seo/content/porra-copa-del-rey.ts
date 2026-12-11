@@ -1,4 +1,4 @@
-import { appScreen, type ContentPage } from './shared';
+import { appScreen, type ContentPage, POT_SECTION, setupSection } from './shared';
 
 export const porraCopaDelRey: ContentPage = {
   path: '/porra-copa-del-rey',
@@ -37,6 +37,8 @@ export const porraCopaDelRey: ContentPage = {
         'El administrador decide cuántos puntos vale cada acierto, y nadie ve las predicciones de los demás hasta que empieza la ronda.',
       ],
     },
+    setupSection('la Copa del Rey', 'la Copa del Rey'),
+    POT_SECTION,
   ],
   faq: [
     {
