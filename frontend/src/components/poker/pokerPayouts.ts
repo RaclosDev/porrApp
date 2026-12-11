@@ -14,11 +14,6 @@ export function entryCount(entries: { rebuys: number; addOns: number }[]) {
   return entries.reduce((sum, entry) => sum + 1 + entry.rebuys + entry.addOns, 0);
 }
 
-/** Puestos que cobran: 3 desde 9 entradas, 4 desde 18, 5 desde 27 y 2 por debajo; nunca todos. */
-export function placesByEntries(entries: number, players: number) {
-  return Math.max(1, Math.min(20, Math.floor(entries / 9) + 2, players - 1));
-}
-
 /** Parte del bote de cada puesto: cada uno se lleva un 45 % más que el siguiente. */
 export function sharesByEntries(places: number) {
   const weights = Array.from(

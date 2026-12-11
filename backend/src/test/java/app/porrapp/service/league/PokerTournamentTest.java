@@ -346,21 +346,32 @@ class PokerTournamentTest {
     }
 
     @Test
-    void prizesByEntriesPayMorePlacesAsEntriesGrow() {
-        assertThat(PokerTournament.placesByEntries(8, 8)).isEqualTo(2);
-        assertThat(PokerTournament.placesByEntries(9, 9)).isEqualTo(3);
-        assertThat(PokerTournament.placesByEntries(17, 12)).isEqualTo(3);
-        assertThat(PokerTournament.placesByEntries(18, 12)).isEqualTo(4);
-        assertThat(PokerTournament.placesByEntries(27, 20)).isEqualTo(5);
-        assertThat(PokerTournament.placesByEntries(4, 2)).isEqualTo(1);
+    void placesGoByPlayersAndMoveOneWithThePot() {
+        assertThat(PokerTournament.placesByEntries(8, 8000, 1000)).isEqualTo(2);
+        assertThat(PokerTournament.placesByEntries(9, 9000, 1000)).isEqualTo(3);
+        assertThat(PokerTournament.placesByEntries(18, 18000, 1000)).isEqualTo(4);
+        assertThat(PokerTournament.placesByEntries(27, 27000, 1000)).isEqualTo(5);
+        // Muchas recompras: uno más, nunca más de un tercio de la mesa.
+        assertThat(PokerTournament.placesByEntries(9, 22000, 1000)).isEqualTo(3);
+        assertThat(PokerTournament.placesByEntries(12, 34000, 1000)).isEqualTo(4);
+        assertThat(PokerTournament.placesByEntries(6, 24000, 1000)).isEqualTo(2);
+        // Bote pequeño: uno menos si el último no llega a 1,5 entradas.
+        assertThat(PokerTournament.placesByEntries(3, 303, 101)).isEqualTo(1);
+        assertThat(PokerTournament.placesByEntries(2, 2000, 1000)).isEqualTo(1);
+        assertThat(PokerTournament.placesByEntries(12, 0, 0)).isEqualTo(3);
     }
 
     @Test
-    void prizesByEntriesStepUpByFortyFivePercentAndLeaveTheRoundingAsLeftover() {
+    void prizesStepUpByFortyFivePercentAndRoundToTheNearestNote() {
         double[] shares = PokerTournament.sharesByEntries(3);
         assertThat(shares[0] / shares[1]).isCloseTo(1.45, org.assertj.core.data.Offset.offset(1e-9));
         assertThat(shares[1] / shares[2]).isCloseTo(1.45, org.assertj.core.data.Offset.offset(1e-9));
-        assertThat(PokerTournament.prizesByEntries(9000, 3, 100)).containsExactly(4100L, 2800L, 1900L);
+        // 60,04 / 41,41 / 28,56 € → 60 / 40 / 30.
+        assertThat(PokerTournament.prizesByEntries(13000, 3, 1000)).containsExactly(6000L, 4000L, 3000L);
+        // 42 / 29 / 20 redondeados a 1 € se pasarían del bote: baja el que menos subió.
+        assertThat(PokerTournament.prizesByEntries(9000, 3, 100)).containsExactly(4200L, 2900L, 1900L);
+        // Justo en la mitad, hacia abajo: lo que no se reparte queda como sobrante.
+        assertThat(PokerTournament.prizesByEntries(2000, 1, 1500)).containsExactly(1500L);
         assertThat(PokerTournament.pointsByEntries(15, 3)).containsExactly(700L, 500L, 300L);
     }
 
@@ -378,10 +389,26 @@ class PokerTournamentTest {
         PokerTournament.apply(session, new Command(Action.CLOSE, 0L, null), 1000);
 
         var view = PokerTournament.view(session, 1000);
-        assertThat(view.prizes()).containsExactly(1400L, 900L);
-        assertThat(view.leftoverCents()).isEqualTo(100);
+        assertThat(view.prizes()).containsExactly(1400L, 1000L);
+        assertThat(view.leftoverCents()).isZero();
         assertThat(view.results()).extracting(Result::points).containsExactly(
                 new BigDecimal("5.00"), new BigDecimal("3.00"), new BigDecimal("1.00"), new BigDecimal("1.00"));
+    }
+
+    @Test
+    void recalculatingOldPointsKeepsTheMoneyAndMarksTheTournament() {
+        var session = activeSession();
+        session.setEliminations(List.of(3L, 2L));
+        PokerTournament.apply(session, new Command(Action.CLOSE, 0L, null), 1000);
+        assertThat(PokerTournament.view(session, 1000).results()).extracting(Result::points)
+                .containsExactly(new BigDecimal("5.00"), new BigDecimal("4.00"), BigDecimal.ZERO.setScale(2));
+
+        PokerTournament.recalculatePoints(session, 2000);
+        var view = PokerTournament.view(session, 2000);
+        assertThat(session.getSettings().byEntries()).isTrue();
+        assertThat(view.results()).extracting(Result::prizeCents).containsExactly(213L, 90L, 0L);
+        assertThat(view.results()).extracting(Result::points).containsExactly(
+                new BigDecimal("4.00"), new BigDecimal("1.00"), new BigDecimal("1.00"));
     }
 
     @Test
