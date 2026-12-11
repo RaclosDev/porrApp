@@ -470,24 +470,33 @@
     width: 64px;
   }
 
+  /*
+   * En móvil la tabla se desplaza en horizontal: el puesto y el equipo se quedan fijos y opacos, para
+   * que las columnas que pasan por debajo no se vean entre ellos ni a su izquierda.
+   */
   @media (max-width: 760px) {
-    .standings-table.is-complete th:nth-child(2),
-    .standings-table.is-complete td:nth-child(2) {
+    .standings-table :is(th, td):is(:nth-child(1), :nth-child(2)) {
       position: sticky;
-      left: 0;
       z-index: 2;
       background: var(--paper);
+    }
+
+    .standings-table :is(th, td):nth-child(1) {
+      left: 0;
+    }
+
+    .standings-table :is(th, td):nth-child(2) {
+      left: 0;
       box-shadow:
         1px 0 0 rgb(var(--ink-rgb) / 0.07),
         8px 0 14px rgba(0, 0, 0, 0.22);
     }
 
-    .standings-table.is-complete thead th:nth-child(2) {
+    .standings-table thead th:is(:nth-child(1), :nth-child(2)) {
       z-index: 3;
-      background: var(--paper);
     }
 
-    .standings-table.is-complete .standings-row:hover td:nth-child(2) {
+    .standings-table .standings-row:hover td:is(:nth-child(1), :nth-child(2)) {
       background: color-mix(in srgb, var(--text-main) 7%, var(--surface));
     }
   }
@@ -517,6 +526,10 @@
 
     .standings-nba-pos-column {
       width: 38px;
+    }
+
+    .paper-panel .standings-table.is-nba :is(th, td):nth-child(2) {
+      left: 38px;
     }
     .standings-nba-stat-column {
       width: 48px;
