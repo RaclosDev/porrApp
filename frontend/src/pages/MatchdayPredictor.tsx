@@ -1,4 +1,4 @@
-import PaperLoading from '../components/PaperLoading';
+import MatchdaySkeleton from '../components/matchday/MatchdaySkeleton';
 import LeagueLoadState from '../components/LeagueLoadState';
 import { type ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
@@ -198,7 +198,7 @@ function MatchdayLeague({ context }: { context: ReturnType<typeof useAppContext>
         </div>
       )}
 
-      {md.isLoading && <PaperLoading label="Cargando partidos y predicciones" embedded />}
+      {md.isLoading && <MatchdaySkeleton />}
 
       {md.isError && (
         <p role="alert">
@@ -222,7 +222,7 @@ function MatchdayLeague({ context }: { context: ReturnType<typeof useAppContext>
 
       <div
         key={navigated ? md.selectedRound : 'first'}
-        className={`flex flex-col gap-3.5 ${navigated ? roundSlide : ''}`}
+        className={`flex flex-col gap-3.5 ${navigated ? roundSlide : md.isLoading ? '' : 'content-in'}`}
       >
         {md.displayedFixtures.map((fixture) =>
           fixture.fight ? (
@@ -244,6 +244,7 @@ function MatchdayLeague({ context }: { context: ReturnType<typeof useAppContext>
               onTennisPick={md.handleTennisPick}
               onShowFriends={md.setSelectedMatchForFriends}
               voters={voters.get(fixture.matchId)}
+              celebrateKey={`exact:${activeGroupId}:${context.userId}:${fixture.matchId}`}
               onShowVoters={md.setSelectedMatchForFriends}
               focus={focus ?? undefined}
               survivor={

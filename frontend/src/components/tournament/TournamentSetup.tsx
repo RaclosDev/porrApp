@@ -1,22 +1,41 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { GripVertical } from 'lucide-react';
 import type { OrganizedTournament } from '../../services/endpoints/organizedTournaments';
 import type { TournamentUpdate } from './MatchEditor';
 import { confirmAction } from '../../utils/confirmAction';
 import SelectMenu from '../SelectMenu';
 import { useFlip } from '../../hooks/useFlip';
+import { useDragReorder } from '../../hooks/useDragReorder';
+import { undoToast } from '../../utils/undoToast';
 
 export default function TournamentSetup({
   tournament: t,
   update,
   busy,
+  readLatest,
 }: {
   tournament: OrganizedTournament;
   update: TournamentUpdate;
   busy: boolean;
+  /** Lee el torneo recién guardado; sirve para colocar de nuevo a quien se acaba de quitar. */
+  readLatest?: () => OrganizedTournament | undefined;
 }) {
   const [name, setName] = useState('');
+  // Orden local (O1): al subir, bajar o arrastrar, la lista se recoloca al momento y el servidor
+  // se entera después; si falla, se vuelve al orden del servidor.
+  const [localOrder, setLocalOrder] = useState<string[] | null>(null);
+  const orderRef = useRef<string[] | null>(null);
+  const inFlight = useRef(false);
+  const timer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const participants = (() => {
+    if (!localOrder || localOrder.length !== t.participants.length) return t.participants;
+    const byId = new Map(t.participants.map((p) => [p.id, p]));
+    const sorted = localOrder.flatMap((id) => byId.get(id) ?? []);
+    return sorted.length === t.participants.length ? sorted : t.participants;
+  })();
   // Al subir o bajar un participante, las filas se deslizan a su sitio en vez de saltar.
-  const participantsRef = useFlip<HTMLOListElement>(t.participants.map((p) => p.id).join('|'));
+  const participantsRef = useFlip<HTMLOListElement>(participants.map((p) => p.id).join('|'));
   const [format, setFormat] = useState('LEAGUE');
   const [draw, setDraw] = useState('RANDOM');
   const [legs, setLegs] = useState(1);
@@ -30,10 +49,61 @@ export default function TournamentSetup({
   const [secondId, setSecondId] = useState('');
   const scheduled = t.matches.length > 0;
   const played = t.matches.some((m) => m.outcome && !m.bye);
-  async function move(index: number, offset: number) {
-    const ids = t.participants.map((p) => p.id);
-    [ids[index], ids[index + offset]] = [ids[index + offset], ids[index]];
+  async function commitOrder() {
+    const ids = orderRef.current;
+    if (!ids) return;
+    if (inFlight.current) {
+      // Ya hay un guardado en curso: el siguiente espera a que el torneo se actualice.
+      timer.current = window.setTimeout(() => void commitOrder(), 350);
+      return;
+    }
+    inFlight.current = true;
     await update('order', 'PUT', { participantIds: ids });
+    inFlight.current = false;
+    if (orderRef.current !== ids) {
+      // Se movió algo mientras se guardaba: se envía el orden nuevo.
+      timer.current = window.setTimeout(() => void commitOrder(), 350);
+      return;
+    }
+    // Guardado, o fallido y entonces se vuelve al orden del servidor: en ambos casos manda él.
+    orderRef.current = null;
+    setLocalOrder(null);
+  }
+  function reorder(from: number, to: number, delay: number) {
+    const ids = participants.map((p) => p.id);
+    if (to < 0 || to >= ids.length || from === to) return;
+    const [moved] = ids.splice(from, 1);
+    ids.splice(to, 0, moved as string);
+    orderRef.current = ids;
+    setLocalOrder(ids);
+    window.clearTimeout(timer.current);
+    if (delay === 0) void commitOrder();
+    else timer.current = window.setTimeout(() => void commitOrder(), delay);
+  }
+  // Arrastrar desde el asa (T11): atajo de los botones ↑/↓, que se quedan.
+  const dragProps = useDragReorder((from, to) => reorder(from, to, 450));
+  async function remove(index: number) {
+    const removed = participants[index];
+    if (!removed) return;
+    const saved = await update(`participants/${removed.id}?revision=${t.revision}`, 'DELETE');
+    if (!saved) return;
+    undoToast(
+      `Se ha quitado a ${removed.name}`,
+      async () => {
+        // La API solo añade al final: se vuelve a añadir y se coloca en su sitio.
+        if (!(await update('participants', 'POST', { name: removed.name }))) {
+          throw new Error('No se pudo volver a añadir al participante');
+        }
+        const latest = readLatest?.()?.participants;
+        const added = latest?.at(-1);
+        if (!latest || !added || index >= latest.length - 1) return;
+        const ids = latest.map((p) => p.id);
+        ids.pop();
+        ids.splice(index, 0, added.id);
+        await update('order', 'PUT', { participantIds: ids });
+      },
+      { undoneMessage: `${removed.name} vuelve a estar en la lista` },
+    );
   }
   return (
     <>
@@ -73,7 +143,7 @@ export default function TournamentSetup({
           <p>Añade personas, equipos o parejas. Solo necesitas sus nombres.</p>
         )}
         <ol ref={participantsRef} className="tournament-participants">
-          {t.participants.map((p, i) => (
+          {participants.map((p, i) => (
             <li key={p.id} data-flip-key={p.id}>
               <form
                 className="tournament-inline"
@@ -106,19 +176,22 @@ export default function TournamentSetup({
               </form>
               {!scheduled && (
                 <div className="tournament-actions">
+                  <span className="drag-handle" aria-hidden="true" {...dragProps(i)}>
+                    <GripVertical size={18} />
+                  </span>
                   <button
                     className="glass-btn"
-                    disabled={busy || i === 0}
+                    disabled={i === 0}
                     aria-label={`Subir a ${p.name}`}
-                    onClick={() => void move(i, -1)}
+                    onClick={() => reorder(i, i - 1, 0)}
                   >
                     ↑
                   </button>
                   <button
                     className="glass-btn"
-                    disabled={busy || i === t.participants.length - 1}
+                    disabled={i === participants.length - 1}
                     aria-label={`Bajar a ${p.name}`}
-                    onClick={() => void move(i, 1)}
+                    onClick={() => reorder(i, i + 1, 0)}
                   >
                     ↓
                   </button>
@@ -126,9 +199,7 @@ export default function TournamentSetup({
                     className="glass-btn"
                     disabled={busy}
                     aria-label={`Quitar a ${p.name}`}
-                    onClick={() =>
-                      void update(`participants/${p.id}?revision=${t.revision}`, 'DELETE')
-                    }
+                    onClick={() => void remove(i)}
                   >
                     Quitar
                   </button>

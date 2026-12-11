@@ -85,6 +85,7 @@ function GroupStageBracket() {
     savedThirdsDraft,
     savedPredictionId,
     hasUnsavedChanges,
+    saving,
   } = useBracket();
   const { players: scorerPlayers } = useCompetitionPlayers(
     activeCompetitionId,
@@ -374,9 +375,10 @@ function GroupStageBracket() {
             <button
               className="glass-btn primary-btn"
               onClick={generatePredictionData}
-              disabled={activeGroupIsLocked}
+              disabled={activeGroupIsLocked || saving}
+              aria-busy={saving}
             >
-              {activeGroupIsLocked ? 'Plazo cerrado' : 'Guardar porra'}
+              {activeGroupIsLocked ? 'Plazo cerrado' : saving ? 'Guardando…' : 'Guardar porra'}
             </button>
           </div>
         </>

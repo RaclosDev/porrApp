@@ -35,7 +35,14 @@ export default function SheetDialog({
   }, []);
 
   useDialogFocus(panelRef, { onEscape: onClose });
-  useSwipeToDismiss(panelRef, onClose);
+  // Al cerrar deslizando, la hoja ya ha bajado sola: se marca el fondo para que la salida común
+  // (DialogBackdrop deja una copia que se desvanece) no la repita; el CSS oculta esa copia.
+  useSwipeToDismiss(panelRef, () => {
+    if (panelRef.current?.style.transform) {
+      panelRef.current.parentElement?.setAttribute('data-dismissed', '');
+    }
+    onClose();
+  });
 
   return createPortal(
     <DialogBackdrop className="friends-predictions-overlay" onDismiss={onClose}>

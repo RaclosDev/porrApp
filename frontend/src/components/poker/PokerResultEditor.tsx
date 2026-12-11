@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from 'react';
 import AnimatedNumber from '../AnimatedNumber';
 import SheetDialog from '../SheetDialog';
+import { GripVertical } from 'lucide-react';
 import { useFlip } from '../../hooks/useFlip';
+import { useDragReorder } from '../../hooks/useDragReorder';
 import type { PokerResultsEdit, PokerSession } from '../../services/endpoints/poker';
 import PokerDatePicker from './PokerDatePicker';
 import { PokerAvatar } from './PokerFaces';
@@ -53,11 +55,20 @@ export default function PokerResultEditor({ session, busy, onSave, onClose }: Pr
   // ↑/↓: las filas se deslizan a su nuevo puesto en vez de saltar.
   const listRef = useFlip<HTMLOListElement>(rows.map((row) => row.playerId).join(','));
 
-  function move(index: number, step: -1 | 1) {
-    const next = [...rows];
-    [next[index], next[index + step]] = [next[index + step], next[index]];
-    setRows(next);
+  // Mueve la fila de `from` a `to` (↑/↓ o arrastre desde el asa, T11); en funcional porque al
+  // arrastrar pueden llegar varios movimientos antes de repintar.
+  function moveRow(from: number, to: number) {
+    setRows((current) => {
+      const next = [...current];
+      const [row] = next.splice(from, 1);
+      next.splice(to, 0, row);
+      return next;
+    });
   }
+  function move(index: number, step: -1 | 1) {
+    moveRow(index, index + step);
+  }
+  const dragProps = useDragReorder(moveRow);
 
   function patch(index: number, change: Partial<(typeof rows)[number]>) {
     setRows(rows.map((row, position) => (position === index ? { ...row, ...change } : row)));
@@ -192,6 +203,9 @@ export default function PokerResultEditor({ session, busy, onSave, onClose }: Pr
                 <strong>{row.name}</strong>
               </span>
               <span className="poker-edit-move">
+                <span className="drag-handle" aria-hidden="true" {...dragProps(index)}>
+                  <GripVertical size={16} />
+                </span>
                 <button
                   type="button"
                   className="glass-btn poker-icon-btn"

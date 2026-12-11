@@ -279,25 +279,6 @@
     white-space: nowrap;
   }
 
-  /* Superviviente: ya ha caído. Mismo distintivo que «Sin pagar», en gris. */
-  .lb-paid-toast {
-    display: inline-flex;
-    align-items: center;
-    gap: 10px;
-  }
-
-  .lb-paid-toast button {
-    min-height: 32px;
-    padding: 4px 12px;
-    border: 1px solid currentColor;
-    border-radius: 999px;
-    background: transparent;
-    color: inherit;
-    font: inherit;
-    font-weight: 700;
-    cursor: pointer;
-  }
-
   .lb-unpaid-action {
     min-height: 26px;
     font-family: inherit;
@@ -710,5 +691,49 @@
     .matchday-ranking-share span {
       display: none;
     }
+  }
+
+  /* Esqueleto de la clasificación (O5): podio y filas con la forma de los reales. */
+  .lb-skeleton {
+    padding: clamp(14px, 3vw, 24px);
+  }
+
+  .lb-skeleton-podium {
+    display: flex;
+    justify-content: center;
+    align-items: flex-end;
+    gap: 12px;
+    max-width: 640px;
+    margin: 0 auto 20px;
+  }
+
+  .lb-skeleton-place {
+    display: flex;
+    flex: 0 1 180px;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    padding: 14px 10px;
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    background: var(--panel-bg-translucent);
+  }
+
+  .lb-skeleton-place.is-place-1 {
+    flex-basis: 220px;
+    padding-block: 22px;
+  }
+
+  .lb-skeleton-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 6px;
+    border-bottom: 1px solid var(--border-color);
+  }
+
+  .lb-skeleton-row > :last-child {
+    margin-left: auto;
   }
 }

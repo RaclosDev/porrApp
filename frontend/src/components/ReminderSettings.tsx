@@ -69,23 +69,27 @@ export default function ReminderSettings({ sectionRef }: { sectionRef?: Ref<HTML
           : 'Te avisamos antes de que cierre un partido sin tu predicción, cuando alguien entra en tus ligas y cuando termina una jornada.';
 
   const toggle = async (key: keyof PushPreferences, enabled: boolean) => {
-    setSaving(true);
     setDeviceMessage(null);
+    if (enabled && androidBlocked) {
+      openAppNotificationSettings();
+      return;
+    }
+    // Optimista (O1): la casilla cambia al momento y vuelve atrás si algo falla.
+    const setValue = (value: boolean) =>
+      queryClient.setQueryData<PushConfig>(PUSH_CONFIG_QUERY_KEY, (current) =>
+        current ? { ...current, [key]: value } : current,
+      );
+    setValue(enabled);
     try {
-      if (enabled && androidBlocked) {
-        openAppNotificationSettings();
-        return;
-      }
       if (enabled && !(await enablePush(publicKey))) {
+        setValue(!enabled);
         toast('Para recibir avisos en este dispositivo, permite las notificaciones.');
         return;
       }
       await setPushPreferences({ [key]: enabled });
-      queryClient.setQueryData<PushConfig>(PUSH_CONFIG_QUERY_KEY, { ...config, [key]: enabled });
     } catch (err) {
+      setValue(!enabled);
       toast.error(errorMessage(err, 'No se pudo guardar la preferencia'));
-    } finally {
-      setSaving(false);
     }
   };
 
@@ -128,7 +132,6 @@ export default function ReminderSettings({ sectionRef }: { sectionRef?: Ref<HTML
           type="checkbox"
           className="w-5 h-5 accent-[var(--ink)]"
           checked={config.remindersEnabled}
-          disabled={saving}
           onChange={(event) => void toggle('remindersEnabled', event.target.checked)}
         />
         <span className="text-[0.9rem] font-bold text-main">
@@ -140,7 +143,6 @@ export default function ReminderSettings({ sectionRef }: { sectionRef?: Ref<HTML
           type="checkbox"
           className="w-5 h-5 accent-[var(--ink)]"
           checked={config.memberJoinedEnabled}
-          disabled={saving}
           onChange={(event) => void toggle('memberJoinedEnabled', event.target.checked)}
         />
         <span className="text-[0.9rem] font-bold text-main">
@@ -152,7 +154,6 @@ export default function ReminderSettings({ sectionRef }: { sectionRef?: Ref<HTML
           type="checkbox"
           className="w-5 h-5 accent-[var(--ink)]"
           checked={config.matchdayFinishedEnabled}
-          disabled={saving}
           onChange={(event) => void toggle('matchdayFinishedEnabled', event.target.checked)}
         />
         <span className="text-[0.9rem] font-bold text-main">

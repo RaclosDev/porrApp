@@ -4,6 +4,7 @@ import type {
   OrganizedTournament,
 } from '../../services/endpoints/organizedTournaments';
 import SelectMenu from '../SelectMenu';
+import { undoToast } from '../../utils/undoToast';
 
 export type TournamentUpdate = (
   path: string,
@@ -53,6 +54,30 @@ export default function MatchEditor({
       })
     )
       close();
+  }
+  async function clearResult() {
+    // Lo que había, para poder volver a guardarlo si se deshace.
+    const previous = {
+      homeScore: match.homeScore ?? null,
+      awayScore: match.awayScore ?? null,
+      outcome: match.outcome ?? null,
+    };
+    const saved = await update(`matches/${match.id}/result`, 'PUT', {
+      homeScore: null,
+      awayScore: null,
+      outcome: null,
+    });
+    if (!saved) return;
+    close();
+    undoToast(
+      `Resultado de ${home} — ${away} borrado`,
+      async () => {
+        if (!(await update(`matches/${match.id}/result`, 'PUT', previous))) {
+          throw new Error('No se pudo recuperar el resultado');
+        }
+      },
+      { undoneMessage: 'Resultado recuperado' },
+    );
   }
   return (
     <div className="tournament-editor">
@@ -119,15 +144,7 @@ export default function MatchEditor({
                 className="glass-btn"
                 type="button"
                 disabled={busy}
-                onClick={() =>
-                  void update(`matches/${match.id}/result`, 'PUT', {
-                    homeScore: null,
-                    awayScore: null,
-                    outcome: null,
-                  }).then((saved) => {
-                    if (saved) close();
-                  })
-                }
+                onClick={() => void clearResult()}
               >
                 Borrar resultado
               </button>

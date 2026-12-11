@@ -48,6 +48,8 @@ interface LeagueMembersTabProps {
   supportsOrganizers: boolean;
   kickMutation: UseMutationResult<unknown, Error, number>;
   kickTargetId: number | null;
+  /** Miembro recién expulsado: su fila se desvanece antes de salir. */
+  leavingId?: number | null;
   roleMutation: UseMutationResult<unknown, Error, { userId: number; role: LeagueMemberRole }>;
   transferMutation: UseMutationResult<unknown, Error, number>;
   paidCount: number;
@@ -90,6 +92,7 @@ export default function LeagueMembersTab({
   supportsOrganizers,
   kickMutation,
   kickTargetId,
+  leavingId = null,
   roleMutation,
   transferMutation,
   paidCount,
@@ -425,7 +428,9 @@ export default function LeagueMembersTab({
               <article
                 key={member.userId}
                 data-flip-key={member.userId}
-                className={`league-admin-member ${confirmingKick ? 'is-confirming' : ''}`}
+                className={`league-admin-member ${confirmingKick ? 'is-confirming' : ''}${
+                  String(leavingId) === String(member.userId) ? ' is-leaving' : ''
+                }`}
               >
                 <div className="league-admin-member-main">
                   <PlayerAvatar

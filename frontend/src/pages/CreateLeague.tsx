@@ -5,7 +5,8 @@ import { createGroup, fetchCompetitions, uploadGroupImage } from '../services/ap
 import { queryKeys } from '../services/queryKeys';
 import { useAppContext } from '../context/AppContext';
 import PaperLoading from '../components/PaperLoading';
-import { confirmAction } from '../utils/confirmAction';
+import { undoToast } from '../utils/undoToast';
+import { celebrate } from '../utils/celebrate';
 import { errorMessage } from '../utils/errors';
 import { useSlideDirection } from '../hooks/useSlideDirection';
 import type { Group } from '../types/api';
@@ -87,7 +88,7 @@ export default function CreateLeague() {
     return competitions.isError ? { competitions: [] } : null;
   }, [competitions.data, competitions.isError]);
 
-  const { draft, update, reset } = useLeagueDraft(ctx);
+  const { draft, update, reset, restore } = useLeagueDraft(ctx);
   const [params, setParams] = useSearchParams();
   const [attempted, setAttempted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -176,16 +177,23 @@ export default function CreateLeague() {
     goTo(current + 1);
   };
 
-  const startOver = async () => {
-    const confirmed = await confirmAction({
-      title: '¿Empezar de nuevo?',
-      message: 'Se borra todo lo elegido.',
-      confirmLabel: 'Empezar de nuevo',
-    });
-    if (!confirmed) return;
+  // Se hace al momento y el aviso deja volver al borrador anterior y al paso en que se estaba (T13).
+  const startOver = () => {
+    const previous = draft;
+    const previousStep = current;
     reset();
     goTo(0);
+    undoToast('Borrador borrado', () => {
+      restore(previous);
+      goTo(previousStep);
+    });
   };
+
+  // Hito: la liga recién creada se celebra una vez.
+  const createdId = created?.group.id;
+  useEffect(() => {
+    if (createdId !== undefined) celebrate({ key: `created-${createdId}` });
+  }, [createdId]);
 
   if (created) {
     return (

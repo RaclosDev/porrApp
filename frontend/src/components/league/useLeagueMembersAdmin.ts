@@ -13,6 +13,9 @@ import { queryKeys } from '../../services/queryKeys';
 import type { GroupMember, PaymentStatus } from '../../types/api';
 import { errorMessage } from '../../utils/errors';
 
+/** Lo que dura el fundido de la fila expulsada; lo mismo que `.is-leaving` en league-members.css. */
+const LEAVE_MS = 180;
+
 export type PaymentFilter = 'ALL' | 'PAID' | 'PENDING';
 
 /** Miembros de una liga para su administración: pagos (optimistas), expulsión, permisos y filtros. */
@@ -21,6 +24,8 @@ export function useLeagueMembersAdmin(groupId: number, setActionError: (message:
   const [search, setSearch] = useState('');
   const [paymentFilter, setPaymentFilter] = useState<PaymentFilter>('ALL');
   const [kickTargetId, setKickTargetId] = useState<number | null>(null);
+  // Quien acaba de ser expulsado: su fila se desvanece un momento antes de salir de la lista.
+  const [leavingId, setLeavingId] = useState<number | null>(null);
 
   const {
     data: members = [],
@@ -94,9 +99,19 @@ export function useLeagueMembersAdmin(groupId: number, setActionError: (message:
   const kickMutation = useMutation({
     mutationFn: (userId: number) => kickGroupMember(groupId, userId),
     onMutate: () => setActionError(''),
-    onSuccess: () => {
+    onSuccess: (_data, userId) => {
       setKickTargetId(null);
       toast.success('Miembro expulsado de la liga');
+      // La fila sale con un fundido corto; las demás se recolocan solas (useFlip).
+      setLeavingId(userId);
+      window.setTimeout(() => {
+        queryClient.setQueryData<GroupMember[]>(queryKeys.groupMembers(groupId), (current) =>
+          Array.isArray(current)
+            ? current.filter((member) => String(member.userId) !== String(userId))
+            : current,
+        );
+        setLeavingId(null);
+      }, LEAVE_MS);
       // El expulsado deja de contar en miembros, ranking, pronósticos y en la tarjeta de la liga.
       queryClient.invalidateQueries({ queryKey: queryKeys.groupMembers(groupId) });
       queryClient.invalidateQueries({ queryKey: queryKeys.leaderboard() });
@@ -113,7 +128,20 @@ export function useLeagueMembersAdmin(groupId: number, setActionError: (message:
   const roleMutation = useMutation({
     mutationFn: ({ userId, role }: { userId: number; role: LeagueMemberRole }) =>
       setGroupMemberRole(groupId, userId, role),
-    onMutate: () => setActionError(''),
+    // Optimista (O1): el cambio de permisos es fiable y se ve al momento; si falla, vuelve atrás.
+    onMutate: async ({ userId, role }) => {
+      setActionError('');
+      await queryClient.cancelQueries({ queryKey: queryKeys.groupMembers(groupId) });
+      const previous = queryClient.getQueryData<GroupMember[]>(queryKeys.groupMembers(groupId));
+      queryClient.setQueryData<GroupMember[]>(queryKeys.groupMembers(groupId), (current) =>
+        Array.isArray(current)
+          ? current.map((member) =>
+              String(member.userId) === String(userId) ? { ...member, role } : member,
+            )
+          : current,
+      );
+      return { previous };
+    },
     onSuccess: () => {
       toast.success('Permisos actualizados');
 
@@ -122,7 +150,10 @@ export function useLeagueMembersAdmin(groupId: number, setActionError: (message:
       queryClient.invalidateQueries({ queryKey: queryKeys.poker(groupId) });
       queryClient.invalidateQueries({ queryKey: queryKeys.myGroups() });
     },
-    onError: (err) => {
+    onError: (err, _variables, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(queryKeys.groupMembers(groupId), context.previous);
+      }
       const message = errorMessage(err, 'No se pudieron actualizar los permisos.');
       setActionError(message);
       toast.error(message);
@@ -171,6 +202,7 @@ export function useLeagueMembersAdmin(groupId: number, setActionError: (message:
     kickMutation,
     kickTargetId,
     setKickTargetId,
+    leavingId,
     roleMutation,
     transferMutation,
     search,

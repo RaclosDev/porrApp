@@ -759,4 +759,33 @@
     align-items: center;
     gap: 4px 10px;
   }
+
+  /* Esqueleto de la lista de partidos (O5): misma caja y huecos que las tarjetas reales. */
+  .md-skeleton {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .md-skeleton-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+
+  .md-skeleton-team {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+
+  .md-skeleton-signs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 14px;
+  }
 }

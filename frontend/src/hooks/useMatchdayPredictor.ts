@@ -16,6 +16,7 @@ import type {
   MatchdaySubmissionResult,
 } from '../types/api';
 import { errorMessage } from '../utils/errors';
+import { undoToast } from '../utils/undoToast';
 import { draftKey, readDraft } from '../utils/drafts';
 import {
   EMPTY_PREDICTION,
@@ -297,17 +298,32 @@ export function useMatchdayPredictor(context: ReturnType<typeof useAppContext>) 
       return;
     }
     const cleared: Draft = {};
+    // Lo que había antes, para poder devolverlo desde el aviso de deshacer (T13).
+    const before: Draft = {};
     roundFixtures
       .filter(
         (f) => f.matchId !== matchId && !f.locked && hasPrediction(localPredictions[f.matchId]),
       )
       .forEach((f) => {
         cleared[f.matchId] = EMPTY_PREDICTION;
+        before[f.matchId] = localPredictions[f.matchId] ?? EMPTY_PREDICTION;
       });
     const picked = withSign(sign);
     persistDraft({ ...draftRef.current, ...cleared, [matchId]: picked });
     setLocalPredictions((previous) => ({ ...previous, ...cleared, [matchId]: picked }));
     saveDraft();
+    if (Object.keys(before).length === 0) return;
+    const previousPick = localPredictions[matchId] ?? EMPTY_PREDICTION;
+    undoToast(
+      'Solo vale una elección por jornada: se ha quitado la anterior.',
+      () => {
+        const restored: Draft = { ...before, [matchId]: previousPick };
+        persistDraft({ ...draftRef.current, ...restored });
+        setLocalPredictions((previous) => ({ ...previous, ...restored }));
+        saveDraft();
+      },
+      { undoneMessage: 'Vuelve tu elección anterior' },
+    );
   };
 
   const usedTeams = useMemo(

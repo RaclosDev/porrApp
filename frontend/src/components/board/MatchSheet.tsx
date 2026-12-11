@@ -1,5 +1,7 @@
 import { Check } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { celebrate } from '../../utils/celebrate';
+import { undoToast } from '../../utils/undoToast';
 import { useCopiedFlag } from '../../hooks/useCopiedFlag';
 import type {
   BoardEntry,
@@ -32,6 +34,8 @@ export interface SheetActions {
   add: (values: BoardValue[]) => Promise<boolean>;
   edit: (entryId: number, values: BoardValue[]) => Promise<boolean>;
   remove: (entryId: number) => Promise<boolean>;
+  /** Deshace el último apunte si sigue siendo el de ese número (con la versión al día de la partida). */
+  removeLast?: (entryNumber: number) => Promise<boolean>;
   /** Con los puntos de liga a mano, los que se lleva cada lado. */
   finish: (points?: Record<number, number>) => void;
   reopen: () => void;
@@ -76,6 +80,19 @@ export default function MatchSheet({ match, names, actions }: Props) {
     const timer = window.setTimeout(() => setUndoWin(null), 8000);
     return () => window.clearTimeout(timer);
   }, [undoWin]);
+  // Al terminarse la partida mientras se mira, papelitos desde el cromo del primero (O6): una vez
+  // por partida y solo si el primer puesto es de un único lado.
+  const wasPlaying = useRef(playing);
+  useEffect(() => {
+    const justFinished = wasPlaying.current && !playing;
+    wasPlaying.current = playing;
+    if (!justFinished) return;
+    if (match.sides.filter((side) => side.placement === 1).length !== 1) return;
+    celebrate({
+      key: `board-match-${match.id}`,
+      from: document.querySelector('.board-sheet .ranking-podium-place-1 .sticker'),
+    });
+  }, [playing, match.id, match.sides]);
   // «Enlace para mirar» dice «Copiado» 2 s tras copiar.
   const [copied, copiedFlag] = useCopiedFlag<'watch'>();
   const mode = match.rules.mode ?? null;
@@ -297,6 +314,11 @@ export default function MatchSheet({ match, names, actions }: Props) {
           >
             Deshacer
           </button>
+          <i
+            className="undo-toast-timer"
+            aria-hidden="true"
+            style={{ animationDuration: '8000ms' }}
+          />
         </p>
       )}
 
@@ -588,8 +610,9 @@ function EntryInput({ match, label, actions, editing, onDone, onInstantWin }: In
 
   // Orden de caída: un toque en quien cae; los que siguen suman uno.
   if (mode === 'ELIMINATION') {
-    const fall = (fallen: number) =>
-      send(
+    const fall = async (fallen: number) => {
+      const entryNumber = match.entries.length + 1;
+      const saved = await send(
         match.sides.map((side) => ({
           sideId: side.id,
           points: alive.includes(side) && side.id !== fallen ? 1 : 0,
@@ -597,6 +620,15 @@ function EntryInput({ match, label, actions, editing, onDone, onInstantWin }: In
           extras: null,
         })),
       );
+      const fallenSide = match.sides.find((side) => side.id === fallen);
+      // La caída se apunta al momento; el aviso la deshace si siguiera siendo la última (T13).
+      if (saved && fallenSide && actions.removeLast) {
+        const removeLast = actions.removeLast;
+        undoToast(`Cae ${label(fallenSide)}`, async () => {
+          await removeLast(entryNumber);
+        });
+      }
+    };
     return (
       <section className="board-input" aria-label="Apuntar">
         <p className="board-label">¿Quién cae?</p>
@@ -1273,9 +1305,24 @@ function EntryList({
             type="button"
             className="glass-btn danger-btn"
             disabled={actions.busy}
-            onClick={() =>
-              void actions.remove(editingEntry.id).then((ok) => ok && setEditing(null))
-            }
+            onClick={() => {
+              const removed = editingEntry;
+              // Solo el último apunte se puede volver a crear igual (al final de la lista y sin
+              // número de juego ni nota); otro se borra sin vuelta atrás, como hasta ahora.
+              const restorable =
+                removed.id === match.entries[match.entries.length - 1]?.id &&
+                match.sheet !== 'SETS' &&
+                !removed.note;
+              void actions.remove(removed.id).then((ok) => {
+                if (!ok) return;
+                setEditing(null);
+                if (restorable) {
+                  undoToast(`Apunte ${removed.number} borrado`, async () => {
+                    await actions.add(removed.values);
+                  });
+                }
+              });
+            }}
           >
             Borrar este apunte
           </button>

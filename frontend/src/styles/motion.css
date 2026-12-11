@@ -602,3 +602,31 @@
   border-radius: 2px;
   animation: celebrate-piece 1100ms cubic-bezier(0.2, 0.7, 0.4, 1) var(--delay) both;
 }
+
+/* ---------- T11: asa para arrastrar y fila que se arrastra (hooks/useDragReorder) ---------- */
+
+.drag-handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  min-height: 44px;
+  color: var(--text-muted);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.drag-handle:active {
+  cursor: grabbing;
+}
+
+.is-dragging {
+  position: relative;
+  z-index: 2;
+  scale: 1.02;
+  box-shadow: 0 12px 28px -14px rgba(0, 0, 0, 0.7);
+  transition:
+    scale var(--motion-fast) ease-out,
+    box-shadow var(--motion-fast) ease-out;
+}

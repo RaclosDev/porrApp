@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'react';
 import StickerCard from './StickerCard';
 import { UserAvatar } from './Avatar';
 import type { LeaderboardRow } from '../hooks/useLeaderboard';
@@ -32,6 +33,48 @@ export function tieNames(names: string[]) {
   return `${shown.join(', ')} y ${rest}`;
 }
 
+/** Solo se anima con Web Animations y sin movimiento reducido (jsdom y navegadores viejos, no). */
+const canAnimate = () =>
+  typeof window !== 'undefined' &&
+  typeof window.matchMedia === 'function' &&
+  !window.matchMedia('(prefers-reduced-motion: reduce)')?.matches &&
+  typeof Element.prototype.animate === 'function';
+
+/**
+ * Los puestos se intercambian (T10) en vez de saltar: al cambiar General/Jornada, cada escalón se
+ * desliza desde donde estaba su gente hasta el nuevo sitio. Se identifica cada escalón por sus
+ * personas y se mide con la caja en pantalla, porque el podio se coloca en horizontal.
+ */
+function usePodiumSwap<T extends HTMLElement>(trigger: string) {
+  const list = useRef<T>(null);
+  const boxes = useRef(new Map<string, { x: number; y: number }>());
+  useLayoutEffect(() => {
+    const root = list.current;
+    if (!root) return;
+    const previous = boxes.current;
+    const next = new Map<string, { x: number; y: number }>();
+    const animate = previous.size > 0 && canAnimate();
+    root.querySelectorAll<HTMLElement>('[data-flip-key]').forEach((place) => {
+      const key = place.dataset.flipKey ?? '';
+      // La animación a medias desplaza la caja: se mide sin ella.
+      place.getAnimations?.().forEach((animation) => animation.cancel());
+      const box = place.getBoundingClientRect();
+      next.set(key, { x: box.left, y: box.top });
+      const before = previous.get(key);
+      if (!animate || !before) return;
+      const dx = before.x - box.left;
+      const dy = before.y - box.top;
+      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+      place.animate(
+        [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'translate(0, 0)' }],
+        { duration: 320, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+      );
+    });
+    boxes.current = next;
+  }, [trigger]);
+  return list;
+}
+
 /** Podio de la clasificación, el mismo en todos los formatos de liga. */
 export default function MatchdayPodium({
   rows,
@@ -43,17 +86,23 @@ export default function MatchdayPodium({
   label?: string;
 }) {
   const places = podiumPlaces(rows, by);
+  const placeKey = (leaders: LeaderboardRow[]) => leaders.map((row) => row.key).join('|');
+  const list = usePodiumSwap<HTMLUListElement>(`${by}:${places.map((p) => placeKey(p.leaders))}`);
   if (places.length === 0) return null;
 
   return (
     <section className="matchday-podium" aria-label={label}>
-      <ul className="ranking-podium">
+      <ul className="ranking-podium" ref={list}>
         {places.map(({ score, leaders }, index) => {
           const tied = leaders.length > 1;
           const hidden = leaders.length - TIE_FACES;
           const faceSize = index === 0 ? 52 : 40;
           return (
-            <li key={score} className={`ranking-podium-place ranking-podium-place-${index + 1}`}>
+            <li
+              key={placeKey(leaders)}
+              data-flip-key={placeKey(leaders)}
+              className={`ranking-podium-place ranking-podium-place-${index + 1}`}
+            >
               <StickerCard
                 leader={{
                   rank: index + 1,

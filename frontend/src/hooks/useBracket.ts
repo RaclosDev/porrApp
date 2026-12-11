@@ -7,6 +7,8 @@ import { createPrediction } from '../services/api';
 import { advanceBracketWinner, firstRoundOf, replaceR32Team } from '../utils/bracketTransitions';
 import { getDefaultBracketState, type BracketTeam } from '../store/useAppStore';
 import { errorMessage } from '../utils/errors';
+import { undoToast } from '../utils/undoToast';
+import { celebrate } from '../utils/celebrate';
 import { WORLD_CUP_2026_FORMAT } from '../utils/firstKnockoutRound';
 import { readGroupsDraft, readThirdsDraft, removeDraft, writeDraft } from '../utils/drafts';
 import {
@@ -54,6 +56,8 @@ export function useBracket() {
   } = useTournamentData();
 
   const [predictionName, setPredictionName] = useState('');
+  // Guardando la porra: el botón se desactiva y dice «Guardando…» hasta que el servidor contesta.
+  const [saving, setSaving] = useState(false);
   const [savedPredictionId, setSavedPredictionId] = useState<string | null>(null);
   // Lo tocado desde la última vez que se guardó: el borrador local no llega a la liga hasta guardar.
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
@@ -156,8 +160,13 @@ export function useBracket() {
     roundIndex: number,
     matchIndex: number,
   ) => {
-    setBracketState(advanceBracketWinner(bracketState, team, side, roundIndex, matchIndex));
+    const next = advanceBracketWinner(bracketState, team, side, roundIndex, matchIndex);
+    setBracketState(next);
     setHasUnsavedChanges(true);
+    // Quedar con campeón es el hito del cuadro: papelitos una vez por liga.
+    if (next.champion && !bracketState.champion) {
+      celebrate({ key: `bracket:${activeGroupId}:${userId}:champion` });
+    }
   };
 
   const handleGroupStageComplete = (
@@ -200,6 +209,8 @@ export function useBracket() {
       toast.error('El plazo para enviar o modificar porras en esta liga ha finalizado.');
       return;
     }
+    if (saving) return;
+    setSaving(true);
     try {
       await createPrediction(predictionData, activeGroupId);
       toast.success('Porra guardada.');
@@ -207,6 +218,8 @@ export function useBracket() {
       fetchData();
     } catch (e) {
       toast.error(errorMessage(e, 'No se pudo guardar la porra. Inténtalo de nuevo.'));
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -221,10 +234,22 @@ export function useBracket() {
   const handleResetToGroupStage = () => {
     // Antes de vaciar el cuadro se guardan los grupos que se deducen de él.
     if (!hasValidGroupSelections(savedGroupsDraft)) storeGroupsFromBracket();
+    const previousBracket = bracketState;
+    const hadUnsavedChanges = hasUnsavedChanges;
     setBracketState(getDefaultBracketState(bracketState.topologyVersion, format));
     removeDraft('bracket', activeGroupId, userId);
     setHasUnsavedChanges(true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
+    // Vaciar el cuadro sin avisar era un riesgo: durante unos segundos se puede recuperar.
+    undoToast(
+      'Cuadro vaciado: vuelves a la fase de grupos',
+      () => {
+        setBracketState(previousBracket);
+        writeDraft('bracket', activeGroupId, userId, previousBracket);
+        setHasUnsavedChanges(hadUnsavedChanges);
+      },
+      { undoneMessage: 'Cuadro recuperado' },
+    );
   };
 
   return {
@@ -246,6 +271,7 @@ export function useBracket() {
       setHasUnsavedChanges(true);
     },
     hasUnsavedChanges,
+    saving,
     isKnockoutsOnly,
     allTeams,
     isInitialState,

@@ -1,4 +1,5 @@
 import toast from 'react-hot-toast';
+import { celebrate } from '../utils/celebrate';
 import PaperLoading from './PaperLoading';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -132,6 +133,8 @@ export default function JoinRedirect() {
       // Quien entra por un enlace no sabía si había funcionado: se le dice dónde está.
       toast.success(`Ya estás en «${group.name}»`);
       joined = true;
+      // Hito: la primera vez que se entra en esta liga se celebra (una vez por liga y dispositivo).
+      celebrate({ key: `join-${group.id}` });
       navigate(
         tournament
           ? `/torneos/${group.id}`

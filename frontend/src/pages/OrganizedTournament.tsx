@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Check } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -7,7 +7,10 @@ import {
   fetchOrganizedTournament,
   tournamentKey,
 } from '../services/endpoints/organizedTournaments';
-import type { TournamentMatch } from '../services/endpoints/organizedTournaments';
+import type {
+  OrganizedTournament as OrganizedTournamentData,
+  TournamentMatch,
+} from '../services/endpoints/organizedTournaments';
 import PaperLoading from '../components/PaperLoading';
 import TrackerQr from '../components/tracker/TrackerQr';
 import TournamentSetup from '../components/tournament/TournamentSetup';
@@ -18,9 +21,17 @@ import AnimatedNumber from '../components/AnimatedNumber';
 import { useSlideDirection } from '../hooks/useSlideDirection';
 import { useFlip } from '../hooks/useFlip';
 import { useCopiedFlag } from '../hooks/useCopiedFlag';
+import { celebrate } from '../utils/celebrate';
 import '../styles/organized-tournament.css';
 
 type TournamentTab = 'results' | 'setup';
+
+/** Ganador de la final de una eliminatoria, o null si aún no hay. */
+function knockoutWinner(t: OrganizedTournamentData) {
+  const lastRound = Math.max(...t.matches.map((m) => m.round));
+  const final = t.matches.find((m) => m.round === lastRound);
+  return final?.outcome === 'HOME' ? final.homeId : final?.outcome === 'AWAY' ? final.awayId : null;
+}
 
 export default function OrganizedTournament({ publicView = false }: { publicView?: boolean }) {
   const params = useParams();
@@ -52,7 +63,12 @@ export default function OrganizedTournament({ publicView = false }: { publicView
   if (t && selection?.id !== id) {
     setSelection({ id, tab: t.matches.length ? 'results' : 'setup' });
   }
-  const update: TournamentUpdate = async (path, method, data) => {
+  // La revisión más reciente, para encadenar guardados (por ejemplo, deshacer) sin esperar al repintado.
+  const revision = useRef<number | undefined>(undefined);
+  useLayoutEffect(() => {
+    revision.current = t?.revision;
+  });
+  const updateTournament: TournamentUpdate = async (path, method, data) => {
     if (!t || saving.current || !canEdit) return false;
     saving.current = true;
     setBusy(true);
@@ -63,8 +79,9 @@ export default function OrganizedTournament({ publicView = false }: { publicView
         t.id,
         path,
         method,
-        method === 'DELETE' ? undefined : { ...data, revision: t.revision },
+        method === 'DELETE' ? undefined : { ...data, revision: revision.current ?? t.revision },
       );
+      revision.current = result.revision;
       client.setQueryData(tournamentKey(id, false), result);
       setNotice('Cambios guardados.');
       return true;
@@ -76,6 +93,28 @@ export default function OrganizedTournament({ publicView = false }: { publicView
       setBusy(false);
     }
   };
+  // Las acciones de deshacer se guardan al momento y se ejecutan segundos después: han de usar
+  // siempre la versión más reciente de la función.
+  const latestUpdate = useRef(updateTournament);
+  useLayoutEffect(() => {
+    latestUpdate.current = updateTournament;
+  });
+  const update = useCallback<TournamentUpdate>((...args) => latestUpdate.current(...args), []);
+  const readLatest = useCallback(
+    () => client.getQueryData<OrganizedTournamentData>(tournamentKey(id, false)),
+    [client, id],
+  );
+  const winnerDecided = t?.format === 'KNOCKOUT' ? knockoutWinner(t) !== null : undefined;
+  const wasDecided = useRef<boolean | undefined>(undefined);
+  useEffect(() => {
+    // Ganar el torneo es un hito: se celebra una vez, cuando el organizador lo decide en esta
+    // sesión (no al abrir un torneo que ya estaba cerrado).
+    if (winnerDecided === undefined) return;
+    if (wasDecided.current === false && winnerDecided && canEdit && t) {
+      celebrate({ key: `tournament:${t.id}:winner` });
+    }
+    wasDecided.current = winnerDecided;
+  }, [winnerDecided, canEdit, t]);
   if (query.isPending) return <PaperLoading label="Cargando torneo" />;
   if (!t || query.isError)
     return (
@@ -304,7 +343,7 @@ export default function OrganizedTournament({ publicView = false }: { publicView
       )}
       {canEdit && activeTab === 'setup' ? (
         <div key="setup" className={sectionSlide}>
-          <TournamentSetup tournament={t} update={update} busy={busy} />
+          <TournamentSetup tournament={t} update={update} busy={busy} readLatest={readLatest} />
         </div>
       ) : (
         <div key="results" className={sectionSlide}>

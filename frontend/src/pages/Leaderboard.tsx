@@ -5,6 +5,7 @@ import { NoLeagueState } from '../components/NoLeagueState';
 import { BarChart3, Search, Share2 } from 'lucide-react';
 import MatchdayPodium from '../components/MatchdayPodium';
 import PaperLoading from '../components/PaperLoading';
+import LeaderboardSkeleton from '../components/leaderboard/LeaderboardSkeleton';
 import BoardRanking from './BoardRanking';
 import LeaderboardTable from '../components/leaderboard/LeaderboardTable';
 import MatchdaySummary from '../components/leaderboard/MatchdaySummary';
@@ -17,6 +18,7 @@ import type { MatchdayPoints } from '../types/api';
 import { displayRoundLabel } from '../utils/matchday';
 import type { LeagueKind } from '../context/leagueKind';
 import { LEAGUE_INSIGHTS } from '../context/leagueInsights';
+import { celebrate } from '../utils/celebrate';
 
 const EvolutionChart = lazyPage(() => import('../components/EvolutionChart'));
 
@@ -156,7 +158,17 @@ function Leaderboard() {
   const switchingGroup = useRequestedGroup(state);
   useRequestedMatchday(switchingGroup || loading, matchdays, handleSelectMatchday);
 
-  if (loading || switchingGroup) return <PaperLoading label="Cargando clasificación" />;
+  // Hito raro (O6): ganar una jornada ya terminada. Una vez por liga, persona y jornada.
+  const wonMatchdayLabel =
+    selectedMatchdayInfo?.finished && sortColumn === 'matchday' && matchdayStats?.myRank === 1
+      ? selectedMatchdayInfo.label
+      : null;
+  useEffect(() => {
+    if (!wonMatchdayLabel || !activeGroupId || !userId || loading || switchingGroup) return;
+    celebrate({ key: `matchday-win:${activeGroupId}:${userId}:${wonMatchdayLabel}` });
+  }, [wonMatchdayLabel, activeGroupId, userId, loading, switchingGroup]);
+
+  if (loading || switchingGroup) return <LeaderboardSkeleton />;
   if (!activeGroupId) return <NoLeagueState title="Clasificación" what="la clasificación" />;
   // Una liga de juegos de mesa no tiene predicciones: su ranking son las partidas ganadas.
   if (state.leagueKind === 'scoreboard') return <BoardRanking leagueId={activeGroupId} />;
@@ -226,7 +238,7 @@ function Leaderboard() {
   );
 
   return (
-    <section id="view-leaderboard" className="view-section block">
+    <section id="view-leaderboard" className="view-section block content-in">
       {!isMatchday && (
         <div className="ranking-toolbar">
           {/* Las flechas se gestionan en el tablist y el foco va en las pestañas (tabindex móvil). */}

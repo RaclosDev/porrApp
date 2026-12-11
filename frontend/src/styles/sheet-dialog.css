@@ -23,6 +23,11 @@
     cursor: default;
   }
 
+  /* Cerrada deslizando: la hoja ya bajó sola, la copia de salida de DialogBackdrop no debe repetirlo. */
+  .friends-predictions-overlay[data-dismissed] {
+    display: none;
+  }
+
   .sheet-dialog-handle {
     display: none;
   }
@@ -605,6 +610,21 @@
     outline-offset: 3px;
   }
 
+  /* T01: el cromo se hunde un poco al tocarlo. Con `scale` y no `transform`: el cromo inclinado ya usa el transform. */
+  .sticker-zoomable {
+    transition: scale 120ms ease-out;
+  }
+
+  .sticker-zoomable:active {
+    scale: 0.97;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .sticker-zoomable {
+      transition: none;
+    }
+  }
+
   /*
    * Solo transform: la opacidad aplanaría el 3D y Safari rehace las capas a mitad de giro (el
    * tirón). El fundido ya lo pone el velo del fondo.
@@ -644,6 +664,11 @@
     content: '';
     position: absolute;
     inset: -12px -4px;
+  }
+
+  /* T01: al tocar el nombre o la foto del jugador, responde (si es un bloque; en línea no escala). */
+  .player-link:active {
+    scale: 0.97;
   }
 
   .player-link:hover {
