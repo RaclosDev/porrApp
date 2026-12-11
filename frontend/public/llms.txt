@@ -1,6 +1,6 @@
 # PorrApp
 
-> PorrApp (https://porrapp.app) es una app web española, gratis y sin anuncios, para hacer porras de predicciones entre amigos de fútbol (LaLiga, Champions, Premier League, Mundial, Copa del Rey), Fórmula 1, UFC, NBA, NFL y tenis. Los resultados, los puntos y la clasificación se calculan solos. No mueve dinero.
+> PorrApp (https://porrapp.app) es una app web española y gratis para hacer porras de predicciones entre amigos de fútbol (LaLiga, Champions, Premier League, Mundial, Copa del Rey), Fórmula 1, UFC, NBA, NFL y tenis. Los resultados, los puntos y la clasificación se calculan solos. No mueve dinero.
 
 ## Funciones
 
@@ -13,7 +13,7 @@
 - PWA: se instala en Android e iPhone desde el navegador, sin Google Play ni App Store.
 - Ligas privadas con invitación por enlace, sin límite de jugadores ni de ligas. Acceso con Google, email o llave de acceso.
 - El administrador puede apuntar quién ha pagado el bote; el dinero se gestiona fuera de la app.
-- Gratis, sin planes de pago y sin publicidad.
+- Gratis y sin planes de pago.
 - Extras: marcador para apuntar puntos de juegos de mesa y organizador de timbas de póker.
 
 ## Páginas

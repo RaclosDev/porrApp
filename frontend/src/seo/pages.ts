@@ -148,7 +148,7 @@ export const HOME_FAQ: FaqEntry[] = [
   {
     question: '¿PorrApp es gratis?',
     answer:
-      'Sí. Crear ligas, invitar a tus amigos y jugar es gratis, sin anuncios ni planes de pago. PorrApp no mueve dinero: si jugáis con bote, se gestiona fuera de la app.',
+      'Sí. Crear ligas, invitar a tus amigos y jugar es gratis y sin planes de pago. PorrApp no mueve dinero: si jugáis con bote, se gestiona fuera de la app.',
   },
   {
     question: '¿De qué deportes puedo hacer una porra?',

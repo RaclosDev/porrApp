@@ -13,7 +13,7 @@ export const mejoresAppsPorra: ContentPage = {
     {
       heading: 'PorrApp',
       paragraphs: [
-        'Web gratis, sin planes de pago ni anuncios, y no hay que instalar nada. Fútbol (LaLiga, Champions, Premier, Copa del Rey, Mundial), F1, UFC, NBA, NFL y tenis, con formatos por jornada, cuadro de eliminatorias y superviviente.',
+        'Web gratis, sin planes de pago, y no hay que instalar nada. Fútbol (LaLiga, Champions, Premier, Copa del Rey, Mundial), F1, UFC, NBA, NFL y tenis, con formatos por jornada, cuadro de eliminatorias y superviviente.',
         'Las predicciones se cierran a la hora de cada partido y nadie ve las de los demás hasta entonces. Para grupos que quieren todo gratis y sin límites.',
       ],
     },

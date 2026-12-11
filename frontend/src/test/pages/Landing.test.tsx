@@ -97,6 +97,6 @@ describe('Landing', () => {
     renderLanding();
     const question = screen.getByText('¿PorrApp es gratis?');
     expect(question.closest('details')).not.toHaveAttribute('open');
-    expect(screen.getByText(/sin anuncios ni planes de pago/)).toBeInTheDocument();
+    expect(screen.getByText(/gratis y sin planes de pago/)).toBeInTheDocument();
   });
 });

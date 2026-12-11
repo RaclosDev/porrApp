@@ -15,7 +15,7 @@ export const alternativaLaporra: ContentPage = {
       paragraphs: [
         'Las dos son webs gratis para hacer porras privadas con amigos, con cierre automático al empezar cada partido y clasificación que se calcula sola.',
         'La Porra cubre más deportes (también MotoGP y golf) y calcula quién pone el bote cada jornada, pero su plan gratis llega a 3 porras a la vez y 100 miembros por porra; para más hay un plan Pro de 4,99 € al mes o uno de pago único de 99 €.',
-        'PorrApp no tiene planes de pago: todo es gratis y sin anuncios. Además tiene formatos propios, como el cuadro completo del Mundial, el superviviente o la porra de la UFC con método y asalto.',
+        'PorrApp no tiene planes de pago: todo es gratis. Además tiene formatos propios, como el cuadro completo del Mundial, el superviviente o la porra de la UFC con método y asalto.',
       ],
     },
     {
@@ -57,7 +57,7 @@ export const alternativaLaporra: ContentPage = {
     {
       question: '¿PorrApp es gratis de verdad?',
       answer:
-        'Sí. No hay plan de pago, ni anuncios, ni límite de ligas. PorrApp no mueve dinero: si jugáis con bote, se gestiona fuera de la app.',
+        'Sí. No hay plan de pago ni límite de ligas. PorrApp no mueve dinero: si jugáis con bote, se gestiona fuera de la app.',
     },
     {
       question: '¿Puedo usar las dos a la vez?',
