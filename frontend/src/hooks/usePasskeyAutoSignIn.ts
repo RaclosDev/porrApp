@@ -102,16 +102,16 @@ export function useConditionalPasskey(
 const CEREMONY_FRESH_MS = 4 * 60_000;
 
 /**
- * El botón de la llave: pide el reto en cuanto se ve, para que al tocarlo Face ID o la huella se
- * abran en ese mismo toque. Mientras espera, tocarlo otra vez la cancela.
- *
- * @param active el botón está a la vista
+ * Tiene un reto del servidor listo mientras `active`, para pedir la llave sin esperar a la red:
+ * Safari solo abre Face ID si se pide en el mismo toque. `take` lo gasta (uno por intento) y pide
+ * otro.
  */
-export function usePasskeyButton(active: boolean, options: SignInOptions = {}) {
-  const passkeySignIn = usePasskeySignIn(options);
+function usePrefetchedCeremony(active: boolean) {
   const ready = useRef<{ ceremony: PasskeyCeremony; at: number } | null>(null);
-  const running = useRef<AbortController | null>(null);
-  const [busy, setBusy] = useState(false);
+  const activeRef = useRef(active);
+  useEffect(() => {
+    activeRef.current = active;
+  });
 
   const prefetch = useCallback(() => {
     void Promise.resolve()
@@ -131,26 +131,43 @@ export function usePasskeyButton(active: boolean, options: SignInOptions = {}) {
     return () => clearInterval(timer);
   }, [active, prefetch]);
 
-  const signIn = async (): Promise<boolean> => {
-    if (running.current) {
-      running.current.abort(new DOMException('Cancelada', 'AbortError'));
-      return false;
-    }
+  return useCallback((): PasskeyCeremony | undefined => {
     const fresh =
       ready.current && Date.now() - ready.current.at < CEREMONY_FRESH_MS
         ? ready.current.ceremony
         : undefined;
     ready.current = null;
+    if (activeRef.current) prefetch();
+    return fresh;
+  }, [prefetch]);
+}
+
+/**
+ * El botón de la llave: pide el reto en cuanto se ve, para que al tocarlo Face ID o la huella se
+ * abran en ese mismo toque. Mientras espera, tocarlo otra vez la cancela.
+ *
+ * @param active el botón está a la vista
+ */
+export function usePasskeyButton(active: boolean, options: SignInOptions = {}) {
+  const passkeySignIn = usePasskeySignIn(options);
+  const takeCeremony = usePrefetchedCeremony(active);
+  const running = useRef<AbortController | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const signIn = async (): Promise<boolean> => {
+    if (running.current) {
+      running.current.abort(new DOMException('Cancelada', 'AbortError'));
+      return false;
+    }
+    const ceremony = takeCeremony();
     const controller = new AbortController();
     running.current = controller;
     setBusy(true);
     try {
-      return await passkeySignIn({ ceremony: fresh, signal: controller.signal });
+      return await passkeySignIn({ ceremony, signal: controller.signal });
     } finally {
       running.current = null;
       setBusy(false);
-      // Cada reto se gasta al usarlo: otro listo para el siguiente intento.
-      if (active) prefetch();
     }
   };
 

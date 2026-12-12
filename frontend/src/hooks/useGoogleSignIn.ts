@@ -87,51 +87,53 @@ export function useGoogleSignIn(options: SignInOptions = {}) {
   };
 }
 
-/**
- * Inicia sesión con una llave de acceso: el dispositivo ofrece las cuentas que tiene guardadas y
- * pide Face ID, huella o PIN. Devuelve si el inicio de sesión ha ido bien.
- */
+/** Lo que acepta la entrada con llave. */
+export interface PasskeySignInArgs {
+  /** La abre la app sola al pedir acceso: entonces no se muestran errores. */
+  automatic?: boolean;
+  /** Se ofrece en el autocompletado del campo de email. */
+  conditional?: boolean;
+  /** Para cancelarla. */
+  signal?: AbortSignal;
+  /**
+   * Reto ya pedido: así Face ID se abre en el mismo toque (Safari no lo abre si antes hay que
+   * esperar al servidor).
+   */
+  ceremony?: PasskeyCeremony;
+}
+
+/** Entra con una llave de acceso. Devuelve si ha entrado; cancelar no es un error. */
+export async function signInWithPasskey(
+  navigate: NavigateFunction,
+  signInOptions: SignInOptions = {},
+  { automatic = false, conditional = false, signal, ceremony }: PasskeySignInArgs = {},
+): Promise<boolean> {
+  try {
+    const { requestId, options } = ceremony ?? (await startPasskeyLogin());
+    if (signal?.aborted) return false;
+    const credential = await getPasskey(options, { conditional, signal });
+    const data = await loginWithPasskey(requestId, credential);
+    // Este dispositivo ya tiene llave: no hace falta ofrecer añadir otra, y la próxima vez se
+    // ofrece sola.
+    markPasskeyPromptAnswered(data.userId);
+    markDeviceHasPasskey();
+    completeSignIn(data, navigate, signInOptions);
+    return true;
+  } catch (err) {
+    if (isPasskeyCancel(err) || signal?.aborted) {
+      if (automatic) notePasskeyAutoCancel();
+    } else if (!automatic) {
+      toast.error(errorMessage(err, 'No se ha podido entrar con la llave de acceso'));
+    }
+    return false;
+  }
+}
+
+/** Inicia sesión con una llave de acceso del dispositivo (Face ID, huella, PIN…). */
 export function usePasskeySignIn(signInOptions: SignInOptions = {}) {
   const navigate = useNavigate();
-
-  /**
-   * @param automatic   la abre la app sola al pedir acceso: entonces no se muestran errores
-   * @param conditional se ofrece en el autocompletado del campo de email
-   * @param signal      para cancelarla
-   * @param ceremony    reto ya pedido: así Face ID se abre en el mismo toque (Safari no lo abre si
-   *                    antes hay que esperar al servidor)
-   */
-  return async ({
-    automatic = false,
-    conditional = false,
-    signal,
-    ceremony,
-  }: {
-    automatic?: boolean;
-    conditional?: boolean;
-    signal?: AbortSignal;
-    ceremony?: PasskeyCeremony;
-  } = {}): Promise<boolean> => {
-    try {
-      const { requestId, options } = ceremony ?? (await startPasskeyLogin());
-      if (signal?.aborted) return false;
-      const credential = await getPasskey(options, { conditional, signal });
-      const data = await loginWithPasskey(requestId, credential);
-      // Este dispositivo ya tiene llave: no hace falta ofrecer añadir otra, y la próxima vez se
-      // ofrece sola.
-      markPasskeyPromptAnswered(data.userId);
-      markDeviceHasPasskey();
-      completeSignIn(data, navigate, signInOptions);
-      return true;
-    } catch (err) {
-      if (isPasskeyCancel(err) || signal?.aborted) {
-        if (automatic) notePasskeyAutoCancel();
-      } else if (!automatic) {
-        toast.error(errorMessage(err, 'No se ha podido entrar con la llave de acceso'));
-      }
-      return false;
-    }
-  };
+  return (args: PasskeySignInArgs = {}): Promise<boolean> =>
+    signInWithPasskey(navigate, signInOptions, args);
 }
 
 /**

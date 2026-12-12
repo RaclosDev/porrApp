@@ -1,4 +1,4 @@
-import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import type { CredentialResponse } from '@react-oauth/google';
 import AuthPanel, { type AuthIntent } from '../components/AuthPanel';
 import AuthDialog from '../components/landing/AuthDialog';
@@ -7,6 +7,7 @@ import MatchWall from '../components/landing/MatchWall';
 import { useAppContext } from '../context/AppContext';
 import { useAppleSignIn, useGoogleSignIn } from '../hooks/useGoogleSignIn';
 import { usePasskeyAutoSignIn } from '../hooks/usePasskeyAutoSignIn';
+import { PASSKEY_TRIED_STATE } from '../utils/passkeyDevice';
 import { safeRedirect } from '../utils/safeRedirect';
 
 /** Titular de la página de acceso, junto a la tarjeta (solo en pantallas anchas). */
@@ -38,7 +39,12 @@ export default function Login({ intent = 'login', overlay = false }: LoginProps)
   const signInOptions = { redirectTo };
   const googleSignIn = useGoogleSignIn(signInOptions);
   const appleSignIn = useAppleSignIn(signInOptions);
-  usePasskeyAutoSignIn(!signedIn, undefined, signInOptions);
+  // Si ya se pidió al tocar «Iniciar sesión» y la cerraron, no se vuelve a abrir sola.
+  const location = useLocation();
+  const passkeyTried = Boolean(
+    (location.state as Record<string, unknown> | null)?.[PASSKEY_TRIED_STATE],
+  );
+  usePasskeyAutoSignIn(!signedIn && !passkeyTried, undefined, signInOptions);
 
   if (signedIn) {
     // Con la sesión puesta (también tras entrar aquí) se sigue a la invitación pendiente, al

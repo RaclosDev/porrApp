@@ -1,6 +1,8 @@
+import { useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuthLinkState } from './authOverlay';
 import { SMOOTH_SCROLL_STATE } from '../ScrollOnNavigate';
+import { PASSKEY_TRIED_STATE, quickPasskeyWanted } from '../../utils/passkeyDevice';
 
 // En el orden en que aparecen en la portada.
 const SECTIONS = [
@@ -22,6 +24,34 @@ export default function PublicHeader({ auth = false }: PublicHeaderProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const authState = useAuthLinkState();
+  // Con llave en este dispositivo, «Iniciar sesión» abre Face ID o la huella en el mismo toque
+  // (con el reto ya pedido: Safari no la abre si antes hay que esperar al servidor).
+  const passkeyTap = useRef<typeof import('../../utils/passkeyOnTap') | null>(null);
+  useEffect(() => {
+    if (auth || !quickPasskeyWanted()) return;
+    let cancelled = false;
+    let stop: (() => void) | undefined;
+    void import('../../utils/passkeyOnTap').then((module) => {
+      if (cancelled) return;
+      passkeyTap.current = module;
+      stop = module.preparePasskeyTap();
+    });
+    return () => {
+      cancelled = true;
+      stop?.();
+      passkeyTap.current = null;
+    };
+  }, [auth]);
+  const passkeyOnTap = (event: React.MouseEvent) => {
+    const module = passkeyTap.current;
+    const ceremony = module?.takePasskeyTap();
+    if (!module || !ceremony) return;
+    event.preventDefault();
+    void module.signInWithPasskey(navigate, {}, { automatic: true, ceremony }).then((ok) => {
+      // Si la cierran, el acceso de siempre (sin volver a abrirla sola).
+      if (!ok) navigate('/login', { state: { ...authState, [PASSKEY_TRIED_STATE]: true } });
+    });
+  };
   // En la portada, la marca sube arriba del todo (y quita el #sección de la dirección).
   const toTop = (event: React.MouseEvent) => {
     if (location.pathname !== '/') return;
@@ -69,6 +99,7 @@ export default function PublicHeader({ auth = false }: PublicHeaderProps) {
               to="/login"
               state={authState}
               className="fam-btn fam-btn--ink"
+              onClick={passkeyOnTap}
             >
               Iniciar sesión
             </Link>
