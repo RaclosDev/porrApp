@@ -96,7 +96,7 @@ describe('getPasskey', () => {
 
   it('can offer the passkeys in the email autofill and be cancelled', async () => {
     const get = vi.fn(
-      ({ signal }: { signal: AbortSignal }) =>
+      ({ signal }: { signal: AbortSignal; mediation?: string }) =>
         new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason))),
     );
     vi.stubGlobal('navigator', { credentials: { get } });
@@ -115,7 +115,7 @@ describe('getPasskey', () => {
   it('cancels the request in progress before asking again, so Safari does not hang', async () => {
     const signals: AbortSignal[] = [];
     const get = vi.fn(
-      ({ signal }: { signal: AbortSignal }) =>
+      ({ signal }: { signal: AbortSignal; mediation?: string }) =>
         new Promise((_, reject) => {
           signals.push(signal);
           signal.addEventListener('abort', () => reject(signal.reason));
@@ -138,7 +138,7 @@ describe('getPasskey', () => {
   it('gives up on a system dialog that never answers', async () => {
     vi.useFakeTimers();
     const get = vi.fn(
-      ({ signal }: { signal: AbortSignal }) =>
+      ({ signal }: { signal: AbortSignal; mediation?: string }) =>
         new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason))),
     );
     vi.stubGlobal('navigator', { credentials: { get } });
