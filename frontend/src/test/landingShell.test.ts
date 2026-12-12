@@ -10,7 +10,7 @@ describe('portada prerenderizada', () => {
 
   it('pinta la cabecera y la primera pantalla con los componentes de la app', () => {
     expect(container.querySelector('header.fam-header')).not.toBeNull();
-    expect(container.querySelector('main .fam-hero h1')?.textContent).toContain(
+    expect(container.querySelector('.app-container .fam-hero h1')?.textContent).toContain(
       LANDING_COPY.h1Marked,
     );
     expect(container.querySelector('.fam-lede')?.textContent).toBe(LANDING_COPY.lede);

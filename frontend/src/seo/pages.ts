@@ -184,12 +184,14 @@ export const ROUTE_META: Record<string, PageMeta> = {
       'Prueba PorrApp sin registrarte: la porra pública del Mundial en modo de solo lectura.',
   },
   '/privacidad': {
-    title: 'Política de privacidad · PorrApp',
-    description: 'Qué datos guarda PorrApp, para qué los usa, quién los ve y qué derechos tienes.',
+    title: 'Política de privacidad de PorrApp y uso de tus datos',
+    description:
+      'Qué datos guarda PorrApp cuando juegas una porra, para qué los usa, quién los ve, cuánto tiempo los conserva y cómo ejercer tus derechos sobre ellos.',
   },
   '/aviso-legal': {
-    title: 'Aviso legal · PorrApp',
-    description: 'Titular de PorrApp, uso del servicio y responsabilidad sobre los resultados.',
+    title: 'Aviso legal de PorrApp, titular y condiciones de uso',
+    description:
+      'Quién está detrás de PorrApp, las condiciones para usar la app de porras, las aportaciones voluntarias y la responsabilidad sobre los resultados.',
   },
   '/login': { title: 'Iniciar sesión · PorrApp', description: HOME_META.description },
   '/registro': { title: 'Crear cuenta · PorrApp', description: HOME_META.description },

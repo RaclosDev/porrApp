@@ -13,13 +13,16 @@ interface MarkerHeadingProps {
   onLoad?: boolean;
 }
 
-/** Cada palabra sube 0,7 em, una detrás de otra, tras una pequeña espera inicial. */
-const wordStyle = (index: number) =>
+/**
+ * Cada palabra sube 0,7 em, una detrás de otra, tras una pequeña espera inicial. El H1 de la primera
+ * pantalla va más deprisa: es el elemento más grande (LCP) y cuenta cuando termina de aparecer.
+ */
+const wordStyle = (index: number, fast = false) =>
   revealStyle({
     '--from-y': '0.7em',
-    '--dur': '0.5s',
-    '--step': '55ms',
-    '--base': '50ms',
+    '--dur': fast ? '0.36s' : '0.5s',
+    '--step': fast ? '35ms' : '55ms',
+    '--base': fast ? '0ms' : '50ms',
     '--i': index,
   });
 
@@ -42,7 +45,7 @@ export default function MarkerHeading({
           <Fragment key={`${word}-${index}`}>
             {index > 0 ? ' ' : null}
             <span className="inline-block overflow-hidden pt-[0.16em] -mt-[0.16em] pb-[0.08em]">
-              <span className="reveal inline-block" style={wordStyle(index)}>
+              <span className="reveal inline-block" style={wordStyle(index, onLoad)}>
                 {word}
               </span>
             </span>
@@ -52,7 +55,10 @@ export default function MarkerHeading({
           <>
             {' '}
             <span className="inline-block">
-              <span className="reveal marker-ink inline-block" style={wordStyle(words.length)}>
+              <span
+                className="reveal marker-ink inline-block"
+                style={wordStyle(words.length, onLoad)}
+              >
                 {marked}
               </span>
             </span>

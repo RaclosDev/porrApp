@@ -28,8 +28,8 @@ function Side({ side, fight }: { side: WallCard['home']; fight: boolean }) {
         className={`match-card__crest${fight ? ' match-card__crest--face' : ''}`}
         style={side.logo ? { backgroundImage: `url(${side.logo})` } : undefined}
       />
-      <span className="match-card__name">{side.name}</span>
-      <span className="match-card__score">{side.score}</span>
+      <span className="match-card__name" data-t={side.name} />
+      <span className="match-card__score" data-t={side.score} />
     </div>
   );
 }
@@ -41,18 +41,18 @@ function MatchCard({ card }: { card: WallCard }) {
   return (
     <div className={`match-card match-card--${card.state}`}>
       <div className="match-card__head">
-        <span>{card.fight ? card.round : `${card.label} · ${card.round}`}</span>
-        <b>{card.state === 'live' && card.clock ? card.clock : STATE_LABEL[card.state]}</b>
+        <span data-t={card.fight ? card.round : `${card.label} · ${card.round}`} />
+        <b data-t={card.state === 'live' && card.clock ? card.clock : STATE_LABEL[card.state]} />
       </div>
       <Side side={card.home} fight={card.fight} />
       <Side side={card.away} fight={card.fight} />
       <div className="match-card__foot">
-        <span>{card.when}</span>
+        <span data-t={card.when} />
         {card.state === 'open' && card.signs && (
           <span className="match-card__signs">
-            <i>1</i>
-            <i>X</i>
-            <i>2</i>
+            <i data-t="1" />
+            <i data-t="X" />
+            <i data-t="2" />
           </span>
         )}
       </div>
@@ -93,7 +93,9 @@ export default function MatchWall({ lead }: MatchWallProps) {
   }, []);
 
   return (
-    <div className="match-wall" aria-hidden="true">
+    // Decorativo: sus textos se pintan desde data-t con CSS, así no cuentan como texto de la página
+    // (buscadores, lectores, «copiar») y data-nosnippet lo deja fuera de los fragmentos de Google.
+    <div className="match-wall" aria-hidden="true" data-nosnippet="">
       {mounted &&
         rows.map((row, index) => {
           const cards = loop(row.cards);

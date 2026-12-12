@@ -75,6 +75,7 @@ export default function LandingLiveDemo({ league }: LandingLiveDemoProps) {
               ref={frame}
               src={start}
               title="Demo de PorrApp"
+              loading="lazy"
               className="landing-live__frame"
               onLoad={sendTheme}
             />
