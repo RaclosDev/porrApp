@@ -12,7 +12,6 @@ import {
   type ContentPage,
   type FaqEntry,
   type PageMeta,
-  type PageScreens,
 } from '../src/seo/pages.ts';
 
 /**
@@ -94,6 +93,20 @@ const landingShell = async () => {
   return `<div id="landing-prerender">${module.renderLandingShell()}</div>`;
 };
 
+/** El texto de las páginas legales, con el mismo componente que la app (src/seo/legalMarkup.tsx). */
+const legalMarkup = async () => {
+  const { module } = await runnerImport<{ renderLegal: (kind: 'privacy' | 'legal') => string }>(
+    fileURLToPath(new URL('../src/seo/legalMarkup.tsx', import.meta.url)),
+    {
+      configFile: false,
+      logLevel: 'error',
+      oxc: { jsx: { runtime: 'automatic' } },
+      resolve: { alias: { '@': fileURLToPath(new URL('../src', import.meta.url)) } },
+    },
+  );
+  return module.renderLegal;
+};
+
 const withLandingShell = (html: string, shell: string) =>
   replaceOrFail(
     html,
@@ -118,15 +131,6 @@ const footerNav = () => {
     .join('')}</ul></nav><p>${escapeHtml(AFFILIATION_NOTICE)}</p>`;
 };
 
-/** Mismos srcset y sizes que AppScreens: el navegador pide la misma imagen antes y después de montar. */
-const screensMarkup = (screens: PageScreens) =>
-  `<h2>${escapeHtml(screens.title)}</h2><ul>${screens.shots
-    .map(
-      (shot) =>
-        `<li><img src="${shot.src}-600.webp" srcset="${shot.src}-300.webp 300w, ${shot.src}-600.webp 600w" sizes="(min-width: 1024px) 260px, 64vw" width="600" height="1298" alt="${escapeHtml(shot.alt)}" loading="lazy" decoding="async"></li>`,
-    )
-    .join('')}</ul>`;
-
 const paragraphs = (texts: readonly string[]) =>
   texts.map((text) => `<p>${escapeHtml(text)}</p>`).join('');
 
@@ -145,24 +149,33 @@ const faqStructuredData = (faq: readonly FaqEntry[], url: string) => ({
   })),
 });
 
+// Sin <h1>: el titular ya está en la primera pantalla prerenderizada, justo antes de #root, y la
+// página debe tener uno solo.
 const landingMarkup = () =>
-  `<main><h1>${escapeHtml(`${LANDING_COPY.h1} ${LANDING_COPY.h1Marked}`)}</h1>` +
+  `<main><p><strong>${escapeHtml(`${LANDING_COPY.h1} ${LANDING_COPY.h1Marked}`)}</strong></p>` +
   paragraphs([LANDING_COPY.lede]) +
   `<p><a href="/demo">Ver una porra de ejemplo</a></p>` +
+  `<h2>${escapeHtml(LANDING_COPY.anatomyTitle)}</h2><ul>${LANDING_COPY.anatomyNotes
+    .map((note) => `<li><strong>${escapeHtml(note.title)}</strong>: ${escapeHtml(note.text)}</li>`)
+    .join('')}</ul>` +
   `<h2>${escapeHtml(LANDING_COPY.stepsTitle)}</h2><ol>${LANDING_COPY.steps
     .map((step) => `<li><h3>${escapeHtml(step.title)}</h3>${paragraphs([step.text])}</li>`)
     .join('')}</ol>` +
+  `<h2>${escapeHtml(LANDING_COPY.demoTitle)}</h2>` +
+  paragraphs([LANDING_COPY.demoText]) +
   `<h2>${escapeHtml(LANDING_COPY.formatsTitle)}</h2><ul>${LANDING_COPY.sports
     .map(
       (sport) =>
         `<li><a href="${sport.path}">${escapeHtml(sport.name)}</a>: ${escapeHtml(sport.text)}</li>`,
     )
     .join('')}</ul>` +
-  `<h3>${escapeHtml(LANDING_COPY.bracketTitle)}</h3>${paragraphs([LANDING_COPY.bracketText])}` +
-  `<h3>${escapeHtml(LANDING_COPY.matchdayTitle)}</h3>${paragraphs([LANDING_COPY.matchdayText])}` +
+  `<h3>${escapeHtml(LANDING_COPY.formatsPlayTitle)}</h3>` +
+  LANDING_COPY.formatsPlay
+    .map((format) => `<h4>${escapeHtml(format.title)}</h4>${paragraphs([format.text])}`)
+    .join('') +
+  faqMarkup(HOME_FAQ) +
   `<h2>${escapeHtml(`${LANDING_COPY.closingTitle} ${LANDING_COPY.closingMarked}`)}</h2>` +
   paragraphs([LANDING_COPY.closing]) +
-  faqMarkup(HOME_FAQ) +
   `</main>${footerNav()}`;
 
 const contentMarkup = (page: ContentPage) =>
@@ -171,11 +184,15 @@ const contentMarkup = (page: ContentPage) =>
   (page.download
     ? `<p><a href="${page.download.href}" download>${escapeHtml(page.download.label)}</a></p>`
     : `<p><a href="/demo">Ver una porra de ejemplo</a></p>`) +
-  (page.screens ? screensMarkup(page.screens) : '') +
   page.sections
     .map((section) => `<h2>${escapeHtml(section.heading)}</h2>${paragraphs(section.paragraphs)}`)
     .join('') +
+  (page.scoreboardDemo
+    ? ''
+    : `<h2>${escapeHtml(LANDING_COPY.demoTitle)}</h2>` + paragraphs([LANDING_COPY.demoText])) +
   (page.faq ? faqMarkup(page.faq) : '') +
+  `<h2>${escapeHtml(`${LANDING_COPY.closingTitle} ${LANDING_COPY.closingMarked}`)}</h2>` +
+  paragraphs([LANDING_COPY.closing]) +
   `</main>${footerNav()}`;
 
 const contentStructuredData = (page: ContentPage) => {
@@ -221,10 +238,11 @@ const modulePreloads = (bundle: Rolldown.OutputBundle, html: string, moduleSuffi
     .join('');
 };
 
-const sitemap = (lastmod: string) =>
+// Sin <lastmod>: la build pondría la misma fecha en todas las páginas cada vez, y Google descarta
+// las fechas que no son fiables.
+const sitemap = () =>
   `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${INDEXABLE_PATHS.map(
-    (path) =>
-      `  <url>\n    <loc>${SITE_ORIGIN}${path}</loc>\n    <lastmod>${lastmod}</lastmod>\n  </url>\n`,
+    (path) => `  <url>\n    <loc>${SITE_ORIGIN}${path}</loc>\n  </url>\n`,
   ).join('')}</urlset>\n`;
 
 export default function seoPrerender(): Plugin {
@@ -271,18 +289,25 @@ export default function seoPrerender(): Plugin {
         });
       }
 
-      for (const path of ['/privacidad', '/aviso-legal']) {
+      const renderLegal = await legalMarkup();
+      for (const [path, kind] of [
+        ['/privacidad', 'privacy'],
+        ['/aviso-legal', 'legal'],
+      ] as const) {
         this.emitFile({
           type: 'asset',
           fileName: `${path.slice(1)}/index.html`,
-          source: withHead(shell, ROUTE_META[path], `${SITE_ORIGIN}${path}`),
+          source: withRoot(
+            withHead(shell, ROUTE_META[path], `${SITE_ORIGIN}${path}`),
+            renderLegal(kind),
+          ),
         });
       }
 
       this.emitFile({
         type: 'asset',
         fileName: 'sitemap.xml',
-        source: sitemap(new Date().toISOString().slice(0, 10)),
+        source: sitemap(),
       });
     },
   };

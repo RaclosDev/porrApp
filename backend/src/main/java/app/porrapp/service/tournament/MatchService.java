@@ -95,6 +95,25 @@ public class MatchService {
                 PageRequest.of(0, limit));
     }
 
+    /** Una ronda que empieza dentro de esta ventana ya es «la de ahora» para el escaparate. */
+    static final long SHOWCASE_UPCOMING_DAYS = 7;
+
+    /**
+     * La ronda entera que toca enseñar en la portada: la que se está jugando, la que empieza en los
+     * próximos {@link #SHOWCASE_UPCOMING_DAYS} días o, si la siguiente queda lejos, la última jugada.
+     */
+    public List<Match> getShowcaseMatches(Long competitionId) {
+        Instant now = Instant.now();
+        Optional<Match> live = getLiveMatches(competitionId).stream().findFirst();
+        Optional<Match> next = getNextMatches(1, competitionId).stream().findFirst();
+        Optional<Match> last = getLastMatches(1, competitionId).stream().findFirst();
+        Optional<Match> soon = next.filter(m -> m.getMatchDate() != null
+                && m.getMatchDate().isBefore(now.plus(SHOWCASE_UPCOMING_DAYS, ChronoUnit.DAYS)));
+        return live.or(() -> soon).or(() -> last).or(() -> next)
+                .map(m -> matchRepository.findByCompetitionIdAndRoundOrderByMatchDateAsc(competitionId, m.getRound()))
+                .orElse(List.of());
+    }
+
     public Optional<Match> findByExternalId(String externalId) {
         return matchRepository.findByExternalId(externalId);
     }

@@ -71,8 +71,6 @@
   .sheet-dialog-close,
   .photo-viewer-close,
   .paper-dialog-close,
-  .app-auth__tab,
-  .app-auth__back,
   .home-link-btn,
   .home-hero-pill-btn,
   .header-brand-link
@@ -142,8 +140,6 @@
     .sheet-dialog-close,
     .photo-viewer-close,
     .paper-dialog-close,
-    .app-auth__tab,
-    .app-auth__back,
     .home-link-btn,
     .home-hero-pill-btn,
     .header-brand-link
@@ -249,10 +245,6 @@
 .rules-tabs.has-slider,
 .poker-prize-mode.has-slider {
   --slider-bg: color-mix(in srgb, var(--accent-cyan) 16%, transparent);
-}
-
-.app-auth__tabs.has-slider {
-  --slider-bg: var(--fam-ink);
 }
 
 .poker-session-tabs.has-slider {

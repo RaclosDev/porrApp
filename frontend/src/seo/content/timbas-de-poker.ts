@@ -1,4 +1,4 @@
-import { appScreen, type ContentPage } from './shared';
+import { type ContentPage } from './shared';
 
 export const timbasDePoker: ContentPage = {
   path: '/timbas-de-poker',
@@ -10,23 +10,6 @@ export const timbasDePoker: ContentPage = {
   h1Marked: 'desde el móvil.',
   demoLeague: 'poker',
   lede: 'Todo lo que hace falta en una partida de póker en casa: el reloj de ciegas, quién ha recomprado, cuánto hay en el bote y cuánto cobra cada puesto. Al terminar queda el histórico de la timba y el ranking de la temporada.',
-  screens: {
-    title: 'Así se ve una timba de póker en PorrApp',
-    shots: [
-      appScreen(
-        'poker-mesa',
-        'Torneo de póker en juego en PorrApp: reloj del nivel 3 con las ciegas y los jugadores en mesa a los lados del crupier, caras de los jugadores, media de fichas y bote.',
-      ),
-      appScreen(
-        'poker-historico',
-        'Histórico de torneos de póker en PorrApp: podio con los tres primeros, premios, puntos y neto de cada jugador.',
-      ),
-      appScreen(
-        'poker-estadisticas',
-        'Estadísticas de una liga de póker en PorrApp: podio de la liga y puntos, victorias y torneos jugados de cada jugador.',
-      ),
-    ],
-  },
   sections: [
     {
       heading: 'Reloj de ciegas que no se para',

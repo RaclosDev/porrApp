@@ -49,7 +49,7 @@ for (const viewport of [
       });
     });
 
-    test('«Crear mi liga gratis» opens /registro with the create-league destination', async ({
+    test('«Crear mi liga gratis» opens the access over the landing with the create-league destination', async ({
       page,
     }) => {
       const errors: string[] = [];
@@ -60,20 +60,25 @@ for (const viewport of [
       );
 
       await page.getByRole('link', { name: 'Crear mi liga gratis', exact: true }).first().click();
-      await expect(page).toHaveURL(/\/registro\?redirect=%2Fcrear-liga$/);
-      await expect(page.getByRole('heading', { name: 'Crea tu cuenta' })).toBeVisible();
-      await expect(page.getByRole('dialog')).toHaveCount(0);
-      // Cambiar a «Inicia sesión» va a /login sin perder el destino.
-      await page.getByRole('button', { name: 'Inicia sesión', exact: true }).click();
       await expect(page).toHaveURL(/\/login\?redirect=%2Fcrear-liga$/);
+      await expect(page.getByRole('heading', { name: 'Entra en PorrApp' })).toBeVisible();
+      // En el ordenador se abre encima de la portada. En el móvil el primer toque puede caer en la
+      // portada prerenderizada (HTML sin la app aún montada) y abre la página de acceso entera.
+      if (viewport.name === 'desktop') {
+        const dialog = page.getByRole('dialog');
+        await expect(dialog).toBeVisible();
+        await dialog.getByRole('button', { name: 'Cerrar' }).click();
+        await expect(page).toHaveURL(/\/$/);
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+      }
       expect(errors).toEqual([]);
     });
 
-    test('header login opens the /login page and back returns to the landing', async ({ page }) => {
+    test('header login opens /login over the landing and back returns to it', async ({ page }) => {
       await page.goto('/');
       await page.getByRole('link', { name: 'Iniciar sesión', exact: true }).click();
       await expect(page).toHaveURL(/\/login$/);
-      await expect(page.getByRole('heading', { name: 'Inicia sesión' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Entra en PorrApp' })).toBeVisible();
       await expect(page.getByLabel('Email', { exact: true })).toHaveAttribute(
         'autocomplete',
         /username/,
@@ -89,7 +94,7 @@ for (const viewport of [
     test('a private route redirects to /login with the destination', async ({ page }) => {
       await page.goto('/crear-liga');
       await expect(page).toHaveURL(/\/login\?redirect=%2Fcrear-liga$/);
-      await expect(page.getByRole('heading', { name: 'Inicia sesión' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Entra en PorrApp' })).toBeVisible();
     });
 
     test('opens the public demo and returns to the landing page', async ({ page }) => {

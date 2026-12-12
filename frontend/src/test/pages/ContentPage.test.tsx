@@ -17,13 +17,6 @@ const renderPage = (path: string) =>
     </MemoryRouter>,
   );
 
-/** Capturas que hay en public/landing/porras, como `/landing/porras/ufc-inicio-600.webp`. */
-const publishedShots = new Set(
-  Object.keys(import.meta.glob('../../../public/landing/porras/*.webp')).map((file) =>
-    file.replace('../../../public', ''),
-  ),
-);
-
 describe('ContentPage', () => {
   it('la página de juegos de mesa deja probar la hoja de puntos sin cuenta', () => {
     renderPage('/apuntar-puntos-juegos-de-mesa');
@@ -54,29 +47,11 @@ describe('ContentPage', () => {
       expect(screen.getByRole('heading', { name: heading })).toBeInTheDocument();
     }
     expect(screen.getByText('¿PorrApp mueve el dinero de la timba?')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Probar la demo' })).toHaveAttribute(
-      'href',
-      '/demo?liga=poker',
-    );
+    for (const link of screen.getAllByRole('link', { name: 'Probar la demo' }))
+      expect(link).toHaveAttribute('href', '/demo?liga=poker');
     expect(
       screen.getAllByRole('link', { name: 'Apuntar puntos de juegos de mesa' })[0],
     ).toHaveAttribute('href', '/apuntar-puntos-juegos-de-mesa');
-  });
-
-  it('shows phone screenshots of a UFC league under the headline, with fixed size and alt text', () => {
-    renderPage('/porra-ufc');
-
-    const shots = within(screen.getByRole('region', { name: 'Así se ve una porra de la UFC' }))
-      .getAllByRole('img')
-      .map((img) => img as HTMLImageElement);
-    expect(shots).toHaveLength(3);
-    for (const img of shots) {
-      expect(img.getAttribute('width')).toBe('600');
-      expect(img.getAttribute('height')).toBe('1298');
-      expect(img.getAttribute('srcset')).toMatch(/-300\.webp 300w, .*-600\.webp 600w$/);
-      expect(img.alt.length).toBeGreaterThan(20);
-    }
-    expect(shots[1].alt).toMatch(/combate/);
   });
 
   it('says on every public page that PorrApp is not affiliated with the competitions', () => {
@@ -85,17 +60,14 @@ describe('ContentPage', () => {
     expect(AFFILIATION_NOTICE).toMatch(/no está afiliada a .*la NBA/);
   });
 
-  it('leaves pages without screenshots as they were', () => {
-    renderPage('/como-funciona');
-    expect(screen.queryByRole('region', { name: /Así se ve/ })).not.toBeInTheDocument();
-  });
-
-  it('has both sizes of every screenshot in public/', () => {
-    const shots = CONTENT_PAGES.flatMap((page) => page.screens?.shots ?? []);
-    expect(shots.length).toBeGreaterThanOrEqual(29);
-    for (const shot of shots) {
-      expect(publishedShots).toContain(`${shot.src}-300.webp`);
-      expect(publishedShots).toContain(`${shot.src}-600.webp`);
-    }
+  it('pone la competición de la página arriba del muro y abre la demo en su liga', () => {
+    renderPage('/porra-ufc');
+    expect(
+      screen.getByText('Partidos reales de la UFC, LaLiga, la Premier y la Champions'),
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: 'Probar la demo' })[0]).toHaveAttribute(
+      'href',
+      '/demo?liga=ufc',
+    );
   });
 });

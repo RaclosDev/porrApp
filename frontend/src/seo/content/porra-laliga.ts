@@ -1,4 +1,4 @@
-import { appScreen, FREE_ANSWER, type ContentPage } from './shared';
+import { FREE_ANSWER, type ContentPage } from './shared';
 
 export const porraLaliga: ContentPage = {
   path: '/porra-laliga',
@@ -9,23 +9,8 @@ export const porraLaliga: ContentPage = {
   h1: 'Tu porra de LaLiga,',
   h1Marked: 'jornada a jornada.',
   lede: 'Crea una liga privada para la temporada de LaLiga, invita a tus amigos y predice cada partido, a 1X2 o a marcador exacto. Los puntos se suman solos cuando termina.',
-  screens: {
-    title: 'Así se ve una porra de LaLiga',
-    shots: [
-      appScreen(
-        'laliga-inicio',
-        'Inicio de una liga de LaLiga en PorrApp: los partidos de la jornada 13, como el Athletic Club-Espanyol, con el escudo de cada equipo.',
-      ),
-      appScreen(
-        'laliga-jornada',
-        'Jornada 13 de LaLiga en PorrApp: Athletic Club-Espanyol y los demás partidos abiertos, con los botones 1, X y 2.',
-      ),
-      appScreen(
-        'laliga-tabla',
-        'Clasificación de LaLiga dentro de PorrApp, con Barcelona y Real Madrid arriba y los puntos de cada equipo.',
-      ),
-    ],
-  },
+  wall: 'laliga',
+  demoLeague: 'laliga',
   sections: [
     {
       heading: 'Toda la temporada',

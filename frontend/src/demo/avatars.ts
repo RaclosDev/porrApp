@@ -1,3 +1,4 @@
+import { competitionLogo } from '../components/createLeague/CompetitionMark';
 /**
  * Fotos de perfil de los participantes de la demo: retratos de stock libres (randomuser.me), uno
  * por persona, para que clasificaciones y podios se vean como en una liga de verdad.
@@ -35,13 +36,21 @@ export function demoAvatar(userId: unknown): string | null {
   return typeof userId === 'number' ? (AVATARS[userId] ?? null) : null;
 }
 
-// Foto de cada liga de la demo, por id de grupo: las ligas reales suelen tener una.
+// Imagen de cada liga de la demo sin competición conocida, por id de grupo.
 const LEAGUE_IMAGES: Record<number, string> = {
-  1: '/demo-ligas/mundial.svg',
-  6: '/demo-ligas/laliga.svg',
-  39: '/demo-ligas/ufc.svg',
   77: '/demo-ligas/poker.svg',
 };
+
+/**
+ * Imagen de una liga de la demo: el logo oficial de su competición (el mismo que se ve al crear una liga)
+ * o, si no tiene, la suya.
+ */
+function demoLeagueImage(record: Record<string, unknown>): string | null {
+  const externalId = record.competitionExternalId;
+  const logo = typeof externalId === 'string' ? competitionLogo({ externalId }) : null;
+  if (logo) return logo.light;
+  return typeof record.id === 'number' ? (LEAGUE_IMAGES[record.id] ?? null) : null;
+}
 
 /** Rellena las fotos que faltan: personas (`userId` + `avatarUrl`) y ligas (`adminUserId` + `imageUrl`). */
 export function withAvatars<T>(value: T): T {
@@ -53,7 +62,7 @@ export function withAvatars<T>(value: T): T {
       record.avatarUrl = demoAvatar(record.userId);
     }
     if ('adminUserId' in record && 'imageUrl' in record && record.imageUrl == null) {
-      record.imageUrl = typeof record.id === 'number' ? (LEAGUE_IMAGES[record.id] ?? null) : null;
+      record.imageUrl = demoLeagueImage(record);
     }
     return record as T;
   }

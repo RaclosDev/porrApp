@@ -1,9 +1,15 @@
-import { useState } from 'react';
-import { getTheme, setTheme, type Theme } from '../../utils/theme';
+import { useEffect, useState } from 'react';
+import { getTheme, setTheme, THEME_EVENT, type Theme } from '../../utils/theme';
 
 /** Cambia entre el tema oscuro y el claro. El icono enseña el tema al que se va. */
 export default function ThemeToggle() {
   const [theme, setCurrent] = useState<Theme>(getTheme);
+  useEffect(() => {
+    // El tema también puede cambiarlo otro (el interruptor de la portada en la demo incrustada).
+    const sync = (event: Event) => setCurrent((event as CustomEvent<Theme>).detail);
+    window.addEventListener(THEME_EVENT, sync);
+    return () => window.removeEventListener(THEME_EVENT, sync);
+  }, []);
   const next: Theme = theme === 'dark' ? 'light' : 'dark';
   const label = next === 'light' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro';
 

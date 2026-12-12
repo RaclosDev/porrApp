@@ -1,4 +1,4 @@
-import { appScreen, FREE_ANSWER, type ContentPage } from './shared';
+import { FREE_ANSWER, type ContentPage, POT_SECTION } from './shared';
 
 export const porraMundial: ContentPage = {
   path: '/porra-mundial',
@@ -9,23 +9,8 @@ export const porraMundial: ContentPage = {
   h1: 'La porra del Mundial,',
   h1Marked: 'con cuadro completo.',
   lede: 'En el Mundial no se predice partido a partido: se rellena el cuadro entero antes de que empiece, de la fase de grupos a la final, y se elige al máximo goleador.',
-  screens: {
-    title: 'Así se ve una porra del Mundial',
-    shots: [
-      appScreen(
-        'mundial-inicio',
-        'Inicio de una porra del Mundial 2026 ya terminada en PorrApp: el podio de la liga con los puntos de cada participante.',
-      ),
-      appScreen(
-        'mundial-resultados',
-        'Cuadro del Mundial 2026 en PorrApp: las semifinales Francia-España e Inglaterra-Argentina, con quién se clasifica y quién cae.',
-      ),
-      appScreen(
-        'mundial-grupos',
-        'Grupos del Mundial 2026 en PorrApp, con la tabla de cada grupo y qué selecciones pasan.',
-      ),
-    ],
-  },
+  demoLeague: 'mundial',
+  featuredLeague: true,
   sections: [
     {
       heading: 'Cómo es el cuadro',
@@ -41,6 +26,14 @@ export const porraMundial: ContentPage = {
         'Mientras llega el próximo gran torneo, puedes seguir jugando con tus amigos en ligas por jornadas de LaLiga, la Premier o la Champions.',
       ],
     },
+    {
+      heading: 'Cómo se monta una porra con cuadro',
+      paragraphs: [
+        'Creas la liga, eliges el torneo y el formato: el cuadro completo, con grupos y eliminatorias, o solo las eliminatorias. Al crearla tienes un enlace y un código de invitación: los mandas por el grupo de WhatsApp y cada uno rellena su cuadro desde el móvil antes del primer partido.',
+        'Cuando empieza el torneo, todos los cuadros quedan a la vista del resto de la liga, así nadie copia a nadie. Los resultados llegan solos y la clasificación se actualiza con cada partido.',
+      ],
+    },
+    POT_SECTION,
   ],
   faq: [
     {

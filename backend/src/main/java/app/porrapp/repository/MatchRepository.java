@@ -64,6 +64,10 @@ public interface MatchRepository extends JpaRepository<Match, Long> {
     @EntityGraph(attributePaths = {"homeTeam", "awayTeam"})
     List<Match> findByCompetitionIdAndRoundStartingWith(Long competitionId, String roundPrefix);
 
+    /** Todos los partidos de una ronda exacta ("Jornada 16", "UFC 335: Oliveira vs. Lopes"), por fecha. */
+    @EntityGraph(attributePaths = {"homeTeam", "awayTeam"})
+    List<Match> findByCompetitionIdAndRoundOrderByMatchDateAsc(Long competitionId, String round);
+
     @Query(RADAR_MATCHES + " AND m.finished = TRUE ORDER BY m.matchDate DESC")
     List<Match> findRadarLast(@Param("competitionId") Long competitionId, Pageable pageable);
 

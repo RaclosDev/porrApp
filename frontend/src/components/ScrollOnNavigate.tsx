@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { useLocation, useNavigationType } from 'react-router-dom';
+import { authBackground } from './landing/authOverlay';
 
 /** Lo que se espera a que la página nueva (perezosa o con datos) tenga sitio para el scroll. */
 const RESTORE_TIMEOUT_MS = 1500;
@@ -116,7 +117,11 @@ export default function ScrollOnNavigate() {
     };
   }, []);
 
+  const overlay = authBackground(location) !== undefined;
+
   useLayoutEffect(() => {
+    // El acceso abierto encima de la página no la mueve: sigue donde estaba debajo.
+    if (overlay) return undefined;
     currentKey.current = location.key;
     const pathnameChanged = previousPathname.current !== location.pathname;
     previousPathname.current = location.pathname;
@@ -150,7 +155,7 @@ export default function ScrollOnNavigate() {
 
     if (pathnameChanged) scrollToTop(smooth);
     return undefined;
-  }, [location.key, location.pathname, location.hash, navigationType, smooth]);
+  }, [location.key, location.pathname, location.hash, navigationType, smooth, overlay]);
 
   return null;
 }

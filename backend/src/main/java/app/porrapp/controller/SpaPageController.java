@@ -46,6 +46,7 @@ public class SpaPageController {
             "/restablecer-contrasena", "/gestion-7k2q");
 
     private static final String NOINDEX = "noindex";
+    static final String HOME_CANONICAL = "<https://porrapp.app/>; rel=\"canonical\"";
     private static final MediaType MANIFEST = MediaType.valueOf("application/manifest+json");
     private static final MediaType HTML_UTF8 = new MediaType(MediaType.TEXT_HTML, StandardCharsets.UTF_8);
 
@@ -67,6 +68,11 @@ public class SpaPageController {
         ResponseEntity.BodyBuilder response = html(HttpStatus.OK);
         if (!INDEXABLE.contains(path)) {
             response.header("X-Robots-Tag", NOINDEX);
+        }
+        if ("/".equals(path)) {
+            // La portada comparte su index.html con las pantallas de la app, así que su canonical no
+            // puede ir en el HTML: va en la cabecera, que Google trata igual que la etiqueta.
+            response.header(HttpHeaders.LINK, HOME_CANONICAL);
         }
         return response.body(pageHtml(path));
     }

@@ -1,4 +1,4 @@
-import { appScreen, FREE_ANSWER, type ContentPage } from './shared';
+import { FREE_ANSWER, type ContentPage, POT_SECTION, setupSection } from './shared';
 
 export const porraUfc: ContentPage = {
   path: '/porra-ufc',
@@ -9,23 +9,8 @@ export const porraUfc: ContentPage = {
   h1: 'La porra de la UFC,',
   h1Marked: 'combate a combate.',
   lede: 'Noches de UFC con algo en juego: crea una liga privada, invita a tus amigos y predice cada pelea de la cartelera, de los preliminares al combate estelar.',
-  screens: {
-    title: 'Así se ve una porra de la UFC',
-    shots: [
-      appScreen(
-        'ufc-inicio',
-        'Inicio de una liga de la UFC en PorrApp: los combates de la velada Procházka vs. Stirling con la foto de cada luchador.',
-      ),
-      appScreen(
-        'ufc-jornada',
-        'Velada de la UFC en PorrApp: en cada combate, como Procházka contra Stirling, se elige ganador y, si quieres, método.',
-      ),
-      appScreen(
-        'ufc-cartelera',
-        'Cartelera de la velada Procházka vs. Stirling de la UFC en PorrApp, con tus aciertos, tus puntos y la pelea estelar.',
-      ),
-    ],
-  },
+  wall: 'ufc',
+  demoLeague: 'ufc',
   sections: [
     {
       heading: 'Ganador, método y asalto',
@@ -40,6 +25,14 @@ export const porraUfc: ContentPage = {
         'La liga puede seguir todas las veladas de la UFC, solo los eventos numerados o solo las Fight Nights. Las carteleras y los resultados llegan solos.',
       ],
     },
+    {
+      heading: 'Veladas de madrugada',
+      paragraphs: [
+        'Muchas carteleras de la UFC terminan de madrugada en España. Como las predicciones se cierran solas y los resultados llegan sin que nadie los apunte, puedes dejar tus combates elegidos por la tarde y mirar al día siguiente quién ganó la noche.',
+      ],
+    },
+    setupSection('la UFC', 'la UFC'),
+    POT_SECTION,
   ],
   faq: [
     {

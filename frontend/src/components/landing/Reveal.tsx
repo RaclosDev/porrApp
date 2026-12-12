@@ -2,7 +2,7 @@ import { createElement, type CSSProperties, type HTMLAttributes } from 'react';
 import { useReveal } from './motion';
 
 interface RevealProps extends Omit<HTMLAttributes<HTMLElement>, 'onLoad'> {
-  as?: 'div' | 'article' | 'section' | 'ol' | 'ul';
+  as?: 'div' | 'article' | 'section' | 'ol' | 'ul' | 'figure';
   /** Se anima al cargar en vez de al entrar en pantalla. */
   onLoad?: boolean;
   /** Contenedor de elementos `.reveal`: ellos se animan, él no. */

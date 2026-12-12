@@ -5,7 +5,7 @@ export const porraEntreAmigos: ContentPage = {
   navLabel: 'Porra entre amigos',
   title: 'Crea una porra entre amigos gratis en un minuto · PorrApp',
   description:
-    'Monta una porra entre amigos de fútbol, F1, UFC, NBA o tenis. Liga privada, invitación por enlace y clasificación automática. Gratis, sin descargas ni anuncios.',
+    'Monta una porra entre amigos de fútbol, F1, UFC, NBA o tenis. Liga privada, invitación por enlace y clasificación automática. Gratis y sin descargas.',
   h1: 'Una porra entre amigos,',
   h1Marked: 'sin hojas de cálculo.',
   lede: 'Crea una liga privada, pasa el enlace por el grupo de WhatsApp y cada uno hace sus predicciones desde el móvil. Los puntos y la clasificación se calculan solos con los resultados reales.',
@@ -27,7 +27,7 @@ export const porraEntreAmigos: ContentPage = {
     {
       heading: 'Gratis y sin complicaciones',
       paragraphs: [
-        'No hay que instalar nada: PorrApp funciona en el navegador del móvil o del ordenador. Es gratis, sin anuncios y sin límite de amigos ni de ligas.',
+        'No hay que instalar nada: PorrApp funciona en el navegador del móvil o del ordenador. Es gratis y sin límite de amigos ni de ligas.',
         'Si jugáis con bote, el administrador apunta quién ha pagado. El dinero se queda fuera de la app: PorrApp no cobra ni reparte nada.',
       ],
     },

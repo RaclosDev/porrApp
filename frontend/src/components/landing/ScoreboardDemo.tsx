@@ -104,11 +104,11 @@ export default function ScoreboardDemo() {
             />
           </label>
         ))}
-        <button type="submit" className="landing-btn landing-btn-ink">
+        <button type="submit" className="fam-btn fam-btn--ink">
           Apuntar ronda
         </button>
         {rounds.length > START.length && (
-          <button type="button" className="landing-btn" onClick={() => setRounds(START)}>
+          <button type="button" className="fam-btn" onClick={() => setRounds(START)}>
             Empezar de nuevo
           </button>
         )}

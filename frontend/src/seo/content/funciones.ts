@@ -13,7 +13,7 @@ export const funciones: ContentPage = {
     'Puntos configurables por el administrador, resultado exacto, diferencia de goles, pichichi, cuadro, superviviente, avisos en el móvil y app instalable. Gratis.',
   h1: 'Todo lo que puede hacer',
   h1Marked: 'tu porra en PorrApp.',
-  lede: 'PorrApp es una app web gratuita y sin anuncios para hacer porras entre amigos de fútbol, F1, UFC, NBA, NFL y tenis. Estas son todas sus funciones, también las que solo se ven al crear una liga.',
+  lede: 'PorrApp es una app web gratuita para hacer porras entre amigos de fútbol, F1, UFC, NBA, NFL y tenis. Estas son todas sus funciones, también las que solo se ven al crear una liga.',
   sections: [
     {
       heading: 'Puntos configurables por el administrador',
@@ -67,9 +67,9 @@ export const funciones: ContentPage = {
       ],
     },
     {
-      heading: 'Gratis y sin anuncios',
+      heading: 'Gratis y sin planes de pago',
       paragraphs: [
-        'Todo lo anterior es gratis, sin planes de pago y sin publicidad. También hay herramientas para apuntar puntos de juegos de mesa y organizar timbas de póker con amigos.',
+        'Todo lo anterior es gratis y sin planes de pago. También hay herramientas para apuntar puntos de juegos de mesa y organizar timbas de póker con amigos.',
       ],
     },
   ],
@@ -91,7 +91,7 @@ export const funciones: ContentPage = {
     },
     {
       question: '¿Cuánto cuesta?',
-      answer: 'Nada. PorrApp es gratis, sin planes de pago y sin anuncios.',
+      answer: 'Nada. PorrApp es gratis y sin planes de pago.',
     },
   ],
 };

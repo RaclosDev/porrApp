@@ -13,7 +13,7 @@ export default function Legal({ kind }: LegalProps) {
   const title = kind === 'privacy' ? 'Política de privacidad' : 'Aviso legal';
 
   return (
-    <article className="paper-panel album-sheet max-w-3xl mx-auto my-6 px-6 py-8 text-left leading-[1.6] [&_h2]:mt-6 [&_h2]:mb-2 [&_h2]:font-bold [&_h2]:text-[1.15rem] [&_ul]:list-disc [&_ul]:pl-6 [&_p]:mb-3">
+    <article className="legal-doc paper-panel album-sheet max-w-3xl mx-auto my-6 px-6 py-8 text-left leading-[1.6] [&_h2]:mt-6 [&_h2]:mb-2 [&_h2]:font-bold [&_h2]:text-[1.15rem] [&_ul]:list-disc [&_ul]:pl-6 [&_p]:mb-3">
       <h1 className="poster-title text-[1.8rem] mb-1">{title}</h1>
       <p className="text-muted text-[0.9rem]">Última actualización: {UPDATED_AT}</p>
       {kind === 'privacy' ? <PrivacyContent /> : <LegalNoticeContent />}

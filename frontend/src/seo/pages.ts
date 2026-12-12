@@ -20,7 +20,7 @@ import { CONTENT_PAGES } from './content';
 import type { FaqEntry, PageMeta } from './content/shared';
 
 export { CONTENT_PAGES };
-export type { ContentPage, FaqEntry, PageMeta, PageScreens } from './content/shared';
+export type { ContentPage, FaqEntry, PageMeta } from './content/shared';
 
 export const HOME_META: PageMeta = {
   title: 'Porra entre amigos gratis de fútbol, F1, UFC y más · PorrApp',
@@ -32,57 +32,110 @@ export const HOME_META: PageMeta = {
 export const LANDING_COPY = {
   h1: 'La porra con tus amigos,',
   h1Marked: 'pero bien hecha.',
-  lede: 'Porras gratis con tus amigos de fútbol, Fórmula 1, UFC, NBA, NFL y tenis. Predice LaLiga jornada a jornada, el podio de cada Gran Premio o el ganador de cada combate. Los puntos se calculan solos con los resultados reales.',
+  lede: 'Porras gratis con tus amigos de fútbol, Fórmula 1, UFC, NBA, NFL y tenis. Los puntos se calculan solos con los resultados reales.',
   stepsTitle: 'Cómo se juega',
   steps: [
     {
       title: 'Crea tu liga',
-      text: 'Elige el deporte y el formato: las jornadas de LaLiga o la Premier, el cuadro de unas eliminatorias, los Grandes Premios de la F1, las veladas de la UFC y más.',
+      text: 'Elige el deporte y el formato: jornadas, cuadro, Grandes Premios o veladas.',
     },
     {
       title: 'Invita con un enlace',
-      text: 'Pásalo por el grupo. Tus amigos lo abren, entran con Google o con su email y ya están dentro.',
+      text: 'Lo pasas por el grupo y entran con Google o con su email.',
     },
     {
       title: 'Predice y compite',
-      text: 'Cada predicción se cierra cuando empieza el partido. Los puntos y la clasificación se actualizan solos con los resultados reales.',
+      text: 'Cada predicción se cierra al empezar el partido. Los puntos se suman solos.',
     },
   ],
   formatsTitle: 'Una porra para cada deporte',
+  sportGroups: { football: 'Fútbol', more: 'Más deportes' },
   sports: [
-    { path: '/porra-laliga', name: 'LaLiga', text: 'Cada jornada, a 1X2 o a marcador exacto.' },
-    { path: '/porra-champions', name: 'Champions', text: 'Partido a partido, hasta la final.' },
+    {
+      path: '/porra-laliga',
+      group: 'football',
+      name: 'LaLiga',
+      text: 'Cada jornada, a 1X2 o a marcador exacto.',
+    },
+    {
+      path: '/porra-champions',
+      group: 'football',
+      name: 'Champions',
+      text: 'Partido a partido, hasta la final.',
+    },
     {
       path: '/porra-premier-league',
+      group: 'football',
       name: 'Premier League',
       text: 'La liga inglesa, jornada a jornada.',
     },
     {
       path: '/porra-copa-del-rey',
+      group: 'football',
       name: 'Copa del Rey',
       text: 'Eliminatoria a eliminatoria, hasta la final.',
     },
     {
       path: '/porra-mundial',
+      group: 'football',
       name: 'Mundial',
       text: 'El cuadro completo hasta el campeón, con pichichi.',
     },
     {
       path: '/porra-f1',
+      group: 'more',
       name: 'Fórmula 1',
       text: 'Podio, pole y vuelta rápida de cada Gran Premio.',
     },
-    { path: '/porra-ufc', name: 'UFC', text: 'Ganador, método y asalto de cada combate.' },
-    { path: '/porra-nba', name: 'NBA', text: 'Temporada regular y playoffs.' },
-    { path: '/porra-nfl', name: 'NFL', text: 'Los partidos de cada semana.' },
-    { path: '/porra-tenis', name: 'Tenis', text: 'Grand Slams y Masters 1000.' },
+    {
+      path: '/porra-ufc',
+      group: 'more',
+      name: 'UFC',
+      text: 'Ganador, método y asalto de cada combate.',
+    },
+    { path: '/porra-nba', group: 'more', name: 'NBA', text: 'Temporada regular y playoffs.' },
+    { path: '/porra-nfl', group: 'more', name: 'NFL', text: 'Los partidos de cada semana.' },
+    { path: '/porra-tenis', group: 'more', name: 'Tenis', text: 'Grand Slams y Masters 1000.' },
   ],
-  bracketTitle: 'Cuadro',
-  bracketText:
-    'Para las eliminatorias, como la Champions o el Mundial. Rellenas los cruces hasta el campeón y los puntos llegan solos con cada partido.',
-  matchdayTitle: 'Jornadas',
-  matchdayText:
-    'Para LaLiga, la Premier, la Champions y otras ocho competiciones. Predices el signo (1X2) o el marcador exacto, según elija la liga, y cada partido se cierra solo cuando empieza.',
+  anatomyEyebrow: 'Una tarjeta por partido',
+  anatomyTitle: 'Tú pones la predicción. El resto se rellena solo.',
+  anatomyCardNote: 'Tarjeta de ejemplo: pulsa 1, X o 2',
+  anatomyNotes: [
+    {
+      title: '1, X o 2',
+      text: 'O el marcador exacto, si la liga lo juega así. Lo elige quien la crea.',
+    },
+    {
+      title: 'Hasta que empieza',
+      text: 'Puedes cambiarla hasta el inicio del partido. Después se cierra para todos.',
+    },
+    {
+      title: 'El resultado llega solo',
+      text: 'Nadie tiene que apuntarlo: entra el resultado real al acabar.',
+    },
+    { title: 'Y los puntos, sumados', text: 'La clasificación se actualiza sin tocar nada.' },
+  ],
+  formatsPlayTitle: 'Una liga, el formato que queráis',
+  formatsPlay: [
+    {
+      title: 'Jornada a jornada',
+      text: 'Predices cada partido de la jornada, a 1X2 o a marcador exacto. Para LaLiga, la Premier, la Champions y más.',
+    },
+    {
+      title: 'Cuadro completo',
+      text: 'Grupos y eliminatorias hasta la final, como en el Mundial. Rellenas el cuadro y los puntos llegan con cada partido.',
+    },
+    { title: 'Solo eliminatorias', text: 'Eliges quién pasa cada ronda, como en la Copa del Rey.' },
+    {
+      title: 'Superviviente',
+      text: 'Un equipo ganador por jornada, sin repetir, con las vidas que decida el administrador.',
+    },
+    { title: 'Gran Premio', text: 'Podio, pole y vuelta rápida de cada carrera de Fórmula 1.' },
+    { title: 'Veladas', text: 'Ganador, método y asalto de cada combate de la UFC.' },
+  ],
+  demoTitle: 'Pruébalo aquí mismo',
+  demoText:
+    'La app de verdad, con una liga de ejemplo y sin registrarte. Toca los partidos, haz tus predicciones y mira la clasificación.',
   closingTitle: 'Tu grupo ya discute de deporte.',
   closingMarked: 'Que cuente para algo.',
   closing:
@@ -94,7 +147,7 @@ export const HOME_FAQ: FaqEntry[] = [
   {
     question: '¿PorrApp es gratis?',
     answer:
-      'Sí. Crear ligas, invitar a tus amigos y jugar es gratis, sin anuncios ni planes de pago. PorrApp no mueve dinero: si jugáis con bote, se gestiona fuera de la app.',
+      'Sí. Crear ligas, invitar a tus amigos y jugar es gratis y sin planes de pago. PorrApp no mueve dinero: si jugáis con bote, se gestiona fuera de la app.',
   },
   {
     question: '¿De qué deportes puedo hacer una porra?',
@@ -131,12 +184,14 @@ export const ROUTE_META: Record<string, PageMeta> = {
       'Prueba PorrApp sin registrarte: la porra pública del Mundial en modo de solo lectura.',
   },
   '/privacidad': {
-    title: 'Política de privacidad · PorrApp',
-    description: 'Qué datos guarda PorrApp, para qué los usa, quién los ve y qué derechos tienes.',
+    title: 'Política de privacidad de PorrApp y uso de tus datos',
+    description:
+      'Qué datos guarda PorrApp cuando juegas una porra, para qué los usa, quién los ve, cuánto tiempo los conserva y cómo ejercer tus derechos sobre ellos.',
   },
   '/aviso-legal': {
-    title: 'Aviso legal · PorrApp',
-    description: 'Titular de PorrApp, uso del servicio y responsabilidad sobre los resultados.',
+    title: 'Aviso legal de PorrApp, titular y condiciones de uso',
+    description:
+      'Quién está detrás de PorrApp, las condiciones para usar la app de porras, las aportaciones voluntarias y la responsabilidad sobre los resultados.',
   },
   '/login': { title: 'Iniciar sesión · PorrApp', description: HOME_META.description },
   '/registro': { title: 'Crear cuenta · PorrApp', description: HOME_META.description },

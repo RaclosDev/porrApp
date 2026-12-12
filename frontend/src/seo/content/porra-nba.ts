@@ -1,4 +1,4 @@
-import { appScreen, FREE_ANSWER, type ContentPage } from './shared';
+import { FREE_ANSWER, type ContentPage, POT_SECTION, setupSection } from './shared';
 
 export const porraNba: ContentPage = {
   path: '/porra-nba',
@@ -9,23 +9,7 @@ export const porraNba: ContentPage = {
   h1: 'Tu porra de la NBA,',
   h1Marked: 'de octubre a junio.',
   lede: 'Crea una liga privada de la NBA, invita a tus amigos y predice quién gana cada partido de la temporada regular o cada serie de los playoffs.',
-  screens: {
-    title: 'Así se ve una porra de la NBA',
-    shots: [
-      appScreen(
-        'nba-inicio',
-        'Inicio de una liga de la NBA en PorrApp: resultados de la semana 5, como el Heat 128-110 Rockets, con el escudo de cada equipo.',
-      ),
-      appScreen(
-        'nba-jornada',
-        'Semana 5 de la NBA en PorrApp: en cada partido, como Raptors-Knicks, se elige qué equipo gana.',
-      ),
-      appScreen(
-        'nba-tabla',
-        'Clasificación de la NBA por conferencias dentro de PorrApp, con victorias y derrotas.',
-      ),
-    ],
-  },
+  wall: 'nba',
   sections: [
     {
       heading: 'Temporada regular',
@@ -40,6 +24,8 @@ export const porraNba: ContentPage = {
         'En los playoffs predices quién gana cada serie y en cuántos partidos, desde el play-in hasta las Finales.',
       ],
     },
+    setupSection('la NBA', 'la NBA'),
+    POT_SECTION,
   ],
   faq: [
     {

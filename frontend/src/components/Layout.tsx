@@ -1,5 +1,5 @@
 import ActiveLeagueDropdown from './ActiveLeagueDropdown';
-import { NavLink, useNavigate, useLocation } from 'react-router-dom';
+import { NavLink, useNavigate } from 'react-router-dom';
 import React, { useState, useEffect, Suspense } from 'react';
 import { lazyPage } from '../services/chunkReload';
 import { useAppContext } from '../context/AppContext';
@@ -13,6 +13,9 @@ import { DEMO, EMBED } from '../demo/mode';
 import MainNav from './layout/MainNav';
 import HeaderActions from './layout/HeaderActions';
 import PublicHeader from './landing/PublicHeader';
+import { usePageLocation } from './landing/authOverlay';
+import SiteFooter from './landing/SiteFooter';
+import { LANDING_PAGE_CLASS } from './landing/pageClass';
 import InstallBanner from './layout/InstallBanner';
 import PushReminderPrompt from './layout/PushReminderPrompt';
 import PasskeyPrompt from './layout/PasskeyPrompt';
@@ -25,9 +28,8 @@ import { useSessionHandoffPending } from '../hooks/useSessionHandoffPending';
 import { useIosSessionHandoff } from '../hooks/useIosSessionHandoff';
 import { leagueNavItems, showsFillBracketButton } from './layout/leagueNav';
 import { CONTENT_PAGES } from '../seo/pages';
-import { isAndroidApp, reportAndroidAppVersion } from '../services/androidApp';
+import { reportAndroidAppVersion } from '../services/androidApp';
 import { recordAndroidAppVersion } from '../services/endpoints/users';
-import { ArrowLeft } from 'lucide-react';
 import { usePageFade } from '../hooks/usePageFade';
 
 const PredictionViewer = lazyPage(() => import('./PredictionViewer'));
@@ -93,7 +95,8 @@ function Layout({ children }: { children: React.ReactNode }) {
   const sessionPending = useSessionHandoffPending();
   useIosSessionHandoff();
 
-  const location = useLocation();
+  // Con el acceso abierto encima, la maqueta es la de la página de debajo.
+  const location = usePageLocation();
   const mainRef = usePageFade<HTMLElement>(location.pathname);
   const isDemo = isDemoMode;
   // Páginas de acceso: /login (entrar) y /registro (crear la cuenta).
@@ -103,11 +106,13 @@ function Layout({ children }: { children: React.ReactNode }) {
   // La portada es la portada aunque quede guardado el modo demo de una visita anterior: sin
   // sesión, «/» siempre muestra la landing, sin la barra ni el menú de la demo.
   const isLanding = location.pathname === '/' && !isUserLoggedIn;
-  // Portada y páginas de contenido van sobre pared clara: sin sesión, la cabecera también.
+  // Portada, páginas de contenido y legales van sobre la pared de la portada: sin sesión, la cabecera también.
+  const isPublicLegal = !isUserLoggedIn && !isDemo && isLegalPage;
   const isPaperHeader =
     !isUserLoggedIn &&
     (isLanding ||
       isAuthPage ||
+      isPublicLegal ||
       (!isDemo && CONTENT_PAGES.some((page) => page.path === location.pathname)));
   // En la pantalla de acceso/invitación no mostrar la navegación global: la propia
   // pantalla ya contiene el acceso con Google y el contexto de la invitación.
@@ -170,35 +175,6 @@ function Layout({ children }: { children: React.ReactNode }) {
     localStorage.setItem('pwa_banner_dismissed', 'true');
     setInstallBannerDismissed(true);
   };
-
-  // La app de Google Play pinta su propio acceso a pantalla completa, sin cabecera ni barra inferior.
-  if (!isUserLoggedIn && (isAuthPage || location.pathname === '/') && isAndroidApp()) {
-    return <main className="app-container app-container--app-auth">{children}</main>;
-  }
-
-  // Aviso legal y privacidad desde ese acceso: siguen a pantalla completa, con «Volver» en vez de la
-  // cabecera y el menú de la web.
-  if (!isUserLoggedIn && isLegalPage && isAndroidApp()) {
-    return (
-      <main className="app-container app-container--app-auth">
-        <div className="landing-page fam app-auth app-auth--page">
-          <button
-            type="button"
-            className="app-auth__back"
-            aria-label="Volver"
-            onClick={() => {
-              // Abierta directamente (sin historial dentro de la app) vuelve al acceso.
-              if ((window.history.state?.idx ?? 0) > 0) navigate(-1);
-              else navigate('/', { replace: true });
-            }}
-          >
-            <ArrowLeft size={24} aria-hidden="true" />
-          </button>
-          {children}
-        </div>
-      </main>
-    );
-  }
 
   return (
     <>
@@ -280,9 +256,16 @@ function Layout({ children }: { children: React.ReactNode }) {
 
       <main
         ref={mainRef}
-        className={`app-container${isPaperHeader ? ' app-container--public' : ''}${isLanding ? '' : ' has-mobile-bottom-nav'}`}
+        className={`app-container${isPaperHeader ? ' app-container--public' : ''}${isPaperHeader ? '' : ' has-mobile-bottom-nav'}`}
       >
-        {isNavLocked && !isNoLeagueAllowedPath ? null : children}
+        {isNavLocked && !isNoLeagueAllowedPath ? null : isPublicLegal ? (
+          <div className={LANDING_PAGE_CLASS}>
+            {children}
+            <SiteFooter />
+          </div>
+        ) : (
+          children
+        )}
       </main>
 
       {(showProfileSettings ||
@@ -295,7 +278,8 @@ function Layout({ children }: { children: React.ReactNode }) {
         />
       )}
 
-      {!isLanding && !isInviteAuthScreen && <MobileBottomNav />}
+      {/* Las páginas públicas (portada, contenido, legales) no son la app: sin su barra inferior. */}
+      {!isPaperHeader && !isInviteAuthScreen && <MobileBottomNav />}
 
       {passkeyPrompt.show && <PasskeyPrompt userId={userId} onDone={passkeyPrompt.done} />}
       {isUserLoggedIn && userId && !isDemo && (

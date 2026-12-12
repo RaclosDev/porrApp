@@ -19,7 +19,6 @@ const SLIDER_GROUPS = [
   '.league-admin-tabs',
   '.poker-session-tabs',
   '.poker-prize-mode',
-  '.app-auth__tabs',
   '.match-voters-filters',
   '.knockout-series-options',
   '.poker-plan-tabs',
