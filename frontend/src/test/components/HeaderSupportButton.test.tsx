@@ -22,13 +22,16 @@ const renderButton = () =>
 
 beforeEach(() => vi.mocked(fetchPokerHistory).mockReset());
 
-it('fuera del póker, la caña abre el diálogo de apoyo sin pedir el histórico', () => {
+it('fuera del póker, la caña abre el diálogo de apoyo sin pedir el histórico', async () => {
   context.value = { leagueKind: 'standard', activeGroupId: '7' };
   renderButton();
 
   fireEvent.click(screen.getByRole('button', { name: 'Invítanos a una caña' }));
 
-  expect(screen.getByRole('dialog', { name: 'Invítanos a una caña' })).toBeInTheDocument();
+  // El diálogo se descarga al abrirlo por primera vez.
+  expect(
+    await screen.findByRole('dialog', { name: 'Invítanos a una caña' }, { timeout: 5000 }),
+  ).toBeInTheDocument();
   expect(fetchPokerHistory).not.toHaveBeenCalled();
 });
 
@@ -43,7 +46,9 @@ it('en el póker, la cara del crupier abre la propina con lo que sobró del últ
   expect(fetchPokerHistory).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Propina para el crupier' }));
 
-  expect(screen.getByRole('dialog', { name: '¿Propina para el crupier?' })).toBeInTheDocument();
+  expect(
+    await screen.findByRole('dialog', { name: '¿Propina para el crupier?' }, { timeout: 5000 }),
+  ).toBeInTheDocument();
   expect(fetchPokerHistory).toHaveBeenCalledWith('9');
   expect(await screen.findByText(/3,50/)).toBeInTheDocument();
 });

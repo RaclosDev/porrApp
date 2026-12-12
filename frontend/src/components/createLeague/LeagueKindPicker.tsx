@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
-import { ChevronRight, Dices, Spade, Trophy } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
+import { KindArt } from './SportArt';
 
 /**
  * Primer paso de Crear liga: qué tipo de liga. La porra sigue en este asistente (deporte,
@@ -12,32 +13,32 @@ export default function LeagueKindPicker({ onPorra }: { onPorra: () => void }) {
       <ul className="create-league-kinds" aria-label="Tipo de liga">
         <li>
           <button type="button" className="create-league-kind" onClick={onPorra}>
-            <Trophy size={26} strokeWidth={2} aria-hidden="true" />
+            <KindArt kind="porra" size={40} />
             <span className="create-league-kind-body">
               <strong>Porra</strong>
               <small>Predicciones de fútbol, F1, tenis, UFC y más deportes.</small>
             </span>
-            <ChevronRight size={20} aria-hidden="true" />
+            <ChevronRight className="create-league-kind-go" size={20} aria-hidden="true" />
           </button>
         </li>
         <li>
-          <Link to="/poker/nueva" className="create-league-kind is-poker">
-            <Spade size={26} strokeWidth={2} aria-hidden="true" />
+          <Link to="/poker/nueva" className="create-league-kind">
+            <KindArt kind="poker" size={40} />
             <span className="create-league-kind-body">
               <strong>Póker</strong>
               <small>Torneos de Texas Hold’em con reloj de ciegas, premios e histórico.</small>
             </span>
-            <ChevronRight size={20} aria-hidden="true" />
+            <ChevronRight className="create-league-kind-go" size={20} aria-hidden="true" />
           </Link>
         </li>
         <li>
           <Link to="/marcador/nuevo" className="create-league-kind">
-            <Dices size={26} strokeWidth={2} aria-hidden="true" />
+            <KindArt kind="board" size={40} />
             <span className="create-league-kind-body">
               <strong>Juegos de mesa</strong>
               <small>Un marcador para llevar la cuenta de las partidas con tus amigos.</small>
             </span>
-            <ChevronRight size={20} aria-hidden="true" />
+            <ChevronRight className="create-league-kind-go" size={20} aria-hidden="true" />
           </Link>
         </li>
       </ul>

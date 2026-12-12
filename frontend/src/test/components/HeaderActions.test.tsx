@@ -56,12 +56,16 @@ it('«Ajustes de cuenta» abre los ajustes por arriba y la campana, en los aviso
   expect(onOpenSettings).toHaveBeenLastCalledWith('reminders');
 });
 
-it('el botón de apoyar abre una ventana con Ko-fi, Revolut y PayPal en otra pestaña', () => {
+it('el botón de apoyar abre una ventana con Ko-fi, Revolut y PayPal en otra pestaña', async () => {
   setup();
   expect(screen.queryByRole('dialog')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Apoyar el proyecto' }));
 
-  const dialog = screen.getByRole('dialog', { name: 'Invítanos a una caña' });
+  const dialog = await screen.findByRole(
+    'dialog',
+    { name: 'Invítanos a una caña' },
+    { timeout: 5000 },
+  );
   const expected = {
     'Ko-fi': 'https://ko-fi.com/O3E42AJYOP',
     Revolut: 'https://revolut.me/raclos',

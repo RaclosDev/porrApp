@@ -664,7 +664,7 @@
     color: var(--ink);
   }
 
-  .paper-panel .standings-row {
+  .paper-panel .standings-row > td {
     border-color: var(--border-color);
   }
 
@@ -713,8 +713,8 @@
     border-bottom: 2px solid var(--ink);
   }
 
-  .paper-panel .leaderboard-table tbody tr:hover {
-    background: rgb(var(--ink-rgb) / 0.05) !important;
+  .paper-panel .leaderboard-table tbody tr:hover > td {
+    background: rgb(var(--ink-rgb) / 0.05);
   }
 
   /* Casillas del cuadro como pegatinas blancas con borde de tinta. */
@@ -878,7 +878,6 @@
   .paper-panel .home-match-team,
   .paper-panel .md-page-header h1,
   .paper-panel .md-team-name,
-  .paper-panel .lb-matchday-title,
   .paper-panel .lb-matchday-select,
   .paper-panel .lb-matchday-select option,
   .paper-panel .lb-matchday-step,
@@ -886,7 +885,6 @@
     color: var(--ink);
   }
 
-  .paper-panel .lb-matchday-eyebrow,
   .paper-panel .lb-matchday-cell:not(th) {
     color: var(--marker-ink);
   }
@@ -921,7 +919,6 @@
     color: var(--miss);
   }
 
-  .paper-panel .lb-matchday-status,
   .paper-panel .lb-unpaid-badge {
     background: transparent;
     border: 1px solid currentColor;
@@ -930,18 +927,6 @@
     font-weight: 400;
     letter-spacing: 0.04em;
     text-transform: uppercase;
-  }
-
-  .paper-panel .lb-matchday-status.is-live {
-    color: var(--hit);
-  }
-
-  .paper-panel .lb-matchday-status.is-open {
-    color: var(--ink, inherit);
-  }
-
-  .paper-panel .lb-matchday-status.is-finished {
-    color: var(--text-muted);
   }
 
   .paper-panel .lb-unpaid-badge {

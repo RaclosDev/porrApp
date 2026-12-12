@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import CompetitionMark, { competitionLogo } from '../../components/createLeague/CompetitionMark';
+import CompetitionMark from '../../components/createLeague/CompetitionMark';
+import { competitionLogo } from '../../components/createLeague/competitionLogo';
 import CompetitionStep from '../../components/createLeague/CompetitionStep';
 import SportStep from '../../components/createLeague/SportStep';
 import { emptyDraft } from '../../components/createLeague/leagueDraft';
@@ -32,8 +33,9 @@ describe('logos de las competiciones al crear una liga', () => {
     const images = container.querySelectorAll('img');
     expect(images).toHaveLength(2);
     fireEvent.error(images[0]);
-    expect(container.querySelector('img')).toBeNull();
-    expect(container.querySelector('svg')).not.toBeNull();
+    // Sin logo, solo queda el icono del deporte.
+    expect(container.querySelectorAll('img')).toHaveLength(1);
+    expect(container.querySelector('img.create-league-art')).not.toBeNull();
   });
 
   it('cada deporte y cada competición del asistente llevan su icono, sin cambiar su nombre accesible', () => {
@@ -47,7 +49,7 @@ describe('logos de las competiciones al crear una liga', () => {
     );
     for (const name of ['Fútbol', 'League of Legends', 'Otro deporte']) {
       const option = screen.getByRole('radio', { name }).closest('label');
-      expect(option?.querySelector('.create-league-option-mark svg')).not.toBeNull();
+      expect(option?.querySelector('.create-league-art')).not.toBeNull();
     }
     unmount();
 
@@ -64,6 +66,6 @@ describe('logos de las competiciones al crear una liga', () => {
     const custom = screen
       .getByRole('radio', { name: 'Competición personalizada' })
       .closest('label');
-    expect(custom?.querySelector('.create-league-option-mark svg')).not.toBeNull();
+    expect(custom?.querySelector('.create-league-option-mark .create-league-art')).not.toBeNull();
   });
 });

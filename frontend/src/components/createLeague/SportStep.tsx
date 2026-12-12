@@ -1,9 +1,13 @@
+import { Check } from 'lucide-react';
 import { FIELD_IDS, SPORT_LABELS, errorId, sportChoices } from './leagueDraft';
-import { FieldError, OptionCard } from './parts';
-import SportIcon from './SportIcon';
+import { FieldError } from './parts';
+import { SportArt } from './SportArt';
 import type { StepProps } from './useLeagueDraft';
 
-/** Paso 1: el deporte. Filtra las competiciones del paso siguiente. */
+/**
+ * Paso 1: el deporte, en filas con su ilustración. Filtra las competiciones del paso siguiente.
+ * Cada ficha lleva su radio nativo (oculto a la vista) para el teclado y el lector.
+ */
 export default function SportStep({ draft, update, errors, ctx }: StepProps) {
   return (
     <fieldset
@@ -12,25 +16,47 @@ export default function SportStep({ draft, update, errors, ctx }: StepProps) {
       aria-describedby={errors.sport ? errorId(FIELD_IDS.sport) : undefined}
     >
       <legend className="sr-only">Deporte</legend>
-      <div className="create-league-options">
-        {sportChoices(ctx).map((sport) => (
-          <OptionCard
-            key={sport}
-            name="cl-sport"
-            value={sport}
-            checked={draft.sport === sport}
-            // Al dejar «otro deporte» se vuelve a poder elegir una competición oficial.
-            onChange={() => update(draft.sport === 'OTHER' ? { sport, custom: false } : { sport })}
-            title={SPORT_LABELS[sport]}
-            icon={
-              <span className="create-league-option-mark">
-                <SportIcon sport={sport} size={24} />
+      <div className="create-league-sports">
+        {sportChoices(ctx).map((sport) => {
+          const id = `cl-sport-${sport}`;
+          const checked = draft.sport === sport;
+          return (
+            <label
+              key={sport}
+              htmlFor={id}
+              className={`create-league-sport${checked ? ' is-checked' : ''}`}
+            >
+              <input
+                type="radio"
+                id={id}
+                name="cl-sport"
+                value={sport}
+                checked={checked}
+                aria-labelledby={`${id}-name`}
+                aria-describedby={sport === 'OTHER' ? `${id}-text` : undefined}
+                // Al dejar «otro deporte» se vuelve a poder elegir una competición oficial.
+                onChange={() =>
+                  update(draft.sport === 'OTHER' ? { sport, custom: false } : { sport })
+                }
+              />
+              <SportArt sport={sport} size={30} />
+              <span className="create-league-sport-body">
+                <span id={`${id}-name`} className="create-league-sport-name">
+                  {SPORT_LABELS[sport]}
+                </span>
+                {/* Otro deporte: la competición la montas tú. */}
+                {sport === 'OTHER' && (
+                  <span id={`${id}-text`} className="create-league-sport-text">
+                    Tú pones los partidos
+                  </span>
+                )}
               </span>
-            }
-            // Otro deporte: la competición la montas tú.
-            description={sport === 'OTHER' ? 'Tú pones los partidos y los resultados.' : undefined}
-          />
-        ))}
+              <span className="create-league-check-badge" aria-hidden="true">
+                <Check size={14} strokeWidth={3} />
+              </span>
+            </label>
+          );
+        })}
       </div>
       <FieldError fieldId={FIELD_IDS.sport} message={errors.sport} />
     </fieldset>

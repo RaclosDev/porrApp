@@ -4,13 +4,13 @@ import { PlayerAvatar, PlayerName } from '../PlayerCard';
 import AnimatedNumber from '../AnimatedNumber';
 import { useFlip } from '../../hooks/useFlip';
 import type { LeaderboardRow, SortColumn } from '../../hooks/useLeaderboard';
-import { isOwnRow, rankLabel, type LeaderboardColumn } from './leaderboardColumns';
+import { isOwnRow, type LeaderboardColumn } from './leaderboardColumns';
+import RankBadge from './RankBadge';
 
 interface LeaderboardTableProps {
   rows: LeaderboardRow[];
   columns: LeaderboardColumn[];
   isMatchday: boolean;
-  lowestPaidRank: number;
   userId: string | number | null | undefined;
   userName: string | null | undefined;
   sortColumn: SortColumn;
@@ -37,7 +37,6 @@ export default function LeaderboardTable({
   rows,
   columns,
   isMatchday,
-  lowestPaidRank,
   userId,
   userName,
   sortColumn,
@@ -122,23 +121,19 @@ export default function LeaderboardTable({
             const isPending = !r.paid;
             const isMe = isOwnRow(r, userId, userName);
             const rowStyle: CSSProperties = {
-              background: isMe
-                ? 'color-mix(in srgb, var(--marker-ink) 8%, transparent)'
-                : isPending
-                  ? 'rgba(255, 165, 0, 0.05)'
-                  : 'transparent',
-              boxShadow: isMe ? 'inset 0 0 0 1px var(--accent-color)' : 'none',
+              background: !isMe && isPending ? 'rgba(255, 165, 0, 0.05)' : 'transparent',
             };
 
             return (
               <tr
                 key={r.key}
                 data-flip-key={r.key}
+                className={isMe ? 'is-me' : undefined}
                 style={open ? { ...rowStyle, cursor: 'pointer' } : rowStyle}
                 onClick={open}
               >
-                <td className="text-[1.2em] text-center">
-                  {rankLabel(r.rank, lowestPaidRank, r.points.total)}
+                <td className="text-center">
+                  <RankBadge rank={r.rank} points={r.points.total} />
                 </td>
                 <td>
                   <div className="flex justify-start items-center flex-nowrap gap-1.5">
@@ -192,7 +187,7 @@ export default function LeaderboardTable({
 
                     {open && (
                       <button
-                        className="glass-btn bg-[color-mix(in_srgb,var(--marker-ink)_8%,transparent)] bg-none text-accent-text border border-accent py-[5px] px-[7px] min-w-11 min-h-11 ml-auto shrink-0 whitespace-nowrap text-[0.95rem] leading-[1] inline-flex items-center justify-center"
+                        className="lb-open-btn glass-btn bg-[color-mix(in_srgb,var(--marker-ink)_8%,transparent)] bg-none text-accent-text border border-accent py-[5px] px-[7px] min-w-11 min-h-11 ml-auto shrink-0 whitespace-nowrap text-[0.95rem] leading-[1] inline-flex items-center justify-center"
                         onClick={(e) => {
                           e.stopPropagation();
                           open();

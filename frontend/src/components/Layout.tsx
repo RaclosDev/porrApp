@@ -1,10 +1,10 @@
 import ActiveLeagueDropdown from './ActiveLeagueDropdown';
 import { NavLink, useNavigate } from 'react-router-dom';
-import React, { useState, useEffect, Suspense } from 'react';
+import React, { lazy, useState, useEffect, Suspense } from 'react';
 import { lazyPage } from '../services/chunkReload';
 import { useAppContext } from '../context/AppContext';
 import { useMyLeaguePrediction } from '../hooks/useLeaguePredictions';
-import ProfileSettingsModal, { type SettingsSection } from './ProfileSettingsModal';
+import type { SettingsSection } from './ProfileSettingsModal';
 import { useAppStore } from '../store/useAppStore';
 import MobileBottomNav from './MobileBottomNav';
 import DemoBanner from './layout/DemoBanner';
@@ -31,6 +31,9 @@ import { CONTENT_PAGES } from '../seo/pages';
 import { reportAndroidAppVersion } from '../services/androidApp';
 import { recordAndroidAppVersion } from '../services/endpoints/users';
 import { usePageFade } from '../hooks/usePageFade';
+
+// Los ajustes del perfil se descargan al abrirlos (o al pedir completar el perfil), no al cargar la app.
+const ProfileSettingsModal = lazy(() => import('./ProfileSettingsModal'));
 
 const PredictionViewer = lazyPage(() => import('./PredictionViewer'));
 
@@ -130,6 +133,8 @@ function Layout({ children }: { children: React.ReactNode }) {
 
   // Un usuario autenticado sin ninguna liga solo puede crear o unirse a una.
   const isNoLeagueAllowedPath = noLeagueAllowed(location.pathname);
+  // Los pasos de Crear liga llevan su propia barra al pie (Atrás / Siguiente) en lugar del menú.
+  const isLeagueWizard = location.pathname === '/crear-liga' && /[?&]paso=/.test(location.search);
 
   // Los permisos de notificación van tras completar el perfil y el consentimiento de cookies.
   // Los avisos de instalación y llave de acceso esperan a que se cierre esa petición.
@@ -270,16 +275,18 @@ function Layout({ children }: { children: React.ReactNode }) {
 
       {(showProfileSettings ||
         (isUserLoggedIn && !isDemo && !isInviteAuthScreen && profileSetupCompleted === false)) && (
-        <ProfileSettingsModal
-          onboarding={!showProfileSettings && profileSetupCompleted === false}
-          section={profileSettings ?? 'profile'}
-          onLogout={handleLogout}
-          onClose={() => setProfileSettings(null)}
-        />
+        <Suspense fallback={null}>
+          <ProfileSettingsModal
+            onboarding={!showProfileSettings && profileSetupCompleted === false}
+            section={profileSettings ?? 'profile'}
+            onLogout={handleLogout}
+            onClose={() => setProfileSettings(null)}
+          />
+        </Suspense>
       )}
 
       {/* Las páginas públicas (portada, contenido, legales) no son la app: sin su barra inferior. */}
-      {!isPaperHeader && !isInviteAuthScreen && <MobileBottomNav />}
+      {!isPaperHeader && !isInviteAuthScreen && !isLeagueWizard && <MobileBottomNav />}
 
       {passkeyPrompt.show && <PasskeyPrompt userId={userId} onDone={passkeyPrompt.done} />}
       {isUserLoggedIn && userId && !isDemo && (

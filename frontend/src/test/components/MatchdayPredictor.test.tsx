@@ -283,7 +283,7 @@ describe('matchday editing and navigation', () => {
     expect(screen.getByRole('button', { name: 'Jornada anterior' })).toBeDisabled();
 
     // Counter scopes to the selected round (J1 has 1 match, 0 predicted -> 0/1, not 0/6)
-    expect(screen.getByText('0/1 predicciones')).toBeInTheDocument();
+    expect(screen.getByText('Por completar: 1 de 1')).toBeInTheDocument();
     // A fully played round shows its finished matches instead of an empty "Por jugar" tab
     expect(screen.getByRole('tab', { name: /Finalizados/ })).toHaveAttribute(
       'aria-selected',
@@ -292,7 +292,7 @@ describe('matchday editing and navigation', () => {
     expect(screen.getByText('Equipo 1')).toBeInTheDocument();
   });
 
-  it('hides finished matches from "Por jugar" and lists unpredicted ones in "Sin predecir"', async () => {
+  it('hides finished matches from "Por jugar" and lists unpredicted ones in "Por completar"', async () => {
     vi.mocked(api.fetchMatchdayFixtures).mockResolvedValue([
       { ...fixture(1, 'Jornada 1', 'Jugado'), finished: true, locked: true },
       { ...fixture(2, 'Jornada 1', 'Pronosticado'), predSign: '1' },
@@ -306,7 +306,7 @@ describe('matchday editing and navigation', () => {
     expect(screen.queryByText('Jugado')).not.toBeInTheDocument();
     expect(screen.getByText('Pronosticado')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Sin predecir 1' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Por completar 1' }));
     expect(screen.getByText('Sin pronóstico')).toBeInTheDocument();
     expect(screen.queryByText('Pronosticado')).not.toBeInTheDocument();
 
@@ -335,7 +335,7 @@ describe('matchday editing and navigation', () => {
     // Las otras dos dicen 0 y, al abrirlas, no listan ninguno.
     const empties = [
       ['Por jugar 0', 'No queda nada por jugar.'],
-      ['Sin predecir 0', 'No tienes predicciones pendientes.'],
+      ['Por completar 0', 'No tienes predicciones pendientes.'],
     ];
     for (const [tab, message] of empties) {
       fireEvent.click(screen.getByRole('tab', { name: tab }));

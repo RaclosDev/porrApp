@@ -82,25 +82,6 @@
     font-weight: 600;
     color: var(--text-muted);
   }
-  .home-matches-more {
-    display: none;
-    min-height: 44px;
-    border: 1px dashed var(--ink);
-    border-radius: 4px;
-    background: none;
-    color: inherit;
-    font: inherit;
-    font-weight: 700;
-    cursor: pointer;
-  }
-  @media (max-width: 720px) {
-    .home-matches.is-collapsed .home-match-extra {
-      display: none;
-    }
-    .home-matches.is-collapsed .home-matches-more {
-      display: block;
-    }
-  }
 
   /* Inicio: cabecera de liga y lista de partidos */
   .home-hero {
@@ -715,11 +696,6 @@
 }
 .home-status-cta:active {
   scale: 0.96;
-}
-.flat-panel .home-matches-more {
-  border: 1px solid var(--border-color);
-  border-radius: 12px;
-  color: var(--accent-cyan);
 }
 .flat-panel .home-mini-row {
   padding-inline: 4px;

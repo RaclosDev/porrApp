@@ -92,14 +92,17 @@ test('al crear una liga, cada deporte y cada competición llevan su icono en el 
   await openWizard(page);
 
   for (const sport of ['Fútbol', 'Tenis', 'Fórmula 1', 'Baloncesto', 'Fútbol americano', 'UFC']) {
-    await expect(mark(page, sport).locator('svg')).toBeVisible();
+    const tile = page
+      .locator('label.create-league-sport')
+      .filter({ has: page.getByRole('radio', { name: sport, exact: true }) });
+    await expect(tile.locator('.create-league-art')).toBeVisible();
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
   await page.getByRole('radio', { name: 'Fútbol', exact: true }).check();
   await page.getByRole('button', { name: 'Siguiente' }).click();
   // Sin acceso a ESPN, el logo cae al icono del deporte y la ficha no se queda en blanco.
-  await expect(mark(page, 'LaLiga EA Sports').locator('svg')).toBeVisible();
-  await expect(mark(page, 'Competición personalizada').locator('svg')).toBeVisible();
+  await expect(mark(page, 'LaLiga EA Sports').locator('svg, img').first()).toBeVisible();
+  await expect(mark(page, 'Competición personalizada').locator('.create-league-art')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

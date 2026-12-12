@@ -1,4 +1,4 @@
-import { competitionLogo } from '../components/createLeague/CompetitionMark';
+import { competitionLogo } from '../components/createLeague/competitionLogo';
 /**
  * Fotos de perfil de los participantes de la demo: retratos de stock libres (randomuser.me), uno
  * por persona, para que clasificaciones y podios se vean como en una liga de verdad.

@@ -221,7 +221,19 @@ export function CompetitionTable() {
           {groups.map((group) => (
             <div key={group.title ?? 'tabla'} className="standings-group">
               {group.title && <h2 className="standings-group-title">{group.title}</h2>}
-              <div className="standings-table-wrap">
+              <div
+                // Al cambiar entre Básica y Completa, la tabla vuelve al principio con los nombres.
+                key={showComplete ? 'completa' : 'basica'}
+                className="standings-table-wrap"
+                // Tabla completa en el móvil: el nombre se recoge a medida que la desplazas de lado
+                // (porra-familia.css). Variable directa en el nodo: no hace falta repintar React.
+                onScroll={(event) =>
+                  event.currentTarget.style.setProperty(
+                    '--team-collapse',
+                    showComplete ? String(Math.min(event.currentTarget.scrollLeft / 128, 1)) : '0',
+                  )
+                }
+              >
                 <table className={`standings-table${showComplete ? ' is-complete' : ''}`}>
                   <caption className="sr-only">
                     {group.title

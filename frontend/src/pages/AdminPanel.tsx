@@ -208,7 +208,9 @@ export default function AdminPanel() {
           aria-labelledby={`admin-tab-${section}`}
         >
           {section === 'resumen' && <AdminSummary data={data} />}
-          {section === 'cuentas' && <AdminAccounts users={data.recentUsers} />}
+          {section === 'cuentas' && (
+            <AdminAccounts users={data.recentUsers} now={Date.parse(data.generatedAt)} />
+          )}
           {section === 'ligas' && <AdminLeagues leagues={data.leagues} />}
           {section === 'avisos' && <AdminNotices leagues={data.leagues} />}
           {section === 'incidencias' && (

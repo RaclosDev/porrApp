@@ -3,7 +3,6 @@ import {
   compactMatchdayLabel,
   isOwnRow,
   leaderboardColumns,
-  rankLabel,
 } from '../../../components/leaderboard/leaderboardColumns';
 
 const keys = (options: Parameters<typeof leaderboardColumns>[0]) =>
@@ -73,14 +72,6 @@ describe('leaderboardColumns', () => {
 });
 
 describe('leaderboard helpers', () => {
-  it('labels the podium, the last paid row and the rest', () => {
-    expect(rankLabel(1, 9, 30)).toBe('🥇');
-    expect(rankLabel(3, 9, 30)).toBe('🥉');
-    expect(rankLabel(2, 9, 0)).toBe(2);
-    expect(rankLabel(9, 9, 4)).toBe('🐢');
-    expect(rankLabel(5, 9, 10)).toBe(5);
-  });
-
   it('shortens matchday labels', () => {
     expect(compactMatchdayLabel('Fecha 2026-03-14')).toBe('14/03');
     expect(compactMatchdayLabel('Octavos')).toBe('Octavos');

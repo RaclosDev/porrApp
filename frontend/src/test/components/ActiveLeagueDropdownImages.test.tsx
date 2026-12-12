@@ -40,7 +40,8 @@ describe('ActiveLeagueDropdown con imágenes de liga', () => {
     expect(container.querySelector('img')).toHaveAttribute('src', '/api/groups/1/image?v=9');
 
     fireEvent.click(screen.getByRole('button', { name: /Peña Madridista/i }));
-    expect(container.querySelectorAll('img').length).toBe(2); // activa + primera fila
+    // La activa solo en el botón: la lista enseña las demás («Sin imagen», con su monograma).
+    expect(container.querySelectorAll('img').length).toBe(1);
     expect(screen.getByText('Sin imagen')).toBeInTheDocument();
     expect(screen.getByText('S')).toBeInTheDocument(); // monograma de «Sin imagen»
   });

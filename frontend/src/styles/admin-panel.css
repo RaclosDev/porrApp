@@ -48,9 +48,10 @@
   }
 
   /* Cifras */
+  /* Las fichas llenan la fila: siete ligas caben en una sin dejar «Póker» sola debajo. */
   .admin-stat-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
     gap: 10px;
     margin: 12px 0 0;
     padding: 0;
@@ -699,4 +700,88 @@
 .admin-chart-bar {
   transform-origin: bottom;
   animation: admin-bar-grow 420ms var(--ease-out, ease-out) backwards;
+}
+
+/* Cuentas: filtros con su recuento, última conexión en relativo y email que se puede pulsar. */
+@layer components {
+  .admin-filter-count {
+    margin-left: 6px;
+    font-variant-numeric: tabular-nums;
+    opacity: 0.7;
+  }
+
+  .admin-last-seen {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+  }
+
+  .admin-online-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--hit);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--hit) 25%, transparent);
+  }
+
+  .admin-mail {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .admin-mail:hover,
+  .admin-mail:focus-visible {
+    color: var(--text-main);
+    text-decoration: underline;
+  }
+
+  .admin-toggle {
+    min-height: 38px;
+    padding: 0 12px;
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    background: transparent;
+    color: var(--text-muted);
+    font: inherit;
+    font-size: 0.75rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .admin-toggle.is-active {
+    border-color: color-mix(in srgb, var(--accent-cyan) 40%, transparent);
+    background: color-mix(in srgb, var(--accent-cyan) 16%, transparent);
+    color: var(--accent-cyan);
+  }
+}
+
+@layer components {
+  .admin-sort-select.is-always {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--text-muted);
+    font-size: 0.78rem;
+    font-weight: 700;
+  }
+
+  .admin-sort-select.is-always select {
+    min-height: 38px;
+    width: auto;
+  }
+}
+
+/* Filtros en una sola línea: en el móvil se desplazan de lado en vez de partirse en dos o tres. */
+@layer components {
+  .league-admin-toolbar .league-admin-filter {
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .league-admin-toolbar .league-admin-filter button {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
 }

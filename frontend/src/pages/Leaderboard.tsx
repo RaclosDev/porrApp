@@ -119,12 +119,10 @@ function Leaderboard() {
     activeGroupScorerPick,
     userId,
     userName,
-    lowestPaidRank,
     sharing,
     handleShare,
     validResults,
     generalValidResults,
-    generalLowestPaidRank,
     sortColumn,
     sortDirection,
     handleSort,
@@ -141,9 +139,7 @@ function Leaderboard() {
   } = useLeaderboard();
 
   const navigate = useNavigate();
-  // Importe de la cuota y cómo pagarla, si quien administra lo ha indicado.
   const activeGroup = state.userGroups.find((group) => String(group.id) === String(activeGroupId));
-  const feeNote = activeGroup?.entryFeeNote;
   const administers = Boolean(
     activeGroup &&
     userId &&
@@ -325,25 +321,16 @@ function Leaderboard() {
                     «Sin pagar» en cada persona cuando te pague.
                   </p>
                 )}
-              {feeNote && (
-                <p className="lb-fee-note">
-                  <strong>Cuota:</strong> {feeNote}
-                </p>
-              )}
               {isMatchday && summaryMatchday && (
                 <MatchdaySummary
                   matchday={summaryMatchday}
-                  selected={selectedMatchdayInfo}
                   matchdays={matchdays}
                   selectedLabel={selectedMatchday}
-                  myPoints={matchdayStats?.myPoints ?? 0}
-                  myRank={matchdayStats?.myRank ?? null}
                   canGoPrev={canGoPrevMatchday}
                   canGoNext={canGoNextMatchday}
                   onSelect={handleSelectMatchday}
                   onStep={handleStepMatchday}
                   fightCard={state.leagueKind === 'fightCard'}
-                  insights={insights}
                 />
               )}
 
@@ -404,7 +391,6 @@ function Leaderboard() {
                     rows={results}
                     columns={columns}
                     isMatchday={isMatchday}
-                    lowestPaidRank={lowestPaidRank}
                     userId={userId}
                     userName={userName}
                     sortColumn={sortColumn}
@@ -435,7 +421,6 @@ function Leaderboard() {
         rows={generalValidResults}
         competitionName={state.activeCompetitionName}
         leagueName={activeGroupName}
-        lowestPaidRank={generalLowestPaidRank}
         userId={userId}
         userName={userName}
       />

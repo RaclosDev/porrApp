@@ -9,20 +9,6 @@ export interface LeaderboardColumn {
   kind: 'total' | 'matchday' | 'detail';
 }
 
-/** Medalla para el podio (solo con puntos), tortuga para el último que ha pagado y número para el resto. */
-export function rankLabel(
-  rank: number | '-' | undefined,
-  lowestPaidRank: number,
-  points: number,
-): string | number {
-  if (points <= 0 && typeof rank === 'number' && rank <= 3) return rank;
-  if (rank === 1) return '🥇';
-  if (rank === 2) return '🥈';
-  if (rank === 3) return '🥉';
-  if (rank === lowestPaidRank && lowestPaidRank > 3) return '🐢';
-  return rank ?? '-';
-}
-
 /** Rondas de los playoffs de la NFL, abreviadas. */
 const NFL_PLAYOFF_SHORT: Record<string, string> = {
   'Ronda de comodines': 'WC',

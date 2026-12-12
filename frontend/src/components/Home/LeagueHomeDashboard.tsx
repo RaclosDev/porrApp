@@ -40,8 +40,6 @@ const RANKING_SIZE = 5;
 /** Filas de ranking y de tabla en escritorio: un número fijo, no lo que quepa en la pantalla. */
 const DESKTOP_ROWS = 8;
 const DESKTOP_QUERY = '(min-width: 721px)';
-/** Partidos que se ven en el móvil antes de «Ver más». */
-const MOBILE_MATCHES = 4;
 
 function subscribeDesktop(onChange: () => void) {
   if (typeof window.matchMedia !== 'function') return () => {};
@@ -177,12 +175,9 @@ function MatchCard({
   twoWay = false,
   lateRound,
   earlyRound,
-  reveal = false,
 }: {
   match: Match;
   action: string;
-  /** Tarjeta que acaba de aparecer con «Ver N más»: entra con un fundido corto. */
-  reveal?: boolean;
   onOpen: () => void;
   /** Quién ha votado cada signo (o cada equipo en los cruces de cuadro), con el partido cerrado. */
   voters?: MatchVoters;
@@ -222,7 +217,7 @@ function MatchCard({
     ) : null;
   return (
     <div
-      className={`home-match-card${isLive ? ' is-live' : ''}${reveal ? ' panel-in' : ''}`}
+      className={`home-match-card${isLive ? ' is-live' : ''}`}
       // Nombre propio para que la tarjeta viaje a su sitio al reordenar la jornada.
       style={match.id ? { viewTransitionName: `home-match-${match.id}` } : undefined}
     >
@@ -464,10 +459,6 @@ export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNo
   // Solo en la liga y sin puntos, una fila con tu 0 no dice nada: se enseña qué saldrá aquí. Con
   // amigos se ve la lista aunque vayan a cero, porque enseña quién está en la liga.
   const showRanking = topParticipants.length > 1 || topParticipants.some((p) => (p.total || 0) > 0);
-  // En el móvil la lista larga de partidos no entierra el ranking: se enseñan los primeros.
-  const [allMatchesGroup, setAllMatchesGroup] = useState<string | null>(null);
-  const collapsed =
-    shownMatches.length > MOBILE_MATCHES && allMatchesGroup !== String(activeGroupId);
   // La mini clasificación se desliza al cambiar el orden o quién la forma.
   const rankingFlip = useFlip<HTMLOListElement>(
     topParticipants.map((p) => `${p.id ?? p.userId}:${p.total ?? 0}`).join('|'),
@@ -591,15 +582,14 @@ export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNo
                   Predecir (<AnimatedNumber value={pending} />) →
                 </button>
               ) : (
-                me && matches.items.length > 0 && <span className="home-status-ok">Al día</span>
+                me &&
+                matches.items.length > 0 && <span className="home-status-ok">Todo completado</span>
               )}
             </div>
           )}
 
           <div className="home-dashboard-grid content-in">
-            <div
-              className={`home-matches flat-panel flex flex-col gap-2 min-w-0${collapsed ? ' is-collapsed' : ''}`}
-            >
+            <div className="home-matches flat-panel flex flex-col gap-2 min-w-0">
               <PanelHeader
                 title={matches.title}
                 onSeeAll={() => navigate(matches.allTo)}
@@ -635,10 +625,7 @@ export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNo
               </PanelHeader>
               {shownMatches.length > 0 ? (
                 shownMatches.map((match, index) => (
-                  <div
-                    key={match.id || match.home + match.away}
-                    className={`contents${index >= MOBILE_MATCHES ? ' home-match-extra' : ''}`}
-                  >
+                  <div key={match.id || match.home + match.away} className="contents">
                     {/* Cada bloque lleva su rótulo: lo que queda por jugar y los resultados. */}
                     {flipped.length > 0 &&
                       (index === 0 || shownMatches[index - 1].finished !== match.finished) && (
@@ -673,21 +660,11 @@ export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNo
                       twoWay={twoWayVoters}
                       lateRound={matches.lateRounds?.get(match.id)}
                       earlyRound={matches.earlyRounds?.get(match.id)}
-                      reveal={index >= MOBILE_MATCHES && allMatchesGroup === String(activeGroupId)}
                     />
                   </div>
                 ))
               ) : (
                 <div className="flat-panel p-6 text-center text-muted">{matches.empty}</div>
-              )}
-              {collapsed && (
-                <button
-                  type="button"
-                  className="home-matches-more"
-                  onClick={() => setAllMatchesGroup(String(activeGroupId))}
-                >
-                  Ver {shownMatches.length - MOBILE_MATCHES} más
-                </button>
               )}
             </div>
 

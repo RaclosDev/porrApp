@@ -118,11 +118,19 @@ html:has(.landing-page) body {
   transform: translateX(-50%);
   margin: 0;
   padding: 4px 10px;
-  border-radius: 4px;
-  background: var(--fam-wall);
   font-size: 0.78rem;
   color: var(--fam-muted);
   white-space: nowrap;
+}
+/* Detrás de la frase, un halo difuminado del color del fondo (como el del titular), no una caja. */
+.landing-muro__note::before {
+  content: '';
+  position: absolute;
+  inset: -2px -14px;
+  z-index: -1;
+  border-radius: 999px;
+  background: var(--fam-wall);
+  filter: blur(12px);
 }
 
 .match-wall {

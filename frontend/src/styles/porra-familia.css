@@ -1,0 +1,329 @@
+/*
+ * Jornadas con el acabado de la portada (prueba): las tarjetas de partido como las de la cinta de
+ * partidos, botones redondeados de borde fino y el azul petróleo de la portada para lo elegido.
+ * Sin capa y al final de index.css: gana a matchday.css, paper.css y motion.css sin !important.
+ */
+:root {
+  --porra-pick: #4fb0c6;
+  --porra-pick-ink: #0c0d10;
+  --porra-rule: rgb(255 255 255 / 0.16);
+}
+
+:root[data-theme='light'] {
+  --porra-pick: #0b5f74;
+  --porra-pick-ink: #fff;
+  --porra-rule: rgb(0 0 0 / 0.16);
+}
+
+/* Tarjeta: borde fino y esquinas de la cinta; cabecera en versalitas como «LALIGA · J16 · ABIERTO». */
+.paper-panel .md-match {
+  padding: 12px 14px;
+  border: 1.5px solid var(--porra-rule);
+  border-radius: 10px;
+}
+
+.paper-panel .md-match-top {
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.paper-panel .md-badge {
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  font-size: 0.68rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.paper-panel .md-badge.is-open {
+  color: var(--text-main);
+}
+
+/* En juego: la etiqueta invertida, como en la cinta. */
+.paper-panel .md-badge.is-live {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--text-main);
+  color: var(--panel-bg);
+}
+
+.paper-panel .md-team-rows {
+  gap: 8px;
+}
+
+/* Pie de la tarjeta: raya discontinua y la elección debajo, como en la cinta. */
+.paper-panel .md-signs {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--porra-rule);
+}
+
+.paper-panel .md-sign-btn,
+.paper-panel .md-round-step,
+.paper-panel .md-round-select {
+  border: 1.5px solid var(--porra-rule);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-main);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .paper-panel .md-sign-btn:not(:disabled, .is-active):hover,
+  .paper-panel .md-round-step:not(:disabled):hover,
+  .paper-panel .md-round-select:hover {
+    border-color: var(--text-main);
+  }
+}
+
+.paper-panel .md-sign-btn:not(.is-active):active:not(:disabled) {
+  background: rgb(var(--ink-rgb) / 0.08);
+}
+
+/* Tu predicción, en petróleo. */
+.paper-panel .md-sign-btn.is-active {
+  border-color: var(--porra-pick);
+  background: var(--porra-pick);
+  color: var(--porra-pick-ink);
+}
+
+/* Filtros «Por jugar · Sin predecir · Finalizados»: el elegido con un fondo suave de petróleo. */
+.paper-panel .md-filter {
+  border: 1.5px solid var(--porra-rule);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.paper-panel .md-filter.is-active {
+  border-color: var(--porra-pick);
+  background: color-mix(in srgb, var(--porra-pick) 16%, transparent);
+  color: var(--text-main);
+}
+
+.paper-panel .md-filters.has-slider {
+  --slider-bg: color-mix(in srgb, var(--porra-pick) 16%, transparent);
+  --slider-border: var(--porra-pick);
+  --slider-radius: 10px;
+}
+
+.paper-panel .md-filters.has-slider > .is-active,
+.paper-panel .md-filters.has-slider > .slider-active {
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-main);
+}
+
+/*
+ * Partido terminado: tu predicción sigue en petróleo (como al hacerla) y el resultado real lleva borde
+ * de tinta y la etiqueta «Resultado». Sin verde ni tachado: si coinciden, has acertado.
+ */
+.paper-panel .md-badge.is-finished {
+  color: var(--text-main);
+}
+
+.paper-panel .md-sign-btn.is-result,
+.paper-panel .md-sign-btn.is-result:disabled {
+  position: relative;
+  opacity: 1;
+  border-color: var(--text-main);
+  box-shadow: none;
+}
+
+.paper-panel .md-sign-btn.is-result::before {
+  content: 'Resultado';
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--panel-bg);
+  color: var(--text-main);
+  font-size: 0.58rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  line-height: 15px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.paper-panel .md-sign-btn.is-active.is-result,
+.paper-panel .md-sign-btn.is-active.is-result:disabled {
+  border-color: var(--porra-pick);
+  background: var(--porra-pick);
+  color: var(--porra-pick-ink);
+}
+
+.paper-panel .md-sign-btn.is-miss {
+  text-decoration: none;
+}
+
+/* Los puntos: aciertos en petróleo, sin caja. */
+.paper-panel .md-points {
+  padding-top: 10px;
+  border-top: 1px dashed var(--porra-rule);
+}
+
+.paper-panel .md-points.is-hit .md-points-value {
+  color: var(--porra-pick);
+}
+
+/* «Sin predecir» y «Finalizados» elegidos, igual que «Por jugar»: sin dorado ni verde. */
+.paper-panel .md-filter.is-pending,
+.paper-panel .md-filter.is-pending.is-active,
+.paper-panel .md-filter.is-finished.is-active {
+  border-color: var(--porra-rule);
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.paper-panel .md-filter.is-pending.is-active,
+.paper-panel .md-filter.is-finished.is-active {
+  border-color: var(--porra-pick);
+  background: color-mix(in srgb, var(--porra-pick) 16%, transparent);
+  color: var(--text-main);
+}
+
+.paper-panel .md-filters.has-slider:has(> .is-pending.slider-active),
+.paper-panel .md-filters.has-slider:has(> .is-finished.slider-active) {
+  --slider-bg: color-mix(in srgb, var(--porra-pick) 16%, transparent);
+  --slider-border: var(--porra-pick);
+}
+
+/* Inicio: el nombre de la liga más grande, como el titular de la portada. Las tarjetas de partido, como estaban. */
+.app-container .home-hero .home-hero-title {
+  font-size: clamp(2rem, 8.6vw, 2.8rem);
+  line-height: 1;
+}
+
+/*
+ * Ranking, Tabla y Mis ligas con el mismo acabado que Jornadas: bordes finos, esquinas de 10 px,
+ * «En juego» invertido y el petróleo para lo tuyo y lo elegido.
+ */
+/* Jornada de la clasificación: solo la fila ‹ selector ›, sin tarjeta alrededor. */
+.lb-matchday-panel {
+  justify-content: flex-start;
+  margin: 0 auto 12px;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.lb-matchday-step,
+.lb-matchday-select {
+  border: 1.5px solid var(--porra-rule);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-main);
+}
+
+/* «Ver» de cada fila: botón de borde fino, sin el azul. */
+.paper-panel .lb-open-btn {
+  border: 1.5px solid var(--porra-rule);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-main);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .paper-panel .lb-open-btn:hover,
+  .lb-matchday-step:not(:disabled):hover {
+    border-color: var(--text-main);
+  }
+}
+
+/* Básica · Completa: como los filtros de Jornadas, la elegida con fondo suave de petróleo. */
+.paper-panel .standings-toggle {
+  border: 0;
+  gap: 6px;
+}
+
+.paper-panel .standings-toggle button {
+  border: 1.5px solid var(--porra-rule);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.paper-panel .standings-toggle button.is-active {
+  border-color: var(--porra-pick);
+  background: color-mix(in srgb, var(--porra-pick) 16%, transparent);
+  color: var(--text-main);
+}
+
+.paper-panel .standings-toggle.has-slider {
+  --slider-bg: color-mix(in srgb, var(--porra-pick) 16%, transparent);
+  --slider-border: var(--porra-pick);
+  --slider-radius: 10px;
+}
+
+.paper-panel .standings-toggle.has-slider > .is-active,
+.paper-panel .standings-toggle.has-slider > .slider-active {
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-main);
+}
+
+/* Mis ligas: tarjetas de borde fino; la liga activa, con el borde en petróleo. */
+.group-card.paper-panel {
+  border: 1.5px solid var(--porra-rule);
+  border-radius: 10px;
+}
+
+.group-card.paper-panel.is-selected {
+  border-color: var(--porra-pick);
+  box-shadow: inset 0 0 0 0.5px var(--porra-pick);
+}
+
+.group-card .glass-btn {
+  border: 1.5px solid var(--porra-rule);
+  background: transparent;
+}
+
+/*
+ * Tabla completa en el móvil: el nombre del equipo se recoge a la vez que desplazas la tabla de lado
+ * (--team-collapse va de 0 a 1 con los primeros 128 px), sin saltos, hasta quedar solo el escudo.
+ * Puesto y escudo van fijos y con el fondo del panel: lo que pasa por debajo no se ve.
+ */
+@media (max-width: 760px) {
+  .standings-table.is-complete .standings-team-column {
+    width: calc(180px - 128px * var(--team-collapse, 0));
+  }
+
+  .standings-table.is-complete .standings-team-cell {
+    min-width: 0;
+  }
+
+  .standings-table.is-complete .standings-team {
+    gap: 0;
+  }
+
+  .standings-table.is-complete
+    :is(.standings-team-name, .standings-team-short, .standings-team-full, .standings-seed) {
+    display: inline-block;
+    max-width: calc(150px * (1 - var(--team-collapse, 0)));
+    margin-left: calc(10px * (1 - var(--team-collapse, 0)));
+    overflow: hidden;
+    white-space: nowrap;
+    opacity: calc(1 - 1.6 * var(--team-collapse, 0));
+  }
+
+  /* «Equipo» se va con el nombre: solo el texto, la celda sigue opaca. */
+  .standings-table.is-complete thead th:nth-child(2) {
+    overflow: hidden;
+    white-space: nowrap;
+    color: color-mix(
+      in srgb,
+      currentColor max(0%, calc(100% - 160% * var(--team-collapse, 0))),
+      transparent
+    );
+  }
+
+  .standings-table :is(th, td):nth-child(2) {
+    box-shadow: 1px 0 0 var(--border-color);
+  }
+}

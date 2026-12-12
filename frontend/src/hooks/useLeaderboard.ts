@@ -46,7 +46,6 @@ function rankRows(list: LeaderboardRow[], col: SortColumn) {
 
   let currentRank = 1;
   let previousVal: number | null = null;
-  let lowestRank = 1;
   rows.forEach((r) => {
     if (!r.paid) {
       r.rank = '-';
@@ -56,9 +55,8 @@ function rankRows(list: LeaderboardRow[], col: SortColumn) {
     if (previousVal !== null && val !== previousVal) currentRank++;
     r.rank = currentRank;
     previousVal = val;
-    lowestRank = Math.max(lowestRank, currentRank);
   });
-  return { rows, lowestRank };
+  return { rows };
 }
 
 async function canvasToPngBlob(canvas: HTMLCanvasElement): Promise<Blob> {
@@ -120,97 +118,91 @@ export function useLeaderboard() {
     ? matchdays.findIndex((matchday) => matchday.label === selectedMatchdayInfo.label)
     : -1;
 
-  const { results, lowestPaidRank, generalResults, generalLowestPaidRank, matchdayStats } =
-    useMemo(() => {
-      const getMatchdayPoints = (backendScore: ParticipantScore) => {
-        if (!selectedMatchdayInfo || backendScore.id == null) return 0;
-        const pointsByPrediction = selectedMatchdayInfo.pointsByPrediction;
-        if (!pointsByPrediction) return 0;
-        const value = pointsByPrediction[String(backendScore.id)];
-        return Number(value) || 0;
-      };
+  const { results, generalResults, matchdayStats } = useMemo(() => {
+    const getMatchdayPoints = (backendScore: ParticipantScore) => {
+      if (!selectedMatchdayInfo || backendScore.id == null) return 0;
+      const pointsByPrediction = selectedMatchdayInfo.pointsByPrediction;
+      if (!pointsByPrediction) return 0;
+      const value = pointsByPrediction[String(backendScore.id)];
+      return Number(value) || 0;
+    };
 
-      const list: LeaderboardRow[] = (leaderboardData || []).map(
-        (backendScore: ParticipantScore) => {
-          const matchdayPoints = getMatchdayPoints(backendScore);
-          return {
-            key: backendScore.id ?? `member-${backendScore.userId}`,
-            id: backendScore.id,
-            userId: backendScore.userId,
-            name: backendScore.name || 'Anónimo',
-            predictionName: backendScore.predictionName || '',
-            avatarUrl: backendScore.avatarUrl || '',
-            points: { ...backendScore, matchday: matchdayPoints },
-            matchdayPoints,
-            paid: !backendScore.pending,
-            thirdPlaceMatch: backendScore.thirdPlaceMatch,
-            thirdPlaceWinner: backendScore.thirdPlaceWinner,
-          };
-        },
-      );
-
-      const col = sortColumn || 'total';
-      const ranked = rankRows(list, col);
-      // La general siempre por el total: es la que sale en la imagen para compartir.
-      const general = col === 'total' ? ranked : rankRows(list, 'total');
-      const rows = ranked.rows;
-      const lowestRank = ranked.lowestRank;
-
-      // Si el usuario ha pedido orden ascendente (de menor a mayor), reordenamos el array manteniendo las posiciones/rangos reales
-      if (sortDirection === 'asc') {
-        rows.sort((a, b) => {
-          if (a.paid !== b.paid) return a.paid ? -1 : 1;
-          const valA = Number(a.points[col]) || 0;
-          const valB = Number(b.points[col]) || 0;
-          if (valB !== valA) return valA - valB;
-          if (col !== 'total') return a.points.total - b.points.total;
-          return 0;
-        });
-      }
-
-      let stats: {
-        myPoints: number;
-        /** Puesto en la jornada (empates comparten puesto); null si nadie ha puntuado aún. */
-        myRank: number | null;
-        leader: LeaderboardRow | null;
-      } | null = null;
-      if (selectedMatchdayInfo) {
-        const paidList = rows.filter((r) => r.paid);
-        const namedRows = paidList.filter((r) => Boolean(userName) && r.name === userName);
-        const me = userId
-          ? paidList.find((r) => r.userId != null && String(r.userId) === String(userId))
-          : namedRows.length === 1
-            ? namedRows[0]
-            : undefined;
-        const leader =
-          [...paidList]
-            .filter((r) => Number(r.points.matchday) > 0)
-            .sort(
-              (a, b) =>
-                Number(b.points.matchday) - Number(a.points.matchday) ||
-                Number(b.points.total) - Number(a.points.total),
-            )[0] || null;
-
-        const myPoints = Number(me?.points.matchday) || 0;
-        // Mismo criterio que la columna de la tabla: puestos densos por puntos de la jornada.
-        const scores = [...new Set(paidList.map((r) => Number(r.points.matchday) || 0))].sort(
-          (a, b) => b - a,
-        );
-        stats = {
-          myPoints,
-          myRank: me && leader ? scores.indexOf(myPoints) + 1 : null,
-          leader,
-        };
-      }
-
+    const list: LeaderboardRow[] = (leaderboardData || []).map((backendScore: ParticipantScore) => {
+      const matchdayPoints = getMatchdayPoints(backendScore);
       return {
-        results: rows,
-        lowestPaidRank: lowestRank,
-        generalResults: general.rows,
-        generalLowestPaidRank: general.lowestRank,
-        matchdayStats: stats,
+        key: backendScore.id ?? `member-${backendScore.userId}`,
+        id: backendScore.id,
+        userId: backendScore.userId,
+        name: backendScore.name || 'Anónimo',
+        predictionName: backendScore.predictionName || '',
+        avatarUrl: backendScore.avatarUrl || '',
+        points: { ...backendScore, matchday: matchdayPoints },
+        matchdayPoints,
+        paid: !backendScore.pending,
+        thirdPlaceMatch: backendScore.thirdPlaceMatch,
+        thirdPlaceWinner: backendScore.thirdPlaceWinner,
       };
-    }, [leaderboardData, sortColumn, sortDirection, selectedMatchdayInfo, userId, userName]);
+    });
+
+    const col = sortColumn || 'total';
+    const ranked = rankRows(list, col);
+    // La general siempre por el total: es la que sale en la imagen para compartir.
+    const general = col === 'total' ? ranked : rankRows(list, 'total');
+    const rows = ranked.rows;
+
+    // Si el usuario ha pedido orden ascendente (de menor a mayor), reordenamos el array manteniendo las posiciones/rangos reales
+    if (sortDirection === 'asc') {
+      rows.sort((a, b) => {
+        if (a.paid !== b.paid) return a.paid ? -1 : 1;
+        const valA = Number(a.points[col]) || 0;
+        const valB = Number(b.points[col]) || 0;
+        if (valB !== valA) return valA - valB;
+        if (col !== 'total') return a.points.total - b.points.total;
+        return 0;
+      });
+    }
+
+    let stats: {
+      myPoints: number;
+      /** Puesto en la jornada (empates comparten puesto); null si nadie ha puntuado aún. */
+      myRank: number | null;
+      leader: LeaderboardRow | null;
+    } | null = null;
+    if (selectedMatchdayInfo) {
+      const paidList = rows.filter((r) => r.paid);
+      const namedRows = paidList.filter((r) => Boolean(userName) && r.name === userName);
+      const me = userId
+        ? paidList.find((r) => r.userId != null && String(r.userId) === String(userId))
+        : namedRows.length === 1
+          ? namedRows[0]
+          : undefined;
+      const leader =
+        [...paidList]
+          .filter((r) => Number(r.points.matchday) > 0)
+          .sort(
+            (a, b) =>
+              Number(b.points.matchday) - Number(a.points.matchday) ||
+              Number(b.points.total) - Number(a.points.total),
+          )[0] || null;
+
+      const myPoints = Number(me?.points.matchday) || 0;
+      // Mismo criterio que la columna de la tabla: puestos densos por puntos de la jornada.
+      const scores = [...new Set(paidList.map((r) => Number(r.points.matchday) || 0))].sort(
+        (a, b) => b - a,
+      );
+      stats = {
+        myPoints,
+        myRank: me && leader ? scores.indexOf(myPoints) + 1 : null,
+        leader,
+      };
+    }
+
+    return {
+      results: rows,
+      generalResults: general.rows,
+      matchdayStats: stats,
+    };
+  }, [leaderboardData, sortColumn, sortDirection, selectedMatchdayInfo, userId, userName]);
 
   const handleShare = async () => {
     setSharing(true);
@@ -289,13 +281,11 @@ export function useLeaderboard() {
     userId,
     userName,
     isLeagueAdmin,
-    lowestPaidRank,
     sharing,
     handleShare,
     validResults: results.filter((r) => r.paid),
     /** Pagados por el total, sea cual sea el orden de la tabla. */
     generalValidResults: generalResults.filter((r) => r.paid),
-    generalLowestPaidRank,
     sortColumn,
     sortDirection,
     handleSort,

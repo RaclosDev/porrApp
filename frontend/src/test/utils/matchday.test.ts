@@ -342,17 +342,23 @@ describe('survivorUsedTeams', () => {
 describe('scoringDetailsText', () => {
   it('en la NFL y la NBA habla de ganador, no de signo 1X2', () => {
     expect(scoringDetailsText('Acierto de signo 1X2 (3 pts)', 'AMERICAN_FOOTBALL', true)).toBe(
-      'Ganador acertado',
+      'Acertaste el ganador',
     );
     expect(scoringDetailsText('Sin acierto en signo (0 pts)', 'BASKETBALL', false)).toBe(
-      'Ganador fallado',
+      'No acertaste el ganador',
     );
   });
 
-  it('deja el fútbol y los demás desgloses como vienen', () => {
+  it('en el fútbol habla del signo, en claro y sin repetir los puntos', () => {
     expect(scoringDetailsText('Acierto de signo 1X2 (3 pts)', 'FOOTBALL', true)).toBe(
-      'Acierto de signo 1X2 (3 pts)',
+      'Acertaste el signo',
     );
+    expect(scoringDetailsText('Sin acierto en signo (0 pts)', 'FOOTBALL', false)).toBe(
+      'No acertaste el signo',
+    );
+  });
+
+  it('deja los demás desgloses como vienen', () => {
     expect(scoringDetailsText('Resultado exacto 2-1 (5 pts)', 'LEAGUE_OF_LEGENDS', true)).toBe(
       'Resultado exacto 2-1 (5 pts)',
     );
