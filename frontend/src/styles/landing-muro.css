@@ -5,12 +5,12 @@
  */
 .landing-page {
   --muro-highlight: #ffe68c;
-  --muro-underline: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 20' preserveAspectRatio='none'%3E%3Cpath d='M4 13 C 70 6, 170 5, 296 9' fill='none' stroke='%230b5f74' stroke-width='9' stroke-linecap='round'/%3E%3C/svg%3E");
+  --muro-accent: #0b5f74;
   --muro-hover: rgba(17, 24, 39, 0.05);
 }
-/* En oscuro: sombras negras y el subrayado en un petróleo más claro, que se lea sobre la pared. */
+/* En oscuro: sombras negras y el acento en un petróleo más claro, que se lea sobre la pared. */
 html[data-landing-theme='dark'] .landing-page {
-  --muro-underline: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 20' preserveAspectRatio='none'%3E%3Cpath d='M4 13 C 70 6, 170 5, 296 9' fill='none' stroke='%234fb0c6' stroke-width='9' stroke-linecap='round'/%3E%3C/svg%3E");
+  --muro-accent: #4fb0c6;
   --muro-hover: rgba(245, 245, 247, 0.05);
 }
 /* Las fichas de papel de la portada (paper.css y landing-wall.css) también en su versión oscura. */
@@ -72,31 +72,10 @@ html:has(.landing-page) body {
   font-size: clamp(3.2rem, 7.4vw, 7.6rem);
   line-height: 0.98;
 }
-/* «pero bien hecha.» subrayado a rotulador en el azul petróleo de la app («Abierto»), que se dibuja de izquierda a derecha al cargar. */
+/* «pero bien hecha.» en el azul petróleo de la app («Abierto»), como el titular de LoopDeck y Ascension. */
 .landing-muro .marker-ink {
-  position: relative;
   white-space: nowrap;
-}
-.landing-muro .marker-ink::after {
-  content: '';
-  position: absolute;
-  left: -3%;
-  bottom: -0.16em;
-  width: 106%;
-  height: 0.26em;
-  background: var(--muro-underline) no-repeat center / 100% 100%;
-  clip-path: inset(0 100% 0 0);
-  animation: muro-subrayado 900ms cubic-bezier(0.65, 0, 0.35, 1) 700ms forwards;
-}
-@keyframes muro-subrayado {
-  to {
-    clip-path: inset(0 0 0 0);
-  }
-}
-/* La primera pantalla prerenderizada no se anima: el subrayado ya está puesto. */
-#landing-prerender .landing-muro .marker-ink::after {
-  clip-path: none;
-  animation: none;
+  color: var(--muro-accent);
 }
 .landing-muro .fam-lede {
   max-width: 50ch;
@@ -144,14 +123,24 @@ html:has(.landing-page) body {
   /* Se funde arriba y abajo: el héroe no acaba en un corte recto contra el papel. */
   mask-image: linear-gradient(to bottom, transparent, #000 8%, #000 86%, transparent);
 }
-/* Velo: un halo justo detrás del texto; el resto del muro se ve. */
+/* Velo parejo sobre todo el muro; el halo del texto va en .landing-muro__copy. */
 .match-wall::after {
   content: '';
   position: absolute;
   inset: 0;
-  background:
-    radial-gradient(ellipse 40% 50% at 50% 50%, var(--fam-wall) 58%, transparent 100%),
-    color-mix(in srgb, var(--fam-wall) 50%, transparent);
+  background: color-mix(in srgb, var(--fam-wall) 50%, transparent);
+}
+/* Halo detrás del texto: una mancha del color de la pared, desenfocada. Sin degradado radial, que
+   en pantalla se ve a escalones (anillos); el desenfoque cae liso y se ciñe al texto. */
+.landing-muro__copy::before {
+  content: '';
+  position: absolute;
+  inset: -8px -40px;
+  z-index: -1;
+  border-radius: 50%;
+  background: var(--fam-wall);
+  filter: blur(44px);
+  pointer-events: none;
 }
 .match-wall__row {
   display: flex;
@@ -277,11 +266,6 @@ html:has(.landing-page) body {
     gap: 12px;
     justify-content: space-evenly;
   }
-  .match-wall::after {
-    background:
-      radial-gradient(ellipse 62% 42% at 50% 48%, var(--fam-wall) 52%, transparent 100%),
-      color-mix(in srgb, var(--fam-wall) 50%, transparent);
-  }
   .match-wall__row {
     gap: 12px;
   }
@@ -291,6 +275,8 @@ html:has(.landing-page) body {
   .landing-muro__note {
     bottom: 16px;
     font-size: 0.72rem;
+    /* Deja sitio a la flecha de la esquina. */
+    max-width: calc(100% - 136px);
   }
   .match-card {
     width: 206px;
@@ -814,5 +800,47 @@ html[data-landing-theme='dark'] .auth-split__points li::before {
     padding-inline: 12px;
     font-size: 0.92rem;
     letter-spacing: 0.03em;
+  }
+}
+
+/* Flecha de la portada: la misma que en Ascension, siempre abajo a la derecha. */
+.fam-down {
+  position: fixed;
+  z-index: 31;
+  right: 24px;
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--fam-rule);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--fam-wall) 88%, transparent);
+  backdrop-filter: blur(10px);
+  color: var(--fam-muted);
+  cursor: pointer;
+  transition-property: color, border-color;
+  transition-duration: 150ms;
+}
+.fam-down:hover {
+  color: var(--fam-ink);
+  border-color: color-mix(in srgb, var(--fam-ink) 40%, transparent);
+}
+.fam-down:focus-visible {
+  outline: 3px solid var(--fam-accent);
+  outline-offset: 3px;
+}
+.fam-down svg {
+  width: 16px;
+  height: 16px;
+  transition: transform 200ms var(--fam-ease);
+}
+.fam-down.is-up svg {
+  transform: rotate(180deg);
+}
+@media (max-width: 760px) {
+  .fam-down {
+    right: 16px;
   }
 }
