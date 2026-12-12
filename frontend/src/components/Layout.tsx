@@ -1,5 +1,5 @@
 import ActiveLeagueDropdown from './ActiveLeagueDropdown';
-import { NavLink, useNavigate, useLocation } from 'react-router-dom';
+import { NavLink, useNavigate } from 'react-router-dom';
 import React, { useState, useEffect, Suspense } from 'react';
 import { lazyPage } from '../services/chunkReload';
 import { useAppContext } from '../context/AppContext';
@@ -13,6 +13,7 @@ import { DEMO, EMBED } from '../demo/mode';
 import MainNav from './layout/MainNav';
 import HeaderActions from './layout/HeaderActions';
 import PublicHeader from './landing/PublicHeader';
+import { usePageLocation } from './landing/authOverlay';
 import SiteFooter from './landing/SiteFooter';
 import { LANDING_PAGE_CLASS } from './landing/pageClass';
 import InstallBanner from './layout/InstallBanner';
@@ -95,7 +96,8 @@ function Layout({ children }: { children: React.ReactNode }) {
   const sessionPending = useSessionHandoffPending();
   useIosSessionHandoff();
 
-  const location = useLocation();
+  // Con el acceso abierto encima, la maqueta es la de la página de debajo.
+  const location = usePageLocation();
   const mainRef = usePageFade<HTMLElement>(location.pathname);
   const isDemo = isDemoMode;
   // Páginas de acceso: /login (entrar) y /registro (crear la cuenta).

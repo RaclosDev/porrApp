@@ -6,6 +6,7 @@ import Reveal from './Reveal';
 import { DESKTOP_ROWS, wallKeys, wallNote, type WallKey } from './matchWallData';
 import { LANDING_COPY } from '../../seo/pages';
 import { SIGNUP_TO_CREATE_LEAGUE } from '../../utils/authRoutes';
+import { useAuthLinkState } from './authOverlay';
 
 interface WallHeroProps {
   h1: string;
@@ -37,6 +38,7 @@ export function WallHero({
   primaryId,
 }: WallHeroProps) {
   const keys = wallKeys(lead);
+  const authState = useAuthLinkState();
   return (
     <section className={`fam-hero landing-muro${compact ? ' landing-muro--compact' : ''}`}>
       <MatchWall lead={lead} />
@@ -45,7 +47,12 @@ export function WallHero({
         {/* Sin fundido: es el elemento más grande de la primera pantalla (LCP) y debe pintarse ya. */}
         <p className="fam-lede">{lede}</p>
         <Reveal onLoad className="landing-muro__cta">
-          <Link id={primaryId} to={SIGNUP_TO_CREATE_LEAGUE} className="fam-btn fam-btn--ink fam-btn--lg">
+          <Link
+            id={primaryId}
+            to={SIGNUP_TO_CREATE_LEAGUE}
+            state={authState}
+            className="fam-btn fam-btn--ink fam-btn--lg"
+          >
             {primary}
           </Link>
           {secondary}

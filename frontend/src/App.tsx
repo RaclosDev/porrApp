@@ -34,6 +34,7 @@ import { useSessionHandoffPending } from './hooks/useSessionHandoffPending';
 import { useRequestedGroup } from './hooks/useRequestedGroup';
 import { hideSplash, isSplashVisible } from './services/splash';
 import { DEMO, EMBED } from './demo/mode';
+import { authBackground } from './components/landing/authOverlay';
 
 const Leaderboard = lazyPage(() => import('./pages/Leaderboard'));
 const Home = lazyPage(() => import('./pages/Home'));
@@ -201,6 +202,9 @@ function LegacyScoreboardJoin() {
 }
 
 function AppShell() {
+  // Acceso abierto encima de una página pública: las rutas pintan la de debajo y el acceso va aparte.
+  const location = useLocation();
+  const background = authBackground(location);
   return (
     <>
       {/* La demo del visor de la portada no instala service worker, ni avisa, ni pregunta por cookies. */}
@@ -215,7 +219,7 @@ function AppShell() {
         <Layout>
           <Suspense fallback={<RouteFallback />}>
             <SplashDone />
-            <Routes>
+            <Routes location={background ?? location}>
               <Route path="/" element={<RootPage />} />
               <Route path="/demo" element={<DemoPage />} />
               <Route path="/login" element={<Login />} />
@@ -425,6 +429,11 @@ function AppShell() {
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </Suspense>
+          {background && (
+            <Suspense fallback={null}>
+              <Login overlay intent={location.pathname === '/registro' ? 'signup' : 'login'} />
+            </Suspense>
+          )}
         </Layout>
       </PlayerCards>
     </>

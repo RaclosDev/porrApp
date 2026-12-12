@@ -160,9 +160,7 @@ export function snapshotRows(keys: WallKey[] = wallKeys()): WallRow[] {
 export async function fetchRows(current: WallRow[]): Promise<WallRow[]> {
   const results = await Promise.allSettled(
     current.map(async ({ key }) => {
-      const response = await fetch(
-        `/api/matches/showcase?competitionId=${COMPETITIONS[key].id}`,
-      );
+      const response = await fetch(`/api/matches/showcase?competitionId=${COMPETITIONS[key].id}`);
       if (!response.ok) throw new Error(String(response.status));
       return toCards(key, (await response.json()) as WallMatch[]);
     }),

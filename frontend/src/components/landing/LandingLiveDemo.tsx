@@ -3,7 +3,12 @@ import { THEME_MESSAGE, type Theme } from '../../utils/theme';
 import { useLandingTheme } from '../../utils/landingTheme';
 
 /** Ligas de la demo con captura propia; la de LaLiga es la que abre /demo sin elegir. */
-const POSTER_SLUG: Record<string, string> = { laliga: 'inicio', mundial: 'mundial', ufc: 'ufc', poker: 'poker' };
+const POSTER_SLUG: Record<string, string> = {
+  laliga: 'inicio',
+  mundial: 'mundial',
+  ufc: 'ufc',
+  poker: 'poker',
+};
 
 /** Captura de la demo en cada tema, para el móvil en pantallas pequeñas. */
 function posterOf(league: string | undefined, theme: Theme): string {

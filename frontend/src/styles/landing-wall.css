@@ -225,3 +225,189 @@ html[data-landing-theme='dark']:has(.landing-page) .fam-header::before {
 html:has(.fam) .cookie-consent {
   bottom: calc(12px + env(safe-area-inset-bottom, 0px));
 }
+
+/* ---- Botones de las páginas públicas de PorrApp (portada, contenido, acceso). family.css se comparte
+   con Ascension y LoopDeck y no se toca: aquí se cambia el botón de bloque con sombra desplazada por
+   uno más limpio, de esquina suave, borde fino y una sombra que solo aparece al pasar el puntero. ---- */
+.fam .fam-btn {
+  border: 1.5px solid var(--fam-ink);
+  border-radius: 10px;
+  box-shadow: none;
+  letter-spacing: 0.05em;
+  transition:
+    transform 160ms var(--fam-ease),
+    background-color 160ms ease,
+    box-shadow 220ms var(--fam-ease);
+}
+.fam .fam-btn:hover {
+  transform: translateY(-1px);
+  background: color-mix(in srgb, var(--fam-ink) 5%, var(--fam-sheet));
+  box-shadow: 0 10px 24px -14px color-mix(in srgb, var(--fam-ink) 70%, transparent);
+}
+.fam .fam-btn:active {
+  transform: scale(0.97);
+  box-shadow: none;
+}
+.fam .fam-btn--ink {
+  background: var(--fam-ink);
+  color: var(--fam-sheet);
+  box-shadow: none;
+}
+.fam .fam-btn--ink:hover {
+  background: color-mix(in srgb, var(--fam-ink) 86%, var(--fam-sheet));
+  box-shadow: 0 12px 28px -14px color-mix(in srgb, var(--fam-ink) 85%, transparent);
+}
+.fam .fam-btn--ink:active {
+  box-shadow: none;
+}
+.fam .fam-btn:disabled,
+.fam .fam-btn[aria-disabled='true'] {
+  transform: none;
+  box-shadow: none;
+}
+
+/* ---- Tarjeta de acceso: hoja de esquinas redondas con sombra amplia, campos rellenos y botones
+   como los de la portada. Sirve en /login sola y en la ventana encima de la página. ---- */
+.fam .auth-card {
+  position: relative;
+  max-width: 440px;
+  padding: clamp(28px, 4vw, 40px);
+  border: 1px solid var(--fam-rule);
+  border-radius: 20px;
+  background: var(--fam-sheet);
+  box-shadow:
+    0 2px 6px rgba(17, 24, 39, 0.06),
+    0 36px 80px -32px rgba(17, 24, 39, 0.45);
+  text-align: left;
+}
+html[data-landing-theme='dark'] .fam .auth-card {
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.4),
+    0 36px 80px -28px rgba(0, 0, 0, 0.85);
+}
+.auth-card .fam-card__title {
+  margin: 0 0 8px;
+  font-size: clamp(2.2rem, 4vw, 2.75rem);
+  line-height: 0.95;
+}
+.auth-card .fam-card__sub {
+  margin: 0 0 24px;
+  font-size: 0.98rem;
+  color: var(--fam-ink-soft);
+}
+.fam .auth-card .glass-input {
+  min-height: 48px;
+  padding: 0 14px;
+  background: var(--fam-wall);
+  border: 1px solid color-mix(in srgb, var(--fam-ink) 22%, transparent);
+  border-radius: 10px;
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+.fam .auth-card .glass-input:hover {
+  border-color: color-mix(in srgb, var(--fam-ink) 40%, transparent);
+}
+.fam .auth-card .glass-input:focus {
+  outline: none;
+  border-color: var(--fam-ink);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--fam-ink) 14%, transparent);
+}
+.fam .auth-card .glass-btn {
+  border: 1.5px solid var(--fam-ink);
+  border-radius: 10px;
+}
+.fam .auth-card .glass-btn.primary-btn {
+  min-height: 48px;
+  box-shadow: none;
+}
+.fam .auth-card .glass-btn.primary-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 12px 28px -14px color-mix(in srgb, var(--fam-ink) 85%, transparent);
+}
+.auth-card .fam-divider {
+  margin-block: 8px;
+}
+.auth-card .fam-card__switch {
+  margin-top: 8px;
+}
+
+/* ---- Ventana del acceso encima de la página: la página se ve velada y quieta detrás. ---- */
+.auth-dialog {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 16px;
+  border: 0;
+  background: transparent;
+  color: var(--fam-ink);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.auth-dialog[open] {
+  display: grid;
+  place-items: center;
+}
+.auth-dialog::backdrop {
+  background: rgba(244, 243, 240, 0.55);
+  backdrop-filter: blur(6px);
+}
+html[data-landing-theme='dark'] .auth-dialog::backdrop {
+  background: rgba(14, 16, 20, 0.62);
+}
+.auth-dialog__body {
+  position: relative;
+  width: min(440px, 100%);
+  animation: auth-dialog-in 280ms var(--fam-ease) both;
+}
+.auth-dialog__body .auth-card {
+  width: 100%;
+}
+.auth-dialog__close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--fam-ink-soft);
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    color 160ms ease;
+}
+.auth-dialog__close:hover {
+  background: color-mix(in srgb, var(--fam-ink) 8%, transparent);
+  color: var(--fam-ink);
+}
+.auth-dialog__close:focus-visible {
+  outline: 3px solid var(--fam-accent);
+  outline-offset: 2px;
+}
+@keyframes auth-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .auth-dialog__body {
+    animation: none;
+  }
+}
+/* La cara del botón de Google sigue al resto de botones al pasar el puntero (el clic lo recibe el de Google). */
+.fam .fam-google:hover .fam-google__face {
+  transform: translateY(-1px);
+  background: color-mix(in srgb, var(--fam-ink) 5%, var(--fam-sheet));
+  box-shadow: 0 10px 24px -14px color-mix(in srgb, var(--fam-ink) 70%, transparent);
+}
+.fam .auth-card .fam-google__face {
+  min-height: 48px;
+}

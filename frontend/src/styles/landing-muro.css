@@ -672,19 +672,9 @@ html:has(.landing-page) body {
   width: 100%;
   padding-block: 0;
 }
-.landing-muro--auth .fam-card {
-  box-shadow:
-    6px 8px 0 rgba(17, 24, 39, 0.18),
-    0 24px 60px -24px rgba(17, 24, 39, 0.35);
-}
 /* Detrás de la tarjeta el velo no hace falta tan grande: la tarjeta ya es opaca. */
 .landing-muro--auth .match-wall::after {
   background: color-mix(in srgb, var(--fam-wall) 58%, transparent);
-}
-html[data-landing-theme='dark'] .landing-page .fam-card {
-  box-shadow:
-    6px 8px 0 rgba(0, 0, 0, 0.55),
-    0 24px 60px -24px rgba(0, 0, 0, 0.8);
 }
 /* Los campos eran blancos con tinta oscura fija: en oscuro, pared y tinta crema. */
 html[data-landing-theme='dark'] .landing-page .fam-input,

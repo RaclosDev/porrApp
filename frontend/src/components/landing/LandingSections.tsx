@@ -5,6 +5,7 @@ import Reveal from './Reveal';
 import { revealStyle } from './motion';
 import { LANDING_COPY, type FaqEntry } from '../../seo/pages';
 import { SIGNUP_TO_CREATE_LEAGUE } from '../../utils/authRoutes';
+import { useAuthLinkState } from './authOverlay';
 
 /** Bloques que comparten la portada y las páginas de contenido. */
 
@@ -72,6 +73,7 @@ export function LandingFaq({ faq }: { faq: readonly FaqEntry[] }) {
 
 /** Última llamada a crear la liga. */
 export function ClosingCta({ demoHref = '/demo' }: { demoHref?: string }) {
+  const authState = useAuthLinkState();
   return (
     <Reveal
       as="section"
@@ -85,7 +87,11 @@ export function ClosingCta({ demoHref = '/demo' }: { demoHref?: string }) {
         <p className="fam-lede">{LANDING_COPY.closing}</p>
       </div>
       <div className="landing-final__actions flex flex-wrap gap-3 lg:shrink-0">
-        <Link to={SIGNUP_TO_CREATE_LEAGUE} className="fam-btn fam-btn--ink fam-btn--lg">
+        <Link
+          to={SIGNUP_TO_CREATE_LEAGUE}
+          state={authState}
+          className="fam-btn fam-btn--ink fam-btn--lg"
+        >
           Crear mi liga gratis
         </Link>
         <Link to={demoHref} className="fam-btn fam-btn--lg">

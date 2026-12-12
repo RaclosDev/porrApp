@@ -1,4 +1,5 @@
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useAuthLinkState } from './authOverlay';
 import LandingThemeToggle from './LandingThemeToggle';
 import { SMOOTH_SCROLL_STATE } from '../ScrollOnNavigate';
 
@@ -19,9 +20,26 @@ interface PublicHeaderProps {
  * LoopDeck: marca a la izquierda, secciones y «Demo» en medio, «Iniciar sesión» a la derecha.
  */
 export default function PublicHeader({ auth = false }: PublicHeaderProps) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const authState = useAuthLinkState();
+  // En la portada, la marca sube arriba del todo (y quita el #sección de la dirección).
+  const toTop = (event: React.MouseEvent) => {
+    if (location.pathname !== '/') return;
+    event.preventDefault();
+    const smooth = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({ top: 0, behavior: smooth ? 'smooth' : 'instant' });
+    if (location.hash) navigate({ pathname: '/', search: location.search }, { replace: true });
+  };
   return (
     <header className="fam fam-container fam-header">
-      <Link to="/" state={SMOOTH_SCROLL_STATE} className="fam-brand" aria-label="PorrApp, inicio">
+      <Link
+        to="/"
+        state={SMOOTH_SCROLL_STATE}
+        className="fam-brand"
+        aria-label="PorrApp, inicio"
+        onClick={toTop}
+      >
         <span>PorrApp</span>
       </Link>
       <div className="fam-header__end">
@@ -50,7 +68,12 @@ export default function PublicHeader({ auth = false }: PublicHeaderProps) {
               </Link>
             </nav>
             <LandingThemeToggle />
-            <Link id="btn-login-header" to="/login" className="fam-btn fam-btn--ink">
+            <Link
+              id="btn-login-header"
+              to="/login"
+              state={authState}
+              className="fam-btn fam-btn--ink"
+            >
               Iniciar sesión
             </Link>
           </>
