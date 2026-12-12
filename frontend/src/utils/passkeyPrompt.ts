@@ -10,21 +10,11 @@ import {
 import { createPasskey, deviceName } from './webauthn';
 
 const ANSWERED_PREFIX = 'passkey_prompt_answered:';
-const DEVICE_KEY = 'passkey_on_device';
-/** Cancelaciones seguidas de la llave abierta sola tras las que se deja de abrir sola. */
-const MAX_AUTO_CANCELS = 2;
+import { DEVICE_KEY, shouldOpenPasskeyAutomatically } from './passkeyDevice';
 
-/**
- * Este dispositivo tiene una llave de acceso de PorrApp: se añadió o se entró con ella aquí. Así la
- * pantalla de acceso puede pedir Face ID o huella nada más abrirse, sin pulsar nada.
- */
-export function shouldOpenPasskeyAutomatically(): boolean {
-  const value = Number(localStorage.getItem(DEVICE_KEY));
-  // 1 = tiene llave; cada cancelación de la llave abierta sola suma uno.
-  return value > 0 && value <= MAX_AUTO_CANCELS;
-}
+export { shouldOpenPasskeyAutomatically };
 
-/** Este dispositivo ya entró o añadió una llave: el botón de la llave va primero. */
+/** Este dispositivo ya entró o añadió una llave: el botón de la llave va el primero. */
 export function deviceHasPasskey(): boolean {
   return Number(localStorage.getItem(DEVICE_KEY)) > 0;
 }
