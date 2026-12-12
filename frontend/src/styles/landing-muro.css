@@ -661,3 +661,43 @@ html:has(.landing-page) body {
   min-width: 44px;
   justify-content: center;
 }
+
+/* ---- Entrar y crear la cuenta: la tarjeta sobre la banda de partidos de la portada. ---- */
+.landing-page .fam-hero.landing-muro--auth {
+  min-height: max(720px, calc(100svh - 72px));
+  padding: 32px 20px 48px;
+}
+.landing-muro--auth .fam-auth {
+  position: relative;
+  width: 100%;
+  padding-block: 0;
+}
+.landing-muro--auth .fam-card {
+  box-shadow:
+    6px 8px 0 rgba(17, 24, 39, 0.18),
+    0 24px 60px -24px rgba(17, 24, 39, 0.35);
+}
+/* Detrás de la tarjeta el velo no hace falta tan grande: la tarjeta ya es opaca. */
+.landing-muro--auth .match-wall::after {
+  background: color-mix(in srgb, var(--fam-wall) 58%, transparent);
+}
+html[data-landing-theme='dark'] .landing-page .fam-card {
+  box-shadow:
+    6px 8px 0 rgba(0, 0, 0, 0.55),
+    0 24px 60px -24px rgba(0, 0, 0, 0.8);
+}
+/* Los campos eran blancos con tinta oscura fija: en oscuro, pared y tinta crema. */
+html[data-landing-theme='dark'] .landing-page .fam-input,
+html[data-landing-theme='dark'] .landing-page .fam-card .glass-input {
+  background: var(--fam-wall);
+}
+html[data-landing-theme='dark'] .landing-page .fam-input::placeholder,
+html[data-landing-theme='dark'] .landing-page .fam-card .glass-input::placeholder {
+  color: var(--fam-muted);
+}
+@media (max-width: 760px) {
+  .landing-page .fam-hero.landing-muro--auth {
+    min-height: max(700px, calc(100svh - 72px));
+    padding: 20px 16px 40px;
+  }
+}

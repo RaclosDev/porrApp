@@ -2,6 +2,7 @@ import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react
 import type { CredentialResponse } from '@react-oauth/google';
 import AuthPanel, { type AuthIntent } from '../components/AuthPanel';
 import AppAuthScreen from '../components/AppAuthScreen';
+import MatchWall from '../components/landing/MatchWall';
 import { isAndroidApp } from '../services/androidApp';
 import { useAppContext } from '../context/AppContext';
 import { useAppleSignIn, useGoogleSignIn } from '../hooks/useGoogleSignIn';
@@ -47,26 +48,30 @@ export default function Login({ intent = 'login' }: LoginProps) {
 
   return (
     <div className="landing-page fam">
-      <div className="fam-container fam-auth">
-        <section className="fam-card" aria-labelledby="auth-title">
-          <h1 id="auth-title" className="fam-card__title">
-            {TITLE[intent]}
-          </h1>
-          <AuthPanel
-            key={intent}
-            family
-            hideHeading
-            intent={intent}
-            onIntentChange={(next) => navigate(AUTH_PATH[next] + search, { replace: true })}
-            onGoogleSuccess={(response: CredentialResponse) => void googleSignIn(response)}
-            onApple={async () => void (await appleSignIn())}
-            signInOptions={signInOptions}
-            shape="rectangular"
-          />
-        </section>
-        <Link to="/demo" className="fam-btn fam-auth__demo">
-          Probar la demo sin registrarte
-        </Link>
+      {/* La misma banda de partidos que la portada, por detrás de la tarjeta. */}
+      <div className="fam-hero landing-muro landing-muro--auth">
+        <MatchWall />
+        <div className="fam-auth">
+          <section className="fam-card" aria-labelledby="auth-title">
+            <h1 id="auth-title" className="fam-card__title">
+              {TITLE[intent]}
+            </h1>
+            <AuthPanel
+              key={intent}
+              family
+              hideHeading
+              intent={intent}
+              onIntentChange={(next) => navigate(AUTH_PATH[next] + search, { replace: true })}
+              onGoogleSuccess={(response: CredentialResponse) => void googleSignIn(response)}
+              onApple={async () => void (await appleSignIn())}
+              signInOptions={signInOptions}
+              shape="rectangular"
+            />
+          </section>
+          <Link to="/demo" className="fam-btn fam-auth__demo">
+            Probar la demo sin registrarte
+          </Link>
+        </div>
       </div>
     </div>
   );

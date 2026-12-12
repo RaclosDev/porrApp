@@ -26,9 +26,12 @@ export default function PublicHeader({ auth = false }: PublicHeaderProps) {
       </Link>
       <div className="fam-header__end">
         {auth ? (
-          <Link to="/" className="fam-navlink">
-            ← Volver
-          </Link>
+          <>
+            <LandingThemeToggle />
+            <Link to="/" className="fam-navlink">
+              ← Volver
+            </Link>
+          </>
         ) : (
           <>
             <nav className="fam-nav" aria-label="Secciones">
