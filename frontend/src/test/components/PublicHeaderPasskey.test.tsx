@@ -63,7 +63,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it('opens the passkey in the same tap on «Iniciar sesión» when this device has one', async () => {
+it('opens the passkey in the same tap on «Entrar» when this device has one', async () => {
   localStorage.setItem('passkey_on_device', '1');
   vi.mocked(getPasskey).mockResolvedValue({ id: 'abc' });
   vi.mocked(loginWithPasskey).mockResolvedValue({
@@ -78,7 +78,7 @@ it('opens the passkey in the same tap on «Iniciar sesión» when this device ha
   await waitFor(() => expect(startPasskeyLogin).toHaveBeenCalled());
   await new Promise((resolve) => setTimeout(resolve, 10));
 
-  fireEvent.click(screen.getByRole('link', { name: 'Iniciar sesión' }));
+  fireEvent.click(screen.getByRole('link', { name: 'Entrar' }));
 
   // Dentro del mismo toque, sin esperar al servidor.
   expect(getPasskey).toHaveBeenCalledOnce();
@@ -93,7 +93,7 @@ it('opens the sign-in page without asking again when the passkey is closed', asy
   await waitFor(() => expect(startPasskeyLogin).toHaveBeenCalled());
   await new Promise((resolve) => setTimeout(resolve, 10));
 
-  fireEvent.click(screen.getByRole('link', { name: 'Iniciar sesión' }));
+  fireEvent.click(screen.getByRole('link', { name: 'Entrar' }));
 
   expect(await screen.findByTestId('where')).toHaveTextContent('/login (llave ya pedida)');
   expect(loginWithPasskey).not.toHaveBeenCalled();
@@ -102,7 +102,7 @@ it('opens the sign-in page without asking again when the passkey is closed', asy
 it('just opens the sign-in page on a device without a passkey', async () => {
   renderHeader();
 
-  fireEvent.click(screen.getByRole('link', { name: 'Iniciar sesión' }));
+  fireEvent.click(screen.getByRole('link', { name: 'Entrar' }));
 
   expect(await screen.findByTestId('where')).toHaveTextContent(/^\/login$/);
   expect(startPasskeyLogin).not.toHaveBeenCalled();

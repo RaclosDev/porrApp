@@ -18,13 +18,13 @@ interface PublicHeaderProps {
 
 /**
  * Cabecera de las páginas públicas (portada, contenido y acceso), la misma que en Ascension y
- * LoopDeck: marca a la izquierda, secciones y «Demo» en medio, «Iniciar sesión» a la derecha.
+ * LoopDeck: marca a la izquierda, secciones y «Demo» en medio, «Entrar» a la derecha.
  */
 export default function PublicHeader({ auth = false }: PublicHeaderProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const authState = useAuthLinkState();
-  // Con llave en este dispositivo, «Iniciar sesión» abre Face ID o la huella en el mismo toque
+  // Con llave en este dispositivo, «Entrar» abre Face ID o la huella en el mismo toque
   // (con el reto ya pedido: Safari no la abre si antes hay que esperar al servidor).
   const passkeyTap = useRef<typeof import('../../utils/passkeyOnTap') | null>(null);
   useEffect(() => {
@@ -101,7 +101,7 @@ export default function PublicHeader({ auth = false }: PublicHeaderProps) {
               className="fam-btn fam-btn--ink"
               onClick={passkeyOnTap}
             >
-              Iniciar sesión
+              Entrar
             </Link>
           </>
         )}

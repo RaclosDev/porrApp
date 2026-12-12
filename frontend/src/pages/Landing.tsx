@@ -7,6 +7,7 @@ import ExampleFixture from '../components/landing/ExampleFixture';
 import NetLine from '../components/landing/NetLine';
 import Reveal from '../components/landing/Reveal';
 import { revealStyle } from '../components/landing/motion';
+import ScrollArrow from '../components/landing/ScrollArrow';
 import SiteFooter from '../components/landing/SiteFooter';
 import { HOME_FAQ, LANDING_COPY } from '../seo/pages';
 
@@ -46,6 +47,7 @@ export default function Landing() {
   return (
     <div className={LANDING_PAGE_CLASS}>
       <LandingHero />
+      <ScrollArrow sections=".landing-page > section:not(.landing-muro)" />
 
       <section className="landing-anatomy" aria-labelledby="landing-anatomy-title">
         <p className="landing-eyebrow">{LANDING_COPY.anatomyEyebrow}</p>

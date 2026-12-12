@@ -1,7 +1,7 @@
 import { useLocation, type Location } from 'react-router-dom';
 
 /**
- * Acceso por encima de la página: los enlaces de «Iniciar sesión» y «Crear mi liga» de las páginas
+ * Acceso por encima de la página: los enlaces de «Entrar» y «Crear mi liga» de las páginas
  * públicas llevan a /login o /registro con la página de la que salen en `state.background`. Así la
  * dirección cambia (se puede compartir, atrás lo cierra) pero la página de debajo sigue montada y el
  * muro no vuelve a empezar. Quien entra directamente en /login ve la página de acceso sola.

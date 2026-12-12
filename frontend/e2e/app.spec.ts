@@ -76,7 +76,7 @@ for (const viewport of [
 
     test('header login opens /login over the landing and back returns to it', async ({ page }) => {
       await page.goto('/');
-      await page.getByRole('link', { name: 'Iniciar sesión', exact: true }).click();
+      await page.getByRole('link', { name: 'Entrar', exact: true }).click();
       await expect(page).toHaveURL(/\/login$/);
       await expect(page.getByRole('heading', { name: 'Entra en PorrApp' })).toBeVisible();
       await expect(page.getByLabel('Email', { exact: true })).toHaveAttribute(
