@@ -1,11 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   base64UrlToBuffer,
+  cancelPendingPasskey,
   bufferToBase64Url,
   createPasskey,
   deviceName,
   getPasskey,
   isPasskeyCancel,
+  passkeyButtonLabel,
+  passkeysNeedTap,
 } from '../../utils/webauthn';
 
 const bytes = (...values: number[]) => new Uint8Array(values).buffer;
@@ -92,24 +95,96 @@ describe('getPasskey', () => {
   });
 
   it('can offer the passkeys in the email autofill and be cancelled', async () => {
-    const get = vi.fn().mockResolvedValue({
-      type: 'public-key',
-      id: 'AQI',
-      rawId: bytes(1),
-      response: { clientDataJSON: bytes(3), authenticatorData: bytes(4), signature: bytes(5) },
-      getClientExtensionResults: () => ({}),
-    });
+    const get = vi.fn(
+      ({ signal }: { signal: AbortSignal }) =>
+        new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason))),
+    );
     vi.stubGlobal('navigator', { credentials: { get } });
     const controller = new AbortController();
 
-    await getPasskey(
+    const pending = getPasskey(
       { publicKey: { challenge: 'CQ' } },
       { conditional: true, signal: controller.signal },
     );
+    controller.abort(new DOMException('cancelada', 'AbortError'));
 
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
     expect(get.mock.calls[0][0].mediation).toBe('conditional');
-    expect(get.mock.calls[0][0].signal).toBe(controller.signal);
   });
+
+  it('cancels the request in progress before asking again, so Safari does not hang', async () => {
+    const signals: AbortSignal[] = [];
+    const get = vi.fn(
+      ({ signal }: { signal: AbortSignal }) =>
+        new Promise((_, reject) => {
+          signals.push(signal);
+          signal.addEventListener('abort', () => reject(signal.reason));
+        }),
+    );
+    vi.stubGlobal('navigator', { credentials: { get } });
+
+    const first = getPasskey({ publicKey: { challenge: 'CQ' } }, { conditional: true });
+    const second = getPasskey({ publicKey: { challenge: 'CQ' } });
+
+    await expect(first).rejects.toMatchObject({ name: 'AbortError' });
+    expect(signals[0].aborted).toBe(true);
+    expect(signals[1].aborted).toBe(false);
+    // El navegador recibe la nueva en el mismo momento, sin esperas intermedias.
+    expect(get).toHaveBeenCalledTimes(2);
+    cancelPendingPasskey();
+    await expect(second).rejects.toMatchObject({ name: 'AbortError' });
+  });
+
+  it('gives up on a system dialog that never answers', async () => {
+    vi.useFakeTimers();
+    const get = vi.fn(
+      ({ signal }: { signal: AbortSignal }) =>
+        new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason))),
+    );
+    vi.stubGlobal('navigator', { credentials: { get } });
+
+    const pending = getPasskey({ publicKey: { challenge: 'CQ' } });
+    const settled = expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+    await vi.advanceTimersByTimeAsync(2 * 60_000);
+
+    await settled;
+    vi.useRealTimers();
+  });
+});
+
+describe('passkeysNeedTap', () => {
+  it.each([
+    [
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1',
+      true,
+    ],
+    [
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0 Mobile/15E148 Safari/604.1',
+      true,
+    ],
+    [
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15',
+      true,
+    ],
+    [
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36',
+      false,
+    ],
+    [
+      'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36',
+      false,
+    ],
+  ])('%s → %s', (userAgent, expected) => {
+    expect(passkeysNeedTap(userAgent)).toBe(expected);
+  });
+});
+
+it.each([
+  ['Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)', 'Entrar con Face ID o Touch ID'],
+  ['Mozilla/5.0 (Linux; Android 14; Pixel 8)', 'Entrar con huella o llave de acceso'],
+  ['curl/8', 'Entrar con huella o llave de acceso'],
+])('labels the passkey button for the device: %s', (userAgent, label) => {
+  expect(passkeyButtonLabel(userAgent)).toBe(label);
 });
 
 it('treats a cancelled system dialog as a cancel, not as an error', () => {
