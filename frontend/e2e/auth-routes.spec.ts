@@ -45,17 +45,17 @@ async function mockApi(page: Page) {
 }
 
 for (const width of [390, 1440]) {
-  test(`«Crear mi liga gratis» crea la cuenta en /registro y sigue a crear la liga a ${width}px`, async ({
+  test(`«Crear mi liga gratis» crea la cuenta desde el acceso y sigue a crear la liga a ${width}px`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 900 });
     await mockApi(page);
     await page.goto('/');
     await page.getByRole('link', { name: 'Crear mi liga gratis', exact: true }).first().click();
-    await expect(page).toHaveURL(/\/registro\?redirect=%2Fcrear-liga$/);
+    await expect(page).toHaveURL(/\/login\?redirect=%2Fcrear-liga$/);
     await page.getByLabel('Email', { exact: true }).fill('ana@example.test');
     await page.locator('input[type="password"]').fill('una-clave-larga');
-    await page.getByRole('button', { name: 'Crear cuenta', exact: true }).click();
+    await page.getByRole('button', { name: 'Continuar', exact: true }).click();
     await expect(page).toHaveURL(/\/crear-liga$/);
   });
 }
@@ -70,6 +70,6 @@ test('la cabecera lleva a /login y una invitación pendiente vuelve a la invitac
   await expect(page).toHaveURL(/\/login$/);
   await page.getByLabel('Email', { exact: true }).fill('ana@example.test');
   await page.locator('input[type="password"]').fill('una-clave-larga');
-  await page.getByRole('button', { name: 'Iniciar sesión', exact: true }).click();
+  await page.getByRole('button', { name: 'Continuar', exact: true }).click();
   await expect(page).toHaveURL(/\/join\/BARRIO$/);
 });
