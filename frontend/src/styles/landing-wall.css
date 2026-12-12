@@ -437,3 +437,21 @@ html[data-landing-theme='dark'] .landing-page .landing-poster::before {
     0 2px 6px rgba(0, 0, 0, 0.35),
     0 30px 70px -30px rgba(0, 0, 0, 0.8);
 }
+
+/* Tarjeta de acceso única («Continuar» entra o crea la cuenta): más junta y el aviso legal en una línea. */
+.auth-card > .flex {
+  gap: 12px;
+}
+.auth-card .fam-legal {
+  margin-top: 2px;
+  font-size: 0.76rem;
+  white-space: nowrap;
+}
+@media (max-width: 380px) {
+  .auth-card .fam-legal {
+    font-size: 0.7rem;
+  }
+}
+.fam .auth-card .glass-input:focus-visible {
+  outline: none;
+}

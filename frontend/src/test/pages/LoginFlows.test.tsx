@@ -14,6 +14,7 @@ import {
 } from '../../services/api';
 import { getPasskey, passkeysSupported } from '../../utils/webauthn';
 import { useAppStore } from '../../store/useAppStore';
+import { ApiError } from '../../services/apiError';
 import type { LoginResponse } from '../../types/api';
 
 vi.mock('../../services/api', () => ({
@@ -147,25 +148,44 @@ const fill = (email: string, password: string) => {
   fireEvent.change(screen.getByLabelText('Contraseña'), { target: { value: password } });
 };
 
-it('opens /registro on «Crea tu cuenta» and can switch to signing in', () => {
+const continueButton = () => screen.getByRole('button', { name: /^Continuar$/ });
+/** El servidor no reconoce el email y la contraseña: el mismo 401 haya cuenta o no. */
+const unknownAccount = () =>
+  vi
+    .mocked(loginWithPassword)
+    .mockRejectedValue(new ApiError(401, 'Email o contraseña incorrectos.'));
+
+it('is the same door on /login and /registro, with the passkey too', () => {
   renderAuthPage({ intent: 'signup' });
 
-  expect(screen.getByRole('heading', { name: 'Crea tu cuenta' })).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Crear cuenta' })).toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: 'Entrar con huella o llave de acceso' })).toBeNull();
-
-  fireEvent.click(screen.getByRole('button', { name: 'Inicia sesión' }));
-  expect(screen.getByRole('heading', { name: 'Inicia sesión' })).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Iniciar sesión' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Entra en PorrApp' })).toBeInTheDocument();
+  expect(continueButton()).toBeInTheDocument();
+  expect(
+    screen.getByRole('button', { name: 'Entrar con huella o llave de acceso' }),
+  ).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Crea una gratis' })).toBeNull();
 });
 
-it('creates the account with the code from the email and goes to create the league', async () => {
-  vi.mocked(registerWithPassword).mockResolvedValue({ verificationRequired: true });
-  vi.mocked(confirmRegistration).mockResolvedValue(session);
-  renderAuthPage({ intent: 'signup', redirectTo: '/crear-liga' });
+it('signs in when the email and password are of an account, without trying to register', async () => {
+  vi.mocked(loginWithPassword).mockResolvedValue(session);
+  openEmailForm();
 
   fill(' marta@test.com ', 'una-clave-larga');
-  fireEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }));
+  fireEvent.click(continueButton());
+
+  await signedInAndLeft();
+  expect(loginWithPassword).toHaveBeenCalledWith('marta@test.com', 'una-clave-larga');
+  expect(registerWithPassword).not.toHaveBeenCalled();
+});
+
+it('creates the account with the code from the email when there is none, and goes to create the league', async () => {
+  unknownAccount();
+  vi.mocked(registerWithPassword).mockResolvedValue({ verificationRequired: true });
+  vi.mocked(confirmRegistration).mockResolvedValue(session);
+  renderAuthPage({ redirectTo: '/crear-liga' });
+
+  fill(' marta@test.com ', 'una-clave-larga');
+  fireEvent.click(continueButton());
 
   expect(await screen.findByRole('heading', { name: 'Revisa tu correo' })).toBeInTheDocument();
   expect(registerWithPassword).toHaveBeenCalledWith('marta@test.com', 'una-clave-larga');
@@ -185,12 +205,13 @@ it('creates the account with the code from the email and goes to create the leag
 });
 
 it('shows why the code was not accepted', async () => {
+  unknownAccount();
   vi.mocked(registerWithPassword).mockResolvedValue({ verificationRequired: true });
   vi.mocked(confirmRegistration).mockRejectedValue(new Error('El código no es correcto.'));
-  renderAuthPage({ intent: 'signup' });
+  openEmailForm();
 
   fill('marta@test.com', 'una-clave-larga');
-  fireEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }));
+  fireEvent.click(continueButton());
   fireEvent.change(await screen.findByLabelText('Código'), { target: { value: '000000' } });
   fireEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }));
 
@@ -199,24 +220,37 @@ it('shows why the code was not accepted', async () => {
 });
 
 it('creates the account at once when the server has no email configured', async () => {
+  unknownAccount();
   vi.mocked(registerWithPassword).mockResolvedValue(session);
-  renderAuthPage({ intent: 'signup' });
+  openEmailForm();
 
   fill('marta@test.com', 'una-clave-larga');
-  fireEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }));
+  fireEvent.click(continueButton());
 
   await signedInAndLeft();
   expect(confirmRegistration).not.toHaveBeenCalled();
 });
 
-it('does not send a password that is too short when registering', () => {
-  renderAuthPage({ intent: 'signup' });
+it('says the password was wrong when, without email configured, the account already exists', async () => {
+  unknownAccount();
+  vi.mocked(registerWithPassword).mockRejectedValue(new ApiError(409, 'Ya tienes cuenta.'));
+  openEmailForm();
+
+  fill('marta@test.com', 'una-clave-larga');
+  fireEvent.click(continueButton());
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Email o contraseña incorrectos.');
+  stillOnAuthPage();
+});
+
+it('does not try to create an account with a password that is too short', async () => {
+  unknownAccount();
+  openEmailForm();
 
   fill('marta@test.com', 'corta');
-  expect(screen.getByText(/llevas 5/)).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }));
+  fireEvent.click(continueButton());
 
-  expect(screen.getByRole('alert')).toHaveTextContent('al menos 8 caracteres');
+  expect(await screen.findByRole('alert')).toHaveTextContent('al menos 8 caracteres');
   expect(registerWithPassword).not.toHaveBeenCalled();
 });
 
@@ -224,7 +258,7 @@ it('asks for a valid email before sending', () => {
   openEmailForm();
 
   fill('marta', 'otra-clave');
-  fireEvent.click(screen.getByRole('button', { name: 'Iniciar sesión' }));
+  fireEvent.click(continueButton());
 
   expect(screen.getByRole('alert')).toHaveTextContent('email válido');
   expect(loginWithPassword).not.toHaveBeenCalled();
@@ -242,7 +276,7 @@ it('asks for the reset link with the email already typed and says the same whate
   expect(requestPasswordReset).toHaveBeenCalledWith('marta@test.com');
 
   fireEvent.click(screen.getByRole('button', { name: 'Volver' }));
-  expect(screen.getByRole('button', { name: 'Iniciar sesión' })).toBeInTheDocument();
+  expect(continueButton()).toBeInTheDocument();
 });
 
 it('shows why the reset link could not be sent', async () => {
@@ -263,7 +297,7 @@ it('shows the server error next to the form when the password is wrong', async (
   openEmailForm();
 
   fill('marta@test.com', 'otra-clave');
-  fireEvent.click(screen.getByRole('button', { name: 'Iniciar sesión' }));
+  fireEvent.click(continueButton());
 
   expect(await screen.findByRole('alert')).toHaveTextContent('Email o contraseña incorrectos.');
   expect(loginWithPassword).toHaveBeenCalledWith('marta@test.com', 'otra-clave');

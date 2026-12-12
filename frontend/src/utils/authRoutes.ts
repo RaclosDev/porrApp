@@ -1,2 +1,5 @@
-/** «Crear mi liga»: crear la cuenta en /registro y, al entrar, ir directo a crear la liga. */
-export const SIGNUP_TO_CREATE_LEAGUE = `/registro?redirect=${encodeURIComponent('/crear-liga')}`;
+/**
+ * «Crear mi liga»: la misma puerta que «Iniciar sesión» (entra o crea la cuenta) y, al entrar, directo
+ * a crear la liga. /registro sigue abriendo esa puerta para los enlaces antiguos.
+ */
+export const SIGNUP_TO_CREATE_LEAGUE = `/login?redirect=${encodeURIComponent('/crear-liga')}`;

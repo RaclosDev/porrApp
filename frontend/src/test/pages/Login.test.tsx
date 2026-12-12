@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { beforeEach, expect, it, vi } from 'vitest';
 import Login from '../../pages/Login';
@@ -43,7 +43,7 @@ beforeEach(() => {
 
 it('shows the email form with password-manager friendly fields', () => {
   renderAt('/login');
-  expect(screen.getByRole('heading', { name: 'Inicia sesión' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Entra en PorrApp' })).toBeInTheDocument();
   expect(screen.getByLabelText(/^email$/i)).toHaveAttribute(
     'autocomplete',
     expect.stringContaining('username'),
@@ -73,13 +73,11 @@ it('prefers a pending invitation', () => {
   expect(screen.getByTestId('where')).toHaveTextContent('/join/ABC');
 });
 
-it('opens /registro on «Crea tu cuenta» and switches to /login keeping the destination', () => {
+it('opens the same door on /registro as on /login: one «Continuar», no switching', () => {
   renderAt('/registro?redirect=%2Fcrear-liga');
-  expect(screen.getByRole('heading', { name: 'Crea tu cuenta' })).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Inicia sesión' }));
-  expect(screen.getByRole('heading', { name: 'Inicia sesión' })).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Crea una gratis' }));
-  expect(screen.getByRole('heading', { name: 'Crea tu cuenta' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Entra en PorrApp' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /^Continuar$/ })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Crea una gratis' })).toBeNull();
 });
 
 it('sends a new account from /registro to create the league', () => {

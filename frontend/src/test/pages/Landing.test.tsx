@@ -17,7 +17,7 @@ describe('Landing', () => {
     const createLinks = screen.getAllByRole('link', { name: 'Crear mi liga gratis' });
     expect(createLinks).toHaveLength(2);
     for (const link of createLinks) {
-      expect(link).toHaveAttribute('href', '/registro?redirect=%2Fcrear-liga');
+      expect(link).toHaveAttribute('href', '/login?redirect=%2Fcrear-liga');
     }
     for (const link of screen.getAllByRole('link', { name: 'Probar la demo' })) {
       expect(link).toHaveAttribute('href', '/demo');

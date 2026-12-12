@@ -1,4 +1,4 @@
-import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import type { CredentialResponse } from '@react-oauth/google';
 import AuthPanel, { type AuthIntent } from '../components/AuthPanel';
 import AppAuthScreen from '../components/AppAuthScreen';
@@ -11,25 +11,13 @@ import { useAppleSignIn, useGoogleSignIn } from '../hooks/useGoogleSignIn';
 import { usePasskeyAutoSignIn } from '../hooks/usePasskeyAutoSignIn';
 import { safeRedirect } from '../utils/safeRedirect';
 
-const TITLE: Record<AuthIntent, string> = { login: 'Inicia sesión', signup: 'Crea tu cuenta' };
 /** Titular de la página de acceso, junto a la tarjeta (solo en pantallas anchas). */
-const PITCH: Record<AuthIntent, { text: string; marked: string }> = {
-  login: { text: 'Tu porra', marked: 'te está esperando.' },
-  signup: { text: 'Monta la porra', marked: 'en un minuto.' },
-};
+const PITCH = { text: 'Tu porra', marked: 'te está esperando.' };
 const PITCH_POINTS = [
   'Gratis, sin planes de pago.',
   'Sin instalar nada: va en el navegador del móvil.',
   'Resultados, puntos y clasificación al día, solos.',
 ];
-
-const SUBTITLE: Record<AuthIntent, string> = {
-  login: 'Entra para ver tus ligas y hacer tus predicciones.',
-  signup: 'Gratis. Crea la liga, pasa el enlace y a jugar.',
-};
-
-/** Ruta de la otra pantalla de acceso, conservando el destino (`?redirect=`). */
-const AUTH_PATH: Record<AuthIntent, string> = { login: '/login', signup: '/registro' };
 
 interface LoginProps {
   /** /login (entrar) o /registro (crear la cuenta). */
@@ -39,12 +27,12 @@ interface LoginProps {
 }
 
 /**
- * /login y /registro: páginas públicas de acceso (Google, Apple, email con contraseña y llave de
- * acceso). Tras entrar se va a la invitación pendiente, al destino de `?redirect=` o al inicio.
+ * /login y /registro: la misma puerta para entrar o crear la cuenta (Google, Apple, email con
+ * contraseña y llave de acceso). Con email, «Continuar» entra si la cuenta existe y, si no, la crea.
+ * Tras entrar se va a la invitación pendiente, al destino de `?redirect=` o al inicio.
  */
 export default function Login({ intent = 'login', overlay = false }: LoginProps) {
   const navigate = useNavigate();
-  const { search, state } = useLocation();
   const [params] = useSearchParams();
   const redirectTo = safeRedirect(params.get('redirect'));
   const { isAuthenticated, userName } = useAppContext();
@@ -68,16 +56,14 @@ export default function Login({ intent = 'login', overlay = false }: LoginProps)
   const card = (
     <section className="fam-card auth-card" aria-labelledby="auth-title">
       <h1 id="auth-title" className="fam-card__title">
-        {TITLE[intent]}
+        Entra en PorrApp
       </h1>
-      <p className="fam-card__sub">{SUBTITLE[intent]}</p>
+      <p className="fam-card__sub">Si es tu primera vez, se crea tu cuenta.</p>
       <AuthPanel
-        key={intent}
         family
+        unified
         hideHeading
         intent={intent}
-        // Entre entrar y crear la cuenta se cambia sin cerrar la ventana: se conserva la página de debajo.
-        onIntentChange={(next) => navigate(AUTH_PATH[next] + search, { replace: true, state })}
         onGoogleSuccess={(response: CredentialResponse) => void googleSignIn(response)}
         onApple={async () => void (await appleSignIn())}
         signInOptions={signInOptions}
@@ -107,12 +93,7 @@ export default function Login({ intent = 'login', overlay = false }: LoginProps)
         <MatchWall />
         <div className="auth-split">
           <div className="auth-split__pitch">
-            <MarkerHeading
-              onLoad
-              text={PITCH[intent].text}
-              marked={PITCH[intent].marked}
-              className="fam-h1"
-            />
+            <MarkerHeading onLoad text={PITCH.text} marked={PITCH.marked} className="fam-h1" />
             <ul className="auth-split__points">
               {PITCH_POINTS.map((point) => (
                 <li key={point}>{point}</li>

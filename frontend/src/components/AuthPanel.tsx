@@ -42,6 +42,11 @@ interface AuthPanelProps {
   onIntentChange?: (intent: AuthIntent) => void;
   /** Dentro de la tarjeta de acceso común de la familia (/login y /registro). */
   family?: boolean;
+  /**
+   * Una sola puerta: «Continuar» entra o crea la cuenta según el email (ver EmailSignInForm), sin
+   * el cambio entre entrar y crear cuenta, y el aviso legal en una línea.
+   */
+  unified?: boolean;
 }
 
 const linkButton =
@@ -66,12 +71,14 @@ export default function AuthPanel({
   active = true,
   onIntentChange,
   family = false,
+  unified = false,
 }: AuthPanelProps) {
   const [mode, setMode] = useState<EmailSignInMode>(intent === 'signup' ? 'register' : 'login');
   const [step, setStep] = useState<Step>('form');
   const [socialError, setSocialError] = useState('');
   const [passkeyBusy, setPasskeyBusy] = useState(false);
-  const registering = mode === 'register';
+  // En la puerta única no hay «crear cuenta» aparte: se comporta como entrar (llave incluida).
+  const registering = !unified && mode === 'register';
   // Entrar → crear cuenta avanza (entra por la derecha); volver, retrocede (T09).
   const slide = useSlideDirection(registering ? 1 : 0);
   const withApple = appleSignInEnabled();
@@ -152,7 +159,7 @@ export default function AuthPanel({
 
       <div key={mode} className={slide}>
         <EmailSignInForm
-          mode={mode}
+          mode={unified ? 'auto' : mode}
           signInOptions={signInOptions}
           onSignedIn={onSignedIn}
           passkeyAutofill={withPasskeys}
@@ -178,20 +185,22 @@ export default function AuthPanel({
               {passkeyBusy ? 'Comprobando…' : 'Entrar con huella o llave de acceso'}
             </button>
           )}
-          <p className={family ? 'fam-card__switch' : 'm-0 text-center text-[0.85rem]'}>
-            {registering ? '¿Ya tienes cuenta? ' : '¿No tienes cuenta? '}
-            <button
-              type="button"
-              className={family ? 'fam-textlink' : linkButton}
-              onClick={() =>
-                onIntentChange
-                  ? onIntentChange(registering ? 'login' : 'signup')
-                  : setMode(registering ? 'login' : 'register')
-              }
-            >
-              {registering ? 'Inicia sesión' : 'Crea una gratis'}
-            </button>
-          </p>
+          {unified ? null : (
+            <p className={family ? 'fam-card__switch' : 'm-0 text-center text-[0.85rem]'}>
+              {registering ? '¿Ya tienes cuenta? ' : '¿No tienes cuenta? '}
+              <button
+                type="button"
+                className={family ? 'fam-textlink' : linkButton}
+                onClick={() =>
+                  onIntentChange
+                    ? onIntentChange(registering ? 'login' : 'signup')
+                    : setMode(registering ? 'login' : 'register')
+                }
+              >
+                {registering ? 'Inicia sesión' : 'Crea una gratis'}
+              </button>
+            </p>
+          )}
           <p
             className={
               family ? 'fam-legal' : 'm-0 text-center text-[0.76rem] text-muted leading-[1.5]'
@@ -203,7 +212,7 @@ export default function AuthPanel({
             </Link>{' '}
             y la{' '}
             <Link to="/privacidad" className="underline" onClick={onLegalLinkClick}>
-              política de privacidad
+              {unified ? 'privacidad' : 'política de privacidad'}
             </Link>
             .
           </p>

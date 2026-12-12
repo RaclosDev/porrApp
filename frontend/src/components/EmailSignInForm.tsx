@@ -2,6 +2,7 @@ import { Check, Eye, EyeOff } from 'lucide-react';
 import { useId, useState, type FormEvent } from 'react';
 import { useEmailSignIn, type EmailSignInMode, type SignInOptions } from '../hooks/useGoogleSignIn';
 import { requestPasswordReset } from '../services/api';
+import { ApiError, isApiError } from '../services/apiError';
 import { errorMessage } from '../utils/errors';
 
 const MIN_PASSWORD_LENGTH = 8;
@@ -9,8 +10,11 @@ const CODE_LENGTH = 6;
 const EMAIL_SHAPE = /^[^@\s]+@[^@\s.]+(\.[^@\s.]+)+$/;
 
 interface EmailSignInFormProps {
-  /** Crear cuenta o entrar; lo elige el panel de acceso. */
-  mode: EmailSignInMode;
+  /**
+   * Crear cuenta, entrar o «auto»: un solo «Continuar» que entra si el email y la contraseña son de
+   * una cuenta y, si no, empieza a crearla con el código del correo (ver submit).
+   */
+  mode: EmailSignInMode | 'auto';
   /** Adónde ir al entrar (ver {@link SignInOptions}). */
   signInOptions?: SignInOptions;
   /** Después de entrar (por ejemplo, para cerrar el diálogo o unirse a la liga). */
@@ -57,6 +61,7 @@ export default function EmailSignInForm({
   // Al volver del código o del «olvidé» el formulario entra desde la izquierda (T09).
   const [cameBack, setCameBack] = useState(false);
   const registering = mode === 'register';
+  const auto = mode === 'auto';
 
   const setStep = (next: Step) => {
     setError('');
@@ -114,6 +119,10 @@ export default function EmailSignInForm({
     setError('');
     setInvalidField(null);
     try {
+      if (auto) {
+        await continueAuto();
+        return;
+      }
       const result = await signIn(mode, email.trim(), password);
       if (result === 'code-sent') {
         setStep('code');
@@ -132,13 +141,51 @@ export default function EmailSignInForm({
     }
   };
 
+  /**
+   * Entra si el email y la contraseña son de una cuenta. Si no (el servidor no dice si el email existe,
+   * para no revelarlo), con una contraseña válida para crear cuenta se pide el alta: al email le llega
+   * el código o, si ya tenía cuenta, un aviso de que la tiene. La pantalla del código cuenta los dos casos.
+   */
+  const continueAuto = async () => {
+    try {
+      await signIn('login', email.trim(), password);
+      await onSignedIn?.();
+      return;
+    } catch (cause) {
+      if (!isApiError(cause, 401)) throw cause;
+      if (password.length < MIN_PASSWORD_LENGTH) {
+        throw new ApiError(
+          401,
+          `${cause.message} Para crear una cuenta nueva, la contraseña necesita al menos ${MIN_PASSWORD_LENGTH} caracteres.`,
+        );
+      }
+      try {
+        const result = await signIn('register', email.trim(), password);
+        if (result === 'code-sent') {
+          setStep('code');
+          return;
+        }
+        await onSignedIn?.();
+      } catch (registerCause) {
+        // Sin correo configurado, el alta de un email con cuenta da 409: era la contraseña.
+        throw isApiError(registerCause, 409) ? cause : registerCause;
+      }
+    }
+  };
+
   const longEnough = password.length >= MIN_PASSWORD_LENGTH;
 
   return (
     <form
       className={`flex flex-col gap-3 text-left w-full${cameBack ? ' slide-from-left' : ''}`}
       onSubmit={(event) => void submit(event)}
-      aria-label={registering ? 'Crear cuenta con email' : 'Entrar con email'}
+      aria-label={
+        registering
+          ? 'Crear cuenta con email'
+          : auto
+            ? 'Entrar o crear cuenta con email'
+            : 'Entrar con email'
+      }
       noValidate
     >
       <label className={fieldLabel} htmlFor={`${id}-email`}>
@@ -223,7 +270,13 @@ export default function EmailSignInForm({
         </p>
       )}
       <button type="submit" className="glass-btn primary-btn font-bold min-h-11" disabled={busy}>
-        {busy ? 'Un momento…' : registering ? 'Crear cuenta' : 'Iniciar sesión'}
+        {busy
+          ? 'Un momento…'
+          : registering
+            ? 'Crear cuenta'
+            : auto
+              ? 'Continuar'
+              : 'Iniciar sesión'}
       </button>
     </form>
   );
