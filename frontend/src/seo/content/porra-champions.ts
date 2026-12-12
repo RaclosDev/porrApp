@@ -1,4 +1,4 @@
-import { FREE_ANSWER, type ContentPage } from './shared';
+import { FREE_ANSWER, type ContentPage, POT_SECTION, setupSection } from './shared';
 
 export const porraChampions: ContentPage = {
   path: '/porra-champions',
@@ -30,6 +30,14 @@ export const porraChampions: ContentPage = {
         'En cuanto empieza el partido se ven las predicciones de todos, y al terminar, cuántos acertaron. Perfecto para comentarlo en el grupo mientras se juega.',
       ],
     },
+    {
+      heading: 'Puntos a vuestra medida',
+      paragraphs: [
+        'Por defecto, el marcador exacto vale 5 puntos, el signo (1X2) vale 3 y acertar la diferencia de goles suma 1 más. El administrador de la liga puede cambiar esos valores cuando quiera; si lo hace, los partidos ya jugados se vuelven a puntuar con las reglas nuevas.',
+      ],
+    },
+    setupSection('la Champions', 'la Champions League'),
+    POT_SECTION,
   ],
   faq: [
     {

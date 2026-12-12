@@ -1,4 +1,4 @@
-import { FREE_ANSWER, type ContentPage } from './shared';
+import { FREE_ANSWER, type ContentPage, POT_SECTION, setupSection } from './shared';
 
 export const porraNfl: ContentPage = {
   path: '/porra-nfl',
@@ -24,6 +24,14 @@ export const porraNfl: ContentPage = {
         'Cada semana eliges un equipo que creas que va a ganar, sin repetir. Si pierde, pierdes una vida; el administrador decide cuántas tiene cada uno. El último en pie gana la liga.',
       ],
     },
+    {
+      heading: 'Del jueves al lunes',
+      paragraphs: [
+        'La semana de la NFL va del partido del jueves por la noche al del lunes, muchos de ellos de madrugada en hora española. Cada partido se cierra a su hora, así que puedes dejar hecha la predicción por la tarde y ver la clasificación al despertar.',
+      ],
+    },
+    setupSection('la NFL', 'la NFL'),
+    POT_SECTION,
   ],
   faq: [
     {

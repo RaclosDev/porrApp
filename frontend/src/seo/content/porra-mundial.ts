@@ -1,4 +1,4 @@
-import { FREE_ANSWER, type ContentPage } from './shared';
+import { FREE_ANSWER, type ContentPage, POT_SECTION } from './shared';
 
 export const porraMundial: ContentPage = {
   path: '/porra-mundial',
@@ -26,6 +26,14 @@ export const porraMundial: ContentPage = {
         'Mientras llega el próximo gran torneo, puedes seguir jugando con tus amigos en ligas por jornadas de LaLiga, la Premier o la Champions.',
       ],
     },
+    {
+      heading: 'Cómo se monta una porra con cuadro',
+      paragraphs: [
+        'Creas la liga, eliges el torneo y el formato: el cuadro completo, con grupos y eliminatorias, o solo las eliminatorias. Al crearla tienes un enlace y un código de invitación: los mandas por el grupo de WhatsApp y cada uno rellena su cuadro desde el móvil antes del primer partido.',
+        'Cuando empieza el torneo, todos los cuadros quedan a la vista del resto de la liga, así nadie copia a nadie. Los resultados llegan solos y la clasificación se actualiza con cada partido.',
+      ],
+    },
+    POT_SECTION,
   ],
   faq: [
     {

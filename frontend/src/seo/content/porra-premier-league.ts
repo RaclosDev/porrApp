@@ -1,4 +1,4 @@
-import { FREE_ANSWER, type ContentPage } from './shared';
+import { FREE_ANSWER, type ContentPage, POT_SECTION, setupSection } from './shared';
 
 export const porraPremierLeague: ContentPage = {
   path: '/porra-premier-league',
@@ -23,6 +23,20 @@ export const porraPremierLeague: ContentPage = {
         'PorrApp también tiene LaLiga, la Serie A, la Bundesliga, la Ligue 1 y otras competiciones. Puedes estar en varias ligas a la vez y cada una lleva su clasificación.',
       ],
     },
+    {
+      heading: 'Puntos a vuestra medida',
+      paragraphs: [
+        'Por defecto, el marcador exacto vale 5 puntos, el signo (1X2) vale 3 y acertar la diferencia de goles suma 1 más. El administrador de la liga puede cambiar esos valores cuando quiera; si lo hace, los partidos ya jugados se vuelven a puntuar con las reglas nuevas.',
+      ],
+    },
+    {
+      heading: 'O en modo superviviente',
+      paragraphs: [
+        'Si preferís algo más corto e intenso, la liga de la Premier puede jugarse en modo superviviente: cada jornada eliges un equipo que creas que va a ganar, sin repetirlo en toda la temporada. Si empata o pierde, pierdes una vida. El administrador decide cuántas vidas tiene cada uno y si un empate te salva.',
+      ],
+    },
+    setupSection('la Premier', 'la Premier League'),
+    POT_SECTION,
   ],
   faq: [
     {

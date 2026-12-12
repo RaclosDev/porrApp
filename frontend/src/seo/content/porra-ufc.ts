@@ -1,4 +1,4 @@
-import { FREE_ANSWER, type ContentPage } from './shared';
+import { FREE_ANSWER, type ContentPage, POT_SECTION, setupSection } from './shared';
 
 export const porraUfc: ContentPage = {
   path: '/porra-ufc',
@@ -25,6 +25,14 @@ export const porraUfc: ContentPage = {
         'La liga puede seguir todas las veladas de la UFC, solo los eventos numerados o solo las Fight Nights. Las carteleras y los resultados llegan solos.',
       ],
     },
+    {
+      heading: 'Veladas de madrugada',
+      paragraphs: [
+        'Muchas carteleras de la UFC terminan de madrugada en España. Como las predicciones se cierran solas y los resultados llegan sin que nadie los apunte, puedes dejar tus combates elegidos por la tarde y mirar al día siguiente quién ganó la noche.',
+      ],
+    },
+    setupSection('la UFC', 'la UFC'),
+    POT_SECTION,
   ],
   faq: [
     {
