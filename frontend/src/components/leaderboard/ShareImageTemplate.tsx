@@ -3,14 +3,14 @@ import { UserAvatar } from '../Avatar';
 import StickerCard from '../StickerCard';
 import { podiumPlaces } from '../MatchdayPodium';
 import type { LeaderboardRow } from '../../hooks/useLeaderboard';
-import { isOwnRow, rankLabel } from './leaderboardColumns';
+import { isOwnRow } from './leaderboardColumns';
+import RankBadge from './RankBadge';
 
 interface ShareImageTemplateProps {
   /** Filas pagadas: las que aparecen en la imagen. */
   rows: LeaderboardRow[];
   competitionName: string | null;
   leagueName: string;
-  lowestPaidRank: number;
   userId: string | number | null | undefined;
   userName: string | null | undefined;
 }
@@ -23,7 +23,6 @@ export default function ShareImageTemplate({
   rows,
   competitionName,
   leagueName,
-  lowestPaidRank,
   userId,
   userName,
 }: ShareImageTemplateProps) {
@@ -59,8 +58,8 @@ export default function ShareImageTemplate({
         key={r.key}
       >
         <div className="flex items-center gap-2.5">
-          <span className="text-[1.2rem] font-bold w-7.5 text-center text-accent-text">
-            {rankLabel(r.rank, lowestPaidRank, r.points.total)}
+          <span className="w-7.5 text-center">
+            <RankBadge rank={r.rank} points={r.points.total} />
           </span>
           <span className="text-[1.1rem] font-bold text-main">{r.name}</span>
         </div>

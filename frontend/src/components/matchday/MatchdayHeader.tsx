@@ -56,11 +56,11 @@ export default function MatchdayHeader({
                     'Sin equipo elegido'
                   )
                 ) : total > 0 && predicted >= total ? (
-                  `✓ Todo predicho (${predicted}/${total})`
+                  `✓ Todo completado (${predicted}/${total})`
                 ) : (
                   <AnimatedNumber
-                    value={predicted}
-                    format={(n) => `${Math.round(n)}/${total} predicciones`}
+                    value={total - predicted}
+                    format={(n) => `Por completar: ${Math.round(n)} de ${total}`}
                   />
                 )}
                 {/* El signo pulsado ya enseña que se ha apuntado: esto queda para lectores de pantalla. */}

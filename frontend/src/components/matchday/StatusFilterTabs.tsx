@@ -14,7 +14,7 @@ const TABS: {
   count: keyof StatusFilterTabsProps['counts'];
 }[] = [
   { filter: 'UPCOMING', label: 'Por jugar', modifier: '', count: 'upcoming' },
-  { filter: 'PENDING', label: 'Sin predecir', modifier: ' is-pending', count: 'pending' },
+  { filter: 'PENDING', label: 'Por completar', modifier: ' is-pending', count: 'pending' },
   { filter: 'FINISHED', label: 'Finalizados', modifier: ' is-finished', count: 'finished' },
 ];
 

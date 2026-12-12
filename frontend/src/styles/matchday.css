@@ -371,6 +371,28 @@
     font-size: 0.62em;
   }
 
+  /* Puntos del partido terminado: qué pasó a la izquierda y los puntos a la derecha, en una línea. */
+  .md-points {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 10px;
+    font-size: 0.85rem;
+    color: var(--text-muted);
+  }
+
+  .md-points-value {
+    flex-shrink: 0;
+    font-size: 0.95rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .md-points.is-hit {
+    color: var(--text-main);
+  }
+
   .md-signs {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));

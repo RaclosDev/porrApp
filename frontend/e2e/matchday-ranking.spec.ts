@@ -85,10 +85,8 @@ for (const width of [360, 390, 1440]) {
     await expect(page.locator('.ranking-toolbar')).toHaveCount(0);
     const share = page.getByRole('button', { name: 'Compartir clasificación' });
     await expect(share).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Estadísticas por partido' })).toHaveAttribute(
-      'href',
-      '/stats',
-    );
+    // La jornada se elige en una sola fila, sin enlace a estadísticas.
+    await expect(page.getByRole('link', { name: 'Estadísticas por partido' })).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
     );

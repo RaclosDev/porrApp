@@ -1,10 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { fireEvent, render, screen } from '@testing-library/react';
 import MatchdaySummary from '../../../components/leaderboard/MatchdaySummary';
 import type { MatchdayPoints } from '../../../types/api';
-import { LEAGUE_INSIGHTS } from '../../../context/leagueInsights';
-import type { LeagueKind } from '../../../context/leagueKind';
 import { getSelectMenu } from '../../selectMenu';
 
 const matchday = {
@@ -15,67 +12,44 @@ const matchday = {
   pointsByPrediction: {},
 } as unknown as MatchdayPoints;
 
-function renderSummary(myRank: number | null, fightCard = false, kind: LeagueKind = 'matchday') {
+function renderSummary(fightCard = false, onStep = vi.fn()) {
   render(
-    <MemoryRouter>
-      <MatchdaySummary
-        matchday={matchday}
-        selected={matchday}
-        matchdays={[matchday]}
-        selectedLabel="Jornada 12"
-        myPoints={7}
-        myRank={myRank}
-        canGoPrev={false}
-        canGoNext={false}
-        onSelect={vi.fn()}
-        onStep={vi.fn()}
-        fightCard={fightCard}
-        insights={LEAGUE_INSIGHTS[kind]}
-      />
-    </MemoryRouter>,
+    <MatchdaySummary
+      matchday={matchday}
+      matchdays={[matchday]}
+      selectedLabel="Jornada 12"
+      canGoPrev={false}
+      canGoNext
+      onSelect={vi.fn()}
+      onStep={onStep}
+      fightCard={fightCard}
+    />,
   );
+  return onStep;
 }
 
 describe('MatchdaySummary', () => {
-  it('resume tus puntos y tu puesto junto al título y deja las estadísticas en un icono', () => {
-    renderSummary(3);
+  it('es solo el selector de jornada, sin título, estado ni enlaces', () => {
+    renderSummary();
 
-    expect(screen.getByLabelText('Tus puntos en esta jornada: 7, puesto 3')).toHaveTextContent(
-      '7 pts3º',
-    );
-    expect(screen.getByRole('link', { name: 'Estadísticas por partido' })).toHaveAttribute(
-      'href',
-      '/stats',
-    );
-    expect(screen.queryByRole('link', { name: 'Buscador' })).toBeNull();
-    expect(screen.queryByText(/Tus puntos en esta jornada/)).toBeNull();
-  });
-
-  it('en la Fórmula 1 enlaza con Más elegidos y con el Buscador', () => {
-    renderSummary(3, false, 'grandPrix');
-
-    expect(screen.getByRole('link', { name: 'Más elegidos' })).toHaveAttribute('href', '/stats');
-    expect(screen.getByRole('link', { name: 'Buscador' })).toHaveAttribute('href', '/search');
-  });
-
-  it('sin pantallas de estadísticas no hay enlaces', () => {
-    renderSummary(3, false, 'unknown');
-
+    expect(getSelectMenu('Seleccionar jornada')).toHaveTextContent('Jornada 12 · actual');
+    expect(screen.queryByText('Jornada actual')).toBeNull();
+    expect(screen.queryByText('10 partidos')).toBeNull();
     expect(screen.queryByRole('link')).toBeNull();
   });
 
-  it('no muestra puesto mientras nadie ha puntuado', () => {
-    renderSummary(null);
+  it('las flechas cambian de jornada y se desactivan en los extremos', () => {
+    const onStep = renderSummary();
 
-    expect(screen.getByLabelText('Tus puntos en esta jornada: 7')).not.toHaveTextContent('º');
+    expect(screen.getByRole('button', { name: 'Jornada anterior' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Jornada siguiente' }));
+    expect(onStep).toHaveBeenCalledWith(1);
   });
 
-  it('en la UFC habla de veladas y peleas, no de jornadas y partidos', () => {
-    renderSummary(3, true);
+  it('en la UFC habla de veladas', () => {
+    renderSummary(true);
 
-    expect(screen.getByText('Velada actual')).toBeInTheDocument();
-    expect(screen.getByText('10 peleas')).toBeInTheDocument();
     expect(getSelectMenu('Seleccionar velada')).toBeInTheDocument();
-    expect(screen.getByLabelText('Tus puntos en esta velada: 7, puesto 3')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Velada anterior' })).toBeInTheDocument();
   });
 });

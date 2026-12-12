@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { Competition } from '../../types/api';
 import { competitionSport } from './leagueDraft';
-import SportIcon from './SportIcon';
+import { SportArt } from './SportArt';
 
 /**
  * Logos de ESPN, el proveedor de los partidos, por `externalId`: así los logos de las marcas se sirven
@@ -64,7 +64,7 @@ export default function CompetitionMark({
   if (!logo || failed) {
     return (
       <span className="create-league-option-mark">
-        <SportIcon sport={competitionSport(competition)} size={24} />
+        <SportArt sport={competitionSport(competition)} size={28} />
       </span>
     );
   }

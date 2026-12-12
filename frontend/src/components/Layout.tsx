@@ -130,6 +130,8 @@ function Layout({ children }: { children: React.ReactNode }) {
 
   // Un usuario autenticado sin ninguna liga solo puede crear o unirse a una.
   const isNoLeagueAllowedPath = noLeagueAllowed(location.pathname);
+  // Los pasos de Crear liga llevan su propia barra al pie (Atrás / Siguiente) en lugar del menú.
+  const isLeagueWizard = location.pathname === '/crear-liga' && /[?&]paso=/.test(location.search);
 
   // Los permisos de notificación van tras completar el perfil y el consentimiento de cookies.
   // Los avisos de instalación y llave de acceso esperan a que se cierre esa petición.
@@ -279,7 +281,7 @@ function Layout({ children }: { children: React.ReactNode }) {
       )}
 
       {/* Las páginas públicas (portada, contenido, legales) no son la app: sin su barra inferior. */}
-      {!isPaperHeader && !isInviteAuthScreen && <MobileBottomNav />}
+      {!isPaperHeader && !isInviteAuthScreen && !isLeagueWizard && <MobileBottomNav />}
 
       {passkeyPrompt.show && <PasskeyPrompt userId={userId} onDone={passkeyPrompt.done} />}
       {isUserLoggedIn && userId && !isDemo && (

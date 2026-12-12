@@ -74,7 +74,7 @@ export default function GroupCard({
   return (
     <li
       data-flip-key={group.id}
-      className={`paper-panel album-sheet list-none min-w-0 !p-0 ${isSelected ? '[outline:2px_solid_var(--accent-cyan)] outline-offset-2' : ''}`}
+      className={`group-card paper-panel album-sheet list-none min-w-0 !p-0${isSelected ? ' is-selected' : ''}`}
     >
       <div className="flex items-center gap-1 p-2">
         <button

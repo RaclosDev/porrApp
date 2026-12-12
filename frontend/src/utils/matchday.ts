@@ -42,8 +42,10 @@ export const allowsDraw = (sport: string | null | undefined): boolean =>
 const SIGN_DETAILS = /^(Acierto de signo 1X2|Sin acierto en signo)/;
 
 /**
- * Desglose de puntos de un partido sin empate (NFL, NBA…): ahí no hay «signo 1X2» sino un ganador.
- * Los demás desgloses (series del LoL, sets del tenis, marcadores) se dejan tal cual.
+ * El desglose de puntos de un partido dicho en claro. El del signo, que el backend guarda pensado para el
+ * 1X2 («Acierto de signo 1X2 (3 pts)»), pasa a «Acertaste el signo» o «No acertaste»; sin empate (NFL,
+ * NBA…) se habla del ganador. Los puntos van aparte. Los demás desgloses (series del LoL, sets del
+ * tenis, marcadores) se dejan tal cual.
  */
 export const scoringDetailsText = (
   details: string | null | undefined,
@@ -51,8 +53,9 @@ export const scoringDetailsText = (
   scored: boolean,
 ): string | null => {
   if (!details) return null;
-  if (allowsDraw(sport) || !SIGN_DETAILS.test(details)) return details;
-  return scored ? 'Ganador acertado' : 'Ganador fallado';
+  if (!SIGN_DETAILS.test(details)) return details;
+  if (allowsDraw(sport)) return scored ? 'Acertaste el signo' : 'No acertaste el signo';
+  return scored ? 'Acertaste el ganador' : 'No acertaste el ganador';
 };
 
 const OVERTIMES = /^(\d*)OT$/;

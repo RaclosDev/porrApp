@@ -8,7 +8,7 @@ import {
 } from './leagueDraft';
 import CompetitionMark from './CompetitionMark';
 import { FieldError, OptionCard } from './parts';
-import SportIcon from './SportIcon';
+import { SportArt } from './SportArt';
 import TennisTournamentPicker from './TennisTournamentPicker';
 import type { StepProps } from './useLeagueDraft';
 
@@ -83,7 +83,7 @@ export default function CompetitionStep({ draft, update, errors, ctx }: StepProp
         {groups.map((group) => (
           <div key={group.id} className="create-league-group">
             {showTitles && <h3 className="create-league-section-title">{group.title}</h3>}
-            <div className="create-league-options">
+            <div className="create-league-options is-two">
               {group.items.map((competition) => (
                 <OptionCard
                   key={competition.id}
@@ -112,7 +112,7 @@ export default function CompetitionStep({ draft, update, errors, ctx }: StepProp
                 icon={
                   draft.sport && (
                     <span className="create-league-option-mark">
-                      <SportIcon sport={draft.sport} size={24} />
+                      <SportArt sport={draft.sport} size={28} />
                     </span>
                   )
                 }

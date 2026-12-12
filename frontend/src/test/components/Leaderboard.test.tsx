@@ -177,7 +177,7 @@ describe('Leaderboard Component', () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByText('Semana actual')).toBeInTheDocument();
+    expect(getSelectMenu('Seleccionar semana')).toHaveTextContent('Semana 9 · actual');
   });
 
   it('muestra la jornada actual y permite navegar por las jornadas', () => {
@@ -222,7 +222,7 @@ describe('Leaderboard Component', () => {
 
     const select = getSelectMenu('Seleccionar jornada');
     expect(select).toHaveAttribute('data-value', 'Jornada 2');
-    expect(screen.getByText('Jornada actual')).toBeInTheDocument();
+    expect(select).toHaveTextContent('Jornada 2 · actual');
 
     const headers = screen.getAllByRole('columnheader');
     expect(headers.map((h) => h.textContent?.replace(/[▼▲\s]/g, ''))).toEqual([
@@ -239,7 +239,7 @@ describe('Leaderboard Component', () => {
 
     expect(select).toHaveAttribute('data-value', 'Jornada 1');
     expect(row.querySelectorAll('td')[3]).toHaveTextContent('3');
-    expect(screen.getByText('Finalizada')).toBeInTheDocument();
+    expect(select).toHaveTextContent('Jornada 1');
     expect(screen.getByRole('button', { name: 'Jornada anterior' })).toBeDisabled();
   });
 

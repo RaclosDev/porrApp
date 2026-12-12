@@ -317,20 +317,16 @@ export default function FixtureCard({
 
       {/* Desglose de puntos si el partido ya ha finalizado */}
       {showPoints && !watching && (
-        <div
-          className={`mt-2.5 py-2 px-3 rounded-[8px] flex items-center justify-between gap-2 text-[0.85rem] ${scored ? 'bg-[rgba(21,_128,_61,_0.08)] bg-none' : 'bg-[rgb(var(--ink-rgb)/0.04)] bg-none'} ${scored ? 'border border-[var(--hit)]' : 'border border-line'}`}
-        >
-          <span className={`${scored ? 'text-[var(--hit)]' : 'text-muted'}`}>
-            {fixture.finished ? (scored ? '✓ ' : '✗ ') : 'Provisional · '}
+        <div className={`md-points${scored ? ' is-hit' : ''}`}>
+          <span className="md-points-text">
+            {fixture.finished ? '' : 'Provisional · '}
             {points == null
               ? 'Sin predicción'
               : scoringDetailsText(fixture.scoringDetails, fixture.sport, scored) ||
-                (scored ? 'Predicción acertada' : 'Fallada')}
+                (scored ? 'Acertaste' : 'No acertaste')}
           </span>
           {!survivor && (
-            <span
-              className={`font-extrabold text-[0.95rem] shrink-0 ${scored ? 'text-[var(--hit)]' : 'text-muted'}`}
-            >
+            <span className="md-points-value">
               <AnimatedNumber
                 value={scored ? (points ?? 0) : 0}
                 format={(n) => `${scored ? '+' : ''}${Math.round(n)} pts`}

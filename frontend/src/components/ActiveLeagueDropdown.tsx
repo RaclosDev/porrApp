@@ -82,6 +82,7 @@ export default function ActiveLeagueDropdown({
     () => sortGroupsByRecent(userGroups || [], activeGroupId),
     [userGroups, activeGroupId],
   );
+  const otherGroups = sortedGroups.filter((g) => String(g.id) !== String(activeGroupId));
 
   /**
    * Cambiar de liga no es una navegación que `LeaveGuard` pueda retener: con cambios de predicción
@@ -248,9 +249,9 @@ export default function ActiveLeagueDropdown({
           </div>
 
           <div className="active-league-list max-h-60 overflow-y-auto flex flex-col gap-[3px]">
-            {sortedGroups.length > 0 ? (
-              sortedGroups.map((g) => {
-                const isSelected = activeGroupId && String(activeGroupId) === String(g.id);
+            {/* La liga en la que estás ya se ve en el botón: la lista es solo para cambiar a otra. */}
+            {otherGroups.length > 0 ? (
+              otherGroups.map((g) => {
                 const gBadge =
                   g.kind === 'POKER'
                     ? '♠️'
@@ -261,7 +262,7 @@ export default function ActiveLeagueDropdown({
                         : getCompetitionBadge(g.competitionName);
                 return (
                   <button
-                    className={`flex items-center justify-between gap-2.5 py-2 px-2.5 rounded-[8px] cursor-pointer text-left [transition:background_0.15s_ease] w-full ${isSelected ? 'border border-[var(--ink)]' : 'border border-transparent'} ${isSelected ? 'bg-[rgb(var(--ink-rgb)/0.06)] bg-none' : 'bg-transparent bg-none hover:bg-[rgb(var(--ink-rgb)/0.06)] focus-visible:bg-[rgb(var(--ink-rgb)/0.06)]'} text-main`}
+                    className="flex items-center justify-between gap-2.5 py-2 px-2.5 rounded-[8px] cursor-pointer text-left [transition:background_0.15s_ease] w-full border border-transparent bg-transparent bg-none hover:bg-[rgb(var(--ink-rgb)/0.06)] focus-visible:bg-[rgb(var(--ink-rgb)/0.06)] text-main"
                     key={g.id}
                     type="button"
                     onClick={() => {
@@ -272,9 +273,7 @@ export default function ActiveLeagueDropdown({
                     <div className="flex items-center gap-2 min-w-0">
                       <LeagueAvatar url={g.imageUrl} badge={gBadge} name={g.name} size={30} />
                       <div className="min-w-0 flex flex-col">
-                        <span
-                          className={`text-[0.88rem] overflow-hidden text-ellipsis whitespace-nowrap ${isSelected ? 'font-bold' : 'font-medium'}`}
-                        >
+                        <span className="text-[0.88rem] overflow-hidden text-ellipsis whitespace-nowrap font-medium">
                           {g.name}
                         </span>
                         <span className="text-[0.72rem] text-muted">
@@ -294,14 +293,15 @@ export default function ActiveLeagueDropdown({
                         </span>
                       </div>
                     </div>
-                    {isSelected && <span className="marker-ink text-[1rem]">✓</span>}
                   </button>
                 );
               })
             ) : (
               <div className="py-3 px-2.5 text-center text-muted text-[0.8rem]">
                 {isAuthenticated
-                  ? 'No te has unido a ninguna liga privada todavía.'
+                  ? sortedGroups.length > 0
+                    ? 'No tienes más ligas. Crea otra o únete con un código.'
+                    : 'No te has unido a ninguna liga privada todavía.'
                   : 'Inicia sesión para unirte o ver tus ligas.'}
               </div>
             )}

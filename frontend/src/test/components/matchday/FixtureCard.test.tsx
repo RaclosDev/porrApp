@@ -99,7 +99,7 @@ describe('MatchdayHeader', () => {
   it('muestra el progreso y ningún botón de guardar fijo', () => {
     header(false);
     // Con todo predicho se dice: es el cierre que buscaba quien entra con prisa.
-    expect(screen.getByText('✓ Todo predicho (3/3)')).toBeInTheDocument();
+    expect(screen.getByText('✓ Todo completado (3/3)')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Guardar/ })).not.toBeInTheDocument();
   });
 

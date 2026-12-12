@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Check } from 'lucide-react';
 import { errorId } from './leagueDraft';
 
 /** Mensaje de error de un campo; el campo lo enlaza con `aria-describedby={errorId(id)}`. */
@@ -71,6 +72,9 @@ export function OptionCard({
             {disabledReason}
           </span>
         )}
+      </span>
+      <span className="create-league-check-badge" aria-hidden="true">
+        <Check size={14} strokeWidth={3} />
       </span>
     </label>
   );

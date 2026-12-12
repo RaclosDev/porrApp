@@ -156,22 +156,21 @@ export default function GroupsDashboard() {
 
   return (
     <section className="view-section active">
+      {/* Título a la izquierda y las dos acciones a la derecha; en el móvil, las dos a medias, a todo el ancho. */}
       <div className="flex justify-between items-center flex-wrap gap-3.5 mb-6 pb-4 border-b border-b-[var(--border-color)]">
-        <div>
-          <h2 className="sr-only">Mis ligas</h2>
-        </div>
-        <div className="flex gap-2.5 flex-wrap">
+        <h2 className="poster-title m-0 text-[1.6rem] leading-none">Mis ligas</h2>
+        <div className="grid grid-cols-2 gap-2.5 w-full sm:flex sm:w-auto">
           <button
             type="button"
             onClick={() => setShowJoinModal((prev) => !prev)}
             aria-expanded={showJoinModal}
-            className="glass-btn py-2 px-4 text-[0.88rem] font-bold rounded-[10px] cursor-pointer"
+            className="glass-btn py-2 px-4 text-[0.88rem] font-bold rounded-[10px] cursor-pointer min-h-11"
           >
             Unirse con código
           </button>
           <Link
             to="/crear-liga"
-            className="glass-btn primary-btn py-2 px-4.5 text-[0.88rem] font-extrabold rounded-[10px] inline-flex items-center min-h-11"
+            className="glass-btn primary-btn py-2 px-4.5 text-[0.88rem] font-extrabold rounded-[10px] inline-flex items-center justify-center min-h-11"
           >
             Crear liga
           </Link>

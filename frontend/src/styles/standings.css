@@ -101,9 +101,14 @@
     font-weight: 800;
   }
 
+  /*
+   * Celdas separadas (sin hueco) y las rayas en cada celda: con los bordes fundidos, la raya entre
+   * filas no era de las columnas fijas y por ella asomaba lo que pasaba por debajo al desplazar.
+   */
   .standings-table {
     width: 100%;
-    border-collapse: collapse;
+    border-collapse: separate;
+    border-spacing: 0;
     text-align: left;
     font-size: 0.9rem;
   }
@@ -114,6 +119,9 @@
 
   .standings-table thead tr {
     background: var(--panel-bg);
+  }
+
+  .standings-table thead th {
     border-bottom: 1px solid var(--border-color);
   }
 
@@ -145,11 +153,14 @@
   }
 
   .standings-row {
-    border-bottom: 1px solid var(--border-color);
     transition: background 0.15s ease;
   }
 
-  .standings-row:last-child {
+  .standings-row > td {
+    border-bottom: 1px solid var(--border-color);
+  }
+
+  .standings-row:last-child > td {
     border-bottom: 0;
   }
 
@@ -300,7 +311,7 @@
   }
 
   /* NFL por conferencias: raya bajo el último puesto de playoffs. */
-  .standings-row.is-playoff-cutline {
+  .standings-row.is-playoff-cutline > td {
     border-bottom: 2px dashed var(--accent-cyan);
   }
 
