@@ -24,6 +24,10 @@ import {
 } from './services/androidApp';
 import { initAndroidGoogleSignIn } from './services/androidGoogleSignIn';
 import { captureNativePushLaunch, installNativePushRecheck } from './services/nativePush';
+import { preventIOSFocusZoom } from './services/iosNoFocusZoom';
+
+// Al tocar un campo en el iPhone sale el teclado y ya está: sin el zoom de Safari.
+preventIOSFocusZoom();
 
 // Antes de pintar: los botones de pago se ocultan dentro de la app de Google Play.
 rememberAndroidApp();
