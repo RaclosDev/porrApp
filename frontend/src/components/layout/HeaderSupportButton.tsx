@@ -1,10 +1,9 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import SupportDialog from '../SupportDialog';
+import SupportDialog from '../LazySupportDialog';
 import { useAppContext } from '../../context/AppContext';
 import { fetchPokerHistory } from '../../services/endpoints/poker';
 import { queryKeys } from '../../services/queryKeys';
-import { crupierHeadMarkup } from '../poker/crupier/crupierArt';
 import { isAndroidApp } from '../../services/androidApp';
 
 const svgProps = {
@@ -31,14 +30,22 @@ export function BeerIcon({ size = 20 }: { size?: number }) {
   );
 }
 
-/** La cabeza del crupier, el mismo que recoge la propina en el diálogo. */
-const CRUPIER_HEAD = crupierHeadMarkup();
-
-function CrupierFaceIcon() {
-  return (
-    <span className="header-crupier-face" dangerouslySetInnerHTML={{ __html: CRUPIER_HEAD }} />
-  );
-}
+/**
+ * La cabeza del crupier, el mismo que recoge la propina en el diálogo. Solo sale en las ligas de
+ * póker: su dibujo se descarga entonces, no al cargar la app.
+ */
+const CrupierFaceIcon = lazy(() =>
+  import('../poker/crupier/crupierArt').then(({ crupierHeadMarkup }) => {
+    const markup = crupierHeadMarkup();
+    return {
+      default: function CrupierFace() {
+        return (
+          <span className="header-crupier-face" dangerouslySetInnerHTML={{ __html: markup }} />
+        );
+      },
+    };
+  }),
+);
 
 /**
  * Botón de apoyo de la barra. En una liga de póker abre la propina del crupier con lo que
@@ -70,7 +77,13 @@ export default function HeaderSupportButton() {
         aria-label={label}
         className="glass-btn header-icon-btn header-theme-btn"
       >
-        {pokerId ? <CrupierFaceIcon /> : <BeerIcon />}
+        {pokerId ? (
+          <Suspense fallback={<BeerIcon />}>
+            <CrupierFaceIcon />
+          </Suspense>
+        ) : (
+          <BeerIcon />
+        )}
       </button>
       {pokerId ? (
         <SupportDialog

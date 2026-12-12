@@ -3,7 +3,7 @@ import { UserAvatar } from '../Avatar';
 import InstallAppButton from './InstallAppButton';
 import ThemeToggle from './ThemeToggle';
 import NotificationBell from './NotificationBell';
-import SupportDialog from '../SupportDialog';
+import SupportDialog from '../LazySupportDialog';
 import HeaderSupportButton, { BeerIcon } from './HeaderSupportButton';
 import { isAndroidApp } from '../../services/androidApp';
 import type { NavigateFunction } from 'react-router-dom';

@@ -68,6 +68,10 @@ class AdminServiceIntegrationTest {
                 .extracting(AdminOverviewDTO.UserRow::method)
                 .containsExactlyInAnyOrder("google", "email");
         assertThat(overview.recentUsers()).noneMatch(u -> UserAccount.SYSTEM_ADMIN_EMAIL.equals(u.email()));
+        // La pestaña «Cuentas» empieza por quien se ha conectado más tarde.
+        assertThat(overview.recentUsers())
+                .extracting(AdminOverviewDTO.UserRow::lastActiveAt)
+                .isSortedAccordingTo(java.util.Comparator.reverseOrder());
         assertThat(overview.leagues())
                 .filteredOn(l -> l.id().equals(league.getId()))
                 .singleElement()

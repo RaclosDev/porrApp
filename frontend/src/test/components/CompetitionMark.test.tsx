@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import CompetitionMark, { competitionLogo } from '../../components/createLeague/CompetitionMark';
+import CompetitionMark from '../../components/createLeague/CompetitionMark';
+import { competitionLogo } from '../../components/createLeague/competitionLogo';
 import CompetitionStep from '../../components/createLeague/CompetitionStep';
 import SportStep from '../../components/createLeague/SportStep';
 import { emptyDraft } from '../../components/createLeague/leagueDraft';

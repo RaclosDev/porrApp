@@ -26,7 +26,8 @@ import java.util.TreeMap;
 public class AdminService {
 
     private static final ZoneId MADRID = ZoneId.of("Europe/Madrid");
-    private static final int RECENT_USERS = 100;
+    /** Cuentas de la pestaña «Cuentas»: las últimas que se han conectado (las altas cuentan como conexión). */
+    private static final int RECENT_USERS = 200;
     private static final int LEAGUES = 200;
     private static final int DAYS = 30;
 
@@ -102,7 +103,7 @@ public class AdminService {
 
     private List<UserRow> recentUsers() {
         List<UserAccount> users = em.createQuery(
-                        "select u from UserAccount u where u.googleEmail <> :system order by u.linkedAt desc, u.id desc",
+                        "select u from UserAccount u where u.googleEmail <> :system order by u.lastActiveAt desc, u.id desc",
                         UserAccount.class)
                 .setParameter("system", UserAccount.SYSTEM_ADMIN_EMAIL)
                 .setMaxResults(RECENT_USERS)

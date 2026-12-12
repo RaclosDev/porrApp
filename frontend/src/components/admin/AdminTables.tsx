@@ -64,11 +64,74 @@ const ACCOUNT_COLUMNS: {
   { key: 'leagues', label: 'Ligas', numeric: true, descFirst: true, value: (u) => u.leagues },
 ];
 
-/** Pestaña «Cuentas»: las últimas cuentas creadas, ordenables por cualquier columna. */
-export function AdminAccounts({ users }: { users: AdminOverview['recentUsers'] }) {
+const relative = new Intl.RelativeTimeFormat('es', { numeric: 'auto' });
+
+/** «hace 5 min», «hace 3 h», «ayer»…; con un punto si está conectada ahora. La fecha exacta, al pasar por encima. */
+function LastSeen({ at, now }: { at: string; now: number }) {
+  const time = Date.parse(at);
+  const ago = Math.max(0, now - time);
+  const minutes = Math.round(ago / 60_000);
+  const text =
+    ago < ONLINE_MS
+      ? 'Ahora'
+      : minutes < 60
+        ? relative.format(-minutes, 'minute')
+        : minutes < 24 * 60
+          ? relative.format(-Math.round(minutes / 60), 'hour')
+          : minutes < 30 * 24 * 60
+            ? relative.format(-Math.round(minutes / (24 * 60)), 'day')
+            : dateTime.format(new Date(time));
+  return (
+    <span className="admin-last-seen" title={dateTime.format(new Date(time))}>
+      {ago < ONLINE_MS && <span className="admin-online-dot" aria-hidden="true" />}
+      {text}
+    </span>
+  );
+}
+
+/** Filtros rápidos de «Cuentas», contados desde la hora de los datos del panel. */
+type AccountFilter = 'all' | 'today' | 'week' | 'new' | 'noLeagues';
+const DAY_MS = 86_400_000;
+const ACCOUNT_FILTERS: {
+  key: AccountFilter;
+  label: string;
+  test: (u: AdminUser, now: number) => boolean;
+}[] = [
+  { key: 'all', label: 'Todas', test: () => true },
+  {
+    key: 'today',
+    label: 'Activas hoy',
+    test: (u, now) => now - Date.parse(u.lastActiveAt) < DAY_MS,
+  },
+  {
+    key: 'week',
+    label: 'Esta semana',
+    test: (u, now) => now - Date.parse(u.lastActiveAt) < 7 * DAY_MS,
+  },
+  {
+    key: 'new',
+    label: 'Nuevas (7 días)',
+    test: (u, now) => now - Date.parse(u.joinedAt) < 7 * DAY_MS,
+  },
+  { key: 'noLeagues', label: 'Sin ligas', test: (u) => u.leagues === 0 },
+];
+
+/** Conectada en los últimos 5 minutos: se marca con un punto. */
+const ONLINE_MS = 5 * 60_000;
+
+/** Pestaña «Cuentas»: las últimas cuentas conectadas, ordenables por cualquier columna. */
+export function AdminAccounts({
+  users,
+  now,
+}: {
+  users: AdminOverview['recentUsers'];
+  /** Hora de los datos del panel: de ella salen «hace 5 min» y los filtros. */
+  now: number;
+}) {
   const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState<AccountFilter>('all');
   const [sort, setSort] = useState<{ key: AccountSort; desc: boolean }>({
-    key: 'joinedAt',
+    key: 'lastActiveAt',
     desc: true,
   });
   const sortBy = (key: AccountSort) =>
@@ -79,9 +142,10 @@ export function AdminAccounts({ users }: { users: AdminOverview['recentUsers'] }
     );
   const visible = useMemo(() => {
     const query = normalize(search.trim());
-    const found = query
-      ? users.filter((u) => normalize(`${u.name} ${u.email}`).includes(query))
-      : users;
+    const test = ACCOUNT_FILTERS.find((f) => f.key === filter)?.test ?? (() => true);
+    const found = users.filter(
+      (u) => test(u, now) && (!query || normalize(`${u.name} ${u.email}`).includes(query)),
+    );
     const column = ACCOUNT_COLUMNS.find((c) => c.key === sort.key);
     if (!column) return found;
     const direction = sort.desc ? -1 : 1;
@@ -94,7 +158,7 @@ export function AdminAccounts({ users }: { users: AdminOverview['recentUsers'] }
           : String(x).localeCompare(String(y), 'es');
       return order * direction;
     });
-  }, [users, search, sort]);
+  }, [users, search, sort, filter, now]);
 
   // Al ordenar o buscar, las filas se deslizan a su sitio en vez de saltar.
   const accountsBody = useFlip<HTMLTableSectionElement>(visible.map((u) => u.id).join(','));
@@ -103,12 +167,28 @@ export function AdminAccounts({ users }: { users: AdminOverview['recentUsers'] }
     <section className="league-admin-card" aria-labelledby="admin-accounts-title">
       <div className="league-admin-card-head">
         <h2 className="admin-section-title" id="admin-accounts-title">
-          Últimas cuentas
+          Últimas conexiones
         </h2>
         <ListCount shown={visible.length} total={users.length} noun="cuentas" />
       </div>
       <div className="league-admin-toolbar">
         <SearchBox value={search} onChange={setSearch} label="Buscar por nombre o email" />
+        <div className="league-admin-filter" role="group" aria-label="Filtrar cuentas">
+          {ACCOUNT_FILTERS.map((f) => (
+            <button
+              key={f.key}
+              type="button"
+              aria-pressed={filter === f.key}
+              className={filter === f.key ? 'is-active' : ''}
+              onClick={() => setFilter(f.key)}
+            >
+              {f.label}
+              <span className="admin-filter-count">
+                {users.filter((u) => f.test(u, now)).length}
+              </span>
+            </button>
+          ))}
+        </div>
         {/* En el móvil no hay cabeceras que pulsar: el orden se elige aquí. */}
         <div className="admin-sort-select">
           <label htmlFor="admin-accounts-sort">Ordenar por</label>
@@ -137,7 +217,7 @@ export function AdminAccounts({ users }: { users: AdminOverview['recentUsers'] }
       <div className="admin-table-wrap">
         <table className="admin-table">
           <caption className="sr-only">
-            Últimas cuentas creadas; pulsa una cabecera para ordenar por esa columna
+            Últimas cuentas conectadas; pulsa una cabecera para ordenar por esa columna
           </caption>
           <thead>
             <tr>
@@ -172,13 +252,17 @@ export function AdminAccounts({ users }: { users: AdminOverview['recentUsers'] }
               <tr key={u.id} data-flip-key={u.id}>
                 <td className="is-head is-strong">{u.name}</td>
                 <td className="is-wide is-muted" data-label="Email">
-                  {u.email}
+                  <a className="admin-mail" href={`mailto:${u.email}`}>
+                    {u.email}
+                  </a>
                 </td>
                 <td data-label="Acceso">
                   <span className="admin-pill">{METHOD_LABELS[u.method] ?? u.method}</span>
                 </td>
                 <td data-label="Alta">{dateTime.format(new Date(u.joinedAt))}</td>
-                <td data-label="Última vez">{dateTime.format(new Date(u.lastActiveAt))}</td>
+                <td data-label="Última vez">
+                  <LastSeen at={u.lastActiveAt} now={now} />
+                </td>
                 <td className="is-num" data-label="Ligas">
                   {u.leagues}
                 </td>
@@ -248,9 +332,18 @@ function AdminLeaguePlan({ league }: { league: AdminLeague }) {
   );
 }
 
+type LeagueSort = 'createdAt' | 'members' | 'name';
+const LEAGUE_SORTS: { key: LeagueSort; label: string }[] = [
+  { key: 'createdAt', label: 'Más recientes' },
+  { key: 'members', label: 'Más miembros' },
+  { key: 'name', label: 'Nombre' },
+];
+
 export function AdminLeagues({ leagues }: { leagues: AdminOverview['leagues'] }) {
   const [search, setSearch] = useState('');
   const [kind, setKind] = useState<string>('ALL');
+  const [onlyPublic, setOnlyPublic] = useState(false);
+  const [sort, setSort] = useState<LeagueSort>('createdAt');
   const kinds = useMemo(() => {
     const present = new Set(leagues.map((l) => l.kind));
     return [
@@ -260,12 +353,16 @@ export function AdminLeagues({ leagues }: { leagues: AdminOverview['leagues'] })
   }, [leagues]);
   const visible = useMemo(() => {
     const query = normalize(search.trim());
-    return leagues.filter(
+    const found = leagues.filter(
       (l) =>
         (kind === 'ALL' || l.kind === kind) &&
+        (!onlyPublic || l.isPublic) &&
         (!query || normalize(`${l.name} ${l.owner ?? ''}`).includes(query)),
     );
-  }, [leagues, search, kind]);
+    if (sort === 'members') return [...found].sort((a, b) => b.members - a.members);
+    if (sort === 'name') return [...found].sort((a, b) => a.name.localeCompare(b.name, 'es'));
+    return found;
+  }, [leagues, search, kind, onlyPublic, sort]);
 
   const leaguesBody = useFlip<HTMLTableSectionElement>(visible.map((l) => l.id).join(','));
 
@@ -273,7 +370,7 @@ export function AdminLeagues({ leagues }: { leagues: AdminOverview['leagues'] })
     <section className="league-admin-card" aria-labelledby="admin-leagues-list-title">
       <div className="league-admin-card-head">
         <h2 className="admin-section-title" id="admin-leagues-list-title">
-          Ligas más recientes
+          Ligas
         </h2>
         <ListCount shown={visible.length} total={leagues.length} noun="ligas" />
       </div>
@@ -298,10 +395,36 @@ export function AdminLeagues({ leagues }: { leagues: AdminOverview['leagues'] })
             ))}
           </div>
         )}
+        <button
+          type="button"
+          className={`admin-toggle${onlyPublic ? ' is-active' : ''}`}
+          aria-pressed={onlyPublic}
+          onClick={() => setOnlyPublic((value) => !value)}
+        >
+          Solo públicas
+        </button>
+        {/* Ligas no tiene cabeceras ordenables: el orden se elige aquí también en el escritorio. */}
+        <div className="admin-sort-select is-always">
+          <label htmlFor="admin-leagues-sort">Ordenar por</label>
+          <select
+            id="admin-leagues-sort"
+            className="glass-input"
+            value={sort}
+            onChange={(event) => setSort(event.target.value as LeagueSort)}
+          >
+            {LEAGUE_SORTS.map((option) => (
+              <option key={option.key} value={option.key}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
       <div className="admin-table-wrap">
         <table className="admin-table">
-          <caption className="sr-only">Ligas, de la más reciente a la más antigua</caption>
+          <caption className="sr-only">
+            Ligas creadas hace menos tiempo, con su clase y miembros
+          </caption>
           <thead>
             <tr>
               <th scope="col">Nombre</th>

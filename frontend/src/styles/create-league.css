@@ -457,14 +457,23 @@
 
   /*
    * El radio sigue ahí para el teclado y el lector, pero no se ve: lo elegido se marca con el borde y
-   * la insignia de la esquina, como en los deportes.
+   * la insignia de la esquina. Transparente y del tamaño de toda la tarjeta, así cualquier toque (o
+   * clic directo sobre el radio) lo marca.
    */
-  .create-league-option input {
+  .create-league-option > input[type='radio'],
+  .create-league-sport > input[type='radio'] {
     position: absolute;
-    width: 1px;
-    height: 1px;
+    inset: 0;
+    z-index: 1;
+    width: 100%;
+    height: 100%;
+    margin: 0;
     opacity: 0;
-    pointer-events: none;
+    cursor: pointer;
+  }
+
+  .create-league-option > input[type='radio']:disabled {
+    cursor: not-allowed;
   }
 
   .create-league-check input {

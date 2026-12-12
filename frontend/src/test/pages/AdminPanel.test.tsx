@@ -252,9 +252,9 @@ it('sorts the accounts by the column that is clicked', async () => {
       .slice(1)
       .map((row) => row.firstElementChild?.textContent);
 
-  // De entrada, la última alta primero.
-  expect(names()).toEqual(['Marta', 'Álvaro']);
-  expect(screen.getByRole('columnheader', { name: 'Alta' })).toHaveAttribute(
+  // De entrada, quien se ha conectado más tarde primero.
+  expect(names()).toEqual(['Álvaro', 'Marta']);
+  expect(screen.getByRole('columnheader', { name: 'Última vez' })).toHaveAttribute(
     'aria-sort',
     'descending',
   );
@@ -272,6 +272,40 @@ it('sorts the accounts by the column that is clicked', async () => {
   expect(names()).toEqual(['Álvaro', 'Marta']);
 });
 
+it('says how long ago each account was seen and filters them in one click', async () => {
+  vi.mocked(fetchAdminOverview).mockResolvedValue({
+    ...overview,
+    recentUsers: [
+      ...overview.recentUsers,
+      {
+        id: 3,
+        name: 'Pepe',
+        email: 'pepe@example.com',
+        method: 'email',
+        joinedAt: '2026-10-01T08:00:00Z',
+        lastActiveAt: '2026-11-01T08:00:00Z',
+        leagues: 0,
+      },
+    ],
+  });
+  renderPanel('/gestion-7k2q?seccion=cuentas');
+
+  const rows = async () =>
+    (await screen.findAllByRole('row')).slice(1).map((row) => row.firstElementChild?.textContent);
+  expect(await rows()).toEqual(['Marta', 'Pepe']);
+  // Los datos son de las 10:00 y Marta entró a las 9:00.
+  expect(screen.getByText('hace 1 hora')).toBeInTheDocument();
+  expect(screen.getByText('marta@example.com').closest('a')).toHaveAttribute(
+    'href',
+    'mailto:marta@example.com',
+  );
+
+  fireEvent.click(screen.getByRole('button', { name: /Activas hoy/ }));
+  expect(await rows()).toEqual(['Marta']);
+  fireEvent.click(screen.getByRole('button', { name: /Sin ligas/ }));
+  expect(await rows()).toEqual(['Pepe']);
+});
+
 it('filters the leagues by name and kind', async () => {
   vi.mocked(fetchAdminOverview).mockResolvedValue({
     ...overview,
@@ -287,6 +321,9 @@ it('filters the leagues by name and kind', async () => {
   expect(screen.queryByText('Póker del jueves')).not.toBeInTheDocument();
 
   fireEvent.click(screen.getByRole('button', { name: 'Todas' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Solo públicas' }));
+  expect(screen.queryByText('Póker del jueves')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Solo públicas' }));
   fireEvent.change(screen.getByLabelText('Buscar liga o creador'), { target: { value: 'poker' } });
   expect(screen.getByText('Póker del jueves')).toBeInTheDocument();
   expect(screen.queryByText('Oficina')).not.toBeInTheDocument();

@@ -32,7 +32,6 @@ export default function SportStep({ draft, update, errors, ctx }: StepProps) {
                 name="cl-sport"
                 value={sport}
                 checked={checked}
-                className="sr-only"
                 aria-labelledby={`${id}-name`}
                 aria-describedby={sport === 'OTHER' ? `${id}-text` : undefined}
                 // Al dejar «otro deporte» se vuelve a poder elegir una competición oficial.

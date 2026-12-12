@@ -4,7 +4,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
-/** Resumen del panel de administración: cifras, altas por día, últimas cuentas y ligas. */
+/** Resumen del panel de administración: cifras, altas por día, últimas cuentas conectadas y ligas. */
 public record AdminOverviewDTO(
         Instant generatedAt,
         Totals totals,

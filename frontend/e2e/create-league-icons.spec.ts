@@ -92,7 +92,10 @@ test('al crear una liga, cada deporte y cada competición llevan su icono en el 
   await openWizard(page);
 
   for (const sport of ['Fútbol', 'Tenis', 'Fórmula 1', 'Baloncesto', 'Fútbol americano', 'UFC']) {
-    await expect(mark(page, sport).locator('.create-league-art')).toBeVisible();
+    const tile = page
+      .locator('label.create-league-sport')
+      .filter({ has: page.getByRole('radio', { name: sport, exact: true }) });
+    await expect(tile.locator('.create-league-art')).toBeVisible();
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
