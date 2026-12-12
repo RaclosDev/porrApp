@@ -7,7 +7,7 @@
  */
 html:has(.landing-page),
 html:has(.landing-page) body {
-  background-color: #f4f3f0;
+  background-color: #ffffff;
 }
 
 html:has(.landing-page) body {
@@ -34,10 +34,10 @@ html:has(.landing-page) ::-webkit-scrollbar-thumb {
   background: #111827;
 }
 
-/* Paleta propia de PorrApp sobre la común: blanco roto en vez de crema, como el tema claro de la
-   app. Va aquí y no en family.css, que debe seguir idéntico en las tres apps. */
+/* Paleta propia de PorrApp sobre la común: blanco limpio, sin el crema de la familia. Va aquí y
+   no en family.css, que debe seguir idéntico en las tres apps. */
 html .fam {
-  --fam-wall: #f4f3f0;
+  --fam-wall: #ffffff;
   --fam-sheet: #ffffff;
 }
 
@@ -166,32 +166,32 @@ html .fam {
 }
 
 /* ---- Portada en oscuro (interruptor de la cabecera; index.html pone data-landing-theme antes de
-   pintar). Pared casi negra, hojas grafito y tinta crema: la misma tinta, al revés. ---- */
+   pintar). Pared casi negra, hojas grafito y tinta blanca: la misma tinta, al revés. ---- */
 html[data-landing-theme='dark']:has(.landing-page),
 html[data-landing-theme='dark']:has(.landing-page) body {
-  background-color: #0e1014;
+  background-color: #0b0b0c;
   color-scheme: dark;
 }
 html[data-landing-theme='dark']:has(.landing-page) body {
-  color: #f3ecdc;
+  color: #f5f5f7;
 }
 html[data-landing-theme='dark']:has(.landing-page) .fam {
-  --fam-wall: #0e1014;
-  --fam-sheet: #181b21;
-  --fam-ink: #f3ecdc;
-  --fam-ink-soft: #cfc8ba;
-  --fam-muted: #a39d92;
-  --fam-accent: #f3ecdc;
-  --fam-rule: rgba(243, 236, 220, 0.14);
+  --fam-wall: #0b0b0c;
+  --fam-sheet: #151517;
+  --fam-ink: #f5f5f7;
+  --fam-ink-soft: #d2d2d8;
+  --fam-muted: #a1a1aa;
+  --fam-accent: #f5f5f7;
+  --fam-rule: rgba(245, 245, 247, 0.14);
 }
 html[data-landing-theme='dark']:has(.landing-page) {
-  scrollbar-color: #f3ecdc rgba(243, 236, 220, 0.08);
+  scrollbar-color: #f5f5f7 rgba(245, 245, 247, 0.08);
 }
 html[data-landing-theme='dark']:has(.landing-page) ::-webkit-scrollbar-track {
-  background: rgba(243, 236, 220, 0.08);
+  background: rgba(245, 245, 247, 0.08);
 }
 html[data-landing-theme='dark']:has(.landing-page) ::-webkit-scrollbar-thumb {
-  background: #f3ecdc;
+  background: #f5f5f7;
 }
 html[data-landing-theme='dark']:has(.landing-page) .fam-header::before {
   box-shadow:
@@ -330,11 +330,11 @@ html[data-landing-theme='dark'] .fam .auth-card {
   place-items: center;
 }
 .auth-dialog::backdrop {
-  background: rgba(244, 243, 240, 0.55);
+  background: rgba(255, 255, 255, 0.6);
   backdrop-filter: blur(6px);
 }
 html[data-landing-theme='dark'] .auth-dialog::backdrop {
-  background: rgba(14, 16, 20, 0.62);
+  background: rgba(11, 11, 12, 0.65);
 }
 .auth-dialog__body {
   position: relative;
