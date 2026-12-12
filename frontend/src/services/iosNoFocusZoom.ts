@@ -9,7 +9,7 @@ type Device = Pick<Navigator, 'userAgent' | 'platform' | 'maxTouchPoints'>;
 type Page = Pick<Document, 'querySelector'>;
 
 /** iPhone, iPod o iPad (el iPad se presenta como un Mac, pero con pantalla táctil). */
-export function isIOS(device: Device): boolean {
+function isIOS(device: Device): boolean {
   return (
     /iP(hone|ad|od)/.test(device.userAgent) ||
     (device.platform === 'MacIntel' && device.maxTouchPoints > 1)
