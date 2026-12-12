@@ -130,8 +130,8 @@ export default function AuthPanel({
               setSocialError('');
               void onGoogleSuccess(response);
             }}
-            onGoogleError={() =>
-              setSocialError('No se ha podido entrar con Google. Vuelve a intentarlo.')
+            onGoogleError={(message) =>
+              setSocialError(message ?? 'No se ha podido entrar con Google. Vuelve a intentarlo.')
             }
             onApple={async () => {
               setSocialError('');

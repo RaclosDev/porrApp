@@ -28,9 +28,8 @@ import { useSessionHandoffPending } from '../hooks/useSessionHandoffPending';
 import { useIosSessionHandoff } from '../hooks/useIosSessionHandoff';
 import { leagueNavItems, showsFillBracketButton } from './layout/leagueNav';
 import { CONTENT_PAGES } from '../seo/pages';
-import { isAndroidApp, reportAndroidAppVersion } from '../services/androidApp';
+import { reportAndroidAppVersion } from '../services/androidApp';
 import { recordAndroidAppVersion } from '../services/endpoints/users';
-import { ArrowLeft } from 'lucide-react';
 import { usePageFade } from '../hooks/usePageFade';
 
 const PredictionViewer = lazyPage(() => import('./PredictionViewer'));
@@ -176,35 +175,6 @@ function Layout({ children }: { children: React.ReactNode }) {
     localStorage.setItem('pwa_banner_dismissed', 'true');
     setInstallBannerDismissed(true);
   };
-
-  // La app de Google Play pinta su propio acceso a pantalla completa, sin cabecera ni barra inferior.
-  if (!isUserLoggedIn && (isAuthPage || location.pathname === '/') && isAndroidApp()) {
-    return <main className="app-container app-container--app-auth">{children}</main>;
-  }
-
-  // Aviso legal y privacidad desde ese acceso: siguen a pantalla completa, con «Volver» en vez de la
-  // cabecera y el menú de la web.
-  if (!isUserLoggedIn && isLegalPage && isAndroidApp()) {
-    return (
-      <main className="app-container app-container--app-auth">
-        <div className="landing-page fam app-auth app-auth--page">
-          <button
-            type="button"
-            className="app-auth__back"
-            aria-label="Volver"
-            onClick={() => {
-              // Abierta directamente (sin historial dentro de la app) vuelve al acceso.
-              if ((window.history.state?.idx ?? 0) > 0) navigate(-1);
-              else navigate('/', { replace: true });
-            }}
-          >
-            <ArrowLeft size={24} aria-hidden="true" />
-          </button>
-          {children}
-        </div>
-      </main>
-    );
-  }
 
   return (
     <>

@@ -27,7 +27,6 @@ import ScoreboardOnly from './components/tracker/ScoreboardOnly';
 import { pokerRoutes, type PokerSection } from './components/poker/pokerRoutes';
 import { CONTENT_PAGES } from './seo/pages';
 import { PageSkeleton } from './components/Skeleton';
-import { isAndroidApp } from './services/androidApp';
 import ConfirmDialog from './components/ConfirmDialog';
 import LeaveGuard from './components/LeaveGuard';
 import { useSessionHandoffPending } from './hooks/useSessionHandoffPending';
@@ -40,7 +39,6 @@ const Leaderboard = lazyPage(() => import('./pages/Leaderboard'));
 const Home = lazyPage(() => import('./pages/Home'));
 const PredictionViewer = lazyPage(() => import('./components/PredictionViewer'));
 const Landing = lazyPage(() => import('./pages/Landing'));
-const AppAuthScreen = lazyPage(() => import('./components/AppAuthScreen'));
 const Radar = lazyPage(() => import('./pages/Radar'));
 const Bracket = lazyPage(() => import('./pages/Bracket'));
 const Stats = lazyPage(() => import('./pages/Stats'));
@@ -114,8 +112,7 @@ const RootPage = () => {
   if (isAuthed) return <LeagueHome />;
   if (handoffPending) return <PageSkeleton />;
 
-  // En la app de Google Play no hay portada: se abre directamente el acceso.
-  return isAndroidApp() ? <AppAuthScreen /> : <Landing />;
+  return <Landing />;
 };
 
 /** Inicio de la liga activa; los avisos llegan con ?group= de su liga (p. ej. «Nuevo miembro»). */

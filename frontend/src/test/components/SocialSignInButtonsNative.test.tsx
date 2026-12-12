@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
 import type { NativeGoogleResult } from '../../services/androidGoogleSignIn';
 
 const native = vi.hoisted(() => ({
@@ -10,7 +9,6 @@ const native = vi.hoisted(() => ({
   listener: null as (() => void) | null,
   start: vi.fn(),
 }));
-const googleSignIn = vi.hoisted(() => vi.fn());
 
 vi.mock('../../services/androidGoogleSignIn', () => ({
   nativeGoogleSignInAvailable: () => native.available,
@@ -28,25 +26,23 @@ vi.mock('../../services/androidGoogleSignIn', () => ({
   },
 }));
 
-vi.mock('../../hooks/useGoogleSignIn', () => ({
-  useGoogleSignIn: () => googleSignIn,
-  useAppleSignIn: () => vi.fn(),
-  usePasskeySignIn: () => vi.fn(),
-}));
-
 vi.mock('@react-oauth/google', () => ({
   GoogleOAuthProvider: ({ children }: { children: ReactNode }) => children,
   GoogleLogin: () => null,
-  useGoogleOneTapLogin: vi.fn(),
 }));
 
-import AppAuthScreen from '../../components/AppAuthScreen';
+import SocialSignInButtons from '../../components/SocialSignInButtons';
 
-function renderScreen() {
+const onGoogleSuccess = vi.fn();
+const onGoogleError = vi.fn();
+
+function renderButtons() {
   return render(
-    <MemoryRouter>
-      <AppAuthScreen />
-    </MemoryRouter>,
+    <SocialSignInButtons
+      onGoogleSuccess={onGoogleSuccess}
+      onGoogleError={onGoogleError}
+      onApple={vi.fn()}
+    />,
   );
 }
 
@@ -55,12 +51,13 @@ beforeEach(() => {
   native.pending = null;
   native.listener = null;
   native.start.mockClear();
-  googleSignIn.mockClear();
+  onGoogleSuccess.mockClear();
+  onGoogleError.mockClear();
 });
 
-describe('AppAuthScreen con el acceso nativo de Google', () => {
+describe('Google en la app de Google Play', () => {
   it('abre el selector de cuentas nativo en lugar del botón de la web', () => {
-    const { container } = renderScreen();
+    const { container } = renderButtons();
     expect(container.querySelector('.fam-google')).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Continuar con Google' }));
@@ -71,23 +68,23 @@ describe('AppAuthScreen con el acceso nativo de Google', () => {
 
   it('entra con el token que devuelve la app', () => {
     native.pending = { credential: 'token' };
-    renderScreen();
-    expect(googleSignIn).toHaveBeenCalledWith({ credential: 'token' });
+    renderButtons();
+    expect(onGoogleSuccess).toHaveBeenCalledWith({ credential: 'token' });
   });
 
-  it('si el selector falla, avisa y pasa al botón de Google de la web', async () => {
-    const { container } = renderScreen();
-    native.pending = { error: 'failed' };
+  it('si el selector falla, avisa y pasa al botón de Google de la web', () => {
+    const { container } = renderButtons();
+    native.pending = { error: 'unavailable' };
     act(() => native.listener?.());
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('No se ha podido entrar con Google');
+    expect(onGoogleError).toHaveBeenCalledWith(expect.stringContaining('no está disponible'));
     expect(container.querySelector('.fam-google')).not.toBeNull();
     expect(screen.queryByRole('button', { name: 'Continuar con Google' })).toBeNull();
   });
 
-  it('las versiones de la app sin acceso nativo siguen con el botón de la web', () => {
+  it('sin selector nativo (web o apps antiguas) sigue el botón de la web', () => {
     native.available = false;
-    const { container } = renderScreen();
+    const { container } = renderButtons();
     expect(container.querySelector('.fam-google')).not.toBeNull();
     expect(native.listener).not.toBeNull();
   });

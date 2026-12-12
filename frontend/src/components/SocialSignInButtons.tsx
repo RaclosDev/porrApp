@@ -1,15 +1,24 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CredentialResponse } from '@react-oauth/google';
 import GoogleSignInButton from './GoogleSignInButton';
 import AppleSignInButton from './AppleSignInButton';
 import { appleSignInEnabled } from '../utils/appleSignIn';
+import {
+  nativeGoogleSignInAvailable,
+  onNativeGoogleResult,
+  startNativeGoogleSignIn,
+  takeNativeGoogleResult,
+} from '../services/androidGoogleSignIn';
 
 const GAP = 8;
 const GOOGLE_MAX_WIDTH = 400;
+/** Si el selector nativo de la app no llega a abrirse, el botón vuelve a estar disponible. */
+const NATIVE_OPENING_MS = 4000;
 
 interface SocialSignInButtonsProps {
   onGoogleSuccess: (response: CredentialResponse) => void;
-  onGoogleError: () => void;
+  /** Sin mensaje, el aviso genérico; con él, el motivo concreto (selector nativo de la app). */
+  onGoogleError: (message?: string) => void;
   onApple: () => Promise<unknown> | void;
   shape?: 'pill' | 'rectangular';
 }
@@ -18,6 +27,10 @@ interface SocialSignInButtonsProps {
  * Google y Apple en una fila, cada uno con la mitad del ancho. Sin Apple configurado, Google
  * ocupa la fila. El botón de Google es un iframe de Google con ancho fijo en píxeles: se mide la
  * fila para dárselo.
+ *
+ * En la app de Google Play que lo trae, «Continuar con Google» abre el selector de cuentas nativo de
+ * Android (`services/androidGoogleSignIn`) y el token vuelve por la URL; si ese selector no funciona
+ * en el móvil, se pasa al botón de la web.
  */
 export default function SocialSignInButtons({
   onGoogleSuccess,
@@ -28,6 +41,7 @@ export default function SocialSignInButtons({
   const rowRef = useRef<HTMLDivElement>(null);
   const [rowWidth, setRowWidth] = useState(0);
   const withApple = appleSignInEnabled();
+  const native = useNativeGoogle(onGoogleSuccess, onGoogleError);
 
   useLayoutEffect(() => {
     const row = rowRef.current;
@@ -51,29 +65,96 @@ export default function SocialSignInButtons({
       className={`grid w-full max-w-100 mx-auto items-center ${withApple ? 'grid-cols-2' : 'grid-cols-1'}`}
       style={{ gap: GAP }}
     >
-      <div className="fam-google min-w-0">
-        {/* En las páginas con estilo de portada (.fam) se ve nuestra cara, con borde negro y sombra, y
+      {native ? (
+        <NativeGoogleButton short={withApple} />
+      ) : (
+        <div className="fam-google min-w-0">
+          {/* En las páginas con estilo de portada (.fam) se ve nuestra cara, con borde negro y sombra, y
             el botón de Google va encima casi transparente recibiendo el clic. En la app oscura la cara
             sigue oculta y se ve el botón de Google tal cual. */}
-        <span className="hidden fam-btn fam-btn--block fam-google__face" aria-hidden="true">
-          <GoogleLogo />
-          {withApple ? 'Google' : 'Continuar con Google'}
-        </span>
-        <div className="flex justify-center min-w-0 h-10 overflow-hidden fam-google__hit">
-          <GoogleSignInButton
-            onSuccess={onGoogleSuccess}
-            onError={onGoogleError}
-            theme="outline"
-            size="large"
-            shape={shape}
-            // En media fila no cabe «Continuar con Google»: el logo ya dice de quién es cada botón.
-            text={withApple ? 'signin' : 'continue_with'}
-            width={googleWidth > 0 ? String(googleWidth) : undefined}
-          />
+          <span className="hidden fam-btn fam-btn--block fam-google__face" aria-hidden="true">
+            <GoogleLogo />
+            {withApple ? 'Google' : 'Continuar con Google'}
+          </span>
+          <div className="flex justify-center min-w-0 h-10 overflow-hidden fam-google__hit">
+            <GoogleSignInButton
+              onSuccess={onGoogleSuccess}
+              onError={onGoogleError}
+              theme="outline"
+              size="large"
+              shape={shape}
+              // En media fila no cabe «Continuar con Google»: el logo ya dice de quién es cada botón.
+              text={withApple ? 'signin' : 'continue_with'}
+              width={googleWidth > 0 ? String(googleWidth) : undefined}
+            />
+          </div>
         </div>
-      </div>
+      )}
       {withApple && <AppleSignInButton onClick={onApple} shape={shape} />}
     </div>
+  );
+}
+
+/**
+ * Recoge lo que devuelve el selector nativo de la app (al montar y cuando llega con la página
+ * abierta). Devuelve si se usa ese selector: deja de usarse si en este móvil no funciona.
+ */
+function useNativeGoogle(
+  onSuccess: (response: CredentialResponse) => void,
+  onError: (message?: string) => void,
+): boolean {
+  const [native, setNative] = useState(nativeGoogleSignInAvailable);
+  const handlers = useRef({ onSuccess, onError });
+  useEffect(() => {
+    handlers.current = { onSuccess, onError };
+  });
+  useEffect(() => {
+    const consume = () => {
+      const result = takeNativeGoogleResult();
+      if (!result) return;
+      if ('credential' in result) {
+        handlers.current.onSuccess({ credential: result.credential });
+      } else if (result.error === 'unexpected') {
+        handlers.current.onError(
+          'No se ha podido comprobar el acceso con Google. Vuelve a intentarlo.',
+        );
+      } else {
+        setNative(false);
+        handlers.current.onError(
+          result.error === 'unavailable'
+            ? 'El selector de cuentas de Google no está disponible en este móvil. Prueba otra vez.'
+            : undefined,
+        );
+      }
+    };
+    consume();
+    return onNativeGoogleResult(consume);
+  }, []);
+  return native;
+}
+
+/** «Continuar con Google» de la app: abre el selector de cuentas nativo de Android. */
+function NativeGoogleButton({ short }: { short: boolean }) {
+  const [opening, setOpening] = useState(false);
+  useEffect(() => {
+    if (!opening) return;
+    const timer = window.setTimeout(() => setOpening(false), NATIVE_OPENING_MS);
+    return () => window.clearTimeout(timer);
+  }, [opening]);
+  return (
+    <button
+      type="button"
+      className="fam-btn fam-btn--block min-w-0"
+      disabled={opening}
+      aria-label="Continuar con Google"
+      onClick={() => {
+        setOpening(true);
+        startNativeGoogleSignIn();
+      }}
+    >
+      <GoogleLogo />
+      {short ? 'Google' : 'Continuar con Google'}
+    </button>
   );
 }
 

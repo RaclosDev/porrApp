@@ -111,27 +111,134 @@
         opacity: 0;
         pointer-events: none;
       }
+      /* Arranque: el icono (el mismo de la pantalla nativa de la app) se asienta y debajo se marca una
+         predicción, 1, X o 2, en bucle mientras carga. En el navegador espera medio segundo antes de
+         aparecer, para no parpadear si la app ya está en caché; en la app instalada sale ya, porque
+         viene de la pantalla nativa con el icono. Todo con transform y opacity. */
+      #app-splash {
+        --splash-ink: #e8e6e1;
+        --splash-rule: rgba(255, 255, 255, 0.2);
+        --splash-pick: #4fb0c6;
+        --splash-pick-ink: #0c0d10;
+        --splash-delay: 500ms;
+      }
+      html[data-theme='light'] #app-splash {
+        --splash-ink: #16171a;
+        --splash-rule: rgba(0, 0, 0, 0.18);
+        --splash-pick: #0b5f74;
+        --splash-pick-ink: #fff;
+      }
+      @media (display-mode: standalone) {
+        #app-splash {
+          --splash-delay: 0ms;
+        }
+      }
+      .app-splash__mark {
+        display: grid;
+        justify-items: center;
+        gap: 22px;
+      }
       #app-splash img {
         width: 96px;
         height: 96px;
         border-radius: 22px;
         box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.35);
-        transform: rotate(-2deg);
         opacity: 0;
-        animation: app-splash-in 200ms ease-out 500ms forwards;
+        transform: scale(0.86) rotate(-8deg);
+        animation: app-splash-in 420ms cubic-bezier(0.22, 1, 0.36, 1) var(--splash-delay) forwards;
       }
       @keyframes app-splash-in {
         to {
           opacity: 1;
+          transform: scale(1) rotate(-2deg);
         }
       }
-      /* Sin fundidos: el icono aparece de golpe tras la misma espera y la pantalla se quita sin más. */
+      .app-splash__picks {
+        display: flex;
+        gap: 6px;
+      }
+      .app-splash__picks span {
+        display: grid;
+        place-items: center;
+        width: 34px;
+        height: 30px;
+        border: 1.5px solid var(--splash-rule);
+        border-radius: 8px;
+        color: var(--splash-ink);
+        font:
+          800 14px/1 system-ui,
+          -apple-system,
+          'Segoe UI',
+          Roboto,
+          sans-serif;
+        opacity: 0;
+        transform: translateY(6px);
+        animation:
+          app-splash-rise 320ms cubic-bezier(0.22, 1, 0.36, 1)
+            calc(var(--splash-delay) + var(--i) * 60ms + 220ms) forwards,
+          app-splash-pick 1800ms ease-out calc(var(--splash-delay) + var(--i) * 600ms + 700ms)
+            infinite;
+      }
+      .app-splash__picks span:nth-child(1) {
+        --i: 0;
+      }
+      .app-splash__picks span:nth-child(2) {
+        --i: 1;
+      }
+      .app-splash__picks span:nth-child(3) {
+        --i: 2;
+      }
+      @keyframes app-splash-rise {
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+      /* La casilla elegida se rellena con un pequeño golpe y se suelta al pasar a la siguiente. */
+      @keyframes app-splash-pick {
+        0% {
+          transform: scale(1);
+        }
+        5% {
+          transform: scale(0.9);
+          background-color: var(--splash-pick);
+          border-color: var(--splash-pick);
+          color: var(--splash-pick-ink);
+        }
+        11%,
+        26% {
+          transform: scale(1);
+          background-color: var(--splash-pick);
+          border-color: var(--splash-pick);
+          color: var(--splash-pick-ink);
+        }
+        33%,
+        100% {
+          transform: scale(1);
+        }
+      }
+      @keyframes app-splash-show {
+        to {
+          opacity: 1;
+        }
+      }
+      /* Sin movimiento: el icono y las casillas aparecen quietos tras la misma espera, con el 1 marcado. */
       @media (prefers-reduced-motion: reduce) {
         #app-splash {
           transition: none;
         }
+        #app-splash img,
+        .app-splash__picks span {
+          transform: none;
+          animation: app-splash-show 1ms var(--splash-delay) forwards;
+        }
         #app-splash img {
-          animation-duration: 1ms;
+          transform: rotate(-2deg);
+        }
+        .app-splash__picks span:first-child {
+          background-color: var(--splash-pick);
+          border-color: var(--splash-pick);
+          color: var(--splash-pick-ink);
         }
       }
     </style>
@@ -300,7 +407,10 @@
   </head>
   <body>
     <div id="app-splash" aria-hidden="true">
-      <img src="/icon-paper-192.png" width="96" height="96" alt="" decoding="async" />
+      <div class="app-splash__mark">
+        <img src="/icon-paper-192.png" width="96" height="96" alt="" decoding="async" />
+        <div class="app-splash__picks"><span>1</span><span>X</span><span>2</span></div>
+      </div>
     </div>
     <!-- Fuente de color para la barra de estado de la app instalada en iOS; ver .ios-status-bar-band. -->
     <div class="ios-status-bar-band" aria-hidden="true"></div>
