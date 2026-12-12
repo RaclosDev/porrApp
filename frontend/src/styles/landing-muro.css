@@ -696,3 +696,15 @@ html[data-landing-theme='dark'] .landing-page .fam-card .glass-input::placeholde
 .match-wall [data-t]::before {
   content: attr(data-t);
 }
+
+/* En el móvil, «Pruébalo» sin el teléfono con la captura: ocupaba casi una pantalla y el botón ya abre
+   la demo de verdad a pantalla completa. La imagen es diferida (loading="lazy"): oculta, no se descarga. */
+@media (max-width: 760px) {
+  .landing-try .fam-hero__demo {
+    display: none;
+  }
+  .landing-try__btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
