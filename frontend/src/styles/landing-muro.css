@@ -5,13 +5,11 @@
  */
 .landing-page {
   --muro-highlight: #ffe68c;
-  --muro-shadow: rgba(17, 24, 39, 0.16);
   --muro-underline: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 20' preserveAspectRatio='none'%3E%3Cpath d='M4 13 C 70 6, 170 5, 296 9' fill='none' stroke='%230b5f74' stroke-width='9' stroke-linecap='round'/%3E%3C/svg%3E");
   --muro-hover: rgba(17, 24, 39, 0.05);
 }
 /* En oscuro: sombras negras y el subrayado en un petróleo más claro, que se lea sobre la pared. */
 html[data-landing-theme='dark'] .landing-page {
-  --muro-shadow: rgba(0, 0, 0, 0.55);
   --muro-underline: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 20' preserveAspectRatio='none'%3E%3Cpath d='M4 13 C 70 6, 170 5, 296 9' fill='none' stroke='%234fb0c6' stroke-width='9' stroke-linecap='round'/%3E%3C/svg%3E");
   --muro-hover: rgba(243, 236, 220, 0.05);
 }
@@ -32,9 +30,6 @@ html[data-landing-theme='dark'] .landing-page .landing-poster {
 }
 html[data-landing-theme='dark'] .landing-page .landing-net {
   border-top-color: var(--fam-ink);
-}
-html[data-landing-theme='dark'] .landing-page .landing-poster::before {
-  box-shadow: 6px 8px 0 var(--muro-shadow);
 }
 html[data-landing-theme='dark'] .landing-page .landing-btn:not(.landing-btn-ink):hover {
   background: rgba(243, 236, 220, 0.08);
@@ -348,8 +343,16 @@ html:has(.landing-page) body {
   background: transparent;
 }
 .landing-page .landing-anatomy__panel .md-match {
-  border-width: 1.5px;
-  box-shadow: 6px 8px 0 var(--muro-shadow);
+  border: 1px solid var(--fam-rule);
+  border-radius: 16px;
+  box-shadow:
+    0 2px 6px rgba(17, 24, 39, 0.05),
+    0 24px 50px -28px rgba(17, 24, 39, 0.4);
+}
+html[data-landing-theme='dark'] .landing-page .landing-anatomy__panel .md-match {
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.35),
+    0 24px 50px -24px rgba(0, 0, 0, 0.8);
 }
 .landing-anatomy__card figcaption {
   margin-top: 14px;
@@ -706,5 +709,103 @@ html[data-landing-theme='dark'] .landing-page .fam-card .glass-input::placeholde
   .landing-try__btn {
     width: 100%;
     justify-content: center;
+  }
+}
+
+/* ---- /login y /registro abiertas solas: en pantallas anchas, titular a la izquierda sobre las cintas
+   y la tarjeta a la derecha; en el móvil, solo la tarjeta. ---- */
+.auth-split {
+  position: relative;
+  display: grid;
+  width: 100%;
+  max-width: 1120px;
+  justify-items: center;
+}
+.auth-split__pitch {
+  display: none;
+}
+@media (min-width: 1024px) {
+  .auth-split {
+    grid-template-columns: minmax(0, 1fr) 440px;
+    align-items: center;
+    gap: clamp(40px, 6vw, 96px);
+    justify-items: stretch;
+  }
+  .auth-split__pitch {
+    display: grid;
+    gap: 28px;
+    justify-items: start;
+    text-align: left;
+  }
+  .auth-split__pitch .fam-h1 {
+    font-size: clamp(3.4rem, 6vw, 6rem);
+    line-height: 0.95;
+  }
+  .auth-split .fam-auth {
+    justify-items: stretch;
+  }
+  /* El enlace a la demo ya está junto al titular. */
+  .auth-split .fam-auth__demo {
+    display: none;
+  }
+  /* Velo a la izquierda: el titular se lee y a la derecha las cintas siguen a la vista. */
+  .landing-muro--auth .match-wall::after {
+    background:
+      linear-gradient(
+        90deg,
+        var(--fam-wall) 0%,
+        var(--fam-wall) 44%,
+        color-mix(in srgb, var(--fam-wall) 60%, transparent) 58%,
+        color-mix(in srgb, var(--fam-wall) 40%, transparent) 100%
+      );
+  }
+}
+.auth-split__points {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 1.1rem;
+  color: var(--fam-ink-soft);
+}
+.auth-split__points li {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+.auth-split__points li::before {
+  content: '';
+  flex: none;
+  width: 14px;
+  height: 8px;
+  border-left: 2.5px solid #0b5f74;
+  border-bottom: 2.5px solid #0b5f74;
+  transform: translateY(-3px) rotate(-45deg);
+}
+html[data-landing-theme='dark'] .auth-split__points li::before {
+  border-color: #4fb0c6;
+}
+@media (min-width: 1024px) {
+  .landing-page .fam-hero.landing-muro--auth {
+    padding-block: 24px 32px;
+  }
+  .auth-split .auth-card {
+    padding: 30px 34px;
+  }
+  .auth-split .auth-card .fam-card__sub {
+    margin-bottom: 18px;
+  }
+  .auth-split .auth-card .glass-input,
+  .auth-split .auth-card .glass-btn.primary-btn,
+  .auth-split .auth-card .fam-google__face {
+    min-height: 44px;
+  }
+}
+@media (max-width: 420px) {
+  .auth-card .fam-btn {
+    padding-inline: 12px;
+    font-size: 0.92rem;
+    letter-spacing: 0.03em;
   }
 }

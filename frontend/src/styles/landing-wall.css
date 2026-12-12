@@ -199,27 +199,6 @@ html[data-landing-theme='dark']:has(.landing-page) .fam-header::before {
     0 10px 24px -18px rgba(0, 0, 0, 0.8);
 }
 
-/* Botón del tema en la cabecera: un icono con su área de toque, del color de la tinta. */
-.fam-theme-btn {
-  display: inline-grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--fam-ink);
-  cursor: pointer;
-  transition: background-color 150ms ease;
-}
-.fam-theme-btn:hover {
-  background: var(--fam-rule);
-}
-.fam-theme-btn:focus-visible {
-  outline: 2px solid var(--fam-ink);
-  outline-offset: 2px;
-}
-
 /* Aviso de cookies en las páginas públicas: no hay barra de navegación abajo, así que va pegado al
    borde y no tapa los botones del héroe en el móvil. */
 html:has(.fam) .cookie-consent {
@@ -410,4 +389,51 @@ html[data-landing-theme='dark'] .auth-dialog::backdrop {
 }
 .fam .auth-card .fam-google__face {
   min-height: 48px;
+}
+
+/* Campos y botones sueltos de las páginas públicas (hoja de puntos de prueba, privacidad), como en la
+   tarjeta de acceso. */
+.fam .landing-input {
+  min-height: 44px;
+  background: var(--fam-wall);
+  color: var(--fam-ink);
+  border: 1px solid color-mix(in srgb, var(--fam-ink) 22%, transparent);
+  border-radius: 10px;
+}
+.fam .landing-input:focus {
+  outline: none;
+  border-color: var(--fam-ink);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--fam-ink) 14%, transparent);
+}
+.landing-page .legal-doc .glass-btn {
+  min-height: 44px;
+  background: var(--fam-sheet);
+  color: var(--fam-ink);
+  border: 1.5px solid var(--fam-ink);
+  border-radius: 10px;
+  box-shadow: none;
+  font-family: var(--fam-display);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.landing-page .legal-doc .glass-btn:hover {
+  background: color-mix(in srgb, var(--fam-ink) 5%, var(--fam-sheet));
+}
+
+/* Hojas de las páginas públicas (cierre, hoja de puntos de prueba): el mismo acabado que la tarjeta de
+   acceso, de esquinas redondas, borde fino y sombra amplia, en vez del borde de tinta con sombra dura. */
+.landing-page .landing-poster {
+  border-radius: 20px;
+}
+.landing-page .landing-poster::before {
+  border: 1px solid var(--fam-rule);
+  border-radius: 20px;
+  box-shadow:
+    0 2px 6px rgba(17, 24, 39, 0.05),
+    0 30px 70px -36px rgba(17, 24, 39, 0.4);
+}
+html[data-landing-theme='dark'] .landing-page .landing-poster::before {
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.35),
+    0 30px 70px -30px rgba(0, 0, 0, 0.8);
 }

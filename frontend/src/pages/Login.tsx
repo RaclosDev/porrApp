@@ -3,6 +3,7 @@ import type { CredentialResponse } from '@react-oauth/google';
 import AuthPanel, { type AuthIntent } from '../components/AuthPanel';
 import AppAuthScreen from '../components/AppAuthScreen';
 import AuthDialog from '../components/landing/AuthDialog';
+import MarkerHeading from '../components/landing/MarkerHeading';
 import MatchWall from '../components/landing/MatchWall';
 import { isAndroidApp } from '../services/androidApp';
 import { useAppContext } from '../context/AppContext';
@@ -11,6 +12,17 @@ import { usePasskeyAutoSignIn } from '../hooks/usePasskeyAutoSignIn';
 import { safeRedirect } from '../utils/safeRedirect';
 
 const TITLE: Record<AuthIntent, string> = { login: 'Inicia sesión', signup: 'Crea tu cuenta' };
+/** Titular de la página de acceso, junto a la tarjeta (solo en pantallas anchas). */
+const PITCH: Record<AuthIntent, { text: string; marked: string }> = {
+  login: { text: 'Tu porra', marked: 'te está esperando.' },
+  signup: { text: 'Monta la porra', marked: 'en un minuto.' },
+};
+const PITCH_POINTS = [
+  'Gratis, sin planes de pago.',
+  'Sin instalar nada: va en el navegador del móvil.',
+  'Resultados, puntos y clasificación al día, solos.',
+];
+
 const SUBTITLE: Record<AuthIntent, string> = {
   login: 'Entra para ver tus ligas y hacer tus predicciones.',
   signup: 'Gratis. Crea la liga, pasa el enlace y a jugar.',
@@ -93,11 +105,29 @@ export default function Login({ intent = 'login', overlay = false }: LoginProps)
       {/* La misma banda de partidos que la portada, por detrás de la tarjeta. */}
       <div className="fam-hero landing-muro landing-muro--auth">
         <MatchWall />
-        <div className="fam-auth">
-          {card}
-          <Link to="/demo" className="fam-btn fam-auth__demo">
-            Probar la demo sin registrarte
-          </Link>
+        <div className="auth-split">
+          <div className="auth-split__pitch">
+            <MarkerHeading
+              onLoad
+              text={PITCH[intent].text}
+              marked={PITCH[intent].marked}
+              className="fam-h1"
+            />
+            <ul className="auth-split__points">
+              {PITCH_POINTS.map((point) => (
+                <li key={point}>{point}</li>
+              ))}
+            </ul>
+            <Link to="/demo" className="fam-btn fam-btn--lg">
+              Probar la demo sin registrarte
+            </Link>
+          </div>
+          <div className="fam-auth">
+            {card}
+            <Link to="/demo" className="fam-btn fam-auth__demo">
+              Probar la demo sin registrarte
+            </Link>
+          </div>
         </div>
       </div>
     </div>

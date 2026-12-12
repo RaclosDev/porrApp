@@ -51,14 +51,12 @@
         if (localStorage.getItem('porrapp-theme') === 'light') {
           document.documentElement.dataset.theme = 'light';
         }
-        // La portada: el tema elegido con su botón o, si no hay, el del sistema.
-        var landing = localStorage.getItem('porrapp-landing-theme');
-        if (
-          landing === 'dark' ||
-          (landing !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)
-        ) {
+        // La portada sigue el modo claro u oscuro del sistema.
+        if (matchMedia('(prefers-color-scheme: dark)').matches) {
           document.documentElement.dataset.landingTheme = 'dark';
         }
+        // El botón que lo cambiaba ya no existe: se borra la elección que hubiera guardado.
+        localStorage.removeItem('porrapp-landing-theme');
       } catch (e) {}
     </script>
     <script>

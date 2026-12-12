@@ -1,6 +1,5 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuthLinkState } from './authOverlay';
-import LandingThemeToggle from './LandingThemeToggle';
 import { SMOOTH_SCROLL_STATE } from '../ScrollOnNavigate';
 
 // En el orden en que aparecen en la portada.
@@ -44,12 +43,9 @@ export default function PublicHeader({ auth = false }: PublicHeaderProps) {
       </Link>
       <div className="fam-header__end">
         {auth ? (
-          <>
-            <LandingThemeToggle />
-            <Link to="/" className="fam-navlink">
-              ← Volver
-            </Link>
-          </>
+          <Link to="/" className="fam-navlink">
+            ← Volver
+          </Link>
         ) : (
           <>
             <nav className="fam-nav" aria-label="Secciones">
@@ -67,7 +63,7 @@ export default function PublicHeader({ auth = false }: PublicHeaderProps) {
                 Demo
               </Link>
             </nav>
-            <LandingThemeToggle />
+
             <Link
               id="btn-login-header"
               to="/login"
