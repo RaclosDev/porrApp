@@ -24,6 +24,11 @@ export function shouldOpenPasskeyAutomatically(): boolean {
   return value > 0 && value <= MAX_AUTO_CANCELS;
 }
 
+/** Este dispositivo ya entró o añadió una llave: el botón de la llave va primero. */
+export function deviceHasPasskey(): boolean {
+  return Number(localStorage.getItem(DEVICE_KEY)) > 0;
+}
+
 export function markDeviceHasPasskey(): void {
   localStorage.setItem(DEVICE_KEY, '1');
 }

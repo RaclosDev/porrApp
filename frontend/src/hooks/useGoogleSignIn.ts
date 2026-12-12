@@ -11,6 +11,7 @@ import {
   resetPassword,
   setAuthToken,
   startPasskeyLogin,
+  type PasskeyCeremony,
 } from '../services/api';
 import { useAppStore } from '../store/useAppStore';
 import type { LoginResponse } from '../types/api';
@@ -97,18 +98,22 @@ export function usePasskeySignIn(signInOptions: SignInOptions = {}) {
    * @param automatic   la abre la app sola al pedir acceso: entonces no se muestran errores
    * @param conditional se ofrece en el autocompletado del campo de email
    * @param signal      para cancelarla
+   * @param ceremony    reto ya pedido: así Face ID se abre en el mismo toque (Safari no lo abre si
+   *                    antes hay que esperar al servidor)
    */
   return async ({
     automatic = false,
     conditional = false,
     signal,
+    ceremony,
   }: {
     automatic?: boolean;
     conditional?: boolean;
     signal?: AbortSignal;
+    ceremony?: PasskeyCeremony;
   } = {}): Promise<boolean> => {
     try {
-      const { requestId, options } = await startPasskeyLogin();
+      const { requestId, options } = ceremony ?? (await startPasskeyLogin());
       if (signal?.aborted) return false;
       const credential = await getPasskey(options, { conditional, signal });
       const data = await loginWithPasskey(requestId, credential);
