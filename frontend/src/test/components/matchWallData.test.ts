@@ -34,7 +34,9 @@ describe('muro de la portada', () => {
   it('pone la competición de la página arriba y cuenta cuáles salen', () => {
     expect(wallKeys('nba')).toEqual(['nba', 'laliga', 'premier', 'ufc', 'nfl']);
     expect(wallKeys('ufc')).toEqual(['ufc', 'laliga', 'premier', 'champions', 'nba']);
-    expect(wallNote(wallKeys().slice(0, 4))).toBe('Partidos reales de LaLiga, la Premier, la UFC y la Champions');
+    expect(wallNote(wallKeys().slice(0, 4))).toBe(
+      'Partidos reales de LaLiga, la Premier, la UFC y la Champions',
+    );
   });
 
   it('solo el fútbol lleva 1 X 2', () => {

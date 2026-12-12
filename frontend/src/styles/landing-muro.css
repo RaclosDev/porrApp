@@ -750,14 +750,13 @@ html[data-landing-theme='dark'] .landing-page .fam-card .glass-input::placeholde
   }
   /* Velo a la izquierda: el titular se lee y a la derecha las cintas siguen a la vista. */
   .landing-muro--auth .match-wall::after {
-    background:
-      linear-gradient(
-        90deg,
-        var(--fam-wall) 0%,
-        var(--fam-wall) 44%,
-        color-mix(in srgb, var(--fam-wall) 60%, transparent) 58%,
-        color-mix(in srgb, var(--fam-wall) 40%, transparent) 100%
-      );
+    background: linear-gradient(
+      90deg,
+      var(--fam-wall) 0%,
+      var(--fam-wall) 44%,
+      color-mix(in srgb, var(--fam-wall) 60%, transparent) 58%,
+      color-mix(in srgb, var(--fam-wall) 40%, transparent) 100%
+    );
   }
 }
 .auth-split__points {

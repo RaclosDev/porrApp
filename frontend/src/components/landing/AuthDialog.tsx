@@ -26,6 +26,9 @@ export default function AuthDialog({ children, onClose, labelledBy }: AuthDialog
   }, []);
 
   return (
+    // El clic en el fondo es un atajo con ratón o dedo; con teclado se cierra con Esc (onCancel) o con
+    // el botón de cerrar.
+    // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions
     <dialog
       ref={ref}
       className="fam auth-dialog"

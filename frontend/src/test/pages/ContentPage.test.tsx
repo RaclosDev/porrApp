@@ -62,7 +62,12 @@ describe('ContentPage', () => {
 
   it('pone la competición de la página arriba del muro y abre la demo en su liga', () => {
     renderPage('/porra-ufc');
-    expect(screen.getByText('Partidos reales de la UFC, LaLiga, la Premier y la Champions')).toBeInTheDocument();
-    expect(screen.getAllByRole('link', { name: 'Probar la demo' })[0]).toHaveAttribute('href', '/demo?liga=ufc');
+    expect(
+      screen.getByText('Partidos reales de la UFC, LaLiga, la Premier y la Champions'),
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: 'Probar la demo' })[0]).toHaveAttribute(
+      'href',
+      '/demo?liga=ufc',
+    );
   });
 });

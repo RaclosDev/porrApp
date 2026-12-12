@@ -62,7 +62,6 @@ export default function LandingLiveDemo({ league }: LandingLiveDemoProps) {
       { type: THEME_MESSAGE, theme },
       window.location.origin,
     );
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(sendTheme, [theme, desktop]);
   const poster = posterOf(league, theme);
 
