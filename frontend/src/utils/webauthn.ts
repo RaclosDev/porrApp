@@ -86,34 +86,87 @@ export interface GetPasskeyOptions {
   signal?: AbortSignal;
 }
 
-/** Pide al dispositivo que firme con una de sus llaves y devuelve la respuesta en JSON. */
+/** La petición de llave en curso: el navegador solo admite una a la vez. */
+let pendingGet: AbortController | null = null;
+/** Si el sistema no llega a mostrar su diálogo, la petición no se queda colgada más de esto. */
+const MODAL_TIMEOUT_MS = 2 * 60_000;
+
+/** Cancela la petición de llave en curso (la del autocompletado, la abierta sola o la del botón). */
+export function cancelPendingPasskey(): void {
+  pendingGet?.abort(new DOMException('Sustituida por otra', 'AbortError'));
+  pendingGet = null;
+}
+
+/**
+ * Pide al dispositivo que firme con una de sus llaves y devuelve la respuesta en JSON. Antes cancela
+ * la que hubiera en curso: si no, Safari deja la nueva esperando sin mostrar nada.
+ */
 export async function getPasskey(
   { publicKey }: BrowserOptions,
   { conditional = false, signal }: GetPasskeyOptions = {},
 ): Promise<Json> {
-  const credential = (await navigator.credentials.get({
-    publicKey: {
-      ...publicKey,
-      challenge: base64UrlToBuffer(publicKey.challenge as string),
-      allowCredentials: withBinaryIds(publicKey.allowCredentials),
-    } as unknown as PublicKeyCredentialRequestOptions,
-    ...(conditional ? { mediation: 'conditional' as CredentialMediationRequirement } : {}),
-    signal,
-  })) as PublicKeyCredential | null;
-  if (!credential) throw new DOMException('Sin llave', 'NotAllowedError');
-  const response = credential.response as AuthenticatorAssertionResponse;
-  return {
-    type: credential.type,
-    id: credential.id,
-    rawId: bufferToBase64Url(credential.rawId),
-    response: {
-      clientDataJSON: bufferToBase64Url(response.clientDataJSON),
-      authenticatorData: bufferToBase64Url(response.authenticatorData),
-      signature: bufferToBase64Url(response.signature),
-      userHandle: response.userHandle ? bufferToBase64Url(response.userHandle) : null,
-    },
-    clientExtensionResults: credential.getClientExtensionResults(),
-  };
+  cancelPendingPasskey();
+  const controller = new AbortController();
+  pendingGet = controller;
+  const abort = () => controller.abort(signal?.reason);
+  if (signal?.aborted) abort();
+  signal?.addEventListener('abort', abort, { once: true });
+  const timer = conditional
+    ? undefined
+    : setTimeout(
+        () => controller.abort(new DOMException('Sin respuesta', 'AbortError')),
+        MODAL_TIMEOUT_MS,
+      );
+  try {
+    const credential = (await navigator.credentials.get({
+      publicKey: {
+        ...publicKey,
+        challenge: base64UrlToBuffer(publicKey.challenge as string),
+        allowCredentials: withBinaryIds(publicKey.allowCredentials),
+      } as unknown as PublicKeyCredentialRequestOptions,
+      ...(conditional ? { mediation: 'conditional' as CredentialMediationRequirement } : {}),
+      signal: controller.signal,
+    })) as PublicKeyCredential | null;
+    if (!credential) throw new DOMException('Sin llave', 'NotAllowedError');
+    const response = credential.response as AuthenticatorAssertionResponse;
+    return {
+      type: credential.type,
+      id: credential.id,
+      rawId: bufferToBase64Url(credential.rawId),
+      response: {
+        clientDataJSON: bufferToBase64Url(response.clientDataJSON),
+        authenticatorData: bufferToBase64Url(response.authenticatorData),
+        signature: bufferToBase64Url(response.signature),
+        userHandle: response.userHandle ? bufferToBase64Url(response.userHandle) : null,
+      },
+      clientExtensionResults: credential.getClientExtensionResults(),
+    };
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', abort);
+    if (pendingGet === controller) pendingGet = null;
+  }
+}
+
+/**
+ * Safari (y todos los navegadores del iPhone y el iPad, que usan su motor) solo abre Face ID o
+ * Touch ID tras un toque: pedir la llave sola al abrir la pantalla deja la petición colgada.
+ */
+export function passkeysNeedTap(userAgent = navigator.userAgent): boolean {
+  return (
+    /iPhone|iPad|iPod/.test(userAgent) ||
+    (/Version\/[\d.]+ .*Safari\//.test(userAgent) &&
+      !/Chrome\/|Chromium|Edg\/|Android/.test(userAgent))
+  );
+}
+
+/** Texto del botón según lo que el dispositivo va a pedir. */
+export function passkeyButtonLabel(userAgent = navigator.userAgent): string {
+  if (/iPhone|iPad|iPod/.test(userAgent)) return 'Entrar con Face ID o Touch ID';
+  if (/Android/.test(userAgent)) return 'Entrar con huella o llave de acceso';
+  if (/Macintosh/.test(userAgent)) return 'Entrar con Touch ID o llave de acceso';
+  if (/Windows/.test(userAgent)) return 'Entrar con Windows Hello o llave de acceso';
+  return 'Entrar con huella o llave de acceso';
 }
 
 /** La persona canceló el diálogo del sistema o se agotó el tiempo: no es un error que mostrar. */

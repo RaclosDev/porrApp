@@ -316,7 +316,7 @@ it('asks for the passkey on its own when this device already signed in with one'
   renderAuthPage();
 
   await signedInAndLeft();
-  expect(startPasskeyLogin).toHaveBeenCalledOnce();
+  expect(getPasskey).toHaveBeenCalledOnce();
 });
 
 it('stops asking on its own after the automatic passkey is cancelled twice', async () => {
@@ -333,7 +333,7 @@ it('stops asking on its own after the automatic passkey is cancelled twice', asy
     unmount();
   }
 
-  expect(startPasskeyLogin).toHaveBeenCalledTimes(2);
+  expect(getPasskey).toHaveBeenCalledTimes(2);
   stillOnAuthPage();
 });
 
@@ -341,5 +341,68 @@ it('does not ask for a passkey on its own on a device that never used one', asyn
   renderAuthPage();
 
   await new Promise((resolve) => setTimeout(resolve, 0));
-  expect(startPasskeyLogin).not.toHaveBeenCalled();
+  expect(getPasskey).not.toHaveBeenCalled();
+});
+
+it('does not open the passkey on its own in Safari, where it needs a tap', async () => {
+  localStorage.setItem('passkey_on_device', '1');
+  const userAgent = vi
+    .spyOn(navigator, 'userAgent', 'get')
+    .mockReturnValue(
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1',
+    );
+  vi.mocked(startPasskeyLogin).mockResolvedValue({
+    requestId: 'req-4',
+    options: { publicKey: { challenge: 'AA' } },
+  });
+  renderAuthPage();
+
+  // Va la primera y con el nombre de lo que pide el iPhone.
+  const button = await screen.findByRole('button', { name: 'Entrar con Face ID o Touch ID' });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(getPasskey).not.toHaveBeenCalled();
+  expect(button.compareDocumentPosition(screen.getAllByRole('textbox')[0]) & 4).toBeTruthy();
+  userAgent.mockRestore();
+});
+
+it('opens the passkey in the same tap with the challenge fetched beforehand', async () => {
+  vi.mocked(startPasskeyLogin).mockResolvedValue({
+    requestId: 'req-5',
+    options: { publicKey: { challenge: 'AA' } },
+  });
+  vi.mocked(getPasskey).mockResolvedValue({ id: 'abc' });
+  vi.mocked(loginWithPasskey).mockResolvedValue(session);
+  renderAuthPage();
+  await waitFor(() => expect(startPasskeyLogin).toHaveBeenCalled());
+  await new Promise((resolve) => setTimeout(resolve, 0));
+
+  fireEvent.click(screen.getByRole('button', { name: 'Entrar con huella o llave de acceso' }));
+
+  // Sin esperar a nada más: la llave se pide dentro del mismo toque.
+  expect(getPasskey).toHaveBeenCalledOnce();
+  await signedInAndLeft();
+  expect(loginWithPasskey).toHaveBeenCalledWith('req-5', { id: 'abc' });
+});
+
+it('cancels a passkey that never answers when the button is tapped again', async () => {
+  vi.mocked(startPasskeyLogin).mockResolvedValue({
+    requestId: 'req-6',
+    options: { publicKey: { challenge: 'AA' } },
+  });
+  vi.mocked(getPasskey).mockImplementation(
+    (_options, { signal } = {}) =>
+      new Promise((_, reject) =>
+        signal?.addEventListener('abort', () => reject(new DOMException('x', 'AbortError'))),
+      ),
+  );
+  renderAuthPage();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Entrar con huella o llave de acceso' }));
+  fireEvent.click(await screen.findByRole('button', { name: /Toca para cancelar/ }));
+
+  expect(
+    await screen.findByRole('button', { name: 'Entrar con huella o llave de acceso' }),
+  ).toBeInTheDocument();
+  expect(loginWithPasskey).not.toHaveBeenCalled();
+  stillOnAuthPage();
 });

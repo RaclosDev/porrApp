@@ -4,14 +4,11 @@ import { KeyRound } from 'lucide-react';
 import type { CredentialResponse } from '@react-oauth/google';
 import SocialSignInButtons from './SocialSignInButtons';
 import EmailSignInForm, { type Step } from './EmailSignInForm';
-import {
-  usePasskeySignIn,
-  type EmailSignInMode,
-  type SignInOptions,
-} from '../hooks/useGoogleSignIn';
-import { useConditionalPasskey } from '../hooks/usePasskeyAutoSignIn';
+import { type EmailSignInMode, type SignInOptions } from '../hooks/useGoogleSignIn';
+import { useConditionalPasskey, usePasskeyButton } from '../hooks/usePasskeyAutoSignIn';
 import { appleSignInEnabled } from '../utils/appleSignIn';
-import { passkeysSupported } from '../utils/webauthn';
+import { passkeyButtonLabel, passkeysSupported } from '../utils/webauthn';
+import { deviceHasPasskey } from '../utils/passkeyPrompt';
 import { useSlideDirection } from '../hooks/useSlideDirection';
 
 export type AuthIntent = 'signup' | 'login';
@@ -76,7 +73,6 @@ export default function AuthPanel({
   const [mode, setMode] = useState<EmailSignInMode>(intent === 'signup' ? 'register' : 'login');
   const [step, setStep] = useState<Step>('form');
   const [socialError, setSocialError] = useState('');
-  const [passkeyBusy, setPasskeyBusy] = useState(false);
   // En la puerta única no hay «crear cuenta» aparte: se comporta como entrar (llave incluida).
   const registering = !unified && mode === 'register';
   // Entrar → crear cuenta avanza (entra por la derecha); volver, retrocede (T09).
@@ -85,20 +81,36 @@ export default function AuthPanel({
   const withPasskeys = passkeysSupported();
   const providers = withApple ? 'Google, Apple o tu email' : 'Google o tu email';
 
-  const passkeySignIn = usePasskeySignIn(signInOptions);
+  const passkeyVisible = active && withPasskeys && !registering && step === 'form';
   const stopPasskeyAutofill = useConditionalPasskey(
-    active && withPasskeys && !registering && step === 'form',
+    passkeyVisible,
     () => void onSignedIn?.(),
     signInOptions,
   );
+  const passkey = usePasskeyButton(passkeyVisible, signInOptions);
+  // Si este dispositivo ya entró con una llave, su botón va el primero y destacado.
+  const [passkeyFirst] = useState(deviceHasPasskey);
 
+  // Sin nada que esperar antes: Safari solo abre Face ID si se pide en el mismo toque.
   const signInWithPasskey = async () => {
-    stopPasskeyAutofill();
-    setPasskeyBusy(true);
-    const ok = await passkeySignIn();
-    setPasskeyBusy(false);
-    if (ok) await onSignedIn?.();
+    if (await passkey.signIn()) await onSignedIn?.();
   };
+
+  const passkeyButton = withPasskeys && !registering && (
+    <button
+      type="button"
+      className={
+        family
+          ? `fam-btn fam-btn--block${passkeyFirst ? ' fam-btn--ink' : ''}`
+          : `glass-btn flex items-center justify-center gap-2 min-h-11 text-[0.85rem]${passkeyFirst ? ' primary-btn font-bold' : ''}`
+      }
+      aria-busy={passkey.busy}
+      onClick={() => void signInWithPasskey()}
+    >
+      <KeyRound size={16} aria-hidden="true" />
+      {passkey.busy ? 'Esperando a la llave… Toca para cancelar' : passkeyButtonLabel()}
+    </button>
+  );
 
   const defaultLede = registering
     ? `Gratis y en un minuto. Con ${providers}.`
@@ -122,6 +134,8 @@ export default function AuthPanel({
       {hideHeading && lede && !focused && (
         <p className="m-0 text-[0.95rem] leading-[1.45]">{lede}</p>
       )}
+
+      {!focused && passkeyFirst && passkeyButton}
 
       {!focused && showSocial && (
         <>
@@ -170,21 +184,7 @@ export default function AuthPanel({
 
       {!focused && (
         <>
-          {withPasskeys && !registering && (
-            <button
-              type="button"
-              className={
-                family
-                  ? 'fam-btn fam-btn--block'
-                  : 'glass-btn flex items-center justify-center gap-2 min-h-11 text-[0.85rem]'
-              }
-              disabled={passkeyBusy}
-              onClick={() => void signInWithPasskey()}
-            >
-              <KeyRound size={16} aria-hidden="true" />
-              {passkeyBusy ? 'Comprobando…' : 'Entrar con huella o llave de acceso'}
-            </button>
-          )}
+          {!passkeyFirst && passkeyButton}
           {unified ? null : (
             <p className={family ? 'fam-card__switch' : 'm-0 text-center text-[0.85rem]'}>
               {registering ? '¿Ya tienes cuenta? ' : '¿No tienes cuenta? '}

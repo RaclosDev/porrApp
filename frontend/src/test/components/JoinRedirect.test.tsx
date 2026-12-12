@@ -22,6 +22,7 @@ vi.mock('../../hooks/useGoogleSignIn', () => ({
 vi.mock('../../hooks/usePasskeyAutoSignIn', () => ({
   usePasskeyAutoSignIn: vi.fn(),
   useConditionalPasskey: () => vi.fn(),
+  usePasskeyButton: () => ({ busy: false, signIn: vi.fn() }),
 }));
 vi.mock('@react-oauth/google', () => ({
   GoogleOAuthProvider: ({ children }: { children: ReactNode }) => children,
