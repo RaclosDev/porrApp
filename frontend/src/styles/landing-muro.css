@@ -11,28 +11,28 @@
 /* En oscuro: sombras negras y el subrayado en un petróleo más claro, que se lea sobre la pared. */
 html[data-landing-theme='dark'] .landing-page {
   --muro-underline: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 20' preserveAspectRatio='none'%3E%3Cpath d='M4 13 C 70 6, 170 5, 296 9' fill='none' stroke='%234fb0c6' stroke-width='9' stroke-linecap='round'/%3E%3C/svg%3E");
-  --muro-hover: rgba(243, 236, 220, 0.05);
+  --muro-hover: rgba(245, 245, 247, 0.05);
 }
 /* Las fichas de papel de la portada (paper.css y landing-wall.css) también en su versión oscura. */
 html[data-landing-theme='dark'] .landing-page,
 html[data-landing-theme='dark'] .landing-page .landing-poster {
-  --paper: #0e1014;
-  --sheet: #181b21;
-  --ink: #f3ecdc;
-  --ink-soft: #cfc8ba;
-  --rule: rgba(243, 236, 220, 0.14);
-  --marker-ink: #f3ecdc;
-  --stamp-ink: #f3ecdc;
+  --paper: #0b0b0c;
+  --sheet: #151517;
+  --ink: #f5f5f7;
+  --ink-soft: #d2d2d8;
+  --rule: rgba(245, 245, 247, 0.14);
+  --marker-ink: #f5f5f7;
+  --stamp-ink: #f5f5f7;
   --stamp-red: #ff8a7a;
-  --accent-cyan: #f3ecdc;
-  --text-main: #f3ecdc;
-  --text-muted: #a39d92;
+  --accent-cyan: #f5f5f7;
+  --text-main: #f5f5f7;
+  --text-muted: #a1a1aa;
 }
 html[data-landing-theme='dark'] .landing-page .landing-net {
   border-top-color: var(--fam-ink);
 }
 html[data-landing-theme='dark'] .landing-page .landing-btn:not(.landing-btn-ink):hover {
-  background: rgba(243, 236, 220, 0.08);
+  background: rgba(245, 245, 247, 0.08);
 }
 
 /* Lo que sangra a todo el ancho (muro y cierre) no debe abrir scroll lateral. */
@@ -687,7 +687,7 @@ html[data-landing-theme='dark'] .landing-page .landing-anatomy__panel .md-match 
 .landing-muro--auth .match-wall::after {
   background: color-mix(in srgb, var(--fam-wall) 58%, transparent);
 }
-/* Los campos eran blancos con tinta oscura fija: en oscuro, pared y tinta crema. */
+/* Los campos eran blancos con tinta oscura fija: en oscuro, pared y tinta blanca. */
 html[data-landing-theme='dark'] .landing-page .fam-input,
 html[data-landing-theme='dark'] .landing-page .fam-card .glass-input {
   background: var(--fam-wall);
