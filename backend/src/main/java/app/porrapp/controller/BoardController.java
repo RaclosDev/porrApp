@@ -53,20 +53,9 @@ public class BoardController {
         return leagues.create(principal.getName(), request);
     }
 
-    @PostMapping("/join")
-    public BoardDTO.League join(@Valid @RequestBody BoardDTO.JoinRequest request, Principal principal) {
-        return leagues.join(principal.getName(), request.code());
-    }
-
     @GetMapping("/{leagueId}")
     public BoardDTO.League overview(@PathVariable Long leagueId, Principal principal) {
         return leagues.overview(principal.getName(), leagueId);
-    }
-
-    @DeleteMapping("/{leagueId}")
-    public StatusResponse delete(@PathVariable Long leagueId, Principal principal) {
-        leagues.delete(principal.getName(), leagueId);
-        return StatusResponse.success();
     }
 
     @DeleteMapping("/{leagueId}/membership")
