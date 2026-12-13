@@ -233,7 +233,9 @@ test('prepara la mesa, apunta invitados y conserva los resultados para el siguie
 
   await nav.getByRole('link', { name: 'Inicio' }).click();
   await expect(page.getByText(/Ganó Ana/)).toBeVisible();
-  await expect(page.getByText('1.º Ana')).toBeVisible();
+  await expect(
+    page.getByLabel('Podio de la liga por puntos').getByRole('button', { name: /Ana: 1\.º/ }),
+  ).toBeVisible();
   await page.getByRole('link', { name: 'Ver histórico' }).click();
   await expect(page).toHaveURL('/poker/historico');
   await page.goBack();

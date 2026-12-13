@@ -27,6 +27,16 @@ interface StickerCardProps {
   children?: ReactNode;
   /** Al pulsarlo, el cromo gira y se ve en grande. */
   zoomable?: boolean;
+  /** Puesto tal como se escribe en la esquina; por defecto, el número. */
+  rankLabel?: string;
+  /** Lo que se celebra en vez de los puntos: un premio, unas victorias. */
+  value?: ReactNode;
+  /** Clases del nombre cuando el cromo ajusta el cuerpo de letra por su cuenta. */
+  nameClassName?: string;
+  /** Al pulsarlo se abre otra cosa (un perfil) en vez de ampliar el cromo. */
+  onOpen?: () => void;
+  /** Nombre accesible del cromo cuando lleva `onOpen`. */
+  openLabel?: string;
 }
 
 /** Los puntos suben de 0 al total la primera vez que el cromo se ve. */
@@ -89,6 +99,11 @@ export default function StickerCard({
   children,
   zoomable = false,
   player,
+  rankLabel,
+  value,
+  nameClassName,
+  onOpen,
+  openLabel,
 }: StickerCardProps) {
   const [zoomed, setZoomed] = useState(false);
   const openPlayer = usePlayerCard();
@@ -118,17 +133,24 @@ export default function StickerCard({
   const size = compact ? (featured ? 64 : 44) : featured ? 96 : 56;
 
   // Un solo jugador abre su cromo completo; un empate amplía este cromo con todas las caras.
-  const open = () => (player && openPlayer ? openPlayer(player) : setZoomed(true));
+  const open = () => {
+    if (onOpen) onOpen();
+    else if (player && openPlayer) openPlayer(player);
+    else setZoomed(true);
+  };
+  const pressable = zoomable || onOpen != null;
   const card = (
     <div
-      className={`sticker ${featured ? 'sticker-featured' : ''} ${animateCard ? 'sticker-tilt' : ''} ${zoomable ? 'sticker-zoomable' : ''} ${className}`}
+      className={`sticker ${featured ? 'sticker-featured' : ''} ${animateCard ? 'sticker-tilt' : ''} ${pressable ? 'sticker-zoomable' : ''} ${className}`}
       onPointerMove={staticCard ? undefined : onPointerMove}
       onPointerLeave={staticCard ? undefined : onPointerLeave}
-      {...(zoomable
+      {...(pressable
         ? {
             role: 'button',
             tabIndex: 0,
-            'aria-label': `Ver el cromo de ${leader.name}: puesto ${leader.rank}, ${leader.total} puntos`,
+            'aria-label':
+              openLabel ??
+              `Ver el cromo de ${leader.name}: puesto ${leader.rank}, ${leader.total} puntos`,
             onClick: open,
             onKeyDown: (event: React.KeyboardEvent) => {
               if (event.target !== event.currentTarget) return;
@@ -140,30 +162,35 @@ export default function StickerCard({
         : {})}
     >
       <span className="sticker-rank" aria-label={`Puesto ${leader.rank}`}>
-        {leader.rank}
+        {rankLabel ?? leader.rank}
       </span>
       {avatar ?? (
         <UserAvatar url={leader.avatarUrl} name={leader.name} userId={leader.userId} size={size} />
       )}
       <span
         title={leader.name}
-        className={`poster-title max-w-full ${compact ? 'text-center break-words text-base' : `truncate ${featured ? 'text-3xl' : 'text-xl'}`}`}
+        className={
+          nameClassName ??
+          `poster-title max-w-full ${compact ? 'text-center break-words text-base' : `truncate ${featured ? 'text-3xl' : 'text-xl'}`}`
+        }
       >
         {leader.name}
       </span>
-      <span
-        ref={pointsRef}
-        className={`marker-ink ${featured ? 'text-2xl' : 'text-lg'}`}
-        aria-label={`${leader.total} puntos`}
-      >
-        {shownPoints.toLocaleString('es-ES')} pts
-      </span>
+      {value ?? (
+        <span
+          ref={pointsRef}
+          className={`marker-ink ${featured ? 'text-2xl' : 'text-lg'}`}
+          aria-label={`${leader.total} puntos`}
+        >
+          {shownPoints.toLocaleString('es-ES')} pts
+        </span>
+      )}
       {caption ? <span className="text-sm text-[#4b5563] text-center">{caption}</span> : null}
       {children}
       {animateCard ? <span aria-hidden="true" className="sticker-glare" /> : null}
     </div>
   );
-  if (!zoomable) return card;
+  if (!zoomable || onOpen) return card;
   return (
     <>
       {card}

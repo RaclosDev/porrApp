@@ -11,7 +11,7 @@ import ShownTotal from '../components/board/ShownTotal';
 import { formatDay, pointsLabel, sideName, winnerText } from '../components/board/boardFormat';
 import { RosterAvatar, RosterName } from '../components/RosterFaces';
 import PokerFreeTable from '../components/poker/PokerFreeTable';
-import PokerPodium from '../components/poker/PokerPodium';
+import RosterPodium from '../components/RosterPodium';
 import { useBoardLeague } from '../hooks/useBoardLeague';
 import { useFlip } from '../hooks/useFlip';
 import { todayIso } from '../utils/format';
@@ -180,7 +180,7 @@ export default function BoardTable({ leagueId }: { leagueId: string | null }) {
                   )}
                 </header>
                 {podium.length > 0 ? (
-                  <PokerPodium
+                  <RosterPodium
                     label="Podio de la liga por puntos"
                     places={podium.map((row) => ({
                       playerId: row.playerId,

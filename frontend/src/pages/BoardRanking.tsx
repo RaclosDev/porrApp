@@ -8,7 +8,7 @@ import { pointsLabel } from '../components/board/boardFormat';
 import EmptyState from '../components/EmptyState';
 import { RosterAvatar, RosterName } from '../components/RosterFaces';
 import { PlaceBadge } from '../components/PlaceBadge';
-import PokerPodium from '../components/poker/PokerPodium';
+import RosterPodium from '../components/RosterPodium';
 import { useBoardLeague } from '../hooks/useBoardLeague';
 import { useFlip } from '../hooks/useFlip';
 import { fetchStandings, type RankingMode } from '../services/endpoints/board';
@@ -129,7 +129,7 @@ export default function BoardRanking({ leagueId }: { leagueId: string | null }) 
                   items={MODES}
                 />
               </div>
-              <PokerPodium
+              <RosterPodium
                 label={game ? `Podio de ${game.name}` : 'Podio de la liga por puntos'}
                 places={podium.map((row) => ({
                   playerId: row.playerId,

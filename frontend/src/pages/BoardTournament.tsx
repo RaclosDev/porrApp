@@ -8,7 +8,7 @@ import { BoardPeople } from '../components/board/BoardPlayerCard';
 import { nameMap, pointsLabel, sideName } from '../components/board/boardFormat';
 import { RosterAvatar, RosterName } from '../components/RosterFaces';
 import { PlaceBadge } from '../components/PlaceBadge';
-import PokerPodium from '../components/poker/PokerPodium';
+import RosterPodium from '../components/RosterPodium';
 import { useBoardLeague } from '../hooks/useBoardLeague';
 import { useFlip } from '../hooks/useFlip';
 import { fetchTournament, nextTournamentRound } from '../services/endpoints/board';
@@ -86,7 +86,7 @@ export default function BoardTournament({ leagueId }: { leagueId: string }) {
           {data.finished && data.table.length > 0 && (
             <>
               <p className="marker-ink board-result-headline">Gana {data.table[0].name}</p>
-              <PokerPodium
+              <RosterPodium
                 label="Podio del torneo"
                 places={data.table.slice(0, 3).map((row) => ({
                   playerId: row.playerId,
