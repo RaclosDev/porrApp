@@ -66,11 +66,36 @@ const ACCOUNT_COLUMNS: {
 
 const relative = new Intl.RelativeTimeFormat('es', { numeric: 'auto' });
 
-/** «hace 5 min», «hace 3 h», «ayer»…; con un punto si está conectada ahora. La fecha exacta, al pasar por encima. */
+const madridDay = new Intl.DateTimeFormat('es-ES', {
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  timeZone: 'Europe/Madrid',
+});
+const madridTime = new Intl.DateTimeFormat('es-ES', {
+  hour: '2-digit',
+  minute: '2-digit',
+  timeZone: 'Europe/Madrid',
+});
+
+/** La hora exacta en corto: «hoy, 14:07», «ayer, 22:04» o «12/12, 22:04». */
+function exactWhen(time: number, now: number) {
+  const day = madridDay.format(new Date(time));
+  if (day === madridDay.format(new Date(now))) return `hoy, ${madridTime.format(new Date(time))}`;
+  if (day === madridDay.format(new Date(now - DAY_MS)))
+    return `ayer, ${madridTime.format(new Date(time))}`;
+  return dateTime.format(new Date(time));
+}
+
+/**
+ * «hace 5 min», «hace 3 h», «ayer»…, con un punto si está conectada ahora, y debajo la hora exacta: en el
+ * móvil no hay «pasar por encima», así que se ve siempre.
+ */
 function LastSeen({ at, now }: { at: string; now: number }) {
   const time = Date.parse(at);
   const ago = Math.max(0, now - time);
   const minutes = Math.round(ago / 60_000);
+  const recent = minutes < 30 * 24 * 60;
   const text =
     ago < ONLINE_MS
       ? 'Ahora'
@@ -78,14 +103,19 @@ function LastSeen({ at, now }: { at: string; now: number }) {
         ? relative.format(-minutes, 'minute')
         : minutes < 24 * 60
           ? relative.format(-Math.round(minutes / 60), 'hour')
-          : minutes < 30 * 24 * 60
+          : recent
             ? relative.format(-Math.round(minutes / (24 * 60)), 'day')
             : dateTime.format(new Date(time));
   return (
-    <span className="admin-last-seen" title={dateTime.format(new Date(time))}>
-      {ago < ONLINE_MS && <span className="admin-online-dot" aria-hidden="true" />}
-      {text}
-    </span>
+    <time className="admin-last-seen" dateTime={new Date(time).toISOString()}>
+      <span className="admin-last-seen__ago">
+        {ago < ONLINE_MS && <span className="admin-online-dot" aria-hidden="true" />}
+        {text}
+      </span>
+      {recent && ago >= ONLINE_MS && (
+        <span className="admin-last-seen__exact">{exactWhen(time, now)}</span>
+      )}
+    </time>
   );
 }
 

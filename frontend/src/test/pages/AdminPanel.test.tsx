@@ -295,6 +295,9 @@ it('says how long ago each account was seen and filters them in one click', asyn
   expect(await rows()).toEqual(['Marta', 'Pepe']);
   // Los datos son de las 10:00 y Marta entró a las 9:00.
   expect(screen.getByText('hace 1 hora')).toBeInTheDocument();
+  // Y la hora exacta debajo (9:00 UTC son las 10:00 en Madrid): en el móvil no hay «pasar por encima».
+  expect(screen.getByText('hoy, 10:00')).toBeInTheDocument();
+  expect(screen.getByText('1/11, 09:00')).toBeInTheDocument();
   expect(screen.getByText('marta@example.com').closest('a')).toHaveAttribute(
     'href',
     'mailto:marta@example.com',
