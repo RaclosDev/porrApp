@@ -98,7 +98,9 @@ export default function LeagueRulesModal({
   onClose: () => void;
 }) {
   const rules = (group?.rules || '').trim();
-  const tournament = group?.kind === 'TOURNAMENT';
+  const isTournament = group?.kind === 'TOURNAMENT';
+  // Solo las porras tienen puntuación y cierre: el resto enseña sus normas, sin pestañas.
+  const normsOnly = group?.kind != null && group.kind !== 'POOL';
   // Sin liga activa el id llega vacío.
   const groupId = group?.id || null;
   const [tab, setTab] = useState<RulesTab>('scoring');
@@ -113,14 +115,14 @@ export default function LeagueRulesModal({
   } = useQuery({
     queryKey: queryKeys.leagueScoring(groupId),
     queryFn: () => fetchLeagueScoring(groupId as number | string),
-    enabled: groupId != null && !tournament,
+    enabled: groupId != null && !normsOnly,
   });
 
   // La lista de ligas no trae el cierre: sale de la ficha de la liga (la que ya tiene la app en caché).
   const { data: detail } = useQuery({
     queryKey: queryKeys.group(groupId),
     queryFn: () => fetchGroup(groupId as number | string),
-    enabled: groupId != null && !tournament && !group?.lockMode,
+    enabled: groupId != null && !normsOnly && !group?.lockMode,
   });
   const lockMode = group?.lockMode ?? detail?.lockMode;
   const lockOffset = group?.lockOffsetMinutes ?? detail?.lockOffsetMinutes;
@@ -140,7 +142,7 @@ export default function LeagueRulesModal({
           <div className="flex justify-between items-center gap-3">
             <div className="min-w-0">
               <div className="marker-ink text-[1rem]">
-                {tournament ? 'Reglas del torneo' : 'Reglas de la liga'}
+                {isTournament ? 'Reglas del torneo' : 'Reglas de la liga'}
               </div>
               <h2
                 className="m-0 poster-title text-[1.5rem] text-[var(--text-main)] overflow-hidden text-ellipsis whitespace-nowrap"
@@ -158,11 +160,11 @@ export default function LeagueRulesModal({
               ✕
             </button>
           </div>
-          {!tournament && <RulesTabs idPrefix="league-rules" tab={tab} onChange={setTab} />}
+          {!normsOnly && <RulesTabs idPrefix="league-rules" tab={tab} onChange={setTab} />}
         </div>
 
         <div className="py-4.5 px-5 overflow-y-auto flex-1">
-          {!tournament && tab === 'scoring' && (
+          {!normsOnly && tab === 'scoring' && (
             <div
               id="league-rules-panel-scoring"
               role="tabpanel"
@@ -189,11 +191,11 @@ export default function LeagueRulesModal({
             </div>
           )}
 
-          {(tournament || tab === 'norms') && (
+          {(normsOnly || tab === 'norms') && (
             <div
               id="league-rules-panel-norms"
-              role={tournament ? undefined : 'tabpanel'}
-              aria-labelledby={tournament ? undefined : 'league-rules-tab-norms'}
+              role={normsOnly ? undefined : 'tabpanel'}
+              aria-labelledby={normsOnly ? undefined : 'league-rules-tab-norms'}
             >
               {rules ? (
                 <p className="m-0 whitespace-pre-wrap leading-[1.6] text-[0.9375rem] text-[var(--text-main)]">
@@ -201,9 +203,11 @@ export default function LeagueRulesModal({
                 </p>
               ) : (
                 <p className="m-0 text-[var(--text-muted)] text-[0.9375rem]">
-                  {tournament
+                  {isTournament
                     ? 'Todavía no se han publicado las normas del torneo.'
-                    : 'El administrador de esta liga todavía no ha escrito normas: cuota, pagos o premios.'}
+                    : normsOnly
+                      ? 'Quien administra esta liga todavía no ha escrito normas.'
+                      : 'El administrador de esta liga todavía no ha escrito normas: cuota, pagos o premios.'}
                 </p>
               )}
             </div>

@@ -2,7 +2,6 @@ import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ScrollText, Settings } from 'lucide-react';
 import { useAppContext } from '../../context/AppContext';
 import { useLeagueHomeData, type MiniStandingRow } from '../../hooks/useLeagueHomeData';
 import { hasShownScore, isLiveMatch } from '../../utils/homeMatches';
@@ -13,11 +12,10 @@ import {
   resultNote,
 } from '../../utils/matchday';
 import { myLeagueSummariesQuery } from '../../services/queries';
-import ActiveLeagueDropdown from '../ActiveLeagueDropdown';
 import Flag from '../Flag';
 import { Skeleton } from '../SkeletonBlock';
-import LeagueRulesModal from '../LeagueRulesModal';
 import LeagueParticipantsDialog from '../league/LeagueParticipantsDialog';
+import LeagueHero from '../league/LeagueHero';
 import ParticipantsPill from '../league/ParticipantsPill';
 import InkStamp from '../InkStamp';
 import { VoterStack } from '../voters/SignVoters';
@@ -347,7 +345,6 @@ export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNo
     activeGroupId,
     activeGroupName,
     activeCompetitionName,
-    activeGroupRules,
     leaderboardData,
     userId,
     isAuthenticated,
@@ -374,7 +371,6 @@ export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNo
   const { subtitle, matches, standings, loading: loadingHomeData } = useLeagueHomeData();
   const settling = loadingOfficialData || loadingLeaderboard || loadingHomeData || loadingSummaries;
   const navigate = useNavigate();
-  const [showRules, setShowRules] = useState(false);
   const [showParticipants, setShowParticipants] = useState(false);
   const [votersMatch, setVotersMatch] = useState<Match | null>(null);
   // Liga en la que se ha subido arriba el otro bloque de la jornada: al cambiar de liga se vuelve
@@ -416,12 +412,6 @@ export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNo
   );
 
   const activeGroup = userGroups?.find((g) => g.id.toString() === activeGroupId?.toString());
-  const administers = Boolean(
-    activeGroup &&
-    userId &&
-    (String(activeGroup.adminUserId) === String(userId) ||
-      activeGroup.adminUserIds?.some((id) => String(id) === String(userId))),
-  );
 
   // La competición solo se muestra si aporta información nueva respecto al nombre de la liga.
   const showCompetition =
@@ -494,52 +484,19 @@ export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNo
           onClose={() => setShowParticipants(false)}
         />
       )}
-      {showRules && (
-        <LeagueRulesModal
-          group={{
-            ...activeGroup,
-            id: activeGroupId,
-            name: activeGroupName,
-            rules: activeGroupRules,
-          }}
-          onClose={() => setShowRules(false)}
-        />
-      )}
-
-      <header className="home-hero flat-panel">
-        <div className="home-hero-info">
-          <ActiveLeagueDropdown variant="title" fallbackName="Mi Porra" />
-          {/* Una sola línea: la competición, cuántos juegan y, al fondo, las reglas. */}
-          <div className="home-hero-pills is-meta">
-            {showCompetition && <span className="home-hero-pill">{activeCompetitionName}</span>}
-            {participantCount > 0 && activeGroupId ? (
-              <ParticipantsPill
-                count={participantCount}
-                noun={['participante', 'participantes']}
-                onOpen={() => setShowParticipants(true)}
-              />
-            ) : (
-              <span className="home-hero-pill muted">{subtitle}</span>
-            )}
-            <button type="button" className="home-hero-rules" onClick={() => setShowRules(true)}>
-              <ScrollText size={15} strokeWidth={2.25} aria-hidden="true" />
-              Reglas
-            </button>
-            {administers && (
-              <button
-                type="button"
-                className="home-hero-rules"
-                onClick={() =>
-                  void navigate(`/mis-ligas?administrar=${activeGroupId}&desde=inicio`)
-                }
-              >
-                <Settings size={15} strokeWidth={2.25} aria-hidden="true" />
-                Administrar
-              </button>
-            )}
-          </div>
-        </div>
-      </header>
+      {/* Una sola línea: la competición, cuántos juegan y, al fondo, las reglas. */}
+      <LeagueHero fallbackName="Mi Porra">
+        {showCompetition && <span className="home-hero-pill">{activeCompetitionName}</span>}
+        {participantCount > 0 && activeGroupId ? (
+          <ParticipantsPill
+            count={participantCount}
+            noun={['participante', 'participantes']}
+            onOpen={() => setShowParticipants(true)}
+          />
+        ) : (
+          <span className="home-hero-pill muted">{subtitle}</span>
+        )}
+      </LeagueHero>
       {afterHero}
       {!settling && inviteCode && <InviteFriendsCard joinCode={inviteCode} />}
 

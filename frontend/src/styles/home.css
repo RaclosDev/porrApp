@@ -144,6 +144,47 @@
     flex-wrap: nowrap;
   }
 
+  /* Reglas, Invitar y Administrar: las mismas y en el mismo sitio en todas las clases de liga. */
+  .home-hero-actions {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-left: auto;
+  }
+
+  .home-hero-actions > .home-hero-rules {
+    margin-left: 0;
+    padding-left: 0;
+  }
+
+  /* En el móvil no caben las tres con su nombre: quedan los iconos, con su zona de toque entera. */
+  @media (max-width: 480px) {
+    .home-hero-actions {
+      flex-shrink: 0;
+      gap: 0;
+      margin-right: -12px;
+    }
+
+    .home-hero-actions > .home-hero-rules {
+      justify-content: center;
+      min-width: 44px;
+    }
+
+    .home-hero-actions > .home-hero-rules svg {
+      width: 19px;
+      height: 19px;
+    }
+
+    .home-hero-action-label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+
   .home-hero-pills.is-meta > .home-hero-pill {
     min-width: 0;
   }
