@@ -1,4 +1,5 @@
 import toast from 'react-hot-toast';
+import { canvasToPngBlob, shareOrDownload } from '../../utils/shareImage';
 import { avatarLetters } from '../Avatar';
 
 /** Imagen para el grupo de WhatsApp: el resultado de una partida o el resumen de una noche. */
@@ -79,26 +80,10 @@ function draw(card: ResultCard): HTMLCanvasElement {
 /** Comparte la tarjeta como imagen; si el navegador no comparte archivos, la descarga. */
 export async function shareResult(card: ResultCard): Promise<void> {
   try {
-    const canvas = draw(card);
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
-    if (!blob) throw new Error('No se pudo generar la imagen');
+    const blob = await canvasToPngBlob(draw(card));
     const fileName = `${card.subtitle.replace(/[^\p{L}\p{N}]+/gu, '_')}.png`;
-    const file = new File([blob], fileName, { type: 'image/png' });
-    if (navigator.share && navigator.canShare?.({ files: [file] })) {
-      try {
-        await navigator.share({ files: [file], title: `${card.title}: ${card.headline}` });
-        return;
-      } catch (error) {
-        if (error instanceof Error && error.name === 'AbortError') return;
-      }
-    }
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.download = fileName;
-    link.href = url;
-    link.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    toast.success('Imagen descargada: ya puedes mandarla al grupo');
+    const outcome = await shareOrDownload(blob, fileName, `${card.title}: ${card.headline}`);
+    if (outcome === 'downloaded') toast.success('Imagen descargada: ya puedes mandarla al grupo');
   } catch {
     toast.error('No se pudo crear la imagen del resultado');
   }

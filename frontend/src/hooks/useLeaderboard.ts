@@ -3,6 +3,7 @@ import { useState, useMemo } from 'react';
 import { useAppContext } from '../context/AppContext';
 import type { MatchdayPoints, ParticipantScore } from '../types/api';
 import { rankingMatchday } from '../utils/matchday';
+import { canvasToPngBlob, shareOrDownload } from '../utils/shareImage';
 
 /** Fila de la clasificación tal como la pinta la interfaz. */
 export interface LeaderboardRow {
@@ -57,21 +58,6 @@ function rankRows(list: LeaderboardRow[], col: SortColumn) {
     previousVal = val;
   });
   return { rows };
-}
-
-async function canvasToPngBlob(canvas: HTMLCanvasElement): Promise<Blob> {
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
-  if (!blob) throw new Error('No se pudo generar la imagen.');
-  return blob;
-}
-
-function downloadBlob(blob: Blob, fileName: string) {
-  const objectUrl = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.download = fileName;
-  link.href = objectUrl;
-  link.click();
-  window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
 }
 
 export function useLeaderboard() {
@@ -218,19 +204,7 @@ export function useLeaderboard() {
         useCORS: true,
       });
       const blob = await canvasToPngBlob(canvas);
-      const file = new File([blob], 'Clasificacion_Porra.png', { type: 'image/png' });
-
-      if (navigator.share && navigator.canShare?.({ files: [file] })) {
-        try {
-          await navigator.share({ files: [file] });
-          return;
-        } catch (error) {
-          if (error instanceof Error && error.name === 'AbortError') return;
-          // Algunos navegadores indican que pueden compartir archivos y luego rechazan la acción.
-        }
-      }
-
-      downloadBlob(blob, 'Clasificacion_Porra.png');
+      await shareOrDownload(blob, 'Clasificacion_Porra.png');
     } catch (e) {
       console.error(e);
       toast.error('Error al generar la imagen para compartir');

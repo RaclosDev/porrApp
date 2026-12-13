@@ -5,6 +5,7 @@ import ZoomableAvatar from './ZoomableAvatar';
 import { useAppContext } from '../context/AppContext';
 import { displayRoundLabel } from '../utils/matchday';
 import type { MatchdayPoints, ParticipantScore } from '../types/api';
+import { rankByTotal } from '../utils/leaderboardRank';
 
 export interface PlayerRef {
   userId?: number | string | null;
@@ -108,20 +109,6 @@ export function PlayerName({
   );
 }
 
-/** Puesto de cada pronóstico pagado por puntos totales; los empates comparten puesto. */
-function ranks(rows: ParticipantScore[]) {
-  const paid = rows.filter((row) => !row.pending).sort((a, b) => b.total - a.total);
-  const byId = new Map<number, number>();
-  let rank = 0;
-  let previous: number | null = null;
-  for (const row of paid) {
-    if (row.total !== previous) rank++;
-    byId.set(row.id, rank);
-    previous = row.total;
-  }
-  return byId;
-}
-
 /** Puntos con su unidad: «18 pts», «1 pt». */
 const pts = (value: number, text = String(value)) => `${text} ${value === 1 ? 'pt' : 'pts'}`;
 
@@ -163,7 +150,7 @@ function PlayerCard({ player, onClose }: { player: PlayerRef; onClose: () => voi
   const { leaderboardData, leaderboardMatchdays } = useAppContext();
   const { row, rank, stats } = useMemo(() => {
     const rows = leaderboardData as ParticipantScore[];
-    const byRank = ranks(rows);
+    const byRank = rankByTotal(rows);
     const own = rows.filter((entry) =>
       player.predictionId != null
         ? String(entry.id) === String(player.predictionId)
@@ -173,7 +160,7 @@ function PlayerCard({ player, onClose }: { player: PlayerRef; onClose: () => voi
     const found = [...own].sort((a, b) => b.total - a.total)[0] ?? null;
     return {
       row: found,
-      rank: found ? (byRank.get(found.id) ?? null) : null,
+      rank: found ? (byRank.get(found) ?? null) : null,
       stats: found ? matchdayStats(found.id, rows, leaderboardMatchdays as MatchdayPoints[]) : null,
     };
   }, [leaderboardData, leaderboardMatchdays, player.predictionId, player.userId]);

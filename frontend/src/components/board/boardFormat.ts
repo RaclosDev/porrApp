@@ -1,4 +1,4 @@
-import { parseIsoDay } from '../../utils/format';
+import { longDay, parseIsoDay } from '../../utils/format';
 import type {
   BoardMatch,
   BoardMatchSummary,
@@ -246,16 +246,10 @@ export function leaguePointsSummary(rules: BoardRules): string {
   return parts.join(' · ');
 }
 
-const dayFormat = new Intl.DateTimeFormat('es-ES', {
-  weekday: 'long',
-  day: 'numeric',
-  month: 'long',
-});
-
 /** «viernes, 5 de diciembre» a partir de «2026-12-05». */
 export function formatDay(day: string | null | undefined): string {
   if (!day) return '';
-  return dayFormat.format(parseIsoDay(day));
+  return longDay(parseIsoDay(day));
 }
 
 type AnySide = BoardSide | BoardSideSummary;

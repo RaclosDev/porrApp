@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import DialogBackdrop from '../DialogBackdrop';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
@@ -23,6 +23,7 @@ import CustomMatchesTab from './custom/CustomMatchesTab';
 import CustomResultsTab from './custom/CustomResultsTab';
 import AnimatedNumber from '../AnimatedNumber';
 import { isBye, type CustomTab, type SaveAction } from './custom/customCompetition';
+import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 
 const TABS: { id: CustomTab; label: string; icon: typeof Shield }[] = [
   { id: 'summary', label: 'Resumen', icon: LayoutDashboard },
@@ -64,13 +65,7 @@ export default function CustomCompetitionEditor({
   const loadError = teamsQuery.error ?? matchesQuery.error;
   const pendingResults = matches.filter((match) => !isBye(match) && !match.finished).length;
 
-  useEffect(() => {
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = previousOverflow;
-    };
-  }, []);
+  useBodyScrollLock();
 
   useDialogFocus(panelRef, { onEscape: () => !busy && onClose() });
 

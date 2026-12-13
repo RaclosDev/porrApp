@@ -10,13 +10,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import {
-  useEffect,
-  useRef,
-  useState,
-  type KeyboardEvent as ReactKeyboardEvent,
-  type ReactNode,
-} from 'react';
+import { useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { updateGroupEntryFee, updateGroupEntryFeeNote } from '../services/api';
@@ -33,6 +27,7 @@ import { useDialogFocus } from '../hooks/useDialogFocus';
 import { useScoringEditor } from '../hooks/useScoringEditor';
 import { useSlideDirection } from '../hooks/useSlideDirection';
 import { queryKeys } from '../services/queryKeys';
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 
 /**
  * Administración de una liga: ajustes, invitaciones y control de pagos.
@@ -156,13 +151,7 @@ export default function GroupMembersModal({
     onClose();
   };
 
-  useEffect(() => {
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = previousOverflow;
-    };
-  }, []);
+  useBodyScrollLock();
 
   useDialogFocus(panelRef, {
     onEscape: () => {
