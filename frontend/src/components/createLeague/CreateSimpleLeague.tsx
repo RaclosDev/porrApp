@@ -1,5 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { LEAGUE_NAME_MAX } from '../../utils/constants';
 import { errorMessage } from '../../utils/errors';
 
 interface Props {
@@ -66,7 +67,7 @@ export default function CreateSimpleLeague({
             value={name}
             onChange={(event) => setName(event.target.value)}
             placeholder={field.placeholder}
-            maxLength={60}
+            maxLength={LEAGUE_NAME_MAX}
             autoComplete="off"
             aria-invalid={error && !name.trim() ? true : undefined}
           />

@@ -1,5 +1,6 @@
 package app.porrapp.dto;
 
+import app.porrapp.model.League;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
@@ -7,7 +8,7 @@ import lombok.Data;
 @Data
 public class LeagueUpdateDTO {
     /** Nuevo nombre del grupo. Si se omite, no se modifica. */
-    @Size(max = 120, message = "El nombre de la liga es demasiado largo")
+    @Size(max = League.NAME_MAX, message = "El nombre de la liga es demasiado largo")
     private String name;
 
     /** Reglas personalizadas de la liga. Si se omite, no se modifican. */

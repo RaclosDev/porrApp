@@ -235,3 +235,6 @@ export function getCountryEmoji(name: string | null | undefined): string {
     .map((char) => String.fromCodePoint(char.charCodeAt(0) + 127397))
     .join('');
 }
+
+/** Tope del nombre de una liga en cualquier formulario: cabe entero en la cabecera y en la tarjeta. */
+export const LEAGUE_NAME_MAX = 60;
