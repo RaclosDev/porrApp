@@ -157,7 +157,7 @@ function GroupStageBracket() {
         <SelectMenu
           label="Seleccionar equipo clasificado"
           className="glass-input w-full h-10.5 py-0 px-2.5 text-[0.85rem]"
-          placeholder="Seleccionar..."
+          placeholder="Seleccionar…"
           value=""
           onChange={(next) => next && setR32Team(next, side, matchIndex, isHome)}
           items={allTeams.map((t) => ({ value: t, label: t }))}
