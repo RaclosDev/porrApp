@@ -107,6 +107,25 @@ class PokerLeagueIntegrationTest {
     }
 
     @Test
+    void aPokerLeagueTakesANameAndRulesButNoEntryFee() throws Exception {
+        var creator = user("Creador");
+        var league = decode(send("POST", "/api/poker", creator,
+                new CreateLeague("Liga sin cuota", UUID.randomUUID())), 201);
+        String group = "/api/groups/" + league.id();
+
+        var fee = send("PUT", group, creator, java.util.Map.of("entryFee", true));
+        assertThat(fee.statusCode()).as(fee.body()).isEqualTo(400);
+        assertThat(fee.body()).contains("Solo las porras tienen cuota");
+        assertThat(send("PUT", group, creator, java.util.Map.of("entryFeeNote", "10 € por Bizum")).statusCode())
+                .isEqualTo(400);
+
+        var rules = send("PUT", group, creator,
+                java.util.Map.of("name", "Liga renombrada", "rules", "Una recompra por torneo"));
+        assertThat(rules.statusCode()).as(rules.body()).isEqualTo(200);
+        assertThat(rules.body()).contains("Liga renombrada").contains("\"entryFee\":false");
+    }
+
+    @Test
     void anOpenLeagueLetsEveryMemberRunTournamentsButNotTheHistory() throws Exception {
         var creator = user("Creador");
         var member = user("Invitado");

@@ -245,6 +245,12 @@ public class LeagueService {
             changed = true;
         }
 
+        // La cuota es de las porras: decide quién sale en su ranking. Nombre y normas son de cualquier liga.
+        boolean wantsFee = Boolean.TRUE.equals(entryFee) || (entryFeeNote != null && !entryFeeNote.isBlank());
+        if (wantsFee && !group.isPool()) {
+            throw BusinessException.badRequest("Solo las porras tienen cuota de inscripción");
+        }
+
         if (entryFee != null) {
             if (entryFee && group.isPublicLeague()) {
                 throw BusinessException.badRequest("Una liga pública no puede tener cuota");
