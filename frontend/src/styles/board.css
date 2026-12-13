@@ -609,12 +609,28 @@
   list-style: none;
 }
 
+/* Etiqueta a la izquierda; a la derecha el nombre entero y, debajo, su dato: un nombre largo
+   («Magic: The Gathering») ya no se parte en tres líneas por compartir fila con el dato. */
 .board-card-facts li {
   display: grid;
-  grid-template-columns: 5.5rem minmax(0, 1fr) auto;
+  grid-template-columns: 5.5rem minmax(0, 1fr);
   align-items: center;
-  gap: 8px;
+  column-gap: 8px;
+  row-gap: 1px;
   text-align: left;
+}
+
+.board-card-facts li > span {
+  grid-row: 1 / span 2;
+}
+
+.board-card-facts li > :is(strong, .player-link) {
+  grid-column: 2;
+  overflow-wrap: anywhere;
+}
+
+.board-card-facts li > small {
+  grid-column: 2;
 }
 
 .board-card-facts li > span {

@@ -27,8 +27,6 @@ interface StickerCardProps {
   children?: ReactNode;
   /** Al pulsarlo, el cromo gira y se ve en grande. */
   zoomable?: boolean;
-  /** Puesto tal como se escribe en la esquina; por defecto, el número. */
-  rankLabel?: string;
   /** Lo que se celebra en vez de los puntos: un premio, unas victorias. */
   value?: ReactNode;
   /** Clases del nombre cuando el cromo ajusta el cuerpo de letra por su cuenta. */
@@ -99,7 +97,6 @@ export default function StickerCard({
   children,
   zoomable = false,
   player,
-  rankLabel,
   value,
   nameClassName,
   onOpen,
@@ -162,7 +159,7 @@ export default function StickerCard({
         : {})}
     >
       <span className="sticker-rank" aria-label={`Puesto ${leader.rank}`}>
-        {rankLabel ?? leader.rank}
+        {leader.rank}.º
       </span>
       {avatar ?? (
         <UserAvatar url={leader.avatarUrl} name={leader.name} userId={leader.userId} size={size} />

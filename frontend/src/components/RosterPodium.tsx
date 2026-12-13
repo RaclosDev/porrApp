@@ -36,7 +36,6 @@ export default function RosterPodium({ places, label }: { places: Place[]; label
           >
             <StickerCard
               leader={{ rank, name, userId: null, avatarUrl: null, total: 0 }}
-              rankLabel={`${rank}.º`}
               featured={index === 0}
               compact
               nameClassName={
