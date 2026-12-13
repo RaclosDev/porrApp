@@ -27,7 +27,6 @@ import app.porrapp.repository.UserAccountRepository;
 import app.porrapp.repository.MembershipRepository;
 import app.porrapp.repository.ScoreTrackerPlayerRepository;
 import app.porrapp.service.league.LeagueMembershipService;
-import app.porrapp.service.league.LeagueService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
@@ -76,7 +75,6 @@ public class BoardLeagueService {
     private final UserAccountRepository users;
     private final MembershipRepository memberships;
     private final LeagueMembershipService membershipService;
-    private final LeagueService leagueService;
     private final ScoreTrackerPlayerRepository players;
     private final BoardGameRepository games;
     private final BoardNightRepository nights;
@@ -167,25 +165,6 @@ public class BoardLeagueService {
             if (leagues.findByJoinCode(code.toString()).isEmpty()) return code.toString();
         }
         throw BusinessException.conflict("No se pudo generar el código, inténtalo de nuevo");
-    }
-
-    /** Entra con el código y aparece como jugador. Repetirlo no duplica nada. */
-    @Transactional
-    public BoardDTO.League join(String email, String code) {
-        UserAccount account = access.account(email);
-        League league = leagues.findByJoinCode(BoardAccess.clean(code).toUpperCase(Locale.ROOT))
-                .filter(League::isScoreboard).orElseThrow(() -> BusinessException.notFound("Código no válido"));
-        membershipService.join(league.getId(), email);
-        access.changed(league);
-        return overview(league, account.getId());
-    }
-
-    @Transactional
-    public void delete(String email, Long leagueId) {
-        Long userId = access.userId(email);
-        League league = access.administered(userId, leagueId);
-        access.changed(league);
-        leagueService.deleteLeague(leagueId, email);
     }
 
     @Transactional

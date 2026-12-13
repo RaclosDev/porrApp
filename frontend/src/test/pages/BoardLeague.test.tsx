@@ -669,7 +669,7 @@ describe('Ajustes de la liga', () => {
     const { unmount } = show('/liga-juegos');
     fireEvent.click(await screen.findByRole('button', { name: 'Borrar la liga' }));
     expect(await screen.findByText('Mis ligas')).toBeInTheDocument();
-    expect(sent('DELETE', '/board/9')).toBeDefined();
+    expect(sent('DELETE', '/groups/9')).toBeDefined();
     unmount();
     state.league = league({ admin: false });
     show('/liga-juegos');

@@ -249,9 +249,6 @@ public final class BoardDTO {
                                @NotNull UUID creationKey) {
     }
 
-    public record JoinRequest(@NotBlank String code) {
-    }
-
     public record PlayerRequest(@NotBlank @Size(max = 40) String name) {
     }
 

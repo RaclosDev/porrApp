@@ -59,7 +59,7 @@ class BoardLeagueIntegrationTest {
                 "players", List.of("Carlos", "Dani"))), 201);
         long id = league.get("id").asLong();
         String base = "/api/board/" + id;
-        ok(send("POST", "/api/board/join", bea, Map.of("code", league.get("joinCode").asText())), 200);
+        ok(send("POST", "/api/groups/join", bea, Map.of("joinCode", league.get("joinCode").asText())), 200);
 
         assertThat(send("GET", base, outsider, null).statusCode()).isEqualTo(404);
 
@@ -332,7 +332,7 @@ class BoardLeagueIntegrationTest {
                 "players", List.of("Invitado"))), 201);
         long id = league.get("id").asLong();
         String base = "/api/board/" + id;
-        ok(send("POST", "/api/board/join", member, Map.of("code", league.get("joinCode").asText())), 200);
+        ok(send("POST", "/api/groups/join", member, Map.of("joinCode", league.get("joinCode").asText())), 200);
         assertThat(ok(send("GET", "/api/board", member, null), 200)).hasSize(1);
 
         JsonNode withExtra = ok(send("POST", base + "/players", member, Map.of("name", "Repetido")), 201);
@@ -437,7 +437,8 @@ class BoardLeagueIntegrationTest {
         ok(send("DELETE", base + "/games/" + catan, admin, null), 200);
         ok(send("DELETE", base + "/membership", member, null), 200);
         assertThat(send("GET", base, member, null).statusCode()).isEqualTo(404);
-        ok(send("DELETE", base, admin, null), 200);
+        ok(send("DELETE", "/api/groups/" + id, admin, null), 200);
+        assertThat(send("GET", base, admin, null).statusCode()).isEqualTo(404);
     }
 
     @Test
