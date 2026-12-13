@@ -89,6 +89,19 @@ describe('GroupMembersModal', () => {
     expect(screen.getByRole('tab', { name: /Miembros/i })).toHaveAttribute('aria-selected', 'true');
   });
 
+  it('invita con el mismo bloque que la portada: QR, código, enlace y un código nuevo', async () => {
+    setup();
+
+    expect(await screen.findByRole('button', { name: 'Copiar el código ABC123' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Copiar enlace' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'WhatsApp' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Descargar QR/ })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Regenerar código/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Regenerar' }));
+    expect(await screen.findByRole('button', { name: 'Copiar el código NEW123' })).toBeVisible();
+  });
+
   it('el administrador activa la cuota desde el interruptor', async () => {
     api.fetchGroupMembers.mockResolvedValue(
       MEMBERS.map((member) => ({ ...member, paymentStatus: null })),

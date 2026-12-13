@@ -187,13 +187,15 @@
   overflow-wrap: anywhere;
 }
 
+/* Los botones se reparten la fila entera, quepan dos o tres: nunca dejan hueco a la derecha. */
 .tracker-invite-actions {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
 .tracker-invite-actions .glass-btn {
+  flex: 1 1 110px;
   min-block-size: 44px;
   padding-inline: 10px;
   font-size: 0.875rem;
@@ -202,7 +204,7 @@
 
 /* Descargar el QR para imprimirlo: a lo ancho, bajo las vías de compartir. */
 .tracker-invite-actions .tracker-invite-wide {
-  grid-column: 1 / -1;
+  flex-basis: 100%;
   gap: 8px;
 }
 

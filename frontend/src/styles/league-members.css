@@ -475,10 +475,6 @@
       padding: 0 2px;
     }
 
-    .league-admin-code {
-      min-height: 44px;
-    }
-
     .league-admin-filter button {
       min-height: 40px;
     }
@@ -503,20 +499,6 @@
 
     .league-admin-footer {
       padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px));
-    }
-
-    .league-admin-code {
-      width: 100%;
-      justify-content: center;
-    }
-
-    .league-admin-invite-actions {
-      width: 100%;
-      margin-left: 0;
-    }
-
-    .league-admin-invite-actions .league-admin-btn {
-      flex: 1;
     }
 
     .league-admin-filter {
