@@ -3,11 +3,13 @@ package app.porrapp.service.league;
 import app.porrapp.dto.PokerDTO.*;
 import app.porrapp.model.*;
 import app.porrapp.repository.*;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.*;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.test.util.ReflectionTestUtils;
 import java.util.List;
 import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -23,6 +25,12 @@ class PokerClockNotificationsTest {
     @Mock PokerSessionRepository sessions;
     @Mock ApplicationEventPublisher events;
     @InjectMocks PokerLeagueService service;
+
+    /** El acceso a la liga es el de verdad, sobre los mismos repositorios simulados. */
+    @BeforeEach
+    void wireAccess() {
+        ReflectionTestUtils.setField(service, "access", new LeagueAccess(leagues, memberships));
+    }
 
     @Test
     void startingNotifiesConfirmedMembersWithDirectTableLinkOnlyOnce() {
