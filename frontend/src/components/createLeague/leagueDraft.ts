@@ -19,6 +19,7 @@ import {
   type ScoringDraft,
 } from '../../utils/scoringRules';
 import { isMatchBasedFormat } from '../../utils/poolFormat';
+import { LEAGUE_NAME_MAX } from '../../utils/constants';
 import { allowsDraw } from '../../utils/matchday';
 import { madridLocalToInstant } from '../../utils/madridTime';
 import { isGroupTournament } from '../../context/leagueKind';
@@ -55,7 +56,7 @@ export const LEAGUE_STEPS = [
 
 export type LeagueStepId = (typeof LEAGUE_STEPS)[number]['id'];
 
-export const NAME_MAX = 120;
+export const NAME_MAX = LEAGUE_NAME_MAX;
 export const CUSTOM_NAME_MAX = 100;
 export const RULES_MAX = 8000;
 

@@ -178,6 +178,51 @@ class BoardLeagueIntegrationTest {
     }
 
     @Test
+    void twoNextRoundsAtOncePairTheRoundOnlyOnce() throws Exception {
+        UserAccount owner = user("Organiza");
+        JsonNode league = ok(send("POST", "/api/board", owner, Map.of("name", "Ajedrez a la vez",
+                "players", List.of("Bruno", "Cris", "Diego"))), 201);
+        String base = "/api/board/" + league.get("id").asLong();
+        List<Long> everyone = new ArrayList<>();
+        league.get("players").forEach(p -> everyone.add(p.get("id").asLong()));
+        long magic = ok(send("POST", base + "/games", owner, Map.of("templateKey", "magic-the-gathering")), 201)
+                .get("id").asLong();
+        JsonNode tournament = ok(send("POST", base + "/tournaments", owner, Map.of("format", "LEAGUE",
+                "gameId", magic, "playerIds", everyone)), 201);
+        long nightId = tournament.get("nightId").asLong();
+        for (JsonNode match : tournament.get("matches")) {
+            if (!"PLAYING".equals(match.get("status").asText())) continue;
+            long matchId = match.get("id").asLong();
+            for (int game = 0; game < 2; game++) {
+                ok(send("POST", base + "/matches/" + matchId + "/entries", owner, Map.of("values", List.of(
+                        Map.of("sideId", match.get("sides").get(0).get("id").asLong(), "won", true),
+                        Map.of("sideId", match.get("sides").get(1).get("id").asLong(), "won", false)))), 201);
+            }
+            ok(send("POST", base + "/matches/" + matchId + "/finish", owner, null), 200);
+        }
+
+        String next = base + "/nights/" + nightId + "/tournament/next";
+        var gate = new java.util.concurrent.CountDownLatch(1);
+        List<java.util.concurrent.Future<Integer>> calls = new ArrayList<>();
+        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(4)) {
+            for (int call = 0; call < 4; call++) {
+                calls.add(pool.submit(() -> {
+                    gate.await();
+                    return send("POST", next, owner, null).statusCode();
+                }));
+            }
+            gate.countDown();
+            List<Integer> statuses = new ArrayList<>();
+            for (var call : calls) statuses.add(call.get());
+            assertThat(statuses).containsExactlyInAnyOrder(200, 409, 409, 409);
+        }
+
+        JsonNode current = ok(send("GET", base + "/nights/" + nightId + "/tournament", owner, null), 200);
+        assertThat(current.get("round").asInt()).isEqualTo(2);
+        assertThat(current.get("matches")).hasSize(4);
+    }
+
+    @Test
     void anOneOnOneTournamentPairsRoundsAndBuildsATable() throws Exception {
         UserAccount owner = user("Organiza");
         JsonNode league = ok(send("POST", "/api/board", owner, Map.of("name", "Magic los jueves",

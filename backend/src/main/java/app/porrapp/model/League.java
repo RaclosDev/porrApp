@@ -27,7 +27,10 @@ public class League {
     private Long id;
 
     /** Nombre visible de la liga. Ej: "Los Amigos del Barrio", "Oficina Euro 2024". */
-    @Column(nullable = false)
+    /** Lo que cabe en la columna {@code leagues.name}: el tope del nombre al crear o renombrar una liga. */
+    public static final int NAME_MAX = 100;
+
+    @Column(nullable = false, length = NAME_MAX)
     private String name;
 
     /** Código alfanumérico único para unirse a la liga. */
@@ -82,6 +85,12 @@ public class League {
     public static final String KIND_SCOREBOARD = "SCOREBOARD";
     public static final String KIND_TOURNAMENT = "TOURNAMENT";
     public static final String KIND_POKER = "POKER";
+
+    /** Porra de predicciones: la única clase de liga con cuota, puntuación y predicciones. */
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    public boolean isPool() {
+        return kind == null || KIND_POOL.equals(kind);
+    }
 
     @com.fasterxml.jackson.annotation.JsonIgnore
     public boolean isPoker() {
