@@ -17,7 +17,6 @@ import {
 } from 'lucide-react';
 import { confirmAction } from '../../utils/confirmAction';
 import SelectMenu from '../SelectMenu';
-import InvitePanel from './InvitePanel';
 import { PlayerAvatar, PlayerName } from '../PlayerCard';
 import AnimatedNumber from '../AnimatedNumber';
 import { useFlip } from '../../hooks/useFlip';
@@ -35,8 +34,6 @@ interface LeagueMembersTabProps {
   activeCode: string;
   confirmRegenerate: boolean;
   currentUserId: string | number | null;
-  groupName: string;
-  inviteLink: string;
   isAdmin: boolean;
   isCreator: boolean;
   supportsOrganizers: boolean;
@@ -77,8 +74,6 @@ export default function LeagueMembersTab({
   activeCode,
   confirmRegenerate,
   currentUserId,
-  groupName,
-  inviteLink,
   isAdmin,
   isCreator,
   supportsOrganizers,
@@ -235,13 +230,14 @@ export default function LeagueMembersTab({
         </section>
       )}
 
-      <section className="league-admin-card">
-        <div className="league-admin-card-head">
-          <h3>
-            <Link2 size={14} aria-hidden="true" />
-            Invitar a la liga
-          </h3>
-          {isAdmin && (
+      {/* Invitar se hace desde la portada de la liga; aquí queda lo que solo decide quien administra. */}
+      {isAdmin && (
+        <section className="league-admin-card">
+          <div className="league-admin-card-head">
+            <h3>
+              <Link2 size={14} aria-hidden="true" />
+              Código de invitación
+            </h3>
             <button
               type="button"
               className="league-admin-text-btn"
@@ -250,49 +246,52 @@ export default function LeagueMembersTab({
               <RefreshCw size={13} aria-hidden="true" />
               Regenerar código
             </button>
-          )}
-        </div>
-        <p className="league-admin-muted">
-          Enseña el QR o comparte el código o el enlace. Quien lo tenga podrá unirse a la liga.
-        </p>
-        {activeCode ? (
-          <InvitePanel name={groupName} link={inviteLink} code={activeCode} />
-        ) : (
-          <p className="league-admin-muted">Esta liga no tiene código de invitación.</p>
-        )}
-
-        {isAdmin && confirmRegenerate && (
-          <div className="league-admin-confirm-box panel-in">
-            <span>
-              <TriangleAlert size={14} aria-hidden="true" />
-              El código actual dejará de funcionar para nuevas altas.
-            </span>
-            <div>
-              <button
-                type="button"
-                className="league-admin-btn is-danger"
-                onClick={() => regenerateMutation.mutate()}
-                disabled={regenerateMutation.isPending}
-              >
-                {regenerateMutation.isPending ? (
-                  <Loader2 className="league-admin-spin" size={14} aria-hidden="true" />
-                ) : (
-                  <RefreshCw size={14} aria-hidden="true" />
-                )}
-                {regenerateMutation.isPending ? 'Regenerando…' : 'Regenerar'}
-              </button>
-              <button
-                type="button"
-                className="league-admin-btn is-ghost"
-                onClick={() => setConfirmRegenerate(false)}
-                disabled={regenerateMutation.isPending}
-              >
-                Cancelar
-              </button>
-            </div>
           </div>
-        )}
-      </section>
+          <p className="league-admin-muted">
+            {activeCode ? (
+              <>
+                El código vigente es{' '}
+                <strong className="league-admin-code-inline">{activeCode}</strong>. Si ha llegado a
+                quien no debía, regenéralo: el actual dejará de valer.
+              </>
+            ) : (
+              'Esta liga no tiene código de invitación.'
+            )}
+          </p>
+
+          {confirmRegenerate && (
+            <div className="league-admin-confirm-box panel-in">
+              <span>
+                <TriangleAlert size={14} aria-hidden="true" />
+                El código actual dejará de funcionar para nuevas altas.
+              </span>
+              <div>
+                <button
+                  type="button"
+                  className="league-admin-btn is-danger"
+                  onClick={() => regenerateMutation.mutate()}
+                  disabled={regenerateMutation.isPending}
+                >
+                  {regenerateMutation.isPending ? (
+                    <Loader2 className="league-admin-spin" size={14} aria-hidden="true" />
+                  ) : (
+                    <RefreshCw size={14} aria-hidden="true" />
+                  )}
+                  {regenerateMutation.isPending ? 'Regenerando…' : 'Regenerar'}
+                </button>
+                <button
+                  type="button"
+                  className="league-admin-btn is-ghost"
+                  onClick={() => setConfirmRegenerate(false)}
+                  disabled={regenerateMutation.isPending}
+                >
+                  Cancelar
+                </button>
+              </div>
+            </div>
+          )}
+        </section>
+      )}
 
       <div className="league-admin-toolbar">
         <div className="league-admin-search">

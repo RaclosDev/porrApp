@@ -89,17 +89,25 @@ describe('GroupMembersModal', () => {
     expect(screen.getByRole('tab', { name: /Miembros/i })).toHaveAttribute('aria-selected', 'true');
   });
 
-  it('invita con el mismo bloque que la portada: QR, código, enlace y un código nuevo', async () => {
+  it('no repite la invitación de la portada: solo enseña el código y deja regenerarlo', async () => {
     setup();
 
-    expect(await screen.findByRole('button', { name: 'Copiar el código ABC123' })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Copiar enlace' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'WhatsApp' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Descargar QR/ })).toBeInTheDocument();
+    expect(await screen.findByText('ABC123')).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: /Copiar enlace|WhatsApp|Descargar QR/ }),
+    ).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: /Regenerar código/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Regenerar' }));
-    expect(await screen.findByRole('button', { name: 'Copiar el código NEW123' })).toBeVisible();
+    expect(await screen.findByText('NEW123')).toBeVisible();
+  });
+
+  it('quien no administra no ve el código ni puede regenerarlo', async () => {
+    setup({ isAdmin: false, currentUserId: 2 });
+
+    expect(await screen.findByText('Bruno')).toBeInTheDocument();
+    expect(screen.queryByText('ABC123')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Regenerar código/ })).toBeNull();
   });
 
   it('el administrador activa la cuota desde el interruptor', async () => {
@@ -128,7 +136,7 @@ describe('GroupMembersModal', () => {
     api.fetchGroupMembers.mockResolvedValue(
       MEMBERS.map((member) => ({ ...member, paymentStatus: null })),
     );
-    setup({ isAdmin: false });
+    setup({ isAdmin: false, currentUserId: 2 });
 
     expect(await screen.findByText('Bruno')).toBeInTheDocument();
     expect(screen.queryByText('Resumen de pagos')).not.toBeInTheDocument();

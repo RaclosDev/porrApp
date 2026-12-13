@@ -864,8 +864,9 @@
     }
   }
 
-  /* Invitación: el mismo bloque que la hoja «Invitar», con aire bajo la explicación. */
-  .league-admin-card .tracker-invite-body {
-    margin-top: 12px;
+  .league-admin-code-inline {
+    color: var(--text-main);
+    font-weight: 800;
+    letter-spacing: 0.12em;
   }
 }
