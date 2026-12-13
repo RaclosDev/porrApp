@@ -31,6 +31,7 @@ public class PokerLeagueService {
     private final LeagueRepository leagues;
     private final UserAccountRepository users;
     private final MembershipRepository memberships;
+    private final LeagueAccess access;
     private final ScoreboardRoster roster;
     private final ScoreTrackerPlayerRepository players;
     private final PokerSessionRepository sessions;
@@ -343,11 +344,7 @@ public class PokerLeagueService {
     }
 
     private League visible(Long leagueId, Long userId, boolean lock) {
-        if (!memberships.existsById(new Membership.MembershipId(userId, leagueId))) {
-            throw BusinessException.notFound("Liga de póker no encontrada");
-        }
-        return (lock ? leagues.findWithLockById(leagueId) : leagues.findById(leagueId)).filter(League::isPoker)
-                .orElseThrow(() -> BusinessException.notFound("Liga de póker no encontrada"));
+        return access.member(userId, leagueId, League.KIND_POKER, lock, "Liga de póker no encontrada");
     }
 
     private League owned(Long leagueId, Long userId) {

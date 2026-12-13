@@ -2,9 +2,8 @@ package app.porrapp.service.board;
 
 import app.porrapp.exception.BusinessException;
 import app.porrapp.model.League;
-import app.porrapp.model.Membership;
 import app.porrapp.model.UserAccount;
-import app.porrapp.repository.LeagueRepository;
+import app.porrapp.service.league.LeagueAccess;
 import app.porrapp.repository.MembershipRepository;
 import app.porrapp.repository.UserAccountRepository;
 import app.porrapp.service.notification.WebSocketService;
@@ -29,7 +28,7 @@ public class BoardAccess {
     static final int NIGHT_CUTOFF_HOUR = 6;
 
     private final UserAccountRepository users;
-    private final LeagueRepository leagues;
+    private final LeagueAccess access;
     private final MembershipRepository memberships;
     private final WebSocketService webSocket;
     private Clock clock = Clock.systemUTC();
@@ -48,12 +47,7 @@ public class BoardAccess {
 
     /** La liga si el usuario es miembro; si no existe o no es suya, el mismo error (no se filtra su existencia). */
     public League visible(Long userId, Long leagueId) {
-        League league = leagues.findById(leagueId).filter(League::isScoreboard)
-                .orElseThrow(() -> BusinessException.notFound("Liga no encontrada"));
-        if (!memberships.existsById(new Membership.MembershipId(userId, leagueId))) {
-            throw BusinessException.notFound("Liga no encontrada");
-        }
-        return league;
+        return access.member(userId, leagueId, League.KIND_SCOREBOARD, false, "Liga no encontrada");
     }
 
     public League administered(Long userId, Long leagueId) {
