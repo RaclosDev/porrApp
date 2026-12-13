@@ -12,10 +12,10 @@ HERE = Path(__file__).resolve().parent
 ICON = HERE.parent.parent / 'frontend' / 'public' / 'icon-paper-512.png'
 OUT = HERE / 'res'
 
-PAPER = (243, 236, 220)   # fondo crema del icono
-INK = (15, 23, 42)        # tinta de la P y la portería
+PAPER = (255, 255, 255)   # blanco del icono
+INK = (0, 0, 0)        # negro del icono
 LIGHT_MARK = INK          # marca sobre el fondo claro (#F4F3F0)
-DARK_MARK = (244, 243, 240)  # marca sobre el fondo oscuro (#0C0D10)
+DARK_MARK = (255, 255, 255)  # blanco del icono
 
 SPLASH = {'mdpi': 300, 'hdpi': 450, 'xhdpi': 600, 'xxhdpi': 900, 'xxxhdpi': 1200}
 # La capa monocroma va en un lienzo de 108 dp y debe caber en el círculo central de 66 dp.
