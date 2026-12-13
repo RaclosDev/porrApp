@@ -244,7 +244,9 @@ public final class BoardDTO {
 
     // ---- Peticiones ----
 
-    public record CreateLeague(@NotBlank @Size(max = 100) String name, List<@Size(max = 40) String> players) {
+    /** @param creationKey clave de idempotencia: repetir la creación con la misma devuelve la misma liga */
+    public record CreateLeague(@NotBlank @Size(max = 100) String name, List<@Size(max = 40) String> players,
+                               @NotNull UUID creationKey) {
     }
 
     public record JoinRequest(@NotBlank String code) {

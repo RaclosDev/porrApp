@@ -35,7 +35,7 @@ it('crea un grupo sin elegir juego, puntuación ni asistentes', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Crear marcador' }));
 
   expect(await screen.findByText('Marcador abierto')).toBeInTheDocument();
-  expect(createBoardLeague).toHaveBeenCalledWith('Gym');
+  expect(createBoardLeague).toHaveBeenCalledWith('Gym', expect.any(String));
 });
 
 it('avisa si falta el nombre y enseña el error del servidor', async () => {
