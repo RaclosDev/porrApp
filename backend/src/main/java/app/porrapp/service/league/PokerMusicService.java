@@ -6,11 +6,8 @@ import app.porrapp.dto.PokerDTO.MusicSearch;
 import app.porrapp.dto.PokerDTO.QueuedTrack;
 import app.porrapp.exception.BusinessException;
 import app.porrapp.model.League;
-import app.porrapp.model.Membership;
 import app.porrapp.model.PokerMusicItem;
 import app.porrapp.model.ScoreTrackerPlayer;
-import app.porrapp.repository.LeagueRepository;
-import app.porrapp.repository.MembershipRepository;
 import app.porrapp.repository.PokerMusicRepository;
 import app.porrapp.repository.ScoreTrackerPlayerRepository;
 import app.porrapp.repository.UserAccountRepository;
@@ -29,9 +26,8 @@ public class PokerMusicService {
     static final int MAX_QUEUE = 30;
     static final int MAX_PER_USER = 3;
 
-    private final LeagueRepository leagues;
     private final UserAccountRepository users;
-    private final MembershipRepository memberships;
+    private final LeagueAccess access;
     private final ScoreTrackerPlayerRepository players;
     private final PokerMusicRepository queue;
     private final YoutubeSearchClient youtube;
@@ -165,10 +161,6 @@ public class PokerMusicService {
     }
 
     private League member(Long leagueId, Long userId, boolean lock) {
-        if (!memberships.existsById(new Membership.MembershipId(userId, leagueId))) {
-            throw BusinessException.notFound("Liga de póker no encontrada");
-        }
-        return (lock ? leagues.findWithLockById(leagueId) : leagues.findById(leagueId)).filter(League::isPoker)
-                .orElseThrow(() -> BusinessException.notFound("Liga de póker no encontrada"));
+        return access.member(userId, leagueId, League.KIND_POKER, lock, "Liga de póker no encontrada");
     }
 }
