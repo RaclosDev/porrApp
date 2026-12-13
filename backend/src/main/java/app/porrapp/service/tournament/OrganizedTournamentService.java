@@ -52,10 +52,7 @@ public class OrganizedTournamentService {
         OrganizedTournament tournament = find(id, false);
         if (canOrganize(tournament, email)) return view(tournament);
 
-        UserAccount member = email == null ? null : users.findByGoogleEmail(email).orElse(null);
-        if (member == null || !memberships.existsById(new Membership.MembershipId(member.getId(), id))) {
-            throw BusinessException.forbidden("No perteneces a este torneo.");
-        }
+        requireMember(email, id);
         return view(tournament, false);
     }
 
@@ -222,9 +219,18 @@ public class OrganizedTournamentService {
     private OrganizedTournament owned(String email, Long id, boolean lock) {
         OrganizedTournament tournament = find(id, lock);
         if (!canOrganize(tournament, email)) {
+            requireMember(email, id);
             throw BusinessException.forbidden("Solo quien administra el torneo puede editarlo.");
         }
         return tournament;
+    }
+
+    /** Quien no es miembro recibe lo mismo que si el torneo no existiera, para no revelar cuáles existen. */
+    private void requireMember(String email, Long id) {
+        UserAccount member = email == null ? null : users.findByGoogleEmail(email).orElse(null);
+        if (member == null || !memberships.existsById(new Membership.MembershipId(member.getId(), id))) {
+            throw BusinessException.notFound("Torneo no encontrado.");
+        }
     }
 
     private OrganizedTournament find(Long id, boolean lock) {
