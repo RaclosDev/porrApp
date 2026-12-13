@@ -30,13 +30,13 @@
 
   .gp-rules {
     margin: 0;
-    font-size: 0.8rem;
+    font-size: 0.8125rem;
     color: var(--text-muted);
   }
 
   .gp-section-title {
     margin: 20px 0 8px;
-    font-size: 0.85rem;
+    font-size: 0.875rem;
     font-weight: 800;
     letter-spacing: 0.03em;
     text-transform: uppercase;
@@ -97,7 +97,7 @@
 
   .gp-card-meta,
   .gp-card-status {
-    font-size: 0.78rem;
+    font-size: 0.8125rem;
     color: var(--text-muted);
   }
 
@@ -136,7 +136,7 @@
     gap: 3px;
     padding: 3px 8px;
     border-radius: 999px;
-    font-size: 0.72rem;
+    font-size: 0.75rem;
     font-weight: 700;
     color: var(--hit);
     border: 1px solid currentColor;
@@ -168,7 +168,7 @@
   }
 
   .gp-field label {
-    font-size: 0.8rem;
+    font-size: 0.8125rem;
     font-weight: 700;
     color: var(--text-main);
   }
@@ -188,7 +188,7 @@
     background: var(--panel-bg);
     color: var(--text-main);
     font: inherit;
-    font-size: 0.92rem;
+    font-size: 0.9375rem;
     /* La franja del color de la escudería cambia con un fundido al elegir otro piloto. */
     transition: border-left-color var(--motion-base, 200ms) ease;
   }
@@ -201,7 +201,7 @@
   .gp-error {
     grid-column: span 3;
     margin: 0;
-    font-size: 0.85rem;
+    font-size: 0.875rem;
     font-weight: 700;
     color: var(--miss);
   }
@@ -215,7 +215,7 @@
   .gp-note {
     grid-column: span 3;
     margin: 8px 0 0;
-    font-size: 0.8rem;
+    font-size: 0.8125rem;
     color: var(--text-muted);
   }
 
@@ -223,7 +223,7 @@
     width: 100%;
     margin-top: 10px;
     border-collapse: collapse;
-    font-size: 0.88rem;
+    font-size: 0.875rem;
   }
 
   .gp-table th,
@@ -235,7 +235,7 @@
   }
 
   .gp-table thead th {
-    font-size: 0.72rem;
+    font-size: 0.75rem;
     font-weight: 700;
     text-transform: uppercase;
     color: var(--text-muted);
@@ -325,7 +325,7 @@
   }
 
   .gp-classification-time {
-    font-size: 0.8rem;
+    font-size: 0.8125rem;
   }
 
   .gp-classification tr.is-out td,
@@ -356,12 +356,12 @@
     flex: 1;
     flex-direction: column;
     gap: 2px;
-    font-size: 0.82rem;
+    font-size: 0.8125rem;
     color: var(--text-muted);
   }
 
   .gp-member-copy strong {
-    font-size: 0.92rem;
+    font-size: 0.9375rem;
     color: var(--text-main);
   }
 
@@ -508,7 +508,7 @@
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    font-size: 0.78rem;
+    font-size: 0.8125rem;
     font-weight: 600;
     color: var(--text-main);
   }

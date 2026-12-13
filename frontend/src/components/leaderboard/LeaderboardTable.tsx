@@ -187,7 +187,7 @@ export default function LeaderboardTable({
 
                     {open && (
                       <button
-                        className="lb-open-btn glass-btn bg-[color-mix(in_srgb,var(--marker-ink)_8%,transparent)] bg-none text-accent-text border border-accent py-[5px] px-[7px] min-w-11 min-h-11 ml-auto shrink-0 whitespace-nowrap text-[0.95rem] leading-[1] inline-flex items-center justify-center"
+                        className="lb-open-btn glass-btn bg-[color-mix(in_srgb,var(--marker-ink)_8%,transparent)] bg-none text-accent-text border border-accent py-[5px] px-[7px] min-w-11 min-h-11 ml-auto shrink-0 whitespace-nowrap text-[0.9375rem] leading-[1] inline-flex items-center justify-center"
                         onClick={(e) => {
                           e.stopPropagation();
                           open();

@@ -29,24 +29,24 @@ export default function ViewerHeader({
             size={32}
           />
         </span>
-        <h3 className="poster-title text-main text-[1.4rem] m-0 min-w-0 break-words">
+        <h3 className="poster-title text-main text-[1.5rem] m-0 min-w-0 break-words">
           Porra de <span className="marker-ink">{part.user}</span>
         </h3>
       </div>
       <div className="flex gap-2.5 items-center flex-wrap">
         {part.scorer && (
-          <div className="text-[0.9rem] text-muted">
+          <div className="text-[0.9375rem] text-muted">
             Pichichi: <strong className="text-main">{part.scorer}</strong>
           </div>
         )}
-        <span className="marker-ink text-[1.2rem]" aria-label={`${points.total} puntos en total`}>
+        <span className="marker-ink text-[1.25rem]" aria-label={`${points.total} puntos en total`}>
           <AnimatedNumber value={points.total} format={(n) => `${Math.round(n)} pts`} />
         </span>
         {inline && onEdit ? (
           <button
             type="button"
             onClick={onEdit}
-            className="glass-btn primary-btn py-[5px] px-3.5 text-[0.88rem] rounded-[8px] font-bold cursor-pointer flex items-center gap-1.5"
+            className="glass-btn primary-btn py-[5px] px-3.5 text-[0.875rem] rounded-[8px] font-bold cursor-pointer flex items-center gap-1.5"
           >
             Editar porra
           </button>
@@ -54,7 +54,7 @@ export default function ViewerHeader({
           <button
             type="button"
             onClick={handleClose}
-            className="glass-btn py-[5px] px-3.5 text-[0.88rem] rounded-[8px] font-bold cursor-pointer"
+            className="glass-btn py-[5px] px-3.5 text-[0.875rem] rounded-[8px] font-bold cursor-pointer"
           >
             Cerrar
           </button>

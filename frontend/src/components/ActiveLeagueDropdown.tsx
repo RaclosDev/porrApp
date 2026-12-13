@@ -147,7 +147,7 @@ export default function ActiveLeagueDropdown({
         type="button"
         id="btn-active-league-dropdown"
         onClick={() => navigate('/mis-ligas')}
-        className="glass-btn flex items-center gap-1.5 py-1 px-2.5 min-h-11 rounded-[10px] border-dashed cursor-pointer text-[0.82rem]"
+        className="glass-btn flex items-center gap-1.5 py-1 px-2.5 min-h-11 rounded-[10px] border-dashed cursor-pointer text-[0.8125rem]"
         title="Crear o unirse a una liga"
       >
         <span className="max-w-32.5 overflow-hidden text-ellipsis whitespace-nowrap">
@@ -211,7 +211,7 @@ export default function ActiveLeagueDropdown({
           type="button"
           id="btn-active-league-dropdown"
           onClick={() => setIsOpen(!isOpen)}
-          className={`glass-btn flex items-center gap-2 py-1.5 px-3 min-h-11 rounded-[10px] cursor-pointer normal-case tracking-normal font-[Inter,sans-serif] font-semibold text-[0.88rem] ${variant === 'compact' ? 'league-switch--compact' : ''}`}
+          className={`glass-btn flex items-center gap-2 py-1.5 px-3 min-h-11 rounded-[10px] cursor-pointer normal-case tracking-normal font-[Inter,sans-serif] font-semibold text-[0.875rem] ${variant === 'compact' ? 'league-switch--compact' : ''}`}
           aria-expanded={isOpen}
           aria-label={variant === 'compact' ? `Cambiar de liga (${displayLeagueName})` : undefined}
           title={`Cambiar de liga (${[displayLeagueName, displayCompName].filter(Boolean).join(' · ')})`}
@@ -226,10 +226,10 @@ export default function ActiveLeagueDropdown({
             key={activeGroupId}
             className="league-selection flex flex-col items-start text-left leading-[1.15] min-w-0"
           >
-            <span className="poster-title w-full max-w-35 lg:max-w-60 overflow-hidden text-ellipsis whitespace-nowrap text-main text-[0.95rem] tracking-[0.02em]">
+            <span className="poster-title w-full max-w-35 lg:max-w-60 overflow-hidden text-ellipsis whitespace-nowrap text-main text-[0.9375rem] tracking-[0.02em]">
               {displayLeagueName}
             </span>
-            <span className="w-full text-[0.7rem] text-muted font-medium max-w-32.5 lg:max-w-60 overflow-hidden text-ellipsis whitespace-nowrap">
+            <span className="w-full text-[0.6875rem] text-muted font-medium max-w-32.5 lg:max-w-60 overflow-hidden text-ellipsis whitespace-nowrap">
               {displayCompName}
             </span>
           </div>
@@ -273,10 +273,10 @@ export default function ActiveLeagueDropdown({
                     <div className="flex items-center gap-2 min-w-0">
                       <LeagueAvatar url={g.imageUrl} badge={gBadge} name={g.name} size={30} />
                       <div className="min-w-0 flex flex-col">
-                        <span className="text-[0.88rem] overflow-hidden text-ellipsis whitespace-nowrap font-medium">
+                        <span className="text-[0.875rem] overflow-hidden text-ellipsis whitespace-nowrap font-medium">
                           {g.name}
                         </span>
-                        <span className="text-[0.72rem] text-muted">
+                        <span className="text-[0.75rem] text-muted">
                           {(g.kind === 'POKER'
                             ? ['Póker']
                             : isScoreboardLeague(g)
@@ -297,7 +297,7 @@ export default function ActiveLeagueDropdown({
                 );
               })
             ) : (
-              <div className="py-3 px-2.5 text-center text-muted text-[0.8rem]">
+              <div className="py-3 px-2.5 text-center text-muted text-[0.8125rem]">
                 {isAuthenticated
                   ? sortedGroups.length > 0
                     ? 'No tienes más ligas. Crea otra o únete con un código.'

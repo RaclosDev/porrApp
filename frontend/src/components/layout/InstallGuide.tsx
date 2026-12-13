@@ -147,16 +147,16 @@ export default function InstallGuide({ onClose, reason }: InstallGuideProps) {
         <h3 id="install-guide-title" className="m-0 mb-2 text-[1rem] font-bold text-main">
           {inApp ? `Ábrela en ${browser}` : 'Añade porrApp a tu pantalla de inicio'}
         </h3>
-        {reason && <p className="m-0 mb-2 text-[0.85rem] text-muted">{reason}</p>}
+        {reason && <p className="m-0 mb-2 text-[0.875rem] text-muted">{reason}</p>}
 
         {inApp ? (
-          <p className="m-0 mb-3 text-[0.88rem] text-main">
+          <p className="m-0 mb-3 text-[0.875rem] text-main">
             Desde el navegador de esta app no se puede instalar. Toca {icon(Ellipsis, 'Más')} arriba
             y elige <strong>Abrir en {isIos() ? 'Safari' : 'el navegador'}</strong>, o copia el
             enlace y pégalo en {browser}.
           </p>
         ) : (
-          <ol className="m-0 mb-3 flex list-decimal flex-col gap-1.5 pl-5 text-[0.88rem] text-main">
+          <ol className="m-0 mb-3 flex list-decimal flex-col gap-1.5 pl-5 text-[0.875rem] text-main">
             <li>{FIRST_STEP[place]}</li>
             <li>
               {/* En Safari 27 la opción queda oculta tras «Ver más» en la hoja de Compartir. */}
@@ -172,7 +172,7 @@ export default function InstallGuide({ onClose, reason }: InstallGuideProps) {
           </ol>
         )}
         {keepsSession && (
-          <p className="m-0 mb-3 text-[0.85rem] text-muted">
+          <p className="m-0 mb-3 text-[0.875rem] text-muted">
             Ábrela en los próximos 30 minutos y entrarás con tu cuenta sin volver a iniciar sesión.
           </p>
         )}

@@ -78,10 +78,10 @@ export default function PasskeySettings() {
 
   return (
     <section className="flex flex-col gap-2" aria-labelledby="passkey-settings-title">
-      <h3 id="passkey-settings-title" className="m-0 text-[0.95rem] font-bold text-main">
+      <h3 id="passkey-settings-title" className="m-0 text-[0.9375rem] font-bold text-main">
         Llaves de acceso
       </h3>
-      <span className="text-[0.74rem] text-muted">
+      <span className="text-[0.75rem] text-muted">
         Entra con Face ID, huella o el PIN del dispositivo, sin escribir tu cuenta ni tu contraseña.
       </span>
       {passkeys && passkeys.length > 0 && (
@@ -90,12 +90,12 @@ export default function PasskeySettings() {
             <li
               key={passkey.id}
               data-flip-key={passkey.id}
-              className="panel-in flex items-center gap-2 text-[0.85rem] text-main"
+              className="panel-in flex items-center gap-2 text-[0.875rem] text-main"
             >
               <KeyRound size={16} aria-hidden="true" className="shrink-0" />
               <span className="min-w-0 flex-1">
                 <span className="font-bold">{passkey.name}</span>
-                <span className="block text-[0.72rem] text-muted">
+                <span className="block text-[0.75rem] text-muted">
                   Añadida el {dateFormat.format(new Date(passkey.createdAt))}
                   {passkey.lastUsedAt &&
                     ` · usada el ${dateFormat.format(new Date(passkey.lastUsedAt))}`}
@@ -117,7 +117,7 @@ export default function PasskeySettings() {
       )}
       <button
         type="button"
-        className="glass-btn text-[0.8rem] self-start flex items-center gap-1.5"
+        className="glass-btn text-[0.8125rem] self-start flex items-center gap-1.5"
         disabled={busy}
         onClick={() => void add()}
       >

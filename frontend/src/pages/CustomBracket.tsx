@@ -311,7 +311,7 @@ export default function CustomBracket() {
   return (
     <section className="view-section active block" aria-label={`Predicción de ${activeGroupName}`}>
       {editable && lock.configured && firstRound.length > 0 && (
-        <p className="text-center text-muted text-[0.85rem] mb-[15px] min-h-[1.3em]" role="status">
+        <p className="text-center text-muted text-[0.875rem] mb-[15px] min-h-[1.3em]" role="status">
           {error ? (
             <>
               <span role="alert" className="text-[var(--miss)]">
@@ -342,7 +342,7 @@ export default function CustomBracket() {
         </p>
       )}
       {(activeGroupIsLocked || lock.fullyLocked) && (
-        <p className="flex items-center justify-center gap-3 mb-[15px] text-[0.9rem] text-muted">
+        <p className="flex items-center justify-center gap-3 mb-[15px] text-[0.9375rem] text-muted">
           <InkStamp>Predicción cerrada</InkStamp>
           El plazo para enviarlo o cambiarlo ha terminado.
         </p>
@@ -369,7 +369,7 @@ export default function CustomBracket() {
           <div className="section-header mb-7.5 text-center">
             <h2 className="m-0 poster-title">Eliminatorias</h2>
             {editable && firstRound.length > 0 && !saved && revision === 0 && (
-              <p className="text-muted mt-2 text-[0.9rem]">
+              <p className="text-muted mt-2 text-[0.9375rem]">
                 Pulsa un equipo para pasarlo a la siguiente ronda
               </p>
             )}

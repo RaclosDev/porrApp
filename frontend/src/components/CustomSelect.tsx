@@ -123,7 +123,7 @@ export default function CustomSelect({
   return (
     <div className={`relative flex-1 ${isOpen ? 'z-[1000]' : 'z-[1]'}`} ref={dropdownRef}>
       <div
-        className="glass-input py-1.5 px-2 text-[0.85rem] cursor-pointer flex justify-between items-center min-h-11"
+        className="glass-input py-1.5 px-2 text-[0.875rem] cursor-pointer flex justify-between items-center min-h-11"
         role="combobox"
         aria-haspopup="listbox"
         aria-expanded={isOpen}
@@ -152,7 +152,7 @@ export default function CustomSelect({
           )}
         </div>
         <span
-          className={`inline-block text-[0.7rem] text-muted transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`}
+          className={`inline-block text-[0.6875rem] text-muted transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`}
           aria-hidden="true"
         >
           ▼
@@ -172,7 +172,7 @@ export default function CustomSelect({
             // aria-activedescendant; el clic en la opción es solo para el ratón.
             // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/interactive-supports-focus
             <div
-              className={`min-h-11 py-2 px-2.5 text-[0.85rem] cursor-pointer flex items-center justify-center gap-2 ${idx === activeIndex || idx === selectedIndex ? 'bg-[color-mix(in_srgb,var(--accent-cyan)_12%,transparent)] bg-none' : 'bg-transparent bg-none'} ${idx === activeIndex ? 'outline outline-1 -outline-offset-1 outline-cyan' : ''} ${idx < options.length - 1 ? 'border-b border-b-line' : 'border-b-0'}`}
+              className={`min-h-11 py-2 px-2.5 text-[0.875rem] cursor-pointer flex items-center justify-center gap-2 ${idx === activeIndex || idx === selectedIndex ? 'bg-[color-mix(in_srgb,var(--accent-cyan)_12%,transparent)] bg-none' : 'bg-transparent bg-none'} ${idx === activeIndex ? 'outline outline-1 -outline-offset-1 outline-cyan' : ''} ${idx < options.length - 1 ? 'border-b border-b-line' : 'border-b-0'}`}
               key={idx}
               id={optionId(idx)}
               role="option"

@@ -36,7 +36,7 @@ function Team({
       className={`flex min-w-0 flex-1 flex-col items-center gap-1 text-center sm:flex-row sm:gap-2 ${align === 'right' ? 'sm:flex-row-reverse sm:text-right' : 'sm:text-left'}`}
     >
       <Flag team={name} logo={logo} style={{ width: 24, height: 24 }} />
-      <span className="min-w-0 text-[0.86rem] font-semibold leading-tight text-main [overflow-wrap:break-word] sm:text-base">
+      <span className="min-w-0 text-[0.875rem] font-semibold leading-tight text-main [overflow-wrap:break-word] sm:text-base">
         {name}
       </span>
     </span>
@@ -58,12 +58,12 @@ export default function MatchStatsCard({ match, members }: { match: MatchStats; 
     >
       <div className="flex items-center gap-2">
         <Team name={match.homeTeam} logo={match.homeTeamLogo} align="left" />
-        <span className="shrink-0 rounded-[8px] bg-[rgb(var(--ink-rgb)/0.06)] px-2.5 py-1 text-[1.05rem] font-extrabold tabular-nums text-main">
+        <span className="shrink-0 rounded-[8px] bg-[rgb(var(--ink-rgb)/0.06)] px-2.5 py-1 text-[1rem] font-extrabold tabular-nums text-main">
           {hasScore ? `${match.homeScore} - ${match.awayScore}` : 'vs'}
         </span>
         <Team name={match.awayTeam} logo={match.awayTeamLogo} align="right" />
       </div>
-      <p className="mt-1.5 mb-3 text-center text-[0.78rem] text-muted">
+      <p className="mt-1.5 mb-3 text-center text-[0.8125rem] text-muted">
         <span className={match.live ? 'font-bold text-[var(--miss)]' : 'font-semibold'}>
           {status}
         </span>
@@ -93,14 +93,14 @@ export default function MatchStatsCard({ match, members }: { match: MatchStats; 
               key={s.sign}
               className={`rounded-[8px] px-1 py-1.5 ${isReal ? 'bg-[rgba(22,101,52,0.1)] ring-1 ring-[rgba(22,101,52,0.4)]' : ''}`}
             >
-              <span className="block text-[0.95rem] font-extrabold tabular-nums text-main">
+              <span className="block text-[0.9375rem] font-extrabold tabular-nums text-main">
                 <AnimatedNumber
                   value={s.percent}
                   format={(n) => `${s.sign} · ${Math.round(n)} %`}
                 />
               </span>
               <span
-                className={`block text-[0.72rem] ${isReal ? 'text-[var(--hit)]' : 'text-muted'}`}
+                className={`block text-[0.75rem] ${isReal ? 'text-[var(--hit)]' : 'text-muted'}`}
               >
                 {SIGN_STYLE[s.sign].label}
                 {isReal ? ' ✓' : ''}
@@ -115,7 +115,7 @@ export default function MatchStatsCard({ match, members }: { match: MatchStats; 
 
       {match.topScores.length > 0 && (
         <div className="mt-3">
-          <p className="m-0 mb-1.5 text-[0.8rem] font-semibold text-muted">
+          <p className="m-0 mb-1.5 text-[0.8125rem] font-semibold text-muted">
             Marcadores más repetidos
           </p>
           <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
@@ -125,7 +125,7 @@ export default function MatchStatsCard({ match, members }: { match: MatchStats; 
               return (
                 <li
                   key={`${s.home}-${s.away}`}
-                  className={`rounded-full border px-3 py-1 text-[0.88rem] tabular-nums ${exact ? 'border-[rgba(22,101,52,0.5)] bg-[rgba(22,101,52,0.1)] text-[var(--hit)]' : 'border-line text-main'}`}
+                  className={`rounded-full border px-3 py-1 text-[0.875rem] tabular-nums ${exact ? 'border-[rgba(22,101,52,0.5)] bg-[rgba(22,101,52,0.1)] text-[var(--hit)]' : 'border-line text-main'}`}
                 >
                   <strong>
                     {s.home}-{s.away}
@@ -140,7 +140,7 @@ export default function MatchStatsCard({ match, members }: { match: MatchStats; 
       )}
 
       {match.exactHits != null && match.signHits != null && (
-        <p className="mt-3 mb-0 border-t border-line pt-2.5 text-[0.85rem] text-muted">
+        <p className="mt-3 mb-0 border-t border-line pt-2.5 text-[0.875rem] text-muted">
           Acertaron el resultado <strong className="text-main">{match.exactHits}</strong> y el signo{' '}
           <strong className="text-main">{match.signHits}</strong> de {match.predictions}.
         </p>

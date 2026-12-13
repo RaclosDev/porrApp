@@ -63,7 +63,7 @@ function LiveMatchesPanel({
         {showStatsButton && (
           <div className="text-center">
             <button
-              className="glass-btn min-h-11 py-2.5 px-4.5 text-[0.9rem] rounded-[8px]"
+              className="glass-btn min-h-11 py-2.5 px-4.5 text-[0.9375rem] rounded-[8px]"
               onClick={() => openStats()}
             >
               Abrir Sofascore (fútbol)
@@ -89,7 +89,7 @@ function LiveMatchesPanel({
         <p className="m-0 font-bold text-[color:var(--text-primary,_#fff)]">
           No hay próximos partidos
         </p>
-        <p className="mt-2 mb-0 mx-0 text-[0.9rem]">
+        <p className="mt-2 mb-0 mx-0 text-[0.9375rem]">
           La competición puede haber terminado o el calendario todavía no estar disponible.
         </p>
       </div>

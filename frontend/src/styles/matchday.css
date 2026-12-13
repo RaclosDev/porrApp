@@ -33,7 +33,7 @@
     border: 1px solid var(--accent-color);
     border-radius: 10px;
     background: color-mix(in srgb, var(--marker-ink) 8%, var(--panel-bg));
-    font-size: 0.85rem;
+    font-size: 0.875rem;
   }
 
   .md-focus-bar button {
@@ -73,7 +73,7 @@
     border-radius: 8px;
     background: rgb(var(--ink-rgb) / 0.04);
     color: var(--text-muted);
-    font-size: 0.85rem;
+    font-size: 0.875rem;
   }
 
   .md-focus-pick strong {
@@ -92,7 +92,7 @@
 
   .md-page-sub {
     margin: 4px 0 0;
-    font-size: 0.8rem;
+    font-size: 0.8125rem;
     color: var(--text-muted);
   }
 
@@ -110,7 +110,7 @@
     min-height: 44px;
     padding: 0;
     border-radius: 10px;
-    font-size: 1.2rem;
+    font-size: 1.25rem;
     line-height: 1;
   }
 
@@ -129,7 +129,7 @@
     color: var(--text-main);
     border: 1px solid var(--border-color);
     font-family: inherit;
-    font-size: 0.9rem;
+    font-size: 0.9375rem;
     font-weight: 700;
     text-overflow: ellipsis;
     cursor: pointer;
@@ -147,7 +147,7 @@
     padding: 6px 8px;
     border-radius: 10px;
     font-family: inherit;
-    font-size: 0.78rem;
+    font-size: 0.8125rem;
     font-weight: 700;
     color: var(--text-muted);
     background: rgb(var(--ink-rgb) / 0.04);
@@ -166,7 +166,7 @@
     .md-filter {
       gap: 3px;
       padding-inline: 3px;
-      font-size: 0.72rem;
+      font-size: 0.75rem;
     }
   }
 
@@ -220,7 +220,7 @@
   .md-match-competition {
     margin: 0 0 6px;
     color: var(--text-muted);
-    font-size: 0.72rem;
+    font-size: 0.75rem;
     font-weight: 700;
     letter-spacing: 0.04em;
     text-transform: uppercase;
@@ -233,7 +233,7 @@
     justify-content: space-between;
     gap: 8px;
     margin-bottom: 10px;
-    font-size: 0.74rem;
+    font-size: 0.75rem;
     color: var(--text-muted);
   }
 
@@ -296,7 +296,7 @@
 
   .md-match-note {
     margin: 8px 0 0;
-    font-size: 0.85rem;
+    font-size: 0.875rem;
     color: var(--text-muted);
   }
 
@@ -330,7 +330,7 @@
   .md-team-name {
     flex: 1;
     min-width: 0;
-    font-size: 0.95rem;
+    font-size: 0.9375rem;
     font-weight: 700;
     color: var(--text-main);
     line-height: 1.25;
@@ -353,7 +353,7 @@
     position: relative;
     min-width: 1.4em;
     text-align: center;
-    font-size: 0.95rem;
+    font-size: 0.9375rem;
     font-weight: 500;
     color: var(--text-muted);
   }
@@ -378,13 +378,13 @@
     justify-content: space-between;
     gap: 8px;
     margin-top: 10px;
-    font-size: 0.85rem;
+    font-size: 0.875rem;
     color: var(--text-muted);
   }
 
   .md-points-value {
     flex-shrink: 0;
-    font-size: 0.95rem;
+    font-size: 0.9375rem;
     font-weight: 800;
     font-variant-numeric: tabular-nums;
   }
@@ -405,7 +405,7 @@
     padding: 0;
     border-radius: 8px;
     font-family: inherit;
-    font-size: 0.85rem;
+    font-size: 0.875rem;
     font-weight: 800;
     background: rgb(var(--ink-rgb) / 0.04);
     color: var(--text-muted);
@@ -450,7 +450,7 @@
     border-radius: 50%;
     background: var(--hit);
     color: #fff;
-    font-size: 0.8rem;
+    font-size: 0.8125rem;
     font-weight: 900;
     box-shadow: 0 2px 6px rgb(0 0 0 / 0.25);
     animation: md-sign-check 1.2s ease-out forwards;
@@ -537,7 +537,7 @@
   }
 
   .md-survivor-used {
-    font-size: 0.7rem;
+    font-size: 0.6875rem;
     font-weight: 600;
   }
 
@@ -551,7 +551,7 @@
   }
 
   .md-sets-label {
-    font-size: 0.78rem;
+    font-size: 0.8125rem;
     font-weight: 700;
     color: var(--text-muted);
     margin-right: 2px;
@@ -571,7 +571,7 @@
     padding: 10px 12px;
     border: 1px solid var(--border-color);
     border-radius: 8px;
-    font-size: 0.85rem;
+    font-size: 0.875rem;
     color: var(--text-main);
   }
 
@@ -593,7 +593,7 @@
     padding: 8px 12px;
     border: 1px dashed var(--border-color);
     border-radius: 8px;
-    font-size: 0.82rem;
+    font-size: 0.8125rem;
     color: var(--text-main);
   }
 
@@ -630,7 +630,7 @@
     flex-wrap: wrap;
     gap: 2px 10px;
     margin: 0 0 2px;
-    font-size: 0.78rem;
+    font-size: 0.8125rem;
     color: var(--text-muted);
   }
 
@@ -654,7 +654,7 @@
   }
 
   .md-fight-record {
-    font-size: 0.7rem;
+    font-size: 0.6875rem;
     font-weight: 600;
   }
 
@@ -676,7 +676,7 @@
 
   .md-fight-result {
     margin: 10px 0 0;
-    font-size: 0.85rem;
+    font-size: 0.875rem;
     color: var(--text-main);
   }
 
@@ -692,7 +692,7 @@
 
     .md-match-top {
       gap: 6px;
-      font-size: 0.7rem;
+      font-size: 0.6875rem;
     }
 
     .md-match-status-actions {
@@ -701,7 +701,7 @@
 
     .md-badge {
       padding: 3px 6px;
-      font-size: 0.68rem;
+      font-size: 0.6875rem;
     }
 
     .md-team-row {
@@ -709,7 +709,7 @@
     }
 
     .md-team-name {
-      font-size: 0.88rem;
+      font-size: 0.875rem;
     }
   }
 
@@ -730,7 +730,7 @@
     padding: 10px 12px;
     border: 1px solid var(--border-color);
     border-radius: 8px;
-    font-size: 0.85rem;
+    font-size: 0.875rem;
     color: var(--text-main);
   }
 

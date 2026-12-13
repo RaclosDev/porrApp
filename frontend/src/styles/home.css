@@ -43,7 +43,7 @@
     cursor: pointer;
   }
   .home-status-label {
-    font-size: 0.72rem;
+    font-size: 0.75rem;
     font-weight: 700;
     letter-spacing: 0.06em;
     text-transform: uppercase;
@@ -55,7 +55,7 @@
   }
   .home-status-fee {
     color: var(--text-muted);
-    font-size: 0.8rem;
+    font-size: 0.8125rem;
   }
 
   .home-status-value strong {
@@ -78,7 +78,7 @@
   }
   .home-status-ok {
     flex-shrink: 0;
-    font-size: 0.85rem;
+    font-size: 0.875rem;
     font-weight: 600;
     color: var(--text-muted);
   }
@@ -129,7 +129,7 @@
     border: 1px solid rgb(var(--ink-rgb) / 0.3);
     background: rgb(var(--ink-rgb) / 0.08);
     color: var(--text-main);
-    font-size: 0.72rem;
+    font-size: 0.75rem;
     font-weight: 800;
     letter-spacing: 0.4px;
     line-height: 1.4;
@@ -199,7 +199,7 @@
     background: transparent;
     color: var(--text-main);
     font: inherit;
-    font-size: 0.8rem;
+    font-size: 0.8125rem;
     font-weight: 700;
     white-space: nowrap;
     cursor: pointer;
@@ -307,7 +307,7 @@
 
   .round-participants-more {
     margin-left: 4px;
-    font-size: 0.78rem;
+    font-size: 0.8125rem;
     font-weight: 800;
     white-space: nowrap;
   }
@@ -319,7 +319,7 @@
     border: 1px solid color-mix(in srgb, var(--accent-cyan) 35%, transparent);
     background: color-mix(in srgb, var(--accent-cyan) 8%, transparent);
     color: var(--accent-cyan);
-    font-size: 0.85rem;
+    font-size: 0.875rem;
     font-weight: 700;
     cursor: pointer;
     white-space: nowrap;
@@ -335,7 +335,7 @@
     background: transparent;
     border: none;
     color: var(--accent-cyan);
-    font-size: 0.8rem;
+    font-size: 0.8125rem;
     font-weight: 700;
     cursor: pointer;
     padding: 4px 0;
@@ -349,7 +349,7 @@
     gap: 10px;
     padding: 4px 2px 0;
     color: var(--text-muted);
-    font-size: 0.7rem;
+    font-size: 0.6875rem;
     font-weight: 800;
     letter-spacing: 0.08em;
     text-transform: uppercase;
@@ -441,7 +441,7 @@
     justify-content: space-between;
     gap: 8px;
     margin-bottom: 8px;
-    font-size: 0.72rem;
+    font-size: 0.75rem;
     color: var(--text-muted);
     min-width: 0;
   }
@@ -464,7 +464,7 @@
     align-items: center;
     gap: 7px;
     min-width: 0;
-    font-size: 0.88rem;
+    font-size: 0.875rem;
     font-weight: 700;
     color: var(--text-main);
     line-height: 1.2;
@@ -507,7 +507,7 @@
     background: rgb(var(--ink-rgb) / 0.07);
     color: var(--text-main);
     font-weight: 800;
-    font-size: 0.9rem;
+    font-size: 0.9375rem;
     text-align: center;
     white-space: nowrap;
   }
@@ -527,7 +527,7 @@
 
   .home-match-score.is-pending {
     background: transparent;
-    font-size: 0.8rem;
+    font-size: 0.8125rem;
     color: var(--text-muted);
     min-width: 44px;
   }
@@ -683,7 +683,7 @@
   text-transform: none;
   letter-spacing: normal;
   font-weight: 700;
-  font-size: 0.9rem;
+  font-size: 0.9375rem;
 }
 .flat-panel .home-status-cta {
   border-color: var(--accent-fill);

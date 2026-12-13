@@ -133,12 +133,12 @@ export default function SupportDialog({
         )}
 
         <div className="mb-3 flex flex-col items-center gap-1 text-center">
-          <h2 id="support-dialog-title" className="poster-title m-0 text-[1.3rem] leading-tight">
+          <h2 id="support-dialog-title" className="poster-title m-0 text-[1.25rem] leading-tight">
             {title}
           </h2>
           <p
             id="support-dialog-text"
-            className="m-0 text-[0.92rem] leading-normal text-muted [text-wrap:balance]"
+            className="m-0 text-[0.9375rem] leading-normal text-muted [text-wrap:balance]"
           >
             {text}
           </p>
@@ -159,7 +159,7 @@ export default function SupportDialog({
           className={`${LINK_BASE} relative gap-3 min-h-16 py-2 rounded-2xl ring-2 ring-[#ffd76a] pr-4 pl-3 shadow-[0_4px_0_rgba(0,0,0,0.3)] hover:shadow-[0_6px_0_rgba(0,0,0,0.3)] active:shadow-[0_1px_0_rgba(0,0,0,0.3)]`}
           style={{ background: featured.background, color: featured.color }}
         >
-          <span className="absolute -top-2.5 right-3 rounded-full bg-[#feca57] px-2 py-px text-[0.68rem] font-bold uppercase tracking-wide text-[#191c1f] shadow-[0_2px_0_rgba(0,0,0,0.2)]">
+          <span className="absolute -top-2.5 right-3 rounded-full bg-[#feca57] px-2 py-px text-[0.6875rem] font-bold uppercase tracking-wide text-[#191c1f] shadow-[0_2px_0_rgba(0,0,0,0.2)]">
             Recomendado
           </span>
           <span
@@ -172,7 +172,7 @@ export default function SupportDialog({
             <span className="text-[1rem] leading-tight font-extrabold">
               {cta} {featured.label}
             </span>
-            <span className="text-[0.8rem] leading-tight opacity-85">{featured.hint}</span>
+            <span className="text-[0.8125rem] leading-tight opacity-85">{featured.hint}</span>
           </span>
           <ExternalLink
             size={18}
@@ -208,7 +208,7 @@ export default function SupportDialog({
         </ul>
 
         <p
-          className={`mt-3 mb-0 flex items-center justify-center gap-1.5 text-center text-[0.78rem] text-muted [text-wrap:balance]`}
+          className={`mt-3 mb-0 flex items-center justify-center gap-1.5 text-center text-[0.8125rem] text-muted [text-wrap:balance]`}
         >
           <Heart size={14} aria-hidden="true" className="shrink-0 text-[var(--miss)]" />
           Es voluntario: todo sigue gratis para todos.

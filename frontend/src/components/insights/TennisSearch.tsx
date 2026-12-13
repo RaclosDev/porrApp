@@ -127,11 +127,11 @@ export default function TennisSearch({
           >
             <div className="mb-3 flex items-center gap-2.5">
               {icon(player)}
-              <h3 id="search-player-title" className="m-0 min-w-0 flex-1 truncate text-[1.2rem]">
+              <h3 id="search-player-title" className="m-0 min-w-0 flex-1 truncate text-[1.25rem]">
                 {player}
               </h3>
               {situation && (
-                <span className="shrink-0 rounded-full border border-line px-2.5 py-1 text-[0.78rem] font-semibold text-muted">
+                <span className="shrink-0 rounded-full border border-line px-2.5 py-1 text-[0.8125rem] font-semibold text-muted">
                   {situation}
                 </span>
               )}
@@ -158,10 +158,10 @@ export default function TennisSearch({
             aria-live="polite"
             className="min-w-0 rounded-[14px] border border-line bg-panel p-3.5 sm:p-4.5"
           >
-            <h3 id="search-pickers-title" className="m-0 text-[1.05rem]">
+            <h3 id="search-pickers-title" className="m-0 text-[1rem]">
               {player} gana a {row.rival}
             </h3>
-            <p className="mt-1 mb-3 text-[0.88rem] text-muted">
+            <p className="mt-1 mb-3 text-[0.875rem] text-muted">
               {row.round}
               {row.tournament ? ` · ${row.tournament}` : ''} · {row.count} de {row.total}{' '}
               {row.total === 1 ? 'predicción' : 'predicciones'} ({row.percent} %).
@@ -201,11 +201,11 @@ function VoterList({
 }) {
   return (
     <div>
-      <h4 className="m-0 mb-2 text-[0.92rem] font-bold text-main">
+      <h4 className="m-0 mb-2 text-[0.9375rem] font-bold text-main">
         {title} <span className="text-muted">({voters.length})</span>
       </h4>
       {voters.length === 0 ? (
-        <p className="m-0 text-[0.9rem] text-muted">Nadie.</p>
+        <p className="m-0 text-[0.9375rem] text-muted">Nadie.</p>
       ) : (
         <ul className="m-0 grid list-none grid-cols-1 gap-1.5 p-0 min-[420px]:grid-cols-2 lg:grid-cols-3">
           {voters.map((voter) => (

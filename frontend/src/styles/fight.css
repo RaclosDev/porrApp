@@ -9,7 +9,7 @@
     height: 22px;
     padding: 0 5px;
     border-radius: 6px;
-    font-size: 0.72rem;
+    font-size: 0.75rem;
     font-weight: 800;
     line-height: 1;
     letter-spacing: 0.02em;
@@ -22,7 +22,7 @@
     height: 18px;
     padding: 0 4px;
     border-radius: 5px;
-    font-size: 0.64rem;
+    font-size: 0.625rem;
   }
 
   /* Blanco sobre estos fondos: 6,7:1 (azul), 6,5:1 (rojo) y 7,6:1 (gris). */
@@ -45,7 +45,7 @@
     align-items: baseline;
     gap: 2px 0;
     margin: 0;
-    font-size: 0.8rem;
+    font-size: 0.8125rem;
     font-weight: 600;
     line-height: 1.35;
     color: var(--text-muted);
@@ -72,7 +72,7 @@
     border-radius: 999px;
     background: #fef3c7;
     color: #78350f;
-    font-size: 0.7rem;
+    font-size: 0.6875rem;
     font-weight: 800;
     line-height: 1.4;
     white-space: nowrap;
@@ -134,7 +134,7 @@
 
   .md-fight-outcome {
     margin-top: 10px;
-    font-size: 0.85rem;
+    font-size: 0.875rem;
   }
 }
 
@@ -142,6 +142,6 @@
   /* Cartelera de la pestaña Tabla. */
   .ufc-bout-result {
     margin-top: 10px;
-    font-size: 0.85rem;
+    font-size: 0.875rem;
   }
 }

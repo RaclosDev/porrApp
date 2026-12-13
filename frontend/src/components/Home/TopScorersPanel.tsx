@@ -38,7 +38,7 @@ function TopScorersPanel({
           </div>
         ) : (
           <div
-            className="text-center text-muted p-5 text-[0.9rem]"
+            className="text-center text-muted p-5 text-[0.9375rem]"
             role={error ? 'alert' : 'status'}
           >
             {error
@@ -112,12 +112,12 @@ function TopScorersPanel({
         </div>
         <div className="flex-1 min-w-0 flex items-center gap-2">
           <Flag team={s.team} style={{ borderRadius: '2px', flexShrink: 0, width: '18px' }} />
-          <div className="font-bold text-[0.9rem] whitespace-nowrap overflow-hidden text-ellipsis">
+          <div className="font-bold text-[0.9375rem] whitespace-nowrap overflow-hidden text-ellipsis">
             {s.shortName || s.name}
           </div>
         </div>
         <div
-          className={`font-bold text-[1.2rem] min-w-6 text-right ${isLeader ? 'text-gold' : 'text-main'}`}
+          className={`font-bold text-[1.25rem] min-w-6 text-right ${isLeader ? 'text-gold' : 'text-main'}`}
         >
           {s.goals}
         </div>

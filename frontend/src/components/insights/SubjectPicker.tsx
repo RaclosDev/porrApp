@@ -35,7 +35,7 @@ export default function SubjectPicker({
   const shortcutsId = useId();
   return (
     <div className="rounded-[14px] border border-line bg-panel p-3.5 sm:p-4.5">
-      <label htmlFor={selectId} className="mb-1.5 block text-[0.9rem] font-bold text-main">
+      <label htmlFor={selectId} className="mb-1.5 block text-[0.9375rem] font-bold text-main">
         ¿Quién de la liga pone a…?
       </label>
       <div className="flex items-center gap-2.5">
@@ -59,7 +59,7 @@ export default function SubjectPicker({
       </div>
       {shortcuts.length > 0 && (
         <div className="mt-3">
-          <p id={shortcutsId} className="m-0 mb-1.5 text-[0.8rem] text-muted">
+          <p id={shortcutsId} className="m-0 mb-1.5 text-[0.8125rem] text-muted">
             Favoritos de la liga
           </p>
           <div role="group" aria-labelledby={shortcutsId} className="flex flex-wrap gap-1.5">
@@ -69,7 +69,7 @@ export default function SubjectPicker({
                 type="button"
                 aria-pressed={shortcut.value === value}
                 onClick={() => onChange(shortcut.value)}
-                className={`inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 text-[0.88rem] font-semibold ${shortcut.value === value ? 'border-cyan bg-[color-mix(in_srgb,var(--marker-ink)_15%,transparent)] text-cyan' : 'border-line bg-[rgb(var(--ink-rgb)/0.04)] text-main'}`}
+                className={`inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 text-[0.875rem] font-semibold ${shortcut.value === value ? 'border-cyan bg-[color-mix(in_srgb,var(--marker-ink)_15%,transparent)] text-cyan' : 'border-line bg-[rgb(var(--ink-rgb)/0.04)] text-main'}`}
               >
                 {icon(shortcut.value)}
                 {shortcut.label}

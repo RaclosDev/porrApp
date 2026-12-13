@@ -86,19 +86,19 @@ export default function GroupCard({
           <LeagueAvatar url={group.imageUrl} name={group.name} size={44} />
           <span className="min-w-0 flex-1">
             <span
-              className="block poster-title text-[1.05rem] leading-tight overflow-hidden text-ellipsis whitespace-nowrap"
+              className="block poster-title text-[1rem] leading-tight overflow-hidden text-ellipsis whitespace-nowrap"
               title={group.name}
             >
               {group.name}
             </span>
-            <span className="block text-muted text-[0.78rem] mt-0.5 overflow-hidden text-ellipsis whitespace-nowrap">
+            <span className="block text-muted text-[0.8125rem] mt-0.5 overflow-hidden text-ellipsis whitespace-nowrap">
               {canAdminister
                 ? 'Administras'
                 : `Admin: ${group.adminParticipantName ?? 'sin asignar'}`}
               {meta.length > 0 && ` · ${meta.join(' · ')}`}
             </span>
             {summary && (summary.rank != null || pending > 0) && (
-              <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1 text-[0.8rem]">
+              <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1 text-[0.8125rem]">
                 {summary.rank != null && (
                   <AnimatedNumber
                     className="font-bold"
@@ -152,7 +152,7 @@ export default function GroupCard({
         <div className="px-3 pb-3">
           <button
             type="button"
-            className="glass-btn w-full py-2 px-3 text-[0.85rem] min-h-11"
+            className="glass-btn w-full py-2 px-3 text-[0.875rem] min-h-11"
             onClick={() => handleEnterGroup(group.nextLeagueId as number)}
           >
             Ir a la liga de la temporada nueva
@@ -160,12 +160,12 @@ export default function GroupCard({
         </div>
       ) : group.canRepeat && canAdminister ? (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 pb-3">
-          <p className="m-0 flex-1 min-w-[12rem] text-[0.85rem]">
+          <p className="m-0 flex-1 min-w-[12rem] text-[0.875rem]">
             Ya hay temporada {nextSeason}: repite la liga con los mismos miembros y ajustes.
           </p>
           <button
             type="button"
-            className="glass-btn primary-btn py-2 px-4 text-[0.88rem] font-extrabold min-h-11"
+            className="glass-btn primary-btn py-2 px-4 text-[0.875rem] font-extrabold min-h-11"
             onClick={repeat}
             disabled={repeating}
           >
@@ -173,7 +173,7 @@ export default function GroupCard({
           </button>
         </div>
       ) : group.canRepeat ? (
-        <p className="m-0 px-3 pb-3 text-muted text-[0.82rem]">
+        <p className="m-0 px-3 pb-3 text-muted text-[0.8125rem]">
           Ya hay temporada {nextSeason}: quien administra la liga puede repetirla.
         </p>
       ) : null}
@@ -194,7 +194,7 @@ export default function GroupCard({
               <button
                 type="button"
                 onClick={() => handleShareWhatsApp(group)}
-                className="glass-btn flex-[1_1_auto] min-w-0 py-2.5 px-3 rounded-[10px] font-extrabold text-[0.9rem] flex items-center justify-center gap-[7px] box-border"
+                className="glass-btn flex-[1_1_auto] min-w-0 py-2.5 px-3 rounded-[10px] font-extrabold text-[0.9375rem] flex items-center justify-center gap-[7px] box-border"
                 title="Invitar por WhatsApp"
                 aria-label={`Invitar a ${group.name} por WhatsApp`}
               >
@@ -215,7 +215,7 @@ export default function GroupCard({
                 onClick={async () => {
                   if (await handleCopyCode(group.joinCode)) flagCopied('code');
                 }}
-                className="glass-btn flex-[0_0_auto] py-2.5 px-3 rounded-[10px] font-extrabold text-[0.85rem] whitespace-nowrap"
+                className="glass-btn flex-[0_0_auto] py-2.5 px-3 rounded-[10px] font-extrabold text-[0.875rem] whitespace-nowrap"
                 title="Copiar código de invitación"
                 aria-label={`Copiar código ${group.joinCode} de ${group.name}`}
               >
@@ -226,7 +226,7 @@ export default function GroupCard({
                 onClick={async () => {
                   if (await handleCopyLink(group.joinCode)) flagCopied('link');
                 }}
-                className="glass-btn flex-[0_0_auto] py-2.5 px-3 rounded-[10px] text-[0.85rem] font-extrabold"
+                className="glass-btn flex-[0_0_auto] py-2.5 px-3 rounded-[10px] text-[0.875rem] font-extrabold"
                 title="Copiar enlace de invitación"
                 aria-label={`Copiar enlace de invitación de ${group.name}`}
               >
@@ -239,7 +239,7 @@ export default function GroupCard({
             <button
               type="button"
               onClick={() => setSelectedGroupForRules(group)}
-              className="glass-btn flex-1 py-2 px-3 text-[0.85rem] flex items-center justify-center gap-1.5 whitespace-nowrap"
+              className="glass-btn flex-1 py-2 px-3 text-[0.875rem] flex items-center justify-center gap-1.5 whitespace-nowrap"
               title="Ver las reglas de esta liga"
               aria-label="Ver las reglas de esta liga"
             >
@@ -249,7 +249,7 @@ export default function GroupCard({
             <button
               type="button"
               onClick={() => setSelectedGroupForMembers(group)}
-              className="glass-btn flex-1 py-2 px-3 text-[0.85rem] flex items-center justify-center gap-1.5 whitespace-nowrap"
+              className="glass-btn flex-1 py-2 px-3 text-[0.875rem] flex items-center justify-center gap-1.5 whitespace-nowrap"
               title={canAdminister ? 'Administrar liga' : 'Miembros'}
               aria-label={canAdminister ? `Administrar ${group.name}` : `Miembros de ${group.name}`}
             >
@@ -261,7 +261,7 @@ export default function GroupCard({
             <button
               type="button"
               onClick={() => handleLeaveGroup(group.id, group.name)}
-              className="glass-btn w-full py-2 px-3.5 text-[0.85rem] !text-[var(--miss)] !border-[var(--miss)] whitespace-nowrap"
+              className="glass-btn w-full py-2 px-3.5 text-[0.875rem] !text-[var(--miss)] !border-[var(--miss)] whitespace-nowrap"
               title="Salir de la liga"
             >
               Salir de la liga

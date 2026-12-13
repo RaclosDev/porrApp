@@ -56,7 +56,7 @@
     margin: 2px 0 0;
     overflow: hidden;
     color: var(--text-muted);
-    font-size: 0.85rem;
+    font-size: 0.875rem;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
@@ -107,7 +107,7 @@
   .sheet-dialog-intro {
     margin: 0 0 4px;
     color: var(--text-muted);
-    font-size: 0.85rem;
+    font-size: 0.875rem;
     line-height: 1.45;
   }
 
@@ -115,7 +115,7 @@
     margin: 0;
     padding: 8px 0;
     color: var(--text-muted);
-    font-size: 0.9rem;
+    font-size: 0.9375rem;
   }
 
   .sheet-people {
@@ -193,7 +193,7 @@
 
   .photo-viewer-name {
     color: #fff;
-    font-size: 1.05rem;
+    font-size: 1rem;
     font-weight: 700;
     text-align: center;
   }
@@ -239,7 +239,7 @@
     min-width: 0;
     overflow: hidden;
     color: var(--ink);
-    font-size: 0.95rem;
+    font-size: 0.9375rem;
     font-weight: 600;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -251,7 +251,7 @@
     border-radius: 999px;
     background: color-mix(in srgb, var(--accent-cyan) 10%, transparent);
     color: var(--stamp-ink);
-    font-size: 0.72rem;
+    font-size: 0.75rem;
     font-weight: 700;
   }
 
@@ -269,7 +269,7 @@
   .sheet-dialog .match-voters-heading {
     color: var(--text-muted);
     font-family: 'Inter', sans-serif;
-    font-size: 0.8rem;
+    font-size: 0.8125rem;
     font-weight: 700;
     letter-spacing: 0.04em;
     text-transform: uppercase;
@@ -332,7 +332,7 @@
     display: -webkit-box;
     max-width: 100%;
     overflow: hidden;
-    font-size: 0.85rem;
+    font-size: 0.875rem;
     font-weight: 700;
     line-height: 1.2;
     text-align: center;
@@ -353,7 +353,7 @@
 
   .match-voters-score {
     font-family: 'Inter', sans-serif;
-    font-size: 1.6rem;
+    font-size: 1.5rem;
     font-weight: 800;
     font-variant-numeric: tabular-nums;
     line-height: 1;
@@ -369,7 +369,7 @@
   .match-voters-status {
     color: var(--text-muted);
     font-family: 'Inter', sans-serif;
-    font-size: 0.68rem;
+    font-size: 0.6875rem;
     font-weight: 700;
     letter-spacing: 0.06em;
     text-transform: uppercase;
@@ -433,7 +433,7 @@
     background: transparent;
     color: var(--ink);
     font-family: inherit;
-    font-size: 0.85rem;
+    font-size: 0.875rem;
     font-weight: 700;
     white-space: nowrap;
     cursor: pointer;
@@ -691,7 +691,7 @@
   .player-card-name {
     margin: 0;
     max-width: 100%;
-    font-size: 1.9rem;
+    font-size: 2rem;
     line-height: 1.05;
     text-align: center;
     /* break-word y no anywhere: anywhere baja el ancho mínimo a una letra y las tablas dejaban el nombre en vertical. */
@@ -721,7 +721,7 @@
   .player-card-stats dt,
   .player-card-recent p {
     color: #4b5563;
-    font-size: 0.7rem;
+    font-size: 0.6875rem;
     font-weight: 700;
     letter-spacing: 0.04em;
     text-transform: uppercase;
@@ -729,7 +729,7 @@
 
   .player-card-stats dd {
     margin: 0;
-    font-size: 1.05rem;
+    font-size: 1rem;
     font-weight: 800;
   }
 
@@ -763,7 +763,7 @@
     padding: 0.15rem 0.35rem;
     border: 1px solid rgb(17 24 39 / 0.2);
     border-radius: 999px;
-    font-size: 0.85rem;
+    font-size: 0.875rem;
     font-weight: 700;
     text-align: center;
   }
@@ -784,7 +784,7 @@
   }
 
   .player-card-recent li > span {
-    font-size: 0.66rem;
+    font-size: 0.6875rem;
     font-weight: 600;
     white-space: nowrap;
     opacity: 0.75;

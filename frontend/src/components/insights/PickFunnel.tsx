@@ -51,7 +51,7 @@ export default function PickFunnel<T extends string>({
             >
               <span className="flex items-center gap-2">
                 <span
-                  className={`min-w-0 flex-1 ${wrapLabels ? 'break-words' : 'truncate'} ${row.sub ? 'text-[0.9rem] text-muted' : 'font-semibold text-main'}`}
+                  className={`min-w-0 flex-1 ${wrapLabels ? 'break-words' : 'truncate'} ${row.sub ? 'text-[0.9375rem] text-muted' : 'font-semibold text-main'}`}
                 >
                   {row.label}
                 </span>
@@ -71,7 +71,7 @@ export default function PickFunnel<T extends string>({
                     style={{ width: `${row.percent}%` }}
                   />
                 </span>
-                <span className="shrink-0 text-[0.78rem] text-muted tabular-nums">
+                <span className="shrink-0 text-[0.8125rem] text-muted tabular-nums">
                   {row.count} de {row.total ?? total}
                   {row.note ? ` · ${row.note}` : ''}
                 </span>

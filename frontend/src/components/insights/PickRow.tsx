@@ -68,7 +68,7 @@ export default function PickRow({
             style={{ width: `${percent}%` }}
           />
         </div>
-        <span className="shrink-0 text-right text-[0.78rem] text-muted tabular-nums">
+        <span className="shrink-0 text-right text-[0.8125rem] text-muted tabular-nums">
           {count} de {total}
           {note ? ` · ${note}` : ''}
         </span>

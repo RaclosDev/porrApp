@@ -143,11 +143,11 @@ export default function KnockoutSearch({
           >
             <div className="mb-3 flex items-center gap-2.5">
               <KnockoutTeamIcon team={team} logos={logos} />
-              <h3 id="search-team-title" className="m-0 min-w-0 flex-1 truncate text-[1.2rem]">
+              <h3 id="search-team-title" className="m-0 min-w-0 flex-1 truncate text-[1.25rem]">
                 {team}
               </h3>
               {situation && (
-                <span className="shrink-0 rounded-full border border-line px-2.5 py-1 text-[0.78rem] font-semibold text-muted">
+                <span className="shrink-0 rounded-full border border-line px-2.5 py-1 text-[0.8125rem] font-semibold text-muted">
                   {situation}
                 </span>
               )}
@@ -165,10 +165,10 @@ export default function KnockoutSearch({
             aria-live="polite"
             className="min-w-0 rounded-[14px] border border-line bg-panel p-3.5 sm:p-4.5"
           >
-            <h3 id="search-pickers-title" className="m-0 text-[1.05rem]">
+            <h3 id="search-pickers-title" className="m-0 text-[1rem]">
               {team} · {row.label}
             </h3>
-            <p className="mt-1 mb-3 text-[0.88rem] text-muted">
+            <p className="mt-1 mb-3 text-[0.875rem] text-muted">
               {row.count} de {total} {total === 1 ? 'predicción' : 'predicciones'} ({row.percent}{' '}
               %). Toca a alguien para ver su predicción.
             </p>

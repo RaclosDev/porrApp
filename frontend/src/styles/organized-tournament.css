@@ -154,7 +154,7 @@
   padding: 0.4rem 0;
 }
 .tournament-match p {
-  font-size: 0.85rem;
+  font-size: 0.875rem;
 }
 .tournament-match .text-muted {
   color: var(--ink, #29251f);
@@ -192,7 +192,7 @@
 }
 .tournament-champion {
   padding: 1rem 1.5rem;
-  font-size: 1.2rem;
+  font-size: 1.25rem;
 }
 .tournament-public-participants {
   display: grid;

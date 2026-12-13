@@ -380,7 +380,7 @@ function Leaderboard() {
                   {!isMatchday && (
                     <button
                       type="button"
-                      className="lb-detail-toggle glass-btn py-1.5 px-3 text-[0.8rem]"
+                      className="lb-detail-toggle glass-btn py-1.5 px-3 text-[0.8125rem]"
                       aria-pressed={showDetail}
                       onClick={() => setShowDetail((v) => !v)}
                     >

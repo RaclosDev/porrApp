@@ -137,7 +137,7 @@
     align-items: baseline;
     padding: 6px 10px 8px;
     font:
-      700 0.72rem/1.2 Inter,
+      700 0.75rem/1.2 Inter,
       sans-serif;
     letter-spacing: 0.08em;
     text-transform: uppercase;
@@ -170,7 +170,7 @@
     background: transparent;
     color: var(--text-main);
     font:
-      600 0.9rem/1.2 Inter,
+      600 0.9375rem/1.2 Inter,
       sans-serif;
     text-align: left;
     cursor: pointer;
@@ -186,7 +186,7 @@
     height: 34px;
     border: 1px dashed rgb(var(--ink-rgb) / 0.35);
     border-radius: 8px;
-    font-size: 1.1rem;
+    font-size: 1.125rem;
     font-weight: 500;
     color: var(--text-muted);
   }
@@ -385,7 +385,7 @@
     rotate: none;
     transform: none;
     font-family: 'Inter', sans-serif;
-    font-size: 0.7rem;
+    font-size: 0.6875rem;
     font-weight: 600;
     letter-spacing: 0;
     display: inline-flex;
@@ -453,7 +453,7 @@
     border-left: 3px solid var(--marker-ink);
     border-radius: 4px;
     color: var(--marker-ink);
-    font-size: 0.9rem;
+    font-size: 0.9375rem;
   }
 
   .md-save-notice.is-error {
@@ -469,7 +469,7 @@
     border-radius: 999px;
     background: transparent;
     color: inherit;
-    font-size: 0.8rem;
+    font-size: 0.8125rem;
     font-weight: 700;
     cursor: pointer;
   }

@@ -14,7 +14,7 @@
   .board .tracker-heading {
     margin: 0 0 10px;
     font-family: 'Anton', 'Arial Narrow', sans-serif;
-    font-size: 1.35rem;
+    font-size: 1.5rem;
     font-weight: 400;
     letter-spacing: 0.01em;
     line-height: 1.15;
@@ -28,7 +28,7 @@
   .board-sheet-meta {
     margin: 0;
     color: var(--text-muted);
-    font-size: 0.85rem;
+    font-size: 0.875rem;
     font-weight: 600;
   }
 
@@ -54,13 +54,13 @@
 
   .board-hero .poker-next-actions > .glass-btn {
     min-height: 52px;
-    font-size: 1.1rem;
+    font-size: 1.125rem;
   }
 
   .board-label {
     display: grid;
     gap: 4px;
-    font-size: 0.82rem;
+    font-size: 0.8125rem;
     font-weight: 700;
   }
 
@@ -87,7 +87,7 @@
     align-items: center;
     gap: 8px;
     min-height: 44px;
-    font-size: 0.9rem;
+    font-size: 0.9375rem;
     font-weight: 700;
   }
 
@@ -168,7 +168,7 @@
   .board-chip-x {
     min-width: 28px;
     min-height: 28px;
-    font-size: 1.1rem;
+    font-size: 1.125rem;
     background: none;
     border: 0;
     cursor: pointer;
@@ -205,7 +205,7 @@
 
   .board-match-card-title {
     font-family: 'Anton', 'Arial Narrow', sans-serif;
-    font-size: 1.1rem;
+    font-size: 1.125rem;
     font-weight: 400;
     text-transform: uppercase;
   }
@@ -216,7 +216,7 @@
 
   .board-match-card-sub {
     color: var(--text-muted);
-    font-size: 0.8rem;
+    font-size: 0.8125rem;
   }
 
   .board-match-list,
@@ -286,12 +286,12 @@
 
   .board-template-rules {
     color: var(--text-muted);
-    font-size: 0.78rem;
+    font-size: 0.8125rem;
   }
 
   .board-template-tweak {
     min-width: 64px;
-    font-size: 0.8rem;
+    font-size: 0.8125rem;
     font-weight: 700;
     color: inherit;
     background: none;
@@ -337,7 +337,7 @@
 
   .board-sheet-hint {
     color: var(--text-muted);
-    font-size: 0.78rem;
+    font-size: 0.8125rem;
   }
 
   /* Equipos */
@@ -411,7 +411,7 @@
     width: 100%;
     min-height: 52px;
     margin-top: 14px;
-    font-size: 1.1rem;
+    font-size: 1.125rem;
   }
 
   /* Hoja */
@@ -456,7 +456,7 @@
 
   .board-score-total {
     font-family: 'Anton', 'Arial Narrow', sans-serif;
-    font-size: 2.2rem;
+    font-size: 2rem;
     font-weight: 400;
     line-height: 1.1;
     font-variant-numeric: tabular-nums;
@@ -468,7 +468,7 @@
     flex-wrap: wrap;
     gap: 6px;
     color: var(--text-muted);
-    font-size: 0.78rem;
+    font-size: 0.8125rem;
   }
 
   .board-diff {
@@ -577,7 +577,7 @@
 
   .board-points-input {
     width: 96px;
-    font-size: 1.2rem;
+    font-size: 1.25rem;
     text-align: right;
     font-variant-numeric: tabular-nums;
   }
@@ -593,7 +593,7 @@
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    font-size: 0.8rem;
+    font-size: 0.8125rem;
   }
 
   .board-counter button {
@@ -637,7 +637,7 @@
 
   .board-result-headline {
     margin: 0 0 10px;
-    font-size: 1.9rem;
+    font-size: 2rem;
     line-height: 1.05;
     text-transform: uppercase;
   }
@@ -710,7 +710,7 @@
   .board-stats dd {
     margin: 0;
     font-family: 'Anton', 'Arial Narrow', sans-serif;
-    font-size: 1.7rem;
+    font-size: 1.75rem;
     font-weight: 400;
     font-variant-numeric: tabular-nums;
   }
@@ -777,7 +777,7 @@
 
 .board-card-facts small {
   color: var(--text-muted);
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   white-space: nowrap;
 }
 
@@ -803,7 +803,7 @@
 
 .board-ranking .board-ranking-table thead th:not(:first-child) {
   width: 4.3rem;
-  font-size: 0.7rem;
+  font-size: 0.6875rem;
   letter-spacing: 0;
 }
 
@@ -871,7 +871,7 @@
 .board-scoreline-name {
   max-width: 100%;
   overflow: hidden;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   font-weight: 650;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -909,7 +909,7 @@
 
 .board-live > strong {
   font-family: 'Anton', 'Arial Narrow', sans-serif;
-  font-size: 1.1rem;
+  font-size: 1.125rem;
   font-weight: 400;
   text-transform: uppercase;
 }
@@ -942,7 +942,7 @@
 
 .board-result-row small {
   color: var(--text-muted);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
 }
 
 .board-night-points {
@@ -980,7 +980,7 @@
   justify-items: center;
   gap: 0.2rem;
   width: 4.2rem;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   font-weight: 650;
 }
 
@@ -1040,7 +1040,7 @@
 .board-game-tile strong {
   overflow: hidden;
   font-family: 'Anton', 'Arial Narrow', sans-serif;
-  font-size: 1.1rem;
+  font-size: 1.125rem;
   font-weight: 400;
   text-overflow: ellipsis;
   text-transform: uppercase;
@@ -1049,7 +1049,7 @@
 
 .board-game-tile small {
   color: var(--text-muted);
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
 }
 
 .board-game-tile.is-on {
@@ -1076,7 +1076,7 @@
   min-width: 0;
   padding: 0.3rem 0;
   color: var(--text-muted);
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   font-weight: 650;
   background: none;
   border: 0;
@@ -1254,7 +1254,7 @@
   grid-column: 2;
   grid-row: 1;
   font-family: 'Anton', 'Arial Narrow', sans-serif;
-  font-size: 1.2rem;
+  font-size: 1.25rem;
   font-weight: 400;
   white-space: nowrap;
 }
@@ -1317,7 +1317,7 @@
   width: 3.4rem;
   min-height: 44px;
   padding-inline: 0.35rem;
-  font-size: 1.05rem;
+  font-size: 1rem;
   font-variant-numeric: tabular-nums;
   text-align: center;
 }
@@ -1325,7 +1325,7 @@
 .board-bid-points {
   min-width: 2.6rem;
   font-family: 'Anton', 'Arial Narrow', sans-serif;
-  font-size: 1.15rem;
+  font-size: 1.125rem;
   font-weight: 400;
   text-align: right;
 }
@@ -1336,7 +1336,7 @@
 }
 
 .board-category-table th[scope='col'] {
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   vertical-align: bottom;
 }
 
@@ -1355,7 +1355,7 @@
 
 .board-category-total {
   font-family: 'Anton', 'Arial Narrow', sans-serif;
-  font-size: 1.2rem;
+  font-size: 1.25rem;
 }
 
 .board-falls {
@@ -1384,7 +1384,7 @@
 }
 
 .board-sheet .board-score-total.is-word {
-  font-size: 1.15rem;
+  font-size: 1.125rem;
   line-height: 1.5;
   white-space: nowrap;
 }
@@ -1446,7 +1446,7 @@
   border: 1px solid var(--border-color);
   border-radius: 10px;
   background: rgb(var(--ink-rgb) / 0.05);
-  font-size: 0.9rem;
+  font-size: 0.9375rem;
 }
 
 .board-undo .undo-toast-timer {
@@ -1463,7 +1463,7 @@
   background: transparent;
   color: var(--text-main);
   font: inherit;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   font-weight: 700;
   cursor: pointer;
 }
@@ -1523,5 +1523,5 @@
 
 .board-card-filter {
   margin: 0;
-  font-size: 0.9rem;
+  font-size: 0.9375rem;
 }

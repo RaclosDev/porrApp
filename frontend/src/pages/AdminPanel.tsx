@@ -97,7 +97,7 @@ export default function AdminPanel() {
   if (isError || !data) {
     return (
       <div className="max-w-xl mx-auto p-8 text-center">
-        <h1 className="poster-title text-[1.8rem]">Página no encontrada</h1>
+        <h1 className="poster-title text-[1.75rem]">Página no encontrada</h1>
       </div>
     );
   }

@@ -16,7 +16,7 @@
 
   .tracker-heading {
     margin: 0 0 8px;
-    font-size: 1.05rem;
+    font-size: 1rem;
     font-weight: 800;
   }
 
@@ -27,14 +27,14 @@
   .tracker-select {
     display: grid;
     gap: 2px;
-    font-size: 0.8rem;
+    font-size: 0.8125rem;
     font-weight: 700;
   }
 
   .tracker-note {
     margin: 8px 0 0;
     color: var(--text-muted);
-    font-size: 0.88rem;
+    font-size: 0.875rem;
   }
 
   .tracker-table-wrap {
@@ -44,7 +44,7 @@
   .tracker-table {
     width: 100%;
     border-collapse: collapse;
-    font-size: 0.95rem;
+    font-size: 0.9375rem;
   }
 
   .tracker-table th,
@@ -120,7 +120,7 @@
   .tracker-round-scores {
     display: block;
     color: var(--text-muted);
-    font-size: 0.85rem;
+    font-size: 0.875rem;
   }
 
   .tracker-actions {
@@ -214,13 +214,13 @@
 
   .tracker-profile-stats dd {
     margin: 2px 0 0;
-    font-size: 1.3rem;
+    font-size: 1.25rem;
     font-weight: 800;
   }
 
   .tracker-subheading {
     margin: 14px 0 6px;
-    font-size: 0.8rem;
+    font-size: 0.8125rem;
     font-weight: 800;
     letter-spacing: 0.04em;
     text-transform: uppercase;
@@ -285,7 +285,7 @@
 
   .tracker-game-btn span {
     color: var(--text-muted);
-    font-size: 0.85rem;
+    font-size: 0.875rem;
   }
 
   .tracker-filter {
@@ -349,7 +349,7 @@
 
   .tracker-sheet-total th,
   .tracker-sheet-total td {
-    font-size: 1.15rem;
+    font-size: 1.125rem;
     font-weight: 800;
     border-bottom: 2px solid var(--ink);
   }
@@ -411,7 +411,7 @@
 
   .tracker-result-winner {
     margin: 4px 0 12px;
-    font-size: 1.6rem;
+    font-size: 1.5rem;
     font-weight: 900;
     overflow-wrap: anywhere;
   }
@@ -458,11 +458,11 @@
   .tracker-podium-wins {
     margin-left: auto;
     color: var(--text-muted);
-    font-size: 0.85rem;
+    font-size: 0.875rem;
   }
 
   .tracker-last-day li {
-    font-size: 0.92rem;
+    font-size: 0.9375rem;
     overflow-wrap: anywhere;
   }
 
@@ -511,7 +511,7 @@
 
 .tracker-manage-tag {
   color: var(--text-muted);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
 }
 
 .tracker-manage-editor {
@@ -575,7 +575,7 @@
 }
 
 .tracker-invite-code-label {
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 800;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -586,7 +586,7 @@
   flex: 1;
   min-inline-size: 0;
   color: var(--marker-ink);
-  font-size: 1.15rem;
+  font-size: 1.125rem;
   font-weight: 900;
   letter-spacing: 0.12em;
   overflow-wrap: anywhere;
@@ -601,7 +601,7 @@
 .tracker-invite-actions .glass-btn {
   min-block-size: 44px;
   padding-inline: 10px;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   font-weight: 700;
 }
 

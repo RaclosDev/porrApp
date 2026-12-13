@@ -158,19 +158,19 @@ export default function GroupsDashboard() {
     <section className="view-section active">
       {/* Título a la izquierda y las dos acciones a la derecha; en el móvil, las dos a medias, a todo el ancho. */}
       <div className="flex justify-between items-center flex-wrap gap-3.5 mb-6 pb-4 border-b border-b-[var(--border-color)]">
-        <h1 className="poster-title m-0 text-[1.6rem] leading-none">Mis ligas</h1>
+        <h1 className="poster-title m-0 text-[1.5rem] leading-none">Mis ligas</h1>
         <div className="grid grid-cols-2 gap-2.5 w-full sm:flex sm:w-auto">
           <button
             type="button"
             onClick={() => setShowJoinModal((prev) => !prev)}
             aria-expanded={showJoinModal}
-            className="glass-btn py-2 px-4 text-[0.88rem] font-bold rounded-[10px] cursor-pointer min-h-11"
+            className="glass-btn py-2 px-4 text-[0.875rem] font-bold rounded-[10px] cursor-pointer min-h-11"
           >
             Unirse con código
           </button>
           <Link
             to="/crear-liga"
-            className="glass-btn primary-btn py-2 px-4.5 text-[0.88rem] font-extrabold rounded-[10px] inline-flex items-center justify-center min-h-11"
+            className="glass-btn primary-btn py-2 px-4.5 text-[0.875rem] font-extrabold rounded-[10px] inline-flex items-center justify-center min-h-11"
           >
             Crear liga
           </Link>
@@ -205,7 +205,7 @@ export default function GroupsDashboard() {
           <button
             type="button"
             onClick={retryGroups}
-            className="glass-btn py-2 px-4 font-bold text-[0.9rem] rounded-[10px] cursor-pointer"
+            className="glass-btn py-2 px-4 font-bold text-[0.9375rem] rounded-[10px] cursor-pointer"
           >
             Reintentar
           </button>
@@ -252,21 +252,21 @@ export default function GroupsDashboard() {
           <h3 className="poster-title mt-0 mb-2 mx-0 text-[1.5rem]">
             Aún no te has unido a ninguna liga privada
           </h3>
-          <p className="text-muted text-[0.92rem] max-w-105 mt-0 mb-6 mx-auto leading-[1.5]">
+          <p className="text-muted text-[0.9375rem] max-w-105 mt-0 mb-6 mx-auto leading-[1.5]">
             Crea tu propia porra personalizada para competir con tus amigos o únete a una ya
             existente usando un código de invitación.
           </p>
           <div className="flex gap-3 justify-center flex-wrap">
             <Link
               to="/crear-liga"
-              className="glass-btn primary-btn py-[11px] px-5.5 font-extrabold text-[0.95rem] inline-flex items-center min-h-11"
+              className="glass-btn primary-btn py-[11px] px-5.5 font-extrabold text-[0.9375rem] inline-flex items-center min-h-11"
             >
               Crear mi primera liga
             </Link>
             <button
               type="button"
               onClick={() => setShowJoinModal(true)}
-              className="glass-btn py-[11px] px-5 font-bold text-[0.95rem]"
+              className="glass-btn py-[11px] px-5 font-bold text-[0.9375rem]"
             >
               Unirse con código
             </button>

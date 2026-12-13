@@ -31,13 +31,13 @@ export default function CustomGroupsPicker({
             className="group-card paper-panel album-sheet relative flex flex-col gap-2"
             style={{ zIndex: 50 - groupIndex }}
           >
-            <h3 className="mt-0 mb-[5px] mx-0 text-center border-b border-b-line pb-1.5 text-[1.1rem]">
+            <h3 className="mt-0 mb-[5px] mx-0 text-center border-b border-b-line pb-1.5 text-[1.125rem]">
               Grupo {group}
             </h3>
             <div className="grid grid-cols-[1fr_1fr] gap-1.5 mb-3">
               {members.map((name) => (
                 <div
-                  className="flex items-center justify-center gap-1.5 text-[0.85rem] bg-panel bg-none p-1.5 rounded-[4px] overflow-hidden"
+                  className="flex items-center justify-center gap-1.5 text-[0.875rem] bg-panel bg-none p-1.5 rounded-[4px] overflow-hidden"
                   key={name}
                 >
                   <Flag team={name} logo={logos[name]} style={{ width: 16, height: 16 }} />
@@ -52,7 +52,7 @@ export default function CustomGroupsPicker({
             </div>
             {members.map((_, position) => (
               <div className="flex flex-col gap-1" key={position}>
-                <span className="text-[0.8rem] text-accent-text font-bold">
+                <span className="text-[0.8125rem] text-accent-text font-bold">
                   {position + 1}.º clasificado
                 </span>
                 {canEdit(group) ? (

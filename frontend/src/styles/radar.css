@@ -18,7 +18,7 @@
   }
 
   .radar-tabs .md-filter {
-    font-size: 0.85rem;
+    font-size: 0.875rem;
   }
 
   .radar-columns {
@@ -41,7 +41,7 @@
     margin: 0 0 8px;
     color: var(--ink);
     font-family: 'Inter', sans-serif;
-    font-size: 0.8rem;
+    font-size: 0.8125rem;
     font-weight: 700;
     letter-spacing: 0.06em;
     text-transform: uppercase;
@@ -73,7 +73,7 @@
     margin: 0 0 6px;
     color: var(--text-muted);
     font-family: 'Inter', sans-serif;
-    font-size: 0.78rem;
+    font-size: 0.8125rem;
     font-weight: 600;
   }
 
@@ -101,7 +101,7 @@
 
   .radar-match-status {
     color: var(--text-muted);
-    font-size: 0.78rem;
+    font-size: 0.8125rem;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     text-align: center;
@@ -127,7 +127,7 @@
     gap: 10px;
     min-width: 0;
     color: var(--ink);
-    font-size: 0.92rem;
+    font-size: 0.9375rem;
     font-weight: 600;
   }
 
@@ -148,7 +148,7 @@
 
   .radar-match-score {
     min-width: 1.2em;
-    font-size: 0.95rem;
+    font-size: 0.9375rem;
     font-weight: 800;
     font-variant-numeric: tabular-nums;
     text-align: right;
@@ -166,7 +166,7 @@
     margin: 0;
     padding: 24px 12px;
     color: var(--text-muted);
-    font-size: 0.9rem;
+    font-size: 0.9375rem;
     text-align: center;
   }
 
@@ -181,7 +181,7 @@
     background: transparent;
     color: var(--text-muted);
     font-family: inherit;
-    font-size: 0.85rem;
+    font-size: 0.875rem;
     font-weight: 600;
     cursor: pointer;
   }
