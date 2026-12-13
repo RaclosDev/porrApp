@@ -85,3 +85,20 @@ it('sends a new account from /registro to create the league', () => {
   renderAt('/registro?redirect=%2Fcrear-liga');
   expect(screen.getByTestId('where')).toHaveTextContent('/crear-liga');
 });
+
+it('uses the common access card: legal links and the demo below the card', () => {
+  renderAt('/login');
+  const title = screen.getByRole('heading', { level: 1, name: 'Entra en PorrApp' });
+  const card = title.closest('.fam-access');
+  expect(card).not.toBeNull();
+  expect(card).toHaveTextContent('Si es tu primera vez, se crea tu cuenta.');
+  expect(card).toHaveTextContent('Al continuar aceptas las condiciones de uso y la privacidad.');
+  expect(screen.getByRole('link', { name: 'condiciones de uso' })).toHaveAttribute(
+    'href',
+    '/aviso-legal',
+  );
+  expect(screen.getByRole('link', { name: 'privacidad' })).toHaveAttribute('href', '/privacidad');
+  const demo = screen.getByRole('link', { name: 'Probar la demo sin registrarte' });
+  expect(card).not.toContainElement(demo);
+  expect(screen.queryByText(/te está esperando/)).toBeNull();
+});

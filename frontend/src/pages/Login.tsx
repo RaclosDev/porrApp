@@ -2,21 +2,12 @@ import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react
 import type { CredentialResponse } from '@react-oauth/google';
 import AuthPanel, { type AuthIntent } from '../components/AuthPanel';
 import AuthDialog from '../components/landing/AuthDialog';
-import MarkerHeading from '../components/landing/MarkerHeading';
 import MatchWall from '../components/landing/MatchWall';
 import { useAppContext } from '../context/AppContext';
 import { useAppleSignIn, useGoogleSignIn } from '../hooks/useGoogleSignIn';
 import { usePasskeyAutoSignIn } from '../hooks/usePasskeyAutoSignIn';
 import { PASSKEY_TRIED_STATE } from '../utils/passkeyDevice';
 import { safeRedirect } from '../utils/safeRedirect';
-
-/** Titular de la página de acceso, junto a la tarjeta (solo en pantallas anchas). */
-const PITCH = { text: 'Tu porra', marked: 'te está esperando.' };
-const PITCH_POINTS = [
-  'Gratis, sin planes de pago.',
-  'Sin instalar nada: va en el navegador del móvil.',
-  'Resultados, puntos y clasificación al día, solos.',
-];
 
 interface LoginProps {
   /** /login (entrar) o /registro (crear la cuenta). */
@@ -54,12 +45,14 @@ export default function Login({ intent = 'login', overlay = false }: LoginProps)
     return <Navigate to={target} replace />;
   }
 
-  const card = (
-    <section className="fam-card auth-card" aria-labelledby="auth-title">
-      <h1 id="auth-title" className="fam-card__title">
+  // Contenido de la tarjeta de acceso común (.fam-access): h1 en la página suelta, h2 en la ventana.
+  const Title = overlay ? 'h2' : 'h1';
+  const content = (
+    <>
+      <Title id="auth-title" className="fam-access__title">
         Entra en PorrApp
-      </h1>
-      <p className="fam-card__sub">Si es tu primera vez, se crea tu cuenta.</p>
+      </Title>
+      <p className="fam-access__sub">Si es tu primera vez, se crea tu cuenta.</p>
       <AuthPanel
         family
         unified
@@ -70,7 +63,7 @@ export default function Login({ intent = 'login', overlay = false }: LoginProps)
         signInOptions={signInOptions}
         shape="rectangular"
       />
-    </section>
+    </>
   );
 
   if (overlay)
@@ -83,33 +76,20 @@ export default function Login({ intent = 'login', overlay = false }: LoginProps)
           else navigate('/', { replace: true });
         }}
       >
-        {card}
+        {content}
       </AuthDialog>
     );
 
   return (
     <div className="landing-page fam">
-      {/* La misma banda de partidos que la portada, por detrás de la tarjeta. */}
+      {/* La misma banda de partidos que la portada, por detrás de la tarjeta centrada. */}
       <div className="fam-hero landing-muro landing-muro--auth">
         <MatchWall />
-        <div className="auth-split">
-          <div className="auth-split__pitch">
-            <MarkerHeading onLoad text={PITCH.text} marked={PITCH.marked} className="fam-h1" />
-            <ul className="auth-split__points">
-              {PITCH_POINTS.map((point) => (
-                <li key={point}>{point}</li>
-              ))}
-            </ul>
-            <Link to="/demo" className="fam-btn fam-btn--lg">
-              Probar la demo sin registrarte
-            </Link>
-          </div>
-          <div className="fam-auth">
-            {card}
-            <Link to="/demo" className="fam-btn fam-auth__demo">
-              Probar la demo sin registrarte
-            </Link>
-          </div>
+        <div className="fam-auth">
+          <div className="fam-access">{content}</div>
+          <Link to="/demo" className="fam-access__btn fam-access-demo">
+            Probar la demo sin registrarte
+          </Link>
         </div>
       </div>
     </div>

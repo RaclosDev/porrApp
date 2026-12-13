@@ -37,7 +37,10 @@ interface AuthPanelProps {
   active?: boolean;
   /** Cambiar entre crear cuenta y entrar (p. ej. ir de /login a /registro); si no, cambia aquí. */
   onIntentChange?: (intent: AuthIntent) => void;
-  /** Dentro de la tarjeta de acceso común de la familia (/login y /registro). */
+  /**
+   * Dentro de la tarjeta de acceso común (.fam-access, /login y /registro): sus piezas van sueltas
+   * dentro de la tarjeta, en el orden común, y con sus clases.
+   */
   family?: boolean;
   /**
    * Una sola puerta: «Continuar» entra o crea la cuenta según el email (ver EmailSignInForm), sin
@@ -101,7 +104,7 @@ export default function AuthPanel({
       type="button"
       className={
         family
-          ? `fam-btn fam-btn--block${passkeyFirst ? ' fam-btn--ink' : ''}`
+          ? 'fam-access__btn'
           : `glass-btn flex items-center justify-center gap-2 min-h-11 text-[0.85rem]${passkeyFirst ? ' primary-btn font-bold' : ''}`
       }
       aria-busy={passkey.busy}
@@ -119,8 +122,77 @@ export default function AuthPanel({
   // En el código o en «¿Has olvidado la contraseña?» solo queda ese paso a la vista.
   const focused = step !== 'form';
 
+  const social = (
+    <SocialSignInButtons
+      onGoogleSuccess={(response) => {
+        setSocialError('');
+        void onGoogleSuccess(response);
+      }}
+      onGoogleError={(message) =>
+        setSocialError(message ?? 'No se ha podido entrar con Google. Vuelve a intentarlo.')
+      }
+      onApple={async () => {
+        setSocialError('');
+        await onApple();
+      }}
+      shape={shape}
+      family={family}
+    />
+  );
+
+  const emailForm = (
+    <EmailSignInForm
+      mode={unified ? 'auto' : mode}
+      signInOptions={signInOptions}
+      onSignedIn={onSignedIn}
+      passkeyAutofill={withPasskeys}
+      onBeforeSubmit={stopPasskeyAutofill}
+      onStepChange={setStep}
+      family={family}
+    />
+  );
+
+  if (family) {
+    // Las piezas van sueltas: la tarjeta (.fam-access) las ordena y separa.
+    return (
+      <>
+        {!focused && passkeyFirst && passkeyButton}
+        {!focused && showSocial && (
+          <>
+            {social}
+            {socialError && (
+              <p role="alert" className="fam-access__error">
+                {socialError}
+              </p>
+            )}
+            <p className="fam-access__divider" aria-hidden="true">
+              o con tu email
+            </p>
+          </>
+        )}
+        {emailForm}
+        {!focused && (
+          <>
+            {!passkeyFirst && passkeyButton}
+            <p className="fam-access__legal">
+              Al continuar aceptas las{' '}
+              <Link to="/aviso-legal" onClick={onLegalLinkClick}>
+                condiciones de uso
+              </Link>{' '}
+              y la{' '}
+              <Link to="/privacidad" onClick={onLegalLinkClick}>
+                privacidad
+              </Link>
+              .
+            </p>
+          </>
+        )}
+      </>
+    );
+  }
+
   return (
-    <div className={`flex flex-col gap-4 w-full ${family ? '' : 'max-w-80 mx-auto'}`}>
+    <div className="flex flex-col gap-4 w-full max-w-80 mx-auto">
       {!hideHeading && (
         <div className="flex flex-col gap-2 text-center">
           <h2 id={titleId} className="poster-title m-0 text-[1.8rem]">
@@ -139,58 +211,32 @@ export default function AuthPanel({
 
       {!focused && showSocial && (
         <>
-          <SocialSignInButtons
-            onGoogleSuccess={(response) => {
-              setSocialError('');
-              void onGoogleSuccess(response);
-            }}
-            onGoogleError={(message) =>
-              setSocialError(message ?? 'No se ha podido entrar con Google. Vuelve a intentarlo.')
-            }
-            onApple={async () => {
-              setSocialError('');
-              await onApple();
-            }}
-            shape={shape}
-          />
+          {social}
           {socialError && (
             <p role="alert" className="panel-in m-0 text-[0.82rem] text-[#b91c1c] text-center">
               {socialError}
             </p>
           )}
-          {family ? (
-            <div className="fam-divider" aria-hidden="true">
-              o con tu email
-            </div>
-          ) : (
-            <div className="flex items-center gap-3 text-[0.8rem] text-muted" aria-hidden="true">
-              <span className="flex-1 border-t border-current opacity-40" />o con tu email
-              <span className="flex-1 border-t border-current opacity-40" />
-            </div>
-          )}
+          <div className="flex items-center gap-3 text-[0.8rem] text-muted" aria-hidden="true">
+            <span className="flex-1 border-t border-current opacity-40" />o con tu email
+            <span className="flex-1 border-t border-current opacity-40" />
+          </div>
         </>
       )}
 
       <div key={mode} className={slide}>
-        <EmailSignInForm
-          mode={unified ? 'auto' : mode}
-          signInOptions={signInOptions}
-          onSignedIn={onSignedIn}
-          passkeyAutofill={withPasskeys}
-          onBeforeSubmit={stopPasskeyAutofill}
-          onStepChange={setStep}
-        />
+        {emailForm}
       </div>
 
       {!focused && (
         <>
           {!passkeyFirst && passkeyButton}
           {unified ? null : (
-            <p className={family ? 'fam-card__switch' : 'm-0 text-center text-[0.85rem]'}>
+            <p className="m-0 text-center text-[0.85rem]">
               {registering ? '¿Ya tienes cuenta? ' : '¿No tienes cuenta? '}
               <button
                 type="button"
-                className={family ? 'fam-textlink' : linkButton}
+                className={linkButton}
                 onClick={() =>
                   onIntentChange
                     ? onIntentChange(registering ? 'login' : 'signup')
@@ -201,11 +247,7 @@ export default function AuthPanel({
               </button>
             </p>
           )}
-          <p
-            className={
-              family ? 'fam-legal' : 'm-0 text-center text-[0.76rem] text-muted leading-[1.5]'
-            }
-          >
+          <p className="m-0 text-center text-[0.76rem] text-muted leading-[1.5]">
             {registering ? 'Al crear la cuenta aceptas el ' : 'Al continuar aceptas el '}
             <Link to="/aviso-legal" className="underline" onClick={onLegalLinkClick}>
               aviso legal

@@ -10,8 +10,8 @@ const ICONS: Record<ToastType, LucideIcon> = {
 };
 
 /**
- * Avisos flotantes de la app: tarjetas con el mismo borde y esquinas que el resto, un icono en un
- * círculo del color del tipo y abajo, encima de la barra de navegación del móvil, para no tapar la
+ * Avisos flotantes de la app: una tarjeta plana con borde fino y sombra suave, el icono del color
+ * del tipo y abajo, encima de la barra de navegación del móvil, para no tapar la
  * cabecera (ver `--toast-offset` en notifications.css).
  */
 export default function AppToaster() {
@@ -27,13 +27,14 @@ export default function AppToaster() {
           background: 'var(--surface-raised)',
           color: 'var(--text-main)',
           border: '1px solid var(--border-color)',
-          borderRadius: '16px',
-          padding: '10px 14px 10px 10px',
-          maxWidth: 'min(420px, 100%)',
+          borderRadius: '12px',
+          padding: '12px 16px',
+          maxWidth: 'min(400px, 100%)',
           boxShadow: 'var(--toast-shadow)',
           fontFamily: "'Inter', sans-serif",
-          fontSize: '0.9rem',
-          lineHeight: 1.4,
+          fontSize: '14px',
+          fontWeight: 500,
+          lineHeight: 1.45,
         },
       }}
     >
@@ -44,7 +45,7 @@ export default function AppToaster() {
             return (
               <>
                 <span className={`app-toast-icon is-${t.type}`} aria-hidden="true">
-                  {typeof t.icon === 'string' ? t.icon : <Icon size={18} strokeWidth={2.2} />}
+                  {typeof t.icon === 'string' ? t.icon : <Icon size={18} strokeWidth={2} />}
                 </span>
                 {message}
               </>

@@ -152,15 +152,6 @@
   transform: none;
 }
 
-/* Los botones de la tarjeta de acceso quitaban scale de su transición y la pulsación saltaba. */
-.fam-card .glass-btn.primary-btn {
-  transition:
-    background-color var(--motion-base) ease,
-    filter var(--motion-base) ease,
-    transform var(--motion-base) var(--ease-out),
-    scale var(--motion-fast) ease-out;
-}
-
 /* Las filas y casillas que se eligen cambian de tinte con transición (antes, de golpe). */
 .team-slot {
   transition:
