@@ -4,13 +4,9 @@ import type {
   PokerSession,
   PokerSettings,
 } from '../../services/endpoints/poker';
+import { longDay } from '../../utils/format';
 
 const moneyFormat = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' });
-const longDate = new Intl.DateTimeFormat('es-ES', {
-  weekday: 'long',
-  day: 'numeric',
-  month: 'long',
-});
 const longDateWithYear = new Intl.DateTimeFormat('es-ES', { dateStyle: 'full' });
 const shortDateFormat = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short' });
 const shortDateWithYear = new Intl.DateTimeFormat('es-ES', { dateStyle: 'medium' });
@@ -44,9 +40,9 @@ const noon = (date: string) => new Date(`${date}T12:00:00`);
 const thisYear = (date: Date) => date.getFullYear() === new Date().getFullYear();
 export const tournamentDate = (date: string) => {
   const day = noon(date);
-  return (thisYear(day) ? longDate : longDateWithYear).format(day);
+  return thisYear(day) ? longDay(day) : longDateWithYear.format(day);
 };
-export const upcomingTournamentDate = (date: string) => longDate.format(noon(date));
+export const upcomingTournamentDate = (date: string) => longDay(noon(date));
 /** Fecha del próximo torneo y, si se ha dicho, su hora: «miércoles, 9 de diciembre · 21:00». */
 export const upcomingTournamentWhen = ({ date, time }: { date: string; time?: string | null }) =>
   time ? `${upcomingTournamentDate(date)} · ${time}` : upcomingTournamentDate(date);

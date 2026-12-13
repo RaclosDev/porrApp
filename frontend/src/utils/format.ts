@@ -15,6 +15,15 @@ export const parseIsoDay = (value: string) => {
   return new Date(year, month - 1, day);
 };
 
+const longDayFormat = new Intl.DateTimeFormat('es-ES', {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+});
+
+/** «viernes, 5 de diciembre»: el día de una quedada o de un torneo, sin año. */
+export const longDay = (date: Date) => longDayFormat.format(date);
+
 /** «1 partida», «3 partidas». */
 export const plural = (count: number, one: string, many: string) =>
   `${count} ${count === 1 ? one : many}`;

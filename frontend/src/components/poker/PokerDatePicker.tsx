@@ -1,12 +1,9 @@
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 import { useSlideDirection } from '../../hooks/useSlideDirection';
-import { isoDay, parseIsoDay } from '../../utils/format';
+import { isoDay, longDay, parseIsoDay } from '../../utils/format';
 
 const WEEK = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
-
-const longDate = (date: Date) =>
-  date.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
 
 /**
  * Selector de fecha con el aspecto de la app: toda la fila abre un mes desplegado
@@ -72,12 +69,12 @@ export default function PokerDatePicker({
       <button
         type="button"
         className="glass-input poker-date-button"
-        aria-label={`${label}: ${longDate(selected)}`}
+        aria-label={`${label}: ${longDay(selected)}`}
         aria-expanded={open}
         aria-controls={panelId}
         onClick={toggle}
       >
-        <span className="first-letter:uppercase">{longDate(selected)}</span>
+        <span className="first-letter:uppercase">{longDay(selected)}</span>
         <CalendarDays size={18} aria-hidden="true" />
       </button>
       {open && (
@@ -121,7 +118,7 @@ export default function PokerDatePicker({
                   key={day}
                   type="button"
                   className={classes || undefined}
-                  aria-label={longDate(date)}
+                  aria-label={longDay(date)}
                   aria-pressed={day === value}
                   disabled={!past && day < todayIso && day !== value}
                   onClick={() => pick(day)}

@@ -22,8 +22,7 @@ import ScrollOnNavigate from './components/ScrollOnNavigate';
 import CookieConsent from './components/layout/CookieConsent';
 import RouteHead from './components/layout/RouteHead';
 import { RequireLeague } from './components/NoLeagueState';
-import LeagueLoadState from './components/LeagueLoadState';
-import ScoreboardOnly from './components/tracker/ScoreboardOnly';
+import LeagueOnly from './components/league/LeagueOnly';
 import { pokerRoutes, type PokerSection } from './components/poker/pokerRoutes';
 import { CONTENT_PAGES } from './seo/pages';
 import { PageSkeleton } from './components/Skeleton';
@@ -69,12 +68,12 @@ const ContentPage = lazyPage(() => import('./pages/ContentPage'));
 function PokerLeagueRoute({ view }: { view: PokerSection }) {
   const context = useAppContext();
   const switchingGroup = useRequestedGroup(context);
-  const { leagueKind, groupError, activeGroupId } = context;
   if (switchingGroup) return <PageSkeleton />;
-  if (leagueKind === 'loading') return <LeagueLoadState />;
-  if (leagueKind === 'error') return <LeagueLoadState error={groupError} />;
-  if (leagueKind !== 'poker' || !activeGroupId) return <Navigate to="/" replace />;
-  return <PokerLeague key={`${activeGroupId}:${view}`} leagueId={activeGroupId} view={view} />;
+  return (
+    <LeagueOnly kind="poker">
+      {(leagueId) => <PokerLeague key={`${leagueId}:${view}`} leagueId={leagueId} view={view} />}
+    </LeagueOnly>
+  );
 }
 
 // Rutas que un visitante invitado (guest_mode) puede ver sin loguearse
@@ -367,9 +366,9 @@ function AppShell() {
                   element={
                     <ProtectedRoute>
                       <RequireLeague title={title} what={what}>
-                        <ScoreboardOnly>
+                        <LeagueOnly kind="scoreboard">
                           {(leagueId) => <Page leagueId={leagueId} />}
-                        </ScoreboardOnly>
+                        </LeagueOnly>
                       </RequireLeague>
                     </ProtectedRoute>
                   }

@@ -133,8 +133,12 @@ function Layout({ children }: { children: React.ReactNode }) {
 
   // Un usuario autenticado sin ninguna liga solo puede crear o unirse a una.
   const isNoLeagueAllowedPath = noLeagueAllowed(location.pathname);
-  // Los pasos de Crear liga llevan su propia barra al pie (Atrás / Siguiente) en lugar del menú.
-  const isLeagueWizard = location.pathname === '/crear-liga' && /[?&]paso=/.test(location.search);
+  // Los pasos de crear una porra y las pantallas de crear una liga de póker o de juegos llevan sus
+  // botones en una barra fija al pie: el menú inferior los taparía.
+  const isLeagueWizard =
+    (location.pathname === '/crear-liga' && /[?&]paso=/.test(location.search)) ||
+    location.pathname === '/poker/nueva' ||
+    location.pathname === '/marcador/nuevo';
 
   // Los permisos de notificación van tras completar el perfil y el consentimiento de cookies.
   // Los avisos de instalación y llave de acceso esperan a que se cierre esa petición.

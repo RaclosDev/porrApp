@@ -1,8 +1,9 @@
 import { createPortal } from 'react-dom';
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useId, useRef, type ReactNode } from 'react';
 import DialogBackdrop from './DialogBackdrop';
 import { useDialogFocus } from '../hooks/useDialogFocus';
 import { useSwipeToDismiss } from '../hooks/useSwipeToDismiss';
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 
 /**
  * Hoja modal: en el móvil sube desde abajo y se cierra deslizándola hacia abajo; en pantallas
@@ -26,13 +27,7 @@ export default function SheetDialog({
   const panelRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
 
-  useEffect(() => {
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = previousOverflow;
-    };
-  }, []);
+  useBodyScrollLock();
 
   useDialogFocus(panelRef, { onEscape: onClose });
   // Al cerrar deslizando, la hoja ya ha bajado sola: se marca el fondo para que la salida común
