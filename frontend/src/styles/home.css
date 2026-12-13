@@ -706,25 +706,18 @@
   color: var(--text-muted);
   text-wrap: pretty;
 }
-.home-invite-actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-.home-invite-actions > button {
+.home-invite > .home-status-cta {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
   min-height: 44px;
 }
-.home-invite-copy {
-  border-radius: 10px;
-  font-family: 'Inter', sans-serif;
-  text-transform: none;
-  letter-spacing: normal;
-  font-weight: 700;
-  font-size: 0.9375rem;
+@media (min-width: 560px) {
+  .home-invite {
+    grid-template-columns: 1fr auto;
+    align-items: center;
+  }
 }
 .flat-panel .home-status-cta {
   border-color: var(--accent-fill);

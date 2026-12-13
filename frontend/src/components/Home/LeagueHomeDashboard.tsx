@@ -498,7 +498,9 @@ export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNo
         )}
       </LeagueHero>
       {afterHero}
-      {!settling && inviteCode && <InviteFriendsCard joinCode={inviteCode} />}
+      {!settling && inviteCode && (
+        <InviteFriendsCard name={activeGroupName || 'Mi Porra'} joinCode={inviteCode} />
+      )}
 
       {settling ? (
         <DashboardSkeleton />
