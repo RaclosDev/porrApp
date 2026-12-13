@@ -29,8 +29,10 @@ export default function BoardHistory({ leagueId }: { leagueId: string }) {
 
   if (board.query.isPending || history.isPending)
     return <PaperLoading label="Cargando el historial" />;
-  if (!board.league) return <LeagueUnavailable error={board.query.error} />;
-  if (!history.data) return <LeagueUnavailable error={history.error} />;
+  if (!board.league)
+    return <LeagueUnavailable error={board.query.error} onRetry={() => board.query.refetch()} />;
+  if (!history.data)
+    return <LeagueUnavailable error={history.error} onRetry={() => history.refetch()} />;
   const league = board.league;
   const nights = history.data.pages.flatMap((page) => page.nights);
 

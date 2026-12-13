@@ -173,7 +173,7 @@ export default function PokerLeague({
   }, [invitationAnswer]);
 
   if (query.isPending) return <PaperLoading label="Cargando la liga de póker" />;
-  if (!query.data) return <LeagueUnavailable error={query.error} />;
+  if (!query.data) return <LeagueUnavailable error={query.error} onRetry={() => query.refetch()} />;
 
   /** El último torneo creado entre los cerrados: de él parte el formato de uno nuevo. */
   const lastPlayed = history.data?.reduce<PokerSession | undefined>(
