@@ -98,7 +98,7 @@ export default function PublicHeader({ auth = false }: PublicHeaderProps) {
               id="btn-login-header"
               to="/login"
               state={authState}
-              className="fam-btn fam-btn--ink"
+              className="fam-btn fam-btn--ink fam-entrar"
               onClick={passkeyOnTap}
             >
               Entrar

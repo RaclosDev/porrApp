@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { X } from 'lucide-react';
+import { Link } from 'react-router-dom';
 
 interface AuthDialogProps {
   children: ReactNode;
@@ -31,7 +32,7 @@ export default function AuthDialog({ children, onClose, labelledBy }: AuthDialog
     // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions
     <dialog
       ref={ref}
-      className="fam auth-dialog"
+      className="fam fam-access-dialog"
       aria-labelledby={labelledBy}
       onCancel={(event) => {
         event.preventDefault();
@@ -42,11 +43,15 @@ export default function AuthDialog({ children, onClose, labelledBy }: AuthDialog
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <div className="auth-dialog__body">
-        <button type="button" className="auth-dialog__close" aria-label="Cerrar" onClick={onClose}>
+      {/* La ventana común (family.css, «Acceso único»): la X, la tarjeta y, debajo, la demo. */}
+      <div className="fam-access-dialog__body">
+        <button type="button" className="fam-access__close" aria-label="Cerrar" onClick={onClose}>
           <X size={20} aria-hidden="true" />
         </button>
-        {children}
+        <div className="fam-access">{children}</div>
+        <Link to="/demo" className="fam-access__btn fam-access-demo">
+          Probar la demo sin registrarte
+        </Link>
       </div>
     </dialog>
   );

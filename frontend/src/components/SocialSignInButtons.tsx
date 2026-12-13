@@ -21,6 +21,11 @@ interface SocialSignInButtonsProps {
   onGoogleError: (message?: string) => void;
   onApple: () => Promise<unknown> | void;
   shape?: 'pill' | 'rectangular';
+  /**
+   * Dentro de la tarjeta de acceso común (.fam-access): un botón debajo de otro, a todo el ancho y
+   * con la cara de la familia («Continuar con Google», «Continuar con Apple»).
+   */
+  family?: boolean;
 }
 
 /**
@@ -37,6 +42,7 @@ export default function SocialSignInButtons({
   onGoogleError,
   onApple,
   shape = 'pill',
+  family = false,
 }: SocialSignInButtonsProps) {
   const rowRef = useRef<HTMLDivElement>(null);
   const [rowWidth, setRowWidth] = useState(0);
@@ -56,8 +62,40 @@ export default function SocialSignInButtons({
 
   const googleWidth = Math.min(
     GOOGLE_MAX_WIDTH,
-    withApple ? Math.floor((rowWidth - GAP) / 2) : rowWidth,
+    withApple && !family ? Math.floor((rowWidth - GAP) / 2) : rowWidth,
   );
+
+  if (family) {
+    // Sin fila propia: cada botón es un hijo más de la tarjeta, que ya los separa.
+    return (
+      <>
+        {native ? (
+          <NativeGoogleButton short={false} family />
+        ) : (
+          <div ref={rowRef} className="fam-google">
+            {/* La cara visible es un botón de la tarjeta; el de Google (un iframe que no se puede
+              restilar) va encima casi transparente y recibe el clic. */}
+            <span className="fam-access__btn fam-google__face" aria-hidden="true">
+              <GoogleLogo />
+              Continuar con Google
+            </span>
+            <div className="fam-google__hit">
+              <GoogleSignInButton
+                onSuccess={onGoogleSuccess}
+                onError={onGoogleError}
+                theme="outline"
+                size="large"
+                shape={shape}
+                text="continue_with"
+                width={googleWidth > 0 ? String(googleWidth) : undefined}
+              />
+            </div>
+          </div>
+        )}
+        {withApple && <AppleSignInButton onClick={onApple} family />}
+      </>
+    );
+  }
 
   return (
     <div
@@ -134,7 +172,7 @@ function useNativeGoogle(
 }
 
 /** «Continuar con Google» de la app: abre el selector de cuentas nativo de Android. */
-function NativeGoogleButton({ short }: { short: boolean }) {
+function NativeGoogleButton({ short, family = false }: { short: boolean; family?: boolean }) {
   const [opening, setOpening] = useState(false);
   useEffect(() => {
     if (!opening) return;
@@ -144,7 +182,7 @@ function NativeGoogleButton({ short }: { short: boolean }) {
   return (
     <button
       type="button"
-      className="fam-btn fam-btn--block min-w-0"
+      className={family ? 'fam-access__btn' : 'fam-btn fam-btn--block min-w-0'}
       disabled={opening}
       aria-label="Continuar con Google"
       onClick={() => {

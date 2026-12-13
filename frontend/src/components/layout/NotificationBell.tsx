@@ -187,16 +187,18 @@ export default function NotificationBell({ onOpenSettings }: { onOpenSettings: (
                 const content = (
                   <>
                     <span className="notif-row-icon" aria-hidden="true">
-                      <Bell size={16} strokeWidth={2.2} />
+                      <Bell size={16} strokeWidth={2} />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[0.88rem] font-bold text-main">
+                      <span className="block text-[14px] leading-snug font-semibold text-main">
                         {notification.title}
                       </span>
-                      <span className="block text-[0.82rem] text-muted">{notification.body}</span>
+                      <span className="block text-[13px] leading-snug text-muted">
+                        {notification.body}
+                      </span>
                       <time
                         dateTime={notification.sentAt}
-                        className="mt-0.5 block text-[0.75rem] text-muted"
+                        className="mt-1 block text-[12px] text-muted tabular-nums"
                       >
                         {timeAgo(notification.sentAt)}
                       </time>

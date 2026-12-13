@@ -47,53 +47,6 @@ html .fam {
   padding: 0;
 }
 
-/* Formulario de email dentro de la tarjeta de acceso común: campos y botones de la familia. */
-.fam-card .glass-input {
-  min-height: 44px;
-  background: #fff;
-  color: var(--fam-ink);
-  border: 2px solid var(--fam-ink);
-  border-radius: 4px;
-  box-shadow: none;
-  caret-color: var(--fam-accent);
-}
-.fam-card .glass-input::placeholder {
-  color: #6b7280;
-}
-.fam-card .glass-input:focus {
-  outline: 3px solid var(--fam-accent);
-  outline-offset: 1px;
-  border-color: var(--fam-ink);
-}
-.fam-card .glass-btn {
-  background: var(--fam-sheet);
-  color: var(--fam-ink);
-  border: 2px solid var(--fam-ink);
-  border-radius: 4px;
-  box-shadow: none;
-  font-family: var(--fam-display);
-  font-weight: 400;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-.fam-card .glass-btn.primary-btn {
-  min-height: 44px;
-  background: var(--fam-ink);
-  color: var(--fam-sheet);
-  font-size: 1rem;
-  box-shadow: 3px 4px 0 var(--fam-accent);
-  transition:
-    transform 160ms var(--fam-ease),
-    box-shadow 160ms var(--fam-ease);
-}
-.fam-card .glass-btn.primary-btn:hover:not(:disabled) {
-  transform: translate(-1px, -2px);
-  box-shadow: 4px 6px 0 var(--fam-accent);
-}
-.fam-card .glass-btn.primary-btn:disabled {
-  opacity: 0.55;
-}
-
 @layer components {
   .landing-page {
     --sheet: #ffffff;
@@ -193,11 +146,6 @@ html[data-landing-theme='dark']:has(.landing-page) ::-webkit-scrollbar-track {
 html[data-landing-theme='dark']:has(.landing-page) ::-webkit-scrollbar-thumb {
   background: #f5f5f7;
 }
-html[data-landing-theme='dark']:has(.landing-page) .fam-header::before {
-  box-shadow:
-    0 1px 0 var(--fam-rule),
-    0 10px 24px -18px rgba(0, 0, 0, 0.8);
-}
 
 /* Aviso de cookies en las páginas públicas: no hay barra de navegación abajo, así que va pegado al
    borde y no tapa los botones del héroe en el móvil. */
@@ -245,150 +193,11 @@ html:has(.fam) .cookie-consent {
   box-shadow: none;
 }
 
-/* ---- Tarjeta de acceso: hoja de esquinas redondas con sombra amplia, campos rellenos y botones
-   como los de la portada. Sirve en /login sola y en la ventana encima de la página. ---- */
-.fam .auth-card {
-  position: relative;
-  max-width: 440px;
-  padding: clamp(28px, 4vw, 40px);
-  border: 1px solid var(--fam-rule);
-  border-radius: 20px;
-  background: var(--fam-sheet);
-  box-shadow:
-    0 2px 6px rgba(17, 24, 39, 0.06),
-    0 36px 80px -32px rgba(17, 24, 39, 0.45);
-  text-align: left;
-}
-html[data-landing-theme='dark'] .fam .auth-card {
-  box-shadow:
-    0 2px 6px rgba(0, 0, 0, 0.4),
-    0 36px 80px -28px rgba(0, 0, 0, 0.85);
-}
-.auth-card .fam-card__title {
-  margin: 0 0 8px;
-  font-size: clamp(2.2rem, 4vw, 2.75rem);
-  line-height: 0.95;
-}
-.auth-card .fam-card__sub {
-  margin: 0 0 24px;
-  font-size: 0.98rem;
-  color: var(--fam-ink-soft);
-}
-.fam .auth-card .glass-input {
-  min-height: 48px;
-  padding: 0 14px;
-  background: var(--fam-wall);
-  border: 1px solid color-mix(in srgb, var(--fam-ink) 22%, transparent);
-  border-radius: 10px;
-  transition:
-    border-color 160ms ease,
-    box-shadow 160ms ease;
-}
-.fam .auth-card .glass-input:hover {
-  border-color: color-mix(in srgb, var(--fam-ink) 40%, transparent);
-}
-.fam .auth-card .glass-input:focus {
-  outline: none;
-  border-color: var(--fam-ink);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--fam-ink) 14%, transparent);
-}
-.fam .auth-card .glass-btn {
-  border: 1.5px solid var(--fam-ink);
-  border-radius: 10px;
-}
-.fam .auth-card .glass-btn.primary-btn {
-  min-height: 48px;
-  box-shadow: none;
-}
-.fam .auth-card .glass-btn.primary-btn:hover:not(:disabled) {
-  transform: translateY(-1px);
-  box-shadow: 0 12px 28px -14px color-mix(in srgb, var(--fam-ink) 85%, transparent);
-}
-.auth-card .fam-divider {
-  margin-block: 8px;
-}
-.auth-card .fam-card__switch {
-  margin-top: 8px;
-}
-
-/* ---- Ventana del acceso encima de la página: la página se ve velada y quieta detrás. ---- */
-.auth-dialog {
-  width: 100%;
-  max-width: none;
-  height: 100%;
-  max-height: none;
-  margin: 0;
-  padding: 16px;
-  border: 0;
-  background: transparent;
-  color: var(--fam-ink);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-.auth-dialog[open] {
-  display: grid;
-  place-items: center;
-}
-.auth-dialog::backdrop {
-  background: rgba(255, 255, 255, 0.6);
-  backdrop-filter: blur(6px);
-}
-html[data-landing-theme='dark'] .auth-dialog::backdrop {
-  background: rgba(11, 11, 12, 0.65);
-}
-.auth-dialog__body {
-  position: relative;
-  width: min(440px, 100%);
-  animation: auth-dialog-in 280ms var(--fam-ease) both;
-}
-.auth-dialog__body .auth-card {
-  width: 100%;
-}
-.auth-dialog__close {
-  position: absolute;
-  top: 14px;
-  right: 14px;
-  z-index: 1;
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border: 0;
-  border-radius: 10px;
-  background: transparent;
-  color: var(--fam-ink-soft);
-  cursor: pointer;
-  transition:
-    background-color 160ms ease,
-    color 160ms ease;
-}
-.auth-dialog__close:hover {
-  background: color-mix(in srgb, var(--fam-ink) 8%, transparent);
-  color: var(--fam-ink);
-}
-.auth-dialog__close:focus-visible {
-  outline: 3px solid var(--fam-accent);
-  outline-offset: 2px;
-}
-@keyframes auth-dialog-in {
-  from {
-    opacity: 0;
-    transform: translateY(12px) scale(0.98);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .auth-dialog__body {
-    animation: none;
-  }
-}
 /* La cara del botón de Google sigue al resto de botones al pasar el puntero (el clic lo recibe el de Google). */
 .fam .fam-google:hover .fam-google__face {
   transform: translateY(-1px);
   background: color-mix(in srgb, var(--fam-ink) 5%, var(--fam-sheet));
   box-shadow: 0 10px 24px -14px color-mix(in srgb, var(--fam-ink) 70%, transparent);
-}
-.fam .auth-card .fam-google__face {
-  min-height: 48px;
 }
 
 /* Campos y botones sueltos de las páginas públicas (hoja de puntos de prueba, privacidad), como en la
@@ -438,20 +247,30 @@ html[data-landing-theme='dark'] .landing-page .landing-poster::before {
     0 30px 70px -30px rgba(0, 0, 0, 0.8);
 }
 
-/* Tarjeta de acceso única («Continuar» entra o crea la cuenta): más junta y el aviso legal en una línea. */
-.auth-card > .flex {
-  gap: 12px;
+/* ---- Acceso común (.fam-access, bloque «Acceso único» de family.css): aquí solo lo propio de PorrApp. ---- */
+/* «Continuar con Google»: la cara es un botón de la tarjeta y el iframe de Google, encima y casi
+   transparente, recibe el clic. Al pasar el puntero, el mismo cambio que el resto de botones de la
+   tarjeta, sin el salto ni la sombra de .fam-google. */
+.fam .fam-access .fam-google:hover .fam-google__face {
+  transform: none;
+  box-shadow: none;
+  background: color-mix(in srgb, var(--fam-ink) 7%, var(--fam-sheet));
 }
-.auth-card .fam-legal {
-  margin-top: 2px;
-  font-size: 0.76rem;
-  white-space: nowrap;
+.fam .fam-access .fam-google:focus-within .fam-google__face {
+  outline: 3px solid var(--fam-accent);
+  outline-offset: 2px;
 }
-@media (max-width: 380px) {
-  .auth-card .fam-legal {
-    font-size: 0.7rem;
-  }
+/* Pasos del código de 6 cifras y de «¿Has olvidado tu contraseña?»: el título del paso y el enlace
+   «pide otro» dentro de la ayuda. */
+.fam-access .fam-access__step {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--fam-ink);
 }
-.fam .auth-card .glass-input:focus-visible {
-  outline: none;
+.fam-access .fam-access__hint .fam-access__forgot {
+  min-height: 0;
+  margin: 0;
+  font-size: inherit;
 }

@@ -25,16 +25,74 @@ interface EmailSignInFormProps {
   onBeforeSubmit?: () => void;
   /** Al pasar al código o a «¿Has olvidado la contraseña?» (el panel oculta lo demás). */
   onStepChange?: (step: Step) => void;
+  /** Dentro de la tarjeta de acceso común (.fam-access): sus campos, botones y errores. */
+  family?: boolean;
 }
 
 export type Step = 'form' | 'code' | 'forgot';
 
 const codeLengthError = `El código tiene ${CODE_LENGTH} cifras.`;
 const emailShapeError = 'Escribe un email válido, como nombre@ejemplo.com.';
-const errorText = 'm-0 text-[0.82rem] text-[#b91c1c]';
-const fieldLabel = 'flex flex-col gap-1 text-[0.85rem] font-bold';
 const linkButton =
   'bg-transparent border-0 p-0 text-inherit underline cursor-pointer text-[0.8rem] min-h-11';
+
+/** Clases de cada pieza: las de la app (vidrio) o las de la tarjeta de acceso común. */
+interface Ui {
+  form: string;
+  title: string;
+  text: string;
+  hint: string;
+  lede: string;
+  field: string;
+  input: string;
+  codeInput: string;
+  password: string;
+  toggle: string;
+  forgot: string;
+  error: string;
+  ok: string;
+  primary: string;
+  secondary: string;
+  inlineLink: string;
+}
+
+const GLASS: Ui = {
+  form: 'flex flex-col gap-3 text-left w-full',
+  title: 'm-0 text-[1rem] font-bold text-center',
+  text: 'm-0 text-[0.85rem] leading-[1.45]',
+  hint: 'm-0 text-[0.76rem] text-muted leading-[1.4]',
+  lede: 'm-0 text-[0.82rem] text-muted leading-[1.4]',
+  field: 'flex flex-col gap-1 text-[0.85rem] font-bold',
+  input: 'glass-input font-normal',
+  codeInput: 'glass-input font-normal text-center text-[1.4rem] tracking-[0.4em]',
+  password: 'flex gap-1.5',
+  toggle: 'glass-btn text-[0.78rem] px-2.5 min-h-11 font-normal inline-flex items-center gap-1',
+  forgot: `self-end ${linkButton}`,
+  error: 'm-0 text-[0.82rem] text-[#b91c1c]',
+  ok: 'panel-in m-0 text-[0.8rem] text-[#166534]',
+  primary: 'glass-btn primary-btn font-bold min-h-11',
+  secondary: 'glass-btn min-h-11 text-[0.85rem]',
+  inlineLink: linkButton,
+};
+
+const FAMILY: Ui = {
+  form: 'fam-access__form',
+  title: 'fam-access__step',
+  text: 'fam-access__sub',
+  hint: 'fam-access__hint',
+  lede: 'fam-access__hint',
+  field: 'fam-access__field',
+  input: 'fam-access__input',
+  codeInput: 'fam-access__input',
+  password: 'fam-access__password',
+  toggle: 'fam-access__btn fam-access__toggle',
+  forgot: 'fam-access__forgot',
+  error: 'fam-access__error',
+  ok: 'fam-access__hint',
+  primary: 'fam-access__btn fam-access__btn--primary',
+  secondary: 'fam-access__btn',
+  inlineLink: 'fam-access__forgot',
+};
 
 /**
  * Email y contraseña para entrar o crear la cuenta. Crearla pide después el código de 6 cifras que
@@ -47,7 +105,9 @@ export default function EmailSignInForm({
   passkeyAutofill = false,
   onBeforeSubmit,
   onStepChange,
+  family = false,
 }: EmailSignInFormProps) {
+  const ui = family ? FAMILY : GLASS;
   const id = useId();
   const { signIn, confirm } = useEmailSignIn(signInOptions);
   const [email, setEmail] = useState('');
@@ -72,12 +132,13 @@ export default function EmailSignInForm({
   };
 
   if (step === 'forgot') {
-    return <ForgotPasswordForm initialEmail={email} onBack={() => setStep('form')} />;
+    return <ForgotPasswordForm ui={ui} initialEmail={email} onBack={() => setStep('form')} />;
   }
 
   if (step === 'code') {
     return (
       <CodeForm
+        ui={ui}
         email={email.trim()}
         onConfirm={async (code) => {
           await confirm(email.trim(), code, password);
@@ -177,7 +238,7 @@ export default function EmailSignInForm({
 
   return (
     <form
-      className={`flex flex-col gap-3 text-left w-full${cameBack ? ' slide-from-left' : ''}`}
+      className={`${ui.form}${cameBack ? ' slide-from-left' : ''}`}
       onSubmit={(event) => void submit(event)}
       aria-label={
         registering
@@ -188,7 +249,7 @@ export default function EmailSignInForm({
       }
       noValidate
     >
-      <label className={fieldLabel} htmlFor={`${id}-email`}>
+      <label className={ui.field} htmlFor={`${id}-email`}>
         Email
         <input
           id={`${id}-email`}
@@ -202,12 +263,12 @@ export default function EmailSignInForm({
           value={email}
           onChange={(event) => setEmail(event.target.value)}
           aria-invalid={invalidField === 'email' ? true : undefined}
-          className="glass-input font-normal"
+          className={ui.input}
         />
       </label>
-      <label className={fieldLabel} htmlFor={`${id}-password`}>
+      <label className={ui.field} htmlFor={`${id}-password`}>
         Contraseña
-        <span className="flex gap-1.5">
+        <span className={ui.password}>
           <input
             id={`${id}-password`}
             type={showPassword ? 'text' : 'password'}
@@ -219,20 +280,20 @@ export default function EmailSignInForm({
             onChange={(event) => setPassword(event.target.value)}
             aria-describedby={registering ? `${id}-password-hint` : undefined}
             aria-invalid={invalidField === 'password' ? true : undefined}
-            className="glass-input font-normal flex-1 min-w-0"
+            className={family ? ui.input : `${ui.input} flex-1 min-w-0`}
           />
           <button
             type="button"
-            className="glass-btn text-[0.78rem] px-2.5 min-h-11 font-normal inline-flex items-center gap-1"
+            className={ui.toggle}
             aria-pressed={showPassword}
             aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
             onClick={() => setShowPassword((shown) => !shown)}
           >
             <span key={showPassword ? 'on' : 'off'} className="icon-swap inline-flex">
               {showPassword ? (
-                <EyeOff size={14} aria-hidden="true" />
+                <EyeOff size={family ? 16 : 14} aria-hidden="true" />
               ) : (
-                <Eye size={14} aria-hidden="true" />
+                <Eye size={family ? 16 : 14} aria-hidden="true" />
               )}
             </span>
             {showPassword ? 'Ocultar' : 'Mostrar'}
@@ -256,20 +317,16 @@ export default function EmailSignInForm({
           )}
         </p>
       ) : (
-        <button
-          type="button"
-          className={`self-end ${linkButton}`}
-          onClick={() => setStep('forgot')}
-        >
+        <button type="button" className={ui.forgot} onClick={() => setStep('forgot')}>
           ¿Has olvidado tu contraseña?
         </button>
       )}
       {error && (
-        <p role="alert" className={errorText}>
+        <p role="alert" className={ui.error}>
           {error}
         </p>
       )}
-      <button type="submit" className="glass-btn primary-btn font-bold min-h-11" disabled={busy}>
+      <button type="submit" className={ui.primary} disabled={busy}>
         {busy
           ? 'Un momento…'
           : registering
@@ -283,6 +340,7 @@ export default function EmailSignInForm({
 }
 
 interface CodeFormProps {
+  ui: Ui;
   email: string;
   onConfirm: (code: string) => Promise<void>;
   onResend: () => Promise<unknown>;
@@ -290,7 +348,7 @@ interface CodeFormProps {
 }
 
 /** Segundo paso del registro: el código de 6 cifras que llega al email. */
-function CodeForm({ email, onConfirm, onResend, onBack }: CodeFormProps) {
+function CodeForm({ ui, email, onConfirm, onResend, onBack }: CodeFormProps) {
   const id = useId();
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
@@ -329,19 +387,19 @@ function CodeForm({ email, onConfirm, onResend, onBack }: CodeFormProps) {
 
   return (
     <form
-      className="flex flex-col gap-3 text-left w-full slide-from-right"
+      className={`${ui.form} slide-from-right`}
       onSubmit={(event) => void submit(event)}
       aria-labelledby={`${id}-title`}
       noValidate
     >
-      <h4 id={`${id}-title`} className="m-0 text-[1rem] font-bold text-center">
+      <h4 id={`${id}-title`} className={ui.title}>
         Revisa tu correo
       </h4>
-      <p className="m-0 text-[0.85rem] leading-[1.45]">
+      <p className={ui.text}>
         Te hemos mandado un código de {CODE_LENGTH} cifras a <strong>{email}</strong>. Escríbelo
         para terminar de crear tu cuenta.
       </p>
-      <label className={fieldLabel} htmlFor={`${id}-code`}>
+      <label className={ui.field} htmlFor={`${id}-code`}>
         Código
         <input
           id={`${id}-code`}
@@ -353,31 +411,31 @@ function CodeForm({ email, onConfirm, onResend, onBack }: CodeFormProps) {
           value={code}
           onChange={(event) => setCode(event.target.value)}
           aria-invalid={error === codeLengthError ? true : undefined}
-          className="glass-input font-normal text-center text-[1.4rem] tracking-[0.4em]"
+          className={ui.codeInput}
           autoFocus
         />
       </label>
       {error && (
-        <p role="alert" className={errorText}>
+        <p role="alert" className={ui.error}>
           {error}
         </p>
       )}
       {resent && !error && (
-        <p role="status" className="panel-in m-0 text-[0.8rem] text-[#166534]">
+        <p role="status" className={ui.ok}>
           Te hemos mandado otro código.
         </p>
       )}
-      <button type="submit" className="glass-btn primary-btn font-bold min-h-11" disabled={busy}>
+      <button type="submit" className={ui.primary} disabled={busy}>
         {busy ? 'Un momento…' : 'Crear cuenta'}
       </button>
-      <p className="m-0 text-[0.76rem] text-muted leading-[1.4]">
+      <p className={ui.hint}>
         Caduca en 15 minutos. ¿No te llega? Mira en spam o{' '}
-        <button type="button" className={linkButton} onClick={() => void resend()}>
+        <button type="button" className={ui.inlineLink} onClick={() => void resend()}>
           pide otro
         </button>
         . Si ya tenías cuenta con este email, te llegará un aviso para entrar en vez del código.
       </p>
-      <button type="button" className="glass-btn min-h-11 text-[0.85rem]" onClick={onBack}>
+      <button type="button" className={ui.secondary} onClick={onBack}>
         Cambiar el email
       </button>
     </form>
@@ -385,12 +443,13 @@ function CodeForm({ email, onConfirm, onResend, onBack }: CodeFormProps) {
 }
 
 interface ForgotPasswordFormProps {
+  ui: Ui;
   initialEmail: string;
   onBack: () => void;
 }
 
 /** Pide el enlace para cambiar la contraseña. El mensaje es el mismo exista o no la cuenta. */
-function ForgotPasswordForm({ initialEmail, onBack }: ForgotPasswordFormProps) {
+function ForgotPasswordForm({ ui, initialEmail, onBack }: ForgotPasswordFormProps) {
   const id = useId();
   const [email, setEmail] = useState(initialEmail);
   const [busy, setBusy] = useState(false);
@@ -418,26 +477,24 @@ function ForgotPasswordForm({ initialEmail, onBack }: ForgotPasswordFormProps) {
 
   return (
     <form
-      className="flex flex-col gap-3 text-left w-full slide-from-right"
+      className={`${ui.form} slide-from-right`}
       onSubmit={(event) => void submit(event)}
       aria-labelledby={`${id}-title`}
       noValidate
     >
-      <h4 id={`${id}-title`} className="m-0 text-[1rem] font-bold text-center">
+      <h4 id={`${id}-title`} className={ui.title}>
         Cambiar la contraseña
       </h4>
       {sent ? (
-        <p role="status" className="m-0 text-[0.85rem] leading-[1.45]">
+        <p role="status" className={ui.text}>
           Si hay una cuenta con ese email, te llegará un correo: con un enlace para cambiar la
           contraseña o, si entras con Google o Apple, con cómo entrar. El enlace caduca en 30
           minutos; mira también en spam.
         </p>
       ) : (
         <>
-          <p className="m-0 text-[0.82rem] text-muted leading-[1.4]">
-            Te mandamos un enlace a tu email para que pongas una nueva.
-          </p>
-          <label className={fieldLabel} htmlFor={`${id}-email`}>
+          <p className={ui.lede}>Te mandamos un enlace a tu email para que pongas una nueva.</p>
+          <label className={ui.field} htmlFor={`${id}-email`}>
             Email
             <input
               id={`${id}-email`}
@@ -451,24 +508,20 @@ function ForgotPasswordForm({ initialEmail, onBack }: ForgotPasswordFormProps) {
               value={email}
               onChange={(event) => setEmail(event.target.value)}
               aria-invalid={error === emailShapeError ? true : undefined}
-              className="glass-input font-normal"
+              className={ui.input}
             />
           </label>
           {error && (
-            <p role="alert" className={errorText}>
+            <p role="alert" className={ui.error}>
               {error}
             </p>
           )}
-          <button
-            type="submit"
-            className="glass-btn primary-btn font-bold min-h-11"
-            disabled={busy}
-          >
+          <button type="submit" className={ui.primary} disabled={busy}>
             {busy ? 'Un momento…' : 'Mandar enlace'}
           </button>
         </>
       )}
-      <button type="button" className="glass-btn min-h-11 text-[0.85rem]" onClick={onBack}>
+      <button type="button" className={ui.secondary} onClick={onBack}>
         Volver
       </button>
     </form>
