@@ -3,14 +3,13 @@ import { Timer } from 'lucide-react';
 import { fetchGrandPrixClassification } from '../../services/api';
 import { queryKeys } from '../../services/queryKeys';
 import type { GrandPrix, RaceClassificationRow } from '../../types/api';
+import { plural } from '../../utils/format';
 import PaperLoading from '../PaperLoading';
 import SheetDialog from '../SheetDialog';
 
 const stripe = (color: string | null) => (color ? { borderLeftColor: `#${color}` } : undefined);
 
 const OUT = new Set<RaceClassificationRow['status']>(['RETIRED', 'DISQUALIFIED', 'DID_NOT_START']);
-
-const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
 /** Lo que se enseña en la columna de tiempo: tiempo del ganador, diferencia, vueltas o abandono. */
 export function resultText(row: RaceClassificationRow): string {

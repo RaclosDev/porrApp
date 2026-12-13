@@ -1,6 +1,5 @@
 import PeopleListDialog from '../PeopleListDialog';
-import { PokerAvatar } from './PokerFaces';
-import { PokerPlayerName } from './PokerPlayerCard';
+import { RosterAvatar, RosterName } from '../RosterFaces';
 import type { PokerPlayer } from '../../services/endpoints/poker';
 
 /**
@@ -26,10 +25,8 @@ export default function PokerPlayersDialog({
       name: player.name,
       avatarUrl: player.avatarUrl ?? null,
       badge: player.guest ? 'Invitado' : undefined,
-      avatar: <PokerAvatar playerId={player.id} name={player.name} size={36} zoomable />,
-      label: (
-        <PokerPlayerName className="sheet-person-name" playerId={player.id} name={player.name} />
-      ),
+      avatar: <RosterAvatar playerId={player.id} name={player.name} size={36} zoomable />,
+      label: <RosterName className="sheet-person-name" playerId={player.id} name={player.name} />,
     }));
   return (
     <PeopleListDialog

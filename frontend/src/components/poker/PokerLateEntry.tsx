@@ -7,7 +7,7 @@ import {
   type PokerLeagueData,
   type PokerSession,
 } from '../../services/endpoints/poker';
-import { PokerAvatar } from './PokerFaces';
+import { RosterAvatar } from '../RosterFaces';
 import { euros, maxEntries } from './pokerFormat';
 
 interface Props {
@@ -61,7 +61,7 @@ export default function PokerLateEntry({ league, session, busy, change }: Props)
               <ul className="poker-late-list" aria-label="Jugadores de la liga">
                 {waiting.map((player) => (
                   <li key={player.id}>
-                    <PokerAvatar playerId={player.id} name={player.name} size={36} />
+                    <RosterAvatar playerId={player.id} name={player.name} size={36} />
                     <span>
                       {player.name}
                       {player.guest && <small>Invitado</small>}

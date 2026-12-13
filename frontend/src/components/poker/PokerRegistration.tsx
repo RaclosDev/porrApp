@@ -13,7 +13,7 @@ import {
   type PokerSession,
 } from '../../services/endpoints/poker';
 import { confirmAction } from '../../utils/confirmAction';
-import { PokerAvatar } from './PokerFaces';
+import { RosterAvatar } from '../RosterFaces';
 import { chips, euros, eurosRounded, maxEntries } from './pokerFormat';
 import PokerWhen from './PokerWhen';
 import { sharesByEntries } from './pokerPayouts';
@@ -111,7 +111,7 @@ export default function PokerRegistration({ league, session, busy, change, onEdi
           <ul className="poker-faces" aria-label="Jugadores confirmados">
             {session.entries.map((entry) => (
               <li key={entry.playerId}>
-                <PokerAvatar playerId={entry.playerId} name={entry.name} size={48} zoomable />
+                <RosterAvatar playerId={entry.playerId} name={entry.name} size={48} zoomable />
                 <span>{entry.name}</span>
               </li>
             ))}
@@ -202,7 +202,7 @@ export default function PokerRegistration({ league, session, busy, change, onEdi
                         );
                       }}
                     />
-                    <PokerAvatar playerId={player.id} name={player.name} size={40} />
+                    <RosterAvatar playerId={player.id} name={player.name} size={40} />
                     <span>
                       {player.name}
                       {player.guest && <small>Invitado</small>}

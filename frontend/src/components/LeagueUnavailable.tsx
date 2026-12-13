@@ -1,8 +1,8 @@
 import { Link } from 'react-router-dom';
-import { errorMessage } from '../../utils/errors';
+import { errorMessage } from '../utils/errors';
 
-/** La liga de juegos de mesa no se ha podido cargar (borrada, sin acceso o sin conexión). */
-export default function TrackerUnavailable({ error }: { error: unknown }) {
+/** La liga no se ha podido cargar (borrada, sin acceso o sin conexión). */
+export default function LeagueUnavailable({ error }: { error: unknown }) {
   return (
     <section className="view-section active create-league">
       <div className="paper-panel album-sheet create-league-sheet">

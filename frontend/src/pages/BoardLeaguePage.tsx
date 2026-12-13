@@ -5,10 +5,10 @@ import { useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import PaperLoading from '../components/PaperLoading';
 import TrackerInvite from '../components/tracker/TrackerInvite';
-import TrackerUnavailable from '../components/tracker/TrackerUnavailable';
+import LeagueUnavailable from '../components/LeagueUnavailable';
 import { BoardPeople } from '../components/board/BoardPlayerCard';
 import GameEditor from '../components/board/GameEditor';
-import { PokerAvatar } from '../components/poker/PokerFaces';
+import { RosterAvatar } from '../components/RosterFaces';
 import GamePicker from '../components/board/GamePicker';
 import { formatDay, leaguePointsSummary, rulesSummary } from '../components/board/boardFormat';
 import { useBoardLeague } from '../hooks/useBoardLeague';
@@ -41,7 +41,7 @@ export default function BoardLeaguePage({ leagueId }: { leagueId: string }) {
   const board = useBoardLeague(leagueId);
   const { league, query } = board;
   if (query.isPending) return <PaperLoading label="Cargando la liga" />;
-  if (!league) return <TrackerUnavailable error={query.error} />;
+  if (!league) return <LeagueUnavailable error={query.error} />;
 
   return (
     <BoardPeople league={league}>
@@ -70,7 +70,7 @@ function Players({ board, league }: { board: Board; league: BoardLeague }) {
       <ul className="board-player-list">
         {league.players.map((player) => (
           <li key={player.id}>
-            <PokerAvatar playerId={player.id} name={player.name} size={36} zoomable />
+            <RosterAvatar playerId={player.id} name={player.name} size={36} zoomable />
             <button
               type="button"
               className="create-league-link"

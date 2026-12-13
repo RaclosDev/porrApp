@@ -2,13 +2,12 @@ import { useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import PaperLoading from '../components/PaperLoading';
 import SelectMenu from '../components/SelectMenu';
-import TrackerUnavailable from '../components/tracker/TrackerUnavailable';
+import LeagueUnavailable from '../components/LeagueUnavailable';
 import { BoardPeople } from '../components/board/BoardPlayerCard';
 import { pointsLabel } from '../components/board/boardFormat';
-import PokerEmpty from '../components/poker/PokerEmpty';
-import { PokerAvatar } from '../components/poker/PokerFaces';
-import { PlaceBadge } from '../components/poker/PokerHistory';
-import { PokerPlayerName } from '../components/poker/PokerPlayerCard';
+import EmptyState from '../components/EmptyState';
+import { RosterAvatar, RosterName } from '../components/RosterFaces';
+import { PlaceBadge } from '../components/PlaceBadge';
 import PokerPodium from '../components/poker/PokerPodium';
 import { useBoardLeague } from '../hooks/useBoardLeague';
 import { useFlip } from '../hooks/useFlip';
@@ -52,8 +51,8 @@ export default function BoardRanking({ leagueId }: { leagueId: string | null }) 
 
   if (board.query.isPending || standings.isPending)
     return <PaperLoading label="Cargando el ranking" />;
-  if (!board.league) return <TrackerUnavailable error={board.query.error} />;
-  if (!standings.data) return <TrackerUnavailable error={standings.error} />;
+  if (!board.league) return <LeagueUnavailable error={board.query.error} />;
+  if (!standings.data) return <LeagueUnavailable error={standings.error} />;
   const data = standings.data;
   const game = data.games.find((item) => item.gameId === gameId);
   const matches = game ? game.played : data.games.reduce((sum, item) => sum + item.played, 0);
@@ -108,13 +107,13 @@ export default function BoardRanking({ leagueId }: { leagueId: string | null }) 
             </div>
           </div>
           {data.rows.length === 0 ? (
-            <PokerEmpty
+            <EmptyState
               icon="stats"
               title="Sin ranking todavía"
               action={{ to: '/partida', label: 'Nueva partida' }}
             >
               Con la primera partida terminada verás aquí quién va ganando la temporada.
-            </PokerEmpty>
+            </EmptyState>
           ) : (
             <>
               <p className="poker-note">
@@ -167,13 +166,13 @@ export default function BoardRanking({ leagueId }: { leagueId: string | null }) 
                                 –
                               </span>
                             )}
-                            <PokerAvatar
+                            <RosterAvatar
                               playerId={row.playerId}
                               name={row.name}
                               size={28}
                               zoomable
                             />
-                            <PokerPlayerName
+                            <RosterName
                               playerId={row.playerId}
                               name={row.name}
                               className="poker-stats-name"

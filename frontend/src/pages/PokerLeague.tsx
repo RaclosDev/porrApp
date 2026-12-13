@@ -6,7 +6,7 @@ import toast from 'react-hot-toast';
 import ActiveLeagueDropdown from '../components/ActiveLeagueDropdown';
 import PaperLoading from '../components/PaperLoading';
 import SupportDialog from '../components/SupportDialog';
-import TrackerUnavailable from '../components/tracker/TrackerUnavailable';
+import LeagueUnavailable from '../components/LeagueUnavailable';
 import PokerRegistration from '../components/poker/PokerRegistration';
 import PokerSettingsForm from '../components/poker/PokerSettingsForm';
 import { savedPlaces } from '../components/poker/pokerPlace';
@@ -21,10 +21,11 @@ import PokerPlanDialog from '../components/poker/PokerPlanDialog';
 import { pokerPlan } from '../components/poker/pokerPlans';
 import PokerSessionTabs from '../components/poker/PokerSessionTabs';
 import { lastWinnerIds } from '../components/poker/PokerBadges';
-import { PokerFaces } from '../components/poker/PokerFaces';
+import { RosterFaces } from '../components/RosterFaces';
 import { PokerProfiles } from '../components/poker/PokerPlayerCard';
 import { PokerHistory, PokerStatistics } from '../components/poker/PokerHistory';
-import { defaultSettings, maxEntries, today } from '../components/poker/pokerFormat';
+import { defaultSettings, maxEntries } from '../components/poker/pokerFormat';
+import { todayIso } from '../utils/format';
 import { pokerRoutes, type PokerSection } from '../components/poker/pokerRoutes';
 import PokerFreeTable from '../components/poker/PokerFreeTable';
 import PokerLivePlayers from '../components/poker/PokerLivePlayers';
@@ -173,7 +174,7 @@ export default function PokerLeague({
   }, [invitationAnswer]);
 
   if (query.isPending) return <PaperLoading label="Cargando la liga de póker" />;
-  if (!query.data) return <TrackerUnavailable error={query.error} />;
+  if (!query.data) return <LeagueUnavailable error={query.error} />;
 
   /** El último torneo creado entre los cerrados: de él parte el formato de uno nuevo. */
   const lastPlayed = history.data?.reduce<PokerSession | undefined>(
@@ -196,7 +197,7 @@ export default function PokerLeague({
   }
 
   return (
-    <PokerFaces players={league.players}>
+    <RosterFaces players={league.players}>
       <PokerProfiles sessions={history.data}>
         <SupportDialog
           variant="tip"
@@ -338,7 +339,7 @@ export default function PokerLeague({
                         />
                       ) : undefined
                     }
-                    date={(form === 'edit' && current?.date) || today()}
+                    date={(form === 'edit' && current?.date) || todayIso()}
                     place={form === 'edit' ? current?.place : undefined}
                     time={form === 'edit' ? current?.time : undefined}
                     places={savedPlaces([...upcoming, ...(history.data ?? [])])}
@@ -465,6 +466,6 @@ export default function PokerLeague({
             ))}
         </section>
       </PokerProfiles>
-    </PokerFaces>
+    </RosterFaces>
   );
 }

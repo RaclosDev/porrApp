@@ -1,6 +1,6 @@
 import { Check, Copy } from 'lucide-react';
 import SheetDialog from '../SheetDialog';
-import TrackerQr from '../tracker/TrackerQr';
+import InviteQr from '../InviteQr';
 import PokerFreeTable from './PokerFreeTable';
 import { useCopiedFlag } from '../../hooks/useCopiedFlag';
 import { copyWithToast, joinLink } from '../../utils/leagueInvite';
@@ -53,7 +53,7 @@ export default function PokerInviteDialog({
           holding
         >
           <div className="poker-invite-sign">
-            <TrackerQr
+            <InviteQr
               link={link}
               name={league.name}
               label={

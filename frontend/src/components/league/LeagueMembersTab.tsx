@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 import { confirmAction } from '../../utils/confirmAction';
 import SelectMenu from '../SelectMenu';
-import TrackerQr from '../tracker/TrackerQr';
+import InviteQr from '../InviteQr';
 import { PlayerAvatar, PlayerName } from '../PlayerCard';
 import AnimatedNumber from '../AnimatedNumber';
 import { useFlip } from '../../hooks/useFlip';
@@ -312,7 +312,7 @@ export default function LeagueMembersTab({
         {activeCode && (
           <details className="league-admin-qr">
             <summary>Enseñar el código QR</summary>
-            <TrackerQr link={inviteLink} name="la liga" label="Código QR para unirse a la liga" />
+            <InviteQr link={inviteLink} name="la liga" label="Código QR para unirse a la liga" />
           </details>
         )}
 

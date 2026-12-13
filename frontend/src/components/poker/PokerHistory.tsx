@@ -7,9 +7,9 @@ import SheetDialog from '../SheetDialog';
 import { useFlip } from '../../hooks/useFlip';
 import { useSlideDirection } from '../../hooks/useSlideDirection';
 import { Purchases } from './PokerBadges';
-import PokerEmpty from './PokerEmpty';
-import { PokerAvatar } from './PokerFaces';
-import { PokerPlayerName } from './PokerPlayerCard';
+import EmptyState from '../EmptyState';
+import { PlaceBadge } from '../PlaceBadge';
+import { RosterAvatar, RosterName } from '../RosterFaces';
 import PokerPodium from './PokerPodium';
 import PokerResultEditor from './PokerResultEditor';
 import { FullPrizesTip } from './PokerCloseDialog';
@@ -80,13 +80,13 @@ export function PokerHistory({
     <section className="paper-panel album-sheet poker-panel">
       <h2>Histórico de torneos</h2>
       {!session ? (
-        <PokerEmpty
+        <EmptyState
           icon="history"
           title="Aún no hay torneos cerrados"
           action={{ to: pokerRoutes.table.to, label: 'Ir a la mesa' }}
         >
           Al cerrar cada torneo quedan aquí la clasificación, los premios y las recompras.
-        </PokerEmpty>
+        </EmptyState>
       ) : (
         <>
           <div className="md-round-bar poker-round-bar">
@@ -200,7 +200,7 @@ export function PokerHistory({
                       key={`${payment.fromId}-${payment.toId}`}
                       className={payment.toId === null ? 'is-leftover' : undefined}
                     >
-                      <PokerAvatar playerId={payment.fromId} name={payment.from} size={32} />
+                      <RosterAvatar playerId={payment.fromId} name={payment.from} size={32} />
                       {payment.toId === null ? (
                         <span>
                           <strong>{payment.from}</strong> paga al <strong>sobrante</strong>
@@ -216,7 +216,7 @@ export function PokerHistory({
                           <Coins size={18} />
                         </span>
                       ) : (
-                        <PokerAvatar playerId={payment.toId} name={payment.to} size={32} />
+                        <RosterAvatar playerId={payment.toId} name={payment.to} size={32} />
                       )}
                     </li>
                   ))}
@@ -293,14 +293,14 @@ export function PokerHistory({
                     </td>
                     <th scope="row">
                       <span className="poker-player">
-                        <PokerAvatar
+                        <RosterAvatar
                           playerId={result.playerId}
                           name={result.name}
                           size={28}
                           zoomable
                         />
                         <span>
-                          <PokerPlayerName playerId={result.playerId} name={result.name} />
+                          <RosterName playerId={result.playerId} name={result.name} />
                           {result.finalChips != null && (
                             <small className="poker-row-extra">
                               {chips(result.finalChips)} fichas
@@ -414,13 +414,6 @@ function SortIcon() {
   );
 }
 
-/** Puesto con medalla para los tres primeros. */
-export function PlaceBadge({ place }: { place: number }) {
-  return (
-    <span className={`poker-place-badge${place <= 3 ? ` is-podium-${place}` : ''}`}>{place}</span>
-  );
-}
-
 /** Rentabilidad: neto entre lo aportado; no existe si el jugador nunca puso dinero. */
 const roi = (row: Standing) => (row.paid > 0 ? (row.prizes - row.paid) / row.paid : null);
 
@@ -458,13 +451,13 @@ export function PokerStatistics({ sessions }: { sessions: PokerSession[] }) {
     <section className="paper-panel album-sheet poker-panel">
       <h2>Estadísticas de la liga</h2>
       {standings.length === 0 ? (
-        <PokerEmpty
+        <EmptyState
           icon="stats"
           title="Sin estadísticas todavía"
           action={{ to: pokerRoutes.table.to, label: 'Ir a la mesa' }}
         >
           Con el primer torneo cerrado verás victorias, podios, aplausos y el neto de cada jugador.
-        </PokerEmpty>
+        </EmptyState>
       ) : (
         <>
           <p className="poker-note">
@@ -547,8 +540,8 @@ export function PokerStatistics({ sessions }: { sessions: PokerSession[] }) {
                     <th scope="row">
                       <span className="poker-player">
                         <PlaceBadge place={rankOf.get(row.playerId) ?? 0} />
-                        <PokerAvatar playerId={row.playerId} name={row.name} size={28} zoomable />
-                        <PokerPlayerName
+                        <RosterAvatar playerId={row.playerId} name={row.name} size={28} zoomable />
+                        <RosterName
                           playerId={row.playerId}
                           name={row.name}
                           className="poker-stats-name"

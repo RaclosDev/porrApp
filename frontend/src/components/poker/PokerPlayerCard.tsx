@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import CardViewer from '../CardViewer';
 import type { PokerSession } from '../../services/endpoints/poker';
-import { PokerAvatar, PokerProfileContext, usePokerProfile } from './PokerFaces';
+import { RosterAvatar, RosterProfileContext } from '../RosterFaces';
 import { euros, percent, pokerStandings, shortDate, signedEuros } from './pokerFormat';
 
 const placeFormat = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 1 });
@@ -20,7 +20,7 @@ export function PokerProfiles({
 }) {
   const [player, setPlayer] = useState<{ playerId: number; name: string } | null>(null);
   return (
-    <PokerProfileContext.Provider value={setPlayer}>
+    <RosterProfileContext.Provider value={setPlayer}>
       {children}
       {player && (
         <PokerPlayerCard
@@ -30,36 +30,7 @@ export function PokerProfiles({
           onClose={() => setPlayer(null)}
         />
       )}
-    </PokerProfileContext.Provider>
-  );
-}
-
-/** Nombre que abre el perfil; sin proveedor (vistas sueltas, tests) queda como texto. */
-export function PokerPlayerName({
-  playerId,
-  name,
-  className,
-  children,
-}: {
-  playerId: number;
-  name: string;
-  className?: string;
-  children?: ReactNode;
-}) {
-  const open = usePokerProfile();
-  if (!open) return <span className={className}>{children ?? name}</span>;
-  return (
-    <button
-      type="button"
-      className={`player-link${className ? ` ${className}` : ''}`}
-      onClick={(event) => {
-        event.stopPropagation();
-        open({ playerId, name });
-      }}
-      aria-label={`Ver el perfil de ${name}`}
-    >
-      {children ?? name}
-    </button>
+    </RosterProfileContext.Provider>
   );
 }
 
@@ -113,7 +84,7 @@ function PokerPlayerCard({
     <CardViewer label={`Perfil de ${name}`} onClose={onClose}>
       <div className={`sticker player-card${rank === 1 ? ' sticker-featured' : ''}`}>
         {rank !== null && <span className="sticker-rank">{rank}.º</span>}
-        <PokerAvatar playerId={playerId} name={name} size={112} photoOnly />
+        <RosterAvatar playerId={playerId} name={name} size={112} photoOnly />
         <h2 className="poster-title player-card-name">{name}</h2>
         {row ? (
           <>

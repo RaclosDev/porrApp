@@ -20,7 +20,7 @@ vi.mock('../../services/endpoints/organizedTournaments', async (original) => ({
   createOrganizedTournament: vi.fn(),
   changeTournament: vi.fn(),
 }));
-vi.mock('../../components/tracker/TrackerQr', () => ({ default: () => <p>QR del torneo</p> }));
+vi.mock('../../components/InviteQr', () => ({ default: () => <p>QR del torneo</p> }));
 afterEach(() => vi.resetAllMocks());
 
 const fixture = (): OrganizedTournament => ({

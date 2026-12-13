@@ -23,7 +23,7 @@ import type {
 type Entry = PokerSession['entries'][number];
 import InfoTip from '../InfoTip';
 import { BagIcon, BulletIcon, Purchases, SeatBadges, SkullIcon } from './PokerBadges';
-import { PokerAvatar, usePokerProfile } from './PokerFaces';
+import { RosterAvatar, useRosterProfile } from '../RosterFaces';
 import PokerCloseDialog, { type Standing } from './PokerCloseDialog';
 import {
   DEFAULT_ROUNDING_CENTS,
@@ -174,7 +174,7 @@ export default function PokerLive({
   const active = session.entries.filter((entry) => !eliminated.has(entry.playerId));
   const selectedPlayer = session.entries.find((entry) => entry.playerId === selectedPlayerId);
   const winner = active.length === 1 ? active[0] : null;
-  const openProfile = usePokerProfile();
+  const openProfile = useRosterProfile();
   /** Los eliminados, del último en caer al primero, con el puesto en que acabaron. */
   const fallen = session.eliminations
     .map((id, index) => ({
@@ -616,7 +616,7 @@ export default function PokerLive({
               })}
             >
               <span className="sticker-rank">1.º</span>
-              <PokerAvatar playerId={winner.playerId} name={winner.name} size={96} />
+              <RosterAvatar playerId={winner.playerId} name={winner.name} size={96} />
               <strong className="poster-title">{winner.name}</strong>
               <span className="marker-ink">
                 {session.prizes[0] > 0 ? `${euros(session.prizes[0])} de premio` : 'Primer puesto'}
@@ -788,7 +788,7 @@ export default function PokerLive({
                     setSelectedPlayerId(selectedPlayerId === entry.playerId ? null : entry.playerId)
                   }
                 >
-                  <PokerAvatar playerId={entry.playerId} name={entry.name} size={44} />
+                  <RosterAvatar playerId={entry.playerId} name={entry.name} size={44} />
                 </button>
                 <SeatBadges
                   rebuys={entry.rebuys}
@@ -810,7 +810,7 @@ export default function PokerLive({
               aria-label={`Acciones de ${selectedPlayer.name}`}
             >
               <div className="poker-player">
-                <PokerAvatar
+                <RosterAvatar
                   playerId={selectedPlayer.playerId}
                   name={selectedPlayer.name}
                   size={44}
@@ -900,7 +900,7 @@ export default function PokerLive({
             <ul className={`poker-finish-chop ${finishSlide}`}>
               {active.map((entry) => (
                 <li key={entry.playerId} className="poker-player">
-                  <PokerAvatar playerId={entry.playerId} name={entry.name} size={28} />
+                  <RosterAvatar playerId={entry.playerId} name={entry.name} size={28} />
                   {entry.name}
                 </li>
               ))}
@@ -912,7 +912,7 @@ export default function PokerLive({
                 {active.map((entry) => (
                   <label key={entry.playerId}>
                     <span className="poker-player">
-                      <PokerAvatar playerId={entry.playerId} name={entry.name} size={28} />
+                      <RosterAvatar playerId={entry.playerId} name={entry.name} size={28} />
                       {entry.name}
                     </span>
                     <input
@@ -995,7 +995,7 @@ export default function PokerLive({
             <ul className="poker-roster">
               {active.map((entry) => (
                 <li key={entry.playerId} data-flip-key={entry.playerId}>
-                  <PokerAvatar playerId={entry.playerId} name={entry.name} size={40} />
+                  <RosterAvatar playerId={entry.playerId} name={entry.name} size={40} />
                   <div className="poker-roster-name">
                     <strong>{entry.name}</strong>
                     {(entry.rebuys > 0 || entry.addOns > 0) && (
@@ -1015,7 +1015,7 @@ export default function PokerLive({
                   {fallen.map(({ entry, place }) => (
                     <li key={entry.playerId} data-flip-key={entry.playerId}>
                       <span className="poker-roster-place">{place}.º</span>
-                      <PokerAvatar playerId={entry.playerId} name={entry.name} size={32} />
+                      <RosterAvatar playerId={entry.playerId} name={entry.name} size={32} />
                       <div className="poker-roster-name">
                         <strong>{entry.name}</strong>
                         {(entry.rebuys > 0 || entry.addOns > 0) && (
@@ -1038,7 +1038,7 @@ export default function PokerLive({
                     {corrections.map((entry) => (
                       <li key={entry.playerId}>
                         <span className="poker-player">
-                          <PokerAvatar playerId={entry.playerId} name={entry.name} size={28} />
+                          <RosterAvatar playerId={entry.playerId} name={entry.name} size={28} />
                           <strong>{entry.name}</strong>
                         </span>
                         <div className="poker-actions">
@@ -1108,7 +1108,7 @@ export default function PokerLive({
                     <span className="poker-prize-who">
                       {player ? (
                         <span className="poker-player">
-                          <PokerAvatar playerId={player.playerId} name={player.name} size={28} />
+                          <RosterAvatar playerId={player.playerId} name={player.name} size={28} />
                           {player.name}
                         </span>
                       ) : (

@@ -3,12 +3,11 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import AnimatedNumber from '../components/AnimatedNumber';
 import PaperLoading from '../components/PaperLoading';
-import TrackerUnavailable from '../components/tracker/TrackerUnavailable';
+import LeagueUnavailable from '../components/LeagueUnavailable';
 import { BoardPeople } from '../components/board/BoardPlayerCard';
 import { nameMap, pointsLabel, sideName } from '../components/board/boardFormat';
-import { PokerAvatar } from '../components/poker/PokerFaces';
-import { PlaceBadge } from '../components/poker/PokerHistory';
-import { PokerPlayerName } from '../components/poker/PokerPlayerCard';
+import { RosterAvatar, RosterName } from '../components/RosterFaces';
+import { PlaceBadge } from '../components/PlaceBadge';
 import PokerPodium from '../components/poker/PokerPodium';
 import { useBoardLeague } from '../hooks/useBoardLeague';
 import { useFlip } from '../hooks/useFlip';
@@ -52,7 +51,7 @@ export default function BoardTournament({ leagueId }: { leagueId: string }) {
 
   if (board.query.isPending || tournament.isPending)
     return <PaperLoading label="Cargando el torneo" />;
-  if (!board.league || !tournament.data) return <TrackerUnavailable error={tournament.error} />;
+  if (!board.league || !tournament.data) return <LeagueUnavailable error={tournament.error} />;
   const data = tournament.data;
   const rounds = [...new Set(data.matches.map((match) => match.tournamentRound ?? 0))].sort(
     (a, b) => b - a,
@@ -118,8 +117,8 @@ export default function BoardTournament({ leagueId }: { leagueId: string }) {
                     <th scope="row">
                       <span className="poker-player">
                         <PlaceBadge place={index + 1} />
-                        <PokerAvatar playerId={row.playerId} name={row.name} size={28} zoomable />
-                        <PokerPlayerName
+                        <RosterAvatar playerId={row.playerId} name={row.name} size={28} zoomable />
+                        <RosterName
                           playerId={row.playerId}
                           name={row.name}
                           className="poker-stats-name"
@@ -191,7 +190,7 @@ export default function BoardTournament({ leagueId }: { leagueId: string }) {
                         >
                           <span className="board-score-faces">
                             {side.playerIds.map((id) => (
-                              <PokerAvatar
+                              <RosterAvatar
                                 key={id}
                                 playerId={id}
                                 name={names.get(id) ?? '?'}

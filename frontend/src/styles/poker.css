@@ -65,29 +65,10 @@
   line-height: 1.45;
 }
 
-.poker-metrics,
 .poker-fields {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
   gap: 0.65rem;
-}
-
-.poker-metrics {
-  margin: 0.85rem 0 0.45rem;
-  padding: 0.65rem 0;
-  border-block: 1px solid var(--border-color);
-}
-
-.poker-metrics dt {
-  color: var(--text-muted);
-  font-size: 0.8125rem;
-}
-
-.poker-metrics dd {
-  margin: 0.18rem 0 0;
-  font-size: 1.125rem;
-  font-weight: 750;
-  font-variant-numeric: tabular-nums;
 }
 
 .poker-roster,
@@ -110,7 +91,6 @@
 .poker-player-list,
 .poker-active-list,
 .poker-prizes,
-.poker-places,
 .poker-extra-rules {
   margin: 0.45rem 0;
   padding: 0;
@@ -354,12 +334,6 @@
 
 .poker-active-list p {
   margin: 0.1rem 0 0;
-}
-
-.poker-places span {
-  display: inline-block;
-  min-width: 2.5rem;
-  color: var(--text-muted);
 }
 
 .poker-extra-rules {
@@ -1102,20 +1076,8 @@
 }
 
 .poker-player > :first-child,
-.poker-check > input + *,
-.poker-places li > span + * {
+.poker-check > input + * {
   flex-shrink: 0;
-}
-
-.poker-places li {
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-  padding-block: 0.25rem;
-}
-
-.poker-places li > span:first-child {
-  min-width: 2rem;
 }
 
 .poker-champion {
@@ -1618,10 +1580,6 @@
   .poker-results-table [scope='row'] {
     min-width: 0;
     overflow-wrap: anywhere;
-  }
-
-  .poker-metrics {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -2355,12 +2313,7 @@
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
-.poker-tv-paused {
-  font-size: clamp(1.25rem, 4vw, 2.25rem);
-  color: #f0c94c;
-}
-.poker-tv-ante,
-.poker-tv-next {
+.poker-tv-ante {
   font-size: clamp(1.25rem, 5vmin, 3rem);
   opacity: 0.85;
 }

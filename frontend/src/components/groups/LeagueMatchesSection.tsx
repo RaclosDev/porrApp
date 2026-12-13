@@ -7,6 +7,7 @@ import { queryKeys } from '../../services/queryKeys';
 import type { Group, MatchSelectionView } from '../../types/api';
 import { confirmAction } from '../../utils/confirmAction';
 import { errorMessage } from '../../utils/errors';
+import { plural } from '../../utils/format';
 import MatchSelectionPicker from '../matchSelection/MatchSelectionPicker';
 import {
   addableCompetitions,
@@ -30,8 +31,6 @@ export const hasMatchSelection = (group: Group) =>
   group.competitionId != null &&
   // Las ligas de la UFC cubren sus veladas desde que se crean o una sola: se elige al crearlas.
   group.formatType !== 'EVENTS';
-
-const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
 const sameIds = (left: number[], right: number[]) =>
   left.length === right.length && left.every((id) => right.includes(id));

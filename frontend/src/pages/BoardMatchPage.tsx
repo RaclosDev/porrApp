@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import PaperLoading from '../components/PaperLoading';
-import TrackerUnavailable from '../components/tracker/TrackerUnavailable';
+import LeagueUnavailable from '../components/LeagueUnavailable';
 import { BoardPeople } from '../components/board/BoardPlayerCard';
 import MatchSheet, { type SheetActions } from '../components/board/MatchSheet';
 import NewMatch from '../components/board/NewMatch';
@@ -40,7 +40,7 @@ export default function BoardMatchPage({ leagueId }: { leagueId: string }) {
   const { league, query } = board;
 
   if (query.isPending) return <PaperLoading label="Cargando la liga" />;
-  if (!league) return <TrackerUnavailable error={query.error} />;
+  if (!league) return <LeagueUnavailable error={query.error} />;
 
   return (
     <BoardPeople league={league}>
@@ -87,7 +87,7 @@ function SheetView({
   });
 
   if (match.isPending) return <PaperLoading label="Cargando la partida" />;
-  if (!match.data) return <TrackerUnavailable error={match.error} />;
+  if (!match.data) return <LeagueUnavailable error={match.error} />;
   const current: BoardMatch = match.data;
   const id = current.id;
 

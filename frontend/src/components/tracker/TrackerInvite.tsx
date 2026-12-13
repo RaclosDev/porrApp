@@ -1,7 +1,7 @@
 import { Check } from 'lucide-react';
 import type { BoardLeague } from '../../services/endpoints/board';
 import { copyWithToast, joinLink } from '../../utils/leagueInvite';
-import TrackerQr from './TrackerQr';
+import InviteQr from '../InviteQr';
 import { useCopiedFlag } from '../../hooks/useCopiedFlag';
 
 interface Props {
@@ -25,7 +25,7 @@ export default function TrackerInvite({ tracker }: Props) {
       </h2>
 
       <div className="tracker-invite-body">
-        <TrackerQr link={link} name={tracker.name} />
+        <InviteQr link={link} name={tracker.name} />
 
         <div className="tracker-invite-side">
           <button

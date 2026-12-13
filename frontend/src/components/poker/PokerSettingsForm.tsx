@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useSlideDirection } from '../../hooks/useSlideDirection';
-import PokerDatePicker, { isoDay } from './PokerDatePicker';
+import PokerDatePicker from './PokerDatePicker';
+import { isoDay } from '../../utils/format';
 import InfoTip from '../InfoTip';
 import type {
   BlindLevel,

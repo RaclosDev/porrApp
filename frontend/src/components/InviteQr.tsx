@@ -8,7 +8,7 @@ interface Props {
 }
 
 /** QR del enlace de invitación, para que quien esté al lado lo escanee y entre. */
-export default function TrackerQr({ link, name, label }: Props) {
+export default function InviteQr({ link, name, label }: Props) {
   const [src, setSrc] = useState('');
   const [failed, setFailed] = useState(false);
 

@@ -2,13 +2,12 @@ import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import PaperLoading from '../components/PaperLoading';
-import TrackerUnavailable from '../components/tracker/TrackerUnavailable';
+import LeagueUnavailable from '../components/LeagueUnavailable';
 import { BoardPeople } from '../components/board/BoardPlayerCard';
 import { nightCard } from '../components/board/boardCards';
 import { BadgedAvatar } from '../components/poker/PokerBadges';
-import PokerEmpty from '../components/poker/PokerEmpty';
-import { PokerAvatar } from '../components/poker/PokerFaces';
-import { PokerPlayerName } from '../components/poker/PokerPlayerCard';
+import EmptyState from '../components/EmptyState';
+import { RosterAvatar, RosterName } from '../components/RosterFaces';
 import { formatDay, nameMap, pointsLabel, winnerText } from '../components/board/boardFormat';
 import { shareResult } from '../components/board/shareCard';
 import { useBoardLeague } from '../hooks/useBoardLeague';
@@ -30,8 +29,8 @@ export default function BoardHistory({ leagueId }: { leagueId: string }) {
 
   if (board.query.isPending || history.isPending)
     return <PaperLoading label="Cargando el historial" />;
-  if (!board.league) return <TrackerUnavailable error={board.query.error} />;
-  if (!history.data) return <TrackerUnavailable error={history.error} />;
+  if (!board.league) return <LeagueUnavailable error={board.query.error} />;
+  if (!history.data) return <LeagueUnavailable error={history.error} />;
   const league = board.league;
   const nights = history.data.pages.flatMap((page) => page.nights);
 
@@ -41,13 +40,13 @@ export default function BoardHistory({ leagueId }: { leagueId: string }) {
         {nights.length === 0 && (
           <section className="paper-panel album-sheet poker-panel">
             <h2>Historial</h2>
-            <PokerEmpty
+            <EmptyState
               icon="history"
               title="Sin quedadas todavía"
               action={{ to: '/partida', label: 'Nueva partida' }}
             >
               Aquí saldrá cada noche con sus partidas y quién la ganó.
-            </PokerEmpty>
+            </EmptyState>
           </section>
         )}
 
@@ -108,9 +107,9 @@ export default function BoardHistory({ leagueId }: { leagueId: string }) {
                       {winners.map((winner, index) => (
                         <span key={winner.playerId}>
                           {index > 0 && (index === winners.length - 1 ? ' y ' : ', ')}
-                          <PokerPlayerName playerId={winner.playerId} name={winner.name}>
+                          <RosterName playerId={winner.playerId} name={winner.name}>
                             <strong>{winner.name}</strong>
-                          </PokerPlayerName>
+                          </RosterName>
                         </span>
                       ))}
                     </p>
@@ -126,8 +125,13 @@ export default function BoardHistory({ leagueId }: { leagueId: string }) {
                 <ol className="board-night-points" aria-label="Puntos de la noche">
                   {night.scores.map((score) => (
                     <li key={score.playerId}>
-                      <PokerAvatar playerId={score.playerId} name={score.name} size={28} zoomable />
-                      <PokerPlayerName playerId={score.playerId} name={score.name} />
+                      <RosterAvatar
+                        playerId={score.playerId}
+                        name={score.name}
+                        size={28}
+                        zoomable
+                      />
+                      <RosterName playerId={score.playerId} name={score.name} />
                       <strong>+{score.leaguePoints}</strong>
                     </li>
                   ))}
@@ -147,7 +151,7 @@ export default function BoardHistory({ leagueId }: { leagueId: string }) {
                       <Link to={`/partida?m=${match.id}`} className="board-result-row">
                         <span className="poker-champion-faces">
                           {first.slice(0, 3).map((id) => (
-                            <PokerAvatar
+                            <RosterAvatar
                               key={id}
                               playerId={id}
                               name={names.get(id) ?? '?'}
