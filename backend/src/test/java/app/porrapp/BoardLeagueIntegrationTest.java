@@ -440,6 +440,31 @@ class BoardLeagueIntegrationTest {
         ok(send("DELETE", base, admin, null), 200);
     }
 
+    @Test
+    void aFullLeagueTurnsNewMembersAway() throws Exception {
+        UserAccount owner = user("Anfitrión");
+        UserAccount last = user("Último");
+        UserAccount late = user("Tarde");
+        List<String> guests = java.util.stream.IntStream.rangeClosed(1, 38).mapToObj(i -> "Invitado " + i).toList();
+        JsonNode league = ok(send("POST", "/api/board", owner, Map.of("name", "Mesa llena", "players", guests)), 201);
+        String base = "/api/board/" + league.get("id").asLong();
+        Map<String, String> code = Map.of("joinCode", league.get("joinCode").asText());
+
+        ok(send("POST", "/api/groups/join", last, code), 200);
+        assertThat(ok(send("GET", base, last, null), 200).get("players")).hasSize(40);
+
+        HttpResponse<String> rejected = send("POST", "/api/groups/join", late, code);
+        assertThat(rejected.statusCode()).as(rejected.body()).isEqualTo(409);
+        assertThat(rejected.body()).contains("La liga está completa: admite 40 jugadores");
+        // No queda como miembro sin jugador: ni ve la liga ni aparece en ella.
+        assertThat(send("GET", base, late, null).statusCode()).isEqualTo(404);
+        assertThat(ok(send("GET", "/api/board", late, null), 200)).isEmpty();
+        assertThat(ok(send("GET", base, owner, null), 200).get("players")).hasSize(40);
+
+        // Quien ya estaba dentro puede repetir la entrada sin error.
+        ok(send("POST", "/api/groups/join", last, code), 200);
+    }
+
     private JsonNode ok(HttpResponse<String> response, int status) throws Exception {
         assertThat(response.statusCode()).as(response.body()).isEqualTo(status);
         return json.readTree(response.body());

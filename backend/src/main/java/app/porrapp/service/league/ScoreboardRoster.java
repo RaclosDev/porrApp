@@ -22,14 +22,17 @@ import java.util.List;
 public class ScoreboardRoster {
 
     static final int MAX_POKER_ROSTER = 100;
-    /** Jugadores de una liga de juegos; los que entran de más siguen siendo miembros, sin jugador. */
+    /** Jugadores de una liga de juegos; con la liga completa no entra nadie más. */
     static final int MAX_BOARD_ROSTER = 40;
     static final int MAX_NAME_LENGTH = 40;
 
     private final ScoreTrackerPlayerRepository players;
     private final PokerSessionRepository sessions;
 
-    /** Apunta al usuario como jugador de la liga si aún no lo está. Repetirlo no duplica nada. */
+    /**
+     * Apunta al usuario como jugador de la liga si aún no lo está. Repetirlo no duplica nada. Con la liga
+     * completa falla, y con ello se deshace el alta: nadie queda como miembro sin jugador.
+     */
     @Transactional
     public void memberJoined(League league, UserAccount account) {
         Long leagueId = league.getId();
@@ -37,14 +40,14 @@ public class ScoreboardRoster {
         if (players.findByLeagueIdAndUserId(leagueId, userId).isPresent()) return;
         List<ScoreTrackerPlayer> all = players.findByLeagueIdOrderByPositionAsc(leagueId);
         String wanted = displayName(account);
-        int maxPlayers = league.isPoker() ? MAX_POKER_ROSTER : MAX_BOARD_ROSTER;
-        if (league.isPoker() && all.size() >= maxPlayers) {
+        if (league.isPoker() && all.size() >= MAX_POKER_ROSTER) {
             throw BusinessException.conflict("La liga ha alcanzado el máximo de jugadores");
         }
-        if (all.size() < maxPlayers) {
-            players.save(ScoreTrackerPlayer.builder().leagueId(leagueId)
-                    .name(freeName(wanted, all)).userId(userId).position(all.size()).build());
+        if (!league.isPoker() && all.size() >= MAX_BOARD_ROSTER) {
+            throw BusinessException.conflict("La liga está completa: admite " + MAX_BOARD_ROSTER + " jugadores");
         }
+        players.save(ScoreTrackerPlayer.builder().leagueId(leagueId)
+                .name(freeName(wanted, all)).userId(userId).position(all.size()).build());
     }
 
     /**
