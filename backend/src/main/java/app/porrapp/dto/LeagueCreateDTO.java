@@ -1,5 +1,6 @@
 package app.porrapp.dto;
 
+import app.porrapp.model.League;
 import app.porrapp.model.PredictionLockMode;
 import app.porrapp.scoring.ScoringRuleSet;
 import app.porrapp.service.league.LeagueSetup;
@@ -16,6 +17,7 @@ public class LeagueCreateDTO {
 
     /** Nombre visible del grupo. Ej: "Los Amigos del Barrio" */
     @NotBlank(message = "El nombre de la liga es obligatorio")
+    @Size(max = League.NAME_MAX, message = "El nombre de la liga es demasiado largo")
     private String name;
 
     /** ID de la competición (Mundial, Eurocopa) a la que está vinculado el grupo. */

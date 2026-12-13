@@ -6,6 +6,7 @@ import { queryKeys } from '../services/queryKeys';
 import { errorMessage } from '../utils/errors';
 import SelectMenu from '../components/SelectMenu';
 import '../styles/organized-tournament.css';
+import { LEAGUE_NAME_MAX } from '../utils/constants';
 
 export default function CreateTournament() {
   const navigate = useNavigate();
@@ -56,7 +57,7 @@ export default function CreateTournament() {
             value={name}
             onChange={(event) => setName(event.target.value)}
             required
-            maxLength={80}
+            maxLength={LEAGUE_NAME_MAX}
             autoComplete="off"
           />
         </label>

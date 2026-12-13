@@ -5,6 +5,7 @@ import ImagePicker from '../ImagePicker';
 import { Check, Loader2, RotateCcw, ShieldCheck, Trash2, TriangleAlert } from 'lucide-react';
 import ScoringRulesPanel from './ScoringRulesPanel';
 import type { ScoringEditor } from '../../hooks/useScoringEditor';
+import { LEAGUE_NAME_MAX } from '../../utils/constants';
 import { errorMessage } from '../../utils/errors';
 
 export type LeagueSettingsSection = 'general' | 'scoring' | 'norms';
@@ -105,7 +106,7 @@ export default function LeagueSettingsTab({
               id="league-admin-name"
               className="glass-input"
               value={name}
-              maxLength={120}
+              maxLength={LEAGUE_NAME_MAX}
               onChange={(event) => {
                 setName(event.target.value);
                 setNotice('');
@@ -114,7 +115,9 @@ export default function LeagueSettingsTab({
               autoComplete="off"
             />
             <span className={`league-admin-hint ${isNameValid ? '' : 'is-error'}`}>
-              {isNameValid ? `${name.length}/120 caracteres` : 'El nombre no puede estar vacío.'}
+              {isNameValid
+                ? `${name.length}/${LEAGUE_NAME_MAX} caracteres`
+                : 'El nombre no puede estar vacío.'}
             </span>
           </div>
         </section>
