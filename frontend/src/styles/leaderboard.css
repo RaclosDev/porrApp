@@ -517,26 +517,42 @@
     --podium-face-ring: #ffffff;
   }
   .matchday-podium-faces > * {
+    position: relative;
+    display: block;
+    flex: none;
     margin-left: -12px;
     border-radius: 9999px;
     box-shadow: 0 0 0 2.5px var(--podium-face-ring);
   }
-  /* En el móvil el cromo es estrecho: la pila se aprieta para no tapar el número del puesto. */
+  /* En el móvil las caras son más pequeñas (32 px) y se pisan menos: se ven todas. */
   @media (max-width: 480px) {
     .matchday-podium-faces {
-      padding-left: 22px;
+      padding-left: 10px;
+      /* Por debajo del número del puesto, que va arriba a la izquierda del cromo. */
+      margin-top: 18px;
     }
     .matchday-podium-faces > * {
-      margin-left: -22px;
+      margin-left: -10px;
+      box-shadow: 0 0 0 2px var(--podium-face-ring);
     }
   }
+  /* El «+N» va aparte, con un hueco, para que no lo pise ninguna cara. */
+  .matchday-podium-faces > .matchday-podium-more {
+    margin-left: 4px;
+    box-shadow: none;
+  }
+  /* «+N»: ficha neutra, legible en claro y en oscuro (antes, tinta clara sobre texto blanco). */
   .matchday-podium-more {
     display: grid;
     place-items: center;
-    background: var(--ink);
-    color: #ffffff;
-    font-family: 'Anton', 'Outfit', sans-serif;
-    font-size: 0.95rem;
+    background: var(--surface-sunken, var(--bg-card));
+    border: 1.5px solid var(--text-muted);
+    color: var(--text-primary);
+    font-family: 'Outfit', sans-serif;
+    font-size: 0.8rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.01em;
   }
   .matchday-podium-tie {
     font-size: 0.7rem;
