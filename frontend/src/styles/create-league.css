@@ -574,10 +574,6 @@
     gap: 8px;
   }
 
-  .create-league-inline.is-center {
-    justify-content: center;
-  }
-
   .create-league-field .create-league-inline .glass-input {
     width: auto;
   }
@@ -823,26 +819,31 @@
     text-align: center;
   }
 
+  /* Sello de hecho: un visto en el verde de acierto, sobre el nombre de la liga. */
+  .create-league-done-mark {
+    display: grid;
+    place-items: center;
+    align-self: center;
+    inline-size: 56px;
+    block-size: 56px;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--hit) 18%, transparent);
+    color: var(--hit);
+  }
+
+  .create-league-done .create-league-hint {
+    margin: -6px 0 4px;
+  }
+
+  .create-league-done .create-league-wide-btn {
+    gap: 8px;
+  }
+
   .create-league-done-name {
     margin: 0;
     font-size: 1.125rem;
     font-weight: 800;
     overflow-wrap: anywhere;
-  }
-
-  .create-league-code {
-    padding: 14px;
-    border: 1.5px dashed var(--ink);
-    border-radius: 10px;
-  }
-
-  .create-league-code-value {
-    margin: 4px 0 10px;
-    color: var(--marker-ink);
-    font-size: clamp(1.4rem, 7vw, 2rem);
-    font-weight: 900;
-    letter-spacing: 0.12em;
-    word-break: break-all;
   }
 
   .create-league-done-actions {
