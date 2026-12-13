@@ -1,3 +1,4 @@
+import { parseIsoDay } from '../../utils/format';
 import type {
   BoardMatch,
   BoardMatchSummary,
@@ -254,8 +255,7 @@ const dayFormat = new Intl.DateTimeFormat('es-ES', {
 /** «viernes, 5 de diciembre» a partir de «2026-12-05». */
 export function formatDay(day: string | null | undefined): string {
   if (!day) return '';
-  const [year, month, date] = day.split('-').map(Number);
-  return dayFormat.format(new Date(year, month - 1, date));
+  return dayFormat.format(parseIsoDay(day));
 }
 
 type AnySide = BoardSide | BoardSideSummary;

@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import CardViewer from '../CardViewer';
-import { PokerAvatar, PokerFaces, PokerProfileContext } from '../poker/PokerFaces';
+import { RosterAvatar, RosterFaces, RosterProfileContext } from '../RosterFaces';
 import {
   fetchPlayerProfile,
   fetchStandings,
@@ -31,8 +31,8 @@ export function BoardPeople({
 }) {
   const [player, setPlayer] = useState<{ playerId: number; name: string } | null>(null);
   return (
-    <PokerFaces players={league.players}>
-      <PokerProfileContext.Provider value={setPlayer}>
+    <RosterFaces players={league.players}>
+      <RosterProfileContext.Provider value={setPlayer}>
         {children}
         {player && (
           <BoardPlayerCard
@@ -44,8 +44,8 @@ export function BoardPeople({
             onClose={() => setPlayer(null)}
           />
         )}
-      </PokerProfileContext.Provider>
-    </PokerFaces>
+      </RosterProfileContext.Provider>
+    </RosterFaces>
   );
 }
 
@@ -109,7 +109,7 @@ function BoardPlayerCard({
     <CardViewer label={`Perfil de ${name}`} onClose={onClose}>
       <div className={`sticker player-card${rank === 1 ? ' sticker-featured' : ''}`}>
         {rank !== null && <span className="sticker-rank">{rank}.º</span>}
-        <PokerAvatar playerId={playerId} name={name} size={112} photoOnly />
+        <RosterAvatar playerId={playerId} name={name} size={112} photoOnly />
         <h2 className="poster-title player-card-name">{name}</h2>
         {data && data.played > 0 ? (
           <>
@@ -151,7 +151,7 @@ function BoardPlayerCard({
                       className="player-link"
                       onClick={() => onOpen({ playerId: nemesis.playerId, name: nemesis.name })}
                     >
-                      <PokerAvatar playerId={nemesis.playerId} name={nemesis.name} size={24} />
+                      <RosterAvatar playerId={nemesis.playerId} name={nemesis.name} size={24} />
                       <strong>{nemesis.name}</strong>
                     </button>
                     <small>
@@ -167,7 +167,7 @@ function BoardPlayerCard({
                       className="player-link"
                       onClick={() => onOpen({ playerId: victim.playerId, name: victim.name })}
                     >
-                      <PokerAvatar playerId={victim.playerId} name={victim.name} size={24} />
+                      <RosterAvatar playerId={victim.playerId} name={victim.name} size={24} />
                       <strong>{victim.name}</strong>
                     </button>
                     <small>

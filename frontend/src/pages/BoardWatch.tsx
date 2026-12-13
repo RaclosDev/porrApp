@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import PaperLoading from '../components/PaperLoading';
 import MatchSheet from '../components/board/MatchSheet';
-import { PokerFaces } from '../components/poker/PokerFaces';
+import { RosterFaces } from '../components/RosterFaces';
 import '../styles/poker.css';
 import { fetchWatch } from '../services/endpoints/board';
 import { queryKeys } from '../services/queryKeys';
@@ -46,7 +46,7 @@ export default function BoardWatch() {
   const match = watch.data.match;
 
   return (
-    <PokerFaces players={[...names.keys()].map((id) => ({ id }))}>
+    <RosterFaces players={[...names.keys()].map((id) => ({ id }))}>
       <section className="poker board board-play board-watch">
         <header className="create-league-header tracker-head">
           <div>
@@ -68,6 +68,6 @@ export default function BoardWatch() {
           Crear mi liga gratis
         </a>
       </section>
-    </PokerFaces>
+    </RosterFaces>
   );
 }

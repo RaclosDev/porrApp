@@ -7,11 +7,10 @@ import type { PokerLeagueData, PokerSession } from '../../services/endpoints/pok
 import { BadgedAvatar, lastWinnerIds } from './PokerBadges';
 import PokerFreeTable from './PokerFreeTable';
 import PokerHands from './PokerHands';
-import { PokerAvatar } from './PokerFaces';
+import { RosterAvatar, RosterName } from '../RosterFaces';
 import PokerPodium from './PokerPodium';
 import PokerPlaceChip from './PokerPlaceChip';
 import PokerWhen from './PokerWhen';
-import { PokerPlayerName } from './PokerPlayerCard';
 import {
   euros,
   eurosRounded,
@@ -174,7 +173,7 @@ export default function PokerHome({
                       crowned={crowned.includes(entry.playerId)}
                       zoomable
                     />
-                    <PokerPlayerName playerId={entry.playerId} name={entry.name} />
+                    <RosterName playerId={entry.playerId} name={entry.name} />
                   </li>
                 ))}
                 {hiddenFaces > 0 && (
@@ -236,7 +235,7 @@ export default function PokerHome({
                 {champions.length > 0 && (
                   <span className="poker-champion-faces">
                     {champions.map((champion) => (
-                      <PokerAvatar
+                      <RosterAvatar
                         key={champion.playerId}
                         playerId={champion.playerId}
                         name={champion.name}
@@ -253,9 +252,9 @@ export default function PokerHome({
                       {champions.map((champion, index) => (
                         <span key={champion.playerId}>
                           {index > 0 && (index === champions.length - 1 ? ' y ' : ', ')}
-                          <PokerPlayerName playerId={champion.playerId} name={champion.name}>
+                          <RosterName playerId={champion.playerId} name={champion.name}>
                             <strong>{champion.name}</strong>
-                          </PokerPlayerName>
+                          </RosterName>
                         </span>
                       ))}
                     </p>

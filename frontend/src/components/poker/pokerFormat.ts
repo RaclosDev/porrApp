@@ -80,15 +80,6 @@ export const standingLabel = ({
     ? `${wins} ${wins === 1 ? 'victoria' : 'victorias'}`
     : `${podiums} ${podiums === 1 ? 'podio' : 'podios'}`);
 
-export const today = () => {
-  const date = new Date();
-  return [
-    date.getFullYear(),
-    String(date.getMonth() + 1).padStart(2, '0'),
-    String(date.getDate()).padStart(2, '0'),
-  ].join('-');
-};
-
 export const defaultSettings: PokerSettings = {
   buyInCents: 0,
   startingChips: 10000,

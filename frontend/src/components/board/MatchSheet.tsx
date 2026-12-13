@@ -10,8 +10,8 @@ import type {
   BoardSideState,
   BoardValue,
 } from '../../services/endpoints/board';
-import { PokerAvatar } from '../poker/PokerFaces';
-import { PlaceBadge } from '../poker/PokerHistory';
+import { RosterAvatar } from '../RosterFaces';
+import { PlaceBadge } from '../PlaceBadge';
 import PokerPodium from '../poker/PokerPodium';
 import FieldInput from './FieldInput';
 import ShownTotal from './ShownTotal';
@@ -148,7 +148,7 @@ export default function MatchSheet({ match, names, actions }: Props) {
               >
                 <span className="board-score-faces">
                   {side.playerIds.map((id) => (
-                    <PokerAvatar
+                    <RosterAvatar
                       key={id}
                       playerId={id}
                       name={names.get(id) ?? '?'}
@@ -244,7 +244,7 @@ export default function MatchSheet({ match, names, actions }: Props) {
                 <li key={side.id}>
                   <span className="poker-player">
                     <PlaceBadge place={side.placement ?? 0} />
-                    <PokerAvatar
+                    <RosterAvatar
                       playerId={side.playerIds[0]}
                       name={label(side)}
                       size={28}
@@ -598,7 +598,7 @@ function EntryInput({ match, label, actions, editing, onDone, onInstantWin }: In
   const face = (side: BoardSide, size: number) => (
     <span className="board-score-faces">
       {side.playerIds.map((id) => (
-        <PokerAvatar key={id} playerId={id} name={faceName(id)} size={size} />
+        <RosterAvatar key={id} playerId={id} name={faceName(id)} size={size} />
       ))}
     </span>
   );
@@ -894,7 +894,7 @@ function EntryInput({ match, label, actions, editing, onDone, onInstantWin }: In
               >
                 <span className="board-score-faces">
                   {side.playerIds.map((id) => (
-                    <PokerAvatar key={id} playerId={id} name={faceName(id)} size={36} />
+                    <RosterAvatar key={id} playerId={id} name={faceName(id)} size={36} />
                   ))}
                 </span>
                 {label(side)}
@@ -1003,7 +1003,7 @@ function EntryInput({ match, label, actions, editing, onDone, onInstantWin }: In
               <span className="board-points-name">
                 <span className="board-score-faces">
                   {side.playerIds.map((id) => (
-                    <PokerAvatar key={id} playerId={id} name={faceName(id)} size={32} />
+                    <RosterAvatar key={id} playerId={id} name={faceName(id)} size={32} />
                   ))}
                 </span>
                 {label(side)}
@@ -1354,7 +1354,7 @@ function ManualPoints({
             <span className="board-points-name">
               <span className="board-score-faces">
                 {side.playerIds.map((id, index) => (
-                  <PokerAvatar key={id} playerId={id} name={side.playerNames[index]} size={32} />
+                  <RosterAvatar key={id} playerId={id} name={side.playerNames[index]} size={32} />
                 ))}
               </span>
               {label(side)}

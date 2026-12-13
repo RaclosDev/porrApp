@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import EmptyIllustration from '../EmptyIllustration';
+import EmptyIllustration from './EmptyIllustration';
 
 /** Hueco de una sección que aún no tiene datos: dice qué saldrá aquí y cómo llegar a ello. */
-export default function PokerEmpty({
+export default function EmptyState({
   icon,
   title,
   children,

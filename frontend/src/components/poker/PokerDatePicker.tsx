@@ -1,19 +1,9 @@
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 import { useSlideDirection } from '../../hooks/useSlideDirection';
+import { isoDay, parseIsoDay } from '../../utils/format';
 
 const WEEK = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
-
-/** Fecha local en formato AAAA-MM-DD, el mismo que guarda el torneo. */
-export const isoDay = (date: Date) =>
-  [date.getFullYear(), date.getMonth() + 1, date.getDate()]
-    .map((part) => String(part).padStart(2, '0'))
-    .join('-');
-
-const parseDay = (value: string) => {
-  const [year, month, day] = value.split('-').map(Number);
-  return new Date(year, month - 1, day);
-};
 
 const longDate = (date: Date) =>
   date.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -37,7 +27,7 @@ export default function PokerDatePicker({
   past?: boolean;
 }) {
   const panelId = useId();
-  const selected = parseDay(value);
+  const selected = parseIsoDay(value);
   const [open, setOpen] = useState(false);
   const [month, setMonth] = useState(
     () => new Date(selected.getFullYear(), selected.getMonth(), 1),

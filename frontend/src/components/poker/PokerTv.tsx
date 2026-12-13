@@ -8,7 +8,7 @@ import { chips, chipsRounded, eurosRounded, levelHeading, timeLabel } from './po
 import { useLevelFlash } from './useLevelFlash';
 import PokerFreeTable from './PokerFreeTable';
 import PokerTvQueue from './PokerTvQueue';
-import { PokerAvatar } from './PokerFaces';
+import { RosterAvatar } from '../RosterFaces';
 import { POKER_DUCK_FADE_MS, type PokerSoundKind } from './pokerSound';
 import type { PokerAlert } from './usePokerAlerts';
 
@@ -87,7 +87,7 @@ function TvAlert({
   return (
     <div className={`poker-tv-alert is-${alert.kind}`} role="status">
       {alert.playerId !== undefined && alert.name ? (
-        <PokerAvatar playerId={alert.playerId} name={alert.name} size={104} />
+        <RosterAvatar playerId={alert.playerId} name={alert.name} size={104} />
       ) : (
         <span className="poker-tv-alert-icon" aria-hidden="true">
           {alert.kind === 'break' ? '☕' : alert.kind === 'warning' ? '⏱' : '🔔'}

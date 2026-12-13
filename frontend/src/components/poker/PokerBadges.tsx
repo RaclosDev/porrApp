@@ -1,5 +1,5 @@
 import type { PokerSession } from '../../services/endpoints/poker';
-import { PokerAvatar } from './PokerFaces';
+import { RosterAvatar } from '../RosterFaces';
 
 /** Ganadores (empates incluidos) del último torneo cerrado. */
 export function lastWinnerIds(sessions: PokerSession[] | undefined) {
@@ -139,7 +139,7 @@ export function BadgedAvatar({
   const { zoomable, ...seat } = badges;
   return (
     <span className="poker-badged">
-      <PokerAvatar playerId={playerId} name={name} size={size} zoomable={zoomable} />
+      <RosterAvatar playerId={playerId} name={name} size={size} zoomable={zoomable} />
       <SeatBadges {...seat} />
     </span>
   );

@@ -1,5 +1,5 @@
 import { BadgedAvatar } from './PokerBadges';
-import { PokerAvatar, usePokerProfile } from './PokerFaces';
+import { RosterAvatar, useRosterProfile } from '../RosterFaces';
 
 interface Place {
   playerId: number;
@@ -16,7 +16,7 @@ interface Place {
 /** Podio de cromos, como el de la clasificación de las ligas de predicciones. */
 export default function PokerPodium({ places, label }: { places: Place[]; label: string }) {
   // Con perfiles, cada cromo se pulsa y gira hasta verse en grande con los números del jugador.
-  const openProfile = usePokerProfile();
+  const openProfile = useRosterProfile();
   return (
     <ol className="ranking-podium poker-podium" aria-label={label}>
       {places.slice(0, 3).map(({ playerId, name, value, place, rebuys, addOns, faces }, index) => (
@@ -41,7 +41,7 @@ export default function PokerPodium({ places, label }: { places: Place[]; label:
             {faces && faces.length > 1 ? (
               <span className="poker-podium-faces">
                 {faces.map((face) => (
-                  <PokerAvatar
+                  <RosterAvatar
                     key={face.playerId}
                     playerId={face.playerId}
                     name={face.name}

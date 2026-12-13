@@ -1,4 +1,5 @@
 import toast from 'react-hot-toast';
+import { avatarLetters } from '../Avatar';
 
 /** Imagen para el grupo de WhatsApp: el resultado de una partida o el resumen de una noche. */
 export interface ResultCard {
@@ -19,8 +20,6 @@ const GOLD = '#f0c94c';
 const INKS = ['#113a46', '#7a1f5c', '#8a3b12', '#5c4a12', '#1f3a7a'];
 const DISPLAY = "'Anton', 'Arial Narrow', sans-serif";
 const TEXT = "'Inter', system-ui, sans-serif";
-
-const initials = (name: string) => name.trim().slice(0, 2);
 
 /** Tarjeta con el aspecto de la app: titular en Anton y una cara a rotulador por fila. */
 function draw(card: ResultCard): HTMLCanvasElement {
@@ -60,7 +59,7 @@ function draw(card: ResultCard): HTMLCanvasElement {
     ctx.fillStyle = PAPER;
     ctx.textAlign = 'center';
     ctx.font = `400 34px ${DISPLAY}`;
-    ctx.fillText(initials(row.name), 210, middle + 2);
+    ctx.fillText(avatarLetters(row.name), 210, middle + 2);
     ctx.textAlign = 'left';
     ctx.fillStyle = INK;
     ctx.font = `700 40px ${TEXT}`;

@@ -6,7 +6,7 @@ import { useFlip } from '../../hooks/useFlip';
 import { useDragReorder } from '../../hooks/useDragReorder';
 import type { PokerResultsEdit, PokerSession } from '../../services/endpoints/poker';
 import PokerDatePicker from './PokerDatePicker';
-import { PokerAvatar } from './PokerFaces';
+import { RosterAvatar } from '../RosterFaces';
 import { eurosRounded } from './pokerFormat';
 
 interface Props {
@@ -199,7 +199,7 @@ export default function PokerResultEditor({ session, busy, onSave, onClose }: Pr
             <li key={row.playerId} data-flip-key={row.playerId}>
               <span className="poker-edit-place">{index + 1}.º</span>
               <span className="poker-player">
-                <PokerAvatar playerId={row.playerId} name={row.name} size={28} />
+                <RosterAvatar playerId={row.playerId} name={row.name} size={28} />
                 <strong>{row.name}</strong>
               </span>
               <span className="poker-edit-move">

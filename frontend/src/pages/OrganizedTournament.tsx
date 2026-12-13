@@ -12,7 +12,7 @@ import type {
   TournamentMatch,
 } from '../services/endpoints/organizedTournaments';
 import PaperLoading from '../components/PaperLoading';
-import TrackerQr from '../components/tracker/TrackerQr';
+import InviteQr from '../components/InviteQr';
 import TournamentSetup from '../components/tournament/TournamentSetup';
 import MatchEditor, { type TournamentUpdate } from '../components/tournament/MatchEditor';
 import { errorMessage } from '../utils/errors';
@@ -298,7 +298,7 @@ export default function OrganizedTournament({ publicView = false }: { publicView
                   </button>
                 )}
               </div>
-              <TrackerQr link={link} name={t.name} label={`Código QR para consultar ${t.name}`} />
+              <InviteQr link={link} name={t.name} label={`Código QR para consultar ${t.name}`} />
             </details>
           )}
         </section>

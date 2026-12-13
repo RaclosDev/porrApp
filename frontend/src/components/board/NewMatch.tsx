@@ -12,7 +12,7 @@ import {
 import type { useBoardLeague } from '../../hooks/useBoardLeague';
 import GamePicker from './GamePicker';
 import { formOf, leaguePointsSummary, rulesSummary } from './boardFormat';
-import { PokerAvatar } from '../poker/PokerFaces';
+import { RosterAvatar } from '../RosterFaces';
 import FieldInput from './FieldInput';
 
 type Board = ReturnType<typeof useBoardLeague>;
@@ -199,7 +199,7 @@ export default function NewMatch({ board, league }: Props) {
                 className={`board-face-toggle${selected.includes(player.id) ? ' is-on' : ''}`}
                 onClick={() => toggle(player.id)}
               >
-                <PokerAvatar playerId={player.id} name={player.name} size={48} />
+                <RosterAvatar playerId={player.id} name={player.name} size={48} />
                 <span>{player.name}</span>
               </button>
             ))}
@@ -272,7 +272,7 @@ export default function NewMatch({ board, league }: Props) {
                 {selected.map((id) => (
                   <li key={id} data-flip-key={id}>
                     <span className="poker-player">
-                      <PokerAvatar playerId={id} name={names.get(id) ?? '?'} size={28} />
+                      <RosterAvatar playerId={id} name={names.get(id) ?? '?'} size={28} />
                       {names.get(id)}
                     </span>
                     <div

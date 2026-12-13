@@ -5,17 +5,17 @@ import ActiveLeagueDropdown from '../components/ActiveLeagueDropdown';
 import AnimatedNumber from '../components/AnimatedNumber';
 import PaperLoading from '../components/PaperLoading';
 import ParticipantsPill from '../components/league/ParticipantsPill';
-import TrackerUnavailable from '../components/tracker/TrackerUnavailable';
+import LeagueUnavailable from '../components/LeagueUnavailable';
 import { BoardPeople } from '../components/board/BoardPlayerCard';
 import BoardScene from '../components/board/BoardScene';
 import ShownTotal from '../components/board/ShownTotal';
 import { formatDay, pointsLabel, sideName, winnerText } from '../components/board/boardFormat';
-import { PokerAvatar } from '../components/poker/PokerFaces';
+import { RosterAvatar, RosterName } from '../components/RosterFaces';
 import PokerFreeTable from '../components/poker/PokerFreeTable';
-import { PokerPlayerName } from '../components/poker/PokerPlayerCard';
 import PokerPodium from '../components/poker/PokerPodium';
 import { useBoardLeague } from '../hooks/useBoardLeague';
 import { useFlip } from '../hooks/useFlip';
+import { todayIso } from '../utils/format';
 import {
   answerNight,
   claimBoardPlayer,
@@ -33,11 +33,6 @@ const ANSWERS: { value: BoardAttendance['answer']; label: string }[] = [
   { value: 'MAYBE', label: 'Quizá' },
   { value: 'NO', label: 'No puedo' },
 ];
-
-const todayIso = () => {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-};
 
 type Board = ReturnType<typeof useBoardLeague>;
 
@@ -57,7 +52,7 @@ export default function BoardTable({ leagueId }: { leagueId: string | null }) {
   });
 
   if (query.isPending) return <PaperLoading label="Cargando la liga" />;
-  if (!league) return <TrackerUnavailable error={query.error} />;
+  if (!league) return <LeagueUnavailable error={query.error} />;
 
   const names = new Map(league.players.map((player) => [player.id, player.name]));
   const finishedTonight = (league.tonight?.matches ?? []).filter(
@@ -238,7 +233,7 @@ function Scoreline({
         <li key={side.id} data-flip-key={side.id}>
           <span className="board-scoreline-faces">
             {side.playerIds.map((id) => (
-              <PokerAvatar key={id} playerId={id} name={names.get(id) ?? '?'} size={36} />
+              <RosterAvatar key={id} playerId={id} name={names.get(id) ?? '?'} size={36} />
             ))}
           </span>
           <span className="board-scoreline-name">{sideName(side, names)}</span>
@@ -293,7 +288,7 @@ function Tonight({
               <Link to={`/partida?m=${match.id}`} className="board-result-row">
                 <span className="poker-champion-faces">
                   {winners.slice(0, 3).map((id) => (
-                    <PokerAvatar key={id} playerId={id} name={names.get(id) ?? '?'} size={36} />
+                    <RosterAvatar key={id} playerId={id} name={names.get(id) ?? '?'} size={36} />
                   ))}
                 </span>
                 <span>
@@ -309,8 +304,8 @@ function Tonight({
         <ol className="board-night-points" aria-label={`Puntos de esta noche en ${league.name}`}>
           {scores.map(([id, total]) => (
             <li key={id}>
-              <PokerAvatar playerId={id} name={names.get(id) ?? '?'} size={28} zoomable />
-              <PokerPlayerName playerId={id} name={names.get(id) ?? '?'} />
+              <RosterAvatar playerId={id} name={names.get(id) ?? '?'} size={28} zoomable />
+              <RosterName playerId={id} name={names.get(id) ?? '?'} />
               <strong>
                 +
                 <AnimatedNumber value={total} format={(n) => String(Math.round(n * 100) / 100)} />
@@ -380,7 +375,7 @@ function NightCard({
         <ul className="poker-faces board-going" aria-label="Van">
           {going.map((row) => (
             <li key={row.playerId}>
-              <PokerAvatar
+              <RosterAvatar
                 playerId={row.playerId}
                 name={names.get(row.playerId) ?? '?'}
                 size={44}
@@ -434,7 +429,7 @@ function WhoAmI({ league, board }: { league: BoardLeague; board: Board }) {
                 void board.change(() => claimBoardPlayer(league.id, player.id), 'No se pudo elegir')
               }
             >
-              <PokerAvatar playerId={player.id} name={player.name} size={44} />
+              <RosterAvatar playerId={player.id} name={player.name} size={44} />
               <span>{player.name}</span>
             </button>
           </li>

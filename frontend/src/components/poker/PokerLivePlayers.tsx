@@ -7,7 +7,7 @@ import {
 import { confirmAction } from '../../utils/confirmAction';
 import { undoToast } from '../../utils/undoToast';
 import PokerLateEntry from './PokerLateEntry';
-import { PokerAvatar } from './PokerFaces';
+import { RosterAvatar } from '../RosterFaces';
 import { euros } from './pokerFormat';
 
 interface Props {
@@ -53,7 +53,7 @@ export default function PokerLivePlayers({ league, session, busy, change }: Prop
             (addOn?.costCents ?? 0) * entry.addOns;
           return (
             <li key={entry.playerId}>
-              <PokerAvatar playerId={entry.playerId} name={entry.name} size={36} />
+              <RosterAvatar playerId={entry.playerId} name={entry.name} size={36} />
               <span>
                 <span className="poker-late-name">{entry.name}</span>
                 {out.has(entry.playerId) && <small>Eliminado</small>}

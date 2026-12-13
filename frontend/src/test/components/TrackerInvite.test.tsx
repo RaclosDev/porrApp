@@ -6,7 +6,7 @@ import TrackerAddPlayer from '../../components/tracker/TrackerAddPlayer';
 import TrackerCard from '../../components/tracker/TrackerCard';
 import { copyWithToast } from '../../utils/leagueInvite';
 
-vi.mock('../../components/tracker/TrackerQr', () => ({
+vi.mock('../../components/InviteQr', () => ({
   default: ({ link }: { link: string }) => <p>QR de {link}</p>,
 }));
 vi.mock(import('../../utils/leagueInvite'), async (original) => ({
