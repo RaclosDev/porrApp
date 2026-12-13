@@ -112,12 +112,22 @@ public class BoardLeagueService {
         return map;
     }
 
-    /** Crea la liga con quien la crea como primer jugador; los nombres que lleve la petición se suman detrás. */
+    /**
+     * Crea la liga con quien la crea como primer jugador; los nombres que lleve la petición se suman detrás.
+     * Repetirlo con la misma clave (doble toque o reintento) devuelve la liga ya creada.
+     */
     @Transactional
     @CacheEvict(value = "userGroups", key = "#email")
     public BoardDTO.League create(String email, BoardDTO.CreateLeague request) {
         UserAccount owner = access.account(email);
         Long userId = owner.getId();
+        // Una aplicación abierta desde antes de este cambio aún no manda la clave: crea como siempre.
+        String key = request.creationKey() == null ? null : request.creationKey().toString();
+        League existing = key == null ? null : leagues.findByAdminUserIdAndCreationKey(userId, key).orElse(null);
+        if (existing != null) {
+            if (!existing.isScoreboard()) throw BusinessException.conflict("La solicitud ya se ha usado");
+            return overview(existing, userId);
+        }
         long owned = leagues.findByAdminUserId(userId).stream().filter(League::isScoreboard).count();
         if (owned >= MAX_LEAGUES_PER_OWNER) throw BusinessException.badRequest("Has llegado al máximo de ligas de juegos");
         String name = BoardAccess.clean(request.name());
@@ -132,7 +142,7 @@ public class BoardLeagueService {
             throw BusinessException.badRequest("Los nombres de los jugadores no pueden repetirse");
         }
         League league = leagues.save(League.builder().name(name).joinCode(newCode()).adminUser(owner)
-                .kind(League.KIND_SCOREBOARD).build());
+                .kind(League.KIND_SCOREBOARD).creationKey(key).build());
         memberships.save(Membership.builder().id(new Membership.MembershipId(userId, league.getId()))
                 .user(owner).league(league).role("ADMIN").build());
         for (int i = 0; i < names.size(); i++) {
