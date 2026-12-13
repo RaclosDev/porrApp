@@ -453,11 +453,11 @@ class BoardLeagueIntegrationTest {
         assertThat(second.get("players")).hasSize(2);
         assertThat(ok(send("GET", "/api/board", owner, null), 200)).hasSize(1);
 
-        // Otra clave es otra liga; sin clave no se crea nada.
+        // Otra clave es otra liga; sin clave (una aplicación abierta desde antes) se crea como siempre.
         ok(send("POST", "/api/board", owner, Map.of("name", "Los del jueves", "creationKey", UUID.randomUUID())), 201);
         assertThat(ok(send("GET", "/api/board", owner, null), 200)).hasSize(2);
-        assertThat(send("POST", "/api/board", owner, Map.of("name", "Sin clave")).statusCode()).isEqualTo(400);
-        assertThat(ok(send("GET", "/api/board", owner, null), 200)).hasSize(2);
+        ok(send("POST", "/api/board", owner, Map.of("name", "Sin clave")), 201);
+        assertThat(ok(send("GET", "/api/board", owner, null), 200)).hasSize(3);
     }
 
     private JsonNode ok(HttpResponse<String> response, int status) throws Exception {

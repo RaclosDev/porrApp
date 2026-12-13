@@ -121,8 +121,9 @@ public class BoardLeagueService {
     public BoardDTO.League create(String email, BoardDTO.CreateLeague request) {
         UserAccount owner = access.account(email);
         Long userId = owner.getId();
-        String key = request.creationKey().toString();
-        League existing = leagues.findByAdminUserIdAndCreationKey(userId, key).orElse(null);
+        // Una aplicación abierta desde antes de este cambio aún no manda la clave: crea como siempre.
+        String key = request.creationKey() == null ? null : request.creationKey().toString();
+        League existing = key == null ? null : leagues.findByAdminUserIdAndCreationKey(userId, key).orElse(null);
         if (existing != null) {
             if (!existing.isScoreboard()) throw BusinessException.conflict("La solicitud ya se ha usado");
             return overview(existing, userId);
