@@ -23,7 +23,7 @@ export default function InsightsHeader({ leagueName, summary }: InsightsHeaderPr
   return (
     <header className="mb-5 flex flex-col items-center gap-3 text-center">
       <div>
-        <h2 className="sr-only">Estadísticas de la liga</h2>
+        <h1 className="sr-only">Estadísticas de la liga</h1>
         <p className="mt-1 text-[0.95rem] text-muted">
           <span className="font-semibold text-main">{leagueName}</span>
           {summary ? ` · ${summary}` : ''}

@@ -158,7 +158,7 @@ export default function GroupsDashboard() {
     <section className="view-section active">
       {/* Título a la izquierda y las dos acciones a la derecha; en el móvil, las dos a medias, a todo el ancho. */}
       <div className="flex justify-between items-center flex-wrap gap-3.5 mb-6 pb-4 border-b border-b-[var(--border-color)]">
-        <h2 className="poster-title m-0 text-[1.6rem] leading-none">Mis ligas</h2>
+        <h1 className="poster-title m-0 text-[1.6rem] leading-none">Mis ligas</h1>
         <div className="grid grid-cols-2 gap-2.5 w-full sm:flex sm:w-auto">
           <button
             type="button"

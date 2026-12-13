@@ -327,3 +327,21 @@
     box-shadow: 1px 0 0 var(--border-color);
   }
 }
+
+/* Móvil: lo que se toca a menudo llega a 44 px (filtros, selector de jornada, Básica/Completa) y
+   las fotos de la clasificación se tocan en 44 px aunque se vean a 28. */
+@media (max-width: 768px) {
+  .md-filter,
+  .select-menu-trigger,
+  .standings-toggle button {
+    min-height: 44px;
+  }
+  .sheet-person-photo {
+    position: relative;
+  }
+  .sheet-person-photo::after {
+    content: '';
+    position: absolute;
+    inset: -8px;
+  }
+}

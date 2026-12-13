@@ -11,10 +11,14 @@ export default function DemoBar() {
   return (
     <div
       id="demo-mode-banner"
+      role="region"
+      aria-label="Modo demo"
       className="sticky top-0 z-[110] flex items-center justify-between gap-2 bg-[var(--paper)] px-3 py-1 text-[0.8rem] text-[var(--ink)]"
     >
       <span className="min-w-0 truncate">
-        <strong>Demo</strong> · datos ficticios
+        <strong>Demo</strong>
+        {/* En un móvil estrecho no cabe entero y quedaba «Demo · dato…». */}
+        <span className="max-[430px]:hidden"> · datos ficticios</span>
       </span>
       <div className="inline-flex shrink-0 items-center gap-1">
         {DEMO_LEAGUES.map((league) => (

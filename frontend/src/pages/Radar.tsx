@@ -101,7 +101,7 @@ function MatchRow({ match, kind }: { match: Match; kind: Kind }) {
 function MatchDays({ matches, kind }: { matches: Match[]; kind: Kind }) {
   return byDay(matches).map((group) => (
     <section key={group.key} className="radar-day" aria-label={group.label}>
-      <h3 className="radar-day-title">{group.label}</h3>
+      <h2 className="radar-day-title">{group.label}</h2>
       <ul className="radar-day-list">
         {group.matches.map((match) => (
           <MatchRow key={match.id} match={match} kind={kind} />
@@ -149,7 +149,7 @@ export function RadarView({ matchRadar }: { matchRadar: MatchRadar | null | unde
   return (
     <section id="view-radar" className="view-section active block paper-panel album-sheet">
       <div className="section-header mb-5 text-center">
-        <h2 className="m-0 poster-title">Partidos</h2>
+        <h1 className="m-0 poster-title">Partidos</h1>
       </div>
 
       <div className="radar">
