@@ -32,7 +32,7 @@ import FormatStep from '../components/createLeague/FormatStep';
 import RulesStep from '../components/createLeague/RulesStep';
 import IdentityStep from '../components/createLeague/IdentityStep';
 import SummaryStep from '../components/createLeague/SummaryStep';
-import LeagueInvitePanel from '../components/createLeague/LeagueInvitePanel';
+import LeagueCreated from '../components/createLeague/LeagueCreated';
 
 const STEP_TITLES: Record<LeagueStepId, string> = {
   sport: 'Elige deporte',
@@ -200,7 +200,7 @@ export default function CreateLeague() {
       <section className="view-section active create-league">
         <div className="paper-panel album-sheet create-league-sheet">
           <h1 className="poster-title create-league-title">Liga creada</h1>
-          <LeagueInvitePanel group={created.group} imageFailed={created.imageFailed} />
+          <LeagueCreated group={created.group} imageFailed={created.imageFailed} />
         </div>
       </section>
     );

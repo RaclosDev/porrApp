@@ -74,8 +74,8 @@ class OrganizedTournamentIntegrationTest {
         String publicPath = "/api/tournaments/public/" + t.publicId();
         assertThat(send("GET", publicPath, null, null).statusCode()).isEqualTo(404);
         assertThat(send("GET", "/api/tournaments/" + id, null, null).statusCode()).isEqualTo(401);
-        assertThat(send("GET", "/api/tournaments/" + id, outsider, null).statusCode()).isEqualTo(403);
-        assertThat(send("PUT", "/api/tournaments/" + id + "/publication", outsider, new Publication(0, true)).statusCode()).isEqualTo(403);
+        assertThat(send("GET", "/api/tournaments/" + id, outsider, null).statusCode()).isEqualTo(404);
+        assertThat(send("PUT", "/api/tournaments/" + id + "/publication", outsider, new Publication(0, true)).statusCode()).isEqualTo(404);
         assertThat(send("PUT", "/api/tournaments/" + id + "/publication", null, new Publication(0, true)).statusCode()).isEqualTo(401);
         String joinCode = leagues.findById(id).orElseThrow().getJoinCode();
         assertThat(send("POST", "/api/groups/join", outsider, Map.of("joinCode", joinCode)).statusCode()).isEqualTo(200);
@@ -117,7 +117,14 @@ class OrganizedTournamentIntegrationTest {
         HttpResponse<String> preview = send("GET", "/api/groups/preview/" + code, null, null);
         assertThat(preview.statusCode()).isEqualTo(200);
         assertThat(json.readTree(preview.body()).path("kind").asText()).isEqualTo("TOURNAMENT");
-        assertThat(send("GET", detail, guest, null).statusCode()).isEqualTo(403);
+        // Quien no es miembro recibe lo mismo que con un torneo que no existe.
+        HttpResponse<String> hidden = send("GET", detail, guest, null);
+        HttpResponse<String> missing = send("GET", "/api/tournaments/999999999", guest, null);
+        assertThat(hidden.statusCode()).isEqualTo(404);
+        assertThat(missing.statusCode()).isEqualTo(404);
+        assertThat(hidden.body()).isEqualTo(missing.body());
+        assertThat(send("POST", detail + "/participants", guest, new ParticipantInput(0, "Intruso")).statusCode())
+                .isEqualTo(404);
         assertThat(send("POST", "/api/groups/join", guest, Map.of("joinCode", code)).statusCode()).isEqualTo(200);
 
         HttpResponse<String> view = send("GET", detail, guest, null);
