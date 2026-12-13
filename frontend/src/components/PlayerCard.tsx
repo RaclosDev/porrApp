@@ -1,5 +1,5 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
-import CardViewer from './CardViewer';
+import PersonCard from './PersonCard';
 import { UserAvatar } from './Avatar';
 import ZoomableAvatar from './ZoomableAvatar';
 import { useAppContext } from '../context/AppContext';
@@ -193,47 +193,30 @@ function PlayerCard({ player, onClose }: { player: PlayerRef; onClose: () => voi
     : [];
 
   return (
-    <CardViewer label={`Cromo de ${name}`} onClose={onClose}>
-      <div className={`sticker player-card${rank === 1 ? ' sticker-featured' : ''}`}>
-        {rank !== null && <span className="sticker-rank">{rank}.º</span>}
-        <ZoomableAvatar url={avatarUrl} name={name} userId={userId} size={112} />
-        <h2 className="poster-title player-card-name">{name}</h2>
-        {row ? (
-          <>
-            <dl className="player-card-stats">
-              {cells.map((cell) => (
-                <div key={cell.label}>
-                  <dt>{cell.label}</dt>
-                  <dd>{cell.value}</dd>
-                </div>
-              ))}
-            </dl>
-            {stats && stats.recent.length > 0 && (
-              <div className="player-card-recent">
-                <p>Últimas jornadas</p>
-                <ol aria-label="Puesto y puntos en las últimas jornadas, de la más reciente a la más antigua">
-                  {stats.recent.map((entry) => (
-                    <li
-                      key={entry.label}
-                      className={
-                        entry.points > 0 && entry.place <= 3
-                          ? `is-podium-${entry.place}`
-                          : undefined
-                      }
-                      title={`${entry.label} · ${entry.place}.º con ${pts(entry.points)}`}
-                    >
-                      <b>{entry.place}.º</b>
-                      <span>{pts(entry.points)}</span>
-                    </li>
-                  ))}
-                </ol>
-              </div>
-            )}
-          </>
-        ) : (
-          <p className="player-card-summary">Aún sin predicción en esta liga.</p>
-        )}
-        {player.action && (
+    <PersonCard
+      label={`Cromo de ${name}`}
+      name={name}
+      rank={rank}
+      avatar={<ZoomableAvatar url={avatarUrl} name={name} userId={userId} size={112} />}
+      stats={row ? cells : undefined}
+      recent={
+        stats
+          ? {
+              title: 'Últimas jornadas',
+              label: 'Puesto y puntos en las últimas jornadas, de la más reciente a la más antigua',
+              items: stats.recent.map((entry) => ({
+                key: entry.label,
+                place: entry.place,
+                podium: entry.points > 0 && entry.place <= 3,
+                title: `${entry.label} · ${entry.place}.º con ${pts(entry.points)}`,
+                detail: pts(entry.points),
+              })),
+            }
+          : undefined
+      }
+      empty={<p className="player-card-summary">Aún sin predicción en esta liga.</p>}
+      footer={
+        player.action && (
           <button
             type="button"
             className="glass-btn primary-btn player-card-action"
@@ -245,8 +228,9 @@ function PlayerCard({ player, onClose }: { player: PlayerRef; onClose: () => voi
           >
             {player.action.label}
           </button>
-        )}
-      </div>
-    </CardViewer>
+        )
+      }
+      onClose={onClose}
+    />
   );
 }

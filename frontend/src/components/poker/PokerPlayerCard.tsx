@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import CardViewer from '../CardViewer';
+import PersonCard from '../PersonCard';
 import type { PokerSession } from '../../services/endpoints/poker';
 import { RosterAvatar, RosterProfileContext } from '../RosterFaces';
 import { euros, percent, pokerStandings, shortDate, signedEuros } from './pokerFormat';
@@ -81,47 +81,35 @@ function PokerPlayerCard({
     : [];
 
   return (
-    <CardViewer label={`Perfil de ${name}`} onClose={onClose}>
-      <div className={`sticker player-card${rank === 1 ? ' sticker-featured' : ''}`}>
-        {rank !== null && <span className="sticker-rank">{rank}.º</span>}
-        <RosterAvatar playerId={playerId} name={name} size={112} photoOnly />
-        <h2 className="poster-title player-card-name">{name}</h2>
-        {row ? (
-          <>
-            <p className="marker-ink player-card-summary">
-              {rank}.º de la liga · {row.wins} {row.wins === 1 ? 'victoria' : 'victorias'}
-            </p>
-            <dl className="player-card-stats">
-              {stats.map((stat) => (
-                <div key={stat.label}>
-                  <dt>{stat.label}</dt>
-                  <dd className={stat.tone || undefined}>{stat.value}</dd>
-                </div>
-              ))}
-            </dl>
-            {recent.length > 0 && (
-              <div className="player-card-recent">
-                <p>Últimos torneos</p>
-                <ol aria-label="Puestos en los últimos torneos, del más reciente al más antiguo">
-                  {recent.map((entry) => (
-                    <li
-                      key={entry.id}
-                      className={entry.place <= 3 ? `is-podium-${entry.place}` : undefined}
-                      title={shortDate(entry.date)}
-                    >
-                      {entry.place}.º
-                    </li>
-                  ))}
-                </ol>
-              </div>
-            )}
-          </>
-        ) : (
-          <p className="poker-note player-card-summary">
-            {sessions ? 'Todavía no ha jugado ningún torneo cerrado.' : 'Cargando sus números…'}
+    <PersonCard
+      label={`Perfil de ${name}`}
+      name={name}
+      rank={rank}
+      avatar={<RosterAvatar playerId={playerId} name={name} size={112} photoOnly />}
+      stats={row ? stats : undefined}
+      summary={
+        row && (
+          <p className="marker-ink player-card-summary">
+            {rank}.º de la liga · {row.wins} {row.wins === 1 ? 'victoria' : 'victorias'}
           </p>
-        )}
-      </div>
-    </CardViewer>
+        )
+      }
+      recent={{
+        title: 'Últimos torneos',
+        label: 'Puestos en los últimos torneos, del más reciente al más antiguo',
+        items: recent.map((entry) => ({
+          key: entry.id,
+          place: entry.place,
+          podium: entry.place <= 3,
+          title: shortDate(entry.date),
+        })),
+      }}
+      empty={
+        <p className="poker-note player-card-summary">
+          {sessions ? 'Todavía no ha jugado ningún torneo cerrado.' : 'Cargando sus números…'}
+        </p>
+      }
+      onClose={onClose}
+    />
   );
 }

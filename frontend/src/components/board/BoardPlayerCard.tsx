@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import CardViewer from '../CardViewer';
+import PersonCard from '../PersonCard';
 import { RosterAvatar, RosterFaces, RosterProfileContext } from '../RosterFaces';
 import {
   fetchPlayerProfile,
@@ -106,104 +106,96 @@ function BoardPlayerCard({
     .slice(0, RECENT);
 
   return (
-    <CardViewer label={`Perfil de ${name}`} onClose={onClose}>
-      <div className={`sticker player-card${rank === 1 ? ' sticker-featured' : ''}`}>
-        {rank !== null && <span className="sticker-rank">{rank}.º</span>}
-        <RosterAvatar playerId={playerId} name={name} size={112} photoOnly />
-        <h2 className="poster-title player-card-name">{name}</h2>
-        {data && data.played > 0 ? (
-          <>
-            <p className="marker-ink player-card-summary">
-              {rank !== null ? `${rank}.º de la liga · ` : ''}
-              {pointsLabel(data.leaguePoints)}
-            </p>
-            {inGame && (
-              <p className="board-card-filter">
-                En <strong>{inGame.name}</strong>: {inGame.played}{' '}
-                {inGame.played === 1 ? 'partida' : 'partidas'}, {inGame.wins}{' '}
-                {inGame.wins === 1 ? 'ganada' : 'ganadas'}. Abajo, sus números en todos los juegos.
-              </p>
-            )}
-            <dl className="player-card-stats">
-              {stats.map((stat) => (
-                <div key={stat.label}>
-                  <dt>{stat.label}</dt>
-                  <dd>{stat.value}</dd>
-                </div>
-              ))}
-            </dl>
-            {(best || nemesis || victim) && (
-              <ul className="board-card-facts">
-                {best && (
-                  <li>
-                    <span>Su juego</span>
-                    <strong>{best.name}</strong>
-                    <small>
-                      {best.wins} de {best.played} ganadas
-                    </small>
-                  </li>
-                )}
-                {nemesis && (
-                  <li>
-                    <span>Su némesis</span>
-                    <button
-                      type="button"
-                      className="player-link"
-                      onClick={() => onOpen({ playerId: nemesis.playerId, name: nemesis.name })}
-                    >
-                      <RosterAvatar playerId={nemesis.playerId} name={nemesis.name} size={24} />
-                      <strong>{nemesis.name}</strong>
-                    </button>
-                    <small>
-                      le gana {nemesis.behind} de {nemesis.together}
-                    </small>
-                  </li>
-                )}
-                {victim && (
-                  <li>
-                    <span>Su víctima</span>
-                    <button
-                      type="button"
-                      className="player-link"
-                      onClick={() => onOpen({ playerId: victim.playerId, name: victim.name })}
-                    >
-                      <RosterAvatar playerId={victim.playerId} name={victim.name} size={24} />
-                      <strong>{victim.name}</strong>
-                    </button>
-                    <small>
-                      le gana {victim.ahead} de {victim.together}
-                    </small>
-                  </li>
-                )}
-              </ul>
-            )}
-            {recent.length > 0 && (
-              <div className="player-card-recent">
-                <p>Últimas partidas</p>
-                <ol aria-label="Puestos en las últimas partidas, de la más reciente a la más antigua">
-                  {recent.map((entry) => (
-                    <li
-                      key={entry.id}
-                      className={entry.place <= 3 ? `is-podium-${entry.place}` : undefined}
-                      title={entry.game}
-                    >
-                      {entry.place}.º
-                    </li>
-                  ))}
-                </ol>
-              </div>
-            )}
-          </>
-        ) : (
-          <p className="poker-note player-card-summary">
-            {profile.isPending
-              ? 'Cargando sus números…'
-              : profile.isError
-                ? 'No se han podido cargar sus números.'
-                : 'Todavía no ha terminado ninguna partida.'}
+    <PersonCard
+      label={`Perfil de ${name}`}
+      name={name}
+      rank={rank}
+      avatar={<RosterAvatar playerId={playerId} name={name} size={112} photoOnly />}
+      stats={data && data.played > 0 ? stats : undefined}
+      summary={
+        data && (
+          <p className="marker-ink player-card-summary">
+            {rank !== null ? `${rank}.º de la liga · ` : ''}
+            {pointsLabel(data.leaguePoints)}
           </p>
-        )}
-      </div>
-    </CardViewer>
+        )
+      }
+      beforeStats={
+        inGame && (
+          <p className="board-card-filter">
+            En <strong>{inGame.name}</strong>: {inGame.played}{' '}
+            {inGame.played === 1 ? 'partida' : 'partidas'}, {inGame.wins}{' '}
+            {inGame.wins === 1 ? 'ganada' : 'ganadas'}. Abajo, sus números en todos los juegos.
+          </p>
+        )
+      }
+      afterStats={
+        (best || nemesis || victim) && (
+          <ul className="board-card-facts">
+            {best && (
+              <li>
+                <span>Su juego</span>
+                <strong>{best.name}</strong>
+                <small>
+                  {best.wins} de {best.played} ganadas
+                </small>
+              </li>
+            )}
+            {nemesis && (
+              <li>
+                <span>Su némesis</span>
+                <button
+                  type="button"
+                  className="player-link"
+                  onClick={() => onOpen({ playerId: nemesis.playerId, name: nemesis.name })}
+                >
+                  <RosterAvatar playerId={nemesis.playerId} name={nemesis.name} size={24} />
+                  <strong>{nemesis.name}</strong>
+                </button>
+                <small>
+                  le gana {nemesis.behind} de {nemesis.together}
+                </small>
+              </li>
+            )}
+            {victim && (
+              <li>
+                <span>Su víctima</span>
+                <button
+                  type="button"
+                  className="player-link"
+                  onClick={() => onOpen({ playerId: victim.playerId, name: victim.name })}
+                >
+                  <RosterAvatar playerId={victim.playerId} name={victim.name} size={24} />
+                  <strong>{victim.name}</strong>
+                </button>
+                <small>
+                  le gana {victim.ahead} de {victim.together}
+                </small>
+              </li>
+            )}
+          </ul>
+        )
+      }
+      recent={{
+        title: 'Últimas partidas',
+        label: 'Puestos en las últimas partidas, de la más reciente a la más antigua',
+        items: recent.map((entry) => ({
+          key: entry.id,
+          place: entry.place,
+          podium: entry.place <= 3,
+          title: entry.game,
+        })),
+      }}
+      empty={
+        <p className="poker-note player-card-summary">
+          {profile.isPending
+            ? 'Cargando sus números…'
+            : profile.isError
+              ? 'No se han podido cargar sus números.'
+              : 'Todavía no ha terminado ninguna partida.'}
+        </p>
+      }
+      onClose={onClose}
+    />
   );
 }
