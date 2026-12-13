@@ -12,7 +12,7 @@ import type {
 } from '../../services/endpoints/board';
 import { RosterAvatar } from '../RosterFaces';
 import { PlaceBadge } from '../PlaceBadge';
-import PokerPodium from '../poker/PokerPodium';
+import RosterPodium from '../RosterPodium';
 import FieldInput from './FieldInput';
 import ShownTotal from './ShownTotal';
 import {
@@ -225,7 +225,7 @@ export default function MatchSheet({ match, names, actions }: Props) {
       {!playing && (
         <section className="board-result" aria-label="Resultado">
           <p className="marker-ink board-result-headline">{winnerText(match, names)}</p>
-          <PokerPodium
+          <RosterPodium
             label="Podio de la partida"
             places={ranked.slice(0, 3).map((side) => ({
               playerId: side.playerIds[0],

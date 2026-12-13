@@ -10,7 +10,7 @@ import { Purchases } from './PokerBadges';
 import EmptyState from '../EmptyState';
 import { PlaceBadge } from '../PlaceBadge';
 import { RosterAvatar, RosterName } from '../RosterFaces';
-import PokerPodium from './PokerPodium';
+import RosterPodium from '../RosterPodium';
 import PokerResultEditor from './PokerResultEditor';
 import { FullPrizesTip } from './PokerCloseDialog';
 import {
@@ -247,7 +247,7 @@ export function PokerHistory({
               onClose={() => setSheet(null)}
             />
           )}
-          <PokerPodium
+          <RosterPodium
             label="Podio del torneo"
             places={session.results.slice(0, 3).map((result) => ({
               playerId: result.playerId,
@@ -464,7 +464,7 @@ export function PokerStatistics({ sessions }: { sessions: PokerSession[] }) {
             {sessions.length} {sessions.length === 1 ? 'torneo cerrado' : 'torneos cerrados'} ·{' '}
             {standings.length} jugadores
           </p>
-          <PokerPodium
+          <RosterPodium
             label="Podio de la liga por puntos"
             places={standings.slice(0, 3).map((row) => ({
               playerId: row.playerId,

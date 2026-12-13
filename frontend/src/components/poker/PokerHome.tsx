@@ -8,7 +8,7 @@ import { BadgedAvatar, lastWinnerIds } from './PokerBadges';
 import PokerFreeTable from './PokerFreeTable';
 import PokerHands from './PokerHands';
 import { RosterAvatar, RosterName } from '../RosterFaces';
-import PokerPodium from './PokerPodium';
+import RosterPodium from '../RosterPodium';
 import PokerPlaceChip from './PokerPlaceChip';
 import PokerWhen from './PokerWhen';
 import {
@@ -279,7 +279,7 @@ export default function PokerHome({
               )}
             </header>
             {podium.length > 0 ? (
-              <PokerPodium
+              <RosterPodium
                 label="Podio de la liga por puntos"
                 places={podium.map((row) => ({
                   playerId: row.playerId,
