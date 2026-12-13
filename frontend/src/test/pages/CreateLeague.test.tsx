@@ -105,7 +105,11 @@ it('crea una liga por jornadas paso a paso y deja el código para invitar', asyn
   fireEvent.click(screen.getByRole('button', { name: 'Crear liga' }));
 
   expect(await screen.findByRole('heading', { name: 'Liga creada' })).toBeInTheDocument();
-  expect(screen.getByText('AMIGOS7')).toBeInTheDocument();
+  // Invitar abre la misma hoja que la portada de la liga, con su código.
+  fireEvent.click(screen.getByRole('button', { name: 'Invitar' }));
+  expect(
+    await screen.findByRole('button', { name: 'Copiar el código AMIGOS7' }),
+  ).toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Hacer mis predicciones' })).toHaveAttribute(
     'href',
     '/jornadas',

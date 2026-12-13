@@ -27,7 +27,6 @@ import app.porrapp.repository.UserAccountRepository;
 import app.porrapp.repository.MembershipRepository;
 import app.porrapp.repository.ScoreTrackerPlayerRepository;
 import app.porrapp.service.league.LeagueMembershipService;
-import app.porrapp.service.league.LeagueService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
@@ -76,7 +75,6 @@ public class BoardLeagueService {
     private final UserAccountRepository users;
     private final MembershipRepository memberships;
     private final LeagueMembershipService membershipService;
-    private final LeagueService leagueService;
     private final ScoreTrackerPlayerRepository players;
     private final BoardGameRepository games;
     private final BoardNightRepository nights;
@@ -114,12 +112,22 @@ public class BoardLeagueService {
         return map;
     }
 
-    /** Crea la liga con quien la crea como primer jugador; los nombres que lleve la petición se suman detrás. */
+    /**
+     * Crea la liga con quien la crea como primer jugador; los nombres que lleve la petición se suman detrás.
+     * Repetirlo con la misma clave (doble toque o reintento) devuelve la liga ya creada.
+     */
     @Transactional
     @CacheEvict(value = "userGroups", key = "#email")
     public BoardDTO.League create(String email, BoardDTO.CreateLeague request) {
         UserAccount owner = access.account(email);
         Long userId = owner.getId();
+        // Una aplicación abierta desde antes de este cambio aún no manda la clave: crea como siempre.
+        String key = request.creationKey() == null ? null : request.creationKey().toString();
+        League existing = key == null ? null : leagues.findByAdminUserIdAndCreationKey(userId, key).orElse(null);
+        if (existing != null) {
+            if (!existing.isScoreboard()) throw BusinessException.conflict("La solicitud ya se ha usado");
+            return overview(existing, userId);
+        }
         long owned = leagues.findByAdminUserId(userId).stream().filter(League::isScoreboard).count();
         if (owned >= MAX_LEAGUES_PER_OWNER) throw BusinessException.badRequest("Has llegado al máximo de ligas de juegos");
         String name = BoardAccess.clean(request.name());
@@ -134,7 +142,7 @@ public class BoardLeagueService {
             throw BusinessException.badRequest("Los nombres de los jugadores no pueden repetirse");
         }
         League league = leagues.save(League.builder().name(name).joinCode(newCode()).adminUser(owner)
-                .kind(League.KIND_SCOREBOARD).build());
+                .kind(League.KIND_SCOREBOARD).creationKey(key).build());
         memberships.save(Membership.builder().id(new Membership.MembershipId(userId, league.getId()))
                 .user(owner).league(league).role("ADMIN").build());
         for (int i = 0; i < names.size(); i++) {
@@ -158,25 +166,6 @@ public class BoardLeagueService {
             if (leagues.findByJoinCode(code.toString()).isEmpty()) return code.toString();
         }
         throw BusinessException.conflict("No se pudo generar el código, inténtalo de nuevo");
-    }
-
-    /** Entra con el código y aparece como jugador. Repetirlo no duplica nada. */
-    @Transactional
-    public BoardDTO.League join(String email, String code) {
-        UserAccount account = access.account(email);
-        League league = leagues.findByJoinCode(BoardAccess.clean(code).toUpperCase(Locale.ROOT))
-                .filter(League::isScoreboard).orElseThrow(() -> BusinessException.notFound("Código no válido"));
-        membershipService.join(league.getId(), email);
-        access.changed(league);
-        return overview(league, account.getId());
-    }
-
-    @Transactional
-    public void delete(String email, Long leagueId) {
-        Long userId = access.userId(email);
-        League league = access.administered(userId, leagueId);
-        access.changed(league);
-        leagueService.deleteLeague(leagueId, email);
     }
 
     @Transactional

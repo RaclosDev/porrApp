@@ -244,10 +244,12 @@ public final class BoardDTO {
 
     // ---- Peticiones ----
 
-    public record CreateLeague(@NotBlank @Size(max = 100) String name, List<@Size(max = 40) String> players) {
-    }
-
-    public record JoinRequest(@NotBlank String code) {
+    /**
+     * @param creationKey clave de idempotencia: repetir la creación con la misma devuelve la misma liga. Sin
+     *                    ella (una aplicación abierta desde antes de existir) la liga se crea sin esa protección.
+     */
+    public record CreateLeague(@NotBlank @Size(max = 100) String name, List<@Size(max = 40) String> players,
+                               UUID creationKey) {
     }
 
     public record PlayerRequest(@NotBlank @Size(max = 40) String name) {

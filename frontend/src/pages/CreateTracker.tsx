@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import CreateSimpleLeague from '../components/createLeague/CreateSimpleLeague';
 import { createBoardLeague } from '../services/endpoints/board';
@@ -6,6 +7,8 @@ import { scoreboardPath } from '../utils/scoreboardLeague';
 
 export default function CreateTracker() {
   const queryClient = useQueryClient();
+  // La misma clave en cada reintento: el servidor no crea la liga dos veces.
+  const [creationKey] = useState(() => crypto.randomUUID());
 
   return (
     <CreateSimpleLeague
@@ -20,7 +23,7 @@ export default function CreateTracker() {
       back={{ to: '/mis-ligas', label: 'Cancelar' }}
       errors={{ empty: 'Ponle nombre al marcador.', failed: 'No se pudo crear el marcador' }}
       create={async (name) => {
-        const tracker = await createBoardLeague(name);
+        const tracker = await createBoardLeague(name, creationKey);
         // La liga nueva tiene que estar en «Mis ligas» antes de abrirla como activa.
         await Promise.all([
           queryClient.invalidateQueries({ queryKey: queryKeys.trackers() }),

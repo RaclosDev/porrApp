@@ -323,15 +323,13 @@ export const fetchBoardLeagues = () => request<BoardSummary[]>('/board');
 
 export const fetchBoardLeague = (leagueId: number | string) => request<BoardLeague>(base(leagueId));
 
-export const createBoardLeague = (name: string, players: string[] = []) =>
+/** La clave hace que repetir la creación (doble toque, reintento) devuelva la misma liga. */
+export const createBoardLeague = (name: string, creationKey: string, players: string[] = []) =>
   request<BoardLeague>('/board', {
     method: 'POST',
-    json: { name, players },
+    json: { name, players, creationKey },
     fallbackError: 'No se pudo crear la liga',
   });
-
-export const deleteBoardLeague = (leagueId: number) =>
-  request(base(leagueId), { method: 'DELETE', fallbackError: 'No se pudo borrar la liga' });
 
 export const leaveBoardLeague = (leagueId: number) =>
   request(`${base(leagueId)}/membership`, { method: 'DELETE', fallbackError: 'No se pudo salir' });

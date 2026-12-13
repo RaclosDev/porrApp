@@ -55,11 +55,11 @@ class BoardLeagueIntegrationTest {
         UserAccount ana = user("Ana");
         UserAccount bea = user("Bea");
         UserAccount outsider = user("Ajeno");
-        JsonNode league = ok(send("POST", "/api/board", ana, Map.of("name", "Los viernes",
+        JsonNode league = ok(send("POST", "/api/board", ana, Map.of("creationKey", UUID.randomUUID(), "name", "Los viernes",
                 "players", List.of("Carlos", "Dani"))), 201);
         long id = league.get("id").asLong();
         String base = "/api/board/" + id;
-        ok(send("POST", "/api/board/join", bea, Map.of("code", league.get("joinCode").asText())), 200);
+        ok(send("POST", "/api/groups/join", bea, Map.of("joinCode", league.get("joinCode").asText())), 200);
 
         assertThat(send("GET", base, outsider, null).statusCode()).isEqualTo(404);
 
@@ -180,7 +180,7 @@ class BoardLeagueIntegrationTest {
     @Test
     void twoNextRoundsAtOncePairTheRoundOnlyOnce() throws Exception {
         UserAccount owner = user("Organiza");
-        JsonNode league = ok(send("POST", "/api/board", owner, Map.of("name", "Ajedrez a la vez",
+        JsonNode league = ok(send("POST", "/api/board", owner, Map.of("creationKey", UUID.randomUUID(), "name", "Ajedrez a la vez",
                 "players", List.of("Bruno", "Cris", "Diego"))), 201);
         String base = "/api/board/" + league.get("id").asLong();
         List<Long> everyone = new ArrayList<>();
@@ -225,7 +225,7 @@ class BoardLeagueIntegrationTest {
     @Test
     void anOneOnOneTournamentPairsRoundsAndBuildsATable() throws Exception {
         UserAccount owner = user("Organiza");
-        JsonNode league = ok(send("POST", "/api/board", owner, Map.of("name", "Magic los jueves",
+        JsonNode league = ok(send("POST", "/api/board", owner, Map.of("creationKey", UUID.randomUUID(), "name", "Magic los jueves",
                 "players", List.of("Bruno", "Cris", "Diego"))), 201);
         String base = "/api/board/" + league.get("id").asLong();
         List<Long> everyone = new ArrayList<>();
@@ -267,7 +267,7 @@ class BoardLeagueIntegrationTest {
     @Test
     void swissAndKnockoutTournamentsAdvanceRoundByRound() throws Exception {
         UserAccount owner = user("Juez");
-        JsonNode league = ok(send("POST", "/api/board", owner, Map.of("name", "Ajedrez",
+        JsonNode league = ok(send("POST", "/api/board", owner, Map.of("creationKey", UUID.randomUUID(), "name", "Ajedrez",
                 "players", List.of("B", "C", "D", "E"))), 201);
         String base = "/api/board/" + league.get("id").asLong();
         List<Long> everyone = new ArrayList<>();
@@ -290,7 +290,7 @@ class BoardLeagueIntegrationTest {
         assertThat(afterSwiss.get("table")).hasSize(5);
 
         // Eliminatoria en otra liga (una quedada con torneo por día).
-        JsonNode other = ok(send("POST", "/api/board", owner, Map.of("name", "Futbolín",
+        JsonNode other = ok(send("POST", "/api/board", owner, Map.of("creationKey", UUID.randomUUID(), "name", "Futbolín",
                 "players", List.of("X", "Y", "Z"))), 201);
         String otherBase = "/api/board/" + other.get("id").asLong();
         List<Long> four = new ArrayList<>();
@@ -328,11 +328,11 @@ class BoardLeagueIntegrationTest {
     void playersGamesNightsAndFieldsAreManagedByMembers() throws Exception {
         UserAccount admin = user("Admin");
         UserAccount member = user("Miembro");
-        JsonNode league = ok(send("POST", "/api/board", admin, Map.of("name", "Catán semanal",
+        JsonNode league = ok(send("POST", "/api/board", admin, Map.of("creationKey", UUID.randomUUID(), "name", "Catán semanal",
                 "players", List.of("Invitado"))), 201);
         long id = league.get("id").asLong();
         String base = "/api/board/" + id;
-        ok(send("POST", "/api/board/join", member, Map.of("code", league.get("joinCode").asText())), 200);
+        ok(send("POST", "/api/groups/join", member, Map.of("joinCode", league.get("joinCode").asText())), 200);
         assertThat(ok(send("GET", "/api/board", member, null), 200)).hasSize(1);
 
         JsonNode withExtra = ok(send("POST", base + "/players", member, Map.of("name", "Repetido")), 201);
@@ -437,7 +437,27 @@ class BoardLeagueIntegrationTest {
         ok(send("DELETE", base + "/games/" + catan, admin, null), 200);
         ok(send("DELETE", base + "/membership", member, null), 200);
         assertThat(send("GET", base, member, null).statusCode()).isEqualTo(404);
-        ok(send("DELETE", base, admin, null), 200);
+        ok(send("DELETE", "/api/groups/" + id, admin, null), 200);
+        assertThat(send("GET", base, admin, null).statusCode()).isEqualTo(404);
+    }
+
+    @Test
+    void creatingTwiceWithTheSameKeyGivesOneLeague() throws Exception {
+        UserAccount owner = user("Doble toque");
+        UUID key = UUID.randomUUID();
+        Map<String, Object> body = Map.of("name", "Los del jueves", "players", List.of("Carlos"), "creationKey", key);
+        JsonNode first = ok(send("POST", "/api/board", owner, body), 201);
+        JsonNode second = ok(send("POST", "/api/board", owner, body), 201);
+
+        assertThat(second.get("id").asLong()).isEqualTo(first.get("id").asLong());
+        assertThat(second.get("players")).hasSize(2);
+        assertThat(ok(send("GET", "/api/board", owner, null), 200)).hasSize(1);
+
+        // Otra clave es otra liga; sin clave (una aplicación abierta desde antes) se crea como siempre.
+        ok(send("POST", "/api/board", owner, Map.of("name", "Los del jueves", "creationKey", UUID.randomUUID())), 201);
+        assertThat(ok(send("GET", "/api/board", owner, null), 200)).hasSize(2);
+        ok(send("POST", "/api/board", owner, Map.of("name", "Sin clave")), 201);
+        assertThat(ok(send("GET", "/api/board", owner, null), 200)).hasSize(3);
     }
 
     @Test

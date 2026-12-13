@@ -17,7 +17,6 @@ import {
   addBoardPlayer,
   claimBoardPlayer,
   deleteBoardGame,
-  deleteBoardLeague,
   deleteBoardPlayer,
   deleteNight,
   leaveBoardLeague,
@@ -29,6 +28,7 @@ import {
   type BoardLeague,
   type TournamentFormat,
 } from '../services/endpoints/board';
+import { deleteGroup } from '../services/endpoints/leagues';
 import { queryKeys } from '../services/queryKeys';
 import { confirmAction } from '../utils/confirmAction';
 import { errorMessage } from '../utils/errors';
@@ -562,7 +562,7 @@ function Danger({ board, league }: { board: Board; league: BoardLeague }) {
     });
     if (!confirmed) return;
     try {
-      await (league.admin ? deleteBoardLeague(league.id) : leaveBoardLeague(league.id));
+      await (league.admin ? deleteGroup(league.id) : leaveBoardLeague(league.id));
       queryClient.removeQueries({ queryKey: queryKeys.tracker(board.id) });
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.trackers() }),

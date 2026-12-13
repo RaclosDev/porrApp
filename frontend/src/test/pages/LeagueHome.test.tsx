@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -197,8 +197,12 @@ describe('league home', () => {
       ] as AppContextValue['userGroups'],
     });
     expect(await screen.findByRole('heading', { name: 'Invita a tu grupo' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'WhatsApp' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Copiar enlace' })).toBeInTheDocument();
+    // La tarjeta abre la misma hoja de invitar que la cabecera, no una segunda versión.
+    const card = screen.getByRole('heading', { name: 'Invita a tu grupo' }).closest('section')!;
+    fireEvent.click(within(card).getByRole('button', { name: 'Invitar' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Invitar a la liga' });
+    expect(within(sheet).getByRole('button', { name: 'Copiar el código ABC123' })).toBeVisible();
+    expect(within(sheet).getByRole('button', { name: 'WhatsApp' })).toBeInTheDocument();
   });
 
   it('does not ask to invite once friends have joined', async () => {
