@@ -83,6 +83,12 @@ public class League {
     public static final String KIND_TOURNAMENT = "TOURNAMENT";
     public static final String KIND_POKER = "POKER";
 
+    /** Porra de predicciones: la única clase de liga con cuota, puntuación y predicciones. */
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    public boolean isPool() {
+        return kind == null || KIND_POOL.equals(kind);
+    }
+
     @com.fasterxml.jackson.annotation.JsonIgnore
     public boolean isPoker() {
         return KIND_POKER.equals(kind);
