@@ -8,6 +8,12 @@ describe('smallTeamLogo', () => {
     );
   });
 
+  it('asks only for the width of fighter headshots so they keep their shape', () => {
+    expect(smallTeamLogo('https://a.espncdn.com/i/headshots/mma/players/full/4916251.png')).toBe(
+      'https://a.espncdn.com/combiner/i?img=/i/headshots/mma/players/full/4916251.png&w=96',
+    );
+  });
+
   it('leaves local flags and other hosts untouched', () => {
     expect(smallTeamLogo('/flags/mx.svg')).toBe('/flags/mx.svg');
     expect(smallTeamLogo('https://flagcdn.com/w40/es.png')).toBe('https://flagcdn.com/w40/es.png');

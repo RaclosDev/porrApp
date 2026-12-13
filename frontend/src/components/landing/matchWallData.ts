@@ -1,4 +1,5 @@
 import type { Match } from '../../types/api';
+import { smallTeamLogo } from '../../utils/teamLogo';
 import { displayRoundLabel } from '../../utils/matchday';
 import SNAPSHOT from './matchWallSnapshot.json';
 
@@ -145,8 +146,17 @@ export function toCards(key: WallKey, matches: WallMatch[]): WallCard[] {
       when: formatWhen(m.date),
       fight: kind === 'fight',
       signs: kind === 'football',
-      home: { name: m.home, logo: m.homeTeamLogo, score: score(m.homeScore) },
-      away: { name: m.away, logo: m.awayTeamLogo, score: score(m.awayScore) },
+      // Escudos a 96 px: los de ESPN llegan a 500 px y el muro de la portada pide decenas.
+      home: {
+        name: m.home,
+        logo: m.homeTeamLogo && smallTeamLogo(m.homeTeamLogo),
+        score: score(m.homeScore),
+      },
+      away: {
+        name: m.away,
+        logo: m.awayTeamLogo && smallTeamLogo(m.awayTeamLogo),
+        score: score(m.awayScore),
+      },
     }));
 }
 
