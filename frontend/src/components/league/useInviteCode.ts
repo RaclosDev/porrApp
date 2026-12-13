@@ -4,7 +4,6 @@ import toast from 'react-hot-toast';
 import { regenerateGroupJoinCode } from '../../services/api';
 import { queryKeys } from '../../services/queryKeys';
 import { errorMessage } from '../../utils/errors';
-import { joinLink } from '../../utils/leagueInvite';
 
 interface InviteCodeOptions {
   groupId: number;
@@ -13,7 +12,7 @@ interface InviteCodeOptions {
   setActionError: (message: string) => void;
 }
 
-/** Código y enlace de invitación de una liga, y regenerarlo. */
+/** Código de invitación de una liga y cómo regenerarlo. */
 export function useInviteCode({
   groupId,
   currentJoinCode,
@@ -49,11 +48,8 @@ export function useInviteCode({
     },
   });
 
-  const inviteLink = joinLink(activeCode);
-
   return {
     activeCode,
-    inviteLink,
     regenerateMutation,
     confirmRegenerate,
     setConfirmRegenerate,

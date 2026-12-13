@@ -30,7 +30,7 @@ import { queryKeys } from '../services/queryKeys';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 
 /**
- * Administración de una liga: ajustes, invitaciones y control de pagos.
+ * Administración de una liga: ajustes, miembros y control de pagos.
  * En escritorio se muestra como un diálogo centrado; en móvil, como una hoja a pantalla completa.
  */
 export default function GroupMembersModal({
@@ -322,7 +322,7 @@ export default function GroupMembersModal({
             </h2>
             <p className="league-admin-subtitle">
               {members.length} {members.length === 1 ? 'participante' : 'participantes'}
-              {isAdmin && (predicts ? ' · Pagos e invitaciones' : ' · Invitaciones')}
+              {isAdmin && (predicts ? ' · Pagos y miembros' : ' · Miembros')}
             </p>
           </div>
           <button
@@ -377,7 +377,6 @@ export default function GroupMembersModal({
               <LeagueMembersTab
                 {...membersAdmin}
                 {...invite}
-                groupName={groupName}
                 currentUserId={currentUserId}
                 isAdmin={isAdmin}
                 isCreator={isCreator}
