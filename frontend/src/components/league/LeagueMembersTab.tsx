@@ -1,19 +1,15 @@
 import type { LeagueMemberRole } from '../../services/endpoints/leagues';
 import { useState, type Dispatch, type SetStateAction } from 'react';
 import type { GroupMember, PaymentStatus } from '../../types/api';
-import type { CopyTarget } from './useInviteCode';
 import type { PaymentFilter } from './useLeagueMembersAdmin';
 import type { UseMutationResult } from '@tanstack/react-query';
 import {
-  Check,
   Clock3,
-  Copy,
   Crown,
   Loader2,
   Link2,
   RefreshCw,
   Search,
-  Share2,
   TriangleAlert,
   UserMinus,
   Users,
@@ -21,7 +17,7 @@ import {
 } from 'lucide-react';
 import { confirmAction } from '../../utils/confirmAction';
 import SelectMenu from '../SelectMenu';
-import InviteQr from '../InviteQr';
+import InvitePanel from './InvitePanel';
 import { PlayerAvatar, PlayerName } from '../PlayerCard';
 import AnimatedNumber from '../AnimatedNumber';
 import { useFlip } from '../../hooks/useFlip';
@@ -38,10 +34,8 @@ interface LeagueMembersTabProps {
   error: Error | null;
   activeCode: string;
   confirmRegenerate: boolean;
-  copiedTarget: CopyTarget | '';
-  copyText: (text: string, target: CopyTarget, message: string) => Promise<void>;
   currentUserId: string | number | null;
-  handleShare: () => Promise<void>;
+  groupName: string;
   inviteLink: string;
   isAdmin: boolean;
   isCreator: boolean;
@@ -82,10 +76,8 @@ export default function LeagueMembersTab({
   error,
   activeCode,
   confirmRegenerate,
-  copiedTarget,
-  copyText,
   currentUserId,
-  handleShare,
+  groupName,
   inviteLink,
   isAdmin,
   isCreator,
@@ -261,59 +253,12 @@ export default function LeagueMembersTab({
           )}
         </div>
         <p className="league-admin-muted">
-          Comparte el código o el enlace. Quien lo tenga podrá unirse a la liga.
+          Enseña el QR o comparte el código o el enlace. Quien lo tenga podrá unirse a la liga.
         </p>
-        <div className="league-admin-invite">
-          <button
-            type="button"
-            className="league-admin-code"
-            onClick={() => copyText(activeCode, 'code', 'Código copiado')}
-            disabled={!activeCode}
-            title="Copiar código de invitación"
-            aria-label={`Copiar código de invitación ${activeCode}`}
-          >
-            <span>{activeCode || 'Sin código'}</span>
-            {copiedTarget === 'code' ? (
-              <span className="icon-swap">
-                <Check size={15} aria-hidden="true" />
-              </span>
-            ) : (
-              <Copy size={15} aria-hidden="true" />
-            )}
-          </button>
-          <div className="league-admin-invite-actions">
-            <button
-              type="button"
-              className={`league-admin-btn ${copiedTarget === 'link' ? 'is-success' : ''}`}
-              onClick={() => copyText(inviteLink, 'link', 'Enlace de invitación copiado')}
-              disabled={!activeCode}
-            >
-              {copiedTarget === 'link' ? (
-                <span className="icon-swap">
-                  <Check size={15} aria-hidden="true" />
-                </span>
-              ) : (
-                <Copy size={15} aria-hidden="true" />
-              )}
-              {copiedTarget === 'link' ? 'Copiado' : 'Copiar enlace'}
-            </button>
-            <button
-              type="button"
-              className="league-admin-btn is-primary"
-              onClick={handleShare}
-              disabled={!activeCode}
-            >
-              <Share2 size={15} aria-hidden="true" />
-              Compartir
-            </button>
-          </div>
-        </div>
-
-        {activeCode && (
-          <details className="league-admin-qr">
-            <summary>Enseñar el código QR</summary>
-            <InviteQr link={inviteLink} name="la liga" label="Código QR para unirse a la liga" />
-          </details>
+        {activeCode ? (
+          <InvitePanel name={groupName} link={inviteLink} code={activeCode} />
+        ) : (
+          <p className="league-admin-muted">Esta liga no tiene código de invitación.</p>
         )}
 
         {isAdmin && confirmRegenerate && (

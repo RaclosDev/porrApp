@@ -108,7 +108,6 @@ export default function GroupMembersModal({
     (currentMember?.creator ?? String(creatorUserId) === String(currentUserId));
   const invite = useInviteCode({
     groupId,
-    groupName,
     currentJoinCode,
     onCodeRegenerated,
     setActionError,
@@ -378,6 +377,7 @@ export default function GroupMembersModal({
               <LeagueMembersTab
                 {...membersAdmin}
                 {...invite}
+                groupName={groupName}
                 currentUserId={currentUserId}
                 isAdmin={isAdmin}
                 isCreator={isCreator}
