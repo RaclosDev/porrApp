@@ -25,6 +25,7 @@ import LeagueGuestsSection from './league/LeagueGuestsSection';
 import LeagueSettingsTab, { type LeagueSettingsSection } from './league/LeagueSettingsTab';
 import ScorerPicksReview from './league/ScorerPicksReview';
 import LeaveConfirmDialog from './league/LeaveConfirmDialog';
+import PokerOrganizingSwitch from './poker/PokerOrganizingSwitch';
 import { useInviteCode } from './league/useInviteCode';
 import { useLeagueMembersAdmin } from './league/useLeagueMembersAdmin';
 import { errorMessage } from '../utils/errors';
@@ -104,7 +105,9 @@ export default function GroupMembersModal({
   const isAdmin = currentMember
     ? Boolean(currentMember.creator || currentMember.role === 'ADMIN')
     : initialIsAdmin;
-  const scoringEditor = useScoringEditor(groupId, isAdmin && !isTournament);
+  // Cuota y puntuación son de las porras: un torneo, una liga de póker o una de juegos no predicen.
+  const predicts = !isTournament && leagueKind !== 'POKER' && leagueKind !== 'SCOREBOARD';
+  const scoringEditor = useScoringEditor(groupId, isAdmin && predicts);
   const isCreator =
     currentUserId != null &&
     (currentMember?.creator ?? String(creatorUserId) === String(currentUserId));
@@ -281,7 +284,7 @@ export default function GroupMembersModal({
       extra: rulesDirty && <UnsavedDot />,
     },
   ];
-  const visibleTabs = isTournament ? adminTabs.filter(({ id }) => id !== 'scoring') : adminTabs;
+  const visibleTabs = !predicts ? adminTabs.filter(({ id }) => id !== 'scoring') : adminTabs;
   // El contenido entra por el lado hacia el que se cambia de pestaña (T09).
   const tabSlide = useSlideDirection(visibleTabs.findIndex((item) => item.id === currentTab));
 
@@ -331,7 +334,7 @@ export default function GroupMembersModal({
             </h2>
             <p className="league-admin-subtitle">
               {members.length} {members.length === 1 ? 'participante' : 'participantes'}
-              {isAdmin && (isTournament ? ' · Invitaciones' : ' · Pagos e invitaciones')}
+              {isAdmin && (predicts ? ' · Pagos e invitaciones' : ' · Invitaciones')}
             </p>
           </div>
           <button
@@ -379,6 +382,9 @@ export default function GroupMembersModal({
           )}
 
           <div key={currentTab} className={`league-admin-panel-section ${tabSlide}`}>
+            {currentTab === 'members' && isAdmin && leagueKind === 'POKER' && (
+              <PokerOrganizingSwitch leagueId={groupId} />
+            )}
             {currentTab === 'members' && (
               <LeagueMembersTab
                 {...membersAdmin}
@@ -388,7 +394,7 @@ export default function GroupMembersModal({
                 isCreator={isCreator}
                 supportsOrganizers={isTournament || leagueKind === 'POKER'}
                 setActionError={setActionError}
-                entryFee={entryFee}
+                entryFee={predicts ? entryFee : undefined}
                 entryFeeSaving={entryFeeMutation.isPending}
                 onToggleEntryFee={(value) => entryFeeMutation.mutate(value)}
                 entryFeeNote={entryFeeNote}

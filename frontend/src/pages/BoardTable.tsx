@@ -1,7 +1,6 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { UserPlus } from 'lucide-react';
-import ActiveLeagueDropdown from '../components/ActiveLeagueDropdown';
+import LeagueHero from '../components/league/LeagueHero';
 import AnimatedNumber from '../components/AnimatedNumber';
 import PaperLoading from '../components/PaperLoading';
 import ParticipantsPill from '../components/league/ParticipantsPill';
@@ -68,22 +67,13 @@ export default function BoardTable({ leagueId }: { leagueId: string | null }) {
   return (
     <BoardPeople league={league}>
       <section className="poker board-home">
-        <header className="home-hero flat-panel">
-          <div className="home-hero-info">
-            <ActiveLeagueDropdown variant="title" fallbackName={league.name} />
-            <div className="home-hero-pills is-meta">
-              <ParticipantsPill
-                count={league.players.length}
-                noun={['jugador', 'jugadores']}
-                onOpen={() => navigate('/liga-juegos')}
-              />
-              <Link className="home-hero-rules" to="/liga-juegos">
-                <UserPlus size={15} strokeWidth={2.25} aria-hidden="true" />
-                Invitar
-              </Link>
-            </div>
-          </div>
-        </header>
+        <LeagueHero fallbackName={league.name} inviteCode={league.joinCode}>
+          <ParticipantsPill
+            count={league.players.length}
+            noun={['jugador', 'jugadores']}
+            onOpen={() => navigate('/liga-juegos')}
+          />
+        </LeagueHero>
 
         <div className="home-dashboard-grid poker-home-grid">
           <div className="poker-next-column">

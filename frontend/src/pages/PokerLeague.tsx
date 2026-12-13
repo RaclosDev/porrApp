@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Crown, UserPlus } from 'lucide-react';
+import { Crown } from 'lucide-react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
-import ActiveLeagueDropdown from '../components/ActiveLeagueDropdown';
+import LeagueHero from '../components/league/LeagueHero';
 import PaperLoading from '../components/PaperLoading';
 import SupportDialog from '../components/SupportDialog';
 import LeagueUnavailable from '../components/LeagueUnavailable';
@@ -37,7 +37,6 @@ import {
   pokerCommand,
   savePokerSession,
   setPokerAttendance,
-  setPokerOrganizing,
   type PokerLeagueData,
   type PokerSession,
 } from '../services/endpoints/poker';
@@ -208,41 +207,27 @@ export default function PokerLeague({
         <section className="poker">
           {view === 'home' ? (
             <>
-              <header className="home-hero flat-panel">
-                <div className="home-hero-info">
-                  <ActiveLeagueDropdown variant="title" fallbackName={league.name} />
-                  <div className="home-hero-pills is-meta">
-                    <button
-                      type="button"
-                      className="home-hero-pill-btn"
-                      aria-haspopup="dialog"
-                      aria-label={`Plan ${pokerPlan(league.plan).label}: ver los límites y los planes`}
-                      onClick={() => setShowPlan(true)}
-                    >
-                      <span className="home-hero-pill is-plan">
-                        <Crown size={12} strokeWidth={2.5} aria-hidden="true" />
-                        Plan {pokerPlan(league.plan).label}
-                      </span>
-                    </button>
-                    {league.players.length > 0 && (
-                      <ParticipantsPill
-                        count={league.players.length}
-                        noun={['jugador', 'jugadores']}
-                        onOpen={() => setShowPlayers(true)}
-                      />
-                    )}
-                    <button
-                      type="button"
-                      className="home-hero-rules"
-                      aria-haspopup="dialog"
-                      onClick={() => setInvite(true)}
-                    >
-                      <UserPlus size={15} strokeWidth={2.25} aria-hidden="true" />
-                      Invitar
-                    </button>
-                  </div>
-                </div>
-              </header>
+              <LeagueHero fallbackName={league.name} invite={() => setInvite(true)}>
+                <button
+                  type="button"
+                  className="home-hero-pill-btn"
+                  aria-haspopup="dialog"
+                  aria-label={`Plan ${pokerPlan(league.plan).label}: ver los límites y los planes`}
+                  onClick={() => setShowPlan(true)}
+                >
+                  <span className="home-hero-pill is-plan">
+                    <Crown size={12} strokeWidth={2.5} aria-hidden="true" />
+                    Plan {pokerPlan(league.plan).label}
+                  </span>
+                </button>
+                {league.players.length > 0 && (
+                  <ParticipantsPill
+                    count={league.players.length}
+                    noun={['jugador', 'jugadores']}
+                    onOpen={() => setShowPlayers(true)}
+                  />
+                )}
+              </LeagueHero>
               {showPlan && (
                 <PokerPlanDialog
                   plan={league.plan}
@@ -277,11 +262,7 @@ export default function PokerLeague({
               {invite && (
                 <PokerInviteDialog
                   league={league}
-                  busy={busy}
                   tournament={typeof invite === 'object' ? invite : undefined}
-                  onEveryoneOrganizes={(everyone) =>
-                    void change(() => setPokerOrganizing(league.id, everyone))
-                  }
                   onClose={() => setInvite(false)}
                 />
               )}

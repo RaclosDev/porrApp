@@ -152,6 +152,18 @@
   text-align: left;
 }
 
+/* El mismo bloque dentro de una hoja (invitar desde el inicio del póker). */
+.league-invite-sheet {
+  display: grid;
+  gap: 14px;
+}
+
+.league-invite-note {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
 .tracker-invite-code:hover,
 .tracker-invite-code:focus-visible {
   background: rgb(var(--ink-rgb) / 0.06);
@@ -186,6 +198,12 @@
   padding-inline: 10px;
   font-size: 0.875rem;
   font-weight: 700;
+}
+
+/* Descargar el QR para imprimirlo: a lo ancho, bajo las vías de compartir. */
+.tracker-invite-actions .tracker-invite-wide {
+  grid-column: 1 / -1;
+  gap: 8px;
 }
 
 @media (min-width: 560px) {
