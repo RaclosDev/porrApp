@@ -247,9 +247,6 @@ public final class BoardDTO {
     public record CreateLeague(@NotBlank @Size(max = 100) String name, List<@Size(max = 40) String> players) {
     }
 
-    public record JoinRequest(@NotBlank String code) {
-    }
-
     public record PlayerRequest(@NotBlank @Size(max = 40) String name) {
     }
 
