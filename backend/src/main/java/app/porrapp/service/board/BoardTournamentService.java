@@ -13,6 +13,8 @@ import app.porrapp.repository.BoardGameRepository;
 import app.porrapp.repository.BoardMatchRepository;
 import app.porrapp.repository.BoardNightPlayerRepository;
 import app.porrapp.repository.BoardNightRepository;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -50,6 +52,7 @@ public class BoardTournamentService {
     private final BoardNightRepository nights;
     private final BoardNightPlayerRepository nightPlayers;
     private final BoardMatchRepository matches;
+    private final EntityManager entityManager;
 
     @Transactional
     public BoardDTO.Tournament start(String email, Long leagueId, BoardDTO.TournamentRequest request) {
@@ -67,7 +70,7 @@ public class BoardTournamentService {
             throw BusinessException.badRequest("Un torneo necesita entre " + MIN_PLAYERS + " y " + MAX_PLAYERS + " jugadores");
         }
         if (!views.players(leagueId).keySet().containsAll(players)) throw BusinessException.badRequest("Jugador no válido");
-        BoardNight night = matchService.tonight(leagueId, userId);
+        BoardNight night = locked(matchService.tonight(leagueId, userId));
         if (night.getFormat() != null) throw BusinessException.conflict("Hoy ya hay un torneo en marcha");
         night.setFormat(format);
         night.setFormatGameId(game.getId());
@@ -93,7 +96,7 @@ public class BoardTournamentService {
     public BoardDTO.Tournament next(String email, Long leagueId, Long nightId) {
         Long userId = access.userId(email);
         League league = access.visible(userId, leagueId);
-        BoardNight night = nightOf(leagueId, nightId);
+        BoardNight night = locked(nightOf(leagueId, nightId));
         State state = state(league, night);
         if (state.roundOpen) throw BusinessException.conflict("Terminad antes todas las partidas de la ronda");
         if (state.finished) throw BusinessException.conflict("El torneo ya ha terminado");
@@ -105,6 +108,15 @@ public class BoardTournamentService {
         createRound(league, night, game, state.players, state.results, state.round + 1, userId);
         access.changed(league);
         return view(league, night);
+    }
+
+    /**
+     * La quedada con su fila bloqueada y releída: dos «empezar torneo» o dos «siguiente ronda» a la vez
+     * entran de una en una, y la segunda ya ve lo que dejó la primera en vez de emparejar otra vez.
+     */
+    private BoardNight locked(BoardNight night) {
+        entityManager.refresh(night, LockModeType.PESSIMISTIC_WRITE);
+        return night;
     }
 
     private BoardNight nightOf(Long leagueId, Long nightId) {
