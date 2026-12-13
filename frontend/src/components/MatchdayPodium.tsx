@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import StickerCard from './StickerCard';
 import { UserAvatar } from './Avatar';
 import { useSettledRef } from '../hooks/useSettled';
@@ -32,6 +32,21 @@ export function tieNames(names: string[]) {
   const shown = names.length > TIE_FACES ? names.slice(0, 2) : names.slice(0, -1);
   const rest = names.length > TIE_FACES ? `${names.length - 2} más` : names[names.length - 1];
   return `${shown.join(', ')} y ${rest}`;
+}
+
+/** En el móvil el cromo es estrecho: las caras del empate, más pequeñas, para que se vean todas. */
+const NARROW = '(max-width: 480px)';
+function useNarrow() {
+  return useSyncExternalStore(
+    (onChange) => {
+      if (typeof window.matchMedia !== 'function') return () => {};
+      const mq = window.matchMedia(NARROW);
+      mq.addEventListener?.('change', onChange);
+      return () => mq.removeEventListener?.('change', onChange);
+    },
+    () => typeof window.matchMedia === 'function' && window.matchMedia(NARROW).matches,
+    () => false,
+  );
 }
 
 /** Solo se anima con Web Animations y sin movimiento reducido (jsdom y navegadores viejos, no). */
@@ -91,6 +106,7 @@ export default function MatchdayPodium({
   const places = podiumPlaces(rows, by);
   const placeKey = (leaders: LeaderboardRow[]) => leaders.map((row) => row.key).join('|');
   const list = usePodiumSwap<HTMLUListElement>(`${by}:${places.map((p) => placeKey(p.leaders))}`);
+  const narrow = useNarrow();
   if (places.length === 0) return null;
 
   return (
@@ -99,7 +115,8 @@ export default function MatchdayPodium({
         {places.map(({ score, leaders }, index) => {
           const tied = leaders.length > 1;
           const hidden = leaders.length - TIE_FACES;
-          const faceSize = index === 0 ? 52 : 40;
+          const faceSize = narrow ? (index === 0 ? 40 : 32) : index === 0 ? 52 : 40;
+          const faces = leaders.slice(0, hidden > 0 ? TIE_FACES - 1 : TIE_FACES);
           return (
             <li
               key={placeKey(leaders)}
@@ -133,19 +150,22 @@ export default function MatchdayPodium({
                       className="matchday-podium-faces"
                       title={leaders.map((row) => row.name).join(', ')}
                     >
-                      {leaders.slice(0, hidden > 0 ? TIE_FACES - 1 : TIE_FACES).map((row) => (
-                        <UserAvatar
-                          key={row.key}
-                          url={row.avatarUrl}
-                          userId={row.userId}
-                          name={row.name}
-                          size={faceSize}
-                        />
+                      {/* El primero del empate, encima; los demás, cada uno un poco detrás, en el
+                          orden de los nombres de debajo. El «+N» queda al fondo. */}
+                      {faces.map((row, face) => (
+                        <span key={row.key} style={{ zIndex: faces.length - face + 1 }}>
+                          <UserAvatar
+                            url={row.avatarUrl}
+                            userId={row.userId}
+                            name={row.name}
+                            size={faceSize}
+                          />
+                        </span>
                       ))}
                       {hidden > 0 && (
                         <span
                           className="matchday-podium-more"
-                          style={{ width: faceSize, height: faceSize }}
+                          style={{ width: faceSize, height: faceSize, zIndex: 1 }}
                           aria-hidden="true"
                         >
                           +{hidden + 1}
