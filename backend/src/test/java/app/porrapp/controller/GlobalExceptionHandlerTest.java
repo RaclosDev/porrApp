@@ -79,6 +79,15 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
+    void concurrentChangesGetANeutralConflictMessage() throws Exception {
+        for (String type : new String[] {"spring", "jpa"}) {
+            mockMvc.perform(get("/errors/optimistic/{type}", type))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.error").value("Alguien lo ha cambiado a la vez. Recarga y vuelve a intentarlo."));
+        }
+    }
+
+    @Test
     void bodyCutByTheSizeLimitIsReportedAsPayloadTooLarge() throws Exception {
         mockMvc.perform(get("/errors/body-too-large"))
                 .andExpect(status().isPayloadTooLarge())
@@ -136,6 +145,12 @@ class GlobalExceptionHandlerTest {
         @GetMapping("/errors/response-status-empty")
         void responseStatusEmpty() {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        }
+
+        @GetMapping("/errors/optimistic/{type}")
+        void optimistic(@PathVariable String type) {
+            if ("jpa".equals(type)) throw new jakarta.persistence.OptimisticLockException("row 7 was updated");
+            throw new org.springframework.orm.ObjectOptimisticLockingFailureException("app.porrapp.model.BoardMatch", 7L);
         }
 
         @GetMapping("/errors/body-too-large")

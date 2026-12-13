@@ -85,9 +85,10 @@ public class GlobalExceptionHandler {
         return error(HttpStatus.CONFLICT, "Conflicto con los datos existentes o registro duplicado.");
     }
 
+    /** Dos cambios a la vez sobre lo mismo, en cualquier pantalla: el mensaje no nombra ninguna. */
     @ExceptionHandler({ObjectOptimisticLockingFailureException.class, OptimisticLockException.class})
     public ResponseEntity<ErrorResponse> handleOptimisticConflict(Exception ex) {
-        return error(HttpStatus.CONFLICT, "La ronda ha cambiado. Actualiza la partida antes de corregirla.");
+        return error(HttpStatus.CONFLICT, "Alguien lo ha cambiado a la vez. Recarga y vuelve a intentarlo.");
     }
 
     /** Validación de los DTOs con @Valid: se devuelve el primer mensaje de error. */
