@@ -10,7 +10,7 @@ export default function DemoBanner({ exitDemoMode, navigate }: DemoBannerProps) 
   return (
     <div
       id="demo-mode-banner"
-      className="sticky top-0 z-[110] flex items-center justify-between gap-2 bg-[var(--paper)] text-[var(--ink)] px-3 py-1.5 text-[0.8rem]"
+      className="sticky top-0 z-[110] flex items-center justify-between gap-2 bg-[var(--paper)] text-[var(--ink)] px-3 py-1.5 text-[0.8125rem]"
     >
       <div className="flex min-w-0 items-center gap-1.5 overflow-hidden">
         <span className="truncate">

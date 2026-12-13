@@ -39,7 +39,7 @@
 .poker-panel h2 {
   margin: 0;
   font-family: 'Anton', 'Arial Narrow', sans-serif;
-  font-size: 1.35rem;
+  font-size: 1.5rem;
   font-weight: 400;
   letter-spacing: 0.01em;
   line-height: 1.15;
@@ -48,7 +48,7 @@
 
 .poker-panel h3 {
   margin: 0 0 0.55rem;
-  font-size: 1.05rem;
+  font-size: 1rem;
 }
 
 .poker-panel p {
@@ -80,12 +80,12 @@
 
 .poker-metrics dt {
   color: var(--text-muted);
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
 }
 
 .poker-metrics dd {
   margin: 0.18rem 0 0;
-  font-size: 1.1rem;
+  font-size: 1.125rem;
   font-weight: 750;
   font-variant-numeric: tabular-nums;
 }
@@ -149,7 +149,7 @@
 .poker-check small {
   display: block;
   color: var(--text-muted);
-  font-size: 0.76rem;
+  font-size: 0.75rem;
 }
 
 .poker-guest-toggle {
@@ -167,7 +167,7 @@
 
 .poker-felt-facts dt {
   color: var(--text-muted);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 750;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -175,7 +175,7 @@
 
 .poker-felt-facts dd {
   margin: 0.1rem 0 0;
-  font-size: 1.05rem;
+  font-size: 1rem;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
@@ -188,7 +188,7 @@
   flex-wrap: wrap;
   gap: 0.4rem;
   color: var(--text-muted);
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
 }
 
 .poker-split ul {
@@ -219,7 +219,7 @@
   gap: 0.25rem;
   min-width: 0;
   align-content: start;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   font-weight: 650;
 }
 
@@ -312,7 +312,7 @@
 }
 
 .poker-winner .marker-ink {
-  font-size: 1.15rem;
+  font-size: 1.125rem;
 }
 
 .poker-next {
@@ -365,7 +365,7 @@
 .poker-extra-rules {
   display: grid;
   gap: 0.45rem;
-  font-size: 0.9rem;
+  font-size: 0.9375rem;
   line-height: 1.35;
 }
 
@@ -388,7 +388,7 @@
 .poker-prize-who small {
   display: block;
   color: var(--text-muted);
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
 }
 
 .poker .poker-pot {
@@ -404,14 +404,14 @@
 
 .poker-pot span {
   color: #c3d5c6;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
 .poker-pot strong {
-  font-size: 1.6rem;
+  font-size: 1.5rem;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
@@ -430,7 +430,7 @@
   border-radius: 50%;
   background: var(--prize-fill, transparent);
   color: var(--prize-ink, inherit);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   font-weight: 800;
 }
 
@@ -458,7 +458,7 @@
 }
 
 .poker-prizes > li > strong {
-  font-size: 1.1rem;
+  font-size: 1.125rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -469,7 +469,7 @@
 }
 
 .poker-undo-icon {
-  font-size: 1.15rem;
+  font-size: 1.125rem;
   font-weight: 800;
   line-height: 1;
 }
@@ -536,7 +536,7 @@
 
 .poker-felt h2 {
   margin: 0;
-  font-size: 1.15rem;
+  font-size: 1.125rem;
   line-height: 1.2;
 }
 
@@ -617,7 +617,7 @@
   margin: 0;
   color: #2a1d0a;
   font-family: 'Anton', 'Arial Narrow', sans-serif;
-  font-size: 1.2rem;
+  font-size: 1.25rem;
   font-weight: 400;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -688,12 +688,12 @@
 
 .poker-felt-metrics dt {
   color: var(--text-muted);
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
 }
 
 .poker-felt-metrics dd {
   margin: 0.15rem 0 0;
-  font-size: 1.1rem;
+  font-size: 1.125rem;
   font-weight: 750;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
@@ -726,7 +726,7 @@
   align-items: center;
   gap: 0.45rem;
   margin: 0;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   font-weight: 700;
 }
 
@@ -739,7 +739,7 @@
   border-radius: 50%;
   background: var(--ink);
   color: var(--paper);
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -751,7 +751,7 @@
 
 .poker-level-fields label {
   color: var(--text-muted);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
 }
 
 .poker-level-fields .glass-input {
@@ -766,7 +766,7 @@
   width: 44px;
   justify-content: center;
   padding: 0;
-  font-size: 1.35rem;
+  font-size: 1.5rem;
   line-height: 1;
 }
 
@@ -801,7 +801,7 @@
   background: transparent;
   color: inherit;
   font: inherit;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   font-weight: 650;
   cursor: pointer;
 }
@@ -866,7 +866,7 @@
 .poker-share-head {
   padding-inline: 0.6rem 0.35rem;
   color: var(--text-muted);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -877,7 +877,7 @@
 }
 
 .poker-share-field {
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   font-weight: 650;
   padding: 0.35rem 0.35rem 0.35rem 0.6rem;
   border: 1px solid var(--border-color);
@@ -894,7 +894,7 @@
   border: 2px solid var(--place);
   border-radius: 50%;
   color: var(--place);
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   font-weight: 800;
 }
 
@@ -1064,7 +1064,7 @@
 /* Estado a rotulador, como los titulares del resto de la app. */
 .poker .poker-state {
   margin: 0.2rem 0 0;
-  font-size: 1.15rem;
+  font-size: 1.125rem;
 }
 
 /* La peña: una cara por jugador con el nombre debajo. */
@@ -1082,7 +1082,7 @@
   min-width: 0;
   justify-items: center;
   gap: 0.3rem;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   font-weight: 650;
   line-height: 1.2;
   text-align: center;
@@ -1140,7 +1140,7 @@
 
 .poker .poker-champion-name {
   margin: 0;
-  font-size: 1.15rem;
+  font-size: 1.125rem;
   line-height: 1.2;
   overflow-wrap: anywhere;
 }
@@ -1174,25 +1174,25 @@
 
 .poker-podium-name {
   max-width: 100%;
-  font-size: 0.95rem;
+  font-size: 0.9375rem;
   line-height: 1.15;
   text-align: center;
   overflow-wrap: anywhere;
 }
 
 .poker-podium .sticker-featured .poker-podium-name {
-  font-size: 1.1rem;
+  font-size: 1.125rem;
 }
 
 .poker-podium .sticker-rank {
   top: 3px;
   left: 6px;
-  font-size: 0.9rem;
+  font-size: 0.9375rem;
 }
 
 .poker-podium-value {
   display: grid;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   line-height: 1.15;
   text-align: center;
 }
@@ -1428,13 +1428,13 @@
   gap: 0.75rem;
   margin: 0;
   color: var(--muted-ink, inherit);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   font-weight: 650;
 }
 
 .poker-roster-count strong {
   font-family: 'Anton', 'Arial Narrow', sans-serif;
-  font-size: 1.15rem;
+  font-size: 1.125rem;
   font-weight: 400;
   font-variant-numeric: tabular-nums;
 }
@@ -1483,7 +1483,7 @@
   flex: none;
   flex-wrap: nowrap;
   margin: 0;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
 }
 
 .poker-roster-actions {
@@ -1503,7 +1503,7 @@
   margin: 0.9rem 0 0;
   padding-top: 0.6rem;
   border-top: 2px dashed color-mix(in srgb, var(--ink) 30%, transparent);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 750;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -1548,7 +1548,7 @@
 .poker-seat-bullet b,
 .poker-seat-bag b {
   color: var(--paper);
-  font-size: 0.65rem;
+  font-size: 0.625rem;
   line-height: 1;
 }
 
@@ -1585,7 +1585,7 @@
 
   .poker-active-list .glass-btn {
     padding-inline: 0.7rem;
-    font-size: 0.85rem;
+    font-size: 0.875rem;
   }
 
   .poker-table th,
@@ -1595,7 +1595,7 @@
 
   /* En 390 px caben cuatro columnas: fichas y aportado bajan a la línea del nombre. */
   .poker-results-table {
-    font-size: 0.8rem;
+    font-size: 0.8125rem;
   }
 
   .poker-results-table :is(.poker-col-chips, .poker-col-paid, .poker-col-points) {
@@ -1688,7 +1688,7 @@
 
 .poker-finish label small {
   color: var(--text-muted);
-  font-size: 0.76rem;
+  font-size: 0.75rem;
   font-weight: 400;
 }
 
@@ -1729,12 +1729,12 @@
 }
 
 .poker-podium-name.is-long {
-  font-size: 0.64rem;
+  font-size: 0.625rem;
   overflow-wrap: break-word;
 }
 
 .poker-podium .sticker-featured .poker-podium-name.is-long {
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
 }
 
 .poker-details > summary .poker-note {
@@ -1809,7 +1809,7 @@
 
 .poker-seat-actions .poster-title {
   display: block;
-  font-size: 1.15rem;
+  font-size: 1.125rem;
   line-height: 1.2;
   overflow-wrap: anywhere;
 }
@@ -1831,7 +1831,7 @@
 /* Cabeceras de las tablas: rótulos pequeños en versalitas, sin fondo gris, con una raya de tinta. */
 .poker-table thead th {
   color: var(--text-muted);
-  font-size: 0.7rem;
+  font-size: 0.6875rem;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -1856,7 +1856,7 @@
 
 .poker-table-groups th {
   color: var(--ink);
-  font-size: 0.66rem;
+  font-size: 0.6875rem;
   text-align: center;
   border-bottom: 1px solid color-mix(in srgb, var(--ink) 25%, transparent);
 }
@@ -1948,7 +1948,7 @@
   border: 1px solid color-mix(in srgb, var(--ink) 22%, transparent);
   border-radius: 999px;
   color: var(--ink);
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   font-weight: 800;
   line-height: 1;
 }
@@ -2015,7 +2015,7 @@
   background: transparent;
   color: var(--text-muted);
   font: inherit;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   text-decoration: underline;
   text-underline-offset: 3px;
   cursor: pointer;
@@ -2050,7 +2050,7 @@
   background: transparent;
   color: var(--text-muted);
   font: inherit;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   font-weight: 700;
   cursor: pointer;
 }
@@ -2442,7 +2442,7 @@
   background: transparent;
   color: inherit;
   font: inherit;
-  font-size: 0.9rem;
+  font-size: 0.9375rem;
   text-decoration: underline;
   cursor: pointer;
 }
@@ -2525,7 +2525,7 @@
   flex: 1;
   min-width: 0;
   overflow: hidden;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -2600,7 +2600,7 @@
 }
 
 .poker-payment-amount {
-  font-size: 1.05rem;
+  font-size: 1rem;
   white-space: nowrap;
 }
 
@@ -2666,7 +2666,7 @@
   display: inline-flex;
   gap: 0.35rem;
   align-items: center;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
 }
 
 .poker-edit-count input {
@@ -2691,7 +2691,7 @@
 }
 
 .poker-history-facts dt {
-  font-size: 0.62rem;
+  font-size: 0.625rem;
   text-transform: uppercase;
   letter-spacing: 0.08em;
   opacity: 0.7;
@@ -2700,7 +2700,7 @@
 .poker-history-facts dd {
   margin: 0.15rem 0 0;
   font-family: 'Anton', 'Arial Narrow', sans-serif;
-  font-size: 1.15rem;
+  font-size: 1.125rem;
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -2708,7 +2708,7 @@
 
 .poker-history-leftover {
   margin: 0 0 0.2rem;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   color: var(--text-muted);
   text-align: center;
 }
@@ -2728,7 +2728,7 @@
   grid-column: 1 / -1;
   gap: 0.5rem;
   align-items: center;
-  font-size: 0.9rem;
+  font-size: 0.9375rem;
 }
 
 .poker-edit-basics legend {
@@ -2747,7 +2747,7 @@
 
 .poker-edit-basics .poker-edit-date,
 .poker-edit-basics .poker-edit-count {
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   min-width: 0;
 }
 
@@ -2812,7 +2812,7 @@
 .poker-edit-totals dd {
   margin: 0.1rem 0 0;
   font-weight: 800;
-  font-size: 1.05rem;
+  font-size: 1rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -2947,13 +2947,13 @@
   color: #c0261b;
 }
 .poker-card-rank {
-  font-size: 0.95rem;
+  font-size: 0.9375rem;
   font-weight: 700;
   font-variant-numeric: lining-nums;
   letter-spacing: -0.04em;
 }
 .poker-card-suit {
-  font-size: 1.05rem;
+  font-size: 1rem;
 }
 .poker-music-now .glass-btn {
   align-self: flex-start;
@@ -3011,7 +3011,7 @@
 .info-tip {
   position: relative;
   display: inline-flex;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   font-weight: 400;
   letter-spacing: normal;
   text-transform: none;
@@ -3049,7 +3049,7 @@
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
   /* Igual en todas: no hereda la letra, el tamaño ni las mayúsculas del título donde va. */
   font-family: 'Inter', sans-serif;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   font-style: normal;
   font-weight: 400;
   letter-spacing: normal;
@@ -3195,7 +3195,7 @@ p > .info-tip {
   gap: 0.6rem;
   align-items: center;
   padding-bottom: 0;
-  font-size: 1.05rem;
+  font-size: 1rem;
 }
 
 .poker-payout-player {
@@ -3205,14 +3205,14 @@ p > .info-tip {
 
 .poker-close-dialog .poker-payout-row input {
   min-height: 2.75rem;
-  font-size: 1.1rem;
+  font-size: 1.125rem;
   font-weight: 700;
 }
 
 .poker-payout-note {
   margin: 0.25rem 0 -0.25rem;
   color: var(--text-muted, #94a3b8);
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   line-height: 1.3;
 }
 
@@ -3234,7 +3234,7 @@ p > .info-tip {
 
 .poker-payout-summary dt {
   color: var(--text-muted);
-  font-size: 0.7rem;
+  font-size: 0.6875rem;
   font-weight: 700;
   text-transform: uppercase;
 }
@@ -3252,7 +3252,7 @@ p > .info-tip {
 
 .poker-payout-summary dd {
   margin: 0;
-  font-size: 1.05rem;
+  font-size: 1rem;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
@@ -3302,7 +3302,7 @@ p > .info-tip {
   background: transparent;
   color: var(--text-muted);
   font: inherit;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   font-weight: 700;
   cursor: pointer;
 }
@@ -3434,7 +3434,7 @@ p > .info-tip {
   aspect-ratio: 1;
   min-height: 36px;
   border-radius: 50%;
-  font-size: 0.9rem;
+  font-size: 0.9375rem;
   font-weight: 650;
 }
 
@@ -3495,7 +3495,7 @@ p > .info-tip {
 
 .poker-extra-head .poker-note {
   margin: 0;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
 }
 
 .poker-extra-fields {
@@ -3511,7 +3511,7 @@ p > .info-tip {
 
 .poker-fields .poker-limit-field .poker-check {
   min-height: 36px;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   font-weight: 500;
 }
 
@@ -3600,7 +3600,7 @@ p > .info-tip {
   gap: 0.25rem;
   min-width: 0;
   align-content: start;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   font-weight: 650;
 }
 
@@ -3633,7 +3633,7 @@ p > .info-tip {
   background: rgb(0 0 0 / 22%);
   color: inherit;
   font: inherit;
-  font-size: 0.95rem;
+  font-size: 0.9375rem;
   font-weight: 650;
   cursor: pointer;
 }
@@ -3704,7 +3704,7 @@ p > .info-tip {
   border-radius: 50%;
   background: rgb(0 0 0 / 18%);
   color: inherit;
-  font: 750 0.95rem/1 inherit;
+  font: 750 0.9375rem/1 inherit;
   cursor: pointer;
 }
 
@@ -3741,7 +3741,7 @@ p > .info-tip {
 }
 
 .poker-wall-metric dt {
-  font-size: 0.7rem;
+  font-size: 0.6875rem;
   font-weight: 750;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -3854,7 +3854,7 @@ p > .info-tip {
 .poker-invite-sign-text {
   color: #111;
   font-family: 'Anton', 'Arial Narrow', sans-serif;
-  font-size: 0.95rem;
+  font-size: 0.9375rem;
   letter-spacing: 0.06em;
   line-height: 1.1;
   text-transform: uppercase;
@@ -3879,14 +3879,14 @@ p > .info-tip {
 }
 .poker-invite-code-label {
   color: var(--text-muted);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 800;
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 .poker-invite-code-value {
   flex: 1;
-  font-size: 1.15rem;
+  font-size: 1.125rem;
   font-weight: 900;
   letter-spacing: 0.12em;
 }
@@ -4013,7 +4013,7 @@ p > .info-tip {
 
 .poker-tool-label {
   color: var(--text-muted);
-  font-size: 0.68rem;
+  font-size: 0.6875rem;
   font-weight: 650;
   line-height: 1.15;
   text-align: center;
@@ -4231,14 +4231,14 @@ p > .info-tip {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  font-size: 1.1rem;
+  font-size: 1.125rem;
   padding: 0.8rem 1.6rem;
 }
 
 .poker-clock-start p,
 .poker-clock-wait {
   margin: 0;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   color: #f3ecdc;
   opacity: 0.8;
   text-align: center;
@@ -4247,7 +4247,7 @@ p > .info-tip {
 .poker-wall-metric .poker-wall-metric-next {
   margin-top: 0.2rem;
   font-family: inherit;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 650;
   opacity: 0.75;
 }
@@ -4260,7 +4260,7 @@ p > .info-tip {
 }
 
 .poker-felt.poker-live-card .poker-wall-metric dt {
-  font-size: 0.85rem;
+  font-size: 0.875rem;
 }
 
 /* Las cifras junto al crupier no parten las ciegas («75 / 150»): encogen hasta caber en su columna.
@@ -4384,7 +4384,7 @@ p > .info-tip {
 
 .poker-tip-leftover span {
   font-family: inherit;
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   font-weight: 750;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -4421,7 +4421,7 @@ p > .info-tip {
   background: rgb(42 29 10 / 0.35);
   color: #f3ecdc;
   font-family: 'Anton', 'Arial Narrow', sans-serif;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   white-space: nowrap;
@@ -4621,7 +4621,7 @@ p > .info-tip {
   border-radius: 999px;
   background: var(--plan-gold);
   color: var(--plan-gold-ink);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 800;
   letter-spacing: 0.02em;
   text-transform: uppercase;
@@ -4642,13 +4642,13 @@ p > .info-tip {
 }
 
 .poker-plan-name strong {
-  font-size: 1.1rem;
+  font-size: 1.125rem;
 }
 
 .poker-plan-name small {
   flex-basis: 100%;
   color: var(--text-muted);
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
 }
 
 .poker-plan-badge {
@@ -4656,7 +4656,7 @@ p > .info-tip {
   border-radius: 999px;
   background: var(--ink);
   color: var(--paper);
-  font-size: 0.7rem;
+  font-size: 0.6875rem;
   font-weight: 800;
 }
 
@@ -4669,14 +4669,14 @@ p > .info-tip {
 }
 
 .poker-plan-price strong {
-  font-size: 1.35rem;
+  font-size: 1.5rem;
   font-weight: 900;
   letter-spacing: -0.01em;
 }
 
 .poker-plan-price small {
   color: var(--text-muted);
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   font-weight: 600;
 }
 
@@ -4685,7 +4685,7 @@ p > .info-tip {
   border-radius: 999px;
   background: color-mix(in srgb, #22c55e 18%, transparent);
   color: var(--text-main);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 800;
 }
 
@@ -4695,7 +4695,7 @@ p > .info-tip {
   border-radius: 8px;
   background: color-mix(in srgb, var(--plan-tone) 12%, transparent);
   font-weight: 800;
-  font-size: 0.88rem;
+  font-size: 0.875rem;
 }
 
 .poker-plan-features {
@@ -4704,7 +4704,7 @@ p > .info-tip {
   margin: 0.6rem 0 0;
   padding: 0;
   list-style: none;
-  font-size: 0.86rem;
+  font-size: 0.875rem;
 }
 
 .poker-plan-features li {
@@ -4753,7 +4753,7 @@ p > .info-tip {
 .poker-plan-contact {
   margin: 1rem 0 0.25rem;
   color: var(--text-muted);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   text-align: center;
 }
 
@@ -4947,7 +4947,7 @@ p > .info-tip {
   max-width: 20rem;
   margin: 0.6rem 0 0;
   color: var(--text-muted);
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   text-align: center;
 }
 

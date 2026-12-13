@@ -57,7 +57,7 @@ export default function MatchdayStatsView({ groupId }: { groupId: string }) {
         value={selected.label}
         onChange={select}
       />
-      <p className="m-0 text-center text-[0.85rem] text-muted">
+      <p className="m-0 text-center text-[0.875rem] text-muted">
         Solo salen los partidos que ya han empezado: antes, las predicciones de los demás están
         ocultas.
       </p>

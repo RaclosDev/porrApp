@@ -126,7 +126,7 @@ export default function ImagePicker({
       <div className="flex flex-col items-center gap-1.5" data-testid={`${idPrefix}-preview`}>
         {renderPreview(shownUrl)}
         {pending && (
-          <span className="text-[0.68rem] font-bold text-[var(--marker-ink)] text-center">
+          <span className="text-[0.6875rem] font-bold text-[var(--marker-ink)] text-center">
             Vista previa
           </span>
         )}
@@ -191,11 +191,11 @@ export default function ImagePicker({
             </button>
           )}
         </div>
-        <span className="text-[0.72rem] text-muted">
+        <span className="text-[0.75rem] text-muted">
           JPG, PNG o WebP. Se recorta en cuadrado y se reduce automáticamente.
         </span>
         {error && (
-          <span className="text-[0.78rem] text-[var(--miss)]" role="alert">
+          <span className="text-[0.8125rem] text-[var(--miss)]" role="alert">
             {error}
           </span>
         )}

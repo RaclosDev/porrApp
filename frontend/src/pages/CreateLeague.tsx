@@ -211,7 +211,7 @@ export default function CreateLeague() {
     return (
       <section className="view-section active create-league">
         <header className="create-league-header">
-          <h1 className="m-0 poster-title text-[1.8rem] text-[var(--text-main)]">Crear liga</h1>
+          <h1 className="m-0 poster-title text-[1.75rem] text-[var(--text-main)]">Crear liga</h1>
         </header>
         <LeagueKindPicker onPorra={() => goTo(0)} />
       </section>
@@ -224,7 +224,7 @@ export default function CreateLeague() {
     <section className="view-section active create-league">
       {/* Unirse con código va por su lado (selector de liga y Mis ligas): aquí solo se crea. */}
       <header className="create-league-header">
-        <h1 className="m-0 poster-title text-[1.8rem] text-[var(--text-main)]">Crear liga</h1>
+        <h1 className="m-0 poster-title text-[1.75rem] text-[var(--text-main)]">Crear liga</h1>
         <p className="create-league-progress">
           Paso {current + 1} de {LEAGUE_STEPS.length}
         </p>

@@ -122,14 +122,14 @@ export function MiniRow({
   /** Jugador de la fila: su foto y su nombre abren su cromo. */
   player?: PlayerRef;
 }) {
-  const nameClass = `text-[0.85rem] text-main overflow-hidden text-ellipsis whitespace-nowrap ${highlighted ? 'font-bold' : 'font-semibold'}`;
+  const nameClass = `text-[0.875rem] text-main overflow-hidden text-ellipsis whitespace-nowrap ${highlighted ? 'font-bold' : 'font-semibold'}`;
   return (
     <li
       data-flip-key={flipKey}
       className={`home-mini-row${highlighted ? ' is-me' : ''} flex items-center justify-between gap-2 py-1.5 px-2.5 rounded-[8px] border bg-none ${highlighted ? 'border-[var(--marker-ink)]' : 'bg-[rgb(var(--ink-rgb)/0.04)] border-transparent'}`}
     >
       <div className="flex items-center gap-2 min-w-0">
-        <span className="w-4 text-center text-[0.78rem] text-muted shrink-0 tabular-nums">
+        <span className="w-4 text-center text-[0.8125rem] text-muted shrink-0 tabular-nums">
           {rank}
         </span>
         {crest}
@@ -150,7 +150,7 @@ export function MiniRow({
           <span className={nameClass}>{name}</span>
         )}
       </div>
-      <div className="flex gap-2.5 text-[0.85rem] items-baseline shrink-0">
+      <div className="flex gap-2.5 text-[0.875rem] items-baseline shrink-0">
         {detail && <span className="text-muted text-[0.75rem]">{detail}</span>}
         <span className="font-extrabold text-main tabular-nums">
           {points === undefined ? (
@@ -702,7 +702,7 @@ export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNo
                   <div className="text-center p-2">
                     <EmptyIllustration kind="ranking" className="is-compact" />
                     <p className="m-0 font-bold text-main text-balance">Aún no hay puntuaciones</p>
-                    <p className="mt-1 mb-0 text-muted text-[0.85rem] text-pretty">
+                    <p className="mt-1 mb-0 text-muted text-[0.875rem] text-pretty">
                       El ranking se llena con los primeros resultados.
                     </p>
                     {pending > 0 && (

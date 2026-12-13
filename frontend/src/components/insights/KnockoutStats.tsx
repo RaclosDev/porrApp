@@ -126,7 +126,7 @@ function RoundPicks({
           onChange={(value) => setChosen(Number(value))}
         />
       )}
-      <p className="mt-0 mb-2 text-[0.85rem] text-muted">
+      <p className="mt-0 mb-2 text-[0.875rem] text-muted">
         {field.rounds[round].title} · {total} {total === 1 ? 'predicción' : 'predicciones'}
       </p>
       <ExpandableList

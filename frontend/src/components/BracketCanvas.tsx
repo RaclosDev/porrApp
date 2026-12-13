@@ -182,7 +182,7 @@ export function TeamSlot({
         </div>
       )}
       <span
-        className={`team-slot-name overflow-hidden text-ellipsis whitespace-nowrap flex-1 ${isCombined ? 'text-[0.65rem]' : 'text-[0.78rem]'}`}
+        className={`team-slot-name overflow-hidden text-ellipsis whitespace-nowrap flex-1 ${isCombined ? 'text-[0.625rem]' : 'text-[0.8125rem]'}`}
       >
         {name ?? 'Por definir'}
       </span>

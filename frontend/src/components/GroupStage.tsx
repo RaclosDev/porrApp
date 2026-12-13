@@ -216,14 +216,14 @@ function GroupStageForm({
                 className="group-card paper-panel album-sheet relative flex flex-col gap-2"
                 style={{ zIndex: 50 - idx }}
               >
-                <h3 className="mt-0 mb-[5px] mx-0 text-center border-b border-b-line pb-1.5 text-[1.1rem]">
+                <h3 className="mt-0 mb-[5px] mx-0 text-center border-b border-b-line pb-1.5 text-[1.125rem]">
                   Grupo {groupName}
                 </h3>
 
                 <div className="grid grid-cols-[1fr_1fr] gap-1.5 mb-3">
                   {teams.map((t) => (
                     <div
-                      className="flex items-center justify-center gap-1.5 text-[0.85rem] bg-panel bg-none p-1.5 rounded-[4px] overflow-hidden"
+                      className="flex items-center justify-center gap-1.5 text-[0.875rem] bg-panel bg-none p-1.5 rounded-[4px] overflow-hidden"
                       key={t.name}
                     >
                       <Flag
@@ -248,7 +248,9 @@ function GroupStageForm({
                 </div>
 
                 <div className="flex flex-col gap-1">
-                  <span className="text-[0.8rem] text-accent-text font-bold">1.º clasificado</span>
+                  <span className="text-[0.8125rem] text-accent-text font-bold">
+                    1.º clasificado
+                  </span>
                   <div className="flex items-center">
                     <CustomSelect
                       value={selections[groupName]?.first || ''}
@@ -264,7 +266,9 @@ function GroupStageForm({
                 </div>
 
                 <div className="flex flex-col gap-1">
-                  <span className="text-[0.8rem] text-accent-text font-bold">2.º clasificado</span>
+                  <span className="text-[0.8125rem] text-accent-text font-bold">
+                    2.º clasificado
+                  </span>
                   <div className="flex items-center">
                     <CustomSelect
                       value={selections[groupName]?.second || ''}
@@ -280,7 +284,7 @@ function GroupStageForm({
                 </div>
 
                 <div className="flex flex-col gap-1">
-                  <span className="text-[0.8rem] text-muted font-bold">3.º</span>
+                  <span className="text-[0.8125rem] text-muted font-bold">3.º</span>
                   <div className="flex items-center">
                     <CustomSelect
                       value={selections[groupName]?.third || ''}
@@ -318,7 +322,7 @@ function GroupStageForm({
       <div className={`${mobileStep === 'thirds' ? '' : 'mobile-step-hidden'} ${stepSlide}`}>
         <div className="paper-panel album-sheet p-5 mb-7.5">
           <h3 className="text-center marker-ink mt-0">Elige los {bestThirds} mejores terceros</h3>
-          <p className="text-center text-[0.9rem] text-muted">
+          <p className="text-center text-[0.9375rem] text-muted">
             Has marcado {selectedThirds.length} terceros en los grupos. Haz clic en los {bestThirds}{' '}
             que pasarán a las eliminatorias (
             <strong
@@ -370,13 +374,13 @@ function GroupStageForm({
         <div className="paper-panel album-sheet text-center p-5">
           <button
             onClick={handleSubmit}
-            className="glass-btn primary-btn text-[1.2rem] py-3 px-7.5"
+            className="glass-btn primary-btn text-[1.25rem] py-3 px-7.5"
             disabled={advancingThirds.length !== bestThirds}
           >
             Ir a eliminatorias
           </button>
           {advancingThirds.length !== bestThirds && (
-            <p className="text-[var(--miss)] text-[0.9rem] mt-2.5">
+            <p className="text-[var(--miss)] text-[0.9375rem] mt-2.5">
               Selecciona exactamente {bestThirds} terceros para continuar.
             </p>
           )}

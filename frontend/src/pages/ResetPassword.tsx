@@ -47,11 +47,11 @@ export default function ResetPassword() {
 
   return (
     <article className="paper-panel album-sheet max-w-md mx-auto my-6 px-6 py-8 text-left">
-      <h1 className="poster-title text-[1.6rem] mb-4">Nueva contraseña</h1>
+      <h1 className="poster-title text-[1.5rem] mb-4">Nueva contraseña</h1>
       {token ? (
         <form className="flex flex-col gap-3" onSubmit={(event) => void submit(event)} noValidate>
           <label
-            className="flex flex-col gap-1 text-[0.85rem] font-bold"
+            className="flex flex-col gap-1 text-[0.875rem] font-bold"
             htmlFor={`${id}-password`}
           >
             Contraseña nueva
@@ -71,7 +71,7 @@ export default function ResetPassword() {
               />
               <button
                 type="button"
-                className="glass-btn text-[0.78rem] px-2.5 min-h-11 font-normal inline-flex items-center gap-1"
+                className="glass-btn text-[0.8125rem] px-2.5 min-h-11 font-normal inline-flex items-center gap-1"
                 aria-pressed={showPassword}
                 onClick={() => setShowPassword((shown) => !shown)}
               >
@@ -86,12 +86,12 @@ export default function ResetPassword() {
               </button>
             </span>
           </label>
-          <p id={`${id}-hint`} className="m-0 text-[0.76rem] text-muted leading-[1.4]">
+          <p id={`${id}-hint`} className="m-0 text-[0.75rem] text-muted leading-[1.4]">
             Mínimo {MIN_PASSWORD_LENGTH} caracteres. Al cambiarla se cierra la sesión en tus otros
             dispositivos y se quitan tus llaves de acceso.
           </p>
           {error && (
-            <p role="alert" className="m-0 text-[0.82rem] text-[#b91c1c]">
+            <p role="alert" className="m-0 text-[0.8125rem] text-[#b91c1c]">
               {error}
             </p>
           )}
@@ -109,7 +109,7 @@ export default function ResetPassword() {
           contraseña?».
         </p>
       )}
-      <Link to="/" className="underline inline-flex items-center min-h-11 mt-4 text-[0.9rem]">
+      <Link to="/" className="underline inline-flex items-center min-h-11 mt-4 text-[0.9375rem]">
         Volver a PorrApp
       </Link>
     </article>

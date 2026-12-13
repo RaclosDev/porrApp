@@ -80,7 +80,7 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    font-size: 0.68rem;
+    font-size: 0.6875rem;
     font-weight: 800;
     letter-spacing: 0.04em;
     text-transform: uppercase;
@@ -89,7 +89,7 @@
 
   .league-admin-title {
     margin: 3px 0 0;
-    font-size: 1.18rem;
+    font-size: 1.125rem;
     font-weight: 800;
     line-height: 1.25;
     color: var(--text-main);
@@ -98,7 +98,7 @@
 
   .league-admin-subtitle {
     margin: 2px 0 0;
-    font-size: 0.76rem;
+    font-size: 0.75rem;
     color: var(--text-muted);
   }
 
@@ -154,7 +154,7 @@
     background: none;
     color: var(--text-muted);
     font-family: inherit;
-    font-size: 0.86rem;
+    font-size: 0.875rem;
     font-weight: 700;
     cursor: pointer;
   }
@@ -174,7 +174,7 @@
     border-radius: 999px;
     background: rgb(var(--ink-rgb) / 0.08);
     color: var(--text-muted);
-    font-size: 0.68rem;
+    font-size: 0.6875rem;
     font-weight: 800;
   }
 
@@ -296,7 +296,7 @@
     padding: 12px 14px;
     border: 1px solid var(--border-color);
     border-radius: 10px;
-    font-size: 0.9rem;
+    font-size: 0.9375rem;
   }
 
   .league-rules-basics > div {
@@ -317,7 +317,7 @@
     display: grid;
     gap: 4px;
     margin-top: 12px;
-    font-size: 0.85rem;
+    font-size: 0.875rem;
   }
 
   .league-admin-fee-note > div {
@@ -342,7 +342,7 @@
 
   .league-admin-qr {
     margin-top: 10px;
-    font-size: 0.85rem;
+    font-size: 0.875rem;
   }
 
   .league-admin-qr summary {
@@ -377,7 +377,7 @@
     gap: 7px;
     margin: 0;
     color: var(--text-main);
-    font-size: 0.8rem;
+    font-size: 0.8125rem;
     font-weight: 800;
   }
 
@@ -386,14 +386,14 @@
   }
 
   .league-admin-card-meta {
-    font-size: 0.72rem;
+    font-size: 0.75rem;
     font-weight: 700;
     color: var(--text-muted);
   }
 
   .league-admin-muted {
     margin: 0;
-    font-size: 0.76rem;
+    font-size: 0.75rem;
     line-height: 1.5;
     color: var(--text-muted);
   }
@@ -422,7 +422,7 @@
     align-items: center;
     gap: 5px;
     color: var(--text-muted);
-    font-size: 0.68rem;
+    font-size: 0.6875rem;
     font-weight: 700;
     letter-spacing: 0.04em;
     text-transform: uppercase;
@@ -430,7 +430,7 @@
 
   .league-admin-stat strong {
     color: var(--text-main);
-    font-size: 1.35rem;
+    font-size: 1.5rem;
     font-weight: 800;
     line-height: 1;
   }
@@ -462,7 +462,7 @@
   .league-admin-progress-label {
     margin: 6px 0 0;
     color: var(--text-muted);
-    font-size: 0.7rem;
+    font-size: 0.6875rem;
   }
 
   /* Invitación */
@@ -484,7 +484,7 @@
     background: color-mix(in srgb, var(--accent-cyan) 8%, transparent);
     color: var(--accent-cyan);
     font-family: inherit;
-    font-size: 1.02rem;
+    font-size: 1rem;
     font-weight: 800;
     letter-spacing: 0.16em;
     cursor: pointer;
@@ -523,7 +523,7 @@
     background: rgb(var(--ink-rgb) / 0.05);
     color: var(--text-main);
     font-family: inherit;
-    font-size: 0.8rem;
+    font-size: 0.8125rem;
     font-weight: 700;
     white-space: nowrap;
     cursor: pointer;
@@ -594,7 +594,7 @@
     background: none;
     color: var(--text-muted);
     font-family: inherit;
-    font-size: 0.74rem;
+    font-size: 0.75rem;
     font-weight: 700;
     cursor: pointer;
   }
@@ -639,7 +639,7 @@
     background: rgb(var(--ink-rgb) / 0.06);
     color: var(--text-main);
     font-family: inherit;
-    font-size: 0.7rem;
+    font-size: 0.6875rem;
     font-weight: 700;
     cursor: pointer;
   }
@@ -669,7 +669,7 @@
     align-items: center;
     gap: 6px;
     color: var(--miss);
-    font-size: 0.76rem;
+    font-size: 0.75rem;
   }
 
   .league-admin-confirm-box > div {
@@ -689,7 +689,7 @@
 
   .league-admin-inline-confirm > span {
     color: var(--miss);
-    font-size: 0.7rem;
+    font-size: 0.6875rem;
     font-weight: 700;
   }
 
@@ -720,7 +720,7 @@
     width: 100%;
     min-height: 40px;
     padding-left: 36px;
-    font-size: 0.84rem;
+    font-size: 0.875rem;
   }
 
   .league-admin-filter {
@@ -777,7 +777,7 @@
     background: transparent;
     color: var(--text-muted);
     font-family: inherit;
-    font-size: 0.8rem;
+    font-size: 0.8125rem;
     font-weight: 700;
     cursor: pointer;
   }
@@ -812,7 +812,7 @@
   .scoring-section h4 {
     margin: 0 0 6px;
     color: var(--accent-cyan);
-    font-size: 0.68rem;
+    font-size: 0.6875rem;
     font-weight: 800;
     letter-spacing: 0.04em;
     text-transform: uppercase;
@@ -846,25 +846,25 @@
 
   .scoring-row-label {
     color: var(--text-main);
-    font-size: 0.86rem;
+    font-size: 0.875rem;
     font-weight: 700;
   }
 
   .scoring-row-hint {
     color: var(--text-muted);
-    font-size: 0.74rem;
+    font-size: 0.75rem;
     line-height: 1.4;
   }
 
   .scoring-row-error {
     color: var(--miss);
-    font-size: 0.74rem;
+    font-size: 0.75rem;
     font-weight: 700;
   }
 
   .scoring-row-default {
     color: var(--champion-gold);
-    font-size: 0.72rem;
+    font-size: 0.75rem;
     font-weight: 700;
   }
 
@@ -875,7 +875,7 @@
 
   .scoring-points {
     color: var(--text-main);
-    font-size: 0.95rem;
+    font-size: 0.9375rem;
     font-weight: 800;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
@@ -884,7 +884,7 @@
   .scoring-points span,
   .scoring-input-wrap > span {
     color: var(--text-muted);
-    font-size: 0.72rem;
+    font-size: 0.75rem;
     font-weight: 700;
   }
 

@@ -50,15 +50,15 @@ export default function TrackerCard({
         )}
         <span className="min-w-0 flex-1">
           <span
-            className="block poster-title text-[1.05rem] leading-tight overflow-hidden text-ellipsis whitespace-nowrap"
+            className="block poster-title text-[1rem] leading-tight overflow-hidden text-ellipsis whitespace-nowrap"
             title={tracker.name}
           >
             {tracker.name}
           </span>
-          <span className="block text-muted text-[0.78rem] mt-0.5 overflow-hidden text-ellipsis whitespace-nowrap">
+          <span className="block text-muted text-[0.8125rem] mt-0.5 overflow-hidden text-ellipsis whitespace-nowrap">
             {tracker.admin ? 'Administras' : 'Invitado'} · Liga de juegos
           </span>
-          <span className="block mt-1 text-[0.8rem] font-bold">
+          <span className="block mt-1 text-[0.8125rem] font-bold">
             {players} · {rounds}
           </span>
         </span>
@@ -68,7 +68,7 @@ export default function TrackerCard({
           {group.joinCode && onShare && (
             <button
               type="button"
-              className="glass-btn flex-1 py-2 px-3 text-[0.85rem] whitespace-nowrap"
+              className="glass-btn flex-1 py-2 px-3 text-[0.875rem] whitespace-nowrap"
               aria-label={`Invitar a ${tracker.name} por WhatsApp`}
               onClick={() => onShare(group)}
             >
@@ -78,7 +78,7 @@ export default function TrackerCard({
           {onRules && (
             <button
               type="button"
-              className="glass-btn flex-1 py-2 px-3 text-[0.85rem] whitespace-nowrap"
+              className="glass-btn flex-1 py-2 px-3 text-[0.875rem] whitespace-nowrap"
               aria-label={`Reglas de ${tracker.name}`}
               onClick={() => onRules(group)}
             >
@@ -88,7 +88,7 @@ export default function TrackerCard({
           {onMembers && (
             <button
               type="button"
-              className="glass-btn flex-1 py-2 px-3 text-[0.85rem] whitespace-nowrap"
+              className="glass-btn flex-1 py-2 px-3 text-[0.875rem] whitespace-nowrap"
               aria-label={
                 tracker.admin ? `Administrar ${tracker.name}` : `Miembros de ${tracker.name}`
               }

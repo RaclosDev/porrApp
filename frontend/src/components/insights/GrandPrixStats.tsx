@@ -107,7 +107,7 @@ export default function GrandPrixStats({
         value={String(race.gp.id)}
         onChange={(gp) => setParams({ gp }, { replace: true })}
       />
-      <p className="m-0 text-center text-[0.85rem] text-muted">
+      <p className="m-0 text-center text-[0.875rem] text-muted">
         {total} {total === 1 ? 'predicción' : 'predicciones'}. Solo salen los Grandes Premios ya
         cerrados: antes, las predicciones de los demás están ocultas.
       </p>

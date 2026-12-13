@@ -13,7 +13,7 @@ export function NoLeagueState({ title, what }: { title: string; what: string }) 
       <div className="paper-panel album-sheet text-center pt-6 pb-10 px-6 max-w-140 mx-auto my-5">
         <EmptyIllustration kind="league" />
         <h2 className="poster-title mt-0 mb-2 text-[1.5rem]">{title}</h2>
-        <p className="text-muted text-[0.92rem] mt-0 mb-5">
+        <p className="text-muted text-[0.9375rem] mt-0 mb-5">
           {signedIn
             ? `Únete a una liga o crea la tuya para ver ${what}.`
             : `Inicia sesión para ver ${what} de tus ligas.`}
@@ -56,7 +56,7 @@ export function UnsupportedLeagueState() {
         role="status"
       >
         <h2 className="poster-title mt-0 mb-2 text-[1.5rem]">Esta liga no se puede abrir aquí</h2>
-        <p className="text-muted text-[0.92rem] mt-0 mb-5">
+        <p className="text-muted text-[0.9375rem] mt-0 mb-5">
           Actualiza la app o elige otra de tus ligas.
         </p>
         <Link to="/mis-ligas" className="glass-btn primary-btn py-2.5 px-5 font-extrabold">

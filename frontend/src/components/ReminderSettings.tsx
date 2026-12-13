@@ -39,7 +39,7 @@ export default function ReminderSettings({ sectionRef }: { sectionRef?: Ref<HTML
       className="flex flex-col gap-2 outline-none"
       aria-labelledby="reminder-settings-title"
     >
-      <h3 id="reminder-settings-title" className="m-0 text-[0.95rem] font-bold text-main">
+      <h3 id="reminder-settings-title" className="m-0 text-[0.9375rem] font-bold text-main">
         Avisos
       </h3>
       {content}
@@ -48,7 +48,7 @@ export default function ReminderSettings({ sectionRef }: { sectionRef?: Ref<HTML
   if (isPending) return frame(null);
   if (!config?.publicKey) {
     return frame(
-      <span className="text-[0.74rem] text-muted">
+      <span className="text-[0.75rem] text-muted">
         Los avisos no están disponibles ahora mismo.
       </span>,
     );
@@ -134,7 +134,7 @@ export default function ReminderSettings({ sectionRef }: { sectionRef?: Ref<HTML
           checked={config.remindersEnabled}
           onChange={(event) => void toggle('remindersEnabled', event.target.checked)}
         />
-        <span className="text-[0.9rem] font-bold text-main">
+        <span className="text-[0.9375rem] font-bold text-main">
           Recordarme las predicciones pendientes
         </span>
       </label>
@@ -145,7 +145,7 @@ export default function ReminderSettings({ sectionRef }: { sectionRef?: Ref<HTML
           checked={config.memberJoinedEnabled}
           onChange={(event) => void toggle('memberJoinedEnabled', event.target.checked)}
         />
-        <span className="text-[0.9rem] font-bold text-main">
+        <span className="text-[0.9375rem] font-bold text-main">
           Avisarme cuando alguien se una a mis ligas
         </span>
       </label>
@@ -156,15 +156,15 @@ export default function ReminderSettings({ sectionRef }: { sectionRef?: Ref<HTML
           checked={config.matchdayFinishedEnabled}
           onChange={(event) => void toggle('matchdayFinishedEnabled', event.target.checked)}
         />
-        <span className="text-[0.9rem] font-bold text-main">
+        <span className="text-[0.9375rem] font-bold text-main">
           Avisarme cuando termine una jornada, con el ranking
         </span>
       </label>
-      <span className="text-[0.74rem] text-muted">{hint}</span>
+      <span className="text-[0.75rem] text-muted">{hint}</span>
       {androidBlocked && (
         <button
           type="button"
-          className="glass-btn px-3 py-2 text-[0.85rem] font-bold"
+          className="glass-btn px-3 py-2 text-[0.875rem] font-bold"
           onClick={openAppNotificationSettings}
         >
           Activarlas en los ajustes del móvil
@@ -177,7 +177,7 @@ export default function ReminderSettings({ sectionRef }: { sectionRef?: Ref<HTML
           config.matchdayFinishedEnabled) && (
           <button
             type="button"
-            className="glass-btn px-3 py-2 text-[0.85rem] font-bold"
+            className="glass-btn px-3 py-2 text-[0.875rem] font-bold"
             disabled={saving}
             onClick={() => void registerDevice()}
           >
@@ -185,14 +185,14 @@ export default function ReminderSettings({ sectionRef }: { sectionRef?: Ref<HTML
           </button>
         )}
       {deviceMessage && (
-        <p role="status" className="m-0 text-[0.8rem] text-muted">
+        <p role="status" className="m-0 text-[0.8125rem] text-muted">
           {deviceMessage}
         </p>
       )}
       {!needsIosInstall() && (permission === 'default' || permission === 'granted') && (
         <button
           type="button"
-          className="glass-btn px-3 py-2 text-[0.85rem] font-bold"
+          className="glass-btn px-3 py-2 text-[0.875rem] font-bold"
           disabled={saving}
           onClick={() => void testDevice()}
         >

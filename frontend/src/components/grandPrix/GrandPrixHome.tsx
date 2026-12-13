@@ -210,7 +210,7 @@ export default function GrandPrixHome({ afterHero }: { afterHero?: ReactNode }) 
                 })}
               </ol>
             ) : (
-              <div className="text-center text-muted text-[0.85rem] p-3">
+              <div className="text-center text-muted text-[0.875rem] p-3">
                 Aún no hay puntuaciones en esta liga.
               </div>
             )}

@@ -65,7 +65,7 @@ export default function FeaturedMatchBanner({
       <Flag team={name} logo={logo} style={emblemStyle(logo)} />
       <span
         title={name}
-        className="text-main font-bold text-[0.95rem] leading-tight line-clamp-2 break-words max-w-full"
+        className="text-main font-bold text-[0.9375rem] leading-tight line-clamp-2 break-words max-w-full"
       >
         {name}
       </span>
@@ -86,11 +86,11 @@ export default function FeaturedMatchBanner({
       className="paper-panel album-sheet w-full max-w-145 mt-0 mb-3 mx-auto py-3 px-4 flex flex-col gap-3"
     >
       <div className="flex items-start justify-between gap-x-3 gap-y-1 flex-wrap">
-        <h2 className="album-sheet-title m-0 text-[1.05rem]">
+        <h2 className="album-sheet-title m-0 text-[1rem]">
           {live && !manualResults && <span className="live-dot" aria-hidden="true" />}
           {heading}
         </h2>
-        <div className="flex items-center gap-2 flex-wrap justify-end text-muted font-bold text-[0.8rem]">
+        <div className="flex items-center gap-2 flex-wrap justify-end text-muted font-bold text-[0.8125rem]">
           {featuredMatch.finished && (
             <InkStamp tone="ink" size="sm">
               Final

@@ -143,7 +143,7 @@ export default function LeagueRulesModal({
                 {tournament ? 'Reglas del torneo' : 'Reglas de la liga'}
               </div>
               <h2
-                className="m-0 poster-title text-[1.35rem] text-[var(--text-main)] overflow-hidden text-ellipsis whitespace-nowrap"
+                className="m-0 poster-title text-[1.5rem] text-[var(--text-main)] overflow-hidden text-ellipsis whitespace-nowrap"
                 id="league-rules-title"
               >
                 {group?.name}
@@ -169,13 +169,13 @@ export default function LeagueRulesModal({
               aria-labelledby="league-rules-tab-scoring"
             >
               {groupId == null && (
-                <p className="m-0 text-[var(--text-muted)] text-[0.9rem]">
+                <p className="m-0 text-[var(--text-muted)] text-[0.9375rem]">
                   Elige una liga para ver su puntuación.
                 </p>
               )}
               {isLoading && <PaperLoading label="Cargando puntuación" embedded />}
               {error && (
-                <p className="m-0 text-[var(--text-muted)] text-[0.9rem]" role="alert">
+                <p className="m-0 text-[var(--text-muted)] text-[0.9375rem]" role="alert">
                   {errorMessage(error, 'No se pudo cargar la puntuación.')}
                 </p>
               )}
@@ -196,11 +196,11 @@ export default function LeagueRulesModal({
               aria-labelledby={tournament ? undefined : 'league-rules-tab-norms'}
             >
               {rules ? (
-                <p className="m-0 whitespace-pre-wrap leading-[1.6] text-[0.95rem] text-[var(--text-main)]">
+                <p className="m-0 whitespace-pre-wrap leading-[1.6] text-[0.9375rem] text-[var(--text-main)]">
                   {rules}
                 </p>
               ) : (
-                <p className="m-0 text-[var(--text-muted)] text-[0.9rem]">
+                <p className="m-0 text-[var(--text-muted)] text-[0.9375rem]">
                   {tournament
                     ? 'Todavía no se han publicado las normas del torneo.'
                     : 'El administrador de esta liga todavía no ha escrito normas: cuota, pagos o premios.'}

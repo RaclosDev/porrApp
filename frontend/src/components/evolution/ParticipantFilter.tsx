@@ -28,7 +28,7 @@ export default function ParticipantFilter({
   return (
     <div className="mt-4 border-t border-t-[rgb(var(--ink-rgb)/0.08)] pt-3.5 pb-0 px-1">
       <div className="flex justify-between items-center flex-wrap gap-2.5 mb-3">
-        <span className="text-[0.85rem] text-muted">
+        <span className="text-[0.875rem] text-muted">
           Participantes mostrados ({Object.values(selectedUsers).filter(Boolean).length}/
           {users.length}):
         </span>
@@ -76,7 +76,7 @@ export default function ParticipantFilter({
             <button
               type="button"
               aria-pressed={Boolean(isSel)}
-              className={`flex items-center gap-1.5 py-[5px] px-3 cursor-pointer text-[0.8rem] [transition:all_0.2s] ${isSel ? 'text-main' : 'text-muted'} ${isHovered ? '[transform:translateY(-1px)]' : '[transform:none]'}`}
+              className={`flex items-center gap-1.5 py-[5px] px-3 cursor-pointer text-[0.8125rem] [transition:all_0.2s] ${isSel ? 'text-main' : 'text-muted'} ${isHovered ? '[transform:translateY(-1px)]' : '[transform:none]'}`}
               key={u.key}
               onClick={() => toggleUser(u.key)}
               onMouseEnter={() => setHoveredUser(u.key)}

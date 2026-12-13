@@ -41,7 +41,7 @@ function PersonButton({
         />
         <span className="min-w-0 flex-1">
           <span className="block truncate font-semibold text-main">{entry.name}</span>
-          {note && <span className="block truncate text-[0.78rem] text-muted">{note}</span>}
+          {note && <span className="block truncate text-[0.8125rem] text-muted">{note}</span>}
         </span>
       </button>
     </li>
@@ -59,11 +59,11 @@ export default function StagePickersList({
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <h4 className="m-0 mb-2 text-[0.92rem] font-bold text-main">
+        <h4 className="m-0 mb-2 text-[0.9375rem] font-bold text-main">
           Sí lo ponen <span className="text-muted">({pickers.yes.length})</span>
         </h4>
         {pickers.yes.length === 0 ? (
-          <p className="m-0 text-[0.9rem] text-muted">Nadie.</p>
+          <p className="m-0 text-[0.9375rem] text-muted">Nadie.</p>
         ) : (
           <ul className={listClass}>
             {pickers.yes.map((entry) => (
@@ -79,7 +79,7 @@ export default function StagePickersList({
       </div>
       {pickers.no.length > 0 && (
         <div>
-          <h4 className="m-0 mb-2 text-[0.92rem] font-bold text-main">
+          <h4 className="m-0 mb-2 text-[0.9375rem] font-bold text-main">
             No lo ponen <span className="text-muted">({pickers.no.length})</span>
           </h4>
           <ul className={listClass}>

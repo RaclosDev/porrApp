@@ -74,7 +74,7 @@
   .custom-admin-group-title {
     margin: 0 0 8px;
     color: var(--accent-cyan);
-    font-size: 0.68rem;
+    font-size: 0.6875rem;
     font-weight: 800;
     letter-spacing: 0.04em;
     text-transform: uppercase;
@@ -141,7 +141,7 @@
 
   .custom-admin-steps strong {
     color: var(--text-main);
-    font-size: 0.84rem;
+    font-size: 0.875rem;
   }
 
   .custom-admin-steps li.is-done strong {
@@ -150,7 +150,7 @@
   }
 
   .custom-admin-steps span {
-    font-size: 0.74rem;
+    font-size: 0.75rem;
     line-height: 1.45;
   }
 

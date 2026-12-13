@@ -18,7 +18,7 @@ export function DriverName({ driver }: { driver: RaceDriver | undefined }) {
     <>
       {driverShortName(driver)}
       {driver?.team && (
-        <span className="ml-1.5 text-[0.8rem] font-normal text-muted">{driver.team}</span>
+        <span className="ml-1.5 text-[0.8125rem] font-normal text-muted">{driver.team}</span>
       )}
     </>
   );

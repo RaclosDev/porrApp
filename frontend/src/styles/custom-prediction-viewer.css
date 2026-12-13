@@ -92,7 +92,7 @@
 .custom-viewer-champion strong {
   display: block;
   margin-top: 2px;
-  font-size: 1.3rem;
+  font-size: 1.25rem;
   overflow-wrap: anywhere;
 }
 
@@ -103,7 +103,7 @@
 .custom-viewer-section > h3 {
   margin: 0 0 14px;
   color: var(--ink);
-  font-size: 1.3rem;
+  font-size: 1.25rem;
 }
 
 .custom-viewer-grid {
@@ -123,7 +123,7 @@
   margin-bottom: 8px;
   padding-bottom: 8px;
   border-bottom: 1px solid rgb(var(--ink-rgb) / 0.25);
-  font-size: 1.05rem;
+  font-size: 1rem;
 }
 
 .custom-viewer-list {
@@ -153,14 +153,14 @@
 
 .custom-viewer-tie-label {
   color: var(--text-muted);
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   font-weight: 700;
 }
 
 .custom-viewer-index {
   flex: 0 0 27px;
   color: var(--text-muted);
-  font-size: 0.82rem;
+  font-size: 0.8125rem;
   font-weight: 800;
 }
 

@@ -16,7 +16,7 @@
     #view-leaderboard .leaderboard-table th,
     #view-leaderboard .leaderboard-table td {
       padding: 8px 5px;
-      font-size: 0.78rem;
+      font-size: 0.8125rem;
     }
 
     #view-leaderboard .leaderboard-table th:first-child,
@@ -57,7 +57,7 @@
 
     #view-leaderboard .leaderboard-table td:nth-child(2) strong {
       overflow-wrap: anywhere;
-      font-size: 0.82rem;
+      font-size: 0.8125rem;
     }
 
     /* «Ver» se queda compacto pero conserva el área táctil mínima de 44 px. */

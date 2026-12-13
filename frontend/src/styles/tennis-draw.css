@@ -18,7 +18,7 @@
 
 .tennis-draw-note {
   margin: 0;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   color: var(--text-muted);
 }
 
@@ -56,7 +56,7 @@
 
 .tennis-draw-round-title {
   margin: 0;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   font-weight: 800;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -140,7 +140,7 @@
 }
 
 .tennis-draw-badge {
-  font-size: 0.68rem;
+  font-size: 0.6875rem;
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -164,7 +164,7 @@
   display: inline-flex;
   gap: 6px;
   font-variant-numeric: tabular-nums;
-  font-size: 0.82rem;
+  font-size: 0.8125rem;
   color: var(--text-muted, #596371);
 }
 

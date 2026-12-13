@@ -94,7 +94,7 @@ const GroupMatchesModal = ({
 
               return (
                 <div
-                  className={`${linkToStats ? 'cursor-pointer ' : ''}grid grid-cols-[70px_minmax(0,_1fr)_45px_minmax(0,_1fr)] gap-1.5 items-center bg-panel border border-line py-2 px-2.5 min-h-11 rounded-[6px] text-[0.85rem] whitespace-nowrap`}
+                  className={`${linkToStats ? 'cursor-pointer ' : ''}grid grid-cols-[70px_minmax(0,_1fr)_45px_minmax(0,_1fr)] gap-1.5 items-center bg-panel border border-line py-2 px-2.5 min-h-11 rounded-[6px] text-[0.875rem] whitespace-nowrap`}
                   key={m.id}
                   {...(linkToStats && {
                     role: 'button',

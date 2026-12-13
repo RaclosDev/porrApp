@@ -34,7 +34,7 @@ export type Step = 'form' | 'code' | 'forgot';
 const codeLengthError = `El código tiene ${CODE_LENGTH} cifras.`;
 const emailShapeError = 'Escribe un email válido, como nombre@ejemplo.com.';
 const linkButton =
-  'bg-transparent border-0 p-0 text-inherit underline cursor-pointer text-[0.8rem] min-h-11';
+  'bg-transparent border-0 p-0 text-inherit underline cursor-pointer text-[0.8125rem] min-h-11';
 
 /** Clases de cada pieza: las de la app (vidrio) o las de la tarjeta de acceso común. */
 interface Ui {
@@ -59,19 +59,19 @@ interface Ui {
 const GLASS: Ui = {
   form: 'flex flex-col gap-3 text-left w-full',
   title: 'm-0 text-[1rem] font-bold text-center',
-  text: 'm-0 text-[0.85rem] leading-[1.45]',
-  hint: 'm-0 text-[0.76rem] text-muted leading-[1.4]',
-  lede: 'm-0 text-[0.82rem] text-muted leading-[1.4]',
-  field: 'flex flex-col gap-1 text-[0.85rem] font-bold',
+  text: 'm-0 text-[0.875rem] leading-[1.45]',
+  hint: 'm-0 text-[0.75rem] text-muted leading-[1.4]',
+  lede: 'm-0 text-[0.8125rem] text-muted leading-[1.4]',
+  field: 'flex flex-col gap-1 text-[0.875rem] font-bold',
   input: 'glass-input font-normal',
-  codeInput: 'glass-input font-normal text-center text-[1.4rem] tracking-[0.4em]',
+  codeInput: 'glass-input font-normal text-center text-[1.5rem] tracking-[0.4em]',
   password: 'flex gap-1.5',
-  toggle: 'glass-btn text-[0.78rem] px-2.5 min-h-11 font-normal inline-flex items-center gap-1',
+  toggle: 'glass-btn text-[0.8125rem] px-2.5 min-h-11 font-normal inline-flex items-center gap-1',
   forgot: `self-end ${linkButton}`,
-  error: 'm-0 text-[0.82rem] text-[#b91c1c]',
-  ok: 'panel-in m-0 text-[0.8rem] text-[#166534]',
+  error: 'm-0 text-[0.8125rem] text-[#b91c1c]',
+  ok: 'panel-in m-0 text-[0.8125rem] text-[#166534]',
   primary: 'glass-btn primary-btn font-bold min-h-11',
-  secondary: 'glass-btn min-h-11 text-[0.85rem]',
+  secondary: 'glass-btn min-h-11 text-[0.875rem]',
   inlineLink: linkButton,
 };
 
@@ -303,7 +303,7 @@ export default function EmailSignInForm({
       {registering ? (
         <p
           id={`${id}-password-hint`}
-          className={`m-0 text-[0.76rem] leading-[1.4] ${longEnough ? 'text-[#166534]' : 'text-muted'}`}
+          className={`m-0 text-[0.75rem] leading-[1.4] ${longEnough ? 'text-[#166534]' : 'text-muted'}`}
         >
           {longEnough ? (
             <>

@@ -23,7 +23,7 @@
   }
 
   .admin-sheet .league-admin-title {
-    font-size: 1.3rem;
+    font-size: 1.25rem;
   }
 
   .admin-sheet-body {
@@ -36,14 +36,14 @@
 
   .admin-section-title {
     margin: 0;
-    font-size: 0.95rem;
+    font-size: 0.9375rem;
     font-weight: 800;
     color: var(--text-main);
   }
 
   .admin-section-hint {
     margin: 2px 0 0;
-    font-size: 0.76rem;
+    font-size: 0.75rem;
     color: var(--text-muted);
   }
 
@@ -70,7 +70,7 @@
   }
 
   .admin-stat-value {
-    font-size: 1.65rem;
+    font-size: 1.75rem;
     font-weight: 800;
     line-height: 1.05;
     font-variant-numeric: tabular-nums;
@@ -78,13 +78,13 @@
   }
 
   .admin-stat-label {
-    font-size: 0.8rem;
+    font-size: 0.8125rem;
     font-weight: 700;
     color: var(--text-main);
   }
 
   .admin-stat-hint {
-    font-size: 0.72rem;
+    font-size: 0.75rem;
     color: var(--text-muted);
   }
 
@@ -117,14 +117,14 @@
     justify-content: space-between;
     gap: 8px;
     margin-top: 6px;
-    font-size: 0.7rem;
+    font-size: 0.6875rem;
     color: var(--text-muted);
   }
 
   /* Listados */
   .admin-list-count {
     margin-left: auto;
-    font-size: 0.74rem;
+    font-size: 0.75rem;
     color: var(--text-muted);
   }
 
@@ -139,7 +139,7 @@
   .admin-table {
     width: 100%;
     border-collapse: collapse;
-    font-size: 0.82rem;
+    font-size: 0.8125rem;
   }
 
   .admin-table th {
@@ -147,7 +147,7 @@
     border-bottom: 1px solid var(--border-color);
     background: rgb(var(--ink-rgb) / 0.04);
     color: var(--text-muted);
-    font-size: 0.7rem;
+    font-size: 0.6875rem;
     font-weight: 800;
     letter-spacing: 0.04em;
     text-align: left;
@@ -220,7 +220,7 @@
     margin: 0;
     padding: 24px 12px;
     text-align: center;
-    font-size: 0.82rem;
+    font-size: 0.8125rem;
     color: var(--text-muted);
   }
 
@@ -231,7 +231,7 @@
     border: 1px solid var(--border-color);
     border-radius: 999px;
     background: rgb(var(--ink-rgb) / 0.04);
-    font-size: 0.7rem;
+    font-size: 0.6875rem;
     font-weight: 700;
     white-space: nowrap;
   }
@@ -250,7 +250,7 @@
       gap: 6px;
       width: 100%;
       color: var(--text-muted);
-      font-size: 0.78rem;
+      font-size: 0.8125rem;
       font-weight: 700;
       white-space: nowrap;
     }
@@ -309,7 +309,7 @@
 
     .admin-table td.is-head {
       grid-column: 1 / -1;
-      font-size: 0.92rem;
+      font-size: 0.9375rem;
     }
 
     .admin-table td.is-wide {
@@ -320,7 +320,7 @@
       content: attr(data-label);
       display: block;
       color: var(--text-muted);
-      font-size: 0.66rem;
+      font-size: 0.6875rem;
       font-weight: 800;
       letter-spacing: 0.04em;
       text-transform: uppercase;
@@ -397,14 +397,14 @@
   .admin-league-option-name {
     flex: 1;
     min-width: 0;
-    font-size: 0.84rem;
+    font-size: 0.875rem;
     font-weight: 700;
     overflow-wrap: anywhere;
   }
 
   .admin-league-option-meta {
     flex-shrink: 0;
-    font-size: 0.72rem;
+    font-size: 0.75rem;
     color: var(--text-muted);
     white-space: nowrap;
   }
@@ -431,7 +431,7 @@
     display: flex;
     justify-content: space-between;
     gap: 8px;
-    font-size: 0.8rem;
+    font-size: 0.8125rem;
     font-weight: 700;
     color: var(--text-main);
   }
@@ -449,7 +449,7 @@
   .admin-field .glass-input {
     width: 100%;
     min-height: 44px;
-    font-size: 0.9rem;
+    font-size: 0.9375rem;
   }
 
   .admin-field textarea.glass-input {
@@ -488,19 +488,19 @@
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    font-size: 0.68rem;
+    font-size: 0.6875rem;
     color: var(--text-muted);
   }
 
   .admin-push-preview-title {
-    font-size: 0.88rem;
+    font-size: 0.875rem;
     font-weight: 800;
     color: var(--text-main);
     overflow-wrap: anywhere;
   }
 
   .admin-push-preview-body {
-    font-size: 0.82rem;
+    font-size: 0.8125rem;
     color: var(--text-main);
     white-space: pre-line;
     overflow-wrap: anywhere;
@@ -518,7 +518,7 @@
     gap: 6px;
     margin: 0;
     padding-left: 18px;
-    font-size: 0.76rem;
+    font-size: 0.75rem;
     color: var(--text-muted);
   }
 
@@ -533,11 +533,11 @@
   .admin-send-row .league-admin-btn {
     min-height: 44px;
     padding: 0 18px;
-    font-size: 0.86rem;
+    font-size: 0.875rem;
   }
 
   .admin-send-summary {
-    font-size: 0.78rem;
+    font-size: 0.8125rem;
     color: var(--text-muted);
   }
 
@@ -548,7 +548,7 @@
     border-radius: 10px;
     background: rgba(185, 28, 28, 0.07);
     color: var(--miss);
-    font-size: 0.8rem;
+    font-size: 0.8125rem;
   }
 
   .admin-result {
@@ -592,7 +592,7 @@
   }
 
   .admin-incident-sides dt {
-    font-size: 0.7rem;
+    font-size: 0.6875rem;
     font-weight: 700;
     text-transform: uppercase;
     color: var(--text-muted);
@@ -600,7 +600,7 @@
 
   .admin-incident-sides dd {
     margin: 0;
-    font-size: 0.86rem;
+    font-size: 0.875rem;
     font-weight: 700;
   }
 
@@ -619,14 +619,14 @@
   }
 
   .admin-result-grid dt {
-    font-size: 0.7rem;
+    font-size: 0.6875rem;
     font-weight: 700;
     color: var(--text-muted);
   }
 
   .admin-result-grid dd {
     margin: 0;
-    font-size: 1.3rem;
+    font-size: 1.25rem;
     font-weight: 800;
     font-variant-numeric: tabular-nums;
   }
@@ -772,7 +772,7 @@
     align-items: center;
     gap: 6px;
     color: var(--text-muted);
-    font-size: 0.78rem;
+    font-size: 0.8125rem;
     font-weight: 700;
   }
 

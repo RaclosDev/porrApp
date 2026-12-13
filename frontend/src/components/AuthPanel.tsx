@@ -105,7 +105,7 @@ export default function AuthPanel({
       className={
         family
           ? 'fam-access__btn'
-          : `glass-btn flex items-center justify-center gap-2 min-h-11 text-[0.85rem]${passkeyFirst ? ' primary-btn font-bold' : ''}`
+          : `glass-btn flex items-center justify-center gap-2 min-h-11 text-[0.875rem]${passkeyFirst ? ' primary-btn font-bold' : ''}`
       }
       aria-busy={passkey.busy}
       onClick={() => void signInWithPasskey()}
@@ -195,16 +195,16 @@ export default function AuthPanel({
     <div className="flex flex-col gap-4 w-full max-w-80 mx-auto">
       {!hideHeading && (
         <div className="flex flex-col gap-2 text-center">
-          <h2 id={titleId} className="poster-title m-0 text-[1.8rem]">
+          <h2 id={titleId} className="poster-title m-0 text-[1.75rem]">
             {registering ? 'Crea tu cuenta' : 'Inicia sesión'}
           </h2>
           {!focused && (
-            <p className="m-0 text-[0.95rem] text-muted leading-[1.45]">{lede ?? defaultLede}</p>
+            <p className="m-0 text-[0.9375rem] text-muted leading-[1.45]">{lede ?? defaultLede}</p>
           )}
         </div>
       )}
       {hideHeading && lede && !focused && (
-        <p className="m-0 text-[0.95rem] leading-[1.45]">{lede}</p>
+        <p className="m-0 text-[0.9375rem] leading-[1.45]">{lede}</p>
       )}
 
       {!focused && passkeyFirst && passkeyButton}
@@ -213,11 +213,11 @@ export default function AuthPanel({
         <>
           {social}
           {socialError && (
-            <p role="alert" className="panel-in m-0 text-[0.82rem] text-[#b91c1c] text-center">
+            <p role="alert" className="panel-in m-0 text-[0.8125rem] text-[#b91c1c] text-center">
               {socialError}
             </p>
           )}
-          <div className="flex items-center gap-3 text-[0.8rem] text-muted" aria-hidden="true">
+          <div className="flex items-center gap-3 text-[0.8125rem] text-muted" aria-hidden="true">
             <span className="flex-1 border-t border-current opacity-40" />o con tu email
             <span className="flex-1 border-t border-current opacity-40" />
           </div>
@@ -232,7 +232,7 @@ export default function AuthPanel({
         <>
           {!passkeyFirst && passkeyButton}
           {unified ? null : (
-            <p className="m-0 text-center text-[0.85rem]">
+            <p className="m-0 text-center text-[0.875rem]">
               {registering ? '¿Ya tienes cuenta? ' : '¿No tienes cuenta? '}
               <button
                 type="button"
@@ -247,7 +247,7 @@ export default function AuthPanel({
               </button>
             </p>
           )}
-          <p className="m-0 text-center text-[0.76rem] text-muted leading-[1.5]">
+          <p className="m-0 text-center text-[0.75rem] text-muted leading-[1.5]">
             {registering ? 'Al crear la cuenta aceptas el ' : 'Al continuar aceptas el '}
             <Link to="/aviso-legal" className="underline" onClick={onLegalLinkClick}>
               aviso legal

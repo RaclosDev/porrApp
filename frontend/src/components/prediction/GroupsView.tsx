@@ -37,10 +37,10 @@ export default function GroupsView({ part, points, renderGroupTeam }: GroupsView
 
         return (
           <div className="viewer-group" key={g}>
-            <div className="album-sheet-title text-[1.05rem] mb-1.5 flex justify-between items-center border-b border-b-line pb-1">
+            <div className="album-sheet-title text-[1rem] mb-1.5 flex justify-between items-center border-b border-b-line pb-1">
               <span>Grupo {g}</span>
               {groupPts > 0 && (
-                <span className="text-[0.85rem] font-bold text-[var(--hit)] normal-case font-[Inter,sans-serif] tracking-normal">
+                <span className="text-[0.875rem] font-bold text-[var(--hit)] normal-case font-[Inter,sans-serif] tracking-normal">
                   +{groupPts}
                 </span>
               )}

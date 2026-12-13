@@ -24,7 +24,7 @@ export default function ThirdsView({
             {advancingThirds.length} de 8 a dieciseisavos
           </span>
         </h4>
-        <p className="m-0 text-[0.9rem] text-muted">
+        <p className="m-0 text-[0.9375rem] text-muted">
           De los 12 terceros de grupo, estos son los 8 que elegiste para pasar al cuadro.
         </p>
       </div>
@@ -47,7 +47,7 @@ export default function ThirdsView({
                 key={group}
               >
                 <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                  <span className="poster-title text-[0.85rem] text-muted">G.{group}</span>
+                  <span className="poster-title text-[0.875rem] text-muted">G.{group}</span>
                   <Flag
                     team={team}
                     size="w40"
@@ -60,7 +60,7 @@ export default function ThirdsView({
                     }}
                   />
                   <span
-                    className="font-bold text-[0.95rem] overflow-hidden text-ellipsis whitespace-nowrap"
+                    className="font-bold text-[0.9375rem] overflow-hidden text-ellipsis whitespace-nowrap"
                     style={{ color: displayColor }}
                   >
                     {team}

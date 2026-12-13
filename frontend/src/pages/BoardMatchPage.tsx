@@ -51,7 +51,7 @@ export default function BoardMatchPage({ leagueId }: { leagueId: string }) {
           <>
             <header className="create-league-header tracker-head">
               <div>
-                <h1 className="m-0 poster-title text-[1.8rem] text-[var(--text-main)]">
+                <h1 className="m-0 poster-title text-[1.75rem] text-[var(--text-main)]">
                   Nueva partida
                 </h1>
                 <p className="create-league-progress">{league.name}</p>
@@ -169,7 +169,7 @@ function SheetView({
     <>
       <header className="create-league-header tracker-head">
         <div>
-          <h1 className="m-0 poster-title text-[1.8rem] text-[var(--text-main)]">
+          <h1 className="m-0 poster-title text-[1.75rem] text-[var(--text-main)]">
             {current.gameName}
           </h1>
           <p className="create-league-progress">

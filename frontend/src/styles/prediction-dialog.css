@@ -80,7 +80,7 @@
     border-radius: 8px;
     background: rgb(var(--ink-rgb) / 0.06);
     font-family: 'Anton', 'Arial Narrow', sans-serif;
-    font-size: 0.95rem;
+    font-size: 0.9375rem;
   }
 
   .friends-predictions-center {
@@ -93,20 +93,20 @@
 
   .friends-predictions-vs {
     color: var(--text-muted);
-    font-size: 0.95rem;
+    font-size: 0.9375rem;
     font-weight: 900;
     letter-spacing: 0.04em;
   }
 
   .friends-predictions-vs.is-finished {
     color: var(--text-main);
-    font-size: 1.15rem;
+    font-size: 1.125rem;
     letter-spacing: 0.02em;
   }
 
   .friends-predictions-round {
     color: var(--text-muted);
-    font-size: 0.62rem;
+    font-size: 0.625rem;
     font-weight: 700;
     letter-spacing: 0.08em;
     text-transform: uppercase;
@@ -121,7 +121,7 @@
     flex-wrap: wrap;
     padding: 0 20px;
     color: var(--text-muted);
-    font-size: 0.72rem;
+    font-size: 0.75rem;
   }
 
   .friends-predictions-count {
@@ -179,7 +179,7 @@
     gap: 6px;
     min-width: 0;
     color: var(--text-main);
-    font-size: 0.9rem;
+    font-size: 0.9375rem;
     font-weight: 700;
   }
 
@@ -194,14 +194,14 @@
     border-radius: 999px;
     background: var(--accent-cyan);
     color: var(--paper);
-    font-size: 0.6rem;
+    font-size: 0.625rem;
     font-weight: 800;
   }
 
   .friends-prediction-time {
     margin-top: 2px;
     color: var(--text-muted);
-    font-size: 0.68rem;
+    font-size: 0.6875rem;
   }
 
   .friends-prediction-result {
@@ -223,7 +223,7 @@
     border-radius: 8px;
     background: var(--panel-bg);
     color: var(--text-main);
-    font-size: 0.95rem;
+    font-size: 0.9375rem;
     font-weight: 900;
   }
 
@@ -233,7 +233,7 @@
 
   .friends-prediction-points {
     color: var(--hit);
-    font-size: 0.65rem;
+    font-size: 0.625rem;
     font-weight: 800;
     white-space: nowrap;
   }
@@ -245,7 +245,7 @@
   .friends-prediction-status {
     padding: 3px 7px;
     border-radius: 999px;
-    font-size: 0.68rem;
+    font-size: 0.6875rem;
     font-weight: 800;
     white-space: nowrap;
   }
@@ -265,7 +265,7 @@
   .friends-predictions-message {
     padding: 28px 12px;
     color: var(--text-muted);
-    font-size: 0.85rem;
+    font-size: 0.875rem;
     text-align: center;
   }
 
@@ -291,7 +291,7 @@
     padding: 10px 20px 14px;
     border-top: 1px solid rgb(var(--ink-rgb) / 0.06);
     color: var(--text-muted);
-    font-size: 0.7rem;
+    font-size: 0.6875rem;
   }
 
   @media (max-width: 560px) {
@@ -314,7 +314,7 @@
 
     .friends-predictions-team {
       gap: 6px;
-      font-size: 0.82rem;
+      font-size: 0.8125rem;
     }
 
     .friends-predictions-crest {
@@ -424,7 +424,7 @@
     align-items: center;
     gap: 8px;
     margin: 0;
-    font-size: 0.95rem;
+    font-size: 0.9375rem;
   }
 
   .match-voters-sign {

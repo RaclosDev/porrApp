@@ -36,7 +36,7 @@ function BestThirdsPanel({ officialPoints, qualifying = 8 }: BestThirdsPanelProp
 
                 return (
                   <div
-                    className={`grid grid-cols-[20px_1fr_25px_30px_28px] gap-1.5 py-[5px] px-0 items-center text-[0.85rem] ${idx === qualifying - 1 ? CUT_LINE : 'border-b-0'}`}
+                    className={`grid grid-cols-[20px_1fr_25px_30px_28px] gap-1.5 py-[5px] px-0 items-center text-[0.875rem] ${idx === qualifying - 1 ? CUT_LINE : 'border-b-0'}`}
                     key={t.name}
                     style={{ opacity: qualifies ? 1 : 0.65 }}
                   >
@@ -86,7 +86,7 @@ function BestThirdsPanel({ officialPoints, qualifying = 8 }: BestThirdsPanelProp
 
                 return (
                   <div
-                    className={`grid grid-cols-[20px_1fr_25px_30px_28px] gap-1.5 py-[5px] px-0 items-center text-[0.85rem] ${globalIdx === qualifying - 1 ? CUT_LINE : 'border-b-0'}`}
+                    className={`grid grid-cols-[20px_1fr_25px_30px_28px] gap-1.5 py-[5px] px-0 items-center text-[0.875rem] ${globalIdx === qualifying - 1 ? CUT_LINE : 'border-b-0'}`}
                     key={t.name}
                     style={{ opacity: qualifies ? 1 : hasPlayed ? 0.65 : 0.5 }}
                   >

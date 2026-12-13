@@ -98,7 +98,7 @@
     background: transparent;
     color: var(--ink);
     font-family: 'Anton', 'Arial Narrow', sans-serif;
-    font-size: 1.15rem;
+    font-size: 1.125rem;
     text-transform: uppercase;
     letter-spacing: 0.03em;
     text-decoration: none;
@@ -162,7 +162,7 @@
     top: 6px;
     left: 10px;
     font-family: 'Anton', 'Arial Narrow', sans-serif;
-    font-size: 1.1rem;
+    font-size: 1.125rem;
     color: #4b5563;
   }
 
@@ -192,7 +192,7 @@
     border-radius: 8px;
     color: var(--stamp-red);
     font-family: 'Anton', 'Arial Narrow', sans-serif;
-    font-size: 1.1rem;
+    font-size: 1.125rem;
     line-height: 1.2;
     text-transform: uppercase;
     letter-spacing: 0.04em;
@@ -217,7 +217,7 @@
     border-width: 1px;
     opacity: 0.85;
     border-radius: 4px;
-    font-size: 0.7rem;
+    font-size: 0.6875rem;
     letter-spacing: 0.06em;
     vertical-align: middle;
   }
@@ -226,7 +226,7 @@
     padding: 2px 8px;
     border-width: 2px;
     border-radius: 6px;
-    font-size: 0.8rem;
+    font-size: 0.8125rem;
   }
 
   /* Marco blanco de cromo alrededor de un avatar. */
@@ -455,7 +455,7 @@
     .landing-sticker-album .sticker-rank {
       top: 2px;
       left: 6px;
-      font-size: 0.85rem;
+      font-size: 0.875rem;
     }
   }
 
@@ -560,15 +560,15 @@
     }
 
     .ranking-podium .sticker-featured .poster-title {
-      font-size: 1.15rem;
+      font-size: 1.125rem;
     }
 
     .ranking-podium .marker-ink {
-      font-size: 0.9rem;
+      font-size: 0.9375rem;
     }
 
     .ranking-podium .sticker-featured .marker-ink {
-      font-size: 1.1rem;
+      font-size: 1.125rem;
     }
   }
 
@@ -576,7 +576,7 @@
     margin: 0 0 10px;
     font-family: 'Anton', 'Arial Narrow', sans-serif;
     font-weight: 400;
-    font-size: 1.3rem;
+    font-size: 1.25rem;
     line-height: 1.1;
     text-transform: uppercase;
     letter-spacing: 0.01em;

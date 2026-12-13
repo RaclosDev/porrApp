@@ -156,7 +156,7 @@ function GroupStageBracket() {
       return (
         <SelectMenu
           label="Seleccionar equipo clasificado"
-          className="glass-input w-full h-10.5 py-0 px-2.5 text-[0.85rem]"
+          className="glass-input w-full h-10.5 py-0 px-2.5 text-[0.875rem]"
           placeholder="Seleccionar…"
           value=""
           onChange={(next) => next && setR32Team(next, side, matchIndex, isHome)}
@@ -207,7 +207,7 @@ function GroupStageBracket() {
           <button
             type="button"
             onClick={() => setIsEditing(false)}
-            className="glass-btn py-2 px-4 text-[0.88rem] font-bold cursor-pointer flex items-center gap-1.5"
+            className="glass-btn py-2 px-4 text-[0.875rem] font-bold cursor-pointer flex items-center gap-1.5"
           >
             Ver mi porra
           </button>
@@ -227,14 +227,14 @@ function GroupStageBracket() {
         <>
           <div className="section-header mb-7.5 text-center">
             <h2 className="m-0 poster-title">Paso 2: Eliminatorias</h2>
-            <p className="text-muted mt-2 text-[0.9rem]">
+            <p className="text-muted mt-2 text-[0.9375rem]">
               Pulsa un equipo para pasarlo a la siguiente ronda
             </p>
             {!isKnockoutsOnly && (
               <button
                 type="button"
                 onClick={handleResetToGroupStage}
-                className="glass-btn mt-2.5 text-[0.85rem] py-1.5 px-3.5 rounded-[20px] text-cyan border border-[rgba(0,_210,_211,_0.4)] cursor-pointer"
+                className="glass-btn mt-2.5 text-[0.875rem] py-1.5 px-3.5 rounded-[20px] text-cyan border border-[rgba(0,_210,_211,_0.4)] cursor-pointer"
               >
                 ← Editar fase de grupos
               </button>
@@ -364,10 +364,12 @@ function GroupStageBracket() {
               )}
             </div>
             {!isAuthenticated && (
-              <p className="text-muted mt-0 mb-[15px] text-[0.9rem]">Inicia sesión para guardar.</p>
+              <p className="text-muted mt-0 mb-[15px] text-[0.9375rem]">
+                Inicia sesión para guardar.
+              </p>
             )}
             {activeGroupIsLocked && (
-              <p className="flex items-center gap-3 mb-[15px] text-[0.9rem] text-muted">
+              <p className="flex items-center gap-3 mb-[15px] text-[0.9375rem] text-muted">
                 <InkStamp>Porra cerrada</InkStamp>
                 El plazo para enviarla o cambiarla ha terminado.
               </p>

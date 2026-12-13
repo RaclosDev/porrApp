@@ -159,11 +159,11 @@ export default function GrandPrixSearch({
           >
             <div className="mb-3 flex items-center gap-2.5">
               <TeamStripe driver={driver} />
-              <h3 id="search-driver-title" className="m-0 min-w-0 flex-1 truncate text-[1.2rem]">
+              <h3 id="search-driver-title" className="m-0 min-w-0 flex-1 truncate text-[1.25rem]">
                 {driver?.name ?? driverShortName(driver)}
               </h3>
               {driver?.team && (
-                <span className="shrink-0 rounded-full border border-line px-2.5 py-1 text-[0.78rem] font-semibold text-muted">
+                <span className="shrink-0 rounded-full border border-line px-2.5 py-1 text-[0.8125rem] font-semibold text-muted">
                   {driver.team}
                 </span>
               )}
@@ -181,14 +181,14 @@ export default function GrandPrixSearch({
             aria-live="polite"
             className="min-w-0 rounded-[14px] border border-line bg-panel p-3.5 sm:p-4.5"
           >
-            <h3 id="search-pickers-title" className="m-0 text-[1.05rem]">
+            <h3 id="search-pickers-title" className="m-0 text-[1rem]">
               {driverShortName(driver)} · {RACE_SLOT_LABEL[filter]}
             </h3>
-            <p className="mt-1 mb-3 text-[0.88rem] text-muted">
+            <p className="mt-1 mb-3 text-[0.875rem] text-muted">
               {row?.count ?? 0} de {total} predicciones de la temporada ({row?.percent ?? 0} %).
             </p>
             {list.length === 0 ? (
-              <p className="m-0 text-[0.9rem] text-muted">Nadie.</p>
+              <p className="m-0 text-[0.9375rem] text-muted">Nadie.</p>
             ) : (
               <ul className="m-0 flex list-none flex-col gap-3 p-0">
                 {list.map((race) => (
@@ -217,8 +217,8 @@ function RacePickers({ race, driverId }: { race: DriverRace; driverId: number })
     <li>
       <div className="mb-1.5 flex items-start gap-2">
         <div className="min-w-0 flex-1">
-          <h4 className="m-0 text-[0.92rem] font-bold text-main">{race.gp.name}</h4>
-          <p className="m-0 text-[0.78rem] text-muted">
+          <h4 className="m-0 text-[0.9375rem] font-bold text-main">{race.gp.name}</h4>
+          <p className="m-0 text-[0.8125rem] text-muted">
             {race.pickers.length} de {race.total}
             {real && ` · ${real}`}
           </p>
@@ -244,7 +244,7 @@ function RacePickers({ race, driverId }: { race: DriverRace; driverId: number })
                   {member.mine ? ' (tú)' : ''}
                 </PlayerName>
               </span>
-              <span className="block truncate text-[0.78rem] text-muted">
+              <span className="block truncate text-[0.8125rem] text-muted">
                 {slots.map((slot, index) => (
                   <span key={slot}>
                     {index > 0 && ' · '}

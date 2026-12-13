@@ -61,9 +61,9 @@ export default function ShareImageTemplate({
           <span className="w-7.5 text-center">
             <RankBadge rank={r.rank} points={r.points.total} />
           </span>
-          <span className="text-[1.1rem] font-bold text-main">{r.name}</span>
+          <span className="text-[1.125rem] font-bold text-main">{r.name}</span>
         </div>
-        <span className="text-[1.2rem] font-bold text-accent-text">{r.points.total} pts</span>
+        <span className="text-[1.25rem] font-bold text-accent-text">{r.points.total} pts</span>
       </div>
     );
   };

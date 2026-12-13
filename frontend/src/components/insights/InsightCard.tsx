@@ -26,14 +26,14 @@ export function InsightCard({
       aria-labelledby={titleId}
       className={`min-w-0 rounded-[14px] border border-line bg-panel p-3.5 sm:p-4.5 ${className}`}
     >
-      <h3 id={titleId} className="m-0 flex items-center gap-2 text-[1.05rem] font-bold text-main">
+      <h3 id={titleId} className="m-0 flex items-center gap-2 text-[1rem] font-bold text-main">
         {icon && <span aria-hidden="true">{icon}</span>}
         {title}
       </h3>
-      {subtitle && <p className="mt-1 mb-0 text-[0.85rem] text-muted">{subtitle}</p>}
+      {subtitle && <p className="mt-1 mb-0 text-[0.875rem] text-muted">{subtitle}</p>}
       <div className="mt-3">{children}</div>
       {footer && (
-        <div className="mt-3 border-t border-line pt-3 text-[0.85rem] text-muted">{footer}</div>
+        <div className="mt-3 border-t border-line pt-3 text-[0.875rem] text-muted">{footer}</div>
       )}
     </section>
   );
@@ -66,7 +66,7 @@ export function ExpandableList<T>({
       {items.length > initial && (
         <button
           type="button"
-          className="glass-btn mt-2 w-full text-[0.88rem] text-accent-text"
+          className="glass-btn mt-2 w-full text-[0.875rem] text-accent-text"
           aria-expanded={expanded}
           aria-controls={listId}
           onClick={() => setExpanded((v) => !v)}
@@ -124,8 +124,8 @@ export function InsightsNotice({
       className="mx-auto max-w-130 rounded-[14px] border border-line bg-panel px-5 py-8 text-center"
     >
       {illustration && <EmptyIllustration kind={illustration} className="is-compact" />}
-      <p className="m-0 text-[1.05rem] font-bold text-main text-balance">{title}</p>
-      {children && <div className="mt-2 text-[0.92rem] text-muted text-pretty">{children}</div>}
+      <p className="m-0 text-[1rem] font-bold text-main text-balance">{title}</p>
+      {children && <div className="mt-2 text-[0.9375rem] text-muted text-pretty">{children}</div>}
     </div>
   );
 }

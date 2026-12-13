@@ -199,7 +199,7 @@ export default function ProfileSettingsModal({
         tabIndex={-1}
       >
         <div className="flex justify-between items-center shrink-0 px-5 pt-4.5 pb-3">
-          <h3 className="m-0 poster-title text-main text-[1.2rem]" id="profile-settings-title">
+          <h3 className="m-0 poster-title text-main text-[1.25rem]" id="profile-settings-title">
             {onboarding ? 'Así te verán tus amigos' : 'Ajustes de cuenta'}
           </h3>
           <button
@@ -251,7 +251,7 @@ export default function ProfileSettingsModal({
           {currentTab === 'profile' && (
             <>
               <section className="flex flex-col gap-2">
-                <span className="text-[0.8rem] font-bold text-muted">Foto de perfil</span>
+                <span className="text-[0.8125rem] font-bold text-muted">Foto de perfil</span>
                 <ImagePicker
                   idPrefix="avatar-picker"
                   currentUrl={avatarUrl}
@@ -274,7 +274,10 @@ export default function ProfileSettingsModal({
               </section>
 
               <section className="flex flex-col gap-2">
-                <label className="text-[0.8rem] font-bold text-muted" htmlFor="profile-name-input">
+                <label
+                  className="text-[0.8125rem] font-bold text-muted"
+                  htmlFor="profile-name-input"
+                >
                   Nombre público
                 </label>
                 <div className="flex gap-2">
@@ -298,11 +301,11 @@ export default function ProfileSettingsModal({
                   )}
                 </div>
                 {error && (
-                  <span className="text-[0.8rem] text-[var(--miss)]" role="alert">
+                  <span className="text-[0.8125rem] text-[var(--miss)]" role="alert">
                     {error}
                   </span>
                 )}
-                <span className="text-[0.74rem] text-muted">
+                <span className="text-[0.75rem] text-muted">
                   Es el nombre que ven tus amigos en clasificaciones y ligas. Tu email y tu forma de
                   entrar no cambian.
                 </span>
@@ -313,13 +316,13 @@ export default function ProfileSettingsModal({
           {currentTab === 'passkeys' && <PasskeySettings />}
           {currentTab === 'account' && onLogout && (
             <section className="flex flex-col gap-2">
-              <span className="text-[0.8rem] font-bold text-muted">Sesión</span>
-              <span className="text-[0.74rem] text-muted">
+              <span className="text-[0.8125rem] font-bold text-muted">Sesión</span>
+              <span className="text-[0.75rem] text-muted">
                 Sales de PorrApp en este dispositivo. Tus ligas y predicciones se quedan guardadas.
               </span>
               <button
                 type="button"
-                className="glass-btn text-[0.8rem] self-start"
+                className="glass-btn text-[0.8125rem] self-start"
                 onClick={() => {
                   onClose();
                   onLogout();
@@ -333,8 +336,8 @@ export default function ProfileSettingsModal({
             <section
               className={`flex flex-col gap-2 ${onLogout ? 'pt-4 border-t border-line' : ''}`}
             >
-              <span className="text-[0.8rem] font-bold text-muted">Tus datos</span>
-              <span className="text-[0.74rem] text-muted">
+              <span className="text-[0.8125rem] font-bold text-muted">Tus datos</span>
+              <span className="text-[0.75rem] text-muted">
                 Consulta qué datos guardamos en la{' '}
                 <Link to="/privacidad" className="underline" onClick={onClose}>
                   política de privacidad
@@ -343,7 +346,7 @@ export default function ProfileSettingsModal({
               </span>
               <button
                 type="button"
-                className="glass-btn text-[0.8rem] self-start"
+                className="glass-btn text-[0.8125rem] self-start"
                 disabled={exporting}
                 onClick={() => void downloadMyData()}
               >
@@ -355,14 +358,14 @@ export default function ProfileSettingsModal({
                   role="group"
                   aria-label="Confirmar borrado"
                 >
-                  <p className="m-0 text-[0.85rem]">
+                  <p className="m-0 text-[0.875rem]">
                     Se borrarán tu perfil, tu foto, tus predicciones y tus avisos, y saldrás de
                     todas tus ligas. No se puede deshacer.
                   </p>
                   <div className="flex gap-2 flex-wrap">
                     <button
                       type="button"
-                      className="glass-btn text-[0.8rem]"
+                      className="glass-btn text-[0.8125rem]"
                       disabled={deleting}
                       onClick={() => {
                         setConfirmingDelete(false);
@@ -373,7 +376,7 @@ export default function ProfileSettingsModal({
                     </button>
                     <button
                       type="button"
-                      className="glass-btn text-[0.8rem] font-bold text-[var(--miss)]"
+                      className="glass-btn text-[0.8125rem] font-bold text-[var(--miss)]"
                       disabled={deleting}
                       onClick={() => void deleteAccount()}
                     >
@@ -384,14 +387,14 @@ export default function ProfileSettingsModal({
               ) : (
                 <button
                   type="button"
-                  className="glass-btn text-[0.8rem] self-start text-[var(--miss)]"
+                  className="glass-btn text-[0.8125rem] self-start text-[var(--miss)]"
                   onClick={() => setConfirmingDelete(true)}
                 >
                   Borrar mi cuenta
                 </button>
               )}
               {deleteError && (
-                <span className="panel-in text-[0.8rem] text-[var(--miss)]" role="alert">
+                <span className="panel-in text-[0.8125rem] text-[var(--miss)]" role="alert">
                   {deleteError}
                 </span>
               )}
@@ -402,7 +405,7 @@ export default function ProfileSettingsModal({
           <div className="flex gap-2 justify-between shrink-0 p-4 border-t border-line">
             <button
               type="button"
-              className="glass-btn text-[0.8rem]"
+              className="glass-btn text-[0.8125rem]"
               disabled={finishing || saving}
               onClick={() => finish(false)}
             >
@@ -410,7 +413,7 @@ export default function ProfileSettingsModal({
             </button>
             <button
               type="button"
-              className="glass-btn primary-btn text-[0.8rem]"
+              className="glass-btn primary-btn text-[0.8125rem]"
               disabled={finishing || saving || name.trim().length < 2}
               onClick={() => finish(true)}
             >
