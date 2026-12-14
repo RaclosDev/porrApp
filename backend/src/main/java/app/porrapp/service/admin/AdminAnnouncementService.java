@@ -13,6 +13,7 @@ import app.porrapp.repository.PushSubscriptionRepository;
 import app.porrapp.service.notification.PushMessage;
 import app.porrapp.service.notification.PushNotificationLogService;
 import app.porrapp.service.notification.WebPushSender;
+import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -23,6 +24,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -31,7 +33,14 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 /**
  * Avisos push que el administrador manda a mano a los miembros de una o varias ligas.
@@ -42,6 +51,12 @@ import java.util.concurrent.ConcurrentHashMap;
  * las ligas elegidas lo recibe una sola vez por dispositivo.
  * <p>
  * El límite de envíos se lleva en memoria: producción tiene una sola réplica.
+ * <p>
+ * Los envíos salen en paralelo (como mucho {@link #PARALLEL_SENDS} a la vez) y la petición espera como
+ * mucho {@link #SEND_BUDGET} en total: con un servicio push sin contestar, enviar uno a uno dejaba el
+ * hilo de la petición ocupado hasta 15 s por dispositivo. Los envíos que no han terminado al agotarse el
+ * tiempo no se cancelan (acaban solos, y si fallan se reintentan como cualquier otro aviso) y se cuentan
+ * como «en reintento».
  */
 @Slf4j
 @Service
@@ -54,6 +69,10 @@ public class AdminAnnouncementService {
     static final Duration WINDOW = Duration.ofHours(1);
     /** Si el dispositivo está apagado más de un día, el aviso ya no interesa. */
     static final int TTL_SECONDS = 24 * 60 * 60;
+    /** Envíos a la vez: pocos, porque cada fallo abre una transacción corta para la cola de reintentos. */
+    static final int PARALLEL_SENDS = 6;
+    /** Lo máximo que espera la petición a que acaben los envíos (un envío colgado tarda hasta 15 s). */
+    static final Duration SEND_BUDGET = Duration.ofSeconds(20);
 
     private final LeagueRepository leagueRepository;
     private final MembershipRepository membershipRepository;
@@ -62,6 +81,8 @@ public class AdminAnnouncementService {
     private final ObjectMapper objectMapper;
     private final PushNotificationLogService notificationLog;
     private final Clock clock;
+    private final ExecutorService executor;
+    private final Duration sendBudget;
     private final Map<String, Deque<Instant>> recentSends = new ConcurrentHashMap<>();
 
     @Autowired
@@ -75,6 +96,14 @@ public class AdminAnnouncementService {
     AdminAnnouncementService(LeagueRepository leagueRepository, MembershipRepository membershipRepository,
                              PushSubscriptionRepository subscriptionRepository, WebPushSender sender,
                              ObjectMapper objectMapper, PushNotificationLogService notificationLog, Clock clock) {
+        this(leagueRepository, membershipRepository, subscriptionRepository, sender, objectMapper, notificationLog,
+                clock, newExecutor(), SEND_BUDGET);
+    }
+
+    AdminAnnouncementService(LeagueRepository leagueRepository, MembershipRepository membershipRepository,
+                             PushSubscriptionRepository subscriptionRepository, WebPushSender sender,
+                             ObjectMapper objectMapper, PushNotificationLogService notificationLog, Clock clock,
+                             ExecutorService executor, Duration sendBudget) {
         this.leagueRepository = leagueRepository;
         this.membershipRepository = membershipRepository;
         this.subscriptionRepository = subscriptionRepository;
@@ -82,6 +111,24 @@ public class AdminAnnouncementService {
         this.objectMapper = objectMapper;
         this.notificationLog = notificationLog;
         this.clock = clock;
+        this.executor = executor;
+        this.sendBudget = sendBudget;
+    }
+
+    private static ExecutorService newExecutor() {
+        ThreadPoolExecutor pool = new ThreadPoolExecutor(PARALLEL_SENDS, PARALLEL_SENDS, 30, TimeUnit.SECONDS,
+                new LinkedBlockingQueue<>(), runnable -> {
+                    Thread thread = new Thread(runnable, "admin-announcement");
+                    thread.setDaemon(true);
+                    return thread;
+                });
+        pool.allowCoreThreadTimeOut(true);
+        return pool;
+    }
+
+    @PreDestroy
+    void shutdown() {
+        executor.shutdown();
     }
 
     /** Manda el aviso; {@code adminEmail} ya debe estar comprobado como administrador. */
@@ -116,29 +163,72 @@ public class AdminAnnouncementService {
         Set<Long> reached = new HashSet<>();
         List<PushSubscription> devices = recipients.isEmpty() ? List.of()
                 : subscriptionRepository.findByUserIdIn(recipients);
+        List<Delivery> deliveries = new ArrayList<>();
         for (PushSubscription device : devices) {
             Long userId = device.getUser().getId();
             if (!recipients.contains(userId)) continue;
-            WebPushSender.Result result = sender.send(device.getEndpoint(), device.getP256dh(), device.getAuth(),
-                    payload, TTL_SECONDS, userId);
-            switch (result) {
+            String endpoint = device.getEndpoint();
+            String p256dh = device.getP256dh();
+            String auth = device.getAuth();
+            deliveries.add(new Delivery(userId,
+                    CompletableFuture.supplyAsync(() -> deliver(endpoint, p256dh, auth, payload, userId), executor)));
+        }
+        awaitDeliveries(deliveries);
+        int pending = 0;
+        for (Delivery delivery : deliveries) {
+            if (!delivery.result().isDone()) {
+                pending++;
+                retrying++;
+                continue;
+            }
+            switch (delivery.result().join()) {
                 case SENT -> {
                     sent++;
-                    reached.add(userId);
+                    reached.add(delivery.userId());
                 }
                 case QUEUED -> retrying++;
-                case GONE -> {
-                    failed++;
-                    subscriptionRepository.deleteByEndpoint(device.getEndpoint());
-                }
-                case FAILED, REJECTED -> failed++;
+                case GONE, FAILED, REJECTED -> failed++;
             }
         }
         reached.forEach(userId -> notificationLog.record(userId, message, now));
-        log.info("Aviso del administrador a {} ligas: {} miembros, {} dispositivos, {} enviados, {} en reintento, {} fallidos",
-                leagues.size(), recipients.size(), sent + retrying + failed, sent, retrying, failed);
+        log.info("Aviso del administrador a {} ligas: {} miembros, {} dispositivos, {} enviados, {} en reintento "
+                        + "(de ellos {} sin terminar al agotarse el tiempo), {} fallidos",
+                leagues.size(), recipients.size(), sent + retrying + failed, sent, retrying, pending, failed);
         return new AdminAnnouncementResult(leagues.size(), recipients.size(), sent + retrying + failed, sent, retrying,
                 failed);
+    }
+
+    private record Delivery(Long userId, CompletableFuture<WebPushSender.Result> result) {
+    }
+
+    /** Un envío; en un hilo del ejecutor. Un dispositivo caducado se borra aquí mismo. */
+    private WebPushSender.Result deliver(String endpoint, String p256dh, String auth, String payload, Long userId) {
+        try {
+            WebPushSender.Result result = sender.send(endpoint, p256dh, auth, payload, TTL_SECONDS, userId);
+            if (result == WebPushSender.Result.GONE) subscriptionRepository.deleteByEndpoint(endpoint);
+            return result;
+        } catch (RuntimeException e) {
+            log.warn("No se pudo enviar el aviso del administrador a un dispositivo del usuario {}: {}", userId,
+                    e.getMessage());
+            return WebPushSender.Result.FAILED;
+        }
+    }
+
+    /** Espera a que terminen todos los envíos, como mucho {@link #sendBudget}. */
+    private void awaitDeliveries(List<Delivery> deliveries) {
+        if (deliveries.isEmpty()) return;
+        try {
+            CompletableFuture.allOf(deliveries.stream().map(Delivery::result).toArray(CompletableFuture[]::new))
+                    .get(sendBudget.toMillis(), TimeUnit.MILLISECONDS);
+        } catch (TimeoutException e) {
+            log.warn("El aviso del administrador sigue enviándose a algunos dispositivos tras {} s; se responde ya.",
+                    sendBudget.toSeconds());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (ExecutionException e) {
+            // deliver() no lanza: cualquier fallo ya se ha contado como fallido.
+            log.warn("Fallo inesperado al enviar el aviso del administrador: {}", e.getMessage());
+        }
     }
 
     /** Cuenta el envío si quedan en la ventana; si no, 429. */

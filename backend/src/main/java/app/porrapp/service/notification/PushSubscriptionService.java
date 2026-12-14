@@ -10,7 +10,9 @@ import app.porrapp.repository.PushSubscriptionRepository;
 import app.porrapp.repository.UserAccountRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.net.URI;
 import java.util.List;
@@ -30,6 +32,7 @@ public class PushSubscriptionService {
     private final PushSubscriptionRepository subscriptionRepository;
     private final UserAccountRepository userAccountRepository;
     private final WebPushSender sender;
+    private final PlatformTransactionManager transactionManager;
 
     @Transactional(readOnly = true)
     public PushConfigResponse config(String email) {
@@ -128,22 +131,37 @@ public class PushSubscriptionService {
         subscriptionRepository.deleteByEndpointAndUserId(endpoint.trim(), findUser(email).getId());
     }
 
-    @Transactional(noRollbackFor = BusinessException.class)
+    /** El dispositivo al que se manda la prueba, con lo que hace falta para enviarla sin la entidad. */
+    private record TestTarget(Long userId, String endpoint, String p256dh, String auth) {
+    }
+
+    /**
+     * Manda un aviso de prueba al dispositivo. La lectura y el borrado de un dispositivo caducado van cada
+     * uno en su transacción corta: el envío espera a la red (hasta 15 s) y no puede retener una conexión
+     * de la base de datos.
+     */
     public void testNotification(String email, String endpoint) {
-        UserAccount user = findUser(email);
-        String deviceEndpoint = FcmSender.isNativeEndpoint(endpoint)
-                && FcmSender.isValidToken(endpoint.substring(FcmSender.ENDPOINT_PREFIX.length()))
-                ? endpoint : validEndpoint(endpoint);
-        PushSubscription device = subscriptionRepository.findByEndpoint(deviceEndpoint)
-                .filter(subscription -> subscription.getUser().getId().equals(user.getId()))
-                .orElseThrow(() -> BusinessException.badRequest("Activa primero los avisos en este dispositivo."));
+        TransactionTemplate readOnly = new TransactionTemplate(transactionManager);
+        readOnly.setReadOnly(true);
+        TestTarget target = readOnly.execute(status -> {
+            UserAccount user = findUser(email);
+            String deviceEndpoint = FcmSender.isNativeEndpoint(endpoint)
+                    && FcmSender.isValidToken(endpoint.substring(FcmSender.ENDPOINT_PREFIX.length()))
+                    ? endpoint : validEndpoint(endpoint);
+            PushSubscription device = subscriptionRepository.findByEndpoint(deviceEndpoint)
+                    .filter(subscription -> subscription.getUser().getId().equals(user.getId()))
+                    .orElseThrow(() -> BusinessException.badRequest("Activa primero los avisos en este dispositivo."));
+            return new TestTarget(user.getId(), device.getEndpoint(), device.getP256dh(), device.getAuth());
+        });
         String payload = """
                 {"title":"Prueba de notificaciones","body":"Este dispositivo puede recibir los avisos de porrApp.",
                  "url":"/","tag":"push-test"}
                 """;
-        WebPushSender.Result result = sender.send(device.getEndpoint(), device.getP256dh(), device.getAuth(), payload, 60, user.getId());
+        WebPushSender.Result result = sender.send(target.endpoint(), target.p256dh(), target.auth(), payload, 60,
+                target.userId());
         if (result == WebPushSender.Result.GONE) {
-            subscriptionRepository.deleteByEndpointAndUserId(device.getEndpoint(), user.getId());
+            new TransactionTemplate(transactionManager).executeWithoutResult(
+                    status -> subscriptionRepository.deleteByEndpointAndUserId(target.endpoint(), target.userId()));
             throw new BusinessException(org.springframework.http.HttpStatus.GONE,
                     "El registro de este dispositivo ha caducado. Vuelve a activar los avisos.");
         }

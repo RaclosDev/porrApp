@@ -1,5 +1,6 @@
 package app.porrapp.sports;
 
+import app.porrapp.util.BoundedHttp;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -73,7 +74,7 @@ public class FootballDataClient {
                 .header("Accept", "application/json")
                 .GET()
                 .build();
-        HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+        HttpResponse<String> response = BoundedHttp.send(httpClient, request, HttpResponse.BodyHandlers.ofString());
         if (response.statusCode() != 200) {
             throw new IOException("football-data.org respondió " + response.statusCode() + " para " + code);
         }

@@ -1,5 +1,6 @@
 package app.porrapp.sports;
 
+import app.porrapp.util.BoundedHttp;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
@@ -375,7 +376,7 @@ public class EspnSportsDataProvider implements SportsDataProvider {
                 .header("X-Proxy-Key", proxyKey)
                 .GET()
                 .build();
-        return httpClient.send(request, HttpResponse.BodyHandlers.ofByteArray());
+        return BoundedHttp.send(httpClient, request, HttpResponse.BodyHandlers.ofByteArray());
     }
 
     private HttpResponse<byte[]> send(String url) throws Exception {
@@ -387,7 +388,7 @@ public class EspnSportsDataProvider implements SportsDataProvider {
                 .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
                 .GET()
                 .build();
-        return httpClient.send(request, HttpResponse.BodyHandlers.ofByteArray());
+        return BoundedHttp.send(httpClient, request, HttpResponse.BodyHandlers.ofByteArray());
     }
 
     /** Quién rechaza y con qué mensaje: las primeras veces tras cada arranque, para no llenar el log. */

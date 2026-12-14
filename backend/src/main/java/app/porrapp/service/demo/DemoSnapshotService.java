@@ -3,6 +3,7 @@ package app.porrapp.service.demo;
 import app.porrapp.config.DemoCrawl;
 import app.porrapp.config.JwtUtil;
 import app.porrapp.repository.UserAccountRepository;
+import app.porrapp.util.BoundedHttp;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -296,7 +297,7 @@ public class DemoSnapshotService {
                         .header(DemoCrawl.HEADER, DemoCrawl.key())
                         .header("Accept", "application/json")
                         .GET().build();
-                HttpResponse<byte[]> response = http.send(request, HttpResponse.BodyHandlers.ofByteArray());
+                HttpResponse<byte[]> response = BoundedHttp.send(http, request, HttpResponse.BodyHandlers.ofByteArray());
                 if (response.statusCode() != 200 || response.body().length == 0) return Optional.empty();
                 return Optional.of(mapper.readTree(response.body()));
             } catch (InterruptedException e) {

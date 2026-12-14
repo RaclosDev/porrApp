@@ -7,7 +7,8 @@ import app.porrapp.repository.PushSubscriptionRepository;
 import app.porrapp.repository.UserAccountRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -38,21 +39,23 @@ public class NativePushProbeService {
     private final UserAccountRepository users;
     private final FcmSender fcm;
     private final Clock clock;
+    private final PlatformTransactionManager transactionManager;
 
     private final Map<UUID, Probe> probes = new ConcurrentHashMap<>();
 
     @Autowired
     public NativePushProbeService(PushSubscriptionRepository subscriptions, UserAccountRepository users,
-                                  FcmSender fcm) {
-        this(subscriptions, users, fcm, Clock.systemUTC());
+                                  FcmSender fcm, PlatformTransactionManager transactionManager) {
+        this(subscriptions, users, fcm, Clock.systemUTC(), transactionManager);
     }
 
     NativePushProbeService(PushSubscriptionRepository subscriptions, UserAccountRepository users,
-                           FcmSender fcm, Clock clock) {
+                           FcmSender fcm, Clock clock, PlatformTransactionManager transactionManager) {
         this.subscriptions = subscriptions;
         this.users = users;
         this.fcm = fcm;
         this.clock = clock;
+        this.transactionManager = transactionManager;
     }
 
     private static final class Probe {
@@ -66,27 +69,39 @@ public class NativePushProbeService {
         }
     }
 
-    /** Manda la consulta al móvil de {@code token}, que tiene que ser de esta cuenta. */
-    @Transactional(readOnly = true)
+    /**
+     * Manda la consulta al móvil de {@code token}, que tiene que ser de esta cuenta. La lectura va en una
+     * transacción corta y el envío a FCM (hasta 15 s) fuera de ella, para no retener una conexión de la
+     * base de datos mientras se espera a la red.
+     */
     public UUID start(String email, String token) {
         if (!FcmSender.isValidToken(token) || !fcm.isEnabled()) {
             throw BusinessException.badRequest("Dispositivo no válido.");
         }
-        UserAccount user = users.findByGoogleEmail(email)
-                .orElseThrow(() -> BusinessException.notFound("Usuario no encontrado"));
-        String endpoint = FcmSender.endpointFor(token);
-        PushSubscription device = subscriptions.findByEndpoint(endpoint)
-                .filter(subscription -> subscription.getUser().getId().equals(user.getId()))
-                .orElseThrow(() -> BusinessException.notFound("Este móvil no tiene los avisos registrados."));
+        TransactionTemplate readOnly = new TransactionTemplate(transactionManager);
+        readOnly.setReadOnly(true);
+        Target target = readOnly.execute(status -> {
+            UserAccount user = users.findByGoogleEmail(email)
+                    .orElseThrow(() -> BusinessException.notFound("Usuario no encontrado"));
+            String endpoint = FcmSender.endpointFor(token);
+            PushSubscription device = subscriptions.findByEndpoint(endpoint)
+                    .filter(subscription -> subscription.getUser().getId().equals(user.getId()))
+                    .orElseThrow(() -> BusinessException.notFound("Este móvil no tiene los avisos registrados."));
+            return new Target(user.getId(), device.getEndpoint());
+        });
         cleanUp();
         if (probes.size() >= MAX_PENDING) throw BusinessException.conflict("Inténtalo de nuevo en un momento.");
         UUID id = UUID.randomUUID();
-        probes.put(id, new Probe(user.getId(), clock.instant()));
-        WebPushSender.Result result = fcm.sendData(device.getEndpoint(), Map.of("estado", id.toString()), 60);
+        probes.put(id, new Probe(target.userId(), clock.instant()));
+        WebPushSender.Result result = fcm.sendData(target.endpoint(), Map.of("estado", id.toString()), 60);
         if (result == WebPushSender.Result.GONE) {
-            subscriptions.deleteByEndpointAndUserId(device.getEndpoint(), user.getId());
+            new TransactionTemplate(transactionManager).executeWithoutResult(
+                    status -> subscriptions.deleteByEndpointAndUserId(target.endpoint(), target.userId()));
         }
         return id;
+    }
+
+    private record Target(Long userId, String endpoint) {
     }
 
     /** La respuesta de la app. El identificador aleatorio de la consulta es lo que la autoriza. */
