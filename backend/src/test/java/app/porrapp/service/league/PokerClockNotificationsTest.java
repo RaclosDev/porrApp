@@ -25,6 +25,7 @@ class PokerClockNotificationsTest {
     @Mock PokerSessionRepository sessions;
     @Mock ApplicationEventPublisher events;
     @Mock LeagueFactory leagueFactory;
+    @Mock PokerLive live;
     @InjectMocks PokerLeagueService service;
 
     /** El acceso a la liga es el de verdad, sobre los mismos repositorios simulados. */
@@ -64,6 +65,8 @@ class PokerClockNotificationsTest {
         assertThat(event.getValue().message().title()).isEqualTo("Ha empezado el torneo");
         assertThat(event.getValue().message().body()).contains("Sábados", "Ciegas 25 / 50");
         assertThat(event.getValue().message().url()).isEqualTo("/poker/mesa?group=1");
+        // Empezar y pausar cambian la mesa: cada uno avisa en directo a la liga.
+        verify(live, times(2)).changed(league);
     }
 
     @Test
