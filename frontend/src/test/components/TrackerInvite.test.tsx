@@ -1,10 +1,10 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import TrackerInvite from '../../components/tracker/TrackerInvite';
+import InvitePanel from '../../components/league/InvitePanel';
 import TrackerAddPlayer from '../../components/tracker/TrackerAddPlayer';
 import TrackerCard from '../../components/tracker/TrackerCard';
-import { copyWithToast } from '../../utils/leagueInvite';
+import { copyWithToast, joinLink } from '../../utils/leagueInvite';
 
 vi.mock('../../components/InviteQr', () => ({
   default: ({ link }: { link: string }) => <p>QR de {link}</p>,
@@ -18,9 +18,11 @@ const tracker = { name: 'Mus', joinCode: 'ABCDEFGH' };
 
 afterEach(() => vi.clearAllMocks());
 
-describe('TrackerInvite', () => {
+describe('InvitePanel', () => {
   it('enseña el QR y el código desde el principio y deja copiar el enlace', () => {
-    render(<TrackerInvite tracker={tracker} />);
+    render(
+      <InvitePanel name={tracker.name} link={joinLink(tracker.joinCode)} code={tracker.joinCode} />,
+    );
 
     expect(screen.getByText('ABCDEFGH')).toBeInTheDocument();
     expect(screen.getByText(/QR de .*\/join\/ABCDEFGH/)).toBeInTheDocument();
@@ -73,7 +75,9 @@ describe('TrackerInvite', () => {
   });
 
   it('la invitación por enlace está separada del alta sin cuenta', () => {
-    render(<TrackerInvite tracker={tracker} />);
+    render(
+      <InvitePanel name={tracker.name} link={joinLink(tracker.joinCode)} code={tracker.joinCode} />,
+    );
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Copiar enlace' })).toBeInTheDocument();
   });

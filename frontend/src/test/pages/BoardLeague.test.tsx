@@ -33,7 +33,6 @@ vi.mock('../../components/board/shareCard', () => ({ shareResult: vi.fn() }));
 vi.mock('../../components/ActiveLeagueDropdown', () => ({
   default: ({ fallbackName }: { fallbackName: string }) => <h1>{fallbackName}</h1>,
 }));
-vi.mock('../../components/tracker/TrackerInvite', () => ({ default: () => <p>Invitar</p> }));
 
 const catalog = [
   {

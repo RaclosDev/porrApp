@@ -5,7 +5,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import PaperLoading from '../components/PaperLoading';
 import { Pencil } from 'lucide-react';
-import TrackerInvite from '../components/tracker/TrackerInvite';
 import LeagueUnavailable from '../components/LeagueUnavailable';
 import { BoardPeople } from '../components/board/BoardPlayerCard';
 import GameEditor from '../components/board/GameEditor';
@@ -48,7 +47,6 @@ export default function BoardLeaguePage({ leagueId }: { leagueId: string }) {
     <BoardPeople league={league}>
       <section className="poker board board-settings">
         <Players board={board} league={league} />
-        <TrackerInvite tracker={league} />
         <Games board={board} league={league} />
         <Nights board={board} league={league} />
         <Tournament board={board} league={league} />
