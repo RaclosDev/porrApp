@@ -98,20 +98,40 @@
     font-weight: 600;
   }
 
+  /* Acción de texto (cambiar, editar, empezar de nuevo): un botón sin caja, no un enlace
+     subrayado. El relleno se compensa con el margen para que el texto siga alineado. */
   .create-league-link {
     display: inline-flex;
     align-items: center;
+    gap: 6px;
     min-height: 44px;
-    padding: 0;
+    margin-inline: -8px;
+    padding: 0 8px;
     border: 0;
+    border-radius: 8px;
     background: none;
     color: var(--marker-ink);
     font: inherit;
     font-size: 0.875rem;
     font-weight: 700;
-    text-decoration: underline;
-    text-underline-offset: 3px;
+    text-decoration: none;
     cursor: pointer;
+    transition: background-color 0.15s ease;
+  }
+
+  @media (hover: hover) {
+    .create-league-link:hover:not(:disabled) {
+      background: rgb(var(--ink-rgb) / 0.08);
+    }
+  }
+
+  .create-league-link:active:not(:disabled) {
+    background: rgb(var(--ink-rgb) / 0.12);
+  }
+
+  .create-league-link:disabled {
+    opacity: 0.5;
+    cursor: default;
   }
 
   .create-league-link:focus-visible {
