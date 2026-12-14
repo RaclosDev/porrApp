@@ -1,3 +1,4 @@
+import LoadError from '../components/LoadError';
 import PaperLoading from '../components/PaperLoading';
 import Tabs from '../components/Tabs';
 import { finishedLabel } from '../utils/matchday';
@@ -114,8 +115,12 @@ function MatchDays({ matches, kind }: { matches: Match[]; kind: Kind }) {
 
 /** Partidos en directo, próximos y últimos resultados de la competición. */
 function Radar() {
-  const { matchRadar, loading } = useAppContext();
-  if (loading) return <PaperLoading label="Cargando partidos" />;
+  const { matchRadar, loading, loadingMatchRadar, matchRadarError, retryMatchRadar } =
+    useAppContext();
+  if (loading || loadingMatchRadar) return <PaperLoading label="Cargando partidos" />;
+  // Sin respuesta no se sabe si hay partidos: se dice que ha fallado, no que no hay ninguno.
+  if (matchRadarError)
+    return <LoadError message="No se pudieron cargar los partidos." onRetry={retryMatchRadar} />;
   return <RadarView matchRadar={matchRadar} />;
 }
 
