@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from 'react';
 import SelectMenu from '../SelectMenu';
+import Field from '../Field';
 
 export interface PickerOption {
   value: string;
@@ -35,28 +36,29 @@ export default function SubjectPicker({
   const shortcutsId = useId();
   return (
     <div className="rounded-[14px] border border-line bg-panel p-3.5 sm:p-4.5">
-      <label htmlFor={selectId} className="mb-1.5 block text-[0.9375rem] font-bold text-main">
-        ¿Quién de la liga pone a…?
-      </label>
-      <div className="flex items-center gap-2.5">
-        <span className="flex w-6 shrink-0 justify-center" aria-hidden="true">
-          {value && icon(value)}
-        </span>
-        <SelectMenu
-          id={selectId}
-          className="glass-input min-w-0 flex-1 text-[1rem]"
-          label="¿Quién de la liga pone a…?"
-          placeholder={placeholder}
-          value={value}
-          onChange={onChange}
-          items={[
-            { value: '', label: placeholder },
-            ...groups.flatMap(({ label, options }) =>
-              label ? [{ separator: true as const, label }, ...options] : options,
-            ),
-          ]}
-        />
-      </div>
+      <Field id={selectId} label="¿Quién de la liga pone a…?">
+        {(control) => (
+          <div className="flex items-center gap-2.5">
+            <span className="flex w-6 shrink-0 justify-center" aria-hidden="true">
+              {value && icon(value)}
+            </span>
+            <SelectMenu
+              {...control}
+              className="glass-input min-w-0 flex-1 text-[1rem]"
+              label="¿Quién de la liga pone a…?"
+              placeholder={placeholder}
+              value={value}
+              onChange={onChange}
+              items={[
+                { value: '', label: placeholder },
+                ...groups.flatMap(({ label, options }) =>
+                  label ? [{ separator: true as const, label }, ...options] : options,
+                ),
+              ]}
+            />
+          </div>
+        )}
+      </Field>
       {shortcuts.length > 0 && (
         <div className="mt-3">
           <p id={shortcutsId} className="m-0 mb-1.5 text-[0.8125rem] text-muted">

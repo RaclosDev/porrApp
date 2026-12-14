@@ -7,6 +7,7 @@ import { errorMessage } from '../utils/errors';
 import SelectMenu from '../components/SelectMenu';
 import '../styles/organized-tournament.css';
 import { LEAGUE_NAME_MAX } from '../utils/constants';
+import Field, { FormError } from '../components/Field';
 
 export default function CreateTournament() {
   const navigate = useNavigate();
@@ -50,8 +51,7 @@ export default function CreateTournament() {
         className="paper-panel album-sheet tournament-section"
         onSubmit={(event) => void submit(event)}
       >
-        <label>
-          Nombre del torneo
+        <Field label="Nombre del torneo">
           <input
             className="glass-input"
             value={name}
@@ -60,9 +60,8 @@ export default function CreateTournament() {
             maxLength={LEAGUE_NAME_MAX}
             autoComplete="off"
           />
-        </label>
-        <label>
-          Deporte o juego
+        </Field>
+        <Field label="Deporte o juego">
           <input
             className="glass-input"
             value={activity}
@@ -71,9 +70,8 @@ export default function CreateTournament() {
             maxLength={80}
             placeholder="Por ejemplo, fútbol, petanca o Pokémon TCG"
           />
-        </label>
-        <label>
-          Participan
+        </Field>
+        <Field label="Participan">
           <SelectMenu
             className="glass-input"
             label="Participan"
@@ -85,12 +83,12 @@ export default function CreateTournament() {
               { value: 'PAIR', label: 'Parejas' },
             ]}
           />
-        </label>
+        </Field>
         <p>
           Puedes invitar a gente desde Mis ligas. Si publicas el torneo, cualquiera con el enlace
           podrá consultarlo.
         </p>
-        {error && <p role="alert">{error}</p>}
+        {error && <FormError>{error}</FormError>}
         <button className="glass-btn primary-btn" disabled={busy}>
           {busy ? 'Creando…' : 'Crear torneo'}
         </button>

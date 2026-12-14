@@ -39,6 +39,9 @@
 
   /* Modos de cierre: la lista ocupa toda la fila y cada opción es un objetivo táctil de 44 px. */
   .custom-admin-form .league-admin-field.custom-lock-modes {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
     flex-basis: 100%;
     border: 0;
     margin: 0;
@@ -46,6 +49,9 @@
   }
 
   .custom-lock-mode {
+    color: var(--text-muted);
+    font-size: 0.75rem;
+    font-weight: 700;
     display: flex;
     align-items: center;
     gap: 10px;

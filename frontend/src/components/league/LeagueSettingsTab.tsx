@@ -6,6 +6,7 @@ import { Check, Loader2, RotateCcw, ShieldCheck, Trash2, TriangleAlert } from 'l
 import ScoringRulesPanel from './ScoringRulesPanel';
 import type { ScoringEditor } from '../../hooks/useScoringEditor';
 import { LEAGUE_NAME_MAX } from '../../utils/constants';
+import Field from '../Field';
 import { errorMessage } from '../../utils/errors';
 
 export type LeagueSettingsSection = 'general' | 'scoring' | 'norms';
@@ -98,12 +99,14 @@ export default function LeagueSettingsTab({
               }}
             />
           </div>
-          <div className="league-admin-field">
-            <label htmlFor="league-admin-name">
-              {isTournament ? 'Nombre del torneo' : 'Nombre de la liga'}
-            </label>
+          <Field
+            id="league-admin-name"
+            className="league-admin-field"
+            label={isTournament ? 'Nombre del torneo' : 'Nombre de la liga'}
+            hint={isNameValid ? `${name.length}/${LEAGUE_NAME_MAX} caracteres` : undefined}
+            error={isNameValid ? undefined : 'El nombre no puede estar vacío.'}
+          >
             <input
-              id="league-admin-name"
               className="glass-input"
               value={name}
               maxLength={LEAGUE_NAME_MAX}
@@ -114,12 +117,7 @@ export default function LeagueSettingsTab({
               placeholder={isTournament ? 'Nombre del torneo' : 'Nombre de la liga'}
               autoComplete="off"
             />
-            <span className={`league-admin-hint ${isNameValid ? '' : 'is-error'}`}>
-              {isNameValid
-                ? `${name.length}/${LEAGUE_NAME_MAX} caracteres`
-                : 'El nombre no puede estar vacío.'}
-            </span>
-          </div>
+          </Field>
         </section>
       )}
 
@@ -187,7 +185,7 @@ export default function LeagueSettingsTab({
             }
             aria-label="Normas de la liga"
           />
-          <span className="league-admin-hint">{rulesText.length}/8000 caracteres</span>
+          <span className="field-hint">{rulesText.length}/8000 caracteres</span>
         </section>
       )}
 
@@ -224,44 +222,52 @@ export default function LeagueSettingsTab({
             </button>
           ) : (
             <div className="league-admin-delete">
-              <label htmlFor="league-admin-delete-name">
-                Escribe <strong>{groupName}</strong> para confirmar
-              </label>
-              <div className="league-admin-delete-row">
-                <input
-                  id="league-admin-delete-name"
-                  className="glass-input"
-                  value={deleteConfirmName}
-                  onChange={(event) => setDeleteConfirmName(event.target.value)}
-                  placeholder={groupName}
-                  autoComplete="off"
-                  disabled={deleting}
-                />
-                <button
-                  type="button"
-                  className="league-admin-btn is-danger"
-                  onClick={handleDelete}
-                  disabled={deleting || deleteConfirmName.trim() !== (groupName || '').trim()}
-                >
-                  {deleting ? (
-                    <Loader2 className="league-admin-spin" size={15} aria-hidden="true" />
-                  ) : (
-                    <Trash2 size={15} aria-hidden="true" />
-                  )}
-                  {deleting ? 'Eliminando…' : 'Eliminar definitivamente'}
-                </button>
-                <button
-                  type="button"
-                  className="league-admin-btn is-ghost"
-                  onClick={() => {
-                    setDeleteOpen(false);
-                    setDeleteConfirmName('');
-                  }}
-                  disabled={deleting}
-                >
-                  Cancelar
-                </button>
-              </div>
+              <Field
+                id="league-admin-delete-name"
+                label={
+                  <>
+                    Escribe <strong>{groupName}</strong> para confirmar
+                  </>
+                }
+              >
+                {(control) => (
+                  <div className="league-admin-delete-row">
+                    <input
+                      {...control}
+                      className="glass-input"
+                      value={deleteConfirmName}
+                      onChange={(event) => setDeleteConfirmName(event.target.value)}
+                      placeholder={groupName}
+                      autoComplete="off"
+                      disabled={deleting}
+                    />
+                    <button
+                      type="button"
+                      className="league-admin-btn is-danger"
+                      onClick={handleDelete}
+                      disabled={deleting || deleteConfirmName.trim() !== (groupName || '').trim()}
+                    >
+                      {deleting ? (
+                        <Loader2 className="league-admin-spin" size={15} aria-hidden="true" />
+                      ) : (
+                        <Trash2 size={15} aria-hidden="true" />
+                      )}
+                      {deleting ? 'Eliminando…' : 'Eliminar definitivamente'}
+                    </button>
+                    <button
+                      type="button"
+                      className="league-admin-btn is-ghost"
+                      onClick={() => {
+                        setDeleteOpen(false);
+                        setDeleteConfirmName('');
+                      }}
+                      disabled={deleting}
+                    >
+                      Cancelar
+                    </button>
+                  </div>
+                )}
+              </Field>
             </div>
           )}
         </section>

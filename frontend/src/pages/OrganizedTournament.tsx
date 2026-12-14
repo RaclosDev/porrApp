@@ -24,6 +24,7 @@ import { useFlip } from '../hooks/useFlip';
 import { useCopiedFlag } from '../hooks/useCopiedFlag';
 import { celebrate } from '../utils/celebrate';
 import '../styles/organized-tournament.css';
+import Field from '../components/Field';
 
 type TournamentTab = 'results' | 'setup';
 
@@ -252,15 +253,14 @@ export default function OrganizedTournament({ publicView = false }: { publicView
             <details>
               <summary>Compartir enlace y QR</summary>
               <p>Se puede consultar sin registrarse ni unirse.</p>
-              <label>
-                Enlace público
+              <Field label="Enlace público">
                 <input
                   className="glass-input"
                   readOnly
                   value={link}
                   onFocus={(event) => event.target.select()}
                 />
-              </label>
+              </Field>
               <div className="tournament-actions">
                 <button
                   className="glass-btn"
@@ -398,8 +398,7 @@ export default function OrganizedTournament({ publicView = false }: { publicView
             ) : (
               <section className="paper-panel album-sheet tournament-section">
                 <h2>Encuentros</h2>
-                <label>
-                  Jornada
+                <Field label="Jornada">
                   <SelectMenu
                     className="glass-input"
                     label="Jornada"
@@ -410,7 +409,7 @@ export default function OrganizedTournament({ publicView = false }: { publicView
                       label: roundTitle(number),
                     }))}
                   />
-                </label>
+                </Field>
                 <ol key={selectedRound} className={`tournament-matches ${roundSlide}`.trim()}>
                   {t.matches.filter((m) => m.round === selectedRound).map(matchCard)}
                 </ol>

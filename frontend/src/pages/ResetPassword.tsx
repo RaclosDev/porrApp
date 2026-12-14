@@ -3,6 +3,7 @@ import { useEffect, useId, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { usePasswordReset } from '../hooks/useGoogleSignIn';
 import { errorMessage } from '../utils/errors';
+import Field, { FormError } from '../components/Field';
 
 const MIN_PASSWORD_LENGTH = 8;
 
@@ -50,51 +51,44 @@ export default function ResetPassword() {
       <h1 className="poster-title text-[1.5rem] mb-4">Nueva contraseña</h1>
       {token ? (
         <form className="flex flex-col gap-3" onSubmit={(event) => void submit(event)} noValidate>
-          <label
-            className="flex flex-col gap-1 text-[0.875rem] font-bold"
-            htmlFor={`${id}-password`}
+          <Field
+            id={`${id}-password`}
+            label="Contraseña nueva"
+            hint={`Mínimo ${MIN_PASSWORD_LENGTH} caracteres. Al cambiarla se cierra la sesión en tus otros dispositivos y se quitan tus llaves de acceso.`}
           >
-            Contraseña nueva
-            <span className="flex gap-1.5">
-              <input
-                id={`${id}-password`}
-                type={showPassword ? 'text' : 'password'}
-                autoComplete="new-password"
-                required
-                minLength={MIN_PASSWORD_LENGTH}
-                maxLength={72}
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                aria-describedby={`${id}-hint`}
-                aria-invalid={error.startsWith('La contraseña debe') ? true : undefined}
-                className="glass-input font-normal flex-1 min-w-0"
-              />
-              <button
-                type="button"
-                className="glass-btn text-[0.8125rem] px-2.5 min-h-11 font-normal inline-flex items-center gap-1"
-                aria-pressed={showPassword}
-                onClick={() => setShowPassword((shown) => !shown)}
-              >
-                <span key={showPassword ? 'on' : 'off'} className="icon-swap inline-flex">
-                  {showPassword ? (
-                    <EyeOff size={14} aria-hidden="true" />
-                  ) : (
-                    <Eye size={14} aria-hidden="true" />
-                  )}
-                </span>
-                {showPassword ? 'Ocultar' : 'Mostrar'}
-              </button>
-            </span>
-          </label>
-          <p id={`${id}-hint`} className="m-0 text-[0.75rem] text-muted leading-[1.4]">
-            Mínimo {MIN_PASSWORD_LENGTH} caracteres. Al cambiarla se cierra la sesión en tus otros
-            dispositivos y se quitan tus llaves de acceso.
-          </p>
-          {error && (
-            <p role="alert" className="m-0 text-[0.8125rem] text-[#b91c1c]">
-              {error}
-            </p>
-          )}
+            {(control) => (
+              <span className="flex gap-1.5">
+                <input
+                  {...control}
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  required
+                  minLength={MIN_PASSWORD_LENGTH}
+                  maxLength={72}
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  aria-invalid={error.startsWith('La contraseña debe') ? true : undefined}
+                  className="glass-input font-normal flex-1 min-w-0"
+                />
+                <button
+                  type="button"
+                  className="glass-btn text-[0.8125rem] px-2.5 min-h-11 font-normal inline-flex items-center gap-1"
+                  aria-pressed={showPassword}
+                  onClick={() => setShowPassword((shown) => !shown)}
+                >
+                  <span key={showPassword ? 'on' : 'off'} className="icon-swap inline-flex">
+                    {showPassword ? (
+                      <EyeOff size={14} aria-hidden="true" />
+                    ) : (
+                      <Eye size={14} aria-hidden="true" />
+                    )}
+                  </span>
+                  {showPassword ? 'Ocultar' : 'Mostrar'}
+                </button>
+              </span>
+            )}
+          </Field>
+          {error && <FormError>{error}</FormError>}
           <button
             type="submit"
             className="glass-btn primary-btn font-bold min-h-11"

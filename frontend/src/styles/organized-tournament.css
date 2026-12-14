@@ -23,13 +23,6 @@
   margin: 1rem 0;
   min-width: 0;
 }
-.tournament-page label {
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-  font-weight: 600;
-  min-width: 0;
-}
 .tournament-page input,
 .tournament-page select {
   width: 100%;
@@ -76,8 +69,8 @@
   flex-wrap: wrap;
   gap: 0.6rem;
 }
-.tournament-inline label,
-.tournament-inline input {
+.tournament-inline > .field,
+.tournament-inline > input {
   flex: 1 1 140px;
 }
 .tournament-participants {

@@ -3,6 +3,7 @@ import ScoringRulesPanel from '../league/ScoringRulesPanel';
 import type { LeagueScoring } from '../../types/api';
 import { SCORING_MAX_POINTS, defaultScoringRules, toDraft } from '../../utils/scoringRules';
 import { LOCK_UNIT_ITEMS, type LockUnit } from '../groups/custom/lockModes';
+import Field from '../Field';
 import SelectMenu from '../SelectMenu';
 import { undoToast } from '../../utils/undoToast';
 import {
@@ -51,62 +52,55 @@ function LockSection({ draft, update, errors, ctx }: StepProps) {
         </div>
       </fieldset>
       {draft.lockMode === 'FIXED_DATE' ? (
-        <div className="create-league-field">
-          <label htmlFor={FIELD_IDS.lockDate}>Fecha y hora de cierre</label>
-          <input
-            id={FIELD_IDS.lockDate}
-            className="glass-input"
-            type="datetime-local"
-            min={nowLocal()}
-            value={draft.lockDate}
-            onChange={(event) => update({ lockDate: event.target.value })}
-            aria-invalid={Boolean(errors.lockDate)}
-            aria-describedby={errors.lockDate ? errorId(FIELD_IDS.lockDate) : undefined}
-          />
-          <FieldError fieldId={FIELD_IDS.lockDate} message={errors.lockDate} />
-        </div>
+        <Field id={FIELD_IDS.lockDate} label="Fecha y hora de cierre" error={errors.lockDate}>
+          {(control) => (
+            <input
+              {...control}
+              className="glass-input"
+              type="datetime-local"
+              min={nowLocal()}
+              value={draft.lockDate}
+              onChange={(event) => update({ lockDate: event.target.value })}
+            />
+          )}
+        </Field>
       ) : (
-        <div className="create-league-field">
-          <label htmlFor={FIELD_IDS.lockAmount}>
-            {isFightNights(draft, ctx)
+        <Field
+          id={FIELD_IDS.lockAmount}
+          label={
+            isFightNights(draft, ctx)
               ? draft.lockMode === 'PER_MATCH'
                 ? 'Margen antes de cada bloque'
                 : 'Margen antes de la velada'
               : draft.lockMode === 'PER_MATCH'
                 ? 'Margen antes del partido'
-                : 'Margen antes del primer partido'}
-          </label>
-          <div className="create-league-inline">
-            <input
-              id={FIELD_IDS.lockAmount}
-              className="glass-input create-league-amount"
-              type="number"
-              inputMode="numeric"
-              min={0}
-              step={1}
-              value={draft.lockAmount}
-              onChange={(event) => update({ lockAmount: event.target.value })}
-              aria-invalid={Boolean(errors.lockAmount)}
-              aria-describedby={[
-                'cl-lock-amount-hint',
-                errors.lockAmount ? errorId(FIELD_IDS.lockAmount) : '',
-              ]
-                .filter(Boolean)
-                .join(' ')}
-            />
-            <SelectMenu
-              className="glass-input"
-              label="Unidad del margen"
-              value={draft.lockUnit}
-              onChange={(unit) => update({ lockUnit: unit as LockUnit })}
-              items={LOCK_UNIT_ITEMS}
-            />
-          </div>
-          <p id="cl-lock-amount-hint" className="create-league-hint">
-            0 = justo al empezar. Máximo 30 días.
-          </p>
-          <FieldError fieldId={FIELD_IDS.lockAmount} message={errors.lockAmount} />
-        </div>
+                : 'Margen antes del primer partido'
+          }
+          hint="0 = justo al empezar. Máximo 30 días."
+          error={errors.lockAmount}
+        >
+          {(control) => (
+            <div className="create-league-inline">
+              <input
+                {...control}
+                className="glass-input create-league-amount"
+                type="number"
+                inputMode="numeric"
+                min={0}
+                step={1}
+                value={draft.lockAmount}
+                onChange={(event) => update({ lockAmount: event.target.value })}
+              />
+              <SelectMenu
+                className="glass-input"
+                label="Unidad del margen"
+                value={draft.lockUnit}
+                onChange={(unit) => update({ lockUnit: unit as LockUnit })}
+                items={LOCK_UNIT_ITEMS}
+              />
+            </div>
+          )}
+        </Field>
       )}
     </>
   );

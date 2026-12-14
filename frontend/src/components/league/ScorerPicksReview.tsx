@@ -6,6 +6,7 @@ import { queryKeys } from '../../services/queryKeys';
 import type { Group, ScorerPickView } from '../../types/api';
 import { scorerPickSummary } from '../matchday/ScorerPickCard';
 import SelectMenu from '../SelectMenu';
+import { FormError } from '../Field';
 
 interface ScorerPicksReviewProps {
   groupId: number | string;
@@ -42,9 +43,9 @@ export default function ScorerPicksReview({ groupId }: ScorerPicksReviewProps) {
         acabe la liga.
       </p>
       {assign.isError && (
-        <p className="md-scorer-note is-error" role="alert">
+        <FormError>
           {assign.error instanceof Error ? assign.error.message : 'No se pudo asignar el jugador'}
-        </p>
+        </FormError>
       )}
       <ul>
         {pending.map((pick) => {

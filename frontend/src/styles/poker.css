@@ -205,7 +205,7 @@
     gap: 0.85rem;
   }
 
-  .poker-fields label {
+  .poker-finish-fields label {
     display: grid;
     gap: 0.25rem;
     min-width: 0;
@@ -508,6 +508,8 @@
   /* Tapete: el reloj se lee desde lejos, por eso va sobre fondo oscuro y separado del papel. */
   .poker-felt {
     --text-muted: #c3d5c6;
+    /* El tapete es oscuro en los dos temas: el error de un campo usa el rojo claro. */
+    --field-error: #fc9a9a;
     position: relative;
     --border-color: rgba(243, 236, 220, 0.22);
     min-width: 0;
@@ -738,16 +740,11 @@
     gap: 0.4rem;
   }
 
-  .poker-level-fields label {
-    color: var(--text-muted);
-    font-size: 0.75rem;
-  }
-
   .poker-level-fields .glass-input {
     padding-inline: 0.5rem;
   }
 
-  .poker-level.is-break .poker-level-fields label {
+  .poker-level.is-break .poker-level-fields .field {
     grid-column: 4;
   }
 
@@ -3317,10 +3314,6 @@
     gap: 0.35rem;
   }
 
-  .poker-date-label {
-    font-weight: 650;
-  }
-
   .poker-date-button {
     display: flex;
     width: 100%;
@@ -3561,16 +3554,6 @@
   .poker-share-field .glass-input {
     width: 100%;
     min-height: 44px;
-  }
-
-  /* Campo con un menú y su ayuda: el título no es un label para no robar el clic al menú. */
-  .poker-fields .poker-field {
-    display: grid;
-    gap: 0.25rem;
-    min-width: 0;
-    align-content: start;
-    font-size: 0.875rem;
-    font-weight: 650;
   }
 
   /* Próximo torneo en inicio: la misma escena del crupier, con la fecha como rótulo y el resto debajo. */

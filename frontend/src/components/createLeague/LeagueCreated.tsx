@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Check, UserPlus } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { Group } from '../../types/api';
+import { FormError } from '../Field';
 import LeagueInviteDialog from '../league/LeagueInviteDialog';
 
 /** A dónde lleva el primer paso tras crear la liga, según su formato. */
@@ -44,11 +45,7 @@ export default function LeagueCreated({
       <p className="create-league-hint">
         {code ? 'Ya está lista. Invita a tu grupo cuando quieras.' : 'Ya está lista.'}
       </p>
-      {imageFailed && (
-        <p className="create-league-error" role="alert">
-          La imagen no se pudo subir. Ponla desde Administrar.
-        </p>
-      )}
+      {imageFailed && <FormError>La imagen no se pudo subir. Ponla desde Administrar.</FormError>}
 
       <div className="create-league-done-actions">
         <Link to={next.to} className="glass-btn primary-btn create-league-wide-btn">

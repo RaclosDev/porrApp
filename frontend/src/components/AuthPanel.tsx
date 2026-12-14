@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { KeyRound } from 'lucide-react';
 import type { CredentialResponse } from '@react-oauth/google';
+import { FormError } from './Field';
 import SocialSignInButtons from './SocialSignInButtons';
 import EmailSignInForm, { type Step } from './EmailSignInForm';
 import { type EmailSignInMode, type SignInOptions } from '../hooks/useGoogleSignIn';
@@ -160,11 +161,7 @@ export default function AuthPanel({
         {!focused && showSocial && (
           <>
             {social}
-            {socialError && (
-              <p role="alert" className="fam-access__error">
-                {socialError}
-              </p>
-            )}
+            {socialError && <FormError>{socialError}</FormError>}
             <p className="fam-access__divider" aria-hidden="true">
               o con tu email
             </p>
@@ -212,11 +209,7 @@ export default function AuthPanel({
       {!focused && showSocial && (
         <>
           {social}
-          {socialError && (
-            <p role="alert" className="panel-in m-0 text-[0.8125rem] text-[#b91c1c] text-center">
-              {socialError}
-            </p>
-          )}
+          {socialError && <FormError className="panel-in">{socialError}</FormError>}
           <div className="flex items-center gap-3 text-[0.8125rem] text-muted" aria-hidden="true">
             <span className="flex-1 border-t border-current opacity-40" />o con tu email
             <span className="flex-1 border-t border-current opacity-40" />

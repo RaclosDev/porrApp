@@ -7,6 +7,7 @@ import SelectMenu from '../SelectMenu';
 import { useFlip } from '../../hooks/useFlip';
 import { useDragReorder } from '../../hooks/useDragReorder';
 import { undoToast } from '../../utils/undoToast';
+import Field from '../Field';
 
 export default function TournamentSetup({
   tournament: t,
@@ -124,8 +125,7 @@ export default function TournamentSetup({
               });
             }}
           >
-            <label>
-              Nombre del participante
+            <Field label="Nombre del participante">
               <input
                 className="glass-input"
                 value={name}
@@ -133,7 +133,7 @@ export default function TournamentSetup({
                 required
                 maxLength={80}
               />
-            </label>
+            </Field>
             <button className="glass-btn" disabled={busy || t.participants.length >= 64}>
               Añadir
             </button>
@@ -235,8 +235,7 @@ export default function TournamentSetup({
                   guarde el primer resultado.
                 </p>
                 <div className="tournament-fields">
-                  <label>
-                    Mover participante
+                  <Field label="Mover participante">
                     <SelectMenu
                       className="glass-input"
                       label="Mover participante"
@@ -248,9 +247,8 @@ export default function TournamentSetup({
                         ...t.participants.map((p) => ({ value: p.id, label: p.name })),
                       ]}
                     />
-                  </label>
-                  <label>
-                    Intercambiar con
+                  </Field>
+                  <Field label="Intercambiar con">
                     <SelectMenu
                       className="glass-input"
                       label="Intercambiar con"
@@ -264,7 +262,7 @@ export default function TournamentSetup({
                           .map((p) => ({ value: p.id, label: p.name })),
                       ]}
                     />
-                  </label>
+                  </Field>
                 </div>
                 <button
                   className="glass-btn"
@@ -313,8 +311,7 @@ export default function TournamentSetup({
             }}
           >
             <div className="tournament-fields">
-              <label>
-                Formato
+              <Field label="Formato">
                 <SelectMenu
                   className="glass-input"
                   label="Formato"
@@ -325,10 +322,9 @@ export default function TournamentSetup({
                     { value: 'KNOCKOUT', label: 'Eliminatoria' },
                   ]}
                 />
-              </label>
+              </Field>
               {format === 'LEAGUE' ? (
-                <label>
-                  Vueltas
+                <Field label="Vueltas">
                   <SelectMenu
                     className="glass-input"
                     label="Vueltas"
@@ -339,10 +335,9 @@ export default function TournamentSetup({
                       { value: '2', label: 'Ida y vuelta' },
                     ]}
                   />
-                </label>
+                </Field>
               ) : (
-                <label>
-                  Crear cuadro
+                <Field label="Crear cuadro">
                   <SelectMenu
                     className="glass-input"
                     label="Crear cuadro"
@@ -354,15 +349,14 @@ export default function TournamentSetup({
                       { value: 'MANUAL', label: 'Orden manual: 1 contra 2, 3 contra 4…' },
                     ]}
                   />
-                </label>
+                </Field>
               )}
             </div>
             {format === 'LEAGUE' ? (
               <fieldset>
                 <legend>Puntos de la clasificación</legend>
                 <div className="tournament-fields">
-                  <label>
-                    Victoria
+                  <Field label="Victoria">
                     <input
                       className="glass-input"
                       type="number"
@@ -372,9 +366,8 @@ export default function TournamentSetup({
                       value={win}
                       onChange={(event) => setWin(Number(event.target.value))}
                     />
-                  </label>
-                  <label>
-                    Empate
+                  </Field>
+                  <Field label="Empate">
                     <input
                       className="glass-input"
                       type="number"
@@ -384,9 +377,8 @@ export default function TournamentSetup({
                       value={drawPoints}
                       onChange={(event) => setDrawPoints(Number(event.target.value))}
                     />
-                  </label>
-                  <label>
-                    Derrota
+                  </Field>
+                  <Field label="Derrota">
                     <input
                       className="glass-input"
                       type="number"
@@ -396,7 +388,7 @@ export default function TournamentSetup({
                       value={loss}
                       onChange={(event) => setLoss(Number(event.target.value))}
                     />
-                  </label>
+                  </Field>
                 </div>
               </fieldset>
             ) : (
@@ -427,8 +419,7 @@ export default function TournamentSetup({
             >
               <p>Usa esta opción si ya tienes un calendario preparado.</p>
               <div className="tournament-fields">
-                <label>
-                  Primer participante
+                <Field label="Primer participante">
                   <SelectMenu
                     className="glass-input"
                     label="Primer participante"
@@ -440,9 +431,8 @@ export default function TournamentSetup({
                       ...t.participants.map((p) => ({ value: p.id, label: p.name })),
                     ]}
                   />
-                </label>
-                <label>
-                  Segundo participante
+                </Field>
+                <Field label="Segundo participante">
                   <SelectMenu
                     className="glass-input"
                     label="Segundo participante"
@@ -456,9 +446,8 @@ export default function TournamentSetup({
                         .map((p) => ({ value: p.id, label: p.name })),
                     ]}
                   />
-                </label>
-                <label>
-                  Jornada o ronda
+                </Field>
+                <Field label="Jornada o ronda">
                   <input
                     className="glass-input"
                     type="number"
@@ -468,7 +457,7 @@ export default function TournamentSetup({
                     value={round}
                     onChange={(event) => setRound(Number(event.target.value))}
                   />
-                </label>
+                </Field>
               </div>
               <button className="glass-btn" disabled={busy}>
                 Añadir encuentro

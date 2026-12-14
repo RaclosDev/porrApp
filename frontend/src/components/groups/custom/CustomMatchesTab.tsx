@@ -13,6 +13,7 @@ import {
   type SaveAction,
 } from './customCompetition';
 import SelectMenu from '../../SelectMenu';
+import Field from '../../Field';
 
 /** Alta y borrado de partidos: grupos, rondas del cuadro (con descansos) o jornadas. */
 export default function CustomMatchesTab({
@@ -107,8 +108,11 @@ export default function CustomMatchesTab({
             }}
           >
             {withGroups && (
-              <div className="league-admin-field custom-admin-field-short">
-                <label htmlFor="custom-admin-match-phase">Fase</label>
+              <Field
+                id="custom-admin-match-phase"
+                label="Fase"
+                className="league-admin-field custom-admin-field-short"
+              >
                 <SelectMenu
                   id="custom-admin-match-phase"
                   className="glass-input"
@@ -123,11 +127,14 @@ export default function CustomMatchesTab({
                     { value: 'bracket', label: 'Cuadro' },
                   ]}
                 />
-              </div>
+              </Field>
             )}
             {knockout && (
-              <div className="league-admin-field custom-admin-field-short">
-                <label htmlFor="custom-admin-match-round">Ronda</label>
+              <Field
+                id="custom-admin-match-round"
+                label="Ronda"
+                className="league-admin-field custom-admin-field-short"
+              >
                 <input
                   id="custom-admin-match-round"
                   className="glass-input"
@@ -139,10 +146,9 @@ export default function CustomMatchesTab({
                   value={round}
                   onChange={(event) => setRound(event.target.value)}
                 />
-              </div>
+              </Field>
             )}
-            <div className="league-admin-field">
-              <label htmlFor="custom-admin-match-home">Local</label>
+            <Field id="custom-admin-match-home" label="Local" className="league-admin-field">
               <SelectMenu
                 id="custom-admin-match-home"
                 className="glass-input"
@@ -158,9 +164,8 @@ export default function CustomMatchesTab({
                   })),
                 ]}
               />
-            </div>
-            <div className="league-admin-field">
-              <label htmlFor="custom-admin-match-away">Visitante</label>
+            </Field>
+            <Field id="custom-admin-match-away" label="Visitante" className="league-admin-field">
               <SelectMenu
                 id="custom-admin-match-away"
                 className="glass-input"
@@ -173,11 +178,13 @@ export default function CustomMatchesTab({
                   ...awayOptions.map((team) => ({ value: String(team.id), label: team.name })),
                 ]}
               />
-            </div>
-            <div className="league-admin-field">
-              <label htmlFor="custom-admin-match-date">
-                Fecha y hora{knockout ? ' (opcional)' : ''}
-              </label>
+            </Field>
+            <Field
+              id="custom-admin-match-date"
+              label="Fecha y hora"
+              optional={knockout}
+              className="league-admin-field"
+            >
               <input
                 id="custom-admin-match-date"
                 className="glass-input"
@@ -186,7 +193,7 @@ export default function CustomMatchesTab({
                 value={date}
                 onChange={(event) => setDate(event.target.value)}
               />
-            </div>
+            </Field>
             <button type="submit" className="league-admin-btn is-primary">
               <Plus size={15} aria-hidden="true" />
               Añadir partido

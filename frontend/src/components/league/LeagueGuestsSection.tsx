@@ -89,7 +89,7 @@ function GuestList<T>({ source, isAdmin }: { source: GuestSource<T>; isAdmin: bo
           Invitados sin cuenta ({guests.length})
         </h3>
       </div>
-      <p className="league-admin-hint">{source.hint}</p>
+      <p className="field-hint">{source.hint}</p>
       <div className="league-admin-member-list">
         {guests.map((guest) => {
           const isConfirming = confirming === guest.id;

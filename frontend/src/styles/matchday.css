@@ -761,10 +761,6 @@
     margin: 0;
   }
 
-  .md-scorer-note.is-error {
-    color: var(--miss);
-  }
-
   .md-scorer-all ul,
   .md-scorer-review ul {
     display: grid;

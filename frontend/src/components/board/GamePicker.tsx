@@ -4,6 +4,7 @@ import { fetchCatalog, type BoardTemplate, type GameDraft } from '../../services
 import { queryKeys } from '../../services/queryKeys';
 import GameEditor from './GameEditor';
 import { rulesSummary } from './boardFormat';
+import Field from '../Field';
 
 interface Props {
   busy: boolean;
@@ -120,8 +121,7 @@ export default function GamePicker({ busy, taken, onPick, onCancel }: Props) {
 
   return (
     <div className="board-picker">
-      <label className="board-label">
-        Buscar juego
+      <Field label="Buscar juego">
         <input
           className="glass-input"
           type="search"
@@ -130,7 +130,7 @@ export default function GamePicker({ busy, taken, onPick, onCancel }: Props) {
           onChange={(event) => setSearch(event.target.value)}
           placeholder="Catán, mus, No Thanks, Magic…"
         />
-      </label>
+      </Field>
       {catalog.isPending && <p className="poker-note">Cargando el catálogo…</p>}
       {results && (
         <>

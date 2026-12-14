@@ -1,4 +1,5 @@
 import type { AdminMisplacedMatch } from '../../types/api';
+import LoadError from '../LoadError';
 import { dateTime } from './adminFormat';
 
 export const ADMIN_MISPLACED_MATCHES_KEY = ['admin', 'misplaced-matches'] as const;
@@ -70,11 +71,7 @@ export default function AdminMisplacedMatches({
   isError: boolean;
 }) {
   if (isError) {
-    return (
-      <p className="admin-error" role="alert">
-        No se pudieron cargar los partidos fuera de su jornada.
-      </p>
-    );
+    return <LoadError message="No se pudieron cargar los partidos fuera de su jornada." />;
   }
   if (!rows) {
     return <p role="status">Cargando partidos fuera de su jornada…</p>;

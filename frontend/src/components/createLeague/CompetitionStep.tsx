@@ -1,3 +1,4 @@
+import Field from '../Field';
 import {
   CUSTOM_NAME_MAX,
   FIELD_IDS,
@@ -49,21 +50,19 @@ export default function CompetitionStep({ draft, update, errors, ctx }: StepProp
   const showTitles = groups.length > 1 || allowsCustomCompetition(draft.sport);
 
   const nameField = (
-    <div className="create-league-field">
-      <label htmlFor={FIELD_IDS.customName}>Nombre de la competición</label>
-      <input
-        id={FIELD_IDS.customName}
-        className="glass-input"
-        value={draft.customName}
-        maxLength={CUSTOM_NAME_MAX}
-        autoComplete="off"
-        placeholder="Ej.: Torneo de verano del barrio"
-        onChange={(event) => update({ customName: event.target.value })}
-        aria-invalid={Boolean(errors.customName)}
-        aria-describedby={errors.customName ? errorId(FIELD_IDS.customName) : undefined}
-      />
-      <FieldError fieldId={FIELD_IDS.customName} message={errors.customName} />
-    </div>
+    <Field id={FIELD_IDS.customName} label="Nombre de la competición" error={errors.customName}>
+      {(control) => (
+        <input
+          {...control}
+          className="glass-input"
+          value={draft.customName}
+          maxLength={CUSTOM_NAME_MAX}
+          autoComplete="off"
+          placeholder="Ej.: Torneo de verano del barrio"
+          onChange={(event) => update({ customName: event.target.value })}
+        />
+      )}
+    </Field>
   );
 
   if (draft.sport === 'TENNIS') {

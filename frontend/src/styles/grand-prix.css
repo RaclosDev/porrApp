@@ -160,22 +160,7 @@
   }
 
   .gp-field {
-    display: flex;
-    min-width: 0;
-    flex-direction: column;
-    gap: 4px;
     grid-column: span 3;
-  }
-
-  .gp-field label {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    color: var(--text-main);
-  }
-
-  .gp-optional {
-    font-weight: 400;
-    color: var(--text-muted);
   }
 
   .gp-select {
@@ -200,10 +185,6 @@
 
   .gp-error {
     grid-column: span 3;
-    margin: 0;
-    font-size: 0.875rem;
-    font-weight: 700;
-    color: var(--miss);
   }
 
   .gp-save {

@@ -8,6 +8,7 @@ import type { SaveAction } from './customCompetition';
 import { confirmAction } from '../../../utils/confirmAction';
 import { isGroupTournament } from '../../../context/leagueKind';
 import SelectMenu from '../../SelectMenu';
+import Field from '../../Field';
 
 /**
  * Pasa una liga de cuadro personalizado a una competición oficial con cuadro propio (Worlds de LoL…):
@@ -58,8 +59,7 @@ export default function LinkOfficialCard({ group, save }: { group: Group; save: 
           }, `La liga ya juega ${name}`);
         }}
       >
-        <div className="league-admin-field">
-          <label htmlFor="custom-admin-official">Competición</label>
+        <Field id="custom-admin-official" label="Competición" className="league-admin-field">
           <SelectMenu
             id="custom-admin-official"
             className="glass-input"
@@ -68,7 +68,7 @@ export default function LinkOfficialCard({ group, save }: { group: Group; save: 
             onChange={setSelected}
             items={options.map((item) => ({ value: String(item.id), label: item.name }))}
           />
-        </div>
+        </Field>
         <button type="submit" className="league-admin-btn is-primary">
           Pasar a {name}
         </button>

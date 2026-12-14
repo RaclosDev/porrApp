@@ -20,6 +20,7 @@ import SelectMenu from '../SelectMenu';
 import { PlayerAvatar, PlayerName } from '../PlayerCard';
 import AnimatedNumber from '../AnimatedNumber';
 import { useFlip } from '../../hooks/useFlip';
+import Field from '../Field';
 
 const PAYMENT_FILTERS: { id: PaymentFilter; label: string }[] = [
   { id: 'ALL', label: 'Todos' },
@@ -157,25 +158,31 @@ export default function LeagueMembersTab({
                 setFeeNoteDraft(null);
               }}
             >
-              <label htmlFor="league-fee-note">Importe y cómo pagar</label>
-              <div>
-                <input
-                  id="league-fee-note"
-                  className="glass-input"
-                  value={feeNote}
-                  maxLength={80}
-                  placeholder="5 € por Bizum a Olga"
-                  onChange={(event) => setFeeNoteDraft(event.target.value)}
-                />
-                <button
-                  type="submit"
-                  className="league-admin-btn"
-                  disabled={entryFeeNoteSaving || feeNote.trim() === entryFeeNote.trim()}
-                >
-                  Guardar
-                </button>
-              </div>
-              <small>Lo ven todos los miembros en el ranking.</small>
+              <Field
+                id="league-fee-note"
+                label="Importe y cómo pagar"
+                hint="Lo ven todos los miembros en el ranking."
+              >
+                {(control) => (
+                  <div>
+                    <input
+                      {...control}
+                      className="glass-input"
+                      value={feeNote}
+                      maxLength={80}
+                      placeholder="5 € por Bizum a Olga"
+                      onChange={(event) => setFeeNoteDraft(event.target.value)}
+                    />
+                    <button
+                      type="submit"
+                      className="league-admin-btn"
+                      disabled={entryFeeNoteSaving || feeNote.trim() === entryFeeNote.trim()}
+                    >
+                      Guardar
+                    </button>
+                  </div>
+                )}
+              </Field>
             </form>
           )}
         </section>

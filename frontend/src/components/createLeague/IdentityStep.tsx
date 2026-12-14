@@ -2,8 +2,9 @@ import { useRef, useState, type ChangeEvent } from 'react';
 import { LeagueAvatar } from '../Avatar';
 import { prepareImageForUpload, validateImageFile } from '../../utils/image';
 import { errorMessage } from '../../utils/errors';
-import { FIELD_IDS, NAME_MAX, RULES_MAX, errorId } from './leagueDraft';
-import { FieldError, StepSection } from './parts';
+import Field, { FieldError } from '../Field';
+import { FIELD_IDS, NAME_MAX, RULES_MAX } from './leagueDraft';
+import { StepSection } from './parts';
 import type { StepProps } from './useLeagueDraft';
 
 const blobToDataUrl = (blob: Blob) =>
@@ -74,14 +75,10 @@ function LeagueImageField({ draft, update }: Pick<StepProps, 'draft' | 'update'>
             </button>
           )}
         </div>
-        <p id="cl-image-hint" className="create-league-hint">
+        <p id="cl-image-hint" className="field-hint">
           Opcional. JPG, PNG o WebP.
         </p>
-        {error && (
-          <p className="create-league-error" role="alert">
-            {error}
-          </p>
-        )}
+        {error && <FieldError>{error}</FieldError>}
       </div>
     </div>
   );
@@ -91,54 +88,52 @@ function LeagueImageField({ draft, update }: Pick<StepProps, 'draft' | 'update'>
 export default function IdentityStep({ draft, update, errors }: StepProps) {
   return (
     <>
-      <div className="create-league-field">
-        <label htmlFor={FIELD_IDS.name}>Nombre de la liga</label>
-        <input
-          id={FIELD_IDS.name}
-          className="glass-input"
-          value={draft.name}
-          maxLength={NAME_MAX}
-          autoComplete="off"
-          placeholder="Ej.: Porra de la oficina"
-          onChange={(event) => update({ name: event.target.value })}
-          aria-invalid={Boolean(errors.name)}
-          aria-describedby={['cl-name-count', errors.name ? errorId(FIELD_IDS.name) : '']
-            .filter(Boolean)
-            .join(' ')}
-        />
-        <p id="cl-name-count" className="create-league-hint">
-          {draft.name.length}/{NAME_MAX} caracteres
-        </p>
-        <FieldError fieldId={FIELD_IDS.name} message={errors.name} />
-      </div>
+      <Field
+        id={FIELD_IDS.name}
+        label="Nombre de la liga"
+        hint={`${draft.name.length}/${NAME_MAX} caracteres`}
+        error={errors.name}
+      >
+        {(control) => (
+          <input
+            {...control}
+            className="glass-input"
+            value={draft.name}
+            maxLength={NAME_MAX}
+            autoComplete="off"
+            placeholder="Ej.: Porra de la oficina"
+            onChange={(event) => update({ name: event.target.value })}
+          />
+        )}
+      </Field>
 
       <StepSection id="cl-image-section" title="Imagen">
         <LeagueImageField draft={draft} update={update} />
       </StepSection>
 
       <StepSection id="cl-rules-section" title="Normas">
-        <div className="create-league-field">
-          <label htmlFor={FIELD_IDS.rules} className="create-league-hint">
-            {draft.entryFee
+        <Field
+          id={FIELD_IDS.rules}
+          label={
+            draft.entryFee
               ? 'Opcional. Cuota, cómo se paga y premios.'
-              : 'Opcional. Premios, desempates o plazos.'}
-          </label>
-          <textarea
-            id={FIELD_IDS.rules}
-            className="glass-input create-league-textarea"
-            value={draft.rules}
-            maxLength={RULES_MAX}
-            rows={5}
-            placeholder="Ej.: 10 € por Bizum a Ana. 60 % al primero, 30 % al segundo, 10 % al tercero."
-            onChange={(event) => update({ rules: event.target.value })}
-            aria-invalid={Boolean(errors.rules)}
-            aria-describedby={errors.rules ? errorId(FIELD_IDS.rules) : undefined}
-          />
-          <p className="create-league-hint">
-            {draft.rules.length}/{RULES_MAX} caracteres
-          </p>
-          <FieldError fieldId={FIELD_IDS.rules} message={errors.rules} />
-        </div>
+              : 'Opcional. Premios, desempates o plazos.'
+          }
+          hint={`${draft.rules.length}/${RULES_MAX} caracteres`}
+          error={errors.rules}
+        >
+          {(control) => (
+            <textarea
+              {...control}
+              className="glass-input create-league-textarea"
+              value={draft.rules}
+              maxLength={RULES_MAX}
+              rows={5}
+              placeholder="Ej.: 10 € por Bizum a Ana. 60 % al primero, 30 % al segundo, 10 % al tercero."
+              onChange={(event) => update({ rules: event.target.value })}
+            />
+          )}
+        </Field>
       </StepSection>
     </>
   );
