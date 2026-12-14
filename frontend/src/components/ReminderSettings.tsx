@@ -21,6 +21,18 @@ import { errorMessage } from '../utils/errors';
  * siempre, para que «Avisos» del menú de cuenta tenga adónde llevar: sin claves de push en el
  * servidor, dice que no están disponibles.
  */
+/** Cada aviso que el usuario puede encender o apagar, en el orden en que se pintan. */
+const PREFERENCES: { key: keyof PushPreferences; label: string }[] = [
+  { key: 'remindersEnabled', label: 'Recordarme las predicciones pendientes' },
+  { key: 'memberJoinedEnabled', label: 'Avisarme cuando alguien se una a mis ligas' },
+  { key: 'matchdayFinishedEnabled', label: 'Avisarme cuando termine una jornada, con el ranking' },
+  { key: 'pokerEnabled', label: 'Avisarme de los torneos y del reloj de mis ligas de póker' },
+  {
+    key: 'boardGamesEnabled',
+    label: 'Avisarme cuando empiece un día de juego en mis ligas de juegos de mesa',
+  },
+];
+
 export default function ReminderSettings({ sectionRef }: { sectionRef?: Ref<HTMLElement> }) {
   const queryClient = useQueryClient();
   const { data: config, isPending } = useQuery({
@@ -128,61 +140,17 @@ export default function ReminderSettings({ sectionRef }: { sectionRef?: Ref<HTML
 
   return frame(
     <>
-      <label className="flex items-center gap-2.5 cursor-pointer">
-        <input
-          type="checkbox"
-          className="w-5 h-5 accent-[var(--ink)]"
-          checked={config.remindersEnabled}
-          onChange={(event) => void toggle('remindersEnabled', event.target.checked)}
-        />
-        <span className="text-[0.9375rem] font-bold text-main">
-          Recordarme las predicciones pendientes
-        </span>
-      </label>
-      <label className="flex items-center gap-2.5 cursor-pointer">
-        <input
-          type="checkbox"
-          className="w-5 h-5 accent-[var(--ink)]"
-          checked={config.memberJoinedEnabled}
-          onChange={(event) => void toggle('memberJoinedEnabled', event.target.checked)}
-        />
-        <span className="text-[0.9375rem] font-bold text-main">
-          Avisarme cuando alguien se una a mis ligas
-        </span>
-      </label>
-      <label className="flex items-center gap-2.5 cursor-pointer">
-        <input
-          type="checkbox"
-          className="w-5 h-5 accent-[var(--ink)]"
-          checked={config.matchdayFinishedEnabled}
-          onChange={(event) => void toggle('matchdayFinishedEnabled', event.target.checked)}
-        />
-        <span className="text-[0.9375rem] font-bold text-main">
-          Avisarme cuando termine una jornada, con el ranking
-        </span>
-      </label>
-      <label className="flex items-center gap-2.5 cursor-pointer">
-        <input
-          type="checkbox"
-          className="w-5 h-5 accent-[var(--ink)]"
-          checked={config.pokerEnabled}
-          onChange={(event) => void toggle('pokerEnabled', event.target.checked)}
-        />
-        <span className="text-[0.9375rem] font-bold text-main">
-          Avisarme de los torneos y del reloj de mis ligas de póker
-        </span>
-      </label>
-      <label className="flex items-center gap-2.5 cursor-pointer">
-        <input
-          type="checkbox"
-          className="w-5 h-5 accent-[var(--ink)]"
-          checked={config.boardGamesEnabled}
-          onChange={(event) => void toggle('boardGamesEnabled', event.target.checked)}
-        />
-        <span className="text-[0.9375rem] font-bold text-main">
-          Avisarme cuando empiece un día de juego en mis ligas de juegos de mesa
-        </span>
-      </label>
+      {PREFERENCES.map(({ key, label }) => (
+        <label key={key} className="flex items-start gap-2.5 cursor-pointer">
+          <input
+            type="checkbox"
+            className="w-5 h-5 shrink-0 accent-[var(--ink)]"
+            checked={config[key]}
+            onChange={(event) => void toggle(key, event.target.checked)}
+          />
+          <span className="text-[0.9375rem] font-bold leading-5 text-main">{label}</span>
+        </label>
+      ))}
       <span className="text-[0.75rem] text-muted">{hint}</span>
       {androidBlocked && (
         <button
