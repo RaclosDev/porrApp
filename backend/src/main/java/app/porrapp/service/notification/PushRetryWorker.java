@@ -117,8 +117,12 @@ public class PushRetryWorker {
         String tag = message.tag() == null ? "" : message.tag();
         if (tag.equals("push-test")) return true;
         boolean enabled;
-        if (tag.startsWith("member-joined-") || tag.startsWith("league-repeated-") || tag.startsWith("score-day-")) {
+        if (tag.startsWith("member-joined-") || tag.startsWith("league-repeated-")) {
             enabled = user.isMemberJoinedAlertsEnabled();
+        } else if (tag.startsWith("poker-")) {
+            enabled = user.isPokerAlertsEnabled();
+        } else if (tag.startsWith("score-day-")) {
+            enabled = user.isBoardGameAlertsEnabled();
         } else if (tag.startsWith("matchday-finished-") || tag.startsWith("gp-result-")) {
             enabled = user.isMatchdayFinishedAlertsEnabled();
         } else {

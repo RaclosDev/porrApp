@@ -18,6 +18,8 @@ test('offers notifications on the next session and reminds again after a week', 
         remindersEnabled: true,
         memberJoinedEnabled: true,
         matchdayFinishedEnabled: true,
+        pokerEnabled: true,
+        boardGamesEnabled: true,
       },
     }),
   );
