@@ -1,5 +1,6 @@
 package app.porrapp.service.prediction;
 
+import app.porrapp.service.league.LeagueAdmins;
 import app.porrapp.service.tournament.CompetitionService;
 import app.porrapp.dto.CustomMatchRequest;
 import app.porrapp.dto.CustomResultRequest;
@@ -61,9 +62,7 @@ public class CustomCompetitionService {
                                  Instant lockDate) {
         Edition edition = editionRepository.findByLeagueIdAndStatus(leagueId, "ACTIVE")
                 .orElseThrow(() -> BusinessException.notFound("Liga no encontrada"));
-        if (!edition.getLeague().isAdmin(email)) {
-            throw BusinessException.forbidden("Solo el administrador puede cambiar el cierre");
-        }
+        LeagueAdmins.require(edition.getLeague(), email, "Solo el administrador puede cambiar el cierre");
         if (mode == null) throw BusinessException.badRequest("Elige cómo se cierran las predicciones");
         if (app.porrapp.model.PoolFormat.isRaceBased(edition.getPoolFormat())) {
             throw BusinessException.badRequest("En Fórmula 1 cada Gran Premio se cierra al empezar la clasificación");
@@ -482,9 +481,7 @@ public class CustomCompetitionService {
     private Competition ownedCompetition(Long leagueId, String email) {
         Edition edition = editionRepository.findByLeagueIdAndStatus(leagueId, "ACTIVE")
                 .orElseThrow(() -> BusinessException.notFound("Liga no encontrada"));
-        if (!edition.getLeague().isAdmin(email)) {
-            throw BusinessException.forbidden("Solo el administrador puede editar esta competición");
-        }
+        LeagueAdmins.require(edition.getLeague(), email, "Solo el administrador puede editar esta competición");
         Competition competition = edition.getCompetition();
         if (competition.getOwnerLeague() == null || !leagueId.equals(competition.getOwnerLeague().getId())) {
             throw BusinessException.badRequest("Esta liga no tiene una competición personalizada");

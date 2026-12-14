@@ -98,21 +98,16 @@ public class PokerLeagueService {
     @Transactional
     public LeagueView organizing(String email, Long leagueId, Organizing request) {
         Long userId = account(email).getId();
-        League league = visible(leagueId, userId, true);
-        if (!league.isAdmin(userId)) {
-            throw BusinessException.forbidden("Solo la administración de la liga puede cambiar quién organiza");
-        }
+        League league = LeagueAdmins.require(visible(leagueId, userId, true), userId,
+                "Solo la administración de la liga puede cambiar quién organiza");
         league.setPokerEveryoneOrganizes(request.everyoneOrganizes());
         return view(league, userId);
     }
 
     /** El histórico solo lo corrigen quien creó la liga y sus administradores. */
     private League administered(Long leagueId, Long userId) {
-        League league = visible(leagueId, userId, true);
-        if (!league.isAdmin(userId)) {
-            throw BusinessException.forbidden("Solo la administración de la liga puede cambiar el histórico");
-        }
-        return league;
+        return LeagueAdmins.require(visible(leagueId, userId, true), userId,
+                "Solo la administración de la liga puede cambiar el histórico");
     }
 
     private PokerSession closedSession(League league, Long sessionId) {
@@ -152,10 +147,8 @@ public class PokerLeagueService {
     @Transactional
     public LeagueView removeGuest(String email, Long leagueId, Long playerId) {
         Long userId = account(email).getId();
-        League league = visible(leagueId, userId, true);
-        if (!league.isAdmin(userId)) {
-            throw BusinessException.forbidden("Solo la administración de la liga puede quitar invitados");
-        }
+        League league = LeagueAdmins.require(visible(leagueId, userId, true), userId,
+                "Solo la administración de la liga puede quitar invitados");
         ScoreTrackerPlayer guest = players.findById(playerId)
                 .filter(player -> player.getLeagueId().equals(leagueId))
                 .orElseThrow(() -> BusinessException.notFound("Jugador no encontrado"));
