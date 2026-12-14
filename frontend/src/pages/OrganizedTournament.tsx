@@ -11,6 +11,7 @@ import type {
   OrganizedTournament as OrganizedTournamentData,
   TournamentMatch,
 } from '../services/endpoints/organizedTournaments';
+import LeagueUnavailable from '../components/LeagueUnavailable';
 import PaperLoading from '../components/PaperLoading';
 import InviteQr from '../components/InviteQr';
 import TournamentSetup from '../components/tournament/TournamentSetup';
@@ -118,14 +119,11 @@ export default function OrganizedTournament({ publicView = false }: { publicView
   if (query.isPending) return <PaperLoading label="Cargando torneo" />;
   if (!t || query.isError)
     return (
-      <section className="paper-panel album-sheet tournament-page tournament-section">
-        <h1>Torneo no disponible</h1>
-        <p role="alert">{errorMessage(query.error, 'No se pudo cargar el torneo.')}</p>
-        <button className="glass-btn" onClick={() => void query.refetch()}>
-          Reintentar
-        </button>
-        <Link to="/mis-ligas">Ir a Mis ligas</Link>
-      </section>
+      <LeagueUnavailable
+        title="Torneo no disponible"
+        error={query.error}
+        onRetry={() => query.refetch()}
+      />
     );
   const link = `${window.location.origin}/t/${t.publicId}`;
   const activeTab = selection?.tab;

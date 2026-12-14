@@ -51,7 +51,7 @@ export default function BoardTable({ leagueId }: { leagueId: string | null }) {
   });
 
   if (query.isPending) return <PaperLoading label="Cargando la liga" />;
-  if (!league) return <LeagueUnavailable error={query.error} />;
+  if (!league) return <LeagueUnavailable error={query.error} onRetry={() => query.refetch()} />;
 
   const names = new Map(league.players.map((player) => [player.id, player.name]));
   const finishedTonight = (league.tonight?.matches ?? []).filter(

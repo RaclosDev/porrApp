@@ -43,7 +43,8 @@ public class LeagueMembershipService {
         League group = leagueRepository.findById(groupId).orElse(null);
         if (group == null) return;
 
-        if (group.isPoker()) leagueRepository.findWithLockById(groupId)
+        // Las altas de una liga con tope de jugadores van de una en una: dos a la vez no lo rebasan.
+        if (group.isPoker() || group.isScoreboard()) leagueRepository.findWithLockById(groupId)
                 .orElseThrow(() -> BusinessException.notFound("Liga no encontrada"));
         Membership.MembershipId memId = new Membership.MembershipId(user.getId(), group.getId());
         if (!membershipRepository.existsById(memId)) {

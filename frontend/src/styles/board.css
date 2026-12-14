@@ -1204,7 +1204,7 @@
 
 .board-bid-points.is-miss,
 .poker-note.board-unbalanced {
-  color: var(--danger, #b3261e);
+  color: var(--miss);
 }
 
 .board-category-table th[scope='col'] {

@@ -1,6 +1,5 @@
 @layer components {
-  .league-loading,
-  .league-load-error {
+  .league-loading {
     padding: clamp(20px, 4vw, 36px);
   }
 
@@ -76,25 +75,6 @@
     100% {
       transform: translateX(100%);
     }
-  }
-
-  .league-load-error h1 {
-    font-size: clamp(1.3rem, 3vw, 1.8rem);
-    margin-bottom: 12px;
-  }
-
-  .league-load-error__actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 16px;
-    margin-top: 24px;
-  }
-
-  .league-load-error__actions .landing-link {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
   }
 
   @media (max-width: 640px) {

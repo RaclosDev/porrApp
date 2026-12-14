@@ -41,7 +41,7 @@ export default function BoardMatchPage({ leagueId }: { leagueId: string }) {
   const { league, query } = board;
 
   if (query.isPending) return <PaperLoading label="Cargando la liga" />;
-  if (!league) return <LeagueUnavailable error={query.error} />;
+  if (!league) return <LeagueUnavailable error={query.error} onRetry={() => query.refetch()} />;
 
   return (
     <BoardPeople league={league}>
@@ -88,7 +88,7 @@ function SheetView({
   });
 
   if (match.isPending) return <PaperLoading label="Cargando la partida" />;
-  if (!match.data) return <LeagueUnavailable error={match.error} />;
+  if (!match.data) return <LeagueUnavailable error={match.error} onRetry={() => match.refetch()} />;
   const current: BoardMatch = match.data;
   const id = current.id;
 

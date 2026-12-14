@@ -51,7 +51,7 @@
   cursor: default;
 }
 .tournament-page :focus-visible {
-  outline: 3px solid var(--accent, #bd4e2b);
+  outline: 3px solid var(--marker-ink);
   outline-offset: 3px;
 }
 .tournament-fields {

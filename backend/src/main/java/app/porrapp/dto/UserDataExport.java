@@ -2,6 +2,7 @@ package app.porrapp.dto;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 
 /**
@@ -17,14 +18,31 @@ public record UserDataExport(
         List<SentNotification> pushNotifications,
         List<PasskeyExport> passkeys,
         List<BoardGamePlayer> boardGames,
-        List<PokerSong> pokerSongs) {
+        List<PokerSong> pokerSongs,
+        List<PokerTournamentEntry> pokerTournaments) {
+
+    /**
+     * Torneo de póker al que la cuenta está apuntada o que ha jugado. {@code status} dice si aún no ha
+     * empezado (SCHEDULED: solo consta que va), se está jugando (PLAYING) o está cerrado (CLOSED); el
+     * puesto, lo pagado, el premio y los puntos solo existen en los cerrados.
+     */
+    public record PokerTournamentEntry(Long leagueId, Long tournamentId, LocalDate date, String status,
+                                       String playerName, int rebuys, int addOns, Long finalChips,
+                                       Integer place, Long paidCents, Long prizeCents, BigDecimal points) {
+    }
+
+    /** Una partida de juegos de mesa que ha jugado la cuenta: su resultado, sin los de los demás. */
+    public record BoardGameMatch(Long matchId, String game, LocalDate playedOn, String status, Instant startedAt,
+                                 Instant finishedAt, Long finalTotal, Integer placement, Integer leaguePoints) {
+    }
 
     /** Canción que la cuenta tiene pedida en la cola de música de una liga de póker. */
     public record PokerSong(Long leagueId, String title, String channel, String videoId, Instant requestedAt) {
     }
 
     /** El jugador que la cuenta tiene en cada liga de juegos de mesa, con las partidas jugadas y los puntos de liga. */
-    public record BoardGamePlayer(Long leagueId, String name, int matchesPlayed, int leaguePoints) {
+    public record BoardGamePlayer(Long leagueId, String name, int matchesPlayed, int leaguePoints,
+                                  List<BoardGameMatch> matches) {
     }
 
     /** De cada llave de acceso, su nombre y fechas; la clave pública no es un dato personal útil. */
@@ -36,7 +54,8 @@ public record UserDataExport(
                           boolean matchdayFinishedAlertsEnabled, Integer androidAppVersion, Instant androidAppSeenAt) {
     }
 
-    public record LeagueMembership(Long leagueId, String leagueName, String role, String paymentStatus,
+    /** {@code kind} es la clase de liga: POOL (porra), SCOREBOARD (juegos de mesa), POKER o TOURNAMENT. */
+    public record LeagueMembership(Long leagueId, String leagueName, String kind, String role, String paymentStatus,
                                    Instant joinedAt) {
     }
 

@@ -1,11 +1,16 @@
 package app.porrapp.service.account;
 
 import app.porrapp.dto.UserDataExport;
+import app.porrapp.dto.PokerDTO;
 import app.porrapp.exception.BusinessException;
 import app.porrapp.model.MatchPrediction;
 import app.porrapp.model.Prediction;
 import app.porrapp.model.ScoreTrackerPlayer;
+import app.porrapp.model.BoardGame;
+import app.porrapp.model.BoardMatch;
 import app.porrapp.model.BoardMatchSide;
+import app.porrapp.model.BoardNight;
+import app.porrapp.model.PokerSession;
 import app.porrapp.model.BoardSidePlayer;
 import app.porrapp.model.ScorerPick;
 import app.porrapp.model.UserAccount;
@@ -17,10 +22,15 @@ import app.porrapp.repository.PredictionRepository;
 import app.porrapp.repository.PushNotificationLogRepository;
 import app.porrapp.repository.PushSubscriptionRepository;
 import app.porrapp.repository.ScoreTrackerPlayerRepository;
+import app.porrapp.repository.BoardGameRepository;
+import app.porrapp.repository.BoardMatchRepository;
 import app.porrapp.repository.BoardMatchSideRepository;
+import app.porrapp.repository.BoardNightRepository;
+import app.porrapp.repository.PokerSessionRepository;
 import app.porrapp.repository.BoardSidePlayerRepository;
 import app.porrapp.repository.ScorerPickRepository;
 import app.porrapp.repository.UserAccountRepository;
+import app.porrapp.service.league.PokerResults;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,6 +39,7 @@ import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 /** Reúne los datos personales del usuario para descargarlos (arts. 15 y 20 RGPD). */
@@ -48,6 +59,10 @@ public class UserDataExportService {
     private final BoardMatchSideRepository boardMatchSideRepository;
     private final ScorerPickRepository scorerPickRepository;
     private final PokerMusicRepository pokerMusicRepository;
+    private final PokerSessionRepository pokerSessionRepository;
+    private final BoardMatchRepository boardMatchRepository;
+    private final BoardGameRepository boardGameRepository;
+    private final BoardNightRepository boardNightRepository;
 
     @Transactional(readOnly = true)
     public UserDataExport export(String email) {
@@ -60,7 +75,7 @@ public class UserDataExportService {
 
         var leagues = membershipRepository.findByUserId(user.getId()).stream()
                 .map(m -> new UserDataExport.LeagueMembership(m.getLeague().getId(), m.getLeague().getName(),
-                        m.getRole(), m.getPaymentStatus(), m.getJoinedAt()))
+                        m.getLeague().getKind(), m.getRole(), m.getPaymentStatus(), m.getJoinedAt()))
                 .sorted(Comparator.comparing(UserDataExport.LeagueMembership::leagueId))
                 .toList();
 
@@ -107,13 +122,46 @@ public class UserDataExportService {
         Map<Long, BoardMatchSide> sides = boardMatchSideRepository.findAllById(sidesByPlayer.values().stream()
                         .flatMap(List::stream).toList()).stream()
                 .collect(Collectors.toMap(BoardMatchSide::getId, side -> side));
+        Map<Long, BoardMatch> matches = boardMatchRepository.findAllById(sides.values().stream()
+                        .map(BoardMatchSide::getMatchId).distinct().toList()).stream()
+                .collect(Collectors.toMap(BoardMatch::getId, match -> match));
+        Map<Long, String> gameNames = boardGameRepository.findAllById(matches.values().stream()
+                        .map(BoardMatch::getGameId).distinct().toList()).stream()
+                .collect(Collectors.toMap(BoardGame::getId, BoardGame::getName));
+        Map<Long, BoardNight> nights = boardNightRepository.findAllById(matches.values().stream()
+                        .map(BoardMatch::getNightId).distinct().toList()).stream()
+                .collect(Collectors.toMap(BoardNight::getId, night -> night));
         var boardGames = boardGamePlayers.stream()
                 .map(p -> {
-                    List<Long> own = sidesByPlayer.getOrDefault(p.getId(), List.of());
-                    int points = own.stream().map(sides::get).filter(java.util.Objects::nonNull)
+                    List<BoardMatchSide> own = sidesByPlayer.getOrDefault(p.getId(), List.of()).stream()
+                            .map(sides::get).filter(Objects::nonNull).toList();
+                    int points = own.stream()
                             .mapToInt(side -> side.getLeaguePoints() == null ? 0 : side.getLeaguePoints()).sum();
-                    return new UserDataExport.BoardGamePlayer(p.getLeagueId(), p.getName(), own.size(), points);
+                    var played = own.stream()
+                            .filter(side -> matches.containsKey(side.getMatchId()))
+                            .sorted(Comparator.comparing(BoardMatchSide::getMatchId))
+                            .map(side -> {
+                                BoardMatch match = matches.get(side.getMatchId());
+                                BoardNight night = nights.get(match.getNightId());
+                                return new UserDataExport.BoardGameMatch(match.getId(), gameNames.get(match.getGameId()),
+                                        night == null ? null : night.getPlayedOn(), match.getStatus(),
+                                        match.getStartedAt(), match.getFinishedAt(), side.getFinalTotal(),
+                                        side.getPlacement(), side.getLeaguePoints());
+                            })
+                            .toList();
+                    return new UserDataExport.BoardGamePlayer(p.getLeagueId(), p.getName(),
+                            sidesByPlayer.getOrDefault(p.getId(), List.of()).size(), points, played);
                 })
+                .toList();
+
+        // El mismo jugador sirve en las ligas de póker: de cada torneo solo se copia su propia entrada.
+        Map<Long, Long> playerByLeague = boardGamePlayers.stream()
+                .collect(Collectors.toMap(ScoreTrackerPlayer::getLeagueId, ScoreTrackerPlayer::getId, (a, b) -> a));
+        List<PokerSession> sessions = playerByLeague.isEmpty() ? List.of()
+                : pokerSessionRepository.findByLeagueIdInOrderByScheduledOnAscIdAsc(playerByLeague.keySet());
+        var pokerTournaments = sessions.stream()
+                .map(session -> pokerEntry(session, playerByLeague.get(session.getLeagueId())))
+                .filter(Objects::nonNull)
                 .toList();
 
         var pokerSongs = pokerMusicRepository.findByAddedByOrderByIdAsc(user.getId()).stream()
@@ -122,6 +170,23 @@ public class UserDataExportService {
                 .toList();
 
         return new UserDataExport(Instant.now(), profile, leagues, predictionExports, devices, notifications, passkeys,
-                boardGames, pokerSongs);
+                boardGames, pokerSongs, pokerTournaments);
+    }
+
+    /** La entrada de {@code playerId} en el torneo, o null si no está apuntado. */
+    private static UserDataExport.PokerTournamentEntry pokerEntry(PokerSession session, long playerId) {
+        PokerDTO.Entry entry = session.getEntries().stream()
+                .filter(candidate -> candidate.playerId() == playerId).findFirst().orElse(null);
+        if (entry == null) return null;
+        if (session.getClosedAt() == null) {
+            return new UserDataExport.PokerTournamentEntry(session.getLeagueId(), session.getId(),
+                    session.getScheduledOn(), session.getStartedAt() == null ? "SCHEDULED" : "PLAYING",
+                    entry.name(), entry.rebuys(), entry.addOns(), entry.finalChips(), null, null, null, null);
+        }
+        PokerDTO.Result result = PokerResults.of(session).stream()
+                .filter(candidate -> candidate.playerId() == playerId).findFirst().orElseThrow();
+        return new UserDataExport.PokerTournamentEntry(session.getLeagueId(), session.getId(),
+                session.getScheduledOn(), "CLOSED", result.name(), result.rebuys(), result.addOns(),
+                result.finalChips(), result.place(), result.paidCents(), result.prizeCents(), result.points());
     }
 }

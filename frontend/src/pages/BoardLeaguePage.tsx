@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import PaperLoading from '../components/PaperLoading';
+import { Pencil } from 'lucide-react';
 import TrackerInvite from '../components/tracker/TrackerInvite';
 import LeagueUnavailable from '../components/LeagueUnavailable';
 import { BoardPeople } from '../components/board/BoardPlayerCard';
@@ -41,7 +42,7 @@ export default function BoardLeaguePage({ leagueId }: { leagueId: string }) {
   const board = useBoardLeague(leagueId);
   const { league, query } = board;
   if (query.isPending) return <PaperLoading label="Cargando la liga" />;
-  if (!league) return <LeagueUnavailable error={query.error} />;
+  if (!league) return <LeagueUnavailable error={query.error} onRetry={() => query.refetch()} />;
 
   return (
     <BoardPeople league={league}>
@@ -81,6 +82,7 @@ function Players({ board, league }: { board: Board; league: BoardLeague }) {
               }}
             >
               {player.name}
+              <Pencil size={13} aria-hidden="true" />
             </button>
             <span className="board-chip-sub">
               {player.me ? 'tú' : player.linked ? 'con cuenta' : 'sin cuenta'} · {player.matches}{' '}
@@ -247,6 +249,7 @@ function Games({ board, league }: { board: Board; league: BoardLeague }) {
               onClick={() => setEditing(item.id === editing ? null : item.id)}
             >
               {item.name}
+              <Pencil size={13} aria-hidden="true" />
             </button>
             <span className="board-chip-sub">
               {rulesSummary(item.sheet, item.rules)} · {item.played}{' '}
