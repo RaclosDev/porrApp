@@ -14,7 +14,6 @@ import MainNav from './layout/MainNav';
 import HeaderActions from './layout/HeaderActions';
 import PublicHeader from './landing/PublicHeader';
 import { usePageLocation } from './landing/authOverlay';
-import SiteFooter from './landing/SiteFooter';
 import { LANDING_PAGE_CLASS } from './landing/pageClass';
 import InstallBanner from './layout/InstallBanner';
 import PushReminderPrompt from './layout/PushReminderPrompt';
@@ -268,10 +267,9 @@ function Layout({ children }: { children: React.ReactNode }) {
         className={`app-container${isPaperHeader ? ' app-container--public' : ''}${isPaperHeader ? '' : ' has-mobile-bottom-nav'}`}
       >
         {isNavLocked && !isNoLeagueAllowedPath ? null : isPublicLegal ? (
-          <div className={LANDING_PAGE_CLASS}>
-            {children}
-            <SiteFooter />
-          </div>
+          // El pie lo pinta la propia página legal: si fuera aquí, saldría arriba mientras su texto
+          // llega y daría un salto al llegar.
+          <div className={LANDING_PAGE_CLASS}>{children}</div>
         ) : (
           children
         )}
