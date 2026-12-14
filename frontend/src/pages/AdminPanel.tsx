@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { useEffect, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import PaperLoading from '../components/PaperLoading';
 import AnimatedNumber from '../components/AnimatedNumber';
 import Tabs from '../components/Tabs';
 import AdminIncidents, {
@@ -89,11 +90,7 @@ export default function AdminPanel() {
       : undefined;
 
   if (isPending) {
-    return (
-      <p className="p-6" role="status">
-        Cargando…
-      </p>
-    );
+    return <PaperLoading label="Cargando el panel" />;
   }
   if (isError || !data) {
     return (
