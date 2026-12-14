@@ -20,6 +20,10 @@
   --input-border: #71717a;
   --accent-cyan: #fafafa;
   --champion-gold: #fbbf24;
+  /* El tapete es siempre oscuro, en los dos temas: su dorado, su tinta y su papel no cambian. */
+  --felt-gold: #f0c94c;
+  --felt-ink: #2a1d0a;
+  --felt-paper: #f3ecdc;
   /* Desenfoque común de los overlays de pantalla completa. */
   --overlay-blur: 8px;
   /* Acento de marca: blanco con tinta en oscuro, tinta con blanco en claro. Fuera de los paneles
