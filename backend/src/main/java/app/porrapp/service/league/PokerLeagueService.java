@@ -4,7 +4,6 @@ import app.porrapp.dto.PokerDTO.*;
 import app.porrapp.exception.BusinessException;
 import app.porrapp.model.League;
 import app.porrapp.model.LeaguePlan;
-import app.porrapp.model.Membership;
 import app.porrapp.model.PokerSession;
 import app.porrapp.model.ScoreTrackerPlayer;
 import app.porrapp.model.UserAccount;
@@ -13,7 +12,6 @@ import app.porrapp.repository.MembershipRepository;
 import app.porrapp.repository.PokerSessionRepository;
 import app.porrapp.repository.ScoreTrackerPlayerRepository;
 import app.porrapp.repository.UserAccountRepository;
-import app.porrapp.util.JoinCodeGenerator;
 import lombok.RequiredArgsConstructor;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
@@ -32,6 +30,7 @@ public class PokerLeagueService {
     private final UserAccountRepository users;
     private final MembershipRepository memberships;
     private final LeagueAccess access;
+    private final LeagueFactory leagueFactory;
     private final ScoreboardRoster roster;
     private final ScoreTrackerPlayerRepository players;
     private final PokerSessionRepository sessions;
@@ -45,18 +44,12 @@ public class PokerLeagueService {
     public LeagueView create(String email, CreateLeague request) {
         UserAccount owner = account(email);
         String key = request.creationKey().toString();
-        League existing = leagues.findByAdminUserIdAndCreationKey(owner.getId(), key).orElse(null);
-        if (existing != null) {
-            if (!existing.isPoker()) throw BusinessException.conflict("La solicitud ya se ha usado");
-            return view(existing, owner.getId());
-        }
+        League existing = leagueFactory.alreadyCreated(owner, key, League.KIND_POKER).orElse(null);
+        if (existing != null) return view(existing, owner.getId());
         if (leagues.findByAdminUserId(owner.getId()).stream().filter(League::isPoker).count() >= 20) {
             throw BusinessException.badRequest("Has llegado al máximo de ligas de póker");
         }
-        League league = leagues.save(League.builder().name(request.name().strip()).adminUser(owner)
-                .kind(League.KIND_POKER).joinCode(JoinCodeGenerator.unique(code -> leagues.findByJoinCode(code).isPresent())).creationKey(key).build());
-        memberships.save(Membership.builder().id(new Membership.MembershipId(owner.getId(), league.getId()))
-                .user(owner).league(league).role("ADMIN").build());
+        League league = leagueFactory.create(owner, request.name().strip(), League.KIND_POKER, key);
         roster.memberJoined(league, owner);
         return view(league, owner.getId());
     }

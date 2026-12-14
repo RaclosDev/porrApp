@@ -9,7 +9,7 @@ import app.porrapp.model.OrganizedTournament;
 import app.porrapp.model.TournamentResultChange;
 import app.porrapp.model.UserAccount;
 import app.porrapp.repository.*;
-import app.porrapp.util.JoinCodeGenerator;
+import app.porrapp.service.league.LeagueFactory;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import lombok.RequiredArgsConstructor;
@@ -26,20 +26,19 @@ public class OrganizedTournamentService {
     private final UserAccountRepository users;
     private final MembershipRepository memberships;
     private final EntityManager entityManager;
+    private final LeagueFactory leagueFactory;
 
     @Transactional @CacheEvict(value = "userGroups", key = "#email")
     public OrganizedTournamentDTO create(String email, Create request) {
         UserAccount user = users.findByGoogleEmail(email).orElseThrow(() -> BusinessException.forbidden("Inicia sesión para crear un torneo."));
         entityManager.lock(user, LockModeType.PESSIMISTIC_WRITE);
-        Optional<League> previous = leagues.findByAdminUserIdAndCreationKey(user.getId(), request.creationKey().toString());
+        String key = request.creationKey().toString();
+        Optional<League> previous = leagueFactory.alreadyCreated(user, key);
         if (previous.isPresent()) return view(owned(email, previous.get().getId(), false));
         if (leagues.findByAdminUserId(user.getId()).stream().filter(League::isTournament).count() >= 30) {
             throw BusinessException.badRequest("Puedes administrar hasta 30 torneos.");
         }
-        League league = leagues.save(League.builder().name(request.name().strip()).adminUser(user)
-                .kind(League.KIND_TOURNAMENT).joinCode(JoinCodeGenerator.unique(code -> leagues.findByJoinCode(code).isPresent())).creationKey(request.creationKey().toString()).build());
-        memberships.save(Membership.builder().id(new Membership.MembershipId(user.getId(), league.getId()))
-                .user(user).league(league).role("ADMIN").build());
+        League league = leagueFactory.create(user, request.name().strip(), League.KIND_TOURNAMENT, key);
         OrganizedTournament tournament = new OrganizedTournament();
         tournament.setLeague(league);
         tournament.setActivity(request.activity().strip());
