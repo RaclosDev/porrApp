@@ -2,9 +2,10 @@ package app.porrapp.service.account;
 
 import com.google.api.client.googleapis.auth.oauth2.GoogleIdToken;
 import com.google.api.client.googleapis.auth.oauth2.GoogleIdTokenVerifier;
-import com.google.api.client.http.javanet.NetHttpTransport;
+import com.google.api.client.http.HttpTransport;
 import com.google.api.client.json.gson.GsonFactory;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
@@ -21,10 +22,18 @@ public class GoogleCredentialVerifier {
 
     private final GoogleIdTokenVerifier verifier;
 
+    /** Los certificados se descargan con tiempos fijos (conexión y respuesta completa), no los 40 s de la biblioteca. */
+    @Autowired
     public GoogleCredentialVerifier(@Value("${google.client.id}") String googleClientId) {
-        this.verifier = new GoogleIdTokenVerifier.Builder(new NetHttpTransport(), new GsonFactory())
-                .setAudience(List.of(googleClientId))
-                .build();
+        this(googleClientId, new BoundedGoogleTransport(), null);
+    }
+
+    /** {@code certsUrl} null usa la dirección de certificados de Google. */
+    GoogleCredentialVerifier(String googleClientId, HttpTransport transport, String certsUrl) {
+        GoogleIdTokenVerifier.Builder builder = new GoogleIdTokenVerifier.Builder(transport, new GsonFactory())
+                .setAudience(List.of(googleClientId));
+        if (certsUrl != null) builder.setPublicCertsEncodedUrl(certsUrl);
+        this.verifier = builder.build();
     }
 
     /** Datos de la cuenta de Google, o 401 si el token no es válido. */
