@@ -1,3 +1,4 @@
+import LoadError from '../components/LoadError';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -252,16 +253,10 @@ export default function CreateLeague() {
         ) : (
           <div key={step.id} className={`flex flex-col gap-[18px] ${slide}`}>
             {competitions.isError && step.id === 'sport' && (
-              <div className="create-league-error is-block" role="alert">
-                <span>No se pudieron cargar las competiciones.</span>
-                <button
-                  type="button"
-                  className="glass-btn create-league-small-btn"
-                  onClick={() => void competitions.refetch()}
-                >
-                  Reintentar
-                </button>
-              </div>
+              <LoadError
+                message="No se pudieron cargar las competiciones."
+                onRetry={competitions.refetch}
+              />
             )}
             {step.id === 'sport' && <SportStep {...stepProps} />}
             {step.id === 'competition' && <CompetitionStep {...stepProps} />}

@@ -178,11 +178,6 @@
   font-style: italic;
 }
 
-.custom-viewer-error p {
-  margin: 0 0 12px;
-  color: var(--miss);
-}
-
 @media (max-width: 600px) {
   #points-breakdown-modal .modal-content.custom-viewer {
     width: 96vw;

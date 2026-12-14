@@ -1,3 +1,4 @@
+import LoadError from '../components/LoadError';
 import MatchdaySkeleton from '../components/matchday/MatchdaySkeleton';
 import LeagueLoadState from '../components/LeagueLoadState';
 import { type ReactNode } from 'react';
@@ -201,12 +202,7 @@ function MatchdayLeague({ context }: { context: ReturnType<typeof useAppContext>
       {md.isLoading && <MatchdaySkeleton />}
 
       {md.isError && (
-        <p role="alert">
-          No se pudieron cargar los partidos.{' '}
-          <button type="button" className="glass-btn" onClick={() => md.refetch()}>
-            Reintentar
-          </button>
-        </p>
+        <LoadError message="No se pudieron cargar los partidos." onRetry={md.refetch} />
       )}
       {!md.isLoading && !md.isError && md.fixtures.length === 0 && (
         <div className="paper-panel album-sheet text-center p-10 text-muted rounded-[12px]">

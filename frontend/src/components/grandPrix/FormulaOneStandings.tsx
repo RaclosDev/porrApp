@@ -1,3 +1,4 @@
+import LoadError from '../LoadError';
 import { useState } from 'react';
 import AnimatedNumber from '../AnimatedNumber';
 import { useQuery } from '@tanstack/react-query';
@@ -43,12 +44,7 @@ export default function FormulaOneStandings() {
   if (standings.isError) {
     return (
       <section className="gp-page md-page paper-panel album-sheet">
-        <p role="alert" className="gp-empty">
-          No se pudo cargar el Mundial.{' '}
-          <button type="button" className="glass-btn" onClick={() => standings.refetch()}>
-            Reintentar
-          </button>
-        </p>
+        <LoadError message="No se pudo cargar el Mundial." onRetry={standings.refetch} />
       </section>
     );
   }

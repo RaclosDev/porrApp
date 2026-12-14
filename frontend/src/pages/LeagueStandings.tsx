@@ -1,3 +1,4 @@
+import LoadError from '../components/LoadError';
 import PaperLoading from '../components/PaperLoading';
 import LeagueLoadState from '../components/LeagueLoadState';
 import { useState, type ReactNode } from 'react';
@@ -191,12 +192,7 @@ export function CompetitionTable() {
       {isLoading ? (
         <PaperLoading label="Cargando clasificación de equipos" embedded />
       ) : isError ? (
-        <div className="standings-empty" role="alert">
-          <p>No se pudo cargar la clasificación. Inténtalo de nuevo.</p>
-          <button type="button" className="glass-btn" onClick={() => void refetch()}>
-            Reintentar
-          </button>
-        </div>
+        <LoadError message="No se pudo cargar la clasificación." onRetry={refetch} />
       ) : groups.length === 0 ? (
         <div className="paper-panel album-sheet standings-empty">
           <p className="standings-empty-title">

@@ -1,3 +1,4 @@
+import LoadError from '../LoadError';
 import { useId, useMemo, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
@@ -342,19 +343,10 @@ export default function UfcCardBoard() {
       {loading ? (
         <PaperLoading label="Cargando la cartelera" embedded />
       ) : failed ? (
-        <div className="standings-empty" role="alert">
-          <p>No se pudo cargar la cartelera. Inténtalo de nuevo.</p>
-          <button
-            type="button"
-            className="glass-btn"
-            onClick={() => {
-              void matchdaysQuery.refetch();
-              void fixturesQuery.refetch();
-            }}
-          >
-            Reintentar
-          </button>
-        </div>
+        <LoadError
+          message="No se pudo cargar la cartelera."
+          onRetry={() => Promise.all([matchdaysQuery.refetch(), fixturesQuery.refetch()])}
+        />
       ) : segments.length === 0 ? (
         <div className="paper-panel album-sheet standings-empty">
           <p className="standings-empty-title">Esta liga aún no tiene peleas.</p>

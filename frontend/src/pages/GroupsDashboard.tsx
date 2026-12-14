@@ -1,3 +1,4 @@
+import LoadError from '../components/LoadError';
 import { useState, useEffect } from 'react';
 import GroupMembersModal from '../components/GroupMembersModal';
 import LeagueRulesModal from '../components/LeagueRulesModal';
@@ -203,18 +204,8 @@ export default function GroupsDashboard() {
       )}
 
       {groupsError && (
-        <div
-          role="alert"
-          className="paper-panel album-sheet border border-[var(--miss)] text-[var(--miss)] p-[15px] rounded-[4px] mb-5 text-center flex flex-col items-center gap-3"
-        >
-          <span>{groupsError}</span>
-          <button
-            type="button"
-            onClick={retryGroups}
-            className="glass-btn py-2 px-4 font-bold text-[0.9375rem] rounded-[10px] cursor-pointer"
-          >
-            Reintentar
-          </button>
+        <div className="paper-panel album-sheet mb-5">
+          <LoadError message={groupsError} onRetry={retryGroups} />
         </div>
       )}
 

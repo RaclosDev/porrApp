@@ -1,3 +1,4 @@
+import LoadError from './LoadError';
 import { useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Trophy, X } from 'lucide-react';
@@ -83,12 +84,10 @@ export default function CustomPredictionViewer({
       <div className="custom-viewer-body">
         {isPending && <p role="status">Cargando predicción…</p>}
         {error && (
-          <div className="custom-viewer-error" role="alert">
-            <p>{errorMessage(error, 'No se pudo cargar la predicción')}</p>
-            <button type="button" className="glass-btn" onClick={() => void refetch()}>
-              Reintentar
-            </button>
-          </div>
+          <LoadError
+            message={errorMessage(error, 'No se pudo cargar la predicción.')}
+            onRetry={refetch}
+          />
         )}
 
         {prediction && (
