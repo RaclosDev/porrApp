@@ -1,4 +1,5 @@
-import { Link, useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
+import Tabs from '../Tabs';
 import type { PokerSession } from '../../services/endpoints/poker';
 import { shortDate } from './pokerFormat';
 import { pokerRoutes } from './pokerRoutes';
@@ -27,36 +28,33 @@ export default function PokerSessionTabs({
   myPlayerId: number | null;
 }) {
   const location = useLocation();
+  const navigate = useNavigate();
   if (sessions.length < 2) return null;
   // Se queda en la misma sección y conserva el resto de la dirección (p. ej. ?group=).
-  const to = (session: PokerSession) => {
+  const open = (id: string) => {
     const params = new URLSearchParams(location.search);
-    params.set('torneo', String(session.id));
-    return { pathname: location.pathname, search: `?${params}` };
+    params.set('torneo', id);
+    void navigate({ pathname: location.pathname, search: `?${params}` }, { replace: true });
   };
   return (
-    <nav className="poker-session-tabs" aria-label="Torneos programados">
-      {sessions.map((session) => {
-        const selected = session.id === selectedId;
+    <Tabs
+      className="mt-2.5"
+      aria-label="Torneos programados"
+      items={sessions.map((session) => {
         const note =
           session.startedAt !== null
             ? 'En juego'
             : session.entries.some((entry) => entry.playerId === myPlayerId)
               ? 'Apuntado'
               : null;
-        return (
-          <Link
-            key={session.id}
-            to={to(session)}
-            replace
-            className={`poker-session-tab${selected ? ' is-active' : ''}`}
-            aria-current={selected ? 'page' : undefined}
-          >
-            <span className="first-letter:uppercase">{shortDate(session.date)}</span>
-            {note && <small>{note}</small>}
-          </Link>
-        );
+        return {
+          id: String(session.id),
+          label: <span className="first-letter:uppercase">{shortDate(session.date)}</span>,
+          count: note ?? undefined,
+        };
       })}
-    </nav>
+      value={selectedId === undefined ? null : String(selectedId)}
+      onChange={open}
+    />
   );
 }

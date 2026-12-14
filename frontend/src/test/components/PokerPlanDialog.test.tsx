@@ -20,16 +20,13 @@ it('enseña el plan de la liga, su tope de jugadores y cómo pedir otro', () => 
     'href',
     expect.stringContaining('mailto:raclosdev@gmail.com?subject='),
   );
-  const tabs = within(dialog).getByRole('navigation', { name: 'Ir a un plan' });
-  expect(within(tabs).getByRole('button', { name: 'Gratis' })).toHaveAttribute(
-    'aria-pressed',
+  const tabs = within(dialog).getByRole('tablist', { name: 'Ir a un plan' });
+  expect(within(tabs).getByRole('tab', { name: 'Gratis' })).toHaveAttribute(
+    'aria-selected',
     'true',
   );
-  fireEvent.click(within(tabs).getByRole('button', { name: 'Club' }));
-  expect(within(tabs).getByRole('button', { name: 'Club' })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
+  fireEvent.click(within(tabs).getByRole('tab', { name: 'Club' }));
+  expect(within(tabs).getByRole('tab', { name: 'Club' })).toHaveAttribute('aria-selected', 'true');
   fireEvent.click(within(dialog).getByRole('button', { name: /cerrar/i }));
   expect(onClose).toHaveBeenCalled();
 });

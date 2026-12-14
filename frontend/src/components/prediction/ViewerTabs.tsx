@@ -1,3 +1,4 @@
+import Tabs from '../Tabs';
 import { type ViewerTab } from './viewerTypes';
 interface ViewerTabsProps {
   activeTab: ViewerTab;
@@ -13,25 +14,14 @@ const TABS: { id: ViewerTab; label: string }[] = [
 /** Pestañas para cambiar entre grupos, terceros y cuadro. */
 export default function ViewerTabs({ activeTab, setActiveTab }: ViewerTabsProps) {
   return (
-    <div className="flex justify-center items-center mb-5 mt-[5px]">
-      <div role="tablist" aria-label="Secciones de la porra" className="paper-tabs max-w-130">
-        {TABS.map(({ id, label }) => {
-          const active = activeTab === id;
-          return (
-            <button
-              key={id}
-              className={`paper-tab ${active ? 'is-active' : ''}`}
-              type="button"
-              onClick={() => setActiveTab(id)}
-              role="tab"
-              id={`viewer-tab-${id}`}
-              aria-selected={active}
-            >
-              {label}
-            </button>
-          );
-        })}
-      </div>
-    </div>
+    <Tabs
+      className="mx-auto mb-5 mt-[5px] max-w-130"
+      aria-label="Secciones de la porra"
+      fill
+      idPrefix="viewer-tab"
+      items={TABS}
+      value={activeTab}
+      onChange={setActiveTab}
+    />
   );
 }

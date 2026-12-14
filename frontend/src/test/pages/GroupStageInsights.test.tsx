@@ -123,7 +123,7 @@ describe('Más elegidos de un torneo con fase de grupos', () => {
     const rounds = card('Más elegidos por ronda');
     expect(
       within(rounds)
-        .getAllByRole('button')
+        .getAllByRole('tab')
         .map((chip) => chip.textContent),
     ).toEqual(
       expect.arrayContaining(['Grupos', 'Dieciseisavos', 'Octavos', 'Cuartos', 'Semifinales']),
@@ -172,7 +172,7 @@ describe('Más elegidos de un torneo con fase de grupos', () => {
     open('/stats');
 
     expect(
-      within(card('Más elegidos por ronda')).queryByRole('button', { name: 'Grupos' }),
+      within(card('Más elegidos por ronda')).queryByRole('tab', { name: 'Grupos' }),
     ).toBeNull();
     expect(screen.queryByRole('region', { name: 'Primero de grupo más elegido' })).toBeNull();
     expect(screen.queryByRole('region', { name: 'Pichichi más elegido' })).toBeNull();

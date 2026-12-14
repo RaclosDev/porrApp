@@ -4,6 +4,7 @@ import type { Match } from '../../types/api';
 import { TeamSlot } from '../BracketCanvas';
 import BracketTeamStatus from '../BracketTeamStatus';
 import AnimatedNumber from '../AnimatedNumber';
+import Tabs from '../Tabs';
 import { useSlideDirection } from '../../hooks/useSlideDirection';
 import {
   defaultKnockoutRound,
@@ -255,22 +256,18 @@ export default function KnockoutDrawBoard({
 
   return (
     <div className="knockout-draw">
-      <div className="paper-tabs" role="tablist" aria-label="Rondas">
-        {rounds.map((item, index) => (
-          <button
-            key={item.round}
-            type="button"
-            role="tab"
-            id={`knockout-tab-${item.round}`}
-            aria-selected={index === active}
-            aria-controls="knockout-round-panel"
-            className={`paper-tab${index === active ? ' is-active' : ''}`}
-            onClick={() => setSelected(index)}
-          >
-            {knockoutRoundTitle(item.round, isSeriesRound(item), true)}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        aria-label="Rondas"
+        fill
+        idPrefix="knockout-tab"
+        panelId={() => 'knockout-round-panel'}
+        items={rounds.map((item) => ({
+          id: item.round,
+          label: knockoutRoundTitle(item.round, isSeriesRound(item), true),
+        }))}
+        value={round.round}
+        onChange={(id) => setSelected(rounds.findIndex((item) => item.round === id))}
+      />
 
       <section
         key={active}

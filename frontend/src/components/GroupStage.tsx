@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react';
 import Flag from './Flag';
 import CustomSelect from './CustomSelect';
 import AnimatedNumber from './AnimatedNumber';
+import Tabs from './Tabs';
 import { useSlideDirection } from '../hooks/useSlideDirection';
 import {
   hasValidGroupSelections,
@@ -62,7 +63,7 @@ function GroupStageForm({
     () => getSavedThirds(activeGroupId, userId) ?? initialThirds ?? [],
   );
 
-  const [mobileStep, setMobileStep] = useState('groups'); // 'groups' | 'thirds'
+  const [mobileStep, setMobileStep] = useState<'groups' | 'thirds'>('groups');
   // En móvil, cada paso entra por el lado hacia el que se avanza (T09).
   const stepSlide = useSlideDirection(mobileStep === 'groups' ? 0 : 1);
 
@@ -181,26 +182,17 @@ function GroupStageForm({
       </div>
 
       {/* Pestañas para móvil */}
-      <div className="mb-tabs hide-on-desktop" role="tablist" aria-label="Fase de grupos">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mobileStep === 'groups'}
-          className={`mb-tab ${mobileStep === 'groups' ? 'mb-tab-active' : ''}`}
-          onClick={() => setMobileStep('groups')}
-        >
-          Grupos
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mobileStep === 'thirds'}
-          className={`mb-tab ${mobileStep === 'thirds' ? 'mb-tab-active' : ''}`}
-          onClick={() => setMobileStep('thirds')}
-        >
-          Mejores terceros
-        </button>
-      </div>
+      <Tabs
+        className="hide-on-desktop mb-4"
+        aria-label="Fase de grupos"
+        fill
+        items={[
+          { id: 'groups', label: 'Grupos' },
+          { id: 'thirds', label: 'Mejores terceros' },
+        ]}
+        value={mobileStep}
+        onChange={setMobileStep}
+      />
 
       <div
         className={`groups-grid ${mobileStep === 'groups' ? '' : 'mobile-step-hidden'} ${stepSlide}`}

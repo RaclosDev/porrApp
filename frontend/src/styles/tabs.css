@@ -1,0 +1,166 @@
+/*
+ * Pestañas de toda la app (components/Tabs.tsx): un único control segmentado. Los colores salen de
+ * variables propias que por defecto son las del tema; sobre el tapete del póker se ajustan solo esas
+ * variables. El resalte de la activa se desliza (motion.css + services/slidingTabs.ts).
+ */
+@layer components {
+  .tabs {
+    --tabs-bg: rgb(var(--ink-rgb) / 0.05);
+    --tabs-border: var(--border-color);
+    --tabs-fg: var(--text-muted);
+    --tabs-fg-hover: var(--text-main);
+    --tabs-active-bg: var(--tab-active-bg);
+    --tabs-active-fg: var(--tab-active-fg);
+    --tabs-focus: var(--accent-cyan);
+    --tabs-height: 40px;
+    display: flex;
+    gap: 4px;
+    width: fit-content;
+    max-width: 100%;
+    padding: 3px;
+    border: 1px solid var(--tabs-border);
+    border-radius: 12px;
+    background: var(--tabs-bg);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+
+  .tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .tabs-sm {
+    --tabs-height: 32px;
+  }
+
+  .tabs-fill {
+    width: 100%;
+  }
+
+  .tabs-tab {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: var(--tabs-height);
+    padding: 0 14px;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--tabs-fg);
+    font-family: inherit;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    line-height: 1.2;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .tabs-fill .tabs-tab {
+    flex: 1 0 auto;
+  }
+
+  .tabs-sm .tabs-tab {
+    padding: 0 10px;
+    font-size: 0.75rem;
+  }
+
+  .tabs-tab:hover {
+    color: var(--tabs-fg-hover);
+  }
+
+  .tabs-tab[aria-selected='true'] {
+    background: var(--tabs-active-bg);
+    color: var(--tabs-active-fg);
+  }
+
+  .tabs-tab:focus-visible {
+    outline: 2px solid var(--tabs-focus);
+    outline-offset: -2px;
+  }
+
+  .tabs-icon {
+    display: inline-flex;
+    flex-shrink: 0;
+  }
+
+  .tabs-count {
+    min-width: 18px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: rgb(var(--ink-rgb) / 0.1);
+    font-size: 0.6875rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+  }
+
+  .tabs-tab[aria-selected='true'] .tabs-count {
+    background: color-mix(in srgb, var(--tabs-active-fg) 16%, transparent);
+  }
+
+  .tabs-dot {
+    flex-shrink: 0;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--champion-gold);
+    box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.15);
+  }
+
+  /* Táctil: 44 px de alto como mínimo en los de tamaño normal y 40 en los pequeños. */
+  @media (max-width: 768px) {
+    .tabs {
+      --tabs-height: 44px;
+    }
+
+    .tabs-sm {
+      --tabs-height: 40px;
+    }
+  }
+
+  /* En un móvil estrecho caben tres pestañas con contador («Finalizados 0») y cuatro con nombre
+     corto: menos relleno, letra más pequeña y solo texto en las que llevan un icono de línea. */
+  @media (max-width: 480px) {
+    .tabs {
+      gap: 2px;
+    }
+
+    .tabs-tab {
+      gap: 4px;
+      padding-inline: 9px;
+      font-size: 0.75rem;
+    }
+
+    .tabs-sm .tabs-tab {
+      padding-inline: 8px;
+    }
+
+    /* A lo ancho el relleno ya lo reparte la fila: el mínimo basta y evita el scroll. */
+    .tabs-fill .tabs-tab {
+      padding-inline: 5px;
+    }
+
+    .tabs-count {
+      min-width: 16px;
+      padding-inline: 5px;
+    }
+
+    .tabs-icon > svg {
+      display: none;
+    }
+  }
+
+  /* El tapete del póker es verde oscuro en los dos temas: dorado y papel suyos. */
+  .poker-felt .tabs {
+    --tabs-bg: rgb(0 0 0 / 0.22);
+    --tabs-border: rgba(243, 236, 220, 0.22);
+    --tabs-fg: #c3d5c6;
+    --tabs-fg-hover: var(--felt-paper);
+    --tabs-active-bg: var(--felt-paper);
+    --tabs-active-fg: var(--felt-ink);
+    --tabs-focus: var(--felt-gold);
+  }
+}

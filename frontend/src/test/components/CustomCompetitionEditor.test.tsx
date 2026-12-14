@@ -137,9 +137,9 @@ describe('CustomCompetitionEditor', () => {
     expect(screen.getByText('Faltan 3 pasos')).toBeInTheDocument();
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
       'Resumen',
-      'Equipos3',
-      'Partidos0',
-      'Resultados0',
+      'Equipos 3',
+      'Partidos 0',
+      'Resultados 0',
     ]);
   });
 

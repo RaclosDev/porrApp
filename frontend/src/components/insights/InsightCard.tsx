@@ -1,5 +1,6 @@
 import { useId, useState, type ReactNode } from 'react';
 import EmptyIllustration, { type EmptyIllustrationKind } from '../EmptyIllustration';
+import Tabs from '../Tabs';
 
 interface InsightCardProps {
   title: string;
@@ -91,19 +92,15 @@ export function ChoiceChips<T extends string>({
   label: string;
 }) {
   return (
-    <div role="group" aria-label={label} className="mb-tabs m-0 mb-3">
-      {options.map((opt) => (
-        <button
-          key={opt.value}
-          type="button"
-          className={`mb-tab flex-[1_0_auto] px-2 ${opt.value === value ? 'mb-tab-active' : ''}`}
-          aria-pressed={opt.value === value}
-          onClick={() => onChange(opt.value)}
-        >
-          {opt.label}
-        </button>
-      ))}
-    </div>
+    <Tabs
+      aria-label={label}
+      size="sm"
+      fill
+      className="mb-3"
+      items={options.map((opt) => ({ id: opt.value, label: opt.label }))}
+      value={value}
+      onChange={onChange}
+    />
   );
 }
 

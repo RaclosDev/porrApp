@@ -21,6 +21,7 @@ import { NoLeagueState, UnsupportedLeagueState } from '../components/NoLeagueSta
 import type { LeagueKind } from '../context/leagueKind';
 import { useUnsavedChanges } from '../utils/unsavedChanges';
 import SelectMenu from '../components/SelectMenu';
+import Tabs from '../components/Tabs';
 import { useSlideDirection } from '../hooks/useSlideDirection';
 
 /** «Mi porra»: dónde se rellena la predicción de cada clase de liga. */
@@ -96,7 +97,7 @@ function GroupStageBracket() {
     'Tu porra tiene cambios sin guardar. El borrador se queda en este dispositivo hasta que la guardes.',
   );
 
-  const [mobileStep, setMobileStep] = useState('bracket'); // 'bracket' | 'save'
+  const [mobileStep, setMobileStep] = useState<'bracket' | 'save'>('bracket');
   const [isEditing, setIsEditing] = useState(false);
   // El paso que se muestra entra por el lado hacia el que se avanza (Cuadro → Guardar y al revés).
   const stepSlide = useSlideDirection(mobileStep === 'bracket' ? 0 : 1);
@@ -241,26 +242,17 @@ function GroupStageBracket() {
             )}
           </div>
 
-          <div className="mb-tabs hide-on-desktop" role="tablist" aria-label="Pasos del cuadro">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mobileStep === 'bracket'}
-              className={`mb-tab ${mobileStep === 'bracket' ? 'mb-tab-active' : ''}`}
-              onClick={() => setMobileStep('bracket')}
-            >
-              Cuadro
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mobileStep === 'save'}
-              className={`mb-tab ${mobileStep === 'save' ? 'mb-tab-active' : ''}`}
-              onClick={() => setMobileStep('save')}
-            >
-              {activeGroupPichichi ? 'Guardar y pichichi' : 'Guardar porra'}
-            </button>
-          </div>
+          <Tabs
+            className="hide-on-desktop mb-4"
+            aria-label="Pasos del cuadro"
+            fill
+            items={[
+              { id: 'bracket', label: 'Cuadro' },
+              { id: 'save', label: activeGroupPichichi ? 'Guardar y pichichi' : 'Guardar porra' },
+            ]}
+            value={mobileStep}
+            onChange={setMobileStep}
+          />
 
           <div className={mobileStep === 'bracket' ? stepSlide : 'mobile-step-hidden'}>
             <BracketCanvas

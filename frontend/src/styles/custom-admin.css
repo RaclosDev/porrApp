@@ -1,18 +1,5 @@
 @layer components {
   /* Gestión de competición personalizada: se apoya en las clases league-admin-*. */
-  .custom-admin-tabs {
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  .custom-admin-tabs::-webkit-scrollbar {
-    display: none;
-  }
-
-  .custom-admin-tabs .league-admin-tab {
-    flex-shrink: 0;
-  }
-
   .custom-admin-form {
     display: flex;
     flex-wrap: wrap;
@@ -200,16 +187,6 @@
   }
 
   @media (max-width: 640px) {
-    .custom-admin-tabs {
-      gap: 14px;
-    }
-
-    /* Sin iconos ni totales caben las cuatro secciones en 375 px; queda el contador de pendientes. */
-    .custom-admin-tabs .league-admin-tab > svg,
-    .custom-admin-tabs .league-admin-tab-count.is-total {
-      display: none;
-    }
-
     .custom-admin-form > .league-admin-btn {
       flex: 1 1 100%;
     }

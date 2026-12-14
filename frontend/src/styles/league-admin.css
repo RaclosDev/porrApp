@@ -124,65 +124,6 @@
     color: var(--text-main);
   }
 
-  /* Pestañas */
-  .league-admin-tabs {
-    display: flex;
-    gap: 22px;
-    flex-shrink: 0;
-    padding: 0 22px;
-    border-bottom: 1px solid rgb(var(--ink-rgb) / 0.12);
-    background: rgb(var(--ink-rgb) / 0.015);
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  .league-admin-tabs::-webkit-scrollbar {
-    display: none;
-  }
-
-  .league-admin-tab {
-    position: relative;
-    flex-shrink: 0;
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    min-height: 46px;
-    margin-bottom: -1px;
-    padding: 0 2px;
-    border: none;
-    border-bottom: 2px solid transparent;
-    background: none;
-    color: var(--text-muted);
-    font-family: inherit;
-    font-size: 0.875rem;
-    font-weight: 700;
-    cursor: pointer;
-  }
-
-  .league-admin-tab:hover {
-    color: var(--text-main);
-  }
-
-  .league-admin-tab.is-active {
-    color: var(--text-main);
-    border-bottom-color: var(--accent-cyan);
-  }
-
-  .league-admin-tab-count {
-    min-width: 20px;
-    padding: 1px 6px;
-    border-radius: 999px;
-    background: rgb(var(--ink-rgb) / 0.08);
-    color: var(--text-muted);
-    font-size: 0.6875rem;
-    font-weight: 800;
-  }
-
-  .league-admin-tab.is-active .league-admin-tab-count {
-    background: color-mix(in srgb, var(--accent-cyan) 16%, transparent);
-    color: var(--accent-cyan);
-  }
-
   .league-admin-unsaved-dot {
     display: inline-block;
     width: 7px;
@@ -680,48 +621,7 @@
     color: var(--accent-cyan);
   }
 
-  /* Reglas: pestañas Puntuación / Normas y tabla de puntos */
-  .rules-tabs {
-    display: flex;
-    gap: 2px;
-    padding: 3px;
-    border: 1px solid rgb(var(--ink-rgb) / 0.14);
-    border-radius: 10px;
-    background: rgb(var(--ink-rgb) / 0.04);
-  }
-
-  .rules-tabs button {
-    flex: 1;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    min-height: 36px;
-    padding: 0 12px;
-    border: none;
-    border-radius: 7px;
-    background: transparent;
-    color: var(--text-muted);
-    font-family: inherit;
-    font-size: 0.8125rem;
-    font-weight: 700;
-    cursor: pointer;
-  }
-
-  .rules-tabs button:hover {
-    color: var(--text-main);
-  }
-
-  .rules-tabs button.is-active {
-    background: color-mix(in srgb, var(--accent-cyan) 16%, transparent);
-    color: var(--accent-cyan);
-  }
-
-  .rules-tabs button:focus-visible {
-    outline: 2px solid var(--accent-cyan);
-    outline-offset: 1px;
-  }
-
+  /* Reglas: panel de cada pestaña y tabla de puntos */
   .rules-tab-panel {
     display: flex;
     flex-direction: column;
@@ -829,10 +729,6 @@
   }
 
   @media (max-width: 640px) {
-    .rules-tabs button {
-      min-height: 44px;
-    }
-
     .scoring-input-wrap .scoring-input {
       width: 76px;
       min-height: 44px;

@@ -1,4 +1,5 @@
-import type { KeyboardEvent, ReactNode } from 'react';
+import type { ReactNode } from 'react';
+import Tabs from '../Tabs';
 
 export type RulesTab = 'scoring' | 'norms';
 
@@ -20,33 +21,23 @@ export default function RulesTabs({
   /** Marca junto a la etiqueta, p. ej. de cambios sin guardar. */
   badges?: Partial<Record<RulesTab, ReactNode>>;
 }) {
-  const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
-    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-    event.preventDefault();
-    const next = tab === 'scoring' ? 'norms' : 'scoring';
-    onChange(next);
-    document.getElementById(`${idPrefix}-tab-${next}`)?.focus();
-  };
-
   return (
-    <div className="rules-tabs" role="tablist" aria-label="Reglas de la liga">
-      {TABS.map(({ id, label }) => (
-        <button
-          key={id}
-          type="button"
-          role="tab"
-          id={`${idPrefix}-tab-${id}`}
-          aria-selected={tab === id}
-          aria-controls={`${idPrefix}-panel-${id}`}
-          tabIndex={tab === id ? 0 : -1}
-          className={tab === id ? 'is-active' : ''}
-          onClick={() => onChange(id)}
-          onKeyDown={handleKeyDown}
-        >
-          {label}
-          {badges[id]}
-        </button>
-      ))}
-    </div>
+    <Tabs
+      aria-label="Reglas de la liga"
+      fill
+      idPrefix={`${idPrefix}-tab`}
+      panelId={(id) => `${idPrefix}-panel-${id}`}
+      items={TABS.map(({ id, label }) => ({
+        id,
+        label: (
+          <>
+            {label}
+            {badges[id]}
+          </>
+        ),
+      }))}
+      value={tab}
+      onChange={onChange}
+    />
   );
 }

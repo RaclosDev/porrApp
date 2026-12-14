@@ -8,9 +8,10 @@ import {
   ShieldCheck,
   Users,
 } from 'lucide-react';
-import { useEffect, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import AnimatedNumber from '../components/AnimatedNumber';
+import Tabs from '../components/Tabs';
 import AdminIncidents, {
   ADMIN_INCIDENTS_KEY,
   isOpenIncident,
@@ -125,21 +126,6 @@ export default function AdminPanel() {
     },
   ];
 
-  const handleTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
-    const index = SECTIONS.indexOf(section);
-    const keys: Record<string, number> = {
-      ArrowRight: (index + 1) % SECTIONS.length,
-      ArrowLeft: (index - 1 + SECTIONS.length) % SECTIONS.length,
-      Home: 0,
-      End: SECTIONS.length - 1,
-    };
-    const nextIndex = keys[event.key];
-    if (nextIndex === undefined) return;
-    event.preventDefault();
-    setSection(SECTIONS[nextIndex]);
-    document.getElementById(`admin-tab-${SECTIONS[nextIndex]}`)?.focus();
-  };
-
   return (
     <div className="admin-page">
       <div className="admin-sheet paper-panel">
@@ -175,29 +161,19 @@ export default function AdminPanel() {
           </button>
         </header>
 
-        <div className="league-admin-tabs" role="tablist" aria-label="Secciones del panel">
-          {tabs.map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              id={`admin-tab-${tab.id}`}
-              aria-selected={section === tab.id}
-              aria-controls={`admin-panel-${tab.id}`}
-              tabIndex={section === tab.id ? 0 : -1}
-              className={`league-admin-tab ${section === tab.id ? 'is-active' : ''}`}
-              onKeyDown={handleTabKeyDown}
-              onClick={() => setSection(tab.id)}
-            >
-              {tab.icon}
-              {tab.label}
-              {tab.count !== undefined && (
-                <span className="league-admin-tab-count">
-                  <AnimatedNumber value={tab.count} />
-                </span>
-              )}
-            </button>
-          ))}
+        <div className="px-3.5 pt-3.5 sm:px-5.5">
+          <Tabs
+            aria-label="Secciones del panel"
+            fill
+            idPrefix="admin-tab"
+            panelId={(id) => `admin-panel-${id}`}
+            items={tabs.map(({ count, ...item }) => ({
+              ...item,
+              count: count === undefined ? undefined : <AnimatedNumber value={count} />,
+            }))}
+            value={section}
+            onChange={setSection}
+          />
         </div>
 
         <div

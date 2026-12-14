@@ -7,6 +7,7 @@ import { useAppContext } from '../../context/AppContext';
 import { fetchFormulaOneStandings } from '../../services/api';
 import { queryKeys } from '../../services/queryKeys';
 import PaperLoading from '../PaperLoading';
+import Tabs from '../Tabs';
 import { DriverFace, TeamCrest } from './DriverFace';
 
 type Table = 'drivers' | 'constructors';
@@ -62,19 +63,14 @@ export default function FormulaOneStandings() {
         <h1>Mundial</h1>
       </header>
 
-      <div className="md-filters" role="group" aria-label="Clasificación">
-        {TABLES.map(({ value, label }) => (
-          <button
-            key={value}
-            type="button"
-            aria-pressed={table === value}
-            className={`md-filter${table === value ? ' is-active' : ''}`}
-            onClick={() => setTable(value)}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        className="mb-3.5"
+        aria-label="Clasificación"
+        fill
+        items={TABLES.map(({ value, label }) => ({ id: value, label }))}
+        value={table}
+        onChange={setTable}
+      />
 
       {rows.length === 0 ? (
         <p className="gp-empty">El Mundial empieza con la primera carrera de la temporada.</p>

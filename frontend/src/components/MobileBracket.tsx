@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useMemo, type ReactNode } from 'react';
 import BracketFinale from './BracketFinale';
+import Tabs from './Tabs';
 import { type CanvasMatch, type RenderSlot, type SlotTeam } from './BracketCanvas';
 
 type Side = 'left' | 'right';
@@ -75,23 +76,6 @@ export default function MobileBracket<T extends SlotTeam>({
   const [slideDir, setSlideDir] = useState('right');
   const [animKey, setAnimKey] = useState(0);
   const hasUserNavigated = useRef(false);
-  const tabsRef = useRef<HTMLDivElement>(null);
-  const firstRender = useRef(true);
-
-  // La pestaña de ronda activa se desplaza a la vista en la barra de pestañas (no la primera vez).
-  useEffect(() => {
-    if (firstRender.current) {
-      firstRender.current = false;
-      return;
-    }
-    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    tabsRef.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView?.({
-      inline: 'nearest',
-      block: 'nearest',
-      behavior: reduced ? 'auto' : 'smooth',
-    });
-  }, [activeTab]);
-
   useEffect(() => {
     if (!hasUserNavigated.current) {
       setActiveTab(resolveTabIndex(tabs, defaultTab, semiIndex));
@@ -174,22 +158,16 @@ export default function MobileBracket<T extends SlotTeam>({
 
   return (
     <div className="mobile-bracket">
-      <div ref={tabsRef} className="mb-tabs" role="tablist" aria-label="Rondas del cuadro">
-        {tabs.map((t, i) => (
-          <button
-            key={t.key}
-            type="button"
-            role="tab"
-            id={`mb-tab-${t.key}`}
-            aria-selected={activeTab === i}
-            aria-controls="mb-tabpanel"
-            className={`mb-tab ${activeTab === i ? 'mb-tab-active' : ''}`}
-            onClick={() => goToTab(i)}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        aria-label="Rondas del cuadro"
+        fill
+        className="mb-4"
+        idPrefix="mb-tab"
+        panelId={() => 'mb-tabpanel'}
+        items={tabs.map((t) => ({ id: t.key, label: t.label }))}
+        value={(tabs[activeTab] ?? tabs[0])?.key ?? null}
+        onChange={(key) => goToTab(tabs.findIndex((t) => t.key === key))}
+      />
 
       <div
         key={animKey}

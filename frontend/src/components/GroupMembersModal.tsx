@@ -1,7 +1,8 @@
 import { LeagueAvatar } from './Avatar';
 import DialogBackdrop from './DialogBackdrop';
 import { Check, Loader2, ScrollText, Settings2, Trophy, Users, X } from 'lucide-react';
-import { useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
+import Tabs, { type TabItem } from './Tabs';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { updateGroupEntryFee, updateGroupEntryFeeNote } from '../services/api';
@@ -238,51 +239,35 @@ export default function GroupMembersModal({
   const currentTab = isAdmin ? tab : 'members';
   const isNameValid = Boolean(name.trim());
 
-  const adminTabs: { id: AdminTab; label: string; icon: ReactNode; extra?: ReactNode }[] = [
+  const adminTabs: TabItem<AdminTab>[] = [
     {
       id: 'members',
       label: 'Miembros',
       icon: <Users size={15} aria-hidden="true" />,
-      extra: <span className="league-admin-tab-count">{members.length}</span>,
+      count: members.length,
     },
     {
       id: 'general',
       label: 'General',
       icon: <Settings2 size={15} aria-hidden="true" />,
-      extra: nameDirty && <UnsavedDot />,
+      dot: nameDirty ? UNSAVED : undefined,
     },
     {
       id: 'scoring',
       label: 'Puntuación',
       icon: <Trophy size={15} aria-hidden="true" />,
-      extra: scoringEditor.isDirty && <UnsavedDot />,
+      dot: scoringEditor.isDirty ? UNSAVED : undefined,
     },
     {
       id: 'norms',
       label: 'Normas',
       icon: <ScrollText size={15} aria-hidden="true" />,
-      extra: rulesDirty && <UnsavedDot />,
+      dot: rulesDirty ? UNSAVED : undefined,
     },
   ];
   const visibleTabs = !predicts ? adminTabs.filter(({ id }) => id !== 'scoring') : adminTabs;
   // El contenido entra por el lado hacia el que se cambia de pestaña (T09).
   const tabSlide = useSlideDirection(visibleTabs.findIndex((item) => item.id === currentTab));
-
-  const handleTabKeyDown = (event: ReactKeyboardEvent<HTMLElement>) => {
-    const ids = visibleTabs.map((item) => item.id);
-    const index = ids.indexOf(tab);
-    const keys: Record<string, number> = {
-      ArrowRight: (index + 1) % ids.length,
-      ArrowLeft: (index - 1 + ids.length) % ids.length,
-      Home: 0,
-      End: ids.length - 1,
-    };
-    const nextIndex = keys[event.key];
-    if (nextIndex === undefined) return;
-    event.preventDefault();
-    setTab(ids[nextIndex]);
-    document.getElementById(`league-admin-tab-${ids[nextIndex]}`)?.focus();
-  };
 
   return (
     <DialogBackdrop className="league-admin-overlay" onDismiss={requestClose}>
@@ -328,25 +313,16 @@ export default function GroupMembersModal({
         </header>
 
         {isAdmin && (
-          <div className="league-admin-tabs" role="tablist" aria-label="Secciones de la liga">
-            {visibleTabs.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                role="tab"
-                id={`league-admin-tab-${item.id}`}
-                aria-selected={tab === item.id}
-                aria-controls={`league-admin-panel-${item.id}`}
-                tabIndex={tab === item.id ? 0 : -1}
-                className={`league-admin-tab ${tab === item.id ? 'is-active' : ''}`}
-                onKeyDown={handleTabKeyDown}
-                onClick={() => setTab(item.id)}
-              >
-                {item.icon}
-                {item.label}
-                {item.extra}
-              </button>
-            ))}
+          <div className="shrink-0 px-4 pt-3.5 sm:px-5.5">
+            <Tabs
+              aria-label="Secciones de la liga"
+              fill
+              idPrefix="league-admin-tab"
+              panelId={(id) => `league-admin-panel-${id}`}
+              items={visibleTabs}
+              value={tab}
+              onChange={setTab}
+            />
           </div>
         )}
 
@@ -452,6 +428,4 @@ export default function GroupMembersModal({
 
 type AdminTab = 'members' | LeagueSettingsSection;
 
-function UnsavedDot() {
-  return <span className="league-admin-unsaved-dot" aria-label="Cambios sin guardar" />;
-}
+const UNSAVED = 'Cambios sin guardar';

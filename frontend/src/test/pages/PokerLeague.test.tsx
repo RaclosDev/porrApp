@@ -483,9 +483,9 @@ it('con varios torneos programados los enseña en inicio y deja apuntarse al ele
     </MemoryRouter>,
   );
   expect(screen.getByRole('heading', { name: /^Próximo torneo: / })).toBeInTheDocument();
-  const tabs = within(screen.getByRole('navigation', { name: 'Torneos programados' }));
-  expect(tabs.getAllByRole('link')).toHaveLength(2);
-  expect(tabs.getAllByRole('link')[1]).toHaveAttribute('aria-current', 'page');
+  const tabs = within(screen.getByRole('tablist', { name: 'Torneos programados' }));
+  expect(tabs.getAllByRole('tab')).toHaveLength(2);
+  expect(tabs.getAllByRole('tab')[1]).toHaveAttribute('aria-selected', 'true');
   fireEvent.click(screen.getByRole('button', { name: 'Apuntarme al torneo' }));
   expect(onAttend).toHaveBeenCalledWith(saturday, true);
   expect(screen.getByRole('link', { name: 'Ir a la mesa' })).toHaveAttribute(
