@@ -138,6 +138,11 @@
       padding-inline: 8px;
     }
 
+    /* A lo ancho el relleno ya lo reparte la fila: el mínimo basta y evita el scroll. */
+    .tabs-fill .tabs-tab {
+      padding-inline: 5px;
+    }
+
     .tabs-count {
       min-width: 16px;
       padding-inline: 5px;
