@@ -17,4 +17,6 @@ public interface PokerSessionRepository extends JpaRepository<PokerSession, Long
     Optional<PokerSession> findByIdAndLeagueId(Long id, Long leagueId);
 
     long countByLeagueIdAndClosedAtIsNull(Long leagueId);
+
+    List<PokerSession> findByLeagueIdInOrderByScheduledOnAscIdAsc(java.util.Collection<Long> leagueIds);
 }

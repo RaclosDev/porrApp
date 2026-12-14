@@ -1,5 +1,6 @@
 package app.porrapp.service.tournament;
 
+import app.porrapp.service.league.LeagueAdmins;
 import app.porrapp.service.prediction.PredictableBracket;
 import app.porrapp.service.prediction.ScoreInvalidationService;
 import app.porrapp.dto.PredictionDataDTO;
@@ -52,9 +53,7 @@ public class OfficialCompetitionLinkService {
     public Edition link(Long leagueId, String email, Long competitionId) {
         Edition edition = editionRepository.findByLeagueIdAndStatus(leagueId, "ACTIVE")
                 .orElseThrow(() -> BusinessException.notFound("Liga no encontrada"));
-        if (!edition.getLeague().isAdmin(email)) {
-            throw BusinessException.forbidden("Solo el administrador puede cambiar la competición");
-        }
+        LeagueAdmins.require(edition.getLeague(), email, "Solo el administrador puede cambiar la competición");
         Competition custom = edition.getCompetition();
         if (custom.getOwnerLeague() == null || !leagueId.equals(custom.getOwnerLeague().getId())) {
             throw BusinessException.badRequest("Esta liga ya juega una competición oficial");

@@ -1,5 +1,6 @@
 package app.porrapp.service.account;
 
+import app.porrapp.service.league.LeagueAdmins;
 import app.porrapp.exception.BusinessException;
 import app.porrapp.model.League;
 import app.porrapp.model.LeagueImage;
@@ -126,12 +127,8 @@ public class ProfileImageService {
     }
 
     private League requireLeagueAdmin(Long groupId, String email) {
-        League league = leagueRepository.findById(groupId)
-                .orElseThrow(() -> BusinessException.notFound("Liga no encontrada"));
-        if (!league.isAdmin(email)) {
-            throw BusinessException.forbidden("Solo el administrador de la liga puede cambiar su imagen.");
-        }
-        return league;
+        return LeagueAdmins.require(leagueRepository, groupId, email,
+                "Solo el administrador de la liga puede cambiar su imagen.");
     }
 
     // Perfil

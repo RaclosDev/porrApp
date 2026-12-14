@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import PaperLoading from '../components/PaperLoading';
+import { Pencil } from 'lucide-react';
 import LeagueUnavailable from '../components/LeagueUnavailable';
 import { BoardPeople } from '../components/board/BoardPlayerCard';
 import GameEditor from '../components/board/GameEditor';
@@ -79,6 +80,7 @@ function Players({ board, league }: { board: Board; league: BoardLeague }) {
               }}
             >
               {player.name}
+              <Pencil size={13} aria-hidden="true" />
             </button>
             <span className="board-chip-sub">
               {player.me ? 'tú' : player.linked ? 'con cuenta' : 'sin cuenta'} · {player.matches}{' '}
@@ -245,6 +247,7 @@ function Games({ board, league }: { board: Board; league: BoardLeague }) {
               onClick={() => setEditing(item.id === editing ? null : item.id)}
             >
               {item.name}
+              <Pencil size={13} aria-hidden="true" />
             </button>
             <span className="board-chip-sub">
               {rulesSummary(item.sheet, item.rules)} · {item.played}{' '}
