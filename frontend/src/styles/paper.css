@@ -709,7 +709,7 @@
 
   .paper-panel .leaderboard-table th {
     background: transparent;
-    color: var(--ink);
+    color: var(--text-muted);
     border-bottom: 2px solid var(--ink);
   }
 
