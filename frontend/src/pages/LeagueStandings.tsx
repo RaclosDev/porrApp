@@ -16,6 +16,7 @@ import FormulaOneStandings from '../components/grandPrix/FormulaOneStandings';
 import { groupStandings, isLolCompetition } from '../utils/standingsGroups';
 import { isNbaRegularSeason } from '../utils/nbaPlayoffs';
 import NbaStandingsTables from '../components/standings/NbaStandingsTables';
+import { smallTeamLogo } from '../utils/teamLogo';
 import { standingsZones, zoneOf } from '../utils/standingsZones';
 import {
   formatWinShare,
@@ -308,12 +309,13 @@ export function CompetitionTable() {
                               {row.teamLogo ? (
                                 <>
                                   <img
-                                    src={row.teamLogo}
+                                    src={smallTeamLogo(row.teamLogo)}
                                     alt=""
                                     width={28}
                                     height={28}
                                     className="standings-team-logo"
                                     loading="lazy"
+                                    decoding="async"
                                     onError={(event) => {
                                       event.currentTarget.style.display = 'none';
                                       const fallback = event.currentTarget
