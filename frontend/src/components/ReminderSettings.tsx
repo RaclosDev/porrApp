@@ -16,7 +16,8 @@ import { errorMessage } from '../utils/errors';
 
 /**
  * Preferencias de avisos: recordatorio una hora antes del cierre de cada partido sin predicción,
- * aviso cuando alguien se une a una de tus ligas y aviso al terminar una jornada. La sección sale
+ * aviso cuando alguien se une a una de tus ligas, aviso al terminar una jornada, y los avisos de las
+ * ligas de póker y de juegos de mesa, cada uno con su casilla. La sección sale
  * siempre, para que «Avisos» del menú de cuenta tenga adónde llevar: sin claves de push en el
  * servidor, dice que no están disponibles.
  */
@@ -66,7 +67,7 @@ export default function ReminderSettings({ sectionRef }: { sectionRef?: Ref<HTML
         ? 'Las notificaciones están bloqueadas en este navegador: actívalas en sus ajustes.'
         : permission === 'unsupported'
           ? 'Este navegador no admite notificaciones.'
-          : 'Te avisamos antes de que cierre un partido sin tu predicción, cuando alguien entra en tus ligas y cuando termina una jornada.';
+          : 'Te avisamos antes de que cierre un partido sin tu predicción, cuando alguien entra en tus ligas, cuando termina una jornada y cuando hay torneo de póker o día de juego en tus ligas.';
 
   const toggle = async (key: keyof PushPreferences, enabled: boolean) => {
     setDeviceMessage(null);
@@ -160,6 +161,28 @@ export default function ReminderSettings({ sectionRef }: { sectionRef?: Ref<HTML
           Avisarme cuando termine una jornada, con el ranking
         </span>
       </label>
+      <label className="flex items-center gap-2.5 cursor-pointer">
+        <input
+          type="checkbox"
+          className="w-5 h-5 accent-[var(--ink)]"
+          checked={config.pokerEnabled}
+          onChange={(event) => void toggle('pokerEnabled', event.target.checked)}
+        />
+        <span className="text-[0.9375rem] font-bold text-main">
+          Avisarme de los torneos y del reloj de mis ligas de póker
+        </span>
+      </label>
+      <label className="flex items-center gap-2.5 cursor-pointer">
+        <input
+          type="checkbox"
+          className="w-5 h-5 accent-[var(--ink)]"
+          checked={config.boardGamesEnabled}
+          onChange={(event) => void toggle('boardGamesEnabled', event.target.checked)}
+        />
+        <span className="text-[0.9375rem] font-bold text-main">
+          Avisarme cuando empiece un día de juego en mis ligas de juegos de mesa
+        </span>
+      </label>
       <span className="text-[0.75rem] text-muted">{hint}</span>
       {androidBlocked && (
         <button
@@ -174,7 +197,9 @@ export default function ReminderSettings({ sectionRef }: { sectionRef?: Ref<HTML
         (permission === 'default' || permission === 'granted') &&
         (config.remindersEnabled ||
           config.memberJoinedEnabled ||
-          config.matchdayFinishedEnabled) && (
+          config.matchdayFinishedEnabled ||
+          config.pokerEnabled ||
+          config.boardGamesEnabled) && (
           <button
             type="button"
             className="glass-btn px-3 py-2 text-[0.875rem] font-bold"

@@ -4,6 +4,7 @@ import type { Group, Match } from '../types/api';
 import { queryKeys } from '../services/queryKeys';
 import { getAuthToken } from '../services/api';
 import { DEMO } from '../demo/mode';
+import { setSocketConnected } from '../services/socketStatus';
 
 /** Consultas que cambian cuando cambia un resultado. */
 const SCORE_DEPENDENT_KEYS = [
@@ -38,6 +39,7 @@ const RECONNECT_KEYS = [
   queryKeys.myGroups(),
   queryKeys.scorerPick(),
   queryKeys.trackers(),
+  queryKeys.poker(),
 ];
 
 /** Consultas que cambian cuando avanza solo el minuto de juego. */
@@ -152,6 +154,7 @@ export function useWebSocket(queryClient: QueryClient) {
 
       socket.onopen = () => {
         if (disposed || socket !== ws) return;
+        setSocketConnected(true);
         if (disconnected) {
           if (invalidationTimer !== null) clearTimeout(invalidationTimer);
           invalidationTimer = null;
@@ -207,6 +210,10 @@ export function useWebSocket(queryClient: QueryClient) {
             // En directo: sin el retraso aleatorio de los demás avisos, que reparte la carga de
             // miles de clientes; aquí avisa a un grupo pequeño y solo se recarga lo que esté en pantalla.
             invalidateAll(queryClient, [queryKeys.trackers()]);
+          } else if (msg.type === 'POKER_UPDATED') {
+            // Igual de directo: la liga, su mesa, su histórico (y con él las estadísticas) y su
+            // cola de música cuelgan de la misma clave.
+            if (msg.leagueId != null) invalidateAll(queryClient, [queryKeys.poker(msg.leagueId)]);
           } else if (msg.type === 'MATCH_SCORE_UPDATED') {
             if (msg.matchId) {
               queryClient.setQueriesData(
@@ -239,6 +246,7 @@ export function useWebSocket(queryClient: QueryClient) {
       socket.onclose = () => {
         if (disposed || socket !== ws) return;
         disconnected = true;
+        setSocketConnected(false);
         if (wsPingInterval) clearInterval(wsPingInterval);
         if (!disposed) reconnectTimer = setTimeout(connectWebSocket, 5000);
       };
@@ -248,6 +256,7 @@ export function useWebSocket(queryClient: QueryClient) {
 
     return () => {
       disposed = true;
+      setSocketConnected(false);
       if (reconnectTimer) clearTimeout(reconnectTimer);
       if (invalidationTimer !== null) clearTimeout(invalidationTimer);
       pendingInvalidations.clear();

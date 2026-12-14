@@ -42,6 +42,7 @@ import {
   type PokerSession,
 } from '../services/endpoints/poker';
 import { queryKeys } from '../services/queryKeys';
+import { useLivePollInterval } from '../services/socketStatus';
 import { errorMessage } from '../utils/errors';
 import '../styles/poker.css';
 
@@ -89,10 +90,13 @@ export default function PokerLeague({
     const open = openSessions(data);
     return open.find((session) => String(session.id) === requestedSession) ?? open[0] ?? null;
   };
+  // Los cambios de otros dispositivos llegan por el WebSocket (aviso POKER_UPDATED); el sondeo solo
+  // queda de reserva, lento con el canal abierto y más seguido si se cae.
+  const pollInterval = useLivePollInterval();
   const query = useQuery({
     queryKey: key,
     queryFn: () => fetchPokerLeague(leagueId),
-    refetchInterval: (active) => (active.state.data?.current ? 5000 : 10000),
+    refetchInterval: pollInterval,
   });
   const history = useQuery({
     queryKey: historyKey,
@@ -100,7 +104,7 @@ export default function PokerLeague({
     enabled:
       Boolean(query.data) &&
       (view !== 'table' || form === 'new' || Boolean(pick(query.data)?.startedAt)),
-    refetchInterval: view === 'table' ? false : 15000,
+    refetchInterval: view === 'table' ? false : pollInterval,
   });
   const mutation = useMutation({
     mutationFn: (request: () => Promise<PokerLeagueData>) => request(),

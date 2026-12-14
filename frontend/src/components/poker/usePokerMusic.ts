@@ -8,16 +8,17 @@ import {
   type MusicTrack,
 } from '../../services/endpoints/pokerMusic';
 import { queryKeys } from '../../services/queryKeys';
+import { useLivePollInterval } from '../../services/socketStatus';
 import { errorMessage } from '../../utils/errors';
 
-/** Cola de canciones del torneo: se refresca sola cada pocos segundos para que todas las pantallas coincidan. */
+/** Cola de canciones del torneo: el aviso del WebSocket la refresca en todas las pantallas; el sondeo es la reserva. */
 export function usePokerMusic(leagueId: string | number) {
   const client = useQueryClient();
   const key = queryKeys.pokerMusic(leagueId);
   const query = useQuery({
     queryKey: key,
     queryFn: () => fetchMusicQueue(leagueId),
-    refetchInterval: 4000,
+    refetchInterval: useLivePollInterval(),
   });
   const onSuccess = (data: MusicQueue) => client.setQueryData(key, data);
   const add = useMutation({

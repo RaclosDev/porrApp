@@ -1,6 +1,7 @@
 package app.porrapp.service.notification;
 
 import app.porrapp.dto.PushConfigResponse;
+import app.porrapp.dto.PushPreferencesRequest;
 import app.porrapp.dto.PushSubscriptionRequest;
 import app.porrapp.exception.BusinessException;
 import app.porrapp.model.PushSubscription;
@@ -35,7 +36,7 @@ public class PushSubscriptionService {
         UserAccount user = findUser(email);
         return new PushConfigResponse(sender.publicKey(), user.isMatchRemindersEnabled(),
                 user.isMemberJoinedAlertsEnabled(), user.isMatchdayFinishedAlertsEnabled(),
-                sender.isNativeEnabled());
+                user.isPokerAlertsEnabled(), user.isBoardGameAlertsEnabled(), sender.isNativeEnabled());
     }
 
     /**
@@ -152,12 +153,15 @@ public class PushSubscriptionService {
     }
 
     @Transactional
-    public void setPreferences(String email, Boolean remindersEnabled, Boolean memberJoinedEnabled,
-                               Boolean matchdayFinishedEnabled) {
+    public void setPreferences(String email, PushPreferencesRequest preferences) {
         UserAccount user = findUser(email);
-        if (remindersEnabled != null) user.setMatchRemindersEnabled(remindersEnabled);
-        if (memberJoinedEnabled != null) user.setMemberJoinedAlertsEnabled(memberJoinedEnabled);
-        if (matchdayFinishedEnabled != null) user.setMatchdayFinishedAlertsEnabled(matchdayFinishedEnabled);
+        if (preferences.remindersEnabled() != null) user.setMatchRemindersEnabled(preferences.remindersEnabled());
+        if (preferences.memberJoinedEnabled() != null) user.setMemberJoinedAlertsEnabled(preferences.memberJoinedEnabled());
+        if (preferences.matchdayFinishedEnabled() != null) {
+            user.setMatchdayFinishedAlertsEnabled(preferences.matchdayFinishedEnabled());
+        }
+        if (preferences.pokerEnabled() != null) user.setPokerAlertsEnabled(preferences.pokerEnabled());
+        if (preferences.boardGamesEnabled() != null) user.setBoardGameAlertsEnabled(preferences.boardGamesEnabled());
         userAccountRepository.save(user);
     }
 

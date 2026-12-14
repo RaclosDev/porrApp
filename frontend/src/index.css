@@ -1,3 +1,6 @@
+/* Orden de capas: el póker (que se carga aparte) y los ajustes de juegos sobre sus piezas ganan a
+   los componentes comunes, y las utilidades siguen ganando a todos. */
+@layer theme, base, components, games, utilities;
 @import 'tailwindcss';
 
 /* Preserve source order: shared styles, screen styles, then paper overrides. */

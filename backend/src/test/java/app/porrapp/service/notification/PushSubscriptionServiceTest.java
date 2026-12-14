@@ -51,6 +51,34 @@ class PushSubscriptionServiceTest {
     }
 
     @Test
+    void newAccountsGetPokerAndBoardGameAlertsLikeTheOthers() {
+        var config = service.config("ana@test.com");
+
+        assertThat(config.pokerEnabled()).isTrue();
+        assertThat(config.boardGamesEnabled()).isTrue();
+    }
+
+    @Test
+    void eachPreferenceIsSavedOnItsOwnAndTheOnesNotSentDoNotChange() {
+        service.setPreferences("ana@test.com",
+                new app.porrapp.dto.PushPreferencesRequest(null, null, null, false, null));
+
+        assertThat(ana.isPokerAlertsEnabled()).isFalse();
+        assertThat(ana.isBoardGameAlertsEnabled()).isTrue();
+        assertThat(ana.isMemberJoinedAlertsEnabled()).isTrue();
+
+        service.setPreferences("ana@test.com",
+                new app.porrapp.dto.PushPreferencesRequest(null, null, null, null, false));
+
+        assertThat(ana.isPokerAlertsEnabled()).isFalse();
+        assertThat(ana.isBoardGameAlertsEnabled()).isFalse();
+        assertThat(service.config("ana@test.com").pokerEnabled()).isFalse();
+        assertThat(service.config("ana@test.com").boardGamesEnabled()).isFalse();
+        assertThat(ana.isMatchRemindersEnabled()).isTrue();
+        verify(users, org.mockito.Mockito.times(2)).save(ana);
+    }
+
+    @Test
     void testNotificationCannotTargetAnotherAccountsDevice() {
         when(subscriptions.findByEndpoint(ENDPOINT)).thenReturn(Optional.of(stored(bea, P256DH, AUTH)));
         assertThatThrownBy(() -> service.testNotification("ana@test.com", ENDPOINT)).isInstanceOf(BusinessException.class);
