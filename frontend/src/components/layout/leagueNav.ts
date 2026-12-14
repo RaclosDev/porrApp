@@ -9,7 +9,6 @@ import {
   ListOrdered,
   Spade,
   Pencil,
-  Settings,
   Swords,
   Trophy,
   Users,
@@ -48,9 +47,9 @@ const GROUP_STAGE_GROUPS: LeagueNavItem = {
 };
 const RACE_PICKS: LeagueNavItem = { to: '/jornadas', label: 'Predicciones', icon: Flag };
 
-const SCOREBOARD_HOME: LeagueNavItem = { to: '/', label: 'Mesa', icon: Dices, end: true };
 const SCOREBOARD_HISTORY: LeagueNavItem = { to: '/historico', label: 'Historial', icon: History };
-const SCOREBOARD_LEAGUE: LeagueNavItem = { to: '/liga-juegos', label: 'Liga', icon: Settings };
+// El engranaje es de «Administrar», en la cabecera: aquí van los jugadores, los juegos y las quedadas.
+const SCOREBOARD_LEAGUE: LeagueNavItem = { to: '/liga-juegos', label: 'Liga', icon: Dices };
 
 const BRACKET_NAV = [HOME, MY_BRACKET, RESULTS, RANKING, MY_LEAGUES];
 const MATCHDAY_NAV = [HOME, MATCHDAYS, RANKING, TABLE, MY_LEAGUES];
@@ -73,7 +72,8 @@ const LEAGUE_NAV: Record<LeagueKind, readonly LeagueNavItem[] | null> = {
   tennisDraw: [HOME, MATCHDAYS, RANKING, TENNIS_DRAW, MY_LEAGUES],
   grandPrix: [HOME, RACE_PICKS, RANKING, F1_STANDINGS, MY_LEAGUES],
   // Juegos de mesa: la Mesa (partidas en curso y nueva partida), el ranking, el historial y la liga.
-  scoreboard: [SCOREBOARD_HOME, RANKING, SCOREBOARD_HISTORY, SCOREBOARD_LEAGUE, MY_LEAGUES],
+  // El mismo orden que el póker: inicio, la mesa, lo ya jugado, los números y las ligas.
+  scoreboard: [HOME, SCOREBOARD_LEAGUE, SCOREBOARD_HISTORY, RANKING, MY_LEAGUES],
   tournament: [HOME, MY_LEAGUES],
   poker: [
     HOME,

@@ -337,7 +337,7 @@ function Nights({ board, league }: { board: Board; league: BoardLeague }) {
     <section className="paper-panel album-sheet poker-panel" aria-labelledby="board-nights-title">
       <h2 id="board-nights-title">Programar una quedada</h2>
       <p className="poker-note">
-        Opcional: sale en la Mesa con su «¿vienes?». Si no, la quedada de hoy se crea sola con la
+        Opcional: sale en Inicio con su «¿vienes?». Si no, la quedada de hoy se crea sola con la
         primera partida.
       </p>
       <form
