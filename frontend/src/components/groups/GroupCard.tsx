@@ -12,6 +12,8 @@ interface GroupCardProps {
   group: Group;
   /** Posición, puntos y pendientes del usuario; no llega hasta que responde el resumen. */
   summary?: LeagueSummary;
+  /** Lo que resume una liga sin predicciones: «4 jugadores · 3 partidas» en una de juegos. */
+  detail?: string;
   isSelected: boolean;
   isCreator: boolean;
   canAdminister?: boolean;
@@ -30,6 +32,7 @@ interface GroupCardProps {
 export default function GroupCard({
   group,
   summary,
+  detail,
   isSelected,
   isCreator,
   canAdminister = isCreator,
@@ -54,7 +57,9 @@ export default function GroupCard({
       ? 'Torneo de seguimiento'
       : group.kind === 'POKER'
         ? 'Póker'
-        : competitionLabel(group),
+        : group.kind === 'SCOREBOARD'
+          ? 'Juegos de mesa'
+          : competitionLabel(group),
     // Terminada, la temporada la distingue de la liga que la repite, que se llama igual.
     ended ? group.season : null,
     group.poolFormat ? poolFormatShortLabel(group.poolFormat) : null,
@@ -97,6 +102,7 @@ export default function GroupCard({
                 : `Admin: ${group.adminParticipantName ?? 'sin asignar'}`}
               {meta.length > 0 && ` · ${meta.join(' · ')}`}
             </span>
+            {detail && <span className="block mt-1 text-[0.8125rem] font-bold">{detail}</span>}
             {summary && (summary.rank != null || pending > 0) && (
               <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1 text-[0.8125rem]">
                 {summary.rank != null && (

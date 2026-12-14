@@ -1,8 +1,6 @@
 import SelectMenu from '../components/SelectMenu';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
-import toast from 'react-hot-toast';
 import PaperLoading from '../components/PaperLoading';
 import { Pencil } from 'lucide-react';
 import LeagueUnavailable from '../components/LeagueUnavailable';
@@ -19,7 +17,6 @@ import {
   deleteBoardGame,
   deleteBoardPlayer,
   deleteNight,
-  leaveBoardLeague,
   mergeBoardPlayer,
   renameBoardPlayer,
   scheduleNight,
@@ -28,10 +25,7 @@ import {
   type BoardLeague,
   type TournamentFormat,
 } from '../services/endpoints/board';
-import { deleteGroup } from '../services/endpoints/leagues';
-import { queryKeys } from '../services/queryKeys';
 import { confirmAction } from '../utils/confirmAction';
-import { errorMessage } from '../utils/errors';
 import { undoToast } from '../utils/undoToast';
 
 type Board = ReturnType<typeof useBoardLeague>;
@@ -50,7 +44,6 @@ export default function BoardLeaguePage({ leagueId }: { leagueId: string }) {
         <Games board={board} league={league} />
         <Nights board={board} league={league} />
         <Tournament board={board} league={league} />
-        <Danger board={board} league={league} />
       </section>
     </BoardPeople>
   );
@@ -547,38 +540,5 @@ function Tournament({ board, league }: { board: Board; league: BoardLeague }) {
         </div>
       )}
     </section>
-  );
-}
-
-function Danger({ board, league }: { board: Board; league: BoardLeague }) {
-  const navigate = useNavigate();
-  const queryClient = useQueryClient();
-  const remove = async () => {
-    const confirmed = await confirmAction({
-      title: league.admin ? '¿Borrar la liga?' : '¿Salir de la liga?',
-      message: league.admin
-        ? 'Se borran todas las partidas y el historial para todos. No se puede deshacer.'
-        : 'Dejarás de verla; puedes volver a entrar con el enlace.',
-      confirmLabel: league.admin ? 'Borrar liga' : 'Salir',
-    });
-    if (!confirmed) return;
-    try {
-      await (league.admin ? deleteGroup(league.id) : leaveBoardLeague(league.id));
-      queryClient.removeQueries({ queryKey: queryKeys.tracker(board.id) });
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: queryKeys.trackers() }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.myGroups() }),
-      ]);
-      navigate('/mis-ligas', { replace: true });
-    } catch (reason) {
-      toast.error(errorMessage(reason, 'No se pudo completar'));
-    }
-  };
-  return (
-    <div className="tracker-actions board-center">
-      <button type="button" className="glass-btn danger-btn" onClick={() => void remove()}>
-        {league.admin ? 'Borrar la liga' : 'Salir de la liga'}
-      </button>
-    </div>
   );
 }

@@ -75,18 +75,6 @@
     min-width: 0;
   }
 
-  .tracker-card-icon {
-    display: inline-flex;
-    flex: none;
-    align-items: center;
-    justify-content: center;
-    inline-size: 44px;
-    block-size: 44px;
-    border-radius: 10px;
-    background: var(--ink);
-    color: var(--paper);
-  }
-
   .tracker-actions.is-center {
     justify-content: center;
   }

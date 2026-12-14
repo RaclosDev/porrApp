@@ -710,15 +710,9 @@ describe('Ajustes de la liga', () => {
     expect(await screen.findByRole('heading', { name: 'Torneo de Magic' })).toBeInTheDocument();
   });
 
-  it('borrar la liga o salir de ella', async () => {
-    const { unmount } = show('/liga-juegos');
-    fireEvent.click(await screen.findByRole('button', { name: 'Borrar la liga' }));
-    expect(await screen.findByText('Mis ligas')).toBeInTheDocument();
-    expect(sent('DELETE', '/groups/9')).toBeDefined();
-    unmount();
-    state.league = league({ admin: false });
+  it('los ajustes no repiten borrar ni salir: se hace desde Administrar y Mis ligas', async () => {
     show('/liga-juegos');
-    fireEvent.click(await screen.findByRole('button', { name: 'Salir de la liga' }));
-    expect(await screen.findByText('Mis ligas')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /Jugadores/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Borrar la liga|Salir de la liga/ })).toBeNull();
   });
 });

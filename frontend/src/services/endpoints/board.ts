@@ -331,9 +331,6 @@ export const createBoardLeague = (name: string, creationKey: string, players: st
     fallbackError: 'No se pudo crear la liga',
   });
 
-export const leaveBoardLeague = (leagueId: number) =>
-  request(`${base(leagueId)}/membership`, { method: 'DELETE', fallbackError: 'No se pudo salir' });
-
 export const fetchCatalog = (query = '') =>
   request<BoardTemplate[]>(`/board/catalog${query ? `?q=${encodeURIComponent(query)}` : ''}`);
 
