@@ -9,7 +9,6 @@ import { useAppleSignIn, useGoogleSignIn } from '../hooks/useGoogleSignIn';
 import { usePasskeyAutoSignIn } from '../hooks/usePasskeyAutoSignIn';
 import { useGroupsDashboard } from '../hooks/useGroupsDashboard';
 import GroupCard from '../components/groups/GroupCard';
-import TrackerCard from '../components/tracker/TrackerCard';
 import JoinGroupPanel from '../components/groups/JoinGroupPanel';
 import CustomCompetitionEditor from '../components/groups/CustomCompetitionEditor';
 import LeagueLockSection, { hasLeagueLockSetting } from '../components/groups/LeagueLockSection';
@@ -58,15 +57,22 @@ export default function GroupsDashboard() {
     activeGroupId,
   } = useGroupsDashboard();
 
-  // Los marcadores de juegos de mesa van en la misma lista que las ligas.
+  // De las ligas de juegos de mesa, cuántos juegan y cuántas partidas llevan.
   const trackers = useQuery(myTrackersQuery(isAuthenticated));
   const trackerList = trackers.data ?? [];
 
-  // Las de juegos de mesa tienen su tarjeta, con jugadores y partidas.
-  const orderedGroups = sortGroupsByRecent(
-    groups.filter((group) => !isScoreboardLeague(group)),
-    activeGroupId,
-  );
+  const orderedGroups = sortGroupsByRecent(groups, activeGroupId);
+  /** Lo que resume una liga de juegos en su tarjeta: cuántos juegan y cuánto se ha jugado. */
+  const trackerDetail = (groupId: Group['id']) => {
+    const tracker = trackerList.find((item) => String(item.id) === String(groupId));
+    if (!tracker) return undefined;
+    const players = `${tracker.players} ${tracker.players === 1 ? 'jugador' : 'jugadores'}`;
+    const rounds =
+      tracker.playing > 0
+        ? `${tracker.playing} en juego`
+        : `${tracker.matches} ${tracker.matches === 1 ? 'partida' : 'partidas'}`;
+    return `${players} · ${rounds}`;
+  };
   // Al cambiar de liga activa o llegar actividad, las tarjetas se deslizan a su sitio (T10).
   const listRef = useFlip<HTMLUListElement>(orderedGroups.map((group) => group.id).join(','));
 
@@ -245,8 +251,7 @@ export default function GroupsDashboard() {
             </div>
           ))}
         </div>
-      ) : groupsError && groups.length === 0 ? null : groups.length === 0 &&
-        trackerList.length === 0 ? (
+      ) : groupsError && groups.length === 0 ? null : groups.length === 0 ? (
         <div className="content-in paper-panel album-sheet text-center pt-7 pb-12 px-6 max-w-140 mt-5 mb-10 mx-auto">
           <EmptyIllustration kind="league" />
           <h3 className="poster-title mt-0 mb-2 mx-0 text-[1.5rem]">
@@ -285,10 +290,11 @@ export default function GroupsDashboard() {
                 key={group.id}
                 group={group}
                 summary={
-                  group.kind === 'POKER' || group.kind === 'TOURNAMENT'
+                  group.kind === 'POKER' || group.kind === 'TOURNAMENT' || isScoreboardLeague(group)
                     ? undefined
                     : summaries.get(group.id)
                 }
+                detail={isScoreboardLeague(group) ? trackerDetail(group.id) : undefined}
                 isSelected={isSelected}
                 isCreator={isCreator}
                 canAdminister={isGroupAdmin(group)}
@@ -304,17 +310,6 @@ export default function GroupsDashboard() {
               />
             );
           })}
-          {trackerList.map((tracker) => (
-            <TrackerCard
-              key={`tracker-${tracker.id}`}
-              tracker={tracker}
-              isSelected={activeGroupId === String(tracker.id)}
-              group={groups.find((group) => String(group.id) === String(tracker.id))}
-              onShare={handleShareWhatsApp}
-              onRules={setSelectedGroupForRules}
-              onMembers={setSelectedGroupForMembers}
-            />
-          ))}
         </ul>
       )}
 

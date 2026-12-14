@@ -41,7 +41,7 @@ beforeEach(() => {
   vi.mocked(fetchMyLeagueSummaries).mockResolvedValue([]);
 });
 
-it('una liga de juegos de mesa sale una sola vez, con su tarjeta, y se abre como liga activa', async () => {
+it('una liga de juegos de mesa sale una sola vez, con la misma tarjeta que las demás', async () => {
   // El servidor la manda en las dos listas: como liga del usuario y como marcador.
   vi.mocked(fetchMyGroups).mockResolvedValue([
     group({ id: 1, name: 'Peña de LaLiga' }),
@@ -52,13 +52,12 @@ it('una liga de juegos de mesa sale una sola vez, con su tarjeta, y se abre como
   ]);
   showMyLeagues();
 
-  const scoreboard = await screen.findByRole('link', {
-    name: 'Abrir la liga de juegos Mus de los jueves',
-  });
-  expect(scoreboard).toHaveAttribute('href', '/?group=9');
+  const scoreboard = await screen.findByRole('button', { name: 'Abrir Mus de los jueves' });
   expect(await screen.findByText('Peña de LaLiga')).toBeInTheDocument();
   expect(screen.getAllByText('Mus de los jueves')).toHaveLength(1);
-  expect(within(scoreboard).getByText('Mus de los jueves')).toBeInTheDocument();
+  // Lo suyo en vez del puesto: cuántos juegan y cuánto se ha jugado.
+  expect(await within(scoreboard).findByText('4 jugadores · 12 partidas')).toBeInTheDocument();
+  expect(within(scoreboard).getByText(/Juegos de mesa/)).toBeInTheDocument();
 });
 
 it('con solo una liga de juegos de mesa no enseña el aviso de «sin ligas»', async () => {
@@ -71,7 +70,7 @@ it('con solo una liga de juegos de mesa no enseña el aviso de «sin ligas»', a
   showMyLeagues();
 
   expect(
-    await screen.findByRole('link', { name: 'Abrir la liga de juegos Mus de los jueves' }),
+    await screen.findByRole('button', { name: 'Abrir Mus de los jueves' }),
   ).toBeInTheDocument();
   expect(screen.getAllByText('Mus de los jueves')).toHaveLength(1);
 });

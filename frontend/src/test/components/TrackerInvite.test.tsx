@@ -1,9 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import InvitePanel from '../../components/league/InvitePanel';
 import TrackerAddPlayer from '../../components/tracker/TrackerAddPlayer';
-import TrackerCard from '../../components/tracker/TrackerCard';
 import { copyWithToast, joinLink } from '../../utils/leagueInvite';
 
 vi.mock('../../components/InviteQr', () => ({
@@ -80,25 +78,5 @@ describe('InvitePanel', () => {
     );
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Copiar enlace' })).toBeInTheDocument();
-  });
-});
-
-describe('TrackerCard', () => {
-  it('abre la liga y cuenta jugadores y partidas', () => {
-    render(
-      <MemoryRouter>
-        <ul>
-          <TrackerCard
-            tracker={{ id: 5, name: 'Mus', admin: true, players: 1, matches: 3, playing: 0 }}
-          />
-        </ul>
-      </MemoryRouter>,
-    );
-    expect(screen.getByRole('link', { name: 'Abrir la liga de juegos Mus' })).toHaveAttribute(
-      'href',
-      '/?group=5',
-    );
-    expect(screen.getByText('1 jugador · 3 partidas')).toBeInTheDocument();
-    expect(screen.getByText(/Administras/)).toBeInTheDocument();
   });
 });

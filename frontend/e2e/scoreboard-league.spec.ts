@@ -116,12 +116,12 @@ for (const width of [390, 1440]) {
     await selector.click();
     await expect(menu).toBeHidden();
 
-    // En Mis ligas sale una sola vez, con su tarjeta de juego de mesa.
+    // En Mis ligas sale una sola vez, con la misma tarjeta que las demás ligas.
     await page.goto('/mis-ligas');
-    const card = page.getByRole('link', { name: 'Abrir la liga de juegos Mus de los jueves' });
+    const card = page.getByRole('button', { name: 'Abrir Mus de los jueves' });
     await expect(card).toHaveCount(1);
+    await expect(card).toContainText('4 jugadores · 12 partidas');
     await expect(page.getByRole('button', { name: 'Abrir Los del barrio' })).toHaveCount(1);
-    await expect(page.getByRole('button', { name: 'Abrir Mus de los jueves' })).toHaveCount(0);
 
     // Se cambia a la porra y se vuelve al marcador desde su tarjeta.
     await page.getByRole('button', { name: 'Abrir Los del barrio' }).click();
