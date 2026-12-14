@@ -23,6 +23,7 @@ import {
   setMatchFields,
   type BoardMatch,
 } from '../services/endpoints/board';
+import { isApiError } from '../services/apiError';
 import { queryKeys } from '../services/queryKeys';
 import { confirmAction } from '../utils/confirmAction';
 import { copyWithToast } from '../utils/leagueInvite';
@@ -91,39 +92,53 @@ function SheetView({
   const current: BoardMatch = match.data;
   const id = current.id;
 
+  // La hoja tal como está ahora, no como estaba al pintar: toda escritura lleva su versión.
+  const latestSheet = () =>
+    queryClient.getQueryData<BoardMatch>(queryKeys.boardMatch(board.id, matchId)) ?? current;
+  // Si otro móvil cambió la partida (409), se vuelve a pedir la hoja para que el reintento parta de la buena.
+  const write = (action: (version: number) => Promise<BoardMatch>, failure: string) =>
+    board.changeMatch(async () => {
+      try {
+        return await action(latestSheet().version);
+      } catch (reason) {
+        if (isApiError(reason, 409)) void match.refetch();
+        throw reason;
+      }
+    }, failure);
+
   const actions: SheetActions = {
     busy: board.busy,
     add: async (values) =>
-      !!(await board.changeMatch(
-        () => addEntry(league.id, id, { clientRequestId: newRequestId(), values }),
+      !!(await write(
+        (expectedVersion) =>
+          addEntry(league.id, id, { clientRequestId: newRequestId(), expectedVersion, values }),
         'No se pudo apuntar',
       )),
     edit: async (entryId, values) =>
-      !!(await board.changeMatch(
-        () => editEntry(league.id, id, entryId, { expectedVersion: current.version, values }),
+      !!(await write(
+        (expectedVersion) => editEntry(league.id, id, entryId, { expectedVersion, values }),
         'No se pudo corregir',
       )),
     remove: async (entryId) =>
-      !!(await board.changeMatch(
-        () => deleteEntry(league.id, id, entryId, current.version),
+      !!(await write(
+        (version) => deleteEntry(league.id, id, entryId, version),
         'No se pudo borrar',
       )),
     removeLast: async (entryNumber) => {
       // Lo último de la partida tal como está ahora, no como estaba al apuntar.
-      const latest =
-        queryClient.getQueryData<BoardMatch>(queryKeys.boardMatch(board.id, matchId)) ?? current;
+      const latest = latestSheet();
       const last = latest.entries[latest.entries.length - 1];
       if (!last || last.number !== entryNumber) {
         throw new Error('Ya se ha apuntado algo después, no se puede deshacer');
       }
-      return !!(await board.changeMatch(
-        () => deleteEntry(league.id, id, last.id, latest.version),
+      return !!(await write(
+        (version) => deleteEntry(league.id, id, last.id, version),
         'No se pudo deshacer',
       ));
     },
     finish: (points) =>
-      void board.changeMatch(
-        () => finishMatch(league.id, id, undefined, points),
+      void write(
+        (version) => finishMatch(league.id, id, version, undefined, points),
         'No se pudo terminar',
       ),
     reopen: () => void board.changeMatch(() => reopenMatch(league.id, id), 'No se pudo reabrir'),
@@ -155,8 +170,8 @@ function SheetView({
       navigate('/', { replace: true });
     },
     saveFields: (fields, sideFields) =>
-      void board.changeMatch(
-        () => setMatchFields(league.id, id, { fields, sideFields }),
+      void write(
+        (expectedVersion) => setMatchFields(league.id, id, { expectedVersion, fields, sideFields }),
         'No se pudieron guardar',
       ),
     regroup:
@@ -187,8 +202,8 @@ function SheetView({
           busy={board.busy}
           onCancel={() => setRegrouping(false)}
           onSave={async (sides) => {
-            const next = await board.changeMatch(
-              () => regroupMatch(league.id, id, sides),
+            const next = await write(
+              (version) => regroupMatch(league.id, id, version, sides),
               'No se pudieron cambiar los equipos',
             );
             if (next) setRegrouping(false);

@@ -11,6 +11,7 @@ import BoardLeaguePage from '../../pages/BoardLeaguePage';
 import BoardTournament from '../../pages/BoardTournament';
 import BoardWatch from '../../pages/BoardWatch';
 import { request } from '../../services/http';
+import { ApiError } from '../../services/apiError';
 import { shareResult } from '../../components/board/shareCard';
 import { finished, league, match, summary } from '../boardFixtures';
 import type {
@@ -466,10 +467,55 @@ describe('Hoja de la partida', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
     await waitFor(() => expect(sent('PUT', '/matches/501/sides')).toBeDefined());
+    expect(sent('PUT', '/matches/501/sides')?.json).toMatchObject({
+      expectedVersion: state.match.version,
+    });
 
     fireEvent.change(await screen.findByLabelText('Mano'), { target: { value: 'Ana' } });
     fireEvent.click(screen.getByRole('button', { name: 'Guardar datos' }));
     await waitFor(() => expect(sent('PUT', '/matches/501/fields')).toBeDefined());
+    expect(sent('PUT', '/matches/501/fields')?.json).toMatchObject({
+      expectedVersion: state.match.version,
+    });
+  });
+
+  it('apuntar, corregir, borrar y terminar llevan la versión de la hoja que se tiene delante', async () => {
+    state.match = { ...match('ROUND_POINTS'), version: 7 };
+    show('/partida?m=501');
+    fireEvent.change(await screen.findByLabelText('Puntos de Ana'), { target: { value: '4' } });
+    // Otro móvil apunta entretanto: la respuesta trae la hoja nueva y lo siguiente parte de ella.
+    state.match = { ...state.match, version: 8 };
+    fireEvent.click(screen.getByRole('button', { name: 'Apuntar' }));
+    await waitFor(() => expect(sent('POST', '/matches/501/entries')).toBeDefined());
+    expect(sent('POST', '/matches/501/entries')?.json).toMatchObject({ expectedVersion: 7 });
+
+    fireEvent.click(await screen.findByRole('row', { name: /^1/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar corrección' }));
+    await waitFor(() => expect(sent('PUT', '/matches/501/entries/901')).toBeDefined());
+    expect(sent('PUT', '/matches/501/entries/901')?.json).toMatchObject({ expectedVersion: 8 });
+    fireEvent.click(screen.getByRole('row', { name: /^1/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Borrar este apunte' }));
+    await waitFor(() => expect(sent('DELETE', '/entries/901?version=8')).toBeDefined());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Terminar partida' }));
+    await waitFor(() => expect(sent('POST', '/matches/501/finish')).toBeDefined());
+    expect(sent('POST', '/matches/501/finish')?.json).toEqual({ expectedVersion: 8 });
+  });
+
+  it('si otro móvil cambió la partida (409), avisa y vuelve a pedir la hoja', async () => {
+    show('/partida?m=501');
+    fireEvent.change(await screen.findByLabelText('Puntos de Ana'), { target: { value: '4' } });
+    const sheetRequests = () =>
+      calls.filter((call) => call.method === 'GET' && call.path === '/board/9/matches/501').length;
+    const before = sheetRequests();
+    vi.mocked(request).mockImplementation(async (path, options) => {
+      if (options?.method === 'POST' && path.endsWith('/entries')) {
+        throw new ApiError(409, 'Alguien ha cambiado la partida a la vez');
+      }
+      return fakeServer(path, options as { method?: string; json?: unknown });
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Apuntar' }));
+    await waitFor(() => expect(sheetRequests()).toBeGreaterThan(before));
   });
 
   it('quitar la partida vuelve a la Mesa', async () => {
