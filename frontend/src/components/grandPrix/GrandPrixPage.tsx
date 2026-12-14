@@ -1,3 +1,4 @@
+import LoadError from '../LoadError';
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
@@ -74,12 +75,7 @@ export default function GrandPrixPage() {
   if (board.isError) {
     return (
       <section className="gp-page md-page paper-panel album-sheet">
-        <p role="alert" className="gp-empty">
-          No se pudieron cargar los Grandes Premios.{' '}
-          <button type="button" className="glass-btn" onClick={() => board.refetch()}>
-            Reintentar
-          </button>
-        </p>
+        <LoadError message="No se pudieron cargar los Grandes Premios." onRetry={board.refetch} />
       </section>
     );
   }

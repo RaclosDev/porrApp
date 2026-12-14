@@ -113,6 +113,34 @@
     border-radius: 12px;
   }
 
+  /* Una sección que no carga: aviso y reintento, igual en toda la app (LoadError). */
+  .load-error {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    padding: 24px 16px;
+    text-align: center;
+  }
+
+  .load-error > p {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 0.9375rem;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+  }
+
+  .load-error-retry {
+    min-height: 44px;
+    margin: 0;
+  }
+
+  .load-error-retry:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+
   .glass-btn {
     background: rgb(var(--ink-rgb) / 0.05);
     border: 1px solid var(--border-color);

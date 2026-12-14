@@ -1,3 +1,4 @@
+import LoadError from '../LoadError';
 import { useQuery } from '@tanstack/react-query';
 import { Timer } from 'lucide-react';
 import { fetchGrandPrixClassification } from '../../services/api';
@@ -63,12 +64,10 @@ export default function RaceClassificationSheet({
       <div className="sheet-dialog-body">
         {classification.isPending && <PaperLoading label="Cargando la clasificación" embedded />}
         {classification.isError && (
-          <p role="alert" className="gp-note">
-            No se pudo cargar la clasificación.{' '}
-            <button type="button" className="glass-btn" onClick={() => classification.refetch()}>
-              Reintentar
-            </button>
-          </p>
+          <LoadError
+            message="No se pudo cargar la clasificación."
+            onRetry={classification.refetch}
+          />
         )}
         {classification.data && rows.length === 0 && (
           <p className="gp-note">

@@ -1,3 +1,4 @@
+import LoadError from '../components/LoadError';
 import { useEffect, useState } from 'react';
 import { Crown } from 'lucide-react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
@@ -297,14 +298,10 @@ export default function PokerLeague({
                   <PaperLoading label="Cargando la configuración" />
                 ) : form === 'new' && history.isError ? (
                   <section className="paper-panel album-sheet poker-panel">
-                    <p>No se pudo cargar la configuración del último torneo.</p>
-                    <button
-                      type="button"
-                      className="glass-btn"
-                      onClick={() => void history.refetch()}
-                    >
-                      Reintentar
-                    </button>
+                    <LoadError
+                      message="No se pudo cargar la configuración del último torneo."
+                      onRetry={history.refetch}
+                    />
                   </section>
                 ) : (
                   <PokerSettingsForm
@@ -425,10 +422,10 @@ export default function PokerLeague({
               <PaperLoading label="Cargando los resultados" />
             ) : history.isError && !history.data ? (
               <section className="paper-panel album-sheet poker-panel">
-                <h2>No se pudieron cargar los resultados</h2>
-                <button type="button" className="glass-btn" onClick={() => void history.refetch()}>
-                  Reintentar
-                </button>
+                <LoadError
+                  message="No se pudieron cargar los resultados."
+                  onRetry={history.refetch}
+                />
               </section>
             ) : view === 'history' ? (
               <PokerHistory

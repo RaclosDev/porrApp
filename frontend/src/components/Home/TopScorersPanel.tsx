@@ -1,3 +1,4 @@
+import LoadError from '../LoadError';
 import { Skeleton } from '../SkeletonBlock';
 import { useState } from 'react';
 import Flag from '../Flag';
@@ -36,23 +37,11 @@ function TopScorersPanel({
               <Skeleton key={row} height={32} />
             ))}
           </div>
+        ) : error ? (
+          <LoadError message="No se han podido cargar los goleadores." onRetry={onRetry} />
         ) : (
-          <div
-            className="text-center text-muted p-5 text-[0.9375rem]"
-            role={error ? 'alert' : 'status'}
-          >
-            {error
-              ? 'No se han podido cargar los goleadores.'
-              : 'Todavía no hay datos de goleadores disponibles.'}
-            {error && onRetry && (
-              <button
-                className="block mt-3 mb-0 mx-auto py-2 px-3.5 rounded-[8px] border border-cyan bg-[color-mix(in_srgb,var(--marker-ink)_10%,transparent)] bg-none text-main font-bold cursor-pointer"
-                type="button"
-                onClick={onRetry}
-              >
-                Reintentar
-              </button>
-            )}
+          <div className="text-center text-muted p-5 text-[0.9375rem]" role="status">
+            Todavía no hay datos de goleadores disponibles.
           </div>
         )}
       </div>

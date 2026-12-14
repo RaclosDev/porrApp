@@ -1,3 +1,4 @@
+import LoadError from '../LoadError';
 import { UserPlus } from 'lucide-react';
 import AnimatedNumber from '../AnimatedNumber';
 import { useState } from 'react';
@@ -296,13 +297,12 @@ export default function PokerHome({
       ) : (
         <section className="paper-panel album-sheet poker-panel">
           <h2>Resultados de la liga</h2>
-          <p className="poker-note" role="status">
-            {loading ? 'Cargando los resultados…' : 'No se pudieron cargar los resultados.'}
-          </p>
-          {!loading && (
-            <button type="button" className="glass-btn" onClick={onRetry}>
-              Reintentar
-            </button>
+          {loading ? (
+            <p className="poker-note" role="status">
+              Cargando los resultados…
+            </p>
+          ) : (
+            <LoadError message="No se pudieron cargar los resultados." onRetry={onRetry} />
           )}
         </section>
       )}

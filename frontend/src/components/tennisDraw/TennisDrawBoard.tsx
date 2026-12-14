@@ -1,3 +1,4 @@
+import LoadError from '../LoadError';
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
@@ -360,12 +361,7 @@ export default function TennisDrawBoard() {
       {fixturesQuery.isPending && activeGroupId ? (
         <PaperLoading label="Cargando el cuadro" embedded />
       ) : fixturesQuery.isError ? (
-        <div className="standings-empty" role="alert">
-          <p>No se pudo cargar el cuadro. Inténtalo de nuevo.</p>
-          <button type="button" className="glass-btn" onClick={() => void fixturesQuery.refetch()}>
-            Reintentar
-          </button>
-        </div>
+        <LoadError message="No se pudo cargar el cuadro." onRetry={fixturesQuery.refetch} />
       ) : !draw ? (
         <div className="paper-panel album-sheet standings-empty">
           <p className="standings-empty-title">El cuadro aún no está publicado.</p>

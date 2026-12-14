@@ -65,6 +65,10 @@ section.poker {
   margin-top: 0.5rem;
 }
 
+.poker-panel .load-error p {
+  margin: 0;
+}
+
 .poker-note {
   color: var(--text-muted);
   font-size: 0.875rem;

@@ -1,3 +1,4 @@
+import LoadError from '../LoadError';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -75,12 +76,7 @@ export default function GrandPrixHome({ afterHero }: { afterHero?: ReactNode }) 
   if (board.isError) {
     return (
       <section className="gp-page md-page paper-panel album-sheet">
-        <p role="alert" className="gp-empty">
-          No se pudieron cargar las carreras.{' '}
-          <button type="button" className="glass-btn" onClick={() => board.refetch()}>
-            Reintentar
-          </button>
-        </p>
+        <LoadError message="No se pudieron cargar las carreras." onRetry={board.refetch} />
       </section>
     );
   }
