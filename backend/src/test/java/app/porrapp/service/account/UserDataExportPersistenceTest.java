@@ -5,7 +5,9 @@ import app.porrapp.model.Competition;
 import app.porrapp.model.Edition;
 import app.porrapp.model.League;
 import app.porrapp.model.Membership;
+import app.porrapp.dto.PokerDTO;
 import app.porrapp.model.PokerMusicItem;
+import app.porrapp.model.PokerSession;
 import app.porrapp.model.PoolFormat;
 import app.porrapp.model.Prediction;
 import app.porrapp.model.PushNotificationLog;
@@ -31,6 +33,8 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -125,7 +129,17 @@ class UserDataExportPersistenceTest {
             assertThat(p.name()).isEqualTo("Ana");
             assertThat(p.matchesPlayed()).isEqualTo(2);
             assertThat(p.leaguePoints()).isEqualTo(8);
+            assertThat(p.matches()).hasSize(2).allSatisfy(m -> {
+                assertThat(m.game()).isEqualTo("Catán");
+                assertThat(m.playedOn()).isEqualTo(LocalDate.of(2026, 12, 4));
+                assertThat(m.status()).isEqualTo(BoardMatch.FINISHED);
+                assertThat(m.placement()).isEqualTo(1);
+            });
+            assertThat(p.matches()).extracting(UserDataExport.BoardGameMatch::leaguePoints).containsExactly(3, 5);
         });
+        assertThat(export.leagues()).singleElement()
+                .satisfies(l -> assertThat(l.kind()).isEqualTo(League.KIND_SCOREBOARD));
+        assertThat(export.pokerTournaments()).isEmpty();
         assertThat(export.toString()).doesNotContain("Invitada");
     }
 
@@ -169,5 +183,77 @@ class UserDataExportPersistenceTest {
             assertThat(s.requestedAt()).isEqualTo(Instant.ofEpochMilli(1_700_000_000_000L));
         });
         assertThat(export.toString()).doesNotContain("Otro", "bbbbbbbbbbb");
+    }
+
+    @Test
+    void exportIncludesTheUsersOwnPokerResultsAndSignUpsButNotTheOthers() {
+        UserAccount ana = em.persist(UserAccount.builder().googleEmail("poker-ana@test.invalid")
+                .participantName("Ana").build());
+        UserAccount other = em.persist(UserAccount.builder().googleEmail("poker-other@test.invalid")
+                .participantName("Otro").build());
+        League league = em.persist(League.builder().name("Póker de los sábados").joinCode("TESTPKR1")
+                .adminUser(other).kind(League.KIND_POKER).build());
+        League foreign = em.persist(League.builder().name("Liga ajena").joinCode("TESTPKR2")
+                .adminUser(other).kind(League.KIND_POKER).build());
+        em.persist(Membership.builder().id(new Membership.MembershipId(ana.getId(), league.getId()))
+                .user(ana).league(league).build());
+        ScoreTrackerPlayer mine = em.persist(ScoreTrackerPlayer.builder().leagueId(league.getId()).name("Ana")
+                .position(0).userId(ana.getId()).build());
+        ScoreTrackerPlayer rival = em.persist(ScoreTrackerPlayer.builder().leagueId(league.getId()).name("Rival")
+                .position(1).userId(other.getId()).build());
+        ScoreTrackerPlayer stranger = em.persist(ScoreTrackerPlayer.builder().leagueId(foreign.getId())
+                .name("Desconocida").position(0).userId(other.getId()).build());
+
+        PokerSession closed = pokerSession(league.getId(), LocalDate.of(2026, 11, 7), List.of(
+                new PokerDTO.Entry(mine.getId(), "Ana", 1, 0), new PokerDTO.Entry(rival.getId(), "Rival", 0, 0)));
+        closed.setEliminations(List.of(rival.getId()));
+        closed.setStartedAt(1_700_000_000_000L);
+        closed.setClosedAt(1_700_000_900_000L);
+        em.persist(closed);
+        PokerSession upcoming = em.persist(pokerSession(league.getId(), LocalDate.of(2026, 12, 19), List.of(
+                new PokerDTO.Entry(rival.getId(), "Rival", 0, 0), new PokerDTO.Entry(mine.getId(), "Ana", 0, 0))));
+        em.persist(pokerSession(league.getId(), LocalDate.of(2026, 12, 26), List.of(
+                new PokerDTO.Entry(rival.getId(), "Rival", 0, 0))));
+        em.persist(pokerSession(foreign.getId(), LocalDate.of(2026, 12, 5), List.of(
+                new PokerDTO.Entry(stranger.getId(), "Desconocida", 0, 0))));
+        em.flush();
+        em.clear();
+
+        UserDataExport export = exports.export("poker-ana@test.invalid");
+
+        assertThat(export.leagues()).singleElement()
+                .satisfies(l -> assertThat(l.kind()).isEqualTo(League.KIND_POKER));
+        assertThat(export.pokerTournaments()).hasSize(2);
+        assertThat(export.pokerTournaments().get(0)).satisfies(t -> {
+            assertThat(t.leagueId()).isEqualTo(league.getId());
+            assertThat(t.tournamentId()).isEqualTo(closed.getId());
+            assertThat(t.date()).isEqualTo(LocalDate.of(2026, 11, 7));
+            assertThat(t.status()).isEqualTo("CLOSED");
+            assertThat(t.playerName()).isEqualTo("Ana");
+            assertThat(t.rebuys()).isEqualTo(1);
+            assertThat(t.place()).isEqualTo(1);
+            assertThat(t.paidCents()).isEqualTo(1500);
+            assertThat(t.prizeCents()).isEqualTo(1750);
+            assertThat(t.points()).isNotNull();
+        });
+        assertThat(export.pokerTournaments().get(1)).satisfies(t -> {
+            assertThat(t.tournamentId()).isEqualTo(upcoming.getId());
+            assertThat(t.status()).isEqualTo("SCHEDULED");
+            assertThat(t.place()).isNull();
+            assertThat(t.paidCents()).isNull();
+            assertThat(t.prizeCents()).isNull();
+            assertThat(t.points()).isNull();
+        });
+        assertThat(export.toString()).doesNotContain("Rival", "Desconocida", "Liga ajena", "Otro");
+    }
+
+    private static PokerSession pokerSession(Long leagueId, LocalDate date, List<PokerDTO.Entry> entries) {
+        PokerSession session = new PokerSession();
+        session.setLeagueId(leagueId);
+        session.setScheduledOn(date);
+        session.setSettings(new PokerDTO.Settings(1000, 5000, new PokerDTO.Extra(500, 5000, null, 1), null,
+                List.of(70, 30), List.of(new PokerDTO.BlindLevel(10, 25, 50, 0))));
+        session.setEntries(entries);
+        return session;
     }
 }
