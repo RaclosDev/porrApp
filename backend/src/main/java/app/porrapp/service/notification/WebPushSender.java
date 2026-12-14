@@ -1,5 +1,6 @@
 package app.porrapp.service.notification;
 
+import app.porrapp.util.BoundedHttp;
 import io.jsonwebtoken.Jwts;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -160,7 +161,7 @@ public class WebPushSender {
                     .header("Authorization", "vapid t=" + vapidToken(uri) + ", k=" + publicKeyB64)
                     .POST(HttpRequest.BodyPublishers.ofByteArray(body))
                     .build();
-            int status = http.send(request, HttpResponse.BodyHandlers.discarding()).statusCode();
+            int status = BoundedHttp.send(http, request, HttpResponse.BodyHandlers.discarding()).statusCode();
             if (status >= 200 && status < 300) return Result.SENT;
             if (status == 404 || status == 410) return Result.GONE;
             if (status == 400 || status == 403 || status == 413) {

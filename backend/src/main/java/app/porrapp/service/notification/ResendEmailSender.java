@@ -1,5 +1,6 @@
 package app.porrapp.service.notification;
 
+import app.porrapp.util.BoundedHttp;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -60,7 +61,7 @@ public class ResendEmailSender implements EmailSender {
                 .header("Content-Type", "application/json; charset=utf-8")
                 .POST(HttpRequest.BodyPublishers.ofString(body(email), StandardCharsets.UTF_8))
                 .build();
-        client.sendAsync(request, HttpResponse.BodyHandlers.ofString()).whenComplete((response, error) -> {
+        client.sendAsync(request, BoundedHttp.within(request, HttpResponse.BodyHandlers.ofString())).whenComplete((response, error) -> {
             if (error != null) {
                 log.warn("No se pudo mandar el correo «{}»: {}", email.subject(), error.getMessage());
             } else if (response.statusCode() / 100 != 2) {
