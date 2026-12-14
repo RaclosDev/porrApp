@@ -12,7 +12,6 @@ import app.porrapp.model.BoardNight;
 import app.porrapp.model.BoardNightPlayer;
 import app.porrapp.model.BoardSidePlayer;
 import app.porrapp.model.League;
-import app.porrapp.model.Membership;
 import app.porrapp.model.ScoreTrackerPlayer;
 import app.porrapp.model.UserAccount;
 import app.porrapp.repository.BoardEntryRepository;
@@ -26,13 +25,13 @@ import app.porrapp.repository.LeagueRepository;
 import app.porrapp.repository.UserAccountRepository;
 import app.porrapp.repository.MembershipRepository;
 import app.porrapp.repository.ScoreTrackerPlayerRepository;
+import app.porrapp.service.league.LeagueFactory;
 import app.porrapp.service.league.LeagueMembershipService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.security.SecureRandom;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -60,8 +59,6 @@ public class BoardLeagueService {
     static final int MAX_GAMES = 60;
     static final int MAX_NAME = 40;
     static final int MAX_FIELDS = 12;
-    private static final String CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-    private static final SecureRandom RANDOM = new SecureRandom();
     private static final Set<String> SCOPES = Set.of("MATCH", "PLAYER", "ROUND");
     private static final Set<String> TYPES = Set.of("TEXT", "NUMBER", "BOOL", "CHOICE");
     private static final Set<String> ANSWERS = Set.of("YES", "NO", "MAYBE");
@@ -75,6 +72,7 @@ public class BoardLeagueService {
     private final UserAccountRepository users;
     private final MembershipRepository memberships;
     private final LeagueMembershipService membershipService;
+    private final LeagueFactory leagueFactory;
     private final ScoreTrackerPlayerRepository players;
     private final BoardGameRepository games;
     private final BoardNightRepository nights;
@@ -123,11 +121,8 @@ public class BoardLeagueService {
         Long userId = owner.getId();
         // Una aplicación abierta desde antes de este cambio aún no manda la clave: crea como siempre.
         String key = request.creationKey() == null ? null : request.creationKey().toString();
-        League existing = key == null ? null : leagues.findByAdminUserIdAndCreationKey(userId, key).orElse(null);
-        if (existing != null) {
-            if (!existing.isScoreboard()) throw BusinessException.conflict("La solicitud ya se ha usado");
-            return overview(existing, userId);
-        }
+        League existing = leagueFactory.alreadyCreated(owner, key, League.KIND_SCOREBOARD).orElse(null);
+        if (existing != null) return overview(existing, userId);
         long owned = leagues.findByAdminUserId(userId).stream().filter(League::isScoreboard).count();
         if (owned >= MAX_LEAGUES_PER_OWNER) throw BusinessException.badRequest("Has llegado al máximo de ligas de juegos");
         String name = BoardAccess.clean(request.name());
@@ -141,10 +136,7 @@ public class BoardLeagueService {
         if (names.stream().map(n -> n.toLowerCase(Locale.ROOT)).distinct().count() != names.size()) {
             throw BusinessException.badRequest("Los nombres de los jugadores no pueden repetirse");
         }
-        League league = leagues.save(League.builder().name(name).joinCode(newCode()).adminUser(owner)
-                .kind(League.KIND_SCOREBOARD).creationKey(key).build());
-        memberships.save(Membership.builder().id(new Membership.MembershipId(userId, league.getId()))
-                .user(owner).league(league).role("ADMIN").build());
+        League league = leagueFactory.create(owner, name, League.KIND_SCOREBOARD, key);
         for (int i = 0; i < names.size(); i++) {
             players.save(ScoreTrackerPlayer.builder().leagueId(league.getId()).name(names.get(i)).position(i)
                     .userId(i == 0 ? userId : null).build());
@@ -157,15 +149,6 @@ public class BoardLeagueService {
         if (name.isEmpty()) name = BoardAccess.clean(account.getGoogleName());
         if (name.isEmpty()) name = "Jugador";
         return name.length() > MAX_NAME ? name.substring(0, MAX_NAME) : name;
-    }
-
-    private String newCode() {
-        for (int attempt = 0; attempt < 10; attempt++) {
-            StringBuilder code = new StringBuilder();
-            for (int i = 0; i < 8; i++) code.append(CODE_ALPHABET.charAt(RANDOM.nextInt(CODE_ALPHABET.length())));
-            if (leagues.findByJoinCode(code.toString()).isEmpty()) return code.toString();
-        }
-        throw BusinessException.conflict("No se pudo generar el código, inténtalo de nuevo");
     }
 
     @Transactional

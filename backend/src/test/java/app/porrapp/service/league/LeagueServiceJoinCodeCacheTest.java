@@ -47,7 +47,7 @@ class LeagueServiceJoinCodeCacheTest {
                                         ApplicationEventPublisher events) {
             return new LeagueService(leagues, predictions, users, competitions, editions, memberships,
                     matches, mock(app.porrapp.repository.TeamRepository.class), events,
-                    new LeagueSeasons(competitions, leagues));
+                    new LeagueSeasons(competitions, leagues), new LeagueFactory(leagues, memberships));
         }
     }
 

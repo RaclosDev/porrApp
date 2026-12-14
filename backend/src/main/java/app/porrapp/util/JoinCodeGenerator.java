@@ -27,16 +27,25 @@ public final class JoinCodeGenerator {
      * 50 bits) responde con un conflicto que el cliente puede reintentar, no con un error 500.
      */
     public static String unique(Predicate<String> taken) {
+        return unique(LENGTH, taken, "No se pudo generar el código de invitación, inténtalo de nuevo");
+    }
+
+    /** Como {@link #unique(Predicate)}, con la longitud y el aviso de agotamiento de quien lo pide. */
+    public static String unique(int length, Predicate<String> taken, String exhausted) {
         for (int attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
-            String code = next();
+            String code = next(length);
             if (!taken.test(code)) return code;
         }
-        throw BusinessException.conflict("No se pudo generar el código de invitación, inténtalo de nuevo");
+        throw BusinessException.conflict(exhausted);
     }
 
     public static String next() {
-        char[] code = new char[LENGTH];
-        for (int i = 0; i < LENGTH; i++) {
+        return next(LENGTH);
+    }
+
+    public static String next(int length) {
+        char[] code = new char[length];
+        for (int i = 0; i < length; i++) {
             code[i] = ALPHABET.charAt(RANDOM.nextInt(ALPHABET.length()));
         }
         return new String(code);

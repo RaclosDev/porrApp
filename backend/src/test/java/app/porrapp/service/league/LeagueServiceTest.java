@@ -13,7 +13,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
@@ -58,7 +57,6 @@ class LeagueServiceTest {
     @Mock
     private LeagueSeasons leagueSeasons;
 
-    @InjectMocks
     private LeagueService leagueService;
 
     private UserAccount admin;
@@ -68,6 +66,10 @@ class LeagueServiceTest {
 
     @BeforeEach
     void setUp() {
+        // La pieza común de creación es la de verdad, sobre los mismos repositorios simulados.
+        leagueService = new LeagueService(leagueRepository, predictionRepository, userAccountRepository,
+                competitionRepository, editionRepository, membershipRepository, matchRepository, null,
+                eventPublisher, leagueSeasons, new LeagueFactory(leagueRepository, membershipRepository));
         admin = UserAccount.builder()
                 .id(1L)
                 .googleEmail("admin@test.com")
@@ -168,7 +170,6 @@ class LeagueServiceTest {
     @Test
     @DisplayName("createLeague no admite una temporada ya archivada")
     void createLeague_RejectsAnArchivedSeason() {
-        when(leagueRepository.findByJoinCode(anyString())).thenReturn(Optional.empty());
         when(userAccountRepository.findByGoogleEmail("admin@test.com")).thenReturn(Optional.of(admin));
         when(competitionRepository.findById(8L)).thenReturn(Optional.of(Competition.builder().id(8L)
                 .externalId("esp.1").season("2025/26").archivedAt(java.time.Instant.now()).build()));
@@ -182,7 +183,6 @@ class LeagueServiceTest {
 
     @Test
     void existingCustomCompetitionCannotBeReusedByAnotherLeague() {
-        when(leagueRepository.findByJoinCode(anyString())).thenReturn(Optional.empty());
         when(userAccountRepository.findByGoogleEmail("admin@test.com")).thenReturn(Optional.of(admin));
         when(competitionRepository.findById(8L)).thenReturn(Optional.of(Competition.builder()
                 .ownerLeague(league).build()));
@@ -195,7 +195,6 @@ class LeagueServiceTest {
     @Test
     @DisplayName("createLeague no adivina la competición de una sin proveedor por su nombre")
     void createGroup_RejectsCompetitionWithoutProvider() {
-        when(leagueRepository.findByJoinCode(anyString())).thenReturn(Optional.empty());
         when(userAccountRepository.findByGoogleEmail("admin@test.com")).thenReturn(Optional.of(admin));
         // Una competición antigua sin id externo: antes «Mundial» en el nombre la convertía en el Mundial.
         when(competitionRepository.findById(1L)).thenReturn(Optional.of(Competition.builder()

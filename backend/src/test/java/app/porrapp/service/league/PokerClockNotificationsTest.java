@@ -24,6 +24,7 @@ class PokerClockNotificationsTest {
     @Mock ScoreTrackerPlayerRepository players;
     @Mock PokerSessionRepository sessions;
     @Mock ApplicationEventPublisher events;
+    @Mock LeagueFactory leagueFactory;
     @InjectMocks PokerLeagueService service;
 
     /** El acceso a la liga es el de verdad, sobre los mismos repositorios simulados. */
