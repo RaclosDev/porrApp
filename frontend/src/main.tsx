@@ -14,6 +14,7 @@ import { installErrorReporting } from './services/errorReporting';
 import { installChunkReload } from './services/chunkReload';
 import { initInstallPrompt } from './services/installPrompt';
 import { initAnalytics } from './services/analytics';
+import { initWebVitals } from './services/webVitals';
 import { installSlidingTabs } from './services/slidingTabs';
 import { hideSplash, SPLASH_FAILSAFE_MS } from './services/splash';
 import toast from 'react-hot-toast';
@@ -53,6 +54,8 @@ installChunkReload();
 initInstallPrompt();
 // La demo incrustada en la portada no cuenta visitas: ya las cuenta la portada.
 if (!EMBED) initAnalytics();
+// Tiempos de carga de visitas reales (a Umami, sin la demo); la biblioteca se carga con la página ya lista.
+initWebVitals();
 
 const rootElement = document.getElementById('root');
 if (rootElement) {
