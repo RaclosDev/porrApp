@@ -63,6 +63,15 @@ public interface MatchPredictionRepository extends JpaRepository<MatchPrediction
     List<MatchPrediction> findFriendsByMatchAndLeague(@Param("matchId") Long matchId,
                                                    @Param("leagueId") Long leagueId);
 
+    /**
+     * Pares (porra, partido) con algún pronóstico dado (marcador o signo) entre esas porras y esos partidos:
+     * lo que ya ha predicho cada una, de varias ligas en una sola consulta.
+     */
+    @Query("SELECT mp.prediction.id, mp.match.id FROM MatchPrediction mp WHERE mp.prediction.id IN :predictionIds"
+            + " AND mp.match.id IN :matchIds AND (mp.homeScore IS NOT NULL OR mp.predictionSign IS NOT NULL)")
+    List<Object[]> findAnsweredPairs(@Param("predictionIds") Collection<Long> predictionIds,
+                                     @Param("matchIds") Collection<Long> matchIds);
+
     List<MatchPrediction> findByMatchId(Long matchId);
 
     long countByMatchId(Long matchId);

@@ -1,7 +1,10 @@
 package app.porrapp;
 
 import app.porrapp.config.DataInitializer;
+import app.porrapp.model.Edition;
+import app.porrapp.model.Match;
 import app.porrapp.model.MatchPrediction;
+import app.porrapp.model.PredictionLockMode;
 import app.porrapp.repository.CompetitionRepository;
 import app.porrapp.repository.EditionRepository;
 import app.porrapp.repository.MatchPredictionRepository;
@@ -10,7 +13,13 @@ import app.porrapp.repository.MembershipRepository;
 import app.porrapp.repository.PredictionRepository;
 import app.porrapp.repository.TeamRepository;
 import app.porrapp.repository.UserAccountRepository;
+import app.porrapp.dto.LeagueSummaryDTO;
+import app.porrapp.dto.ParticipantScoreDTO;
+import app.porrapp.model.UserAccount;
 import app.porrapp.scoring.ScoringRuleSet;
+import app.porrapp.service.league.LeagueSummaryService;
+import app.porrapp.service.prediction.LeaderboardService;
+import app.porrapp.service.league.LeagueClosure;
 import app.porrapp.service.league.LeagueScoringService;
 import app.porrapp.service.league.LeagueSetupService;
 import app.porrapp.service.sync.SyncService;
@@ -30,6 +39,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
@@ -64,6 +74,9 @@ class LargeLeagueQueryCountIntegrationTest {
 
     @Autowired private SqlCounting.Counter sql;
     @Autowired private LeagueScoringService scoringService;
+    @Autowired private LeagueSummaryService summaryService;
+    @Autowired private LeaderboardService leaderboardService;
+    @Autowired private LeagueClosure leagueClosure;
     @Autowired private MatchPredictionRepository matchPredictions;
     @Autowired private CompetitionRepository competitions;
     @Autowired private TeamRepository teams;
@@ -138,6 +151,81 @@ class LargeLeagueQueryCountIntegrationTest {
                     .isBetween((long) changes.get(i), (long) changes.get(i) + 4);
             assertThat(some.of("update")).isLessThanOrEqualTo(changes.get(i) / BATCH + 5);
         }
+    }
+
+    // ------------------------------------------------------------------ resumen de mis ligas
+
+    @Test
+    @DisplayName("El resumen de mis ligas hace las mismas consultas con 1 liga que con 8, y da los mismos datos")
+    void leagueSummaryDoesNotQueryPerLeague() {
+        leagueSummaryMeasured(PredictionLockMode.PER_MATCH);
+    }
+
+    @Test
+    @DisplayName("Lo mismo en ligas que cierran por jornada, que necesitan el calendario entero de cada competición")
+    void leagueSummaryDoesNotQueryPerLeagueWhenLockingByRound() {
+        leagueSummaryMeasured(PredictionLockMode.PER_ROUND);
+    }
+
+    @Test
+    @DisplayName("El resumen dice que la liga ha terminado igual que LeagueClosure, también con todos los partidos jugados")
+    void leagueSummaryFinishedAgreesWithTheClosure() {
+        UserAccount me = fixture.user("Yo terminadas");
+        LargeLeagueFixture.Seeded playing = fixture.league(3, 6, 4, me, 1);
+        LargeLeagueFixture.Seeded played = fixture.league(3, 6, 0, me, 0);
+        // Una competición que acaba de terminar con su final: sí cuenta como terminada.
+        Match last = played.matches().get(played.matches().size() - 1);
+        last.setRound("Final");
+        matches.save(last);
+        Instant now = Instant.now();
+
+        Map<Long, LeagueSummaryDTO> byLeague = new java.util.HashMap<>();
+        summaryService.summaries(me.getGoogleEmail()).forEach(summary -> byLeague.put(summary.groupId(), summary));
+        for (LargeLeagueFixture.Seeded league : List.of(playing, played)) {
+            Edition edition = editions.findByLeagueIdAndStatus(league.league().getId(), "ACTIVE").orElseThrow();
+            assertThat(byLeague.get(league.league().getId()).finished())
+                    .isEqualTo(leagueClosure.isFinished(edition, now));
+        }
+        assertThat(byLeague.get(playing.league().getId()).finished()).isFalse();
+        assertThat(byLeague.get(played.league().getId()).pendingPredictions()).isZero();
+    }
+
+    private void leagueSummaryMeasured(PredictionLockMode lock) {
+        List<SqlCounting.Snapshot> measured = new java.util.ArrayList<>();
+        for (int count : new int[]{1, 8}) {
+            UserAccount me = fixture.user("Yo " + count);
+            List<LargeLeagueFixture.Seeded> mine = new java.util.ArrayList<>();
+            for (int i = 0; i < count; i++) {
+                // Cada liga, en su competición, con 4 partidos por jugar de los que yo he pronosticado (i % 3 + 1) de 4.
+                LargeLeagueFixture.Seeded seeded = fixture.league(3, 6, 4, me, i % 3 + 1);
+                Edition edition = editions.findById(seeded.edition().getId()).orElseThrow();
+                edition.setLockMode(lock);
+                editions.save(edition);
+                mine.add(seeded);
+            }
+            // La clasificación de cada liga se guarda en caché 10 minutos: se mide con ella caliente, como en uso normal.
+            List<LeagueSummaryDTO> warm = summaryService.summaries(me.getGoogleEmail());
+            sql.reset();
+            List<LeagueSummaryDTO> summaries = summaryService.summaries(me.getGoogleEmail());
+            SqlCounting.Snapshot snapshot = sql.snapshot();
+            log.info("[SQL] resumen de {} ligas ({}): {}", count, lock, snapshot);
+            measured.add(snapshot);
+
+            assertThat(summaries).isEqualTo(warm).hasSize(count);
+            for (LargeLeagueFixture.Seeded league : mine) {
+                int predictedUpcoming = mine.indexOf(league) % 3 + 1;
+                List<ParticipantScoreDTO> ranking = leaderboardService.getLeaderboard(league.league().getId());
+                ParticipantScoreDTO mineRow = ranking.stream()
+                        .filter(row -> row.getName() != null && row.getName().equals(me.getParticipantName()))
+                        .findFirst().orElseThrow();
+                int rank = 1 + (int) ranking.stream().mapToInt(ParticipantScoreDTO::getTotal)
+                        .filter(total -> total > mineRow.getTotal()).distinct().count();
+                assertThat(summaries).contains(new LeagueSummaryDTO(league.league().getId(), rank,
+                        mineRow.getTotal(), ranking.size(), 4 - predictedUpcoming, false));
+            }
+        }
+        assertThat(measured.get(1).roundTrips()).as("consultas con 8 ligas frente a 1")
+                .isEqualTo(measured.get(0).roundTrips());
     }
 
     /** Exacto y signo acertado valen lo que la regla; el fallo, 0. */

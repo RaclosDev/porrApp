@@ -68,6 +68,15 @@ final class LargeLeagueFixture {
     }
 
     Seeded league(int members, int matchCount) {
+        return league(members, matchCount, 0, null, 0);
+    }
+
+    /**
+     * Como {@link #league(int, int)}, con {@code upcoming} partidos por jugar en la próxima semana (todos de la
+     * misma jornada) y, si hay {@code extra}, ese usuario más en la liga: pronostica los partidos jugados y los
+     * {@code extraPredictedUpcoming} primeros por jugar.
+     */
+    Seeded league(int members, int matchCount, int upcoming, UserAccount extra, int extraPredictedUpcoming) {
         String key = UUID.randomUUID().toString().substring(0, 8);
         Competition competition = competitions.save(Competition.builder().name("Liga " + key)
                 .externalId("big." + key).build());
@@ -81,7 +90,16 @@ final class LargeLeagueFixture {
                     .finished(true).homeScore(2).awayScore(1).status(MatchStatusNormalized.FINISHED)
                     .externalId("big-" + UUID.randomUUID()).build());
         }
+        List<Match> toPlay = new ArrayList<>();
+        Instant tomorrow = Instant.now().plus(1, ChronoUnit.DAYS);
+        for (int i = 0; i < upcoming; i++) {
+            toPlay.add(Match.builder().competition(competition).homeTeam(home).awayTeam(away)
+                    .round("Jornada 99").matchDate(tomorrow.plus(i, ChronoUnit.HOURS))
+                    .finished(false).status(MatchStatusNormalized.SCHEDULED)
+                    .externalId("big-" + UUID.randomUUID()).build());
+        }
         calendar = matches.saveAll(calendar);
+        toPlay = matches.saveAll(toPlay);
 
         List<UserAccount> accounts = new ArrayList<>();
         for (int i = 0; i < members; i++) accounts.add(user("Miembro " + key + " " + i));
@@ -105,6 +123,23 @@ final class LargeLeagueFixture {
                 picks.add(MatchPrediction.builder().prediction(prediction).match(calendar.get(i))
                         .homeScore(score[0]).awayScore(score[1])
                         .predictionSign(score[0] > score[1] ? "1" : "2").build());
+            }
+            matchPredictions.saveAll(picks);
+        }
+        if (extra != null) {
+            memberships.save(Membership.builder()
+                    .id(new Membership.MembershipId(extra.getId(), league.getId()))
+                    .user(extra).league(league).role("MEMBER").build());
+            Prediction prediction = predictions.save(Prediction.builder().user(extra).edition(edition)
+                    .name(extra.getParticipantName()).build());
+            List<MatchPrediction> picks = new ArrayList<>();
+            for (Match match : calendar) {
+                picks.add(MatchPrediction.builder().prediction(prediction).match(match)
+                        .homeScore(2).awayScore(1).predictionSign("1").build());
+            }
+            for (int i = 0; i < Math.min(extraPredictedUpcoming, toPlay.size()); i++) {
+                picks.add(MatchPrediction.builder().prediction(prediction).match(toPlay.get(i))
+                        .homeScore(1).awayScore(0).predictionSign("1").build());
             }
             matchPredictions.saveAll(picks);
         }
