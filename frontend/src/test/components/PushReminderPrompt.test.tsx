@@ -56,6 +56,8 @@ beforeEach(() => {
     remindersEnabled: true,
     memberJoinedEnabled: true,
     matchdayFinishedEnabled: true,
+    pokerEnabled: true,
+    boardGamesEnabled: true,
   });
   vi.mocked(push.notificationPermission).mockReturnValue('default');
   vi.mocked(push.needsIosInstall).mockReturnValue(false);
@@ -127,6 +129,8 @@ it.each([
       remindersEnabled: true,
       memberJoinedEnabled: true,
       matchdayFinishedEnabled: true,
+      pokerEnabled: true,
+      boardGamesEnabled: true,
     },
     false,
     true,
@@ -138,6 +142,8 @@ it.each([
       remindersEnabled: true,
       memberJoinedEnabled: true,
       matchdayFinishedEnabled: true,
+      pokerEnabled: true,
+      boardGamesEnabled: true,
     },
     false,
     false,
@@ -205,6 +211,8 @@ it('offers browser permission even when account preferences are off without chan
     remindersEnabled: false,
     memberJoinedEnabled: false,
     matchdayFinishedEnabled: false,
+    pokerEnabled: false,
+    boardGamesEnabled: false,
   });
   renderPrompt();
   expect(await screen.findByRole('button', { name: 'Activar avisos' })).toBeVisible();

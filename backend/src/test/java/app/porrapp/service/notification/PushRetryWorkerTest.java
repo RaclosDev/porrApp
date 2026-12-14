@@ -106,15 +106,46 @@ class PushRetryWorkerTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"member-joined-6", "league-repeated-6", "score-day-6", "matchday-finished-6",
-            "gp-result-1", "prediction-reminder", "survivor-reminder", "fight-card-6"})
+            "gp-result-1", "prediction-reminder", "survivor-reminder", "fight-card-6", "poker-scheduled-3",
+            "poker-clock-3"})
     void respectsUpdatedPreferencesForEveryFlow(String tag) {
         user.setMatchRemindersEnabled(false);
         user.setMemberJoinedAlertsEnabled(false);
         user.setMatchdayFinishedAlertsEnabled(false);
+        user.setPokerAlertsEnabled(false);
+        user.setBoardGameAlertsEnabled(false);
         pending.setPayload(new PushMessage("t", "b", "/?group=6", tag).toJson(mapper));
         worker.retry(1L, now);
         verify(retries).delete(pending);
         verifyNoInteractions(sender);
+    }
+
+    @Test
+    void pokerAndBoardGameAlertsEachFollowTheirOwnPreference() {
+        PushMessage poker = new PushMessage("t", "b", "/poker/mesa?group=6", "poker-clock-3");
+        PushMessage scheduled = new PushMessage("t", "b", "/?group=6", "poker-scheduled-3");
+        PushMessage boardGames = new PushMessage("t", "b", "/?group=6", "score-day-6");
+        PushMessage joined = new PushMessage("t", "b", "/?group=6", "member-joined-6");
+
+        user.setPokerAlertsEnabled(false);
+        assertThat(worker.stillWants(user, poker)).isFalse();
+        assertThat(worker.stillWants(user, scheduled)).isFalse();
+        assertThat(worker.stillWants(user, boardGames)).isTrue();
+        assertThat(worker.stillWants(user, joined)).isTrue();
+
+        user.setPokerAlertsEnabled(true);
+        user.setBoardGameAlertsEnabled(false);
+        assertThat(worker.stillWants(user, poker)).isTrue();
+        assertThat(worker.stillWants(user, boardGames)).isFalse();
+        assertThat(worker.stillWants(user, joined)).isTrue();
+
+        user.setBoardGameAlertsEnabled(true);
+        user.setMatchRemindersEnabled(false);
+        user.setMemberJoinedAlertsEnabled(false);
+        user.setMatchdayFinishedAlertsEnabled(false);
+        assertThat(worker.stillWants(user, poker)).isTrue();
+        assertThat(worker.stillWants(user, boardGames)).isTrue();
+        assertThat(worker.stillWants(user, joined)).isFalse();
     }
 
     @Test

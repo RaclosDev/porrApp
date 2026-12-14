@@ -58,7 +58,11 @@ export default function PushReminderPrompt({
   const publicKey = config?.publicKey ?? null;
   const enabled = Boolean(
     publicKey &&
-    (config?.remindersEnabled || config?.memberJoinedEnabled || config?.matchdayFinishedEnabled),
+    (config?.remindersEnabled ||
+      config?.memberJoinedEnabled ||
+      config?.matchdayFinishedEnabled ||
+      config?.pokerEnabled ||
+      config?.boardGamesEnabled),
   );
   const installRequired = needsIosInstall();
   const askDirectly =

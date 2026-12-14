@@ -9,11 +9,19 @@ export interface PushConfig {
   memberJoinedEnabled: boolean;
   /** Avisar cuando termina una jornada de sus ligas, con enlace al ranking. */
   matchdayFinishedEnabled: boolean;
+  /** Avisar de los torneos y del reloj de ciegas de sus ligas de póker. */
+  pokerEnabled: boolean;
+  /** Avisar de los días de juego de sus ligas de juegos de mesa. */
+  boardGamesEnabled: boolean;
 }
 
 export type PushPreferences = Pick<
   PushConfig,
-  'remindersEnabled' | 'memberJoinedEnabled' | 'matchdayFinishedEnabled'
+  | 'remindersEnabled'
+  | 'memberJoinedEnabled'
+  | 'matchdayFinishedEnabled'
+  | 'pokerEnabled'
+  | 'boardGamesEnabled'
 >;
 
 interface PushSubscriptionPayload {

@@ -49,6 +49,8 @@ async function signedIn(page: Page, extra: Record<string, unknown> = {}) {
         remindersEnabled: true,
         memberJoinedEnabled: true,
         matchdayFinishedEnabled: false,
+        pokerEnabled: false,
+        boardGamesEnabled: false,
       },
       '/api/matches/radar': { live: [], last: [], next: [] },
       ...extra,

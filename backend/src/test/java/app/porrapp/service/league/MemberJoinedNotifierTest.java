@@ -44,7 +44,7 @@ class MemberJoinedNotifierTest {
     private final ObjectMapper json = JsonMapper.builder().build();
     private final PushNotificationLogService notificationLog = mock(PushNotificationLogService.class);
     private final MemberJoinedNotifier notifier = new MemberJoinedNotifier(leagues, users, memberships,
-            subscriptions, sender, json, notificationLog);
+            new LeaguePushDelivery(subscriptions, sender, json, notificationLog));
 
     private final League league = League.builder().id(5L).name("Los del barrio").joinCode("BARRIO").build();
     private final UserAccount ana = user(1L, "Ana", true);
@@ -166,6 +166,15 @@ class MemberJoinedNotifierTest {
                 .containsEntry("tag", "member-joined-5");
     }
 
+    @Test
+    void pokerAndBoardGamePreferencesDoNotSilenceTheMemberJoinedAlert() {
+        ana.setPokerAlertsEnabled(false);
+        ana.setBoardGameAlertsEnabled(false);
+
+        assertThat(notifier.notifyMembers(joined)).isEqualTo(2);
+        verify(notificationLog).record(eq(1L), any(), any());
+    }
+
     private static UserAccount user(Long id, String name, boolean alerts) {
         return UserAccount.builder().id(id).googleEmail(name.toLowerCase() + "@test.com").participantName(name)
                 .memberJoinedAlertsEnabled(alerts).build();
@@ -178,14 +187,5 @@ class MemberJoinedNotifierTest {
 
     private static PushSubscription device(UserAccount user, String key) {
         return PushSubscription.builder().user(user).endpoint("https://push.test/" + key).p256dh("p").auth("x").build();
-    }
-
-    @Test
-    void aStartedGameDayNotifiesTheOtherMembersWithAlertsOn() {
-        assertThat(notifier.notifyDayStarted(new ScoreDayStartedEvent(5L, 4L))).isEqualTo(2);
-
-        ArgumentCaptor<String> payload = ArgumentCaptor.forClass(String.class);
-        verify(sender, org.mockito.Mockito.times(2)).send(anyString(), anyString(), anyString(), payload.capture(), anyInt(), org.mockito.ArgumentMatchers.anyLong());
-        assertThat(payload.getValue()).contains("Ha empezado un día de juego").contains("Pepe").contains("Los del barrio");
     }
 }

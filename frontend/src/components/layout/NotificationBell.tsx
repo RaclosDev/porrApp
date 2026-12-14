@@ -93,7 +93,11 @@ export default function NotificationBell({ onOpenSettings }: { onOpenSettings: (
   const publicKey = config?.publicKey;
   if (!config || !publicKey) return null;
   const accountEnabled =
-    config.remindersEnabled || config.memberJoinedEnabled || config.matchdayFinishedEnabled;
+    config.remindersEnabled ||
+    config.memberJoinedEnabled ||
+    config.matchdayFinishedEnabled ||
+    config.pokerEnabled ||
+    config.boardGamesEnabled;
   const action = bellAction(accountEnabled);
   if (!action) return null;
 
@@ -115,6 +119,8 @@ export default function NotificationBell({ onOpenSettings }: { onOpenSettings: (
           remindersEnabled: true,
           memberJoinedEnabled: true,
           matchdayFinishedEnabled: true,
+          pokerEnabled: true,
+          boardGamesEnabled: true,
         };
         await setPushPreferences(all);
         queryClient.setQueryData<PushConfig>(PUSH_CONFIG_QUERY_KEY, { ...config, ...all });

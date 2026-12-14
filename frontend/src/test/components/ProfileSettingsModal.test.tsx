@@ -23,6 +23,8 @@ vi.mock('../../services/api', () => ({
     remindersEnabled: true,
     memberJoinedEnabled: true,
     matchdayFinishedEnabled: true,
+    pokerEnabled: true,
+    boardGamesEnabled: true,
   }),
   setPushPreferences: vi.fn(),
 }));

@@ -42,6 +42,8 @@ beforeEach(() => {
     remindersEnabled: true,
     memberJoinedEnabled: true,
     matchdayFinishedEnabled: true,
+    pokerEnabled: true,
+    boardGamesEnabled: true,
   });
   vi.mocked(setPushPreferences).mockResolvedValue(undefined);
   vi.mocked(isAndroidApp).mockReturnValue(false);
@@ -55,6 +57,8 @@ it('in the Android app with notifications off, opens the phone settings', async 
     remindersEnabled: true,
     memberJoinedEnabled: false,
     matchdayFinishedEnabled: true,
+    pokerEnabled: true,
+    boardGamesEnabled: true,
   });
   render(
     <QueryClientProvider client={new QueryClient()}>
@@ -107,6 +111,8 @@ it.each(['default', 'granted'] as const)(
       remindersEnabled: true,
       memberJoinedEnabled: false,
       matchdayFinishedEnabled: true,
+      pokerEnabled: true,
+      boardGamesEnabled: true,
     });
     vi.mocked(enablePush).mockImplementationOnce(async () => {
       expect(setPushPreferences).not.toHaveBeenCalled();
@@ -135,6 +141,8 @@ it.each(['denied', 'registration failure'])(
       remindersEnabled: true,
       memberJoinedEnabled: false,
       matchdayFinishedEnabled: true,
+      pokerEnabled: true,
+      boardGamesEnabled: true,
     });
     if (failure === 'denied') vi.mocked(enablePush).mockResolvedValueOnce(false);
     else
@@ -236,12 +244,45 @@ it('turns off only the matchday finished alert', async () => {
   ).toBeChecked();
 });
 
+it.each([
+  ['Avisarme de los torneos y del reloj de mis ligas de póker', 'pokerEnabled'],
+  ['Avisarme cuando empiece un día de juego en mis ligas de juegos de mesa', 'boardGamesEnabled'],
+] as const)(
+  'pinta la casilla «%s» y la apaga y la enciende sin tocar las demás',
+  async (name, key) => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ReminderSettings />
+      </QueryClientProvider>,
+    );
+    const checkbox = await screen.findByRole('checkbox', { name });
+    expect(checkbox).toBeChecked();
+
+    fireEvent.click(checkbox);
+
+    await waitFor(() => expect(checkbox).not.toBeChecked());
+    expect(setPushPreferences).toHaveBeenCalledWith({ [key]: false });
+    for (const other of screen.getAllByRole('checkbox')) {
+      if (other !== checkbox) expect(other).toBeChecked();
+    }
+
+    fireEvent.click(checkbox);
+
+    await waitFor(() => expect(checkbox).toBeChecked());
+    expect(enablePush).toHaveBeenCalledWith('KEY');
+    expect(setPushPreferences).toHaveBeenLastCalledWith({ [key]: true });
+    expect(screen.getAllByRole('checkbox')).toHaveLength(5);
+  },
+);
+
 it('sin claves de push en el servidor, la sección dice que no hay avisos', async () => {
   vi.mocked(fetchPushConfig).mockResolvedValue({
     publicKey: null,
     remindersEnabled: true,
     memberJoinedEnabled: true,
     matchdayFinishedEnabled: true,
+    pokerEnabled: true,
+    boardGamesEnabled: true,
   });
   render(
     <QueryClientProvider client={new QueryClient()}>
