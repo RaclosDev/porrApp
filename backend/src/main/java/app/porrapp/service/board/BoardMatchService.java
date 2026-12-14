@@ -223,6 +223,7 @@ public class BoardMatchService {
             return view(league, match, userId);
         }
         requirePlaying(match);
+        requireVersion(match, request.expectedVersion());
         List<BoardEntry> existing = entries.findByMatchIdOrderByNumberAscIdAsc(matchId);
         if (existing.size() >= MAX_ENTRIES) throw BusinessException.badRequest("La partida ha llegado al máximo de apuntes");
         BoardViews.MatchData before = views.load(match);
@@ -287,6 +288,12 @@ public class BoardMatchService {
         if (!match.isPlaying()) throw BusinessException.conflict("La partida está terminada: reábrela para corregirla");
     }
 
+    /**
+     * Quien escribe dice qué versión de la partida tenía delante; si ya es otra, alguien ha cambiado la
+     * hoja desde entonces y se rechaza (409) en vez de pisarlo. La aplicación la manda en todas las
+     * escrituras; sin ella se deja pasar solo por las copias antiguas guardadas en el móvil, que aún no
+     * la mandaban al apuntar, terminar o guardar los datos de la partida.
+     */
     private static void requireVersion(BoardMatch match, Integer expected) {
         if (expected != null && expected != match.getVersion()) {
             throw BusinessException.conflict("Alguien ha cambiado la partida a la vez: revisa la hoja y vuelve a intentarlo");
@@ -359,6 +366,7 @@ public class BoardMatchService {
         League league = access.visible(userId, leagueId);
         BoardMatch match = locked(leagueId, matchId);
         if (!match.isPlaying() && !league.isAdmin(userId)) requirePlaying(match);
+        requireVersion(match, request.expectedVersion());
         if (request.fields() != null) match.setFields(cleanFields(match.getRules(), "MATCH", request.fields()));
         if (request.sideFields() != null) {
             Map<Long, BoardMatchSide> byId = sides.findByMatchIdOrderBySeatAsc(matchId).stream()
@@ -405,6 +413,7 @@ public class BoardMatchService {
         League league = access.visible(userId, leagueId);
         BoardMatch match = locked(leagueId, matchId);
         requirePlaying(match);
+        requireVersion(match, request.expectedVersion());
         if (entries.countByMatchId(matchId) > 0) throw BusinessException.conflict("Ya hay algo apuntado: quítalo antes de cambiar los equipos");
         BoardGame game = games.findById(match.getGameId()).orElseThrow(() -> BusinessException.badRequest("Juego no válido"));
         List<List<Long>> sideList = sidesFor(game, cleanSides(leagueId, request.sides()));

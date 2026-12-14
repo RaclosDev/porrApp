@@ -274,7 +274,8 @@ public final class BoardDTO {
     }
 
     /** Rehacer los lados de una partida (parejas o bandos). */
-    public record SidesRequest(@NotNull List<List<Long>> sides, List<@Size(max = 60) String> sideNames) {
+    public record SidesRequest(@NotNull List<List<Long>> sides, List<@Size(max = 60) String> sideNames,
+                               Integer expectedVersion) {
     }
 
     public record EntryRequest(UUID clientRequestId, Integer expectedVersion, @Size(max = 120) String note,

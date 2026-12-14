@@ -461,6 +461,66 @@ class BoardLeagueIntegrationTest {
     }
 
     @Test
+    void aWriteWithAStaleVersionIsRejectedInsteadOfOverwritingTheOtherPhone() throws Exception {
+        UserAccount ana = user("Ana");
+        UserAccount bea = user("Bea");
+        JsonNode league = ok(send("POST", "/api/board", ana, Map.of("creationKey", UUID.randomUUID(),
+                "name", "Dos móviles", "players", List.of("Carlos", "Dani"))), 201);
+        String base = "/api/board/" + league.get("id").asLong();
+        ok(send("POST", "/api/groups/join", bea, Map.of("joinCode", league.get("joinCode").asText())), 200);
+        Map<String, Long> player = new java.util.HashMap<>();
+        ok(send("GET", base, ana, null), 200).get("players")
+                .forEach(p -> player.put(p.get("name").asText(), p.get("id").asLong()));
+        long mus = ok(send("POST", base + "/games", ana, Map.of("templateKey", "mus")), 201).get("id").asLong();
+        JsonNode match = ok(send("POST", base + "/matches", ana, Map.of("gameId", mus, "sides", List.of(
+                List.of(player.get("Ana"), player.get("Bea")), List.of(player.get("Carlos"), player.get("Dani"))))), 201);
+        String sheet = base + "/matches/" + match.get("id").asLong();
+        List<List<Long>> swapped = List.of(List.of(player.get("Ana"), player.get("Carlos")),
+                List.of(player.get("Bea"), player.get("Dani")));
+        int seen = match.get("version").asInt();
+
+        // Los dos móviles tienen delante la misma hoja; Bea cambia las parejas primero.
+        JsonNode regrouped = ok(send("PUT", sheet + "/sides", bea, Map.of("sides", swapped, "expectedVersion", seen)), 200);
+        assertThat(regrouped.get("version").asInt()).isGreaterThan(seen);
+        assertThat(send("PUT", sheet + "/sides", ana, Map.of("sides", swapped, "expectedVersion", seen)).statusCode())
+                .isEqualTo(409);
+        assertThat(send("PUT", sheet + "/fields", ana, Map.of("fields", Map.of(), "expectedVersion", seen)).statusCode())
+                .isEqualTo(409);
+        long us = regrouped.get("sides").get(0).get("id").asLong();
+        long them = regrouped.get("sides").get(1).get("id").asLong();
+        List<Map<String, Object>> hand = List.of(Map.of("sideId", us, "points", 5), Map.of("sideId", them, "points", 3));
+        UUID attempt = UUID.randomUUID();
+        var stale = send("POST", sheet + "/entries", ana, Map.of("clientRequestId", attempt, "expectedVersion", seen,
+                "values", hand));
+        assertThat(stale.statusCode()).isEqualTo(409);
+        assertThat(json.readTree(stale.body()).toString()).contains("Alguien ha cambiado la partida a la vez");
+        assertThat(ok(send("GET", sheet, ana, null), 200).get("entries")).isEmpty();
+
+        // Con la hoja al día, cada escritura pasa y sube la versión.
+        seen = regrouped.get("version").asInt();
+        JsonNode noted = ok(send("POST", sheet + "/entries", ana, Map.of("clientRequestId", attempt,
+                "expectedVersion", seen, "values", hand)), 201);
+        assertThat(noted.get("entries")).hasSize(1);
+        assertThat(noted.get("version").asInt()).isGreaterThan(seen);
+        // El reintento del mismo apunte (se perdió la respuesta) no es un conflicto aunque traiga la versión vieja.
+        JsonNode retried = ok(send("POST", sheet + "/entries", ana, Map.of("clientRequestId", attempt,
+                "expectedVersion", seen, "values", hand)), 201);
+        assertThat(retried.get("entries")).hasSize(1);
+
+        assertThat(send("POST", sheet + "/finish", bea, Map.of("expectedVersion", seen)).statusCode()).isEqualTo(409);
+        long entry = noted.get("entries").get(0).get("id").asLong();
+        assertThat(send("DELETE", sheet + "/entries/" + entry + "?version=" + seen, bea, null).statusCode())
+                .isEqualTo(409);
+        // Una copia antigua de la aplicación, guardada en el móvil, aún escribe sin versión: se le deja.
+        JsonNode old = ok(send("PUT", sheet + "/fields", bea, Map.of("fields", Map.of())), 200);
+        JsonNode fields = ok(send("PUT", sheet + "/fields", bea, Map.of("fields", Map.of(),
+                "expectedVersion", old.get("version").asInt())), 200);
+        JsonNode finished = ok(send("POST", sheet + "/finish", bea,
+                Map.of("expectedVersion", fields.get("version").asInt())), 200);
+        assertThat(finished.get("status").asText()).isEqualTo("FINISHED");
+    }
+
+    @Test
     void aFullLeagueTurnsNewMembersAway() throws Exception {
         UserAccount owner = user("Anfitrión");
         UserAccount last = user("Último");

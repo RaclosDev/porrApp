@@ -455,9 +455,13 @@ export const fetchMatch = (leagueId: number | string, matchId: number | string) 
 export const fetchWatch = (token: string) =>
   request<{ match: BoardMatch }>(`/board/watch/${token}`);
 
+/**
+ * Toda escritura sobre una partida lleva la versión de la hoja que se tenía delante: si otro móvil la
+ * ha cambiado entretanto, el servidor responde 409 en vez de pisar lo suyo.
+ */
 export interface EntryDraft {
   clientRequestId?: string;
-  expectedVersion?: number;
+  expectedVersion: number;
   note?: string;
   values: BoardValue[];
 }
@@ -488,7 +492,11 @@ export const deleteEntry = (leagueId: number, matchId: number, entryId: number, 
 export const setMatchFields = (
   leagueId: number,
   matchId: number,
-  fields: { fields?: Record<string, string>; sideFields?: Record<number, Record<string, string>> },
+  fields: {
+    expectedVersion: number;
+    fields?: Record<string, string>;
+    sideFields?: Record<number, Record<string, string>>;
+  },
 ) =>
   request<BoardMatch>(`${base(leagueId)}/matches/${matchId}/fields`, {
     method: 'PUT',
@@ -499,24 +507,30 @@ export const setMatchFields = (
 export const regroupMatch = (
   leagueId: number,
   matchId: number,
+  expectedVersion: number,
   sides: number[][],
   sideNames?: string[],
 ) =>
   request<BoardMatch>(`${base(leagueId)}/matches/${matchId}/sides`, {
     method: 'PUT',
-    json: { sides, sideNames },
+    json: { sides, sideNames, expectedVersion },
     fallbackError: 'No se pudieron cambiar los equipos',
   });
 
 export const finishMatch = (
   leagueId: number,
   matchId: number,
+  expectedVersion: number,
   placements?: Record<number, number>,
   points?: Record<number, number>,
 ) =>
   request<BoardMatch>(`${base(leagueId)}/matches/${matchId}/finish`, {
     method: 'POST',
-    json: { ...(placements ? { placements } : {}), ...(points ? { points } : {}) },
+    json: {
+      expectedVersion,
+      ...(placements ? { placements } : {}),
+      ...(points ? { points } : {}),
+    },
     fallbackError: 'No se pudo terminar la partida',
   });
 
