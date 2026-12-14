@@ -25,6 +25,7 @@ import AnimatedNumber from '../AnimatedNumber';
 import Tabs from '../Tabs';
 import { isBye, type CustomTab, type SaveAction } from './custom/customCompetition';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
+import { FormError } from '../Field';
 
 const TABS: { id: CustomTab; label: string; icon: typeof Shield }[] = [
   { id: 'summary', label: 'Resumen', icon: LayoutDashboard },
@@ -175,15 +176,7 @@ export default function CustomCompetitionEditor({
         </div>
 
         <div className="league-admin-body">
-          {error && (
-            <div className="league-admin-alert" role="alert">
-              <TriangleAlert size={16} aria-hidden="true" />
-              <span>{error}</span>
-              <button type="button" onClick={() => setError('')} aria-label="Descartar aviso">
-                <X size={14} aria-hidden="true" />
-              </button>
-            </div>
-          )}
+          {error && <FormError onDismiss={() => setError('')}>{error}</FormError>}
 
           {loading ? (
             <div className="league-admin-member-list" aria-busy="true">

@@ -1,15 +1,12 @@
 import type { ReactNode } from 'react';
 import { Check } from 'lucide-react';
+import { FieldError as FieldErrorText } from '../Field';
 import { errorId } from './leagueDraft';
 
 /** Mensaje de error de un campo; el campo lo enlaza con `aria-describedby={errorId(id)}`. */
 export function FieldError({ fieldId, message }: { fieldId: string; message?: string }) {
   if (!message) return null;
-  return (
-    <p id={errorId(fieldId)} className="create-league-error">
-      {message}
-    </p>
-  );
+  return <FieldErrorText id={errorId(fieldId)}>{message}</FieldErrorText>;
 }
 
 /**

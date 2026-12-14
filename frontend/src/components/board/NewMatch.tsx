@@ -245,7 +245,7 @@ export default function NewMatch({ board, league }: Props) {
           {teams && selected.length > 1 && (
             <div className="board-teams">
               <div className="board-teams-head">
-                <span className="board-label">
+                <span className="field-label">
                   {game.rules.teams === 'FACTIONS' ? 'Bandos' : 'Equipos'}
                 </span>
                 <SelectMenu

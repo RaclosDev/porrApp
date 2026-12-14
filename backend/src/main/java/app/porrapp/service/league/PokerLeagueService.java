@@ -35,6 +35,7 @@ public class PokerLeagueService {
     private final ScoreTrackerPlayerRepository players;
     private final PokerSessionRepository sessions;
     private final org.springframework.context.ApplicationEventPublisher events;
+    private final PokerLive live;
 
     /** Torneos abiertos a la vez por liga (programados o en juego). */
     static final int MAX_OPEN_SESSIONS = 5;
@@ -71,19 +72,23 @@ public class PokerLeagueService {
     @Transactional
     public List<Session> editResults(String email, Long leagueId, Long sessionId, EditResults request) {
         Long userId = account(email).getId();
-        PokerSession session = closedSession(administered(leagueId, userId), sessionId);
+        League league = administered(leagueId, userId);
+        PokerSession session = closedSession(league, sessionId);
         checkRevision(session, request.revision());
         PokerTournament.editResults(session, request);
         session.setRevision(session.getRevision() + 1);
         sessions.flush();
+        live.changed(league);
         return history(email, leagueId);
     }
 
     @Transactional
     public List<Session> deleteResult(String email, Long leagueId, Long sessionId) {
         Long userId = account(email).getId();
-        sessions.delete(closedSession(administered(leagueId, userId), sessionId));
+        League league = administered(leagueId, userId);
+        sessions.delete(closedSession(league, sessionId));
         sessions.flush();
+        live.changed(league);
         return history(email, leagueId);
     }
 
@@ -94,6 +99,7 @@ public class PokerLeagueService {
         League league = LeagueAdmins.require(visible(leagueId, userId, true), userId,
                 "Solo la administración de la liga puede cambiar quién organiza");
         league.setPokerEveryoneOrganizes(request.everyoneOrganizes());
+        live.changed(league);
         return view(league, userId);
     }
 
@@ -155,6 +161,7 @@ public class PokerLeagueService {
         }
         players.delete(guest);
         players.flush();
+        live.changed(league);
         return view(league, userId);
     }
 
@@ -184,6 +191,7 @@ public class PokerLeagueService {
                                 + ". Apúntate y confirma tu asistencia.",
                         "/?group=" + leagueId, "poker-scheduled-" + session.getId()),
                 System.currentTimeMillis() + 24 * 60 * 60 * 1000L));
+        live.changed(league);
         return view(league, userId);
     }
 
@@ -255,6 +263,7 @@ public class PokerLeagueService {
         if (command.action() == Action.CANCEL) {
             registration(session);
             sessions.delete(session);
+            live.changed(league);
             return view(league, userId);
         }
         BlindClock previous = session.getBlindClock();
@@ -269,6 +278,7 @@ public class PokerLeagueService {
     public void advanceClock(Long leagueId) {
         League league = leagues.findWithLockById(leagueId).orElse(null);
         if (league == null) return;
+        boolean advanced = false;
         for (PokerSession session : sessions.findByLeagueIdAndClosedAtIsNullOrderByScheduledOnAscIdAsc(leagueId)) {
             BlindClock previous = session.getBlindClock();
             if (previous == null) continue;
@@ -278,7 +288,10 @@ public class PokerLeagueService {
                     && (current.remainingMs() == 0) == (previous.remainingMs() == 0)) continue;
             session.setBlindClock(current);
             notifyClock(league, session, previous);
+            advanced = true;
         }
+        // El reloj lo calcula cada pantalla; el aviso solo confirma el cambio de nivel a quien lo esté viendo.
+        if (advanced) live.changed(league);
     }
 
     private void notifyClock(League league, PokerSession session, BlindClock previous) {
@@ -321,6 +334,7 @@ public class PokerLeagueService {
 
     private LeagueView changed(League league, Long userId, PokerSession session) {
         session.setRevision(session.getRevision() + 1);
+        live.changed(league);
         return view(league, userId);
     }
 

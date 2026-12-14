@@ -415,6 +415,93 @@ class PokerLeagueIntegrationTest {
                 .current();
     }
 
+    @Test
+    void everyWriteTellsTheMembersDevicesAtOnceAndNobodyElse() throws Exception {
+        var creator = user("Creador");
+        var member = user("Miembro");
+        var outsider = user("Ajeno");
+        var league = decode(send("POST", "/api/poker", creator,
+                new CreateLeague("Liga en directo", UUID.randomUUID())), 201);
+        memberships.join(league.id(), member.getGoogleEmail());
+        String poker = "/api/poker/" + league.id();
+        var memberDevice = new Device(member);
+        var outsiderDevice = new Device(outsider);
+        var anonymousDevice = new Device(null);
+        String notice = "{leagueId=" + league.id() + ", type=POKER_UPDATED}";
+        var settings = new Settings(1000, 10000, null, null, List.of(100),
+                List.of(new BlindLevel(15, 25, 50, 0)));
+
+        // Programar, apuntarse, empezar, recomprar, eliminar y cambiar quién organiza: cada escritura avisa.
+        var scheduled = decode(send("POST", poker + "/sessions", creator,
+                new CreateSession(LocalDate.of(2026, 12, 19), settings)), 201);
+        assertThat(memberDevice.next()).isEqualTo(notice);
+        String session = poker + "/sessions/" + scheduled.current().id();
+        decode(send("PUT", session + "/attendance", creator, new Attendance(null, true)), 200);
+        assertThat(memberDevice.next()).isEqualTo(notice);
+        var joined = decode(send("PUT", session + "/attendance", member, new Attendance(null, true)), 200);
+        assertThat(memberDevice.next()).isEqualTo(notice);
+        var started = decode(send("POST", session + "/commands", creator,
+                new Command(Action.START, joined.current().revision(), null)), 200);
+        assertThat(memberDevice.next()).isEqualTo(notice);
+        var paused = decode(send("POST", session + "/commands", creator,
+                new Command(Action.PAUSE, started.current().revision(), null)), 200);
+        assertThat(memberDevice.next()).isEqualTo(notice);
+        decode(send("POST", session + "/commands", member,
+                new Command(Action.ELIMINATE, paused.current().revision(), playerOf(paused, member))), 200);
+        assertThat(memberDevice.next()).isEqualTo(notice);
+        decode(send("PUT", poker + "/organizing", creator, new Organizing(true)), 200);
+        assertThat(memberDevice.next()).isEqualTo(notice);
+
+        // Una escritura rechazada no avisa, y quien no es de la liga (o no se ha identificado) no recibe nada.
+        assertThat(send("PUT", poker + "/organizing", outsider, new Organizing(false)).statusCode()).isEqualTo(404);
+        assertThat(memberDevice.quiet()).isTrue();
+        assertThat(outsiderDevice.quiet()).isTrue();
+        assertThat(anonymousDevice.quiet()).isTrue();
+    }
+
+    private static long playerOf(LeagueView view, UserAccount user) {
+        return view.players().stream().filter(player -> user.getId().equals(player.userId())).findFirst().orElseThrow().id();
+    }
+
+    /** Un dispositivo conectado al WebSocket de la app, identificado (o no) como lo hace el cliente. */
+    private final class Device implements java.net.http.WebSocket.Listener {
+        private final java.util.concurrent.BlockingQueue<String> received = new java.util.concurrent.LinkedBlockingQueue<>();
+        private final java.net.http.WebSocket socket;
+
+        Device(UserAccount user) throws Exception {
+            socket = http.newWebSocketBuilder()
+                    .buildAsync(URI.create("ws://localhost:" + port + "/api/ws"), this).get(10, java.util.concurrent.TimeUnit.SECONDS);
+            if (user != null) {
+                socket.sendText(json.writeValueAsString(java.util.Map.of("type", "AUTH",
+                        "token", jwt.generateAccessToken(user.getId(), user.getGoogleEmail()))), true).get();
+            }
+            // Los mensajes de una sesión se atienden en orden: con el PONG, la identificación ya está hecha.
+            assertThat(quiet()).isTrue();
+        }
+
+        @Override
+        public java.util.concurrent.CompletionStage<?> onText(java.net.http.WebSocket webSocket, CharSequence data, boolean last) {
+            // Solo los avisos de póker y los PONG: los generales de otras pruebas (ligas públicas) no cuentan aquí.
+            String frame = data.toString();
+            if (frame.contains("POKER_UPDATED") || frame.contains("PONG")) {
+                // Con los campos ordenados: el servidor no garantiza su orden.
+                received.add(new java.util.TreeMap<>(json.readValue(frame, java.util.Map.class)).toString());
+            }
+            webSocket.request(1);
+            return null;
+        }
+
+        String next() throws InterruptedException {
+            return received.poll(10, java.util.concurrent.TimeUnit.SECONDS);
+        }
+
+        /** Verdadero si lo siguiente que llega es la respuesta a un PING enviado ahora: no había ningún aviso antes. */
+        boolean quiet() throws Exception {
+            socket.sendText("{\"type\":\"PING\"}", true).get();
+            return "{type=PONG}".equals(next());
+        }
+    }
+
     private LeagueView decode(HttpResponse<String> response, int status) throws Exception {
         assertThat(response.statusCode()).as(response.body()).isEqualTo(status);
         return json.readValue(response.body(), LeagueView.class);

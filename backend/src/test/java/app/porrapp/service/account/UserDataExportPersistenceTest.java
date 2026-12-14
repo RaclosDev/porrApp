@@ -83,6 +83,8 @@ class UserDataExportPersistenceTest {
 
         assertThat(export.profile().email()).isEqualTo("export-ana@test.invalid");
         assertThat(export.profile().participantName()).isEqualTo("Ana");
+        assertThat(export.profile().pokerAlertsEnabled()).isTrue();
+        assertThat(export.profile().boardGameAlertsEnabled()).isTrue();
         assertThat(export.leagues()).singleElement()
                 .satisfies(l -> assertThat(l.leagueName()).isEqualTo("Export League"));
         assertThat(export.predictions()).singleElement()

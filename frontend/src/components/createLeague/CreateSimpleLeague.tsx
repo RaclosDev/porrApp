@@ -2,6 +2,7 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { LEAGUE_NAME_MAX } from '../../utils/constants';
 import { errorMessage } from '../../utils/errors';
+import Field, { FormError } from '../Field';
 
 interface Props {
   title: string;
@@ -59,25 +60,22 @@ export default function CreateSimpleLeague({
         onSubmit={(event) => void submit(event)}
         noValidate
       >
-        <div className="create-league-field">
-          <label htmlFor={field.id}>{field.label}</label>
-          <input
-            id={field.id}
-            className="glass-input"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            placeholder={field.placeholder}
-            maxLength={LEAGUE_NAME_MAX}
-            autoComplete="off"
-            aria-invalid={error && !name.trim() ? true : undefined}
-          />
-        </div>
+        <Field id={field.id} label={field.label}>
+          {(control) => (
+            <input
+              {...control}
+              className="glass-input"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              placeholder={field.placeholder}
+              maxLength={LEAGUE_NAME_MAX}
+              autoComplete="off"
+              aria-invalid={error && !name.trim() ? true : undefined}
+            />
+          )}
+        </Field>
         {children}
-        {error && (
-          <p className="create-league-error is-block" role="alert">
-            {error}
-          </p>
-        )}
+        {error && <FormError>{error}</FormError>}
         <div className="create-league-nav">
           <Link to={back.to} className="glass-btn create-league-nav-btn">
             {back.label}

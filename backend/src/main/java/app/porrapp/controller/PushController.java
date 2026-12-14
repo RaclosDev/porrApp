@@ -85,8 +85,7 @@ public class PushController {
 
     @PutMapping("/preferences")
     public StatusResponse preferences(@RequestBody PushPreferencesRequest request, Principal principal) {
-        pushSubscriptionService.setPreferences(principal.getName(), request.remindersEnabled(),
-                request.memberJoinedEnabled(), request.matchdayFinishedEnabled());
+        pushSubscriptionService.setPreferences(principal.getName(), request);
         return StatusResponse.success();
     }
 }

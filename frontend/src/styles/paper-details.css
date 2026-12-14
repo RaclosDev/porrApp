@@ -6,10 +6,6 @@
   box-shadow: none;
 }
 
-.paper-panel .scoring-row-error {
-  color: var(--miss);
-}
-
 @layer utilities {
   @media (max-width: 600px) {
     /* Cromos del álbum en una fila: el nombre parte en dos líneas antes que quedarse en «Xe…». */

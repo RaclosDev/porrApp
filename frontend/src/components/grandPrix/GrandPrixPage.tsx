@@ -29,6 +29,7 @@ import {
   splitGrandsPrix,
 } from './grandPrix';
 import { useUnsavedChanges } from '../../utils/unsavedChanges';
+import Field, { FormError } from '../Field';
 import SelectMenu from '../SelectMenu';
 import AnimatedNumber from '../AnimatedNumber';
 import { PlayerAvatar, PlayerName } from '../PlayerCard';
@@ -342,53 +343,53 @@ function PickForm({
               )
             : new Set<number | null>();
         return (
-          <div key={slot.key} className={`gp-field gp-field-${slot.key}`}>
-            <label htmlFor={id}>
-              {slot.label}
-              {slot.optional && <span className="gp-optional"> (opcional)</span>}
-            </label>
-            <div className="gp-select-row">
-              {value != null && drivers.get(value) && (
-                // La key vuelve a montar la cara al cambiar de piloto y así entra con un fundido.
-                <span key={value} className="content-in inline-flex">
-                  <DriverFace
-                    name={shortName(drivers.get(value))}
-                    url={drivers.get(value)?.headshotUrl}
-                    color={drivers.get(value)?.teamColor}
-                    size={36}
-                  />
-                </span>
-              )}
-              <SelectMenu
-                id={id}
-                className="gp-select"
-                label={slot.label}
-                value={value != null ? String(value) : ''}
-                style={teamStripe(value != null ? drivers.get(value) : undefined)}
-                onChange={(next) =>
-                  setPick((current) => ({
-                    ...current,
-                    [slot.key]: next ? Number(next) : null,
-                  }))
-                }
-                items={[
-                  { value: '', label: slot.optional ? 'Sin elegir' : 'Elige piloto' },
-                  ...options.map((driver) => ({
-                    value: String(driver.id),
-                    label: driverLabel(driver),
-                    disabled: takenOnPodium.has(driver.id),
-                  })),
-                ]}
-              />
-            </div>
-          </div>
+          <Field
+            key={slot.key}
+            id={id}
+            label={slot.label}
+            optional={slot.optional}
+            className={`gp-field gp-field-${slot.key}`}
+          >
+            {(control) => (
+              <div className="gp-select-row">
+                {value != null && drivers.get(value) && (
+                  // La key vuelve a montar la cara al cambiar de piloto y así entra con un fundido.
+                  <span key={value} className="content-in inline-flex">
+                    <DriverFace
+                      name={shortName(drivers.get(value))}
+                      url={drivers.get(value)?.headshotUrl}
+                      color={drivers.get(value)?.teamColor}
+                      size={36}
+                    />
+                  </span>
+                )}
+                <SelectMenu
+                  {...control}
+                  className="gp-select"
+                  label={slot.label}
+                  value={value != null ? String(value) : ''}
+                  style={teamStripe(value != null ? drivers.get(value) : undefined)}
+                  onChange={(next) =>
+                    setPick((current) => ({
+                      ...current,
+                      [slot.key]: next ? Number(next) : null,
+                    }))
+                  }
+                  items={[
+                    { value: '', label: slot.optional ? 'Sin elegir' : 'Elige piloto' },
+                    ...options.map((driver) => ({
+                      value: String(driver.id),
+                      label: driverLabel(driver),
+                      disabled: takenOnPodium.has(driver.id),
+                    })),
+                  ]}
+                />
+              </div>
+            )}
+          </Field>
         );
       })}
-      {error && (
-        <p className="gp-error" role="alert">
-          {error}
-        </p>
-      )}
+      {error && <FormError className="gp-error">{error}</FormError>}
       <button
         type="submit"
         className="glass-btn primary-btn gp-save"

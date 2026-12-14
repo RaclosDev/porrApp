@@ -528,6 +528,10 @@ section[id] {
   font-family: inherit;
   font-size: 16px;
   line-height: 1.4;
+  /* Los campos (Field) leen el tema: aquí, la tinta y el rojo de esta hoja. */
+  --text-main: var(--fam-ink);
+  --text-muted: var(--fam-muted);
+  --miss: #b91c1c;
 }
 .fam-access .fam-access__title {
   margin: 0;
@@ -566,15 +570,6 @@ section[id] {
   flex-direction: column;
   gap: 12px;
   margin: 0;
-}
-.fam-access .fam-access__field {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin: 0;
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--fam-ink);
 }
 .fam-access .fam-access__input {
   box-sizing: border-box;
@@ -696,12 +691,6 @@ section[id] {
   line-height: 1.4;
   font-weight: 400;
   color: var(--fam-muted);
-}
-.fam-access .fam-access__error {
-  margin: 0;
-  font-size: 14px;
-  line-height: 1.4;
-  color: #b91c1c;
 }
 .fam-access .fam-access__legal {
   margin: 4px 0 0;

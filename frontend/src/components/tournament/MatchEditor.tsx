@@ -5,6 +5,7 @@ import type {
 } from '../../services/endpoints/organizedTournaments';
 import SelectMenu from '../SelectMenu';
 import { undoToast } from '../../utils/undoToast';
+import Field from '../Field';
 
 export type TournamentUpdate = (
   path: string,
@@ -87,8 +88,7 @@ export default function MatchEditor({
       {ready && (
         <form onSubmit={(event) => void saveResult(event)}>
           <div className="tournament-fields">
-            <label>
-              Marcador de {home}
+            <Field label={<>Marcador de {home}</>}>
               <input
                 className="glass-input"
                 type="number"
@@ -100,9 +100,8 @@ export default function MatchEditor({
                   setOutcome('');
                 }}
               />
-            </label>
-            <label>
-              Marcador de {away}
+            </Field>
+            <Field label={<>Marcador de {away}</>}>
               <input
                 className="glass-input"
                 type="number"
@@ -114,10 +113,9 @@ export default function MatchEditor({
                   setOutcome('');
                 }}
               />
-            </label>
+            </Field>
           </div>
-          <label>
-            Resultado
+          <Field label="Resultado">
             <SelectMenu
               className="glass-input"
               label="Resultado"
@@ -130,7 +128,7 @@ export default function MatchEditor({
                 ...(tournament.format !== 'KNOCKOUT' ? [{ value: 'DRAW', label: 'Empate' }] : []),
               ]}
             />
-          </label>
+          </Field>
           <p className="text-muted">
             Puedes dejar los marcadores vacíos y elegir el ganador. Si hay empate en una
             eliminatoria, indica quién ganó el desempate.
@@ -164,24 +162,22 @@ export default function MatchEditor({
         }}
       >
         <div className="tournament-fields">
-          <label>
-            Fecha y hora local
+          <Field label="Fecha y hora local">
             <input
               className="glass-input"
               type="datetime-local"
               value={scheduledAt}
               onChange={(event) => setScheduledAt(event.target.value)}
             />
-          </label>
-          <label>
-            Lugar o mesa
+          </Field>
+          <Field label="Lugar o mesa">
             <input
               className="glass-input"
               value={venue}
               maxLength={120}
               onChange={(event) => setVenue(event.target.value)}
             />
-          </label>
+          </Field>
         </div>
         <button className="glass-btn" disabled={busy}>
           Guardar horario

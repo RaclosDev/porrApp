@@ -1,15 +1,6 @@
 import { LeagueAvatar } from './Avatar';
 import DialogBackdrop from './DialogBackdrop';
-import {
-  Check,
-  Loader2,
-  ScrollText,
-  Settings2,
-  TriangleAlert,
-  Trophy,
-  Users,
-  X,
-} from 'lucide-react';
+import { Check, Loader2, ScrollText, Settings2, Trophy, Users, X } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
 import Tabs, { type TabItem } from './Tabs';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -29,6 +20,7 @@ import { useScoringEditor } from '../hooks/useScoringEditor';
 import { useSlideDirection } from '../hooks/useSlideDirection';
 import { queryKeys } from '../services/queryKeys';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
+import { FormError } from './Field';
 
 /**
  * Administración de una liga: ajustes, miembros y control de pagos.
@@ -335,15 +327,7 @@ export default function GroupMembersModal({
         )}
 
         <div className="league-admin-body">
-          {actionError && (
-            <div className="league-admin-alert" role="alert">
-              <TriangleAlert size={16} aria-hidden="true" />
-              <span>{actionError}</span>
-              <button type="button" onClick={() => setActionError('')} aria-label="Descartar aviso">
-                <X size={14} aria-hidden="true" />
-              </button>
-            </div>
-          )}
+          {actionError && <FormError onDismiss={() => setActionError('')}>{actionError}</FormError>}
 
           <div key={currentTab} className={`league-admin-panel-section ${tabSlide}`}>
             {currentTab === 'members' && isAdmin && leagueKind === 'POKER' && (

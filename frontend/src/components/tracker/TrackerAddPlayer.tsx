@@ -1,4 +1,5 @@
 import { useId, useRef, useState, type FormEvent } from 'react';
+import Field from '../Field';
 
 interface Props {
   busy: boolean;
@@ -39,31 +40,34 @@ export default function TrackerAddPlayer({
 
   return (
     <form className="tracker-player-form" onSubmit={submit}>
-      <label htmlFor={id}>{label}</label>
-      <p id={`${id}-hint`} className="tracker-note">
-        No necesita cuenta ni instalar la app. Podéis apuntar sus resultados desde aquí.
-      </p>
-      <div className="tracker-add-player">
-        <input
-          ref={input}
-          id={id}
-          aria-describedby={`${id}-hint`}
-          className="glass-input"
-          maxLength={40}
-          autoComplete="off"
-          placeholder="Escribe su nombre"
-          value={name}
-          readOnly={busy || pending}
-          onChange={(event) => setName(event.target.value)}
-        />
-        <button
-          type="submit"
-          className="glass-btn create-league-small-btn"
-          disabled={busy || pending || !name.trim()}
-        >
-          {pending ? 'Añadiendo…' : 'Añadir'}
-        </button>
-      </div>
+      <Field
+        id={id}
+        label={label}
+        hint="No necesita cuenta ni instalar la app. Podéis apuntar sus resultados desde aquí."
+      >
+        {(control) => (
+          <div className="tracker-add-player">
+            <input
+              {...control}
+              ref={input}
+              className="glass-input"
+              maxLength={40}
+              autoComplete="off"
+              placeholder="Escribe su nombre"
+              value={name}
+              readOnly={busy || pending}
+              onChange={(event) => setName(event.target.value)}
+            />
+            <button
+              type="submit"
+              className="glass-btn create-league-small-btn"
+              disabled={busy || pending || !name.trim()}
+            >
+              {pending ? 'Añadiendo…' : 'Añadir'}
+            </button>
+          </div>
+        )}
+      </Field>
       {added && (
         <p className="tracker-note" role="status">
           {added}

@@ -65,7 +65,7 @@ export default function PokerDatePicker({
 
   return (
     <div className="poker-date-field poker-date-picker">
-      <span className="poker-date-label">{label}</span>
+      <span className="field-label">{label}</span>
       <button
         type="button"
         className="glass-input poker-date-button"

@@ -27,6 +27,7 @@ import {
   sideName,
   winnerText,
 } from './boardFormat';
+import Field from '../Field';
 
 /** Acciones de la hoja; sin ellas, la hoja es de solo lectura (quien mira sin cuenta). */
 export interface SheetActions {
@@ -631,7 +632,7 @@ function EntryInput({ match, label, actions, editing, onDone, onInstantWin }: In
     };
     return (
       <section className="board-input" aria-label="Apuntar">
-        <p className="board-label">¿Quién cae?</p>
+        <p className="field-label">¿Quién cae?</p>
         <div className="board-winner-grid">
           {alive.map((side) => (
             <button
@@ -661,7 +662,7 @@ function EntryInput({ match, label, actions, editing, onDone, onInstantWin }: In
     const complete = match.sides.every((side) => round(side) !== null);
     return (
       <section className="board-input" aria-label="Apuntar">
-        <p className="board-label">{title ?? `Ronda ${match.entries.length + 1}`}</p>
+        <p className="field-label">{title ?? `Ronda ${match.entries.length + 1}`}</p>
         <ul className="board-points-list board-bids">
           {match.sides.map((side) => {
             const result = round(side);
@@ -732,7 +733,7 @@ function EntryInput({ match, label, actions, editing, onDone, onInstantWin }: In
     );
     return (
       <section className="board-input" aria-label="Apuntar">
-        <p className="board-label">{title ?? 'Puntos de cada apartado'}</p>
+        <p className="field-label">{title ?? 'Puntos de cada apartado'}</p>
         <div className="tracker-table-wrap">
           <table className="tracker-table board-category-table">
             <thead>
@@ -819,7 +820,7 @@ function EntryInput({ match, label, actions, editing, onDone, onInstantWin }: In
       }));
     return (
       <section className="board-input" aria-label="Apuntar">
-        <p className="board-label">{title ?? 'Tiempo de cada uno'}</p>
+        <p className="field-label">{title ?? 'Tiempo de cada uno'}</p>
         <ul className="board-points-list">
           {match.sides.map((side) => (
             <li key={side.id}>
@@ -877,7 +878,7 @@ function EntryInput({ match, label, actions, editing, onDone, onInstantWin }: In
   ) {
     return (
       <section className="board-input" aria-label="Apuntar">
-        <p className="board-label">
+        <p className="field-label">
           {title ??
             (match.sheet === 'WINNER'
               ? '¿Quién ha ganado?'
@@ -916,7 +917,7 @@ function EntryInput({ match, label, actions, editing, onDone, onInstantWin }: In
     const side = match.sides[0];
     return (
       <section className="board-input" aria-label="Apuntar">
-        <p className="board-label">{title ?? '¿Cómo ha ido?'}</p>
+        <p className="field-label">{title ?? '¿Cómo ha ido?'}</p>
         <div className="board-winner-grid">
           <button
             type="button"
@@ -935,15 +936,14 @@ function EntryInput({ match, label, actions, editing, onDone, onInstantWin }: In
             Hemos perdido
           </button>
         </div>
-        <label className="board-label">
-          Puntuación o nivel (opcional)
+        <Field label="Puntuación o nivel" optional>
           <input
             className="glass-input"
             inputMode="numeric"
             value={points[side.id] ?? ''}
             onChange={(event) => setPoints({ [side.id]: event.target.value })}
           />
-        </label>
+        </Field>
         <button
           type="button"
           className="glass-btn primary-btn"
@@ -981,7 +981,7 @@ function EntryInput({ match, label, actions, editing, onDone, onInstantWin }: In
           {miniScore}
         </p>
       )}
-      <p className="board-label">
+      <p className="field-label">
         {title ??
           (mode === 'CHIPS'
             ? 'Lo que gana o pierde cada uno'
@@ -1347,7 +1347,7 @@ function ManualPoints({
   const [given, setGiven] = useState<Record<number, string>>({});
   return (
     <section className="board-input board-manual" aria-label="Puntos de liga">
-      <p className="board-label">Puntos de liga de esta partida</p>
+      <p className="field-label">Puntos de liga de esta partida</p>
       <ul className="board-points-list">
         {match.sides.map((side) => (
           <li key={side.id}>
@@ -1435,7 +1435,7 @@ function FieldsPanel({
       {playerFields.length > 0 &&
         match.sides.map((side) => (
           <fieldset key={side.id} className="board-fieldset">
-            <legend className="board-label">{label(side)}</legend>
+            <legend className="field-label">{label(side)}</legend>
             <div className="board-grid-2">
               {playerFields.map((field) => (
                 <FieldInput

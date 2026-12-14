@@ -353,4 +353,24 @@ class WebSocketServiceTest {
         when(session.getAttributes()).thenReturn(attributes);
         return session;
     }
+
+    @Test
+    @DisplayName("El aviso de una liga de póker llega solo a las sesiones identificadas de sus miembros, y solo dice qué liga")
+    void pokerNoticeReachesOnlyTheMembersSessions() throws Exception {
+        WebSocketSession member = openSession("miembro");
+        WebSocketSession outsider = openSession("ajeno");
+        WebSocketSession anonymous = openSession("anonimo");
+        for (WebSocketSession session : List.of(member, outsider, anonymous)) service.addSession(session);
+        service.authenticate(member, 1L);
+        service.authenticate(outsider, 2L);
+
+        service.notifyPokerChanged(9L, java.util.Set.of(1L));
+
+        org.mockito.ArgumentCaptor<WebSocketMessage<?>> sent = org.mockito.ArgumentCaptor.captor();
+        verify(member).sendMessage(sent.capture());
+        assertEquals(java.util.Map.of("type", "POKER_UPDATED", "leagueId", 9),
+                new ObjectMapper().readValue(((TextMessage) sent.getValue()).getPayload(), java.util.Map.class));
+        verify(outsider, never()).sendMessage(any());
+        verify(anonymous, never()).sendMessage(any());
+    }
 }

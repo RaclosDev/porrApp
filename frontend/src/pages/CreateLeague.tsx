@@ -1,4 +1,5 @@
 import LoadError from '../components/LoadError';
+import { FormError } from '../components/Field';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -273,11 +274,7 @@ export default function CreateLeague() {
           </div>
         )}
 
-        {submitError && (
-          <p className="create-league-error is-block" role="alert">
-            {submitError}
-          </p>
-        )}
+        {submitError && <FormError>{submitError}</FormError>}
 
         <div className="create-league-nav">
           {current === 0 ? (

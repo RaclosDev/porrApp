@@ -345,9 +345,9 @@
 }
 
 .glass-input[aria-invalid='true'],
-.create-league-error,
+.field-error,
+.form-error,
 .tournament-feedback[role='alert'],
-.gp-error,
 .md-save-notice.is-error,
 .poker-total.is-off {
   animation: field-shake 280ms ease-in-out;

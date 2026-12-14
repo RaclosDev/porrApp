@@ -4,6 +4,8 @@ import { applyAdminIncident, dismissAdminIncident } from '../../services/endpoin
 import type { AdminIncident, AdminIncidentSide } from '../../types/api';
 import { confirmAction } from '../../utils/confirmAction';
 import { errorMessage } from '../../utils/errors';
+import { FormError } from '../Field';
+import LoadError from '../LoadError';
 import { dateTime } from './adminFormat';
 
 export const ADMIN_INCIDENTS_KEY = ['admin', 'incidents'] as const;
@@ -129,11 +131,7 @@ function IncidentCard({ incident }: { incident: AdminIncident }) {
           </div>
         </>
       )}
-      {failed && (
-        <p className="admin-error" role="alert">
-          {errorMessage(failed, 'No se pudo resolver la incidencia')}
-        </p>
-      )}
+      {failed && <FormError>{errorMessage(failed, 'No se pudo resolver la incidencia')}</FormError>}
     </li>
   );
 }
@@ -150,11 +148,7 @@ export default function AdminIncidents({
   isError: boolean;
 }) {
   if (isError) {
-    return (
-      <p className="admin-error" role="alert">
-        No se pudieron cargar las incidencias.
-      </p>
-    );
+    return <LoadError message="No se pudieron cargar las incidencias." />;
   }
   if (!incidents) {
     return <p role="status">Cargando…</p>;

@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
-import { TriangleAlert, X } from 'lucide-react';
 import type { Group } from '../../types/api';
 import { errorMessage } from '../../utils/errors';
 import { queryKeys } from '../../services/queryKeys';
 import CustomLockCard from './custom/CustomLockCard';
 import { leagueKindOf, type LeagueKind } from '../../context/leagueKind';
 import type { SaveAction } from './custom/customCompetition';
+import { FormError } from '../Field';
 
 /** Los cuadros propios (personalizados o de un torneo oficial) se pueden cerrar cruce a cruce. */
 const PROGRESSIVE_LOCK: Record<LeagueKind, boolean> = {
@@ -62,15 +62,7 @@ export default function LeagueLockSection({ group }: { group: Group }) {
 
   return (
     <>
-      {error && (
-        <div className="league-admin-alert" role="alert">
-          <TriangleAlert size={16} aria-hidden="true" />
-          <span>{error}</span>
-          <button type="button" onClick={() => setError('')} aria-label="Descartar aviso">
-            <X size={14} aria-hidden="true" />
-          </button>
-        </div>
-      )}
+      {error && <FormError onDismiss={() => setError('')}>{error}</FormError>}
       <CustomLockCard group={group} save={save} allowProgressive={allowsProgressiveLock(group)} />
     </>
   );

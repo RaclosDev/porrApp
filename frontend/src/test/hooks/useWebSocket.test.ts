@@ -2,6 +2,11 @@ import { act, renderHook } from '@testing-library/react';
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { INVALIDATION_JITTER_MS, useWebSocket } from '../../hooks/useWebSocket';
+import {
+  LIVE_OFFLINE_POLL_MS,
+  LIVE_SAFETY_POLL_MS,
+  useLivePollInterval,
+} from '../../services/socketStatus';
 
 /** Tiempo tras el que se ha aplicado seguro cualquier invalidación diferida. */
 const FLUSH_MS = 100 + INVALIDATION_JITTER_MS;
@@ -152,6 +157,54 @@ describe('useWebSocket', () => {
     send({ type: 'TRACKER_UPDATED', trackerId: 7 });
 
     expect(invalidated).toEqual([['trackers']]);
+  });
+
+  it('POKER_UPDATED recarga al instante la liga de póker avisada (mesa, histórico y música) y nada más', () => {
+    renderHook(() => useWebSocket(client));
+    send({ type: 'POKER_UPDATED', leagueId: 7 });
+
+    expect(invalidated).toEqual([['poker', '7']]);
+  });
+
+  it('POKER_UPDATED vuelve a pedir la liga, su histórico y su música si están en pantalla, y no los de otra liga', async () => {
+    vi.restoreAllMocks();
+    const fetches: string[] = [];
+    const watch = (queryKey: readonly unknown[]) =>
+      new QueryObserver(client, {
+        queryKey,
+        queryFn: () => {
+          fetches.push(queryKey.join('/'));
+          return queryKey.join('/');
+        },
+        staleTime: Infinity,
+      }).subscribe(() => {});
+    const stops = [
+      watch(['poker', '7']),
+      watch(['poker', '7', 'history']),
+      watch(['poker', '7', 'music']),
+      watch(['poker', '8']),
+    ];
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    fetches.length = 0;
+    renderHook(() => useWebSocket(client));
+    send({ type: 'POKER_UPDATED', leagueId: 7 });
+    await act(() => vi.advanceTimersByTimeAsync(0));
+
+    expect(fetches.sort()).toEqual(['poker/7', 'poker/7/history', 'poker/7/music']);
+    stops.forEach((stop) => stop());
+  });
+
+  it('con el canal abierto el sondeo de las pantallas en directo es solo una reserva lenta; si se cae, vuelve a ser frecuente', () => {
+    const interval = renderHook(() => useLivePollInterval());
+    renderHook(() => useWebSocket(client));
+    expect(interval.result.current).toBe(LIVE_OFFLINE_POLL_MS);
+
+    const socket = FakeSocket.last!;
+    act(() => socket.onopen!());
+    expect(interval.result.current).toBe(LIVE_SAFETY_POLL_MS);
+
+    act(() => socket.onclose!());
+    expect(interval.result.current).toBe(LIVE_OFFLINE_POLL_MS);
   });
 
   it('CLOCK_UPDATED solo vuelve a pedir partidos y radar, y no al instante', () => {

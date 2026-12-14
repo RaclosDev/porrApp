@@ -97,6 +97,16 @@ public class UserAccount {
     @Builder.Default
     private boolean matchdayFinishedAlertsEnabled = true;
 
+    /** Recibe los avisos push de sus ligas de póker: torneos convocados y reloj de ciegas. */
+    @Column(name = "poker_alerts_enabled", nullable = false)
+    @Builder.Default
+    private boolean pokerAlertsEnabled = true;
+
+    /** Recibe los avisos push de sus ligas de juegos de mesa: días de juego que empiezan. */
+    @Column(name = "board_game_alerts_enabled", nullable = false)
+    @Builder.Default
+    private boolean boardGameAlertsEnabled = true;
+
     @Column(name = "profile_setup_completed", nullable = false)
     private boolean profileSetupCompleted;
 

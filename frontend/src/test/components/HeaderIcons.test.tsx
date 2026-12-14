@@ -172,6 +172,8 @@ describe('NotificationBell', () => {
       remindersEnabled: true,
       memberJoinedEnabled: true,
       matchdayFinishedEnabled: true,
+      pokerEnabled: true,
+      boardGamesEnabled: true,
     });
   });
 
@@ -192,6 +194,8 @@ describe('NotificationBell', () => {
       remindersEnabled: false,
       memberJoinedEnabled: false,
       matchdayFinishedEnabled: false,
+      pokerEnabled: false,
+      boardGamesEnabled: false,
     });
     vi.mocked(push.bellAction).mockReturnValue('enable');
     vi.mocked(push.enablePush).mockResolvedValue(true);
@@ -204,6 +208,8 @@ describe('NotificationBell', () => {
         remindersEnabled: true,
         memberJoinedEnabled: true,
         matchdayFinishedEnabled: true,
+        pokerEnabled: true,
+        boardGamesEnabled: true,
       }),
     );
   });
@@ -282,6 +288,8 @@ describe('NotificationBell', () => {
       remindersEnabled: true,
       memberJoinedEnabled: true,
       matchdayFinishedEnabled: true,
+      pokerEnabled: true,
+      boardGamesEnabled: true,
     });
     wrap(<NotificationBell onOpenSettings={onOpenSettings} />);
     await waitFor(() => expect(fetchPushConfig).toHaveBeenCalledTimes(2));

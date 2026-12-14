@@ -23,6 +23,7 @@ import {
   type LockUnit,
 } from './lockModes';
 import SelectMenu from '../../SelectMenu';
+import Field from '../../Field';
 
 function describe(
   mode: CustomLockMode,
@@ -186,8 +187,11 @@ export default function CustomLockCard({
           </fieldset>
 
           {mode === 'FIXED_DATE' ? (
-            <div className="league-admin-field">
-              <label htmlFor="custom-admin-lock-date">Fecha y hora de cierre</label>
+            <Field
+              id="custom-admin-lock-date"
+              label="Fecha y hora de cierre"
+              className="league-admin-field"
+            >
               <input
                 id="custom-admin-lock-date"
                 className="glass-input"
@@ -196,34 +200,39 @@ export default function CustomLockCard({
                 value={date}
                 onChange={(event) => setDate(event.target.value)}
               />
-            </div>
+            </Field>
           ) : (
-            <div className="league-admin-field">
-              <label htmlFor="custom-admin-lock-offset">
-                {mode === 'PER_MATCH'
+            <Field
+              id="custom-admin-lock-offset"
+              className="league-admin-field"
+              label={
+                mode === 'PER_MATCH'
                   ? 'Margen antes del partido'
-                  : 'Margen antes del primer partido'}
-              </label>
-              <div className="flex gap-2">
-                <input
-                  id="custom-admin-lock-offset"
-                  className="glass-input w-24"
-                  type="number"
-                  min={0}
-                  step={1}
-                  value={amount}
-                  onChange={(event) => setAmount(Number(event.target.value) || 0)}
-                />
-                <SelectMenu
-                  className="glass-input"
-                  label="Unidad del margen"
-                  value={unit}
-                  onChange={(next) => setUnit(next as LockUnit)}
-                  items={LOCK_UNIT_ITEMS}
-                />
-              </div>
-              <p className="league-admin-muted m-0">0 = justo al empezar. Máximo 30 días.</p>
-            </div>
+                  : 'Margen antes del primer partido'
+              }
+              hint="0 = justo al empezar. Máximo 30 días."
+            >
+              {(control) => (
+                <div className="flex gap-2">
+                  <input
+                    {...control}
+                    className="glass-input w-24"
+                    type="number"
+                    min={0}
+                    step={1}
+                    value={amount}
+                    onChange={(event) => setAmount(Number(event.target.value) || 0)}
+                  />
+                  <SelectMenu
+                    className="glass-input"
+                    label="Unidad del margen"
+                    value={unit}
+                    onChange={(next) => setUnit(next as LockUnit)}
+                    items={LOCK_UNIT_ITEMS}
+                  />
+                </div>
+              )}
+            </Field>
           )}
 
           <button

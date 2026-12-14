@@ -4,6 +4,7 @@ import { useEmailSignIn, type EmailSignInMode, type SignInOptions } from '../hoo
 import { requestPasswordReset } from '../services/api';
 import { ApiError, isApiError } from '../services/apiError';
 import { errorMessage } from '../utils/errors';
+import Field, { FormError } from './Field';
 
 const MIN_PASSWORD_LENGTH = 8;
 const CODE_LENGTH = 6;
@@ -43,13 +44,11 @@ interface Ui {
   text: string;
   hint: string;
   lede: string;
-  field: string;
   input: string;
   codeInput: string;
   password: string;
   toggle: string;
   forgot: string;
-  error: string;
   ok: string;
   primary: string;
   secondary: string;
@@ -62,13 +61,11 @@ const GLASS: Ui = {
   text: 'm-0 text-[0.875rem] leading-[1.45]',
   hint: 'm-0 text-[0.75rem] text-muted leading-[1.4]',
   lede: 'm-0 text-[0.8125rem] text-muted leading-[1.4]',
-  field: 'flex flex-col gap-1 text-[0.875rem] font-bold',
   input: 'glass-input font-normal',
   codeInput: 'glass-input font-normal text-center text-[1.5rem] tracking-[0.4em]',
   password: 'flex gap-1.5',
   toggle: 'glass-btn text-[0.8125rem] px-2.5 min-h-11 font-normal inline-flex items-center gap-1',
   forgot: `self-end ${linkButton}`,
-  error: 'm-0 text-[0.8125rem] text-[#b91c1c]',
   ok: 'panel-in m-0 text-[0.8125rem] text-[#166534]',
   primary: 'glass-btn primary-btn font-bold min-h-11',
   secondary: 'glass-btn min-h-11 text-[0.875rem]',
@@ -81,13 +78,11 @@ const FAMILY: Ui = {
   text: 'fam-access__sub',
   hint: 'fam-access__hint',
   lede: 'fam-access__hint',
-  field: 'fam-access__field',
   input: 'fam-access__input',
   codeInput: 'fam-access__input',
   password: 'fam-access__password',
   toggle: 'fam-access__btn fam-access__toggle',
   forgot: 'fam-access__forgot',
-  error: 'fam-access__error',
   ok: 'fam-access__hint',
   primary: 'fam-access__btn fam-access__btn--primary',
   secondary: 'fam-access__btn',
@@ -249,83 +244,85 @@ export default function EmailSignInForm({
       }
       noValidate
     >
-      <label className={ui.field} htmlFor={`${id}-email`}>
-        Email
-        <input
-          id={`${id}-email`}
-          type="email"
-          inputMode="email"
-          autoComplete={registering ? 'email' : passkeyAutofill ? 'username webauthn' : 'username'}
-          autoCapitalize="none"
-          spellCheck={false}
-          required
-          maxLength={254}
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-          aria-invalid={invalidField === 'email' ? true : undefined}
-          className={ui.input}
-        />
-      </label>
-      <label className={ui.field} htmlFor={`${id}-password`}>
-        Contraseña
-        <span className={ui.password}>
+      <Field id={`${id}-email`} label="Email">
+        {(control) => (
           <input
-            id={`${id}-password`}
-            type={showPassword ? 'text' : 'password'}
-            autoComplete={registering ? 'new-password' : 'current-password'}
+            {...control}
+            type="email"
+            inputMode="email"
+            autoComplete={
+              registering ? 'email' : passkeyAutofill ? 'username webauthn' : 'username'
+            }
+            autoCapitalize="none"
+            spellCheck={false}
             required
-            minLength={registering ? MIN_PASSWORD_LENGTH : undefined}
-            maxLength={72}
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            aria-describedby={registering ? `${id}-password-hint` : undefined}
-            aria-invalid={invalidField === 'password' ? true : undefined}
-            className={family ? ui.input : `${ui.input} flex-1 min-w-0`}
+            maxLength={254}
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            aria-invalid={invalidField === 'email' ? true : undefined}
+            className={ui.input}
           />
-          <button
-            type="button"
-            className={ui.toggle}
-            aria-pressed={showPassword}
-            aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
-            onClick={() => setShowPassword((shown) => !shown)}
-          >
-            <span key={showPassword ? 'on' : 'off'} className="icon-swap inline-flex">
-              {showPassword ? (
-                <EyeOff size={family ? 16 : 14} aria-hidden="true" />
+        )}
+      </Field>
+      <Field
+        id={`${id}-password`}
+        label="Contraseña"
+        hint={
+          registering ? (
+            <span className={longEnough ? 'text-[var(--hit)]' : undefined}>
+              {longEnough ? (
+                <>
+                  <span className="icon-swap inline-flex align-middle mr-1">
+                    <Check size={12} strokeWidth={3} aria-hidden="true" />
+                  </span>
+                  Longitud correcta. Evita las contraseñas fáciles de adivinar.
+                </>
               ) : (
-                <Eye size={family ? 16 : 14} aria-hidden="true" />
+                `Al menos ${MIN_PASSWORD_LENGTH} caracteres${password ? ` (llevas ${password.length})` : ''}.`
               )}
             </span>
-            {showPassword ? 'Ocultar' : 'Mostrar'}
-          </button>
-        </span>
-      </label>
-      {registering ? (
-        <p
-          id={`${id}-password-hint`}
-          className={`m-0 text-[0.75rem] leading-[1.4] ${longEnough ? 'text-[#166534]' : 'text-muted'}`}
-        >
-          {longEnough ? (
-            <>
-              <span className="icon-swap inline-flex align-middle mr-1">
-                <Check size={12} strokeWidth={3} aria-hidden="true" />
+          ) : undefined
+        }
+      >
+        {(control) => (
+          <span className={ui.password}>
+            <input
+              {...control}
+              type={showPassword ? 'text' : 'password'}
+              autoComplete={registering ? 'new-password' : 'current-password'}
+              required
+              minLength={registering ? MIN_PASSWORD_LENGTH : undefined}
+              maxLength={72}
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              aria-invalid={invalidField === 'password' ? true : undefined}
+              className={family ? ui.input : `${ui.input} flex-1 min-w-0`}
+            />
+            <button
+              type="button"
+              className={ui.toggle}
+              aria-pressed={showPassword}
+              aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+              onClick={() => setShowPassword((shown) => !shown)}
+            >
+              <span key={showPassword ? 'on' : 'off'} className="icon-swap inline-flex">
+                {showPassword ? (
+                  <EyeOff size={family ? 16 : 14} aria-hidden="true" />
+                ) : (
+                  <Eye size={family ? 16 : 14} aria-hidden="true" />
+                )}
               </span>
-              Longitud correcta. Evita las contraseñas fáciles de adivinar.
-            </>
-          ) : (
-            `Al menos ${MIN_PASSWORD_LENGTH} caracteres${password ? ` (llevas ${password.length})` : ''}.`
-          )}
-        </p>
-      ) : (
+              {showPassword ? 'Ocultar' : 'Mostrar'}
+            </button>
+          </span>
+        )}
+      </Field>
+      {!registering && (
         <button type="button" className={ui.forgot} onClick={() => setStep('forgot')}>
           ¿Has olvidado tu contraseña?
         </button>
       )}
-      {error && (
-        <p role="alert" className={ui.error}>
-          {error}
-        </p>
-      )}
+      {error && <FormError>{error}</FormError>}
       <button type="submit" className={ui.primary} disabled={busy}>
         {busy
           ? 'Un momento…'
@@ -399,27 +396,24 @@ function CodeForm({ ui, email, onConfirm, onResend, onBack }: CodeFormProps) {
         Te hemos mandado un código de {CODE_LENGTH} cifras a <strong>{email}</strong>. Escríbelo
         para terminar de crear tu cuenta.
       </p>
-      <label className={ui.field} htmlFor={`${id}-code`}>
-        Código
-        <input
-          id={`${id}-code`}
-          type="text"
-          inputMode="numeric"
-          autoComplete="one-time-code"
-          pattern="[0-9 ]*"
-          maxLength={CODE_LENGTH + 2}
-          value={code}
-          onChange={(event) => setCode(event.target.value)}
-          aria-invalid={error === codeLengthError ? true : undefined}
-          className={ui.codeInput}
-          autoFocus
-        />
-      </label>
-      {error && (
-        <p role="alert" className={ui.error}>
-          {error}
-        </p>
-      )}
+      <Field id={`${id}-code`} label="Código">
+        {(control) => (
+          <input
+            {...control}
+            type="text"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            pattern="[0-9 ]*"
+            maxLength={CODE_LENGTH + 2}
+            value={code}
+            onChange={(event) => setCode(event.target.value)}
+            aria-invalid={error === codeLengthError ? true : undefined}
+            className={ui.codeInput}
+            autoFocus
+          />
+        )}
+      </Field>
+      {error && <FormError>{error}</FormError>}
       {resent && !error && (
         <p role="status" className={ui.ok}>
           Te hemos mandado otro código.
@@ -494,28 +488,25 @@ function ForgotPasswordForm({ ui, initialEmail, onBack }: ForgotPasswordFormProp
       ) : (
         <>
           <p className={ui.lede}>Te mandamos un enlace a tu email para que pongas una nueva.</p>
-          <label className={ui.field} htmlFor={`${id}-email`}>
-            Email
-            <input
-              id={`${id}-email`}
-              type="email"
-              inputMode="email"
-              autoComplete="username"
-              autoCapitalize="none"
-              spellCheck={false}
-              required
-              maxLength={254}
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              aria-invalid={error === emailShapeError ? true : undefined}
-              className={ui.input}
-            />
-          </label>
-          {error && (
-            <p role="alert" className={ui.error}>
-              {error}
-            </p>
-          )}
+          <Field id={`${id}-email`} label="Email">
+            {(control) => (
+              <input
+                {...control}
+                type="email"
+                inputMode="email"
+                autoComplete="username"
+                autoCapitalize="none"
+                spellCheck={false}
+                required
+                maxLength={254}
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                aria-invalid={error === emailShapeError ? true : undefined}
+                className={ui.input}
+              />
+            )}
+          </Field>
+          {error && <FormError>{error}</FormError>}
           <button type="submit" className={ui.primary} disabled={busy}>
             {busy ? 'Un momento…' : 'Mandar enlace'}
           </button>

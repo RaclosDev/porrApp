@@ -1,3 +1,6 @@
+/* Orden de capas: el póker (que se carga aparte) y los ajustes de juegos sobre sus piezas ganan a
+   los componentes comunes, y las utilidades siguen ganando a todos. */
+@layer theme, base, components, games, utilities;
 @import 'tailwindcss';
 
 /* Preserve source order: shared styles, screen styles, then paper overrides. */
@@ -41,6 +44,7 @@
 @import './styles/select-menu.css';
 @import './styles/tabs.css';
 @import './styles/empty-illustration.css';
+@import './styles/fields.css';
 /* Movimiento común: el último, para ganar a los estilos de cada componente. */
 @import './styles/motion.css';
 /* Prueba: Jornadas con el acabado de la portada. Después de motion.css para ganarle. */

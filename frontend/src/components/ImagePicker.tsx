@@ -1,6 +1,7 @@
 import { useRef, useState, useEffect, type ChangeEvent, type ReactNode } from 'react';
 import { prepareImageForUpload, validateImageFile } from '../utils/image';
 import { errorMessage } from '../utils/errors';
+import { FieldError } from './Field';
 
 interface ImagePickerProps {
   currentUrl: string | null | undefined;
@@ -194,11 +195,7 @@ export default function ImagePicker({
         <span className="text-[0.75rem] text-muted">
           JPG, PNG o WebP. Se recorta en cuadrado y se reduce automáticamente.
         </span>
-        {error && (
-          <span className="text-[0.8125rem] text-[var(--miss)]" role="alert">
-            {error}
-          </span>
-        )}
+        {error && <FieldError>{error}</FieldError>}
       </div>
     </div>
   );

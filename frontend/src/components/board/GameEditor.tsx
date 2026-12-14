@@ -8,6 +8,7 @@ import type {
   FieldType,
 } from '../../services/endpoints/board';
 import { FORMS, POINT_SYSTEMS, formOf, pointSystemOf, type PointSystemId } from './boardFormat';
+import Field from '../Field';
 
 interface GameDraftValue {
   name: string;
@@ -177,8 +178,7 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
 
   return (
     <div className="board-editor">
-      <label className="board-label">
-        Nombre
+      <Field label="Nombre">
         <input
           className="glass-input"
           value={name}
@@ -186,10 +186,10 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
           onChange={(event) => setName(event.target.value)}
           placeholder="Chinchón, Catán, Magic…"
         />
-      </label>
+      </Field>
 
       <fieldset className="board-fieldset">
-        <legend className="board-label">Cómo se apunta</legend>
+        <legend className="field-label">Cómo se apunta</legend>
         <div className="board-sheet-options">
           {FORMS.map((option) => (
             <label
@@ -212,8 +212,7 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
 
       <div className="board-grid-2">
         {usesPoints && (
-          <div className="board-label">
-            Gana
+          <Field label="Gana">
             <SelectMenu
               className="glass-input"
               label="Gana"
@@ -224,11 +223,10 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
                 { value: 'LOW', label: 'Quien menos puntos' },
               ]}
             />
-          </div>
+          </Field>
         )}
         {sheet !== 'COOP' && (
-          <div className="board-label">
-            Se juega
+          <Field label="Se juega">
             <SelectMenu
               className="glass-input"
               label="Se juega"
@@ -240,12 +238,11 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
                 { value: 'FACTIONS', label: 'Por bandos (al acabar)' },
               ]}
             />
-          </div>
+          </Field>
         )}
         {mode === 'COUNTDOWN' && (
           <>
-            <label className="board-label">
-              Cada uno empieza con
+            <Field label="Cada uno empieza con">
               <input
                 className="glass-input"
                 inputMode="numeric"
@@ -253,9 +250,8 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
                 onChange={(event) => set({ start: numberOrNull(event.target.value) })}
                 placeholder="301, 20 vidas…"
               />
-            </label>
-            <div className="board-label">
-              Quien llega a cero
+            </Field>
+            <Field label="Quien llega a cero">
               <SelectMenu
                 className="glass-input"
                 label="Quien llega a cero"
@@ -266,23 +262,21 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
                   { value: 'OUT', label: 'Queda fuera' },
                 ]}
               />
-            </div>
+            </Field>
           </>
         )}
         {mode === 'CATEGORIES' && (
-          <label className="board-label">
-            Apartados (separados por comas)
+          <Field label="Apartados (separados por comas)">
             <input
               className="glass-input"
               value={categories}
               onChange={(event) => setCategories(event.target.value)}
               placeholder="Militar, Monedas, Maravilla, Ciencia"
             />
-          </label>
+          </Field>
         )}
         {sheet === 'SETS' && (
-          <label className="board-label">
-            Puntos para cerrar un juego
+          <Field label="Puntos para cerrar un juego">
             <input
               className="glass-input"
               inputMode="numeric"
@@ -290,17 +284,20 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
               onChange={(event) => set({ setPoints: numberOrNull(event.target.value) })}
               placeholder="40 en el mus"
             />
-          </label>
+          </Field>
         )}
         {usesTarget && (
-          <label className="board-label">
-            {sheet === 'ROUND_POINTS'
-              ? 'Objetivo de puntos'
-              : sheet === 'SETS'
-                ? 'Juegos para ganar'
-                : sheet === 'VERSUS'
-                  ? 'Al mejor de… (partidas para ganar)'
-                  : 'Rondas para ganar'}
+          <Field
+            label={
+              sheet === 'ROUND_POINTS'
+                ? 'Objetivo de puntos'
+                : sheet === 'SETS'
+                  ? 'Juegos para ganar'
+                  : sheet === 'VERSUS'
+                    ? 'Al mejor de… (partidas para ganar)'
+                    : 'Rondas para ganar'
+            }
+          >
             <input
               className="glass-input"
               inputMode="numeric"
@@ -308,11 +305,10 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
               onChange={(event) => set({ target: numberOrNull(event.target.value) })}
               placeholder="Opcional"
             />
-          </label>
+          </Field>
         )}
         {usesTarget && sheet === 'ROUND_POINTS' && rules.target ? (
-          <div className="board-label">
-            Al llegar al objetivo
+          <Field label="Al llegar al objetivo">
             <SelectMenu
               className="glass-input"
               label="Al llegar al objetivo"
@@ -323,11 +319,10 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
                 { value: 'OUT', label: 'Quien se pasa queda fuera' },
               ]}
             />
-          </div>
+          </Field>
         ) : null}
         {usesRounds && (
-          <label className="board-label">
-            Rondas fijas
+          <Field label="Rondas fijas">
             <input
               className="glass-input"
               inputMode="numeric"
@@ -335,7 +330,7 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
               onChange={(event) => set({ rounds: numberOrNull(event.target.value) })}
               placeholder="Opcional"
             />
-          </label>
+          </Field>
         )}
       </div>
       {mode === 'BIDS' && (
@@ -346,10 +341,9 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
       )}
 
       <fieldset className="board-fieldset">
-        <legend className="board-label">Puntos de liga</legend>
+        <legend className="field-label">Puntos de liga</legend>
         <div className="board-grid-2">
-          <div className="board-label">
-            Cómo se reparten
+          <Field label="Cómo se reparten">
             <SelectMenu
               className="glass-input"
               label="Cómo se reparten"
@@ -357,21 +351,19 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
               onChange={(value) => setSystem(value as PointSystemId)}
               items={POINT_SYSTEMS.map((item) => ({ value: item.id, label: item.label }))}
             />
-          </div>
+          </Field>
           {system === 'CUSTOM' && (
-            <label className="board-label">
-              Puntos por puesto
+            <Field label="Puntos por puesto">
               <input
                 className="glass-input"
                 value={customTable}
                 onChange={(event) => setCustomTable(event.target.value)}
                 placeholder="4, 2, 1"
               />
-            </label>
+            </Field>
           )}
           {system !== 'MANUAL' && (
-            <div className="board-label">
-              Peso del juego
+            <Field label="Peso del juego">
               <SelectMenu
                 className="glass-input"
                 label="Peso del juego"
@@ -382,7 +374,7 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
                   label: weight.label,
                 }))}
               />
-            </div>
+            </Field>
           )}
         </div>
         <p className="poker-note">{systemInfo.hint}</p>
@@ -399,7 +391,7 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
       </fieldset>
 
       <fieldset className="board-fieldset">
-        <legend className="board-label">Datos extra (opcional)</legend>
+        <legend className="field-label">Datos extra (opcional)</legend>
         <p className="poker-note">
           Cosas que no deciden quién gana pero queréis guardar: color, facción, mazo, quién empezó,
           órdagos…
@@ -425,8 +417,7 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
           </ul>
         )}
         <div className="board-grid-2">
-          <label className="board-label">
-            Nombre del dato
+          <Field label="Nombre del dato">
             <input
               className="glass-input"
               value={fieldLabel}
@@ -434,9 +425,8 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
               onChange={(event) => setFieldLabel(event.target.value)}
               placeholder="Facción"
             />
-          </label>
-          <div className="board-label">
-            De
+          </Field>
+          <Field label="De">
             <SelectMenu
               className="glass-input"
               label="De"
@@ -444,10 +434,9 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
               onChange={(value) => setFieldScope(value as FieldScope)}
               items={scopes.map((item) => ({ value: item.value, label: item.label }))}
             />
-          </div>
+          </Field>
           {scope !== 'ROUND' && (
-            <div className="board-label">
-              Tipo
+            <Field label="Tipo">
               <SelectMenu
                 className="glass-input"
                 label="Tipo"
@@ -455,18 +444,17 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
                 onChange={(value) => setFieldType(value as FieldType)}
                 items={TYPES.map((type) => ({ value: type.value, label: type.label }))}
               />
-            </div>
+            </Field>
           )}
           {scope !== 'ROUND' && fieldType === 'CHOICE' && (
-            <label className="board-label">
-              Opciones (separadas por comas)
+            <Field label="Opciones (separadas por comas)">
               <input
                 className="glass-input"
                 value={fieldOptions}
                 onChange={(event) => setFieldOptions(event.target.value)}
                 placeholder="Rojo, Azul, Verde"
               />
-            </label>
+            </Field>
           )}
         </div>
         <button type="button" className="glass-btn create-league-small-btn" onClick={addField}>

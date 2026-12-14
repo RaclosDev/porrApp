@@ -563,30 +563,6 @@
     line-height: 1.4;
   }
 
-  .create-league-field {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    min-width: 0;
-  }
-
-  .create-league-field > label {
-    color: var(--ink);
-    font-size: 0.9375rem;
-    font-weight: 700;
-  }
-
-  .create-league-field > label.create-league-hint {
-    color: var(--text-muted);
-    font-size: 0.875rem;
-    font-weight: 500;
-  }
-
-  .create-league-field .glass-input {
-    width: 100%;
-    min-height: 44px;
-  }
-
   .create-league-inline {
     display: flex;
     flex-wrap: wrap;
@@ -594,11 +570,11 @@
     gap: 8px;
   }
 
-  .create-league-field .create-league-inline .glass-input {
+  .field .create-league-inline .glass-input {
     width: auto;
   }
 
-  .create-league-field .create-league-inline .create-league-amount {
+  .field .create-league-inline .create-league-amount {
     width: 6.5rem;
   }
 
@@ -646,25 +622,6 @@
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
     gap: 0 12px;
     padding-left: 24px;
-  }
-
-  .create-league-error {
-    margin: 0;
-    color: var(--stamp-red);
-    font-size: 0.875rem;
-    font-weight: 700;
-    line-height: 1.4;
-  }
-
-  .create-league-error.is-block {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    padding: 10px 12px;
-    border: 1.5px solid var(--stamp-red);
-    border-radius: 6px;
   }
 
   .create-league-note {

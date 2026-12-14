@@ -31,6 +31,7 @@ public class PokerMusicService {
     private final ScoreTrackerPlayerRepository players;
     private final PokerMusicRepository queue;
     private final YoutubeSearchClient youtube;
+    private final PokerLive live;
 
     public MusicSearch search(String email, Long leagueId, String query) {
         Long userId = account(email);
@@ -119,6 +120,7 @@ public class PokerMusicService {
                 .orElse("Alguien"));
         item.setCreatedAt(System.currentTimeMillis());
         queue.save(item);
+        live.changed(league);
         return view(league, userId);
     }
 
@@ -137,6 +139,7 @@ public class PokerMusicService {
                 throw BusinessException.forbidden("Solo puedes quitar tus canciones");
             }
             queue.delete(item);
+            live.changed(league);
         });
         return view(league, userId);
     }

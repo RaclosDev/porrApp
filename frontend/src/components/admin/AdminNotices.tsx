@@ -5,6 +5,7 @@ import { sendAdminAnnouncement } from '../../services/endpoints/admin';
 import type { AdminAnnouncementResult, AdminOverview } from '../../types/api';
 import { confirmAction } from '../../utils/confirmAction';
 import { errorMessage } from '../../utils/errors';
+import Field, { FormError } from '../Field';
 import { kindLabel, normalize } from './adminFormat';
 
 /** Mismos límites que AdminAnnouncementService en el backend. */
@@ -16,10 +17,10 @@ const MAX_SENDS_PER_HOUR = 5;
 /** Longitud en caracteres visibles, como la cuenta el servidor (un emoji cuenta uno). */
 const length = (text: string) => [...text].length;
 
-function Counter({ value, max, id }: { value: string; max: number; id: string }) {
+function Counter({ value, max }: { value: string; max: number }) {
   const used = length(value);
   return (
-    <span id={id} className={`admin-field-count ${used > max * 0.85 ? 'is-near' : ''}`}>
+    <span className={`admin-field-count ${used > max * 0.85 ? 'is-near' : ''}`}>
       {used}/{max}
     </span>
   );
@@ -221,40 +222,44 @@ export default function AdminNotices({ leagues }: { leagues: AdminOverview['leag
         <h2 className="admin-section-title" id={`${ids}-message`}>
           2. Mensaje
         </h2>
-        <div className="admin-field">
-          <label className="admin-field-label" htmlFor={titleId}>
-            Título
-            <Counter value={title} max={MAX_TITLE} id={`${titleId}-count`} />
-          </label>
-          <input
-            id={titleId}
-            className="glass-input"
-            value={title}
-            maxLength={MAX_TITLE * 2}
-            onChange={(event) => setTitle(event.target.value)}
-            aria-describedby={`${titleId}-count`}
-            aria-invalid={length(title.trim()) > MAX_TITLE}
-            placeholder="Ej.: Nueva jornada disponible"
-            autoComplete="off"
-          />
-        </div>
-        <div className="admin-field">
-          <label className="admin-field-label" htmlFor={bodyId}>
-            Texto
-            <Counter value={body} max={MAX_BODY} id={`${bodyId}-count`} />
-          </label>
-          <textarea
-            id={bodyId}
-            className="glass-input"
-            rows={4}
-            value={body}
-            maxLength={MAX_BODY * 2}
-            onChange={(event) => setBody(event.target.value)}
-            aria-describedby={`${bodyId}-count`}
-            aria-invalid={length(body.trim()) > MAX_BODY}
-            placeholder="Ej.: Ya podéis hacer vuestras predicciones de la jornada 12."
-          />
-        </div>
+        <Field
+          id={titleId}
+          className="admin-field"
+          label="Título"
+          hint={<Counter value={title} max={MAX_TITLE} />}
+        >
+          {(control) => (
+            <input
+              {...control}
+              className="glass-input"
+              value={title}
+              maxLength={MAX_TITLE * 2}
+              onChange={(event) => setTitle(event.target.value)}
+              aria-invalid={length(title.trim()) > MAX_TITLE}
+              placeholder="Ej.: Nueva jornada disponible"
+              autoComplete="off"
+            />
+          )}
+        </Field>
+        <Field
+          id={bodyId}
+          className="admin-field"
+          label="Texto"
+          hint={<Counter value={body} max={MAX_BODY} />}
+        >
+          {(control) => (
+            <textarea
+              {...control}
+              className="glass-input"
+              rows={4}
+              value={body}
+              maxLength={MAX_BODY * 2}
+              onChange={(event) => setBody(event.target.value)}
+              aria-invalid={length(body.trim()) > MAX_BODY}
+              placeholder="Ej.: Ya podéis hacer vuestras predicciones de la jornada 12."
+            />
+          )}
+        </Field>
 
         <div
           className={`admin-push-preview ${trimmedTitle || trimmedBody ? '' : 'is-empty'}`}
@@ -308,9 +313,7 @@ export default function AdminNotices({ leagues }: { leagues: AdminOverview['leag
         </div>
 
         {mutation.isError && (
-          <p className="admin-error" role="alert">
-            {errorMessage(mutation.error, 'No se pudo enviar el aviso')}
-          </p>
+          <FormError>{errorMessage(mutation.error, 'No se pudo enviar el aviso')}</FormError>
         )}
         {mutation.isSuccess && <ResultCard result={mutation.data} />}
       </section>

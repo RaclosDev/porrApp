@@ -52,7 +52,7 @@ export default function ScoringRulesPanel({
   return (
     <div className="scoring-panel">
       {scoring.poolFormat === 'SURVIVOR' && (
-        <p className="scoring-row-hint">
+        <p className="field-hint">
           {survivorRules(
             Number(current('survivorLives')) || 1,
             current('survivorDrawSurvives') === '1',
@@ -62,13 +62,13 @@ export default function ScoringRulesPanel({
         </p>
       )}
       {scoring.poolFormat === 'MATCH_DAY' && scoring.fights && (
-        <p className="scoring-row-hint">
+        <p className="field-hint">
           Un empate, una pelea sin resultado o cancelada no dan puntos. Si cambia un rival, esa
           predicción se anula.
         </p>
       )}
       {scoring.poolFormat === 'MATCH_DAY' && signOnly && !winnerOnly && (
-        <p className="scoring-row-hint">
+        <p className="field-hint">
           Por ahora solo puntúa el 1X2. El resultado exacto y la diferencia de goles están pausados.
         </p>
       )}
@@ -96,17 +96,17 @@ export default function ScoringRulesPanel({
                 <div key={key} className="scoring-row">
                   <dt className="scoring-row-text">
                     {editing ? (
-                      <label htmlFor={inputId} className="scoring-row-label">
+                      <label htmlFor={inputId} className="field-label">
                         {label}
                       </label>
                     ) : (
-                      <span className="scoring-row-label">{label}</span>
+                      <span className="field-label">{label}</span>
                     )}
-                    <span className="scoring-row-hint" id={`${inputId}-hint`}>
+                    <span className="field-hint" id={`${inputId}-hint`}>
                       {paused ? `No se usa en esta liga (solo se predice el signo). ${hint}` : hint}
                     </span>
                     {error && (
-                      <span className="scoring-row-error" id={`${inputId}-error`}>
+                      <span className="field-error" id={`${inputId}-error`}>
                         {error}
                       </span>
                     )}
