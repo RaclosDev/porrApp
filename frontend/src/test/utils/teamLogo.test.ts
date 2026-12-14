@@ -14,6 +14,15 @@ describe('smallTeamLogo', () => {
     );
   });
 
+  it('lets each use ask for the side it paints', () => {
+    expect(smallTeamLogo('https://a.espncdn.com/i/teamlogos/soccer/500/99.png', 64)).toBe(
+      'https://a.espncdn.com/combiner/i?img=/i/teamlogos/soccer/500/99.png&w=64&h=64',
+    );
+    expect(
+      smallTeamLogo('https://a.espncdn.com/i/headshots/mma/players/full/4916251.png', 64),
+    ).toBe('https://a.espncdn.com/combiner/i?img=/i/headshots/mma/players/full/4916251.png&w=64');
+  });
+
   it('leaves local flags and other hosts untouched', () => {
     expect(smallTeamLogo('/flags/mx.svg')).toBe('/flags/mx.svg');
     expect(smallTeamLogo('https://flagcdn.com/w40/es.png')).toBe('https://flagcdn.com/w40/es.png');
