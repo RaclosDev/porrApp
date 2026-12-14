@@ -198,30 +198,9 @@
     margin-top: 12px;
   }
 
+  /* Campo (Field) de los formularios de administración: solo su separación. */
   .league-admin-field {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
     margin-top: 14px;
-  }
-
-  .league-admin-field > label {
-    color: var(--text-muted);
-    font-size: 0.75rem;
-    font-weight: 700;
-  }
-
-  .league-admin-field .glass-input {
-    width: 100%;
-  }
-
-  .league-admin-hint {
-    color: var(--text-muted);
-    font-size: 0.6875rem;
-  }
-
-  .league-admin-hint.is-error {
-    color: var(--miss);
   }
 
   .league-admin-textarea {
@@ -254,15 +233,6 @@
     margin-top: 12px;
   }
 
-  .league-admin-delete > label {
-    color: var(--miss);
-    font-size: 0.75rem;
-  }
-
-  .league-admin-delete > label strong {
-    color: var(--text-main);
-  }
-
   .league-admin-delete-row {
     display: flex;
     gap: 8px;
@@ -275,36 +245,6 @@
   }
 
   /* Avisos y pie */
-  .league-admin-alert {
-    display: flex;
-    align-items: flex-start;
-    gap: 8px;
-    padding: 10px 12px;
-    border: 1px solid rgba(185, 28, 28, 0.25);
-    border-radius: 10px;
-    background: rgba(185, 28, 28, 0.1);
-    color: var(--miss);
-    font-size: 0.8125rem;
-    line-height: 1.4;
-  }
-
-  .league-admin-alert > svg {
-    flex-shrink: 0;
-    margin-top: 1px;
-  }
-
-  .league-admin-alert > span {
-    flex: 1;
-  }
-
-  .league-admin-alert > button {
-    display: inline-flex;
-    padding: 0;
-    border: none;
-    background: none;
-    color: inherit;
-    cursor: pointer;
-  }
 
   .league-admin-footer {
     display: flex;

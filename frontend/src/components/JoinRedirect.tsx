@@ -4,6 +4,7 @@ import PaperLoading from './PaperLoading';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import AuthPanel from './AuthPanel';
+import { FormError } from './Field';
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useAppContext } from '../context/AppContext';
 import { useAppleSignIn, useGoogleSignIn } from '../hooks/useGoogleSignIn';
@@ -231,11 +232,7 @@ export default function JoinRedirect() {
             Esta invitación no está disponible. Pide un nuevo enlace a quien te invitó.
           </p>
         )}
-        {error && (
-          <p role="alert" className="text-[#b91c1c]">
-            {error}
-          </p>
-        )}
+        {error && <FormError>{error}</FormError>}
         <button
           type="button"
           className="landing-link self-start bg-transparent border-none cursor-pointer min-h-11"

@@ -1,3 +1,4 @@
+import { FormError } from '../Field';
 import type { MatchSelectionView } from '../../types/api';
 import { calendarImports, describeCompetitions } from './matchSelection';
 
@@ -18,9 +19,7 @@ export default function CalendarImportNotice({
         {loading.length > 0 ? `Cargando partidos de ${describeCompetitions(loading)}…` : ''}
       </p>
       {errors.map((message) => (
-        <p key={message} className="create-league-error" role="alert">
-          {message}
-        </p>
+        <FormError key={message}>{message}</FormError>
       ))}
     </>
   );

@@ -5,6 +5,7 @@ import type { CustomTeam } from '../../../services/api';
 import type { Group } from '../../../types/api';
 import Flag from '../../Flag';
 import type { SaveAction } from './customCompetition';
+import Field from '../../Field';
 
 /** Alta de equipos (con grupo y escudo), cambio de escudo y borrado. */
 export default function CustomTeamsTab({
@@ -63,8 +64,7 @@ export default function CustomTeamsTab({
             });
           }}
         >
-          <div className="league-admin-field">
-            <label htmlFor="custom-admin-team-name">Nombre</label>
+          <Field id="custom-admin-team-name" label="Nombre" className="league-admin-field">
             <input
               id="custom-admin-team-name"
               className="glass-input"
@@ -75,10 +75,13 @@ export default function CustomTeamsTab({
               onChange={(event) => setName(event.target.value)}
               placeholder="Nombre del equipo"
             />
-          </div>
+          </Field>
           {withGroups && (
-            <div className="league-admin-field custom-admin-field-short">
-              <label htmlFor="custom-admin-team-group">Grupo</label>
+            <Field
+              id="custom-admin-team-group"
+              label="Grupo"
+              className="league-admin-field custom-admin-field-short"
+            >
               <input
                 id="custom-admin-team-group"
                 className="glass-input"
@@ -89,10 +92,9 @@ export default function CustomTeamsTab({
                 onChange={(event) => setTeamGroup(event.target.value)}
                 placeholder="Ej.: A"
               />
-            </div>
+            </Field>
           )}
-          <div className="league-admin-field">
-            <label htmlFor="custom-admin-team-logo">Escudo (opcional)</label>
+          <Field id="custom-admin-team-logo" label="Escudo" optional className="league-admin-field">
             <input
               id="custom-admin-team-logo"
               className="glass-input"
@@ -103,14 +105,14 @@ export default function CustomTeamsTab({
               onChange={(event) => setLogo(event.target.value)}
               placeholder="https://…/escudo.png"
             />
-          </div>
+          </Field>
           <button type="submit" className="league-admin-btn is-primary">
             <Plus size={15} aria-hidden="true" />
             Añadir equipo
           </button>
         </form>
         {withGroups && (
-          <p className="league-admin-hint">
+          <p className="field-hint">
             El grupo se mantiene entre altas para que añadas varios equipos seguidos.
           </p>
         )}
@@ -222,10 +224,11 @@ export default function CustomTeamsTab({
                           ).then((ok) => ok && setEditingLogo(null));
                         }}
                       >
-                        <div className="league-admin-field">
-                          <label htmlFor={`custom-admin-logo-input-${team.id}`}>
-                            Dirección del escudo de {team.name}
-                          </label>
+                        <Field
+                          id={`custom-admin-logo-input-${team.id}`}
+                          label={<>Dirección del escudo de {team.name}</>}
+                          className="league-admin-field"
+                        >
                           <input
                             id={`custom-admin-logo-input-${team.id}`}
                             className="glass-input"
@@ -237,7 +240,7 @@ export default function CustomTeamsTab({
                             onChange={(event) => setLogoDraft(event.target.value)}
                             placeholder="https://…/escudo.png (vacío para quitarlo)"
                           />
-                        </div>
+                        </Field>
                         <button type="submit" className="league-admin-btn is-primary">
                           Guardar escudo
                         </button>

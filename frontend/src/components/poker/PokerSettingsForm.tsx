@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useSlideDirection } from '../../hooks/useSlideDirection';
 import PokerDatePicker from './PokerDatePicker';
 import { isoDay } from '../../utils/format';
+import Field, { FormError } from '../Field';
 import InfoTip from '../InfoTip';
 import type {
   BlindLevel,
@@ -229,8 +230,7 @@ export default function PokerSettingsForm({
           <div className="poker-fields poker-basics">
             {live}
             {templates.length > 1 && (
-              <div className="poker-field poker-template">
-                <span>Copiar formato de…</span>
+              <Field label="Copiar formato de…" className="poker-template">
                 <SelectMenu
                   className="glass-input"
                   label="Copiar formato de"
@@ -244,7 +244,7 @@ export default function PokerSettingsForm({
                     label: templateLabel(session),
                   }))}
                 />
-              </div>
+              </Field>
             )}
             {!live && <PokerDatePicker label="Fecha" value={day} onChange={setDay} />}
             <div
@@ -266,8 +266,7 @@ export default function PokerSettingsForm({
               ))}
             </div>
             {!live && (
-              <label className="poker-place-field">
-                Hora (opcional)
+              <Field label="Hora" optional className="poker-place-field">
                 <input
                   type="time"
                   className="glass-input poker-time-input"
@@ -275,10 +274,9 @@ export default function PokerSettingsForm({
                   value={hour}
                   onChange={(event) => setHour(event.currentTarget.value)}
                 />
-              </label>
+              </Field>
             )}
-            <label className="poker-place-field">
-              Lugar (opcional)
+            <Field label="Lugar" optional className="poker-place-field">
               <input
                 type="text"
                 className="glass-input"
@@ -287,7 +285,7 @@ export default function PokerSettingsForm({
                 value={placeName}
                 onChange={(event) => setPlaceName(event.currentTarget.value)}
               />
-            </label>
+            </Field>
             {places.length > 0 && (
               <div className="poker-date-picks" role="group" aria-label="Lugares de otros torneos">
                 {places.map((saved) => {
@@ -311,8 +309,7 @@ export default function PokerSettingsForm({
                 })}
               </div>
             )}
-            <label className="poker-place-field">
-              Dirección (opcional)
+            <Field label="Dirección" optional className="poker-place-field">
               <input
                 type="text"
                 className="glass-input"
@@ -322,7 +319,7 @@ export default function PokerSettingsForm({
                 value={placeAddress}
                 onChange={(event) => setPlaceAddress(event.currentTarget.value)}
               />
-            </label>
+            </Field>
             <NumberField
               label="Entrada"
               unit="€"
@@ -549,8 +546,9 @@ export default function PokerSettingsForm({
                 value={draft.roundingCents ?? DEFAULT_ROUNDING_CENTS}
                 onChange={(roundingCents) => patch({ roundingCents })}
               />
-              <div className="poker-field">
-                <span className="poker-title-with-tip">
+              {/* El título lleva un botón de ayuda: no es un label para que no lo lea el desplegable. */}
+              <div className="field">
+                <span className="field-label poker-title-with-tip">
                   Puntos si pactan
                   <InfoTip label="Qué son los puntos si pactan">
                     Cómo se reparten los puntos de liga si los últimos que quedan pactan el premio.
@@ -572,11 +570,7 @@ export default function PokerSettingsForm({
           </fieldset>
         )}
       </div>
-      {error && (
-        <p className="create-league-error is-block" role="alert">
-          {error}
-        </p>
-      )}
+      {error && <FormError>{error}</FormError>}
       <div className="poker-actions poker-form-actions">
         {step > 0 ? (
           <button type="button" className="glass-btn" onClick={() => goTo(step - 1)}>
@@ -651,23 +645,25 @@ function NumberField({
 }) {
   const factor = cents ? 100 : 1;
   return (
-    <label>
-      {label}
-      <span className={unit ? 'poker-input-unit' : undefined} data-unit={unit}>
-        <input
-          type="number"
-          className="glass-input"
-          required
-          aria-label={unit ? `${label} (${unit})` : undefined}
-          inputMode={cents ? 'decimal' : 'numeric'}
-          step={cents ? '0.01' : '1'}
-          min={min}
-          max={cents ? 10_000 : max}
-          value={Number.isNaN(value) ? '' : value / factor}
-          onChange={(event) => onChange(Math.round(noLeadingZero(event.currentTarget) * factor))}
-        />
-      </span>
-    </label>
+    <Field label={label}>
+      {(control) => (
+        <span className={unit ? 'poker-input-unit' : undefined} data-unit={unit}>
+          <input
+            {...control}
+            type="number"
+            className="glass-input"
+            required
+            aria-label={unit ? `${label} (${unit})` : undefined}
+            inputMode={cents ? 'decimal' : 'numeric'}
+            step={cents ? '0.01' : '1'}
+            min={min}
+            max={cents ? 10_000 : max}
+            value={Number.isNaN(value) ? '' : value / factor}
+            onChange={(event) => onChange(Math.round(noLeadingZero(event.currentTarget) * factor))}
+          />
+        </span>
+      )}
+    </Field>
   );
 }
 
@@ -740,8 +736,7 @@ function ExtraFields({
             onChange={(value) => onChange({ ...extra, chips: value })}
           />
           <div className="poker-limit-field">
-            <label>
-              Por jugador
+            <Field label="Por jugador">
               <input
                 type="number"
                 className="glass-input"
@@ -758,7 +753,7 @@ function ExtraFields({
                   onChange({ ...extra, limit: noLeadingZero(event.currentTarget) })
                 }
               />
-            </label>
+            </Field>
             <label className="poker-check">
               <input
                 type="checkbox"
@@ -769,8 +764,7 @@ function ExtraFields({
               Sin límite
             </label>
           </div>
-          <label>
-            Hasta el final de
+          <Field label="Hasta el final de">
             <SelectMenu
               className="glass-input"
               label="Hasta el final de"
@@ -784,7 +778,7 @@ function ExtraFields({
                     : `Nivel ${playLevelNumber(settings.levels, index)} · ${chips(level.small)} / ${chips(level.big)}`,
               }))}
             />
-          </label>
+          </Field>
         </div>
       )}
     </section>

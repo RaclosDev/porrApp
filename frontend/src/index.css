@@ -40,6 +40,7 @@
 @import './styles/board.css';
 @import './styles/select-menu.css';
 @import './styles/empty-illustration.css';
+@import './styles/fields.css';
 /* Movimiento común: el último, para ganar a los estilos de cada componente. */
 @import './styles/motion.css';
 /* Prueba: Jornadas con el acabado de la portada. Después de motion.css para ganarle. */

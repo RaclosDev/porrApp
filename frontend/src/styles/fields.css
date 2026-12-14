@@ -1,0 +1,92 @@
+/*
+ * Campos de formulario: una etiqueta, una ayuda y un error para toda la app (componente Field).
+ * Solo variables del tema: en el tapete del póker, `.poker-felt` ya cambia --text-muted y --text-main.
+ */
+@layer components {
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .field-label {
+    color: var(--text-main);
+    font-size: 0.875rem;
+    font-weight: 700;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+
+  .field-optional {
+    color: var(--text-muted);
+    font-weight: 500;
+  }
+
+  .field-hint {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    line-height: 1.4;
+  }
+
+  .field-error {
+    margin: 0;
+    color: var(--field-error, var(--miss));
+    font-size: 0.8125rem;
+    font-weight: 700;
+    line-height: 1.4;
+  }
+
+  /* El control ocupa el ancho del campo, también los desplegables de la app. */
+  .field
+    > :is(input:not([type='checkbox'], [type='radio']), select, textarea, .select-menu-trigger) {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+
+  .field > .select-menu-trigger {
+    font-weight: 400;
+  }
+
+  /* Aviso de un formulario entero, al enviar: el mismo bloque en toda la app. */
+  .form-error {
+    margin: 0;
+    padding: 10px 12px;
+    border: 1px solid color-mix(in srgb, var(--field-error, var(--miss)) 45%, transparent);
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--field-error, var(--miss)) 8%, transparent);
+    color: var(--field-error, var(--miss));
+    font-size: 0.875rem;
+    font-weight: 700;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+
+  /* Con icono y botón para descartarlo (FormError con onDismiss). */
+  .form-error.is-dismissible {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .form-error > svg {
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+
+  .form-error > span {
+    flex: 1;
+  }
+
+  .form-error > button {
+    display: inline-flex;
+    padding: 0;
+    border: none;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+  }
+}

@@ -13,6 +13,7 @@ import {
   exportMyData,
 } from '../services/api';
 import { useAppStore } from '../store/useAppStore';
+import Field, { FormError } from './Field';
 import ImagePicker from './ImagePicker';
 import ReminderSettings from './ReminderSettings';
 import PasskeySettings from './PasskeySettings';
@@ -274,41 +275,35 @@ export default function ProfileSettingsModal({
               </section>
 
               <section className="flex flex-col gap-2">
-                <label
-                  className="text-[0.8125rem] font-bold text-muted"
-                  htmlFor="profile-name-input"
+                <Field
+                  id="profile-name-input"
+                  label="Nombre público"
+                  hint="Es el nombre que ven tus amigos en clasificaciones y ligas. Tu email y tu forma de entrar no cambian."
+                  error={error}
                 >
-                  Nombre público
-                </label>
-                <div className="flex gap-2">
-                  <input
-                    id="profile-name-input"
-                    className="glass-input flex-1 min-w-0"
-                    value={name}
-                    disabled={saving || finishing}
-                    maxLength={30}
-                    onChange={(e) => setName(e.target.value)}
-                  />
-                  {!onboarding && (
-                    <button
-                      type="button"
-                      className="glass-btn primary-btn py-1.5 px-3.5 font-bold"
-                      onClick={saveName}
-                      disabled={saving || finishing || unchanged || name.trim().length < 2}
-                    >
-                      {saving ? 'Guardando…' : 'Guardar'}
-                    </button>
+                  {(control) => (
+                    <div className="flex gap-2">
+                      <input
+                        {...control}
+                        className="glass-input flex-1 min-w-0"
+                        value={name}
+                        disabled={saving || finishing}
+                        maxLength={30}
+                        onChange={(e) => setName(e.target.value)}
+                      />
+                      {!onboarding && (
+                        <button
+                          type="button"
+                          className="glass-btn primary-btn py-1.5 px-3.5 font-bold"
+                          onClick={saveName}
+                          disabled={saving || finishing || unchanged || name.trim().length < 2}
+                        >
+                          {saving ? 'Guardando…' : 'Guardar'}
+                        </button>
+                      )}
+                    </div>
                   )}
-                </div>
-                {error && (
-                  <span className="text-[0.8125rem] text-[var(--miss)]" role="alert">
-                    {error}
-                  </span>
-                )}
-                <span className="text-[0.75rem] text-muted">
-                  Es el nombre que ven tus amigos en clasificaciones y ligas. Tu email y tu forma de
-                  entrar no cambian.
-                </span>
+                </Field>
               </section>
             </>
           )}
@@ -393,11 +388,7 @@ export default function ProfileSettingsModal({
                   Borrar mi cuenta
                 </button>
               )}
-              {deleteError && (
-                <span className="panel-in text-[0.8125rem] text-[var(--miss)]" role="alert">
-                  {deleteError}
-                </span>
-              )}
+              {deleteError && <FormError className="panel-in">{deleteError}</FormError>}
             </section>
           )}
         </div>

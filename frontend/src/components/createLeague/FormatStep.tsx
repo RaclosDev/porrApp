@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import Field from '../Field';
 import SelectMenu from '../SelectMenu';
 import type { TennisScope } from '../../types/api';
 import MatchSelectionPicker from '../matchSelection/MatchSelectionPicker';
@@ -152,21 +153,22 @@ function FightNightsSection({ draft, update, errors, ctx }: StepProps) {
       </fieldset>
       <CalendarImportNotice calendar={calendar.data} />
       {single && nights.length > 0 && (
-        <div className="create-league-field">
-          <label htmlFor="cl-night">Velada</label>
-          <SelectMenu
-            id="cl-night"
-            className="glass-input"
-            label="Velada"
-            placeholder="Elige una velada"
-            value={chosen}
-            onChange={choose}
-            items={nights.map((night) => ({
-              value: night.round,
-              label: `${night.round}${night.date ? ` · ${formatMatchDate(night.date)}` : ''}`,
-            }))}
-          />
-        </div>
+        <Field id="cl-night" label="Velada">
+          {(control) => (
+            <SelectMenu
+              id={control.id}
+              className="glass-input"
+              label="Velada"
+              placeholder="Elige una velada"
+              value={chosen}
+              onChange={choose}
+              items={nights.map((night) => ({
+                value: night.round,
+                label: `${night.round}${night.date ? ` · ${formatMatchDate(night.date)}` : ''}`,
+              }))}
+            />
+          )}
+        </Field>
       )}
       <FieldError fieldId={FIELD_IDS.matches} message={errors.matches} />
       <CardSegmentsField draft={draft} update={update} errors={errors} ctx={ctx} />

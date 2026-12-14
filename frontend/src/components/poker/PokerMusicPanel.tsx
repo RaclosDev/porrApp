@@ -6,6 +6,7 @@ import DialogBackdrop from '../DialogBackdrop';
 import { useDialogFocus } from '../../hooks/useDialogFocus';
 import { errorMessage } from '../../utils/errors';
 import { usePokerMusic } from './usePokerMusic';
+import { FormError } from '../Field';
 
 /** Los jugadores buscan una canción por su nombre y la añaden a la cola que suena en el modo TV. */
 export default function PokerMusicPanel({ leagueId }: { leagueId: string | number }) {
@@ -122,9 +123,11 @@ export default function PokerMusicPanel({ leagueId }: { leagueId: string | numbe
                 </button>
               </form>
               {search.isError && (
-                <p role="alert">{errorMessage(search.error, 'No se pudo buscar.')}</p>
+                <FormError>{errorMessage(search.error, 'No se pudo buscar.')}</FormError>
               )}
-              {add.isError && <p role="alert">{errorMessage(add.error, 'No se pudo añadir.')}</p>}
+              {add.isError && (
+                <FormError>{errorMessage(add.error, 'No se pudo añadir.')}</FormError>
+              )}
               {search.data && search.data.results.length === 0 && (
                 <p>
                   No hay resultados (si es un enlace, puede que el vídeo no se pueda reproducir

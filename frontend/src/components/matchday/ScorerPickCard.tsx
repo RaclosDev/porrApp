@@ -3,6 +3,7 @@ import { useCompetitionPlayers, useScorerPick } from '../../hooks/useScorerPick'
 import type { ScorerPickView } from '../../types/api';
 import { findPlayer } from '../../utils/scorerPicks';
 import ScorerInput from './ScorerInput';
+import { FormError } from '../Field';
 
 interface ScorerPickCardProps {
   groupId: number | string;
@@ -83,9 +84,9 @@ export default function ScorerPickCard({ groupId, competitionId, canEdit }: Scor
         </form>
       )}
       {save.isError && (
-        <p className="md-scorer-note is-error" role="alert">
+        <FormError>
           {save.error instanceof Error ? save.error.message : 'No se pudo guardar el pichichi'}
-        </p>
+        </FormError>
       )}
       {mine ? (
         <p className="md-scorer-note" role="status">

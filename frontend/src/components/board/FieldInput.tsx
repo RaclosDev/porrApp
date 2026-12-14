@@ -1,4 +1,5 @@
 import type { BoardField } from '../../services/endpoints/board';
+import Field from '../Field';
 
 interface Props {
   field: BoardField;
@@ -28,27 +29,30 @@ export default function FieldInput({ field, value, onChange, label, disabled }: 
   if (field.type === 'CHOICE' && field.options?.length) {
     const listId = `board-field-${field.key}`;
     return (
-      <label className="board-label">
-        {text}
-        <input
-          className="glass-input"
-          list={listId}
-          value={value}
-          maxLength={60}
-          disabled={disabled}
-          onChange={(event) => onChange(event.target.value)}
-        />
-        <datalist id={listId}>
-          {field.options.map((option) => (
-            <option key={option} value={option} />
-          ))}
-        </datalist>
-      </label>
+      <Field label={text}>
+        {(control) => (
+          <>
+            <input
+              {...control}
+              className="glass-input"
+              list={listId}
+              value={value}
+              maxLength={60}
+              disabled={disabled}
+              onChange={(event) => onChange(event.target.value)}
+            />
+            <datalist id={listId}>
+              {field.options?.map((option) => (
+                <option key={option} value={option} />
+              ))}
+            </datalist>
+          </>
+        )}
+      </Field>
     );
   }
   return (
-    <label className="board-label">
-      {text}
+    <Field label={text}>
       <input
         className="glass-input"
         inputMode={field.type === 'NUMBER' ? 'decimal' : undefined}
@@ -57,6 +61,6 @@ export default function FieldInput({ field, value, onChange, label, disabled }: 
         disabled={disabled}
         onChange={(event) => onChange(event.target.value)}
       />
-    </label>
+    </Field>
   );
 }

@@ -314,13 +314,10 @@
   }
 
   .league-admin-fee-note {
-    display: grid;
-    gap: 4px;
     margin-top: 12px;
-    font-size: 0.875rem;
   }
 
-  .league-admin-fee-note > div {
+  .league-admin-fee-note .field > div {
     display: flex;
     gap: 8px;
   }
@@ -328,10 +325,6 @@
   .league-admin-fee-note input {
     flex: 1;
     min-width: 0;
-  }
-
-  .league-admin-fee-note small {
-    color: var(--text-muted);
   }
 
   .league-admin-kick {
@@ -775,24 +768,6 @@
     flex-direction: column;
     gap: 2px;
     min-width: 0;
-  }
-
-  .scoring-row-label {
-    color: var(--text-main);
-    font-size: 0.875rem;
-    font-weight: 700;
-  }
-
-  .scoring-row-hint {
-    color: var(--text-muted);
-    font-size: 0.75rem;
-    line-height: 1.4;
-  }
-
-  .scoring-row-error {
-    color: var(--miss);
-    font-size: 0.75rem;
-    font-weight: 700;
   }
 
   .scoring-row-default {

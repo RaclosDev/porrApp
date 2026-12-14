@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
-import { ListChecks, TriangleAlert, X } from 'lucide-react';
+import { ListChecks } from 'lucide-react';
 import { fetchCompetitions, fetchMatchSelection, saveMatchSelection } from '../../services/api';
 import { queryKeys } from '../../services/queryKeys';
 import type { Group, MatchSelectionView } from '../../types/api';
@@ -23,6 +23,7 @@ import {
 } from '../matchSelection/matchSelection';
 import { useSelectableCalendar } from '../matchSelection/useSelectableCalendar';
 import CalendarImportNotice from '../matchSelection/CalendarImportNotice';
+import { FormError } from '../Field';
 
 /** Solo una liga por jornadas sobre una competición oficial elige sus partidos. */
 export const hasMatchSelection = (group: Group) =>
@@ -139,15 +140,7 @@ export default function LeagueMatchesSection({ group }: { group: Group }) {
         </h3>
         <span className="league-admin-card-meta">{status}</span>
       </div>
-      {error && (
-        <div className="league-admin-alert" role="alert">
-          <TriangleAlert size={16} aria-hidden="true" />
-          <span>{error}</span>
-          <button type="button" onClick={() => setError('')} aria-label="Descartar aviso">
-            <X size={14} aria-hidden="true" />
-          </button>
-        </div>
-      )}
+      {error && <FormError onDismiss={() => setError('')}>{error}</FormError>}
       {selection.isError && (
         <p className="league-admin-muted">
           {errorMessage(selection.error, 'No se pudo cargar el calendario.')}

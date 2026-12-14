@@ -28,13 +28,6 @@
     font-weight: 600;
   }
 
-  .board-label {
-    display: grid;
-    gap: 4px;
-    font-size: 0.8125rem;
-    font-weight: 700;
-  }
-
   .board-inline {
     display: inline-grid;
   }
@@ -413,10 +406,6 @@
     display: grid;
     gap: 10px;
     margin-bottom: 14px;
-  }
-
-  .board-input .board-label {
-    margin: 0;
   }
 
   .board-winner-grid {
@@ -1261,12 +1250,11 @@
 }
 
 /* ---- Editor de juego: nada se sale de la tarjeta en el móvil ---- */
-.board-editor .board-grid-2 > *,
-.board-editor .board-label {
+.board-editor .board-grid-2 > * {
   min-width: 0;
 }
 
-.board-editor .board-label > .glass-input,
+.board-editor .field > .glass-input,
 .board-editor select.glass-input {
   box-sizing: border-box;
   width: 100%;
@@ -1287,7 +1275,6 @@
 }
 
 /* Desplegables de la app en los formularios de juegos: ocupan el ancho del campo. */
-.board-label > .select-menu-trigger,
 .board-inline-form > .select-menu-trigger {
   width: 100%;
   min-width: 0;
@@ -1353,7 +1340,7 @@
 }
 
 /* El texto elegido se lee entero: en dos líneas antes que cortado. */
-.board-label > .select-menu-trigger .select-menu-value,
+.poker .field > .select-menu-trigger .select-menu-value,
 .board-ranking-filters .select-menu-value {
   white-space: normal;
   overflow: visible;
@@ -1361,7 +1348,7 @@
   line-height: 1.2;
 }
 
-.board-label > .select-menu-trigger {
+.poker .field > .select-menu-trigger {
   height: auto;
   min-height: 44px;
   padding-block: 6px;

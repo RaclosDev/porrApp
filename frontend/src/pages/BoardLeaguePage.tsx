@@ -27,6 +27,7 @@ import {
 } from '../services/endpoints/board';
 import { confirmAction } from '../utils/confirmAction';
 import { undoToast } from '../utils/undoToast';
+import Field from '../components/Field';
 
 type Board = ReturnType<typeof useBoardLeague>;
 
@@ -345,17 +346,15 @@ function Nights({ board, league }: { board: Board; league: BoardLeague }) {
             });
         }}
       >
-        <label className="board-label">
-          Día
+        <Field label="Día">
           <input
             className="glass-input"
             type="date"
             value={day}
             onChange={(event) => setDay(event.target.value)}
           />
-        </label>
-        <label className="board-label">
-          Nombre (opcional)
+        </Field>
+        <Field label="Nombre" optional>
           <input
             className="glass-input"
             value={title}
@@ -363,7 +362,7 @@ function Nights({ board, league }: { board: Board; league: BoardLeague }) {
             onChange={(event) => setTitle(event.target.value)}
             placeholder="Catán del viernes"
           />
-        </label>
+        </Field>
         <button
           type="submit"
           className="glass-btn create-league-small-btn"
@@ -479,8 +478,7 @@ function Tournament({ board, league }: { board: Board; league: BoardLeague }) {
           <p className="poker-note">
             {TOURNAMENT_FORMATS.find((item) => item.value === format)?.hint}
           </p>
-          <div className="board-label">
-            Juego
+          <Field label="Juego">
             <SelectMenu
               className="glass-input"
               label="Juego"
@@ -489,7 +487,7 @@ function Tournament({ board, league }: { board: Board; league: BoardLeague }) {
               onChange={(value) => setGameId(Number(value))}
               items={games.map((game) => ({ value: String(game.id), label: game.name }))}
             />
-          </div>
+          </Field>
           <div className="board-chips" role="group" aria-label="Jugadores del torneo">
             {league.players.map((player) => (
               <button
