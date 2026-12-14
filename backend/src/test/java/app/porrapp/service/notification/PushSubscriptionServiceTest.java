@@ -1,5 +1,6 @@
 package app.porrapp.service.notification;
 
+import app.porrapp.TrackingTransactionManager;
 import app.porrapp.dto.PushSubscriptionRequest;
 import app.porrapp.exception.BusinessException;
 import app.porrapp.model.PushSubscription;
@@ -9,6 +10,7 @@ import app.porrapp.repository.UserAccountRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -32,8 +34,9 @@ class PushSubscriptionServiceTest {
     private final PushSubscriptionRepository subscriptions = mock(PushSubscriptionRepository.class);
     private final UserAccountRepository users = mock(UserAccountRepository.class);
     private final WebPushSender sender = mock(WebPushSender.class);
+    private final TrackingTransactionManager transactions = new TrackingTransactionManager();
     private final PushSubscriptionService service =
-            new PushSubscriptionService(subscriptions, users, sender);
+            new PushSubscriptionService(subscriptions, users, sender, transactions);
 
     private UserAccount ana;
     private UserAccount bea;
@@ -103,6 +106,50 @@ class PushSubscriptionServiceTest {
         assertThatThrownBy(() -> service.testNotification("ana@test.com", ENDPOINT))
                 .isInstanceOf(BusinessException.class).hasMessageContaining("caducado");
         verify(subscriptions).deleteByEndpointAndUserId(ENDPOINT, ana.getId());
+    }
+
+    private static String transactionNow() {
+        return TransactionSynchronizationManager.isActualTransactionActive() ? "dentro" : "fuera";
+    }
+
+    @Test
+    void testNotificationDoesTheNetworkSendOutsideAnyTransaction() {
+        List<String> steps = new ArrayList<>();
+        when(subscriptions.findByEndpoint(ENDPOINT)).thenAnswer(call -> {
+            steps.add("lee:" + transactionNow());
+            return Optional.of(stored(ana, P256DH, AUTH));
+        });
+        when(sender.send(any(), any(), any(), any(), org.mockito.ArgumentMatchers.anyInt(), any())).thenAnswer(call -> {
+            steps.add("envía:" + transactionNow());
+            return WebPushSender.Result.SENT;
+        });
+
+        service.testNotification("ana@test.com", ENDPOINT);
+
+        assertThat(steps).containsExactly("lee:dentro", "envía:fuera");
+        assertThat(transactions.committed).isEqualTo(1);
+    }
+
+    @Test
+    void anExpiredDeviceIsRemovedInItsOwnShortTransactionAfterTheSend() {
+        List<String> steps = new ArrayList<>();
+        when(subscriptions.findByEndpoint(ENDPOINT)).thenReturn(Optional.of(stored(ana, P256DH, AUTH)));
+        when(sender.send(any(), any(), any(), any(), org.mockito.ArgumentMatchers.anyInt(), any())).thenAnswer(call -> {
+            steps.add("envía:" + transactionNow());
+            return WebPushSender.Result.GONE;
+        });
+        when(subscriptions.deleteByEndpointAndUserId(ENDPOINT, ana.getId())).thenAnswer(call -> {
+            steps.add("borra:" + transactionNow());
+            return 1;
+        });
+
+        assertThatThrownBy(() -> service.testNotification("ana@test.com", ENDPOINT))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getStatus()).isEqualTo(org.springframework.http.HttpStatus.GONE));
+
+        assertThat(steps).containsExactly("envía:fuera", "borra:dentro");
+        assertThat(transactions.begun).isEqualTo(2);
+        assertThat(transactions.committed).isEqualTo(2);
     }
 
     @Test
