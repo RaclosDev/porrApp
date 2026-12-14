@@ -46,6 +46,7 @@ public class LeagueService {
     private final TeamRepository teamRepository;
     private final ApplicationEventPublisher eventPublisher;
     private final LeagueSeasons leagueSeasons;
+    private final LeagueFactory leagueFactory;
 
     /** Liga ya creada por este usuario con esa clave de idempotencia, si existe. */
     @Transactional(readOnly = true)
@@ -86,18 +87,11 @@ public class LeagueService {
                 .orElseThrow(() -> BusinessException.notFound("Usuario no encontrado"));
 
         // Repetición de la misma creación (doble clic o reintento): se devuelve la liga ya creada.
-        if (creationKey != null) {
-            Optional<League> existing = leagueRepository.findByAdminUserIdAndCreationKey(adminUser.getId(), creationKey);
-            if (existing.isPresent()) {
-                log.info("Creación de liga repetida por el usuario {}: se reutiliza la liga {}", adminUser.getId(), existing.get().getId());
-                return existing.get();
-            }
+        Optional<League> existing = leagueFactory.alreadyCreated(adminUser, creationKey);
+        if (existing.isPresent()) {
+            log.info("Creación de liga repetida por el usuario {}: se reutiliza la liga {}", adminUser.getId(), existing.get().getId());
+            return existing.get();
         }
-
-        String joinCode;
-        do {
-            joinCode = JoinCodeGenerator.next();
-        } while (leagueRepository.findByJoinCode(joinCode).isPresent());
 
         Competition comp = null;
         if (!custom) {
@@ -152,13 +146,7 @@ public class LeagueService {
             }
         }
 
-        League group = League.builder()
-                .name(name)
-                .joinCode(joinCode)
-                .adminUser(adminUser)
-                .creationKey(creationKey)
-                .build();
-        group = leagueRepository.save(group);
+        League group = leagueFactory.create(adminUser, name, League.KIND_POOL, creationKey);
 
         if (custom) {
             comp = competitionRepository.save(Competition.builder()
@@ -168,14 +156,6 @@ public class LeagueService {
                     .sport(request.customSport())
                     .build());
         }
-
-        Membership.MembershipId memId = new Membership.MembershipId(adminUser.getId(), group.getId());
-        membershipRepository.save(Membership.builder()
-                .id(memId)
-                .user(adminUser)
-                .league(group)
-                .role("ADMIN")
-                .build());
 
         java.time.Instant defaultLockDate = Edition.defaultLockDate(comp, poolFormat);
         editionRepository.save(Edition.builder()

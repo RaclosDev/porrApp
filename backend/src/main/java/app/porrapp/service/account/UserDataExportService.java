@@ -10,6 +10,7 @@ import app.porrapp.model.BoardGame;
 import app.porrapp.model.BoardMatch;
 import app.porrapp.model.BoardMatchSide;
 import app.porrapp.model.BoardNight;
+import app.porrapp.model.BoardNightPlayer;
 import app.porrapp.model.PokerSession;
 import app.porrapp.model.BoardSidePlayer;
 import app.porrapp.model.ScorerPick;
@@ -25,6 +26,7 @@ import app.porrapp.repository.ScoreTrackerPlayerRepository;
 import app.porrapp.repository.BoardGameRepository;
 import app.porrapp.repository.BoardMatchRepository;
 import app.porrapp.repository.BoardMatchSideRepository;
+import app.porrapp.repository.BoardNightPlayerRepository;
 import app.porrapp.repository.BoardNightRepository;
 import app.porrapp.repository.PokerSessionRepository;
 import app.porrapp.repository.BoardSidePlayerRepository;
@@ -41,6 +43,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /** Reúne los datos personales del usuario para descargarlos (arts. 15 y 20 RGPD). */
 @Service
@@ -63,6 +66,7 @@ public class UserDataExportService {
     private final BoardMatchRepository boardMatchRepository;
     private final BoardGameRepository boardGameRepository;
     private final BoardNightRepository boardNightRepository;
+    private final BoardNightPlayerRepository boardNightPlayerRepository;
 
     @Transactional(readOnly = true)
     public UserDataExport export(String email) {
@@ -128,8 +132,15 @@ public class UserDataExportService {
         Map<Long, String> gameNames = boardGameRepository.findAllById(matches.values().stream()
                         .map(BoardMatch::getGameId).distinct().toList()).stream()
                 .collect(Collectors.toMap(BoardGame::getId, BoardGame::getName));
-        Map<Long, BoardNight> nights = boardNightRepository.findAllById(matches.values().stream()
-                        .map(BoardMatch::getNightId).distinct().toList()).stream()
+        // Sus respuestas a las quedadas (viene, no viene, quizá): solo las filas de sus propios jugadores.
+        Map<Long, List<BoardNightPlayer>> answersByPlayer = boardGamePlayers.isEmpty() ? Map.of()
+                : boardNightPlayerRepository.findByPlayerIdIn(
+                                boardGamePlayers.stream().map(ScoreTrackerPlayer::getId).toList()).stream()
+                        .collect(Collectors.groupingBy(BoardNightPlayer::getPlayerId));
+        Map<Long, BoardNight> nights = boardNightRepository.findAllById(Stream.concat(
+                        matches.values().stream().map(BoardMatch::getNightId),
+                        answersByPlayer.values().stream().flatMap(List::stream).map(BoardNightPlayer::getNightId))
+                        .distinct().toList()).stream()
                 .collect(Collectors.toMap(BoardNight::getId, night -> night));
         var boardGames = boardGamePlayers.stream()
                 .map(p -> {
@@ -149,8 +160,16 @@ public class UserDataExportService {
                                         side.getPlacement(), side.getLeaguePoints());
                             })
                             .toList();
+                    var answers = answersByPlayer.getOrDefault(p.getId(), List.of()).stream()
+                            .sorted(Comparator.comparing(BoardNightPlayer::getNightId))
+                            .map(answer -> {
+                                BoardNight night = nights.get(answer.getNightId());
+                                return new UserDataExport.BoardNightAnswer(answer.getNightId(),
+                                        night == null ? null : night.getPlayedOn(), answer.getAnswer());
+                            })
+                            .toList();
                     return new UserDataExport.BoardGamePlayer(p.getLeagueId(), p.getName(),
-                            sidesByPlayer.getOrDefault(p.getId(), List.of()).size(), points, played);
+                            sidesByPlayer.getOrDefault(p.getId(), List.of()).size(), points, played, answers);
                 })
                 .toList();
 

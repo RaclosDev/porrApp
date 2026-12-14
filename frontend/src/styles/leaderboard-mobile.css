@@ -19,6 +19,10 @@
       font-size: 0.8125rem;
     }
 
+    #view-leaderboard .leaderboard-table th {
+      font-size: 0.6875rem;
+    }
+
     #view-leaderboard .leaderboard-table th:first-child,
     #view-leaderboard .leaderboard-table td:first-child {
       width: 42px;

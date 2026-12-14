@@ -54,11 +54,16 @@
     border-bottom: 1px solid var(--border-color);
   }
 
+  /* La misma cabecera que las tablas de póker y juegos: pequeña, en mayúsculas y apagada, para
+     que mande el contenido. */
   .leaderboard-table th {
     background: var(--panel-bg);
-    color: var(--accent-cyan);
+    color: var(--text-muted);
     font-family: 'Inter', sans-serif;
-    letter-spacing: 0.5px;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
   }
 
   .leaderboard-table td,
@@ -76,6 +81,7 @@
     color: inherit;
     font: inherit;
     letter-spacing: inherit;
+    text-transform: inherit;
     cursor: pointer;
   }
 

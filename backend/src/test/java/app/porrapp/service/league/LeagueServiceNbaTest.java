@@ -41,13 +41,15 @@ class LeagueServiceNbaTest {
     private final CompetitionRepository competitions = mock(CompetitionRepository.class);
     private final EditionRepository editions = mock(EditionRepository.class);
     private final UserAccountRepository users = mock(UserAccountRepository.class);
+    private final MembershipRepository memberships = mock(MembershipRepository.class);
     private LeagueService service;
 
     @BeforeEach
     void setUp() {
         service = new LeagueService(leagues, mock(PredictionRepository.class), users, competitions, editions,
-                mock(MembershipRepository.class), mock(MatchRepository.class), mock(TeamRepository.class),
-                mock(ApplicationEventPublisher.class), new LeagueSeasons(competitions, leagues));
+                memberships, mock(MatchRepository.class), mock(TeamRepository.class),
+                mock(ApplicationEventPublisher.class), new LeagueSeasons(competitions, leagues),
+                new LeagueFactory(leagues, memberships));
         when(users.findByGoogleEmail(EMAIL)).thenReturn(Optional.of(UserAccount.builder().id(1L).googleEmail(EMAIL).build()));
         when(leagues.findByJoinCode(any())).thenReturn(Optional.empty());
         when(leagues.save(any(League.class))).thenAnswer(call -> {

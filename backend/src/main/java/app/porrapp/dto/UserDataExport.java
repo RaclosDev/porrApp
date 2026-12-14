@@ -40,9 +40,19 @@ public record UserDataExport(
     public record PokerSong(Long leagueId, String title, String channel, String videoId, Instant requestedAt) {
     }
 
-    /** El jugador que la cuenta tiene en cada liga de juegos de mesa, con las partidas jugadas y los puntos de liga. */
+    /**
+     * El jugador que la cuenta tiene en cada liga de juegos de mesa, con las partidas jugadas, los puntos de liga
+     * y lo que ha respondido a las quedadas programadas.
+     */
     public record BoardGamePlayer(Long leagueId, String name, int matchesPlayed, int leaguePoints,
-                                  List<BoardGameMatch> matches) {
+                                  List<BoardGameMatch> matches, List<BoardNightAnswer> nightAnswers) {
+    }
+
+    /**
+     * Lo que la cuenta ha respondido a una quedada de juegos de mesa: YES (viene), NO (no viene) o MAYBE (quizá).
+     * De la quedada solo consta el día: ni su título, ni quién más ha respondido.
+     */
+    public record BoardNightAnswer(Long nightId, LocalDate date, String answer) {
     }
 
     /** De cada llave de acceso, su nombre y fechas; la clave pública no es un dato personal útil. */
