@@ -1396,7 +1396,7 @@ section.poker {
   display: flex;
   gap: 0.75rem;
   margin: 0;
-  color: var(--muted-ink, inherit);
+  color: var(--text-muted);
   font-size: 0.875rem;
   font-weight: 650;
 }
@@ -1612,7 +1612,7 @@ section.poker {
   display: grid;
   gap: 0.2rem;
   padding: 0.6rem;
-  border: 1px solid rgb(255 255 255 / 0.18);
+  border: 1px solid rgb(var(--ink-rgb) / 0.18);
   border-radius: 0.75rem;
   opacity: 0.6;
   counter-increment: finish-step;
@@ -1994,7 +1994,7 @@ section.poker {
 .poker-prize-editor {
   margin-top: 14px;
   padding-top: 14px;
-  border-top: 1px dashed rgba(255, 255, 255, 0.18);
+  border-top: 1px dashed rgb(var(--ink-rgb) / 0.18);
 }
 
 /* Selector del reparto: porcentaje del bote o cantidades fijas. */
@@ -2003,7 +2003,7 @@ section.poker {
   gap: 2px;
   margin-bottom: 10px;
   padding: 3px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  border: 1px solid rgb(var(--ink-rgb) / 0.16);
   border-radius: 999px;
 }
 
@@ -2540,7 +2540,7 @@ section.poker {
   gap: 0.6rem;
   align-items: center;
   padding: 0.5rem 0.6rem;
-  border: 1px solid var(--line, rgb(0 0 0 / 12%));
+  border: 1px solid var(--border-color);
   border-radius: 10px;
 }
 
@@ -2596,7 +2596,7 @@ section.poker {
   gap: 0.5rem;
   align-items: center;
   padding: 0.45rem 0.55rem;
-  border: 1px solid var(--line, rgb(0 0 0 / 12%));
+  border: 1px solid var(--border-color);
   border-radius: 10px;
 }
 
@@ -2777,7 +2777,7 @@ section.poker {
 }
 
 .poker-edit-totals .is-over dd {
-  color: var(--danger, #c0392b);
+  color: var(--miss);
 }
 
 /*
@@ -3002,7 +3002,7 @@ section.poker {
   width: max-content;
   max-width: min(18rem, 80vw);
   padding: 0.6rem 0.75rem;
-  border: 1px solid var(--border-subtle, rgb(255 255 255 / 0.15));
+  border: 1px solid var(--border-color);
   border-radius: 0.6rem;
   background: var(--surface-raised, #1d2430);
   color: var(--text-primary);
@@ -3669,7 +3669,7 @@ p > .info-tip {
 }
 
 .poker-faces-more:focus-visible {
-  outline: 2px solid var(--poker-gold, #e8c15a);
+  outline: 2px solid var(--champion-gold);
   outline-offset: 2px;
 }
 
