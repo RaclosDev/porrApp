@@ -51,7 +51,8 @@ export default function BoardTournament({ leagueId }: { leagueId: string }) {
 
   if (board.query.isPending || tournament.isPending)
     return <PaperLoading label="Cargando el torneo" />;
-  if (!board.league || !tournament.data) return <LeagueUnavailable error={tournament.error} />;
+  if (!board.league || !tournament.data)
+    return <LeagueUnavailable error={tournament.error} onRetry={() => tournament.refetch()} />;
   const data = tournament.data;
   const rounds = [...new Set(data.matches.map((match) => match.tournamentRound ?? 0))].sort(
     (a, b) => b - a,

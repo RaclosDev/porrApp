@@ -41,7 +41,7 @@ export default function BoardLeaguePage({ leagueId }: { leagueId: string }) {
   const board = useBoardLeague(leagueId);
   const { league, query } = board;
   if (query.isPending) return <PaperLoading label="Cargando la liga" />;
-  if (!league) return <LeagueUnavailable error={query.error} />;
+  if (!league) return <LeagueUnavailable error={query.error} onRetry={() => query.refetch()} />;
 
   return (
     <BoardPeople league={league}>

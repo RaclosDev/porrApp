@@ -51,8 +51,10 @@ export default function BoardRanking({ leagueId }: { leagueId: string | null }) 
 
   if (board.query.isPending || standings.isPending)
     return <PaperLoading label="Cargando el ranking" />;
-  if (!board.league) return <LeagueUnavailable error={board.query.error} />;
-  if (!standings.data) return <LeagueUnavailable error={standings.error} />;
+  if (!board.league)
+    return <LeagueUnavailable error={board.query.error} onRetry={() => board.query.refetch()} />;
+  if (!standings.data)
+    return <LeagueUnavailable error={standings.error} onRetry={() => standings.refetch()} />;
   const data = standings.data;
   const game = data.games.find((item) => item.gameId === gameId);
   const matches = game ? game.played : data.games.reduce((sum, item) => sum + item.played, 0);
