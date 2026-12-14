@@ -111,7 +111,8 @@ class FlywayFreshDatabaseTest {
             st.execute("INSERT INTO score_tracker_scores (round_id, player_id, points) VALUES (90, 70, 3), (90, 71, 1)");
         }
 
-        flyway(url).migrate();
+        // Hasta la última versión que conserva el marcador antiguo: la V74 borra esas tablas.
+        beforeOldScoreboardIsDropped(url).migrate();
 
         try (Connection c = DriverManager.getConnection(url, POSTGRES.getUsername(), POSTGRES.getPassword());
              Statement st = c.createStatement()) {
@@ -155,7 +156,8 @@ class FlywayFreshDatabaseTest {
             st.execute("INSERT INTO score_tracker_scores (round_id, player_id, points) VALUES (90, 70, 3), (90, 71, 1), (91, 70, 2)");
         }
 
-        flyway(url).migrate();
+        // Hasta la última versión que conserva el marcador antiguo: la V74 borra esas tablas.
+        beforeOldScoreboardIsDropped(url).migrate();
 
         try (Connection c = DriverManager.getConnection(url, POSTGRES.getUsername(), POSTGRES.getPassword());
              Statement st = c.createStatement()) {
@@ -196,6 +198,25 @@ class FlywayFreshDatabaseTest {
         String params = query >= 0 ? url.substring(query) : "";
         String base = query >= 0 ? url.substring(0, query) : url;
         return base.substring(0, base.lastIndexOf('/') + 1) + name + params;
+    }
+
+    @Test
+    void theOldScoreboardTablesAreGoneAndThePlayersStay() throws Exception {
+        String url = createDatabase("score_drop");
+        flyway(url).migrate();
+        try (Connection c = DriverManager.getConnection(url, POSTGRES.getUsername(), POSTGRES.getPassword());
+             Statement st = c.createStatement()) {
+            assertThat(queryLong(st, "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' "
+                    + "AND table_name LIKE 'score\\_%' ESCAPE '\\' AND table_name <> 'score_tracker_players'")).isZero();
+            assertThat(queryLong(st, "SELECT count(*) FROM score_tracker_players")).isZero();
+        }
+    }
+
+    private static Flyway beforeOldScoreboardIsDropped(String url) {
+        return Flyway.configure()
+                .dataSource(url, POSTGRES.getUsername(), POSTGRES.getPassword())
+                .locations("classpath:db/migration").target("73")
+                .load();
     }
 
     private static Flyway flyway(String url) {

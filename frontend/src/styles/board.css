@@ -96,7 +96,7 @@
   }
 
   .board-chip.is-on {
-    color: var(--paper, #f3ecdc);
+    color: var(--paper, var(--felt-paper));
     background: var(--ink);
     border-color: var(--ink);
   }
@@ -317,8 +317,8 @@
 
   .board-team-btn.is-on.team-3 {
     color: #1f2a1f;
-    background: #e0b43a;
-    border-color: #e0b43a;
+    background: var(--felt-gold);
+    border-color: var(--felt-gold);
   }
 
   .board-start {
@@ -353,7 +353,7 @@
 
   /* Quien va primero, con el borde dorado de la mesa del póker. */
   .board-score-side.is-leader {
-    border: 2px solid #d4a82c;
+    border: 2px solid var(--felt-gold);
     background: rgb(212 168 44 / 0.1);
   }
 
@@ -926,7 +926,7 @@
   }
 
   .board-game-tile.is-on {
-    border-color: #d4a82c;
+    border-color: var(--felt-gold);
     background: rgb(212 168 44 / 0.14);
   }
 
@@ -976,7 +976,7 @@
   }
 
   .board-face-toggle.is-on > :first-child {
-    outline-color: #d4a82c;
+    outline-color: var(--felt-gold);
   }
 
   .board-team-list .poker-player {
