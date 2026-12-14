@@ -1071,8 +1071,7 @@
   gap: 0.85rem;
 }
 
-.board-settings > .poker-panel,
-.board-settings > .tracker-invite {
+.board-settings > .poker-panel {
   margin: 0;
 }
 
