@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, Sparkles } from 'lucide-react';
 import SheetDialog from '../SheetDialog';
+import Tabs from '../Tabs';
 import { POKER_PLAN_CONTACT, POKER_PLANS, pokerPlan } from './pokerPlans';
 import type { PokerPlanCode } from '../../services/endpoints/poker';
 import { isAndroidApp } from '../../services/androidApp';
@@ -13,10 +14,11 @@ const CARDS: Record<PokerPlanCode, string> = {
   CUSTOM: 'k',
 };
 
-function PlanCard({ code }: { code: PokerPlanCode }) {
+function PlanCard({ code, small }: { code: PokerPlanCode; small?: boolean }) {
   return (
     <img
       className="poker-plan-card"
+      style={small ? { width: '1.2rem' } : undefined}
       src={`/poker/naipes/${CARDS[code]}.svg`}
       alt=""
       width={160}
@@ -104,20 +106,20 @@ export default function PokerPlanDialog({
       onClose={onClose}
       className="poker-plans-sheet"
     >
-      <nav className="poker-plan-tabs" aria-label="Ir a un plan">
-        {POKER_PLANS.map((option) => (
-          <button
-            key={option.code}
-            type="button"
-            className={option.code === active ? 'is-active' : undefined}
-            aria-pressed={option.code === active}
-            onClick={() => goTo(option.code)}
-          >
-            <PlanCard code={option.code} />
-            {option.label}
-          </button>
-        ))}
-      </nav>
+      <div className="poker-plan-bar">
+        <Tabs
+          aria-label="Ir a un plan"
+          size="sm"
+          fill
+          items={POKER_PLANS.map((option) => ({
+            id: option.code,
+            label: option.label,
+            icon: <PlanCard code={option.code} small />,
+          }))}
+          value={active}
+          onChange={goTo}
+        />
+      </div>
       <div className="sheet-dialog-body poker-plans" ref={bodyRef}>
         <ul className="poker-plan-list">
           {POKER_PLANS.map((option) => {

@@ -71,7 +71,7 @@ describe('Mundial de Fórmula 1', () => {
     fetchStandings.mockResolvedValue(standings);
     renderPage();
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Constructores' }));
+    fireEvent.click(await screen.findByRole('tab', { name: 'Constructores' }));
     const table = screen.getByRole('table', { name: 'Mundial de constructores' });
     expect(within(table).getAllByRole('row')[2]).toHaveTextContent('Ferrari');
     expect(within(table).getAllByRole('row')[2]).toHaveTextContent('-126');
@@ -95,7 +95,7 @@ describe('Mundial de Fórmula 1', () => {
     fetchStandings.mockResolvedValue(standings);
     renderPage();
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Constructores' }));
+    fireEvent.click(await screen.findByRole('tab', { name: 'Constructores' }));
     const rows = within(
       screen.getByRole('table', { name: 'Mundial de constructores' }),
     ).getAllByRole('row');

@@ -10,18 +10,11 @@
  */
 
 const SLIDER_GROUPS = [
-  '.paper-tabs',
-  '.mb-tabs',
-  '.md-filters',
+  '.tabs',
   '.standings-toggle',
-  '.rules-tabs',
-  '.ranking-view-tabs',
-  '.league-admin-tabs',
-  '.poker-session-tabs',
   '.poker-prize-mode',
   '.match-voters-filters',
   '.knockout-series-options',
-  '.poker-plan-tabs',
   '.board-format-chips',
   '.admin-kind-filter',
 ].join(',');
@@ -29,7 +22,7 @@ const SLIDER_GROUPS = [
 /** De más a menos fiable: un grupo puede mezclar pestañas con conmutadores pulsados. */
 const ACTIVE_SELECTORS = [
   ':scope > [aria-selected="true"]',
-  ':scope > .is-active, :scope > .mb-tab-active',
+  ':scope > .is-active',
   ':scope > [aria-current="page"]',
   ':scope > [aria-pressed="true"]',
   ':scope > [aria-checked="true"]',

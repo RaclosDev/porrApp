@@ -1,4 +1,5 @@
 import PaperLoading from '../components/PaperLoading';
+import Tabs from '../components/Tabs';
 import { finishedLabel } from '../utils/matchday';
 import { isLiveMatch } from '../utils/homeMatches';
 import { useState } from 'react';
@@ -167,22 +168,16 @@ export function RadarView({ matchRadar }: { matchRadar: MatchRadar | null | unde
           </div>
         )}
 
-        <div className="md-filters radar-tabs" role="tablist" aria-label="Partidos">
-          {columns.map(({ tab, title }) => (
-            <button
-              key={tab}
-              type="button"
-              role="tab"
-              id={`radar-tab-${tab}`}
-              aria-controls={`radar-panel-${tab}`}
-              aria-selected={activeTab === tab}
-              onClick={() => setActiveTab(tab)}
-              className={`md-filter${activeTab === tab ? ' is-active' : ''}`}
-            >
-              {title}
-            </button>
-          ))}
-        </div>
+        <Tabs
+          className="hide-on-desktop"
+          aria-label="Partidos"
+          fill
+          idPrefix="radar-tab"
+          panelId={(tab) => `radar-panel-${tab}`}
+          items={columns.map(({ tab, title }) => ({ id: tab, label: title }))}
+          value={activeTab}
+          onChange={setActiveTab}
+        />
 
         <div className="radar-columns">
           {columns.map(({ tab, title, matches, empty }) => (

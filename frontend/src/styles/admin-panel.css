@@ -645,14 +645,9 @@
     }
 
     .admin-sheet .league-admin-header,
-    .admin-sheet .league-admin-tabs,
     .admin-sheet-body {
       padding-left: 14px;
       padding-right: 14px;
-    }
-
-    .admin-sheet .league-admin-tabs {
-      gap: 18px;
     }
 
     .admin-stat-grid {

@@ -346,28 +346,6 @@
     margin: 0 auto 20px;
   }
 
-  .ranking-view-tabs {
-    display: flex;
-    gap: 16px;
-  }
-
-  .ranking-view-tab {
-    min-height: 44px;
-    padding: 8px 0;
-    border: 0;
-    border-bottom: 2px solid transparent;
-    background: transparent;
-    color: var(--text-muted);
-    font: inherit;
-    font-weight: 600;
-    cursor: pointer;
-  }
-
-  .ranking-view-tab.is-active {
-    border-bottom-color: var(--paper);
-    color: var(--paper);
-  }
-
   .ranking-secondary-links {
     display: flex;
     flex-wrap: wrap;
@@ -414,11 +392,11 @@
     cursor: wait;
   }
 
-  .ranking-toolbar:has(> .ranking-view-tabs) .ranking-secondary-links {
+  .ranking-toolbar:has(> .tabs) .ranking-secondary-links {
     grid-column: 2;
   }
 
-  .ranking-toolbar:not(:has(> .ranking-view-tabs)) {
+  .ranking-toolbar:not(:has(> .tabs)) {
     grid-template-columns: minmax(0, 1fr) auto;
   }
 
@@ -429,14 +407,14 @@
       margin-bottom: 12px;
     }
 
-    .ranking-toolbar:has(> .ranking-view-tabs) .ranking-secondary-links {
+    .ranking-toolbar:has(> .tabs) .ranking-secondary-links {
       grid-column: 1;
       grid-row: 2;
       justify-content: flex-start;
       gap: 4px 16px;
     }
 
-    .ranking-toolbar:has(> .ranking-view-tabs) .ranking-share-button {
+    .ranking-toolbar:has(> .tabs) .ranking-share-button {
       grid-column: 2;
       grid-row: 1 / span 2;
       align-self: start;
@@ -477,12 +455,6 @@
   .matchday-ranking-share:disabled {
     cursor: wait;
     opacity: 0.65;
-  }
-
-  .matchday-ranking-toggle.md-filters {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    max-width: 420px;
-    margin: 0 0 12px;
   }
 
   /*

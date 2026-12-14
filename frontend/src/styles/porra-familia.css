@@ -89,33 +89,6 @@
   color: var(--porra-pick-ink);
 }
 
-/* Filtros «Por jugar · Sin predecir · Finalizados»: el elegido con un fondo suave de petróleo. */
-.paper-panel .md-filter {
-  border: 1.5px solid var(--porra-rule);
-  border-radius: 10px;
-  background: transparent;
-  color: var(--text-muted);
-}
-
-.paper-panel .md-filter.is-active {
-  border-color: var(--porra-pick);
-  background: color-mix(in srgb, var(--porra-pick) 16%, transparent);
-  color: var(--text-main);
-}
-
-.paper-panel .md-filters.has-slider {
-  --slider-bg: color-mix(in srgb, var(--porra-pick) 16%, transparent);
-  --slider-border: var(--porra-pick);
-  --slider-radius: 10px;
-}
-
-.paper-panel .md-filters.has-slider > .is-active,
-.paper-panel .md-filters.has-slider > .slider-active {
-  background: transparent;
-  border-color: transparent;
-  color: var(--text-main);
-}
-
 /*
  * Partido terminado: tu predicción sigue en petróleo (como al hacerla) y el resultado real lleva borde
  * de tinta y la etiqueta «Resultado». Sin verde ni tachado: si coinciden, has acertado.
@@ -169,28 +142,6 @@
 
 .paper-panel .md-points.is-hit .md-points-value {
   color: var(--porra-pick);
-}
-
-/* «Sin predecir» y «Finalizados» elegidos, igual que «Por jugar»: sin dorado ni verde. */
-.paper-panel .md-filter.is-pending,
-.paper-panel .md-filter.is-pending.is-active,
-.paper-panel .md-filter.is-finished.is-active {
-  border-color: var(--porra-rule);
-  background: transparent;
-  color: var(--text-muted);
-}
-
-.paper-panel .md-filter.is-pending.is-active,
-.paper-panel .md-filter.is-finished.is-active {
-  border-color: var(--porra-pick);
-  background: color-mix(in srgb, var(--porra-pick) 16%, transparent);
-  color: var(--text-main);
-}
-
-.paper-panel .md-filters.has-slider:has(> .is-pending.slider-active),
-.paper-panel .md-filters.has-slider:has(> .is-finished.slider-active) {
-  --slider-bg: color-mix(in srgb, var(--porra-pick) 16%, transparent);
-  --slider-border: var(--porra-pick);
 }
 
 /* Inicio: el nombre de la liga más grande, como el titular de la portada. Las tarjetas de partido, como estaban. */
@@ -328,10 +279,9 @@
   }
 }
 
-/* Móvil: lo que se toca a menudo llega a 44 px (filtros, selector de jornada, Básica/Completa) y
+/* Móvil: lo que se toca a menudo llega a 44 px (selector de jornada, Básica/Completa) y
    las fotos de la clasificación se tocan en 44 px aunque se vean a 28. */
 @media (max-width: 768px) {
-  .md-filter,
   .select-menu-trigger,
   .standings-toggle button {
     min-height: 44px;

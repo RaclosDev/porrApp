@@ -1,4 +1,5 @@
 import PaperLoading from '../components/PaperLoading';
+import Tabs from '../components/Tabs';
 import LeagueLoadState from '../components/LeagueLoadState';
 import { useState, useEffect, type ReactNode } from 'react';
 import { useAppContext } from '../context/AppContext';
@@ -198,34 +199,18 @@ function GroupStageGroups() {
   return (
     <section id="view-home" className="view-section block">
       {/* Pestañas y paneles de móvil (sólo en modo grupos) */}
-      <div className="mb-tabs hide-on-desktop w-full max-w-105 mt-0 mb-5 mx-auto justify-center">
-        <button
-          type="button"
-          aria-expanded={activeMobilePanel === 'thirds'}
-          className={`mb-tab flex-1 text-center ${activeMobilePanel === 'thirds' ? 'mb-tab-active' : ''}`}
-          onClick={() => setActiveMobilePanel((p) => (p === 'thirds' ? null : 'thirds'))}
-        >
-          Terceros
-        </button>
-        <button
-          type="button"
-          aria-expanded={activeMobilePanel === 'live'}
-          className={`mb-tab flex-1 text-center ${activeMobilePanel === 'live' ? 'mb-tab-active' : ''}`}
-          onClick={() => setActiveMobilePanel((p) => (p === 'live' ? null : 'live'))}
-        >
-          Partidos
-        </button>
-        {pichichi && (
-          <button
-            type="button"
-            aria-expanded={activeMobilePanel === 'scorers'}
-            className={`mb-tab flex-1 text-center ${activeMobilePanel === 'scorers' ? 'mb-tab-active' : ''}`}
-            onClick={() => setActiveMobilePanel((p) => (p === 'scorers' ? null : 'scorers'))}
-          >
-            Pichichi
-          </button>
-        )}
-      </div>
+      <Tabs
+        className="hide-on-desktop mx-auto mt-0 mb-5 max-w-105"
+        aria-label="Paneles de la fase de grupos"
+        fill
+        items={[
+          { id: 'thirds', label: 'Terceros' },
+          { id: 'live', label: 'Partidos' },
+          ...(pichichi ? [{ id: 'scorers' as const, label: 'Pichichi' }] : []),
+        ]}
+        value={activeMobilePanel}
+        onChange={(panel) => setActiveMobilePanel((p) => (p === panel ? null : panel))}
+      />
 
       <div className="hide-on-desktop mb-5 flex flex-col items-center w-full">
         <div className={activeMobilePanel === 'thirds' ? '' : 'mobile-step-hidden'}>

@@ -1,17 +1,16 @@
-import { NavLink } from 'react-router-dom';
+import { useEffect } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { BarChart3, Search } from 'lucide-react';
 import { useAppContext } from '../../context/AppContext';
 import { LEAGUE_INSIGHTS } from '../../context/leagueInsights';
 import { prefetchRoute } from '../layout/prefetchRoute';
+import Tabs from '../Tabs';
 
 interface InsightsHeaderProps {
   leagueName: string;
   /** Resumen bajo el título, p. ej. "21 cuadros · Mundial terminado". */
   summary?: string;
 }
-
-const tabClass = ({ isActive }: { isActive: boolean }) =>
-  `mb-tab gap-1.5 no-underline ${isActive ? 'mb-tab-active' : ''}`;
 
 /**
  * Título de Estadísticas y Buscador, con el cambio entre las dos páginas en las clases de liga
@@ -20,6 +19,14 @@ const tabClass = ({ isActive }: { isActive: boolean }) =>
 export default function InsightsHeader({ leagueName, summary }: InsightsHeaderProps) {
   const { leagueKind } = useAppContext();
   const { stats, tab, search } = LEAGUE_INSIGHTS[leagueKind];
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const current = pathname === '/search' ? '/search' : '/stats';
+  // Sin enlaces que precargar al pasar el ratón: se descarga la otra página al entrar.
+  const hasTabs = Boolean(stats && search);
+  useEffect(() => {
+    if (hasTabs) prefetchRoute(current === '/search' ? '/stats' : '/search');
+  }, [hasTabs, current]);
   return (
     <header className="mb-5 flex flex-col items-center gap-3 text-center">
       <div>
@@ -30,26 +37,17 @@ export default function InsightsHeader({ leagueName, summary }: InsightsHeaderPr
         </p>
       </div>
       {stats && search && (
-        <nav aria-label="Estadísticas" className="mb-tabs m-0 max-w-105">
-          <NavLink
-            to="/stats"
-            className={tabClass}
-            onMouseEnter={() => prefetchRoute('/stats')}
-            onFocus={() => prefetchRoute('/stats')}
-          >
-            <BarChart3 size={16} aria-hidden="true" />
-            {tab ?? stats}
-          </NavLink>
-          <NavLink
-            to="/search"
-            className={tabClass}
-            onMouseEnter={() => prefetchRoute('/search')}
-            onFocus={() => prefetchRoute('/search')}
-          >
-            <Search size={16} aria-hidden="true" />
-            Buscador
-          </NavLink>
-        </nav>
+        <Tabs
+          aria-label="Estadísticas"
+          fill
+          className="max-w-105"
+          items={[
+            { id: '/stats', label: tab ?? stats, icon: <BarChart3 size={16} aria-hidden="true" /> },
+            { id: '/search', label: 'Buscador', icon: <Search size={16} aria-hidden="true" /> },
+          ]}
+          value={current}
+          onChange={(to) => void navigate(to)}
+        />
       )}
     </header>
   );

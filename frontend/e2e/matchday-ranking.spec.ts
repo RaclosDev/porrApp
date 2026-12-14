@@ -100,7 +100,7 @@ for (const width of [360, 390, 1440]) {
     await expect(page.getByRole('heading', { name: 'Clasificación · Jornada 12' })).toBeVisible();
     const matchdayPodium = page.getByRole('region', { name: 'Podio de la Jornada 12' });
     await expect(matchdayPodium.getByText('Giorgi - Winamax')).toBeVisible();
-    await page.getByRole('button', { name: 'General', exact: true }).click();
+    await page.getByRole('tab', { name: 'General', exact: true }).click();
     await expect(podium).toBeVisible();
     const download = page.waitForEvent('download');
     await share.click();

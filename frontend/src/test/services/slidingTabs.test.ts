@@ -44,14 +44,14 @@ afterAll(() => {
 describe('installSlidingTabs', () => {
   it('lleva el resalte a la pestaña activa y lo mueve cuando cambia', async () => {
     document.body.innerHTML = `
-      <div class="paper-tabs">
-        <button class="paper-tab is-active">Uno</button>
-        <button class="paper-tab">Dos</button>
+      <div class="tabs">
+        <button class="tabs-tab is-active">Uno</button>
+        <button class="tabs-tab">Dos</button>
       </div>`;
     const { installSlidingTabs } = await import('../../services/slidingTabs');
     installSlidingTabs();
     await settle();
-    const group = document.querySelector<HTMLElement>('.paper-tabs')!;
+    const group = document.querySelector<HTMLElement>('.tabs')!;
     expect(group.classList.contains('has-slider')).toBe(true);
     expect(group.classList.contains('slider-ready')).toBe(true);
     expect(group.style.getPropertyValue('--ind-x')).toBe('0px');
@@ -68,13 +68,13 @@ describe('installSlidingTabs', () => {
 
   it('prefiere la pestaña seleccionada a los conmutadores pulsados y se aparta si no hay una clara', async () => {
     document.body.innerHTML = `
-      <div class="mb-tabs" role="tablist">
-        <button class="mb-tab" aria-selected="false">Cuadro</button>
-        <button class="mb-tab" aria-selected="true">Grupos</button>
-        <button class="mb-tab" aria-pressed="true">Partidos</button>
+      <div class="tabs" role="tablist">
+        <button class="tabs-tab" aria-selected="false">Cuadro</button>
+        <button class="tabs-tab" aria-selected="true">Grupos</button>
+        <button class="tabs-tab" aria-pressed="true">Partidos</button>
       </div>`;
     await settle();
-    const group = document.querySelector<HTMLElement>('.mb-tabs')!;
+    const group = document.querySelector<HTMLElement>('.tabs')!;
     expect(group.style.getPropertyValue('--ind-x')).toBe('100px');
 
     group

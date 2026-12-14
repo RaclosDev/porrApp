@@ -39,6 +39,7 @@
 @import './styles/tracker.css';
 @import './styles/board.css';
 @import './styles/select-menu.css';
+@import './styles/tabs.css';
 @import './styles/empty-illustration.css';
 /* Movimiento común: el último, para ganar a los estilos de cada componente. */
 @import './styles/motion.css';

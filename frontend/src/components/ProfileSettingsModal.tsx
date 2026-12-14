@@ -1,4 +1,5 @@
-import { useEffect, useState, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useState, useRef, type ReactNode } from 'react';
+import Tabs from './Tabs';
 import { Bell, KeyRound, UserRound, UserCog } from 'lucide-react';
 import DialogBackdrop from './DialogBackdrop';
 import toast from 'react-hot-toast';
@@ -120,22 +121,6 @@ export default function ProfileSettingsModal({
     remindersRef.current?.focus({ preventScroll: true });
   }, [section, onboarding]);
 
-  const handleTabKeyDown = (event: KeyboardEvent<HTMLElement>) => {
-    const ids = tabs.map((item) => item.id);
-    const index = ids.indexOf(tab);
-    const keys: Record<string, number> = {
-      ArrowRight: (index + 1) % ids.length,
-      ArrowLeft: (index - 1 + ids.length) % ids.length,
-      Home: 0,
-      End: ids.length - 1,
-    };
-    const nextIndex = keys[event.key];
-    if (nextIndex === undefined) return;
-    event.preventDefault();
-    setTab(ids[nextIndex]);
-    document.getElementById(`account-settings-tab-${ids[nextIndex]}`)?.focus();
-  };
-
   const refreshEverywhere = () => {
     queryClient.invalidateQueries({ queryKey: ['myGroups'] });
     queryClient.invalidateQueries({ queryKey: ['leaderboard'] });
@@ -216,24 +201,16 @@ export default function ProfileSettingsModal({
         </div>
 
         {!onboarding && (
-          <div className="league-admin-tabs" role="tablist" aria-label="Secciones de la cuenta">
-            {tabs.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                role="tab"
-                id={`account-settings-tab-${item.id}`}
-                aria-selected={tab === item.id}
-                aria-controls="account-settings-panel"
-                tabIndex={tab === item.id ? 0 : -1}
-                className={`league-admin-tab ${tab === item.id ? 'is-active' : ''}`}
-                onKeyDown={handleTabKeyDown}
-                onClick={() => setTab(item.id)}
-              >
-                {item.icon}
-                {item.label}
-              </button>
-            ))}
+          <div className="shrink-0 px-4 pt-3.5 sm:px-5.5">
+            <Tabs
+              aria-label="Secciones de la cuenta"
+              fill
+              idPrefix="account-settings-tab"
+              panelId={() => 'account-settings-panel'}
+              items={tabs}
+              value={tab}
+              onChange={setTab}
+            />
           </div>
         )}
 

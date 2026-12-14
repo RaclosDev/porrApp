@@ -822,7 +822,6 @@
   }
 
   .paper-panel .md-sign-btn,
-  .paper-panel .md-filter,
   .paper-panel .md-round-step,
   .paper-panel .md-round-select {
     background: transparent;
@@ -830,8 +829,7 @@
     color: var(--ink);
   }
 
-  .paper-panel .md-sign-btn.is-active,
-  .paper-panel .md-filter.is-active {
+  .paper-panel .md-sign-btn.is-active {
     background: var(--ink);
     border-color: var(--ink);
     color: var(--paper);
@@ -954,28 +952,6 @@
   .paper-panel .primary-btn:disabled {
     opacity: 0.6;
     cursor: progress;
-  }
-
-  .paper-panel .rules-tabs {
-    border-color: rgb(var(--ink-rgb) / 0.2);
-    background: rgb(var(--ink-rgb) / 0.05);
-  }
-
-  .paper-panel .rules-tabs button {
-    color: var(--text-muted);
-  }
-
-  .paper-panel .rules-tabs button:hover {
-    color: var(--ink);
-  }
-
-  .paper-panel .rules-tabs button.is-active {
-    background: var(--ink);
-    color: var(--paper);
-  }
-
-  .paper-panel .rules-tabs button:focus-visible {
-    outline-color: var(--ink);
   }
 
   .paper-panel .scoring-panel {

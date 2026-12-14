@@ -5,6 +5,7 @@ import { NoLeagueState } from '../components/NoLeagueState';
 import { BarChart3, Search, Share2 } from 'lucide-react';
 import MatchdayPodium from '../components/MatchdayPodium';
 import PaperLoading from '../components/PaperLoading';
+import Tabs from '../components/Tabs';
 import LeaderboardSkeleton from '../components/leaderboard/LeaderboardSkeleton';
 import BoardRanking from './BoardRanking';
 import LeaderboardTable from '../components/leaderboard/LeaderboardTable';
@@ -237,43 +238,18 @@ function Leaderboard() {
     <section id="view-leaderboard" className="view-section block content-in">
       {!isMatchday && (
         <div className="ranking-toolbar">
-          {/* Las flechas se gestionan en el tablist y el foco va en las pestañas (tabindex móvil). */}
-          {/* eslint-disable-next-line jsx-a11y/interactive-supports-focus */}
-          <div
-            role="tablist"
+          <Tabs
             aria-label="Vista de la clasificación"
-            className="ranking-view-tabs"
-            onKeyDown={(event) => {
-              if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
-              event.preventDefault();
-              const next: RankingTab =
-                event.key === 'Home'
-                  ? 'table'
-                  : event.key === 'End'
-                    ? 'evolution'
-                    : activeTab === 'table'
-                      ? 'evolution'
-                      : 'table';
-              setActiveTab(next);
-              document.getElementById(`leaderboard-tab-${next}`)?.focus();
-            }}
-          >
-            {(['table', 'evolution'] as const).map((tab) => (
-              <button
-                key={tab}
-                className={`ranking-view-tab ${activeTab === tab ? 'is-active' : ''}`}
-                type="button"
-                onClick={() => setActiveTab(tab)}
-                role="tab"
-                id={`leaderboard-tab-${tab}`}
-                aria-selected={activeTab === tab}
-                aria-controls="leaderboard-panel"
-                tabIndex={activeTab === tab ? 0 : -1}
-              >
-                {tab === 'table' ? 'Ranking' : 'Gráfica'}
-              </button>
-            ))}
-          </div>
+            size="sm"
+            idPrefix="leaderboard-tab"
+            panelId={() => 'leaderboard-panel'}
+            items={[
+              { id: 'table', label: 'Ranking' },
+              { id: 'evolution', label: 'Gráfica' },
+            ]}
+            value={activeTab}
+            onChange={setActiveTab}
+          />
           {insightLinks}
           <button
             className="ranking-share-button"
@@ -348,22 +324,17 @@ function Leaderboard() {
                         {shareButton('matchday-ranking-share', 18)}
                       </div>
                       {summaryMatchday && (
-                        <div className="md-filters matchday-ranking-toggle">
-                          {(['general', 'matchday'] as const).map((view) => (
-                            <button
-                              key={view}
-                              type="button"
-                              aria-pressed={byMatchday === (view === 'matchday')}
-                              onClick={() => handleRankingView(view)}
-                              className={`md-filter${byMatchday === (view === 'matchday') ? ' is-active' : ''}`}
-                              title={view === 'general' ? undefined : matchdayName}
-                            >
-                              <span className="truncate">
-                                {view === 'general' ? 'General' : matchdayName}
-                              </span>
-                            </button>
-                          ))}
-                        </div>
+                        <Tabs
+                          className="mb-3 max-w-105"
+                          aria-label="Clasificación"
+                          fill
+                          items={[
+                            { id: 'general', label: 'General' },
+                            { id: 'matchday', label: matchdayName },
+                          ]}
+                          value={byMatchday ? 'matchday' : 'general'}
+                          onChange={handleRankingView}
+                        />
                       )}
                       <MatchdayPodium
                         rows={results}

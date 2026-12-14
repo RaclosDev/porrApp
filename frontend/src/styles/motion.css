@@ -19,7 +19,7 @@
 :is(
   .landing-btn,
   .league-admin-btn,
-  .league-admin-tab,
+  .tabs-tab,
   .league-admin-text-btn,
   .league-admin-icon-btn,
   .league-admin-mini-btn,
@@ -30,27 +30,21 @@
   .gp-next,
   .gp-done,
   .tracker-invite-code,
-  .paper-tab,
-  .mb-tab,
   .mb-next-btn,
   .standings-toggle button,
-  .ranking-view-tab,
   .ranking-share-button,
   .lb-matchday-step,
   .home-match-open,
   .md-friends-btn,
   .match-voters-filter,
-  .rules-tabs button,
   .poker-tool,
   .poker-seat-button,
   .poker-sort,
-  .poker-session-tab,
   .poker-form-steps button,
   .poker-prize-mode button,
   .poker-corner-btn,
   .poker-faces-more,
   .poker-invite-code,
-  .poker-plan-tabs button,
   .poker-link-btn,
   .board-chip,
   .board-face-toggle,
@@ -88,7 +82,7 @@
 :is(
     .landing-btn,
     .league-admin-btn,
-    .league-admin-tab,
+    .tabs-tab,
     .league-admin-text-btn,
     .league-admin-icon-btn,
     .league-admin-mini-btn,
@@ -99,27 +93,21 @@
     .gp-next,
     .gp-done,
     .tracker-invite-code,
-    .paper-tab,
-    .mb-tab,
     .mb-next-btn,
     .standings-toggle button,
-    .ranking-view-tab,
     .ranking-share-button,
     .lb-matchday-step,
     .home-match-open,
     .md-friends-btn,
     .match-voters-filter,
-    .rules-tabs button,
     .poker-tool,
     .poker-seat-button,
     .poker-sort,
-    .poker-session-tab,
     .poker-form-steps button,
     .poker-prize-mode button,
     .poker-corner-btn,
     .poker-faces-more,
     .poker-invite-code,
-    .poker-plan-tabs button,
     .poker-link-btn,
     .board-chip,
     .board-face-toggle,
@@ -233,36 +221,8 @@
   --slider-radius: 999px;
 }
 
-.rules-tabs.has-slider,
 .poker-prize-mode.has-slider {
   --slider-bg: color-mix(in srgb, var(--accent-cyan) 16%, transparent);
-}
-
-.poker-session-tabs.has-slider {
-  --slider-bg: var(--tab-active-bg, #1f2937);
-}
-
-.md-filters.has-slider {
-  --slider-bg: var(--accent-cyan);
-  --slider-border: var(--accent-cyan);
-  --slider-radius: 10px;
-}
-
-.md-filters.has-slider:has(> .is-pending.slider-active) {
-  --slider-bg: var(--champion-gold);
-  --slider-border: var(--champion-gold);
-}
-
-.md-filters.has-slider:has(> .is-finished.slider-active) {
-  --slider-bg: var(--hit);
-  --slider-border: var(--hit);
-}
-
-/* Póker, juegos de mesa y administración: planes, formato del torneo y filtro de clase. */
-.poker-plan-tabs.has-slider {
-  --slider-bg: color-mix(in srgb, #f0c94c 12%, transparent);
-  --slider-border: color-mix(in srgb, var(--plan-gold, #f0c94c) 55%, transparent);
-  --slider-radius: 10px;
 }
 
 .board-format-chips.has-slider {
@@ -275,27 +235,10 @@
   --slider-bg: color-mix(in srgb, var(--accent-cyan) 16%, transparent);
 }
 
-/* Pestañas subrayadas: el resalte es una raya de 2 px bajo la activa. */
-.ranking-view-tabs.has-slider::before,
-.league-admin-tabs.has-slider::before {
-  height: 2px;
-  transform: translate(var(--ind-x, 0), calc(var(--ind-y, 0px) + var(--ind-h, 0px) - 2px));
-  border: 0;
-  border-radius: 2px;
-}
-
-.ranking-view-tabs.has-slider {
-  --slider-bg: var(--paper);
-}
-
-.league-admin-tabs.has-slider {
-  --slider-bg: var(--accent-cyan);
-  /* El ::before va por encima del borde inferior del grupo. */
-  z-index: 0;
-}
-
-.league-admin-tabs.has-slider::before {
-  z-index: 1;
+/* Pestañas comunes (components/Tabs.tsx): el resalte es el fondo de la activa. */
+.tabs.has-slider {
+  --slider-bg: var(--tabs-active-bg);
+  --slider-radius: 9px;
 }
 
 /* ---------- T09: el contenido entra por el lado hacia el que se navega ---------- */

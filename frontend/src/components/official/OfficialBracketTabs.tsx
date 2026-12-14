@@ -1,4 +1,8 @@
 import type { Dispatch, SetStateAction } from 'react';
+import Tabs, { type TabItem } from '../Tabs';
+
+type OfficialTab = 'cuadro' | 'grupos' | 'live' | 'scorers';
+
 interface OfficialBracketTabsProps {
   activeTab: 'cuadro' | 'grupos';
   setActiveTab: (tab: 'cuadro' | 'grupos') => void;
@@ -24,52 +28,30 @@ export default function OfficialBracketTabs({
   label = 'Vista del cuadro oficial',
   groupsLabel = 'Grupos',
 }: OfficialBracketTabsProps) {
+  const onCuadro = activeTab === 'cuadro';
+  const items: TabItem<OfficialTab>[] = [
+    ...(onCuadro ? [{ id: 'live' as const, label: 'Partidos' }] : []),
+    { id: 'cuadro', label: 'Cuadro' },
+    ...(showGroups ? [{ id: 'grupos' as const, label: groupsLabel }] : []),
+    ...(onCuadro && activeGroupPichichi ? [{ id: 'scorers' as const, label: 'Pichichi' }] : []),
+  ];
   return (
-    <div className="paper-tabs max-w-130 mx-auto mb-5 mt-[5px]">
-      {activeTab === 'cuadro' && (
-        <button
-          className={`paper-tab ${activePanel === 'live' ? 'is-active' : ''}`}
-          type="button"
-          aria-pressed={activePanel === 'live'}
-          onClick={() => setActivePanel((p) => (p === 'live' ? null : 'live'))}
-        >
-          Partidos
-        </button>
-      )}
-      <div role="tablist" aria-label={label} className="contents">
-        <button
-          className={`paper-tab ${activeTab === 'cuadro' ? 'is-active' : ''}`}
-          type="button"
-          onClick={() => setActiveTab('cuadro')}
-          role="tab"
-          id="official-tab-cuadro"
-          aria-selected={activeTab === 'cuadro'}
-        >
-          Cuadro
-        </button>
-        {showGroups && (
-          <button
-            className={`paper-tab ${activeTab === 'grupos' ? 'is-active' : ''}`}
-            type="button"
-            onClick={() => setActiveTab('grupos')}
-            role="tab"
-            id="official-tab-grupos"
-            aria-selected={activeTab === 'grupos'}
-          >
-            {groupsLabel}
-          </button>
-        )}
-      </div>
-      {activeTab === 'cuadro' && activeGroupPichichi && (
-        <button
-          className={`paper-tab ${activePanel === 'scorers' ? 'is-active' : ''}`}
-          type="button"
-          aria-pressed={activePanel === 'scorers'}
-          onClick={() => setActivePanel((p) => (p === 'scorers' ? null : 'scorers'))}
-        >
-          Pichichi
-        </button>
-      )}
-    </div>
+    <Tabs
+      className="mx-auto mb-5 mt-[5px] max-w-130"
+      aria-label={label}
+      fill
+      idPrefix="official-tab"
+      items={items}
+      // Con un panel abierto (directo o goleadores) es la pestaña marcada, sobre el cuadro.
+      value={onCuadro ? (activePanel ?? 'cuadro') : activeTab}
+      onChange={(id) => {
+        if (id === 'live' || id === 'scorers') setActivePanel((p) => (p === id ? null : id));
+        else {
+          // Elegir una pestaña de vista cierra el panel de directo o de goleadores.
+          if (id === 'cuadro') setActivePanel(null);
+          setActiveTab(id);
+        }
+      }}
+    />
   );
 }

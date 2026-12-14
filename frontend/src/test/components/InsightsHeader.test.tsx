@@ -17,15 +17,18 @@ const header = (leagueKind: LeagueKind) => {
   );
 };
 
-const tabs = () => screen.getAllByRole('link').map((link) => link.textContent);
+const tabs = () => screen.getAllByRole('tab').map((tab) => tab.textContent);
 
 it('en el tenis cambia entre las estadísticas por partido y el buscador', () => {
   header('tennisDraw');
 
   expect(screen.getByText('Mi liga')).toBeInTheDocument();
   expect(tabs()).toEqual(['Por partido', 'Buscador']);
-  expect(screen.getByRole('link', { name: 'Por partido' })).toHaveAttribute('href', '/stats');
-  expect(screen.getByRole('link', { name: 'Buscador' })).toHaveAttribute('aria-current', 'page');
+  expect(screen.getByRole('tab', { name: 'Por partido' })).toHaveAttribute(
+    'aria-selected',
+    'false',
+  );
+  expect(screen.getByRole('tab', { name: 'Buscador' })).toHaveAttribute('aria-selected', 'true');
 });
 
 it('en las ligas de cuadro y en la Fórmula 1 la pestaña es Más elegidos', () => {
@@ -37,5 +40,5 @@ it('en las ligas de cuadro y en la Fórmula 1 la pestaña es Más elegidos', () 
 it('sin buscador no hay pestañas', () => {
   header('matchday');
 
-  expect(screen.queryByRole('navigation')).toBeNull();
+  expect(screen.queryByRole('tablist')).toBeNull();
 });

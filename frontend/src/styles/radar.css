@@ -12,15 +12,6 @@
     margin: 0 auto;
   }
 
-  .radar-tabs.md-filters {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    margin: 0;
-  }
-
-  .radar-tabs .md-filter {
-    font-size: 0.875rem;
-  }
-
   .radar-columns {
     display: grid;
     gap: 20px;
@@ -195,10 +186,6 @@
   @media (min-width: 1025px) {
     .radar {
       max-width: 960px;
-    }
-
-    .radar-tabs.md-filters {
-      display: none;
     }
 
     .radar-columns {

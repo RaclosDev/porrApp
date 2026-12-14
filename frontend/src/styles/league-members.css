@@ -447,16 +447,6 @@
       font-size: 1rem;
     }
 
-    .league-admin-tabs {
-      gap: 16px;
-      padding: 0 16px;
-    }
-
-    /* Sin iconos caben las cuatro pestañas en 375 px. */
-    .league-admin-tabs > .league-admin-tab > svg {
-      display: none;
-    }
-
     .league-admin-body {
       padding: 14px 16px calc(18px + env(safe-area-inset-bottom, 0px));
     }

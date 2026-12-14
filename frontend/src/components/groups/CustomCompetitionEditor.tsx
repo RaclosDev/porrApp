@@ -1,4 +1,4 @@
-import { useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { useRef, useState } from 'react';
 import DialogBackdrop from '../DialogBackdrop';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
@@ -22,6 +22,7 @@ import CustomTeamsTab from './custom/CustomTeamsTab';
 import CustomMatchesTab from './custom/CustomMatchesTab';
 import CustomResultsTab from './custom/CustomResultsTab';
 import AnimatedNumber from '../AnimatedNumber';
+import Tabs from '../Tabs';
 import { isBye, type CustomTab, type SaveAction } from './custom/customCompetition';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 
@@ -100,24 +101,6 @@ export default function CustomCompetitionEditor({
     setError('');
   };
 
-  const handleTabKeyDown = (event: ReactKeyboardEvent<HTMLElement>) => {
-    const index = TABS.findIndex((item) => item.id === tab);
-    const next =
-      event.key === 'ArrowRight'
-        ? (index + 1) % TABS.length
-        : event.key === 'ArrowLeft'
-          ? (index - 1 + TABS.length) % TABS.length
-          : event.key === 'Home'
-            ? 0
-            : event.key === 'End'
-              ? TABS.length - 1
-              : -1;
-    if (next === -1) return;
-    event.preventDefault();
-    goTo(TABS[next].id);
-    document.getElementById(`custom-admin-tab-${TABS[next].id}`)?.focus();
-  };
-
   const counts: Partial<Record<CustomTab, number>> = {
     teams: teams.length,
     matches: matches.length,
@@ -169,36 +152,26 @@ export default function CustomCompetitionEditor({
           </button>
         </header>
 
-        <div
-          className="league-admin-tabs custom-admin-tabs"
-          role="tablist"
-          aria-label="Secciones de la competición"
-        >
-          {TABS.map(({ id, label, icon: Icon }) => (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              id={`custom-admin-tab-${id}`}
-              aria-selected={tab === id}
-              aria-controls={`custom-admin-panel-${id}`}
-              tabIndex={tab === id ? 0 : -1}
-              className={`league-admin-tab ${tab === id ? 'is-active' : ''}`}
-              onKeyDown={handleTabKeyDown}
-              onClick={() => goTo(id)}
-            >
-              <Icon size={15} aria-hidden="true" />
-              {label}
-              {counts[id] !== undefined && (
-                <span
-                  className={`league-admin-tab-count ${id === 'results' ? '' : 'is-total'}`}
-                  aria-label={id === 'results' ? `${counts[id]} pendientes` : undefined}
-                >
-                  <AnimatedNumber value={counts[id]} />
-                </span>
-              )}
-            </button>
-          ))}
+        <div className="shrink-0 px-4 pt-3.5 sm:px-5.5">
+          <Tabs
+            aria-label="Secciones de la competición"
+            fill
+            idPrefix="custom-admin-tab"
+            panelId={(id) => `custom-admin-panel-${id}`}
+            items={TABS.map(({ id, label, icon: Icon }) => ({
+              id,
+              label,
+              icon: <Icon size={15} aria-hidden="true" />,
+              count:
+                counts[id] === undefined ? undefined : (
+                  <span aria-label={id === 'results' ? `${counts[id]} pendientes` : undefined}>
+                    <AnimatedNumber value={counts[id]} />
+                  </span>
+                ),
+            }))}
+            value={tab}
+            onChange={goTo}
+          />
         </div>
 
         <div className="league-admin-body">

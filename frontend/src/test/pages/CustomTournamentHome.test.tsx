@@ -83,7 +83,7 @@ describe('CustomTournamentHome', () => {
     expect(screen.queryByText(/Pronósticos abiertos/)).toBeNull();
     expect(screen.queryByRole('link', { name: /pronóstico/ })).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Partidos' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Partidos' }));
     const dialog = within(screen.getByRole('dialog', { name: 'Partidos en directo' }));
     expect(dialog.getByText('HLE')).toBeInTheDocument();
     expect(dialog.queryByRole('button', { name: /Sofascore/ })).toBeNull();
