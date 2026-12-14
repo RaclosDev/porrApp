@@ -89,7 +89,8 @@ describe('LeaveGuard', () => {
 
     expect(await screen.findByRole('heading', { name: 'Ranking de la liga' })).toBeInTheDocument();
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
-    expect(closeTab()).toBe(false);
+    // El aviso de cierre se retira en un efecto, justo después de pintar la pantalla nueva.
+    await waitFor(() => expect(closeTab()).toBe(false));
   });
 
   it('avisa al cerrar o recargar la pestaña solo mientras haya cambios', () => {
