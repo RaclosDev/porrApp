@@ -17,6 +17,7 @@ import app.porrapp.model.BoardGame;
 import app.porrapp.model.BoardMatch;
 import app.porrapp.model.BoardMatchSide;
 import app.porrapp.model.BoardNight;
+import app.porrapp.model.BoardNightPlayer;
 import app.porrapp.model.BoardSidePlayer;
 import app.porrapp.dto.BoardDTO;
 import app.porrapp.model.ScorerPick;
@@ -141,6 +142,48 @@ class UserDataExportPersistenceTest {
                 .satisfies(l -> assertThat(l.kind()).isEqualTo(League.KIND_SCOREBOARD));
         assertThat(export.pokerTournaments()).isEmpty();
         assertThat(export.toString()).doesNotContain("Invitada");
+    }
+
+    @Test
+    void exportIncludesTheUsersOwnAnswersToBoardNightsButNotTheOthers() {
+        UserAccount ana = em.persist(UserAccount.builder().googleEmail("night-ana@test.invalid")
+                .participantName("Ana").build());
+        UserAccount luis = em.persist(UserAccount.builder().googleEmail("night-luis@test.invalid")
+                .participantName("Luis").build());
+        League league = em.persist(League.builder().name("Juegos de mesa").joinCode("TESTNGT1")
+                .adminUser(luis).kind(League.KIND_SCOREBOARD).build());
+        ScoreTrackerPlayer mine = em.persist(ScoreTrackerPlayer.builder().leagueId(league.getId()).name("Ana")
+                .position(0).userId(ana.getId()).build());
+        ScoreTrackerPlayer his = em.persist(ScoreTrackerPlayer.builder().leagueId(league.getId()).name("Luis")
+                .position(1).userId(luis.getId()).build());
+        BoardNight first = em.persist(BoardNight.builder().leagueId(league.getId()).scheduled(true)
+                .playedOn(LocalDate.of(2026, 12, 18)).title("En casa de Luis, calle Mayor 3")
+                .createdByUserId(luis.getId()).build());
+        BoardNight second = em.persist(BoardNight.builder().leagueId(league.getId()).scheduled(true)
+                .playedOn(LocalDate.of(2026, 12, 27)).build());
+        BoardNight unanswered = em.persist(BoardNight.builder().leagueId(league.getId()).scheduled(true)
+                .playedOn(LocalDate.of(2027, 1, 3)).build());
+        em.persist(new BoardNightPlayer(first.getId(), mine.getId(), "YES"));
+        em.persist(new BoardNightPlayer(second.getId(), mine.getId(), "MAYBE"));
+        em.persist(new BoardNightPlayer(first.getId(), his.getId(), "NO"));
+        em.persist(new BoardNightPlayer(unanswered.getId(), his.getId(), "YES"));
+        em.flush();
+        em.clear();
+
+        UserDataExport export = exports.export("night-ana@test.invalid");
+
+        assertThat(export.boardGames()).singleElement().satisfies(p -> {
+            assertThat(p.name()).isEqualTo("Ana");
+            assertThat(p.matches()).isEmpty();
+            assertThat(p.nightAnswers()).containsExactly(
+                    new UserDataExport.BoardNightAnswer(first.getId(), LocalDate.of(2026, 12, 18), "YES"),
+                    new UserDataExport.BoardNightAnswer(second.getId(), LocalDate.of(2026, 12, 27), "MAYBE"));
+        });
+        assertThat(export.toString()).doesNotContain("Luis").doesNotContain("calle Mayor");
+
+        assertThat(exports.export("night-luis@test.invalid").boardGames()).singleElement()
+                .satisfies(p -> assertThat(p.nightAnswers())
+                        .extracting(UserDataExport.BoardNightAnswer::answer).containsExactly("NO", "YES"));
     }
 
     @Test

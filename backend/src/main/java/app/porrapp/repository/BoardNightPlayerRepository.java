@@ -11,4 +11,6 @@ public interface BoardNightPlayerRepository extends JpaRepository<BoardNightPlay
     List<BoardNightPlayer> findByNightIdIn(Collection<Long> nightIds);
 
     List<BoardNightPlayer> findByPlayerId(Long playerId);
+
+    List<BoardNightPlayer> findByPlayerIdIn(Collection<Long> playerIds);
 }
