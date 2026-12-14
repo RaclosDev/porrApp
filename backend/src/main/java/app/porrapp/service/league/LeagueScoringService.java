@@ -54,10 +54,8 @@ public class LeagueScoringService {
      */
     @Transactional
     public LeagueScoringDTO updateScoring(Long leagueId, ScoringRuleSet rules, String email) {
-        League league = findLeague(leagueId);
-        if (!isAdmin(league, email)) {
-            throw BusinessException.forbidden("Solo el administrador de la liga puede cambiar la puntuación.");
-        }
+        LeagueAdmins.require(leagueRepository, leagueId, email,
+                "Solo el administrador de la liga puede cambiar la puntuación.");
         if (rules == null) {
             throw BusinessException.badRequest("Faltan las reglas de puntuación.");
         }

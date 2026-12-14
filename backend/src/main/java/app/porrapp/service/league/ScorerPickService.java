@@ -218,9 +218,8 @@ public class ScorerPickService {
     @Transactional
     public ScorerPickDTO assign(Long leagueId, Long predictionId, String playerId, String email) {
         Edition edition = activeEdition(leagueId);
-        if (!isAdmin(edition.getLeague(), email)) {
-            throw BusinessException.forbidden("Solo el administrador de la liga puede asignar un pichichi dudoso.");
-        }
+        LeagueAdmins.require(edition.getLeague(), email,
+                "Solo el administrador de la liga puede asignar un pichichi dudoso.");
         if (!edition.scoresPichichi()) {
             throw BusinessException.badRequest("Esta liga no juega el pichichi.");
         }

@@ -3,6 +3,7 @@ package app.porrapp.service.board;
 import app.porrapp.exception.BusinessException;
 import app.porrapp.model.League;
 import app.porrapp.model.UserAccount;
+import app.porrapp.service.league.LeagueAdmins;
 import app.porrapp.service.league.LeagueAccess;
 import app.porrapp.repository.MembershipRepository;
 import app.porrapp.repository.UserAccountRepository;
@@ -51,9 +52,7 @@ public class BoardAccess {
     }
 
     public League administered(Long userId, Long leagueId) {
-        League league = visible(userId, leagueId);
-        if (!league.isAdmin(userId)) throw BusinessException.forbidden("Solo el administrador de la liga puede hacerlo");
-        return league;
+        return LeagueAdmins.require(visible(userId, leagueId), userId, "Solo el administrador de la liga puede hacerlo");
     }
 
     /** El día de juego de ahora: hasta las 6:00 cuenta como la noche anterior. */

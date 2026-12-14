@@ -1,5 +1,6 @@
 package app.porrapp.service.prediction;
 
+import app.porrapp.service.league.LeagueAdmins;
 import app.porrapp.dto.MatchSelectionDTO;
 import app.porrapp.dto.MatchSelectionRequest;
 import app.porrapp.exception.BusinessException;
@@ -769,9 +770,7 @@ public class MatchSelectionService {
     private Edition adminEdition(Long leagueId, String email) {
         Edition edition = editionRepository.findByLeagueIdAndStatus(leagueId, "ACTIVE")
                 .orElseThrow(() -> BusinessException.notFound("Liga no encontrada"));
-        if (!edition.getLeague().isAdmin(email)) {
-            throw BusinessException.forbidden("Solo el administrador puede elegir los partidos");
-        }
+        LeagueAdmins.require(edition.getLeague(), email, "Solo el administrador puede elegir los partidos");
         requireSelectable(edition);
         return edition;
     }
