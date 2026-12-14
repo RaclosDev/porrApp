@@ -229,16 +229,29 @@ public class WebSocketService {
      * quienes lo ven, para que recarguen su clasificación.
      */
     public void notifyTrackerChanged(Long trackerId, Set<Long> userIds) {
-        if (trackerId == null || userIds == null || userIds.isEmpty()) return;
+        notifyUsers("TRACKER_UPDATED", "trackerId", trackerId, userIds);
+    }
+
+    /**
+     * Ha cambiado una liga de póker (torneos, mesa en juego, histórico o cola de música): se avisa al
+     * momento y solo a las sesiones identificadas de sus miembros. El aviso no lleva datos: cada
+     * cliente vuelve a pedirlos con su propia sesión.
+     */
+    public void notifyPokerChanged(Long leagueId, Set<Long> userIds) {
+        notifyUsers("POKER_UPDATED", "leagueId", leagueId, userIds);
+    }
+
+    /** Aviso en directo, sin agrupar, a las sesiones identificadas de esos usuarios y a nadie más. */
+    private void notifyUsers(String type, String idField, Long id, Set<Long> userIds) {
+        if (id == null || userIds == null || userIds.isEmpty()) return;
         try {
-            TextMessage message = new TextMessage(
-                    objectMapper.writeValueAsString(Map.of("type", "TRACKER_UPDATED", "trackerId", trackerId)));
+            TextMessage message = new TextMessage(objectMapper.writeValueAsString(Map.of("type", type, idField, id)));
             for (Map.Entry<String, WebSocketSession> entry : List.copyOf(sessions.entrySet())) {
                 Long userId = sessionUsers.get(entry.getKey());
                 if (userId != null && userIds.contains(userId)) send(entry.getValue(), message);
             }
         } catch (Exception e) {
-            log.warn("Error enviando el aviso del marcador {} por WebSocket: {}", trackerId, e.getMessage());
+            log.warn("Error enviando el aviso {} de {} por WebSocket: {}", type, id, e.getMessage());
         }
     }
 
