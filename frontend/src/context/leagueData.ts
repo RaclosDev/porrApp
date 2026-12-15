@@ -22,6 +22,7 @@ import type { Group, LeagueCompetition, MatchRadar, TournamentFormat } from '../
 import { WORLD_CUP_2026_FORMAT } from '../utils/firstKnockoutRound';
 import { leagueHintOf, rememberLeagueHint } from '../services/leagueKindHint';
 import { forgetLeague, pickMostRecentLeague } from './leagueFallback';
+import { useLeagueDataWanted } from './leagueDataRoute';
 import { isScoreboardLeague } from '../utils/scoreboardLeague';
 import { MATCH_KINDS, leagueKindOf, type LeagueKind } from './leagueKind';
 import { isKnockoutOnlyCup } from '../utils/knockoutDrawPending';
@@ -221,6 +222,7 @@ export function useActiveLeague() {
 /** Datos oficiales de la competición activa: partidos y radar. */
 export function useOfficialData() {
   const activeGroupId = useAppStore((s) => s.activeGroupId);
+  const wanted = useLeagueDataWanted();
   const {
     competitionReady,
     loadingGroup,
@@ -236,7 +238,7 @@ export function useOfficialData() {
   } = useQuery({
     queryKey: queryKeys.radar(activeCompetitionId),
     queryFn: () => (isCustomCompetition ? EMPTY_RADAR : fetchMatchRadar(activeCompetitionId!)),
-    enabled: competitionReady && !isCustomCompetition,
+    enabled: wanted && competitionReady && !isCustomCompetition,
   });
 
   const matchesCacheKey = `cached_matches_${activeCompetitionId}`;
@@ -249,7 +251,7 @@ export function useOfficialData() {
     queryKey: isCustomCompetition
       ? queryKeys.customMatches(activeGroupId)
       : queryKeys.matches(activeCompetitionId),
-    enabled: isCustomCompetition ? Boolean(activeGroupId) : competitionReady,
+    enabled: wanted && (isCustomCompetition ? Boolean(activeGroupId) : competitionReady),
     queryFn: async () => {
       if (isCustomCompetition && activeGroupId) {
         return fetchCustomMatches(Number(activeGroupId));
@@ -393,6 +395,7 @@ const hasPredictionRanking = (
 export function useLeagueRanking() {
   const queryClient = useQueryClient();
   const activeGroupId = useAppStore((s) => s.activeGroupId);
+  const wanted = useLeagueDataWanted();
   const { leagueKind, groupInfo } = useLeagueState();
   const isMatchdayPool = MATCH_KINDS[leagueKind];
   const hasRanking = hasPredictionRanking(activeGroupId, groupInfo);
@@ -412,13 +415,13 @@ export function useLeagueRanking() {
   } = useQuery({
     queryKey: queryKeys.leaderboard(activeGroupId),
     queryFn: () => fetchLeaderboard(activeGroupId),
-    enabled: hasRanking,
+    enabled: wanted && hasRanking,
   });
 
   const { data: leaderboardMatchdays } = useQuery({
     queryKey: queryKeys.leaderboardMatchdays(activeGroupId),
     queryFn: () => fetchLeaderboardMatchdays(activeGroupId),
-    enabled: Boolean(activeGroupId && isMatchdayPool),
+    enabled: wanted && Boolean(activeGroupId && isMatchdayPool),
     staleTime: 60_000,
   });
 
@@ -475,6 +478,7 @@ export function useLeagueDataEffects() {
       choosingLeague: s.choosingLeague,
     })),
   );
+  const wanted = useLeagueDataWanted();
   const { groupInfo, leagueKind } = useLeagueState();
   const { data: myGroups, dataUpdatedAt: myGroupsUpdatedAt } = useQuery(
     myGroupsQuery(isAuthenticated),
@@ -504,7 +508,7 @@ export function useLeagueDataEffects() {
   const { error: leaderboardError } = useQuery({
     queryKey: queryKeys.leaderboard(activeGroupId),
     queryFn: () => fetchLeaderboard(activeGroupId),
-    enabled: hasPredictionRanking(activeGroupId, groupInfo),
+    enabled: wanted && hasPredictionRanking(activeGroupId, groupInfo),
   });
   const { error: groupError } = useQuery<Partial<Group>>({
     queryKey: queryKeys.group(activeGroupId),

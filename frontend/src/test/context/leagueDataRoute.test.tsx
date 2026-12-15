@@ -1,0 +1,149 @@
+import { act, renderHook, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { useAppContext } from '../../context/AppContext';
+import { useLeagueDataEffects } from '../../context/leagueData';
+import { routeUsesLeagueData, trackRoutePath } from '../../context/leagueDataRoute';
+import { readLeagueHint, rememberLeagueHint } from '../../services/leagueKindHint';
+import { LEAGUE_HINT_KEY } from '../../services/sessionHint';
+import { useAppStore } from '../../store/useAppStore';
+import * as api from '../../services/api';
+import { game } from '../fixtures';
+import { group, participantScore } from './fixtures';
+
+vi.mock('../../services/api', () => ({
+  getAuthToken: () => null,
+  fetchMyGroups: vi.fn(),
+  fetchFeaturedGroup: vi.fn().mockResolvedValue({ id: 1, name: 'Liga abierta' }),
+  fetchGroup: vi.fn(),
+  fetchMatches: vi.fn(),
+  fetchMatchRadar: vi.fn(),
+  fetchPredictions: vi.fn(),
+  fetchLeaderboard: vi.fn(),
+  fetchLeaderboardMatchdays: vi.fn(),
+  fetchTournamentStandings: vi.fn().mockResolvedValue({}),
+  fetchTournamentGroupOdds: vi.fn().mockResolvedValue({}),
+  fetchTournamentTopScorers: vi.fn().mockResolvedValue([]),
+  updateUserPreferences: vi.fn().mockResolvedValue({}),
+}));
+
+describe('routeUsesLeagueData', () => {
+  it.each([
+    '/privacidad',
+    '/aviso-legal',
+    '/crear-liga',
+    '/marcador/nuevo',
+    '/poker/nueva',
+    '/torneos/nuevo',
+    '/linkedin',
+    '/gestion-7k2q',
+    '/ver/abc123',
+    '/privacidad/',
+  ])('%s no usa los partidos ni el ranking de la liga activa', (path) => {
+    expect(routeUsesLeagueData(path)).toBe(false);
+  });
+
+  it.each([
+    '/',
+    '/radar',
+    '/ranking',
+    '/jornadas',
+    '/mis-ligas',
+    '/poker/mesa',
+    '/partida',
+    '/torneos/5',
+    '/join/ABC',
+    '/login',
+  ])('%s sí (o no se toca)', (path) => {
+    expect(routeUsesLeagueData(path)).toBe(true);
+  });
+});
+
+const wrapperFor = (client: QueryClient) =>
+  function Wrapper({ children }: { children: React.ReactNode }) {
+    return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  };
+
+describe('datos de la liga según la pantalla', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    trackRoutePath('/');
+    useAppStore.setState({
+      activeGroupId: '10',
+      activeCompetitionId: 2,
+      isAuthenticated: true,
+      isDemoMode: false,
+      userId: '7',
+    });
+    vi.mocked(api.fetchMyGroups).mockResolvedValue([
+      group({ id: 10, competitionId: 2, poolFormat: 'MATCH_DAY' }),
+    ]);
+    vi.mocked(api.fetchGroup).mockResolvedValue(
+      group({ id: 10, competitionId: 2, poolFormat: 'MATCH_DAY' }),
+    );
+    vi.mocked(api.fetchMatches).mockResolvedValue([game({ id: 101 })]);
+    vi.mocked(api.fetchMatchRadar).mockResolvedValue({ live: [], last: [], next: [] });
+    vi.mocked(api.fetchLeaderboard).mockResolvedValue([participantScore()]);
+    vi.mocked(api.fetchLeaderboardMatchdays).mockResolvedValue([]);
+  });
+
+  const mount = () =>
+    renderHook(
+      () => {
+        useLeagueDataEffects();
+        return useAppContext();
+      },
+      { wrapper: wrapperFor(new QueryClient({ defaultOptions: { queries: { retry: false } } })) },
+    );
+
+  it('en una pantalla que no los usa no pide los partidos, el radar ni el ranking', async () => {
+    trackRoutePath('/crear-liga');
+    const { result } = mount();
+    await waitFor(() => expect(result.current.userGroups).toHaveLength(1));
+    await waitFor(() => expect(result.current.leagueKind).toBe('matchday'));
+    expect(api.fetchMatches).not.toHaveBeenCalled();
+    expect(api.fetchMatchRadar).not.toHaveBeenCalled();
+    expect(api.fetchLeaderboard).not.toHaveBeenCalled();
+    expect(api.fetchLeaderboardMatchdays).not.toHaveBeenCalled();
+    // La cabecera y la navegación siguen sabiendo la liga y su clase.
+    expect(result.current.activeGroupName).toBeTruthy();
+  });
+
+  it('al volver a una pantalla de la liga los pide', async () => {
+    trackRoutePath('/privacidad');
+    const { result } = mount();
+    await waitFor(() => expect(result.current.leagueKind).toBe('matchday'));
+    expect(api.fetchMatches).not.toHaveBeenCalled();
+
+    act(() => trackRoutePath('/'));
+    await waitFor(() => expect(result.current.allGames).toHaveLength(1));
+    expect(api.fetchMatchRadar).toHaveBeenCalledTimes(1);
+    expect(api.fetchLeaderboard).toHaveBeenCalledTimes(1);
+    expect(api.fetchLeaderboardMatchdays).toHaveBeenCalledTimes(1);
+  });
+
+  it('en una pantalla de la liga los pide todos, como siempre', async () => {
+    const { result } = mount();
+    await waitFor(() => expect(result.current.allGames).toHaveLength(1));
+    expect(api.fetchMatches).toHaveBeenCalledTimes(1);
+    expect(api.fetchMatchRadar).toHaveBeenCalledTimes(1);
+    expect(api.fetchLeaderboard).toHaveBeenCalledTimes(1);
+    expect(api.fetchLeaderboardMatchdays).toHaveBeenCalledTimes(1);
+  });
+
+  it('guarda la clase de la liga como pista y corrige una pista equivocada', async () => {
+    rememberLeagueHint('10', 'poker');
+    const { result } = mount();
+    await waitFor(() => expect(result.current.leagueKind).toBe('matchday'));
+    await waitFor(() => expect(readLeagueHint('10')).toBe('other'));
+    expect(localStorage.getItem(LEAGUE_HINT_KEY)).toContain('"groupId":"10"');
+  });
+
+  it('no guarda pista en la demo', async () => {
+    useAppStore.setState({ isDemoMode: true });
+    const { result } = mount();
+    await waitFor(() => expect(result.current.leagueKind).toBe('matchday'));
+    expect(readLeagueHint('10')).toBeNull();
+  });
+});
