@@ -8,6 +8,7 @@ import MatchSheet, { type SheetActions } from '../components/board/MatchSheet';
 import NewMatch from '../components/board/NewMatch';
 import { matchCard } from '../components/board/boardCards';
 import { nameMap } from '../components/board/boardFormat';
+import { withoutMatch } from '../components/board/boardOptimistic';
 import { shareResult } from '../components/board/shareCard';
 import { useBoardLeague } from '../hooks/useBoardLeague';
 import {
@@ -159,11 +160,20 @@ function SheetView({
         confirmLabel: 'Quitar',
       });
       if (!confirmed) return;
-      const done = await board.run(() => deleteMatch(league.id, id), 'No se pudo quitar');
-      if (done === null) return;
+      // La partida sale de la Mesa y se vuelve a ella al momento. Si el servidor lo rechaza, la partida
+      // vuelve a su lista y a su hoja, y se avisa; el ranking se recalcula con la respuesta.
+      const deleting = board.runOptimistic(
+        () => deleteMatch(league.id, id),
+        'No se pudo quitar',
+        (current) => withoutMatch(current, id),
+      );
+      navigate('/', { replace: true });
+      if ((await deleting) === null) {
+        navigate(`/partida?m=${id}`, { replace: true });
+        return;
+      }
       queryClient.removeQueries({ queryKey: queryKeys.boardMatch(board.id, id) });
       await board.refresh();
-      navigate('/', { replace: true });
     },
     saveFields: (fields, sideFields) =>
       void write(

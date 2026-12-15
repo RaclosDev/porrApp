@@ -25,6 +25,8 @@ const poker = (players: ReturnType<typeof player>[]) => ({ id: 7, players });
 const tracker = (players: { id: number; name: string }[], claimedPlayerIds: number[]) => ({
   id: 7,
   players: players.map((player) => ({ ...player, linked: claimedPlayerIds.includes(player.id) })),
+  tonight: null,
+  upcoming: [],
 });
 
 const renderSection = (leagueKind: string | undefined, isAdmin = true) =>

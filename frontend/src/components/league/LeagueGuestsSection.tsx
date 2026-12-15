@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Loader2, UserMinus, UserRound } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
@@ -6,6 +6,8 @@ import { UserAvatar } from '../Avatar';
 import { fetchPokerLeague, removePokerGuest } from '../../services/endpoints/poker';
 import { deleteBoardPlayer, fetchBoardLeague } from '../../services/endpoints/board';
 import { queryKeys } from '../../services/queryKeys';
+import { applyOptimistic, type OptimisticChange } from '../../services/optimistic';
+import { withoutPlayer } from '../board/boardOptimistic';
 import { errorMessage } from '../../utils/errors';
 
 interface Guest {
@@ -19,6 +21,8 @@ interface GuestSource<T> {
   fetch: () => Promise<T>;
   guests: (data: T) => Guest[];
   remove: (playerId: number) => Promise<T>;
+  /** Cómo queda la lista al instante tras quitar a uno, si se puede anticipar; si no, espera al servidor. */
+  without?: (data: T, playerId: number) => T;
   hint: string;
 }
 
@@ -39,6 +43,7 @@ const trackerSource = (
   fetch: () => fetchBoardLeague(leagueId),
   guests: (league) => league.players.filter((player) => !player.linked),
   remove: (playerId) => deleteBoardPlayer(leagueId, playerId),
+  without: withoutPlayer,
   hint: 'Jugadores añadidos sin cuenta. Solo se puede quitar a quien aún no ha jugado; si ya jugó, júntalo con otro desde Liga.',
 });
 
@@ -66,14 +71,32 @@ function GuestList<T>({ source, isAdmin }: { source: GuestSource<T>; isAdmin: bo
   const client = useQueryClient();
   const [confirming, setConfirming] = useState<number | null>(null);
   const { data, isPending } = useQuery({ queryKey: source.key, queryFn: source.fetch });
-  const remove = useMutation({
+  // Quitar dos veces seguidas el mismo invitado no envía dos peticiones, aunque el segundo toque
+  // llegue antes de que la pantalla se haya repintado.
+  const sending = useRef(false);
+  const remove = useMutation<T, Error, number, OptimisticChange | undefined>({
     mutationFn: source.remove,
-    onSuccess: (next) => {
+    // El invitado sale de la lista al momento; si el servidor lo rechaza, vuelve y se avisa.
+    onMutate: (playerId) =>
+      source.without
+        ? applyOptimistic<T>(client, {
+            queryKey: source.key,
+            update: (data) => source.without!(data, playerId),
+          })
+        : undefined,
+    onSuccess: (next, _playerId, change) => {
       client.setQueryData(source.key, next);
+      change?.release();
       setConfirming(null);
       toast.success('Invitado quitado de la liga');
     },
-    onError: (error) => toast.error(errorMessage(error, 'No se ha podido quitar al invitado')),
+    onError: (error, _playerId, change) => {
+      change?.rollback();
+      toast.error(errorMessage(error, 'No se ha podido quitar al invitado'));
+    },
+    onSettled: () => {
+      sending.current = false;
+    },
   });
 
   const guests = (data ? source.guests(data) : []).sort((a, b) =>
@@ -120,7 +143,11 @@ function GuestList<T>({ source, isAdmin }: { source: GuestSource<T>; isAdmin: bo
                       <button
                         type="button"
                         className="league-admin-mini-btn is-danger"
-                        onClick={() => remove.mutate(guest.id)}
+                        onClick={() => {
+                          if (sending.current) return;
+                          sending.current = true;
+                          remove.mutate(guest.id);
+                        }}
                         disabled={pending}
                       >
                         {pending ? (
