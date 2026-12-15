@@ -86,6 +86,15 @@ public interface MatchRepository extends JpaRepository<Match, Long> {
     @EntityGraph(attributePaths = {"homeTeam", "awayTeam"})
     List<Match> findByCompetitionId(Long competitionId);
 
+    /**
+     * Borra todos los partidos de la competición con una sola sentencia. Lo que cuelga de cada partido (pronósticos,
+     * peleas, fines de semana de F1, incidencias, recordatorios, partidos elegidos) lo borra la base de datos con
+     * su {@code ON DELETE CASCADE}, como al borrarlos uno a uno.
+     */
+    @org.springframework.data.jpa.repository.Modifying(flushAutomatically = true)
+    @Query("DELETE FROM Match m WHERE m.competition.id = :competitionId")
+    int deleteByCompetitionId(@Param("competitionId") Long competitionId);
+
     /** Los partidos de varias competiciones a la vez. */
     @EntityGraph(attributePaths = {"homeTeam", "awayTeam"})
     List<Match> findByCompetitionIdIn(Collection<Long> competitionIds);

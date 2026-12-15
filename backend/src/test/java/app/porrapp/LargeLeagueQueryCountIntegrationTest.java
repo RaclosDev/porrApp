@@ -77,6 +77,9 @@ class LargeLeagueQueryCountIntegrationTest {
     @Autowired private LeagueSummaryService summaryService;
     @Autowired private LeaderboardService leaderboardService;
     @Autowired private LeagueClosure leagueClosure;
+    @Autowired private app.porrapp.service.league.LeagueService leagueService;
+    @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbc;
+    @Autowired private app.porrapp.repository.CompetitionTeamRepository competitionTeams;
     @Autowired private app.porrapp.service.prediction.MatchPredictionService predictionService;
     @Autowired private MatchPredictionRepository matchPredictions;
     @Autowired private CompetitionRepository competitions;
@@ -226,6 +229,80 @@ class LargeLeagueQueryCountIntegrationTest {
             assertThat(mp.getCreatedAt()).isBetween(Instant.now().minusSeconds(120), Instant.now().plusSeconds(5));
             assertThat(mp.getUpdatedAt()).isBetween(Instant.now().minusSeconds(120), Instant.now().plusSeconds(5));
         }
+    }
+
+    // ------------------------------------------------------------------ borrar una liga con competición propia
+
+    @Test
+    @DisplayName("Borrar una liga con competición propia borra sus partidos en bloque y no deja nada suelto")
+    void deletingALeagueWithItsOwnCompetitionDeletesInBlock() {
+        List<SqlCounting.Snapshot> measured = new java.util.ArrayList<>();
+        for (int games : new int[]{20, 380}) {
+            UserAccount admin = fixture.user("Creador " + games);
+            UserAccount member = fixture.user("Miembro " + games);
+            app.porrapp.model.League league = leagueService.createLeague(app.porrapp.service.league.NewLeague.custom(
+                    "Mi torneo " + games, admin.getGoogleEmail(), "Torneo " + games, app.porrapp.model.PoolFormat.MATCH_DAY));
+            Edition edition = editions.findByLeagueIdAndStatus(league.getId(), "ACTIVE").orElseThrow();
+            Long competitionId = edition.getCompetition().getId();
+            memberships.save(app.porrapp.model.Membership.builder()
+                    .id(new app.porrapp.model.Membership.MembershipId(member.getId(), league.getId()))
+                    .user(member).league(league).role("MEMBER").build());
+            app.porrapp.model.Prediction prediction = predictions.save(app.porrapp.model.Prediction.builder()
+                    .user(member).edition(edition).name(member.getParticipantName()).build());
+
+            List<app.porrapp.model.Team> clubs = new java.util.ArrayList<>();
+            for (int i = 0; i < 20; i++) {
+                app.porrapp.model.Team club = teams.save(app.porrapp.model.Team.builder().name("Club " + games + " " + i)
+                        .competition(competitions.getReferenceById(competitionId)).build());
+                competitionTeams.save(app.porrapp.model.CompetitionTeam.builder()
+                        .competition(competitions.getReferenceById(competitionId)).team(club).build());
+                clubs.add(club);
+            }
+            List<Match> calendar = new java.util.ArrayList<>();
+            for (int i = 0; i < games; i++) {
+                calendar.add(Match.builder().competition(competitions.getReferenceById(competitionId))
+                        .homeTeam(clubs.get(i % 20)).awayTeam(clubs.get((i + 1) % 20)).round("Jornada " + (i / 10 + 1))
+                        .matchDate(Instant.now().plusSeconds(86400L * (i + 1))).finished(false)
+                        .status(app.porrapp.model.MatchStatusNormalized.SCHEDULED)
+                        .externalId("own-" + java.util.UUID.randomUUID()).build());
+            }
+            calendar = matches.saveAll(calendar);
+            List<MatchPrediction> picks = new java.util.ArrayList<>();
+            for (int i = 0; i < Math.min(games, 10); i++) {
+                picks.add(MatchPrediction.builder().prediction(prediction).match(calendar.get(i))
+                        .homeScore(1).awayScore(0).predictionSign("1").build());
+            }
+            matchPredictions.saveAll(picks);
+            List<Long> matchIds = calendar.stream().map(Match::getId).toList();
+            String ids = matchIds.stream().map(String::valueOf).collect(java.util.stream.Collectors.joining(","));
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM matches WHERE competition_id = ?", Long.class,
+                    competitionId)).isEqualTo(games);
+
+            sql.reset();
+            leagueService.deleteLeague(league.getId(), admin.getGoogleEmail());
+            SqlCounting.Snapshot snapshot = sql.snapshot();
+            log.info("[SQL] borrar liga con competición propia de {} partidos: {}", games, snapshot);
+            measured.add(snapshot);
+
+            // Nada suelto: ni la liga, su edición, sus miembros y porras, ni su competición, sus equipos y partidos.
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM leagues WHERE id = ?", Long.class, league.getId())).isZero();
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM editions WHERE league_id = ?", Long.class, league.getId())).isZero();
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM memberships WHERE league_id = ?", Long.class, league.getId())).isZero();
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM predictions WHERE id = ?", Long.class, prediction.getId())).isZero();
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM competitions WHERE id = ?", Long.class, competitionId)).isZero();
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM teams WHERE competition_id = ?", Long.class, competitionId)).isZero();
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM competition_teams WHERE competition_id = ?", Long.class, competitionId)).isZero();
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM matches WHERE competition_id = ?", Long.class, competitionId)).isZero();
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM matches WHERE id IN (" + ids + ")", Long.class)).isZero();
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM pronosticos_partido WHERE match_id IN (" + ids + ")", Long.class)).isZero();
+            // Los datos de otras ligas siguen donde estaban.
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM app_users WHERE id IN (?, ?)", Long.class, admin.getId(), member.getId()))
+                    .isEqualTo(2);
+        }
+        assertThat(measured.get(1).of("delete")).as("DELETE con 380 partidos frente a 20")
+                .isEqualTo(measured.get(0).of("delete"));
+        assertThat(measured.get(1).roundTrips()).as("viajes con 380 partidos frente a 20")
+                .isEqualTo(measured.get(0).roundTrips());
     }
 
     // ------------------------------------------------------------------ resumen de mis ligas

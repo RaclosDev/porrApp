@@ -268,10 +268,10 @@ public class LeagueService {
 
         editions.stream().map(Edition::getCompetition).filter(c -> c.getOwnerLeague() != null
                 && groupId.equals(c.getOwnerLeague().getId())).forEach(c -> {
-            matchRepository.deleteAll(matchRepository.findByCompetitionId(c.getId()));
-            matchRepository.flush();
-            teamRepository.deleteAll(teamRepository.findByCompetitionIdOrderByNameAsc(c.getId()));
-            teamRepository.flush();
+            // Una sentencia para todos los partidos y otra para los equipos, en este orden: los partidos
+            // apuntan a los equipos. Lo que cuelga de cada partido cae por ON DELETE CASCADE.
+            matchRepository.deleteByCompetitionId(c.getId());
+            teamRepository.deleteByCompetitionId(c.getId());
             competitionRepository.delete(c);
         });
 
