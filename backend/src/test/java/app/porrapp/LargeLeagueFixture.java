@@ -39,7 +39,7 @@ final class LargeLeagueFixture {
 
     /** Una liga sembrada: sus ids y el correo de quien la administra. */
     record Seeded(League league, Competition competition, Edition edition, String adminEmail, List<Match> matches,
-                  List<UserAccount> members) {
+                  List<Match> upcoming, List<UserAccount> members) {
     }
 
     private final CompetitionRepository competitions;
@@ -143,7 +143,7 @@ final class LargeLeagueFixture {
             }
             matchPredictions.saveAll(picks);
         }
-        return new Seeded(league, competition, edition, admin.getGoogleEmail(), calendar, accounts);
+        return new Seeded(league, competition, edition, admin.getGoogleEmail(), calendar, toPlay, accounts);
     }
 
     UserAccount user(String name) {

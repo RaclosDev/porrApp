@@ -77,6 +77,7 @@ class LargeLeagueQueryCountIntegrationTest {
     @Autowired private LeagueSummaryService summaryService;
     @Autowired private LeaderboardService leaderboardService;
     @Autowired private LeagueClosure leagueClosure;
+    @Autowired private app.porrapp.service.prediction.MatchPredictionService predictionService;
     @Autowired private MatchPredictionRepository matchPredictions;
     @Autowired private CompetitionRepository competitions;
     @Autowired private TeamRepository teams;
@@ -150,6 +151,80 @@ class LargeLeagueQueryCountIntegrationTest {
             assertThat(some.batchedRows()).as("solo se escriben los pronósticos que cambian, %d", picks)
                     .isBetween((long) changes.get(i), (long) changes.get(i) + 4);
             assertThat(some.of("update")).isLessThanOrEqualTo(changes.get(i) / BATCH + 5);
+        }
+    }
+
+    // ------------------------------------------------------------------ guardar una jornada
+
+    @Test
+    @DisplayName("Guardar una jornada escribe los pronósticos nuevos de golpe y los cambiados por lotes, con el mismo resultado")
+    void savingAMatchdayDoesNotWriteRowByRow() {
+        List<SqlCounting.Snapshot> created = new java.util.ArrayList<>();
+        List<SqlCounting.Snapshot> changed = new java.util.ArrayList<>();
+        for (int games : new int[]{5, 80}) {
+            LargeLeagueFixture.Seeded league = fixture.league(2, 0, games, null, 0);
+            UserAccount player = league.members().get(1);
+            List<app.porrapp.dto.MatchPredictionItemDTO> items = new java.util.ArrayList<>();
+            for (int i = 0; i < games; i++) {
+                items.add(pick(league.upcoming().get(i).getId(), i % 4, i % 3));
+            }
+
+            sql.reset();
+            int saved = predictionService.saveMatchdayPredictions(player.getGoogleEmail(), league.league().getId(), items);
+            SqlCounting.Snapshot snapshot = sql.snapshot();
+            log.info("[SQL] guardar jornada nueva de {} partidos: {}", games, snapshot);
+            created.add(snapshot);
+            assertThat(saved).isEqualTo(games);
+            assertSaved(league, player, items);
+
+            // Cambiar el marcador de todos, y vaciar los puntos (siguen sin jugarse): solo UPDATE.
+            List<app.porrapp.dto.MatchPredictionItemDTO> changes = new java.util.ArrayList<>();
+            for (int i = 0; i < games; i++) {
+                changes.add(pick(league.upcoming().get(i).getId(), (i + 1) % 4, (i + 2) % 3));
+            }
+            sql.reset();
+            saved = predictionService.saveMatchdayPredictions(player.getGoogleEmail(), league.league().getId(), changes);
+            snapshot = sql.snapshot();
+            log.info("[SQL] guardar jornada de {} partidos ya pronosticados: {}", games, snapshot);
+            changed.add(snapshot);
+            assertThat(saved).isEqualTo(games);
+            assertSaved(league, player, changes);
+        }
+        for (int i = 0; i < 2; i++) {
+            int games = i == 0 ? 5 : 80;
+            // 80 partidos nuevos: las inserciones salen en una sola sentencia, no una por partido.
+            assertThat(created.get(i).of("insert")).as("INSERT al guardar %d partidos nuevos", games).isLessThanOrEqualTo(2);
+            assertThat(created.get(i).roundTrips()).as("viajes al guardar %d partidos nuevos", games)
+                    .isEqualTo(created.get(0).roundTrips());
+            assertThat(changed.get(i).roundTrips()).as("viajes al cambiar %d partidos", games)
+                    .isLessThanOrEqualTo(changed.get(0).roundTrips() + games / BATCH + 1);
+        }
+    }
+
+    private static app.porrapp.dto.MatchPredictionItemDTO pick(Long matchId, int home, int away) {
+        return app.porrapp.dto.MatchPredictionItemDTO.builder().matchId(matchId).homeScore(home).awayScore(away).build();
+    }
+
+    private void assertSaved(LargeLeagueFixture.Seeded league, UserAccount player,
+                             List<app.porrapp.dto.MatchPredictionItemDTO> items) {
+        Map<Long, MatchPrediction> stored = new java.util.HashMap<>();
+        matchPredictions.findWithMatchAndUserByEditionId(league.edition().getId()).stream()
+                .filter(mp -> mp.getPrediction().getUser().getId().equals(player.getId()))
+                .forEach(mp -> stored.put(mp.getMatch().getId(), mp));
+        assertThat(stored).hasSize(items.size());
+        for (app.porrapp.dto.MatchPredictionItemDTO item : items) {
+            MatchPrediction mp = stored.get(item.getMatchId());
+            assertThat(mp.getHomeScore()).isEqualTo(item.getHomeScore());
+            assertThat(mp.getAwayScore()).isEqualTo(item.getAwayScore());
+            assertThat(mp.getPredictionSign()).isEqualTo(item.getHomeScore() > item.getAwayScore() ? "1"
+                    : item.getHomeScore().equals(item.getAwayScore()) ? "X" : "2");
+            assertThat(mp.getPointsAwarded()).isNull();
+            assertThat(mp.getIsExactScore()).isNull();
+            assertThat(mp.getIsCorrectSign()).isNull();
+            assertThat(mp.getScoringDetails()).isNull();
+            // La hora de creación es la de ahora (sin desfase de zona horaria al escribir en bloque).
+            assertThat(mp.getCreatedAt()).isBetween(Instant.now().minusSeconds(120), Instant.now().plusSeconds(5));
+            assertThat(mp.getUpdatedAt()).isBetween(Instant.now().minusSeconds(120), Instant.now().plusSeconds(5));
         }
     }
 

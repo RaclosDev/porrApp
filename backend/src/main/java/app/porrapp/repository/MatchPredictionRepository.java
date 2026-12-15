@@ -17,7 +17,7 @@ import java.util.List;
  * de una transacción; las que lo traen, traen también sus equipos.
  */
 @Repository
-public interface MatchPredictionRepository extends JpaRepository<MatchPrediction, Long> {
+public interface MatchPredictionRepository extends JpaRepository<MatchPrediction, Long>, MatchPredictionInserts {
 
     List<MatchPrediction> findByPredictionId(Long predictionId);
 

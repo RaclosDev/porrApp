@@ -86,15 +86,15 @@ class TennisPredictionTest {
     void savesAWinnerWithItsSets() {
         save(match("r16"), 3, 1, null);
 
-        verify(matchPredictionRepository).save(argThat(pick -> "1".equals(pick.getPredictionSign())
-                && pick.getHomeScore() == 3 && pick.getAwayScore() == 1));
+        verify(matchPredictionRepository).insertAll(argThat(picks -> picks.stream().anyMatch(pick -> "1".equals(pick.getPredictionSign())
+                && pick.getHomeScore() == 3 && pick.getAwayScore() == 1)));
     }
 
     @Test
     void savesAWinnerWithoutSets() {
         save(match("r16"), null, null, "2");
 
-        verify(matchPredictionRepository).save(argThat(pick -> "2".equals(pick.getPredictionSign())));
+        verify(matchPredictionRepository).insertAll(argThat(picks -> picks.stream().anyMatch(pick -> "2".equals(pick.getPredictionSign()))));
     }
 
     @Test

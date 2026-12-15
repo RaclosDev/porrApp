@@ -436,6 +436,10 @@ public class MatchPredictionService {
                 : matchPredictionRepository.findByPredictionIdAndMatchIdIn(prediction.getId(), matchIds).stream()
                         .collect(Collectors.toMap(mp -> mp.getMatch().getId(), mp -> mp, (a, b) -> a));
         Map<Long, String> fightSegments = segments == null ? Map.of() : matchSelectionService.fightSegments(matchIds);
+        // Las peleas, de una vez; los pronósticos nuevos se escriben todos juntos al final (ids IDENTITY: de uno en
+        // uno costaría una sentencia por partido) y los que ya existían los actualiza Hibernate por lotes.
+        Map<Long, Fight> fights = fightsOf(new ArrayList<>(matchesById.values()));
+        Set<MatchPrediction> created = new LinkedHashSet<>();
 
         for (MatchPredictionItemDTO item : items) {
             if (item.getMatchId() == null) continue;
@@ -475,13 +479,13 @@ public class MatchPredictionService {
             }
 
             if (Sport.isMma(match.getCompetition())) {
-                Fight fight = fightRepository.findById(match.getId()).orElse(null);
+                Fight fight = fights.get(match.getId());
                 MatchPrediction saved = existingByMatchId.computeIfAbsent(match.getId(), id -> MatchPrediction.builder()
                         .prediction(prediction)
                         .match(match)
                         .build());
                 applyFightPick(saved, item, fight);
-                matchPredictionRepository.save(saved);
+                if (saved.getId() == null) created.add(saved);
                 savedCount++;
                 continue;
             }
@@ -528,9 +532,10 @@ public class MatchPredictionService {
             matchPred.setIsCorrectSign(null);
             matchPred.setScoringDetails(null);
 
-            matchPredictionRepository.save(matchPred);
+            if (matchPred.getId() == null) created.add(matchPred);
             savedCount++;
         }
+        if (!created.isEmpty()) matchPredictionRepository.insertAll(created);
 
         return savedCount;
     }
