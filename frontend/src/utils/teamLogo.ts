@@ -6,11 +6,12 @@ const LOGO_PX = 96;
 /**
  * Los escudos y las caras de luchadores de ESPN llegan a 350-500 px (hasta 330 KB cada uno)
  * y la app los pinta a 20-48 px. Su redimensionador devuelve la misma imagen al tamaño pedido;
- * las caras solo fijan el ancho para no deformarse. El resto de URLs no cambia.
+ * las caras solo fijan el ancho para no deformarse. El lado (`px`) se ajusta a cómo se pinta cada
+ * imagen: 96 por defecto. El resto de URLs no cambia.
  */
-export const smallTeamLogo = (url: string): string => {
+export const smallTeamLogo = (url: string, px: number = LOGO_PX): string => {
   const match = ESPN_IMAGE.exec(url);
   if (!match) return url;
-  const size = match[2] === 'headshots' ? `&w=${LOGO_PX}` : `&w=${LOGO_PX}&h=${LOGO_PX}`;
+  const size = match[2] === 'headshots' ? `&w=${px}` : `&w=${px}&h=${px}`;
   return `https://a.espncdn.com/combiner/i?img=${match[1]}${size}`;
 };

@@ -1,5 +1,6 @@
 package app.porrapp.service.notification;
 
+import app.porrapp.util.BoundedHttp;
 import io.jsonwebtoken.Jwts;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -135,7 +136,7 @@ public class FcmSender {
                     .header("Authorization", "Bearer " + accessToken())
                     .POST(HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(message)))
                     .build();
-            HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> response = BoundedHttp.send(http, request, HttpResponse.BodyHandlers.ofString());
             return result(response.statusCode(), response.body());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -186,7 +187,7 @@ public class FcmSender {
                 .header("Content-Type", "application/x-www-form-urlencoded")
                 .POST(HttpRequest.BodyPublishers.ofString(form))
                 .build();
-        HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
+        HttpResponse<String> response = BoundedHttp.send(http, request, HttpResponse.BodyHandlers.ofString());
         if (response.statusCode() != 200) {
             throw new IllegalStateException("Google no ha dado el token de FCM (" + response.statusCode() + ")");
         }

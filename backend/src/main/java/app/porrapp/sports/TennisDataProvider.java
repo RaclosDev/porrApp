@@ -1,5 +1,6 @@
 package app.porrapp.sports;
 
+import app.porrapp.util.BoundedHttp;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import lombok.extern.slf4j.Slf4j;
@@ -487,6 +488,6 @@ public class TennisDataProvider implements SportsDataProvider {
                 .header("Accept-Encoding", "identity")
                 .GET()
                 .build();
-        return httpClient.send(request, HttpResponse.BodyHandlers.ofByteArray());
+        return BoundedHttp.send(httpClient, request, HttpResponse.BodyHandlers.ofByteArray());
     }
 }

@@ -245,7 +245,7 @@ export default function PushReminderPrompt({
             disabled={busy}
             className="glass-btn primary-btn px-[15px] py-2 font-bold text-main"
           >
-            Activar avisos
+            {busy ? 'Activando…' : 'Activar avisos'}
           </button>
         )}
         {androidBlocked && (

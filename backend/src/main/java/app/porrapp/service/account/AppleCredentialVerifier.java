@@ -1,5 +1,6 @@
 package app.porrapp.service.account;
 
+import app.porrapp.util.BoundedHttp;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
@@ -129,7 +130,7 @@ public class AppleCredentialVerifier {
 
     private static String download(URI uri) {
         try (HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build()) {
-            HttpResponse<String> response = client.send(
+            HttpResponse<String> response = BoundedHttp.send(client,
                     HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(5)).GET().build(),
                     HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() != 200) {

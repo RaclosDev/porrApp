@@ -46,6 +46,15 @@ describe('muro de la portada', () => {
 
   afterEach(() => vi.unstubAllGlobals());
 
+  it('pide los escudos a 64 px y las caras de luchador a 96 px', () => {
+    const crest = { ...match(1, '2026-12-10T21:00:00+01:00') };
+    crest.homeTeamLogo = 'https://a.espncdn.com/i/teamlogos/soccer/500/86.png' as never;
+    const face = { ...match(2, '2026-12-10T21:00:00+01:00', 'SCHEDULED', { order: 1 }) };
+    face.awayTeamLogo = 'https://a.espncdn.com/i/headshots/mma/players/full/1.png' as never;
+    expect(toCards('laliga', [crest])[0].home.logo).toContain('&w=64&h=64');
+    expect(toCards('ufc', [face])[0].away.logo).toMatch(/&w=96$/);
+  });
+
   it('acorta la ronda: jornada y velada de la UFC', () => {
     expect(shortRound('Jornada 16')).toBe('J16');
     expect(shortRound('UFC 335: Oliveira vs. Lopes')).toBe('UFC 335');

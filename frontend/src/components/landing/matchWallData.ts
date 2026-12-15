@@ -83,6 +83,10 @@ export function wallNote(keys: WallKey[]): string {
   return `Partidos reales de ${names.slice(0, -1).join(', ')} y ${names[names.length - 1]}`;
 }
 
+/** Lado pedido a ESPN: el escudo del muro (círculo de 22 px) y la cara del luchador (22 px al 160 %). */
+const CREST_PX = 64;
+const FACE_PX = 96;
+
 const SKIPPED = new Set(['CANCELLED', 'POSTPONED']);
 
 const DATE_FORMAT = new Intl.DateTimeFormat('es-ES', {
@@ -146,15 +150,18 @@ export function toCards(key: WallKey, matches: WallMatch[]): WallCard[] {
       when: formatWhen(m.date),
       fight: kind === 'fight',
       signs: kind === 'football',
-      // Escudos a 96 px: los de ESPN llegan a 500 px y el muro de la portada pide decenas.
+      // Los de ESPN llegan a 500 px y el muro de la portada pide decenas: el escudo se pinta en un
+      // círculo de 22 px (64 px cubren una pantalla 3x) y la cara de luchador, ampliada al 160 %, pide 96.
       home: {
         name: m.home,
-        logo: m.homeTeamLogo && smallTeamLogo(m.homeTeamLogo),
+        logo:
+          m.homeTeamLogo && smallTeamLogo(m.homeTeamLogo, kind === 'fight' ? FACE_PX : CREST_PX),
         score: score(m.homeScore),
       },
       away: {
         name: m.away,
-        logo: m.awayTeamLogo && smallTeamLogo(m.awayTeamLogo),
+        logo:
+          m.awayTeamLogo && smallTeamLogo(m.awayTeamLogo, kind === 'fight' ? FACE_PX : CREST_PX),
         score: score(m.awayScore),
       },
     }));

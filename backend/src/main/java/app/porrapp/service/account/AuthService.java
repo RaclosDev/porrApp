@@ -6,11 +6,11 @@ import app.porrapp.repository.UserAccountRepository;
 import app.porrapp.service.account.AppleCredentialVerifier.AppleIdentity;
 import app.porrapp.service.account.GoogleCredentialVerifier.GoogleIdentity;
 import app.porrapp.service.account.SessionService.SessionTokens;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Locale;
@@ -24,21 +24,36 @@ import java.util.Optional;
  * Las cuentas anteriores a guardar el {@code sub} se asocian por email la primera vez que
  * entran; a partir de ahí manda el {@code sub} y el email guardado sigue al de Google.
  * </p>
+ * <p>
+ * La verificación del token va siempre antes y fuera de la transacción: descarga certificados o claves
+ * de Google y Apple, y con ese servicio sin contestar retendría una conexión de la base de datos todo
+ * el tiempo de espera. Si el token no es válido no se abre ninguna transacción ni se crea sesión.
+ * </p>
  */
 @Service
-@RequiredArgsConstructor
 @Slf4j
 public class AuthService {
 
-    private final UserAccountRepository userAccountRepository;
     private static final int MAX_BASE_NAME_LENGTH = 40;
 
+    private final UserAccountRepository userAccountRepository;
     private final GoogleCredentialVerifier googleCredentialVerifier;
     private final AppleCredentialVerifier appleCredentialVerifier;
     private final SessionService sessionService;
     private final PasskeyRepository passkeyRepository;
+    private final TransactionTemplate transaction;
 
-    @Transactional
+    public AuthService(UserAccountRepository userAccountRepository, GoogleCredentialVerifier googleCredentialVerifier,
+                       AppleCredentialVerifier appleCredentialVerifier, SessionService sessionService,
+                       PasskeyRepository passkeyRepository, PlatformTransactionManager transactionManager) {
+        this.userAccountRepository = userAccountRepository;
+        this.googleCredentialVerifier = googleCredentialVerifier;
+        this.appleCredentialVerifier = appleCredentialVerifier;
+        this.sessionService = sessionService;
+        this.passkeyRepository = passkeyRepository;
+        this.transaction = new TransactionTemplate(transactionManager);
+    }
+
     public SessionTokens loginWithGoogle(String credential) {
         GoogleIdentity google = googleCredentialVerifier.verify(credential);
         if (!google.emailVerified()) {
@@ -47,7 +62,7 @@ public class AuthService {
         if (google.subject() == null || google.subject().isBlank() || google.email() == null) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Token de Google inválido");
         }
-        return sessionService.start(findOrRegister(google));
+        return transaction.execute(status -> sessionService.start(findOrRegister(google)));
     }
 
     /**
@@ -56,7 +71,6 @@ public class AuthService {
      *
      * @param name nombre que Apple da al navegador solo la primera vez; propone el apodo
      */
-    @Transactional
     public SessionTokens loginWithApple(String idToken, String name) {
         AppleIdentity apple = appleCredentialVerifier.verify(idToken);
         if (apple.subject() == null || apple.subject().isBlank() || apple.email() == null || apple.email().isBlank()) {
@@ -65,6 +79,10 @@ public class AuthService {
         if (!apple.emailVerified()) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "La dirección de correo de Apple no está verificada.");
         }
+        return transaction.execute(status -> startAppleSession(apple, name));
+    }
+
+    private SessionTokens startAppleSession(AppleIdentity apple, String name) {
         Optional<UserAccount> bySubject = userAccountRepository.findByAppleSub(apple.subject());
         if (bySubject.isPresent()) {
             return sessionService.start(bySubject.get());

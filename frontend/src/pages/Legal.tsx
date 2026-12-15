@@ -83,8 +83,9 @@ function PrivacyContent() {
         <li>
           Visitas anónimas que cuenta Umami, una analítica sin cookies: página vista, de dónde
           llegas, país, navegador y tipo de dispositivo, y acciones sueltas como registrarse, crear
-          o unirse a una liga o guardar una predicción (solo el nombre de la acción). No guarda nada
-          en tu navegador, no te identifica y no se cruza con tu cuenta.
+          o unirse a una liga o guardar una predicción (solo el nombre de la acción). También mide
+          cuánto tarda en cargar y responder la página (tiempos, sin datos tuyos). No guarda nada en
+          tu navegador, no te identifica y no se cruza con tu cuenta.
         </li>
         <li>
           Solo si aceptas la analítica: datos de uso que recoge Google Analytics (páginas que ves,
