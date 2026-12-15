@@ -31,6 +31,13 @@ public class LeagueMembershipService {
     private final LeaguePaymentService paymentService;
     private final ScoreboardRoster scoreboardRoster;
 
+    /** Miembros que admite una liga de predicciones por defecto; la mayor de producción tiene 21. */
+    static final int DEFAULT_MAX_MEMBERS = 200;
+
+    /** Tope de miembros de una liga de predicciones ({@code app.league.max-members}). No afecta a quien ya es miembro. */
+    @org.springframework.beans.factory.annotation.Value("${app.league.max-members:" + DEFAULT_MAX_MEMBERS + "}")
+    private int maxMembers = DEFAULT_MAX_MEMBERS;
+
     @Transactional
     // Las altas siempre son de miembros ordinarios y no cambian los permisos de la liga.
     @org.springframework.cache.annotation.Caching(evict = {
@@ -48,6 +55,11 @@ public class LeagueMembershipService {
                 .orElseThrow(() -> BusinessException.notFound("Liga no encontrada"));
         Membership.MembershipId memId = new Membership.MembershipId(user.getId(), group.getId());
         if (!membershipRepository.existsById(memId)) {
+            // Sin tope, la clasificación, los miembros y las estadísticas crecen sin límite con la liga. Volver a
+            // unirse a una liga de la que ya se es miembro no cuenta, ni se echa a nadie de una que ya lo rebasa.
+            if (group.isPool() && membershipRepository.countByLeagueId(group.getId()) >= maxMembers) {
+                throw BusinessException.conflict("La liga está completa: admite " + maxMembers + " jugadores");
+            }
             membershipRepository.save(Membership.builder()
                     .id(memId)
                     .user(user)

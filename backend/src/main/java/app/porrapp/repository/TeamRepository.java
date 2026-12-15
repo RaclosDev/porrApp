@@ -24,6 +24,11 @@ public interface TeamRepository extends JpaRepository<Team, Long> {
 
     List<Team> findByCompetitionIdOrderByNameAsc(Long competitionId);
 
+    /** Borra todos los equipos de la competición con una sola sentencia (los partidos, antes). */
+    @org.springframework.data.jpa.repository.Modifying(flushAutomatically = true)
+    @Query("DELETE FROM Team t WHERE t.competition.id = :competitionId")
+    int deleteByCompetitionId(@Param("competitionId") Long competitionId);
+
     boolean existsByCompetitionIdAndNameIgnoreCase(Long competitionId, String name);
     
     /** Equipo con ese id externo, único entre deportes y proveedores (lleva el prefijo de su deporte). */

@@ -46,6 +46,18 @@ public class LeagueClosure {
 
     @Transactional(readOnly = true)
     public boolean isFinished(Edition edition, Instant now) {
+        return isFinished(edition, now, null);
+    }
+
+    /**
+     * Como {@link #isFinished(Edition, Instant)}, sin la consulta de «¿le queda algún partido por jugar?» si quien
+     * llama ya la ha hecho para varias ligas a la vez.
+     *
+     * @param openCompetitions las competiciones con algún partido por jugar, entre las de la liga; null para
+     *                         consultarlo aquí. Si no es null tiene que cubrir las competiciones de la liga
+     */
+    @Transactional(readOnly = true)
+    public boolean isFinished(Edition edition, Instant now, java.util.Set<Long> openCompetitions) {
         if (edition == null || edition.getCompetition() == null) return false;
         if (leagueSeasons.ended(edition)) return true;
         // Tenis de varios torneos: entre uno y otro no queda nada pendiente y la liga sigue. Acaba con su
@@ -53,9 +65,12 @@ public class LeagueClosure {
         if (edition.getTennisScope() != null) return false;
         // Lo habitual es una liga en juego: se descarta con una consulta, sin cargar su calendario. Si elige
         // partidos, los suyos pueden haber acabado aunque la competición siga.
-        if (!MatchSelectionService.selects(edition) && matchRepository.existsOpenInCompetitions(
-                MatchSelectionService.competitionIds(matchSelectionService, edition))) {
-            return false;
+        if (!MatchSelectionService.selects(edition)) {
+            List<Long> competitionIds = MatchSelectionService.competitionIds(matchSelectionService, edition);
+            if (openCompetitions != null ? competitionIds.stream().anyMatch(openCompetitions::contains)
+                    : matchRepository.existsOpenInCompetitions(competitionIds)) {
+                return false;
+            }
         }
         List<Match> calendar = MatchSelectionService.leagueCalendar(matchSelectionService, edition,
                 matchRepository::findByCompetitionId);

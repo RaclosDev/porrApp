@@ -17,7 +17,7 @@ import java.util.List;
  * de una transacción; las que lo traen, traen también sus equipos.
  */
 @Repository
-public interface MatchPredictionRepository extends JpaRepository<MatchPrediction, Long> {
+public interface MatchPredictionRepository extends JpaRepository<MatchPrediction, Long>, MatchPredictionInserts {
 
     List<MatchPrediction> findByPredictionId(Long predictionId);
 
@@ -29,11 +29,14 @@ public interface MatchPredictionRepository extends JpaRepository<MatchPrediction
             + " WHERE mp.prediction.id IN :predictionIds")
     List<MatchPrediction> findWithMatchByPredictionIdIn(@Param("predictionIds") Collection<Long> predictionIds);
 
-    /** Los pronósticos por partido de una edición en una sola consulta, con el partido y sus equipos. */
-    @Query("SELECT mp FROM MatchPrediction mp JOIN FETCH mp.match m"
-            + " LEFT JOIN FETCH m.homeTeam LEFT JOIN FETCH m.awayTeam"
-            + " WHERE mp.prediction.edition.id = :editionId")
-    List<MatchPrediction> findWithMatchByEditionId(@Param("editionId") Long editionId);
+    /**
+     * Los pronósticos de una edición agrupados por partido y por lo que se ha pronosticado (marcador, signo y método),
+     * con cuántos hay de cada. Son las estadísticas de la jornada sin cargar una fila por pronóstico.
+     */
+    @Query("SELECT new app.porrapp.repository.PickTally(mp.match.id, mp.homeScore, mp.awayScore, mp.predictionSign,"
+            + " mp.predictedMethod, COUNT(mp)) FROM MatchPrediction mp WHERE mp.prediction.edition.id = :editionId"
+            + " GROUP BY mp.match.id, mp.homeScore, mp.awayScore, mp.predictionSign, mp.predictedMethod")
+    List<PickTally> tallyByEditionId(@Param("editionId") Long editionId);
 
     /** Los pronósticos de una edición para unos partidos, con su partido (y sus equipos) y su autor. */
     @Query("SELECT mp FROM MatchPrediction mp JOIN FETCH mp.match m"
@@ -62,6 +65,15 @@ public interface MatchPredictionRepository extends JpaRepository<MatchPrediction
             + " WHERE mp.match.id = :matchId AND p.edition.league.id = :leagueId")
     List<MatchPrediction> findFriendsByMatchAndLeague(@Param("matchId") Long matchId,
                                                    @Param("leagueId") Long leagueId);
+
+    /**
+     * Pares (porra, partido) con algún pronóstico dado (marcador o signo) entre esas porras y esos partidos:
+     * lo que ya ha predicho cada una, de varias ligas en una sola consulta.
+     */
+    @Query("SELECT mp.prediction.id, mp.match.id FROM MatchPrediction mp WHERE mp.prediction.id IN :predictionIds"
+            + " AND mp.match.id IN :matchIds AND (mp.homeScore IS NOT NULL OR mp.predictionSign IS NOT NULL)")
+    List<Object[]> findAnsweredPairs(@Param("predictionIds") Collection<Long> predictionIds,
+                                     @Param("matchIds") Collection<Long> matchIds);
 
     List<MatchPrediction> findByMatchId(Long matchId);
 

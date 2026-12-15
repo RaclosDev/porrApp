@@ -27,12 +27,12 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
-import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anySet;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
@@ -55,8 +55,8 @@ class LeagueSummaryServiceTest {
         return ParticipantScoreDTO.builder().id(predictionId).total(total).build();
     }
 
-    private static Match match(long id, Instant date) {
-        return Match.builder().id(id).matchDate(date)
+    private static Match match(long id, Instant date, Competition competition) {
+        return Match.builder().id(id).matchDate(date).competition(competition)
                 .homeTeam(Team.builder().name("Local " + id).build())
                 .awayTeam(Team.builder().name("Visitante " + id).build())
                 .build();
@@ -69,17 +69,19 @@ class LeagueSummaryServiceTest {
         Competition competition = Competition.builder().id(3L).build();
         Edition edition = Edition.builder().league(league).competition(competition)
                 .poolFormat(PoolFormat.MATCH_DAY).status("ACTIVE").build();
-        Prediction mine = Prediction.builder().id(21L).build();
+        Prediction mine = Prediction.builder().id(21L).edition(edition).build();
         Instant soon = Instant.now().plus(Duration.ofDays(2));
 
         when(leagueService.getUserLeagues(EMAIL)).thenReturn(List.of(league));
         when(editionRepository.findByLeagueIdInAndStatus(List.of(7L), "ACTIVE")).thenReturn(List.of(edition));
-        when(predictionRepository.findByUserGoogleEmailAndEditionLeagueId(EMAIL, 7L)).thenReturn(Optional.of(mine));
+        when(predictionRepository.findByUserGoogleEmailAndLeagueIdIn(eq(EMAIL), anyCollection()))
+                .thenReturn(List.of(mine));
         when(leaderboardService.getLeaderboard(7L)).thenReturn(List.of(row(20L, 50), row(22L, 30), row(21L, 30)));
-        when(matchRepository.findUnfinishedStartingBetween(eq(3L), any(), any()))
-                .thenReturn(List.of(match(1L, soon), match(2L, soon), match(3L, soon)));
-        when(matchPredictionRepository.findByPredictionIdAndMatchIdIn(eq(21L), anyCollection()))
-                .thenReturn(List.of(MatchPrediction.builder().homeScore(1).awayScore(0).build()));
+        when(matchRepository.findUnfinishedStartingBetweenIn(anyCollection(), any(), any()))
+                .thenReturn(List.of(match(1L, soon, competition), match(2L, soon, competition),
+                        match(3L, soon, competition)));
+        when(matchPredictionRepository.findAnsweredPairs(anyCollection(), anyCollection()))
+                .thenReturn(java.util.Collections.singletonList(new Object[]{21L, 1L}));
 
         List<LeagueSummaryDTO> result = service.summaries(EMAIL);
 
@@ -94,21 +96,22 @@ class LeagueSummaryServiceTest {
         Edition edition = Edition.builder().league(league).competition(competition)
                 .poolFormat(PoolFormat.MATCH_DAY).status("ACTIVE").build();
         Instant now = Instant.now();
-        Match live = match(1L, now.minus(Duration.ofMinutes(30)));
+        Match live = match(1L, now.minus(Duration.ofMinutes(30)), competition);
         live.setRound("Jornada 13");
         live.setStatus(MatchStatusNormalized.LIVE);
-        Match tomorrow = match(2L, now.plus(Duration.ofDays(1)));
+        Match tomorrow = match(2L, now.plus(Duration.ofDays(1)), competition);
         tomorrow.setRound("Jornada 13");
-        Match postponed = match(3L, now.plus(Duration.ofDays(2)));
+        Match postponed = match(3L, now.plus(Duration.ofDays(2)), competition);
         postponed.setRound("Jornada 11");
-        Match nextRound = match(4L, now.plus(Duration.ofDays(6)));
+        Match nextRound = match(4L, now.plus(Duration.ofDays(6)), competition);
         nextRound.setRound("Jornada 14");
 
         when(leagueService.getUserLeagues(EMAIL)).thenReturn(List.of(league));
         when(editionRepository.findByLeagueIdInAndStatus(List.of(6L), "ACTIVE")).thenReturn(List.of(edition));
-        when(predictionRepository.findByUserGoogleEmailAndEditionLeagueId(EMAIL, 6L)).thenReturn(Optional.empty());
+        when(predictionRepository.findByUserGoogleEmailAndLeagueIdIn(eq(EMAIL), anyCollection()))
+                .thenReturn(List.of());
         when(leaderboardService.getLeaderboard(6L)).thenReturn(List.of());
-        when(matchRepository.findUnfinishedStartingBetween(eq(4L), any(), any()))
+        when(matchRepository.findUnfinishedStartingBetweenIn(anyCollection(), any(), any()))
                 .thenReturn(List.of(live, tomorrow, postponed, nextRound));
 
         // La 13 sigue en juego: cuentan el de mañana y el aplazado de la 11, no el de la 14.
@@ -124,20 +127,21 @@ class LeagueSummaryServiceTest {
                 .poolFormat(PoolFormat.MATCH_DAY).lockMode(PredictionLockMode.PER_ROUND).lockOffsetMinutes(0)
                 .status("ACTIVE").build();
         Instant now = Instant.now();
-        Match thursday = match(1L, now.plus(Duration.ofDays(5)));
+        Match thursday = match(1L, now.plus(Duration.ofDays(5)), competition);
         thursday.setRound("Semana 10");
-        Match monday = match(2L, now.plus(Duration.ofDays(9)));
+        Match monday = match(2L, now.plus(Duration.ofDays(9)), competition);
         monday.setRound("Semana 10");
-        Match later = match(3L, now.plus(Duration.ofDays(12)));
+        Match later = match(3L, now.plus(Duration.ofDays(12)), competition);
         later.setRound("Semana 11");
 
         when(leagueService.getUserLeagues(EMAIL)).thenReturn(List.of(league));
         when(editionRepository.findByLeagueIdInAndStatus(List.of(9L), "ACTIVE")).thenReturn(List.of(edition));
-        when(predictionRepository.findByUserGoogleEmailAndEditionLeagueId(EMAIL, 9L)).thenReturn(Optional.empty());
+        when(predictionRepository.findByUserGoogleEmailAndLeagueIdIn(eq(EMAIL), anyCollection()))
+                .thenReturn(List.of());
         when(leaderboardService.getLeaderboard(9L)).thenReturn(List.of());
-        when(matchRepository.findUnfinishedStartingBetween(eq(14L), any(), any()))
+        when(matchRepository.findUnfinishedStartingBetweenIn(anyCollection(), any(), any()))
                 .thenReturn(List.of(thursday, monday, later));
-        when(matchRepository.findByCompetitionId(14L)).thenReturn(List.of(thursday, monday, later));
+        when(matchRepository.findByCompetitionIdIn(anyCollection())).thenReturn(List.of(thursday, monday, later));
 
         // El del lunes se cierra el jueves con su semana; la semana 11 aún no toca.
         assertThat(service.summaries(EMAIL).get(0).pendingPredictions()).isEqualTo(2);
@@ -152,9 +156,10 @@ class LeagueSummaryServiceTest {
 
         when(leagueService.getUserLeagues(EMAIL)).thenReturn(List.of(league));
         when(editionRepository.findByLeagueIdInAndStatus(anyList(), eq("ACTIVE"))).thenReturn(List.of(edition));
-        when(predictionRepository.findByUserGoogleEmailAndEditionLeagueId(EMAIL, 8L)).thenReturn(Optional.empty());
+        when(predictionRepository.findByUserGoogleEmailAndLeagueIdIn(eq(EMAIL), anyCollection()))
+                .thenReturn(List.of());
         when(leaderboardService.getLeaderboard(8L)).thenReturn(List.of(row(30L, 10)));
-        when(leagueClosure.isFinished(eq(edition), any())).thenReturn(true);
+        when(leagueClosure.isFinished(eq(edition), any(Instant.class), anySet())).thenReturn(true);
 
         assertThat(service.summaries(EMAIL)).containsExactly(new LeagueSummaryDTO(8L, null, null, 1, 0, true));
     }
