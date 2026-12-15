@@ -147,6 +147,12 @@
     min-height: 44px;
   }
 
+  /* Fila que se está borrando: atenuada hasta que contesta el servidor. */
+  .board-player-list li.is-removing {
+    opacity: 0.55;
+    pointer-events: none;
+  }
+
   .board-edit {
     margin: 10px 0;
     padding: 12px;

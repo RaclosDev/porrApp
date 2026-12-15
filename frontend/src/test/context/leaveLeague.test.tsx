@@ -3,7 +3,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAppContext } from '../../context/AppContext';
 import { useLeagueDataEffects } from '../../context/leagueData';
-import { dropFromMyGroups, forgetLeague, pickMostRecentLeague } from '../../context/leagueFallback';
+import {
+  dropFromMyGroups,
+  forgetLeague,
+  markLeaving,
+  pickMostRecentLeague,
+  unmarkLeaving,
+} from '../../context/leagueFallback';
 import { ApiError } from '../../services/apiError';
 import { queryKeys } from '../../services/queryKeys';
 import { useAppStore } from '../../store/useAppStore';
@@ -188,6 +194,35 @@ describe('when the active league stops being available', () => {
     expect(JSON.parse(localStorage.getItem('group_last_visited')!)).not.toHaveProperty('10');
     expect(client.getQueryData(queryKeys.leaderboard('10'))).toBeUndefined();
     expect(client.getQueryData(queryKeys.group('10'))).toBeUndefined();
+  });
+
+  it('a leave still waiting for the server opens another league but forgets nothing of the old one', async () => {
+    localStorage.setItem('group_last_visited', JSON.stringify({ 10: 9, 30: 5 }));
+    localStorage.setItem('draft_matchday_u7_g10', '{"keep":true}');
+    const { result } = mount();
+    await waitFor(() => expect(result.current.userGroups).toHaveLength(3));
+    await waitFor(() => expect(result.current.leaderboardData).toHaveLength(1));
+
+    markLeaving(10);
+    act(() => dropFromMyGroups(client, 10));
+
+    await waitFor(() => expect(result.current.activeGroupId).toBe('30'));
+    expect(localStorage.getItem('draft_matchday_u7_g10')).toBe('{"keep":true}');
+    expect(JSON.parse(localStorage.getItem('group_last_visited')!)).toHaveProperty('10');
+    expect(client.getQueryData(queryKeys.leaderboard('10'))).toBeDefined();
+
+    // El servidor lo rechaza: la liga vuelve a la lista y vuelve a ser la activa.
+    unmarkLeaving(10);
+    act(() => {
+      client.setQueryData(queryKeys.myGroups(true), serverGroups);
+      result.current.changeGroup('10');
+    });
+    await waitFor(() => expect(result.current.activeGroupId).toBe('10'));
+    // Cambiar luego a otra liga no borra lo de la que se quedó.
+    act(() => result.current.changeGroup('20'));
+    await waitFor(() => expect(result.current.activeGroupId).toBe('20'));
+    expect(localStorage.getItem('draft_matchday_u7_g10')).toBe('{"keep":true}');
+    expect(client.getQueryData(queryKeys.leaderboard('10'))).toBeDefined();
   });
 
   it('without visits on this device, opens the league joined last', async () => {

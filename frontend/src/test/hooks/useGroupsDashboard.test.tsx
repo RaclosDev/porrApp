@@ -2,6 +2,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import type { ReactNode } from 'react';
+import toast from 'react-hot-toast';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { readKnownGroups, useGroupsDashboard } from '../../hooks/useGroupsDashboard';
 import { useAppContext } from '../../context/AppContext';
@@ -10,6 +11,7 @@ import { appContext, group } from '../context/fixtures';
 import { useAppStore } from '../../store/useAppStore';
 import { confirmAction } from '../../utils/confirmAction';
 
+vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('../../utils/confirmAction', () => ({ confirmAction: vi.fn().mockResolvedValue(true) }));
 import { ApiError, NETWORK_ERROR_MESSAGE } from '../../services/apiError';
 
@@ -234,6 +236,133 @@ describe('useGroupsDashboard', () => {
     await waitFor(() => expect(result.current.groups.map((g) => g.id)).toEqual([2]));
     // La nueva liga la elige useLeagueDataEffects; aquí no se deja la app sin liga.
     expect(changeGroup).not.toHaveBeenCalledWith(null);
+  });
+
+  describe('salir de una liga al instante', () => {
+    let answer: { resolve: () => void; reject: (reason: unknown) => void };
+    const start = async (activeGroupId = '1') => {
+      vi.mocked(api.leaveGroup).mockReturnValue(
+        new Promise((resolve, reject) => {
+          answer = { resolve: () => resolve({ status: 'success' }), reject };
+        }),
+      );
+      vi.mocked(api.fetchMyGroups).mockResolvedValue([
+        group({ id: 1 }),
+        group({ id: 2 }),
+        group({ id: 3 }),
+      ]);
+      const changeGroup = vi.fn();
+      vi.mocked(useAppContext).mockReturnValue(
+        appContext({ isAuthenticated: true, userName: 'Ana', activeGroupId, changeGroup }),
+      );
+      useAppStore.setState({ activeGroupId });
+      const hook = renderHook(() => useGroupsDashboard(), { wrapper });
+      await waitFor(() => expect(hook.result.current.groups).toHaveLength(3));
+      return { ...hook, changeGroup };
+    };
+    const ids = (hook: Awaited<ReturnType<typeof start>>) =>
+      hook.result.current.groups.map((g) => g.id);
+
+    it('la liga sale de la lista al confirmar, sin esperar al servidor, y se queda fuera', async () => {
+      const hook = await start();
+      let action!: Promise<unknown>;
+      act(() => {
+        action = hook.result.current.handleLeaveGroup(1, 'A');
+      });
+      await waitFor(() => expect(ids(hook)).toEqual([2, 3]));
+      expect(api.leaveGroup).toHaveBeenCalledTimes(1);
+      // Un aviso del servidor a mitad de camino trae aún la lista vieja: no resucita la liga.
+      await act(async () => {
+        await client.invalidateQueries({ queryKey: ['myGroups', true], exact: true });
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      });
+      expect(ids(hook)).toEqual([2, 3]);
+      vi.mocked(api.fetchMyGroups).mockResolvedValue([group({ id: 2 }), group({ id: 3 })]);
+      await act(async () => {
+        answer.resolve();
+        await action;
+      });
+      await waitFor(() => expect(ids(hook)).toEqual([2, 3]));
+      expect(toast.success).toHaveBeenCalledWith('Has abandonado la liga "A".');
+    });
+
+    it('si el servidor lo rechaza, la liga vuelve a la lista, vuelve a ser la activa y avisa', async () => {
+      const hook = await start();
+      let action!: Promise<unknown>;
+      act(() => {
+        action = hook.result.current.handleLeaveGroup(1, 'A');
+      });
+      await waitFor(() => expect(ids(hook)).toEqual([2, 3]));
+      // La app abre sola la más reciente de las que quedan.
+      useAppStore.setState({ activeGroupId: '2' });
+      await act(async () => {
+        answer.reject(new ApiError(500, 'Error del servidor'));
+        await action;
+      });
+      expect(ids(hook)).toEqual([1, 2, 3]);
+      expect(hook.changeGroup).toHaveBeenCalledWith('1');
+      expect(hook.result.current.error).toBe('Error del servidor');
+      expect(toast.error).toHaveBeenCalledWith('Error del servidor');
+      expect(toast.success).not.toHaveBeenCalled();
+    });
+
+    it('si mientras tanto el usuario eligió otra liga, el fallo no se la quita', async () => {
+      const hook = await start();
+      let action!: Promise<unknown>;
+      act(() => {
+        action = hook.result.current.handleLeaveGroup(1, 'A');
+      });
+      await waitFor(() => expect(ids(hook)).toEqual([2, 3]));
+      useAppStore.setState({ activeGroupId: '2' });
+      useAppStore.setState({ activeGroupId: '3' });
+      await act(async () => {
+        answer.reject(new ApiError(409, 'Conflicto'));
+        await action;
+      });
+      expect(ids(hook)).toEqual([1, 2, 3]);
+      expect(hook.changeGroup).not.toHaveBeenCalled();
+    });
+
+    it('si no era la activa, un fallo no cambia de liga', async () => {
+      const hook = await start('2');
+      let action!: Promise<unknown>;
+      act(() => {
+        action = hook.result.current.handleLeaveGroup(1, 'A');
+      });
+      await waitFor(() => expect(ids(hook)).toEqual([2, 3]));
+      await act(async () => {
+        answer.reject(new ApiError(500, 'Error del servidor'));
+        await action;
+      });
+      expect(ids(hook)).toEqual([1, 2, 3]);
+      expect(hook.changeGroup).not.toHaveBeenCalled();
+    });
+
+    it('un doble toque envía una sola petición', async () => {
+      const hook = await start();
+      let first!: Promise<unknown>;
+      let second!: Promise<unknown>;
+      act(() => {
+        first = hook.result.current.handleLeaveGroup(1, 'A');
+        second = hook.result.current.handleLeaveGroup(1, 'A');
+      });
+      await waitFor(() => expect(ids(hook)).toEqual([2, 3]));
+      await act(async () => {
+        answer.resolve();
+        await Promise.all([first, second]);
+      });
+      expect(api.leaveGroup).toHaveBeenCalledTimes(1);
+    });
+
+    it('sin confirmar, no cambia nada ni se envía', async () => {
+      const hook = await start();
+      vi.mocked(confirmAction).mockResolvedValueOnce(false);
+      await act(async () => {
+        await hook.result.current.handleLeaveGroup(1, 'A');
+      });
+      expect(ids(hook)).toEqual([1, 2, 3]);
+      expect(api.leaveGroup).not.toHaveBeenCalled();
+    });
   });
 
   it.each([0, 500, 404])(

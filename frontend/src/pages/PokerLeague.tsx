@@ -1,5 +1,5 @@
 import LoadError from '../components/LoadError';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Crown } from 'lucide-react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -41,6 +41,8 @@ import {
 } from '../services/endpoints/poker';
 import { pokerHistoryQuery, pokerLeagueQuery } from '../services/leagueScreenQueries';
 import { queryKeys } from '../services/queryKeys';
+import { applyOptimistic, type OptimisticChange } from '../services/optimistic';
+import { withAttendance, type PokerPreview } from '../components/poker/pokerOptimistic';
 import { useLivePollInterval } from '../services/socketStatus';
 import { errorMessage } from '../utils/errors';
 import '../styles/poker.css';
@@ -103,21 +105,36 @@ export default function PokerLeague({
     enabled: view !== 'table' || form === 'new' || Boolean(pick(query.data)?.startedAt),
     refetchInterval: view === 'table' ? false : pollInterval,
   });
-  const mutation = useMutation({
-    mutationFn: (request: () => Promise<PokerLeagueData>) => request(),
-    onMutate: () => client.cancelQueries({ queryKey: key, exact: true }),
-    onSuccess: (data) => {
+  const sending = useRef(false);
+  const mutation = useMutation<
+    PokerLeagueData,
+    Error,
+    { request: () => Promise<PokerLeagueData>; preview?: PokerPreview },
+    OptimisticChange | undefined
+  >({
+    mutationFn: ({ request }) => request(),
+    // Con `preview`, la pantalla muestra ya lo que el cambio va a dejar y, si el servidor lo rechaza,
+    // vuelve a como estaba; sin él, solo se cancela lo que haya en vuelo y se espera al servidor.
+    onMutate: async ({ preview }) => {
+      if (preview)
+        return applyOptimistic<PokerLeagueData>(client, { queryKey: key, update: preview });
+      await client.cancelQueries({ queryKey: key, exact: true });
+      return undefined;
+    },
+    onSuccess: (data, _variables, change) => {
       const previous = client.getQueryData<PokerLeagueData>(key);
       client.setQueryData(key, data);
+      change?.release();
       // Un torneo que desaparece de los abiertos se ha cerrado (o cancelado): refresca el histórico.
       const open = new Set(openSessions(data).map((session) => session.id));
       if (openSessions(previous).some((session) => !open.has(session.id))) {
         void client.invalidateQueries({ queryKey: historyKey });
       }
     },
-    onError: (reason) => {
+    onError: (reason, _variables, change) => {
       toast.error(errorMessage(reason, 'No se pudo guardar el cambio.'));
-      void client.invalidateQueries({ queryKey: key, exact: true });
+      if (change) change.rollback();
+      else void client.invalidateQueries({ queryKey: key, exact: true });
     },
   });
 
@@ -187,13 +204,17 @@ export default function PokerLeague({
   const current = pick(league);
   const busy = mutation.isPending;
 
-  async function change(request: () => Promise<PokerLeagueData>) {
-    if (busy) return false;
+  async function change(request: () => Promise<PokerLeagueData>, preview?: PokerPreview) {
+    // `busy` solo cambia al repintar: un segundo toque en el mismo instante tampoco envía nada.
+    if (busy || sending.current) return false;
+    sending.current = true;
     try {
-      await mutation.mutateAsync(request);
+      await mutation.mutateAsync({ request, preview });
       return true;
     } catch {
       return false;
+    } finally {
+      sending.current = false;
     }
   }
 
@@ -250,13 +271,16 @@ export default function PokerLeague({
                   capacity={maxEntries(league)}
                   busy={busy}
                   onAttend={() =>
-                    void change(() => setPokerAttendance(league.id, invitedSession.id, true)).then(
-                      (done) => {
-                        if (!done) return;
-                        toast.success('Te has apuntado al torneo');
-                        closeInvitation();
-                      },
-                    )
+                    void change(
+                      () => setPokerAttendance(league.id, invitedSession.id, true),
+                      league.myPlayerId === null
+                        ? undefined
+                        : withAttendance(invitedSession.id, league.myPlayerId, true),
+                    ).then((done) => {
+                      if (!done) return;
+                      toast.success('Te has apuntado al torneo');
+                      closeInvitation();
+                    })
                   }
                   onClose={closeInvitation}
                 />
@@ -275,7 +299,12 @@ export default function PokerLeague({
                 loading={history.isPending}
                 busy={busy}
                 onAttend={(session, attending) =>
-                  void change(() => setPokerAttendance(league.id, session.id, attending))
+                  void change(
+                    () => setPokerAttendance(league.id, session.id, attending),
+                    league.myPlayerId === null
+                      ? undefined
+                      : withAttendance(session.id, league.myPlayerId, attending),
+                  )
                 }
                 onRetry={() => void history.refetch()}
                 onInvite={() => setInvite(true)}

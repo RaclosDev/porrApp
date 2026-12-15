@@ -17,12 +17,13 @@ import { RosterAvatar } from '../RosterFaces';
 import { chips, euros, eurosRounded, maxEntries } from './pokerFormat';
 import PokerWhen from './PokerWhen';
 import { sharesByEntries } from './pokerPayouts';
+import { withAttendance, type PokerChange } from './pokerOptimistic';
 
 interface Props {
   league: PokerLeagueData;
   session: PokerSession;
   busy: boolean;
-  change: (request: () => Promise<PokerLeagueData>) => Promise<boolean>;
+  change: PokerChange;
   onEdit: () => void;
 }
 
@@ -30,7 +31,8 @@ export default function PokerRegistration({ league, session, busy, change, onEdi
   const [addingGuest, setAddingGuest] = useState(false);
   const [managing, setManaging] = useState(false);
   const confirmed = new Set(session.entries.map((entry) => entry.playerId));
-  const playing = league.myPlayerId !== null && confirmed.has(league.myPlayerId);
+  const myPlayerId = league.myPlayerId;
+  const playing = myPlayerId !== null && confirmed.has(myPlayerId);
   const count = confirmed.size;
   const full = count >= maxEntries(league);
   const byEntries = Boolean(session.settings.prizesByEntries);
@@ -120,12 +122,17 @@ export default function PokerRegistration({ league, session, busy, change, onEdi
           <p className="poker-note">Aún no hay confirmaciones.</p>
         )}
         <div className="poker-next-actions">
-          {league.myPlayerId !== null && (
+          {myPlayerId !== null && (
             <button
               type="button"
               className={playing ? 'glass-btn' : 'glass-btn primary-btn'}
               disabled={busy || (!playing && full)}
-              onClick={() => void change(() => setPokerAttendance(league.id, session.id, !playing))}
+              onClick={() =>
+                void change(
+                  () => setPokerAttendance(league.id, session.id, !playing),
+                  withAttendance(session.id, myPlayerId, !playing),
+                )
+              }
             >
               {playing ? 'Desapuntarme' : 'Apuntarme al torneo'}
             </button>
@@ -197,8 +204,9 @@ export default function PokerRegistration({ league, session, busy, change, onEdi
                       disabled={busy || (full && !confirmed.has(player.id))}
                       onChange={(event) => {
                         const attending = event.target.checked;
-                        void change(() =>
-                          setPokerAttendance(league.id, session.id, attending, player.id),
+                        void change(
+                          () => setPokerAttendance(league.id, session.id, attending, player.id),
+                          withAttendance(session.id, player.id, attending),
                         );
                       }}
                     />

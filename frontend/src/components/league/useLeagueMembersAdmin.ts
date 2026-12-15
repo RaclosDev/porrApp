@@ -10,11 +10,19 @@ import {
   setGroupMemberRole,
 } from '../../services/api';
 import { queryKeys } from '../../services/queryKeys';
+import { applyOptimistic, type OptimisticChange } from '../../services/optimistic';
 import type { GroupMember, PaymentStatus } from '../../types/api';
 import { errorMessage } from '../../utils/errors';
 
 /** Lo que dura el fundido de la fila expulsada; lo mismo que `.is-leaving` en league-members.css. */
 const LEAVE_MS = 180;
+
+/** La expulsión en curso: el fundido de la fila y, al terminar, su salida de la lista. */
+interface KickHold {
+  timer: number;
+  change: Promise<OptimisticChange> | null;
+  drop: () => Promise<OptimisticChange>;
+}
 
 export type PaymentFilter = 'ALL' | 'PAID' | 'PENDING';
 
@@ -96,34 +104,67 @@ export function useLeagueMembersAdmin(groupId: number, setActionError: (message:
     paymentMutation.mutate({ userId, status });
   };
 
+  // Una expulsión en vuelo no admite otra: el segundo toque llega antes de que el botón se repinte.
+  const kicking = useRef(false);
   const kickMutation = useMutation({
     mutationFn: (userId: number) => kickGroupMember(groupId, userId),
-    onMutate: () => setActionError(''),
-    onSuccess: (_data, userId) => {
+    // Optimista: la fila se desvanece al toque y sale de la lista; si el servidor lo rechaza, vuelve.
+    onMutate: (userId): KickHold => {
+      setActionError('');
       setKickTargetId(null);
-      toast.success('Miembro expulsado de la liga');
-      // La fila sale con un fundido corto; las demás se recolocan solas (useFlip).
       setLeavingId(userId);
-      window.setTimeout(() => {
-        queryClient.setQueryData<GroupMember[]>(queryKeys.groupMembers(groupId), (current) =>
-          Array.isArray(current)
-            ? current.filter((member) => String(member.userId) !== String(userId))
-            : current,
-        );
-        setLeavingId(null);
-      }, LEAVE_MS);
+      const hold: KickHold = {
+        timer: 0,
+        change: null,
+        drop: () => {
+          window.clearTimeout(hold.timer);
+          // Las demás filas se recolocan solas (useFlip).
+          hold.change ??= applyOptimistic<GroupMember[]>(queryClient, {
+            queryKey: queryKeys.groupMembers(groupId),
+            update: (current) =>
+              Array.isArray(current)
+                ? current.filter((member) => String(member.userId) !== String(userId))
+                : current,
+          }).then((change) => {
+            setLeavingId(null);
+            return change;
+          });
+          return hold.change;
+        },
+      };
+      hold.timer = window.setTimeout(hold.drop, LEAVE_MS);
+      return hold;
+    },
+    onSuccess: async (_data, _userId, hold) => {
+      (await hold?.drop())?.release();
+      toast.success('Miembro expulsado de la liga');
       // El expulsado deja de contar en miembros, ranking, pronósticos y en la tarjeta de la liga.
       queryClient.invalidateQueries({ queryKey: queryKeys.groupMembers(groupId) });
       queryClient.invalidateQueries({ queryKey: queryKeys.leaderboard() });
       queryClient.invalidateQueries({ queryKey: queryKeys.predictions(groupId) });
       queryClient.invalidateQueries({ queryKey: queryKeys.myGroups() });
     },
-    onError: (err) => {
+    onSettled: () => {
+      kicking.current = false;
+    },
+    onError: async (err, _userId, hold) => {
+      if (hold) window.clearTimeout(hold.timer);
+      (await hold?.change)?.rollback();
+      setLeavingId(null);
       const message = errorMessage(err, 'No se pudo expulsar al miembro.');
       setActionError(message);
       toast.error(message);
     },
   });
+
+  const kick = {
+    ...kickMutation,
+    mutate: (userId: number) => {
+      if (kicking.current) return;
+      kicking.current = true;
+      kickMutation.mutate(userId);
+    },
+  };
 
   const roleMutation = useMutation({
     mutationFn: ({ userId, role }: { userId: number; role: LeagueMemberRole }) =>
@@ -199,7 +240,7 @@ export function useLeagueMembersAdmin(groupId: number, setActionError: (message:
     error,
     pendingPaymentIds,
     changePayment,
-    kickMutation,
+    kickMutation: kick,
     kickTargetId,
     setKickTargetId,
     leavingId,

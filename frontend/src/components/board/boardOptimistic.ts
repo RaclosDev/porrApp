@@ -1,0 +1,43 @@
+import type { BoardLeague, BoardNight } from '../../services/endpoints/board';
+
+/**
+ * Cómo queda la liga de juegos de mesa al instante tras cada borrado, antes de que conteste el
+ * servidor. Solo lo que la pantalla puede anticipar con fidelidad; lo que el servidor recalcula
+ * (puntos, líder, partidas por jugador) llega con su respuesta.
+ */
+
+const withNights = (league: BoardLeague, change: (night: BoardNight) => BoardNight) => ({
+  ...league,
+  tonight: league.tonight && change(league.tonight),
+  upcoming: league.upcoming.map(change),
+});
+
+/** Un jugador sin cuenta ni partidas desaparece de la lista y de las respuestas de las quedadas. */
+export const withoutPlayer = (league: BoardLeague, playerId: number): BoardLeague => {
+  const dropAnswers = (night: BoardNight) => ({
+    ...night,
+    attendance: night.attendance.filter((answer) => answer.playerId !== playerId),
+  });
+  return {
+    ...withNights(league, dropAnswers),
+    players: league.players.filter((player) => player.id !== playerId),
+  };
+};
+
+/** Una quedada programada sale de la lista de próximas. */
+export const withoutNight = (league: BoardLeague, nightId: number): BoardLeague => ({
+  ...league,
+  upcoming: league.upcoming.filter((night) => night.id !== nightId),
+});
+
+/** Una partida deja de estar en juego y de salir en las quedadas. */
+export const withoutMatch = (league: BoardLeague, matchId: number): BoardLeague => {
+  const dropMatch = (night: BoardNight) => ({
+    ...night,
+    matches: night.matches.filter((match) => match.id !== matchId),
+  });
+  return {
+    ...withNights(league, dropMatch),
+    playing: league.playing.filter((match) => match.id !== matchId),
+  };
+};

@@ -87,3 +87,14 @@ export function dropFromMyGroups(queryClient: QueryClient, groupId: string | num
     trackers?.filter((t) => String(t.id) !== String(groupId)),
   );
 }
+
+/**
+ * Ligas de las que el usuario ha pedido salir y el servidor aún no ha contestado. Mientras tanto la
+ * lista ya no las incluye (se abre otra liga), pero no se olvida nada de ellas: si el servidor
+ * rechaza la salida, vuelven tal cual estaban.
+ */
+const leaving = new Set<string>();
+
+export const markLeaving = (groupId: string | number) => leaving.add(String(groupId));
+export const unmarkLeaving = (groupId: string | number) => leaving.delete(String(groupId));
+export const isLeaving = (groupId: string | number) => leaving.has(String(groupId));

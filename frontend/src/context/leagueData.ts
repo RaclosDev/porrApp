@@ -21,7 +21,7 @@ import { useAppStore } from '../store/useAppStore';
 import type { Group, LeagueCompetition, MatchRadar, TournamentFormat } from '../types/api';
 import { WORLD_CUP_2026_FORMAT } from '../utils/firstKnockoutRound';
 import { leagueHintOf, rememberLeagueHint } from '../services/leagueKindHint';
-import { forgetLeague, pickMostRecentLeague } from './leagueFallback';
+import { forgetLeague, isLeaving, pickMostRecentLeague } from './leagueFallback';
 import { useLeagueDataWanted } from './leagueDataRoute';
 import { isScoreboardLeague } from '../utils/scoreboardLeague';
 import { MATCH_KINDS, leagueKindOf, type LeagueKind } from './leagueKind';
@@ -562,7 +562,8 @@ export function useLeagueDataEffects() {
       return;
     }
     const left = activeGroupId;
-    leftGroupId.current = left || null;
+    // Si la salida aún espera al servidor no se olvida nada: lo hará al confirmarse y, si falla, la liga vuelve.
+    leftGroupId.current = left && !isLeaving(left) ? left : null;
     changeGroup(pickMostRecentLeague(myGroups.filter((g) => String(g.id) !== left)));
   }, [
     activeGroupId,

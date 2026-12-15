@@ -1,5 +1,5 @@
 import SelectMenu from '../components/SelectMenu';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import PaperLoading from '../components/PaperLoading';
 import { Pencil } from 'lucide-react';
@@ -9,6 +9,7 @@ import GameEditor from '../components/board/GameEditor';
 import { RosterAvatar } from '../components/RosterFaces';
 import GamePicker from '../components/board/GamePicker';
 import { formatDay, leaguePointsSummary, rulesSummary } from '../components/board/boardFormat';
+import { withoutNight, withoutPlayer } from '../components/board/boardOptimistic';
 import { useBoardLeague } from '../hooks/useBoardLeague';
 import {
   addBoardGame,
@@ -165,10 +166,12 @@ function Players({ board, league }: { board: Board; league: BoardLeague }) {
                   onClick={() => {
                     // Sin cuenta ni partidas solo tiene nombre: volver a añadirlo lo deja igual (T13).
                     const removed = editingPlayer.name;
+                    // Desaparece al momento; si el servidor lo rechaza, vuelve y se avisa.
                     void board
-                      .change(
+                      .changeOptimistic(
                         () => deleteBoardPlayer(league.id, editingPlayer.id),
                         'No se pudo quitar',
+                        (current) => withoutPlayer(current, editingPlayer.id),
                       )
                       .then((next) => {
                         if (!next) return;
@@ -222,6 +225,10 @@ function Players({ board, league }: { board: Board; league: BoardLeague }) {
 function Games({ board, league }: { board: Board; league: BoardLeague }) {
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<number | null>(null);
+  // Borrar un juego se lleva sus partidas y recalcula el ranking, algo que la pantalla no puede
+  // anticipar: en vez de fingir el resultado, la fila se atenúa («Eliminando…») hasta que contesta.
+  const [removing, setRemoving] = useState<number | null>(null);
+  const removeSent = useRef(false);
   const game = league.games.find((item) => item.id === editing);
 
   return (
@@ -234,18 +241,26 @@ function Games({ board, league }: { board: Board; league: BoardLeague }) {
       )}
       <ul className="board-player-list">
         {league.games.map((item) => (
-          <li key={item.id}>
+          <li
+            key={item.id}
+            className={removing === item.id ? 'is-removing' : undefined}
+            aria-busy={removing === item.id || undefined}
+          >
             <button
               type="button"
               className="create-league-link"
+              disabled={removing === item.id}
               onClick={() => setEditing(item.id === editing ? null : item.id)}
             >
               {item.name}
               <Pencil size={13} aria-hidden="true" />
             </button>
             <span className="board-chip-sub">
-              {rulesSummary(item.sheet, item.rules)} · {item.played}{' '}
-              {item.played === 1 ? 'partida' : 'partidas'}
+              {removing === item.id
+                ? 'Eliminando…'
+                : `${rulesSummary(item.sheet, item.rules)} · ${item.played} ${
+                    item.played === 1 ? 'partida' : 'partidas'
+                  }`}
             </span>
           </li>
         ))}
@@ -279,12 +294,18 @@ function Games({ board, league }: { board: Board; league: BoardLeague }) {
                   message: `Se borran también sus ${game.played} partidas y dejan de contar en el ranking.`,
                   confirmLabel: 'Borrar juego',
                 });
-                if (confirmed) {
+                if (confirmed && !removeSent.current) {
+                  removeSent.current = true;
+                  setRemoving(game.id);
+                  setEditing(null);
                   const next = await board.change(
                     () => deleteBoardGame(league.id, game.id),
                     'No se pudo borrar',
                   );
-                  if (next) setEditing(null);
+                  setRemoving(null);
+                  removeSent.current = false;
+                  // Si el servidor lo rechaza, el juego vuelve a estar como estaba, con su editor abierto.
+                  if (!next) setEditing(game.id);
                 }
               }}
             >
@@ -397,9 +418,11 @@ function Nights({ board, league }: { board: Board; league: BoardLeague }) {
                     });
                     if (!confirmed) return;
                   }
-                  const next = await board.change(
+                  // Sale de la lista al momento; si el servidor lo rechaza, vuelve y se avisa.
+                  const next = await board.changeOptimistic(
                     () => deleteNight(league.id, night.id),
                     'No se pudo quitar',
+                    (current) => withoutNight(current, night.id),
                   );
                   if (next && restorable) {
                     undoToast(`Quedada «${label}» quitada`, async () => {
