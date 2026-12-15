@@ -227,14 +227,24 @@ export function useOfficialData() {
     activeGroupCustomCompetition: isCustomCompetition,
   } = useLeagueState();
 
-  const { data: radar } = useQuery({
+  const {
+    data: radar,
+    isError: radarFailed,
+    isPending: radarPending,
+    refetch: refetchRadar,
+  } = useQuery({
     queryKey: queryKeys.radar(activeCompetitionId),
     queryFn: () => (isCustomCompetition ? EMPTY_RADAR : fetchMatchRadar(activeCompetitionId!)),
     enabled: competitionReady && !isCustomCompetition,
   });
 
   const matchesCacheKey = `cached_matches_${activeCompetitionId}`;
-  const { data: matches, isLoading: loadingMatches } = useQuery({
+  const {
+    data: matches,
+    isLoading: loadingMatches,
+    isError: matchesFailed,
+    refetch: refetchMatches,
+  } = useQuery({
     queryKey: isCustomCompetition
       ? queryKeys.customMatches(activeGroupId)
       : queryKeys.matches(activeCompetitionId),
@@ -268,6 +278,13 @@ export function useOfficialData() {
     allGames: competitionReady && Array.isArray(matches) ? matches : EMPTY_ARRAY,
     nameToIdMap,
     loading: loadingGroup || (loadingMatches && !matches),
+    /** El radar aún no ha llegado: evita decir «no hay partidos» mientras se pide. */
+    loadingMatchRadar: competitionReady && !isCustomCompetition && radarPending && !radarFailed,
+    /** No se han podido pedir y no hay nada guardado que enseñar: no es lo mismo que no tener partidos. */
+    matchRadarError: competitionReady && radarFailed && !isObject(radar),
+    matchesError: matchesFailed && !Array.isArray(matches),
+    retryMatchRadar: refetchRadar,
+    retryMatches: refetchMatches,
   };
 }
 
@@ -390,6 +407,7 @@ export function useLeagueRanking() {
     data: leaderboard,
     error: leaderboardError,
     isPending: leaderboardPending,
+    refetch: refetchLeaderboard,
   } = useQuery({
     queryKey: queryKeys.leaderboard(activeGroupId),
     queryFn: () => fetchLeaderboard(activeGroupId),
@@ -409,6 +427,9 @@ export function useLeagueRanking() {
     leaderboardMatchdays: Array.isArray(leaderboardMatchdays) ? leaderboardMatchdays : EMPTY_ARRAY,
     /** Ranking aún sin datos: evita mostrar un podio a cero mientras carga. */
     loadingLeaderboard: hasRanking && leaderboardPending && !leaderboardError,
+    /** El ranking no ha podido cargarse y no hay ninguno guardado: no es una liga sin participantes. */
+    leaderboardError: Boolean(hasRanking && leaderboardError) && !Array.isArray(leaderboard),
+    retryLeaderboard: refetchLeaderboard,
     /** Recarga los datos de la liga activa (tras guardar, aceptar o borrar un pronóstico). */
     fetchData: () =>
       Promise.all(

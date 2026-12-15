@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import AnimatedNumber from '../components/AnimatedNumber';
 import PaperLoading from '../components/PaperLoading';
@@ -49,6 +49,8 @@ export default function BoardTournament({ leagueId }: { leagueId: string }) {
     });
   }, [finished, board.id, nightId]);
 
+  // Sin quedada en la dirección no hay torneo que pedir: una consulta apagada no termina nunca.
+  if (nightId === '') return <Navigate to="/liga-juegos" replace />;
   if (board.query.isPending || tournament.isPending)
     return <PaperLoading label="Cargando el torneo" />;
   if (!board.league || !tournament.data)

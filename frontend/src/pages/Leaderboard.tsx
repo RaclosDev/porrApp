@@ -1,6 +1,7 @@
 import { useEffect, useState, Suspense } from 'react';
 import { lazyPage } from '../services/chunkReload';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
+import LoadError from '../components/LoadError';
 import { NoLeagueState } from '../components/NoLeagueState';
 import { BarChart3, Search, Share2 } from 'lucide-react';
 import MatchdayPodium from '../components/MatchdayPodium';
@@ -170,6 +171,11 @@ function Leaderboard() {
   // Una liga de juegos de mesa no tiene predicciones: su ranking son las partidas ganadas.
   if (state.leagueKind === 'scoreboard') return <BoardRanking leagueId={activeGroupId} />;
   if (state.leagueKind === 'poker') return <Navigate to="/" replace />;
+  // Sin respuesta no se sabe quién participa: se dice que ha fallado, no que no hay nadie.
+  if (state.leaderboardError)
+    return (
+      <LoadError message="No se pudo cargar la clasificación." onRetry={state.retryLeaderboard} />
+    );
 
   const layout = RANKING_LAYOUT[state.leagueKind];
   // Enlaces a Estadísticas y al Buscador: solo en las clases de liga que tienen esas pantallas.

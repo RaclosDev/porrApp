@@ -59,7 +59,7 @@ const OfficialBracket = lazyPage(() => import('./pages/OfficialBracket'));
 const LinkedInEntry = lazyPage(() => import('./pages/LinkedInEntry'));
 const MatchdayPredictor = lazyPage(() => import('./pages/MatchdayPredictor'));
 const LeagueStandings = lazyPage(() => import('./pages/LeagueStandings'));
-const Legal = lazyPage(() => import('./pages/Legal'));
+const Legal = lazyPage(() => import('./pages/LegalPage'));
 const ResetPassword = lazyPage(() => import('./pages/ResetPassword'));
 const AdminPanel = lazyPage(() => import('./pages/AdminPanel'));
 const Login = lazyPage(() => import('./pages/Login'));

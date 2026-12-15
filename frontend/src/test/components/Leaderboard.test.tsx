@@ -505,4 +505,28 @@ describe('Leaderboard Component', () => {
     expect(screen.queryByText(/0 pts/)).not.toBeInTheDocument();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
   });
+
+  it('si la clasificación no se puede pedir, lo dice y deja reintentar en vez de decir que no hay nadie', () => {
+    const retryLeaderboard = vi.fn();
+    vi.mocked(useAppContext).mockReturnValue(
+      appContext({
+        activeGroupId: '1',
+        activeGroupPoolFormat: 'MATCH_DAY',
+        leagueKind: 'matchday',
+        leaderboardError: true,
+        retryLeaderboard,
+      }),
+    );
+
+    render(
+      <MemoryRouter>
+        <Leaderboard />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByRole('alert')).toHaveTextContent('No se pudo cargar la clasificación.');
+    expect(screen.queryByText(/Todavía no hay participantes/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+    expect(retryLeaderboard).toHaveBeenCalledTimes(1);
+  });
 });

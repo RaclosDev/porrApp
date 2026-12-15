@@ -109,6 +109,9 @@ jobs:
         uses: ./.github/actions/frontend-deps
       - name: Build Frontend
         run: npm run build
+      # Peso gzip del JavaScript y CSS iniciales y del total frente a frontend/scripts/bundle-budget.config.mjs.
+      - name: Check bundle budgets
+        run: npm run check:bundle-budget
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
       - name: Browser regression tests

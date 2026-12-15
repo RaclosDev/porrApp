@@ -27,6 +27,12 @@ import java.time.ZoneOffset;
 import java.util.Collection;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.LongStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -95,6 +101,81 @@ class AdminAnnouncementServiceTest {
         assertThat(message.getValue().body()).isEqualTo("Ya podéis\nhacer predicciones.");
         verify(sender).send(eq("https://push/luis"), anyString(), anyString(),
                 contains("\"title\":\"Novedad\""), eq(AdminAnnouncementService.TTL_SECONDS), eq(11L));
+    }
+
+    private List<PushSubscription> devices(int count) {
+        return java.util.stream.IntStream.range(0, count)
+                .mapToObj(i -> device(i % 2 == 0 ? ana : luis, "https://push/d" + i)).toList();
+    }
+
+    @Test
+    void sendsToSeveralDevicesAtTheSameTimeAndOffTheRequestThread() throws Exception {
+        // Tres envíos que solo terminan si coinciden en el tiempo: en serie la barrera nunca se completa.
+        CyclicBarrier together = new CyclicBarrier(3);
+        AtomicReference<String> sendingThread = new AtomicReference<>();
+        when(subscriptions.findByUserIdIn(Set.of(10L, 11L))).thenReturn(devices(3));
+        when(sender.send(anyString(), anyString(), anyString(), anyString(), anyInt(), anyLong())).thenAnswer(call -> {
+            sendingThread.set(Thread.currentThread().getName());
+            together.await(5, TimeUnit.SECONDS);
+            return WebPushSender.Result.SENT;
+        });
+
+        AdminAnnouncementResult result = service.send(ADMIN,
+                new AdminAnnouncementRequest(List.of(1L), "Título", "Texto"));
+
+        assertThat(result).isEqualTo(new AdminAnnouncementResult(1, 2, 3, 3, 0, 0));
+        assertThat(sendingThread.get()).isNotEqualTo(Thread.currentThread().getName());
+    }
+
+    @Test
+    void stopsWaitingAfterTheBudgetAndCountsTheUnfinishedAsRetryingWithoutCancellingThem() throws Exception {
+        CountDownLatch hung = new CountDownLatch(1);
+        CountDownLatch finishedInBackground = new CountDownLatch(1);
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        AdminAnnouncementService limited = new AdminAnnouncementService(leagues, memberships, subscriptions, sender,
+                JsonMapper.builder().build(), notificationLog, clock, pool, Duration.ofMillis(300));
+        when(subscriptions.findByUserIdIn(Set.of(10L, 11L))).thenReturn(devices(3));
+        when(sender.send(eq("https://push/d1"), anyString(), anyString(), anyString(), anyInt(), anyLong()))
+                .thenAnswer(call -> {
+                    hung.await(10, TimeUnit.SECONDS);
+                    finishedInBackground.countDown();
+                    return WebPushSender.Result.SENT;
+                });
+        when(sender.send(eq("https://push/d0"), anyString(), anyString(), anyString(), anyInt(), anyLong()))
+                .thenReturn(WebPushSender.Result.SENT);
+        when(sender.send(eq("https://push/d2"), anyString(), anyString(), anyString(), anyInt(), anyLong()))
+                .thenReturn(WebPushSender.Result.GONE);
+        try {
+            long start = System.nanoTime();
+            AdminAnnouncementResult result = limited.send(ADMIN,
+                    new AdminAnnouncementRequest(List.of(1L), "Título", "Texto"));
+            long elapsedMs = Duration.ofNanos(System.nanoTime() - start).toMillis();
+
+            assertThat(elapsedMs).isLessThan(3_000L);
+            // d0 enviado, d2 caducado (fallido y borrado), d1 sigue en curso: cuenta como «en reintento».
+            assertThat(result).isEqualTo(new AdminAnnouncementResult(1, 2, 3, 1, 1, 1));
+            verify(subscriptions).deleteByEndpoint("https://push/d2");
+            verify(notificationLog).record(eq(10L), any(), eq(NOW));
+            verify(notificationLog, never()).record(eq(11L), any(), any());
+
+            hung.countDown();
+            assertThat(finishedInBackground.await(5, TimeUnit.SECONDS)).isTrue();
+        } finally {
+            hung.countDown();
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    void aSendThatThrowsCountsAsFailedAndTheRestStillGoOut() {
+        when(subscriptions.findByUserIdIn(Set.of(10L, 11L))).thenReturn(devices(2));
+        when(sender.send(eq("https://push/d0"), anyString(), anyString(), anyString(), anyInt(), anyLong()))
+                .thenThrow(new IllegalStateException("boom"));
+        answer("https://push/d1", WebPushSender.Result.SENT);
+
+        AdminAnnouncementResult result = service.send(ADMIN, new AdminAnnouncementRequest(List.of(1L), "Título", "Texto"));
+
+        assertThat(result).isEqualTo(new AdminAnnouncementResult(1, 2, 2, 1, 0, 1));
     }
 
     @Test

@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useAppContext } from '../../context/AppContext';
+import LoadError from '../LoadError';
 import { useLeagueHomeData, type MiniStandingRow } from '../../hooks/useLeagueHomeData';
 import { hasShownScore, isLiveMatch } from '../../utils/homeMatches';
 import {
@@ -353,6 +354,8 @@ export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNo
     activeGroupWinnerOnly,
     loading: loadingOfficialData,
     loadingLeaderboard,
+    matchesError,
+    retryMatches,
     userGroups,
     isDemoMode,
   } = useAppContext();
@@ -622,6 +625,8 @@ export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNo
                     />
                   </div>
                 ))
+              ) : matchesError ? (
+                <LoadError message="No se pudieron cargar los partidos." onRetry={retryMatches} />
               ) : (
                 <div className="flat-panel p-6 text-center text-muted">{matches.empty}</div>
               )}

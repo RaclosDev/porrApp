@@ -1,5 +1,6 @@
 package app.porrapp.sports;
 
+import app.porrapp.util.BoundedHttp;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import lombok.extern.slf4j.Slf4j;
@@ -245,7 +246,7 @@ public class LolEsportsDataProvider implements SportsDataProvider {
                 .header("x-api-key", apiKey)
                 .GET()
                 .build();
-        HttpResponse<byte[]> response = httpClient.send(request, HttpResponse.BodyHandlers.ofByteArray());
+        HttpResponse<byte[]> response = BoundedHttp.send(httpClient, request, HttpResponse.BodyHandlers.ofByteArray());
         int status = response.statusCode();
         if (status < 200 || status >= 300) throw new IOException("lolesports devolvió HTTP " + status);
         byte[] body = response.body();

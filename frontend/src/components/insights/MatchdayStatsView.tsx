@@ -1,3 +1,4 @@
+import LoadError from '../LoadError';
 import PaperLoading from '../PaperLoading';
 import { displayRoundLabel } from '../../utils/matchday';
 import { useMemo } from 'react';
@@ -15,7 +16,7 @@ import { InsightsNotice } from './InsightCard';
  * pronosticado la liga. Antes del pitido inicial los pronósticos de los demás están ocultos.
  */
 export default function MatchdayStatsView({ groupId }: { groupId: string }) {
-  const { data, isPending, error } = useMatchdayStats(groupId);
+  const { data, isPending, error, refetch } = useMatchdayStats(groupId);
   const [params, setParams] = useSearchParams();
 
   const rounds = useMemo(() => groupByRound(data?.matches ?? []), [data]);
@@ -31,14 +32,15 @@ export default function MatchdayStatsView({ groupId }: { groupId: string }) {
   if (isPending) {
     return <PaperLoading label="Cargando estadísticas de la jornada" embedded />;
   }
-  if (error) {
+  if (isApiError(error, 403)) {
     return (
       <InsightsNotice title="No se han podido cargar las estadísticas">
-        {isApiError(error, 403)
-          ? 'Solo los miembros de la liga pueden verlas.'
-          : 'Comprueba la conexión e inténtalo de nuevo.'}
+        Solo los miembros de la liga pueden verlas.
       </InsightsNotice>
     );
+  }
+  if (error) {
+    return <LoadError message="No se pudieron cargar las estadísticas." onRetry={refetch} />;
   }
   if (!selected) {
     return (

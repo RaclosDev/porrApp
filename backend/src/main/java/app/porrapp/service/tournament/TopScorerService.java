@@ -12,6 +12,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import app.porrapp.sports.SportsDataProvider;
 import app.porrapp.dto.TopScorerDTO;
+import app.porrapp.util.BoundedHttp;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -361,7 +362,7 @@ public class TopScorerService {
                     .header("User-Agent", "PorrApp/1.0")
                     .GET()
                     .build();
-            HttpResponse<String> sportsRes = httpClient.send(sportsReq, HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> sportsRes = BoundedHttp.send(httpClient, sportsReq, HttpResponse.BodyHandlers.ofString());
             if (sportsRes.statusCode() == 200) {
                 JsonNode sportsRoot = objectMapper.readTree(sportsRes.body());
                 JsonNode players = sportsRoot.path("player");
@@ -382,7 +383,7 @@ public class TopScorerService {
                         .header("User-Agent", "PorrApp/1.0")
                         .GET()
                         .build();
-                HttpResponse<String> wikiRes = httpClient.send(wikiReq, HttpResponse.BodyHandlers.ofString());
+                HttpResponse<String> wikiRes = BoundedHttp.send(httpClient, wikiReq, HttpResponse.BodyHandlers.ofString());
                 if (wikiRes.statusCode() == 200) {
                     JsonNode wikiRoot = objectMapper.readTree(wikiRes.body());
                     imageUrl = wikiRoot.path("thumbnail").path("source").asText("");
