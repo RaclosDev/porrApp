@@ -80,6 +80,7 @@ class LargeLeagueQueryCountIntegrationTest {
     @Autowired private LeagueClosure leagueClosure;
     @Autowired private app.porrapp.service.prediction.MatchdayStatsService statsService;
     @Autowired private jakarta.persistence.EntityManagerFactory entityManagerFactory;
+    @Autowired private app.porrapp.service.league.LeagueMembershipService membershipService;
     @Autowired private app.porrapp.service.league.LeagueService leagueService;
     @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbc;
     @Autowired private app.porrapp.repository.CompetitionTeamRepository competitionTeams;
@@ -232,6 +233,35 @@ class LargeLeagueQueryCountIntegrationTest {
             assertThat(mp.getCreatedAt()).isBetween(Instant.now().minusSeconds(120), Instant.now().plusSeconds(5));
             assertThat(mp.getUpdatedAt()).isBetween(Instant.now().minusSeconds(120), Instant.now().plusSeconds(5));
         }
+    }
+
+    // ------------------------------------------------------------------ tope de miembros
+
+    @Test
+    @DisplayName("Una liga de predicciones admite 200 miembros por defecto (app.league.max-members) y el alta número 201 es un 409")
+    void aPoolLeagueHasAGenerousMemberCap() {
+        assertThat(org.springframework.test.util.ReflectionTestUtils.getField(membershipService, "maxMembers"))
+                .isEqualTo(200);
+        LargeLeagueFixture.Seeded league = fixture.league(2, 0);
+        UserAccount late = fixture.user("Tardío");
+        // Se rellena la liga hasta el tope con altas directas y la siguiente por el servicio se rechaza.
+        for (int i = 2; i < 200; i++) {
+            UserAccount filler = fixture.user("Relleno " + i);
+            memberships.save(app.porrapp.model.Membership.builder()
+                    .id(new app.porrapp.model.Membership.MembershipId(filler.getId(), league.league().getId()))
+                    .user(filler).league(league.league()).role("MEMBER").build());
+        }
+        app.porrapp.exception.BusinessException full = org.junit.jupiter.api.Assertions.assertThrows(
+                app.porrapp.exception.BusinessException.class,
+                () -> membershipService.join(league.league().getId(), late.getGoogleEmail()));
+        assertThat(full.getStatus().value()).isEqualTo(409);
+        assertThat(full.getMessage()).isEqualTo("La liga está completa: admite 200 jugadores");
+        assertThat(memberships.countByLeagueId(league.league().getId())).isEqualTo(200);
+        // Quien ya es miembro puede repetir el alta sin error, y una liga más pequeña sigue admitiendo altas.
+        membershipService.join(league.league().getId(), league.members().get(1).getGoogleEmail());
+        LargeLeagueFixture.Seeded small = fixture.league(2, 0);
+        membershipService.join(small.league().getId(), late.getGoogleEmail());
+        assertThat(memberships.countByLeagueId(small.league().getId())).isEqualTo(3);
     }
 
     // ------------------------------------------------------------------ estadísticas de jornada

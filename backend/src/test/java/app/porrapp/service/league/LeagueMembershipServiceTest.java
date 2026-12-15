@@ -198,6 +198,44 @@ class LeagueMembershipServiceTest {
     }
 
     @Test
+    @DisplayName("Una liga de predicciones completa no admite más miembros: 409 con el tope")
+    void joiningAFullLeagueIsRejected() {
+        org.springframework.test.util.ReflectionTestUtils.setField(membershipService, "maxMembers", 3);
+        when(userAccountRepository.findByGoogleEmail("stranger@test.com")).thenReturn(Optional.of(stranger));
+        when(leagueRepository.findById(10L)).thenReturn(Optional.of(league));
+        when(membershipRepository.existsById(any())).thenReturn(false);
+        when(membershipRepository.countByLeagueId(10L)).thenReturn(3L);
+
+        BusinessException error = assertThrows(BusinessException.class,
+                () -> membershipService.join(10L, "stranger@test.com"));
+
+        assertEquals(409, error.getStatus().value());
+        assertEquals("La liga está completa: admite 3 jugadores", error.getMessage());
+        verify(membershipRepository, never()).save(any(Membership.class));
+        verify(eventPublisher, never()).publishEvent(any(MemberJoinedLeagueEvent.class));
+    }
+
+    @Test
+    @DisplayName("Con una plaza libre el alta entra, y quien ya es miembro de una liga completa no recibe error")
+    void joiningBelowTheCapOrAgainWorks() {
+        org.springframework.test.util.ReflectionTestUtils.setField(membershipService, "maxMembers", 3);
+        when(userAccountRepository.findByGoogleEmail("stranger@test.com")).thenReturn(Optional.of(stranger));
+        when(userAccountRepository.findByGoogleEmail("member@test.com")).thenReturn(Optional.of(member));
+        when(leagueRepository.findById(10L)).thenReturn(Optional.of(league));
+        when(membershipRepository.existsById(new Membership.MembershipId(3L, 10L))).thenReturn(false);
+        when(membershipRepository.existsById(new Membership.MembershipId(2L, 10L))).thenReturn(true);
+        when(membershipRepository.countByLeagueId(10L)).thenReturn(2L);
+
+        membershipService.join(10L, "stranger@test.com");
+        verify(membershipRepository).save(any(Membership.class));
+
+        // Repetir el alta de quien ya es miembro no consulta el tope ni falla, esté la liga como esté.
+        membershipService.join(10L, "member@test.com");
+        verify(membershipRepository, times(1)).save(any(Membership.class));
+        verify(membershipRepository, times(1)).countByLeagueId(10L);
+    }
+
+    @Test
     @DisplayName("Añadir un admin conserva al creador y solo publica un aviso aunque se repita la petición")
     void addingAdminPreservesCreatorAndPublishesOneEvent() {
         Membership memberMembership = Membership.builder().user(member).league(league).role("MEMBER").build();
