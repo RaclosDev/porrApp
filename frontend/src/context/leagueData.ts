@@ -21,7 +21,7 @@ import { useAppStore } from '../store/useAppStore';
 import type { Group, LeagueCompetition, MatchRadar, TournamentFormat } from '../types/api';
 import { WORLD_CUP_2026_FORMAT } from '../utils/firstKnockoutRound';
 import { leagueHintOf, rememberLeagueHint } from '../services/leagueKindHint';
-import { forgetLeague, pickMostRecentLeague } from './leagueFallback';
+import { forgetLeague, isLeaving, pickMostRecentLeague } from './leagueFallback';
 import { useLeagueDataWanted } from './leagueDataRoute';
 import { isScoreboardLeague } from '../utils/scoreboardLeague';
 import { MATCH_KINDS, leagueKindOf, type LeagueKind } from './leagueKind';
@@ -545,7 +545,8 @@ export function useLeagueDataEffects() {
     const left = leftGroupId.current;
     if (!left || left === activeGroupId) return;
     leftGroupId.current = null;
-    forgetLeague(queryClient, left);
+    // Si la salida aún espera al servidor, no se olvida nada: lo hará al confirmarse y, si falla, la liga vuelve.
+    if (!isLeaving(left)) forgetLeague(queryClient, left);
   }, [activeGroupId, queryClient]);
 
   // La liga activa ya no es del usuario (se ha salido, la han borrado o le han quitado el acceso) o

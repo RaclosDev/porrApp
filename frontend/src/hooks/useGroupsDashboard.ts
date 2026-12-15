@@ -1,6 +1,6 @@
 import { tournamentKey } from '../services/endpoints/organizedTournaments';
 import toast from 'react-hot-toast';
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   joinGroup,
   fetchGroup,
@@ -20,7 +20,14 @@ import type { Group, LeagueSummary } from '../types/api';
 import { errorMessage } from '../utils/errors';
 import { isApiError } from '../services/apiError';
 import { useAppStore } from '../store/useAppStore';
-import { dropFromMyGroups, forgetLeague } from '../context/leagueFallback';
+import {
+  dropFromMyGroups,
+  forgetLeague,
+  markLeaving,
+  unmarkLeaving,
+} from '../context/leagueFallback';
+import { applyOptimistic, togetherOptimistic } from '../services/optimistic';
+import type { BoardSummary } from '../services/endpoints/board';
 import { confirmAction } from '../utils/confirmAction';
 import { isMatchBasedFormat } from '../utils/poolFormat';
 import { copyWithToast, joinLink, shareJoinLinkOnWhatsApp } from '../utils/leagueInvite';
@@ -277,8 +284,13 @@ export function useGroupsDashboard() {
     }
   };
 
+  // Salidas pedidas y aún sin respuesta: un segundo toque no vuelve a pedir ni a enviar nada.
+  const leaving = useRef(new Set<string>());
+
   const handleLeaveGroup = async (groupId: GroupId, groupName: string) => {
-    const group = groups.find((item) => String(item.id) === String(groupId));
+    const id = String(groupId);
+    if (leaving.current.has(id)) return;
+    const group = groups.find((item) => String(item.id) === id);
     if (
       !(await confirmAction({
         title: `¿Salir de «${groupName}»?`,
@@ -290,19 +302,55 @@ export function useGroupsDashboard() {
       }))
     )
       return;
+    if (leaving.current.has(id)) return;
+    leaving.current.add(id);
+    const wasActive = useAppStore.getState().activeGroupId === id;
+    // La liga sale ya de la lista y, si era la activa, se abre sola la más reciente (useLeagueDataEffects).
+    // Hasta que el servidor conteste no se olvida nada de ella: si falla, vuelve tal cual y se reactiva.
+    markLeaving(id);
+    // Cambios de liga activa mientras se espera: el primero es el que hace la app sola al salir de la
+    // activa; si hay más, ya los ha elegido el usuario y un fallo no los pisa.
+    const switches: (string | null)[] = [];
+    const stopWatching = useAppStore.subscribe((state, previous) => {
+      if (state.activeGroupId !== previous.activeGroupId) switches.push(state.activeGroupId);
+    });
+    const change = togetherOptimistic([
+      await applyOptimistic<Group[]>(queryClient, {
+        queryKey: queryKeys.myGroups(true),
+        update: (current) => current.filter((item) => String(item.id) !== id),
+      }),
+      await applyOptimistic<BoardSummary[]>(queryClient, {
+        queryKey: queryKeys.trackers(),
+        update: (current) => current.filter((item) => String(item.id) !== id),
+      }),
+    ]);
     try {
       await leaveGroup(groupId);
-      queryClient.removeQueries({ queryKey: tournamentKey(String(groupId), false) });
+      queryClient.removeQueries({ queryKey: tournamentKey(id, false) });
       forgetKnownGroups([groupId]);
-      // Fuera de la lista ya: si era la activa, se abre sola la más reciente (useLeagueDataEffects).
       dropFromMyGroups(queryClient, groupId);
-      if (useAppStore.getState().activeGroupId !== groupId.toString())
-        forgetLeague(queryClient, groupId);
+      change.release();
+      if (useAppStore.getState().activeGroupId !== id) forgetLeague(queryClient, groupId);
 
       refreshGroups();
       toast.success(`Has abandonado la liga "${groupName}".`);
     } catch (e) {
-      setError(errorMessage(e, 'No se pudo salir de la liga'));
+      change.rollback();
+      // Si la app abrió otra liga por la salida y el usuario no ha elegido otra, vuelve a la de antes.
+      if (
+        wasActive &&
+        switches.length === 1 &&
+        useAppStore.getState().activeGroupId === switches[0]
+      ) {
+        changeGroup(id);
+      }
+      const message = errorMessage(e, 'No se pudo salir de la liga');
+      setError(message);
+      toast.error(message);
+    } finally {
+      stopWatching();
+      unmarkLeaving(id);
+      leaving.current.delete(id);
     }
   };
 
