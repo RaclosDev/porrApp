@@ -24,6 +24,7 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
@@ -169,7 +170,9 @@ class MatchPredictionServiceTest {
         int saved = matchPredictionService.saveMatchdayPredictions("player@test.com", 10L, List.of(item));
 
         assertEquals(1, saved);
-        verify(matchPredictionRepository, times(1)).save(any(MatchPrediction.class));
+        // Los pronósticos nuevos se escriben todos juntos, no uno por partido.
+        verify(matchPredictionRepository, times(1)).insertAll(argThat(rows -> rows.size() == 1));
+        verify(matchPredictionRepository, never()).save(any(MatchPrediction.class));
     }
 
     @Test
@@ -374,10 +377,13 @@ class MatchPredictionServiceTest {
         var item = MatchPredictionItemDTO.builder().matchId(101L).homeScore(0).awayScore(0).sign("1").build();
         matchPredictionService.saveMatchdayPredictions("player@test.com", 10L, List.of(item));
 
-        var saved = org.mockito.ArgumentCaptor.forClass(MatchPrediction.class);
-        verify(matchPredictionRepository).save(saved.capture());
-        assertEquals("X", saved.getValue().getPredictionSign());
-        assertNull(saved.getValue().getPointsAwarded());
+        @SuppressWarnings("unchecked")
+        var saved = (org.mockito.ArgumentCaptor<java.util.Collection<MatchPrediction>>) (org.mockito.ArgumentCaptor<?>)
+                org.mockito.ArgumentCaptor.forClass(java.util.Collection.class);
+        verify(matchPredictionRepository).insertAll(saved.capture());
+        MatchPrediction written = saved.getValue().iterator().next();
+        assertEquals("X", written.getPredictionSign());
+        assertNull(written.getPointsAwarded());
         verifyNoInteractions(matchScoringCalculator);
     }
 

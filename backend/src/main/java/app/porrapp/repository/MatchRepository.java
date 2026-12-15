@@ -86,6 +86,24 @@ public interface MatchRepository extends JpaRepository<Match, Long> {
     @EntityGraph(attributePaths = {"homeTeam", "awayTeam"})
     List<Match> findByCompetitionId(Long competitionId);
 
+    /**
+     * Borra todos los partidos de la competición con una sola sentencia. Lo que cuelga de cada partido (pronósticos,
+     * peleas, fines de semana de F1, incidencias, recordatorios, partidos elegidos) lo borra la base de datos con
+     * su {@code ON DELETE CASCADE}, como al borrarlos uno a uno.
+     */
+    @org.springframework.data.jpa.repository.Modifying(flushAutomatically = true)
+    @Query("DELETE FROM Match m WHERE m.competition.id = :competitionId")
+    int deleteByCompetitionId(@Param("competitionId") Long competitionId);
+
+    /** Los partidos con algún pronóstico en la edición, con sus equipos. */
+    @Query("SELECT m FROM Match m LEFT JOIN FETCH m.homeTeam LEFT JOIN FETCH m.awayTeam WHERE m.id IN"
+            + " (SELECT mp.match.id FROM MatchPrediction mp WHERE mp.prediction.edition.id = :editionId)")
+    List<Match> findPredictedByEditionId(@Param("editionId") Long editionId);
+
+    /** Los partidos de varias competiciones a la vez. */
+    @EntityGraph(attributePaths = {"homeTeam", "awayTeam"})
+    List<Match> findByCompetitionIdIn(Collection<Long> competitionIds);
+
     @EntityGraph(attributePaths = {"homeTeam", "awayTeam"})
     List<Match> findByCompetitionIdOrderByMatchDateAsc(Long competitionId);
 
@@ -168,6 +186,13 @@ public interface MatchRepository extends JpaRepository<Match, Long> {
             """)
     List<Match> findLegacyPlaceholderFixtures(@Param("afterId") long afterId, Pageable pageable);
 
+    /** Como {@link #findUnfinishedStartingBetween}, para varias competiciones a la vez. */
+    @Query("SELECT m FROM Match m LEFT JOIN FETCH m.homeTeam LEFT JOIN FETCH m.awayTeam"
+            + " WHERE m.competition.id IN :competitionIds AND m.matchDate > :from AND m.matchDate <= :to"
+            + " AND (m.finished = FALSE OR m.finished IS NULL)")
+    List<Match> findUnfinishedStartingBetweenIn(@Param("competitionIds") Collection<Long> competitionIds,
+                                                @Param("from") Instant from, @Param("to") Instant to);
+
     /** Partidos sin terminar de una competición que empiezan dentro del intervalo, con sus equipos. */
     @Query("SELECT m FROM Match m LEFT JOIN FETCH m.homeTeam LEFT JOIN FETCH m.awayTeam"
             + " WHERE m.competition.id = :competitionId AND m.matchDate > :from AND m.matchDate <= :to"
@@ -189,6 +214,12 @@ public interface MatchRepository extends JpaRepository<Match, Long> {
             + " AND (m.finished = FALSE OR m.finished IS NULL)"
             + " AND (m.status IS NULL OR m.status <> app.porrapp.model.MatchStatusNormalized.CANCELLED)")
     boolean existsOpenInCompetitions(@Param("competitionIds") Collection<Long> competitionIds);
+
+    /** De esas competiciones, las que tienen algún partido por jugar (como {@link #existsOpenInCompetitions}, una a una). */
+    @Query("SELECT c.id FROM Competition c WHERE c.id IN :competitionIds AND EXISTS (SELECT 1 FROM Match m"
+            + " WHERE m.competition.id = c.id AND (m.finished = FALSE OR m.finished IS NULL)"
+            + " AND (m.status IS NULL OR m.status <> app.porrapp.model.MatchStatusNormalized.CANCELLED))")
+    List<Long> findCompetitionIdsWithOpenMatches(@Param("competitionIds") Collection<Long> competitionIds);
 
     /** Competiciones con algún partido sin terminar cuyo inicio cae en el intervalo (partidos en juego). */
     @Query("SELECT DISTINCT m.competition.id FROM Match m WHERE (m.finished = FALSE OR m.finished IS NULL)"

@@ -91,16 +91,16 @@ class LolSeriesPredictionTest {
     void savesTheSeriesResultOfABestOfFive() {
         save(series(5), 1, 3, null);
 
-        verify(matchPredictionRepository).save(argThat(pick -> "2".equals(pick.getPredictionSign())
-                && pick.getHomeScore() == 1 && pick.getAwayScore() == 3));
+        verify(matchPredictionRepository).insertAll(argThat(picks -> picks.stream().anyMatch(pick -> "2".equals(pick.getPredictionSign())
+                && pick.getHomeScore() == 1 && pick.getAwayScore() == 3)));
     }
 
     @Test
     void savesTheWinnerAlone() {
         save(series(3), null, null, "1");
 
-        verify(matchPredictionRepository).save(argThat(pick -> "1".equals(pick.getPredictionSign())
-                && pick.getHomeScore() == null));
+        verify(matchPredictionRepository).insertAll(argThat(picks -> picks.stream().anyMatch(pick -> "1".equals(pick.getPredictionSign())
+                && pick.getHomeScore() == null)));
     }
 
     @ParameterizedTest

@@ -234,10 +234,14 @@ class SurvivorModeTest {
 
             assertEquals(1, save(501, "1"));
 
-            ArgumentCaptor<MatchPrediction> saved = ArgumentCaptor.forClass(MatchPrediction.class);
-            verify(matchPredictionRepository).save(saved.capture());
-            assertEquals("1", saved.getValue().getPredictionSign());
-            assertNull(saved.getValue().getHomeScore());
+            @SuppressWarnings("unchecked")
+            ArgumentCaptor<java.util.Collection<MatchPrediction>> saved =
+                    (ArgumentCaptor<java.util.Collection<MatchPrediction>>) (ArgumentCaptor<?>)
+                            ArgumentCaptor.forClass(java.util.Collection.class);
+            verify(matchPredictionRepository).insertAll(saved.capture());
+            MatchPrediction written = saved.getValue().iterator().next();
+            assertEquals("1", written.getPredictionSign());
+            assertNull(written.getHomeScore());
         }
 
         @Test

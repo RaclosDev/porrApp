@@ -19,6 +19,7 @@ import app.porrapp.model.UserAccount;
 import app.porrapp.repository.EditionRepository;
 import app.porrapp.repository.MatchPredictionRepository;
 import app.porrapp.repository.MatchRepository;
+import app.porrapp.repository.PickTally;
 import app.porrapp.repository.MembershipRepository;
 import app.porrapp.repository.PredictionRepository;
 import app.porrapp.util.MatchRound;
@@ -79,23 +80,24 @@ public class MatchdayStatsService {
 
         Instant now = Instant.now();
         boolean editionLocked = edition.isLocked();
-        List<MatchPrediction> all = matchPredictionRepository.findWithMatchByEditionId(edition.getId());
-        List<Match> predicted = all.stream().map(MatchPrediction::getMatch)
-                .filter(match -> match != null && match.getId() != null).distinct().toList();
-        Map<Long, Instant> lockTimes = MatchdayLock.lockTimes(edition, predicted,
+        // Agregado en la base de datos: antes se cargaba cada pronóstico con su partido y los dos equipos para contarlos.
+        Map<Long, Match> predicted = new LinkedHashMap<>();
+        matchRepository.findPredictedByEditionId(edition.getId()).stream()
+                .filter(match -> match.getId() != null).forEach(match -> predicted.put(match.getId(), match));
+        Map<Long, Instant> lockTimes = MatchdayLock.lockTimes(edition, new ArrayList<>(predicted.values()),
                 MatchdayLock.needsWholeCalendar(edition) && edition.getCompetition() != null
-                        ? MatchSelectionService.leagueCalendar(matchSelectionService, edition, matchRepository::findByCompetitionId) : predicted);
-        Map<Long, List<MatchPrediction>> byMatch = new LinkedHashMap<>();
-        for (MatchPrediction mp : all) {
-            Match match = mp.getMatch();
-            if (match != null && match.getId() != null
-                    && isRevealed(match, lockTimes.get(match.getId()), editionLocked, now)) {
-                byMatch.computeIfAbsent(match.getId(), id -> new ArrayList<>()).add(mp);
+                        ? MatchSelectionService.leagueCalendar(matchSelectionService, edition, matchRepository::findByCompetitionId)
+                        : new ArrayList<>(predicted.values()));
+        Map<Long, List<PickTally>> byMatch = new LinkedHashMap<>();
+        for (PickTally tally : matchPredictionRepository.tallyByEditionId(edition.getId())) {
+            Match match = predicted.get(tally.matchId());
+            if (match != null && isRevealed(match, lockTimes.get(match.getId()), editionLocked, now)) {
+                byMatch.computeIfAbsent(match.getId(), id -> new ArrayList<>()).add(tally);
             }
         }
 
-        List<MatchStats> matches = byMatch.values().stream()
-                .map(predictions -> aggregate(edition, predictions))
+        List<MatchStats> matches = byMatch.entrySet().stream()
+                .map(entry -> aggregate(edition, predicted.get(entry.getKey()), entry.getValue()))
                 .sorted(Comparator.comparing(MatchStats::matchDate, Comparator.nullsLast(Comparator.naturalOrder()))
                         .thenComparing(MatchStats::matchId))
                 .toList();
@@ -307,12 +309,12 @@ public class MatchdayStatsService {
                 || (lockAt != null && !lockAt.isAfter(now));
     }
 
-    private static MatchStats aggregate(Edition edition, List<MatchPrediction> predictions) {
-        Match match = predictions.get(0).getMatch();
+    private static MatchStats aggregate(Edition edition, Match match, List<PickTally> tallies) {
         boolean finished = Boolean.TRUE.equals(match.getFinished())
                 && match.getHomeScore() != null && match.getAwayScore() != null;
         String realSign = finished ? sign(match.getHomeScore(), match.getAwayScore()) : null;
 
+        int predictions = 0;
         int homeWins = 0;
         int draws = 0;
         int awayWins = 0;
@@ -320,25 +322,27 @@ public class MatchdayStatsService {
         int signHits = 0;
         Map<String, ScoreCount> scores = new LinkedHashMap<>();
         Map<String, Integer> methods = new LinkedHashMap<>();
-        for (MatchPrediction mp : predictions) {
-            String method = mp.getPredictedMethod();
-            if (method != null && FIGHT_METHODS.contains(method)) methods.merge(method, 1, Integer::sum);
-            boolean hasScore = mp.getHomeScore() != null && mp.getAwayScore() != null;
-            String sign = hasScore ? sign(mp.getHomeScore(), mp.getAwayScore()) : normalizeSign(mp.getPredictionSign());
-            if ("1".equals(sign)) homeWins++;
-            else if ("X".equals(sign)) draws++;
-            else if ("2".equals(sign)) awayWins++;
+        for (PickTally tally : tallies) {
+            int count = (int) tally.count();
+            predictions += count;
+            String method = tally.method();
+            if (method != null && FIGHT_METHODS.contains(method)) methods.merge(method, count, Integer::sum);
+            boolean hasScore = tally.homeScore() != null && tally.awayScore() != null;
+            String sign = hasScore ? sign(tally.homeScore(), tally.awayScore()) : normalizeSign(tally.sign());
+            if ("1".equals(sign)) homeWins += count;
+            else if ("X".equals(sign)) draws += count;
+            else if ("2".equals(sign)) awayWins += count;
 
             if (hasScore) {
-                scores.merge(mp.getHomeScore() + "-" + mp.getAwayScore(),
-                        new ScoreCount(mp.getHomeScore(), mp.getAwayScore(), 1),
-                        (a, b) -> new ScoreCount(a.home(), a.away(), a.count() + 1));
-                if (finished && mp.getHomeScore().equals(match.getHomeScore())
-                        && mp.getAwayScore().equals(match.getAwayScore())) {
-                    exactHits++;
+                scores.merge(tally.homeScore() + "-" + tally.awayScore(),
+                        new ScoreCount(tally.homeScore(), tally.awayScore(), count),
+                        (a, b) -> new ScoreCount(a.home(), a.away(), a.count() + b.count()));
+                if (finished && tally.homeScore().equals(match.getHomeScore())
+                        && tally.awayScore().equals(match.getAwayScore())) {
+                    exactHits += count;
                 }
             }
-            if (realSign != null && realSign.equals(sign)) signHits++;
+            if (realSign != null && realSign.equals(sign)) signHits += count;
         }
 
         List<ScoreCount> topScores = scores.values().stream()
@@ -360,7 +364,7 @@ public class MatchdayStatsService {
                 match.getStatus() != null && match.getStatus().isLive(),
                 match.getHomeScore(),
                 match.getAwayScore(),
-                predictions.size(),
+                predictions,
                 homeWins,
                 draws,
                 awayWins,

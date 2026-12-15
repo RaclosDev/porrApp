@@ -9,6 +9,7 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -49,6 +50,12 @@ public interface PredictionRepository extends JpaRepository<Prediction, Long> {
     List<Prediction> findAllWithUserAndEdition();
 
     Optional<Prediction> findByUserGoogleEmailAndEditionLeagueId(String email, Long groupId);
+
+    /** La porra del usuario en cada una de esas ligas, con su edición, en una sola consulta. */
+    @Query("SELECT p FROM Prediction p JOIN FETCH p.edition e WHERE p.user.googleEmail = :email"
+            + " AND e.league.id IN :leagueIds")
+    List<Prediction> findByUserGoogleEmailAndLeagueIdIn(@Param("email") String email,
+                                                        @Param("leagueIds") Collection<Long> leagueIds);
 
     /**
      * Marca como pendientes de recalcular las puntuaciones guardadas de las porras de una competición.

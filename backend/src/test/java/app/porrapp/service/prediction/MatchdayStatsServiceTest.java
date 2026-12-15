@@ -12,6 +12,7 @@ import app.porrapp.repository.EditionRepository;
 import app.porrapp.repository.MatchPredictionRepository;
 import app.porrapp.repository.MatchRepository;
 import app.porrapp.repository.MembershipRepository;
+import app.porrapp.repository.PickTally;
 import app.porrapp.repository.PredictionRepository;
 import app.porrapp.dto.PredictionDataDTO;
 import org.junit.jupiter.api.BeforeEach;
@@ -94,6 +95,21 @@ class MatchdayStatsServiceTest {
                 .build();
     }
 
+    /** Los pronósticos de la edición, como los devuelven las consultas de las estadísticas: partidos y recuentos. */
+    private void predictions(List<MatchPrediction> picks) {
+        lenient().when(matchRepository.findPredictedByEditionId(100L))
+                .thenReturn(picks.stream().map(MatchPrediction::getMatch).distinct().toList());
+        java.util.Map<java.util.List<Object>, Long> counts = new java.util.LinkedHashMap<>();
+        for (MatchPrediction pick : picks) {
+            counts.merge(java.util.Arrays.asList(pick.getMatch().getId(), pick.getHomeScore(), pick.getAwayScore(),
+                    pick.getPredictionSign(), pick.getPredictedMethod()), 1L, Long::sum);
+        }
+        when(matchPredictionRepository.tallyByEditionId(100L)).thenReturn(counts.entrySet().stream()
+                .map(e -> new PickTally((Long) e.getKey().get(0), (Integer) e.getKey().get(1),
+                        (Integer) e.getKey().get(2), (String) e.getKey().get(3), (String) e.getKey().get(4), e.getValue()))
+                .toList());
+    }
+
     private static MatchPrediction score(Match match, int home, int away) {
         return MatchPrediction.builder().match(match).homeScore(home).awayScore(away)
                 .predictionSign(home > away ? "1" : home == away ? "X" : "2").build();
@@ -131,7 +147,7 @@ class MatchdayStatsServiceTest {
         Match future = match(1L, Instant.now().plus(2, ChronoUnit.HOURS), false, null, null);
         Match started = match(2L, Instant.now().minus(20, ChronoUnit.MINUTES), false, 1, 0);
         started.setStatus(MatchStatusNormalized.LIVE);
-        when(matchPredictionRepository.findWithMatchByEditionId(100L)).thenReturn(List.of(
+        predictions(List.of(
                 score(future, 2, 0), score(started, 1, 1), score(future, 0, 0)));
 
         MatchdayStatsDTO stats = service.getStats(EMAIL, GROUP_ID);
@@ -152,7 +168,7 @@ class MatchdayStatsServiceTest {
     void lockedEditionRevealsEveryMatch() {
         edition.setLockDate(Instant.now().minus(1, ChronoUnit.DAYS));
         Match future = match(1L, Instant.now().plus(3, ChronoUnit.DAYS), false, null, null);
-        when(matchPredictionRepository.findWithMatchByEditionId(100L)).thenReturn(List.of(score(future, 2, 1)));
+        predictions(List.of(score(future, 2, 1)));
 
         assertEquals(1, service.getStats(EMAIL, GROUP_ID).matches().size());
     }
@@ -161,7 +177,7 @@ class MatchdayStatsServiceTest {
     @DisplayName("Cuenta signos, marcadores más repetidos y aciertos de un partido terminado")
     void aggregatesFinishedMatch() {
         Match finished = match(3L, Instant.now().minus(1, ChronoUnit.DAYS), true, 2, 1);
-        when(matchPredictionRepository.findWithMatchByEditionId(100L)).thenReturn(List.of(
+        predictions(List.of(
                 score(finished, 2, 1),
                 score(finished, 2, 1),
                 score(finished, 1, 0),
@@ -200,7 +216,7 @@ class MatchdayStatsServiceTest {
         decision.setPredictedMethod("DECISION");
         MatchPrediction unknown = signOnly(fight, "1");
         unknown.setPredictedMethod("DRAW");
-        when(matchPredictionRepository.findWithMatchByEditionId(100L)).thenReturn(List.of(
+        predictions(List.of(
                 ko, otherKo, decision, unknown, signOnly(fight, "2")));
 
         MatchStats stats = service.getStats(EMAIL, GROUP_ID).matches().get(0);
@@ -216,7 +232,7 @@ class MatchdayStatsServiceTest {
     @DisplayName("Fuera de la UFC no hay métodos que contar")
     void noMethodsOutsideUfc() {
         Match finished = match(7L, Instant.now().minus(1, ChronoUnit.DAYS), true, 1, 0);
-        when(matchPredictionRepository.findWithMatchByEditionId(100L)).thenReturn(List.of(score(finished, 1, 0)));
+        predictions(List.of(score(finished, 1, 0)));
 
         assertTrue(service.getStats(EMAIL, GROUP_ID).matches().get(0).methods().isEmpty());
     }
@@ -226,7 +242,7 @@ class MatchdayStatsServiceTest {
     void sortsMatchesByDate() {
         Match later = match(5L, Instant.now().minus(1, ChronoUnit.HOURS), false, null, null);
         Match earlier = match(4L, Instant.now().minus(2, ChronoUnit.DAYS), true, 0, 0);
-        when(matchPredictionRepository.findWithMatchByEditionId(100L)).thenReturn(List.of(
+        predictions(List.of(
                 score(later, 1, 0), score(earlier, 0, 0)));
 
         List<MatchStats> matches = service.getStats(EMAIL, GROUP_ID).matches();
