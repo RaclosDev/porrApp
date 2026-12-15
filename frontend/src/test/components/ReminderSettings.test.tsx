@@ -171,7 +171,7 @@ it('repairs this device without changing the account preferences', async () => {
   fireEvent.click(
     await screen.findByRole('button', { name: 'Activar avisos en este dispositivo' }),
   );
-  expect(enablePush).toHaveBeenCalledWith('KEY');
+  expect(enablePush).toHaveBeenCalledWith('KEY', { wait: true });
   expect(await screen.findByRole('status')).toHaveTextContent('Dispositivo registrado');
   expect(setPushPreferences).not.toHaveBeenCalled();
 });

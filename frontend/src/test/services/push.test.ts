@@ -98,6 +98,67 @@ it('fails with a recoverable message if the service worker never becomes ready',
   expect(pushManager.subscribe).not.toHaveBeenCalled();
 });
 
+it('con el permiso dado no hace esperar al registro: sigue en segundo plano y termina solo', async () => {
+  vi.useFakeTimers();
+  let activate!: (registration: unknown) => void;
+  Object.defineProperty(navigator, 'serviceWorker', {
+    configurable: true,
+    value: { ready: new Promise((resolve) => (activate = resolve)) },
+  });
+
+  const enabled = enablePush(KEY);
+  await vi.advanceTimersByTimeAsync(4_000);
+
+  await expect(enabled).resolves.toBe(true);
+  expect(savePushSubscription).not.toHaveBeenCalled();
+
+  // El service worker termina de instalarse después: el dispositivo queda registrado igualmente.
+  activate({ pushManager });
+  await vi.advanceTimersByTimeAsync(0);
+  expect(savePushSubscription).toHaveBeenCalledTimes(1);
+});
+
+it('si el registro en segundo plano falla tarde, no deja un error sin recoger', async () => {
+  vi.useFakeTimers();
+  Object.defineProperty(navigator, 'serviceWorker', {
+    configurable: true,
+    value: { ready: new Promise<ServiceWorkerRegistration>(() => {}) },
+  });
+  const unhandled = vi.fn();
+  process.on('unhandledRejection', unhandled);
+
+  await vi.advanceTimersByTimeAsync(0);
+  const enabled = enablePush(KEY);
+  await vi.advanceTimersByTimeAsync(4_000);
+  await expect(enabled).resolves.toBe(true);
+  await vi.advanceTimersByTimeAsync(15_000);
+
+  process.off('unhandledRejection', unhandled);
+  expect(unhandled).not.toHaveBeenCalled();
+});
+
+it('para probar un aviso sí espera a que el dispositivo quede registrado', async () => {
+  vi.useFakeTimers();
+  Object.defineProperty(navigator, 'serviceWorker', {
+    configurable: true,
+    value: { ready: new Promise<ServiceWorkerRegistration>(() => {}) },
+  });
+
+  const enabled = expect(enablePush(KEY, { wait: true })).rejects.toThrow('Recarga la app');
+  await vi.advanceTimersByTimeAsync(15_000);
+  await enabled;
+});
+
+it('corta el alta en el servicio de notificaciones si el móvil no contesta', async () => {
+  vi.useFakeTimers();
+  pushManager.subscribe.mockReturnValueOnce(new Promise(() => {}));
+
+  const synced = expect(syncPushSubscription(KEY)).rejects.toThrow('ábrela otra vez');
+  await vi.advanceTimersByTimeAsync(20_000);
+  await synced;
+  expect(savePushSubscription).not.toHaveBeenCalled();
+});
+
 it('asks for permission, subscribes with the server key and registers the device', async () => {
   await expect(enablePush(KEY)).resolves.toBe(true);
 
