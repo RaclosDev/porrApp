@@ -101,9 +101,9 @@ export default function PokerLeague({
   const history = useQuery({
     queryKey: historyKey,
     queryFn: () => fetchPokerHistory(leagueId),
-    enabled:
-      Boolean(query.data) &&
-      (view !== 'table' || form === 'new' || Boolean(pick(query.data)?.startedAt)),
+    // Fuera de la mesa, o con el formulario nuevo abierto, no depende de la liga: se pide a la vez.
+    // En la mesa solo hace falta con un torneo empezado, y eso se sabe cuando llega la liga.
+    enabled: view !== 'table' || form === 'new' || Boolean(pick(query.data)?.startedAt),
     refetchInterval: view === 'table' ? false : pollInterval,
   });
   const mutation = useMutation({
