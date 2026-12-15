@@ -545,8 +545,7 @@ export function useLeagueDataEffects() {
     const left = leftGroupId.current;
     if (!left || left === activeGroupId) return;
     leftGroupId.current = null;
-    // Si la salida aún espera al servidor, no se olvida nada: lo hará al confirmarse y, si falla, la liga vuelve.
-    if (!isLeaving(left)) forgetLeague(queryClient, left);
+    forgetLeague(queryClient, left);
   }, [activeGroupId, queryClient]);
 
   // La liga activa ya no es del usuario (se ha salido, la han borrado o le han quitado el acceso) o
@@ -563,7 +562,8 @@ export function useLeagueDataEffects() {
       return;
     }
     const left = activeGroupId;
-    leftGroupId.current = left || null;
+    // Si la salida aún espera al servidor no se olvida nada: lo hará al confirmarse y, si falla, la liga vuelve.
+    leftGroupId.current = left && !isLeaving(left) ? left : null;
     changeGroup(pickMostRecentLeague(myGroups.filter((g) => String(g.id) !== left)));
   }, [
     activeGroupId,
