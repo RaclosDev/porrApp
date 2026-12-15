@@ -10,6 +10,7 @@ import ErrorBoundary from './components/ErrorBoundary.tsx';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from './services/queryClient';
 import { initSession } from './services/api';
+import { planWarmUp } from './services/warmUpPlan';
 import { installErrorReporting } from './services/errorReporting';
 import { installChunkReload } from './services/chunkReload';
 import { initInstallPrompt } from './services/installPrompt';
@@ -49,6 +50,10 @@ explainNotificationSettings();
 window.addEventListener('hashchange', explainNotificationSettings);
 // Antes de pintar: las consultas del primer render esperan a tener el access token.
 initSession();
+// Con la sesión en marcha: el código y los datos de la pantalla de la dirección ya pueden pedirse.
+const warmUp = planWarmUp(window.location);
+if (warmUp)
+  void import('./services/screenWarmup').then((module) => module.runWarmUp(warmUp, queryClient));
 installErrorReporting();
 installChunkReload();
 initInstallPrompt();

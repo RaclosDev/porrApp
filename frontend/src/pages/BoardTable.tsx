@@ -18,13 +18,13 @@ import { todayIso } from '../utils/format';
 import {
   answerNight,
   claimBoardPlayer,
-  fetchStandings,
   type BoardAttendance,
   type BoardLeague,
   type BoardMatchSummary,
   type BoardNight,
   type BoardRules,
 } from '../services/endpoints/board';
+import { boardSeasonStandingsQuery } from '../services/leagueScreenQueries';
 import { queryKeys } from '../services/queryKeys';
 
 const ANSWERS: { value: BoardAttendance['answer']; label: string }[] = [
@@ -45,8 +45,7 @@ export default function BoardTable({ leagueId }: { leagueId: string | null }) {
   const navigate = useNavigate();
   const { league, query } = board;
   const standings = useQuery({
-    queryKey: queryKeys.boardStandings(board.id, null, undefined),
-    queryFn: () => fetchStandings(board.id),
+    ...boardSeasonStandingsQuery(board.id),
     enabled: board.id !== '',
   });
 

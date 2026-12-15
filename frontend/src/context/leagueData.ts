@@ -20,6 +20,7 @@ import { featuredGroupQuery, leaguePredictionsQuery, myGroupsQuery } from '../se
 import { useAppStore } from '../store/useAppStore';
 import type { Group, LeagueCompetition, MatchRadar, TournamentFormat } from '../types/api';
 import { WORLD_CUP_2026_FORMAT } from '../utils/firstKnockoutRound';
+import { leagueHintOf, rememberLeagueHint } from '../services/leagueKindHint';
 import { forgetLeague, pickMostRecentLeague } from './leagueFallback';
 import { isScoreboardLeague } from '../utils/scoreboardLeague';
 import { MATCH_KINDS, leagueKindOf, type LeagueKind } from './leagueKind';
@@ -474,10 +475,17 @@ export function useLeagueDataEffects() {
       choosingLeague: s.choosingLeague,
     })),
   );
-  const { groupInfo } = useLeagueState();
+  const { groupInfo, leagueKind } = useLeagueState();
   const { data: myGroups, dataUpdatedAt: myGroupsUpdatedAt } = useQuery(
     myGroupsQuery(isAuthenticated),
   );
+
+  // La clase de la liga activa se guarda como pista para el próximo arranque (`screenWarmup`): con
+  // ella empieza a pedir la pantalla antes de que llegue la liga. Cada vez que llega la real, la corrige.
+  useEffect(() => {
+    const hint = leagueHintOf(leagueKind);
+    if (!isDemoMode && activeGroupId && hint) rememberLeagueHint(activeGroupId, hint);
+  }, [leagueKind, activeGroupId, isDemoMode]);
 
   // La competición de la liga activa se guarda para el próximo arranque.
   useEffect(() => {

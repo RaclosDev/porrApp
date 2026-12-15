@@ -1,0 +1,86 @@
+import type { QueryClient } from '@tanstack/react-query';
+import { whenSessionRestored } from './http';
+import {
+  boardHistoryQuery,
+  boardLeagueQuery,
+  boardMatchQuery,
+  boardSeasonStandingsQuery,
+  pokerHistoryQuery,
+  pokerLeagueQuery,
+} from './leagueScreenQueries';
+import { planWarmUp, type WarmUpPlan, type WarmUpScreen } from './warmUpPlan';
+
+/** Descarga el trozo de la pantalla: el mismo `import()` que el de `App.tsx`. */
+const LOAD: Record<Exclude<WarmUpScreen, 'home'>, () => Promise<unknown>> = {
+  pokerTable: () => import('../pages/PokerLeague'),
+  pokerHistory: () => import('../pages/PokerLeague'),
+  pokerStatistics: () => import('../pages/PokerLeague'),
+  boardMatch: () => import('../pages/BoardMatchPage'),
+  boardHistory: () => import('../pages/BoardHistory'),
+  boardLeague: () => import('../pages/BoardLeaguePage'),
+  boardTournament: () => import('../pages/BoardTournament'),
+};
+
+/** Lo que cada pantalla pide nada más abrirse, con la misma clave y función que la pantalla. */
+function prefetch({ screen, groupId, hint, search }: WarmUpPlan, client: QueryClient): void {
+  const params = new URLSearchParams(search);
+  switch (screen) {
+    // La mesa solo pide el histórico con un torneo empezado: eso lo sabe la pantalla al llegar la liga.
+    case 'pokerTable':
+      void client.prefetchQuery(pokerLeagueQuery(groupId));
+      return;
+    case 'pokerHistory':
+    case 'pokerStatistics':
+      void client.prefetchQuery(pokerLeagueQuery(groupId));
+      void client.prefetchQuery(pokerHistoryQuery(groupId));
+      return;
+    case 'boardMatch': {
+      void client.prefetchQuery(boardLeagueQuery(groupId));
+      const matchId = params.get('m');
+      if (matchId) void client.prefetchQuery(boardMatchQuery(groupId, matchId));
+      return;
+    }
+    case 'boardHistory':
+      void client.prefetchQuery(boardLeagueQuery(groupId));
+      void client.prefetchInfiniteQuery(boardHistoryQuery(groupId));
+      return;
+    case 'boardLeague':
+    case 'boardTournament':
+      void client.prefetchQuery(boardLeagueQuery(groupId));
+      return;
+    case 'home':
+      if (hint === 'poker') {
+        void client.prefetchQuery(pokerLeagueQuery(groupId));
+        void client.prefetchQuery(pokerHistoryQuery(groupId));
+      } else {
+        void client.prefetchQuery(boardLeagueQuery(groupId));
+        void client.prefetchQuery(boardSeasonStandingsQuery(groupId));
+      }
+  }
+}
+
+/** Ejecuta el plan de `planWarmUp`: descarga el código de la pantalla y pide sus datos. */
+export function runWarmUp(plan: WarmUpPlan, client: QueryClient): void {
+  if (plan.loadChunk && plan.screen !== 'home') {
+    const load = LOAD[plan.screen];
+    // El código espera a que la sesión se recupere y a que salgan las peticiones del arranque: así no
+    // les quita el sitio (de ellas cuelga todo lo demás) y llega a la vez que la liga y los datos.
+    void Promise.resolve(whenSessionRestored()).finally(() =>
+      setTimeout(() => void load().catch(() => undefined), 0),
+    );
+  }
+  if (plan.prefetch) prefetch(plan, client);
+}
+
+/**
+ * Al arrancar, empieza a pedir lo que la pantalla de la dirección va a necesitar sin esperar a saber
+ * qué clase de liga es la activa: hasta ahora el código de la pantalla (póker, juegos de mesa) no se
+ * pedía hasta conocer la liga, y sus datos hasta tener el código.
+ */
+export function warmUpScreen(
+  location: { pathname: string; search: string },
+  client: QueryClient,
+): void {
+  const plan = planWarmUp(location);
+  if (plan) runWarmUp(plan, client);
+}
