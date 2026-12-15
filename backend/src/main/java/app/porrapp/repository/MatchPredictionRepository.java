@@ -29,11 +29,14 @@ public interface MatchPredictionRepository extends JpaRepository<MatchPrediction
             + " WHERE mp.prediction.id IN :predictionIds")
     List<MatchPrediction> findWithMatchByPredictionIdIn(@Param("predictionIds") Collection<Long> predictionIds);
 
-    /** Los pronósticos por partido de una edición en una sola consulta, con el partido y sus equipos. */
-    @Query("SELECT mp FROM MatchPrediction mp JOIN FETCH mp.match m"
-            + " LEFT JOIN FETCH m.homeTeam LEFT JOIN FETCH m.awayTeam"
-            + " WHERE mp.prediction.edition.id = :editionId")
-    List<MatchPrediction> findWithMatchByEditionId(@Param("editionId") Long editionId);
+    /**
+     * Los pronósticos de una edición agrupados por partido y por lo que se ha pronosticado (marcador, signo y método),
+     * con cuántos hay de cada. Son las estadísticas de la jornada sin cargar una fila por pronóstico.
+     */
+    @Query("SELECT new app.porrapp.repository.PickTally(mp.match.id, mp.homeScore, mp.awayScore, mp.predictionSign,"
+            + " mp.predictedMethod, COUNT(mp)) FROM MatchPrediction mp WHERE mp.prediction.edition.id = :editionId"
+            + " GROUP BY mp.match.id, mp.homeScore, mp.awayScore, mp.predictionSign, mp.predictedMethod")
+    List<PickTally> tallyByEditionId(@Param("editionId") Long editionId);
 
     /** Los pronósticos de una edición para unos partidos, con su partido (y sus equipos) y su autor. */
     @Query("SELECT mp FROM MatchPrediction mp JOIN FETCH mp.match m"

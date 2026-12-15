@@ -54,7 +54,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 @SpringBootTest
 @TestPropertySource(locations = "file:src/main/resources/application.properties",
-        properties = "app.jwt.secret=shared-integration-test-secret-0123456789-abcdefghijklmnop")
+        properties = {"app.jwt.secret=shared-integration-test-secret-0123456789-abcdefghijklmnop",
+                "spring.jpa.properties.hibernate.generate_statistics=true"})
 @Testcontainers(disabledWithoutDocker = true)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @Import(SqlCounting.class)
@@ -77,6 +78,8 @@ class LargeLeagueQueryCountIntegrationTest {
     @Autowired private LeagueSummaryService summaryService;
     @Autowired private LeaderboardService leaderboardService;
     @Autowired private LeagueClosure leagueClosure;
+    @Autowired private app.porrapp.service.prediction.MatchdayStatsService statsService;
+    @Autowired private jakarta.persistence.EntityManagerFactory entityManagerFactory;
     @Autowired private app.porrapp.service.league.LeagueService leagueService;
     @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbc;
     @Autowired private app.porrapp.repository.CompetitionTeamRepository competitionTeams;
@@ -229,6 +232,77 @@ class LargeLeagueQueryCountIntegrationTest {
             assertThat(mp.getCreatedAt()).isBetween(Instant.now().minusSeconds(120), Instant.now().plusSeconds(5));
             assertThat(mp.getUpdatedAt()).isBetween(Instant.now().minusSeconds(120), Instant.now().plusSeconds(5));
         }
+    }
+
+    // ------------------------------------------------------------------ estadísticas de jornada
+
+    @Test
+    @DisplayName("Las estadísticas de jornada no cargan un pronóstico por fila: lo cargado no crece con los miembros, y la respuesta es la de siempre")
+    void matchdayStatsDoNotLoadEveryPrediction() {
+        org.hibernate.stat.Statistics statistics = entityManagerFactory.unwrap(org.hibernate.SessionFactory.class)
+                .getStatistics();
+        List<Long> loaded = new java.util.ArrayList<>();
+        for (int members : new int[]{4, 30}) {
+            int games = 40;
+            LargeLeagueFixture.Seeded league = fixture.league(members, games);
+            // Un miembro con solo el signo (en minúscula, como llegó), y otro que dice 0-0 en todo.
+            jdbc.update("UPDATE pronosticos_partido SET home_score = NULL, away_score = NULL, prediction_sign = 'x'"
+                    + " WHERE prediction_id = (SELECT id FROM predictions WHERE user_id = ? AND edition_id = ?)",
+                    league.members().get(2).getId(), league.edition().getId());
+            jdbc.update("UPDATE pronosticos_partido SET home_score = 0, away_score = 0, prediction_sign = 'X'"
+                    + " WHERE prediction_id = (SELECT id FROM predictions WHERE user_id = ? AND edition_id = ?)",
+                    league.members().get(3).getId(), league.edition().getId());
+
+            sql.reset();
+            statistics.clear();
+            app.porrapp.dto.MatchdayStatsDTO stats = statsService.getStats(league.adminEmail(), league.league().getId());
+            SqlCounting.Snapshot snapshot = sql.snapshot();
+            long entities = statistics.getEntityLoadCount();
+            log.info("[SQL] estadísticas de jornada con {} miembros y {} partidos: {}; entidades cargadas: {}",
+                    members, games, snapshot, entities);
+            loaded.add(entities);
+
+            assertThat(stats).isEqualTo(expectedStats(league, members));
+        }
+        assertThat(loaded.get(1)).as("entidades cargadas con 30 miembros frente a 4").isEqualTo(loaded.get(0));
+    }
+
+    /** La respuesta esperada, recalculada aparte desde las filas guardadas, sin pasar por el servicio. */
+    private app.porrapp.dto.MatchdayStatsDTO expectedStats(LargeLeagueFixture.Seeded league, int members) {
+        record Row(Long matchId, Integer home, Integer away, String sign) { }
+        List<Row> rows = jdbc.query("SELECT pp.match_id, pp.home_score, pp.away_score, pp.prediction_sign"
+                + " FROM pronosticos_partido pp JOIN predictions p ON p.id = pp.prediction_id WHERE p.edition_id = ?",
+                (rs, n) -> new Row(rs.getLong(1), (Integer) rs.getObject(2), (Integer) rs.getObject(3), rs.getString(4)),
+                league.edition().getId());
+        List<app.porrapp.dto.MatchdayStatsDTO.MatchStats> expected = new java.util.ArrayList<>();
+        for (Match match : league.matches()) {
+            int homeWins = 0, draws = 0, awayWins = 0, exact = 0, signHits = 0, total = 0;
+            Map<String, Integer> scores = new java.util.TreeMap<>();
+            for (Row row : rows) {
+                if (!row.matchId().equals(match.getId())) continue;
+                total++;
+                String sign = row.home() != null ? (row.home() > row.away() ? "1" : row.home().equals(row.away()) ? "X" : "2")
+                        : row.sign().toUpperCase();
+                if (sign.equals("1")) homeWins++; else if (sign.equals("X")) draws++; else awayWins++;
+                if (row.home() != null) scores.merge(row.home() + "-" + row.away(), 1, Integer::sum);
+                if (row.home() != null && row.home() == 2 && row.away() == 1) exact++;
+                if (sign.equals("1")) signHits++;
+            }
+            List<app.porrapp.dto.MatchdayStatsDTO.ScoreCount> top = scores.entrySet().stream()
+                    .map(e -> new app.porrapp.dto.MatchdayStatsDTO.ScoreCount(
+                            Integer.parseInt(e.getKey().split("-")[0]), Integer.parseInt(e.getKey().split("-")[1]), e.getValue()))
+                    .sorted(java.util.Comparator.comparingInt(app.porrapp.dto.MatchdayStatsDTO.ScoreCount::count).reversed()
+                            .thenComparingInt(app.porrapp.dto.MatchdayStatsDTO.ScoreCount::home)
+                            .thenComparingInt(app.porrapp.dto.MatchdayStatsDTO.ScoreCount::away))
+                    .limit(3).toList();
+            expected.add(new app.porrapp.dto.MatchdayStatsDTO.MatchStats(match.getId(), match.getRound(),
+                    match.getMatchDate(), match.getHomeTeam().getName(), match.getAwayTeam().getName(), null, null,
+                    true, false, 2, 1, total, homeWins, draws, awayWins, top, exact, signHits, List.of()));
+        }
+        expected.sort(java.util.Comparator.comparing(
+                        app.porrapp.dto.MatchdayStatsDTO.MatchStats::matchDate)
+                .thenComparing(app.porrapp.dto.MatchdayStatsDTO.MatchStats::matchId));
+        return new app.porrapp.dto.MatchdayStatsDTO(members, expected);
     }
 
     // ------------------------------------------------------------------ borrar una liga con competición propia

@@ -82,7 +82,8 @@ final class LargeLeagueFixture {
                 .externalId("big." + key).build());
         Team home = teams.save(Team.builder().name("Local " + key).competition(competition).build());
         Team away = teams.save(Team.builder().name("Visitante " + key).competition(competition).build());
-        Instant first = Instant.now().minus(60, ChronoUnit.DAYS);
+        // A microsegundos: lo que guarda PostgreSQL, para poder comparar fechas leídas con las sembradas.
+        Instant first = Instant.now().minus(60, ChronoUnit.DAYS).truncatedTo(ChronoUnit.MICROS);
         List<Match> calendar = new ArrayList<>();
         for (int i = 0; i < matchCount; i++) {
             calendar.add(Match.builder().competition(competition).homeTeam(home).awayTeam(away)
@@ -91,7 +92,7 @@ final class LargeLeagueFixture {
                     .externalId("big-" + UUID.randomUUID()).build());
         }
         List<Match> toPlay = new ArrayList<>();
-        Instant tomorrow = Instant.now().plus(1, ChronoUnit.DAYS);
+        Instant tomorrow = Instant.now().plus(1, ChronoUnit.DAYS).truncatedTo(ChronoUnit.MICROS);
         for (int i = 0; i < upcoming; i++) {
             toPlay.add(Match.builder().competition(competition).homeTeam(home).awayTeam(away)
                     .round("Jornada 99").matchDate(tomorrow.plus(i, ChronoUnit.HOURS))

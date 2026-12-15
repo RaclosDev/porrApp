@@ -95,6 +95,11 @@ public interface MatchRepository extends JpaRepository<Match, Long> {
     @Query("DELETE FROM Match m WHERE m.competition.id = :competitionId")
     int deleteByCompetitionId(@Param("competitionId") Long competitionId);
 
+    /** Los partidos con algún pronóstico en la edición, con sus equipos. */
+    @Query("SELECT m FROM Match m LEFT JOIN FETCH m.homeTeam LEFT JOIN FETCH m.awayTeam WHERE m.id IN"
+            + " (SELECT mp.match.id FROM MatchPrediction mp WHERE mp.prediction.edition.id = :editionId)")
+    List<Match> findPredictedByEditionId(@Param("editionId") Long editionId);
+
     /** Los partidos de varias competiciones a la vez. */
     @EntityGraph(attributePaths = {"homeTeam", "awayTeam"})
     List<Match> findByCompetitionIdIn(Collection<Long> competitionIds);
