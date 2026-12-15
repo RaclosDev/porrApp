@@ -1,6 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePasskeySignIn, type SignInOptions } from './useGoogleSignIn';
-import { startPasskeyLogin, whenSessionRestored, type PasskeyCeremony } from '../services/api';
+import { whenSessionRestored, type PasskeyCeremony } from '../services/api';
+import {
+  discardPasskeyCeremony,
+  holdPasskeyCeremony,
+  peekPasskeyCeremony,
+  replenishPasskeyCeremony,
+  takePendingPasskeyCeremony,
+  takeReadyPasskeyCeremony,
+} from '../services/passkeyCeremony';
 import { useAppStore } from '../store/useAppStore';
 import {
   conditionalPasskeysAvailable,
@@ -53,7 +61,11 @@ export function usePasskeyAutoSignIn(
       const { isAuthenticated, userName } = useAppStore.getState();
       if (cancelled || (isAuthenticated && userName)) return;
       started = true;
-      if (await latest.current.passkeySignIn({ automatic: true })) latest.current.onSignedIn?.();
+      // Si el botón de la llave ya ha pedido el reto (o va de camino), se usa ese en vez de pedir otro.
+      const ceremony = await takePendingPasskeyCeremony();
+      const signedIn = await latest.current.passkeySignIn({ automatic: true, ceremony });
+      if (signedIn) latest.current.onSignedIn?.();
+      else replenishPasskeyCeremony();
     });
     return () => {
       cancelled = true;
@@ -89,7 +101,17 @@ export function useConditionalPasskey(
     controller.current = current;
     void conditionalPasskeysAvailable().then(async (available) => {
       if (!available || current.signal.aborted) return;
-      const ok = await latest.current.passkeySignIn({ conditional: true, signal: current.signal });
+      // Comparte el reto con el botón de la llave (sin gastarlo) en vez de pedir otro.
+      const ceremony = await peekPasskeyCeremony();
+      if (current.signal.aborted) return;
+      const ok = await latest.current.passkeySignIn({
+        conditional: true,
+        signal: current.signal,
+        ceremony,
+      });
+      // Si firmó (o falló al enviarlo) ese reto ya no vale para otro intento; si solo la cancelaron,
+      // no se ha usado y el botón puede seguir con él.
+      if (ceremony && !current.signal.aborted) discardPasskeyCeremony(ceremony);
       if (ok) latest.current.onSignedIn?.();
     });
     return () => current.abort();
@@ -98,48 +120,18 @@ export function useConditionalPasskey(
   return () => controller.current?.abort();
 }
 
-/** Un reto vale 5 minutos en el servidor: se renueva antes. */
-const CEREMONY_FRESH_MS = 4 * 60_000;
-
 /**
  * Tiene un reto del servidor listo mientras `active`, para pedir la llave sin esperar a la red:
  * Safari solo abre Face ID si se pide en el mismo toque. `take` lo gasta (uno por intento) y pide
- * otro.
+ * otro. El reto se comparte con la apertura automática (`services/passkeyCeremony`).
  */
 function usePrefetchedCeremony(active: boolean) {
-  const ready = useRef<{ ceremony: PasskeyCeremony; at: number } | null>(null);
-  const activeRef = useRef(active);
-  useEffect(() => {
-    activeRef.current = active;
-  });
-
-  const prefetch = useCallback(() => {
-    void Promise.resolve()
-      .then(() => startPasskeyLogin())
-      .then((ceremony) => {
-        ready.current = ceremony?.requestId ? { ceremony, at: Date.now() } : null;
-      })
-      .catch(() => {
-        ready.current = null;
-      });
-  }, []);
-
   useEffect(() => {
     if (!active) return;
-    prefetch();
-    const timer = setInterval(prefetch, CEREMONY_FRESH_MS);
-    return () => clearInterval(timer);
-  }, [active, prefetch]);
+    return holdPasskeyCeremony();
+  }, [active]);
 
-  return useCallback((): PasskeyCeremony | undefined => {
-    const fresh =
-      ready.current && Date.now() - ready.current.at < CEREMONY_FRESH_MS
-        ? ready.current.ceremony
-        : undefined;
-    ready.current = null;
-    if (activeRef.current) prefetch();
-    return fresh;
-  }, [prefetch]);
+  return useCallback((): PasskeyCeremony | undefined => takeReadyPasskeyCeremony(), []);
 }
 
 /**
