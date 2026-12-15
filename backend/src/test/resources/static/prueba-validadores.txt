@@ -1,0 +1,1 @@
+archivo estatico sin huella en el nombre para probar los validadores

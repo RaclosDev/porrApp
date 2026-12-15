@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { LeagueStanding } from '../../types/api';
+import { smallTeamLogo } from '../../utils/teamLogo';
 import {
   gamesBehind,
   nbaStandingsGroups,
@@ -104,12 +105,13 @@ export default function NbaStandingsTables({ standings, showComplete, competitio
                           <div className="standings-team">
                             {row.teamLogo ? (
                               <img
-                                src={row.teamLogo}
+                                src={smallTeamLogo(row.teamLogo)}
                                 alt=""
                                 width={28}
                                 height={28}
                                 className="standings-team-logo"
                                 loading="lazy"
+                                decoding="async"
                               />
                             ) : (
                               <span className="standings-team-placeholder" aria-hidden="true">
