@@ -3594,38 +3594,28 @@
     grid-column: 1 / -1;
   }
 
+  /* Todas las caras a la vista: seis por fila, foto pequeña y el nombre en una línea. */
   .poker-felt.poker-next-card .poker-faces {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 0.6rem 0.25rem;
     width: 100%;
   }
 
   .poker-felt.poker-next-card .poker-faces li {
-    width: 5.6rem;
+    gap: 0.2rem;
+    font-size: 0.6875rem;
+  }
+
+  .poker-felt.poker-next-card .poker-faces li > :last-child {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   /* Los botones van antes que las caras: la lista queda debajo, separada de ellos. */
   .poker-felt.poker-next-card .poker-next-actions + .poker-faces {
     margin-top: 1.2rem;
-  }
-
-  .poker-faces-more {
-    display: grid;
-    width: 48px;
-    height: 48px;
-    place-items: center;
-    border: 2px dashed currentColor;
-    border-radius: 50%;
-    background: rgb(0 0 0 / 18%);
-    color: inherit;
-    font: 750 0.9375rem/1 inherit;
-    cursor: pointer;
-  }
-
-  .poker-faces-more:focus-visible {
-    outline: 2px solid var(--champion-gold);
-    outline-offset: 2px;
   }
 
   /* Crupier con una cifra pintada en la pared a cada lado, a la altura de los hombros. */

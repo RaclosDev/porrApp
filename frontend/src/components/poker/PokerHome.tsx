@@ -1,7 +1,6 @@
 import LoadError from '../LoadError';
 import { UserPlus } from 'lucide-react';
 import AnimatedNumber from '../AnimatedNumber';
-import { useState } from 'react';
 import { useSlideDirection } from '../../hooks/useSlideDirection';
 import { Link } from 'react-router-dom';
 import type { PokerLeagueData, PokerSession } from '../../services/endpoints/poker';
@@ -26,9 +25,6 @@ import PokerSessionTabs, {
   pokerNewSessionLink,
   pokerTableLink,
 } from './PokerSessionTabs';
-
-/** Caras que caben sin desplegar: dos filas de tres en el móvil. */
-const FACES_PREVIEW = 6;
 
 export default function PokerHome({
   league,
@@ -61,11 +57,6 @@ export default function PokerHome({
   const attending = current?.entries.some((entry) => entry.playerId === league.myPlayerId);
   const eliminated = new Set(current?.eliminations);
   const seated = current?.entries.filter((entry) => !eliminated.has(entry.playerId)) ?? [];
-  // Con mucha gente, la lista se abre a petición para no alargar la tarjeta sin fin.
-  const [allFaces, setAllFaces] = useState(false);
-  const shownFaces =
-    allFaces || seated.length <= FACES_PREVIEW ? seated : seated.slice(0, FACES_PREVIEW - 1);
-  const hiddenFaces = seated.length - shownFaces.length;
   const latest = sessions?.[0];
   // Si hay empate en cabeza salen todos, primero quien más neto se llevó.
   const champions = (latest?.results ?? [])
@@ -163,12 +154,12 @@ export default function PokerHome({
                 className={`poker-faces ${slide}`}
                 aria-label={live ? 'En mesa' : 'Confirmados'}
               >
-                {shownFaces.map((entry) => (
+                {seated.map((entry) => (
                   <li key={entry.playerId}>
                     <BadgedAvatar
                       playerId={entry.playerId}
                       name={entry.name}
-                      size={48}
+                      size={40}
                       rebuys={live ? entry.rebuys : 0}
                       addOns={live ? entry.addOns : 0}
                       crowned={crowned.includes(entry.playerId)}
@@ -177,19 +168,6 @@ export default function PokerHome({
                     <RosterName playerId={entry.playerId} name={entry.name} />
                   </li>
                 ))}
-                {hiddenFaces > 0 && (
-                  <li>
-                    <button
-                      type="button"
-                      className="poker-faces-more"
-                      aria-label={`Ver los ${seated.length} ${live ? 'jugadores en mesa' : 'confirmados'}`}
-                      onClick={() => setAllFaces(true)}
-                    >
-                      +{hiddenFaces}
-                    </button>
-                    <span>Ver todos</span>
-                  </li>
-                )}
               </ul>
             )}
           </PokerFreeTable>

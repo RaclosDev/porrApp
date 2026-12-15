@@ -1500,7 +1500,7 @@ it('la portada enseña el plan de la liga y abre sus límites', async () => {
   expect(within(dialog).getByText('Hasta 10 jugadores por torneo')).toBeVisible();
 });
 
-it('con mucha gente apuntada, inicio enseña los botones antes que las caras y despliega el resto', () => {
+it('con mucha gente apuntada, inicio enseña los botones antes que las caras y todas las caras a la vista', () => {
   const crowd = Array.from({ length: 11 }, (_, index) => ({
     playerId: 100 + index,
     name: `Jugador ${index + 1}`,
@@ -1526,9 +1526,9 @@ it('con mucha gente apuntada, inicio enseña los botones antes que las caras y d
   const actions = container.querySelector('.poker-next-actions')!;
   const faces = screen.getByRole('list', { name: 'Confirmados' });
   expect(actions.compareDocumentPosition(faces) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(within(faces).queryByText('Jugador 6')).not.toBeInTheDocument();
-  fireEvent.click(within(faces).getByRole('button', { name: 'Ver los 11 confirmados' }));
+  expect(within(faces).getAllByRole('listitem')).toHaveLength(11);
   expect(within(faces).getByText('Jugador 11')).toBeInTheDocument();
+  expect(within(faces).queryByRole('button', { name: /Ver los/ })).not.toBeInTheDocument();
 });
 
 it('el enlace de un torneo pregunta antes de apuntar y solo apunta al confirmarlo', async () => {
