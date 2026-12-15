@@ -242,6 +242,23 @@
     color: rgb(var(--ink-rgb) / 0.65);
   }
 
+  /* Safari de iPhone pinta los campos de fecha y hora con su propio ancho y alto, y centra el valor:
+     se salían de su columna y pisaban el campo de al lado. Sin su aspecto nativo se comportan como
+     cualquier otro campo; el selector de fecha del sistema sigue abriéndose al tocar. */
+  input.glass-input:is([type='date'], [type='time'], [type='datetime-local']) {
+    appearance: none;
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+    line-height: 1.4;
+    text-align: left;
+  }
+
+  input.glass-input::-webkit-date-and-time-value {
+    min-height: 1.4em;
+    text-align: left;
+  }
+
   .glass-input:focus {
     border-color: var(--accent-cyan);
     background: var(--bg-color);
