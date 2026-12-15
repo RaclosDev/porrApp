@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
-import { fetchBoardLeague, type BoardLeague, type BoardMatch } from '../services/endpoints/board';
+import { type BoardLeague, type BoardMatch } from '../services/endpoints/board';
+import { boardLeagueQuery } from '../services/leagueScreenQueries';
 import { queryKeys } from '../services/queryKeys';
 import { errorMessage } from '../utils/errors';
 
@@ -15,10 +16,8 @@ export function useBoardLeague(leagueId: string | null) {
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
   const query = useQuery({
-    queryKey: queryKeys.tracker(id),
-    queryFn: () => fetchBoardLeague(id),
+    ...boardLeagueQuery(id),
     enabled: id !== '',
-    retry: false,
   });
 
   const run = async <T>(action: () => Promise<T>, failure: string): Promise<T | null> => {

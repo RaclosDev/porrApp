@@ -33,14 +33,13 @@ import PokerLivePlayers from '../components/poker/PokerLivePlayers';
 import {
   deletePokerResult,
   editPokerResult,
-  fetchPokerHistory,
-  fetchPokerLeague,
   pokerCommand,
   savePokerSession,
   setPokerAttendance,
   type PokerLeagueData,
   type PokerSession,
 } from '../services/endpoints/poker';
+import { pokerHistoryQuery, pokerLeagueQuery } from '../services/leagueScreenQueries';
 import { queryKeys } from '../services/queryKeys';
 import { useLivePollInterval } from '../services/socketStatus';
 import { errorMessage } from '../utils/errors';
@@ -94,16 +93,14 @@ export default function PokerLeague({
   // queda de reserva, lento con el canal abierto y más seguido si se cae.
   const pollInterval = useLivePollInterval();
   const query = useQuery({
-    queryKey: key,
-    queryFn: () => fetchPokerLeague(leagueId),
+    ...pokerLeagueQuery(leagueId),
     refetchInterval: pollInterval,
   });
   const history = useQuery({
-    queryKey: historyKey,
-    queryFn: () => fetchPokerHistory(leagueId),
-    enabled:
-      Boolean(query.data) &&
-      (view !== 'table' || form === 'new' || Boolean(pick(query.data)?.startedAt)),
+    ...pokerHistoryQuery(leagueId),
+    // Fuera de la mesa, o con el formulario nuevo abierto, no depende de la liga: se pide a la vez.
+    // En la mesa solo hace falta con un torneo empezado, y eso se sabe cuando llega la liga.
+    enabled: view !== 'table' || form === 'new' || Boolean(pick(query.data)?.startedAt),
     refetchInterval: view === 'table' ? false : pollInterval,
   });
   const mutation = useMutation({

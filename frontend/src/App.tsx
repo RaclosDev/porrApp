@@ -33,6 +33,7 @@ import { useRequestedGroup } from './hooks/useRequestedGroup';
 import { hideSplash, isSplashVisible } from './services/splash';
 import { DEMO, EMBED } from './demo/mode';
 import { authBackground } from './components/landing/authOverlay';
+import { trackRoutePath } from './context/leagueDataRoute';
 
 const Leaderboard = lazyPage(() => import('./pages/Leaderboard'));
 const Home = lazyPage(() => import('./pages/Home'));
@@ -439,6 +440,8 @@ function AppShell() {
 // Enrutador de datos con una sola ruta comodín: las rutas siguen declaradas en `AppShell`, pero
 // así `LeaveGuard` puede retener la navegación (`useBlocker`).
 const router = createBrowserRouter([{ path: '*', element: <AppShell /> }]);
+// Qué pantallas usan los partidos y el ranking de la liga activa lo decide la dirección.
+router.subscribe((state) => trackRoutePath(state.location.pathname));
 
 function App() {
   return (

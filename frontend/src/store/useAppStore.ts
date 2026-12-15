@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { endSession, updateUserPreferences } from '../services/api';
-import { hasStoredSession } from '../services/sessionHint';
+import { hasStoredSession, LEAGUE_HINT_KEY } from '../services/sessionHint';
 import { queryClient } from '../services/queryClient';
 import { unsubscribeThisDevice } from '../services/push';
 import { clearAllDrafts, readJsonDraft, writeDraft } from '../utils/drafts';
@@ -253,6 +253,7 @@ const SESSION_KEYS = [
   'my_avatar_url',
   'activeGroupId',
   'activeCompetitionId',
+  LEAGUE_HINT_KEY,
   'isDemoMode',
 ];
 

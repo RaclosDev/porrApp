@@ -11,8 +11,7 @@ import { RosterAvatar, RosterName } from '../components/RosterFaces';
 import { formatDay, nameMap, pointsLabel, winnerText } from '../components/board/boardFormat';
 import { shareResult } from '../components/board/shareCard';
 import { useBoardLeague } from '../hooks/useBoardLeague';
-import { fetchHistory } from '../services/endpoints/board';
-import { queryKeys } from '../services/queryKeys';
+import { boardHistoryQuery } from '../services/leagueScreenQueries';
 
 const FORMATS = { SWISS: 'Torneo suizo', LEAGUE: 'Liguilla', KNOCKOUT: 'Eliminatoria' } as const;
 
@@ -20,12 +19,7 @@ const FORMATS = { SWISS: 'Torneo suizo', LEAGUE: 'Liguilla', KNOCKOUT: 'Eliminat
 export default function BoardHistory({ leagueId }: { leagueId: string }) {
   const board = useBoardLeague(leagueId);
   const names = useMemo(() => nameMap(board.league?.players ?? []), [board.league?.players]);
-  const history = useInfiniteQuery({
-    queryKey: queryKeys.boardHistory(board.id),
-    queryFn: ({ pageParam }) => fetchHistory(board.id, pageParam),
-    initialPageParam: null as string | null,
-    getNextPageParam: (page) => page.nextCursor,
-  });
+  const history = useInfiniteQuery(boardHistoryQuery(board.id));
 
   if (board.query.isPending || history.isPending)
     return <PaperLoading label="Cargando el historial" />;

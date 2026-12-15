@@ -15,7 +15,6 @@ import {
   deleteEntry,
   deleteMatch,
   editEntry,
-  fetchMatch,
   finishMatch,
   regroupMatch,
   rematch,
@@ -24,6 +23,7 @@ import {
   type BoardMatch,
 } from '../services/endpoints/board';
 import { isApiError } from '../services/apiError';
+import { boardMatchQuery } from '../services/leagueScreenQueries';
 import { queryKeys } from '../services/queryKeys';
 import { confirmAction } from '../utils/confirmAction';
 import { copyWithToast } from '../utils/leagueInvite';
@@ -81,11 +81,7 @@ function SheetView({
   const league = board.league!;
   const names = useMemo(() => nameMap(league.players), [league.players]);
   const [regrouping, setRegrouping] = useState(false);
-  const match = useQuery({
-    queryKey: queryKeys.boardMatch(board.id, matchId),
-    queryFn: () => fetchMatch(board.id, matchId),
-    retry: false,
-  });
+  const match = useQuery(boardMatchQuery(board.id, matchId));
 
   if (match.isPending) return <PaperLoading label="Cargando la partida" />;
   if (!match.data) return <LeagueUnavailable error={match.error} onRetry={() => match.refetch()} />;

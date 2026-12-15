@@ -1,0 +1,98 @@
+import { DEMO, EMBED } from '../demo/mode';
+import { pokerRoutes } from '../components/poker/pokerRoutes';
+import { readLeagueHint, type LeagueHint } from './leagueKindHint';
+import { hasStoredSession } from './sessionHint';
+
+/** Pantallas que solo existen en una clase de liga (y el inicio, que enseña una u otra según la clase). */
+export type WarmUpScreen =
+  | 'pokerTable'
+  | 'pokerHistory'
+  | 'pokerStatistics'
+  | 'boardMatch'
+  | 'boardHistory'
+  | 'boardLeague'
+  | 'boardTournament'
+  | 'home';
+
+const SCREEN_OF_PATH: Record<string, Exclude<WarmUpScreen, 'home'>> = {
+  [pokerRoutes.table.to]: 'pokerTable',
+  [pokerRoutes.history.to]: 'pokerHistory',
+  [pokerRoutes.statistics.to]: 'pokerStatistics',
+  '/partida': 'boardMatch',
+  '/historico': 'boardHistory',
+  '/liga-juegos': 'boardLeague',
+  '/torneo': 'boardTournament',
+};
+
+/** La clase de liga para la que existe cada pantalla. */
+const KIND_OF_SCREEN: Record<Exclude<WarmUpScreen, 'home'>, Exclude<LeagueHint, 'other'>> = {
+  pokerTable: 'poker',
+  pokerHistory: 'poker',
+  pokerStatistics: 'poker',
+  boardMatch: 'scoreboard',
+  boardHistory: 'scoreboard',
+  boardLeague: 'scoreboard',
+  boardTournament: 'scoreboard',
+};
+
+export interface WarmUpPlan {
+  screen: WarmUpScreen;
+  /** La liga activa de este dispositivo (la misma que pedirán las demás consultas del arranque). */
+  groupId: string;
+  /** La pista guardada de esa liga: de qué clase era la última vez. */
+  hint: Exclude<LeagueHint, 'other'>;
+  search: string;
+  /** Descargar el trozo de la pantalla. */
+  loadChunk: boolean;
+  /** Pedir los datos que la pantalla pide al abrirse. */
+  prefetch: boolean;
+}
+
+/**
+ * Qué conviene empezar a pedir al arrancar, o `null` si nada. Es lo único que mira el arranque
+ * (barato, sin cargar nada): solo si hay algo que hacer se descarga `screenWarmup`.
+ *
+ * - El código de una pantalla de póker o de juegos se descarga en cuanto la dirección lo delata (es
+ *   solo código: no trae datos de nadie), salvo que la pista guardada diga que la liga es de otra clase.
+ * - Sus datos solo se piden si la pista dice que la liga activa es de esa clase. Es la misma consulta
+ *   que usa la pantalla, con sesión: el servidor decide si hay acceso, y si la pista falla la respuesta
+ *   no se enseña, porque la pantalla la decide la liga real (`LeagueOnly`).
+ */
+export function planWarmUp(location: { pathname: string; search: string }): WarmUpPlan | null {
+  if (DEMO || EMBED || !hasStoredSession()) return null;
+  try {
+    if (localStorage.getItem('isDemoMode') === 'true') return null;
+    // Con `?group=` la pantalla cambia de liga al abrirse: la guardada no es la que se va a ver.
+    if (new URLSearchParams(location.search).has('group')) return null;
+    const groupId = localStorage.getItem('activeGroupId');
+    if (!groupId) return null;
+    const hint = readLeagueHint(groupId);
+
+    const screen = SCREEN_OF_PATH[location.pathname];
+    if (screen) {
+      const kind = KIND_OF_SCREEN[screen];
+      if (hint !== null && hint !== kind) return null;
+      return {
+        screen,
+        groupId,
+        hint: kind,
+        search: location.search,
+        loadChunk: true,
+        prefetch: hint === kind,
+      };
+    }
+    if (location.pathname === '/' && (hint === 'poker' || hint === 'scoreboard')) {
+      return {
+        screen: 'home',
+        groupId,
+        hint,
+        search: location.search,
+        loadChunk: false,
+        prefetch: true,
+      };
+    }
+  } catch {
+    /* es solo una ayuda: sin ella la pantalla pide lo suyo al abrirse */
+  }
+  return null;
+}
