@@ -110,7 +110,7 @@ export default function ReminderSettings({ sectionRef }: { sectionRef?: Ref<HTML
     setSaving(true);
     setDeviceMessage(null);
     try {
-      const registered = await enablePush(publicKey);
+      const registered = await enablePush(publicKey, { wait: true });
       setDeviceMessage(
         registered
           ? 'Dispositivo registrado para recibir avisos. Revisa también los ajustes de notificaciones del móvil.'
