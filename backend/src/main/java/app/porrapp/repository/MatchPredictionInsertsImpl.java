@@ -14,7 +14,7 @@ class MatchPredictionInsertsImpl implements MatchPredictionInserts {
     /** Filas por sentencia: 18 parámetros cada una, muy por debajo del límite de 32.767 del driver. */
     private static final int ROWS_PER_STATEMENT = 200;
 
-    private static final String[][] COLUMNS = {
+    static final String[][] COLUMNS = {
             {"prediction_id", "bigint"}, {"match_id", "bigint"}, {"home_score", "integer"},
             {"away_score", "integer"}, {"prediction_sign", "varchar"}, {"predicted_method", "varchar"},
             {"predicted_round", "integer"}, {"points_awarded", "integer"}, {"race_first_driver_id", "bigint"},
