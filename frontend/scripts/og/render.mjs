@@ -1,5 +1,8 @@
 // Genera public/og-portada.jpg (og:image de la portada) a partir de portada.html.
 // Uso, desde frontend/: npm run og:render
+// OJO: la imagen publicada desde diciembre de 2026 no sale de aquí, sino de las portadas del perfil
+// (RaclosDev/RaclosDev, scripts/render-showcase.mjs). Ejecutar esto la sustituye por la versión
+// antigua de papel.
 import { chromium } from '@playwright/test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
