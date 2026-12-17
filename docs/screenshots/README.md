@@ -1,17 +1,17 @@
 # Capturas del README
 
-Capturas renovadas en noviembre de 2026 a **430 × 932 px CSS** y densidad 2× (PNG de 860 × 1864), con el tema oscuro por defecto. Muestran la aplicación real, con sus fuentes, estilos y navegación móvil, sobre el [modo demo](https://porrapp.app/demo): cuatro ligas de ejemplo que responden en el navegador con participantes, predicciones y clasificaciones **ficticios**.
+Capturas renovadas en diciembre de 2026 sobre la [demo pública](https://porrapp.app/demo) con el tema oscuro por defecto: viewport móvil de **402 × 874 px CSS** a densidad 3× y reducidas a PNG de 804 × 1748. Muestran la aplicación real, con sus fuentes, estilos y navegación móvil; la demo responde en el navegador con cuatro ligas de ejemplo y participantes, predicciones y clasificaciones **ficticios**.
 
-| Archivos                                                                | Origen                                                                                                                                                                  |
-| ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `league-home`, `matchday`, `league-ranking`, `player-card`, `standings` | Liga de LaLiga por jornadas de la demo. `player-card` es el cromo que se abre al tocar a una participante del ranking.                                                  |
-| `home`, `ranking`, `final`, `bracket`, `groups`                         | Porra del Mundial ya terminada de la demo.                                                                                                                              |
-| `ufc`                                                                   | Porra de UFC de la demo, con la velada abierta.                                                                                                                         |
-| `poker-home`, `poker-table`, `poker-history`, `poker-stats`             | Liga de póker **ficticia** de la propia demo ([`/demo?liga=poker`](https://porrapp.app/demo?liga=poker)): los mismos participantes, un torneo en juego y seis cerrados. |
+| Archivos                                                    | Origen                                                                                                                                                 |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `league-home`, `matchday`, `league-ranking`, `player-card`  | Liga de LaLiga por jornadas. `matchday` lleva unas elecciones 1X2 marcadas antes de capturar; `player-card` es el cromo que se abre al tocar a Aitana. |
+| `home`, `bracket`, `groups`                                 | Porra del Mundial ya terminada.                                                                                                                        |
+| `ufc`                                                       | Porra de UFC con la velada abierta.                                                                                                                    |
+| `poker-home`, `poker-table`, `poker-history`, `poker-stats` | Liga de póker ([`/demo?liga=poker`](https://porrapp.app/demo?liga=poker)): los mismos participantes, un torneo en juego y seis cerrados.               |
 
-Los escudos, las banderas y las fotos de los luchadores son los que la aplicación recibe de sus proveedores de datos; las fotos de los participantes son retratos de stock de [randomuser.me](https://randomuser.me). `standings`, `home`, `ranking`, `final`, `groups`, `poker-home` y `poker-stats` no aparecen en el README principal; quedan disponibles para otras páginas.
+Los escudos, las banderas y las fotos de los luchadores son los que la aplicación recibe de sus proveedores de datos; las fotos de los participantes son retratos de stock de [randomuser.me](https://randomuser.me). Todas aparecen en el README principal; `league-home` también en la portada de `frontend/scripts/og/portada.html`.
 
-`hero.jpg` combina capturas de jornadas, ranking y cuadro dentro de una composición de teléfonos. El [generador compartido](https://github.com/RaclosDev/RaclosDev/tree/main/scripts) mantiene la misma composición en el perfil y los proyectos. Las capturas no acreditan el tamaño de la comunidad.
+`hero.jpg` combina capturas del inicio de LaLiga, del Mundial terminado y de la liga de póker dentro de una composición de teléfonos. El [generador compartido](https://github.com/RaclosDev/RaclosDev/tree/main/scripts) mantiene la misma composición en el perfil y los proyectos. Las capturas no acreditan el tamaño de la comunidad.
 
 ## Regenerar
 
@@ -20,13 +20,7 @@ No hacen falta backend, credenciales ni base de datos. Desde la raíz, con Node.
 ```bash
 npm --prefix frontend ci
 npx --prefix frontend playwright install chromium
-npm --prefix frontend run dev -- --host 127.0.0.1
-```
-
-Desde otra terminal:
-
-```bash
 node docs/screenshots/capture.mjs
 ```
 
-Acepta otra URL base como argumento (por defecto, `http://127.0.0.1:5173`). El script entra en cada liga de la demo, oculta el aviso y el selector de ligas, espera las fuentes y las imágenes visibles, y falla si hay desbordamiento horizontal, errores de la página, texto que nombre la demo, avatares con iniciales en lugar de foto o avisos flotantes. Las fechas de la demo son relativas al día en que se ejecuta.
+Por defecto captura la demo pública de `https://porrapp.app` a densidad 2× (el mismo tamaño final, 804 × 1748). Acepta otra URL base como argumento, por ejemplo `http://127.0.0.1:5173` con `npm --prefix frontend run dev -- --host 127.0.0.1` en otra terminal. El script entra en cada liga de la demo, rechaza las cookies, oculta el aviso y el selector de ligas, espera las fuentes y las imágenes visibles, y falla si hay desbordamiento horizontal, errores de la página, texto que nombre la demo, avatares con iniciales en lugar de foto o avisos flotantes. Las fechas de la demo son relativas al día en que se ejecuta.

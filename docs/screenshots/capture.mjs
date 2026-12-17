@@ -1,7 +1,7 @@
 // Capturas móviles del README a partir del modo demo de la propia aplicación (`/demo`).
 // La demo responde en el navegador con cuatro ligas ficticias (LaLiga, Mundial, UFC y póker), así que
 // no hacen falta backend, base de datos ni cuenta.
-// Uso, con `npm --prefix frontend run dev -- --host 127.0.0.1` en otra terminal y desde la raíz:
+// Uso, desde la raíz (por defecto contra la demo pública; con otra URL base, contra un servidor local):
 //      node docs/screenshots/capture.mjs [url-base]
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 const require = createRequire(new URL('../../frontend/package.json', import.meta.url));
 const { chromium, expect } = require('@playwright/test');
 
-const base = new URL(process.argv[2] ?? 'http://127.0.0.1:5173').origin;
+const base = new URL(process.argv[2] ?? 'https://porrapp.app').origin;
 const out = fileURLToPath(new URL('./', import.meta.url));
 const FONTS = ['Inter', 'Anton'];
 
@@ -19,6 +19,20 @@ const openCard = (name) => (page) =>
     .first()
     .click();
 
+/** Marca unas elecciones 1X2 en los primeros partidos para que la jornada no salga en blanco. */
+const pick = (signs) => async (page) => {
+  const buttons = page.locator('.md-sign-btn');
+  for (const [i, sign] of signs.entries()) {
+    await buttons.nth(i * 3 + ['1', 'X', '2'].indexOf(sign)).click();
+    // La primera predicción abre la sugerencia de instalar la app.
+    const gotIt = page.getByRole('button', { name: 'Entendido', exact: true });
+    if (await gotIt.isVisible()) await gotIt.click();
+  }
+  // Los avisos de «guardado» desaparecen solos.
+  await page.waitForTimeout(4000);
+  await page.evaluate(() => window.scrollTo(0, 0));
+};
+
 /**
  * Qué se captura en cada liga: ruta, nombre del archivo y, si hace falta, un paso previo dentro
  * de la pantalla.
@@ -26,25 +40,30 @@ const openCard = (name) => (page) =>
 const LEAGUES = {
   laliga: [
     ['/', 'league-home'],
-    ['/jornadas', 'matchday'],
-    ['/ranking', 'league-ranking'],
+    ['/jornadas', 'matchday', pick(['1', 'X', '1', '2'])],
+    // El podio cuenta los puntos hacia arriba: se espera a que llegue al total.
+    ['/ranking', 'league-ranking', (page) => page.waitForTimeout(3500)],
     ['/ranking', 'player-card', openCard('Aitana')],
-    ['/tabla', 'standings'],
   ],
   mundial: [
     ['/', 'home'],
-    ['/ranking', 'ranking'],
-    ['/bracket', 'final'],
-    ['/bracket', 'bracket', (page) => page.getByRole('tab', { name: 'Cuartos' }).click()],
+    [
+      '/bracket',
+      'bracket',
+      async (page) => {
+        await page.getByRole('tab', { name: 'Cuadro', exact: true }).first().click();
+        await page.getByRole('tab', { name: 'Cuartos', exact: true }).first().click();
+      },
+    ],
     [
       '/bracket',
       'groups',
       async (page) => {
-        await page.getByRole('tab', { name: 'Grupos' }).click();
+        await page.getByRole('tab', { name: 'Grupos', exact: true }).first().click();
         // Los grupos quedan bajo los mejores terceros: se sube el primero hasta la cabecera fija.
         await page
           .getByRole('heading', { name: 'Grupo A', exact: true })
-          .evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().top + scrollY - 84));
+          .evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().top + scrollY - 100));
       },
     ],
   ],
@@ -65,8 +84,8 @@ try {
   for (const [league, screens] of Object.entries(LEAGUES)) {
     // Un contexto por liga: la demo guarda la liga elegida en la sesión del navegador.
     const context = await browser.newContext({
-      viewport: { width: 430, height: 932 },
-      deviceScaleFactor: 2, // PNG de 860 × 1864
+      viewport: { width: 402, height: 874 },
+      deviceScaleFactor: 2, // PNG de 804 × 1748
       isMobile: true,
       hasTouch: true,
       locale: 'es-ES',

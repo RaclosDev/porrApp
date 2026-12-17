@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/screenshots/hero.jpg" alt="PorrApp: predicciones de la jornada, clasificación y cuadro de eliminatorias en la interfaz móvil actual" width="100%">
+<img src="docs/screenshots/hero.jpg" alt="PorrApp en el móvil: inicio de una liga de LaLiga, la porra del Mundial ya terminada con su podio y una liga de póker con el torneo en juego" width="100%">
 
 # PorrApp
 
@@ -17,7 +17,7 @@ Java 21 · Spring Boot 4.1 · React 19 · TypeScript · PostgreSQL
 
 Proyecto personal de **Carlos Sanz Tomero**, desarrollador full-stack. PorrApp reúne invitaciones, predicciones, resultados y clasificación para que un grupo pueda llevar su liga desde el móvil. Las competiciones oficiales compatibles sincronizan sus resultados; los torneos propios y las partidas tienen gestión manual.
 
-**Para conocer el proyecto:** [abre la demo sin registro](https://porrapp.app/demo), consulta las decisiones técnicas de abajo o entra en la [arquitectura](docs/arquitectura.md). La demo pública entra con una cuenta ficticia en tres ligas de ejemplo (Mundial, LaLiga y UFC) con datos inventados que no se guardan; las capturas enseñan además el póker.
+**Para conocer el proyecto:** [abre la demo sin registro](https://porrapp.app/demo), consulta las decisiones técnicas de abajo o entra en la [arquitectura](docs/arquitectura.md). La demo pública entra con una cuenta ficticia en cuatro ligas de ejemplo (LaLiga, Mundial, UFC y póker) con datos inventados que no se guardan.
 
 ## La app actual
 
@@ -28,18 +28,23 @@ Proyecto personal de **Carlos Sanz Tomero**, desarrollador full-stack. PorrApp r
     <td align="center" width="33%"><img src="docs/screenshots/league-ranking.png" alt="Podio y clasificación general de una liga de LaLiga, con los puntos de cada participante en la última jornada" width="240"><br><sub><b>Ranking</b> · general y por jornada</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/bracket.png" alt="Cuadro de cuartos de final del Mundial con los equipos clasificados y eliminados" width="240"><br><sub><b>Cuadro</b> · camino hasta la final</sub></td>
+    <td align="center"><img src="docs/screenshots/bracket.png" alt="Cuadro de cuartos de final del Mundial con los equipos clasificados y eliminados y el cruce siguiente de cada uno" width="240"><br><sub><b>Cuadro</b> · camino hasta la final</sub></td>
     <td align="center"><img src="docs/screenshots/player-card.png" alt="Cromo de una participante con su puesto, sus puntos y sus últimas jornadas" width="240"><br><sub><b>Cromos</b> · la ficha de cada participante</sub></td>
     <td align="center"><img src="docs/screenshots/ufc.png" alt="Predicciones de una velada de UFC con el ganador, el método y el asalto de cada pelea" width="240"><br><sub><b>UFC</b> · ganador, método y asalto</sub></td>
   </tr>
   <tr>
     <td align="center"><img src="docs/screenshots/poker-table.png" alt="Reloj de un torneo de póker en juego con el nivel de ciegas, el siguiente nivel, los jugadores en mesa y el bote" width="240"><br><sub><b>Póker</b> · reloj, ciegas y mesa</sub></td>
-    <td align="center"><img src="docs/screenshots/poker-history.png" alt="Histórico de un torneo de póker con podio, premios, recompras y neto de cada jugador" width="240"><br><sub><b>Histórico</b> · premios y neto por torneo</sub></td>
+    <td align="center"><img src="docs/screenshots/poker-history.png" alt="Histórico de un torneo de póker con bote, podio, premios, recompras, neto de cada jugador y quién paga a quién" width="240"><br><sub><b>Histórico</b> · premios y neto por torneo</sub></td>
     <td align="center"><img src="docs/screenshots/poker-stats.png" alt="Estadísticas de una liga de póker con el podio de la temporada, puntos y torneos jugados" width="240"><br><sub><b>Estadísticas</b> · puntos, victorias y recompras</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/home.png" alt="Inicio de la porra del Mundial ya terminada, con el ganador, el podio de participantes y el puesto final propio" width="240"><br><sub><b>Final de liga</b> · podio y resultado para compartir</sub></td>
+    <td align="center"><img src="docs/screenshots/groups.png" alt="Clasificación de los grupos A, B y C del Mundial con banderas, diferencia de goles y equipos clasificados y eliminados" width="240"><br><sub><b>Grupos</b> · clasificados y eliminados</sub></td>
+    <td align="center"><img src="docs/screenshots/poker-home.png" alt="Inicio de una liga de póker con el torneo del día en juego, el bote, los jugadores en mesa y el podio de la liga" width="240"><br><sub><b>Liga de póker</b> · el torneo de hoy y el podio</sub></td>
   </tr>
 </table>
 
-Capturas de la interfaz real, renovadas en noviembre de 2026 con el tema oscuro. Las dos primeras filas salen de la [demo](https://porrapp.app/demo), con ligas, participantes y predicciones ficticios; la liga de póker la añade el script de capturas con los mismos participantes y torneos inventados. Al tocar la foto o el nombre de alguien se abre su cromo. [Origen de las capturas](docs/screenshots/README.md).
+Capturas de la interfaz real, renovadas en diciembre de 2026 con el tema oscuro. Todas salen de la [demo pública](https://porrapp.app/demo), con ligas, participantes, predicciones y torneos de póker ficticios; escudos, banderas y fotos de luchadores son los de los proveedores de datos. Al tocar la foto o el nombre de alguien se abre su cromo. [Origen de las capturas](docs/screenshots/README.md).
 
 ## Qué permite hacer
 
