@@ -58,10 +58,10 @@ export default defineConfig({
         'icon-dark-192.png',
       ],
       manifest: {
-        name: 'PorrApp · Porras de fútbol',
+        name: 'PorrApp · Porra entre amigos de fútbol, F1, UFC y más',
         short_name: 'PorrApp',
         description:
-          'La porra de toda la vida, pero bien hecha: crea porras de tus competiciones y compite con tus amigos.',
+          'Crea gratis una porra entre amigos de LaLiga, la Champions, la F1, la UFC, la NBA o el tenis. Los puntos y la clasificación se calculan solos.',
         lang: 'es',
         dir: 'ltr',
         start_url: '/',
