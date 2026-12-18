@@ -90,3 +90,7 @@ export const withClock = (sessionId: number, level: number, remainingMs: number)
         }
       : session,
   );
+
+/** Edición del organizador: quién ha caído y en qué orden. */
+export const withEliminations = (sessionId: number, order: number[]): PokerPreview =>
+  onSession(sessionId, (session) => ({ ...session, eliminations: order }));

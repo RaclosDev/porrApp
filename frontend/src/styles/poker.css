@@ -4183,19 +4183,20 @@
 
   .poker-edit-tabs {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.4rem;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.35rem;
     margin: 0 0 1.1rem;
   }
 
   .poker-edit-tabs button {
     min-height: 44px;
+    padding-inline: 0.25rem;
     border: 1px solid var(--border-color);
     border-radius: 999px;
     background: transparent;
     color: var(--text-muted);
     font: inherit;
-    font-size: 0.875rem;
+    font-size: 0.8125rem;
     font-weight: 700;
     cursor: pointer;
     transition-property: background-color, border-color, color, scale;
@@ -4311,6 +4312,88 @@
 
   .poker-edit .poker-form > h2 {
     display: none;
+  }
+
+  .poker-edit-order {
+    min-width: 0;
+    margin: 1rem 0 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .poker-edit-order legend {
+    margin-bottom: 0.5rem;
+    font-weight: 750;
+  }
+
+  .poker-edit-order ol,
+  .poker-edit-log ol {
+    display: grid;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .poker-edit-order li {
+    display: grid;
+    grid-template-columns: 1.5rem auto minmax(0, 1fr) repeat(3, 44px);
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .poker-edit-order li .glass-btn {
+    display: grid;
+    width: 44px;
+    height: 44px;
+    place-items: center;
+    padding: 0;
+    border-radius: 50%;
+  }
+
+  .poker-edit-place {
+    color: var(--text-muted);
+    font-weight: 750;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+  }
+
+  .poker-edit-log h3 {
+    margin: 0 0 0.6rem;
+    font-size: 0.95rem;
+  }
+
+  .poker-edit-log li {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid var(--border-color);
+    font-size: 0.875rem;
+    line-height: 1.35;
+  }
+
+  .poker-edit-log time {
+    flex: none;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .poker-edit-empty {
+    color: var(--text-muted);
+  }
+
+  .poker-edit-details {
+    margin-top: 1rem;
+    padding: 0.85rem 1rem;
+  }
+
+  .poker-edit-details summary {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    font-weight: 700;
+    cursor: pointer;
   }
 
   .poker-edit .poker-actions {
@@ -4984,4 +5067,14 @@
   .poker-wall-metric dd.is-flash {
     animation: poker-blinds-flash 600ms var(--ease-out, ease-out);
   }
+}
+
+.poker-history-reopen {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  margin-top: 0.6rem;
 }

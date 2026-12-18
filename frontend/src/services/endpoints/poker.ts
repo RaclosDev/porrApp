@@ -80,6 +80,13 @@ export interface PokerPlace {
   address?: string | null;
 }
 
+/** Una corrección a mano del organizador, que ve toda la liga. */
+export interface PokerEdit {
+  at: number;
+  by: string;
+  text: string;
+}
+
 export interface PokerSession {
   id: number;
   revision: number;
@@ -99,6 +106,8 @@ export interface PokerSession {
   results: PokerResult[];
   /** Bote menos lo repartido al cerrar; negativo si se repartió de más. */
   leftoverCents?: number;
+  /** Correcciones a mano, de la más antigua a la más reciente. */
+  edits?: PokerEdit[];
 }
 
 export interface PokerPlayer {
@@ -151,6 +160,7 @@ export type PokerAction =
   | 'SET_EXTRAS'
   | 'SWAP_PLAYER'
   | 'SET_CLOCK'
+  | 'SET_ELIMINATIONS'
   | 'CLOSE'
   | 'CANCEL';
 
@@ -169,6 +179,8 @@ export interface PokerCommandExtra {
   /** SET_CLOCK: nivel (desde 0) y milisegundos que le quedan. */
   level?: number;
   remainingMs?: number;
+  /** SET_ELIMINATIONS: quién ha caído, el primero en caer primero. */
+  order?: number[];
 }
 
 export const fetchPokerLeague = (id: string) => request<PokerLeagueData>(`/poker/${id}`);
@@ -265,4 +277,11 @@ export const pokerCommand = (
   request<PokerLeagueData>(`/poker/${id}/sessions/${session.id}/commands`, {
     method: 'POST',
     json: { action, revision: session.revision, playerId, ...extra },
+  });
+
+/** Reabre el último torneo cerrado (durante las 24 horas siguientes al cierre). */
+export const reopenPokerSession = (id: number, session: PokerSession) =>
+  request<PokerLeagueData>(`/poker/${id}/history/${session.id}/reopen`, {
+    method: 'POST',
+    json: { revision: session.revision },
   });

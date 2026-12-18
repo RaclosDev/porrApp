@@ -30,11 +30,13 @@ import { todayIso } from '../utils/format';
 import { pokerRoutes, type PokerSection } from '../components/poker/pokerRoutes';
 import PokerFreeTable from '../components/poker/PokerFreeTable';
 import PokerLivePlayers from '../components/poker/PokerLivePlayers';
+import PokerEditLog from '../components/poker/PokerEditLog';
 import PokerEditMode from '../components/poker/PokerEditMode';
 import {
   deletePokerResult,
   editPokerResult,
   pokerCommand,
+  reopenPokerSession,
   savePokerSession,
   setPokerAttendance,
   type PokerLeagueData,
@@ -51,6 +53,16 @@ import '../styles/poker.css';
 /** Torneos abiertos; si el servidor aún no envía la lista, al menos el actual. */
 const openSessions = (data: PokerLeagueData | undefined) =>
   data?.upcoming ?? (data?.current ? [data.current] : []);
+
+/** El último torneo cerrado, si sigue dentro de las 24 horas en que se puede reabrir. */
+const REOPEN_WINDOW_MS = 24 * 60 * 60 * 1000;
+function reopenable(history: PokerSession[] | undefined, now: number): number | null {
+  const last = history?.reduce<PokerSession | undefined>(
+    (latest, session) => ((session.closedAt ?? 0) > (latest?.closedAt ?? 0) ? session : latest),
+    undefined,
+  );
+  return last?.closedAt != null && now - last.closedAt <= REOPEN_WINDOW_MS ? last.id : null;
+}
 
 export default function PokerLeague({
   leagueId,
@@ -455,6 +467,12 @@ export default function PokerLeague({
                         change={change}
                       />
                     </PokerLive>
+                    {current.edits && current.edits.length > 0 && (
+                      <details className="paper-panel poker-edit-details">
+                        <summary>Cambios del organizador · {current.edits.length}</summary>
+                        <PokerEditLog edits={current.edits} heading="Registro de cambios" />
+                      </details>
+                    )}
                   </>
                 )
               ) : (
@@ -497,6 +515,15 @@ export default function PokerLeague({
                 onDelete={(session) =>
                   changeHistory(() => deletePokerResult(league.id, session.id))
                 }
+                reopenId={league.editor ? reopenable(history.data, league.serverNow) : null}
+                onReopen={async (session) => {
+                  const reopened = await change(() => reopenPokerSession(league.id, session));
+                  if (reopened) {
+                    void client.invalidateQueries({ queryKey: historyKey });
+                    navigate(pokerRoutes.table.to);
+                  }
+                  return reopened;
+                }}
               />
             ) : (
               <PokerStatistics sessions={history.data ?? []} />
