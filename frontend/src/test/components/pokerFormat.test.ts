@@ -6,7 +6,9 @@ import {
   noLeadingZero,
   playLevelNumber,
   pointsText,
+  pokerHallOfFame,
   pokerStandings,
+  pokerTitlesOf,
   settlements,
   standingLabel,
 } from '../../components/poker/pokerFormat';
@@ -197,5 +199,183 @@ describe('numeración de niveles: los descansos no cuentan', () => {
     expect(cutoffText(levels, 3)).toBe('nivel 2 y el descanso');
     expect(cutoffText(levels, 4)).toBe('nivel 3 y el descanso');
     expect(cutoffText(levels, 6)).toBe('nivel 4');
+  });
+});
+
+describe('pokerHallOfFame', () => {
+  type Extra = Partial<Result> & { date?: string };
+  const entry = (
+    playerId: number,
+    place: number,
+    { paidCents = 1000, prizeCents = 0, rebuys = 0, addOns = 0 }: Extra = {},
+  ) =>
+    ({
+      playerId,
+      name: `J${playerId}`,
+      place,
+      paidCents,
+      prizeCents,
+      rebuys,
+      addOns,
+    }) as Result;
+  const night = (id: number, date: string, results: Result[]) =>
+    ({ id, date, results }) as PokerSession;
+  const title = (titles: ReturnType<typeof pokerHallOfFame>, id: string) =>
+    titles.find((candidate) => candidate.id === id);
+
+  // Del más reciente al más antiguo, como llega del servidor.
+  const history = [
+    night(4, '2026-04-01', [
+      entry(1, 1, { prizeCents: 3000, rebuys: 1 }),
+      entry(2, 2, { prizeCents: 1000 }),
+    ]),
+    night(3, '2026-03-01', [
+      entry(1, 3, { prizeCents: 500, rebuys: 2 }),
+      entry(2, 1, { prizeCents: 3000, addOns: 1 }),
+    ]),
+    night(2, '2026-02-01', [
+      entry(1, 1, { prizeCents: 2000 }),
+      entry(2, 2, { prizeCents: 1000, rebuys: 1 }),
+      entry(3, 3),
+    ]),
+    night(1, '2025-12-01', [
+      entry(1, 2, { prizeCents: 1500 }),
+      entry(2, 4),
+      entry(3, 1, { prizeCents: 3000 }),
+    ]),
+  ];
+
+  it('El Fijo cuenta torneos y desempata por quien ha jugado menos', () => {
+    const fijo = title(pokerHallOfFame(history), 'fijo')!;
+    expect(fijo.podium.map((e) => [e.playerId, e.value, e.rank])).toEqual(
+      [
+        [1, 4, 1],
+        [2, 4, 1],
+        [3, 2, 3],
+      ].map(([id, v, r]) => [id, v, r]),
+    );
+  });
+
+  it('El Capo y Medallero cuentan victorias y podios', () => {
+    const titles = pokerHallOfFame(history);
+    expect(title(titles, 'capo')!.podium.map((e) => [e.playerId, e.value])).toEqual([
+      [1, 2],
+      [3, 1],
+      [2, 1],
+    ]);
+    expect(title(titles, 'medallero')!.podium[0]).toMatchObject({ playerId: 1, value: 4 });
+  });
+
+  it('Fénix, Bolsillo y Lázaro leen recompras, add-ons y podios tras recomprar', () => {
+    const titles = pokerHallOfFame(history);
+    expect(title(titles, 'fenix')!.podium[0]).toMatchObject({
+      playerId: 1,
+      value: 3,
+      label: '3 recompras',
+    });
+    // Solo J2 tiene add-ons: un único candidato, así que el título se oculta.
+    expect(title(titles, 'bolsillo')).toBeUndefined();
+    expect(title(titles, 'lazaro')!.podium.map((e) => [e.playerId, e.value])).toEqual([
+      [1, 2],
+      [2, 1],
+    ]);
+  });
+
+  it('un título con menos de dos candidatos se oculta', () => {
+    expect(title(pokerHallOfFame(history), 'burbuja')).toBeUndefined();
+    expect(pokerHallOfFame([])).toEqual([]);
+  });
+
+  it('A las puertas cuenta el primer puesto sin premio', () => {
+    const bubble = [
+      night(2, '2026-02-01', [entry(1, 1, { prizeCents: 1000 }), entry(2, 2), entry(3, 3)]),
+      night(1, '2026-01-01', [entry(2, 1, { prizeCents: 1000 }), entry(3, 2), entry(1, 3)]),
+    ];
+    expect(
+      title(pokerHallOfFame(bubble), 'burbuja')!.podium.map((e) => [e.playerId, e.value]),
+    ).toEqual([
+      [2, 1],
+      [3, 1],
+    ]);
+  });
+
+  it('La Banca suma el neto y El Pelotazo el mayor premio con su fecha', () => {
+    const titles = pokerHallOfFame(history);
+    expect(title(titles, 'banca')!.podium[0]).toMatchObject({ playerId: 1, value: 3000 });
+    const pelotazo = title(titles, 'pelotazo')!;
+    expect(pelotazo.podium[0].value).toBe(3000);
+    expect(pelotazo.podium[0].label).toContain('·');
+    // Empatan en 3000: J2 (4 torneos) y J3 (2) y J1 (4); J3 va primero por jugar menos.
+    expect(pelotazo.podium.map((e) => [e.playerId, e.rank])).toEqual(
+      [
+        [3, 1],
+        [1, 2],
+        [2, 2],
+      ].map(([id, r]) => [id, r]),
+    );
+  });
+
+  it('En llamas e Ironman cuentan rachas en orden cronológico', () => {
+    const streaks = [
+      night(5, '2026-05-01', [entry(1, 2), entry(2, 1)]),
+      night(4, '2026-04-01', [entry(1, 1), entry(2, 5), entry(3, 4)]),
+      night(3, '2026-03-01', [entry(1, 3), entry(3, 1)]),
+      night(2, '2026-02-01', [entry(1, 1), entry(2, 2)]),
+      night(1, '2026-01-01', [entry(1, 2), entry(2, 1), entry(3, 3)]),
+    ];
+    const titles = pokerHallOfFame(streaks);
+    expect(title(titles, 'llamas')!.podium[0]).toMatchObject({ playerId: 1, value: 5 });
+    expect(title(titles, 'ironman')!.podium[0]).toMatchObject({ playerId: 1, value: 5 });
+    // J2 faltó a una noche: su mejor racha es 2 (las dos primeras) o 2 (las dos últimas).
+    expect(title(titles, 'ironman')!.podium.find((e) => e.playerId === 2)!.value).toBe(2);
+  });
+
+  it('Warren Buffett exige 3 torneos y el 25 % de los de la liga', () => {
+    // J1 jugó 2 veces y se llevó todo; J2 y J3 jugaron 3.
+    const roi = [
+      night(3, '2026-03-01', [
+        entry(2, 1, { prizeCents: 2000 }),
+        entry(3, 2, { prizeCents: 1500 }),
+      ]),
+      night(2, '2026-02-01', [
+        entry(1, 1, { prizeCents: 9000 }),
+        entry(2, 2, { prizeCents: 1000 }),
+        entry(3, 3, { prizeCents: 1000 }),
+      ]),
+      night(1, '2026-01-01', [
+        entry(1, 1, { prizeCents: 9000 }),
+        entry(2, 3, { prizeCents: 500 }),
+        entry(3, 2, { prizeCents: 1500 }),
+      ]),
+    ];
+    const buffett = title(pokerHallOfFame(roi), 'buffett')!;
+    expect(buffett.podium.map((e) => e.playerId)).toEqual([3, 2]);
+    expect(buffett.podium[0].label).toBe('ROI +33 %');
+  });
+
+  it('con 20 torneos el mínimo sube al 25 %', () => {
+    const many = Array.from({ length: 20 }, (_, index) =>
+      night(20 - index, `2026-01-${String(index + 1).padStart(2, '0')}`, [
+        entry(1, 1, { prizeCents: 2000 }),
+        entry(2, 2, { prizeCents: 1500 }),
+        ...(index < 4 ? [entry(3, 3, { prizeCents: 5000 })] : []),
+      ]),
+    );
+    // J3 jugó 4 de 20 (<5): no es candidato a Buffett.
+    expect(title(pokerHallOfFame(many), 'buffett')!.podium.map((e) => e.playerId)).toEqual([1, 2]);
+  });
+
+  it('el filtro de temporada deja solo los torneos de ese año', () => {
+    const season = pokerHallOfFame(history, { season: 2026 });
+    expect(title(season, 'fijo')!.podium.find((e) => e.playerId === 2)!.value).toBe(3);
+    expect(pokerHallOfFame(history, { season: 2025 })).not.toEqual(season);
+    expect(pokerHallOfFame(history, { season: 2020 })).toEqual([]);
+  });
+
+  it('pokerTitlesOf devuelve los títulos que encabeza o comparte', () => {
+    const titles = pokerHallOfFame(history);
+    expect(pokerTitlesOf(titles, 1)).toContainEqual({ id: 'capo', name: 'El Capo' });
+    expect(pokerTitlesOf(titles, 2)).toContainEqual({ id: 'fijo', name: 'El Fijo' });
+    expect(pokerTitlesOf(titles, 99)).toEqual([]);
   });
 });

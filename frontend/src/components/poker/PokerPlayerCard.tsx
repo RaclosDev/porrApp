@@ -1,8 +1,17 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import PersonCard from '../PersonCard';
 import type { PokerSession } from '../../services/endpoints/poker';
+import HallBadge from './HallBadge';
 import { RosterAvatar, RosterProfileContext } from '../RosterFaces';
-import { euros, percent, pokerStandings, shortDate, signedEuros } from './pokerFormat';
+import {
+  euros,
+  percent,
+  pokerHallOfFame,
+  pokerStandings,
+  pokerTitlesOf,
+  shortDate,
+  signedEuros,
+} from './pokerFormat';
 
 const placeFormat = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 1 });
 const RECENT = 6;
@@ -45,7 +54,7 @@ function PokerPlayerCard({
   sessions: PokerSession[] | undefined;
   onClose: () => void;
 }) {
-  const { row, rank, recent } = useMemo(() => {
+  const { row, rank, recent, titles } = useMemo(() => {
     const standings = pokerStandings(sessions ?? []);
     const index = standings.findIndex((standing) => standing.playerId === playerId);
     const played = (sessions ?? []).flatMap((session) => {
@@ -56,6 +65,7 @@ function PokerPlayerCard({
       row: index >= 0 ? standings[index] : null,
       rank: index >= 0 ? standings[index].rank : null,
       recent: played.slice(0, RECENT),
+      titles: pokerTitlesOf(pokerHallOfFame(sessions ?? []), playerId),
     };
   }, [sessions, playerId]);
 
@@ -89,9 +99,21 @@ function PokerPlayerCard({
       stats={row ? stats : undefined}
       summary={
         row && (
-          <p className="marker-ink player-card-summary">
-            {rank}.º de la liga · {row.wins} {row.wins === 1 ? 'victoria' : 'victorias'}
-          </p>
+          <>
+            <p className="marker-ink player-card-summary">
+              {rank}.º de la liga · {row.wins} {row.wins === 1 ? 'victoria' : 'victorias'}
+            </p>
+            {titles.length > 0 && (
+              <ul className="hall-badges" aria-label="Títulos del Hall of Fame">
+                {titles.map((title) => (
+                  <li key={title.id} className="hall-badge">
+                    <HallBadge id={title.id} size={30} />
+                    {title.name}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
         )
       }
       recent={{

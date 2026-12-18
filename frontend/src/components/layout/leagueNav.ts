@@ -1,4 +1,5 @@
 import {
+  Award,
   ChartNoAxesColumn,
   Calendar,
   Dices,
@@ -80,6 +81,7 @@ const LEAGUE_NAV: Record<LeagueKind, readonly LeagueNavItem[] | null> = {
     { ...pokerRoutes.table, icon: Spade },
     { ...pokerRoutes.history, icon: History },
     { ...pokerRoutes.statistics, icon: ChartNoAxesColumn },
+    { ...pokerRoutes.hallOfFame, icon: Award },
     MY_LEAGUES,
   ],
 };

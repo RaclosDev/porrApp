@@ -1,5 +1,6 @@
-import { useId, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { Crupier, type CrupierCue } from './crupier/Crupier';
+import { Crupier3D, crupier3dEnabled } from './crupier/Crupier3D';
 
 /**
  * Mesa sin torneo: la tarjeta entera es la escena del crupier, con su pared arriba y la mesa de lado a lado, y debajo
@@ -39,7 +40,7 @@ export default function PokerFreeTable({
   children: ReactNode;
 }) {
   const headingId = useId();
-  const figure = scene ?? (
+  const drawn = (
     <Crupier
       bare
       holding={holding}
@@ -50,13 +51,34 @@ export default function PokerFreeTable({
       className="poker-empty-crupier"
     />
   );
+  // Prueba del crupier 3D: la escena entera va detrás de todo el escenario y aquí queda solo su hueco.
+  const [failed3d, setFailed3d] = useState(false);
+  const use3d = !scene && !failed3d && crupier3dEnabled();
+  const figure =
+    scene ??
+    (use3d ? (
+      <div className="poker-empty-crupier poker-empty-3dspace" aria-hidden="true" />
+    ) : (
+      drawn
+    ));
   return (
     <section
-      className={className ? `poker-felt poker-empty ${className}` : 'poker-felt poker-empty'}
+      className={['poker-felt poker-empty', use3d && 'poker-empty-3d', className]
+        .filter(Boolean)
+        .join(' ')}
       aria-labelledby={heading ? headingId : undefined}
       aria-label={heading ? undefined : (title ?? undefined)}
     >
       <div className="poker-empty-stage">
+        {use3d && (
+          <Crupier3D
+            fill
+            cue={cue}
+            asleep={asleep}
+            holding={holding}
+            onFail={() => setFailed3d(true)}
+          />
+        )}
         {corner && <div className="poker-empty-corner">{corner}</div>}
         {heading && <h2 id={headingId}>{heading}</h2>}
         {sides ? (

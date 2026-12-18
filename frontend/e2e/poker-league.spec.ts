@@ -166,6 +166,7 @@ test('prepara la mesa, apunta invitados y conserva los resultados para el siguie
     'Mesa',
     'Histórico',
     'Estadísticas',
+    'Hall of Fame',
     'Mis Ligas',
   ]);
   await expect(page.getByText('La mesa está libre')).toBeVisible();
@@ -286,6 +287,7 @@ test('un miembro confirma su asistencia desde la liga sin controles de organizad
     'Mesa',
     'Histórico',
     'Estadísticas',
+    'Hall of Fame',
     'Mis Ligas',
   ]);
   await expect(page.getByRole('heading', { name: /^Próximo torneo:/ })).toBeVisible();

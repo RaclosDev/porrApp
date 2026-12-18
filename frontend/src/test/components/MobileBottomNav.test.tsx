@@ -34,7 +34,7 @@ const EXPECTED: Record<LeagueKind, string[] | null> = {
   grandPrix: ['Inicio', 'Predicciones', 'Ranking', 'Mundial', 'Mis Ligas'],
   scoreboard: ['Inicio', 'Liga', 'Historial', 'Ranking', 'Mis Ligas'],
   tournament: ['Inicio', 'Mis Ligas'],
-  poker: ['Inicio', 'Mesa', 'Histórico', 'Estadísticas', 'Mis Ligas'],
+  poker: ['Inicio', 'Mesa', 'Histórico', 'Estadísticas', 'Hall of Fame', 'Mis Ligas'],
 };
 
 const renderMobile = () =>

@@ -17,6 +17,62 @@
   pointer-events: none;
 }
 
+/* Prueba del crupier 3D: el lienzo ocupa la caja y el dibujo lo tapa mientras carga. */
+.crupier-3d-stage,
+.crupier-3d-wait {
+  position: absolute;
+  inset: 0;
+}
+/* La mesa de la tarjeta ocupa el 17,75 % de abajo: el lienzo acaba donde empieza. */
+.crupier-3d-stage {
+  bottom: 17.75%;
+}
+.crupier-3d-wait > .crupier {
+  width: 100%;
+}
+
+/* Escena 3D entera: llena el escenario de la tarjeta, que deja de pintar su pared y su mesa de canto. */
+.poker-felt.poker-empty.poker-empty-3d {
+  /* Toda la tarjeta es el tapete de la mesa 3D, con su canto de madera. */
+  border: 3px solid #2a160b;
+  background: #2f8a4c;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.35);
+}
+.poker-felt.poker-empty.poker-empty-3d::after {
+  display: none;
+}
+.poker-empty-3d .poker-empty-stage {
+  position: relative;
+  background: #e8dfca;
+}
+.crupier-3d-fill {
+  position: absolute;
+  /* Dos píxeles de más por abajo: sin costura entre el tapete del lienzo y el de la tarjeta. */
+  inset: 0 0 -2px;
+  z-index: 0;
+}
+.crupier-3d-fill .crupier-3d-stage {
+  bottom: 0;
+}
+.poker-empty-3d .poker-empty-stage > :not(.crupier-3d-fill, .poker-empty-corner) {
+  position: relative;
+  z-index: 1;
+}
+.poker-empty-3dspace {
+  aspect-ratio: 1;
+  pointer-events: none;
+}
+
+/* Sobre el tapete claro las cifras de abajo van a plena tinta, y el número grande no hereda el tamaño de su rótulo. */
+.poker-empty-3d .poker-tv-facts span {
+  opacity: 1;
+  color: #f6efdc;
+}
+.poker-empty-3d .poker-tv-facts strong span {
+  font: inherit;
+  letter-spacing: inherit;
+}
+
 /* Sin decorado: la pared, el grano y la viñeta los pinta el contenedor, para que el dibujo no tenga bordes. */
 .crupier.crupier-bare {
   border-radius: 0;
