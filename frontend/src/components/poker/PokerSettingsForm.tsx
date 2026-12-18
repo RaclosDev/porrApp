@@ -44,6 +44,8 @@ interface Props {
   templates?: PokerSession[];
   /** Con el torneo en juego: sin fecha, y en el primer paso van los jugadores de la mesa. */
   live?: ReactNode;
+  /** Mesa en juego sin el bloque de jugadores (los lleva el modo edición): sin fecha y con el reparto fijo. */
+  inPlay?: boolean;
   busy: boolean;
   onCancel: () => void;
   onSave: (
@@ -63,10 +65,12 @@ export default function PokerSettingsForm({
   editing,
   templates = [],
   live,
+  inPlay = false,
   busy,
   onCancel,
   onSave,
 }: Props) {
+  const playing = Boolean(live) || inPlay;
   const [day, setDay] = useState(date);
   const [hour, setHour] = useState(time ?? '');
   const [placeName, setPlaceName] = useState(place?.name ?? '');
@@ -187,7 +191,7 @@ export default function PokerSettingsForm({
       ...draft,
       // Aquí el reparto va por porcentajes; las cantidades fijas solo se fijan en juego y no
       // deben heredarse del torneo anterior, cuyo bote era otro. En juego se conservan.
-      prizeAmounts: live ? draft.prizeAmounts : null,
+      prizeAmounts: playing ? draft.prizeAmounts : null,
       levels: draft.levels.map((level) => ({
         ...level,
         ante: anteEnabled && level.big > 0 ? level.ante : 0,
@@ -201,7 +205,7 @@ export default function PokerSettingsForm({
       className="paper-panel album-sheet poker-panel poker-form"
       onSubmit={(event) => void submit(event)}
     >
-      <h2>{live ? 'Editar torneo en juego' : editing ? 'Editar torneo' : 'Preparar torneo'}</h2>
+      <h2>{playing ? 'Editar torneo en juego' : editing ? 'Editar torneo' : 'Preparar torneo'}</h2>
       <ol className="poker-form-steps">
         {STEPS.map((label, index) => (
           <li key={label}>
@@ -246,12 +250,12 @@ export default function PokerSettingsForm({
                 />
               </Field>
             )}
-            {!live && <PokerDatePicker label="Fecha" value={day} onChange={setDay} />}
+            {!playing && <PokerDatePicker label="Fecha" value={day} onChange={setDay} />}
             <div
               className="poker-date-picks"
               role="group"
               aria-label="Fechas rápidas"
-              hidden={Boolean(live)}
+              hidden={playing}
             >
               {quickDates().map((pick) => (
                 <button
@@ -265,7 +269,7 @@ export default function PokerSettingsForm({
                 </button>
               ))}
             </div>
-            {!live && (
+            {!playing && (
               <Field label="Hora" optional className="poker-place-field">
                 <input
                   type="time"

@@ -1,5 +1,7 @@
-import { X } from 'lucide-react';
+import { useState } from 'react';
+import { ArrowLeftRight, Minus, Plus, X } from 'lucide-react';
 import {
+  pokerCommand,
   setPokerAttendance,
   type PokerLeagueData,
   type PokerSession,
@@ -7,6 +9,10 @@ import {
 import { confirmAction } from '../../utils/confirmAction';
 import { undoToast } from '../../utils/undoToast';
 import PokerLateEntry from './PokerLateEntry';
+import SheetDialog from '../SheetDialog';
+import TrackerAddPlayer from '../tracker/TrackerAddPlayer';
+import type { PokerEdit } from './PokerEditMode';
+import { withExtras } from './pokerOptimistic';
 import { RosterAvatar } from '../RosterFaces';
 import { euros } from './pokerFormat';
 
@@ -15,10 +21,17 @@ interface Props {
   session: PokerSession;
   busy: boolean;
   change: (request: () => Promise<PokerLeagueData>) => Promise<boolean>;
+  /** Modo edición: contadores de recompras y add-ons y «Cambiar por…» en cada jugador. */
+  editor?: boolean;
+  edit?: PokerEdit;
 }
 
+/** Tope técnico de recompras y add-ons que se pueden fijar a mano. */
+const MAX_EXTRAS = 99;
+
 /** Jugadores de la mesa en juego: quien organiza sienta a quien llega y saca a quien se apuntó por error. */
-export default function PokerLivePlayers({ league, session, busy, change }: Props) {
+export default function PokerLivePlayers({ league, session, busy, change, editor, edit }: Props) {
+  const [swapping, setSwapping] = useState<{ playerId: number; name: string } | null>(null);
   const out = new Set(session.eliminations);
   const last = session.entries.length <= 1;
 
@@ -41,6 +54,30 @@ export default function PokerLivePlayers({ league, session, busy, change }: Prop
     }
   }
 
+  function setExtras(playerId: number, field: 'rebuys' | 'addOns', value: number) {
+    const entry = session.entries.find((candidate) => candidate.playerId === playerId);
+    if (!entry || !edit) return Promise.resolve(false);
+    const next = { rebuys: entry.rebuys, addOns: entry.addOns, [field]: value };
+    return edit(
+      'SET_EXTRAS',
+      playerId,
+      next,
+      withExtras(session.id, playerId, next.rebuys, next.addOns),
+    );
+  }
+
+  const seated = new Set(session.entries.map((entry) => entry.playerId));
+  const waiting = league.players.filter((player) => !seated.has(player.id));
+  const swap = (extra: { newPlayerId?: number; guestName?: string }) =>
+    swapping
+      ? change(() =>
+          pokerCommand(league.id, session, 'SWAP_PLAYER', swapping.playerId, extra),
+        ).then((ok) => {
+          if (ok) setSwapping(null);
+          return ok;
+        })
+      : Promise.resolve(false);
+
   const { buyInCents, rebuy, addOn } = session.settings;
   return (
     <fieldset className="poker-live-players">
@@ -52,12 +89,25 @@ export default function PokerLivePlayers({ league, session, busy, change }: Prop
             (rebuy?.costCents ?? 0) * entry.rebuys +
             (addOn?.costCents ?? 0) * entry.addOns;
           return (
-            <li key={entry.playerId}>
+            <li key={entry.playerId} className={editor ? 'is-editing' : undefined}>
               <RosterAvatar playerId={entry.playerId} name={entry.name} size={36} />
               <span>
                 <span className="poker-late-name">{entry.name}</span>
                 {out.has(entry.playerId) && <small>Eliminado</small>}
               </span>
+              {editor && edit && (
+                <button
+                  type="button"
+                  className="glass-btn poker-edit-swap"
+                  aria-haspopup="dialog"
+                  aria-label={`Cambiar por… a ${entry.name}`}
+                  disabled={busy}
+                  onClick={() => setSwapping({ playerId: entry.playerId, name: entry.name })}
+                >
+                  <ArrowLeftRight size={16} strokeWidth={2} aria-hidden="true" />
+                  Cambiar
+                </button>
+              )}
               <button
                 type="button"
                 className="glass-btn poker-live-remove"
@@ -74,11 +124,85 @@ export default function PokerLivePlayers({ league, session, busy, change }: Prop
               >
                 <X size={16} strokeWidth={2.5} aria-hidden="true" />
               </button>
+              {editor && edit && (
+                <div className="poker-edit-extras">
+                  {(
+                    [
+                      ['Recompras', 'rebuys', 'Una recompra'],
+                      ['Add-ons', 'addOns', 'Un add-on'],
+                    ] as const
+                  ).map(([label, field, one]) => (
+                    <div key={field} className="poker-edit-counter">
+                      <span>{label}</span>
+                      <div
+                        className="poker-edit-stepper"
+                        role="group"
+                        aria-label={`${label} de ${entry.name}`}
+                      >
+                        <button
+                          type="button"
+                          aria-label={`${one} menos a ${entry.name}`}
+                          disabled={busy || entry[field] === 0}
+                          onClick={() => void setExtras(entry.playerId, field, entry[field] - 1)}
+                        >
+                          <Minus size={18} strokeWidth={2} aria-hidden="true" />
+                        </button>
+                        <output aria-label={`${label} de ${entry.name}`}>{entry[field]}</output>
+                        <button
+                          type="button"
+                          aria-label={`${one} más a ${entry.name}`}
+                          disabled={busy || entry[field] >= MAX_EXTRAS}
+                          onClick={() => void setExtras(entry.playerId, field, entry[field] + 1)}
+                        >
+                          <Plus size={18} strokeWidth={2} aria-hidden="true" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </li>
           );
         })}
       </ul>
       <PokerLateEntry league={league} session={session} busy={busy} change={change} />
+      {swapping && (
+        <SheetDialog
+          title={`Cambiar a ${swapping.name}`}
+          subtitle="Quien entre hereda sus recompras, sus add-ons y su puesto si ya estaba eliminado."
+          onClose={() => setSwapping(null)}
+        >
+          <div className="sheet-dialog-body">
+            {waiting.length > 0 && (
+              <ul className="poker-late-list" aria-label="Jugadores de la liga">
+                {waiting.map((player) => (
+                  <li key={player.id}>
+                    <RosterAvatar playerId={player.id} name={player.name} size={36} />
+                    <span>
+                      {player.name}
+                      {player.guest && <small>Invitado</small>}
+                    </span>
+                    <button
+                      type="button"
+                      className="glass-btn primary-btn"
+                      aria-label={`Poner a ${player.name} en lugar de ${swapping.name}`}
+                      disabled={busy}
+                      onClick={() => void swap({ newPlayerId: player.id })}
+                    >
+                      Cambiar
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <TrackerAddPlayer
+              busy={busy}
+              label="Invitado sin cuenta"
+              onAddPlayer={(name) => swap({ guestName: name })}
+            />
+          </div>
+        </SheetDialog>
+      )}
     </fieldset>
   );
 }

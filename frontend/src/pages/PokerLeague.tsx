@@ -30,6 +30,7 @@ import { todayIso } from '../utils/format';
 import { pokerRoutes, type PokerSection } from '../components/poker/pokerRoutes';
 import PokerFreeTable from '../components/poker/PokerFreeTable';
 import PokerLivePlayers from '../components/poker/PokerLivePlayers';
+import PokerEditMode from '../components/poker/PokerEditMode';
 import {
   deletePokerResult,
   editPokerResult,
@@ -334,58 +335,86 @@ export default function PokerLeague({
                     />
                   </section>
                 ) : (
-                  <PokerSettingsForm
-                    key={form}
-                    editing={form === 'edit'}
-                    live={
-                      form === 'edit' && current?.startedAt != null ? (
-                        <PokerLivePlayers
-                          league={league}
-                          session={current}
-                          busy={busy}
-                          change={change}
-                        />
-                      ) : undefined
-                    }
-                    date={(form === 'edit' && current?.date) || todayIso()}
-                    place={form === 'edit' ? current?.place : undefined}
-                    time={form === 'edit' ? current?.time : undefined}
-                    places={savedPlaces([...upcoming, ...(history.data ?? [])])}
-                    templates={form === 'new' ? history.data : undefined}
-                    settings={
-                      (form === 'edit' ? current?.settings : undefined) ??
-                      lastPlayed?.settings ??
-                      defaultSettings
-                    }
-                    busy={busy}
-                    onCancel={() => {
-                      setForm(null);
-                      if (searchParams.has('nuevo')) navigate(location.pathname, { replace: true });
-                    }}
-                    onSave={async (date, settings, place, time) => {
-                      const before = new Set(upcoming.map((session) => session.id));
-                      const saved = await change(() =>
-                        savePokerSession(
-                          league.id,
-                          date,
-                          settings,
-                          form === 'edit' ? (current ?? undefined) : undefined,
-                          place,
-                          time,
-                        ),
-                      );
-                      if (saved) {
-                        setForm(null);
-                        // Tras programar otro, la mesa pasa a mostrar el nuevo.
-                        const created = client
-                          .getQueryData<PokerLeagueData>(key)
-                          ?.upcoming?.find((session) => !before.has(session.id));
-                        if (created)
-                          navigate(`${location.pathname}?torneo=${created.id}`, { replace: true });
-                      }
-                      return saved;
-                    }}
-                  />
+                  (() => {
+                    const inPlay = form === 'edit' && current?.startedAt != null;
+                    const editMode = inPlay && league.editor === true;
+                    const settingsForm = (
+                      <PokerSettingsForm
+                        key={form}
+                        editing={form === 'edit'}
+                        inPlay={editMode}
+                        live={
+                          inPlay && !editMode ? (
+                            <PokerLivePlayers
+                              league={league}
+                              session={current}
+                              busy={busy}
+                              change={change}
+                            />
+                          ) : undefined
+                        }
+                        date={(form === 'edit' && current?.date) || todayIso()}
+                        place={form === 'edit' ? current?.place : undefined}
+                        time={form === 'edit' ? current?.time : undefined}
+                        places={savedPlaces([...upcoming, ...(history.data ?? [])])}
+                        templates={form === 'new' ? history.data : undefined}
+                        settings={
+                          (form === 'edit' ? current?.settings : undefined) ??
+                          lastPlayed?.settings ??
+                          defaultSettings
+                        }
+                        busy={busy}
+                        onCancel={() => {
+                          setForm(null);
+                          if (searchParams.has('nuevo'))
+                            navigate(location.pathname, { replace: true });
+                        }}
+                        onSave={async (date, settings, place, time) => {
+                          const before = new Set(upcoming.map((session) => session.id));
+                          const saved = await change(() =>
+                            savePokerSession(
+                              league.id,
+                              date,
+                              settings,
+                              form === 'edit' ? (current ?? undefined) : undefined,
+                              place,
+                              time,
+                            ),
+                          );
+                          if (saved) {
+                            setForm(null);
+                            // Tras programar otro, la mesa pasa a mostrar el nuevo.
+                            const created = client
+                              .getQueryData<PokerLeagueData>(key)
+                              ?.upcoming?.find((session) => !before.has(session.id));
+                            if (created)
+                              navigate(`${location.pathname}?torneo=${created.id}`, {
+                                replace: true,
+                              });
+                          }
+                          return saved;
+                        }}
+                      />
+                    );
+                    return editMode && current ? (
+                      <PokerEditMode
+                        league={league}
+                        session={current}
+                        busy={busy}
+                        change={change}
+                        edit={(action, playerId, extra, preview) =>
+                          change(
+                            () => pokerCommand(league.id, current, action, playerId, extra),
+                            preview,
+                          )
+                        }
+                        onClose={() => setForm(null)}
+                        rules={settingsForm}
+                      />
+                    ) : (
+                      settingsForm
+                    );
+                  })()
                 )
               ) : current ? (
                 current.startedAt === null ? (

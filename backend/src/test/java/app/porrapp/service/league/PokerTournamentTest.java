@@ -315,6 +315,55 @@ class PokerTournamentTest {
         assertThat(session.getEliminations()).isEmpty();
     }
 
+    @Test
+    void setExtrasIgnoresCutoffAndLimitButNotTheTechnicalCap() {
+        var session = activeSession();
+        session.setSettings(new Settings(101, 100, new Extra(100, 100, 1, 1), null,
+                List.of(70, 30), List.of(new BlindLevel(10, 1, 2, 0), new BlindLevel(10, 2, 4, 0))));
+        session.setBlindClock(new BlindClock(1, 600001L, 600000));
+        PokerTournament.apply(session, Command.setExtras(0L, 1L, 5, 2), 1000);
+        assertThat(session.getEntries().getFirst()).extracting(Entry::rebuys, Entry::addOns).containsExactly(5, 2);
+        PokerTournament.apply(session, Command.setExtras(0L, 1L, 0, 0), 1000);
+        assertThat(session.getEntries().getFirst()).extracting(Entry::rebuys, Entry::addOns).containsExactly(0, 0);
+        assertThatThrownBy(() -> PokerTournament.apply(session, Command.setExtras(0L, 9L, 1, 1), 1000))
+                .isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    void swappingAPlayerInheritsExtrasAndEliminationPlace() {
+        var session = activeSession();
+        session.setEntries(List.of(new Entry(1, "Ana", 2, 1), new Entry(2, "Luis", 0, 0),
+                new Entry(3, "Paz", 1, 0)));
+        PokerTournament.swapPlayer(session, 3L, 7L, "Marta");
+        assertThat(session.getEntries()).extracting(Entry::playerId).containsExactly(1L, 2L, 7L);
+        assertThat(session.getEntries().get(2)).extracting(Entry::name, Entry::rebuys).containsExactly("Marta", 1);
+        assertThat(session.getEliminations()).containsExactly(7L);
+        PokerTournament.swapPlayer(session, 1L, 8L, "Lauri");
+        assertThat(session.getEntries().getFirst()).extracting(Entry::name, Entry::rebuys, Entry::addOns)
+                .containsExactly("Lauri", 2, 1);
+        assertThatThrownBy(() -> PokerTournament.swapPlayer(session, 1L, 2L, "Luis"))
+                .isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> PokerTournament.swapPlayer(session, 8L, 7L, "Marta"))
+                .isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    void setClockGoesToAnyLevelBackwardsToo() {
+        var session = activeSession();
+        var levels = List.of(new BlindLevel(10, 1, 2, 0), new BlindLevel(10, 2, 4, 0), new BlindLevel(10, 4, 8, 0));
+        session.setSettings(new Settings(101, 100, null, null, List.of(70, 30), levels));
+        session.setBlindClock(new BlindClock(2, 1000L + 300_000, 300_000));
+        PokerTournament.apply(session, Command.setClock(0L, 0, 120_000), 1000);
+        assertThat(session.getBlindClock()).isEqualTo(new BlindClock(0, 121_000L, 120_000));
+        session.setBlindClock(new BlindClock(1, null, 200_000));
+        PokerTournament.apply(session, Command.setClock(0L, 2, 90_000), 1000);
+        assertThat(session.getBlindClock()).isEqualTo(new BlindClock(2, null, 90_000));
+        PokerTournament.apply(session, Command.setClock(0L, 1, 99_000_000), 1000);
+        assertThat(session.getBlindClock().remainingMs()).isEqualTo(600_000);
+        assertThatThrownBy(() -> PokerTournament.apply(session, Command.setClock(0L, 3, 1000), 1000))
+                .isInstanceOf(BusinessException.class);
+    }
+
     private PokerSession activeSession() {
         var session = new PokerSession();
         session.setId(1L);

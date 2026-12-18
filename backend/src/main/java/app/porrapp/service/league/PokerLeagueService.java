@@ -123,6 +123,14 @@ public class PokerLeagueService {
         // Con la mesa empezada también se puede sumar a quien llega tarde.
         PokerSession session = openSession(leagueId, sessionId);
         requireSeat(league, session);
+        ScoreTrackerPlayer guest = createGuest(leagueId, name);
+        List<Entry> entries = new ArrayList<>(session.getEntries());
+        entries.add(new Entry(guest.getId(), guest.getName(), 0, 0));
+        session.setEntries(entries);
+        return changed(league, userId, session);
+    }
+
+    private ScoreTrackerPlayer createGuest(Long leagueId, String name) {
         List<ScoreTrackerPlayer> existing = players.findByLeagueIdOrderByPositionAsc(leagueId);
         if (existing.size() >= ScoreboardRoster.MAX_POKER_ROSTER) {
             throw BusinessException.badRequest("La liga ha alcanzado el máximo de jugadores");
@@ -131,12 +139,8 @@ public class PokerLeagueService {
         if (existing.stream().anyMatch(player -> player.getName().equalsIgnoreCase(clean))) {
             throw BusinessException.conflict("Ya hay un jugador con ese nombre");
         }
-        ScoreTrackerPlayer guest = players.save(ScoreTrackerPlayer.builder()
+        return players.save(ScoreTrackerPlayer.builder()
                 .leagueId(leagueId).name(clean).position(existing.size()).build());
-        List<Entry> entries = new ArrayList<>(session.getEntries());
-        entries.add(new Entry(guest.getId(), guest.getName(), 0, 0));
-        session.setEntries(entries);
-        return changed(league, userId, session);
     }
 
     /**
@@ -250,6 +254,9 @@ public class PokerLeagueService {
 
     private static final java.util.Set<Action> PLAYER_MARKS = java.util.EnumSet.of(Action.REBUY, Action.ADD_ON,
             Action.UNDO_REBUY, Action.UNDO_ADD_ON, Action.ELIMINATE, Action.UNDO_ELIMINATION);
+    /** Correcciones que no respetan cortes ni límites: solo el organizador del torneo y la administración. */
+    private static final java.util.Set<Action> EDIT_ACTIONS = java.util.EnumSet.of(Action.SET_EXTRAS,
+            Action.SWAP_PLAYER, Action.SET_CLOCK);
 
     @Transactional
     public LeagueView command(String email, Long leagueId, Long sessionId, Command command) {
@@ -257,9 +264,13 @@ public class PokerLeagueService {
         // Recompras, add-ons y eliminaciones los apunta cualquier miembro; el resto, solo quien organiza.
         League league = PLAYER_MARKS.contains(command.action())
                 ? visible(leagueId, userId, true)
-                : owned(leagueId, userId);
+                : EDIT_ACTIONS.contains(command.action()) ? editor(leagueId, userId) : owned(leagueId, userId);
         PokerSession session = openSession(leagueId, sessionId);
         checkRevision(session, command.revision());
+        if (command.action() == Action.SWAP_PLAYER) {
+            swap(session, leagueId, command);
+            return changed(league, userId, session);
+        }
         if (command.action() == Action.CANCEL) {
             registration(session);
             sessions.delete(session);
@@ -272,6 +283,23 @@ public class PokerLeagueService {
                 System.currentTimeMillis()));
         notifyClock(league, session, previous);
         return changed(league, userId, session);
+    }
+
+    private void swap(PokerSession session, Long leagueId, Command command) {
+        if (session.getStartedAt() == null) throw BusinessException.conflict("El torneo todavía no ha empezado");
+        if (command.playerId() == null || (command.newPlayerId() == null) == (command.guestName() == null)) {
+            throw BusinessException.badRequest("Indica el jugador y por quién se cambia, o el nombre de un invitado");
+        }
+        if (command.newPlayerId() != null && session.getEntries().stream()
+                .anyMatch(entry -> entry.playerId() == command.newPlayerId())) {
+            throw BusinessException.conflict("Ese jugador ya está en la mesa");
+        }
+        ScoreTrackerPlayer replacement = command.newPlayerId() != null
+                ? players.findById(command.newPlayerId())
+                        .filter(candidate -> candidate.getLeagueId().equals(leagueId))
+                        .orElseThrow(() -> BusinessException.notFound("Jugador no encontrado"))
+                : createGuest(leagueId, command.guestName());
+        PokerTournament.swapPlayer(session, command.playerId(), replacement.getId(), replacement.getName());
     }
 
     @Transactional
@@ -353,6 +381,15 @@ public class PokerLeagueService {
         return league;
     }
 
+    /** Quien puede corregir la mesa a mano: la administración y quienes organizan por rol, no «todos organizan». */
+    private League editor(Long leagueId, Long userId) {
+        League league = visible(leagueId, userId, true);
+        if (!league.canOrganize(userId)) {
+            throw BusinessException.forbidden("Solo el organizador o la administración pueden editar el torneo");
+        }
+        return league;
+    }
+
     /** Quien organiza los torneos; llamar solo con la pertenencia a la liga ya comprobada. */
     private static boolean organizes(League league, Long userId) {
         return league.isPokerEveryoneOrganizes() || league.canOrganize(userId);
@@ -411,7 +448,7 @@ public class PokerLeagueService {
         users.findAllById(rosterEntries.stream().map(ScoreTrackerPlayer::getUserId).filter(Objects::nonNull).toList())
                 .forEach(user -> avatars.put(user.getId(), user.getAvatarUrl()));
         return new LeagueView(id, league.getName(), league.getJoinCode(), organizes(league, userId),
-                league.isAdmin(userId), league.isPokerEveryoneOrganizes(),
+                league.isAdmin(userId), league.canOrganize(userId), league.isPokerEveryoneOrganizes(),
                 league.getPlan().name(), league.getPlan().maxPokerEntries(), league.isPokerMusic(),
                 myPlayerId, rosterEntries.stream()
                 .map(player -> new Player(player.getId(), player.getName(), player.getUserId() == null,

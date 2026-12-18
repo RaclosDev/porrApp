@@ -123,6 +123,8 @@ final class PokerTournament {
                 }
             }
             case SET_PRIZES -> setPrizes(session, command);
+            case SET_EXTRAS -> setExtras(session, command);
+            case SET_CLOCK -> setClock(session, command, clock, now);
             case CLOSE -> {
                 if (command.prizeShares() != null || command.prizeAmounts() != null) {
                     setPrizes(session, command);
@@ -140,6 +142,57 @@ final class PokerTournament {
             }
             default -> throw new IllegalArgumentException("Acción inesperada: " + command.action());
         }
+    }
+
+    /** Edición del organizador: fija recompras y add-ons sin mirar el corte ni el límite (tope técnico 99). */
+    private static void setExtras(PokerSession session, Command command) {
+        if (command.rebuys() == null || command.addOns() == null) {
+            throw BusinessException.badRequest("Indica las recompras y los add-ons");
+        }
+        Entry player = session.getEntries().stream()
+                .filter(entry -> command.playerId() != null && entry.playerId() == command.playerId()).findFirst()
+                .orElseThrow(() -> BusinessException.notFound("Jugador no encontrado"));
+        replaceEntry(session, player.withExtras(command.rebuys(), command.addOns()));
+        fitPrizes(session);
+    }
+
+    /** Si con el bote actual ya no caben las cantidades fijas del reparto, vuelve a los porcentajes. */
+    private static void fitPrizes(PokerSession session) {
+        Settings settings = session.getSettings();
+        List<Long> amounts = settings.prizeAmounts();
+        if (amounts != null && amounts.stream().mapToLong(Long::longValue).sum() > pot(session)) {
+            session.setSettings(settings.withPrizes(settings.prizeShares(), null));
+        }
+    }
+
+    /**
+     * Pone a otro jugador en el sitio de {@code oldId}: hereda recompras, add-ons y su puesto entre los
+     * eliminados. El nuevo no puede estar ya en la mesa.
+     */
+    static void swapPlayer(PokerSession session, long oldId, long newId, String newName) {
+        if (oldId == newId) throw BusinessException.badRequest("Elige a otro jugador");
+        if (session.getEntries().stream().anyMatch(entry -> entry.playerId() == newId)) {
+            throw BusinessException.conflict("Ese jugador ya está en la mesa");
+        }
+        if (session.getEntries().stream().noneMatch(entry -> entry.playerId() == oldId)) {
+            throw BusinessException.notFound("Jugador no encontrado");
+        }
+        session.setEntries(session.getEntries().stream().map(entry -> entry.playerId() == oldId
+                ? new Entry(newId, newName, entry.rebuys(), entry.addOns(), entry.finalChips(), entry.prizeCents(),
+                        entry.points())
+                : entry).toList());
+        session.setEliminations(session.getEliminations().stream().map(id -> id == oldId ? newId : id).toList());
+    }
+
+    /** Edición del organizador: va a cualquier nivel (también hacia atrás) con el tiempo que se diga. */
+    private static void setClock(PokerSession session, Command command, BlindClock clock, long now) {
+        List<BlindLevel> levels = session.getSettings().levels();
+        if (command.level() == null || command.remainingMs() == null || command.level() >= levels.size()) {
+            throw BusinessException.badRequest("Indica un nivel del torneo y el tiempo que le queda");
+        }
+        long remaining = Math.min(Math.max(command.remainingMs(), 1000L), duration(levels.get(command.level())));
+        boolean paused = clock == null || clock.endsAt() == null;
+        session.setBlindClock(new BlindClock(command.level(), paused ? null : now + remaining, remaining));
     }
 
     /** Cambia el reparto en juego: por porcentajes o por cantidades fijas que no superen el bote. */

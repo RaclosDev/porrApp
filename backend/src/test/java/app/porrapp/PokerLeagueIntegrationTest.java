@@ -213,6 +213,51 @@ class PokerLeagueIntegrationTest {
     }
 
     @Test
+    void onlyTheOrganizerAndTheAdministrationCanEditAStartedTable() throws Exception {
+        var creator = user("Creador");
+        var organizer = user("Organizador");
+        var member = user("Miembro");
+        var league = decode(send("POST", "/api/poker", creator,
+                new CreateLeague("Liga con ediciones", UUID.randomUUID())), 201);
+        memberships.join(league.id(), organizer.getGoogleEmail());
+        memberships.join(league.id(), member.getGoogleEmail());
+        assertThat(send("PUT", "/api/groups/" + league.id() + "/members/" + organizer.getId() + "/role", creator,
+                java.util.Map.of("role", "ORGANIZER")).statusCode()).isEqualTo(200);
+        String path = "/api/poker/" + league.id();
+        var settings = new Settings(1000, 10000, null, null, List.of(100),
+                List.of(new BlindLevel(15, 25, 50, 0), new BlindLevel(15, 50, 100, 0)));
+        var current = decode(send("POST", path + "/sessions", creator,
+                new CreateSession(LocalDate.of(2026, 12, 18), settings)), 201).current();
+        String tournament = path + "/sessions/" + current.id();
+        decode(send("PUT", tournament + "/attendance", creator, new Attendance(null, true)), 200);
+        var ready = decode(send("POST", tournament + "/guests", creator, new Guest("Marta")), 201).current();
+        var playing = command(tournament, creator, ready, Action.START, null);
+        long marta = playing.entries().get(1).playerId();
+        long creatorId = playing.entries().getFirst().playerId();
+
+        var extras = Command.setExtras(playing.revision(), marta, 3, 2);
+        assertThat(send("POST", tournament + "/commands", member, extras).statusCode()).isEqualTo(403);
+        var edited = decode(send("POST", tournament + "/commands", organizer, extras), 200).current();
+        assertThat(edited.entries().get(1)).extracting(Entry::rebuys, Entry::addOns).containsExactly(3, 2);
+        assertThat(send("POST", tournament + "/commands", creator, extras).statusCode()).isEqualTo(409);
+
+        var clock = decode(send("POST", tournament + "/commands", creator,
+                Command.setClock(edited.revision(), 1, 60_000)), 200).current();
+        assertThat(clock.clock().level()).isEqualTo(1);
+        assertThat(send("POST", tournament + "/commands", member,
+                Command.setClock(clock.revision(), 0, 60_000)).statusCode()).isEqualTo(403);
+
+        assertThat(send("POST", tournament + "/commands", member,
+                Command.swap(clock.revision(), marta, null, "Lauri")).statusCode()).isEqualTo(403);
+        assertThat(send("POST", tournament + "/commands", creator,
+                Command.swap(clock.revision(), marta, creatorId, null)).statusCode()).isEqualTo(409);
+        var swapped = decode(send("POST", tournament + "/commands", creator,
+                Command.swap(clock.revision(), marta, null, "Lauri")), 200).current();
+        assertThat(swapped.entries().get(1)).extracting(Entry::name, Entry::rebuys).containsExactly("Lauri", 3);
+        assertThat(decode(send("GET", path, creator, null), 200).players()).extracting(Player::name).contains("Lauri");
+    }
+
+    @Test
     void latecomersCanJoinAStartedTableButNobodyLeavesIt() throws Exception {
         var organizer = user("Ana");
         var member = user("Luis");

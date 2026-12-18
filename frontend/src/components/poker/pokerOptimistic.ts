@@ -36,3 +36,57 @@ export const withAttendance =
       upcoming: league.upcoming?.map(apply),
     };
   };
+
+/** Aplica un cambio al torneo `sessionId` tanto en `current` como en `upcoming`. */
+const onSession =
+  (
+    sessionId: number,
+    edit: (session: PokerSession, league: PokerLeagueData) => PokerSession,
+  ): PokerPreview =>
+  (league) => {
+    const apply = (session: PokerSession) =>
+      session.id === sessionId ? edit(session, league) : session;
+    return {
+      ...league,
+      current: league.current && apply(league.current),
+      upcoming: league.upcoming?.map(apply),
+    };
+  };
+
+/** Edición del organizador: fija las recompras y los add-ons de un jugador y recalcula el bote. */
+export const withExtras = (
+  sessionId: number,
+  playerId: number,
+  rebuys: number,
+  addOns: number,
+): PokerPreview =>
+  onSession(sessionId, (session) => {
+    const entry = session.entries.find((candidate) => candidate.playerId === playerId);
+    if (!entry) return session;
+    const { rebuy, addOn } = session.settings;
+    return {
+      ...session,
+      entries: session.entries.map((candidate) =>
+        candidate === entry ? { ...candidate, rebuys, addOns } : candidate,
+      ),
+      potCents:
+        session.potCents +
+        (rebuys - entry.rebuys) * (rebuy?.costCents ?? 0) +
+        (addOns - entry.addOns) * (addOn?.costCents ?? 0),
+    };
+  });
+
+/** Edición del organizador: el reloj va a otro nivel con el tiempo dicho, parado o en marcha como estaba. */
+export const withClock = (sessionId: number, level: number, remainingMs: number): PokerPreview =>
+  onSession(sessionId, (session, league) =>
+    session.clock
+      ? {
+          ...session,
+          clock: {
+            level,
+            remainingMs,
+            endsAt: session.clock.endsAt === null ? null : league.serverNow + remainingMs,
+          },
+        }
+      : session,
+  );
