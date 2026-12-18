@@ -56,4 +56,8 @@ public class PokerSession {
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(columnDefinition = "jsonb")
     private BlindClock blindClock;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(nullable = false, columnDefinition = "jsonb")
+    private List<app.porrapp.dto.PokerDTO.Edit> edits = List.of();
 }

@@ -100,6 +100,9 @@ public final class PokerDTO {
     public record Organizing(@NotNull Boolean everyoneOrganizes) {
     }
 
+    public record Reopen(@NotNull @Min(0) Long revision) {
+    }
+
     public record Attendance(@Min(1) Long playerId, @NotNull Boolean attending) {
     }
 
@@ -120,44 +123,51 @@ public final class PokerDTO {
                           /** SET_EXTRAS: recompras y add-ons que se fijan. */
                           @Min(0) @Max(99) Integer rebuys, @Min(0) @Max(99) Integer addOns,
                           /** SET_CLOCK: nivel (desde 0) y milisegundos que le quedan. */
-                          @Min(0) @Max(29) Integer level, @Min(0) @Max(86400000) Long remainingMs) {
+                          @Min(0) @Max(29) Integer level, @Min(0) @Max(86400000) Long remainingMs,
+                          /** SET_ELIMINATIONS: quién ha caído y en qué orden; el primero es el primero en caer. */
+                          @Size(max = MAX_ENTRIES) List<@NotNull @Min(1) Long> order) {
         public Command(Action action, Long revision, Long playerId, List<FinalStack> finalStacks,
                        List<Integer> prizeShares, List<Long> prizeAmounts, List<Payout> payouts) {
             this(action, revision, playerId, finalStacks, prizeShares, prizeAmounts, payouts, null, null, null, null,
-                    null, null);
+                    null, null, null);
         }
 
         public Command(Action action, Long revision, Long playerId) {
-            this(action, revision, playerId, null, null, null, null, null, null, null, null, null, null);
+            this(action, revision, playerId, null, null, null, null, null, null, null, null, null, null, null);
         }
 
         public Command(Action action, Long revision, Long playerId, List<FinalStack> finalStacks,
                        List<Integer> prizeShares, List<Long> prizeAmounts) {
-            this(action, revision, playerId, finalStacks, prizeShares, prizeAmounts, null, null, null, null, null, null, null);
+            this(action, revision, playerId, finalStacks, prizeShares, prizeAmounts, null, null, null, null, null, null, null, null);
         }
 
         public Command(Action action, Long revision, Long playerId, List<FinalStack> finalStacks) {
-            this(action, revision, playerId, finalStacks, null, null, null, null, null, null, null, null, null);
+            this(action, revision, playerId, finalStacks, null, null, null, null, null, null, null, null, null, null);
         }
 
         public static Command setExtras(Long revision, Long playerId, int rebuys, int addOns) {
             return new Command(Action.SET_EXTRAS, revision, playerId, null, null, null, null, null, null,
-                    rebuys, addOns, null, null);
+                    rebuys, addOns, null, null, null);
         }
 
         public static Command swap(Long revision, Long playerId, Long newPlayerId, String guestName) {
             return new Command(Action.SWAP_PLAYER, revision, playerId, null, null, null, null, newPlayerId,
-                    guestName, null, null, null, null);
+                    guestName, null, null, null, null, null);
         }
 
         public static Command setClock(Long revision, int level, long remainingMs) {
             return new Command(Action.SET_CLOCK, revision, null, null, null, null, null, null, null, null, null,
-                    level, remainingMs);
+                    level, remainingMs, null);
+        }
+
+        public static Command setEliminations(Long revision, List<Long> order) {
+            return new Command(Action.SET_ELIMINATIONS, revision, null, null, null, null, null, null, null, null, null,
+                    null, null, order);
         }
 
         public Command(Action action, Long revision, Long playerId, List<FinalStack> finalStacks,
                        List<Integer> prizeShares) {
-            this(action, revision, playerId, finalStacks, prizeShares, null, null, null, null, null, null, null, null);
+            this(action, revision, playerId, finalStacks, prizeShares, null, null, null, null, null, null, null, null, null);
         }
     }
 
@@ -173,7 +183,7 @@ public final class PokerDTO {
     public enum Action {
         START, PAUSE, RESUME, NEXT_LEVEL, REBUY, ADD_ON, UNDO_REBUY, UNDO_ADD_ON, ELIMINATE, UNDO_ELIMINATION, SET_PRIZES, CLOSE, CANCEL,
         /** Edición del organizador o la administración: no respetan cortes ni límites. */
-        SET_EXTRAS, SWAP_PLAYER, SET_CLOCK
+        SET_EXTRAS, SWAP_PLAYER, SET_CLOCK, SET_ELIMINATIONS
     }
 
     public record Settings(@Min(0) @Max(1000000) int buyInCents,
@@ -333,7 +343,13 @@ public final class PokerDTO {
                           /** Dónde se juega; null si no se ha dicho. */
                           Place place,
                           /** Hora de empezar; null si no se ha dicho. */
-                          @JsonFormat(pattern = "HH:mm") LocalTime time) {
+                          @JsonFormat(pattern = "HH:mm") LocalTime time,
+                          /** Correcciones a mano del organizador, de la más antigua a la más reciente. */
+                          List<Edit> edits) {
+    }
+
+    /** Una corrección a mano: cuándo, quién y qué. */
+    public record Edit(long at, String by, String text) {
     }
 
     public record LeagueView(long id, String name, String joinCode, boolean owner, boolean admin,
