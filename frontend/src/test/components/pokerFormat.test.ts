@@ -286,7 +286,7 @@ describe('pokerHallOfFame', () => {
     expect(pokerHallOfFame([])).toEqual([]);
   });
 
-  it('Rey de la Burbuja cuenta el primer puesto sin premio', () => {
+  it('A las puertas cuenta el primer puesto sin premio', () => {
     const bubble = [
       night(2, '2026-02-01', [entry(1, 1, { prizeCents: 1000 }), entry(2, 2), entry(3, 3)]),
       night(1, '2026-01-01', [entry(2, 1, { prizeCents: 1000 }), entry(3, 2), entry(1, 3)]),
