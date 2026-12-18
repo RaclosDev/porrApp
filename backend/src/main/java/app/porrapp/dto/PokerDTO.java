@@ -112,23 +112,52 @@ public final class PokerDTO {
                            * Al cerrar: lo que se lleva cada jugador en dinero y en puntos, elegido a mano. No se
                            * comprueba que sume el bote; lo que no se reparte queda como sobrante.
                            */
-                          @Size(min = 1, max = MAX_ENTRIES) List<@NotNull @Valid Payout> payouts) {
+                          @Size(min = 1, max = MAX_ENTRIES) List<@NotNull @Valid Payout> payouts,
+                          /** SWAP_PLAYER: jugador de la liga que ocupa el sitio de {@code playerId}. */
+                          @Min(1) Long newPlayerId,
+                          /** SWAP_PLAYER: nombre de un invitado nuevo, si no se elige a nadie de la liga. */
+                          @Size(min = 1, max = 40) String guestName,
+                          /** SET_EXTRAS: recompras y add-ons que se fijan. */
+                          @Min(0) @Max(99) Integer rebuys, @Min(0) @Max(99) Integer addOns,
+                          /** SET_CLOCK: nivel (desde 0) y milisegundos que le quedan. */
+                          @Min(0) @Max(29) Integer level, @Min(0) @Max(86400000) Long remainingMs) {
+        public Command(Action action, Long revision, Long playerId, List<FinalStack> finalStacks,
+                       List<Integer> prizeShares, List<Long> prizeAmounts, List<Payout> payouts) {
+            this(action, revision, playerId, finalStacks, prizeShares, prizeAmounts, payouts, null, null, null, null,
+                    null, null);
+        }
+
         public Command(Action action, Long revision, Long playerId) {
-            this(action, revision, playerId, null, null, null, null);
+            this(action, revision, playerId, null, null, null, null, null, null, null, null, null, null);
         }
 
         public Command(Action action, Long revision, Long playerId, List<FinalStack> finalStacks,
                        List<Integer> prizeShares, List<Long> prizeAmounts) {
-            this(action, revision, playerId, finalStacks, prizeShares, prizeAmounts, null);
+            this(action, revision, playerId, finalStacks, prizeShares, prizeAmounts, null, null, null, null, null, null, null);
         }
 
         public Command(Action action, Long revision, Long playerId, List<FinalStack> finalStacks) {
-            this(action, revision, playerId, finalStacks, null, null, null);
+            this(action, revision, playerId, finalStacks, null, null, null, null, null, null, null, null, null);
+        }
+
+        public static Command setExtras(Long revision, Long playerId, int rebuys, int addOns) {
+            return new Command(Action.SET_EXTRAS, revision, playerId, null, null, null, null, null, null,
+                    rebuys, addOns, null, null);
+        }
+
+        public static Command swap(Long revision, Long playerId, Long newPlayerId, String guestName) {
+            return new Command(Action.SWAP_PLAYER, revision, playerId, null, null, null, null, newPlayerId,
+                    guestName, null, null, null, null);
+        }
+
+        public static Command setClock(Long revision, int level, long remainingMs) {
+            return new Command(Action.SET_CLOCK, revision, null, null, null, null, null, null, null, null, null,
+                    level, remainingMs);
         }
 
         public Command(Action action, Long revision, Long playerId, List<FinalStack> finalStacks,
                        List<Integer> prizeShares) {
-            this(action, revision, playerId, finalStacks, prizeShares, null, null);
+            this(action, revision, playerId, finalStacks, prizeShares, null, null, null, null, null, null, null, null);
         }
     }
 
@@ -142,7 +171,9 @@ public final class PokerDTO {
     }
 
     public enum Action {
-        START, PAUSE, RESUME, NEXT_LEVEL, REBUY, ADD_ON, UNDO_REBUY, UNDO_ADD_ON, ELIMINATE, UNDO_ELIMINATION, SET_PRIZES, CLOSE, CANCEL
+        START, PAUSE, RESUME, NEXT_LEVEL, REBUY, ADD_ON, UNDO_REBUY, UNDO_ADD_ON, ELIMINATE, UNDO_ELIMINATION, SET_PRIZES, CLOSE, CANCEL,
+        /** Edición del organizador o la administración: no respetan cortes ni límites. */
+        SET_EXTRAS, SWAP_PLAYER, SET_CLOCK
     }
 
     public record Settings(@Min(0) @Max(1000000) int buyInCents,
