@@ -118,6 +118,8 @@ export interface PokerLeagueData {
   owner: boolean;
   /** Creador o administrador: puede corregir y borrar torneos del histórico. */
   admin: boolean;
+  /** Puede corregir a mano la mesa en juego (organizador por rol o administración). */
+  editor?: boolean;
   /** Todos los miembros preparan, editan y dirigen los torneos (el histórico sigue en la administración). */
   everyoneOrganizes?: boolean;
   /** Plan de la liga; marca el tope de jugadores por torneo. */
@@ -146,6 +148,9 @@ export type PokerAction =
   | 'ELIMINATE'
   | 'UNDO_ELIMINATION'
   | 'SET_PRIZES'
+  | 'SET_EXTRAS'
+  | 'SWAP_PLAYER'
+  | 'SET_CLOCK'
   | 'CLOSE'
   | 'CANCEL';
 
@@ -155,6 +160,15 @@ export interface PokerCommandExtra {
   prizeShares?: number[];
   prizeAmounts?: number[];
   payouts?: PokerPayout[];
+  /** SWAP_PLAYER: quién ocupa el sitio (de la liga) o el nombre de un invitado nuevo. */
+  newPlayerId?: number;
+  guestName?: string;
+  /** SET_EXTRAS: recompras y add-ons que se fijan. */
+  rebuys?: number;
+  addOns?: number;
+  /** SET_CLOCK: nivel (desde 0) y milisegundos que le quedan. */
+  level?: number;
+  remainingMs?: number;
 }
 
 export const fetchPokerLeague = (id: string) => request<PokerLeagueData>(`/poker/${id}`);

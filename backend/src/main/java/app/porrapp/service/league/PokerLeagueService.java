@@ -448,7 +448,7 @@ public class PokerLeagueService {
         users.findAllById(rosterEntries.stream().map(ScoreTrackerPlayer::getUserId).filter(Objects::nonNull).toList())
                 .forEach(user -> avatars.put(user.getId(), user.getAvatarUrl()));
         return new LeagueView(id, league.getName(), league.getJoinCode(), organizes(league, userId),
-                league.isAdmin(userId), league.isPokerEveryoneOrganizes(),
+                league.isAdmin(userId), league.canOrganize(userId), league.isPokerEveryoneOrganizes(),
                 league.getPlan().name(), league.getPlan().maxPokerEntries(), league.isPokerMusic(),
                 myPlayerId, rosterEntries.stream()
                 .map(player -> new Player(player.getId(), player.getName(), player.getUserId() == null,

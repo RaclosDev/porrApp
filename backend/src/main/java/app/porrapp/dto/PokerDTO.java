@@ -337,6 +337,8 @@ public final class PokerDTO {
     }
 
     public record LeagueView(long id, String name, String joinCode, boolean owner, boolean admin,
+                             /** Puede corregir a mano la mesa en juego: organizador por rol o administración. */
+                             boolean editor,
                              /** Todos los miembros organizan los torneos, no solo la administración. */
                              boolean everyoneOrganizes,
                              /** Plan de la liga (FREE, LIGA, CLUB, CUSTOM) y su tope de jugadores por torneo. */

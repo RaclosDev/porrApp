@@ -1,0 +1,165 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import PokerLeague from '../../pages/PokerLeague';
+import type { PokerLeagueData, PokerSession, PokerSettings } from '../../services/endpoints/poker';
+import { request } from '../../services/http';
+import { setValue } from '../selectMenu';
+
+vi.mock('../../services/http', () => ({ request: vi.fn() }));
+const api = vi.mocked(request);
+
+const settings: PokerSettings = {
+  buyInCents: 1000,
+  startingChips: 10000,
+  rebuy: { costCents: 1000, chips: 10000, limit: 1, throughLevel: 1 },
+  addOn: null,
+  prizeShares: [70, 30],
+  levels: [
+    { small: 25, big: 50, ante: 0, minutes: 15 },
+    { small: 50, big: 100, ante: 0, minutes: 15 },
+    { small: 100, big: 200, ante: 0, minutes: 15 },
+  ],
+};
+const session: PokerSession = {
+  id: 13,
+  revision: 5,
+  date: '2026-12-18',
+  settings,
+  startedAt: 1,
+  closedAt: null,
+  entries: [
+    { playerId: 1, name: 'Ana', rebuys: 1, addOns: 0 },
+    { playerId: 2, name: 'Luis', rebuys: 0, addOns: 0 },
+  ],
+  eliminations: [],
+  clock: { level: 1, endsAt: 901_000, remainingMs: 900_000 },
+  potCents: 3000,
+  prizes: [2100, 900],
+  results: [],
+};
+const league: PokerLeagueData = {
+  id: 8,
+  name: 'Viernes',
+  joinCode: 'P0KER8',
+  owner: true,
+  admin: true,
+  editor: true,
+  myPlayerId: 1,
+  players: [
+    { id: 1, name: 'Ana', guest: false },
+    { id: 2, name: 'Luis', guest: true },
+    { id: 3, name: 'Lauri', guest: false },
+  ],
+  current: session,
+  serverNow: 1_000,
+};
+
+beforeEach(() => {
+  window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+    matches: false,
+    media: query,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  })) as unknown as typeof window.matchMedia;
+});
+
+afterEach(() => vi.resetAllMocks());
+
+function renderLeague() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <PokerLeague leagueId="8" view="table" />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+
+async function openEditor(data: PokerLeagueData = league) {
+  api.mockImplementation(async (path: string) =>
+    path === '/poker/8/history' ? ([] as never) : data,
+  );
+  renderLeague();
+  fireEvent.click(await screen.findByRole('button', { name: 'Editar el torneo' }));
+}
+
+it('abre el modo edición con el aviso y sus tres pestañas', async () => {
+  await openEditor();
+  expect(
+    await screen.findByText('Modo edición: los cambios no respetan cortes ni límites'),
+  ).toBeInTheDocument();
+  expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+    'Jugadores',
+    'Reloj',
+    'Reglas',
+  ]);
+  // Las reglas son el formulario de siempre, sin duplicarlo.
+  fireEvent.click(screen.getByRole('tab', { name: 'Reglas' }));
+  expect(screen.getAllByRole('button', { name: 'Guardar cambios' })).toHaveLength(1);
+});
+
+it('fija recompras y add-ons al momento, sin mirar el corte ni el límite', async () => {
+  await openEditor();
+  await screen.findByRole('tab', { name: 'Jugadores' });
+  click('Una recompra más a Ana');
+  await waitFor(() =>
+    expect(api).toHaveBeenCalledWith('/poker/8/sessions/13/commands', {
+      method: 'POST',
+      json: { action: 'SET_EXTRAS', revision: 5, playerId: 1, rebuys: 2, addOns: 0 },
+    }),
+  );
+  click('Un add-on más a Luis');
+  await waitFor(() =>
+    expect(api).toHaveBeenCalledWith('/poker/8/sessions/13/commands', {
+      method: 'POST',
+      json: { action: 'SET_EXTRAS', revision: 5, playerId: 2, rebuys: 0, addOns: 1 },
+    }),
+  );
+});
+
+it('cambia a un jugador por otro de la liga o por un invitado nuevo', async () => {
+  await openEditor();
+  fireEvent.click((await screen.findAllByRole('button', { name: 'Cambiar por…' }))[1]);
+  const dialog = await screen.findByRole('dialog');
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Poner a Lauri en lugar de Luis' }));
+  await waitFor(() =>
+    expect(api).toHaveBeenCalledWith('/poker/8/sessions/13/commands', {
+      method: 'POST',
+      json: { action: 'SWAP_PLAYER', revision: 5, playerId: 2, newPlayerId: 3 },
+    }),
+  );
+});
+
+it('va a otro nivel y fija el tiempo restante desde la pestaña Reloj', async () => {
+  await openEditor();
+  fireEvent.click(await screen.findByRole('tab', { name: 'Reloj' }));
+  click('Nivel anterior');
+  await waitFor(() =>
+    expect(api).toHaveBeenCalledWith('/poker/8/sessions/13/commands', {
+      method: 'POST',
+      json: { action: 'SET_CLOCK', revision: 5, level: 0, remainingMs: 900_000 },
+    }),
+  );
+  setValue(screen.getByLabelText('Minutos'), '4');
+  setValue(screen.getByLabelText('Segundos'), '30');
+  click('Fijar tiempo');
+  await waitFor(() =>
+    expect(api).toHaveBeenCalledWith('/poker/8/sessions/13/commands', {
+      method: 'POST',
+      json: { action: 'SET_CLOCK', revision: 5, level: 1, remainingMs: 270_000 },
+    }),
+  );
+});
+
+it('quien no es editor no ve el modo edición', async () => {
+  await openEditor({ ...league, editor: false, admin: false });
+  expect(
+    await screen.findByRole('heading', { name: /Editar torneo en juego/ }),
+  ).toBeInTheDocument();
+  expect(screen.queryByRole('tab', { name: 'Reloj' })).toBeNull();
+});

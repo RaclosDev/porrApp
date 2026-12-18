@@ -4159,6 +4159,137 @@
     padding-inline: 0.6rem;
   }
 
+  /* Modo edición del organizador */
+  .poker-edit-banner {
+    margin: 0 0 0.75rem;
+    padding: 0.55rem 0.8rem;
+    border: 1px solid #b8860b;
+    border-radius: 0.6rem;
+    background: rgba(184, 134, 11, 0.14);
+    font-weight: 700;
+    font-size: 0.9rem;
+  }
+
+  .poker-edit-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.35rem;
+    margin-bottom: 0.9rem;
+  }
+
+  .poker-edit-tabs button {
+    min-height: 2.6rem;
+    border: 1px solid rgba(0, 0, 0, 0.18);
+    border-radius: 0.6rem;
+    background: transparent;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .poker-edit-tabs button[aria-selected='true'] {
+    background: #b8860b;
+    border-color: #b8860b;
+    color: #fff;
+  }
+
+  .poker-edit-tabs button:focus-visible {
+    outline: 2px solid #b8860b;
+    outline-offset: 2px;
+  }
+
+  .poker-live-players .poker-late-list li:has(.poker-edit-extras) {
+    grid-template-rows: auto auto;
+  }
+
+  .poker-live-players .poker-late-list li > :nth-child(1) {
+    grid-area: 1 / 1;
+  }
+
+  .poker-live-players .poker-late-list li > :nth-child(2) {
+    grid-area: 1 / 2;
+  }
+
+  .poker-live-players .poker-late-list li > .poker-live-remove {
+    grid-area: 1 / 3;
+  }
+
+  .poker-live-players .poker-edit-extras {
+    grid-area: 2 / 1 / 3 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.9rem;
+    padding-bottom: 0.6rem;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.1);
+  }
+
+  .poker-edit-counter {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  .poker-edit-counter > span {
+    min-width: 4.6rem;
+    font-size: 0.85rem;
+  }
+
+  .poker-edit-counter output {
+    min-width: 1.6rem;
+    text-align: center;
+    font-weight: 750;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .poker-edit-counter .glass-btn {
+    min-width: 2.5rem;
+    min-height: 2.5rem;
+    padding-inline: 0.5rem;
+  }
+
+  .poker-edit-clock {
+    min-width: 0;
+    margin: 0 0 0.5rem;
+    padding: 0;
+    border: 0;
+  }
+
+  .poker-edit-clock legend {
+    margin-bottom: 0.4rem;
+    font-weight: 750;
+  }
+
+  .poker-edit-level {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 0.9rem;
+  }
+
+  .poker-edit-level > span {
+    display: grid;
+    text-align: center;
+  }
+
+  .poker-edit-time {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.6rem;
+  }
+
+  .poker-edit-time label {
+    display: grid;
+    gap: 0.2rem;
+    font-size: 0.85rem;
+  }
+
+  .poker-edit-time input {
+    width: 5.5rem;
+  }
+
   /* La esquina derecha es del lápiz de editar: los plazos de compra pasan a la izquierda. */
   .poker-felt.poker-live-card .poker-buy-timers {
     z-index: 2;
