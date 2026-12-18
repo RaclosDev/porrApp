@@ -1,4 +1,12 @@
-import { ChevronLeft, ChevronRight, Coins, HandCoins, Pencil, Trash2 } from 'lucide-react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Coins,
+  HandCoins,
+  Pencil,
+  RotateCcw,
+  Trash2,
+} from 'lucide-react';
 import { useState } from 'react';
 import type { PokerResultsEdit, PokerSession } from '../../services/endpoints/poker';
 import { confirmAction } from '../../utils/confirmAction';
@@ -45,6 +53,9 @@ interface HistoryProps {
   busy?: boolean;
   onEdit?: (session: PokerSession, changes: PokerResultsEdit) => Promise<boolean>;
   onDelete?: (session: PokerSession) => Promise<boolean>;
+  /** Torneo que se puede reabrir (el último cerrado, en sus primeras 24 h) y cómo hacerlo. */
+  reopenId?: number | null;
+  onReopen?: (session: PokerSession) => Promise<boolean>;
 }
 
 export function PokerHistory({
@@ -53,6 +64,8 @@ export function PokerHistory({
   busy = false,
   onEdit,
   onDelete,
+  reopenId = null,
+  onReopen,
 }: HistoryProps) {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [sheet, setSheet] = useState<'payments' | 'edit' | null>(null);
@@ -74,6 +87,16 @@ export function PokerHistory({
       confirmLabel: 'Borrar torneo',
     });
     if (confirmed && (await onDelete?.(target))) setSelectedId(null);
+  }
+
+  async function reopen(target: PokerSession) {
+    const confirmed = await confirmAction({
+      title: 'Reabrir torneo',
+      message:
+        'Vuelve a la mesa con el reloj parado. Se descartan las fichas finales y lo repartido, y se vuelve a calcular al cerrar.',
+      confirmLabel: 'Reabrir torneo',
+    });
+    if (confirmed) await onReopen?.(target);
   }
 
   return (
@@ -186,6 +209,17 @@ export function PokerHistory({
                 </button>
               )}
             </div>
+          )}
+          {onReopen && session.id === reopenId && (
+            <button
+              type="button"
+              className="glass-btn poker-history-reopen"
+              disabled={busy}
+              onClick={() => void reopen(session)}
+            >
+              <RotateCcw size={18} aria-hidden="true" />
+              <span>Reabrir torneo</span>
+            </button>
           )}
           {sheet === 'payments' && (
             <SheetDialog

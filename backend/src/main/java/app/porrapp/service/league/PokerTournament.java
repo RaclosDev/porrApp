@@ -125,6 +125,7 @@ final class PokerTournament {
             case SET_PRIZES -> setPrizes(session, command);
             case SET_EXTRAS -> setExtras(session, command);
             case SET_CLOCK -> setClock(session, command, clock, now);
+            case SET_ELIMINATIONS -> setEliminations(session, command.order());
             case CLOSE -> {
                 if (command.prizeShares() != null || command.prizeAmounts() != null) {
                     setPrizes(session, command);
@@ -154,6 +155,30 @@ final class PokerTournament {
                 .orElseThrow(() -> BusinessException.notFound("Jugador no encontrado"));
         replaceEntry(session, player.withExtras(command.rebuys(), command.addOns()));
         fitPrizes(session);
+    }
+
+    /**
+     * Edición del organizador: fija quién ha caído y en qué orden (el primero de la lista es el primero en
+     * caer). Sirve para corregir el orden o a quién se marcó; siempre queda alguien en la mesa.
+     */
+    private static void setEliminations(PokerSession session, List<Long> order) {
+        if (order == null) throw BusinessException.badRequest("Indica el orden de los eliminados");
+        var players = session.getEntries().stream().map(Entry::playerId).toList();
+        if (order.stream().distinct().count() != order.size() || !players.containsAll(order)
+                || order.size() >= players.size()) {
+            throw BusinessException.badRequest("Los eliminados tienen que ser jugadores de la mesa y dejar a uno en juego");
+        }
+        session.setEliminations(List.copyOf(order));
+    }
+
+    /**
+     * Reabre un torneo cerrado: vuelve a estar en juego con el reloj parado. Las fichas finales y lo repartido
+     * se descartan, porque se vuelve a calcular al cerrar.
+     */
+    static void reopen(PokerSession session) {
+        session.setClosedAt(null);
+        session.setEntries(session.getEntries().stream()
+                .map(entry -> new Entry(entry.playerId(), entry.name(), entry.rebuys(), entry.addOns())).toList());
     }
 
     /** Si con el bote actual ya no caben las cantidades fijas del reparto, vuelve a los porcentajes. */
@@ -610,7 +635,7 @@ final class PokerTournament {
         return new Session(session.getId(), session.getRevision(), session.getScheduledOn(),
                 session.getStartedAt(), session.getClosedAt(), settings, entries, order,
                 clockAt(session.getBlindClock(), settings.levels(), now), pot, prizes, results, leftover,
-                Place.of(session.getPlaceName(), session.getPlaceAddress()), session.getStartTime());
+                Place.of(session.getPlaceName(), session.getPlaceAddress()), session.getStartTime(), session.getEdits());
     }
 
     /** Guarda dónde se juega; con null se queda sin lugar. */

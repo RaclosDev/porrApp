@@ -11,7 +11,7 @@ import { undoToast } from '../../utils/undoToast';
 import PokerLateEntry from './PokerLateEntry';
 import SheetDialog from '../SheetDialog';
 import TrackerAddPlayer from '../tracker/TrackerAddPlayer';
-import type { PokerEdit } from './PokerEditMode';
+import type { PokerEditCommand } from './PokerEditMode';
 import { withExtras } from './pokerOptimistic';
 import { RosterAvatar } from '../RosterFaces';
 import { euros } from './pokerFormat';
@@ -23,7 +23,7 @@ interface Props {
   change: (request: () => Promise<PokerLeagueData>) => Promise<boolean>;
   /** Modo edición: contadores de recompras y add-ons y «Cambiar por…» en cada jugador. */
   editor?: boolean;
-  edit?: PokerEdit;
+  edit?: PokerEditCommand;
 }
 
 /** Tope técnico de recompras y add-ons que se pueden fijar a mano. */

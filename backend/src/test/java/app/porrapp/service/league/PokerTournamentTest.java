@@ -364,6 +364,33 @@ class PokerTournamentTest {
                 .isInstanceOf(BusinessException.class);
     }
 
+    @Test
+    void setEliminationsFixesWhoFellAndInWhatOrder() {
+        var session = activeSession();
+        PokerTournament.apply(session, Command.setEliminations(0L, List.of(2L, 3L)), 1000);
+        assertThat(session.getEliminations()).containsExactly(2L, 3L);
+        PokerTournament.apply(session, Command.setEliminations(0L, List.of()), 1000);
+        assertThat(session.getEliminations()).isEmpty();
+        for (var bad : List.of(List.of(1L, 2L, 3L), List.of(2L, 2L), List.of(9L))) {
+            assertThatThrownBy(() -> PokerTournament.apply(session, Command.setEliminations(0L, bad), 1000))
+                    .isInstanceOf(BusinessException.class);
+        }
+    }
+
+    @Test
+    void reopeningAClosedTournamentDropsStacksAndPayoutsButKeepsExtras() {
+        var session = activeSession();
+        session.setEntries(List.of(new Entry(1, "Ana", 1, 0), new Entry(2, "Luis", 0, 0), new Entry(3, "Paz", 0, 0)));
+        PokerTournament.apply(session, new Command(Action.CLOSE, 0L, null, List.of(
+                new FinalStack(1, 150), new FinalStack(2, 150))), 1000);
+        assertThat(session.getClosedAt()).isNotNull();
+        PokerTournament.reopen(session);
+        assertThat(session.getClosedAt()).isNull();
+        assertThat(session.getEntries()).extracting(Entry::finalChips).containsOnlyNulls();
+        assertThat(session.getEntries().getFirst().rebuys()).isEqualTo(1);
+        assertThat(session.getEliminations()).containsExactly(3L);
+    }
+
     private PokerSession activeSession() {
         var session = new PokerSession();
         session.setId(1L);

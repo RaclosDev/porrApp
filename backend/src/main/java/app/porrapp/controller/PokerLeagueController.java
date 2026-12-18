@@ -75,6 +75,13 @@ public class PokerLeagueController {
         return service.deleteResult(principal.getName(), id, sessionId);
     }
 
+    /** Reabre el último torneo cerrado, durante las 24 horas siguientes al cierre. */
+    @PostMapping("/{id}/history/{sessionId}/reopen")
+    public LeagueView reopen(Principal principal, @PathVariable Long id, @PathVariable Long sessionId,
+                             @Valid @RequestBody Reopen request) {
+        return service.reopen(principal.getName(), id, sessionId, request.revision());
+    }
+
     /** Quita de la liga a un invitado sin cuenta; el histórico conserva su nombre. */
     @DeleteMapping("/{id}/players/{playerId}")
     public LeagueView removeGuest(Principal principal, @PathVariable Long id, @PathVariable Long playerId) {

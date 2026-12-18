@@ -258,6 +258,48 @@ class PokerLeagueIntegrationTest {
     }
 
     @Test
+    void correctionsAreLoggedForTheLeagueAndTheLastClosedTournamentCanBeReopened() throws Exception {
+        var creator = user("Creador");
+        var member = user("Miembro");
+        var league = decode(send("POST", "/api/poker", creator,
+                new CreateLeague("Liga con registro", UUID.randomUUID())), 201);
+        memberships.join(league.id(), member.getGoogleEmail());
+        String path = "/api/poker/" + league.id();
+        var settings = new Settings(1000, 10000, null, null, List.of(100), List.of(new BlindLevel(15, 25, 50, 0)));
+        var current = decode(send("POST", path + "/sessions", creator,
+                new CreateSession(LocalDate.of(2026, 12, 18), settings)), 201).current();
+        String tournament = path + "/sessions/" + current.id();
+        decode(send("PUT", tournament + "/attendance", creator, new Attendance(null, true)), 200);
+        decode(send("POST", tournament + "/guests", creator, new Guest("Marta")), 201);
+        var ready = decode(send("POST", tournament + "/guests", creator, new Guest("Bea")), 201).current();
+        var playing = command(tournament, creator, ready, Action.START, null);
+        var ids = playing.entries().stream().map(Entry::playerId).toList();
+
+        var fallen = decode(send("POST", tournament + "/commands", creator,
+                Command.setEliminations(playing.revision(), List.of(ids.get(2), ids.get(1)))), 200).current();
+        assertThat(fallen.eliminations()).containsExactly(ids.get(2), ids.get(1));
+        assertThat(send("POST", tournament + "/commands", member,
+                Command.setEliminations(fallen.revision(), List.of())).statusCode()).isEqualTo(403);
+        var seenByMember = decode(send("GET", path, member, null), 200).current();
+        assertThat(seenByMember.edits()).hasSize(1);
+        assertThat(seenByMember.edits().getFirst().by()).isEqualTo("Creador");
+        assertThat(seenByMember.edits().getFirst().text()).contains("Bea", "Marta");
+
+        var closed = command(tournament, creator, fallen, Action.CLOSE, null);
+        assertThat(closed).isNull();
+        var history = history(send("GET", path + "/history", creator, null));
+        assertThat(history).hasSize(1);
+        String reopen = path + "/history/" + history.getFirst().id() + "/reopen";
+        assertThat(send("POST", reopen, member, new Reopen(history.getFirst().revision())).statusCode()).isEqualTo(403);
+        assertThat(send("POST", reopen, creator, new Reopen(history.getFirst().revision() + 5)).statusCode())
+                .isEqualTo(409);
+        var reopened = decode(send("POST", reopen, creator, new Reopen(history.getFirst().revision())), 200).current();
+        assertThat(reopened.closedAt()).isNull();
+        assertThat(reopened.edits()).extracting(Edit::text).contains("reabrió el torneo");
+        assertThat(history(send("GET", path + "/history", creator, null))).isEmpty();
+    }
+
+    @Test
     void latecomersCanJoinAStartedTableButNobodyLeavesIt() throws Exception {
         var organizer = user("Ana");
         var member = user("Luis");

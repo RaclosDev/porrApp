@@ -2,12 +2,15 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { PokerHistory } from '../../components/poker/PokerHistory';
 import PokerLeague from '../../pages/PokerLeague';
+import { confirmAction } from '../../utils/confirmAction';
 import type { PokerLeagueData, PokerSession, PokerSettings } from '../../services/endpoints/poker';
 import { request } from '../../services/http';
 import { setValue } from '../selectMenu';
 
 vi.mock('../../services/http', () => ({ request: vi.fn() }));
+vi.mock('../../utils/confirmAction', () => ({ confirmAction: vi.fn() }));
 const api = vi.mocked(request);
 
 const settings: PokerSettings = {
@@ -88,7 +91,7 @@ async function openEditor(data: PokerLeagueData = league) {
   fireEvent.click(await screen.findByRole('button', { name: 'Editar el torneo' }));
 }
 
-it('abre el modo edición con el aviso y sus tres pestañas', async () => {
+it('abre el modo edición con el aviso y sus cuatro pestañas', async () => {
   await openEditor();
   expect(
     await screen.findByText('Modo edición: los cambios no respetan cortes ni límites'),
@@ -97,6 +100,7 @@ it('abre el modo edición con el aviso y sus tres pestañas', async () => {
     'Jugadores',
     'Reloj',
     'Reglas',
+    'Cambios',
   ]);
   // Las reglas son el formulario de siempre, sin duplicarlo.
   fireEvent.click(screen.getByRole('tab', { name: 'Reglas' }));
@@ -162,4 +166,101 @@ it('quien no es editor no ve el modo edición', async () => {
     await screen.findByRole('heading', { name: /Editar torneo en juego/ }),
   ).toBeInTheDocument();
   expect(screen.queryByRole('tab', { name: 'Reloj' })).toBeNull();
+});
+
+const fallen: PokerLeagueData = {
+  ...league,
+  current: {
+    ...session,
+    entries: [
+      { playerId: 1, name: 'Ana', rebuys: 1, addOns: 0 },
+      { playerId: 2, name: 'Luis', rebuys: 0, addOns: 0 },
+      { playerId: 3, name: 'Paz', rebuys: 0, addOns: 0 },
+      { playerId: 4, name: 'Bea', rebuys: 0, addOns: 0 },
+    ],
+    eliminations: [3, 4],
+    edits: [
+      {
+        at: Date.UTC(2026, 11, 18, 22, 10),
+        by: 'Raclos',
+        text: 'dejó a Ana con 2 recompras y 0 add-ons',
+      },
+    ],
+  },
+};
+
+it('reordena los eliminados y devuelve a uno a la mesa', async () => {
+  await openEditor(fallen);
+  click('Bajar a Paz (cae después)');
+  await waitFor(() =>
+    expect(api).toHaveBeenCalledWith('/poker/8/sessions/13/commands', {
+      method: 'POST',
+      json: { action: 'SET_ELIMINATIONS', revision: 5, playerId: undefined, order: [4, 3] },
+    }),
+  );
+  click('Devolver a Bea a la mesa');
+  await waitFor(() =>
+    expect(api).toHaveBeenCalledWith('/poker/8/sessions/13/commands', {
+      method: 'POST',
+      json: { action: 'SET_ELIMINATIONS', revision: 5, playerId: undefined, order: [3] },
+    }),
+  );
+});
+
+it('enseña el registro de cambios en su pestaña y a toda la liga en la mesa', async () => {
+  await openEditor(fallen);
+  fireEvent.click(await screen.findByRole('tab', { name: 'Cambios' }));
+  expect(screen.getByText('dejó a Ana con 2 recompras y 0 add-ons')).toBeInTheDocument();
+  expect(screen.getByText('Raclos')).toBeInTheDocument();
+});
+
+it('un miembro ve el registro en la mesa sin entrar al modo edición', async () => {
+  api.mockImplementation(async (path: string) =>
+    path === '/poker/8/history'
+      ? ([] as never)
+      : { ...fallen, owner: false, admin: false, editor: false },
+  );
+  renderLeague();
+  fireEvent.click(await screen.findByText(/Cambios del organizador · 1/));
+  expect(await screen.findByText('dejó a Ana con 2 recompras y 0 add-ons')).toBeInTheDocument();
+});
+
+it('deja reabrir solo el torneo marcado como reabrible', async () => {
+  vi.mocked(confirmAction).mockResolvedValue(true);
+  const closed: PokerSession = {
+    ...session,
+    closedAt: 5_000,
+    results: [
+      {
+        playerId: 1,
+        name: 'Ana',
+        place: 1,
+        paidCents: 2000,
+        prizeCents: 3000,
+        rebuys: 1,
+        addOns: 0,
+        finalChips: null,
+        points: 5,
+      },
+      {
+        playerId: 2,
+        name: 'Luis',
+        place: 2,
+        paidCents: 1000,
+        prizeCents: 0,
+        rebuys: 0,
+        addOns: 0,
+        finalChips: null,
+        points: 0,
+      },
+    ],
+  };
+  const onReopen = vi.fn().mockResolvedValue(true);
+  const { rerender } = render(
+    <PokerHistory sessions={[closed]} reopenId={null} onReopen={onReopen} />,
+  );
+  expect(screen.queryByRole('button', { name: /Reabrir torneo/ })).toBeNull();
+  rerender(<PokerHistory sessions={[closed]} reopenId={closed.id} onReopen={onReopen} />);
+  click('Reabrir torneo');
+  await waitFor(() => expect(onReopen).toHaveBeenCalledWith(closed));
 });

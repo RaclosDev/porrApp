@@ -6,19 +6,22 @@ import {
   type PokerLeagueData,
   type PokerSession,
 } from '../../services/endpoints/poker';
+import PokerEditLog from './PokerEditLog';
+import PokerEditOrder from './PokerEditOrder';
 import PokerLivePlayers from './PokerLivePlayers';
 import { levelHeading, timeLabel } from './pokerFormat';
 import { withClock, type PokerPreview } from './pokerOptimistic';
 
-type Tab = 'players' | 'clock' | 'rules';
+type Tab = 'players' | 'clock' | 'rules' | 'log';
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'players', label: 'Jugadores' },
   { id: 'clock', label: 'Reloj' },
   { id: 'rules', label: 'Reglas' },
+  { id: 'log', label: 'Cambios' },
 ];
 
-export type PokerEdit = (
+export type PokerEditCommand = (
   action: PokerAction,
   playerId?: number,
   extra?: PokerCommandExtra,
@@ -32,7 +35,7 @@ interface Props {
   /** Envía un cambio de la mesa (altas y bajas de jugadores). */
   change: (request: () => Promise<PokerLeagueData>, preview?: PokerPreview) => Promise<boolean>;
   /** Lanza una orden de edición; cada una se guarda al momento. */
-  edit: PokerEdit;
+  edit: PokerEditCommand;
   onClose: () => void;
   /** El formulario de reglas de siempre, que ya trae su propio «Guardar cambios». */
   rules: ReactNode;
@@ -85,6 +88,7 @@ export default function PokerEditMode({
               change={change}
               edit={edit}
             />
+            <PokerEditOrder session={session} busy={busy} edit={edit} />
             <div className="poker-actions">
               <button type="button" className="glass-btn" onClick={onClose}>
                 Terminar edición
@@ -103,6 +107,7 @@ export default function PokerEditMode({
           </>
         )}
         {tab === 'rules' && rules}
+        {tab === 'log' && <PokerEditLog edits={session.edits ?? []} />}
       </div>
     </section>
   );
@@ -115,7 +120,7 @@ function ClockEditor({
 }: {
   session: PokerSession;
   busy: boolean;
-  edit: PokerEdit;
+  edit: PokerEditCommand;
 }) {
   const clock = session.clock;
   const levels = session.settings.levels;

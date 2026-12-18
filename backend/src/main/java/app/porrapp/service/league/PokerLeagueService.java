@@ -256,7 +256,7 @@ public class PokerLeagueService {
             Action.UNDO_REBUY, Action.UNDO_ADD_ON, Action.ELIMINATE, Action.UNDO_ELIMINATION);
     /** Correcciones que no respetan cortes ni límites: solo el organizador del torneo y la administración. */
     private static final java.util.Set<Action> EDIT_ACTIONS = java.util.EnumSet.of(Action.SET_EXTRAS,
-            Action.SWAP_PLAYER, Action.SET_CLOCK);
+            Action.SWAP_PLAYER, Action.SET_CLOCK, Action.SET_ELIMINATIONS);
 
     @Transactional
     public LeagueView command(String email, Long leagueId, Long sessionId, Command command) {
@@ -268,7 +268,8 @@ public class PokerLeagueService {
         PokerSession session = openSession(leagueId, sessionId);
         checkRevision(session, command.revision());
         if (command.action() == Action.SWAP_PLAYER) {
-            swap(session, leagueId, command);
+            String replaced = name(session, command.playerId());
+            record(session, userId, "cambió a " + replaced + " por " + swap(session, leagueId, command));
             return changed(league, userId, session);
         }
         if (command.action() == Action.CANCEL) {
@@ -279,13 +280,15 @@ public class PokerLeagueService {
         }
         BlindClock previous = session.getBlindClock();
         PokerTournament.apply(session, command, System.currentTimeMillis());
+        if (EDIT_ACTIONS.contains(command.action())) record(session, userId, describe(session, command));
         session.setBlindClock(PokerTournament.clockAt(session.getBlindClock(), session.getSettings().levels(),
                 System.currentTimeMillis()));
         notifyClock(league, session, previous);
         return changed(league, userId, session);
     }
 
-    private void swap(PokerSession session, Long leagueId, Command command) {
+    /** Cambia al jugador y devuelve el nombre de quien entra. */
+    private String swap(PokerSession session, Long leagueId, Command command) {
         if (session.getStartedAt() == null) throw BusinessException.conflict("El torneo todavía no ha empezado");
         if (command.playerId() == null || (command.newPlayerId() == null) == (command.guestName() == null)) {
             throw BusinessException.badRequest("Indica el jugador y por quién se cambia, o el nombre de un invitado");
@@ -300,7 +303,72 @@ public class PokerLeagueService {
                         .orElseThrow(() -> BusinessException.notFound("Jugador no encontrado"))
                 : createGuest(leagueId, command.guestName());
         PokerTournament.swapPlayer(session, command.playerId(), replacement.getId(), replacement.getName());
+        return replacement.getName();
     }
+
+    private static String name(PokerSession session, Long playerId) {
+        return session.getEntries().stream().filter(entry -> playerId != null && entry.playerId() == playerId)
+                .map(Entry::name).findFirst().orElse("un jugador");
+    }
+
+    private static String count(int value, String one, String many) {
+        return value + " " + (value == 1 ? one : many);
+    }
+
+    /** Frase del registro de cambios, sin el nombre de quien lo hizo: «puso a Marta con 3 recompras…». */
+    private static String describe(PokerSession session, Command command) {
+        return switch (command.action()) {
+            case SET_EXTRAS -> "dejó a " + name(session, command.playerId()) + " con "
+                    + count(command.rebuys(), "recompra", "recompras") + " y "
+                    + count(command.addOns(), "add-on", "add-ons");
+            case SET_CLOCK -> {
+                var levels = session.getSettings().levels();
+                int index = command.level();
+                long seconds = Math.max(1, session.getBlindClock().remainingMs() / 1000);
+                long played = levels.stream().limit(index + 1L).filter(level -> level.big() != 0).count();
+                String where = levels.get(index).big() == 0 ? "el descanso tras el nivel " + played : "el nivel " + played;
+                yield String.format("puso el reloj en %s con %02d:%02d", where, seconds / 60, seconds % 60);
+            }
+            case SET_ELIMINATIONS -> session.getEliminations().isEmpty()
+                    ? "dejó a todos en juego"
+                    : "dejó caídos, por orden: " + session.getEliminations().stream()
+                            .map(id -> name(session, id)).collect(java.util.stream.Collectors.joining(", "));
+            default -> "corrigió el torneo";
+        };
+    }
+
+    private static final int MAX_EDITS = 100;
+
+    /** Apunta una corrección a mano en el registro del torneo, que ve toda la liga. */
+    private void record(PokerSession session, Long userId, String text) {
+        var edits = new ArrayList<>(session.getEdits());
+        edits.add(new Edit(System.currentTimeMillis(), account(userId).getParticipantName(), text));
+        session.setEdits(List.copyOf(edits.subList(Math.max(0, edits.size() - MAX_EDITS), edits.size())));
+    }
+
+    private UserAccount account(Long userId) {
+        return users.findById(userId).orElseThrow(() -> BusinessException.notFound("Usuario no encontrado"));
+    }
+
+    /** Reabre el último torneo cerrado de la liga durante las 24 horas siguientes al cierre. */
+    @Transactional
+    public LeagueView reopen(String email, Long leagueId, Long sessionId, long revision) {
+        Long userId = account(email).getId();
+        League league = editor(leagueId, userId);
+        PokerSession session = closedSession(league, sessionId);
+        checkRevision(session, revision);
+        boolean latest = sessions.findByLeagueIdAndClosedAtIsNotNullOrderByScheduledOnDescIdDesc(leagueId).stream()
+                .allMatch(other -> other.getClosedAt() <= session.getClosedAt());
+        if (!latest) throw BusinessException.conflict("Solo se puede reabrir el último torneo cerrado");
+        if (System.currentTimeMillis() - session.getClosedAt() > REOPEN_WINDOW_MS) {
+            throw BusinessException.conflict("Solo se puede reabrir durante las 24 horas siguientes al cierre");
+        }
+        PokerTournament.reopen(session);
+        record(session, userId, "reabrió el torneo");
+        return changed(league, userId, session);
+    }
+
+    private static final long REOPEN_WINDOW_MS = 24 * 60 * 60 * 1000L;
 
     @Transactional
     public void advanceClock(Long leagueId) {
