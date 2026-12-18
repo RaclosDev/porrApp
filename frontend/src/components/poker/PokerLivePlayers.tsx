@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Minus, Plus, X } from 'lucide-react';
+import { ArrowLeftRight, Minus, Plus, X } from 'lucide-react';
 import {
   pokerCommand,
   setPokerAttendance,
@@ -89,58 +89,24 @@ export default function PokerLivePlayers({ league, session, busy, change, editor
             (rebuy?.costCents ?? 0) * entry.rebuys +
             (addOn?.costCents ?? 0) * entry.addOns;
           return (
-            <li key={entry.playerId}>
+            <li key={entry.playerId} className={editor ? 'is-editing' : undefined}>
               <RosterAvatar playerId={entry.playerId} name={entry.name} size={36} />
               <span>
                 <span className="poker-late-name">{entry.name}</span>
                 {out.has(entry.playerId) && <small>Eliminado</small>}
               </span>
               {editor && edit && (
-                <div className="poker-edit-extras">
-                  {(
-                    [
-                      ['Recompras', 'rebuys'],
-                      ['Add-ons', 'addOns'],
-                    ] as const
-                  ).map(([label, field]) => (
-                    <div
-                      key={field}
-                      className="poker-edit-counter"
-                      role="group"
-                      aria-label={`${label} de ${entry.name}`}
-                    >
-                      <span>{label}</span>
-                      <button
-                        type="button"
-                        className="glass-btn"
-                        aria-label={`${label === 'Recompras' ? 'Una recompra' : 'Un add-on'} menos a ${entry.name}`}
-                        disabled={busy || entry[field] === 0}
-                        onClick={() => void setExtras(entry.playerId, field, entry[field] - 1)}
-                      >
-                        <Minus size={14} aria-hidden="true" />
-                      </button>
-                      <output aria-label={`${label} de ${entry.name}`}>{entry[field]}</output>
-                      <button
-                        type="button"
-                        className="glass-btn"
-                        aria-label={`${label === 'Recompras' ? 'Una recompra' : 'Un add-on'} más a ${entry.name}`}
-                        disabled={busy || entry[field] >= MAX_EXTRAS}
-                        onClick={() => void setExtras(entry.playerId, field, entry[field] + 1)}
-                      >
-                        <Plus size={14} aria-hidden="true" />
-                      </button>
-                    </div>
-                  ))}
-                  <button
-                    type="button"
-                    className="glass-btn"
-                    aria-haspopup="dialog"
-                    disabled={busy}
-                    onClick={() => setSwapping({ playerId: entry.playerId, name: entry.name })}
-                  >
-                    Cambiar por…
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  className="glass-btn poker-edit-swap"
+                  aria-haspopup="dialog"
+                  aria-label={`Cambiar por… a ${entry.name}`}
+                  disabled={busy}
+                  onClick={() => setSwapping({ playerId: entry.playerId, name: entry.name })}
+                >
+                  <ArrowLeftRight size={16} strokeWidth={2} aria-hidden="true" />
+                  Cambiar
+                </button>
               )}
               <button
                 type="button"
@@ -158,6 +124,43 @@ export default function PokerLivePlayers({ league, session, busy, change, editor
               >
                 <X size={16} strokeWidth={2.5} aria-hidden="true" />
               </button>
+              {editor && edit && (
+                <div className="poker-edit-extras">
+                  {(
+                    [
+                      ['Recompras', 'rebuys', 'Una recompra'],
+                      ['Add-ons', 'addOns', 'Un add-on'],
+                    ] as const
+                  ).map(([label, field, one]) => (
+                    <div key={field} className="poker-edit-counter">
+                      <span>{label}</span>
+                      <div
+                        className="poker-edit-stepper"
+                        role="group"
+                        aria-label={`${label} de ${entry.name}`}
+                      >
+                        <button
+                          type="button"
+                          aria-label={`${one} menos a ${entry.name}`}
+                          disabled={busy || entry[field] === 0}
+                          onClick={() => void setExtras(entry.playerId, field, entry[field] - 1)}
+                        >
+                          <Minus size={18} strokeWidth={2} aria-hidden="true" />
+                        </button>
+                        <output aria-label={`${label} de ${entry.name}`}>{entry[field]}</output>
+                        <button
+                          type="button"
+                          aria-label={`${one} más a ${entry.name}`}
+                          disabled={busy || entry[field] >= MAX_EXTRAS}
+                          onClick={() => void setExtras(entry.playerId, field, entry[field] + 1)}
+                        >
+                          <Plus size={18} strokeWidth={2} aria-hidden="true" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </li>
           );
         })}

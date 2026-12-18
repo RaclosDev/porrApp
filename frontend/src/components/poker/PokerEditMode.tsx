@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Pause, PencilLine, Play } from 'lucide-react';
 import {
   type PokerAction,
   type PokerCommandExtra,
@@ -55,6 +55,7 @@ export default function PokerEditMode({
   return (
     <section className="paper-panel album-sheet poker-panel poker-edit">
       <p className="poker-edit-banner" role="status">
+        <PencilLine size={18} strokeWidth={2} aria-hidden="true" />
         Modo edición: los cambios no respetan cortes ni límites
       </p>
       <div className="poker-edit-tabs" role="tablist" aria-label="Qué editar">

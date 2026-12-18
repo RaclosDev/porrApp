@@ -124,7 +124,7 @@ it('fija recompras y add-ons al momento, sin mirar el corte ni el límite', asyn
 
 it('cambia a un jugador por otro de la liga o por un invitado nuevo', async () => {
   await openEditor();
-  fireEvent.click((await screen.findAllByRole('button', { name: 'Cambiar por…' }))[1]);
+  fireEvent.click(await screen.findByRole('button', { name: 'Cambiar por… a Luis' }));
   const dialog = await screen.findByRole('dialog');
   fireEvent.click(within(dialog).getByRole('button', { name: 'Poner a Lauri en lugar de Luis' }));
   await waitFor(() =>
