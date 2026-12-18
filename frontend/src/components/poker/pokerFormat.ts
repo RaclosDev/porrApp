@@ -598,4 +598,4 @@ export const pokerTitlesOf = (titles: HallTitle[], playerId: number) =>
     .filter((title) =>
       title.podium.some((entry) => entry.playerId === playerId && entry.rank === 1),
     )
-    .map((title) => title.name);
+    .map(({ id, name }) => ({ id, name }));

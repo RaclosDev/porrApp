@@ -1,9 +1,10 @@
-import { Award, ChevronDown } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import EmptyState from '../EmptyState';
 import RosterPodium from '../RosterPodium';
 import { RosterAvatar } from '../RosterFaces';
 import Tabs from '../Tabs';
+import HallBadge from './HallBadge';
 import type { PokerSession } from '../../services/endpoints/poker';
 import { pokerHallOfFame, type HallTitle } from './pokerFormat';
 import { pokerRoutes } from './pokerRoutes';
@@ -43,7 +44,7 @@ function TitleCard({
         onClick={onToggle}
       >
         <span className="hall-title-head">
-          <Award aria-hidden="true" size={16} className="hall-title-icon" />
+          <HallBadge id={title.id} size={30} className="hall-title-icon" />
           <span id={`hall-${title.id}`} className="hall-title-name">
             {title.name}
           </span>

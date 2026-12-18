@@ -1,7 +1,7 @@
-import { Award } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import PersonCard from '../PersonCard';
 import type { PokerSession } from '../../services/endpoints/poker';
+import HallBadge from './HallBadge';
 import { RosterAvatar, RosterProfileContext } from '../RosterFaces';
 import {
   euros,
@@ -106,9 +106,9 @@ function PokerPlayerCard({
             {titles.length > 0 && (
               <ul className="hall-badges" aria-label="Títulos del Hall of Fame">
                 {titles.map((title) => (
-                  <li key={title} className="hall-badge">
-                    <Award aria-hidden="true" size={13} />
-                    {title}
+                  <li key={title.id} className="hall-badge">
+                    <HallBadge id={title.id} size={22} />
+                    {title.name}
                   </li>
                 ))}
               </ul>

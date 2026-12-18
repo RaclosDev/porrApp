@@ -5130,7 +5130,6 @@
 
   .hall-title-icon {
     flex: none;
-    color: #b8891a;
   }
 
   .hall-title-name {
@@ -5224,7 +5223,7 @@
     display: inline-flex;
     align-items: center;
     gap: 0.25rem;
-    padding: 0.15rem 0.5rem;
+    padding: 0.15rem 0.6rem 0.15rem 0.2rem;
     border: 1.5px solid #d4a72c;
     border-radius: 999px;
     background: rgb(255 215 100 / 0.25);

@@ -374,8 +374,8 @@ describe('pokerHallOfFame', () => {
 
   it('pokerTitlesOf devuelve los títulos que encabeza o comparte', () => {
     const titles = pokerHallOfFame(history);
-    expect(pokerTitlesOf(titles, 1)).toContain('El Capo');
-    expect(pokerTitlesOf(titles, 2)).toContain('El Fijo');
+    expect(pokerTitlesOf(titles, 1)).toContainEqual({ id: 'capo', name: 'El Capo' });
+    expect(pokerTitlesOf(titles, 2)).toContainEqual({ id: 'fijo', name: 'El Fijo' });
     expect(pokerTitlesOf(titles, 99)).toEqual([]);
   });
 });
