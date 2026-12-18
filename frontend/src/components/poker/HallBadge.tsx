@@ -56,9 +56,13 @@ export default function HallBadge({
           <image href={`/poker/insignias/${id}.webp`} x="7" y="7" width="34" height="34" />
         </g>
       ) : (
-        <text x="24" y="25" fontSize="17" textAnchor="middle" dominantBaseline="central">
-          🔜
-        </text>
+        // Fondo claro: en iOS y Android el emoji es negro y sobre la medalla oscura no se vería.
+        <>
+          <path d={INNER} fill="#f3efe4" />
+          <text x="24" y="25" fontSize="17" textAnchor="middle" dominantBaseline="central">
+            🔜
+          </text>
+        </>
       )}
       <path d={INNER} fill="none" stroke="#f2b632" strokeWidth=".8" opacity=".6" />
     </svg>
