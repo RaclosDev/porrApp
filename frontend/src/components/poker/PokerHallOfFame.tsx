@@ -4,7 +4,7 @@ import EmptyState from '../EmptyState';
 import RosterPodium from '../RosterPodium';
 import { RosterAvatar } from '../RosterFaces';
 import Tabs from '../Tabs';
-import HallBadge from './HallBadge';
+import HallBadge, { hallBadgeHasArt } from './HallBadge';
 import type { PokerSession } from '../../services/endpoints/poker';
 import { pokerHallOfFame, type HallTitle } from './pokerFormat';
 import { pokerRoutes } from './pokerRoutes';
@@ -31,6 +31,7 @@ function TitleCard({
   const shown = title.podium.slice(0, 3);
   const extra = title.podium.length - shown.length;
   const bodyId = `hall-body-${title.id}`;
+  const art = hallBadgeHasArt(title.id);
   return (
     <article
       className={`hall-title${first ? ' is-first' : ''}${open ? ' is-open' : ''}`}
@@ -44,7 +45,7 @@ function TitleCard({
         onClick={onToggle}
       >
         <span className="hall-title-head">
-          <HallBadge id={title.id} size={30} className="hall-title-icon" />
+          <HallBadge id={title.id} size={40} className="hall-title-icon" />
           <span id={`hall-${title.id}`} className="hall-title-name">
             {title.name}
           </span>
@@ -60,6 +61,7 @@ function TitleCard({
       </button>
       <div id={bodyId} className="hall-title-body" aria-hidden={!open}>
         <div className="hall-title-body-inner">
+          {art && <HallBadge id={title.id} size={132} className="hall-title-art" />}
           <p className="poker-note hall-title-tagline">{title.tagline}</p>
           <RosterPodium
             label={`Podio de ${title.name}`}

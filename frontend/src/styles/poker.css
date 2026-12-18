@@ -5209,6 +5209,12 @@
     }
   }
 
+  .hall-title-art {
+    display: block;
+    margin: 0 auto 0.3rem;
+    filter: drop-shadow(0 3px 5px rgb(58 38 3 / 0.25));
+  }
+
   .hall-badges {
     display: flex;
     flex-wrap: wrap;

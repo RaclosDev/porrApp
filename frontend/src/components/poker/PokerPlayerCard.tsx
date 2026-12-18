@@ -107,7 +107,7 @@ function PokerPlayerCard({
               <ul className="hall-badges" aria-label="Títulos del Hall of Fame">
                 {titles.map((title) => (
                   <li key={title.id} className="hall-badge">
-                    <HallBadge id={title.id} size={22} />
+                    <HallBadge id={title.id} size={30} />
                     {title.name}
                   </li>
                 ))}
