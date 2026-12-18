@@ -25,6 +25,7 @@ import { lastWinnerIds } from '../components/poker/PokerBadges';
 import { RosterFaces } from '../components/RosterFaces';
 import { PokerProfiles } from '../components/poker/PokerPlayerCard';
 import { PokerHistory, PokerStatistics } from '../components/poker/PokerHistory';
+import PokerHallOfFame from '../components/poker/PokerHallOfFame';
 import { defaultSettings, maxEntries } from '../components/poker/pokerFormat';
 import { todayIso } from '../utils/format';
 import { pokerRoutes, type PokerSection } from '../components/poker/pokerRoutes';
@@ -494,7 +495,7 @@ export default function PokerLeague({
               )}
             </>
           )}
-          {(view === 'history' || view === 'statistics') &&
+          {(view === 'history' || view === 'statistics' || view === 'hallOfFame') &&
             (history.isPending ? (
               <PaperLoading label="Cargando los resultados" />
             ) : history.isError && !history.data ? (
@@ -525,6 +526,8 @@ export default function PokerLeague({
                   return reopened;
                 }}
               />
+            ) : view === 'hallOfFame' ? (
+              <PokerHallOfFame sessions={history.data ?? []} />
             ) : (
               <PokerStatistics sessions={history.data ?? []} />
             ))}

@@ -15,6 +15,7 @@ const LOAD: Record<Exclude<WarmUpScreen, 'home'>, () => Promise<unknown>> = {
   pokerTable: () => import('../pages/PokerLeague'),
   pokerHistory: () => import('../pages/PokerLeague'),
   pokerStatistics: () => import('../pages/PokerLeague'),
+  pokerHallOfFame: () => import('../pages/PokerLeague'),
   boardMatch: () => import('../pages/BoardMatchPage'),
   boardHistory: () => import('../pages/BoardHistory'),
   boardLeague: () => import('../pages/BoardLeaguePage'),
@@ -31,6 +32,7 @@ function prefetch({ screen, groupId, hint, search }: WarmUpPlan, client: QueryCl
       return;
     case 'pokerHistory':
     case 'pokerStatistics':
+    case 'pokerHallOfFame':
       void client.prefetchQuery(pokerLeagueQuery(groupId));
       void client.prefetchQuery(pokerHistoryQuery(groupId));
       return;

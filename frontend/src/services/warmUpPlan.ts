@@ -8,6 +8,7 @@ export type WarmUpScreen =
   | 'pokerTable'
   | 'pokerHistory'
   | 'pokerStatistics'
+  | 'pokerHallOfFame'
   | 'boardMatch'
   | 'boardHistory'
   | 'boardLeague'
@@ -18,6 +19,7 @@ const SCREEN_OF_PATH: Record<string, Exclude<WarmUpScreen, 'home'>> = {
   [pokerRoutes.table.to]: 'pokerTable',
   [pokerRoutes.history.to]: 'pokerHistory',
   [pokerRoutes.statistics.to]: 'pokerStatistics',
+  [pokerRoutes.hallOfFame.to]: 'pokerHallOfFame',
   '/partida': 'boardMatch',
   '/historico': 'boardHistory',
   '/liga-juegos': 'boardLeague',
@@ -29,6 +31,7 @@ const KIND_OF_SCREEN: Record<Exclude<WarmUpScreen, 'home'>, Exclude<LeagueHint, 
   pokerTable: 'poker',
   pokerHistory: 'poker',
   pokerStatistics: 'poker',
+  pokerHallOfFame: 'poker',
   boardMatch: 'scoreboard',
   boardHistory: 'scoreboard',
   boardLeague: 'scoreboard',

@@ -345,3 +345,257 @@ const POKER_MAX_ENTRIES = 100;
 export function maxEntries(league: { maxEntries?: number }): number {
   return Math.min(league.maxEntries ?? POKER_MAX_ENTRIES, POKER_MAX_ENTRIES);
 }
+
+interface HallEntry {
+  playerId: number;
+  name: string;
+  /** El dato que decide el título (para ordenar). */
+  value: number;
+  /** El dato como se enseña: «7 recompras», «+84 %»… Los trozos se separan con « · ». */
+  label: string;
+  played: number;
+  /** Puesto en el podio: los empates comparten puesto (1, 1, 3…). */
+  rank: number;
+}
+
+export interface HallTitle {
+  id: string;
+  name: string;
+  /** Una frase corta de qué mide. */
+  tagline: string;
+  /** Quienes están en el podio (puesto 1 a 3, con los empates). */
+  podium: HallEntry[];
+}
+
+/** Torneos mínimos para los títulos que son promedios. */
+const HALL_MIN_PLAYED = 3;
+const HALL_MIN_SHARE = 0.25;
+
+const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
+
+interface HallPlayer {
+  playerId: number;
+  name: string;
+  played: number;
+  wins: number;
+  podiums: number;
+  applause: number;
+  rebuys: number;
+  addOns: number;
+  bestStreak: number;
+  net: number;
+  roi: number | null;
+  attendance: number;
+  podiumsAfterRebuy: number;
+  biggestPrize: number;
+  biggestPrizeDate: string;
+}
+
+interface HallDefinition {
+  id: string;
+  name: string;
+  tagline: string;
+  /** `null`: no es candidato. */
+  value: (player: HallPlayer) => number | null;
+  label: (value: number, player: HallPlayer) => string;
+  /** Es un promedio: exige un mínimo de torneos jugados. */
+  average?: boolean;
+}
+
+const HALL_TITLES: HallDefinition[] = [
+  {
+    id: 'fijo',
+    name: 'El Fijo',
+    tagline: 'Más torneos jugados',
+    value: (p) => p.played,
+    label: (v) => plural(v, 'torneo', 'torneos'),
+  },
+  {
+    id: 'buffett',
+    name: 'Warren Buffett',
+    tagline: 'Mejor ROI: lo que gana por cada euro que pone',
+    value: (p) => p.roi,
+    label: (v) => `ROI +${Math.round(v * 100)} %`,
+    average: true,
+  },
+  {
+    id: 'llamas',
+    name: 'En llamas',
+    tagline: 'Racha más larga de podios seguidos',
+    value: (p) => p.bestStreak,
+    label: (v) => `${v} seguidos`,
+  },
+  {
+    id: 'burbuja',
+    name: 'Rey de la Burbuja',
+    tagline: 'Más veces primero sin premio',
+    value: (p) => p.applause,
+    label: (v) => plural(v, 'aplauso', 'aplausos'),
+  },
+  {
+    id: 'medallero',
+    name: 'Medallero',
+    tagline: 'Más podios',
+    value: (p) => p.podiums,
+    label: (v) => plural(v, 'podio', 'podios'),
+  },
+  {
+    id: 'fenix',
+    name: 'El Ave Fénix',
+    tagline: 'Más recompras: nunca pierde la esperanza',
+    value: (p) => p.rebuys,
+    label: (v) => plural(v, 'recompra', 'recompras'),
+  },
+  {
+    id: 'bolsillo',
+    name: 'Bolsillo sin fondo',
+    tagline: 'Más add-ons',
+    value: (p) => p.addOns,
+    label: (v) => plural(v, 'add-on', 'add-ons'),
+  },
+  {
+    id: 'capo',
+    name: 'El Capo',
+    tagline: 'Más victorias',
+    value: (p) => p.wins,
+    label: (v) => plural(v, 'victoria', 'victorias'),
+  },
+  {
+    id: 'banca',
+    name: 'La Banca',
+    tagline: 'Más dinero ganado en total',
+    value: (p) => p.net,
+    label: (v) => signedEuros(v),
+  },
+  {
+    id: 'lazaro',
+    name: 'Lázaro',
+    tagline: 'Más podios tras recomprar: muerto y resucitado',
+    value: (p) => p.podiumsAfterRebuy,
+    label: (v) => plural(v, 'podio', 'podios'),
+  },
+  {
+    id: 'pelotazo',
+    name: 'El Pelotazo',
+    tagline: 'Mayor premio en un solo torneo',
+    value: (p) => p.biggestPrize,
+    label: (v, p) => `${euros(v)} · ${shortDate(p.biggestPrizeDate)}`,
+  },
+  {
+    id: 'ironman',
+    name: 'Ironman',
+    tagline: 'Más torneos seguidos sin faltar a ninguno',
+    value: (p) => p.attendance,
+    label: (v) => `${v} seguidos`,
+  },
+];
+
+/**
+ * Hall of Fame: un podio por título con lo que ya cuenta `pokerStandings` y algunos datos más.
+ * `season` limita el histórico a los torneos de ese año. Un título sin al menos dos candidatos con
+ * dato mayor que cero no sale, y los promedios exigen 3 torneos y el 25 % de los de la liga.
+ */
+export function pokerHallOfFame(
+  history: PokerSession[],
+  { season = null }: { season?: number | null } = {},
+): HallTitle[] {
+  const sessions =
+    season === null
+      ? history
+      : history.filter((session) => new Date(`${session.date}T12:00:00`).getFullYear() === season);
+  if (sessions.length === 0) return [];
+  const chronological = [...sessions].reverse();
+  const extras = new Map<
+    number,
+    Pick<HallPlayer, 'attendance' | 'podiumsAfterRebuy' | 'biggestPrize' | 'biggestPrizeDate'> & {
+      run: number;
+    }
+  >();
+  chronological.forEach((session) => {
+    const prizes = fullPrizes(session);
+    const present = new Set(session.results.map((result) => result.playerId));
+    // Quien no está en este torneo pierde la racha de asistencia.
+    for (const [playerId, extra] of extras) if (!present.has(playerId)) extra.run = 0;
+    for (const result of session.results) {
+      const extra = extras.get(result.playerId) ?? {
+        attendance: 0,
+        podiumsAfterRebuy: 0,
+        biggestPrize: 0,
+        biggestPrizeDate: session.date,
+        run: 0,
+      };
+      extra.run += 1;
+      extra.attendance = Math.max(extra.attendance, extra.run);
+      if (result.place <= 3 && result.rebuys > 0) extra.podiumsAfterRebuy += 1;
+      const prize = prizes.get(result.playerId) ?? result.prizeCents;
+      if (prize > extra.biggestPrize) {
+        extra.biggestPrize = prize;
+        extra.biggestPrizeDate = session.date;
+      }
+      extras.set(result.playerId, extra);
+    }
+  });
+  const players: HallPlayer[] = pokerStandings(sessions).map((row) => {
+    const net = row.prizes - row.paid;
+    const extra = extras.get(row.playerId);
+    return {
+      ...row,
+      net,
+      roi: row.paid > 0 ? net / row.paid : null,
+      attendance: extra?.attendance ?? 0,
+      podiumsAfterRebuy: extra?.podiumsAfterRebuy ?? 0,
+      biggestPrize: extra?.biggestPrize ?? 0,
+      biggestPrizeDate: extra?.biggestPrizeDate ?? sessions[0].date,
+    };
+  });
+  const minPlayed = Math.max(HALL_MIN_PLAYED, Math.ceil(sessions.length * HALL_MIN_SHARE));
+  const titles: HallTitle[] = [];
+  for (const definition of HALL_TITLES) {
+    const candidates = players
+      .filter((player) => !definition.average || player.played >= minPlayed)
+      .flatMap((player) => {
+        const value = definition.value(player);
+        return value !== null && value > 0 ? [{ player, value }] : [];
+      });
+    if (candidates.length < 2) continue;
+    // Gana el dato mayor; con el mismo dato, quien ha jugado menos torneos.
+    const sorted = candidates.sort(
+      (a, b) =>
+        b.value - a.value ||
+        a.player.played - b.player.played ||
+        a.player.name.localeCompare(b.player.name, 'es'),
+    );
+    let rank = 0;
+    const podium = sorted
+      .map(({ player, value }, index) => {
+        const previous = sorted[index - 1];
+        if (!previous || previous.value !== value || previous.player.played !== player.played) {
+          rank = index + 1;
+        }
+        return {
+          playerId: player.playerId,
+          name: player.name,
+          value,
+          label: definition.label(value, player),
+          played: player.played,
+          rank,
+        };
+      })
+      .filter((entry) => entry.rank <= 3);
+    titles.push({
+      id: definition.id,
+      name: definition.name,
+      tagline: definition.tagline,
+      podium,
+    });
+  }
+  return titles;
+}
+
+/** Los títulos que tiene ahora un jugador: los que encabeza (o comparte la cabeza). */
+export const pokerTitlesOf = (titles: HallTitle[], playerId: number) =>
+  titles
+    .filter((title) =>
+      title.podium.some((entry) => entry.playerId === playerId && entry.rank === 1),
+    )
+    .map((title) => title.name);

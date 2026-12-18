@@ -5067,6 +5067,77 @@
   .poker-wall-metric dd.is-flash {
     animation: poker-blinds-flash 600ms var(--ease-out, ease-out);
   }
+
+  /* Hall of Fame: una tarjeta por título; la primera, dorada. */
+  .hall-period {
+    margin: 0.5rem 0 0.9rem;
+  }
+
+  .hall-grid {
+    display: grid;
+    gap: 0.9rem;
+  }
+
+  .hall-title {
+    padding: 0.7rem 0.5rem 0.5rem;
+    border: 2px solid color-mix(in srgb, currentColor 16%, transparent);
+    border-radius: 10px;
+  }
+
+  .hall-title.is-first {
+    border-color: #d4a72c;
+    background: linear-gradient(160deg, rgb(255 215 100 / 0.28), transparent 65%);
+    box-shadow: 0 0 18px rgb(212 167 44 / 0.35);
+  }
+
+  .hall-title-head {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding-inline: 0.4rem;
+  }
+
+  .hall-title-icon {
+    flex: none;
+    color: #b8891a;
+  }
+
+  .hall-title-name {
+    margin: 0;
+    font-size: 1.125rem;
+    line-height: 1.2;
+  }
+
+  .hall-title-tagline,
+  .hall-title-more {
+    margin: 0;
+  }
+
+  .hall-title-more {
+    text-align: center;
+  }
+
+  .hall-badges {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.35rem;
+    margin: 0.4rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .hall-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.15rem 0.5rem;
+    border: 1.5px solid #d4a72c;
+    border-radius: 999px;
+    background: rgb(255 215 100 / 0.25);
+    font-size: 0.8125rem;
+    font-weight: 600;
+  }
 }
 
 .poker-history-reopen {
