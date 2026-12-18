@@ -30,14 +30,30 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-it('enseña una tarjeta por título con su podio', () => {
+it('enseña una ficha por título con quien lo lleva', () => {
   renderHall(sessions);
   expect(screen.getByRole('heading', { name: 'Hall of Fame' })).toBeVisible();
   const fijo = within(screen.getByRole('article', { name: 'El Fijo' }));
-  expect(fijo.getAllByText('Ana')[0]).toBeVisible();
-  expect(fijo.getAllByText('3 torneos', { exact: false })[0]).toBeVisible();
+  // Ana y Luis empatan a 3 torneos: la ficha lo resume.
+  expect(fijo.getByText('Ana y 1 más')).toBeVisible();
+  expect(fijo.getByRole('button')).toHaveAttribute('aria-expanded', 'false');
   // Con un solo candidato, el título no sale.
-  expect(screen.queryByRole('heading', { name: 'Bolsillo sin fondo' })).toBeNull();
+  expect(screen.queryByText('Bolsillo sin fondo')).toBeNull();
+});
+
+it('al pulsar una ficha se abre su podio y al pulsarla otra vez se cierra', () => {
+  renderHall(sessions);
+  const fijo = within(screen.getByRole('article', { name: 'El Fijo' }));
+  fireEvent.click(fijo.getByRole('button'));
+  expect(fijo.getByRole('button')).toHaveAttribute('aria-expanded', 'true');
+  expect(fijo.getByRole('list', { name: 'Podio de El Fijo' })).toBeVisible();
+  // Solo hay una abierta a la vez.
+  const capo = within(screen.getByRole('article', { name: 'El Capo' }));
+  fireEvent.click(capo.getByRole('button'));
+  expect(fijo.getByRole('button')).toHaveAttribute('aria-expanded', 'false');
+  expect(capo.getByRole('button')).toHaveAttribute('aria-expanded', 'true');
+  fireEvent.click(capo.getByRole('button'));
+  expect(capo.getByRole('button')).toHaveAttribute('aria-expanded', 'false');
 });
 
 it('marca la primera tarjeta como destacada', () => {
