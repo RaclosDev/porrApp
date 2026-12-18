@@ -43,13 +43,23 @@ interface Handle {
 }
 
 let webgl: boolean | undefined;
-/** ¿Puede este navegador pintar la escena? Se mira una sola vez. */
+/**
+ * ¿Puede este navegador pintar la escena con soltura? Se mira una sola vez. Sin WebGL2, o con un
+ * WebGL emulado por programa (sin tarjeta gráfica), se queda el crupier dibujado: la escena iría a tirones.
+ */
 function canRender3d(): boolean {
   if (webgl === undefined) {
     try {
-      webgl =
-        typeof WebGL2RenderingContext !== 'undefined' &&
-        document.createElement('canvas').getContext('webgl2') !== null;
+      const gl =
+        typeof WebGL2RenderingContext === 'undefined'
+          ? null
+          : document.createElement('canvas').getContext('webgl2');
+      const info = gl?.getExtension('WEBGL_debug_renderer_info');
+      const renderer = String(
+        gl?.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) ?? '',
+      );
+      webgl = gl !== null && !/swiftshader|llvmpipe|software|basic render/i.test(renderer);
+      gl?.getExtension('WEBGL_lose_context')?.loseContext();
     } catch {
       webgl = false;
     }

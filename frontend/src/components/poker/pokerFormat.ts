@@ -428,9 +428,9 @@ const HALL_TITLES: HallDefinition[] = [
   {
     id: 'burbuja',
     name: 'Rey de la Burbuja',
-    tagline: 'Más veces primero sin premio',
+    tagline: 'Más veces eliminado justo antes de los premios',
     value: (p) => p.applause,
-    label: (v) => plural(v, 'aplauso', 'aplausos'),
+    label: (v) => plural(v, 'vez', 'veces'),
   },
   {
     id: 'medallero',
