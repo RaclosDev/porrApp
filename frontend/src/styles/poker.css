@@ -5287,6 +5287,60 @@
     }
   }
 
+  /* Adelanto del Hall of Fame en el inicio de la liga: cuatro medallas con su título y quien lo lleva. */
+  .hall-teaser-list {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.35rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .hall-teaser-item {
+    display: grid;
+    justify-items: center;
+    gap: 0.2rem;
+    padding: 0.4rem 0.15rem;
+    border-radius: 12px;
+    color: inherit;
+    text-align: center;
+    text-decoration: none;
+    transition-property: scale, background-color;
+    transition-duration: 150ms;
+    transition-timing-function: var(--ease-out, ease-out);
+  }
+
+  .hall-teaser-item:active {
+    scale: 0.96;
+  }
+
+  @media (hover: hover) {
+    .hall-teaser-item:hover {
+      background: color-mix(in srgb, currentColor 8%, transparent);
+    }
+  }
+
+  .hall-teaser-item > svg {
+    filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.3));
+  }
+
+  .hall-teaser-name {
+    font-size: 0.6875rem;
+    font-weight: 700;
+    line-height: 1.15;
+    text-wrap: balance;
+  }
+
+  .hall-teaser-holder {
+    max-width: 100%;
+    overflow: hidden;
+    font-size: 0.6875rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    opacity: 0.7;
+  }
+
   .hall-badges {
     display: flex;
     flex-wrap: wrap;
