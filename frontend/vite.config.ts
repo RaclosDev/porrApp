@@ -122,6 +122,17 @@ export default defineConfig({
             },
           },
           {
+            // El modelo 3D del crupier (≈3 MB): se guarda al verlo la primera vez y se renueva por detrás.
+            urlPattern: ({ url, sameOrigin }) =>
+              sameOrigin && url.pathname === '/poker/crupier.glb',
+            handler: 'StaleWhileRevalidate',
+            options: {
+              cacheName: 'poker-3d-cache',
+              expiration: { maxEntries: 1 },
+              cacheableResponse: { statuses: [200] },
+            },
+          },
+          {
             urlPattern: ({ url }) =>
               url.hostname === 'flagcdn.com' || url.hostname.endsWith('.espncdn.com'),
             handler: 'StaleWhileRevalidate',

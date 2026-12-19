@@ -34,33 +34,33 @@ it('enseña una ficha por título con quien lo lleva', () => {
   renderHall(sessions);
   expect(screen.getByRole('heading', { name: 'Hall of Fame' })).toBeVisible();
   const fijo = within(screen.getByRole('article', { name: 'El Fijo' }));
-  // Ana y Luis empatan a 3 torneos: la ficha lo resume.
-  expect(fijo.getByText('Ana y 1 más')).toBeVisible();
-  expect(fijo.getByRole('button')).toHaveAttribute('aria-expanded', 'false');
+  // Ana y Luis empatan a 3 torneos: la ficha enseña a uno y cuántos más lo comparten.
+  expect(fijo.getByText('Ana')).toBeVisible();
+  expect(fijo.getByText('+1')).toBeVisible();
   // Con un solo candidato, el título no sale.
   expect(screen.queryByText('Bolsillo sin fondo')).toBeNull();
 });
 
-it('al pulsar una ficha se abre su podio y al pulsarla otra vez se cierra', () => {
+it('al pulsar una ficha se abre su hoja con la clasificación y se cierra con la X', () => {
   renderHall(sessions);
   const fijo = within(screen.getByRole('article', { name: 'El Fijo' }));
   fireEvent.click(fijo.getByRole('button'));
-  expect(fijo.getByRole('button')).toHaveAttribute('aria-expanded', 'true');
-  expect(fijo.getByRole('list', { name: 'Podio de El Fijo' })).toBeVisible();
-  // Solo hay una abierta a la vez.
-  const capo = within(screen.getByRole('article', { name: 'El Capo' }));
-  fireEvent.click(capo.getByRole('button'));
-  expect(fijo.getByRole('button')).toHaveAttribute('aria-expanded', 'false');
-  expect(capo.getByRole('button')).toHaveAttribute('aria-expanded', 'true');
-  fireEvent.click(capo.getByRole('button'));
-  expect(capo.getByRole('button')).toHaveAttribute('aria-expanded', 'false');
+  const sheet = within(screen.getByRole('dialog', { name: 'El Fijo' }));
+  const rows = within(sheet.getByRole('list', { name: 'Clasificación de El Fijo' })).getAllByRole(
+    'listitem',
+  );
+  // Los empatados comparten puesto y los dos van destacados.
+  expect(rows).toHaveLength(2);
+  expect(rows[0]).toHaveTextContent('1.º');
+  expect(rows[1]).toHaveTextContent('1.º');
+  expect(rows[1]).toHaveClass('is-top');
+  fireEvent.click(sheet.getByRole('button', { name: 'Cerrar' }));
+  expect(screen.queryByRole('dialog')).toBeNull();
 });
 
-it('marca la primera tarjeta como destacada', () => {
+it('ninguna ficha va destacada sobre las demás', () => {
   renderHall(sessions);
-  const [first, second] = screen.getAllByRole('article');
-  expect(first).toHaveClass('is-first');
-  expect(second).not.toHaveClass('is-first');
+  screen.getAllByRole('article').forEach((card) => expect(card).not.toHaveClass('is-first'));
 });
 
 it('«Este año» deja solo los torneos del año en curso', () => {
