@@ -67,11 +67,11 @@ class PushCoverageWatchdogTest {
     void tellsTheAdministratorWhoCannotReceiveAnything() {
         when(deviceStates.findUserIdsAllowedWithoutDevice(any(), any())).thenReturn(List.of(10L));
         when(users.findAllById(List.of(10L)))
-                .thenReturn(List.of(UserAccount.builder().id(10L).participantName("Neglaso").build()));
+                .thenReturn(List.of(UserAccount.builder().id(10L).participantName("Ana").build()));
 
         assertThat(watchdog.check(NOW)).containsExactly(10L);
 
-        PushMessage expected = PushCoverageWatchdog.message(List.of("Neglaso"));
+        PushMessage expected = PushCoverageWatchdog.message(List.of("Ana"));
         verify(sender).send(eq("https://web.push.apple.com/admin"), eq("key"), eq("auth"),
                 eq(expected.toJson(JsonMapper.builder().build())), eq(PushCoverageWatchdog.TTL_SECONDS), eq(1L));
         verify(notificationLog).record(1L, expected, NOW);
@@ -81,7 +81,7 @@ class PushCoverageWatchdogTest {
     void dropsAnAdministratorDeviceThatHasExpired() {
         when(deviceStates.findUserIdsAllowedWithoutDevice(any(), any())).thenReturn(List.of(10L));
         when(users.findAllById(List.of(10L)))
-                .thenReturn(List.of(UserAccount.builder().id(10L).participantName("Neglaso").build()));
+                .thenReturn(List.of(UserAccount.builder().id(10L).participantName("Ana").build()));
         when(sender.send(anyString(), anyString(), anyString(), anyString(), anyInt(), anyLong()))
                 .thenReturn(WebPushSender.Result.GONE);
 
@@ -93,8 +93,8 @@ class PushCoverageWatchdogTest {
 
     @Test
     void writesOneMessageForOnePersonAndAShortListForMany() {
-        assertThat(PushCoverageWatchdog.message(List.of("Neglaso")).body())
-                .isEqualTo("Neglaso tiene los avisos permitidos pero ningún dispositivo registrado: no le llega nada.");
+        assertThat(PushCoverageWatchdog.message(List.of("Ana")).body())
+                .isEqualTo("Ana tiene los avisos permitidos pero ningún dispositivo registrado: no le llega nada.");
         assertThat(PushCoverageWatchdog.message(List.of("A", "B", "C", "D", "E", "F", "G")).body())
                 .startsWith("A, B, C, D, E y 2 más tienen los avisos permitidos");
     }
