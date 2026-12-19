@@ -19,6 +19,7 @@ const ART: Record<string, string | undefined> = {
   medallero: '#ffffff',
   fijo: '#f3efe4',
   pupas: '#f6ecd2',
+  burbuja: '#dff1fb',
   ironman: '#f3efe4',
 };
 
