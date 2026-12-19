@@ -389,6 +389,8 @@ interface HallPlayer {
   /** Podios que cobraron: quedar tercero sin premio para el tercero no cuenta en los títulos. */
   paidPodiums: number;
   paidStreak: number;
+  /** Veces último, en torneos de tres jugadores o más: en un mano a mano el segundo no es «el último». */
+  lastPlaces: number;
   podiumsAfterRebuy: number;
   biggestPrize: number;
   biggestPrizeDate: string;
@@ -430,7 +432,7 @@ const HALL_TITLES: HallDefinition[] = [
   },
   {
     id: 'burbuja',
-    name: 'A las puertas',
+    name: 'Medalla de chocolate',
     tagline: 'Más veces eliminado justo antes de los premios',
     value: (p) => p.applause,
     label: (v) => plural(v, 'vez', 'veces'),
@@ -486,10 +488,17 @@ const HALL_TITLES: HallDefinition[] = [
   },
   {
     id: 'ironman',
-    name: 'Ironman',
+    name: 'El Inevitable',
     tagline: 'Más torneos seguidos sin faltar a ninguno',
     value: (p) => p.attendance,
     label: (v) => `${v} seguidos`,
+  },
+  {
+    id: 'pupas',
+    name: 'El Pupas',
+    tagline: 'Más veces último',
+    value: (p) => p.lastPlaces,
+    label: (v) => plural(v, 'vez', 'veces'),
   },
 ];
 
@@ -515,6 +524,7 @@ export function pokerHallOfFame(
       | 'attendance'
       | 'paidPodiums'
       | 'paidStreak'
+      | 'lastPlaces'
       | 'podiumsAfterRebuy'
       | 'biggestPrize'
       | 'biggestPrizeDate'
@@ -526,6 +536,8 @@ export function pokerHallOfFame(
   chronological.forEach((session) => {
     const prizes = fullPrizes(session);
     const present = new Set(session.results.map((result) => result.playerId));
+    const lastPlace =
+      session.results.length >= 3 ? Math.max(...session.results.map((result) => result.place)) : 0;
     // Quien no está en este torneo pierde la racha de asistencia.
     for (const [playerId, extra] of extras) if (!present.has(playerId)) extra.run = 0;
     for (const result of session.results) {
@@ -533,6 +545,7 @@ export function pokerHallOfFame(
         attendance: 0,
         paidPodiums: 0,
         paidStreak: 0,
+        lastPlaces: 0,
         podiumsAfterRebuy: 0,
         biggestPrize: 0,
         biggestPrizeDate: session.date,
@@ -541,6 +554,7 @@ export function pokerHallOfFame(
       };
       extra.run += 1;
       extra.attendance = Math.max(extra.attendance, extra.run);
+      extra.lastPlaces += Number(result.place === lastPlace);
       const prize = prizes.get(result.playerId) ?? result.prizeCents;
       // Solo cuenta el podio que cobra: un tercero sin premio para el tercero no suma.
       const paidPodium = result.place <= 3 && prize > 0;
@@ -565,6 +579,7 @@ export function pokerHallOfFame(
       attendance: extra?.attendance ?? 0,
       paidPodiums: extra?.paidPodiums ?? 0,
       paidStreak: extra?.paidStreak ?? 0,
+      lastPlaces: extra?.lastPlaces ?? 0,
       podiumsAfterRebuy: extra?.podiumsAfterRebuy ?? 0,
       biggestPrize: extra?.biggestPrize ?? 0,
       biggestPrizeDate: extra?.biggestPrizeDate ?? sessions[0].date,

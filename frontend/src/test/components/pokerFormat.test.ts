@@ -286,7 +286,7 @@ describe('pokerHallOfFame', () => {
     expect(pokerHallOfFame([])).toEqual([]);
   });
 
-  it('A las puertas cuenta el primer puesto sin premio', () => {
+  it('Medalla de chocolate cuenta el primer puesto sin premio', () => {
     const bubble = [
       night(2, '2026-02-01', [entry(1, 1, { prizeCents: 1000 }), entry(2, 2), entry(3, 3)]),
       night(1, '2026-01-01', [entry(2, 1, { prizeCents: 1000 }), entry(3, 2), entry(1, 3)]),
@@ -315,7 +315,7 @@ describe('pokerHallOfFame', () => {
     );
   });
 
-  it('En llamas e Ironman cuentan rachas en orden cronológico', () => {
+  it('En llamas y El Inevitable cuentan rachas en orden cronológico', () => {
     // Todos los podios cobran.
     const paid = (playerId: number, place: number) =>
       entry(playerId, place, place <= 3 ? { prizeCents: 1000 } : {});
@@ -366,6 +366,22 @@ describe('pokerHallOfFame', () => {
     expect(players('lazaro')).toEqual([
       [2, 2],
       [1, 1],
+    ]);
+  });
+
+  it('El Pupas cuenta las veces último, sin los mano a mano', () => {
+    const nights = [
+      // Mano a mano: el segundo no cuenta como último.
+      night(4, '2026-04-01', [entry(1, 1, { prizeCents: 1000 }), entry(2, 2)]),
+      night(3, '2026-03-01', [entry(1, 1, { prizeCents: 1000 }), entry(2, 2), entry(3, 3)]),
+      night(2, '2026-02-01', [entry(3, 1, { prizeCents: 1000 }), entry(1, 2), entry(2, 3)]),
+      night(1, '2026-01-01', [entry(2, 1, { prizeCents: 1000 }), entry(1, 2), entry(3, 3)]),
+    ];
+    const pupas = title(pokerHallOfFame(nights), 'pupas')!;
+    expect(pupas.name).toBe('El Pupas');
+    expect(pupas.podium.map((e) => [e.playerId, e.value, e.label])).toEqual([
+      [3, 2, '2 veces'],
+      [2, 1, '1 vez'],
     ]);
   });
 

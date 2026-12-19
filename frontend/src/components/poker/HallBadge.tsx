@@ -18,6 +18,8 @@ const ART: Record<string, string | undefined> = {
   pelotazo: '#ffffff',
   medallero: '#ffffff',
   fijo: '#f3efe4',
+  pupas: '#f6ecd2',
+  ironman: '#f3efe4',
 };
 
 export function hallBadgeHasArt(id: string) {
