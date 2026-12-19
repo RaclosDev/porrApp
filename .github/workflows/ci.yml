@@ -33,6 +33,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+      # Estos scripts deciden qué jobs corren: un fallo suyo deja pasar cambios sin probar.
+      - name: Lint CI scripts (shellcheck)
+        run: shellcheck .github/scripts/*.sh
       - name: Detect changed areas
         id: diff
         env:
@@ -73,6 +76,9 @@ jobs:
       # Ficheros, exports y dependencias sin uso.
       - name: Find unused code (knip)
         run: npm run knip
+      # Ciclos de importación nuevos entre archivos (los imports de tipos y los diferidos no cuentan).
+      - name: Check import cycles (dependency-cruiser)
+        run: npm run deps:check
 
   frontend-unit:
     needs: changes
