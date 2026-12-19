@@ -38,8 +38,12 @@ public class PushCoverageWatchdog {
 
     static final String PANEL_URL = "/gestion-7k2q";
     static final int TTL_SECONDS = 24 * 60 * 60;
-    /** Solo cuentan los dispositivos vistos en estos días: quien no ha vuelto a entrar no puede arreglarse solo. */
-    static final Duration WINDOW = Duration.ofDays(2);
+    /**
+     * Cuentan los dispositivos vistos en estos días. Tiene que ser largo: quien pierde su dispositivo y no
+     * abre la app es justo quien se queda sin el recordatorio de predecir, y solo se arregla al abrirla.
+     * Mientras siga así, el aviso al administrador se repite cada día.
+     */
+    static final Duration WINDOW = Duration.ofDays(14);
     /** Margen para que quien acaba de entrar termine de registrarse. */
     static final Duration SETTLE = Duration.ofHours(1);
     private static final int MAX_NAMES = 5;
