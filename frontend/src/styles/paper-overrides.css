@@ -473,12 +473,6 @@
     font-weight: 700;
     cursor: pointer;
   }
-
-  .md-save-status svg {
-    display: inline;
-    vertical-align: -2px;
-    color: var(--hit);
-  }
 }
 
 /* Anton solo tiene un peso: sin esto el navegador inventa la negrita y las letras salen emborronadas. */

@@ -206,8 +206,7 @@ section[id] {
 
 /* Type scale. The marked word only changes colour. */
 .fam-h1,
-.fam-h2,
-.fam-h3 {
+.fam-h2 {
   font-family: var(--fam-display);
   font-weight: 400;
   text-transform: uppercase;
@@ -225,11 +224,6 @@ section[id] {
   line-height: 1;
   letter-spacing: 0.01em;
 }
-.fam-h3 {
-  font-size: 1.6rem;
-  line-height: 1.05;
-  letter-spacing: 0.02em;
-}
 .fam-mark {
   color: var(--fam-accent);
 }
@@ -245,13 +239,6 @@ section[id] {
 }
 .fam-h2 + .fam-lede {
   margin-top: 16px;
-}
-.fam-cta-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 14px;
-  margin-top: 32px;
 }
 
 /* Hero: copy on the left, a playable demo on the right. Top-aligned with a fixed top padding, so
@@ -275,33 +262,6 @@ section[id] {
   width: 100%;
   max-width: 480px;
   scroll-margin-top: 24px;
-}
-
-/* Password field with its show/hide toggle beside it. */
-.fam-password {
-  display: flex;
-  gap: 6px;
-}
-.fam-password .fam-input {
-  flex: 1;
-  min-width: 0;
-}
-.fam-password__toggle {
-  min-height: 44px;
-  padding: 0 12px;
-  background: var(--fam-sheet);
-  color: var(--fam-ink);
-  border: 2px solid var(--fam-ink);
-  border-radius: 4px;
-  font-family: var(--fam-display);
-  font-size: 0.85rem;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  cursor: pointer;
-}
-.fam-password__toggle:focus-visible {
-  outline: 3px solid var(--fam-accent);
-  outline-offset: 1px;
 }
 
 /* Footer: brand on the left, links on the right. */
@@ -341,125 +301,6 @@ section[id] {
   display: grid;
   justify-items: center;
   padding-block: clamp(8px, 2vw, 24px) 48px;
-}
-.fam-card {
-  width: 100%;
-  max-width: 420px;
-  padding: clamp(24px, 4vw, 36px);
-  background: var(--fam-sheet);
-  border: 2px solid var(--fam-ink);
-  border-radius: 4px;
-  box-shadow: 6px 8px 0 rgba(17, 24, 39, 0.18);
-  color: var(--fam-ink);
-}
-.fam-card__title {
-  font-family: var(--fam-display);
-  font-weight: 400;
-  font-size: 2rem;
-  line-height: 1;
-  letter-spacing: 0.01em;
-  text-transform: uppercase;
-  margin: 0 0 24px;
-}
-.fam-card__sub {
-  margin: -16px 0 20px;
-  font-size: 0.95rem;
-  line-height: 1.5;
-  color: var(--fam-muted);
-}
-.fam-divider {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-block: 4px;
-  font-size: 0.85rem;
-  color: var(--fam-muted);
-}
-.fam-divider::before,
-.fam-divider::after {
-  content: '';
-  flex: 1;
-  border-top: 1px solid var(--fam-rule);
-}
-.fam-label {
-  font-size: 0.875rem;
-  font-weight: 700;
-}
-.fam-input {
-  width: 100%;
-  min-height: 44px;
-  padding: 0 12px;
-  background: #fff;
-  color: var(--fam-ink);
-  border: 2px solid var(--fam-ink);
-  border-radius: 4px;
-  font-size: 1rem;
-  caret-color: var(--fam-accent);
-}
-.fam-input::placeholder {
-  color: #6b7280;
-}
-.fam-input:focus-visible {
-  outline: 3px solid var(--fam-accent);
-  outline-offset: 1px;
-}
-.fam-card__switch {
-  margin: 20px 0 0;
-  padding-top: 16px;
-  border-top: 1px solid var(--fam-rule);
-  font-size: 0.95rem;
-  text-align: center;
-  color: var(--fam-ink-soft);
-}
-.fam-textlink {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0;
-  background: none;
-  border: 0;
-  color: var(--fam-ink);
-  font: inherit;
-  font-weight: 700;
-  text-decoration: underline;
-  text-underline-offset: 4px;
-  cursor: pointer;
-}
-.fam-textlink:hover {
-  color: var(--fam-accent);
-}
-.fam-textlink:focus-visible {
-  outline: 3px solid var(--fam-accent);
-  outline-offset: 2px;
-}
-.fam-field-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-}
-.fam-textlink--sm {
-  min-height: 0;
-  font-size: 0.85rem;
-  font-weight: 600;
-}
-.fam-legal {
-  margin: 12px 0 0;
-  font-size: 0.8rem;
-  line-height: 1.5;
-  text-align: center;
-  color: var(--fam-muted);
-}
-.fam-legal a {
-  color: inherit;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.fam-legal a:hover {
-  color: var(--fam-ink);
-}
-.fam-auth__demo {
-  margin-top: 20px;
 }
 
 @media (prefers-reduced-motion: reduce) {

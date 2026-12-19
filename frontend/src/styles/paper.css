@@ -314,8 +314,7 @@
     --paper-angle: 0.8deg;
   }
 
-  .group-card.album-sheet:nth-child(odd),
-  .invite-summary-card.album-sheet {
+  .group-card.album-sheet:nth-child(odd) {
     --paper-angle: -0.8deg;
   }
 
@@ -841,8 +840,7 @@
     padding: 0;
   }
 
-  .paper-panel .home-hero-pill,
-  .paper-panel .home-rules-btn {
+  .paper-panel .home-hero-pill {
     background: transparent;
     border-color: var(--ink);
     color: var(--ink);

@@ -591,7 +591,6 @@
   @media (max-width: 768px), (pointer: coarse) {
     .header-brand-link,
     .home-link-btn,
-    .home-rules-btn,
     .landing-link,
     .leaderboard-sort-button {
       display: inline-flex;

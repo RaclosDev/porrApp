@@ -148,9 +148,7 @@
     scale var(--motion-fast) ease-out;
 }
 
-.poker-seat-button,
-.board-score-row,
-.lb-row {
+.poker-seat-button {
   transition:
     background-color var(--motion-base) ease,
     color var(--motion-base) ease,
@@ -449,8 +447,7 @@
 
 /* ---------- T13: aviso con «Deshacer» y barra del tiempo que queda (utils/undoToast) ---------- */
 
-.undo-toast,
-.lb-paid-toast {
+.undo-toast {
   position: relative;
   display: inline-flex;
   align-items: center;

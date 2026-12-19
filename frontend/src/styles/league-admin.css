@@ -621,14 +621,7 @@
     color: var(--accent-cyan);
   }
 
-  /* Reglas: panel de cada pestaña y tabla de puntos */
-  .rules-tab-panel {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    margin-top: 12px;
-  }
-
+  /* Reglas: tabla de puntos */
   .scoring-panel {
     display: flex;
     flex-direction: column;
