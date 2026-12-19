@@ -136,6 +136,30 @@ describe('nativePush', () => {
     );
   });
 
+  it('si Google ya no admite el token, el móvil no queda registrado y conserva los avisos de Chrome', async () => {
+    fromApp(`/?app=android&version=${NATIVE_PUSH_VERSION}&avisos=si#avisos-token=${TOKEN}`);
+    localStorage.setItem('porrapp:avisos-token-registrado', TOKEN);
+    const getRegistration = vi.fn();
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: { getRegistration },
+    });
+    request.mockRejectedValue(new ApiError(410, 'Google ya no admite el registro de este móvil.'));
+
+    await expect(syncNativeDevice()).resolves.toBe(false);
+
+    expect(localStorage.getItem('porrapp:avisos-token-registrado')).toBeNull();
+    expect(getRegistration).not.toHaveBeenCalled();
+    Reflect.deleteProperty(navigator, 'serviceWorker');
+  });
+
+  it('un fallo de red al registrar el móvil se deja ver para reintentarlo', async () => {
+    fromApp(`/?app=android&version=${NATIVE_PUSH_VERSION}&avisos=si#avisos-token=${TOKEN}`);
+    request.mockRejectedValue(new ApiError(0, 'Sin conexión'));
+
+    await expect(syncNativeDevice()).rejects.toThrow('Sin conexión');
+  });
+
   it('sin avisos activados en el móvil no registra nada', async () => {
     fromApp(`/?app=android&version=${NATIVE_PUSH_VERSION}&avisos=no#avisos-token=${TOKEN}`);
     await expect(syncNativeDevice()).resolves.toBe(false);

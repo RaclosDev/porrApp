@@ -243,6 +243,48 @@ class PushSubscriptionServiceTest {
     }
 
     @Test
+    void subscribeNativeRefusesATokenGoogleNoLongerAcceptsAndAsksOutsideAnyTransaction() {
+        when(sender.isNativeEnabled()).thenReturn(true);
+        when(subscriptions.findByEndpoint(FcmSender.endpointFor(FCM_TOKEN))).thenReturn(Optional.empty());
+        List<String> steps = new ArrayList<>();
+        when(sender.validateNative(FcmSender.endpointFor(FCM_TOKEN))).thenAnswer(call -> {
+            steps.add("pregunta:" + transactionNow());
+            return WebPushSender.Result.GONE;
+        });
+
+        assertThatThrownBy(() -> service.subscribeNative("ana@test.com", FCM_TOKEN))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getStatus()).isEqualTo(org.springframework.http.HttpStatus.GONE));
+
+        assertThat(steps).containsExactly("pregunta:fuera");
+        verify(subscriptions, never()).save(any());
+    }
+
+    @Test
+    void subscribeNativeKeepsADeviceWhenGoogleCannotBeAsked() {
+        when(sender.isNativeEnabled()).thenReturn(true);
+        when(subscriptions.findByEndpoint(FcmSender.endpointFor(FCM_TOKEN))).thenReturn(Optional.empty());
+        when(subscriptions.findByUserIdOrderByCreatedAtAsc(ana.getId())).thenReturn(List.of());
+        when(sender.validateNative(any())).thenReturn(WebPushSender.Result.FAILED);
+
+        service.subscribeNative("ana@test.com", FCM_TOKEN);
+
+        verify(subscriptions).save(any(PushSubscription.class));
+    }
+
+    @Test
+    void subscribeNativeDoesNotAskGoogleAboutADeviceItAlreadyHas() {
+        when(sender.isNativeEnabled()).thenReturn(true);
+        PushSubscription device = PushSubscription.builder().id(9L).user(ana)
+                .endpoint(FcmSender.endpointFor(FCM_TOKEN)).p256dh("fcm").auth("fcm").build();
+        when(subscriptions.findByEndpoint(FcmSender.endpointFor(FCM_TOKEN))).thenReturn(Optional.of(device));
+
+        service.subscribeNative("ana@test.com", FCM_TOKEN);
+
+        verify(sender, never()).validateNative(any());
+    }
+
+    @Test
     void subscribeNativeRejectsInvalidTokensAndAServerWithoutFcm() {
         assertThatThrownBy(() -> service.subscribeNative("ana@test.com", "https://evil.example/x"))
                 .isInstanceOf(BusinessException.class);
