@@ -10,10 +10,10 @@ it('pinta la ilustración del título dentro de la medalla', () => {
 });
 
 it('deja el emoji de «pronto» en los títulos que aún no tienen ilustración', () => {
-  const { container } = render(<HallBadge id="ironman" />);
+  const { container } = render(<HallBadge id="burbuja" />);
   expect(container.querySelector('image')).toBeNull();
   expect(container.querySelector('text')?.textContent).toContain('🔜');
-  expect(hallBadgeHasArt('ironman')).toBe(false);
+  expect(hallBadgeHasArt('burbuja')).toBe(false);
 });
 
 it('no repite el identificador del recorte entre dos medallas', () => {
