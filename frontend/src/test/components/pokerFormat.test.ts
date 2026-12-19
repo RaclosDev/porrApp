@@ -316,18 +316,57 @@ describe('pokerHallOfFame', () => {
   });
 
   it('En llamas e Ironman cuentan rachas en orden cronológico', () => {
+    // Todos los podios cobran.
+    const paid = (playerId: number, place: number) =>
+      entry(playerId, place, place <= 3 ? { prizeCents: 1000 } : {});
     const streaks = [
-      night(5, '2026-05-01', [entry(1, 2), entry(2, 1)]),
-      night(4, '2026-04-01', [entry(1, 1), entry(2, 5), entry(3, 4)]),
-      night(3, '2026-03-01', [entry(1, 3), entry(3, 1)]),
-      night(2, '2026-02-01', [entry(1, 1), entry(2, 2)]),
-      night(1, '2026-01-01', [entry(1, 2), entry(2, 1), entry(3, 3)]),
+      night(5, '2026-05-01', [paid(1, 2), paid(2, 1)]),
+      night(4, '2026-04-01', [paid(1, 1), paid(2, 5), paid(3, 4)]),
+      night(3, '2026-03-01', [paid(1, 3), paid(3, 1)]),
+      night(2, '2026-02-01', [paid(1, 1), paid(2, 2)]),
+      night(1, '2026-01-01', [paid(1, 2), paid(2, 1), paid(3, 3)]),
     ];
     const titles = pokerHallOfFame(streaks);
     expect(title(titles, 'llamas')!.podium[0]).toMatchObject({ playerId: 1, value: 5 });
     expect(title(titles, 'ironman')!.podium[0]).toMatchObject({ playerId: 1, value: 5 });
     // J2 faltó a una noche: su mejor racha es 2 (las dos primeras) o 2 (las dos últimas).
     expect(title(titles, 'ironman')!.podium.find((e) => e.playerId === 2)!.value).toBe(2);
+  });
+
+  it('un podio sin premio no cuenta para Medallero, En llamas ni Lázaro', () => {
+    // Solo cobran los dos primeros: el tercero se queda sin premio y sin podio.
+    const nights = [
+      night(3, '2026-03-01', [
+        entry(1, 1, { prizeCents: 3000 }),
+        entry(2, 2, { prizeCents: 1000, rebuys: 1 }),
+        entry(3, 3, { rebuys: 1 }),
+      ]),
+      night(2, '2026-02-01', [
+        entry(2, 1, { prizeCents: 3000, rebuys: 1 }),
+        entry(1, 2, { prizeCents: 1000 }),
+        entry(3, 3, { rebuys: 1 }),
+      ]),
+      night(1, '2026-01-01', [
+        entry(1, 1, { prizeCents: 3000, rebuys: 1 }),
+        entry(2, 2, { prizeCents: 1000 }),
+        entry(3, 3),
+      ]),
+    ];
+    const titles = pokerHallOfFame(nights);
+    const players = (id: string) => title(titles, id)!.podium.map((e) => [e.playerId, e.value]);
+    // J3 quedó tercero las tres noches y no sale en ninguno.
+    expect(players('medallero')).toEqual([
+      [1, 3],
+      [2, 3],
+    ]);
+    expect(players('llamas')).toEqual([
+      [1, 3],
+      [2, 3],
+    ]);
+    expect(players('lazaro')).toEqual([
+      [2, 2],
+      [1, 1],
+    ]);
   });
 
   it('Warren Buffett exige 3 torneos y el 25 % de los de la liga', () => {
