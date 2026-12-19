@@ -6,7 +6,7 @@ import {
   enablePush,
   needsIosInstall,
   notificationPermission,
-  syncPushSubscription,
+  syncThisDevice,
 } from '../../services/push';
 import { errorMessage } from '../../utils/errors';
 import { isAndroidApp } from '../../services/androidApp';
@@ -14,7 +14,6 @@ import {
   NATIVE_PUSH_CHANGED,
   nativePushActive,
   openAppNotificationSettings,
-  syncNativeDevice,
 } from '../../services/nativePush';
 import {
   pushPromptDue,
@@ -159,8 +158,7 @@ export default function PushReminderPrompt({
       clearTimeout(retryTimer);
       inFlight = true;
       try {
-        if (nativePushActive()) await syncNativeDevice();
-        else await syncPushSubscription(publicKey);
+        await syncThisDevice(publicKey);
         lastSuccess = Date.now();
         retryDelay = 30_000;
       } catch {

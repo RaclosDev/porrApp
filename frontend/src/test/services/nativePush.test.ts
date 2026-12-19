@@ -4,6 +4,7 @@ const request = vi.fn();
 vi.mock('../../services/http', () => ({ request: (...args: unknown[]) => request(...args) }));
 
 import { ANDROID_PACKAGE, rememberAndroidApp } from '../../services/androidApp';
+import { ApiError } from '../../services/apiError';
 import {
   NATIVE_PUSH_CHANGED,
   NATIVE_PUSH_VERSION,
@@ -92,7 +93,7 @@ describe('nativePush', () => {
     expect(fromApp(`/?app=android&version=${NATIVE_PUSH_VERSION}&avisos=si`)).toBeNull();
   });
 
-  it('registra el móvil una vez y da de baja la suscripción de Chrome', async () => {
+  it('registra el móvil y da de baja la suscripción de Chrome', async () => {
     fromApp(`/?app=android&version=${NATIVE_PUSH_VERSION}&avisos=si#avisos-token=${TOKEN}`);
     const unsubscribe = vi.fn().mockResolvedValue(true);
     Object.defineProperty(navigator, 'serviceWorker', {
@@ -110,7 +111,6 @@ describe('nativePush', () => {
     });
 
     await expect(syncNativeDevice()).resolves.toBe(true);
-    await syncNativeDevice();
 
     const saves = request.mock.calls.filter(([path]) => path === '/push/native-devices');
     expect(saves).toHaveLength(1);
@@ -121,6 +121,19 @@ describe('nativePush', () => {
       json: { endpoint: 'https://fcm.googleapis.com/fcm/send/x' },
     });
     Reflect.deleteProperty(navigator, 'serviceWorker');
+  });
+
+  it('vuelve a mandar el token aunque ya lo hubiera registrado, por si el servidor lo dio de baja', async () => {
+    fromApp(`/?app=android&version=${NATIVE_PUSH_VERSION}&avisos=si#avisos-token=${TOKEN}`);
+    await syncNativeDevice();
+    request.mockClear();
+
+    await expect(syncNativeDevice()).resolves.toBe(true);
+
+    expect(request).toHaveBeenCalledWith(
+      '/push/native-devices',
+      expect.objectContaining({ method: 'POST', json: { token: TOKEN } }),
+    );
   });
 
   it('sin avisos activados en el móvil no registra nada', async () => {
@@ -189,6 +202,25 @@ describe('nativePush', () => {
     expect(changed).toHaveBeenCalledTimes(1);
     window.removeEventListener(NATIVE_PUSH_CHANGED, changed);
     vi.useRealTimers();
+  });
+
+  it('si el servidor ya no tiene el móvil, lo vuelve a registrar', async () => {
+    fromApp(`/?app=android&version=${NATIVE_PUSH_VERSION}&avisos=si#avisos-token=${TOKEN}`);
+    localStorage.setItem('porrapp:avisos-token-registrado', TOKEN);
+    // Deja pasar el intervalo mínimo entre consultas respecto al test anterior.
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 60_000);
+    request.mockImplementation((path: string) =>
+      path === '/push/native-devices/probes'
+        ? Promise.reject(new ApiError(404, 'Este móvil no tiene los avisos registrados.'))
+        : Promise.resolve(undefined),
+    );
+
+    await recheckNativeState();
+
+    expect(request).toHaveBeenCalledWith(
+      '/push/native-devices',
+      expect.objectContaining({ method: 'POST', json: { token: TOKEN } }),
+    );
   });
 
   it('sin el móvil registrado no pregunta nada', async () => {

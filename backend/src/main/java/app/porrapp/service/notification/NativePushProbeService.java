@@ -95,6 +95,7 @@ public class NativePushProbeService {
         probes.put(id, new Probe(target.userId(), clock.instant()));
         WebPushSender.Result result = fcm.sendData(target.endpoint(), Map.of("estado", id.toString()), 60);
         if (result == WebPushSender.Result.GONE) {
+            WebPushSender.logGone(target.endpoint(), target.userId());
             new TransactionTemplate(transactionManager).executeWithoutResult(
                     status -> subscriptions.deleteByEndpointAndUserId(target.endpoint(), target.userId()));
         }

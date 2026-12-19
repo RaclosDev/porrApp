@@ -6,9 +6,12 @@ import {
   enablePush,
   PUSH_SERVICE_UNAVAILABLE,
   syncPushSubscription,
+  syncThisDevice,
   unsubscribeThisDevice,
   testPush,
 } from '../../services/push';
+import { ANDROID_PACKAGE, rememberAndroidApp } from '../../services/androidApp';
+import { NATIVE_PUSH_VERSION, captureNativePushLaunch } from '../../services/nativePush';
 
 vi.mock('../../services/api', () => ({
   savePushSubscription: vi.fn(() => Promise.resolve()),
@@ -193,6 +196,55 @@ it('reuses the subscription and replaces one made with another server key', asyn
   await syncPushSubscription(KEY);
   expect(stale.unsubscribe).toHaveBeenCalled();
   expect(pushManager.subscribe).toHaveBeenCalledTimes(1);
+});
+
+describe('registro del dispositivo al abrir la app', () => {
+  /** Abre la web como la abre la app de Android, con los avisos activados en el móvil. */
+  function openFromApp(fragment = '') {
+    vi.spyOn(document, 'referrer', 'get').mockReturnValue(`android-app://${ANDROID_PACKAGE}/`);
+    window.history.replaceState(
+      null,
+      '',
+      `/?app=android&version=${NATIVE_PUSH_VERSION}&avisos=si${fragment}`,
+    );
+    rememberAndroidApp();
+    captureNativePushLaunch();
+  }
+
+  afterEach(() => {
+    sessionStorage.clear();
+    localStorage.clear();
+    window.history.replaceState(null, '', '/');
+    vi.restoreAllMocks();
+  });
+
+  it('en el navegador vuelve a guardar su suscripción', async () => {
+    current = fakeSubscription('https://fcm.googleapis.com/fcm/send/old');
+    await syncThisDevice(KEY);
+    expect(savePushSubscription).toHaveBeenCalledWith(
+      expect.objectContaining({ endpoint: 'https://fcm.googleapis.com/fcm/send/old' }),
+    );
+  });
+
+  it('en la app de Android sin token se queda con los avisos de Chrome', async () => {
+    vi.stubGlobal('Notification', { permission: 'granted', requestPermission });
+    openFromApp();
+
+    await syncThisDevice(KEY);
+
+    expect(savePushSubscription).toHaveBeenCalledWith(
+      expect.objectContaining({ endpoint: 'https://fcm.googleapis.com/fcm/send/new' }),
+    );
+  });
+
+  it('en la app de Android sin token no pide el permiso de Chrome si no lo tiene', async () => {
+    openFromApp();
+
+    await syncThisDevice(KEY);
+
+    expect(requestPermission).not.toHaveBeenCalled();
+    expect(savePushSubscription).not.toHaveBeenCalled();
+  });
 });
 
 it('explains a browser push service failure instead of showing the raw error', async () => {

@@ -11,8 +11,9 @@
  * - El token solo se acepta si la carga la ha hecho la app (referrer `android-app://…`); la app
  *   borra los valores que traiga un enlace antes de poner los suyos. Así nadie puede colar su token
  *   en la cuenta de otro con un enlace.
- * - Con la sesión iniciada, el token se registra en el servidor (`/push/native-devices`) y se da de
- *   baja la suscripción web de Chrome de este móvil, para no recibir cada aviso dos veces.
+ * - Con la sesión iniciada, el token se registra en el servidor (`/push/native-devices`) cada vez
+ *   que se abre la app, por si el servidor lo hubiera dado de baja, y se da de baja la suscripción
+ *   web de Chrome de este móvil, para no recibir cada aviso dos veces.
  * - Para activarlos, la web abre la pantalla nativa `NativePushActivity`, que muestra el diálogo de
  *   Android o los ajustes y vuelve a la web por la app, con el estado nuevo en la URL.
  */
@@ -22,6 +23,7 @@ import {
   isAndroidApp,
   openAndroidNotificationSettings,
 } from './androidApp';
+import { isApiError } from './apiError';
 import { request } from './http';
 
 /** Primera versión de la app (versionCode) con avisos nativos. */
@@ -153,17 +155,20 @@ const saveNativeDevice = (token: string) =>
   });
 
 /**
- * Con los avisos activados en el móvil, registra su token en el servidor (si no lo estaba ya) y da de
- * baja la suscripción web de Chrome, que repetiría cada aviso. Requiere sesión.
+ * Con los avisos activados en el móvil, registra su token en el servidor y da de baja la suscripción
+ * web de Chrome, que repetiría cada aviso. Requiere sesión.
+ *
+ * El token se manda siempre, aunque este móvil ya lo hubiera registrado: el servidor da de baja un
+ * dispositivo cuando Google le dice que el token ya no vale, y la web no se entera. Si solo se
+ * mandara al cambiar, ese móvil se quedaría sin avisos para siempre con los avisos «activados».
+ * Guardarlo dos veces no hace nada en el servidor.
  * @return si este móvil queda registrado
  */
 export async function syncNativeDevice(): Promise<boolean> {
   const token = nativeToken();
   if (nativeState() !== 'si' || !token) return false;
-  if (read(REGISTERED_KEY) !== token) {
-    await saveNativeDevice(token);
-    write(REGISTERED_KEY, token);
-  }
+  await saveNativeDevice(token);
+  write(REGISTERED_KEY, token);
   await dropChromeSubscription();
   return true;
 }
@@ -206,10 +211,17 @@ export async function recheckNativeState(): Promise<void> {
   if (!nativePushActive() || !token || read(REGISTERED_KEY) !== token) return;
   if (Date.now() - lastProbe < PROBE_MIN_GAP_MS) return;
   lastProbe = Date.now();
-  const { probe } = await request<{ probe: string }>('/push/native-devices/probes', {
-    method: 'POST',
-    json: { token },
-  });
+  let probe: string;
+  try {
+    ({ probe } = await request<{ probe: string }>('/push/native-devices/probes', {
+      method: 'POST',
+      json: { token },
+    }));
+  } catch (err) {
+    // El servidor ya no tiene este móvil (lo dio de baja al rechazarlo Google): se vuelve a registrar.
+    if (isApiError(err, 404)) await saveNativeDevice(token);
+    return;
+  }
   for (let attempt = 0; attempt < PROBE_ATTEMPTS; attempt++) {
     await sleep(PROBE_INTERVAL_MS);
     const { enabled } = await request<{ enabled: boolean | null }>(

@@ -146,6 +146,26 @@ export async function syncPushSubscription(publicKey: string): Promise<void> {
 }
 
 /**
+ * Con el permiso ya dado, deja este dispositivo registrado en el servidor por la vía que le toca. Se
+ * llama cada vez que se abre la app: si el servidor lo hubiera dado de baja, vuelve a quedar apuntado.
+ *
+ * En la app de Android es el registro nativo. Si la app no ha dado su token (Firebase aún no ha
+ * contestado), el móvil se queda con los avisos de Chrome en vez de sin ninguno: cuando llegue el
+ * token, el registro nativo da de baja la suscripción de Chrome.
+ */
+export async function syncThisDevice(publicKey: string): Promise<void> {
+  if (!nativePushActive()) return syncPushSubscription(publicKey);
+  if (await syncNativeDevice()) return;
+  if (
+    nativePermission() === 'granted' &&
+    isPushSupported() &&
+    Notification.permission === 'granted'
+  ) {
+    await syncPushSubscription(publicKey);
+  }
+}
+
+/**
  * Pide permiso y suscribe el dispositivo. @return si quedan activados los avisos
  *
  * Con el permiso dado, registrar el dispositivo puede tardar: recién instalada la app, el service

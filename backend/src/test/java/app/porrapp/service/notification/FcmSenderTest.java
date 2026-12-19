@@ -106,6 +106,9 @@ class FcmSenderTest {
     void mapsFcmErrors() {
         FcmSender sender = new FcmSender("", mock(HttpClient.class));
         assertThat(sender.result(404, "{\"error\":{\"status\":\"NOT_FOUND\"}}")).isEqualTo(WebPushSender.Result.GONE);
+        assertThat(FcmSender.errorCodes("{\"error\":{\"code\":404,\"status\":\"NOT_FOUND\","
+                + "\"details\":[{\"errorCode\":\"UNREGISTERED\"}]}}")).isEqualTo("NOT_FOUND UNREGISTERED");
+        assertThat(FcmSender.errorCodes("")).isEqualTo("sin código");
         assertThat(sender.result(400, "{\"error\":{\"details\":[{\"errorCode\":\"UNREGISTERED\"}]}}"))
                 .isEqualTo(WebPushSender.Result.GONE);
         assertThat(sender.result(400, "{\"error\":{\"message\":\"The registration token is not a valid FCM registration token\"}}"))

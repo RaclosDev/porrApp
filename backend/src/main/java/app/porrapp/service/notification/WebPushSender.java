@@ -101,6 +101,21 @@ public class WebPushSender {
     }
 
     public Result send(String endpoint, String p256dh, String auth, String payload, int ttlSeconds, Long userId) {
+        Result result = deliver(endpoint, p256dh, auth, payload, ttlSeconds, userId);
+        if (result == Result.GONE) logGone(endpoint, userId);
+        return result;
+    }
+
+    /**
+     * Deja escrito qué cuenta pierde un dispositivo y de qué tipo. Quien recibe {@link Result#GONE} lo
+     * borra, y sin esta línea no queda rastro de por qué alguien ha dejado de recibir avisos.
+     */
+    public static void logGone(String endpoint, Long userId) {
+        log.info("El usuario {} pierde un dispositivo de avisos ({}): el servicio push lo da por caducado",
+                userId, FcmSender.isNativeEndpoint(endpoint) ? "app de Android" : "navegador");
+    }
+
+    private Result deliver(String endpoint, String p256dh, String auth, String payload, int ttlSeconds, Long userId) {
         Instant startedAt = Instant.now();
         if (isEnabled() && retryQueue != null && payload.getBytes(StandardCharsets.UTF_8).length <= 3993) {
             var tracked = retryQueue.prepare(endpoint, userId, payload, startedAt, ttlSeconds);
@@ -163,7 +178,10 @@ public class WebPushSender {
                     .build();
             int status = BoundedHttp.send(http, request, HttpResponse.BodyHandlers.discarding()).statusCode();
             if (status >= 200 && status < 300) return Result.SENT;
-            if (status == 404 || status == 410) return Result.GONE;
+            if (status == 404 || status == 410) {
+                log.info("{} da por caducado un dispositivo ({}): se da de baja", uri.getHost(), status);
+                return Result.GONE;
+            }
             if (status == 400 || status == 403 || status == 413) {
                 log.warn("El servicio push rechazó el aviso con {} para {}: no se reintenta", status, uri.getHost());
                 return Result.REJECTED;
