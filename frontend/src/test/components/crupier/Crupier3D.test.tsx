@@ -7,6 +7,7 @@ const handle = {
   fit: vi.fn(),
   attach: vi.fn(),
   detach: vi.fn(),
+  pause: vi.fn(),
   dispose: vi.fn(),
 };
 const mountCrupier3D = vi.fn();
@@ -62,4 +63,25 @@ it('lanza el gesto del aviso y duerme en los descansos', async () => {
   expect(handle.mode).toHaveBeenLastCalledWith('Idle');
   rerender(<Crupier3D asleep />);
   expect(handle.mode).toHaveBeenLastCalledWith('Sleep');
+});
+
+it('deja de pintar cuando sale de la pantalla y sigue al volver', async () => {
+  let notify: (entries: { isIntersecting: boolean }[]) => void = () => undefined;
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      constructor(callback: typeof notify) {
+        notify = callback;
+      }
+      observe() {}
+      disconnect() {}
+    },
+  );
+  render(<Crupier3D />);
+  await waitFor(() => expect(handle.mode).toHaveBeenCalled());
+  notify([{ isIntersecting: false }]);
+  expect(handle.pause).toHaveBeenLastCalledWith(true);
+  notify([{ isIntersecting: true }]);
+  expect(handle.pause).toHaveBeenLastCalledWith(false);
+  vi.unstubAllGlobals();
 });

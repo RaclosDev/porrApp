@@ -42,6 +42,8 @@ interface Handle {
   /** Saca el lienzo de su caja sin soltar la escena, y lo vuelve a poner en otra. */
   detach: () => void;
   attach: (host: HTMLElement) => void;
+  /** Deja de pintar (o vuelve a hacerlo) sin soltar nada. */
+  pause: (on: boolean) => void;
   dispose: () => void;
 }
 
@@ -221,6 +223,17 @@ export function Crupier3D({
     const observer = new ResizeObserver(place);
     observer.observe(stage);
     observer.observe(space);
+    return () => observer.disconnect();
+  }, [status]);
+
+  // Con la tarjeta fuera de pantalla no se pinta: ahorra batería y no cambia nada de lo que se ve.
+  useEffect(() => {
+    const node = box.current;
+    if (status !== 'ready' || !node || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry) handle.current?.pause(!entry.isIntersecting);
+    });
+    observer.observe(node);
     return () => observer.disconnect();
   }, [status]);
 

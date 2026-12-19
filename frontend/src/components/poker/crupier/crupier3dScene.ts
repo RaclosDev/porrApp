@@ -402,8 +402,9 @@ void main(){
   const qLook = new THREE.Quaternion(),
     eLook = new THREE.Euler();
   let raf = 0;
+  let paused = false;
   function frame() {
-    if (dead) return;
+    if (dead || paused) return;
     const dt = Math.min(clock.getDelta(), 0.05);
     if (state.mixer && !state.force) state.mixer.update(dt);
     if (state.confettiAt != null && (state.confettiAt -= dt) <= 0) {
@@ -470,6 +471,16 @@ void main(){
       resize();
     },
     hat: setHat,
+    /** Fuera de pantalla no se pinta; al volver, la animación sigue por donde iría de no haber parado. */
+    pause(on) {
+      if (paused === on || dead) return;
+      paused = on;
+      cancelAnimationFrame(raf);
+      if (on) return;
+      const gap = clock.getDelta();
+      if (state.mixer && !state.force) state.mixer.update(gap);
+      frame();
+    },
     /** Saca el lienzo de su caja y para el dibujo, sin soltar el modelo ni los sombreadores. */
     detach() {
       cancelAnimationFrame(raf);
@@ -483,6 +494,7 @@ void main(){
       ro.disconnect();
       listen(false);
       host = next;
+      paused = false;
       host.appendChild(renderer.domElement);
       listen(true);
       state.look.set(0, 0);
