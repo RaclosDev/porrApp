@@ -432,7 +432,7 @@ const HALL_TITLES: HallDefinition[] = [
   },
   {
     id: 'burbuja',
-    name: 'Medalla de chocolate',
+    name: 'Tan cerca, tan lejos',
     tagline: 'Más veces eliminado justo antes de los premios',
     value: (p) => p.applause,
     label: (v) => plural(v, 'vez', 'veces'),

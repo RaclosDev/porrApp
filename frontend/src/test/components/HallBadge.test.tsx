@@ -9,11 +9,11 @@ it('pinta la ilustración del título dentro de la medalla', () => {
   expect(hallBadgeHasArt('capo')).toBe(true);
 });
 
-it('deja el emoji de «pronto» en los títulos que aún no tienen ilustración', () => {
-  const { container } = render(<HallBadge id="burbuja" />);
+it('deja el emoji de «pronto» en un título que aún no tiene ilustración', () => {
+  const { container } = render(<HallBadge id="titulo-nuevo" />);
   expect(container.querySelector('image')).toBeNull();
   expect(container.querySelector('text')?.textContent).toContain('🔜');
-  expect(hallBadgeHasArt('burbuja')).toBe(false);
+  expect(hallBadgeHasArt('titulo-nuevo')).toBe(false);
 });
 
 it('no repite el identificador del recorte entre dos medallas', () => {
