@@ -13,6 +13,11 @@ const MAX_TITLE = 60;
 const MAX_BODY = 240;
 const MAX_LEAGUES = 20;
 const MAX_SENDS_PER_HOUR = 5;
+/** Pantallas a las que puede llevar el aviso; el servidor le añade la liga de cada destinatario. */
+const DESTINATIONS = [
+  { path: '', label: 'El inicio de la app' },
+  { path: '/poker/salon-de-la-fama', label: 'Hall of Fame de póker' },
+];
 
 /** Longitud en caracteres visibles, como la cuenta el servidor (un emoji cuenta uno). */
 const length = (text: string) => [...text].length;
@@ -72,10 +77,14 @@ export default function AdminNotices({ leagues }: { leagues: AdminOverview['leag
   const [selected, setSelected] = useState<Set<number>>(() => new Set());
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
+  const [path, setPath] = useState('');
 
   const visible = useMemo(() => {
     const query = normalize(search.trim());
-    return query ? leagues.filter((l) => normalize(l.name).includes(query)) : leagues;
+    // También se busca por tipo: «póker» deja solo las ligas de póker.
+    return query
+      ? leagues.filter((l) => normalize(`${l.name} ${kindLabel(l.kind)}`).includes(query))
+      : leagues;
   }, [leagues, search]);
   const chosen = leagues.filter((l) => selected.has(l.id));
   const memberSeats = chosen.reduce((sum, l) => sum + l.members, 0);
@@ -85,6 +94,7 @@ export default function AdminNotices({ leagues }: { leagues: AdminOverview['leag
     mutationFn: sendAdminAnnouncement,
     onSuccess: () => {
       setTitle('');
+      setPath('');
       setBody('');
     },
   });
@@ -120,6 +130,8 @@ export default function AdminNotices({ leagues }: { leagues: AdminOverview['leag
     length(trimmedBody) <= MAX_BODY &&
     !mutation.isPending;
 
+  const destination = DESTINATIONS.find((d) => d.path === path) ?? DESTINATIONS[0];
+
   const send = async () => {
     if (!canSend) return;
     const names = chosen.map((l) => l.name);
@@ -130,6 +142,7 @@ export default function AdminNotices({ leagues }: { leagues: AdminOverview['leag
       } y no se puede retirar.`,
       details: [
         `«${trimmedTitle}»`,
+        `Al tocarlo abre: ${destination.label}`,
         names.length <= 5
           ? `Ligas: ${names.join(', ')}`
           : `Ligas: ${names.slice(0, 5).join(', ')} y ${names.length - 5} más`,
@@ -138,11 +151,17 @@ export default function AdminNotices({ leagues }: { leagues: AdminOverview['leag
       cancelLabel: 'Revisar',
     });
     if (!confirmed) return;
-    mutation.mutate({ leagueIds: [...selected], title: trimmedTitle, body: trimmedBody });
+    mutation.mutate({
+      leagueIds: [...selected],
+      title: trimmedTitle,
+      body: trimmedBody,
+      ...(path && { path }),
+    });
   };
 
   const titleId = `${ids}-title`;
   const bodyId = `${ids}-body`;
+  const pathId = `${ids}-path`;
 
   return (
     <div className="admin-notice-layout">
@@ -260,6 +279,22 @@ export default function AdminNotices({ leagues }: { leagues: AdminOverview['leag
             />
           )}
         </Field>
+        <Field id={pathId} className="admin-field" label="Al tocarlo abre">
+          {(control) => (
+            <select
+              {...control}
+              className="glass-input"
+              value={path}
+              onChange={(event) => setPath(event.target.value)}
+            >
+              {DESTINATIONS.map((d) => (
+                <option key={d.path} value={d.path}>
+                  {d.label}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
 
         <div
           className={`admin-push-preview ${trimmedTitle || trimmedBody ? '' : 'is-empty'}`}
@@ -285,7 +320,10 @@ export default function AdminNotices({ leagues }: { leagues: AdminOverview['leag
             No depende de las preferencias de avisos (recordatorios, jornadas…): es un aviso general
             que se manda de tarde en tarde.
           </li>
-          <li>Como mucho {MAX_SENDS_PER_HOUR} avisos por hora. Al tocarlo se abre la app.</li>
+          <li>
+            Como mucho {MAX_SENDS_PER_HOUR} avisos por hora. Al tocarlo se abre la pantalla elegida,
+            en la liga de cada uno.
+          </li>
         </ul>
 
         <div className="admin-send-row">

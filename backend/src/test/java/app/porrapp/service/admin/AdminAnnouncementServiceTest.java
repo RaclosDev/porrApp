@@ -99,8 +99,41 @@ class AdminAnnouncementServiceTest {
         verify(notificationLog).record(eq(11L), any(), eq(NOW));
         assertThat(message.getValue().title()).isEqualTo("Novedad");
         assertThat(message.getValue().body()).isEqualTo("Ya podéis\nhacer predicciones.");
+        // Sin destino, el aviso abre el inicio.
+        assertThat(message.getValue().url()).isEqualTo("/");
         verify(sender).send(eq("https://push/luis"), anyString(), anyString(),
                 contains("\"title\":\"Novedad\""), eq(AdminAnnouncementService.TTL_SECONDS), eq(11L));
+    }
+
+    @Test
+    void opensTheChosenScreenInTheLeagueOfEachRecipient() {
+        when(subscriptions.findByUserIdIn(Set.of(10L, 11L))).thenReturn(List.of(
+                device(ana, "https://push/ana"), device(luis, "https://push/luis")));
+        answer("https://push/ana", WebPushSender.Result.SENT);
+        answer("https://push/luis", WebPushSender.Result.SENT);
+        // Luis solo está en Barrio; Ana, en las dos.
+        when(memberships.findByLeagueId(2L)).thenReturn(List.of(member(ana, oficina)));
+        when(memberships.findByLeagueId(1L)).thenReturn(List.of(member(luis, barrio)));
+
+        service.send(ADMIN, new AdminAnnouncementRequest(List.of(1L, 2L), "Hall of Fame", "Ya está.",
+                " /poker/salon-de-la-fama "));
+
+        verify(sender).send(eq("https://push/ana"), anyString(), anyString(),
+                contains("\"url\":\"/poker/salon-de-la-fama?group=2\""), anyInt(), eq(10L));
+        verify(sender).send(eq("https://push/luis"), anyString(), anyString(),
+                contains("\"url\":\"/poker/salon-de-la-fama?group=1\""), anyInt(), eq(11L));
+        ArgumentCaptor<PushMessage> logged = ArgumentCaptor.forClass(PushMessage.class);
+        verify(notificationLog).record(eq(11L), logged.capture(), eq(NOW));
+        assertThat(logged.getValue().url()).isEqualTo("/poker/salon-de-la-fama?group=1");
+    }
+
+    @Test
+    void rejectsDestinationsThatAreNotAppScreens() {
+        for (String path : List.of("https://evil.example/x", "//evil.example", "/poker?group=3", "poker",
+                "/poker/../admin", "/" + "a".repeat(AdminAnnouncementService.MAX_PATH))) {
+            assertBadRequest(new AdminAnnouncementRequest(List.of(1L), "Título", "Texto", path));
+        }
+        verify(sender, never()).send(anyString(), anyString(), anyString(), anyString(), anyInt(), anyLong());
     }
 
     private List<PushSubscription> devices(int count) {
