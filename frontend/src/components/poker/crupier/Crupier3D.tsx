@@ -39,7 +39,59 @@ interface Handle {
   mode: (base: 'Idle' | 'Sleep' | 'Hold') => void;
   /** Coloca al crupier en una caja del lienzo, en fracciones de su ancho y su alto. */
   fit: (box: { x: number; y: number; w: number; h: number }) => void;
+  /** Saca el lienzo de su caja sin soltar la escena, y lo vuelve a poner en otra. */
+  detach: () => void;
+  attach: (host: HTMLElement) => void;
   dispose: () => void;
+}
+
+const MODEL_URL = '/poker/crupier.glb';
+/** Cuánto se guarda una escena sin usar antes de soltar su memoria gráfica. */
+const KEEP_MS = 3 * 60_000;
+
+let scenePromise: Promise<typeof import('./crupier3dScene')> | undefined;
+let modelPromise: Promise<ArrayBuffer> | undefined;
+const loadScene = () => (scenePromise ??= import('./crupier3dScene'));
+/** El modelo se baja una sola vez por sesión; si falla, el siguiente intento vuelve a pedirlo. */
+const loadModel = () =>
+  (modelPromise ??= fetch(MODEL_URL)
+    .then((response) => {
+      if (!response.ok) throw new Error(`crupier.glb: ${response.status}`);
+      return response.arrayBuffer();
+    })
+    .catch((error: unknown) => {
+      modelPromise = undefined;
+      throw error;
+    }));
+
+/** Escenas ya montadas que nadie está usando, una por tipo: al volver a la mesa se reutilizan al instante. */
+const idle = new Map<boolean, { handle: Handle; timer: number }>();
+
+function takeIdle(fill: boolean): Handle | null {
+  const kept = idle.get(fill);
+  if (!kept) return null;
+  window.clearTimeout(kept.timer);
+  idle.delete(fill);
+  return kept.handle;
+}
+
+function keepIdle(fill: boolean, handle: Handle) {
+  handle.detach();
+  const old = takeIdle(fill);
+  old?.dispose();
+  const timer = window.setTimeout(() => {
+    if (idle.get(fill)?.handle !== handle) return;
+    idle.delete(fill);
+    handle.dispose();
+  }, KEEP_MS);
+  idle.set(fill, { handle, timer });
+}
+
+/** Adelanta la descarga de three.js y del modelo al entrar en la liga de póker, antes de llegar a la mesa. */
+export function warmCrupier3d() {
+  if (!crupier3dEnabled()) return;
+  void loadScene().catch(() => undefined);
+  void loadModel().catch(() => undefined);
 }
 
 let webgl: boolean | undefined;
@@ -114,38 +166,47 @@ export function Crupier3D({
   useEffect(() => {
     const node = box.current;
     if (!node) return;
-    const abort = new AbortController();
-    let mounted: Handle | null = null;
-    import('./crupier3dScene')
-      .then((scene) =>
-        scene.mountCrupier3D(node, {
-          url: '/poker/crupier.glb',
-          scene: true,
-          // En su caja, la mesa la pinta la tarjeta de canto: van solo el crupier y su silla, cortados a ras de mesa.
-          ...(fill
-            ? { target: [0, 2.08, 0], dist: 12, flatTable: true, halo: false }
-            : { hide: /^(table|chips|card)/, target: [0, 2.12, 0], dist: 8.5 }),
-          signal: abort.signal,
-        }),
-      )
-      .then((next: Handle | null) => {
-        if (!next) return;
-        if (abort.signal.aborted) {
-          next.dispose();
-          return;
-        }
-        mounted = next;
-        handle.current = next;
-        setStatus('ready');
-      })
-      .catch(() => {
-        setStatus('failed');
-        onFailRef.current?.();
-      });
+    let gone = false;
+    let mounted: Handle | null = takeIdle(fill);
+    if (mounted) {
+      mounted.attach(node);
+      handle.current = mounted;
+      setStatus('ready');
+    } else {
+      setStatus('loading');
+      loadScene()
+        .then((scene) =>
+          scene.mountCrupier3D(node, {
+            url: MODEL_URL,
+            data: loadModel,
+            scene: true,
+            // En su caja, la mesa la pinta la tarjeta de canto: van solo el crupier y su silla, cortados a ras de mesa.
+            ...(fill
+              ? { target: [0, 2.08, 0], dist: 12, flatTable: true, halo: false }
+              : { hide: /^(table|chips|card)/, target: [0, 2.12, 0], dist: 8.5 }),
+          }),
+        )
+        .then((next: Handle | null) => {
+          if (!next) return;
+          if (gone) {
+            // Se fue de la pantalla mientras cargaba: la escena queda lista para la próxima vez.
+            keepIdle(fill, next);
+            return;
+          }
+          mounted = next;
+          handle.current = next;
+          setStatus('ready');
+        })
+        .catch(() => {
+          if (gone) return;
+          setStatus('failed');
+          onFailRef.current?.();
+        });
+    }
     return () => {
-      abort.abort();
-      mounted?.dispose();
+      gone = true;
       handle.current = null;
+      if (mounted) keepIdle(fill, mounted);
     };
   }, [fill]);
 

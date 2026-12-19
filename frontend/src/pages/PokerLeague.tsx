@@ -30,6 +30,7 @@ import { defaultSettings, maxEntries } from '../components/poker/pokerFormat';
 import { todayIso } from '../utils/format';
 import { pokerRoutes, type PokerSection } from '../components/poker/pokerRoutes';
 import PokerFreeTable from '../components/poker/PokerFreeTable';
+import { warmCrupier3d } from '../components/poker/crupier/Crupier3D';
 import PokerLivePlayers from '../components/poker/PokerLivePlayers';
 import PokerEditLog from '../components/poker/PokerEditLog';
 import PokerEditMode from '../components/poker/PokerEditMode';
@@ -74,6 +75,8 @@ export default function PokerLeague({
 }) {
   const client = useQueryClient();
   const navigate = useNavigate();
+  // El crupier 3D tarda en llegar la primera vez: se pide al entrar en la liga, esté en la pestaña que esté.
+  useEffect(warmCrupier3d, []);
   // Invitar a la liga (true) o a un torneo concreto.
   const [invite, setInvite] = useState<boolean | PokerSession>(false);
   const [showPlayers, setShowPlayers] = useState(false);

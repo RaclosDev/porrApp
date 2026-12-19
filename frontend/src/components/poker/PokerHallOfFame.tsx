@@ -1,83 +1,77 @@
-import { ChevronDown } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import EmptyState from '../EmptyState';
-import RosterPodium from '../RosterPodium';
+import SheetDialog from '../SheetDialog';
 import { RosterAvatar } from '../RosterFaces';
 import Tabs from '../Tabs';
-import HallBadge, { hallBadgeHasArt } from './HallBadge';
+import HallBadge from './HallBadge';
 import type { PokerSession } from '../../services/endpoints/poker';
 import { pokerHallOfFame, type HallTitle } from './pokerFormat';
 import { pokerRoutes } from './pokerRoutes';
 
 type Period = 'all' | 'year';
 
-/**
- * Una ficha pequeña por título con solo quien lo lleva; al pulsarla se despliega, con animación,
- * el podio completo. Más de tres con el mismo dato se resumen en «y N más».
- */
-function TitleCard({
-  title,
-  first,
-  open,
-  onToggle,
-}: {
-  title: HallTitle;
-  first: boolean;
-  open: boolean;
-  onToggle: () => void;
-}) {
+/** Cuántos puestos enseña la hoja de un título antes de resumir el resto. */
+const SHEET_ROWS = 5;
+
+/** Una ficha por título: su medalla y quien lo lleva. Al pulsarla se abre la hoja con la clasificación. */
+function TitleCard({ title, onOpen }: { title: HallTitle; onOpen: () => void }) {
   const [winner] = title.podium;
   const holders = title.podium.filter((entry) => entry.rank === 1).length;
-  const shown = title.podium.slice(0, 3);
-  const extra = title.podium.length - shown.length;
-  const bodyId = `hall-body-${title.id}`;
-  const art = hallBadgeHasArt(title.id);
   return (
-    <article
-      className={`hall-title${first ? ' is-first' : ''}${open ? ' is-open' : ''}`}
-      aria-labelledby={`hall-${title.id}`}
-    >
-      <button
-        type="button"
-        className="hall-title-toggle"
-        aria-expanded={open}
-        aria-controls={bodyId}
-        onClick={onToggle}
-      >
-        <span className="hall-title-head">
-          <HallBadge id={title.id} size={40} className="hall-title-icon" />
+    <article className="hall-title" aria-labelledby={`hall-${title.id}`}>
+      <button type="button" className="hall-title-toggle" aria-haspopup="dialog" onClick={onOpen}>
+        <HallBadge id={title.id} size={42} className="hall-title-icon" />
+        <span className="hall-title-text">
           <span id={`hall-${title.id}`} className="hall-title-name">
             {title.name}
           </span>
-          <ChevronDown aria-hidden="true" size={16} className="hall-title-chevron" />
-        </span>
-        <span className="hall-title-winner">
-          <RosterAvatar playerId={winner.playerId} name={winner.name} size={32} />
-          <span className="hall-title-winner-text">
-            <strong>{holders > 1 ? `${winner.name} y ${holders - 1} más` : winner.name}</strong>
-            <span>{winner.label}</span>
+          <span className="hall-title-winner">
+            <RosterAvatar playerId={winner.playerId} name={winner.name} size={20} />
+            <strong>{winner.name}</strong>
+            {holders > 1 && (
+              <span className="hall-title-tied" title={`Empatado con ${holders - 1} más`}>
+                +{holders - 1}
+              </span>
+            )}
           </span>
+          <span className="hall-title-value">{winner.label}</span>
         </span>
       </button>
-      <div id={bodyId} className="hall-title-body" aria-hidden={!open}>
-        <div className="hall-title-body-inner">
-          {art && <HallBadge id={title.id} size={132} className="hall-title-art" />}
-          <p className="poker-note hall-title-tagline">{title.tagline}</p>
-          <RosterPodium
-            label={`Podio de ${title.name}`}
-            places={shown.map((entry) => ({
-              playerId: entry.playerId,
-              name: entry.name,
-              value: entry.label,
-              place: entry.rank,
-            }))}
-          />
-          {extra > 0 && (
-            <p className="poker-note hall-title-more">y {extra} más con el mismo dato</p>
-          )}
-        </div>
-      </div>
     </article>
+  );
+}
+
+/** La hoja de un título: su medalla en grande y la clasificación, con los empates en el mismo puesto. */
+function TitleSheet({ title, onClose }: { title: HallTitle; onClose: () => void }) {
+  const shown = title.podium.slice(0, SHEET_ROWS);
+  const extra = title.podium.length - shown.length;
+  return (
+    <SheetDialog
+      title={title.name}
+      subtitle={title.tagline}
+      onClose={onClose}
+      className="hall-sheet"
+    >
+      <div className="sheet-dialog-body hall-sheet-body">
+        <div className="hall-sheet-hero">
+          <HallBadge id={title.id} size={156} className="hall-sheet-art" />
+        </div>
+        <ol className="hall-rank" aria-label={`Clasificación de ${title.name}`}>
+          {shown.map((entry) => (
+            <li
+              key={entry.playerId}
+              className={`hall-rank-row${entry.rank === 1 ? ' is-top' : ''}`}
+            >
+              <span className="hall-rank-place">{entry.rank}.º</span>
+              <RosterAvatar playerId={entry.playerId} name={entry.name} size={36} />
+              <span className="hall-rank-name">{entry.name}</span>
+              <span className="hall-rank-value">{entry.label}</span>
+            </li>
+          ))}
+        </ol>
+        {extra > 0 && <p className="poker-note hall-title-more">y {extra} más</p>}
+      </div>
+    </SheetDialog>
   );
 }
 
@@ -89,6 +83,7 @@ export default function PokerHallOfFame({ sessions }: { sessions: PokerSession[]
     () => pokerHallOfFame(sessions, { season: period === 'year' ? year : null }),
     [sessions, period, year],
   );
+  const opened = titles.find((title) => title.id === openId);
   return (
     <section className="paper-panel album-sheet poker-panel hall-of-fame">
       <div className="hall-header">
@@ -117,17 +112,12 @@ export default function PokerHallOfFame({ sessions }: { sessions: PokerSession[]
         </EmptyState>
       ) : (
         <div className="hall-grid">
-          {titles.map((title, index) => (
-            <TitleCard
-              key={title.id}
-              title={title}
-              first={index === 0}
-              open={openId === title.id}
-              onToggle={() => setOpenId(openId === title.id ? null : title.id)}
-            />
+          {titles.map((title) => (
+            <TitleCard key={title.id} title={title} onOpen={() => setOpenId(title.id)} />
           ))}
         </div>
       )}
+      {opened && <TitleSheet title={opened} onClose={() => setOpenId(null)} />}
     </section>
   );
 }

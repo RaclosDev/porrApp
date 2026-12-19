@@ -7,6 +7,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 /** Monta el crupier 3D dentro de `host` y devuelve como animarlo y como desmontarlo. */
 export async function mountCrupier3D(host, opts) {
+  // El lienzo puede cambiar de caja (attach/detach) para reutilizar la escena entre pantallas.
   let dead = false;
   opts.signal?.addEventListener('abort', () => {
     dead = true;
@@ -270,7 +271,9 @@ void main(){
     lookNow: new THREE.Vector2(),
     headBone: null,
   };
-  const gltf = await new GLTFLoader().loadAsync(opts.url);
+  const gltf = opts.data
+    ? await new GLTFLoader().parseAsync(await opts.data(), '')
+    : await new GLTFLoader().loadAsync(opts.url);
   if (dead) return null;
   const root = gltf.scene;
   scene.add(root);
@@ -442,14 +445,19 @@ void main(){
     });
     state.hatIndex = i;
   };
-  host.addEventListener('pointermove', (e) => {
+  const onMove = (e) => {
     const r = host.getBoundingClientRect();
     state.look.set(
       ((e.clientX - r.left) / r.width - 0.5) * 2,
       -((e.clientY - r.top) / r.height - 0.5) * 2,
     );
-  });
-  host.addEventListener('pointerleave', () => state.look.set(0, 0));
+  };
+  const onLeave = () => state.look.set(0, 0);
+  const listen = (on) => {
+    host[on ? 'addEventListener' : 'removeEventListener']('pointermove', onMove);
+    host[on ? 'addEventListener' : 'removeEventListener']('pointerleave', onLeave);
+  };
+  listen(true);
 
   return {
     play(name) {
@@ -462,10 +470,32 @@ void main(){
       resize();
     },
     hat: setHat,
+    /** Saca el lienzo de su caja y para el dibujo, sin soltar el modelo ni los sombreadores. */
+    detach() {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+      listen(false);
+      renderer.domElement.remove();
+    },
+    /** Lo vuelve a poner en otra caja y sigue dibujando. */
+    attach(next) {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+      listen(false);
+      host = next;
+      host.appendChild(renderer.domElement);
+      listen(true);
+      state.look.set(0, 0);
+      clock.getDelta();
+      resize();
+      ro.observe(host);
+      frame();
+    },
     dispose() {
       dead = true;
       cancelAnimationFrame(raf);
       ro.disconnect();
+      listen(false);
       rtC.dispose();
       rtI.dispose();
       renderer.dispose();

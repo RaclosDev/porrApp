@@ -1,5 +1,6 @@
 import LoadError from '../LoadError';
 import { UserPlus } from 'lucide-react';
+import { useMemo } from 'react';
 import AnimatedNumber from '../AnimatedNumber';
 import { useSlideDirection } from '../../hooks/useSlideDirection';
 import { Link } from 'react-router-dom';
@@ -18,8 +19,10 @@ import {
   pokerStandings,
   standingLabel,
   tournamentDate,
+  pokerHallOfFame,
 } from './pokerFormat';
 import { pokerRoutes } from './pokerRoutes';
+import HallBadge, { hallBadgeHasArt } from './HallBadge';
 import PokerSessionTabs, {
   MAX_OPEN_SESSIONS,
   pokerNewSessionLink,
@@ -64,6 +67,15 @@ export default function PokerHome({
     .sort((a, b) => b.prizeCents - b.paidCents - (a.prizeCents - a.paidCents));
   const podium = pokerStandings(sessions ?? []).slice(0, 3);
   const crowned = lastWinnerIds(sessions);
+  // Un adelanto del Hall of Fame: cuatro títulos con quien los lleva.
+  const titles = useMemo(() => {
+    const all = pokerHallOfFame(sessions ?? []);
+    // Primero los que ya tienen ilustración, en su orden.
+    return [
+      ...all.filter((t) => hallBadgeHasArt(t.id)),
+      ...all.filter((t) => !hallBadgeHasArt(t.id)),
+    ];
+  }, [sessions]);
 
   return (
     <div className="home-dashboard-grid poker-home-grid">
@@ -271,6 +283,27 @@ export default function PokerHome({
               <p className="poker-note">El podio se estrenará con los primeros resultados.</p>
             )}
           </section>
+          {titles.length > 0 && (
+            <section className="paper-panel album-sheet poker-panel hall-teaser">
+              <header className="home-list-header">
+                <h2>Hall of Fame</h2>
+                <Link className="home-link-btn" to={pokerRoutes.hallOfFame.to}>
+                  Ver todos
+                </Link>
+              </header>
+              <ul className="hall-teaser-list">
+                {titles.slice(0, 4).map((title) => (
+                  <li key={title.id}>
+                    <Link className="hall-teaser-item" to={pokerRoutes.hallOfFame.to}>
+                      <HallBadge id={title.id} size={52} />
+                      <span className="hall-teaser-name">{title.name}</span>
+                      <span className="hall-teaser-holder">{title.podium[0].name}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
         </div>
       ) : (
         <section className="paper-panel album-sheet poker-panel">
