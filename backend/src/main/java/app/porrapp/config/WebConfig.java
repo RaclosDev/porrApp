@@ -101,6 +101,12 @@ public class WebConfig implements WebMvcConfigurer {
             }
             String etag = Base64.getUrlEncoder().withoutPadding()
                     .encodeToString(Arrays.copyOf(digest.digest(), 16));
+            // Tomcat no comprime una respuesta con ETag fuerte, y el borde de Railway no comprime
+            // `application/octet-stream`: el modelo 3D (.glb) lleva ETag débil para que salga en gzip.
+            String filename = resource.getFilename();
+            if (filename != null && filename.endsWith(".glb")) {
+                etag = "W/\"" + etag + "\"";
+            }
             contentEtags.put(key, etag);
             return etag;
         } catch (IOException | NoSuchAlgorithmException e) {

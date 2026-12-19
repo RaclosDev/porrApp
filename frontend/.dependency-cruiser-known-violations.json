@@ -1,0 +1,27 @@
+[
+  {
+    "type": "cycle",
+    "from": "src/store/useAppStore.ts",
+    "to": "src/utils/drafts.ts",
+    "unresolvedTo": "../utils/drafts",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "sin-ciclos"
+    },
+    "cycle": [
+      {
+        "name": "src/utils/drafts.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "src/utils/bracketDraft.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "src/store/useAppStore.ts",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  }
+]
