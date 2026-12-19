@@ -17,7 +17,7 @@ const ART: Record<string, string | undefined> = {
   banca: '#f6d98a',
   pelotazo: '#ffffff',
   medallero: '#ffffff',
-  fijo: '#231417',
+  fijo: '#f3efe4',
 };
 
 export function hallBadgeHasArt(id: string) {
