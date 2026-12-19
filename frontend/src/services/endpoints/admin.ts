@@ -13,6 +13,8 @@ export interface AdminAnnouncementInput {
   leagueIds: number[];
   title: string;
   body: string;
+  /** Pantalla de la app que abre el aviso; sin ella, el inicio. */
+  path?: string;
 }
 
 /** Aviso push a los miembros de las ligas elegidas; devuelve cuántos dispositivos lo han recibido. */

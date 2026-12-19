@@ -370,6 +370,40 @@ it('sends a notice to the chosen leagues after confirming and shows the counts',
   expect(screen.getByLabelText(/Título/)).toHaveValue('');
 });
 
+it('sends the notice with the chosen destination screen', async () => {
+  vi.mocked(fetchAdminOverview).mockResolvedValue(overview);
+  vi.mocked(confirmAction).mockResolvedValue(true);
+  vi.mocked(sendAdminAnnouncement).mockResolvedValue({
+    leagues: 1,
+    members: 8,
+    devices: 5,
+    sent: 5,
+    retrying: 0,
+    failed: 0,
+  });
+  renderPanel('/gestion-7k2q?seccion=avisos');
+
+  fireEvent.click(await screen.findByRole('checkbox', { name: /Oficina/ }));
+  fireEvent.change(screen.getByLabelText(/Título/), { target: { value: 'Hall of Fame' } });
+  fireEvent.change(screen.getByLabelText(/Texto/), { target: { value: 'Ya está.' } });
+  fireEvent.change(screen.getByLabelText('Al tocarlo abre'), {
+    target: { value: '/poker/salon-de-la-fama' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: /Mandar aviso/ }));
+
+  await screen.findByRole('status');
+  expect(confirmAction).toHaveBeenCalledWith(
+    expect.objectContaining({
+      details: expect.arrayContaining(['Al tocarlo abre: Hall of Fame de póker']),
+    }),
+  );
+  expect(sendAdminAnnouncement).toHaveBeenCalledWith(
+    { leagueIds: [5], title: 'Hall of Fame', body: 'Ya está.', path: '/poker/salon-de-la-fama' },
+    expect.anything(),
+  );
+  expect(screen.getByLabelText('Al tocarlo abre')).toHaveValue('');
+});
+
 it('does not send when the confirmation is cancelled and shows server errors', async () => {
   vi.mocked(fetchAdminOverview).mockResolvedValue(overview);
   vi.mocked(confirmAction).mockResolvedValueOnce(false).mockResolvedValueOnce(true);

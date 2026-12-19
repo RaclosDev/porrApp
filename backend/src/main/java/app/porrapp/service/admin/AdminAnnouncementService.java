@@ -26,6 +26,7 @@ import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -41,6 +42,7 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.regex.Pattern;
 
 /**
  * Avisos push que el administrador manda a mano a los miembros de una o varias ligas.
@@ -65,6 +67,9 @@ public class AdminAnnouncementService {
     public static final int MAX_TITLE = 60;
     public static final int MAX_BODY = 240;
     public static final int MAX_LEAGUES = 20;
+    public static final int MAX_PATH = 120;
+    /** Solo rutas de la propia app, sin parámetros: la liga la añade el servidor. */
+    private static final Pattern APP_PATH = Pattern.compile("/(?:[a-z0-9-]+/)*[a-z0-9-]+");
     static final int MAX_SENDS_PER_WINDOW = 5;
     static final Duration WINDOW = Duration.ofHours(1);
     /** Si el dispositivo está apagado más de un día, el aviso ya no interesa. */
@@ -137,6 +142,7 @@ public class AdminAnnouncementService {
         String title = clean(request.title(), MAX_TITLE, false, "El título");
         String body = clean(request.body(), MAX_BODY, true, "El texto");
         Set<Long> leagueIds = leagueIds(request.leagueIds());
+        String path = path(request.path());
         if (!sender.isEnabled()) {
             throw BusinessException.conflict("Los avisos push no están configurados en el servidor.");
         }
@@ -146,17 +152,26 @@ public class AdminAnnouncementService {
         Instant now = clock.instant();
         reserveSend(adminEmail, now);
 
-        Set<Long> recipients = new HashSet<>();
+        // Quien está en varias de las ligas recibe un solo aviso, que abre la primera de ellas.
+        Map<Long, Long> leagueOf = new HashMap<>();
         for (League league : leagues) {
             membershipRepository.findByLeagueId(league.getId()).stream()
                     .map(Membership::getUser)
                     .filter(Objects::nonNull)
                     .map(UserAccount::getId)
                     .filter(Objects::nonNull)
-                    .forEach(recipients::add);
+                    .forEach(userId -> leagueOf.putIfAbsent(userId, league.getId()));
         }
-        PushMessage message = new PushMessage(title, body, "/", "admin-announcement-" + now.toEpochMilli());
-        String payload = message.toJson(objectMapper);
+        Set<Long> recipients = leagueOf.keySet();
+        String tag = "admin-announcement-" + now.toEpochMilli();
+        // Sin destino se abre el inicio, como siempre; con destino, esa pantalla en la liga del aviso.
+        Map<Long, PushMessage> messages = new HashMap<>();
+        Map<Long, String> payloads = new HashMap<>();
+        leagueOf.forEach((userId, leagueId) -> {
+            PushMessage message = new PushMessage(title, body, path == null ? "/" : path + "?group=" + leagueId, tag);
+            messages.put(userId, message);
+            payloads.put(userId, message.toJson(objectMapper));
+        });
         int sent = 0;
         int retrying = 0;
         int failed = 0;
@@ -170,6 +185,7 @@ public class AdminAnnouncementService {
             String endpoint = device.getEndpoint();
             String p256dh = device.getP256dh();
             String auth = device.getAuth();
+            String payload = payloads.get(userId);
             deliveries.add(new Delivery(userId,
                     CompletableFuture.supplyAsync(() -> deliver(endpoint, p256dh, auth, payload, userId), executor)));
         }
@@ -190,7 +206,7 @@ public class AdminAnnouncementService {
                 case GONE, FAILED, REJECTED -> failed++;
             }
         }
-        reached.forEach(userId -> notificationLog.record(userId, message, now));
+        reached.forEach(userId -> notificationLog.record(userId, messages.get(userId), now));
         log.info("Aviso del administrador a {} ligas: {} miembros, {} dispositivos, {} enviados, {} en reintento "
                         + "(de ellos {} sin terminar al agotarse el tiempo), {} fallidos",
                 leagues.size(), recipients.size(), sent + retrying + failed, sent, retrying, pending, failed);
@@ -256,6 +272,16 @@ public class AdminAnnouncementService {
     }
 
     /** Recorta espacios, quita caracteres de control (salvo saltos de línea en el texto) y comprueba la longitud. */
+    /** Pantalla que abre el aviso: {@code null} si no se pide ninguna. */
+    private static String path(String raw) {
+        if (raw == null || raw.isBlank()) return null;
+        String path = raw.trim();
+        if (path.length() > MAX_PATH || !APP_PATH.matcher(path).matches()) {
+            throw BusinessException.badRequest("El destino del aviso no es una pantalla de la app.");
+        }
+        return path;
+    }
+
     static String clean(String value, int max, boolean multiline, String field) {
         String text = value == null ? "" : value.strip();
         StringBuilder out = new StringBuilder(text.length());
