@@ -14,6 +14,10 @@ const ART: Record<string, string | undefined> = {
   lazaro: '#2f3d5c',
   bolsillo: '#f3efe4',
   llamas: '#fff1d0',
+  banca: '#f6d98a',
+  pelotazo: '#ffffff',
+  medallero: '#ffffff',
+  fijo: '#f3efe4',
 };
 
 export function hallBadgeHasArt(id: string) {
