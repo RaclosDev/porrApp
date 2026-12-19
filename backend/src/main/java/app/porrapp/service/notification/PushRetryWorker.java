@@ -86,6 +86,7 @@ public class PushRetryWorker {
                 retries.delete(pending);
             }
         } else if (result == WebPushSender.Result.GONE) {
+            WebPushSender.logGone(device.getEndpoint(), pending.getUserId());
             retries.delete(pending);
             subscriptions.deleteByEndpointAndUserId(device.getEndpoint(), pending.getUserId());
         } else if (result == WebPushSender.Result.REJECTED) {

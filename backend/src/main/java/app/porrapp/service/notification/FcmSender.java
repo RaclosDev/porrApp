@@ -46,6 +46,7 @@ public class FcmSender {
 
     public static final String ENDPOINT_PREFIX = "fcm-token:";
     private static final Pattern TOKEN = Pattern.compile("[A-Za-z0-9_:\\-]{20,4096}");
+    private static final Pattern ERROR_CODE = Pattern.compile("\"(?:errorCode|status)\"\\s*:\\s*\"([A-Z_]{1,40})\"");
     private static final String SCOPE = "https://www.googleapis.com/auth/firebase.messaging";
     private static final String DEFAULT_TOKEN_URI = "https://oauth2.googleapis.com/token";
 
@@ -151,8 +152,12 @@ public class FcmSender {
         if (status >= 200 && status < 300) return WebPushSender.Result.SENT;
         String error = body == null ? "" : body;
         // La app se ha desinstalado o el token ha caducado: el dispositivo ya no existe.
-        if (status == 404 || error.contains("UNREGISTERED")) return WebPushSender.Result.GONE;
-        if (status == 400 && error.contains("registration token")) return WebPushSender.Result.GONE;
+        if (status == 404 || error.contains("UNREGISTERED")
+                || (status == 400 && error.contains("registration token"))) {
+            // Quien llama da de baja el dispositivo; esta línea es el único rastro del motivo.
+            log.info("FCM da por caducado un dispositivo ({} {}): se da de baja", status, errorCodes(error));
+            return WebPushSender.Result.GONE;
+        }
         if (status == 401 || status == 403) {
             synchronized (this) {
                 accessTokenExpiresAt = Instant.EPOCH;
@@ -166,6 +171,14 @@ public class FcmSender {
         }
         log.warn("FCM respondió {}", status);
         return WebPushSender.Result.FAILED;
+    }
+
+    /** Los códigos de error de una respuesta de FCM (p. ej. {@code NOT_FOUND UNREGISTERED}), sin el resto del cuerpo. */
+    static String errorCodes(String body) {
+        var codes = new java.util.LinkedHashSet<String>();
+        var matcher = ERROR_CODE.matcher(body);
+        while (matcher.find()) codes.add(matcher.group(1));
+        return codes.isEmpty() ? "sin código" : String.join(" ", codes);
     }
 
     /** Token OAuth de la cuenta de servicio, renovado unos minutos antes de caducar. */

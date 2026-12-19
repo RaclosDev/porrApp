@@ -13,7 +13,6 @@ vi.mock('../../services/nativePush', async () => {
   return {
     NATIVE_PUSH_CHANGED: 'porrapp:avisos-nativos',
     nativePushActive: () => false,
-    syncNativeDevice: vi.fn(),
     openAppNotificationSettings: () =>
       (
         android as { openAndroidNotificationSettings?: () => void }
@@ -31,7 +30,7 @@ vi.mock('../../services/push', () => ({
   enablePush: vi.fn(),
   needsIosInstall: vi.fn(() => false),
   notificationPermission: vi.fn(() => 'default'),
-  syncPushSubscription: vi.fn(() => Promise.resolve()),
+  syncThisDevice: vi.fn(() => Promise.resolve()),
 }));
 
 const renderPrompt = (canPrompt = true, userId = '1') =>
@@ -235,42 +234,42 @@ it('re-registers the device silently once permission was granted', async () => {
   vi.mocked(push.notificationPermission).mockReturnValue('granted');
   renderPrompt();
 
-  await waitFor(() => expect(push.syncPushSubscription).toHaveBeenCalledWith('KEY'));
+  await waitFor(() => expect(push.syncThisDevice).toHaveBeenCalledWith('KEY'));
   expect(prompt()).toBeNull();
 });
 
 it('retries a failed registration when the connection returns', async () => {
   vi.mocked(push.notificationPermission).mockReturnValue('granted');
-  vi.mocked(push.syncPushSubscription).mockRejectedValueOnce(new Error('offline'));
+  vi.mocked(push.syncThisDevice).mockRejectedValueOnce(new Error('offline'));
   renderPrompt(false);
-  await waitFor(() => expect(push.syncPushSubscription).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(push.syncThisDevice).toHaveBeenCalledTimes(1));
   fireEvent.online(window);
-  await waitFor(() => expect(push.syncPushSubscription).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(push.syncThisDevice).toHaveBeenCalledTimes(2));
   fireEvent.focus(window);
-  expect(push.syncPushSubscription).toHaveBeenCalledTimes(2);
+  expect(push.syncThisDevice).toHaveBeenCalledTimes(2);
 });
 
 it('retries a transient failure after 30 seconds and cancels retries on unmount', async () => {
   vi.useFakeTimers();
   vi.mocked(push.notificationPermission).mockReturnValue('granted');
-  vi.mocked(push.syncPushSubscription)
+  vi.mocked(push.syncThisDevice)
     .mockRejectedValueOnce(new Error('offline'))
     .mockRejectedValueOnce(new Error('offline'));
   const { unmount } = renderPrompt();
   await act(async () => {
     await vi.advanceTimersByTimeAsync(1);
   });
-  expect(push.syncPushSubscription).toHaveBeenCalledTimes(1);
+  expect(push.syncThisDevice).toHaveBeenCalledTimes(1);
   await act(async () => {
     await vi.advanceTimersByTimeAsync(30_000);
   });
-  expect(push.syncPushSubscription).toHaveBeenCalledTimes(2);
+  expect(push.syncThisDevice).toHaveBeenCalledTimes(2);
   unmount();
   await act(async () => {
     await vi.advanceTimersByTimeAsync(300_000);
   });
   fireEvent.online(window);
-  expect(push.syncPushSubscription).toHaveBeenCalledTimes(2);
+  expect(push.syncThisDevice).toHaveBeenCalledTimes(2);
 });
 
 it('registers after permission is granted in browser settings without reloading', async () => {
@@ -278,31 +277,31 @@ it('registers after permission is granted in browser settings without reloading'
   await screen.findByRole('button', { name: 'Activar avisos' });
   vi.mocked(push.notificationPermission).mockReturnValue('granted');
   fireEvent.focus(window);
-  await waitFor(() => expect(push.syncPushSubscription).toHaveBeenCalledWith('KEY'));
+  await waitFor(() => expect(push.syncThisDevice).toHaveBeenCalledWith('KEY'));
   expect(prompt()).toBeNull();
 });
 
 it('refreshes the subscription when returning to the app after five minutes', async () => {
   vi.mocked(push.notificationPermission).mockReturnValue('granted');
   renderPrompt();
-  await waitFor(() => expect(push.syncPushSubscription).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(push.syncThisDevice).toHaveBeenCalledTimes(1));
   vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 300_001);
   fireEvent(document, new Event('visibilitychange'));
-  await waitFor(() => expect(push.syncPushSubscription).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(push.syncThisDevice).toHaveBeenCalledTimes(2));
 });
 
 it('does not start another registration while one is pending', async () => {
   vi.mocked(push.notificationPermission).mockReturnValue('granted');
   let finish: () => void = () => {};
-  vi.mocked(push.syncPushSubscription).mockReturnValueOnce(
+  vi.mocked(push.syncThisDevice).mockReturnValueOnce(
     new Promise<void>((resolve) => {
       finish = resolve;
     }),
   );
   renderPrompt();
-  await waitFor(() => expect(push.syncPushSubscription).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(push.syncThisDevice).toHaveBeenCalledTimes(1));
   fireEvent.online(window);
   fireEvent.focus(window);
-  expect(push.syncPushSubscription).toHaveBeenCalledTimes(1);
+  expect(push.syncThisDevice).toHaveBeenCalledTimes(1);
   await act(async () => finish());
 });
