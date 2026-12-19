@@ -214,7 +214,7 @@
     background: var(--surface);
   }
 
-  /* La cara del crupier, en un disco de papel para que su pelo y su visera no se pierdan en el tema oscuro. */
+  /* La cara del crupier, en un disco de papel para que su contorno no se pierda en el tema oscuro. */
   .header-crupier-face {
     display: block;
     width: 40px;

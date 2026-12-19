@@ -2,11 +2,11 @@ import { useId } from 'react';
 
 /**
  * Insignias del Hall of Fame: una medalla hexagonal oscura con filo dorado y, dentro, la ilustración
- * del título. Los títulos que aún no tienen la suya llevan el emoji de «pronto».
+ * del título. Un título nuevo que aún no tenga la suya lleva el emoji de «pronto».
  */
 const INNER = 'M24 7 38.3 15.2v17.6L24 41 9.7 32.8V15.2Z';
 
-/** Títulos que ya tienen ilustración propia, con el fondo de su medalla. */
+/** El fondo de la medalla de cada título, detrás de su ilustración. */
 const ART: Record<string, string | undefined> = {
   buffett: '#f3efe4',
   capo: '#f3efe4',
@@ -22,10 +22,6 @@ const ART: Record<string, string | undefined> = {
   burbuja: '#dff1fb',
   ironman: '#f3efe4',
 };
-
-export function hallBadgeHasArt(id: string) {
-  return id in ART;
-}
 
 export default function HallBadge({
   id,

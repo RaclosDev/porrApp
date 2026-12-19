@@ -17,20 +17,6 @@
   pointer-events: none;
 }
 
-/* Prueba del crupier 3D: el lienzo ocupa la caja y el dibujo lo tapa mientras carga. */
-.crupier-3d-stage,
-.crupier-3d-wait {
-  position: absolute;
-  inset: 0;
-}
-/* La mesa de la tarjeta ocupa el 17,75 % de abajo: el lienzo acaba donde empieza. */
-.crupier-3d-stage {
-  bottom: 17.75%;
-}
-.crupier-3d-wait > .crupier {
-  width: 100%;
-}
-
 /* Escena 3D entera: llena el escenario de la tarjeta, que deja de pintar su pared y su mesa de canto. */
 .poker-felt.poker-empty.poker-empty-3d {
   /* Toda la tarjeta es el tapete de la mesa 3D, con su canto de madera. */
@@ -51,8 +37,9 @@
   inset: 0 0 -2px;
   z-index: 0;
 }
-.crupier-3d-fill .crupier-3d-stage {
-  bottom: 0;
+.crupier-3d-stage {
+  position: absolute;
+  inset: 0;
 }
 .poker-empty-3d .poker-empty-stage > :not(.crupier-3d-fill, .poker-empty-corner) {
   position: relative;

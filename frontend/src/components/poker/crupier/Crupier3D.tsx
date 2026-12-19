@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { CrupierCue } from './Crupier';
 import type { CrupierAction } from './crupierEngine';
 import './crupier.css';
@@ -64,27 +64,26 @@ const loadModel = () =>
       throw error;
     }));
 
-/** Escenas ya montadas que nadie está usando, una por tipo: al volver a la mesa se reutilizan al instante. */
-const idle = new Map<boolean, { handle: Handle; timer: number }>();
+/** La escena ya montada que nadie está usando: al volver a la mesa se reutiliza al instante. */
+let idle: { handle: Handle; timer: number } | undefined;
 
-function takeIdle(fill: boolean): Handle | null {
-  const kept = idle.get(fill);
-  if (!kept) return null;
-  window.clearTimeout(kept.timer);
-  idle.delete(fill);
-  return kept.handle;
+function takeIdle(): Handle | null {
+  if (!idle) return null;
+  window.clearTimeout(idle.timer);
+  const { handle } = idle;
+  idle = undefined;
+  return handle;
 }
 
-function keepIdle(fill: boolean, handle: Handle) {
+function keepIdle(handle: Handle) {
   handle.detach();
-  const old = takeIdle(fill);
-  old?.dispose();
+  takeIdle()?.dispose();
   const timer = window.setTimeout(() => {
-    if (idle.get(fill)?.handle !== handle) return;
-    idle.delete(fill);
+    if (idle?.handle !== handle) return;
+    idle = undefined;
     handle.dispose();
   }, KEEP_MS);
-  idle.set(fill, { handle, timer });
+  idle = { handle, timer };
 }
 
 /** Adelanta la descarga de three.js y del modelo al entrar en la liga de póker, antes de llegar a la mesa. */
@@ -132,25 +131,16 @@ export function crupier3dEnabled(): boolean {
 }
 
 /**
- * El crupier en 3D. three.js y el modelo se cargan aparte, solo aquí; mientras llegan, o si el navegador no puede
- * pintarlo, se ve `fallback` (el crupier dibujado).
+ * La escena del crupier en 3D (él, su silla, la mesa, las fichas y las cartas) llenando a quien la contiene. three.js
+ * y el modelo se cargan aparte, solo aquí; si el navegador no llega a pintarla, avisa con `onFail` y no pinta nada.
  */
 export function Crupier3D({
   cue = null,
-  auto = true,
-  className,
-  fallback = null,
-  fill = false,
   asleep = false,
   holding = false,
   onFail,
 }: {
   cue?: CrupierCue | null;
-  auto?: boolean;
-  className?: string;
-  fallback?: ReactNode;
-  /** Escena entera (mesa, fichas, cartas y silla) llenando a quien lo contiene, en vez del crupier solo en su caja. */
-  fill?: boolean;
   asleep?: boolean;
   holding?: boolean;
   onFail?: () => void;
@@ -167,7 +157,7 @@ export function Crupier3D({
     const node = box.current;
     if (!node) return;
     let gone = false;
-    let mounted: Handle | null = takeIdle(fill);
+    let mounted: Handle | null = takeIdle();
     if (mounted) {
       mounted.attach(node);
       handle.current = mounted;
@@ -180,17 +170,17 @@ export function Crupier3D({
             url: MODEL_URL,
             data: loadModel,
             scene: true,
-            // En su caja, la mesa la pinta la tarjeta de canto: van solo el crupier y su silla, cortados a ras de mesa.
-            ...(fill
-              ? { target: [0, 2.08, 0], dist: 12, flatTable: true, halo: false }
-              : { hide: /^(table|chips|card)/, target: [0, 2.12, 0], dist: 8.5 }),
+            target: [0, 2.08, 0],
+            dist: 12,
+            flatTable: true,
+            halo: false,
           }),
         )
         .then((next: Handle | null) => {
           if (!next) return;
           if (gone) {
             // Se fue de la pantalla mientras cargaba: la escena queda lista para la próxima vez.
-            keepIdle(fill, next);
+            keepIdle(next);
             return;
           }
           mounted = next;
@@ -206,16 +196,16 @@ export function Crupier3D({
     return () => {
       gone = true;
       handle.current = null;
-      if (mounted) keepIdle(fill, mounted);
+      if (mounted) keepIdle(mounted);
     };
-  }, [fill]);
+  }, []);
 
   // La escena llena el escenario, pero el crupier va justo en el hueco que la tarjeta le reserva.
   useEffect(() => {
     const node = box.current;
     const stage = node?.closest('.poker-empty-stage');
     const space = stage?.querySelector('.poker-empty-3dspace');
-    if (status !== 'ready' || !fill || !node || !stage || !space) return;
+    if (status !== 'ready' || !node || !stage || !space) return;
     const place = () => {
       const all = node.getBoundingClientRect();
       const slot = space.getBoundingClientRect();
@@ -232,7 +222,7 @@ export function Crupier3D({
     observer.observe(stage);
     observer.observe(space);
     return () => observer.disconnect();
-  }, [status, fill]);
+  }, [status]);
 
   const cueId = cue?.id;
   const cueAction = cue?.action;
@@ -252,25 +242,19 @@ export function Crupier3D({
   }, [status, asleep, holding]);
 
   useEffect(() => {
-    if (status !== 'ready' || !auto || asleep || holding) return;
+    if (status !== 'ready' || asleep || holding) return;
     let turn = 0;
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'hidden') return;
       handle.current?.play(RANDOM[turn++ % RANDOM.length] ?? 'Wink');
     }, 7000);
     return () => window.clearInterval(timer);
-  }, [status, auto, asleep, holding]);
+  }, [status, asleep, holding]);
 
-  if (status === 'failed') return <>{fallback}</>;
+  if (status === 'failed') return null;
   return (
-    <div
-      className={[fill ? 'crupier-3d-fill' : 'crupier crupier-bare crupier-3d', className]
-        .filter(Boolean)
-        .join(' ')}
-      aria-hidden="true"
-    >
+    <div className="crupier-3d-fill" aria-hidden="true">
       <div ref={box} className="crupier-3d-stage" />
-      {status === 'loading' && <div className="crupier-3d-wait">{fallback}</div>}
     </div>
   );
 }

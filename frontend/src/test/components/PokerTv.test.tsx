@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { chips } from '../../components/poker/pokerFormat';
 import PokerTv from '../../components/poker/PokerTv';
@@ -57,9 +57,14 @@ describe('PokerTv', () => {
     expect(banner).toHaveTextContent('ha hecho una recompra');
   });
 
-  it('el crupier de la mesa saca el revólver con la recompra', () => {
+  it('el crupier de la mesa saca el revólver con la recompra', async () => {
     renderTv(undefined, { id: 3, kind: 'rebuy', playerId: 7, name: 'Ana' });
-    const crupier = document.querySelector('.poker-tv-scene .crupier')!;
+    // El dibujado se descarga aparte: llega un instante después.
+    const crupier = await waitFor(() => {
+      const node = document.querySelector('.poker-tv-scene .crupier');
+      if (!node) throw new Error('aún no ha llegado el crupier');
+      return node;
+    });
     expect(crupier).toHaveAttribute('aria-hidden', 'true');
     expect(crupier.querySelector('.p-gun')).toBeInTheDocument();
   });

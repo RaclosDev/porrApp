@@ -1,6 +1,11 @@
-import { useId, useState, type ReactNode } from 'react';
-import { Crupier, type CrupierCue } from './crupier/Crupier';
+import { lazy, Suspense, useId, useState, type ReactNode } from 'react';
+import type { CrupierCue } from './crupier/Crupier';
 import { Crupier3D, crupier3dEnabled } from './crupier/Crupier3D';
+
+/** El crupier dibujado solo hace falta donde el navegador no puede con la escena 3D: se descarga entonces. */
+const Crupier = lazy(() =>
+  import('./crupier/Crupier').then((module) => ({ default: module.Crupier })),
+);
 
 /**
  * Mesa sin torneo: la tarjeta entera es la escena del crupier, con su pared arriba y la mesa de lado a lado, y debajo
@@ -40,18 +45,7 @@ export default function PokerFreeTable({
   children: ReactNode;
 }) {
   const headingId = useId();
-  const drawn = (
-    <Crupier
-      bare
-      holding={holding}
-      asleep={asleep}
-      cue={cue}
-      paused={paused}
-      auto={!holding}
-      className="poker-empty-crupier"
-    />
-  );
-  // Prueba del crupier 3D: la escena entera va detrás de todo el escenario y aquí queda solo su hueco.
+  // La escena 3D entera va detrás de todo el escenario y aquí queda solo el hueco del crupier.
   const [failed3d, setFailed3d] = useState(false);
   const use3d = !scene && !failed3d && crupier3dEnabled();
   const figure =
@@ -59,7 +53,19 @@ export default function PokerFreeTable({
     (use3d ? (
       <div className="poker-empty-crupier poker-empty-3dspace" aria-hidden="true" />
     ) : (
-      drawn
+      <Suspense
+        fallback={<div className="poker-empty-crupier poker-empty-3dspace" aria-hidden="true" />}
+      >
+        <Crupier
+          bare
+          holding={holding}
+          asleep={asleep}
+          cue={cue}
+          paused={paused}
+          auto={!holding}
+          className="poker-empty-crupier"
+        />
+      </Suspense>
     ));
   return (
     <section
@@ -71,13 +77,7 @@ export default function PokerFreeTable({
     >
       <div className="poker-empty-stage">
         {use3d && (
-          <Crupier3D
-            fill
-            cue={cue}
-            asleep={asleep}
-            holding={holding}
-            onFail={() => setFailed3d(true)}
-          />
+          <Crupier3D cue={cue} asleep={asleep} holding={holding} onFail={() => setFailed3d(true)} />
         )}
         {corner && <div className="poker-empty-corner">{corner}</div>}
         {heading && <h2 id={headingId}>{heading}</h2>}
