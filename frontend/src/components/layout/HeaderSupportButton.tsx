@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react';
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import SupportDialog from '../LazySupportDialog';
 import { useAppContext } from '../../context/AppContext';
@@ -30,22 +30,42 @@ export function BeerIcon({ size = 20 }: { size?: number }) {
   );
 }
 
-/**
- * La cabeza del crupier, el mismo que recoge la propina en el diálogo. Solo sale en las ligas de
- * póker: su dibujo se descarga entonces, no al cargar la app.
- */
-const CrupierFaceIcon = lazy(() =>
-  import('../poker/crupier/crupierArt').then(({ crupierHeadMarkup }) => {
-    const markup = crupierHeadMarkup();
-    return {
-      default: function CrupierFace() {
-        return (
-          <span className="header-crupier-face" dangerouslySetInnerHTML={{ __html: markup }} />
-        );
-      },
-    };
-  }),
-);
+/** El crupier de la mesa, de busto: cabeza calva, ojos, sonrisa y su pajarita roja sobre el chaleco verde. */
+function CrupierFaceIcon() {
+  return (
+    <span className="header-crupier-face">
+      <svg viewBox="0 0 40 40" aria-hidden="true">
+        <path
+          d="M5 41c0-6 5-10 15-10s15 4 15 10z"
+          fill="#fbeeda"
+          stroke="#2a160b"
+          strokeWidth="2"
+        />
+        <path d="M14 41l1.5-9h9L26 41z" fill="#2c7a3f" />
+        <circle cx="20" cy="17.5" r="13" fill="#f9cd8d" stroke="#2a160b" strokeWidth="2" />
+        <ellipse cx="15.2" cy="16" rx="1.5" ry="2.5" fill="#1c120b" />
+        <ellipse cx="24.8" cy="16" rx="1.5" ry="2.5" fill="#1c120b" />
+        <circle cx="11.6" cy="21" r="1.9" fill="#f49a93" />
+        <circle cx="28.4" cy="21" r="1.9" fill="#f49a93" />
+        <path
+          d="M17.2 22.2q2.8 2.6 5.6 0"
+          fill="none"
+          stroke="#5a1f1a"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+        />
+        <path
+          d="M20 32.6l-6.2-3.2v6.4zM20 32.6l6.2-3.2v6.4z"
+          fill="#d93a2b"
+          stroke="#2a160b"
+          strokeWidth="1.6"
+          strokeLinejoin="round"
+        />
+        <circle cx="20" cy="32.6" r="1.9" fill="#d93a2b" stroke="#2a160b" strokeWidth="1.4" />
+      </svg>
+    </span>
+  );
+}
 
 /**
  * Botón de apoyo de la barra. En una liga de póker abre la propina del crupier con lo que
@@ -77,13 +97,7 @@ export default function HeaderSupportButton() {
         aria-label={label}
         className="glass-btn header-icon-btn header-theme-btn"
       >
-        {pokerId ? (
-          <Suspense fallback={<BeerIcon />}>
-            <CrupierFaceIcon />
-          </Suspense>
-        ) : (
-          <BeerIcon />
-        )}
+        {pokerId ? <CrupierFaceIcon /> : <BeerIcon />}
       </button>
       {pokerId ? (
         <SupportDialog

@@ -22,7 +22,7 @@ import {
   pokerHallOfFame,
 } from './pokerFormat';
 import { pokerRoutes } from './pokerRoutes';
-import HallBadge, { hallBadgeHasArt } from './HallBadge';
+import HallBadge from './HallBadge';
 import PokerSessionTabs, {
   MAX_OPEN_SESSIONS,
   pokerNewSessionLink,
@@ -68,14 +68,7 @@ export default function PokerHome({
   const podium = pokerStandings(sessions ?? []).slice(0, 3);
   const crowned = lastWinnerIds(sessions);
   // Un adelanto del Hall of Fame: cuatro títulos con quien los lleva.
-  const titles = useMemo(() => {
-    const all = pokerHallOfFame(sessions ?? []);
-    // Primero los que ya tienen ilustración, en su orden.
-    return [
-      ...all.filter((t) => hallBadgeHasArt(t.id)),
-      ...all.filter((t) => !hallBadgeHasArt(t.id)),
-    ];
-  }, [sessions]);
+  const titles = useMemo(() => pokerHallOfFame(sessions ?? []), [sessions]);
 
   return (
     <div className="home-dashboard-grid poker-home-grid">

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 const handle = {
@@ -25,42 +25,41 @@ it('sin WebGL2 no se activa: se queda el crupier dibujado', () => {
   expect(crupier3dEnabled()).toBe(false);
 });
 
-it('enseña el respaldo mientras carga y lo quita al montar la escena', async () => {
-  render(<Crupier3D fill fallback={<span>dibujado</span>} />);
-  expect(screen.getByText('dibujado')).toBeInTheDocument();
-  await waitFor(() => expect(screen.queryByText('dibujado')).toBeNull());
-  expect(mountCrupier3D).toHaveBeenCalledWith(
-    expect.any(HTMLElement),
-    expect.objectContaining({ url: '/poker/crupier.glb', data: expect.any(Function) }),
+// Va el primero: después ya queda una escena guardada y no se vuelve a cargar.
+it('si la escena falla avisa y no pinta nada', async () => {
+  mountCrupier3D.mockRejectedValue(new Error('sin WebGL'));
+  const onFail = vi.fn();
+  const { container } = render(<Crupier3D onFail={onFail} />);
+  await waitFor(() => expect(onFail).toHaveBeenCalled());
+  expect(container).toBeEmptyDOMElement();
+});
+
+it('monta la escena con el modelo de la liga', async () => {
+  render(<Crupier3D />);
+  await waitFor(() =>
+    expect(mountCrupier3D).toHaveBeenCalledWith(
+      expect.any(HTMLElement),
+      expect.objectContaining({ url: '/poker/crupier.glb', data: expect.any(Function) }),
+    ),
   );
 });
 
 it('al salir guarda la escena y al volver la reutiliza sin cargarla otra vez', async () => {
-  const first = render(<Crupier3D fill fallback={<span>dibujado</span>} />);
-  await waitFor(() => expect(screen.queryByText('dibujado')).toBeNull());
+  const first = render(<Crupier3D />);
+  await waitFor(() => expect(handle.mode).toHaveBeenCalled());
   const loads = mountCrupier3D.mock.calls.length;
   first.unmount();
   expect(handle.detach).toHaveBeenCalled();
   expect(handle.dispose).not.toHaveBeenCalled();
-  render(<Crupier3D fill fallback={<span>dibujado</span>} />);
-  // Sale lista desde el primer pintado: ni respaldo ni otra carga.
-  expect(screen.queryByText('dibujado')).toBeNull();
+  render(<Crupier3D />);
   expect(handle.attach).toHaveBeenCalledWith(expect.any(HTMLElement));
   expect(mountCrupier3D).toHaveBeenCalledTimes(loads);
 });
 
-it('si la escena falla vuelve al respaldo y avisa', async () => {
-  mountCrupier3D.mockRejectedValue(new Error('sin WebGL'));
-  const onFail = vi.fn();
-  render(<Crupier3D fallback={<span>dibujado</span>} onFail={onFail} />);
-  await waitFor(() => expect(onFail).toHaveBeenCalled());
-  expect(screen.getByText('dibujado')).toBeInTheDocument();
-});
-
 it('lanza el gesto del aviso y duerme en los descansos', async () => {
-  const { rerender } = render(<Crupier3D auto={false} cue={{ id: 1, action: 'campana' }} />);
+  const { rerender } = render(<Crupier3D cue={{ id: 1, action: 'campana' }} />);
   await waitFor(() => expect(handle.play).toHaveBeenCalledWith('Bell'));
   expect(handle.mode).toHaveBeenLastCalledWith('Idle');
-  rerender(<Crupier3D auto={false} asleep />);
+  rerender(<Crupier3D asleep />);
   expect(handle.mode).toHaveBeenLastCalledWith('Sleep');
 });
