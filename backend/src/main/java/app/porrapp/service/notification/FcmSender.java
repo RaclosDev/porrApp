@@ -117,11 +117,25 @@ public class FcmSender {
 
     /** Envía un mensaje de datos (sin notificación visible) al dispositivo de {@code endpoint}. */
     public WebPushSender.Result sendData(String endpoint, java.util.Map<String, String> data, int ttlSeconds) {
+        return post(endpoint, data, ttlSeconds, false);
+    }
+
+    /**
+     * Pregunta a FCM si el token de {@code endpoint} sigue vivo, sin mandar nada al móvil
+     * ({@code validate_only}). {@link WebPushSender.Result#GONE} si Google ya no lo admite.
+     */
+    public WebPushSender.Result validate(String endpoint) {
+        return post(endpoint, java.util.Map.of("comprobacion", "1"), 0, true);
+    }
+
+    private WebPushSender.Result post(String endpoint, java.util.Map<String, String> data, int ttlSeconds,
+                                      boolean validateOnly) {
         if (!isEnabled()) return WebPushSender.Result.FAILED;
         String token = endpoint.substring(ENDPOINT_PREFIX.length());
         if (!isValidToken(token)) return WebPushSender.Result.GONE;
         try {
             ObjectNode message = mapper.createObjectNode();
+            if (validateOnly) message.put("validate_only", true);
             ObjectNode body = message.putObject("message");
             body.put("token", token);
             ObjectNode values = body.putObject("data");

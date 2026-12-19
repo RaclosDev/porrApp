@@ -150,8 +150,8 @@ export async function syncPushSubscription(publicKey: string): Promise<void> {
  * llama cada vez que se abre la app: si el servidor lo hubiera dado de baja, vuelve a quedar apuntado.
  *
  * En la app de Android es el registro nativo. Si la app no ha dado su token (Firebase aún no ha
- * contestado), el móvil se queda con los avisos de Chrome en vez de sin ninguno: cuando llegue el
- * token, el registro nativo da de baja la suscripción de Chrome.
+ * contestado) o Google ya no lo admite, el móvil se queda con los avisos de Chrome en vez de sin
+ * ninguno: cuando llegue un token que valga, el registro nativo da de baja la suscripción de Chrome.
  */
 export async function syncThisDevice(publicKey: string): Promise<void> {
   if (!nativePushActive()) return syncPushSubscription(publicKey);

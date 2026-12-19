@@ -62,6 +62,26 @@ class FcmSenderTest {
     }
 
     @Test
+    void asksWhetherATokenIsStillAliveWithoutSendingAnything() throws Exception {
+        HttpClient http = mock(HttpClient.class);
+        HttpResponse<String> token = response(200, "{\"access_token\":\"ya29.test\",\"expires_in\":3599}");
+        HttpResponse<String> alive = response(200, "{\"name\":\"projects/porrapp-test/messages/fake_message_id\"}");
+        HttpResponse<String> dead = response(404,
+                "{\"error\":{\"status\":\"NOT_FOUND\",\"details\":[{\"errorCode\":\"UNREGISTERED\"}]}}");
+        when(http.send(any(HttpRequest.class), org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<String>>any()))
+                .thenReturn(token, alive, dead);
+        FcmSender sender = new FcmSender(serviceAccount(), http);
+
+        assertThat(sender.validate(FcmSender.endpointFor(TOKEN))).isEqualTo(WebPushSender.Result.SENT);
+        assertThat(sender.validate(FcmSender.endpointFor(TOKEN))).isEqualTo(WebPushSender.Result.GONE);
+
+        ArgumentCaptor<HttpRequest> requests = ArgumentCaptor.forClass(HttpRequest.class);
+        verify(http, times(3)).send(requests.capture(), any());
+        assertThat(bodyOf(requests.getAllValues().get(1))).contains("\"validate_only\":true")
+                .contains("\"token\":\"" + TOKEN + "\"");
+    }
+
+    @Test
     void disabledWithoutAServiceAccount() {
         assertThat(new FcmSender("", mock(HttpClient.class)).isEnabled()).isFalse();
         assertThat(new FcmSender("{not json", mock(HttpClient.class)).isEnabled()).isFalse();

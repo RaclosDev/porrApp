@@ -9,6 +9,7 @@ import app.porrapp.model.UserAccount;
 import app.porrapp.repository.PushSubscriptionRepository;
 import app.porrapp.repository.UserAccountRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,6 +20,7 @@ import java.util.List;
 import java.util.Optional;
 
 /** Dispositivos suscritos a avisos push y preferencias de avisos de cada usuario. */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class PushSubscriptionService {
@@ -87,15 +89,33 @@ public class PushSubscriptionService {
      * Guarda el dispositivo de la app de Android (su token de FCM). El token solo lo conoce la app
      * de ese móvil, que lo da tras comprobar quién lo pide: si estaba con otra cuenta (cambio de
      * sesión en el mismo móvil), pasa a esta.
+     *
+     * <p>Un token que el servidor no tiene se comprueba antes con Google. Si Google ya no lo admite no
+     * se guarda y se responde 410: guardarlo dejaría a la web creyendo que el móvil está registrado
+     * cuando cada aviso se perdería, y con el 410 la web sigue con los avisos de Chrome. La consulta
+     * a Google va fuera de las transacciones, para no retener una conexión mientras se espera a la red.
      */
-    @Transactional
     public void subscribeNative(String email, String token) {
         if (!FcmSender.isValidToken(token)) throw BusinessException.badRequest("Dispositivo no válido.");
         if (!sender.isNativeEnabled()) {
             throw BusinessException.conflict("Los avisos de la app no están disponibles ahora mismo.");
         }
-        UserAccount user = findUser(email);
         String endpoint = FcmSender.endpointFor(token);
+        TransactionTemplate readOnly = new TransactionTemplate(transactionManager);
+        readOnly.setReadOnly(true);
+        Long userId = readOnly.execute(status -> findUser(email).getId());
+        boolean known = Boolean.TRUE.equals(readOnly.execute(
+                status -> subscriptionRepository.findByEndpoint(endpoint).isPresent()));
+        if (!known && sender.validateNative(endpoint) == WebPushSender.Result.GONE) {
+            log.info("El usuario {} quiere registrar un móvil cuyo token Google ya no admite: no se guarda", userId);
+            throw new BusinessException(org.springframework.http.HttpStatus.GONE,
+                    "Google ya no admite el registro de avisos de este móvil.");
+        }
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> storeNative(email, endpoint));
+    }
+
+    private void storeNative(String email, String endpoint) {
+        UserAccount user = findUser(email);
         Optional<PushSubscription> existing = subscriptionRepository.findByEndpoint(endpoint);
         if (existing.isPresent()) {
             PushSubscription subscription = existing.get();

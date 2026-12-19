@@ -145,6 +145,14 @@ public class WebPushSender {
         return fcm != null && fcm.isEnabled();
     }
 
+    /**
+     * Si Google sigue admitiendo el token de un dispositivo de la app, sin mandarle nada.
+     * {@link Result#GONE} si ya no; cualquier otro resultado no dice que esté caducado.
+     */
+    public Result validateNative(String endpoint) {
+        return fcm == null ? Result.FAILED : fcm.validate(endpoint);
+    }
+
     /** Clave pública VAPID (base64url) que el navegador necesita para suscribirse; null si no hay. */
     public String publicKey() {
         return publicKeyB64;

@@ -147,12 +147,26 @@ export function openAppNotificationSettings(): void {
   else openAndroidNotificationSettings();
 }
 
-const saveNativeDevice = (token: string) =>
-  request<void>('/push/native-devices', {
-    method: 'POST',
-    json: { token },
-    fallbackError: 'No se pudieron activar los avisos',
-  });
+/**
+ * Guarda el token de este móvil en el servidor.
+ * @return false si Google ya no admite el token: el servidor no lo guarda (responde 410) y este móvil
+ *   no queda registrado hasta que la app traiga un token nuevo
+ */
+async function saveNativeDevice(token: string): Promise<boolean> {
+  try {
+    await request<void>('/push/native-devices', {
+      method: 'POST',
+      json: { token },
+      fallbackError: 'No se pudieron activar los avisos',
+    });
+  } catch (err) {
+    if (!isApiError(err, 410)) throw err;
+    write(REGISTERED_KEY, null);
+    return false;
+  }
+  write(REGISTERED_KEY, token);
+  return true;
+}
 
 /**
  * Con los avisos activados en el móvil, registra su token en el servidor y da de baja la suscripción
@@ -162,13 +176,13 @@ const saveNativeDevice = (token: string) =>
  * dispositivo cuando Google le dice que el token ya no vale, y la web no se entera. Si solo se
  * mandara al cambiar, ese móvil se quedaría sin avisos para siempre con los avisos «activados».
  * Guardarlo dos veces no hace nada en el servidor.
- * @return si este móvil queda registrado
+ * @return si este móvil queda registrado; false también si Google ya no admite su token, y entonces
+ *   se conserva la suscripción de Chrome, que es por donde le pueden llegar los avisos
  */
 export async function syncNativeDevice(): Promise<boolean> {
   const token = nativeToken();
   if (nativeState() !== 'si' || !token) return false;
-  await saveNativeDevice(token);
-  write(REGISTERED_KEY, token);
+  if (!(await saveNativeDevice(token))) return false;
   await dropChromeSubscription();
   return true;
 }
