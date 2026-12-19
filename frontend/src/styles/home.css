@@ -353,24 +353,6 @@
     white-space: nowrap;
   }
 
-  .home-rules-btn {
-    flex-shrink: 0;
-    padding: 8px 14px;
-    border-radius: 999px;
-    border: 1px solid color-mix(in srgb, var(--accent-cyan) 35%, transparent);
-    background: color-mix(in srgb, var(--accent-cyan) 8%, transparent);
-    color: var(--accent-cyan);
-    font-size: 0.875rem;
-    font-weight: 700;
-    cursor: pointer;
-    white-space: nowrap;
-  }
-
-  .home-rules-btn:hover,
-  .home-rules-btn:focus-visible {
-    background: color-mix(in srgb, var(--accent-cyan) 16%, transparent);
-  }
-
   .home-link-btn {
     flex-shrink: 0;
     background: transparent;
