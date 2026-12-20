@@ -63,9 +63,9 @@ public class ResendEmailSender implements EmailSender {
                 .build();
         client.sendAsync(request, BoundedHttp.within(request, HttpResponse.BodyHandlers.ofString())).whenComplete((response, error) -> {
             if (error != null) {
-                log.warn("No se pudo mandar el correo «{}»: {}", email.subject(), error.getMessage());
+                log.error("No se pudo mandar el correo «{}»: {}", email.subject(), error.getMessage());
             } else if (response.statusCode() / 100 != 2) {
-                log.warn("Resend rechazó el correo «{}»: {} {}", email.subject(), response.statusCode(), response.body());
+                log.error("Resend rechazó el correo «{}»: {} {}", email.subject(), response.statusCode(), response.body());
             }
         });
     }

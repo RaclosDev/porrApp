@@ -42,7 +42,8 @@ import java.util.stream.Collectors;
 /**
  * Avisa por push, una hora antes de que cierre un partido, a quien aún no lo ha predicho en una liga
  * por jornadas (o un Gran Premio, que cierra al empezar la clasificación, en una liga de Fórmula 1). Agrupa en un solo aviso todos los partidos pendientes del usuario y no repite el aviso
- * de un mismo partido.
+ * de un mismo partido. A quien no tiene ningún dispositivo que reciba avisos se lo manda por correo
+ * ({@link ReminderEmailChannel}).
  */
 @Slf4j
 @Service
@@ -62,6 +63,7 @@ public class MatchReminderService {
     private final ObjectMapper objectMapper;
     private final PushNotificationLogService notificationLog;
     private final MatchSelectionService matchSelectionService;
+    private final ReminderEmailChannel emails;
 
     /** Un partido que el usuario aún no ha predicho en una liga y que cierra pronto. */
     record Pending(Long userId, League league, Match match, Instant lockAt, boolean grandPrix) {
@@ -94,7 +96,6 @@ public class MatchReminderService {
         for (Map.Entry<Long, List<Pending>> entry : byUser.entrySet()) {
             try {
                 List<PushSubscription> userDevices = devices.getOrDefault(entry.getKey(), List.of());
-                if (userDevices.isEmpty()) continue;
                 List<Pending> pending = entry.getValue();
                 Instant firstLock = pending.stream().map(Pending::lockAt).min(Comparator.naturalOrder()).orElseThrow();
                 int ttl = (int) Math.max(60, Duration.between(now, firstLock).toSeconds());
@@ -103,19 +104,29 @@ public class MatchReminderService {
 
                 boolean any = false;
                 boolean queued = false;
+                int gone = 0;
                 for (PushSubscription device : userDevices) {
                     WebPushSender.Result result = sender.send(device.getEndpoint(), device.getP256dh(), device.getAuth(),
                             payload, ttl, device.getUser().getId());
                     if (result == WebPushSender.Result.SENT) any = true;
                     if (result == WebPushSender.Result.QUEUED) queued = true;
-                    if (result == WebPushSender.Result.GONE) subscriptionRepository.deleteByEndpoint(device.getEndpoint());
+                    if (result == WebPushSender.Result.GONE) {
+                        subscriptionRepository.deleteByEndpoint(device.getEndpoint());
+                        gone++;
+                    }
                 }
+                // Sin ningún dispositivo que reciba avisos (nunca tuvo, o todos han caducado), va por correo.
+                // Un fallo temporal no cuenta: ese dispositivo se reintenta en la siguiente pasada.
+                boolean emailed = !any && !queued && gone == userDevices.size()
+                        && emails.remind(entry.getKey(), message, now);
                 // Los fallos temporales quedan pendientes por dispositivo, incluso si otro ya lo recibió.
-                if (any || queued) {
+                if (any || queued || emailed) {
                     delivered++;
-                    if (any) notificationLog.record(entry.getKey(), message, now);
+                    if (any || emailed) notificationLog.record(entry.getKey(), message, now);
+                    String channel = emailed ? MatchReminderSent.EMAIL : MatchReminderSent.PUSH;
                     reminderRepository.saveAll(pending.stream()
-                            .map(p -> new MatchReminderSent(new MatchReminderSent.Key(p.userId(), p.match().getId()), now))
+                            .map(p -> new MatchReminderSent(new MatchReminderSent.Key(p.userId(), p.match().getId()), now,
+                                    channel))
                             .collect(Collectors.toMap(r -> r.getId(), r -> r, (a, b) -> a))
                             .values());
                 }

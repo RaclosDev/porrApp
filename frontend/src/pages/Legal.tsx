@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { resetAnalyticsConsent } from '../services/analytics';
 
 const CONTACT_EMAIL = 'raclosdev@gmail.com';
-const UPDATED_AT = '28 de noviembre de 2026';
+const UPDATED_AT = '20 de diciembre de 2026';
 
 interface LegalProps {
   kind: 'privacy' | 'legal';
@@ -105,7 +105,9 @@ function PrivacyContent() {
           momento desde los ajustes de avisos o del navegador.
         </li>
         <li>
-          Mandarte los emails necesarios de tu cuenta: ejecución del servicio (art. 6.1.b RGPD).
+          Mandarte los emails necesarios de tu cuenta y, si ningún dispositivo tuyo recibe avisos,
+          el recordatorio de predicción que tienes activado en «Avisos» (como mucho uno al día; se
+          desactiva ahí mismo): ejecución del servicio (art. 6.1.b RGPD).
         </li>
         <li>Proteger el servicio frente a abusos: interés legítimo (art. 6.1.f RGPD).</li>
         <li>Corregir errores técnicos de la app: interés legítimo (art. 6.1.f RGPD).</li>
@@ -131,11 +133,12 @@ function PrivacyContent() {
           Proveedores que tratan datos por cuenta de PorrApp: Railway (alojamiento y base de datos),
           Google (inicio de sesión; su código solo se carga cuando abres el botón de «Continuar con
           Google»), Resend (manda el código para crear la cuenta, el enlace para cambiar la
-          contraseña y avisos sobre tu cuenta), Sentry (recibe los errores técnicos de la app, sin
-          tu email, tu IP ni tu cuenta), Umami (cuenta visitas anónimas, alojado en la UE) y, solo
-          si aceptas la analítica, Google Analytics, sin compartir los datos con otros servicios de
-          Google ni usarlos para publicidad. Los servicios de avisos push del navegador (Google,
-          Apple o Mozilla) solo reciben el aviso cifrado.
+          contraseña, avisos sobre tu cuenta y el recordatorio de predicción cuando no puede
+          llegarte como notificación), Sentry (recibe los errores técnicos de la app, sin tu email,
+          tu IP ni tu cuenta), Umami (cuenta visitas anónimas, alojado en la UE) y, solo si aceptas
+          la analítica, Google Analytics, sin compartir los datos con otros servicios de Google ni
+          usarlos para publicidad. Los servicios de avisos push del navegador (Google, Apple o
+          Mozilla) solo reciben el aviso cifrado.
         </li>
         <li>
           Algunos de estos proveedores están en EE. UU. Las transferencias se amparan en el Marco de

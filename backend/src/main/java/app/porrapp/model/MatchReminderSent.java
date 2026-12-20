@@ -12,11 +12,17 @@ import java.time.Instant;
  */
 @Entity
 @Table(name = "match_reminders_sent")
-@Getter @Setter @NoArgsConstructor @AllArgsConstructor
+@Getter @Setter @NoArgsConstructor
 public class MatchReminderSent {
 
     /** Aviso de partido sin predecir. */
     public static final String MATCH = "MATCH";
+
+    /** Salió como notificación a algún dispositivo. */
+    public static final String PUSH = "PUSH";
+
+    /** Salió por correo, porque ningún dispositivo de la cuenta recibe avisos. */
+    public static final String EMAIL = "EMAIL";
 
     /** Aviso de jornada sin elegir equipo en una liga superviviente. */
     public static String survivor(Long leagueId) {
@@ -28,6 +34,21 @@ public class MatchReminderSent {
 
     @Column(name = "sent_at", nullable = false)
     private Instant sentAt;
+
+    /** Por dónde salió: {@link #PUSH} o {@link #EMAIL}. */
+    @Column(name = "channel", nullable = false, length = 10)
+    private String channel = PUSH;
+
+    /** Recordatorio que salió como notificación. */
+    public MatchReminderSent(Key id, Instant sentAt) {
+        this(id, sentAt, PUSH);
+    }
+
+    public MatchReminderSent(Key id, Instant sentAt, String channel) {
+        this.id = id;
+        this.sentAt = sentAt;
+        this.channel = channel;
+    }
 
     @Embeddable
     @Getter @Setter @NoArgsConstructor @AllArgsConstructor @EqualsAndHashCode
