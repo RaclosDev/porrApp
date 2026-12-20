@@ -95,6 +95,17 @@ public interface MatchRepository extends JpaRepository<Match, Long> {
     @Query("DELETE FROM Match m WHERE m.competition.id = :competitionId")
     int deleteByCompetitionId(@Param("competitionId") Long competitionId);
 
+    /**
+     * Partidos de esas competiciones que empezaron en el intervalo y siguen sin jugar o en juego: la
+     * sincronización no los ha cerrado. Un aplazado, suspendido o cancelado tiene su propio estado y no cuenta.
+     */
+    @Query("SELECT COUNT(m) FROM Match m WHERE m.competition.id IN :competitionIds"
+            + " AND m.matchDate >= :since AND m.matchDate < :before"
+            + " AND (m.status IS NULL OR m.status IN (app.porrapp.model.MatchStatusNormalized.SCHEDULED,"
+            + " app.porrapp.model.MatchStatusNormalized.LIVE, app.porrapp.model.MatchStatusNormalized.PAUSED))")
+    long countStartedAndNotClosed(@Param("competitionIds") java.util.Collection<Long> competitionIds,
+                                  @Param("since") java.time.Instant since, @Param("before") java.time.Instant before);
+
     /** Los partidos con algún pronóstico en la edición, con sus equipos. */
     @Query("SELECT m FROM Match m LEFT JOIN FETCH m.homeTeam LEFT JOIN FETCH m.awayTeam WHERE m.id IN"
             + " (SELECT mp.match.id FROM MatchPrediction mp WHERE mp.prediction.edition.id = :editionId)")

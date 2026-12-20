@@ -34,7 +34,7 @@ public class PokerAlertsNotifier {
         try {
             notifyPoker(event);
         } catch (RuntimeException e) {
-            log.warn("No se pudo enviar el aviso de póker: {}", e.getMessage());
+            log.error("No se pudo enviar el aviso de póker: {}", e.getMessage(), e);
         }
     }
 

@@ -41,7 +41,7 @@ public class BoardGameAlertsNotifier {
             int sent = notifyDayStarted(event);
             if (sent > 0) log.info("Aviso de día de juego de la liga {} enviado a {} usuarios", event.leagueId(), sent);
         } catch (RuntimeException e) {
-            log.warn("No se pudo avisar del día de juego de la liga {}: {}", event.leagueId(), e.getMessage());
+            log.error("No se pudo avisar del día de juego de la liga {}: {}", event.leagueId(), e.getMessage(), e);
         }
     }
 

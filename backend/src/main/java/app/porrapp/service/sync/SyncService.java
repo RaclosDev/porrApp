@@ -102,7 +102,7 @@ public class SyncService {
         try {
             syncAll();
         } catch (Exception e) {
-            log.warn("Falló la sincronización programada: {}", e.getMessage());
+            log.error("Falló la sincronización programada: {}", e.getMessage(), e);
         }
     }
 
@@ -116,7 +116,7 @@ public class SyncService {
         try {
             syncLive();
         } catch (Exception e) {
-            log.warn("Falló la sincronización en directo: {}", e.getMessage());
+            log.error("Falló la sincronización en directo: {}", e.getMessage(), e);
         }
     }
 

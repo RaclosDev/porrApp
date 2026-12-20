@@ -47,7 +47,7 @@ public class FightCardNotifier {
             int sent = notify(event.notices());
             if (sent > 0) log.info("Aviso de cambio de cartelera enviado a {} usuarios", sent);
         } catch (RuntimeException e) {
-            log.warn("No se pudo avisar del cambio de cartelera: {}", e.getMessage());
+            log.error("No se pudo avisar del cambio de cartelera: {}", e.getMessage(), e);
         }
     }
 

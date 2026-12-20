@@ -81,6 +81,13 @@ public interface MatchPredictionRepository extends JpaRepository<MatchPrediction
 
     boolean existsByMatchIdAndPointsAwardedIsNull(Long matchId);
 
+    /** Predicciones sin puntos de partidos terminados que empezaron en el intervalo. */
+    @Query("SELECT COUNT(mp) FROM MatchPrediction mp WHERE mp.pointsAwarded IS NULL"
+            + " AND mp.match.status = app.porrapp.model.MatchStatusNormalized.FINISHED"
+            + " AND mp.match.matchDate >= :since AND mp.match.matchDate < :before")
+    long countUnscoredOfFinishedMatches(@Param("since") java.time.Instant since,
+                                        @Param("before") java.time.Instant before);
+
     /** Pares (usuario, partido) que ya tienen predicción en una edición, entre los partidos indicados. */
     @Query("SELECT mp.prediction.user.id, mp.match.id FROM MatchPrediction mp"
             + " WHERE mp.prediction.edition.id = :editionId AND mp.match.id IN :matchIds")

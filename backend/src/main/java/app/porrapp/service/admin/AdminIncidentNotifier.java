@@ -55,7 +55,7 @@ public class AdminIncidentNotifier {
             int sent = notify(event.incidentId());
             if (sent > 0) log.info("Aviso de incidencia de resultado enviado a {} administradores", sent);
         } catch (RuntimeException e) {
-            log.warn("No se pudo avisar de la incidencia de resultado: {}", e.getMessage());
+            log.error("No se pudo avisar de la incidencia de resultado: {}", e.getMessage(), e);
         }
     }
 

@@ -135,46 +135,51 @@ public class SurvivorReminderService {
         List<Pending> pending = new ArrayList<>();
 
         for (Edition edition : editionRepository.findActiveByPoolFormat(PoolFormat.SURVIVOR)) {
-            League league = edition.getLeague();
-            if (league == null || edition.getCompetition() == null || edition.isLocked()) continue;
-            List<Match> calendar = calendars.computeIfAbsent(edition.getCompetition().getId(),
-                    matchRepository::findByCompetitionId);
-            List<Round> rounds = dueRounds(edition, calendar, now, horizon);
-            if (rounds.isEmpty()) continue;
+            try {
+                League league = edition.getLeague();
+                if (league == null || edition.getCompetition() == null || edition.isLocked()) continue;
+                List<Match> calendar = calendars.computeIfAbsent(edition.getCompetition().getId(),
+                        matchRepository::findByCompetitionId);
+                List<Round> rounds = dueRounds(edition, calendar, now, horizon);
+                if (rounds.isEmpty()) continue;
 
-            List<Membership> members = membershipRepository.findByLeagueId(league.getId()).stream()
-                    .filter(m -> m.getUser() != null && m.getUser().isMatchRemindersEnabled())
-                    .toList();
-            if (members.isEmpty()) continue;
+                List<Membership> members = membershipRepository.findByLeagueId(league.getId()).stream()
+                        .filter(m -> m.getUser() != null && m.getUser().isMatchRemindersEnabled())
+                        .toList();
+                if (members.isEmpty()) continue;
 
-            Map<Long, List<MatchPrediction>> picksByUser = new HashMap<>();
-            for (MatchPrediction pick : matchPredictionRepository.findWithMatchAndUserByEditionId(edition.getId())) {
-                UserAccount owner = pick.getPrediction() == null ? null : pick.getPrediction().getUser();
-                if (owner != null) picksByUser.computeIfAbsent(owner.getId(), id -> new ArrayList<>()).add(pick);
-            }
-            String kind = MatchReminderSent.survivor(league.getId());
-            Set<MatchReminderSent.Key> alreadySent = new HashSet<>(reminderRepository.findKeysByMatchIdIn(
-                    rounds.stream().map(Round::markerMatchId).toList()));
-            SurvivorRules.Settings settings = SurvivorRules.Settings.of(edition);
-
-            for (Membership member : members) {
-                Long userId = member.getUser().getId();
-                List<MatchPrediction> picks = picksByUser.getOrDefault(userId, List.of());
-                SurvivorRules.Standing standing =
-                        SurvivorRules.standing(picks, calendar, member.getJoinedAt(), now, settings);
-                if (standing.eliminated()) continue;
-                Set<String> pickedRounds = picks.stream()
-                        .filter(pick -> pick.getMatch() != null)
-                        .map(pick -> MatchRound.label(pick.getMatch()))
-                        .collect(Collectors.toSet());
-                for (Round round : rounds) {
-                    if (pickedRounds.contains(round.label())) continue;
-                    // Una jornada que empezó antes de que entrase en la liga no le cuenta: no hay nada que avisar.
-                    if (member.getJoinedAt() == null || round.firstStart().isBefore(member.getJoinedAt())) continue;
-                    if (alreadySent.contains(new MatchReminderSent.Key(userId, round.markerMatchId(), kind))) continue;
-                    pending.add(new Pending(userId, league, round.label(), round.markerMatchId(), round.deadline(),
-                            standing.livesLeft()));
+                Map<Long, List<MatchPrediction>> picksByUser = new HashMap<>();
+                for (MatchPrediction pick : matchPredictionRepository.findWithMatchAndUserByEditionId(edition.getId())) {
+                    UserAccount owner = pick.getPrediction() == null ? null : pick.getPrediction().getUser();
+                    if (owner != null) picksByUser.computeIfAbsent(owner.getId(), id -> new ArrayList<>()).add(pick);
                 }
+                String kind = MatchReminderSent.survivor(league.getId());
+                Set<MatchReminderSent.Key> alreadySent = new HashSet<>(reminderRepository.findKeysByMatchIdIn(
+                        rounds.stream().map(Round::markerMatchId).toList()));
+                SurvivorRules.Settings settings = SurvivorRules.Settings.of(edition);
+
+                for (Membership member : members) {
+                    Long userId = member.getUser().getId();
+                    List<MatchPrediction> picks = picksByUser.getOrDefault(userId, List.of());
+                    SurvivorRules.Standing standing =
+                            SurvivorRules.standing(picks, calendar, member.getJoinedAt(), now, settings);
+                    if (standing.eliminated()) continue;
+                    Set<String> pickedRounds = picks.stream()
+                            .filter(pick -> pick.getMatch() != null)
+                            .map(pick -> MatchRound.label(pick.getMatch()))
+                            .collect(Collectors.toSet());
+                    for (Round round : rounds) {
+                        if (pickedRounds.contains(round.label())) continue;
+                        // Una jornada que empezó antes de que entrase en la liga no le cuenta: no hay nada que avisar.
+                        if (member.getJoinedAt() == null || round.firstStart().isBefore(member.getJoinedAt())) continue;
+                        if (alreadySent.contains(new MatchReminderSent.Key(userId, round.markerMatchId(), kind))) continue;
+                        pending.add(new Pending(userId, league, round.label(), round.markerMatchId(), round.deadline(),
+                                standing.livesLeft()));
+                    }
+                }
+            } catch (RuntimeException e) {
+                // Una liga con datos que no se esperan no deja sin recordatorio a las demás.
+                log.error("No se pudieron calcular los recordatorios de superviviente de la edición {}", edition.getId(), e);
             }
         }
         return pending;
