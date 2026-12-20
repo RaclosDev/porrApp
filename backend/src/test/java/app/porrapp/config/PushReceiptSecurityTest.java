@@ -21,6 +21,7 @@ class PushReceiptSecurityTest {
     @Autowired private MockMvc mvc;
     @MockitoBean private PushRetryQueue queue;
     @MockitoBean private app.porrapp.service.notification.NativePushProbeService probes;
+    @MockitoBean private app.porrapp.service.notification.PushSubscriptionService subscriptions;
     @MockitoBean private JwtUtil jwtUtil;
     @MockitoBean private app.porrapp.repository.UserAccountRepository users;
 
@@ -50,5 +51,22 @@ class PushReceiptSecurityTest {
         verify(probes).answer(probe, true);
         mvc.perform(post("/api/push/native-devices/probes").contentType("application/json").content("{}"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void theAndroidAppReportsItsNewTokenWithoutASession() throws Exception {
+        mvc.perform(post("/api/push/native-token-changes").contentType("application/json")
+                .content("{\"previous\":\"old-token\",\"current\":\"new-token\"}")).andExpect(status().isNoContent());
+        verify(subscriptions).replaceNativeToken("old-token", "new-token");
+    }
+
+    @Test
+    void theAndroidAppLearnsWhetherGoogleStillAcceptsItsToken() throws Exception {
+        when(subscriptions.nativeTokenAlive("alive")).thenReturn(true);
+        when(subscriptions.nativeTokenAlive("dead")).thenReturn(false);
+        mvc.perform(post("/api/push/native-token-checks").contentType("application/json")
+                .content("{\"token\":\"alive\"}")).andExpect(status().isNoContent());
+        mvc.perform(post("/api/push/native-token-checks").contentType("application/json")
+                .content("{\"token\":\"dead\"}")).andExpect(status().isGone());
     }
 }

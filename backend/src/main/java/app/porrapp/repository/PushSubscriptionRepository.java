@@ -31,4 +31,9 @@ public interface PushSubscriptionRepository extends JpaRepository<PushSubscripti
     @Transactional
     @Query("DELETE FROM PushSubscription s WHERE s.endpoint = :endpoint")
     int deleteByEndpoint(@Param("endpoint") String endpoint);
+
+    @Modifying
+    @Transactional
+    @Query("DELETE FROM PushSubscription s WHERE s.lastSeenAt < :before")
+    int deleteLastSeenBefore(@Param("before") java.time.Instant before);
 }
