@@ -77,6 +77,26 @@ Sin este paso la app muestra la barra de direcciones de Chrome.
 
 3. Tras desplegarlo, comprueba que `https://porrapp.app/.well-known/assetlinks.json` responde.
 
+## Avisos nativos
+
+Desde la versión 11 los avisos los muestra la propia app (Firebase Cloud Messaging) y no Chrome. La
+app le pasa a la web su token en la URL de arranque y la web lo registra en el servidor; el flujo
+está explicado en `native-login/NativePush.java` y `frontend/src/services/nativePush.ts`.
+
+Google puede cambiar ese token o darlo por caducado con la app instalada. Desde la versión 15 la app
+se ocupa de que el servidor no se quede con uno muerto:
+
+- Al abrirse espera un momento al token que Firebase tiene ahora, no al de la vez anterior.
+- Cuando cambia, se lo dice al servidor sin esperar a que se abra la web
+  (`POST /api/push/native-token-changes`).
+- Una vez al día pregunta si Google sigue admitiendo el suyo y, si no, pide otro
+  (`POST /api/push/native-token-checks`).
+- `TokenRefreshJob` repite lo anterior una vez al mes aunque la app no se abra. Para seguir
+  programado tras reiniciar el móvil necesita el permiso `RECEIVE_BOOT_COMPLETED`, que no se pregunta
+  al usuario.
+- El token queda fuera de la copia de seguridad de Android y del traspaso a otro móvil
+  (`res/xml/porrapp_backup_rules.xml` y `porrapp_data_extraction_rules.xml`, que escribe `apply.mjs`).
+
 ## Publicar
 
 Las cuentas personales de Play Console deben pasar una prueba cerrada con al menos 12 testers
