@@ -269,8 +269,12 @@ final class NativePush {
         }
     }
 
-    /** Lo que mantiene al día el token en el servidor, en orden. No llamar desde el hilo principal. */
-    static void keepTokenCurrent(Context context) {
+    /**
+     * Lo que mantiene al día el token en el servidor, en orden. No llamar desde el hilo principal.
+     * De una en una: el arranque de la app y la renovación mensual pueden coincidir, y dos a la vez
+     * preguntarían dos veces por el mismo token o pedirían dos tokens nuevos.
+     */
+    static synchronized void keepTokenCurrent(Context context) {
         reportTokenChange(context);
         renewIfDead(context);
         reportTokenChange(context);
