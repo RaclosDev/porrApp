@@ -56,12 +56,19 @@ public class AdminAccess {
      * que revisar. Mismas condiciones que {@link #isAdmin}.
      */
     public List<Long> adminUserIds() {
+        return adminAccounts().stream().map(UserAccount::getId).distinct().toList();
+    }
+
+    /** Correo de esas mismas cuentas, para que una alarma no dependa solo de las notificaciones. */
+    public List<String> adminAddresses() {
+        return adminAccounts().stream().map(UserAccount::getGoogleEmail).distinct().toList();
+    }
+
+    private List<UserAccount> adminAccounts() {
         return adminEmails.stream()
                 .map(users::findFirstByGoogleEmailIgnoreCase)
                 .flatMap(Optional::stream)
                 .filter(a -> a.getGoogleSub() != null || a.getAppleSub() != null)
-                .map(UserAccount::getId)
-                .distinct()
                 .toList();
     }
 

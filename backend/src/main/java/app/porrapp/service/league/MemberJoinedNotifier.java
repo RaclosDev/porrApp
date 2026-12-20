@@ -54,8 +54,8 @@ public class MemberJoinedNotifier {
             delivery.deliver(Set.of(event.userId()), new PushMessage("Permisos de administrador",
                     "Ahora puedes administrar «" + league.getName() + "».", url, "league-admin-granted-" + league.getId()));
         } catch (RuntimeException e) {
-            log.warn("No se pudo avisar del nombramiento de administrador de la liga {}: {}",
-                    event.leagueId(), e.getMessage());
+            log.error("No se pudo avisar del nombramiento de administrador de la liga {}: {}",
+                    event.leagueId(), e.getMessage(), e);
         }
     }
 
@@ -67,7 +67,7 @@ public class MemberJoinedNotifier {
             int sent = notifyMembers(event);
             if (sent > 0) log.info("Aviso de nuevo miembro de la liga {} enviado a {} usuarios", event.leagueId(), sent);
         } catch (RuntimeException e) {
-            log.warn("No se pudo avisar del nuevo miembro de la liga {}: {}", event.leagueId(), e.getMessage());
+            log.error("No se pudo avisar del nuevo miembro de la liga {}: {}", event.leagueId(), e.getMessage(), e);
         }
     }
 
@@ -99,7 +99,7 @@ public class MemberJoinedNotifier {
             int sent = notifyRepeated(event);
             if (sent > 0) log.info("Aviso de la liga repetida {} enviado a {} usuarios", event.leagueId(), sent);
         } catch (RuntimeException e) {
-            log.warn("No se pudo avisar de la liga repetida {}: {}", event.leagueId(), e.getMessage());
+            log.error("No se pudo avisar de la liga repetida {}: {}", event.leagueId(), e.getMessage(), e);
         }
     }
 

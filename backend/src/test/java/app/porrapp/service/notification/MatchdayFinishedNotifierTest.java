@@ -164,9 +164,25 @@ class MatchdayFinishedNotifierTest {
         when(subscriptions.findByUserIdIn(Set.of(1L))).thenReturn(List.of(device(ana, "https://push/ana")));
         when(sender.send(anyString(), anyString(), anyString(), anyString(), anyInt(), org.mockito.ArgumentMatchers.anyLong()))
                 .thenReturn(WebPushSender.Result.FAILED);
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> notifier.notifyFinished(NOW))
-                .isInstanceOf(IllegalStateException.class);
+        assertThat(notifier.notifyFinished(NOW)).isZero();
         verify(notices, never()).save(any());
+    }
+
+    @Test
+    void aMatchdayThatFailsDoesNotHoldBackTheOthers() {
+        calendar(finished(1L, "Jornada 11", NOW.minus(5, ChronoUnit.HOURS)),
+                finished(2L, "Jornada 12", NOW.minus(3, ChronoUnit.HOURS)));
+        when(subscriptions.findByUserIdIn(Set.of(1L))).thenReturn(List.of(device(ana, "https://push/ana")));
+        when(sender.send(anyString(), anyString(), anyString(), anyString(), anyInt(), org.mockito.ArgumentMatchers.anyLong()))
+                .thenThrow(new IllegalStateException("fallo inesperado"))
+                .thenReturn(WebPushSender.Result.SENT);
+
+        assertThat(notifier.notifyFinished(NOW)).isEqualTo(1);
+
+        org.mockito.ArgumentCaptor<app.porrapp.model.MatchdayFinishedNotice> saved =
+                org.mockito.ArgumentCaptor.forClass(app.porrapp.model.MatchdayFinishedNotice.class);
+        verify(notices).save(saved.capture());
+        assertThat(saved.getValue().getId().getMatchday()).isEqualTo("Jornada 12");
     }
 
     @Test

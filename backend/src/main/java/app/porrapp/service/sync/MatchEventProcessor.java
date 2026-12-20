@@ -724,7 +724,7 @@ public class MatchEventProcessor {
             }
         } catch (Exception e) {
             if (atomic) throw new IllegalStateException("Falló la puntuación de un partido importado", e);
-            log.warn("Falló la evaluación de pronósticos del partido", e);
+            log.error("Falló la evaluación de pronósticos del partido {}", match.getId(), e);
         }
 
     }

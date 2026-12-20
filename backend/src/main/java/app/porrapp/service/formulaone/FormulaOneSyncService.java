@@ -284,7 +284,7 @@ public class FormulaOneSyncService {
                 weekend.setResultsNotifiedAt(Instant.now());
                 raceWeekendRepository.save(weekend);
             } catch (RuntimeException error) {
-                log.warn("Fórmula 1: no se pudo avisar del resultado de {}: {}", round, error.getMessage());
+                log.error("Fórmula 1: no se pudo avisar del resultado de {}: {}", round, error.getMessage(), error);
             }
         }
         // Clasificación completa de una carrera reciente: se deja guardada para quien la abra.

@@ -217,6 +217,38 @@ class MatchReminderServiceTest {
         verify(editions, never()).findActiveByPoolFormat(any());
     }
 
+    @Test
+    void aLeagueThatFailsDoesNotLeaveTheOthersWithoutReminder() {
+        League broken = League.builder().id(6L).name("La rota").joinCode("ROTA").build();
+        Edition brokenEdition = Edition.builder().id(60L).league(broken).competition(competition)
+                .poolFormat(PoolFormat.MATCH_DAY).lockMode(PredictionLockMode.PER_MATCH).build();
+        when(editions.findActiveByPoolFormat(PoolFormat.MATCH_DAY)).thenReturn(List.of(brokenEdition, edition));
+        when(matches.findUnfinishedStartingBetween(eq(9L), eq(NOW), any()))
+                .thenReturn(List.of(match(100L, NOW.plus(30, ChronoUnit.MINUTES))));
+        when(memberships.findByLeagueId(6L)).thenThrow(new IllegalStateException("datos que no se esperan"));
+
+        assertThat(service.findPending(NOW)).extracting(MatchReminderService.Pending::userId)
+                .containsExactly(1L, 2L);
+    }
+
+    @Test
+    void aPersonThatFailsDoesNotLeaveTheOthersWithoutReminder() {
+        when(matches.findUnfinishedStartingBetween(eq(9L), eq(NOW), any()))
+                .thenReturn(List.of(match(100L, NOW.plus(30, ChronoUnit.MINUTES))));
+        PushSubscription anaPhone = device(ana, "https://fcm.googleapis.com/fcm/send/ana");
+        PushSubscription luisPhone = device(luis, "https://web.push.apple.com/luis");
+        when(subscriptions.findByUserIdIn(any())).thenReturn(List.of(anaPhone, luisPhone));
+        when(sender.send(eq(anaPhone.getEndpoint()), anyString(), anyString(), anyString(), anyInt(),
+                org.mockito.ArgumentMatchers.anyLong())).thenThrow(new IllegalStateException("fallo inesperado"));
+        when(sender.send(eq(luisPhone.getEndpoint()), anyString(), anyString(), anyString(), anyInt(),
+                org.mockito.ArgumentMatchers.anyLong())).thenReturn(WebPushSender.Result.SENT);
+
+        assertThat(service.sendReminders(NOW)).isEqualTo(1);
+
+        verify(notificationLog).record(eq(2L), any(), eq(NOW));
+        verify(notificationLog, never()).record(eq(1L), any(), any());
+    }
+
     private static UserAccount user(Long id, boolean reminders) {
         return UserAccount.builder().id(id).googleEmail(id + "@test").participantName("u" + id)
                 .matchRemindersEnabled(reminders).build();

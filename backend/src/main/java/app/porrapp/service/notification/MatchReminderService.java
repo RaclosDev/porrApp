@@ -92,31 +92,36 @@ public class MatchReminderService {
                 .collect(Collectors.groupingBy(subscription -> subscription.getUser().getId()));
         int delivered = 0;
         for (Map.Entry<Long, List<Pending>> entry : byUser.entrySet()) {
-            List<PushSubscription> userDevices = devices.getOrDefault(entry.getKey(), List.of());
-            if (userDevices.isEmpty()) continue;
-            List<Pending> pending = entry.getValue();
-            Instant firstLock = pending.stream().map(Pending::lockAt).min(Comparator.naturalOrder()).orElseThrow();
-            int ttl = (int) Math.max(60, Duration.between(now, firstLock).toSeconds());
-            PushMessage message = message(pending, firstLock);
-            String payload = message.toJson(objectMapper);
+            try {
+                List<PushSubscription> userDevices = devices.getOrDefault(entry.getKey(), List.of());
+                if (userDevices.isEmpty()) continue;
+                List<Pending> pending = entry.getValue();
+                Instant firstLock = pending.stream().map(Pending::lockAt).min(Comparator.naturalOrder()).orElseThrow();
+                int ttl = (int) Math.max(60, Duration.between(now, firstLock).toSeconds());
+                PushMessage message = message(pending, firstLock);
+                String payload = message.toJson(objectMapper);
 
-            boolean any = false;
-            boolean queued = false;
-            for (PushSubscription device : userDevices) {
-                WebPushSender.Result result = sender.send(device.getEndpoint(), device.getP256dh(), device.getAuth(),
-                        payload, ttl, device.getUser().getId());
-                if (result == WebPushSender.Result.SENT) any = true;
-                if (result == WebPushSender.Result.QUEUED) queued = true;
-                if (result == WebPushSender.Result.GONE) subscriptionRepository.deleteByEndpoint(device.getEndpoint());
-            }
-            // Los fallos temporales quedan pendientes por dispositivo, incluso si otro ya lo recibió.
-            if (any || queued) {
-                delivered++;
-                if (any) notificationLog.record(entry.getKey(), message, now);
-                reminderRepository.saveAll(pending.stream()
-                        .map(p -> new MatchReminderSent(new MatchReminderSent.Key(p.userId(), p.match().getId()), now))
-                        .collect(Collectors.toMap(r -> r.getId(), r -> r, (a, b) -> a))
-                        .values());
+                boolean any = false;
+                boolean queued = false;
+                for (PushSubscription device : userDevices) {
+                    WebPushSender.Result result = sender.send(device.getEndpoint(), device.getP256dh(), device.getAuth(),
+                            payload, ttl, device.getUser().getId());
+                    if (result == WebPushSender.Result.SENT) any = true;
+                    if (result == WebPushSender.Result.QUEUED) queued = true;
+                    if (result == WebPushSender.Result.GONE) subscriptionRepository.deleteByEndpoint(device.getEndpoint());
+                }
+                // Los fallos temporales quedan pendientes por dispositivo, incluso si otro ya lo recibió.
+                if (any || queued) {
+                    delivered++;
+                    if (any) notificationLog.record(entry.getKey(), message, now);
+                    reminderRepository.saveAll(pending.stream()
+                            .map(p -> new MatchReminderSent(new MatchReminderSent.Key(p.userId(), p.match().getId()), now))
+                            .collect(Collectors.toMap(r -> r.getId(), r -> r, (a, b) -> a))
+                            .values());
+                }
+            } catch (RuntimeException e) {
+                // El fallo con una persona no deja sin recordatorio a las demás.
+                log.error("No se pudo mandar el recordatorio de predicción al usuario {}", entry.getKey(), e);
             }
         }
         return delivered;
@@ -131,58 +136,63 @@ public class MatchReminderService {
         List<Edition> editions = new ArrayList<>(editionRepository.findActiveByPoolFormat(PoolFormat.MATCH_DAY));
         editions.addAll(editionRepository.findActiveByPoolFormat(PoolFormat.GRAND_PRIX));
         for (Edition edition : editions) {
-            League league = edition.getLeague();
-            if (league == null) continue;
-            if (edition.getCompetition() == null || edition.isLocked()) continue;
+            try {
+                League league = edition.getLeague();
+                if (league == null) continue;
+                if (edition.getCompetition() == null || edition.isLocked()) continue;
 
-            List<Match> candidates;
-            List<Match> calendar;
-            if (MatchdayLock.needsWholeCalendar(edition)) {
-                // Con cierre por día o por jornada, un partido lejano puede cerrar con el primero de su grupo.
-                calendar = MatchSelectionService.leagueCalendar(matchSelectionService, edition,
-                        id -> calendars.computeIfAbsent(id, matchRepository::findByCompetitionId));
-                candidates = calendar.stream()
-                        .filter(m -> m.getMatchDate() != null && m.getMatchDate().isAfter(now)
-                                && !Boolean.TRUE.equals(m.getFinished()))
-                        .toList();
-            } else {
-                int offset = Math.max(0, edition.getLockOffsetMinutes());
-                Instant until = horizon.plus(offset, ChronoUnit.MINUTES);
-                candidates = MatchSelectionService.competitionIds(matchSelectionService, edition).stream()
-                        .flatMap(id -> matchRepository.findUnfinishedStartingBetween(id, now, until).stream())
-                        .toList();
-                calendar = candidates;
-            }
-            Map<Long, Instant> locks = MatchdayLock.lockTimes(edition, candidates, calendar);
-            List<Match> due = candidates.stream()
-                    .filter(m -> isPredictable(m, PoolFormat.isRaceBased(edition.getPoolFormat())) && locks.containsKey(m.getId()))
-                    .filter(m -> locks.get(m.getId()).isAfter(now) && !locks.get(m.getId()).isAfter(horizon))
-                    .toList();
-            // Solo se avisa de los partidos que entran en la liga.
-            if (!due.isEmpty() && MatchSelectionService.selects(edition)) {
-                due = matchSelectionService.filter(edition, due);
-            }
-            if (due.isEmpty()) continue;
-
-            List<UserAccount> members = membershipRepository.findByLeagueId(league.getId()).stream()
-                    .map(Membership::getUser)
-                    .filter(user -> user != null && user.isMatchRemindersEnabled())
-                    .toList();
-            if (members.isEmpty()) continue;
-
-            List<Long> dueIds = due.stream().map(Match::getId).toList();
-            Set<String> predicted = new HashSet<>();
-            for (Object[] row : matchPredictionRepository.findPredictedUserMatchPairs(edition.getId(), dueIds)) {
-                predicted.add(row[0] + ":" + row[1]);
-            }
-            Set<MatchReminderSent.Key> alreadySent = new HashSet<>(reminderRepository.findKeysByMatchIdIn(dueIds));
-            for (UserAccount user : members) {
-                for (Match match : due) {
-                    if (predicted.contains(user.getId() + ":" + match.getId())) continue;
-                    if (alreadySent.contains(new MatchReminderSent.Key(user.getId(), match.getId()))) continue;
-                    pending.add(new Pending(user.getId(), league, match, locks.get(match.getId()),
-                            PoolFormat.isRaceBased(edition.getPoolFormat())));
+                List<Match> candidates;
+                List<Match> calendar;
+                if (MatchdayLock.needsWholeCalendar(edition)) {
+                    // Con cierre por día o por jornada, un partido lejano puede cerrar con el primero de su grupo.
+                    calendar = MatchSelectionService.leagueCalendar(matchSelectionService, edition,
+                            id -> calendars.computeIfAbsent(id, matchRepository::findByCompetitionId));
+                    candidates = calendar.stream()
+                            .filter(m -> m.getMatchDate() != null && m.getMatchDate().isAfter(now)
+                                    && !Boolean.TRUE.equals(m.getFinished()))
+                            .toList();
+                } else {
+                    int offset = Math.max(0, edition.getLockOffsetMinutes());
+                    Instant until = horizon.plus(offset, ChronoUnit.MINUTES);
+                    candidates = MatchSelectionService.competitionIds(matchSelectionService, edition).stream()
+                            .flatMap(id -> matchRepository.findUnfinishedStartingBetween(id, now, until).stream())
+                            .toList();
+                    calendar = candidates;
                 }
+                Map<Long, Instant> locks = MatchdayLock.lockTimes(edition, candidates, calendar);
+                List<Match> due = candidates.stream()
+                        .filter(m -> isPredictable(m, PoolFormat.isRaceBased(edition.getPoolFormat())) && locks.containsKey(m.getId()))
+                        .filter(m -> locks.get(m.getId()).isAfter(now) && !locks.get(m.getId()).isAfter(horizon))
+                        .toList();
+                // Solo se avisa de los partidos que entran en la liga.
+                if (!due.isEmpty() && MatchSelectionService.selects(edition)) {
+                    due = matchSelectionService.filter(edition, due);
+                }
+                if (due.isEmpty()) continue;
+
+                List<UserAccount> members = membershipRepository.findByLeagueId(league.getId()).stream()
+                        .map(Membership::getUser)
+                        .filter(user -> user != null && user.isMatchRemindersEnabled())
+                        .toList();
+                if (members.isEmpty()) continue;
+
+                List<Long> dueIds = due.stream().map(Match::getId).toList();
+                Set<String> predicted = new HashSet<>();
+                for (Object[] row : matchPredictionRepository.findPredictedUserMatchPairs(edition.getId(), dueIds)) {
+                    predicted.add(row[0] + ":" + row[1]);
+                }
+                Set<MatchReminderSent.Key> alreadySent = new HashSet<>(reminderRepository.findKeysByMatchIdIn(dueIds));
+                for (UserAccount user : members) {
+                    for (Match match : due) {
+                        if (predicted.contains(user.getId() + ":" + match.getId())) continue;
+                        if (alreadySent.contains(new MatchReminderSent.Key(user.getId(), match.getId()))) continue;
+                        pending.add(new Pending(user.getId(), league, match, locks.get(match.getId()),
+                                PoolFormat.isRaceBased(edition.getPoolFormat())));
+                    }
+                }
+            } catch (RuntimeException e) {
+                // Una liga con datos que no se esperan no deja sin recordatorio a las demás.
+                log.error("No se pudieron calcular los recordatorios de la edición {}", edition.getId(), e);
             }
         }
         return pending;

@@ -61,6 +61,21 @@ class AdminAccessTest {
     }
 
     @Test
+    void alarmsGoToTheVerifiedAdministratorAccountsAndTheirEmail() {
+        UserAccount boss = UserAccount.builder().id(1L).googleEmail("boss@example.com").googleSub("sub-1")
+                .participantName("x").build();
+        UserAccount unverified = UserAccount.builder().id(2L).googleEmail("other@example.com")
+                .participantName("y").build();
+        Mockito.when(users.findFirstByGoogleEmailIgnoreCase("boss@example.com")).thenReturn(Optional.of(boss));
+        Mockito.when(users.findFirstByGoogleEmailIgnoreCase("other@example.com")).thenReturn(Optional.of(unverified));
+        Mockito.when(users.findFirstByGoogleEmailIgnoreCase("nobody@example.com")).thenReturn(Optional.empty());
+        AdminAccess access = new AdminAccess("Boss@example.com, other@example.com, nobody@example.com", users);
+
+        assertThat(access.adminUserIds()).containsExactly(1L);
+        assertThat(access.adminAddresses()).containsExactly("boss@example.com");
+    }
+
+    @Test
     void nobodyGetsInWithoutConfiguration() {
         account("boss@example.com", "sub-1", null);
         AdminAccess access = new AdminAccess("", users);

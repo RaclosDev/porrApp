@@ -131,34 +131,39 @@ public class SeriesReminderService {
         List<Pending> pending = new ArrayList<>();
 
         for (Edition edition : editionRepository.findActiveByPoolFormat(PoolFormat.KNOCKOUTS_ONLY)) {
-            League league = edition.getLeague();
-            if (league == null || !DrawnKnockout.playsSeries(edition) || edition.isLocked()) continue;
-            List<Match> calendar = calendars.computeIfAbsent(edition.getCompetition().getId(),
-                    matchRepository::findByCompetitionId);
-            List<Due> due = dueSeries(edition, DrawnKnockout.rounds(edition, calendar), now, horizon);
-            if (due.isEmpty()) continue;
+            try {
+                League league = edition.getLeague();
+                if (league == null || !DrawnKnockout.playsSeries(edition) || edition.isLocked()) continue;
+                List<Match> calendar = calendars.computeIfAbsent(edition.getCompetition().getId(),
+                        matchRepository::findByCompetitionId);
+                List<Due> due = dueSeries(edition, DrawnKnockout.rounds(edition, calendar), now, horizon);
+                if (due.isEmpty()) continue;
 
-            List<UserAccount> members = membershipRepository.findByLeagueId(league.getId()).stream()
-                    .map(Membership::getUser)
-                    .filter(user -> user != null && user.isMatchRemindersEnabled())
-                    .toList();
-            if (members.isEmpty()) continue;
+                List<UserAccount> members = membershipRepository.findByLeagueId(league.getId()).stream()
+                        .map(Membership::getUser)
+                        .filter(user -> user != null && user.isMatchRemindersEnabled())
+                        .toList();
+                if (members.isEmpty()) continue;
 
-            Map<Long, PredictionDataDTO> picks = new HashMap<>();
-            for (Prediction prediction : predictionRepository.findByEditionLeagueId(league.getId())) {
-                if (prediction.getUser() != null && Objects.equals(prediction.getEdition().getId(), edition.getId())) {
-                    picks.put(prediction.getUser().getId(), prediction.getBracketData());
+                Map<Long, PredictionDataDTO> picks = new HashMap<>();
+                for (Prediction prediction : predictionRepository.findByEditionLeagueId(league.getId())) {
+                    if (prediction.getUser() != null && Objects.equals(prediction.getEdition().getId(), edition.getId())) {
+                        picks.put(prediction.getUser().getId(), prediction.getBracketData());
+                    }
                 }
-            }
-            Set<MatchReminderSent.Key> alreadySent = new HashSet<>(reminderRepository.findKeysByMatchIdIn(
-                    due.stream().map(item -> item.tie().legs().get(0).getId()).toList()));
-            for (UserAccount user : members) {
-                for (Due item : due) {
-                    if (picked(picks.get(user.getId()), item.round(), item.index())) continue;
-                    Long firstGame = item.tie().legs().get(0).getId();
-                    if (alreadySent.contains(new MatchReminderSent.Key(user.getId(), firstGame))) continue;
-                    pending.add(new Pending(user.getId(), league, item.tie(), item.lockAt()));
+                Set<MatchReminderSent.Key> alreadySent = new HashSet<>(reminderRepository.findKeysByMatchIdIn(
+                        due.stream().map(item -> item.tie().legs().get(0).getId()).toList()));
+                for (UserAccount user : members) {
+                    for (Due item : due) {
+                        if (picked(picks.get(user.getId()), item.round(), item.index())) continue;
+                        Long firstGame = item.tie().legs().get(0).getId();
+                        if (alreadySent.contains(new MatchReminderSent.Key(user.getId(), firstGame))) continue;
+                        pending.add(new Pending(user.getId(), league, item.tie(), item.lockAt()));
+                    }
                 }
+            } catch (RuntimeException e) {
+                // Una liga con datos que no se esperan no deja sin recordatorio a las demás.
+                log.error("No se pudieron calcular los recordatorios de eliminatorias de la edición {}", edition.getId(), e);
             }
         }
         return pending;

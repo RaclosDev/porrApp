@@ -105,10 +105,16 @@ public class MatchdayFinishedNotifier {
         List<Finished> pending = readOnly.execute(status -> findFinished(now));
         int delivered = 0;
         for (Finished finished : pending == null ? List.<Finished>of() : pending) {
-            delivered += notifyMembers(finished, now);
-            // Se cierra cuando cada envío ha sido aceptado, encolado o descartado por baja.
-            noticeRepository.save(new MatchdayFinishedNotice(
-                    new MatchdayFinishedNotice.Key(finished.edition().getId(), finished.matchday()), now));
+            try {
+                delivered += notifyMembers(finished, now);
+                // Se cierra cuando cada envío ha sido aceptado, encolado o descartado por baja.
+                noticeRepository.save(new MatchdayFinishedNotice(
+                        new MatchdayFinishedNotice.Key(finished.edition().getId(), finished.matchday()), now));
+            } catch (RuntimeException e) {
+                // Se queda sin cerrar y se reintenta en la siguiente pasada; las demás jornadas siguen.
+                log.error("No se pudo avisar del fin de la jornada {} de la edición {}", finished.matchday(),
+                        finished.edition().getId(), e);
+            }
         }
         return delivered;
     }
@@ -125,17 +131,22 @@ public class MatchdayFinishedNotifier {
         Map<Long, List<Match>> calendars = new HashMap<>();
         List<Finished> finished = new ArrayList<>();
         for (Edition edition : editions) {
-            List<Match> calendar = MatchSelectionService.leagueCalendar(matchSelectionService, edition,
-                    id -> calendars.computeIfAbsent(id, matchRepository::findByCompetitionId));
-            Map<String, List<Match>> byMatchday = calendar.stream()
-                    .filter(m -> m != null && m.getMatchDate() != null)
-                    .collect(Collectors.groupingBy(m -> MatchRound.label(edition, m), LinkedHashMap::new,
-                            Collectors.toList()));
-            byMatchday.forEach((matchday, matches) -> {
-                if (matchday == null || matchday.isBlank() || "Sin jornada".equalsIgnoreCase(matchday)) return;
-                if (notified.contains(new MatchdayFinishedNotice.Key(edition.getId(), matchday))) return;
-                if (isRecentlyFinished(matches, now, edition.getCreatedAt())) finished.add(new Finished(edition, matchday));
-            });
+            try {
+                List<Match> calendar = MatchSelectionService.leagueCalendar(matchSelectionService, edition,
+                        id -> calendars.computeIfAbsent(id, matchRepository::findByCompetitionId));
+                Map<String, List<Match>> byMatchday = calendar.stream()
+                        .filter(m -> m != null && m.getMatchDate() != null)
+                        .collect(Collectors.groupingBy(m -> MatchRound.label(edition, m), LinkedHashMap::new,
+                                Collectors.toList()));
+                byMatchday.forEach((matchday, matches) -> {
+                    if (matchday == null || matchday.isBlank() || "Sin jornada".equalsIgnoreCase(matchday)) return;
+                    if (notified.contains(new MatchdayFinishedNotice.Key(edition.getId(), matchday))) return;
+                    if (isRecentlyFinished(matches, now, edition.getCreatedAt())) finished.add(new Finished(edition, matchday));
+                });
+            } catch (RuntimeException e) {
+                // Una liga con datos que no se esperan no deja sin aviso a las demás.
+                log.error("No se pudo mirar si la edición {} ha terminado una jornada", edition.getId(), e);
+            }
         }
         return finished;
     }
