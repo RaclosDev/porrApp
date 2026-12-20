@@ -14,6 +14,10 @@
  * También los avisos nativos por Firebase Cloud Messaging (NativePush*.java,
  * PorrAppMessagingService.java y un LauncherActivity.java propio). Necesita android/google-services.json,
  * que se descarga de la consola de Firebase y no se sube al repositorio.
+ *
+ * Y lo que mantiene vivo el token de avisos: TokenRefreshJob.java, que lo renueva una vez al mes
+ * aunque la app no se abra, y las reglas que lo dejan fuera de la copia de seguridad de Android (un
+ * token restaurado en otro móvil ya no vale).
  */
 import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -24,6 +28,8 @@ const app = join(here, '..', 'app');
 const MARK = 'porrapp-native-login';
 const SETTINGS_MARK = 'porrapp-notification-settings';
 const PUSH_MARK = 'porrapp-native-push';
+const TOKEN_MARK = 'porrapp-token-refresh';
+const BACKUP_MARK = 'porrapp-backup-rules';
 
 const CREDENTIALS_VERSION = '1.5.0';
 const GOOGLEID_VERSION = '1.1.1';
@@ -73,6 +79,7 @@ for (const file of [
   'NativePushActivity.java',
   'PorrAppMessagingService.java',
   'LauncherActivity.java',
+  'TokenRefreshJob.java',
 ]) {
   copyFileSync(join(here, file), join(app, 'src', 'main', 'java', 'app', 'porrapp', 'twa', file));
 }
@@ -259,8 +266,81 @@ const pushGradle = patch(
   PUSH_MARK,
 );
 
+// Renovación mensual del token: un JobService del sistema, sin dependencias nuevas.
+const tokenManifest = patch(
+  join(app, 'src', 'main', 'AndroidManifest.xml'),
+  (xml) =>
+    xml
+      .replace(
+        /(\s*)<application/,
+        `$1<!-- ${TOKEN_MARK}: la renovación mensual del token sigue programada tras reiniciar el móvil. -->$1<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>$1<application`,
+      )
+      .replace(
+        /(\s*)<\/application>/,
+        `
+        <service android:name=".TokenRefreshJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+$1</application>`,
+      ),
+  TOKEN_MARK,
+);
+
+// El token de avisos (y los que guarda Firebase) no entran en la copia de seguridad ni en el traspaso
+// a otro móvil: allí Google ya no los admite y la app los seguiría entregando.
+const backupExcludes = [
+  'porrapp-avisos.xml',
+  'com.google.firebase.messaging.xml',
+  'com.google.android.gms.appid.xml',
+]
+  .map((file) => `<exclude domain="sharedpref" path="${file}" />`)
+  .join('\n        ');
+mkdirSync(join(res, 'xml'), { recursive: true });
+writeFileSync(
+  join(res, 'xml', 'porrapp_backup_rules.xml'),
+  `<?xml version="1.0" encoding="utf-8"?>
+<!-- ${BACKUP_MARK}: copia de seguridad hasta Android 11 (android/native-login). -->
+<full-backup-content>
+    ${backupExcludes.replace(/\n {8}/g, '\n    ')}
+</full-backup-content>
+`,
+);
+writeFileSync(
+  join(res, 'xml', 'porrapp_data_extraction_rules.xml'),
+  `<?xml version="1.0" encoding="utf-8"?>
+<!-- ${BACKUP_MARK}: copia en la nube y traspaso entre móviles desde Android 12 (android/native-login). -->
+<data-extraction-rules>
+    <cloud-backup>
+        ${backupExcludes}
+    </cloud-backup>
+    <device-transfer>
+        ${backupExcludes}
+    </device-transfer>
+</data-extraction-rules>
+`,
+);
+const backupManifest = patch(
+  join(app, 'src', 'main', 'AndroidManifest.xml'),
+  (xml) =>
+    xml.replace(
+      /android:allowBackup="true"/,
+      `android:allowBackup="true"
+        android:fullBackupContent="@xml/porrapp_backup_rules"
+        android:dataExtractionRules="@xml/porrapp_data_extraction_rules"`,
+    ),
+  // La marca va en un atributo: dentro de la etiqueta <application no cabe un comentario.
+  'porrapp_backup_rules',
+);
+
 console.log(
-  manifest || settings || monochrome || gradle || pushManifest || pushGradle
+  manifest ||
+    settings ||
+    monochrome ||
+    gradle ||
+    pushManifest ||
+    pushGradle ||
+    tokenManifest ||
+    backupManifest
     ? 'native-login: aplicado al proyecto de Bubblewrap.'
     : 'native-login: ya estaba aplicado (Java y reglas copiados de nuevo).',
 );

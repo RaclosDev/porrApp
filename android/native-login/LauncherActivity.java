@@ -9,15 +9,15 @@ import android.os.Bundle;
  * Arranque de la app: sustituye al {@code LauncherActivity} que genera Bubblewrap.
  *
  * <p>Además de abrir la web (la Trusted Web Activity), pide el permiso de notificaciones la primera
- * vez, como cualquier app nativa, y espera un momento al token de Firebase si aún no lo tiene. Así
- * la web recibe en la URL el estado real de los avisos de este móvil (ver {@link NativePush}).
+ * vez, como cualquier app nativa, y espera un momento al token que Firebase tiene ahora. Así la web
+ * recibe en la URL el estado real de los avisos de este móvil (ver {@link NativePush}). Después, en
+ * segundo plano, mantiene el token al día en el servidor y deja programada la renovación mensual.
  *
  * <p>Este archivo vive en {@code android/native-login/} del repositorio: {@code apply.mjs} lo copia
  * al proyecto que genera Bubblewrap, encima del suyo.
  */
 public class LauncherActivity extends com.google.androidbrowserhelper.trusted.LauncherActivity {
     private static final int PERMISSION_REQUEST = 41;
-    private static final long TOKEN_WAIT_MS = 3_000;
 
     private Boolean askOnLaunch;
     private boolean waiting;
@@ -32,16 +32,18 @@ public class LauncherActivity extends com.google.androidbrowserhelper.trusted.La
             setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
         }
         NativePush.ensureChannel(this);
+        TokenRefreshJob.schedule(this);
         if (isFinishing()) return;
         if (savedInstanceState != null || shouldLaunchImmediately()) {
             NativePush.refreshToken(this);
+            NativePush.keepTokenCurrentInBackground(this);
             return;
         }
         waiting = true;
         if (askOnLaunch()) {
             NativePush.requestPermission(this, PERMISSION_REQUEST);
         } else {
-            NativePush.fetchToken(this, TOKEN_WAIT_MS, this::launchOnce);
+            NativePush.fetchToken(this, NativePush.tokenWaitMs(this), this::launchOnce);
         }
     }
 
@@ -52,7 +54,7 @@ public class LauncherActivity extends com.google.androidbrowserhelper.trusted.La
 
     @Override
     protected boolean shouldLaunchImmediately() {
-        return !askOnLaunch() && !NativePush.needsToken(this);
+        return !askOnLaunch() && !NativePush.waitsForToken(this);
     }
 
     @Override
@@ -60,7 +62,7 @@ public class LauncherActivity extends com.google.androidbrowserhelper.trusted.La
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode != PERMISSION_REQUEST) return;
         if (NativePush.enabled(this)) {
-            NativePush.fetchToken(this, TOKEN_WAIT_MS, this::launchOnce);
+            NativePush.fetchToken(this, NativePush.tokenWaitMs(this), this::launchOnce);
         } else {
             launchOnce();
         }
@@ -70,6 +72,7 @@ public class LauncherActivity extends com.google.androidbrowserhelper.trusted.La
         if (!waiting || isFinishing()) return;
         waiting = false;
         launchTwa();
+        NativePush.keepTokenCurrentInBackground(this);
     }
 
     @Override

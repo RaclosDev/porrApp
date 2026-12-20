@@ -13,10 +13,6 @@ import com.google.firebase.messaging.RemoteMessage;
 
 import org.json.JSONObject;
 
-import java.io.OutputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
-import java.nio.charset.StandardCharsets;
 import java.util.regex.Pattern;
 
 /**
@@ -34,9 +30,11 @@ public class PorrAppMessagingService extends FirebaseMessagingService {
             "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
             Pattern.CASE_INSENSITIVE);
 
+    /** Google ha cambiado el token: se guarda y se le dice al servidor, aunque la app esté cerrada. */
     @Override
     public void onNewToken(String token) {
         NativePush.saveToken(this, token);
+        NativePush.reportTokenChange(this);
     }
 
     @Override
@@ -45,7 +43,7 @@ public class PorrAppMessagingService extends FirebaseMessagingService {
         String probe = message.getData().get("estado");
         if (probe != null) {
             if (RECEIPT_TOKEN.matcher(probe).matches()) {
-                post("/api/push/native-state",
+                NativePush.post("/api/push/native-state",
                         "{\"probe\":\"" + probe + "\",\"enabled\":" + NativePush.enabled(this) + "}");
             }
             return;
@@ -91,29 +89,6 @@ public class PorrAppMessagingService extends FirebaseMessagingService {
             return;
         }
         // Confirma al servidor que el aviso se ha mostrado, para que no lo reintente.
-        if (tracked) post("/api/push/receipts", "{\"token\":\"" + receipt + "\"}");
-    }
-
-    private void post(String path, String json) {
-        HttpURLConnection connection = null;
-        try {
-            connection = (HttpURLConnection) new URL(NativePush.ORIGIN + path).openConnection();
-            connection.setConnectTimeout(5_000);
-            connection.setReadTimeout(5_000);
-            connection.setInstanceFollowRedirects(false);
-            connection.setRequestMethod("POST");
-            connection.setDoOutput(true);
-            connection.setRequestProperty("Content-Type", "application/json");
-            byte[] body = json.getBytes(StandardCharsets.UTF_8);
-            try (OutputStream out = connection.getOutputStream()) {
-                out.write(body);
-            }
-            connection.getResponseCode();
-        } catch (Exception e) {
-            // El servidor lo reintentará y la tarjeta se actualizará sin volver a sonar.
-            Log.w(TAG, "No se pudo avisar al servidor");
-        } finally {
-            if (connection != null) connection.disconnect();
-        }
+        if (tracked) NativePush.post("/api/push/receipts", "{\"token\":\"" + receipt + "\"}");
     }
 }

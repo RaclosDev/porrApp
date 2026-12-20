@@ -14,8 +14,17 @@ import android.util.Log;
 
 import androidx.core.app.NotificationManagerCompat;
 
+import com.google.android.gms.tasks.Tasks;
 import com.google.firebase.FirebaseApp;
 import com.google.firebase.messaging.FirebaseMessaging;
+
+import org.json.JSONObject;
+
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Avisos nativos de la app: el permiso de notificaciones de Android y el token de Firebase Cloud
@@ -26,6 +35,19 @@ import com.google.firebase.messaging.FirebaseMessaging;
  * solo se fía del token si la carga viene de la app (referrer {@code android-app://…}), y la app
  * borra cualquier valor de esos parámetros que traiga un enlace antes de poner los suyos.
  *
+ * <p>Google puede cambiar el token o darlo por caducado con la app instalada (una restauración, un
+ * fallo del móvil, una rotación suya). Para que el servidor no se quede con uno muerto:
+ * <ul>
+ *   <li>al abrir la app se espera un momento al token que Firebase tiene ahora, no al que se guardó
+ *       la vez anterior;</li>
+ *   <li>cuando cambia, la app se lo dice al servidor sin esperar a que se abra la web
+ *       ({@link #reportTokenChange});</li>
+ *   <li>una vez al día pregunta al servidor si Google sigue admitiendo el suyo y, si no, pide otro
+ *       ({@link #renewIfDead});</li>
+ *   <li>{@link TokenRefreshJob} repite todo esto una vez al mes aunque la app no se abra.</li>
+ * </ul>
+ * El token no entra en la copia de seguridad de Android: restaurado en otro móvil ya no vale.
+ *
  * <p>Este archivo vive en {@code android/native-login/} del repositorio: {@code apply.mjs} lo copia
  * al proyecto que genera Bubblewrap.
  */
@@ -35,6 +57,12 @@ final class NativePush {
     private static final String TAG = "PorrAppAvisos";
     private static final String PREFS = "porrapp-avisos";
     private static final String KEY_TOKEN = "token";
+    /** El token que el servidor puede tener todavía, mientras no se le haya dicho que ha cambiado. */
+    private static final String KEY_PREVIOUS_TOKEN = "token-anterior";
+    private static final String KEY_CHECKED_AT = "token-comprobado";
+    private static final long CHECK_EVERY_MS = TimeUnit.DAYS.toMillis(1);
+    private static final long TOKEN_WAIT_MS = 3_000;
+    private static final long FRESH_TOKEN_WAIT_MS = 700;
     private static final String KEY_ASKED = "permiso-pedido";
     private static final String STATE_PARAM = "avisos";
     private static final String TOKEN_FRAGMENT = "avisos-token=";
@@ -78,17 +106,38 @@ final class NativePush {
         return prefs(context).getString(KEY_TOKEN, null);
     }
 
+    /**
+     * Guarda el token que da Firebase. Si es distinto del que había, apunta el anterior para decirle
+     * al servidor que ha cambiado: mientras no se entere, sigue mandando los avisos al viejo.
+     */
     static void saveToken(Context context, String token) {
-        if (token != null && !token.isEmpty()) prefs(context).edit().putString(KEY_TOKEN, token).apply();
+        if (token == null || token.isEmpty()) return;
+        SharedPreferences prefs = prefs(context);
+        String previous = prefs.getString(KEY_TOKEN, null);
+        if (token.equals(previous)) return;
+        SharedPreferences.Editor editor = prefs.edit().putString(KEY_TOKEN, token);
+        // Con un cambio aún sin contar, el servidor sigue con el más antiguo: ese es el que hay que citar.
+        if (previous != null && prefs.getString(KEY_PREVIOUS_TOKEN, null) == null) {
+            editor.putString(KEY_PREVIOUS_TOKEN, previous);
+        }
+        editor.apply();
     }
 
     private static boolean firebaseReady(Context context) {
         return !FirebaseApp.getApps(context).isEmpty();
     }
 
-    /** Si falta el token y se puede pedir: hay que esperarlo antes de abrir la web. */
-    static boolean needsToken(Context context) {
-        return enabled(context) && token(context) == null && firebaseReady(context);
+    /**
+     * Con los avisos activados se espera al token de Firebase antes de abrir la web, también si ya
+     * hay uno guardado: puede haber cambiado desde la última vez, y la web tiene que recibir el de ahora.
+     */
+    static boolean waitsForToken(Context context) {
+        return enabled(context) && firebaseReady(context);
+    }
+
+    /** Lo que se espera: Firebase contesta al momento si ya tiene el token; sin ninguno, algo más. */
+    static long tokenWaitMs(Context context) {
+        return token(context) == null ? TOKEN_WAIT_MS : FRESH_TOKEN_WAIT_MS;
     }
 
     /**
@@ -124,6 +173,114 @@ final class NativePush {
     /** Pide el token en segundo plano, para la próxima vez que se abra la web. */
     static void refreshToken(Context context) {
         if (enabled(context) && firebaseReady(context)) fetchToken(context, 30_000, () -> { });
+    }
+
+    /** POST sin sesión al servidor. @return el código de la respuesta, o 0 si no ha habido respuesta */
+    static int post(String path, String json) {
+        HttpURLConnection connection = null;
+        try {
+            connection = (HttpURLConnection) new URL(ORIGIN + path).openConnection();
+            connection.setConnectTimeout(5_000);
+            connection.setReadTimeout(20_000);
+            connection.setInstanceFollowRedirects(false);
+            connection.setRequestMethod("POST");
+            connection.setDoOutput(true);
+            connection.setRequestProperty("Content-Type", "application/json");
+            byte[] body = json.getBytes(StandardCharsets.UTF_8);
+            try (OutputStream out = connection.getOutputStream()) {
+                out.write(body);
+            }
+            return connection.getResponseCode();
+        } catch (Exception e) {
+            Log.w(TAG, "No se pudo hablar con el servidor");
+            return 0;
+        } finally {
+            if (connection != null) connection.disconnect();
+        }
+    }
+
+    /** Sin respuesta, con demasiadas peticiones o con un fallo del servidor, se vuelve a intentar otro día. */
+    private static boolean answered(int status) {
+        return status != 0 && status != 429 && status < 500;
+    }
+
+    /**
+     * Le dice al servidor que este móvil tiene un token nuevo, para que pase a él sin esperar a que se
+     * abra la web. No lleva sesión: el token anterior, que solo conocen este móvil y el servidor, es lo
+     * que autoriza el cambio. Si el servidor no tenía el anterior, la web registrará el nuevo al
+     * abrirse. Hace una petición de red: no llamar desde el hilo principal.
+     */
+    static void reportTokenChange(Context context) {
+        SharedPreferences prefs = prefs(context);
+        String previous = prefs.getString(KEY_PREVIOUS_TOKEN, null);
+        String current = prefs.getString(KEY_TOKEN, null);
+        if (previous == null || current == null) return;
+        if (previous.equals(current)) {
+            prefs.edit().remove(KEY_PREVIOUS_TOKEN).apply();
+            return;
+        }
+        String json;
+        try {
+            json = new JSONObject().put("previous", previous).put("current", current).toString();
+        } catch (Exception e) {
+            return;
+        }
+        if (answered(post("/api/push/native-token-changes", json))) {
+            prefs.edit().remove(KEY_PREVIOUS_TOKEN).apply();
+        }
+    }
+
+    /**
+     * Una vez al día pregunta al servidor si Google sigue admitiendo el token de este móvil. Si no
+     * (410), lo borra y pide otro a Firebase: seguir entregando uno muerto deja el móvil sin avisos
+     * aunque parezcan activados. Hace peticiones de red: no llamar desde el hilo principal.
+     */
+    static void renewIfDead(Context context) {
+        String token = token(context);
+        if (token == null || !firebaseReady(context)) return;
+        SharedPreferences prefs = prefs(context);
+        long now = System.currentTimeMillis();
+        long checkedAt = prefs.getLong(KEY_CHECKED_AT, 0);
+        if (checkedAt <= now && now - checkedAt < CHECK_EVERY_MS) return;
+        int status;
+        try {
+            status = post("/api/push/native-token-checks", new JSONObject().put("token", token).toString());
+        } catch (Exception e) {
+            return;
+        }
+        if (!answered(status)) return;
+        prefs.edit().putLong(KEY_CHECKED_AT, now).apply();
+        if (status != HttpURLConnection.HTTP_GONE) return;
+        try {
+            Tasks.await(FirebaseMessaging.getInstance().deleteToken(), 20, TimeUnit.SECONDS);
+            saveToken(context, Tasks.await(FirebaseMessaging.getInstance().getToken(), 20, TimeUnit.SECONDS));
+        } catch (Exception e) {
+            Log.w(TAG, "No se pudo pedir un token nuevo", e);
+        }
+    }
+
+    /** Pide a Firebase el token de ahora y lo guarda. Espera a la red: no llamar desde el hilo principal. */
+    static void fetchTokenNow(Context context) {
+        if (!firebaseReady(context)) return;
+        try {
+            saveToken(context, Tasks.await(FirebaseMessaging.getInstance().getToken(), 30, TimeUnit.SECONDS));
+        } catch (Exception e) {
+            Log.w(TAG, "Firebase no ha dado el token", e);
+        }
+    }
+
+    /** Lo que mantiene al día el token en el servidor, en orden. No llamar desde el hilo principal. */
+    static void keepTokenCurrent(Context context) {
+        reportTokenChange(context);
+        renewIfDead(context);
+        reportTokenChange(context);
+    }
+
+    /** {@link #keepTokenCurrent} en segundo plano, al abrir la app. */
+    static void keepTokenCurrentInBackground(Context context) {
+        Context app = context.getApplicationContext();
+        if (!enabled(app) || !firebaseReady(app)) return;
+        new Thread(() -> keepTokenCurrent(app), "porrapp-avisos").start();
     }
 
     static void ensureChannel(Context context) {
