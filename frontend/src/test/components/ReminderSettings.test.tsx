@@ -67,7 +67,9 @@ it('in the Android app with notifications off, opens the phone settings', async 
   );
 
   expect(
-    await screen.findByText('Las notificaciones de PorrApp están desactivadas en este móvil.'),
+    await screen.findByText(
+      /^Las notificaciones de PorrApp están desactivadas en este móvil\. .*va a tu correo\.$/,
+    ),
   ).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Activarlas en los ajustes del móvil' }));
   expect(openAndroidNotificationSettings).toHaveBeenCalledTimes(1);

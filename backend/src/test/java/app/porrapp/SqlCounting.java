@@ -48,12 +48,15 @@ public class SqlCounting {
         private final AtomicLong batchedRows = new AtomicLong();
         private final Map<String, AtomicLong> byKind = new ConcurrentHashMap<>();
         private volatile boolean enabled;
+        /** Solo cuenta lo que ejecuta quien mide: una tarea de fondo que coincida no es de la operación medida. */
+        private volatile Thread measuring;
 
         public void reset() {
             roundTrips.set(0);
             batches.set(0);
             batchedRows.set(0);
             byKind.clear();
+            measuring = Thread.currentThread();
             enabled = true;
         }
 
@@ -65,7 +68,7 @@ public class SqlCounting {
         }
 
         private void executed(String sql, long rows, boolean batch) {
-            if (!enabled) return;
+            if (!enabled || Thread.currentThread() != measuring) return;
             roundTrips.incrementAndGet();
             if (batch) {
                 batches.incrementAndGet();

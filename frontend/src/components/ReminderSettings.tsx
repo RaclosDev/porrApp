@@ -71,14 +71,18 @@ export default function ReminderSettings({ sectionRef }: { sectionRef?: Ref<HTML
   const permission = notificationPermission();
   // En la app de Android, con las notificaciones desactivadas, se activan en los ajustes del móvil.
   const androidBlocked = permission === 'denied' && isAndroidApp();
+  // Sin ningún dispositivo que reciba avisos, el servidor manda ese recordatorio por correo.
+  const byEmail =
+    ' Mientras no te lleguen a ningún dispositivo, el recordatorio de predicción va a tu correo.';
   const hint = needsIosInstall()
-    ? 'En iPhone y iPad llegan solo con porrApp añadida a la pantalla de inicio.'
+    ? 'En iPhone y iPad llegan solo con porrApp añadida a la pantalla de inicio.' + byEmail
     : androidBlocked
-      ? 'Las notificaciones de PorrApp están desactivadas en este móvil.'
+      ? 'Las notificaciones de PorrApp están desactivadas en este móvil.' + byEmail
       : permission === 'denied'
-        ? 'Las notificaciones están bloqueadas en este navegador: actívalas en sus ajustes.'
+        ? 'Las notificaciones están bloqueadas en este navegador: actívalas en sus ajustes.' +
+          byEmail
         : permission === 'unsupported'
-          ? 'Este navegador no admite notificaciones.'
+          ? 'Este navegador no admite notificaciones.' + byEmail
           : 'Te avisamos antes de que cierre un partido sin tu predicción, cuando alguien entra en tus ligas, cuando termina una jornada y cuando hay torneo de póker o día de juego en tus ligas.';
 
   const toggle = async (key: keyof PushPreferences, enabled: boolean) => {

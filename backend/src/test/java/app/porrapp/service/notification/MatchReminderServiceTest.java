@@ -60,8 +60,9 @@ class MatchReminderServiceTest {
     private final ObjectMapper json = JsonMapper.builder().build();
     private final PushNotificationLogService notificationLog = mock(PushNotificationLogService.class);
     private final MatchSelectionService selection = mock(MatchSelectionService.class);
+    private final ReminderEmailChannel emails = mock(ReminderEmailChannel.class);
     private final MatchReminderService service = new MatchReminderService(editions, matches, memberships,
-            predictions, reminders, subscriptions, sender, json, notificationLog, selection);
+            predictions, reminders, subscriptions, sender, json, notificationLog, selection, emails);
 
     private final League league = League.builder().id(5L).name("Los del barrio").joinCode("BARRIO").build();
     private final Competition competition = Competition.builder().id(9L).build();
@@ -215,6 +216,80 @@ class MatchReminderServiceTest {
         service.sendDueReminders();
 
         verify(editions, never()).findActiveByPoolFormat(any());
+    }
+
+    @Test
+    void whoHasNoDeviceGetsTheReminderByEmail() {
+        when(matches.findUnfinishedStartingBetween(eq(9L), eq(NOW), any()))
+                .thenReturn(List.of(match(100L, NOW.plus(30, ChronoUnit.MINUTES))));
+        when(predictions.findPredictedUserMatchPairs(eq(50L), any()))
+                .thenReturn(List.<Object[]>of(new Object[]{2L, 100L}));
+        when(subscriptions.findByUserIdIn(any())).thenReturn(List.of());
+        when(emails.remind(eq(1L), any(), eq(NOW))).thenReturn(true);
+
+        assertThat(service.sendReminders(NOW)).isEqualTo(1);
+
+        verify(emails).remind(eq(1L), argThat(m -> m.title().equals("Te falta predecir Betis – Sevilla")
+                && m.url().equals("/jornadas?group=5")), eq(NOW));
+        ArgumentCaptor<Collection<MatchReminderSent>> saved = ArgumentCaptor.captor();
+        verify(reminders).saveAll(saved.capture());
+        assertThat(new ArrayList<>(saved.getValue())).singleElement().satisfies(reminder -> {
+            assertThat(reminder.getId()).isEqualTo(new MatchReminderSent.Key(1L, 100L));
+            assertThat(reminder.getChannel()).isEqualTo(MatchReminderSent.EMAIL);
+        });
+        verify(notificationLog).record(eq(1L), any(), eq(NOW));
+    }
+
+    @Test
+    void whoseDevicesHaveAllExpiredGetsTheReminderByEmail() {
+        when(matches.findUnfinishedStartingBetween(eq(9L), eq(NOW), any()))
+                .thenReturn(List.of(match(100L, NOW.plus(30, ChronoUnit.MINUTES))));
+        when(predictions.findPredictedUserMatchPairs(eq(50L), any()))
+                .thenReturn(List.<Object[]>of(new Object[]{2L, 100L}));
+        PushSubscription dead = device(ana, "https://fcm.googleapis.com/fcm/send/dead");
+        when(subscriptions.findByUserIdIn(any())).thenReturn(List.of(dead));
+        when(sender.send(eq(dead.getEndpoint()), anyString(), anyString(), anyString(), anyInt(),
+                org.mockito.ArgumentMatchers.anyLong())).thenReturn(WebPushSender.Result.GONE);
+        when(emails.remind(eq(1L), any(), eq(NOW))).thenReturn(true);
+
+        assertThat(service.sendReminders(NOW)).isEqualTo(1);
+
+        verify(subscriptions).deleteByEndpoint(dead.getEndpoint());
+        verify(emails).remind(eq(1L), any(), eq(NOW));
+    }
+
+    @Test
+    void nothingIsMarkedWhenTheEmailCouldNotGoOutEither() {
+        when(matches.findUnfinishedStartingBetween(eq(9L), eq(NOW), any()))
+                .thenReturn(List.of(match(100L, NOW.plus(30, ChronoUnit.MINUTES))));
+        when(subscriptions.findByUserIdIn(any())).thenReturn(List.of());
+        when(emails.remind(any(), any(), any())).thenReturn(false);
+
+        assertThat(service.sendReminders(NOW)).isZero();
+
+        verify(reminders, never()).saveAll(any());
+        verify(notificationLog, never()).record(any(), any(), any());
+    }
+
+    @Test
+    void aDeviceThatWorksOrFailsForNowDoesNotTurnIntoAnEmail() {
+        when(matches.findUnfinishedStartingBetween(eq(9L), eq(NOW), any()))
+                .thenReturn(List.of(match(100L, NOW.plus(30, ChronoUnit.MINUTES))));
+        PushSubscription anaPhone = device(ana, "https://fcm.googleapis.com/fcm/send/ana");
+        PushSubscription luisPhone = device(luis, "https://web.push.apple.com/luis");
+        when(subscriptions.findByUserIdIn(any())).thenReturn(List.of(anaPhone, luisPhone));
+        when(sender.send(eq(anaPhone.getEndpoint()), anyString(), anyString(), anyString(), anyInt(),
+                org.mockito.ArgumentMatchers.anyLong())).thenReturn(WebPushSender.Result.SENT);
+        when(sender.send(eq(luisPhone.getEndpoint()), anyString(), anyString(), anyString(), anyInt(),
+                org.mockito.ArgumentMatchers.anyLong())).thenReturn(WebPushSender.Result.FAILED);
+
+        assertThat(service.sendReminders(NOW)).isEqualTo(1);
+
+        verify(emails, never()).remind(any(), any(), any());
+        ArgumentCaptor<Collection<MatchReminderSent>> saved = ArgumentCaptor.captor();
+        verify(reminders).saveAll(saved.capture());
+        assertThat(new ArrayList<>(saved.getValue())).extracting(MatchReminderSent::getChannel)
+                .containsOnly(MatchReminderSent.PUSH);
     }
 
     @Test
