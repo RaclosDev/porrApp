@@ -10,12 +10,16 @@ import app.porrapp.repository.PushSubscriptionRepository;
 import app.porrapp.repository.UserAccountRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.net.URI;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -30,6 +34,12 @@ public class PushSubscriptionService {
     static final int MAX_SUBSCRIPTIONS_PER_USER = 10;
     /** Los dispositivos de la app no usan las claves de Web Push: la columna no admite vacíos. */
     static final String NATIVE_KEY = "fcm";
+    /**
+     * Sin volver a registrarse en este tiempo, un dispositivo se da por abandonado. Es el plazo en el que
+     * Google caduca un token de Android sin uso. No puede ser corto: un dispositivo que no abre la app
+     * sigue recibiendo avisos, y entre temporadas pasan meses sin que nadie la abra.
+     */
+    static final Duration ABANDONED_AFTER = Duration.ofDays(270);
 
     private final PushSubscriptionRepository subscriptionRepository;
     private final UserAccountRepository userAccountRepository;
@@ -68,6 +78,7 @@ public class PushSubscriptionService {
             subscription.setUser(user);
             subscription.setP256dh(p256dh);
             subscription.setAuth(auth);
+            subscription.setLastSeenAt(Instant.now());
             subscriptionRepository.save(subscription);
             return;
         }
@@ -122,8 +133,9 @@ public class PushSubscriptionService {
             if (!subscription.getUser().getId().equals(user.getId())) {
                 subscription.setReceiptsEnabled(false);
                 subscription.setUser(user);
-                subscriptionRepository.save(subscription);
             }
+            subscription.setLastSeenAt(Instant.now());
+            subscriptionRepository.save(subscription);
             return;
         }
         List<PushSubscription> current = subscriptionRepository.findByUserIdOrderByCreatedAtAsc(user.getId());
@@ -137,6 +149,61 @@ public class PushSubscriptionService {
                 .p256dh(NATIVE_KEY)
                 .auth(NATIVE_KEY)
                 .build());
+    }
+
+    /**
+     * La app de Android avisa de que Google le ha cambiado el token, sin esperar a que se abra la web: el
+     * dispositivo sigue siendo el mismo y pasa a su token nuevo. No lleva sesión (la app puede estar
+     * cerrada): lo que autoriza el cambio es conocer el token anterior, que solo tienen ese móvil y el
+     * servidor. La consulta a Google va fuera de las transacciones.
+     */
+    public void replaceNativeToken(String previous, String current) {
+        if (!FcmSender.isValidToken(previous) || !FcmSender.isValidToken(current)) {
+            throw BusinessException.badRequest("Dispositivo no válido.");
+        }
+        if (previous.equals(current)) return;
+        String from = FcmSender.endpointFor(previous);
+        String to = FcmSender.endpointFor(current);
+        TransactionTemplate readOnly = new TransactionTemplate(transactionManager);
+        readOnly.setReadOnly(true);
+        boolean registered = Boolean.TRUE.equals(readOnly.execute(
+                status -> subscriptionRepository.findByEndpoint(from).isPresent()));
+        if (!registered) throw BusinessException.notFound("Este móvil no tiene los avisos registrados.");
+        if (sender.validateNative(to) == WebPushSender.Result.GONE) {
+            throw new BusinessException(org.springframework.http.HttpStatus.GONE,
+                    "Google ya no admite el registro de avisos de este móvil.");
+        }
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            PushSubscription device = subscriptionRepository.findByEndpoint(from).orElse(null);
+            if (device == null) return;
+            if (subscriptionRepository.findByEndpoint(to).isPresent()) {
+                // La web ya había registrado el token nuevo: sobra el anterior.
+                subscriptionRepository.delete(device);
+            } else {
+                device.setEndpoint(to);
+                device.setLastSeenAt(Instant.now());
+                subscriptionRepository.save(device);
+            }
+            log.info("El móvil del usuario {} pasa a un token de avisos nuevo", device.getUser().getId());
+        });
+    }
+
+    /**
+     * Si Google sigue admitiendo el token de la app; solo es false cuando lo da por caducado. La app lo
+     * pregunta para pedir un token nuevo en vez de seguir entregando uno muerto.
+     */
+    public boolean nativeTokenAlive(String token) {
+        if (!FcmSender.isValidToken(token)) throw BusinessException.badRequest("Dispositivo no válido.");
+        return sender.validateNative(FcmSender.endpointFor(token)) != WebPushSender.Result.GONE;
+    }
+
+    /** Da de baja los dispositivos que llevan {@link #ABANDONED_AFTER} sin volver a registrarse. */
+    @Scheduled(cron = "0 15 4 * * *")
+    @SchedulerLock(name = "pushAbandonedDevices", lockAtMostFor = "PT10M")
+    public void deleteAbandoned() {
+        int deleted = subscriptionRepository.deleteLastSeenBefore(Instant.now().minus(ABANDONED_AFTER));
+        if (deleted > 0) log.info("Dados de baja {} dispositivos de avisos sin señales en {} días", deleted,
+                ABANDONED_AFTER.toDays());
     }
 
     @Transactional

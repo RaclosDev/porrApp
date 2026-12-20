@@ -38,4 +38,12 @@ public class PushSubscription {
     @Builder.Default
     @Column(name = "created_at", nullable = false)
     private Instant createdAt = Instant.now();
+
+    /**
+     * Última vez que el dispositivo volvió a mandar su registro, que es cada vez que se abre la app.
+     * Dice cuánto hace que un dispositivo da señales, no si le llegan los avisos.
+     */
+    @Builder.Default
+    @Column(name = "last_seen_at", nullable = false)
+    private Instant lastSeenAt = Instant.now();
 }

@@ -109,6 +109,8 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/client-errors").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/push/receipts").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/push/native-state").permitAll()
+                // La app de Android, sin sesión: lo que autoriza es su token de avisos, que solo ella conoce.
+                .requestMatchers(HttpMethod.POST, "/api/push/native-token-changes", "/api/push/native-token-checks").permitAll()
                 .requestMatchers("/actuator/health", "/actuator/health/liveness", "/actuator/info").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/ws").permitAll()
                 .requestMatchers("/api/predictions/mine", "/api/groups/mine", "/api/groups/mine/summary").authenticated()

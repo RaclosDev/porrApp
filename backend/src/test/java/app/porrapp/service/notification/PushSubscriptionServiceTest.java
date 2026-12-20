@@ -284,6 +284,110 @@ class PushSubscriptionServiceTest {
         verify(sender, never()).validateNative(any());
     }
 
+    private static final String NEW_FCM_TOKEN = FCM_TOKEN + "-nuevo";
+
+    private PushSubscription appDevice(UserAccount owner, String token) {
+        return PushSubscription.builder().id(9L).user(owner).receiptsEnabled(true)
+                .endpoint(FcmSender.endpointFor(token)).p256dh("fcm").auth("fcm")
+                .lastSeenAt(java.time.Instant.parse("2026-01-01T00:00:00Z")).build();
+    }
+
+    @Test
+    void registeringAgainRecordsThatTheDeviceIsStillThere() {
+        when(sender.isNativeEnabled()).thenReturn(true);
+        PushSubscription device = appDevice(ana, FCM_TOKEN);
+        when(subscriptions.findByEndpoint(FcmSender.endpointFor(FCM_TOKEN))).thenReturn(Optional.of(device));
+        java.time.Instant before = java.time.Instant.now();
+
+        service.subscribeNative("ana@test.com", FCM_TOKEN);
+
+        assertThat(device.getLastSeenAt()).isAfterOrEqualTo(before);
+        assertThat(device.isReceiptsEnabled()).isTrue();
+        verify(subscriptions).save(device);
+    }
+
+    @Test
+    void theAppMovesItsDeviceToTheTokenGoogleGaveItAndAsksGoogleOutsideAnyTransaction() {
+        PushSubscription device = appDevice(ana, FCM_TOKEN);
+        when(subscriptions.findByEndpoint(FcmSender.endpointFor(FCM_TOKEN))).thenReturn(Optional.of(device));
+        when(subscriptions.findByEndpoint(FcmSender.endpointFor(NEW_FCM_TOKEN))).thenReturn(Optional.empty());
+        List<String> steps = new ArrayList<>();
+        when(sender.validateNative(FcmSender.endpointFor(NEW_FCM_TOKEN))).thenAnswer(call -> {
+            steps.add("pregunta:" + transactionNow());
+            return WebPushSender.Result.SENT;
+        });
+
+        service.replaceNativeToken(FCM_TOKEN, NEW_FCM_TOKEN);
+
+        assertThat(steps).containsExactly("pregunta:fuera");
+        assertThat(device.getEndpoint()).isEqualTo(FcmSender.endpointFor(NEW_FCM_TOKEN));
+        assertThat(device.getUser()).isEqualTo(ana);
+        assertThat(device.isReceiptsEnabled()).isTrue();
+        verify(subscriptions).save(device);
+    }
+
+    @Test
+    void aTokenChangeNeedsTheTokenTheServerAlreadyHas() {
+        when(subscriptions.findByEndpoint(any())).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.replaceNativeToken(FCM_TOKEN, NEW_FCM_TOKEN))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getStatus()).isEqualTo(org.springframework.http.HttpStatus.NOT_FOUND));
+        assertThatThrownBy(() -> service.replaceNativeToken("https://evil.example/x", NEW_FCM_TOKEN))
+                .isInstanceOf(BusinessException.class);
+
+        verify(sender, never()).validateNative(any());
+        verify(subscriptions, never()).save(any());
+    }
+
+    @Test
+    void aTokenChangeToATokenGoogleRejectsLeavesTheDeviceAsItWas() {
+        PushSubscription device = appDevice(ana, FCM_TOKEN);
+        when(subscriptions.findByEndpoint(FcmSender.endpointFor(FCM_TOKEN))).thenReturn(Optional.of(device));
+        when(sender.validateNative(FcmSender.endpointFor(NEW_FCM_TOKEN))).thenReturn(WebPushSender.Result.GONE);
+
+        assertThatThrownBy(() -> service.replaceNativeToken(FCM_TOKEN, NEW_FCM_TOKEN))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getStatus()).isEqualTo(org.springframework.http.HttpStatus.GONE));
+
+        assertThat(device.getEndpoint()).isEqualTo(FcmSender.endpointFor(FCM_TOKEN));
+        verify(subscriptions, never()).save(any());
+    }
+
+    @Test
+    void aTokenChangeTheWebAlreadyRegisteredOnlyDropsTheOldDevice() {
+        PushSubscription device = appDevice(ana, FCM_TOKEN);
+        when(subscriptions.findByEndpoint(FcmSender.endpointFor(FCM_TOKEN))).thenReturn(Optional.of(device));
+        when(subscriptions.findByEndpoint(FcmSender.endpointFor(NEW_FCM_TOKEN)))
+                .thenReturn(Optional.of(appDevice(ana, NEW_FCM_TOKEN)));
+
+        service.replaceNativeToken(FCM_TOKEN, NEW_FCM_TOKEN);
+
+        verify(subscriptions).delete(device);
+        verify(subscriptions, never()).save(any());
+    }
+
+    @Test
+    void theAppIsToldItsTokenIsDeadOnlyWhenGoogleSaysSo() {
+        when(sender.validateNative(FcmSender.endpointFor(FCM_TOKEN))).thenReturn(WebPushSender.Result.GONE);
+        assertThat(service.nativeTokenAlive(FCM_TOKEN)).isFalse();
+        when(sender.validateNative(FcmSender.endpointFor(FCM_TOKEN))).thenReturn(WebPushSender.Result.FAILED);
+        assertThat(service.nativeTokenAlive(FCM_TOKEN)).isTrue();
+        assertThatThrownBy(() -> service.nativeTokenAlive("https://evil.example/x")).isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    void devicesThatHaveNotComeBackInNineMonthsAreDropped() {
+        java.time.Instant before = java.time.Instant.now();
+
+        service.deleteAbandoned();
+
+        ArgumentCaptor<java.time.Instant> cutoff = ArgumentCaptor.forClass(java.time.Instant.class);
+        verify(subscriptions).deleteLastSeenBefore(cutoff.capture());
+        assertThat(cutoff.getValue()).isBetween(before.minus(PushSubscriptionService.ABANDONED_AFTER),
+                java.time.Instant.now().minus(PushSubscriptionService.ABANDONED_AFTER));
+    }
+
     @Test
     void subscribeNativeRejectsInvalidTokensAndAServerWithoutFcm() {
         assertThatThrownBy(() -> service.subscribeNative("ana@test.com", "https://evil.example/x"))
