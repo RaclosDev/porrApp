@@ -70,6 +70,11 @@ public class MatchEventProcessor {
         /** Partidos en los que solo ha cambiado el reloj de juego. */
         private int clockUpdated;
         private boolean resultsChanged;
+        /**
+         * Hay que repasar quién pasa las eliminatorias sin ganador ({@link #resolveQualifiers}): ha entrado un
+         * equipo en una eliminatoria o ha terminado una sin ganador. Una importación entera siempre lo repasa.
+         */
+        private boolean qualifiersPending;
         private final List<String> errors = new ArrayList<>();
         /** Lo que solo se hace una vez por pasada (p. ej. revisar la cartelera de una velada). */
         private final Set<String> done = new HashSet<>();
@@ -91,6 +96,7 @@ public class MatchEventProcessor {
         Batch(Competition competition, boolean atomic) {
             this.competition = competition;
             this.atomic = atomic;
+            this.qualifiersPending = atomic;
         }
 
         void notifyScore(Runnable notification) {
@@ -459,11 +465,43 @@ public class MatchEventProcessor {
         return placeholder;
     }
 
-    /** El partido decide el cruce: es partido único o el último de la serie (la vuelta). */
+    /**
+     * El partido decide el cruce: es partido único o el que cierra la serie. ESPN marca la serie como
+     * completada en ese partido; si no lo dice, decide la vuelta (el último partido de la serie). En una serie
+     * al mejor de 3 (playoffs de la MLS) los partidos no traen número: solo {@code completed} dice cuál la cierra.
+     */
     static boolean decidesTie(JsonNode competition) {
-        int total = competition.path("series").path("totalCompetitions").asInt(1);
-        int leg = competition.path("leg").path("value").asInt(total);
-        return total <= 1 || leg >= total;
+        JsonNode series = competition.path("series");
+        int total = series.path("totalCompetitions").asInt(1);
+        if (total <= 1) return true;
+        if (series.has("completed")) return series.path("completed").asBoolean(false);
+        return competition.path("leg").path("value").asInt(total) >= total;
+    }
+
+    /**
+     * Quién pasa la eliminatoria según el partido que la decide, cuando no trae {@code advance}: primero los
+     * penaltis, luego el global. Con el global empatado y sin penaltis (en la Liga MX pasa el mejor
+     * clasificado) no se fía del {@code winner}, que es quien ganó ese partido: queda sin ganador hasta que
+     * uno de los dos aparezca en la ronda siguiente ({@link KnockoutQualifiers}). Sin global (partido único o
+     * serie) vale el {@code winner} del partido.
+     *
+     * @return 1 si pasa el local, -1 si pasa el visitante, 0 si no se sabe
+     */
+    static int tieQualifier(JsonNode home, JsonNode away) {
+        int shootout = compare(home.path("shootoutScore"), away.path("shootoutScore"));
+        if (shootout != 0) return shootout;
+        if (home.path("aggregateScore").isNumber() && away.path("aggregateScore").isNumber()) {
+            return compare(home.path("aggregateScore"), away.path("aggregateScore"));
+        }
+        boolean homeWins = home.path("winner").asBoolean(false);
+        boolean awayWins = away.path("winner").asBoolean(false);
+        return homeWins == awayWins ? 0 : homeWins ? 1 : -1;
+    }
+
+    /** Compara dos marcadores numéricos (global o penaltis); 0 si falta alguno o empatan. */
+    private static int compare(JsonNode home, JsonNode away) {
+        if (!home.isNumber() || !away.isNumber()) return 0;
+        return Integer.signum(Double.compare(home.asDouble(), away.asDouble()));
     }
 
     private Scores parseScores(JsonNode competition, Competitor home, Competitor away, Team homeTeam, Team awayTeam,
@@ -480,14 +518,18 @@ public class MatchEventProcessor {
             // Marcador aún no disponible.
         }
         // En la ida de un cruce a doble partido "winner" es quien gana ese partido, no quien pasa: el
-        // ganador del cruce solo llega con "advance" en el partido que lo decide.
-        boolean decides = decidesTie(competition);
+        // ganador del cruce lo marca "advance" en el partido que lo decide o, si no viene (Libertadores,
+        // Liga MX), los penaltis o el global de ese partido.
         boolean advance = home.node().has("advance") || away.node().has("advance");
-        boolean homeWins = advance ? home.node().path("advance").asBoolean(false)
-                : decides && home.node().path("winner").asBoolean(false);
-        boolean awayWins = advance ? away.node().path("advance").asBoolean(false)
-                : decides && away.node().path("winner").asBoolean(false);
-        Team winner = homeWins && !awayWins ? homeTeam : (awayWins && !homeWins ? awayTeam : null);
+        int qualifier;
+        if (advance) {
+            boolean homeWins = home.node().path("advance").asBoolean(false);
+            boolean awayWins = away.node().path("advance").asBoolean(false);
+            qualifier = homeWins == awayWins ? 0 : homeWins ? 1 : -1;
+        } else {
+            qualifier = decidesTie(competition) ? tieQualifier(home.node(), away.node()) : 0;
+        }
+        Team winner = qualifier > 0 ? homeTeam : qualifier < 0 ? awayTeam : null;
         return new Scores(homeScore, awayScore, winner);
     }
 
@@ -500,13 +542,22 @@ public class MatchEventProcessor {
 
     /** Ronda que ESPN indica en {@code season.slug}; null si el evento no la trae o no se reconoce. */
     static String roundFromSlug(String slug) {
-        return switch (slug == null ? "" : slug.toLowerCase()) {
+        String key = slug == null ? "" : slug.toLowerCase();
+        // Playoffs con prefijo de la fase: «eastern-conference-playoffs---round-one» (MLS),
+        // «apertura---quarterfinals» (Liga MX).
+        int phase = key.indexOf("---");
+        if (phase >= 0) return phasedRound(key.substring(0, phase), key.substring(phase + 3));
+        return switch (key) {
             case "play-in" -> "playin";
             case "group-stage" -> "group";
             // Fase de grupos de las ATP Finals: sin grupos con nombre, se agrupa como una ronda.
             case "round-robin" -> "roundrobin";
             // Rondas previas de la Copa del Rey: no son fase de grupos ni entran en el cuadro.
             case "qualifying-round", "preliminary-round" -> "qualifying";
+            // Fases previas de la Libertadores, antes de la fase de grupos.
+            case "first-stage", "second-stage", "third-stage" -> "qualifying";
+            // Final de la MLS: las de conferencia llegan con prefijo.
+            case "mls-cup" -> "final";
             case "first-round" -> "round1";
             case "second-round" -> "round2";
             case "knockout-round-playoffs" -> "playoff";
@@ -516,6 +567,24 @@ public class MatchEventProcessor {
             case "semifinals" -> "sf";
             case "3rd-place-match", "third-place-match" -> "third";
             case "final" -> "final";
+            default -> null;
+        };
+    }
+
+    /**
+     * Ronda de unos playoffs divididos en fases. Los de conferencia de la MLS terminan en una final de
+     * conferencia que es la semifinal del torneo (la final es la MLS Cup): wild card, primera ronda (8 series),
+     * semifinales de conferencia (cuartos), final de conferencia (semis). La liguilla de la Liga MX va de
+     * cuartos a la final; el play-in que la precedía, como playoff.
+     */
+    private static String phasedRound(String prefix, String stage) {
+        boolean conference = prefix.contains("conference");
+        return switch (stage) {
+            case "wild-card", "play-in" -> "playoff";
+            case "round-one" -> "r16";
+            case "quarterfinals" -> "qf";
+            case "semifinals" -> conference ? "qf" : "sf";
+            case "final", "finals" -> conference ? "sf" : "final";
             default -> null;
         };
     }
@@ -677,6 +746,10 @@ public class MatchEventProcessor {
         if (updated) {
             matchRepository.save(match);
             batch.matchesUpdated++;
+            if (isKnockoutRound(match.getRound())
+                    && (homeChanged || awayChanged || finishedChanged && match.getWinnerTeam() == null)) {
+                batch.qualifiersPending = true;
+            }
             if (homeChanged || awayChanged || winnerChanged || finishedChanged
                     || ((status.finished() || status.live()) && (scoreChanged || fairPlayChanged))) {
                 batch.markResultsChanged();
@@ -709,6 +782,27 @@ public class MatchEventProcessor {
             // una jornada y eliminar a quien no eligió equipo.
             evaluateScoredMatch(match, scoreChanged || finishedChanged || statusChanged || fightResultChanged
                     || matchPredictionService.hasUnscoredPredictions(match.getId()), batch.atomic);
+        }
+    }
+
+    /**
+     * Da ganador a las eliminatorias que el proveedor dejó sin él (global empatado que se resuelve por la
+     * clasificación) en cuanto uno de los dos juega la ronda siguiente. Se llama al final de la pasada y solo
+     * consulta la base de datos si en ella ha entrado un equipo en una eliminatoria o ha terminado una sin
+     * ganador.
+     */
+    public void resolveQualifiers(Batch batch) {
+        if (!batch.qualifiersPending || batch.competition == null || batch.competition.getId() == null) return;
+        batch.qualifiersPending = false;
+        Map<Match, Team> qualifiers = KnockoutQualifiers.infer(matchRepository.findByCompetitionId(batch.competition.getId()));
+        for (Map.Entry<Match, Team> qualifier : qualifiers.entrySet()) {
+            Match match = qualifier.getKey();
+            match.setWinnerTeam(qualifier.getValue());
+            matchRepository.save(match);
+            batch.matchesUpdated++;
+            batch.markResultsChanged();
+            log.info("{}: {} pasa la eliminatoria del partido {} por jugar la ronda siguiente",
+                    batch.competitionName(), teamName(qualifier.getValue()), match.getExternalId());
         }
     }
 

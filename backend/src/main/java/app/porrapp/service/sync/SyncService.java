@@ -295,6 +295,7 @@ public class SyncService {
                 }
                 if (!liveOnly) syncUpcomingDays(competition, provider, teams, batch, today);
             }
+            matchEventProcessor.resolveQualifiers(batch);
 
             if (batch.resultsChanged()) {
                 scoreInvalidationService.invalidateCompetition(competition.getId());

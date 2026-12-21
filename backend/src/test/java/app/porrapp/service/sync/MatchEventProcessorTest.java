@@ -756,4 +756,134 @@ class MatchEventProcessorTest {
         assertEquals("Newcomers", imported.get("soccer-9999").getName(),
                 "sin nombre en español se queda el del proveedor");
     }
+
+    private final Competition libertadores = Competition.builder().id(6L).externalId("conmebol.libertadores")
+            .formatType("TOURNAMENT").build();
+
+    /** Partido de una eliminatoria con la serie, la vuelta y los datos de cada equipo tal como los da ESPN. */
+    private JsonNode tieEvent(String slug, String series, String leg, String homeScore, String awayScore,
+                              String homeExtra, String awayExtra) throws Exception {
+        return JSON.readTree("""
+                {"id": "401", "date": "2026-09-15T23:00Z", "season": {"slug": "%s"},
+                 "competitions": [{
+                   %s "series": %s,
+                   "status": {"type": {"state": "post", "completed": true}},
+                   "competitors": [
+                     {"homeAway": "home", "score": "%s", "team": {"displayName": "Spain", "id": "164"}%s},
+                     {"homeAway": "away", "score": "%s", "team": {"displayName": "Uruguay", "id": "212"}%s}
+                   ]
+                 }]}
+                """.formatted(slug, leg, series, homeScore, homeExtra, awayScore, awayExtra));
+    }
+
+    private Match processTie(Competition competition, JsonNode event) {
+        when(matchRepository.findByExternalId("401")).thenReturn(Optional.empty());
+        processor.process(event, cache, new MatchEventProcessor.Batch(competition));
+        return savedMatch();
+    }
+
+    @Test
+    @DisplayName("Sin advance pasa quien gana el global, aunque pierda la vuelta (Libertadores)")
+    void withoutAdvanceTheAggregateDecides() throws Exception {
+        Match match = processTie(libertadores, tieEvent("quarterfinals",
+                "{\"totalCompetitions\": 2, \"completed\": true}", "\"leg\": {\"value\": 2},", "2", "1",
+                ", \"winner\": true, \"aggregateScore\": 2.0", ", \"winner\": false, \"aggregateScore\": 3.0"));
+
+        assertEquals("qf", match.getRound());
+        assertSame(uruguay, match.getWinnerTeam(), "ganar la vuelta 2-1 no es pasar si el global es 2-3");
+    }
+
+    @Test
+    @DisplayName("Con la vuelta empatada pasa quien gana el global, aunque ninguno sea winner (Liga MX)")
+    void aDrawnSecondLegStillHasAQualifier() throws Exception {
+        Match match = processTie(libertadores, tieEvent("apertura---quarterfinals",
+                "{\"totalCompetitions\": 2, \"completed\": true}", "\"leg\": {\"value\": 2},", "2", "2",
+                ", \"winner\": false, \"aggregateScore\": 2.0", ", \"winner\": false, \"aggregateScore\": 4.0"));
+
+        assertSame(uruguay, match.getWinnerTeam());
+    }
+
+    @Test
+    @DisplayName("Con el global empatado pasa quien gana los penaltis")
+    void aTiedAggregateGoesToPenalties() throws Exception {
+        Match match = processTie(libertadores, tieEvent("round-of-16",
+                "{\"totalCompetitions\": 2, \"completed\": true}", "\"leg\": {\"value\": 2},", "1", "1",
+                ", \"winner\": false, \"aggregateScore\": 1.0, \"shootoutScore\": 4",
+                ", \"winner\": true, \"aggregateScore\": 1.0, \"shootoutScore\": 5"));
+
+        assertSame(uruguay, match.getWinnerTeam());
+    }
+
+    @Test
+    @DisplayName("Con el global empatado y sin penaltis no se fía del ganador del partido")
+    void aTiedAggregateWithoutPenaltiesHasNoQualifierYet() throws Exception {
+        Match match = processTie(libertadores, tieEvent("apertura---semifinals",
+                "{\"totalCompetitions\": 2, \"completed\": true}", "\"leg\": {\"value\": 2},", "1", "0",
+                ", \"winner\": true, \"aggregateScore\": 1.0", ", \"winner\": false, \"aggregateScore\": 1.0"));
+
+        assertNull(match.getWinnerTeam(), "pasa el mejor clasificado: se sabrá al verlo en la ronda siguiente");
+    }
+
+    @Test
+    @DisplayName("En una serie al mejor de 3 solo el partido que la cierra marca quién pasa (MLS)")
+    void onlyTheGameThatClosesASeriesHasAQualifier() throws Exception {
+        Competition mls = Competition.builder().id(7L).externalId("usa.1").formatType("LEAGUE").build();
+        JsonNode firstGame = tieEvent("eastern-conference-playoffs---round-one",
+                "{\"totalCompetitions\": 3, \"completed\": false}", "", "2", "0",
+                ", \"winner\": true", ", \"winner\": false");
+
+        Match first = processTie(mls, firstGame);
+        assertEquals("r16", first.getRound());
+        assertNull(first.getWinnerTeam(), "ir 1-0 en la serie no es pasar");
+
+        reset(matchRepository);
+        Match closing = processTie(mls, tieEvent("eastern-conference-playoffs---round-one",
+                "{\"totalCompetitions\": 3, \"completed\": true}", "", "1", "0",
+                ", \"winner\": true", ", \"winner\": false"));
+        assertSame(spain, closing.getWinnerTeam());
+    }
+
+    @Test
+    @DisplayName("Los playoffs de la MLS y la Liga MX y las fases previas de la Libertadores llevan su ronda")
+    void mapsPhasedPlayoffSlugs() {
+        assertEquals("playoff", MatchEventProcessor.roundFromSlug("western-conference-playoffs---wild-card"));
+        assertEquals("r16", MatchEventProcessor.roundFromSlug("eastern-conference-playoffs---round-one"));
+        assertEquals("qf", MatchEventProcessor.roundFromSlug("eastern-conference-playoffs---semifinals"));
+        assertEquals("sf", MatchEventProcessor.roundFromSlug("western-conference-playoffs---final"));
+        assertEquals("final", MatchEventProcessor.roundFromSlug("mls-cup"));
+        assertEquals("qf", MatchEventProcessor.roundFromSlug("apertura---quarterfinals"));
+        assertEquals("sf", MatchEventProcessor.roundFromSlug("clausura---semifinals"));
+        assertEquals("final", MatchEventProcessor.roundFromSlug("apertura---finals"));
+        assertEquals("playoff", MatchEventProcessor.roundFromSlug("apertura---play-in"));
+        assertEquals("qualifying", MatchEventProcessor.roundFromSlug("second-stage"));
+        assertNull(MatchEventProcessor.roundFromSlug("apertura---something-new"));
+        assertNull(MatchEventProcessor.roundFromSlug("torneo-apertura"));
+    }
+
+    @Test
+    @DisplayName("Una importación da ganador al cruce sin él cuando uno de los dos juega la ronda siguiente")
+    void anImportResolvesQualifiersFromTheNextRound() {
+        Team third = Team.builder().id(3L).name("Toluca").build();
+        Instant date = Instant.parse("2026-12-07T02:00:00Z");
+        Match decider = Match.builder().id(10L).externalId("sf2").round("sf").homeTeam(spain).awayTeam(uruguay)
+                .matchDate(date).finished(true).homeScore(1).awayScore(1).build();
+        Match finalMatch = Match.builder().id(11L).externalId("f1").round("final").homeTeam(third).awayTeam(spain)
+                .matchDate(date.plus(4, ChronoUnit.DAYS)).finished(false).build();
+        when(matchRepository.findByCompetitionId(6L)).thenReturn(List.of(decider, finalMatch));
+        MatchEventProcessor.Batch batch = new MatchEventProcessor.Batch(libertadores, true);
+
+        processor.resolveQualifiers(batch);
+
+        assertSame(spain, decider.getWinnerTeam());
+        verify(matchRepository).save(decider);
+        assertTrue(batch.resultsChanged());
+    }
+
+    @Test
+    @DisplayName("Una sincronización sin cambios en eliminatorias no consulta los cruces")
+    void aSyncWithoutKnockoutChangesDoesNotLookForQualifiers() {
+        processor.resolveQualifiers(new MatchEventProcessor.Batch(libertadores));
+
+        verify(matchRepository, never()).findByCompetitionId(any());
+    }
 }
