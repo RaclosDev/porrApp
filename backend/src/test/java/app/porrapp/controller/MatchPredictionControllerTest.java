@@ -8,6 +8,7 @@ import app.porrapp.dto.MatchPredictionItemDTO;
 import app.porrapp.dto.MatchdayFixturePredictionDTO;
 import app.porrapp.dto.MatchdayFriendPredictionDTO;
 import app.porrapp.dto.MatchdaySubmissionDTO;
+import app.porrapp.service.prediction.FriendPredictionsService;
 import app.porrapp.service.prediction.MatchPredictionService;
 import app.porrapp.service.notification.WebSocketService;
 import org.junit.jupiter.api.DisplayName;
@@ -44,6 +45,9 @@ class MatchPredictionControllerTest {
 
     @MockitoBean
     private MatchPredictionService matchPredictionService;
+
+    @MockitoBean
+    private FriendPredictionsService friendPredictionsService;
 
     @MockitoBean
     private WebSocketService webSocketService;
@@ -131,7 +135,7 @@ class MatchPredictionControllerTest {
                 .hasPredicted(true)
                 .build();
 
-        Mockito.when(matchPredictionService.getFriendPredictionsForMatch(eq("user@test.com"), eq(10L), eq(101L)))
+        Mockito.when(friendPredictionsService.getFriendPredictionsForMatch(eq("user@test.com"), eq(10L), eq(101L)))
                 .thenReturn(List.of(friendPrediction));
 
         mockMvc.perform(get("/api/predictions/matchday/matches/101/predictions").principal(USER)

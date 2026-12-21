@@ -42,7 +42,7 @@ import java.util.Set;
  * Estadísticas de las ligas por jornadas: cómo ha pronosticado la liga cada partido.
  * <p>
  * Solo agrega partidos que ya han empezado (o de una porra cerrada), con la misma regla que
- * revela los pronósticos de los demás en {@link MatchPredictionService#getFriendPredictionsForMatch}.
+ * revela los pronósticos de los demás en {@link FriendPredictionsService#getFriendPredictionsForMatch}.
  */
 @Service
 @RequiredArgsConstructor

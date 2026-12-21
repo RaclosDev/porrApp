@@ -1,6 +1,6 @@
 package app.porrapp.service.league;
 
-import app.porrapp.service.prediction.MatchPredictionService;
+import app.porrapp.service.prediction.MatchPointsService;
 import app.porrapp.service.prediction.ScoreInvalidationService;
 import app.porrapp.exception.BusinessException;
 import app.porrapp.dto.LeagueScoringDTO;
@@ -41,7 +41,7 @@ class LeagueScoringServiceTest {
     @Mock
     private LeagueService leagueService;
     @Mock
-    private MatchPredictionService matchPredictionService;
+    private MatchPointsService matchPointsService;
     @Mock
     private ScoreInvalidationService scoreInvalidationService;
 
@@ -120,7 +120,7 @@ class LeagueScoringServiceTest {
         assertThrows(BusinessException.class, () -> leagueScoringService.updateScoring(10L, rules, null));
         assertEquals(ScoringRuleSet.defaults(), ScoringRuleSet.forEdition(edition));
         verify(editionRepository, never()).save(any());
-        verifyNoInteractions(matchPredictionService, scoreInvalidationService);
+        verifyNoInteractions(matchPointsService, scoreInvalidationService);
     }
 
     @Test
@@ -133,7 +133,7 @@ class LeagueScoringServiceTest {
         assertThrows(BusinessException.class, () -> leagueScoringService.updateScoring(10L, null, ADMIN));
 
         verify(editionRepository, never()).save(any());
-        verifyNoInteractions(matchPredictionService, scoreInvalidationService);
+        verifyNoInteractions(matchPointsService, scoreInvalidationService);
     }
 
     @Test
@@ -146,9 +146,9 @@ class LeagueScoringServiceTest {
         assertEquals(rules, ScoringRuleSet.forEdition(edition));
         assertEquals(rules, scoring.rules());
         assertTrue(scoring.editable());
-        var inOrder = inOrder(editionRepository, matchPredictionService, scoreInvalidationService);
+        var inOrder = inOrder(editionRepository, matchPointsService, scoreInvalidationService);
         inOrder.verify(editionRepository).save(edition);
-        inOrder.verify(matchPredictionService).rescoreEdition(edition);
+        inOrder.verify(matchPointsService).rescoreEdition(edition);
         inOrder.verify(scoreInvalidationService).invalidateEdition(100L);
     }
 
@@ -159,7 +159,7 @@ class LeagueScoringServiceTest {
 
         assertEquals(ScoringRuleSet.defaults(), scoring.rules());
         verify(editionRepository, never()).save(any());
-        verifyNoInteractions(matchPredictionService, scoreInvalidationService);
+        verifyNoInteractions(matchPointsService, scoreInvalidationService);
     }
 
     @Test
@@ -170,7 +170,7 @@ class LeagueScoringServiceTest {
         leagueScoringService.updateScoring(10L, ScoringRuleSet.forEdition(edition), ADMIN);
 
         verify(editionRepository, never()).save(any());
-        verifyNoInteractions(matchPredictionService, scoreInvalidationService);
+        verifyNoInteractions(matchPointsService, scoreInvalidationService);
     }
 
     @Test

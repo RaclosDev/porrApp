@@ -61,6 +61,12 @@ class MatchPredictionServiceTest {
     @InjectMocks
     private MatchPredictionService matchPredictionService;
 
+    @InjectMocks
+    private MatchPointsService matchPointsService;
+
+    @InjectMocks
+    private FriendPredictionsService friendPredictionsService;
+
     private UserAccount user;
     private League league;
     private Edition edition;
@@ -252,7 +258,7 @@ class MatchPredictionServiceTest {
         when(matchScoringCalculator.calculate(eq(2), eq(1), eq(2), eq(1), any(ScoringRuleSet.class)))
                 .thenReturn(new MatchScoreResult(3, true, true, true, "Resultado exacto 2-1 (3 pts)"));
 
-        matchPredictionService.evaluatePredictionsForMatch(finishedMatch);
+        matchPointsService.evaluatePredictionsForMatch(finishedMatch);
 
         assertEquals(3, mp.getPointsAwarded());
         assertTrue(mp.getIsExactScore());
@@ -272,7 +278,7 @@ class MatchPredictionServiceTest {
         when(matchScoringCalculator.calculate(eq(2), eq(1), eq(2), eq(1), any(ScoringRuleSet.class)))
                 .thenReturn(new MatchScoreResult(3, true, true, true, "Acierto de signo 1X2"));
 
-        matchPredictionService.evaluatePredictionsForMatch(finishedMatch);
+        matchPointsService.evaluatePredictionsForMatch(finishedMatch);
 
         assertEquals(3, mp.getPointsAwarded());
         verify(matchPredictionRepository).save(mp);
@@ -289,11 +295,11 @@ class MatchPredictionServiceTest {
                 .thenReturn(new MatchScoreResult(3, true, true, true, "Resultado exacto 2-1 (3 pts)"));
         when(matchScoringCalculator.calculate(eq(2), eq(1), eq(2), eq(2), any(ScoringRuleSet.class)))
                 .thenReturn(new MatchScoreResult(0, false, false, false, "Fallo (0 pts)"));
-        matchPredictionService.evaluatePredictionsForMatch(finishedMatch);
+        matchPointsService.evaluatePredictionsForMatch(finishedMatch);
         prediction.setScoreCalculatedAt(Instant.now());
 
         finishedMatch.setAwayScore(2);
-        matchPredictionService.evaluatePredictionsForMatch(finishedMatch);
+        matchPointsService.evaluatePredictionsForMatch(finishedMatch);
 
         assertEquals(0, mp.getPointsAwarded());
         assertFalse(mp.getIsExactScore());
@@ -304,8 +310,8 @@ class MatchPredictionServiceTest {
     void hasUnscoredPredictionsAsksForPredictionsWithoutPoints() {
         when(matchPredictionRepository.existsByMatchIdAndPointsAwardedIsNull(103L)).thenReturn(true);
 
-        assertTrue(matchPredictionService.hasUnscoredPredictions(103L));
-        assertFalse(matchPredictionService.hasUnscoredPredictions(null));
+        assertTrue(matchPointsService.hasUnscoredPredictions(103L));
+        assertFalse(matchPointsService.hasUnscoredPredictions(null));
     }
 
     @Test
@@ -394,7 +400,7 @@ class MatchPredictionServiceTest {
         when(matchPredictionRepository.findByMatchId(103L)).thenReturn(List.of(prediction));
         when(matchScoringCalculator.calculateSign(eq("1"), eq(2), eq(1), any()))
                 .thenReturn(new MatchScoreResult(1, false, true, false, "Signo correcto"));
-        matchPredictionService.evaluatePredictionsForMatch(finishedMatch);
+        matchPointsService.evaluatePredictionsForMatch(finishedMatch);
         assertEquals(1, prediction.getPointsAwarded());
         assertFalse(prediction.getIsExactScore());
     }
@@ -403,9 +409,9 @@ class MatchPredictionServiceTest {
     @DisplayName("rescoreEdition vuelve a puntuar los partidos terminados con las reglas nuevas de la edición")
     void rescoreEdition_AppliesTheNewRulesToFinishedMatches() {
         // Calculador real: lo que se comprueba son los puntos que salen de las reglas de la liga.
-        MatchPredictionService service = new MatchPredictionService(matchRepository, matchPredictionRepository,
-                predictionRepository, userAccountRepository, editionRepository, membershipRepository,
-                new MatchScoringCalculator(), scoreInvalidationService, null, null);
+        MatchPointsService service = new MatchPointsService(matchRepository, matchPredictionRepository,
+                predictionRepository, editionRepository, new MatchScoringCalculator(), scoreInvalidationService,
+                null);
         edition.setScoringRulesJson(ScoringRuleSet.builder()
                 .exactScorePoints(10).correctSignPoints(2).goalDiffBonusPoints(0).build().toJson());
         Prediction prediction = Prediction.builder().id(50L).edition(edition).build();
@@ -433,8 +439,8 @@ class MatchPredictionServiceTest {
 
     @Test
     void rescoreEditionIgnoresAnUnsavedEdition() {
-        assertEquals(0, matchPredictionService.rescoreEdition(null));
-        assertEquals(0, matchPredictionService.rescoreEdition(Edition.builder().build()));
+        assertEquals(0, matchPointsService.rescoreEdition(null));
+        assertEquals(0, matchPointsService.rescoreEdition(Edition.builder().build()));
         verifyNoInteractions(matchPredictionRepository);
     }
 
@@ -490,7 +496,7 @@ class MatchPredictionServiceTest {
         var prediction = MatchPrediction.builder().match(futureMatch).homeScore(2).awayScore(1)
                 .prediction(Prediction.builder().user(user).edition(edition).build()).build();
         when(matchPredictionRepository.findFriendsByMatchAndLeague(101L, 10L)).thenReturn(List.of(prediction));
-        var result = matchPredictionService.getFriendPredictionsForMatch("player@test.com", 10L, 101L);
+        var result = friendPredictionsService.getFriendPredictionsForMatch("player@test.com", 10L, 101L);
         assertEquals(2, result.size());
         assertEquals(2, result.get(0).getHomeScore());
         assertFalse(result.get(1).isHasPredicted());
@@ -575,9 +581,9 @@ class MatchPredictionServiceTest {
 
         // La jornada llega entera, también con su partido ya jugado.
         assertEquals(List.of(alreadyPlayed, next),
-                MatchPredictionService.currentRound(null, List.of(later, next, postponed, played, alreadyPlayed)));
-        assertEquals(List.of(alreadyPlayed), MatchPredictionService.currentRound(null, List.of(played, alreadyPlayed)));
-        assertEquals(List.of(), MatchPredictionService.currentRound(null, List.of()));
+                CurrentRound.of(null, List.of(later, next, postponed, played, alreadyPlayed)).matches());
+        assertEquals(List.of(alreadyPlayed), CurrentRound.of(null, List.of(played, alreadyPlayed)).matches());
+        assertEquals(List.of(), CurrentRound.of(null, List.of()).matches());
     }
 
     @Test
@@ -589,14 +595,14 @@ class MatchPredictionServiceTest {
         Match thisWeek = roundMatch(141L, "Jornada 14", now.plusSeconds(2 * 86_400), false, MatchStatusNormalized.SCHEDULED);
         Match lateWeek = roundMatch(171L, "Jornada 17", now.plusSeconds(16 * 86_400), false, MatchStatusNormalized.SCHEDULED);
 
-        assertEquals(List.of(thisWeek), MatchPredictionService.currentRound(null, List.of(played, late, thisWeek, lateWeek)));
+        assertEquals(List.of(thisWeek), CurrentRound.of(null, List.of(played, late, thisWeek, lateWeek)).matches());
 
         Match thisWeekPlayed = roundMatch(141L, "Jornada 14", now.minusSeconds(86_400), true, MatchStatusNormalized.FINISHED);
         assertEquals(List.of(late, lateWeek),
-                MatchPredictionService.currentRound(null, List.of(played, late, thisWeekPlayed, lateWeek)));
+                CurrentRound.of(null, List.of(played, late, thisWeekPlayed, lateWeek)).matches());
 
         // Si solo quedan aplazados, su jornada vuelve a ser la actual.
-        assertEquals(List.of(played, late), MatchPredictionService.currentRound(null, List.of(played, late, thisWeekPlayed)));
+        assertEquals(List.of(played, late), CurrentRound.of(null, List.of(played, late, thisWeekPlayed)).matches());
     }
 
     @Test
@@ -611,8 +617,8 @@ class MatchPredictionServiceTest {
         Match afterRound = roundMatch(232L, "Jornada 23", now.plusSeconds(60 * 86_400), false, MatchStatusNormalized.SCHEDULED);
 
         // El adelantado va con la jornada en curso; el resto de su jornada, no.
-        MatchPredictionService.CurrentRound current =
-                MatchPredictionService.currentRoundOf(null, List.of(played, advanced, first, second, afterRound));
+        CurrentRound current =
+                CurrentRound.of(null, List.of(played, advanced, first, second, afterRound));
         assertEquals("Jornada 15", current.label());
         assertEquals(List.of(advanced, first, second), current.matches());
         assertTrue(current.isFromOtherRound(null, advanced));

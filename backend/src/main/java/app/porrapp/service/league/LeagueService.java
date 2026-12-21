@@ -18,15 +18,26 @@ import app.porrapp.model.UserAccount;
 import app.porrapp.model.Competition;
 import app.porrapp.model.Edition;
 import app.porrapp.model.Membership;
+import app.porrapp.model.PoolFormat;
+import app.porrapp.model.SeasonPhase;
+import app.porrapp.model.Sport;
+import app.porrapp.scoring.ScoringRuleSet;
 import app.porrapp.util.JoinCodeGenerator;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 
@@ -57,146 +68,56 @@ public class LeagueService {
 
     /** Crea una liga; quien la crea pasa a ser su administrador y su primer miembro. */
     @Transactional
-    @org.springframework.cache.annotation.CacheEvict(value = {"userGroups", "groupById", "groupByCode", "leaderboard"}, allEntries = true)
+    @CacheEvict(value = {"userGroups", "groupById", "groupByCode", "leaderboard"}, allEntries = true)
     public League createLeague(NewLeague request) {
-        String name = request.name();
-        String email = request.adminEmail();
-        Long competitionId = request.competitionId();
-        app.porrapp.model.PoolFormat poolFormat = request.poolFormat();
-        boolean pichichi = request.countsScorers();
-        String customCompetitionName = request.customCompetitionName();
-        String creationKey = request.creationKey();
-        boolean custom = customCompetitionName != null && !customCompetitionName.isBlank();
-        if (custom == (competitionId != null)) {
-            throw BusinessException.badRequest("Elige una competición existente o indica una nueva");
-        }
-        if (poolFormat == null) {
-            throw BusinessException.badRequest("Elige el formato de la porra");
-        }
-        if (custom && (customCompetitionName.trim().length() > 100 || poolFormat == null)) {
-            throw BusinessException.badRequest("La competición personalizada requiere un formato y un nombre de hasta 100 caracteres");
-        }
-        if (custom && poolFormat == app.porrapp.model.PoolFormat.GRAND_PRIX) {
-            throw BusinessException.badRequest("El modo Gran Premio necesita la Fórmula 1 oficial");
-        }
-        if (custom && poolFormat == app.porrapp.model.PoolFormat.SEASON) {
-            throw BusinessException.badRequest("La temporada completa necesita una competición oficial");
-        }
-        java.util.Set<app.porrapp.model.SeasonPhase> seasonPhases = poolFormat == app.porrapp.model.PoolFormat.SEASON
-                && request.seasonPhases() != null ? java.util.EnumSet.copyOf(nonEmpty(request.seasonPhases()))
-                : java.util.EnumSet.noneOf(app.porrapp.model.SeasonPhase.class);
-        if (custom && poolFormat == app.porrapp.model.PoolFormat.SURVIVOR) {
-            // Sin resultados automáticos nadie sabría cuándo queda eliminado cada uno.
-            throw BusinessException.badRequest("El modo superviviente necesita una competición oficial");
-        }
-        UserAccount adminUser = userAccountRepository.findByGoogleEmail(email)
+        NewLeagueRules.requireValid(request);
+        PoolFormat poolFormat = request.poolFormat();
+        Set<SeasonPhase> seasonPhases = NewLeagueRules.seasonPhases(request);
+        UserAccount adminUser = userAccountRepository.findByGoogleEmail(request.adminEmail())
                 .orElseThrow(() -> BusinessException.notFound("Usuario no encontrado"));
 
         // Repetición de la misma creación (doble clic o reintento): se devuelve la liga ya creada.
-        Optional<League> existing = leagueFactory.alreadyCreated(adminUser, creationKey);
+        Optional<League> existing = leagueFactory.alreadyCreated(adminUser, request.creationKey());
         if (existing.isPresent()) {
             log.info("Creación de liga repetida por el usuario {}: se reutiliza la liga {}", adminUser.getId(), existing.get().getId());
             return existing.get();
         }
 
         Competition comp = null;
-        if (!custom) {
-            comp = competitionRepository.findById(competitionId)
+        if (!request.isCustom()) {
+            comp = competitionRepository.findById(request.competitionId())
                     .orElseThrow(() -> BusinessException.notFound("Competición no encontrada"));
-            if (comp.getOwnerLeague() != null) {
-                throw BusinessException.forbidden("Esta competición pertenece a otra liga");
-            }
-            if (comp.isArchived()) {
-                throw BusinessException.badRequest("Esa temporada ya ha terminado: vuelve a elegir la competición");
-            }
-            // Sin proveedor de datos la liga se quedaría sin equipos ni partidos.
-            if (comp.getExternalId() == null || comp.getExternalId().isBlank()) {
-                throw BusinessException.badRequest("Esta competición no se puede seguir: elige otra");
-            }
-            if (app.porrapp.model.Sport.isMma(comp) && poolFormat != app.porrapp.model.PoolFormat.MATCH_DAY) {
-                throw BusinessException.badRequest("La UFC se juega velada a velada: elige Por veladas");
-            }
-            if (comp.isFormulaOne() != (poolFormat == app.porrapp.model.PoolFormat.GRAND_PRIX)) {
-                throw BusinessException.badRequest(comp.isFormulaOne()
-                        ? "La Fórmula 1 se juega Gran Premio a Gran Premio"
-                        : "El modo Gran Premio es solo para la Fórmula 1");
-            }
-            // Los playoffs de la NBA se pronostican serie a serie; los partidos, en la temporada regular.
-            if (comp.playsSeries() && poolFormat != app.porrapp.model.PoolFormat.KNOCKOUTS_ONLY) {
-                throw BusinessException.badRequest("De los playoffs de la NBA se pronostica serie a serie: elige el modo Playoffs."
-                        + " Para predecir partidos, elige NBA · Temporada regular");
-            }
-            if (comp.drawsKnockoutRounds() && poolFormat == app.porrapp.model.PoolFormat.FULL_BRACKET) {
-                throw BusinessException.badRequest("Los cruces de esta competición se sortean ronda a ronda: elige Solo eliminatorias");
-            }
-            // La temporada regular de la NBA no tiene cuadro: se juega partido a partido.
-            if (app.porrapp.sports.EspnNbaDataProvider.isRegularSeason(comp.getExternalId())
-                    && !app.porrapp.model.PoolFormat.isMatchBased(poolFormat)) {
-                throw BusinessException.badRequest("La temporada regular de la NBA se juega partido a partido: elige Por semanas o Superviviente");
-            }
-            // Una liga regular (LaLiga, Premier, NFL…) no tiene cuadro: el asistente ya no lo ofrece.
-            if ("LEAGUE".equalsIgnoreCase(comp.getFormatType()) && !comp.isGroupTournament() && !comp.drawsKnockoutRounds()
-                    && !poolFormat.isMatchBased() && poolFormat != app.porrapp.model.PoolFormat.GRAND_PRIX
-                    && poolFormat != app.porrapp.model.PoolFormat.SEASON) {
-                throw BusinessException.badRequest("Esta competición se juega por jornadas: no tiene cuadro que rellenar");
-            }
-            if (app.porrapp.model.Sport.isTennis(comp) && poolFormat != app.porrapp.model.PoolFormat.MATCH_DAY) {
-                throw BusinessException.badRequest("Los torneos de tenis se juegan partido a partido");
-            }
-            if (poolFormat == app.porrapp.model.PoolFormat.SEASON) requireSeasonPool(comp, seasonPhases);
-            // Con el cuadro ya empezado nadie podría enviar su predicción: la liga nacería muerta.
-            java.time.Instant closes = app.porrapp.service.prediction.PredictableBracket.predictionsCloseAt(
-                    comp, poolFormat, matchRepository.findByCompetitionId(comp.getId()));
-            if (closes != null && !closes.isAfter(java.time.Instant.now())) {
-                throw BusinessException.badRequest(poolFormat == app.porrapp.model.PoolFormat.KNOCKOUTS_ONLY
-                        ? "Las eliminatorias de esta competición ya han empezado: elige Por jornadas"
-                        : "Esta competición ya ha empezado: el cuadro completo ya no admite predicciones");
-            }
+            NewLeagueRules.requirePlayable(comp, poolFormat, seasonPhases, matchRepository);
         }
 
-        League group = leagueFactory.create(adminUser, name, League.KIND_POOL, creationKey);
+        League group = leagueFactory.create(adminUser, request.name(), League.KIND_POOL, request.creationKey());
 
-        if (custom) {
+        if (request.isCustom()) {
             comp = competitionRepository.save(Competition.builder()
-                    .name(customCompetitionName.trim())
-                    .formatType(poolFormat == app.porrapp.model.PoolFormat.MATCH_DAY ? "LEAGUE" : "TOURNAMENT")
+                    .name(request.customCompetitionName().trim())
+                    .formatType(poolFormat == PoolFormat.MATCH_DAY ? "LEAGUE" : "TOURNAMENT")
                     .ownerLeague(group)
                     .sport(request.customSport())
                     .build());
         }
 
-        java.time.Instant defaultLockDate = Edition.defaultLockDate(comp, poolFormat);
+        Instant defaultLockDate = Edition.defaultLockDate(comp, poolFormat);
         editionRepository.save(Edition.builder()
                 .league(group)
                 .competition(comp)
                 .poolFormat(poolFormat)
                 .lockDate(defaultLockDate)
-                // Unas eliminatorias sorteadas ronda a ronda no pueden cerrarse de una vez.
-                // En la NBA cada serie se cierra al empezar su primer partido, y cada Gran Premio de Fórmula 1
-                // al empezar su clasificación (la fecha de su fila de matches).
-                // Un cuadro sin fecha de cierre conocida se cierra al empezar su primer partido, como propone
-                // el asistente: en una fecha fija sin fecha no se cerraría nunca.
-                // Una temporada completa se cierra por partes: cada ronda, cada jornada y las zonas.
                 .seasonPhases(seasonPhases)
-                .lockMode(poolFormat == app.porrapp.model.PoolFormat.SEASON ? app.porrapp.model.PredictionLockMode.PER_ROUND
-                        : comp.playsSeries() || poolFormat == app.porrapp.model.PoolFormat.GRAND_PRIX
-                        ? app.porrapp.model.PredictionLockMode.PER_MATCH
-                        : app.porrapp.model.PoolFormat.isMatchBased(poolFormat)
-                        ? app.porrapp.model.PredictionLockMode.FIXED_DATE
-                        : comp.drawsKnockoutRounds()
-                        ? app.porrapp.model.PredictionLockMode.PER_ROUND
-                        : defaultLockDate != null
-                        ? app.porrapp.model.PredictionLockMode.FIXED_DATE
-                        : app.porrapp.model.PredictionLockMode.FIRST_MATCH)
+                .lockMode(NewLeagueRules.lockMode(comp, poolFormat, defaultLockDate))
                 // Si no se dice nada, pichichi solo en el cuadro de un torneo con grupos, como siempre; pedido
                 // expresamente, en cualquier competición de fútbol que lo admita.
-                .pichichi(pichichi && (request.pichichi() == null
+                .pichichi(request.countsScorers() && (request.pichichi() == null
                         ? Edition.isGroupTournamentBracket(comp, poolFormat)
                         : Edition.allowsPichichi(comp, poolFormat, false)))
                 .status("ACTIVE")
-                .scoringRulesJson((app.porrapp.model.Sport.isTennis(comp)
-                        ? app.porrapp.scoring.ScoringRuleSet.defaultTennis()
-                        : app.porrapp.scoring.ScoringRuleSet.defaults()).toJson())
+                .scoringRulesJson((Sport.isTennis(comp)
+                        ? ScoringRuleSet.defaultTennis()
+                        : ScoringRuleSet.defaults()).toJson())
                 .build());
 
         if (comp.getExternalId() != null && !comp.getExternalId().isBlank()) {
@@ -208,40 +129,15 @@ public class LeagueService {
         return group;
     }
 
-    private static java.util.Set<app.porrapp.model.SeasonPhase> nonEmpty(java.util.Set<app.porrapp.model.SeasonPhase> phases) {
-        if (phases.isEmpty()) throw BusinessException.badRequest("Elige al menos una fase de la temporada");
-        return phases;
-    }
-
-    /**
-     * Una temporada completa necesita una competición con formato de temporada que la admita y, para predecir
-     * la clasificación, que su fase regular no haya empezado; para las eliminatorias, que se sorteen ronda a ronda.
-     */
-    private void requireSeasonPool(Competition comp, java.util.Set<app.porrapp.model.SeasonPhase> phases) {
-        app.porrapp.model.SeasonFormat format = app.porrapp.model.SeasonFormat.of(comp);
-        if (format == null || !format.allowsSeasonPool()) {
-            throw BusinessException.badRequest("Esta competición no se puede jugar como temporada completa");
-        }
-        if (phases.isEmpty()) throw BusinessException.badRequest("Elige al menos una fase de la temporada");
-        if (phases.contains(app.porrapp.model.SeasonPhase.KNOCKOUTS) && !comp.drawsKnockoutRounds()) {
-            throw BusinessException.badRequest("Las eliminatorias de esta competición aún no se pueden predecir");
-        }
-        java.time.Instant firstRegular = matchRepository.findFirstRegularPhaseDate(comp.getId());
-        if (phases.contains(app.porrapp.model.SeasonPhase.STANDINGS) && firstRegular != null
-                && !firstRegular.isAfter(java.time.Instant.now())) {
-            throw BusinessException.badRequest("La competición ya ha empezado: la clasificación ya no se puede predecir");
-        }
-    }
-
     @Transactional
-    @org.springframework.cache.annotation.CacheEvict(value = {"userGroups", "groupById", "groupByCode", "leaderboard"}, allEntries = true)
+    @CacheEvict(value = {"userGroups", "groupById", "groupByCode", "leaderboard"}, allEntries = true)
     public League updateLeague(Long groupId, String newName, String newRules, Boolean entryFee, String email) {
         return updateLeague(groupId, newName, newRules, entryFee, null, email);
     }
 
     /** Como el anterior, y además el texto de la cuota: vacío lo borra, null lo deja como está. */
     @Transactional
-    @org.springframework.cache.annotation.CacheEvict(value = {"userGroups", "groupById", "groupByCode", "leaderboard"}, allEntries = true)
+    @CacheEvict(value = {"userGroups", "groupById", "groupByCode", "leaderboard"}, allEntries = true)
     public League updateLeague(Long groupId, String newName, String newRules, Boolean entryFee,
             String entryFeeNote, String email) {
         League group = LeagueAdmins.require(leagueRepository, groupId, email);
@@ -289,7 +185,7 @@ public class LeagueService {
     }
 
     @Transactional
-    @org.springframework.cache.annotation.CacheEvict(value = {"userGroups", "groupById", "groupByCode", "leaderboard"}, allEntries = true)
+    @CacheEvict(value = {"userGroups", "groupById", "groupByCode", "leaderboard"}, allEntries = true)
     public void deleteLeague(Long groupId, String email) {
         League group = LeagueAdmins.require(leagueRepository, groupId, email);
         if (!group.isCreator(email)) {
@@ -321,7 +217,7 @@ public class LeagueService {
     // Solo se cachean los aciertos: un código inexistente no debe quedarse en memoria
     // (ni hacer crecer la caché con cada intento) ni ocultar una liga creada después.
     @Transactional(readOnly = true)
-    @org.springframework.cache.annotation.Cacheable(value = "groupByCode", key = "#joinCode", unless = "#result == null")
+    @Cacheable(value = "groupByCode", key = "#joinCode", unless = "#result == null")
     public Optional<League> getLeagueByJoinCode(String joinCode) {
         return leagueRepository.findByJoinCode(joinCode).map(LeagueService::withAdminLoaded);
     }
@@ -349,11 +245,11 @@ public class LeagueService {
      * @return DTOs planos para pasarlos al JSON (API).
      */
     @Transactional(readOnly = true)
-    @org.springframework.cache.annotation.Cacheable(value = "userGroups", key = "#email")
+    @Cacheable(value = "userGroups", key = "#email")
     public List<LeagueResponseDTO> getUserLeagueDTOs(String email) {
         UserAccount user = userAccountRepository.findByGoogleEmail(email).orElse(null);
         if (user == null) return List.of();
-        java.util.Map<Long, Instant> joinedAt = new java.util.HashMap<>();
+        Map<Long, Instant> joinedAt = new HashMap<>();
         for (Membership m : membershipRepository.findByUserId(user.getId())) {
             joinedAt.merge(m.getId().getLeagueId(), m.getJoinedAt() != null ? m.getJoinedAt() : Instant.EPOCH,
                     (a, b) -> a.isBefore(b) ? a : b);
@@ -364,7 +260,7 @@ public class LeagueService {
         List<Long> groupIds = groups.stream().map(League::getId).collect(Collectors.toList());
         List<Edition> activeEditions = editionRepository.findByLeagueIdInAndStatus(groupIds, "ACTIVE");
         
-        java.util.Map<Long, Edition> editionMap = activeEditions.stream()
+        Map<Long, Edition> editionMap = activeEditions.stream()
                 .collect(Collectors.toMap(e -> e.getLeague().getId(), e -> e, (e1, e2) -> e1));
 
         return groups.stream()
@@ -409,7 +305,7 @@ public class LeagueService {
 
     /** Añade la temporada de la liga: si ha terminado, si se puede repetir y la liga que ya la repite. */
     private LeagueResponseDTO withSeason(LeagueResponseDTO dto, League league, Edition edition,
-                                         java.util.function.Predicate<Long> viewerBelongsTo) {
+                                         Predicate<Long> viewerBelongsTo) {
         LeagueSeasons.Status status = leagueSeasons.status(league, edition, viewerBelongsTo);
         dto.setSeason(status.season());
         dto.setSeasonEnded(status.ended());
@@ -425,8 +321,8 @@ public class LeagueService {
         List<LeagueResponseDTO.CompetitionRef> refs = new ArrayList<>();
         refs.add(LeagueResponseDTO.CompetitionRef.of(primary));
         competitionRepository.findByEditionId(edition.getId()).stream()
-                .filter(c -> !java.util.Objects.equals(c.getId(), primary.getId()))
-                .sorted(java.util.Comparator.comparing(Competition::getId))
+                .filter(c -> !Objects.equals(c.getId(), primary.getId()))
+                .sorted(Comparator.comparing(Competition::getId))
                 .map(LeagueResponseDTO.CompetitionRef::of)
                 .forEach(refs::add);
         return refs;
@@ -515,7 +411,7 @@ public class LeagueService {
      * Regenera el código de invitación de la liga si se ha filtrado.
      */
     @Transactional
-    @org.springframework.cache.annotation.CacheEvict(value = {"userGroups", "groupById", "groupByCode", "leaderboard"}, allEntries = true)
+    @CacheEvict(value = {"userGroups", "groupById", "groupByCode", "leaderboard"}, allEntries = true)
     public String regenerateJoinCode(Long groupId, String email) {
         League group = LeagueAdmins.require(leagueRepository, groupId, email);
 

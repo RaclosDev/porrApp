@@ -3,7 +3,7 @@ package app.porrapp.service.sync;
 import app.porrapp.service.tournament.StandingsService;
 import app.porrapp.service.tournament.KnockoutBracketService;
 import app.porrapp.service.tournament.TopScorerService;
-import app.porrapp.service.prediction.MatchPredictionService;
+import app.porrapp.service.prediction.MatchPointsService;
 import app.porrapp.service.prediction.ScoreInvalidationService;
 import app.porrapp.service.prediction.CustomLockService;
 import app.porrapp.service.notification.WebSocketService;
@@ -47,7 +47,7 @@ import static org.mockito.Mockito.*;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Testcontainers(disabledWithoutDocker = true)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-@Import({CompetitionImportService.class, SyncLock.class, MatchEventProcessor.class, MatchPredictionService.class,
+@Import({CompetitionImportService.class, SyncLock.class, MatchEventProcessor.class, MatchPointsService.class,
         MatchScoringCalculator.class, StandingsService.class, ScoreInvalidationService.class, CustomLockService.class,
         FightCardService.class, MatchResultGuard.class, CompetitionSeasonService.class,
         CompetitionImportTransactionTest.Caches.class})

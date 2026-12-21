@@ -13,7 +13,7 @@ import app.porrapp.repository.MatchRepository;
 import app.porrapp.repository.MatchSyncIncidentRepository;
 import app.porrapp.repository.TeamRepository;
 import app.porrapp.service.notification.WebSocketService;
-import app.porrapp.service.prediction.MatchPredictionService;
+import app.porrapp.service.prediction.MatchPointsService;
 import app.porrapp.service.prediction.ScoreInvalidationService;
 import app.porrapp.service.sync.FightCardService;
 import app.porrapp.service.sync.GroupTournamentTables;
@@ -62,7 +62,7 @@ public class AdminIncidentService {
     private final MatchSyncIncidentRepository incidents;
     private final MatchRepository matchRepository;
     private final TeamRepository teamRepository;
-    private final MatchPredictionService matchPredictionService;
+    private final MatchPointsService matchPointsService;
     private final FightCardService fightCardService;
     private final ScoreInvalidationService scoreInvalidationService;
     private final WebSocketService webSocketService;
@@ -75,19 +75,19 @@ public class AdminIncidentService {
     @Autowired
     @SuppressWarnings("java:S107") // Aplicar un resultado toca lo mismo que la sincronización.
     public AdminIncidentService(MatchSyncIncidentRepository incidents, MatchRepository matchRepository,
-                                TeamRepository teamRepository, MatchPredictionService matchPredictionService,
+                                TeamRepository teamRepository, MatchPointsService matchPointsService,
                                 FightCardService fightCardService, ScoreInvalidationService scoreInvalidationService,
                                 WebSocketService webSocketService, KnockoutBracketService knockoutBracketService,
                                 StandingsService standingsService, SyncLock syncLock,
                                 PlatformTransactionManager transactionManager) {
-        this(incidents, matchRepository, teamRepository, matchPredictionService, fightCardService,
+        this(incidents, matchRepository, teamRepository, matchPointsService, fightCardService,
                 scoreInvalidationService, webSocketService, knockoutBracketService, standingsService, syncLock,
                 new TransactionTemplate(transactionManager), Clock.systemUTC());
     }
 
     @SuppressWarnings("java:S107")
     AdminIncidentService(MatchSyncIncidentRepository incidents, MatchRepository matchRepository,
-                         TeamRepository teamRepository, MatchPredictionService matchPredictionService,
+                         TeamRepository teamRepository, MatchPointsService matchPointsService,
                          FightCardService fightCardService, ScoreInvalidationService scoreInvalidationService,
                          WebSocketService webSocketService, KnockoutBracketService knockoutBracketService,
                          StandingsService standingsService, SyncLock syncLock, TransactionTemplate transactions,
@@ -95,7 +95,7 @@ public class AdminIncidentService {
         this.incidents = incidents;
         this.matchRepository = matchRepository;
         this.teamRepository = teamRepository;
-        this.matchPredictionService = matchPredictionService;
+        this.matchPointsService = matchPointsService;
         this.fightCardService = fightCardService;
         this.scoreInvalidationService = scoreInvalidationService;
         this.webSocketService = webSocketService;
@@ -177,10 +177,10 @@ public class AdminIncidentService {
         if (!status.isLive() && status != MatchStatusNormalized.FINISHED) match.setDisplayClock(null);
         matchRepository.save(match);
         if (status == MatchStatusNormalized.FINISHED || status.isLive()) {
-            matchPredictionService.evaluatePredictionsForMatch(match);
+            matchPointsService.evaluatePredictionsForMatch(match);
         } else {
             // Vuelve a estar sin jugar: los puntos de ese partido dejan de contar.
-            matchPredictionService.clearMatchPoints(match);
+            matchPointsService.clearMatchPoints(match);
         }
     }
 

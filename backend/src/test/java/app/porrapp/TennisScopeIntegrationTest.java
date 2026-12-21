@@ -28,6 +28,7 @@ import app.porrapp.service.league.LeagueSetup;
 import app.porrapp.service.league.LeagueSetupService;
 import app.porrapp.service.league.NewLeague;
 import app.porrapp.service.prediction.LeaderboardService;
+import app.porrapp.service.prediction.MatchPointsService;
 import app.porrapp.service.prediction.MatchPredictionService;
 import app.porrapp.service.prediction.MatchSelectionService;
 import app.porrapp.service.sync.SyncService;
@@ -69,6 +70,7 @@ class TennisScopeIntegrationTest {
 
     @Autowired private LeagueSetupService leagueSetupService;
     @Autowired private MatchPredictionService matchPredictionService;
+    @Autowired private MatchPointsService matchPointsService;
     @Autowired private MatchSelectionService matchSelectionService;
     @Autowired private LeaderboardService leaderboardService;
     @Autowired private CompetitionRepository competitions;
@@ -280,7 +282,7 @@ class TennisScopeIntegrationTest {
         saved.setHomeScore(3);
         saved.setAwayScore(0);
         saved.setWinnerTeam(saved.getHomeTeam());
-        matchPredictionService.evaluatePredictionsForMatch(matches.save(saved));
+        matchPointsService.evaluatePredictionsForMatch(matches.save(saved));
     }
 
     private League create(UserAccount admin, Competition competition, MatchSelectionRequest selection) {

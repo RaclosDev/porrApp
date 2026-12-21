@@ -1,7 +1,7 @@
 package app.porrapp.service.sync;
 
 import app.porrapp.service.tournament.TopScorerService;
-import app.porrapp.service.prediction.MatchPredictionService;
+import app.porrapp.service.prediction.MatchPointsService;
 import app.porrapp.service.notification.WebSocketService;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -45,7 +45,7 @@ class MatchEventProcessorTest {
     @Mock private TeamRepository teamRepository;
     @Mock private app.porrapp.repository.CompetitionTeamRepository competitionTeamRepository;
     @Mock private MatchRepository matchRepository;
-    @Mock private MatchPredictionService matchPredictionService;
+    @Mock private MatchPointsService matchPointsService;
     @Mock private TopScorerService topScorerService;
     @Mock private WebSocketService webSocketService;
     @Mock private MatchResultGuard resultGuard;
@@ -118,7 +118,7 @@ class MatchEventProcessorTest {
         processor.process(event, cache, new MatchEventProcessor.Batch(worldCup));
 
         assertEquals(expected, savedMatch().getStatus());
-        verify(matchPredictionService, never()).evaluatePredictionsForMatch(any());
+        verify(matchPointsService, never()).evaluatePredictionsForMatch(any());
     }
 
     @Test
@@ -146,7 +146,7 @@ class MatchEventProcessorTest {
         assertEquals(-3, match.getHomeFairPlay(), "amarilla (-1) + segunda amarilla (-2)");
         assertEquals(-4, match.getAwayFairPlay(), "roja directa");
         assertEquals(1, batch.matchesUpdated());
-        verify(matchPredictionService).evaluatePredictionsForMatch(match);
+        verify(matchPointsService).evaluatePredictionsForMatch(match);
         verify(topScorerService, never()).refresh(org.mockito.ArgumentMatchers.any());
         verify(webSocketService).broadcastMatchScore(any(), eq("España"), eq("Uruguay"), eq(2), eq(1), eq("FINISHED"));
     }
@@ -175,7 +175,7 @@ class MatchEventProcessorTest {
         assertEquals("r16", match.getRound());
         assertNull(match.getHomeScore());
         assertFalse(match.getFinished());
-        verifyNoInteractions(matchPredictionService);
+        verifyNoInteractions(matchPointsService);
     }
 
     @Test
@@ -325,7 +325,7 @@ class MatchEventProcessorTest {
                 cache, new MatchEventProcessor.Batch(worldCup));
         Match stored = savedMatch();
         stored.setId(10L);
-        reset(matchRepository, matchPredictionService, topScorerService);
+        reset(matchRepository, matchPointsService, topScorerService);
         when(matchRepository.findByExternalId("401")).thenReturn(Optional.of(stored));
         return stored;
     }
@@ -340,7 +340,7 @@ class MatchEventProcessorTest {
 
         assertEquals(2, stored.getAwayScore());
         verify(matchRepository).save(stored);
-        verify(matchPredictionService).evaluatePredictionsForMatch(stored);
+        verify(matchPointsService).evaluatePredictionsForMatch(stored);
         verify(topScorerService, never()).refresh(org.mockito.ArgumentMatchers.any());
         assertTrue(batch.resultsChanged());
     }
@@ -358,7 +358,7 @@ class MatchEventProcessorTest {
         assertEquals(2, stored.getHomeScore());
         assertEquals(1, stored.getAwayScore());
         assertTrue(stored.getFinished());
-        verify(matchPredictionService, never()).evaluatePredictionsForMatch(any());
+        verify(matchPointsService, never()).evaluatePredictionsForMatch(any());
         assertFalse(batch.resultsChanged());
     }
 
@@ -393,13 +393,13 @@ class MatchEventProcessorTest {
     @DisplayName("Un partido terminado con pronósticos sin puntuar se puntúa aunque no cambie")
     void evaluatesUnscoredPredictionsOfAnUnchangedFinishedMatch() throws Exception {
         Match stored = storedFinishedMatch("2", "1");
-        when(matchPredictionService.hasUnscoredPredictions(10L)).thenReturn(true);
+        when(matchPointsService.hasUnscoredPredictions(10L)).thenReturn(true);
 
         processor.process(event("post", true, "Group H", "2", "1", "Spain", "164", "Uruguay", "212", "[]"),
                 cache, new MatchEventProcessor.Batch(worldCup));
 
         verify(matchRepository, never()).save(any());
-        verify(matchPredictionService).evaluatePredictionsForMatch(stored);
+        verify(matchPointsService).evaluatePredictionsForMatch(stored);
         verify(topScorerService, never()).refresh(org.mockito.ArgumentMatchers.any());
     }
 
@@ -407,12 +407,12 @@ class MatchEventProcessorTest {
     @DisplayName("Un partido terminado sin cambios y ya puntuado no se vuelve a evaluar")
     void skipsFinishedMatchesAlreadyScored() throws Exception {
         storedFinishedMatch("2", "1");
-        when(matchPredictionService.hasUnscoredPredictions(10L)).thenReturn(false);
+        when(matchPointsService.hasUnscoredPredictions(10L)).thenReturn(false);
 
         processor.process(event("post", true, "Group H", "2", "1", "Spain", "164", "Uruguay", "212", "[]"),
                 cache, new MatchEventProcessor.Batch(worldCup));
 
-        verify(matchPredictionService, never()).evaluatePredictionsForMatch(any());
+        verify(matchPointsService, never()).evaluatePredictionsForMatch(any());
         verify(topScorerService, never()).refresh(org.mockito.ArgumentMatchers.any());
     }
 
