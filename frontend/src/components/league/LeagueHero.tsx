@@ -1,10 +1,13 @@
-import { useState, type ReactNode } from 'react';
+import { lazy, Suspense, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ScrollText, Settings, UserPlus } from 'lucide-react';
+import { ScrollText, Settings, Trophy, UserPlus } from 'lucide-react';
 import { useAppContext } from '../../context/AppContext';
 import ActiveLeagueDropdown from '../ActiveLeagueDropdown';
 import LeagueRulesModal from '../LeagueRulesModal';
 import LeagueInviteDialog from './LeagueInviteDialog';
+
+// La calculadora trae sus cuentas y sus estilos: se descarga al abrirla por primera vez.
+const PrizesDialog = lazy(() => import('./prizes/PrizesDialog'));
 
 interface Props {
   fallbackName: string;
@@ -18,13 +21,14 @@ interface Props {
 
 /**
  * Cabecera del inicio de cualquier liga: el nombre con el selector, las etiquetas de su clase y,
- * siempre en el mismo sitio, Reglas, Invitar y —para quien administra— Administrar.
+ * siempre en el mismo sitio, Reglas, Premios (en las porras), Invitar y —para quien administra— Administrar.
  */
 export default function LeagueHero({ fallbackName, children, invite, inviteCode }: Props) {
   const { activeGroupId, activeGroupName, activeGroupRules, userGroups, userId } = useAppContext();
   const navigate = useNavigate();
   const [showRules, setShowRules] = useState(false);
   const [showInvite, setShowInvite] = useState(false);
+  const [showPrizes, setShowPrizes] = useState(false);
   const league = userGroups?.find((group) => String(group.id) === String(activeGroupId));
   const administers = Boolean(
     league &&
@@ -34,6 +38,8 @@ export default function LeagueHero({ fallbackName, children, invite, inviteCode 
   );
 
   const code = inviteCode ?? league?.joinCode;
+  // Solo entre sus miembros: una liga pública no juega dinero, y el póker lleva sus propios premios.
+  const hasPrizes = Boolean(league && (league.kind ?? 'POOL') === 'POOL' && !league.publicLeague);
 
   return (
     <header className="home-hero flat-panel">
@@ -51,6 +57,17 @@ export default function LeagueHero({ fallbackName, children, invite, inviteCode 
               >
                 <ScrollText size={15} strokeWidth={2.25} aria-hidden="true" />
                 <span className="home-hero-action-label">Reglas</span>
+              </button>
+            )}
+            {hasPrizes && (
+              <button
+                type="button"
+                className="home-hero-rules"
+                aria-haspopup="dialog"
+                onClick={() => setShowPrizes(true)}
+              >
+                <Trophy size={15} strokeWidth={2.25} aria-hidden="true" />
+                <span className="home-hero-action-label">Premios</span>
               </button>
             )}
             {(invite || code) && (
@@ -84,6 +101,15 @@ export default function LeagueHero({ fallbackName, children, invite, inviteCode 
           group={{ ...league, id: activeGroupId, name: activeGroupName, rules: activeGroupRules }}
           onClose={() => setShowRules(false)}
         />
+      )}
+      {showPrizes && league && (
+        <Suspense fallback={null}>
+          <PrizesDialog
+            league={league}
+            administers={administers}
+            onClose={() => setShowPrizes(false)}
+          />
+        </Suspense>
       )}
       {showInvite && code && (
         <LeagueInviteDialog

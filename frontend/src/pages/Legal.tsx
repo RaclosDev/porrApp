@@ -208,10 +208,11 @@ function LegalNoticeContent() {
       <p>
         PorrApp sirve para crear ligas privadas entre amigos: predicciones sobre resultados
         deportivos y ligas de póker y juegos de mesa. Las predicciones son un pasatiempo sin dinero:
-        no hay apuestas ni premios. Si una liga acuerda un bote entre sus miembros, lo gestionan
-        ellos fuera de PorrApp. En el póker y los juegos de mesa, PorrApp solo anota las cantidades
-        que escribís vosotros: no mueve, guarda ni reparte dinero real. PorrApp no tiene relación
-        con casas de apuestas ni operadores de juego y no anuncia sus servicios.
+        no hay apuestas ni premios de PorrApp. Si una liga acuerda un bote entre sus miembros, lo
+        gestionan ellos fuera de PorrApp. En el póker, los juegos de mesa y la calculadora de
+        premios de una porra, PorrApp solo hace las cuentas con las cantidades que escribís
+        vosotros: no mueve, guarda ni reparte dinero real. PorrApp no tiene relación con casas de
+        apuestas ni operadores de juego y no anuncia sus servicios.
       </p>
 
       <h2>Póker, juegos de mesa y cuentas</h2>

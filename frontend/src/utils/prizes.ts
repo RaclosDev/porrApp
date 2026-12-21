@@ -1,0 +1,303 @@
+/**
+ * Calculadora de premios de una porra: reparte el bote con la configuración de la liga y los puntos de su
+ * clasificación. Todo en céntimos enteros, y lo repartido suma siempre el bote. Sin React ni red.
+ */
+import type { MatchdayPoints, ParticipantScore, PoolFormat, SeasonPhase } from '../types/api';
+import type { PrizesConfig } from '../services/endpoints/prizes';
+
+export interface PrizePlayer {
+  /** `u` + id de usuario o, sin cuenta, `p` + id de su predicción. */
+  key: string;
+  name: string;
+  userId: number | null;
+  avatarUrl: string | null;
+  predictionId: number | null;
+  total: number;
+}
+
+/** `done`: ya no cambia; `live`: se está jugando y el premio es provisional; `upcoming`: sin empezar. */
+type PrizeStatus = 'done' | 'live' | 'upcoming';
+
+interface Winner {
+  player: PrizePlayer;
+  /** Puesto que ocupa; los empatados comparten el mejor. */
+  place: number;
+  points: number;
+  cents: number;
+}
+
+export interface PrizeRound {
+  label: string;
+  status: PrizeStatus;
+  cents: number;
+  winners: Winner[];
+}
+
+export interface PrizePeriod {
+  /** Primera jornada que cubre el pago; vacío si la liga no va por jornadas. */
+  key: string;
+  status: PrizeStatus;
+  /** Jornadas que cubre; vacío si la liga no va por jornadas. */
+  labels: string[];
+  players: PrizePlayer[];
+  potCents: number;
+  /** Premio de cada jornada; vacío si todo se reparte al acabar. */
+  rounds: PrizeRound[];
+  /** Premio al acabar el pago, por los puntos sumados en él; null si todo va por jornadas. */
+  final: PrizeRound | null;
+}
+
+export interface PrizeBalance {
+  player: PrizePlayer;
+  /** Lo que ha puesto en los pagos ya empezados. */
+  paidCents: number;
+  /** Lo ganado que ya no cambia. */
+  wonCents: number;
+  /** Lo que ganaría si lo que se está jugando acabase así. */
+  liveCents: number;
+}
+
+/** Reparte `cents` en `parts` partes iguales; los céntimos que sobran, de uno en uno a las primeras. */
+function splitEven(cents: number, parts: number): number[] {
+  const base = Math.floor(cents / parts);
+  const rest = cents - base * parts;
+  return Array.from({ length: parts }, (_, index) => base + (index < rest ? 1 : 0));
+}
+
+/** Premio de cada puesto; con menos gente que puestos, lo que queda libre se reparte entre los demás. */
+function placePrizes(cents: number, shares: number[], players: number): number[] {
+  const used = shares.slice(0, players);
+  const total = used.reduce((sum, share) => sum + share, 0);
+  if (!total) return [];
+  const prizes = used.map((share) => Math.floor((cents * share) / total));
+  prizes[0] += cents - prizes.reduce((sum, prize) => sum + prize, 0);
+  return prizes;
+}
+
+/** Quién cobra: los empatados se reparten a partes iguales los premios de los puestos que ocupan. */
+export function winnersOf(
+  players: PrizePlayer[],
+  pointsOf: (player: PrizePlayer) => number,
+  cents: number,
+  shares: number[],
+): Winner[] {
+  const prizes = placePrizes(cents, shares, players.length);
+  const sorted = players
+    .map((player) => ({ player, points: pointsOf(player) }))
+    .sort((a, b) => b.points - a.points);
+  const winners: Winner[] = [];
+  for (let start = 0; start < prizes.length;) {
+    const tied = sorted.filter((row) => row.points === sorted[start].points);
+    const together = prizes
+      .slice(start, start + tied.length)
+      .reduce((sum, prize) => sum + prize, 0);
+    splitEven(together, tied.length).forEach((share, index) => {
+      if (share > 0) winners.push({ ...tied[index], place: start + 1, cents: share });
+    });
+    start += tied.length;
+  }
+  return winners;
+}
+
+/** Jornadas que pueden tener premio propio: las de una liga que puntúa partido a partido. */
+export function prizeRounds(
+  matchdays: MatchdayPoints[],
+  poolFormat: PoolFormat | null | undefined,
+  seasonPhases: SeasonPhase[] = [],
+): MatchdayPoints[] {
+  if (poolFormat === 'MATCH_DAY') return matchdays;
+  // En la temporada completa las eliminatorias no puntúan partido a partido: solo cuentan sus jornadas.
+  if (poolFormat === 'SEASON' && seasonPhases.includes('MATCHDAYS')) {
+    return matchdays.filter((matchday) => /^(jornada|semana) \d+$/i.test(matchday.label));
+  }
+  return [];
+}
+
+export function prizePlayers(rows: ParticipantScore[]): PrizePlayer[] {
+  return rows
+    .filter((row) => !row.pending)
+    .map((row) => ({
+      key: row.userId != null ? `u${row.userId}` : `p${row.id}`,
+      name: row.name || 'Anónimo',
+      userId: row.userId,
+      avatarUrl: row.avatarUrl,
+      predictionId: row.id ?? null,
+      total: row.total || 0,
+    }));
+}
+
+function roundStatus(matchday: MatchdayPoints, now: number): PrizeStatus {
+  if (matchday.finished) return 'done';
+  return matchday.date && Date.parse(matchday.date) <= now ? 'live' : 'upcoming';
+}
+
+const roundPoints = (matchday: MatchdayPoints, player: PrizePlayer) =>
+  player.predictionId == null
+    ? 0
+    : Number(matchday.pointsByPrediction?.[String(player.predictionId)]) || 0;
+
+/** Sin un solo punto y sin acabar, no hay a quién darle el premio provisional. */
+function award(
+  label: string,
+  status: PrizeStatus,
+  cents: number,
+  players: PrizePlayer[],
+  pointsOf: (player: PrizePlayer) => number,
+  shares: number[],
+): PrizeRound {
+  const scored = players.some((player) => pointsOf(player) > 0);
+  const decided = status === 'done' || (status === 'live' && scored);
+  return {
+    label,
+    status,
+    cents,
+    winners: decided && players.length ? winnersOf(players, pointsOf, cents, shares) : [],
+  };
+}
+
+interface PrizeInput {
+  config: PrizesConfig;
+  /** Las de `prizeRounds`; vacío si la liga no va por jornadas. */
+  rounds: MatchdayPoints[];
+  players: PrizePlayer[];
+  /** La liga ha terminado. */
+  ended: boolean;
+  now?: number;
+}
+
+/** Quién no pone dinero en el pago que empieza en `key`: la última lista guardada hasta él. */
+function excludedAt(config: PrizesConfig, rounds: MatchdayPoints[], key: string): Set<string> {
+  const lists = config.excluded ?? {};
+  if (!key) return new Set(lists['']);
+  const until = rounds.findIndex((round) => round.label === key);
+  for (let index = until; index >= 0; index--) {
+    const list = lists[rounds[index].label];
+    if (list) return new Set(list);
+  }
+  return new Set();
+}
+
+/** Los pagos de la liga, en orden, con lo que gana cada uno en cada premio. */
+export function prizePeriods({
+  config,
+  rounds,
+  players,
+  ended,
+  now = Date.now(),
+}: PrizeInput): PrizePeriod[] {
+  const indexOf = (label: string | null) => rounds.findIndex((round) => round.label === label);
+  const from = Math.max(0, indexOf(config.fromRound));
+  const to = indexOf(config.toRound);
+  const played = rounds.slice(from, to >= from ? to + 1 : undefined);
+  // Toda la competición: el premio final va por la clasificación general, con pichichi y demás extras.
+  const whole = !config.roundsPerPayment && !config.fromRound && !config.toRound;
+  const size = config.roundsPerPayment || played.length || 1;
+  const chunks: MatchdayPoints[][] = [];
+  for (let start = 0; start < played.length; start += size) {
+    chunks.push(played.slice(start, start + size));
+  }
+  if (!chunks.length) chunks.push([]);
+
+  return chunks.map((chunk) => {
+    const key = chunk[0]?.label ?? '';
+    const out = excludedAt(config, rounds, key);
+    const inPlay = players.filter((player) => !out.has(player.key));
+    const potCents = inPlay.length * config.feeCents;
+    const roundsCents = chunk.length ? Math.floor((potCents * config.roundPercent) / 100) : 0;
+    const finalCents = potCents - roundsCents;
+    const each = chunk.length ? splitEven(roundsCents, chunk.length) : [];
+
+    let status: PrizeStatus;
+    if (!chunk.length || whole) {
+      const started = chunk.length
+        ? chunk.some((round) => roundStatus(round, now) !== 'upcoming')
+        : inPlay.some((player) => player.total > 0);
+      status = ended ? 'done' : started ? 'live' : 'upcoming';
+    } else if (chunk.every((round) => round.finished)) {
+      status = 'done';
+    } else {
+      status = chunk.some((round) => roundStatus(round, now) !== 'upcoming') ? 'live' : 'upcoming';
+    }
+
+    return {
+      key,
+      status,
+      labels: chunk.map((round) => round.label),
+      players: inPlay,
+      potCents,
+      rounds: roundsCents
+        ? chunk.map((round, index) =>
+            award(
+              round.label,
+              roundStatus(round, now),
+              each[index],
+              inPlay,
+              (player) => roundPoints(round, player),
+              config.shares,
+            ),
+          )
+        : [],
+      final: finalCents
+        ? award(
+            '',
+            status,
+            finalCents,
+            inPlay,
+            (player) =>
+              whole || !chunk.length
+                ? player.total
+                : chunk.reduce((sum, round) => sum + roundPoints(round, player), 0),
+            config.shares,
+          )
+        : null,
+    };
+  });
+}
+
+/**
+ * El pago que interesa abrir: el último que ha empezado. Uno viejo con un partido aplazado no lo retiene, y
+ * uno recién acabado sigue a la vista hasta que empieza el siguiente.
+ */
+export function currentPeriodIndex(periods: PrizePeriod[]): number {
+  const started = periods.filter((period) => period.status !== 'upcoming');
+  return started.length ? periods.indexOf(started[started.length - 1]) : 0;
+}
+
+/** Lo que lleva cada uno en los pagos dados, de quien más gana a quien menos. */
+export function prizeBalances(periods: PrizePeriod[], feeCents: number): PrizeBalance[] {
+  const balances = new Map<string, PrizeBalance>();
+  for (const period of periods) {
+    if (period.status === 'upcoming') continue;
+    for (const player of period.players) {
+      const balance = balances.get(player.key) ?? {
+        player,
+        paidCents: 0,
+        wonCents: 0,
+        liveCents: 0,
+      };
+      balance.paidCents += feeCents;
+      balances.set(player.key, balance);
+    }
+    for (const prize of [...period.rounds, ...(period.final ? [period.final] : [])]) {
+      for (const winner of prize.winners) {
+        const balance = balances.get(winner.player.key);
+        if (!balance) continue;
+        if (prize.status === 'done') balance.wonCents += winner.cents;
+        else balance.liveCents += winner.cents;
+      }
+    }
+  }
+  return [...balances.values()].sort(
+    (a, b) =>
+      b.wonCents + b.liveCents - (a.wonCents + a.liveCents) ||
+      b.wonCents - a.wonCents ||
+      a.player.name.localeCompare(b.player.name, 'es'),
+  );
+}
+
+/** «5», «5,50» o «5.5» en céntimos; null si no es una cantidad. */
+export function parseEuros(text: string): number | null {
+  const clean = text.trim().replace(',', '.');
+  if (!/^\d{1,5}(\.\d{1,2})?$/.test(clean)) return null;
+  return Math.round(Number(clean) * 100);
+}

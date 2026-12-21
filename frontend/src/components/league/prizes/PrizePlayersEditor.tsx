@@ -1,0 +1,76 @@
+import { useState } from 'react';
+import type { PrizePlayer } from '../../../utils/prizes';
+import { UserAvatar } from '../../Avatar';
+
+interface Props {
+  players: PrizePlayer[];
+  playing: PrizePlayer[];
+  title: string;
+  saving: boolean;
+  onCancel: () => void;
+  /** Claves de quienes no ponen dinero, desde este pago en adelante. */
+  onSave: (excluded: string[]) => void;
+}
+
+/** Quién pone dinero en un pago. Los siguientes empiezan con la misma lista. */
+export default function PrizePlayersEditor({
+  players,
+  playing,
+  title,
+  saving,
+  onCancel,
+  onSave,
+}: Props) {
+  const [selected, setSelected] = useState(() => new Set(playing.map((player) => player.key)));
+  const toggle = (key: string) =>
+    setSelected((old) => {
+      const next = new Set(old);
+      if (!next.delete(key)) next.add(key);
+      return next;
+    });
+
+  return (
+    <>
+      <div className="prizes-nav">
+        <h3 className="prizes-period">Quién juega · {title}</h3>
+      </div>
+      <ul className="prizes-balances">
+        {players.map((player) => (
+          <li key={player.key}>
+            <label className="prizes-balance is-choice">
+              <UserAvatar
+                url={player.avatarUrl}
+                userId={player.userId}
+                name={player.name}
+                size={32}
+              />
+              <span className="prizes-balance-name">{player.name}</span>
+              <input
+                type="checkbox"
+                checked={selected.has(player.key)}
+                onChange={() => toggle(player.key)}
+              />
+            </label>
+          </li>
+        ))}
+      </ul>
+      <div className="prizes-actions is-sticky">
+        <button type="button" className="glass-btn" onClick={onCancel}>
+          Cancelar
+        </button>
+        <button
+          type="button"
+          className="glass-btn primary-btn"
+          disabled={saving || selected.size === 0}
+          onClick={() =>
+            onSave(
+              players.filter((player) => !selected.has(player.key)).map((player) => player.key),
+            )
+          }
+        >
+          Guardar ({selected.size})
+        </button>
+      </div>
+    </>
+  );
+}
