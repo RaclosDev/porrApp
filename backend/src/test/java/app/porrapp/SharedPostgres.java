@@ -41,8 +41,8 @@ public final class SharedPostgres {
     }
 
     private static PostgreSQLContainer<?> start() {
-        PostgreSQLContainer<?> container = new PostgreSQLContainer<>("postgres:16-alpine")
-                .withTmpFs(java.util.Map.of("/var/lib/postgresql/data", "rw"))
+        PostgreSQLContainer<?> container = new PostgreSQLContainer<>("postgres:18-alpine")
+                .withTmpFs(java.util.Map.of("/var/lib/postgresql", "rw"))
                 .withCommand("postgres", "-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off");
         container.start();
         return container;
