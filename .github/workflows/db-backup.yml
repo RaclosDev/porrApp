@@ -7,7 +7,10 @@ name: Copia diaria de Postgres
 # Restaurar a mano (pg_restore 18, como el servidor):
 #   gh run download <id> -n porrapp-AAAA-MM-DD
 #   age -d -i age-key.txt -o porrapp.dump porrapp-AAAA-MM-DD.dump.age
-#   pg_restore --no-owner --no-acl --exit-on-error -d <url> porrapp.dump
+#   pg_restore --no-owner --no-acl -f - porrapp.dump \
+#     | sed -E '/^ALTER TABLE ONLY [^ ]+ ALTER COLUMN [^ ]+ SET \(pg_attver=[0-9]+\);$/d' \
+#     | psql -v ON_ERROR_STOP=1 -d <url>
+# El sed quita una opción de columna de producción (pg_attver) que un Postgres normal no admite.
 
 on:
   schedule:
@@ -62,8 +65,12 @@ jobs:
           PGPASSWORD: restore
         run: |
           pg() { docker run --rm -i --network host -e PGPASSWORD -v "$RUNNER_TEMP:/out:ro" "$PG_IMAGE" "$@"; }
-          pg pg_restore --host=localhost --username=postgres --dbname=restore \
-            --no-owner --no-acl --exit-on-error /out/porrapp.dump
+          # La base de producción tiene en alguna columna una opción (pg_attver) que el volcado incluye y que un
+          # Postgres normal rechaza. No es un dato: se quitan solo esas líneas y todo lo demás sigue parando al primer error.
+          set -o pipefail
+          pg pg_restore --no-owner --no-acl --file=- /out/porrapp.dump \
+            | sed -E '/^ALTER TABLE ONLY [^ ]+ ALTER COLUMN [^ ]+ SET \(pg_attver=[0-9]+\);$/d' \
+            | pg psql --host=localhost --username=postgres --dbname=restore -v ON_ERROR_STOP=1 -q > /dev/null
           expected=$(pg pg_restore --list /out/porrapp.dump | grep -c ' TABLE DATA public ')
           # Sin imprimir recuentos: los logs de un repo público son visibles para cualquiera.
           pg psql --host=localhost --username=postgres --dbname=restore -v ON_ERROR_STOP=1 -qtA \
