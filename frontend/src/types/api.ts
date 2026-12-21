@@ -173,6 +173,19 @@ export interface LeagueStanding {
   division?: string | null;
   /** Racha actual en la NBA («V3», «D1»); null si la competición no la da. */
   streak?: string | null;
+  /** Equipo del catálogo, casado por su id en el proveedor; null si no se conoce. */
+  teamId?: number | null;
+  /** Zona en la que acabaría con este puesto (octavos, playoff, descenso…); null si no cae en ninguna. */
+  zone?: StandingsZone | null;
+}
+
+/** Zona de una tabla, según el formato de temporada de la competición (lo decide el servidor). */
+export interface StandingsZone {
+  /** Clave estable: la que se guarda en las predicciones de zonas. */
+  key: string;
+  label: string;
+  /** Arriba (pasa), en medio (previa, play-in) o abajo (cae, desciende). */
+  tone: 'top' | 'middle' | 'bottom';
 }
 
 export interface TeamOdds {

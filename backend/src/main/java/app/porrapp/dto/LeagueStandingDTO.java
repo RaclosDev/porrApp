@@ -1,5 +1,7 @@
 package app.porrapp.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -34,4 +36,27 @@ public class LeagueStandingDTO {
     private String division;
     /** Racha actual (NBA: «V3», «D1»); null si la competición no la da. */
     private String streak;
+    /** Equipo del catálogo, casado por su id en el proveedor; null si no se conoce. */
+    private Long teamId;
+    /**
+     * Zona en la que acabaría el equipo con este puesto (octavos, playoff, descenso…), según el formato de
+     * temporada de la competición ({@code SeasonFormat}); null si el puesto no cae en ninguna o no tiene formato.
+     */
+    private ZoneDTO zone;
+    /** Id del equipo en el proveedor tal como llega, sin prefijo: solo sirve para casarlo con el catálogo. */
+    @JsonIgnore
+    private String providerTeamId;
+    /**
+     * Nombre de la tabla en el proveedor («2026 Torneo Apertura», «Eastern Conference»), aunque solo haya una:
+     * distingue las tablas al congelarlas (el Apertura y el Clausura de la Liga MX van en la misma temporada).
+     */
+    @JsonIgnore
+    private String providerTable;
+
+    /** Zona de la tabla: su clave estable, su nombre y su tono (top, middle, bottom). */
+    public record ZoneDTO(String key, String label, String tone) {
+        public static ZoneDTO of(app.porrapp.model.SeasonFormat.Zone zone) {
+            return zone == null ? null : new ZoneDTO(zone.key(), zone.label(), zone.tone().name());
+        }
+    }
 }

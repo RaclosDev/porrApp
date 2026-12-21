@@ -57,6 +57,22 @@ it('keeps team names in the complete table and does not invent competition zones
   expect(container.querySelector('.is-relegation, .is-champions, .is-europa')).toBeNull();
   expect(screen.queryByText('Descenso')).not.toBeInTheDocument();
 });
+it('marks the zones the server sends on each row and lists them once in the legend', async () => {
+  const direct = { key: 'direct', label: 'Octavos de final', tone: 'top' as const };
+  const playoff = { key: 'playoff', label: 'Playoff de octavos', tone: 'middle' as const };
+  vi.mocked(fetchCompetitionStandings).mockResolvedValue([
+    { ...row, teamName: 'Arsenal', zone: direct },
+    { ...row, rank: 2, teamName: 'Bayern', zone: direct },
+    { ...row, rank: 9, teamName: 'Benfica', zone: playoff },
+  ]);
+  const { container } = setup();
+  await screen.findByText('Arsenal');
+  const legend = screen.getByRole('list', { name: 'Zonas de la tabla' });
+  expect(legend).toHaveTextContent('Octavos de final');
+  expect(legend.querySelectorAll('li')).toHaveLength(2);
+  expect(container.querySelectorAll('tr[data-zone="top"]')).toHaveLength(2);
+  expect(container.querySelector('tr[data-zone="middle"]')).toHaveTextContent('Benfica');
+});
 it('shows a recoverable error instead of explaining an empty season', async () => {
   vi.mocked(fetchCompetitionStandings)
     .mockRejectedValueOnce(new Error('offline'))

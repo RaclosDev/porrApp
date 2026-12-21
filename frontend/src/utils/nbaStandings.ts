@@ -7,10 +7,6 @@ export type NbaStandingsView = 'conference' | 'division';
 /** Divisiones de cada conferencia, en el orden de la NBA. */
 const DIVISION_ORDER = ['Atlántico', 'Central', 'Sureste', 'Noroeste', 'Pacífico', 'Suroeste'];
 
-/** Puestos de cada zona de la conferencia: del 1 al 6, playoffs directos; del 7 al 10, play-in. */
-const NBA_PLAYOFF_SEEDS = 6;
-const NBA_PLAY_IN_SEEDS = 10;
-
 /**
  * Tablas de la NBA. Por conferencias, las del servidor (ordenadas por su puesto de playoffs). Por
  * divisiones, cada división con sus cinco equipos en el orden de la conferencia y su puesto en la división.
@@ -62,9 +58,12 @@ export function gamesBehind(row: LeagueStanding, rows: LeagueStanding[]): string
   return Number.isInteger(behind) ? String(behind) : behind.toFixed(1).replace('.', ',');
 }
 
-/** Zona de la conferencia de un puesto: playoffs, play-in o ninguna. */
-export function nbaZone(rank: number): 'playoff' | 'playin' | null {
-  if (rank >= 1 && rank <= NBA_PLAYOFF_SEEDS) return 'playoff';
-  if (rank > NBA_PLAYOFF_SEEDS && rank <= NBA_PLAY_IN_SEEDS) return 'playin';
+/**
+ * Zona de la conferencia de una fila: playoffs, play-in o ninguna. La decide el servidor con el formato de
+ * temporada de la NBA (`row.zone`): arriba van a playoffs, en medio al play-in.
+ */
+export function nbaZone(row: LeagueStanding): 'playoff' | 'playin' | null {
+  if (row.zone?.tone === 'top') return 'playoff';
+  if (row.zone?.tone === 'middle') return 'playin';
   return null;
 }

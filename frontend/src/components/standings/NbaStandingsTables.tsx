@@ -92,7 +92,7 @@ export default function NbaStandingsTables({ standings, showComplete, competitio
                 </thead>
                 <tbody>
                   {group.rows.map((row) => {
-                    const zone = zones ? nbaZone(row.rank) : null;
+                    const zone = zones ? nbaZone(row) : null;
                     return (
                       <tr
                         key={row.teamName}

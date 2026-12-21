@@ -1,0 +1,149 @@
+{
+  "uefa.champions": [
+    {
+      "from": 2024,
+      "games": 8,
+      "zones": [
+        {"key": "direct", "label": "Octavos de final", "from": 1, "to": 8, "tone": "top"},
+        {"key": "playoff", "label": "Playoff de octavos", "from": 9, "to": 24, "tone": "middle"},
+        {"key": "out", "label": "Eliminado", "from": 25, "to": 36, "tone": "bottom"}
+      ]
+    }
+  ],
+  "uefa.europa": [
+    {
+      "from": 2024,
+      "games": 8,
+      "zones": [
+        {"key": "direct", "label": "Octavos de final", "from": 1, "to": 8, "tone": "top"},
+        {"key": "playoff", "label": "Playoff de octavos", "from": 9, "to": 24, "tone": "middle"},
+        {"key": "out", "label": "Eliminado", "from": 25, "to": 36, "tone": "bottom"}
+      ]
+    }
+  ],
+  "uefa.europa.conf": [
+    {
+      "from": 2024,
+      "games": 6,
+      "zones": [
+        {"key": "direct", "label": "Octavos de final", "from": 1, "to": 8, "tone": "top"},
+        {"key": "playoff", "label": "Playoff de octavos", "from": 9, "to": 24, "tone": "middle"},
+        {"key": "out", "label": "Eliminado", "from": 25, "to": 36, "tone": "bottom"}
+      ]
+    }
+  ],
+  "nba.regular": [
+    {
+      "from": 2021,
+      "games": 82,
+      "knockoutCompetition": "nba",
+      "zones": [
+        {"key": "direct", "label": "Playoffs", "from": 1, "to": 6, "tone": "top"},
+        {"key": "playin", "label": "Play-in", "from": 7, "to": 10, "tone": "middle"},
+        {"key": "out", "label": "Eliminado", "from": 11, "to": 15, "tone": "bottom"}
+      ]
+    }
+  ],
+  "usa.1": [
+    {
+      "from": 2023,
+      "games": 34,
+      "zones": [
+        {"key": "direct", "label": "Primera ronda", "from": 1, "to": 7, "tone": "top"},
+        {"key": "playoff", "label": "Wild card", "from": 8, "to": 9, "tone": "middle"},
+        {"key": "out", "label": "Eliminado", "from": 10, "to": -1, "tone": "bottom"}
+      ]
+    },
+    {
+      "from": 2027,
+      "games": 14,
+      "zones": [
+        {"key": "direct", "label": "Playoffs", "from": 1, "to": 8, "tone": "top"},
+        {"key": "out", "label": "Eliminado", "from": 9, "to": -1, "tone": "bottom"}
+      ]
+    }
+  ],
+  "mex.1": [
+    {
+      "from": 2021,
+      "games": 17,
+      "zones": [
+        {"key": "direct", "label": "Liguilla", "from": 1, "to": 6, "tone": "top"},
+        {"key": "playoff", "label": "Play-in", "from": 7, "to": 10, "tone": "middle"},
+        {"key": "out", "label": "Eliminado", "from": 11, "to": 18, "tone": "bottom"}
+      ]
+    },
+    {
+      "from": 2026,
+      "games": 17,
+      "zones": [
+        {"key": "direct", "label": "Liguilla", "from": 1, "to": 8, "tone": "top"},
+        {"key": "out", "label": "Eliminado", "from": 9, "to": 18, "tone": "bottom"}
+      ]
+    }
+  ],
+  "conmebol.libertadores": [
+    {
+      "from": 2017,
+      "games": 6,
+      "zones": [
+        {"key": "direct", "label": "Octavos de final", "from": 1, "to": 2, "tone": "top"},
+        {"key": "playoff", "label": "Copa Sudamericana", "from": 3, "to": 3, "tone": "middle"},
+        {"key": "out", "label": "Eliminado", "from": 4, "to": 4, "tone": "bottom"}
+      ]
+    }
+  ],
+  "esp.1": [
+    {
+      "from": 2000,
+      "games": 0,
+      "zones": [
+        {"key": "champions", "label": "Champions League", "from": 1, "to": 4, "tone": "top"},
+        {"key": "relegation", "label": "Descenso", "from": -3, "to": -1, "tone": "bottom"}
+      ]
+    }
+  ],
+  "eng.1": [
+    {
+      "from": 2000,
+      "games": 0,
+      "zones": [
+        {"key": "champions", "label": "Champions League", "from": 1, "to": 4, "tone": "top"},
+        {"key": "relegation", "label": "Descenso", "from": -3, "to": -1, "tone": "bottom"}
+      ]
+    }
+  ],
+  "ita.1": [
+    {
+      "from": 2000,
+      "games": 0,
+      "zones": [
+        {"key": "champions", "label": "Champions League", "from": 1, "to": 4, "tone": "top"},
+        {"key": "relegation", "label": "Descenso", "from": -3, "to": -1, "tone": "bottom"}
+      ]
+    }
+  ],
+  "ger.1": [
+    {
+      "from": 2000,
+      "games": 0,
+      "zones": [
+        {"key": "champions", "label": "Champions League", "from": 1, "to": 4, "tone": "top"},
+        {"key": "relegationPlayoff", "label": "Promoción de descenso", "from": -3, "to": -3, "tone": "middle"},
+        {"key": "relegation", "label": "Descenso", "from": -2, "to": -1, "tone": "bottom"}
+      ]
+    }
+  ],
+  "fra.1": [
+    {
+      "from": 2000,
+      "games": 0,
+      "zones": [
+        {"key": "champions", "label": "Champions League", "from": 1, "to": 3, "tone": "top"},
+        {"key": "championsQualifying", "label": "Previa de Champions", "from": 4, "to": 4, "tone": "middle"},
+        {"key": "relegationPlayoff", "label": "Promoción de descenso", "from": -3, "to": -3, "tone": "middle"},
+        {"key": "relegation", "label": "Descenso", "from": -2, "to": -1, "tone": "bottom"}
+      ]
+    }
+  ]
+}

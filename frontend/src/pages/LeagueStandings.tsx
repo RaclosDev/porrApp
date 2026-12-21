@@ -17,7 +17,7 @@ import { groupStandings, isLolCompetition } from '../utils/standingsGroups';
 import { isNbaRegularSeason } from '../utils/nbaPlayoffs';
 import NbaStandingsTables from '../components/standings/NbaStandingsTables';
 import { smallTeamLogo } from '../utils/teamLogo';
-import { standingsZones, zoneOf } from '../utils/standingsZones';
+import { zonesInTable } from '../utils/standingsZones';
 import {
   formatWinShare,
   hasNflDivisions,
@@ -112,10 +112,8 @@ export function CompetitionTable() {
   const nflDivisions = winLoss && hasNflDivisions(rows);
   const conferences = nflDivisions && byConference;
   const groups = conferences ? nflConferenceTables(rows) : groupStandings(rows);
-  // Las zonas (octavos, playoff, descenso…) son de una tabla única, no de grupos.
-  const zones =
-    groups.length === 1 && !groups[0].title ? standingsZones(activeCompetitionExternalId) : [];
-  const tableSize = groups[0]?.rows.length ?? 0;
+  // Las zonas (octavos, playoff, descenso…) llegan en cada fila; en varias tablas, de cada grupo.
+  const zones = zonesInTable(rows);
   // Al cambiar de vista (divisiones/conferencias, competición) las filas se deslizan a su sitio.
   const cardRef = useFlip<HTMLDivElement>(`${byConference}|${activeCompetitionId}|${rows.length}`);
 
@@ -287,7 +285,7 @@ export function CompetitionTable() {
                         row.playoffSeed <= NFL_PLAYOFF_SPOTS
                           ? row.playoffSeed
                           : null;
-                      const zone = zoneOf(zones, row.rank, tableSize);
+                      const zone = row.zone ?? null;
 
                       return (
                         <tr
@@ -412,7 +410,7 @@ export function CompetitionTable() {
           {zones.length > 0 && (
             <ul className="standings-zones" aria-label="Zonas de la tabla">
               {zones.map((zone) => (
-                <li key={zone.label} data-zone={zone.tone}>
+                <li key={zone.key} data-zone={zone.tone}>
                   {zone.label}
                 </li>
               ))}
