@@ -21,7 +21,11 @@ WORKDIR /app
 # Copiamos el wrapper y el pom.xml y descargamos dependencias (cache)
 COPY backend/mvnw backend/pom.xml ./
 COPY backend/.mvn ./.mvn
-RUN sh ./mvnw dependency:go-offline -B
+# Maven Central contesta a veces 429 (demasiadas peticiones) y tumbaba el CI: se repite con pausas cada vez mayores.
+RUN for i in 1 2 3 4 5 6; do \
+      sh ./mvnw dependency:go-offline -B && exit 0; \
+      echo "Intento $i fallido"; sleep $((i * 15)); \
+    done; exit 1
 
 # Copiamos fuentes Java
 COPY backend/src ./src

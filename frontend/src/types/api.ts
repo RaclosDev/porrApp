@@ -586,6 +586,8 @@ export interface ScoringRules {
   nbaConferenceSemifinalExactPoints: number;
   nbaConferenceFinalExactPoints: number;
   nbaFinalsExactPoints: number;
+  /** Temporada completa: cada equipo que acaba en la zona de la tabla que se dijo. */
+  standingsZonePoints: number;
   /** Fórmula 1: cada piloto del podio en su puesto exacto. */
   f1ExactPositionPoints: number;
   /** Fórmula 1: cada piloto que sube al podio en otro puesto. */
