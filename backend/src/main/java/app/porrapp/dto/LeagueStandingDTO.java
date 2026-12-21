@@ -53,6 +53,16 @@ public class LeagueStandingDTO {
     @JsonIgnore
     private String providerTable;
 
+    /**
+     * Tabla a la que pertenece la fila: la del proveedor y, si no la da, su grupo; vacía si no hay ninguna. Es
+     * la clave de la tabla en las predicciones de zonas y en la clasificación congelada.
+     */
+    @com.fasterxml.jackson.annotation.JsonProperty("tableKey")
+    public String getTableKey() {
+        String key = providerTable != null && !providerTable.isBlank() ? providerTable : group;
+        return key == null ? "" : key.strip();
+    }
+
     /** Zona de la tabla: su clave estable, su nombre y su tono (top, middle, bottom). */
     public record ZoneDTO(String key, String label, String tone) {
         public static ZoneDTO of(app.porrapp.model.SeasonFormat.Zone zone) {

@@ -121,7 +121,10 @@ public class KnockoutReminderService {
         Map<Long, List<Match>> calendars = new HashMap<>();
         List<Pending> pending = new ArrayList<>();
 
-        for (Edition edition : editionRepository.findActiveByPoolFormat(PoolFormat.KNOCKOUTS_ONLY)) {
+        List<Edition> editions = new ArrayList<>(editionRepository.findActiveByPoolFormat(PoolFormat.KNOCKOUTS_ONLY));
+        // Temporada completa: sus eliminatorias, si las juega (DrawnKnockout.applies lo comprueba).
+        editions.addAll(editionRepository.findActiveByPoolFormat(PoolFormat.SEASON));
+        for (Edition edition : editions) {
             try {
                 League league = edition.getLeague();
                 if (league == null || !DrawnKnockout.applies(edition) || edition.isLocked()) continue;

@@ -87,7 +87,8 @@ public class LeagueRepeatService {
                 "La temporada nueva de " + played.getName() + " aún no está disponible"));
 
         League created = leagueSetupService.create(new NewLeague(old.getName(), admin.getGoogleEmail(), next.getId(),
-                edition.getPoolFormat(), edition.isPichichi(), null, null), setup(old, edition, next));
+                edition.getPoolFormat(), edition.isPichichi(), null, null)
+                .withSeasonPhases(edition.getSeasonPhases()), setup(old, edition, next));
         created.setPreviousLeagueId(old.getId());
         created = leagueRepository.save(created);
         int members = copyMembers(old, created, admin);

@@ -80,7 +80,9 @@ public class MatchPredictionService {
             }
         }
 
-        if (edition == null || !PoolFormat.isMatchBased(edition.getPoolFormat())) {
+        if (edition == null || !PoolFormat.takesMatchPredictions(edition.getPoolFormat())
+                || edition.getPoolFormat() == PoolFormat.SEASON
+                && !edition.playsPhase(app.porrapp.model.SeasonPhase.MATCHDAYS)) {
             return java.util.Collections.emptyList();
         }
 
@@ -376,7 +378,9 @@ public class MatchPredictionService {
         Edition edition = editionRepository.findByLeagueIdAndStatus(groupId, "ACTIVE")
                 .orElseThrow(() -> BusinessException.notFound("No se encontró una edición activa para esta liga"));
 
-        if (!PoolFormat.isMatchBased(edition.getPoolFormat())) {
+        if (!PoolFormat.takesMatchPredictions(edition.getPoolFormat())
+                || edition.getPoolFormat() == PoolFormat.SEASON
+                && !edition.playsPhase(app.porrapp.model.SeasonPhase.MATCHDAYS)) {
             throw BusinessException.badRequest("Esta liga no utiliza la modalidad de predicciones por jornadas.");
         }
 
@@ -894,7 +898,8 @@ public class MatchPredictionService {
         }
 
         Instant now = Instant.now();
-        Instant lockAt = edition == null || !PoolFormat.isMatchBased(edition.getPoolFormat())
+        Instant lockAt = edition == null || !PoolFormat.takesMatchPredictions(edition.getPoolFormat())
+                || !MatchSelectionService.seasonMatchday(edition, match)
                 ? match.getMatchDate()
                 : MatchdayLock.lockTimes(edition, List.of(match), MatchdayLock.needsWholeCalendar(edition)
                         && match.getCompetition() != null

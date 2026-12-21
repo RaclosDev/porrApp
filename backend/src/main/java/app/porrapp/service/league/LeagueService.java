@@ -79,6 +79,12 @@ public class LeagueService {
         if (custom && poolFormat == app.porrapp.model.PoolFormat.GRAND_PRIX) {
             throw BusinessException.badRequest("El modo Gran Premio necesita la Fórmula 1 oficial");
         }
+        if (custom && poolFormat == app.porrapp.model.PoolFormat.SEASON) {
+            throw BusinessException.badRequest("La temporada completa necesita una competición oficial");
+        }
+        java.util.Set<app.porrapp.model.SeasonPhase> seasonPhases = poolFormat == app.porrapp.model.PoolFormat.SEASON
+                && request.seasonPhases() != null ? java.util.EnumSet.copyOf(nonEmpty(request.seasonPhases()))
+                : java.util.EnumSet.noneOf(app.porrapp.model.SeasonPhase.class);
         if (custom && poolFormat == app.porrapp.model.PoolFormat.SURVIVOR) {
             // Sin resultados automáticos nadie sabría cuándo queda eliminado cada uno.
             throw BusinessException.badRequest("El modo superviviente necesita una competición oficial");
@@ -130,12 +136,14 @@ public class LeagueService {
             }
             // Una liga regular (LaLiga, Premier, NFL…) no tiene cuadro: el asistente ya no lo ofrece.
             if ("LEAGUE".equalsIgnoreCase(comp.getFormatType()) && !comp.isGroupTournament() && !comp.drawsKnockoutRounds()
-                    && !poolFormat.isMatchBased() && poolFormat != app.porrapp.model.PoolFormat.GRAND_PRIX) {
+                    && !poolFormat.isMatchBased() && poolFormat != app.porrapp.model.PoolFormat.GRAND_PRIX
+                    && poolFormat != app.porrapp.model.PoolFormat.SEASON) {
                 throw BusinessException.badRequest("Esta competición se juega por jornadas: no tiene cuadro que rellenar");
             }
             if (app.porrapp.model.Sport.isTennis(comp) && poolFormat != app.porrapp.model.PoolFormat.MATCH_DAY) {
                 throw BusinessException.badRequest("Los torneos de tenis se juegan partido a partido");
             }
+            if (poolFormat == app.porrapp.model.PoolFormat.SEASON) requireSeasonPool(comp, seasonPhases);
             // Con el cuadro ya empezado nadie podría enviar su predicción: la liga nacería muerta.
             java.time.Instant closes = app.porrapp.service.prediction.PredictableBracket.predictionsCloseAt(
                     comp, poolFormat, matchRepository.findByCompetitionId(comp.getId()));
@@ -168,7 +176,10 @@ public class LeagueService {
                 // al empezar su clasificación (la fecha de su fila de matches).
                 // Un cuadro sin fecha de cierre conocida se cierra al empezar su primer partido, como propone
                 // el asistente: en una fecha fija sin fecha no se cerraría nunca.
-                .lockMode(comp.playsSeries() || poolFormat == app.porrapp.model.PoolFormat.GRAND_PRIX
+                // Una temporada completa se cierra por partes: cada ronda, cada jornada y las zonas.
+                .seasonPhases(seasonPhases)
+                .lockMode(poolFormat == app.porrapp.model.PoolFormat.SEASON ? app.porrapp.model.PredictionLockMode.PER_ROUND
+                        : comp.playsSeries() || poolFormat == app.porrapp.model.PoolFormat.GRAND_PRIX
                         ? app.porrapp.model.PredictionLockMode.PER_MATCH
                         : app.porrapp.model.PoolFormat.isMatchBased(poolFormat)
                         ? app.porrapp.model.PredictionLockMode.FIXED_DATE
@@ -195,6 +206,31 @@ public class LeagueService {
         }
 
         return group;
+    }
+
+    private static java.util.Set<app.porrapp.model.SeasonPhase> nonEmpty(java.util.Set<app.porrapp.model.SeasonPhase> phases) {
+        if (phases.isEmpty()) throw BusinessException.badRequest("Elige al menos una fase de la temporada");
+        return phases;
+    }
+
+    /**
+     * Una temporada completa necesita una competición con formato de temporada que la admita y, para predecir
+     * la clasificación, que su fase regular no haya empezado; para las eliminatorias, que se sorteen ronda a ronda.
+     */
+    private void requireSeasonPool(Competition comp, java.util.Set<app.porrapp.model.SeasonPhase> phases) {
+        app.porrapp.model.SeasonFormat format = app.porrapp.model.SeasonFormat.of(comp);
+        if (format == null || !format.allowsSeasonPool()) {
+            throw BusinessException.badRequest("Esta competición no se puede jugar como temporada completa");
+        }
+        if (phases.isEmpty()) throw BusinessException.badRequest("Elige al menos una fase de la temporada");
+        if (phases.contains(app.porrapp.model.SeasonPhase.KNOCKOUTS) && !comp.drawsKnockoutRounds()) {
+            throw BusinessException.badRequest("Las eliminatorias de esta competición aún no se pueden predecir");
+        }
+        java.time.Instant firstRegular = matchRepository.findFirstRegularPhaseDate(comp.getId());
+        if (phases.contains(app.porrapp.model.SeasonPhase.STANDINGS) && firstRegular != null
+                && !firstRegular.isAfter(java.time.Instant.now())) {
+            throw BusinessException.badRequest("La fase regular ya ha empezado: la clasificación ya no se puede predecir");
+        }
     }
 
     @Transactional

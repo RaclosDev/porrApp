@@ -36,6 +36,12 @@ public class LeagueCreateDTO {
     /** Indica si el grupo tendrá premio o clasificación específica para el Pichichi. */
     private Boolean pichichi;
 
+    /**
+     * Temporada completa (poolFormat SEASON): fases que juega la liga, entre STANDINGS (zonas de la fase
+     * regular), MATCHDAYS (sus jornadas) y KNOCKOUTS (quién pasa cada eliminatoria). Se ignora en otros formatos.
+     */
+    private java.util.List<String> seasonPhases;
+
     // Ajustes opcionales: sin ellos la liga se crea con los valores por defecto, como siempre.
 
     /** Normas de la liga (texto libre). */

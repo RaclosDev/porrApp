@@ -194,7 +194,8 @@ public class LeagueSummaryService {
 
     /** Si la liga cuenta partidos pendientes: solo las de jornadas con la porra aún abierta. */
     private static boolean countsPending(Edition edition) {
-        return edition != null && edition.getPoolFormat() == PoolFormat.MATCH_DAY && !edition.isLocked()
+        return edition != null && (edition.getPoolFormat() == PoolFormat.MATCH_DAY
+                || edition.playsPhase(app.porrapp.model.SeasonPhase.MATCHDAYS)) && !edition.isLocked()
                 && edition.getCompetition() != null;
     }
 

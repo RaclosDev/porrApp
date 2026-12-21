@@ -91,12 +91,13 @@ public interface PredictionRepository extends JpaRepository<Prediction, Long> {
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     @Query("UPDATE Prediction p SET p.totalPoints = :total, p.r1Points = :r1, p.r32Points = :r32,"
             + " p.r16Points = :r16, p.qfPoints = :qf, p.sfPoints = :sf, p.finalsPoints = :finals,"
-            + " p.scorerPoints = :scorer, p.matchPoints = :matchPoints, p.scoreCalculatedAt = :calculatedAt"
-            + " WHERE p.id = :id")
+            + " p.scorerPoints = :scorer, p.matchPoints = :matchPoints, p.standingsPoints = :standings,"
+            + " p.scoreCalculatedAt = :calculatedAt WHERE p.id = :id")
     int saveCalculatedScore(@Param("id") Long id, @Param("total") Integer total, @Param("r1") Integer r1,
                             @Param("r32") Integer r32, @Param("r16") Integer r16, @Param("qf") Integer qf,
                             @Param("sf") Integer sf, @Param("finals") Integer finals,
                             @Param("scorer") Integer scorer, @Param("matchPoints") Integer matchPoints,
+                            @Param("standings") Integer standings,
                             @Param("calculatedAt") java.time.Instant calculatedAt);
 
     /** Guarda si la porra ya está eliminada en una liga superviviente, junto a sus puntos. */

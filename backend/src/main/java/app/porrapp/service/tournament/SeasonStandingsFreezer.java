@@ -17,7 +17,6 @@ import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -96,8 +95,6 @@ public class SeasonStandingsFreezer {
 
     /** Tabla de la fila: la del proveedor y, si no la da, su grupo. */
     static String tableKey(LeagueStandingDTO row) {
-        String key = row.getProviderTable() != null && !row.getProviderTable().isBlank()
-                ? row.getProviderTable() : row.getGroup();
-        return Objects.toString(key, "").strip();
+        return row.getTableKey();
     }
 }

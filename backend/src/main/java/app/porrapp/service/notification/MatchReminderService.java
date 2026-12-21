@@ -146,6 +146,10 @@ public class MatchReminderService {
 
         List<Edition> editions = new ArrayList<>(editionRepository.findActiveByPoolFormat(PoolFormat.MATCH_DAY));
         editions.addAll(editionRepository.findActiveByPoolFormat(PoolFormat.GRAND_PRIX));
+        // Temporada completa con jornadas: sus partidos de la fase regular, como una liga por jornadas.
+        editionRepository.findActiveByPoolFormat(PoolFormat.SEASON).stream()
+                .filter(edition -> edition.playsPhase(app.porrapp.model.SeasonPhase.MATCHDAYS))
+                .forEach(editions::add);
         for (Edition edition : editions) {
             try {
                 League league = edition.getLeague();
@@ -167,6 +171,7 @@ public class MatchReminderService {
                     Instant until = horizon.plus(offset, ChronoUnit.MINUTES);
                     candidates = MatchSelectionService.competitionIds(matchSelectionService, edition).stream()
                             .flatMap(id -> matchRepository.findUnfinishedStartingBetween(id, now, until).stream())
+                            .filter(m -> MatchSelectionService.seasonMatchday(edition, m))
                             .toList();
                     calendar = candidates;
                 }

@@ -43,6 +43,11 @@ public class LeagueResponseDTO {
     /** Formato de competición física: "LEAGUE" o "TOURNAMENT". */
     private String formatType;
     /** Eliminatorias que se sortean ronda a ronda (Champions, Copa del Rey…): se pronostica ronda a ronda. */
+    /**
+     * Temporada completa: fases que juega la liga (STANDINGS, MATCHDAYS, KNOCKOUTS), en ese orden; vacío en el
+     * resto de formatos.
+     */
+    private List<String> seasonPhases;
     private boolean knockoutDraw;
     /** Torneo con fase de grupos que se predice entero antes de empezar (grupos, terceros y cuadro). */
     private boolean groupTournament;
@@ -142,6 +147,8 @@ public class LeagueResponseDTO {
      */
     private static String playedFormatType(Competition competition, Edition edition) {
         if (competition == null) return null;
+        // Una temporada completa se juega como su competición: fase regular y, después, eliminatorias.
+        if (edition.getPoolFormat() == app.porrapp.model.PoolFormat.SEASON) return competition.getFormatType();
         if (competition.hasOwnBracket() && !app.porrapp.model.PoolFormat.isMatchBased(edition.getPoolFormat())) {
             return "TOURNAMENT";
         }
@@ -166,7 +173,11 @@ public class LeagueResponseDTO {
                 .groupTournament(competition != null && competition.isGroupTournament())
                 .tournamentRounds(TournamentRoundsDTO.of(competition))
                 .knockoutDraw(competition != null && competition.drawsKnockoutRounds()
-                        && !app.porrapp.model.PoolFormat.isMatchBased(edition.getPoolFormat()))
+                        && !app.porrapp.model.PoolFormat.isMatchBased(edition.getPoolFormat())
+                        && (edition.getPoolFormat() != app.porrapp.model.PoolFormat.SEASON
+                                || edition.playsPhase(app.porrapp.model.SeasonPhase.KNOCKOUTS)))
+                .seasonPhases(edition.getSeasonPhases() == null ? List.of()
+                        : edition.getSeasonPhases().stream().sorted().map(Enum::name).toList())
                 .poolFormat(edition.getPoolFormat() != null ? edition.getPoolFormat().name() : null)
                 .lockMode(edition.getLockMode() != null ? edition.getLockMode().name() : null)
                 .lockOffsetMinutes(edition.getLockOffsetMinutes())

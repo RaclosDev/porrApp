@@ -75,6 +75,17 @@ public class CustomCompetitionService {
         if (app.porrapp.model.PoolFormat.isMatchBased(edition.getPoolFormat())) {
             return setMatchdayLock(edition, mode, offset);
         }
+        // Temporada completa: jornadas y eliminatorias se cierran por partes (por rondas o por partidos) y las
+        // zonas al empezar la fase regular. Nunca una fecha: cerraría la liga entera.
+        if (edition.getPoolFormat() == app.porrapp.model.PoolFormat.SEASON) {
+            if (mode != PredictionLockMode.PER_ROUND && mode != PredictionLockMode.PER_MATCH) {
+                throw BusinessException.badRequest("Una temporada completa se cierra por rondas o por partidos");
+            }
+            edition.setLockMode(mode);
+            edition.setLockOffsetMinutes(offset);
+            edition.setLockDate(null);
+            return edition;
+        }
         if (mode == PredictionLockMode.PER_DAY) {
             throw BusinessException.badRequest("El cierre por días es solo para ligas por jornadas");
         }

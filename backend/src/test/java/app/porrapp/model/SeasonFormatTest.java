@@ -21,6 +21,11 @@ class SeasonFormatTest {
         assertEquals("playoff", format.zoneOf(24, 36).key());
         assertEquals("out", format.zoneOf(25, 36).key());
         assertNull(format.zoneOf(0, 36));
+        assertTrue(format.allowsSeasonPool());
+        assertEquals(List.of("direct", "playoff"), format.pickedZones().stream().map(SeasonFormat.Zone::key).toList());
+        assertEquals("out", format.lastZone().key());
+        assertEquals(16, SeasonFormat.places(format.zones().get(1), 36));
+        assertFalse(SeasonFormat.of("nba.regular", 2026).allowsSeasonPool(), "la NBA llega en E4b");
     }
 
     @Test
@@ -70,10 +75,10 @@ class SeasonFormatTest {
     void overlappingZonesAreRejected() {
         SeasonFormat broken = new SeasonFormat(2026, 8, List.of(
                 new SeasonFormat.Zone("a", "A", 1, 10, SeasonFormat.Tone.top),
-                new SeasonFormat.Zone("b", "B", 10, 20, SeasonFormat.Tone.bottom)), null);
+                new SeasonFormat.Zone("b", "B", 10, 20, SeasonFormat.Tone.bottom)), null, null);
         SeasonFormat duplicated = new SeasonFormat(2026, 8, List.of(
                 new SeasonFormat.Zone("a", "A", 1, 10, SeasonFormat.Tone.top),
-                new SeasonFormat.Zone("a", "B", 11, 20, SeasonFormat.Tone.bottom)), null);
+                new SeasonFormat.Zone("a", "B", 11, 20, SeasonFormat.Tone.bottom)), null, null);
 
         assertThrows(IllegalStateException.class, () -> broken.check("x"));
         assertThrows(IllegalStateException.class, () -> duplicated.check("x"));

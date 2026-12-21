@@ -25,8 +25,11 @@ import java.util.stream.Collectors;
  *                            separado (cada grupo de la Libertadores, cada conferencia de la NBA)
  * @param knockoutCompetition competición que juega sus eliminatorias, si no son la misma (la temporada regular
  *                            de la NBA y sus playoffs); null si las juega ella misma o no tiene
+ * @param seasonPool          se puede crear una liga de temporada completa ({@link PoolFormat#SEASON}): zonas de
+ *                            la fase regular, jornadas y eliminatorias. Solo donde la app ya sabe jugar sus
+ *                            eliminatorias ronda a ronda con los datos del proveedor
  */
-public record SeasonFormat(int from, int games, List<Zone> zones, String knockoutCompetition) {
+public record SeasonFormat(int from, int games, List<Zone> zones, String knockoutCompetition, Boolean seasonPool) {
 
     static final String REGISTRY = "/seed/season-formats.json";
 
@@ -61,6 +64,30 @@ public record SeasonFormat(int from, int games, List<Zone> zones, String knockou
 
     public SeasonFormat {
         zones = zones == null ? List.of() : List.copyOf(zones);
+        seasonPool = Boolean.TRUE.equals(seasonPool);
+    }
+
+    /** Admite ligas de temporada completa: se juega por fases y lo marca su formato. */
+    public boolean allowsSeasonPool() {
+        return phased() && Boolean.TRUE.equals(seasonPool);
+    }
+
+    /**
+     * Zonas que el usuario reparte al predecir la tabla: todas menos la última, que se deduce sola (los que no
+     * están en ninguna otra). Con un tamaño de tabla, sus plazas son las de cada zona.
+     */
+    public List<Zone> pickedZones() {
+        return zones.isEmpty() ? List.of() : zones.subList(0, zones.size() - 1);
+    }
+
+    /** Última zona, la que se deduce al predecir la tabla. */
+    public Zone lastZone() {
+        return zones.isEmpty() ? null : zones.get(zones.size() - 1);
+    }
+
+    /** Plazas de la zona en una tabla de {@code size} equipos. */
+    public static int places(Zone zone, int size) {
+        return Math.max(0, zone.last(size) - zone.first(size) + 1);
     }
 
     private static Map<String, List<SeasonFormat>> load() {

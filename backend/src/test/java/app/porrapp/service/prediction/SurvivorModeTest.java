@@ -375,7 +375,7 @@ class SurvivorModeTest {
             verify(predictionRepository).saveSurvivorEliminated(1L, false);
             verify(predictionRepository, times(2)).saveSurvivorEliminated(any(), anyBoolean());
             verify(predictionRepository).saveCalculatedScore(eq(2L), eq(1), any(), any(), any(), any(), any(),
-                    any(), any(), eq(1), any());
+                    any(), any(), eq(1), any(), any());
         }
 
         @Test

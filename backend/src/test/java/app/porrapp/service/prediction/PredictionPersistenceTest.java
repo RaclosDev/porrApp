@@ -40,6 +40,8 @@ class PredictionPersistenceTest {
     @Autowired private PredictionRepository repository;
     @org.springframework.test.context.bean.override.mockito.MockitoBean
     private app.porrapp.service.league.ScorerPickService scorerPickService;
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    private SeasonStandingsService seasonStandingsService;
 
     @Test
     void savingAgainUpdatesTheExistingPredictionAndPreservesItsPaymentRecord() {
@@ -118,5 +120,38 @@ class PredictionPersistenceTest {
         em.clear();
         assertThat(repository.existsByEditionLeagueId(second.getId())).isFalse();
         assertThat(repository.findByEditionLeagueId(first.getId())).hasSize(1);
+    }
+
+    @Test
+    void seasonLeaguesKeepTheirPhasesStandingsPicksAndPoints() {
+        UserAccount owner = em.persist(UserAccount.builder().googleEmail("season@test.invalid")
+                .googleName("Ana").participantName("AnaSeason").build());
+        Competition competition = em.getEntityManager().createQuery(
+                "select c from Competition c where c.externalId = :id", Competition.class)
+                .setParameter("id", Competition.WORLD_CUP_EXTERNAL_ID).getSingleResult();
+        League league = em.persist(League.builder().name("Temporada").joinCode("SEASON2345").adminUser(owner).build());
+        Edition edition = em.persist(Edition.builder().league(league).competition(competition)
+                .poolFormat(PoolFormat.SEASON)
+                .seasonPhases(java.util.EnumSet.of(app.porrapp.model.SeasonPhase.STANDINGS,
+                        app.porrapp.model.SeasonPhase.KNOCKOUTS)).build());
+        PredictionDataDTO data = new PredictionDataDTO();
+        data.setStandings(java.util.Map.of("", java.util.Map.of("direct", java.util.List.of(3L, 1L))));
+        Prediction prediction = em.persist(Prediction.builder().user(owner).edition(edition).name("Zonas")
+                .bracketData(data).standingsPoints(6).paymentStatus("PENDING").createdAt(Instant.now()).build());
+        Edition plain = em.persist(Edition.builder().league(em.persist(League.builder().name("Normal")
+                .joinCode("PLAIN23456").adminUser(owner).build())).competition(competition)
+                .poolFormat(PoolFormat.KNOCKOUTS_ONLY).build());
+        em.flush();
+        em.clear();
+
+        Edition reloaded = em.find(Edition.class, edition.getId());
+        assertThat(reloaded.getPoolFormat()).isEqualTo(PoolFormat.SEASON);
+        assertThat(reloaded.getSeasonPhases()).containsExactly(app.porrapp.model.SeasonPhase.STANDINGS,
+                app.porrapp.model.SeasonPhase.KNOCKOUTS);
+        assertThat(em.find(Edition.class, plain.getId()).getSeasonPhases()).isEmpty();
+        Prediction saved = repository.findById(prediction.getId()).orElseThrow();
+        assertThat(saved.getStandingsPoints()).isEqualTo(6);
+        assertThat(saved.getBracketData().getStandings()).isEqualTo(java.util.Map.of("",
+                java.util.Map.of("direct", java.util.List.of(3L, 1L))));
     }
 }

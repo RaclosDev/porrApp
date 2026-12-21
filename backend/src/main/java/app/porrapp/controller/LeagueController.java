@@ -90,7 +90,8 @@ public class LeagueController {
             group = leagueSetupService.create(new NewLeague(payload.getName().trim(), principal.getName(),
                     payload.getCompetitionId(), PoolFormat.fromString(payload.getPoolFormat()), payload.getPichichi(),
                     payload.getCustomCompetitionName(), idempotencyKey)
-                    .withCustomSport(customSport(payload.getCustomSport())), payload.toSetup());
+                    .withCustomSport(customSport(payload.getCustomSport()))
+                    .withSeasonPhases(app.porrapp.model.SeasonPhase.parse(payload.getSeasonPhases())), payload.toSetup());
         } catch (DataIntegrityViolationException e) {
             // Dos peticiones con la misma clave a la vez: la segunda choca con el índice único.
             if (idempotencyKey == null) {

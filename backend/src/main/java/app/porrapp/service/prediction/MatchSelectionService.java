@@ -85,7 +85,19 @@ public class MatchSelectionService {
     /** Si la liga elige sus partidos; si no, entran todos y no hace falta consultar nada. */
     public static boolean selects(Edition edition) {
         return edition != null && (edition.getMatchSelection() == MatchSelectionMode.CUSTOM || since(edition) != null
-                || segments(edition) != null || tennisSince(edition) != null);
+                || segments(edition) != null || tennisSince(edition) != null
+                || edition.getPoolFormat() == app.porrapp.model.PoolFormat.SEASON);
+    }
+
+    /**
+     * En una liga de temporada completa, si el partido se predice por jornadas: solo si la liga juega las jornadas
+     * y el partido es de la fase regular (las eliminatorias se predicen en el cuadro, quién pasa). En el resto de
+     * formatos, siempre.
+     */
+    public static boolean seasonMatchday(Edition edition, Match match) {
+        if (edition == null || edition.getPoolFormat() != app.porrapp.model.PoolFormat.SEASON) return true;
+        return edition.playsPhase(app.porrapp.model.SeasonPhase.MATCHDAYS) && match != null
+                && !app.porrapp.service.sync.MatchEventProcessor.isKnockoutRound(match.getRound());
     }
 
     /**
@@ -222,6 +234,9 @@ public class MatchSelectionService {
     @Transactional(readOnly = true)
     public List<Match> filter(Edition edition, List<Match> matches) {
         List<Match> selected = inSegments(segments(edition), of(edition).filter(matches));
+        if (edition != null && edition.getPoolFormat() == app.porrapp.model.PoolFormat.SEASON) {
+            selected = selected.stream().filter(match -> seasonMatchday(edition, match)).toList();
+        }
         if (tennisSince(edition) != null) {
             selected = selected.stream().filter(match -> inTennisWindow(edition, match)).toList();
         }
@@ -303,7 +318,7 @@ public class MatchSelectionService {
     @Transactional(readOnly = true)
     public boolean contains(Edition edition, Match match) {
         return coversCompetition(edition, match) && of(edition).contains(match) && inWindow(edition, match)
-                && !inSegments(segments(edition), List.of(match)).isEmpty();
+                && !inSegments(segments(edition), List.of(match)).isEmpty() && seasonMatchday(edition, match);
     }
 
     /** Calendario de una competición oficial para elegir partidos al crear una liga: entran todos. */
