@@ -175,9 +175,7 @@ describe('scoringRules', () => {
         section.fields.map((field) => field.key),
       ),
     ]);
-    // Las zonas de la temporada completa aún no tienen pantalla: solo las conoce el servidor.
-    const withScreen = Object.keys(DEFAULT_SCORING).filter((key) => key !== 'standingsZonePoints');
-    expect([...shown].sort()).toEqual(withScreen.sort());
+    expect([...shown].sort()).toEqual(Object.keys(DEFAULT_SCORING).sort());
   });
 
   it('solo admite enteros entre 0 y el máximo', () => {
