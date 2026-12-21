@@ -106,7 +106,7 @@ class PushRetryWorkerTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"member-joined-6", "league-repeated-6", "score-day-6", "matchday-finished-6",
-            "gp-result-1", "prediction-reminder", "survivor-reminder", "fight-card-6", "poker-scheduled-3",
+            "gp-result-1", "prediction-reminder", "knockout-draw", "survivor-reminder", "fight-card-6", "poker-scheduled-3",
             "poker-clock-3"})
     void respectsUpdatedPreferencesForEveryFlow(String tag) {
         user.setMatchRemindersEnabled(false);

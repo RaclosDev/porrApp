@@ -133,6 +133,7 @@ describe('push service worker', () => {
     'matchday-finished-6',
     'gp-result-1',
     'prediction-reminder',
+    'knockout-draw',
     'survivor-reminder',
     'fight-card-6',
     'push-test',
