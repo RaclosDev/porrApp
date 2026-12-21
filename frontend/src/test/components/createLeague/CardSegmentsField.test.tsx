@@ -2,11 +2,8 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
 import CardSegmentsField from '../../../components/createLeague/CardSegmentsField';
-import {
-  emptyDraft,
-  type LeagueDraft,
-  type StepErrors,
-} from '../../../components/createLeague/leagueDraft';
+import { emptyDraft, type LeagueDraft } from '../../../components/createLeague/draft/leagueDraft';
+import type { StepErrors } from '../../../components/createLeague/draft/validation';
 
 function Harness({ errors = {} }: { errors?: StepErrors }) {
   const [draft, setDraft] = useState<LeagueDraft>(emptyDraft());

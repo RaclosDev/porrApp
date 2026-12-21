@@ -7,17 +7,16 @@ import Field from '../Field';
 import SelectMenu from '../SelectMenu';
 import { undoToast } from '../../utils/undoToast';
 import {
-  FIELD_IDS,
-  errorId,
   isFightNights,
   isKnockoutDraw,
   isNbaDraft,
-  lockModesFor,
   pichichiApplies,
   rulesSport,
   scoringEditable,
   selectedCompetition,
-} from './leagueDraft';
+} from './draft/leagueDraft';
+import { lockModesFor } from './draft/lock';
+import { errorId, FIELD_IDS } from './draft/validation';
 import { toMadridLocal } from '../../utils/madridTime';
 import { FieldError, OptionCard, StepSection } from './parts';
 import type { StepProps } from './useLeagueDraft';

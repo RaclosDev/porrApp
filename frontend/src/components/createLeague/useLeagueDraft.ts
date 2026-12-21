@@ -1,14 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  clearStoredDraft,
-  emptyDraft,
-  normalizeDraft,
-  readStoredDraft,
-  storeDraft,
-  type DraftContext,
-  type LeagueDraft,
-  type StepErrors,
-} from './leagueDraft';
+import type { DraftContext } from './draft/competitions';
+import { emptyDraft, type LeagueDraft } from './draft/leagueDraft';
+import { normalizeDraft } from './draft/normalizeDraft';
+import { clearStoredDraft, readStoredDraft, storeDraft } from './draft/storage';
+import type { StepErrors } from './draft/validation';
 
 const EMPTY = JSON.stringify(emptyDraft());
 

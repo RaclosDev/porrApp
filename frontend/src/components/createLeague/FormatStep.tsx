@@ -13,19 +13,12 @@ import {
 import { formatMatchDate } from '../../utils/matchday';
 import { useSelectableCalendar } from '../matchSelection/useSelectableCalendar';
 import CalendarImportNotice from '../matchSelection/CalendarImportNotice';
-import {
-  FIELD_IDS,
-  errorId,
-  formatsOffered,
-  formatCopy,
-  formatUnavailableReason,
-  EVENT_SERIES_LABELS,
-  TENNIS_SCOPE_LABELS,
-  TENNIS_TOUR_LABELS,
-  isFightNights,
-  tennisScopeDrawChoices,
-  matchSelectionApplies,
-} from './leagueDraft';
+import { EVENT_SERIES_LABELS } from './draft/competitions';
+import { formatCopy } from './draft/formatCopy';
+import { formatsOffered, formatUnavailableReason } from './draft/formats';
+import { isFightNights, matchSelectionApplies } from './draft/leagueDraft';
+import { TENNIS_SCOPE_LABELS, TENNIS_TOUR_LABELS, tennisScopeDrawChoices } from './draft/tennis';
+import { errorId, FIELD_IDS } from './draft/validation';
 import CardSegmentsField from './CardSegmentsField';
 import SeasonPhasesField from './SeasonPhasesField';
 import { FieldError, OptionCard, StepSection } from './parts';

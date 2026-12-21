@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { Competition } from '../../types/api';
 import { competitionLogo } from './competitionLogo';
-import { competitionSport } from './leagueDraft';
+import { competitionSport } from './draft/competitions';
 import { SportArt } from './SportArt';
 
 /**

@@ -2,15 +2,12 @@ import scoringRuleSet from '../../../../backend/src/main/java/app/porrapp/scorin
 import { describe, expect, it } from 'vitest';
 import type { Competition, TennisInfo } from '../../types/api';
 import { defaultScoringRules, scoringSections, toDraft } from '../../utils/scoringRules';
-import {
-  buildCreateRequest,
-  emptyDraft,
-  formatUnavailableReason,
-  normalizeDraft,
-  sportChoices,
-  tennisDrawChoices,
-  type LeagueDraft,
-} from '../../components/createLeague/leagueDraft';
+import { sportChoices } from '../../components/createLeague/draft/competitions';
+import { formatUnavailableReason } from '../../components/createLeague/draft/formats';
+import { emptyDraft, type LeagueDraft } from '../../components/createLeague/draft/leagueDraft';
+import { normalizeDraft } from '../../components/createLeague/draft/normalizeDraft';
+import { buildCreateRequest } from '../../components/createLeague/draft/request';
+import { tennisDrawChoices } from '../../components/createLeague/draft/tennis';
 import { tennisLoserSets, tennisPick, tennisPickedSign } from '../../utils/matchday';
 
 const tennis = (id: number, info: Partial<TennisInfo>, finished = false): Competition => ({

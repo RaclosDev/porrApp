@@ -10,26 +10,20 @@ import { describeSegments } from '../../utils/fights';
 import { madridLocalToInstant } from '../../utils/madridTime';
 import { LeagueAvatar } from '../Avatar';
 import { describeLockOffset } from '../groups/custom/lockModes';
+import { EVENT_SERIES_LABELS, SPORT_LABELS, type DraftContext } from './draft/competitions';
+import { formatCopy } from './draft/formatCopy';
 import {
-  LEAGUE_STEPS,
-  SEASON_PHASE_COPY,
-  SPORT_LABELS,
-  TENNIS_DRAW_LABELS,
-  TENNIS_SCOPE_LABELS,
-  TENNIS_TOUR_LABELS,
-  customScoringRules,
-  formatCopy,
   isFightNights,
-  lockModesFor,
-  lockOffsetMinutes,
   matchSelectionApplies,
   pichichiApplies,
   selectedCompetition,
-  type DraftContext,
   type LeagueDraft,
-  type LeagueStepId,
-  EVENT_SERIES_LABELS,
-} from './leagueDraft';
+} from './draft/leagueDraft';
+import { lockModesFor, lockOffsetMinutes } from './draft/lock';
+import { customScoringRules } from './draft/request';
+import { SEASON_PHASE_COPY } from './draft/seasonPhases';
+import { TENNIS_DRAW_LABELS, TENNIS_SCOPE_LABELS, TENNIS_TOUR_LABELS } from './draft/tennis';
+import { LEAGUE_STEPS, type LeagueStepId } from './draft/validation';
 
 function describeLock(draft: LeagueDraft, ctx: DraftContext) {
   if (draft.poolFormat === 'GRAND_PRIX') return 'Cada Gran Premio, al empezar la clasificación';

@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { CardSegment } from '../../types/api';
 import { CARD_SEGMENTS, SEGMENT_LABELS, SEGMENT_UFC_NAMES } from '../../utils/fights';
-import { FIELD_IDS, errorId } from './leagueDraft';
+import { errorId, FIELD_IDS } from './draft/validation';
 import { FieldError } from './parts';
 import type { StepProps } from './useLeagueDraft';
 

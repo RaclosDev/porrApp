@@ -1,5 +1,5 @@
 import { Check } from 'lucide-react';
-import { LEAGUE_STEPS } from './leagueDraft';
+import { LEAGUE_STEPS } from './draft/validation';
 
 /**
  * Pasos del asistente. Se puede volver a cualquiera ya alcanzado; los siguientes se abren al

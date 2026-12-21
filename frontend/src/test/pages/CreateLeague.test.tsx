@@ -5,7 +5,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import CreateLeague from '../../pages/CreateLeague';
 import { useAppContext } from '../../context/AppContext';
 import { createGroup, fetchCompetitions, uploadGroupImage } from '../../services/api';
-import { emptyDraft, storeDraft } from '../../components/createLeague/leagueDraft';
+import { emptyDraft } from '../../components/createLeague/draft/leagueDraft';
+import { storeDraft } from '../../components/createLeague/draft/storage';
 import { appContext, group } from '../context/fixtures';
 
 vi.mock('../../context/AppContext', () => ({ useAppContext: vi.fn() }));

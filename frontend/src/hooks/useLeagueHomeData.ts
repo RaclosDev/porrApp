@@ -62,7 +62,7 @@ export interface MiniStandingRow {
   value: string;
 }
 
-interface LeagueHomeData {
+export interface LeagueHomeData {
   subtitle: string;
   matches: {
     title: string;

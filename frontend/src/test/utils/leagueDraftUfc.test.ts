@@ -1,17 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { Competition } from '../../types/api';
-import {
-  SPORT_LABELS,
-  buildCreateRequest,
-  emptyDraft,
-  formatCopy,
-  formatUnavailableReason,
-  lockModesFor,
-  normalizeDraft,
-  sportChoices,
-  validateStep,
-  type LeagueDraft,
-} from '../../components/createLeague/leagueDraft';
+import { SPORT_LABELS, sportChoices } from '../../components/createLeague/draft/competitions';
+import { formatCopy } from '../../components/createLeague/draft/formatCopy';
+import { formatUnavailableReason } from '../../components/createLeague/draft/formats';
+import { emptyDraft, type LeagueDraft } from '../../components/createLeague/draft/leagueDraft';
+import { lockModesFor } from '../../components/createLeague/draft/lock';
+import { normalizeDraft } from '../../components/createLeague/draft/normalizeDraft';
+import { buildCreateRequest } from '../../components/createLeague/draft/request';
+import { validateStep } from '../../components/createLeague/draft/validation';
 import { scoringSections } from '../../utils/scoringRules';
 
 const competitions: Competition[] = [

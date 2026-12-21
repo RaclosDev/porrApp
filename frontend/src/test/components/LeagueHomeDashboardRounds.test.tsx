@@ -18,6 +18,7 @@ vi.mock('../../context/AppContext', () => ({
     activeCompetitionName: 'LaLiga',
     activeGroupRules: null,
     leaderboardData: [],
+    userGroups: [],
     userId: '7',
     isAuthenticated: false,
     activeGroupPoolFormat: 'MATCH_DAY',

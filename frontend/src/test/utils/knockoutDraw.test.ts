@@ -8,15 +8,15 @@ import {
   picksFromSaved,
   tieAggregate,
 } from '../../utils/knockoutDraw';
+import { formatCopy } from '../../components/createLeague/draft/formatCopy';
+import { formatUnavailableReason } from '../../components/createLeague/draft/formats';
 import {
   emptyDraft,
-  formatCopy,
-  formatUnavailableReason,
-  lockModesFor,
-  normalizeDraft,
   pichichiApplies,
   type LeagueDraft,
-} from '../../components/createLeague/leagueDraft';
+} from '../../components/createLeague/draft/leagueDraft';
+import { lockModesFor } from '../../components/createLeague/draft/lock';
+import { normalizeDraft } from '../../components/createLeague/draft/normalizeDraft';
 import { scoringSections } from '../../utils/scoringRules';
 
 const tie = (home: string, away: string, winner: string | null = null, matchIds = [1, 2]) => ({

@@ -1,12 +1,10 @@
 import Field from '../Field';
 import {
-  CUSTOM_NAME_MAX,
-  FIELD_IDS,
   allowsCustomCompetition,
-  competitionUnavailableReason,
   competitionsOfSport,
-  errorId,
-} from './leagueDraft';
+  competitionUnavailableReason,
+} from './draft/competitions';
+import { CUSTOM_NAME_MAX, errorId, FIELD_IDS } from './draft/validation';
 import CompetitionMark from './CompetitionMark';
 import { FieldError, OptionCard } from './parts';
 import { SportArt } from './SportArt';

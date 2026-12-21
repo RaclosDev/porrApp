@@ -1,4 +1,5 @@
-import { FIELD_IDS, SEASON_PHASE_COPY, errorId, seasonPhaseUnavailableReason } from './leagueDraft';
+import { SEASON_PHASE_COPY, seasonPhaseUnavailableReason } from './draft/seasonPhases';
+import { errorId, FIELD_IDS } from './draft/validation';
 import { FieldError } from './parts';
 import type { StepProps } from './useLeagueDraft';
 import type { SeasonPhase } from '../../types/api';
