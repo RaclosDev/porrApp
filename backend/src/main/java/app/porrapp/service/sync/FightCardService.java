@@ -54,7 +54,7 @@ public class FightCardService {
      * @return si ha cambiado cómo acabó la pelea (método o asalto), que cambia los puntos
      */
     @Transactional
-    public boolean apply(Match match, JsonNode ufc, Team previousHome, Team previousAway, MatchEventProcessor.Batch batch) {
+    public boolean apply(Match match, JsonNode ufc, Team previousHome, Team previousAway, SyncBatch batch) {
         String eventId = text(ufc, "eventId");
         if (match == null || match.getId() == null || eventId == null) return false;
 

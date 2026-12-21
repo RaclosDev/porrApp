@@ -20,7 +20,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -140,192 +139,151 @@ public class FormulaOneSyncService {
         static final Outcome NONE = new Outcome(false, false);
     }
 
-    /** Sesiones de un Gran Premio que interesan. */
-    record Sessions(JsonNode qualifying, JsonNode race, boolean sprint) {
-        static Sessions of(JsonNode event) {
-            JsonNode qualifying = null;
-            JsonNode race = null;
-            boolean sprint = false;
-            for (JsonNode session : event.path("competitions")) {
-                String type = session.path("type").path("abbreviation").asText("");
-                if ("Qual".equalsIgnoreCase(type)) qualifying = session;
-                else if ("Race".equalsIgnoreCase(type)) race = session;
-                else if ("SR".equalsIgnoreCase(type)) sprint = true;
-            }
-            return new Sessions(qualifying, race, sprint);
-        }
-    }
+    Outcome processEvent(Competition competition, JsonNode json) {
+        GrandPrixEvent event = GrandPrixEvent.of(json);
+        if (event == null) return Outcome.NONE;
 
-    Outcome processEvent(Competition competition, JsonNode event) {
-        String eventId = event.path("id").asText("");
-        Sessions sessions = Sessions.of(event);
-        if (!eventId.matches("\\d{1,20}") || sessions.race() == null) return Outcome.NONE;
-
-        Instant raceAt = instant(sessions.race().path("date").asText(null));
-        Instant qualifyingAt = sessions.qualifying() == null ? null : instant(sessions.qualifying().path("date").asText(null));
-        Instant lockAt = qualifyingAt != null ? qualifyingAt : raceAt;
-        MatchStatusNormalized status = status(sessions);
-        boolean finished = status == MatchStatusNormalized.FINISHED;
-
-        Match match = matchRepository.findByExternalId(MATCH_PREFIX + eventId).orElseGet(() -> Match.builder()
-                .externalId(MATCH_PREFIX + eventId)
+        Match found = matchRepository.findByExternalId(MATCH_PREFIX + event.id()).orElseGet(() -> Match.builder()
+                .externalId(MATCH_PREFIX + event.id())
                 .competition(competition)
                 .build());
-        String round = GrandPrixNames.spanish(event.path("name").asText(null));
-        boolean matchChanged = match.getId() == null
-                || !Objects.equals(match.getRound(), round)
-                || !Objects.equals(match.getMatchDate(), lockAt)
-                || match.getStatus() != status
-                || !Objects.equals(match.getFinished(), finished);
-        if (matchChanged) {
-            match.setCompetition(competition);
-            match.setRound(round);
-            match.setMatchDate(lockAt);
-            match.setStatus(status);
-            match.setFinished(finished);
-            match = matchRepository.save(match);
-        }
+        boolean matchChanged = applyCalendar(found, event, competition);
+        Match match = matchChanged ? matchRepository.save(found) : found;
 
-        RaceWeekend weekend = raceWeekendRepository.findById(match.getId())
-                .orElseGet(RaceWeekend::new);
+        RaceWeekend weekend = raceWeekendRepository.findById(match.getId()).orElseGet(RaceWeekend::new);
         boolean weekendChanged = weekend.getMatchId() == null;
         weekend.setMatchId(match.getId());
-        JsonNode circuit = event.path("circuit");
-        weekendChanged |= set(weekend.getRaceAt(), raceAt, weekend::setRaceAt);
-        weekendChanged |= set(weekend.getCircuit(), text(circuit.path("fullName"), 150), weekend::setCircuit);
-        weekendChanged |= set(weekend.getCity(), text(circuit.path("address").path("city"), 100), weekend::setCity);
-        weekendChanged |= set(weekend.getCountry(), text(circuit.path("address").path("country"), 100), weekend::setCountry);
-        String raceSessionId = sessions.race().path("id").asText("");
-        if (raceSessionId.matches("\\d{1,20}")) {
-            weekendChanged |= set(weekend.getRaceSessionId(), raceSessionId, weekend::setRaceSessionId);
-        }
-        if (weekend.isSprint() != sessions.sprint()) {
-            weekend.setSprint(sessions.sprint());
-            weekendChanged = true;
-        }
+        weekendChanged |= applyDetails(weekend, event);
 
-        // Pilotos inscritos: los de la carrera si ya están, si no los de la clasificación.
-        JsonNode entrants = sessions.race().path("competitors");
-        if (!entrants.isArray() || entrants.isEmpty()) {
-            entrants = sessions.qualifying() == null ? entrants : sessions.qualifying().path("competitors");
-        }
-        Map<String, RaceDriver> drivers = upsertDrivers(entrants);
-        String entryList = RaceWeekend.entryList(ordered(entrants).stream()
-                .map(c -> drivers.get(c.path("id").asText()))
+        Map<String, RaceDriver> drivers = upsertDrivers(event.entrants());
+        String entryList = RaceWeekend.entryList(GrandPrixEvent.ordered(event.entrants()).stream()
+                .map(competitor -> drivers.get(competitor.path("id").asText()))
                 .filter(Objects::nonNull)
                 .map(RaceDriver::getId)
                 .toList());
         boolean entryListChanged = entryList != null && !entryList.equals(weekend.getEntryList());
-        if (entryListChanged) {
-            weekend.setEntryList(entryList);
-            weekendChanged = true;
-        }
+        if (entryListChanged) weekend.setEntryList(entryList);
 
-        boolean recent = raceAt != null && raceAt.isAfter(Instant.now().minus(RECENT));
-        boolean predicted = match.getId() != null && matchPredictionRepository.countByMatchId(match.getId()) > 0;
-
-        // Pole: en cuanto acaba la clasificación.
-        Long pole = null;
-        if (sessions.qualifying() != null && completed(sessions.qualifying())) {
-            pole = driverAt(sessions.qualifying(), 1, drivers);
-        }
-        Long first = null, second = null, third = null, fastestLap = weekend.getFastestLapDriverId();
-        if (finished) {
-            first = driverAt(sessions.race(), 1, drivers);
-            second = driverAt(sessions.race(), 2, drivers);
-            third = driverAt(sessions.race(), 3, drivers);
-            if (first == null || second == null || third == null) {
-                // Carrera terminada sin clasificación publicada todavía: se espera a la siguiente pasada.
-                finished = false;
-                first = second = third = null;
-            }
-        }
-        if (finished) {
-            boolean podiumChanged = !Objects.equals(first, weekend.getFirstDriverId())
-                    || !Objects.equals(second, weekend.getSecondDriverId())
-                    || !Objects.equals(third, weekend.getThirdDriverId());
-            if ((recent || predicted) && (fastestLap == null || podiumChanged)) {
-                fastestLap = fastestLap(eventId, sessions.race(), drivers);
-                if (fastestLap == null) fastestLap = weekend.getFastestLapDriverId();
-            }
-        }
+        boolean recent = event.raceAt() != null && event.raceAt().isAfter(Instant.now().minus(RECENT));
+        Results results = results(event, weekend, drivers,
+                recent || matchPredictionRepository.countByMatchId(match.getId()) > 0);
         // Escuderías y dorsales: con la lista de inscritos nueva o al acabar una carrera reciente.
-        if ((entryListChanged || (finished && weekend.getResultsAt() == null)) && recent) {
-            refreshTeams(eventId, sessions.race().path("competitors").isEmpty() ? sessions.qualifying() : sessions.race(), drivers);
+        if ((entryListChanged || results.finished() && weekend.getResultsAt() == null) && recent) {
+            refreshTeams(event.id(), event.race().path("competitors").isEmpty() ? event.qualifying() : event.race(), drivers);
         }
 
-        boolean resultsChanged = !Objects.equals(pole, weekend.getPoleDriverId()) && pole != null
-                || finished && (!Objects.equals(first, weekend.getFirstDriverId())
-                || !Objects.equals(second, weekend.getSecondDriverId())
-                || !Objects.equals(third, weekend.getThirdDriverId())
-                || !Objects.equals(fastestLap, weekend.getFastestLapDriverId()));
-        if (resultsChanged) {
-            if (pole != null) weekend.setPoleDriverId(pole);
-            if (finished) {
-                weekend.setFirstDriverId(first);
-                weekend.setSecondDriverId(second);
-                weekend.setThirdDriverId(third);
-                weekend.setFastestLapDriverId(fastestLap);
-                if (weekend.hasPodium()) weekend.setResultsAt(Instant.now());
-            }
-            weekendChanged = true;
-        }
+        boolean resultsChanged = results.differFrom(weekend);
+        if (resultsChanged) results.applyTo(weekend);
+        weekendChanged |= entryListChanged || resultsChanged;
         if (weekendChanged) weekend = raceWeekendRepository.save(weekend);
 
-        boolean scoredNow = resultsChanged && finished && weekend.hasPodium();
+        boolean podium = results.finished() && weekend.hasPodium();
+        boolean scoredNow = resultsChanged && podium;
         if (scoredNow) {
             int scored = scoringService.scoreWeekend(match, weekend);
-            log.info("Fórmula 1: resultados de {} guardados ({} predicciones puntuadas)", round, scored);
+            log.info("Fórmula 1: resultados de {} guardados ({} predicciones puntuadas)", match.getRound(), scored);
         }
-        // Si falló el registro del envío, el siguiente sync lo recupera aunque el podio no cambie.
-        if (finished && weekend.hasPodium() && weekend.getResultsNotifiedAt() == null) {
+        if (podium) publish(match, weekend, recent);
+        return new Outcome(matchChanged || weekendChanged, scoredNow);
+    }
+
+    /** Pone en el partido la fecha, el nombre y el estado del Gran Premio; dice si ha cambiado algo. */
+    private static boolean applyCalendar(Match match, GrandPrixEvent event, Competition competition) {
+        MatchStatusNormalized status = event.status();
+        boolean finished = status == MatchStatusNormalized.FINISHED;
+        boolean changed = match.getId() == null
+                || !Objects.equals(match.getRound(), event.name())
+                || !Objects.equals(match.getMatchDate(), event.lockAt())
+                || match.getStatus() != status
+                || !Objects.equals(match.getFinished(), finished);
+        if (!changed) return false;
+        match.setCompetition(competition);
+        match.setRound(event.name());
+        match.setMatchDate(event.lockAt());
+        match.setStatus(status);
+        match.setFinished(finished);
+        return true;
+    }
+
+    /** Circuito, fecha de la carrera y si hay esprint. */
+    private static boolean applyDetails(RaceWeekend weekend, GrandPrixEvent event) {
+        JsonNode circuit = event.circuit();
+        boolean changed = set(weekend.getRaceAt(), event.raceAt(), weekend::setRaceAt);
+        changed |= set(weekend.getCircuit(), text(circuit.path("fullName"), 150), weekend::setCircuit);
+        changed |= set(weekend.getCity(), text(circuit.path("address").path("city"), 100), weekend::setCity);
+        changed |= set(weekend.getCountry(), text(circuit.path("address").path("country"), 100), weekend::setCountry);
+        String raceSessionId = event.race().path("id").asText("");
+        if (raceSessionId.matches("\\d{1,20}")) {
+            changed |= set(weekend.getRaceSessionId(), raceSessionId, weekend::setRaceSessionId);
+        }
+        return changed | set(weekend.isSprint(), event.sprint(), weekend::setSprint);
+    }
+
+    /** Lo que decide las predicciones: la pole y, con la carrera terminada, el podio y la vuelta rápida. */
+    private record Results(Long pole, boolean finished, Long first, Long second, Long third, Long fastestLap) {
+
+        boolean podiumDiffersFrom(RaceWeekend weekend) {
+            return !Objects.equals(first, weekend.getFirstDriverId())
+                    || !Objects.equals(second, weekend.getSecondDriverId())
+                    || !Objects.equals(third, weekend.getThirdDriverId());
+        }
+
+        boolean differFrom(RaceWeekend weekend) {
+            return pole != null && !pole.equals(weekend.getPoleDriverId())
+                    || finished && (podiumDiffersFrom(weekend)
+                    || !Objects.equals(fastestLap, weekend.getFastestLapDriverId()));
+        }
+
+        void applyTo(RaceWeekend weekend) {
+            if (pole != null) weekend.setPoleDriverId(pole);
+            if (!finished) return;
+            weekend.setFirstDriverId(first);
+            weekend.setSecondDriverId(second);
+            weekend.setThirdDriverId(third);
+            weekend.setFastestLapDriverId(fastestLap);
+            if (weekend.hasPodium()) weekend.setResultsAt(Instant.now());
+        }
+    }
+
+    /** @param wantsFastestLap si interesa pedir la vuelta rápida (carrera reciente o con predicciones) */
+    private Results results(GrandPrixEvent event, RaceWeekend weekend, Map<String, RaceDriver> drivers,
+                            boolean wantsFastestLap) {
+        // Pole: en cuanto acaba la clasificación.
+        Long pole = event.qualifyingCompleted() ? driverAt(event.qualifying(), 1, drivers) : null;
+        Long first = driverAt(event.race(), 1, drivers);
+        Long second = driverAt(event.race(), 2, drivers);
+        Long third = driverAt(event.race(), 3, drivers);
+        // Carrera terminada sin clasificación publicada todavía: se espera a la siguiente pasada.
+        boolean finished = event.status() == MatchStatusNormalized.FINISHED
+                && first != null && second != null && third != null;
+        if (!finished) return new Results(pole, false, null, null, null, null);
+
+        Long known = weekend.getFastestLapDriverId();
+        Results results = new Results(pole, true, first, second, third, known);
+        if (!wantsFastestLap || known != null && !results.podiumDiffersFrom(weekend)) return results;
+        Long fastest = fastestLap(event.id(), event.race(), drivers);
+        return new Results(pole, true, first, second, third, fastest != null ? fastest : known);
+    }
+
+    /** Aviso del resultado y clasificación completa. Lo que falle se recupera en la siguiente pasada. */
+    private void publish(Match match, RaceWeekend weekend, boolean recent) {
+        if (weekend.getResultsNotifiedAt() == null) {
             try {
                 if (recent) resultNotifier.notifyResult(match, weekend);
                 weekend.setResultsNotifiedAt(Instant.now());
                 raceWeekendRepository.save(weekend);
             } catch (RuntimeException error) {
-                log.error("Fórmula 1: no se pudo avisar del resultado de {}: {}", round, error.getMessage(), error);
+                log.error("Fórmula 1: no se pudo avisar del resultado de {}: {}", match.getRound(), error.getMessage(), error);
             }
         }
         // Clasificación completa de una carrera reciente: se deja guardada para quien la abra.
-        if (finished && recent && weekend.hasPodium() && weekend.getClassification() == null) {
+        if (recent && weekend.getClassification() == null) {
             try {
                 classificationService.refresh(match, weekend);
             } catch (RuntimeException error) {
-                log.info("Fórmula 1: sin clasificación completa de {}: {}", round, error.getMessage());
+                log.info("Fórmula 1: sin clasificación completa de {}: {}", match.getRound(), error.getMessage());
             }
         }
-        return new Outcome(matchChanged || weekendChanged, scoredNow);
-    }
-
-    private static MatchStatusNormalized status(Sessions sessions) {
-        JsonNode raceStatus = sessions.race().path("status").path("type");
-        String name = raceStatus.path("name").asText("");
-        if (name.contains("CANCEL")) return MatchStatusNormalized.CANCELLED;
-        if (name.contains("POSTPONED")) return MatchStatusNormalized.POSTPONED;
-        if (raceStatus.path("completed").asBoolean(false) && "post".equals(raceStatus.path("state").asText())) {
-            return MatchStatusNormalized.FINISHED;
-        }
-        if ("in".equals(raceStatus.path("state").asText())) return MatchStatusNormalized.LIVE;
-        if (sessions.qualifying() != null) {
-            String qualifyingState = sessions.qualifying().path("status").path("type").path("state").asText("");
-            // El fin de semana ya ha empezado a decidirse: la predicción está cerrada.
-            if ("in".equals(qualifyingState) || "post".equals(qualifyingState)) return MatchStatusNormalized.LIVE;
-        }
-        return MatchStatusNormalized.SCHEDULED;
-    }
-
-    private static boolean completed(JsonNode session) {
-        JsonNode type = session.path("status").path("type");
-        return type.path("completed").asBoolean(false) && "post".equals(type.path("state").asText());
-    }
-
-    /** Competidores con orden, del primero al último (los que aún no lo tienen, al final). */
-    private static List<JsonNode> ordered(JsonNode competitors) {
-        List<JsonNode> list = new ArrayList<>();
-        if (competitors != null && competitors.isArray()) competitors.forEach(list::add);
-        list.sort(Comparator.comparingInt(c -> c.path("order").asInt(Integer.MAX_VALUE)));
-        return list;
     }
 
     private static Long driverAt(JsonNode session, int position, Map<String, RaceDriver> drivers) {
@@ -390,7 +348,7 @@ public class FormulaOneSyncService {
     }
 
     private Long fastestLap(String eventId, JsonNode race, Map<String, RaceDriver> drivers) {
-        List<String> order = ordered(race.path("competitors")).stream().map(c -> c.path("id").asText()).toList();
+        List<String> order = GrandPrixEvent.ordered(race.path("competitors")).stream().map(c -> c.path("id").asText()).toList();
         try {
             String athlete = espn.fastestLapAthlete(eventId, race.path("id").asText(), order);
             RaceDriver driver = athlete == null ? null : drivers.get(athlete);
@@ -413,16 +371,6 @@ public class FormulaOneSyncService {
         if (value == null || value.isBlank()) return null;
         value = value.trim();
         return value.length() > max ? value.substring(0, max) : value;
-    }
-
-    private static Instant instant(String iso) {
-        if (iso == null || iso.isBlank()) return null;
-        try {
-            // ESPN da "2026-11-08T17:00Z", sin segundos.
-            return Instant.parse(iso.length() == 17 ? iso.replace("Z", ":00Z") : iso);
-        } catch (RuntimeException error) {
-            return null;
-        }
     }
 
     private static final class Totals {

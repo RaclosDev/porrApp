@@ -87,84 +87,69 @@ public class StandingsService {
     @org.springframework.cache.annotation.Cacheable(value = "officialPoints", key = "#competition.id", sync = true)
     public Map<String, Map<String, Map<String, Integer>>> getGroupPoints(Competition competition) {
         TournamentFormat format = TournamentFormat.of(competition);
+        List<GroupStanding> standings = standingsOf(competition.getId());
+        boolean hasPositions = standings.stream().anyMatch(gs -> gs.getPosition() != null && gs.getPosition() > 0);
+
         Map<String, Map<String, Map<String, Integer>>> result = new TreeMap<>();
-        List<GroupStanding> allStandings = standingsOf(competition.getId());
-
-        boolean hasPositions = !allStandings.isEmpty() && allStandings.stream().anyMatch(gs -> gs.getPosition() != null && gs.getPosition() > 0);
-
-        List<GroupStanding> thirdPlaceTeams = new ArrayList<>();
         List<GroupStanding> placedThirds = new ArrayList<>();
-        Map<String, List<GroupStanding>> groupedStandings = allStandings.stream()
-                .filter(gs -> gs.getGroupName() != null && !"-".equals(gs.getGroupName()) && (gs.getTeam() == null || !Team.PLACEHOLDER_NAME.equalsIgnoreCase(gs.getTeam().getName())))
-                .collect(Collectors.groupingBy(gs -> gs.getGroupName().toUpperCase().trim()));
+        List<GroupStanding> unplacedThirds = new ArrayList<>();
+        standings.stream()
+                .filter(gs -> gs.getGroupName() != null && !"-".equals(gs.getGroupName())
+                        && (gs.getTeam() == null || !Team.PLACEHOLDER_NAME.equalsIgnoreCase(gs.getTeam().getName())))
+                .collect(Collectors.groupingBy(StandingsService::groupKey))
+                .forEach((group, teams) -> {
+                    Map<String, Map<String, Integer>> stats = result.computeIfAbsent(group, k -> new LinkedHashMap<>());
+                    for (GroupStanding gs : teams) {
+                        stats.put(teamKey(gs), statsOf(gs));
+                        if (Integer.valueOf(3).equals(gs.getPosition())) placedThirds.add(gs);
+                    }
+                    if (!hasPositions && teams.size() >= 3) unplacedThirds.add(teams.get(2));
+                });
 
-        for (Map.Entry<String, List<GroupStanding>> entry : groupedStandings.entrySet()) {
-            String group = entry.getKey();
-            List<GroupStanding> groupList = entry.getValue();
-            Map<String, Map<String, Integer>> groupMap = result.computeIfAbsent(group, k -> new LinkedHashMap<>());
-
-            for (GroupStanding gs : groupList) {
-                String teamName = gs.getTeam().getName().replaceAll("[.#$\\[\\]]", "");
-                Map<String, Integer> stats = new LinkedHashMap<>();
-                stats.put("pts", gs.getPoints() != null ? gs.getPoints() : 0);
-                stats.put("diff", gs.getGoalDiff() != null ? gs.getGoalDiff() : 0);
-                stats.put("gls", gs.getGoalsFor() != null ? gs.getGoalsFor() : 0);
-                stats.put("mp", gs.getMatchesPlayed() != null ? gs.getMatchesPlayed() : 0);
-                stats.put("fp", gs.getFairPlayPoints() != null ? gs.getFairPlayPoints() : 0);
-                stats.put("pos", gs.getPosition() != null ? gs.getPosition() : 0);
-                stats.put("status", gs.getStatus() != null ? gs.getStatus() : 0);
-                groupMap.put(teamName, stats);
-                if (Integer.valueOf(3).equals(gs.getPosition())) placedThirds.add(gs);
-            }
-
-            if (!hasPositions && groupList.size() >= 3) {
-                thirdPlaceTeams.add(groupList.get(2));
-            }
-        }
-
-        int bestThirds = format.bestThirds();
-        boolean eliminatesThirds = format.ranksThirds() && !hasPositions && thirdPlaceTeams.size() >= bestThirds;
+        boolean eliminatesThirds = format.ranksThirds() && !hasPositions && unplacedThirds.size() >= format.bestThirds();
         if (placedThirds.isEmpty() && !eliminatesThirds) return result;
 
         // La FIFA ordena a los terceros solo con su clasificación; la UEFA necesita además los partidos.
-        List<Match> allMatches = eliminatesThirds || format.tiebreak().winsRankThirds()
+        List<Match> matches = eliminatesThirds || format.tiebreak().winsRankThirds()
                 ? matchRepository.findByCompetitionId(competition.getId())
                 : List.of();
-        Comparator<GroupStanding> thirdPlaceOrder = GroupTiebreaker.thirdPlaceOrder(format.tiebreak(), allMatches);
-
-        placedThirds.sort(thirdPlaceOrder);
+        placedThirds.sort(GroupTiebreaker.thirdPlaceOrder(format.tiebreak(), matches));
         for (int i = 0; i < placedThirds.size(); i++) {
             GroupStanding third = placedThirds.get(i);
-            result.get(third.getGroupName().toUpperCase().trim())
-                    .get(third.getTeam().getName().replaceAll("[.#$\\[\\]]", ""))
-                    .put("third", i + 1);
+            result.get(groupKey(third)).get(teamKey(third)).put("third", i + 1);
         }
-
         // Sin posiciones ni estados guardados, los terceros eliminados se calculan al vuelo.
         if (eliminatesThirds) {
-            thirdPlaceTeams.sort(thirdPlaceOrder);
-
-            int perTeam = format.groupMatchesPerTeam();
-            List<Match> allGroupMatches = allMatches.stream()
-                    .filter(m -> "group".equalsIgnoreCase(m.getRound()))
-                    .toList();
-            boolean isGroupStageDone = !allGroupMatches.isEmpty() && allGroupMatches.stream().allMatch(m -> Boolean.TRUE.equals(m.getFinished()));
-            boolean allThirdsPlayed = thirdPlaceTeams.stream().allMatch(gs -> gs.getMatchesPlayed() != null && gs.getMatchesPlayed() >= perTeam);
-            boolean bottomPlayed = thirdPlaceTeams.size() > bestThirds && thirdPlaceTeams.subList(bestThirds, thirdPlaceTeams.size()).stream().allMatch(gs -> gs.getMatchesPlayed() != null && gs.getMatchesPlayed() >= perTeam);
-
-            if (isGroupStageDone || allThirdsPlayed || bottomPlayed) {
-                for (int i = bestThirds; i < thirdPlaceTeams.size(); i++) {
-                    GroupStanding eliminatedThird = thirdPlaceTeams.get(i);
-                    String groupName = eliminatedThird.getGroupName();
-                    String teamName = eliminatedThird.getTeam().getName().replaceAll("[.#$\\[\\]]", "");
-                    if (result.containsKey(groupName) && result.get(groupName).containsKey(teamName)) {
-                        result.get(groupName).get(teamName).put("status", -1);
-                    }
-                }
+            for (GroupStanding third : eliminatedThirds(format, unplacedThirds, matches)) {
+                result.get(groupKey(third)).get(teamKey(third)).put("status", -1);
             }
         }
-
         return result;
+    }
+
+    private static String groupKey(GroupStanding standing) {
+        return standing.getGroupName().toUpperCase().trim();
+    }
+
+    /** Nombre del equipo sin los caracteres que la web quita de sus claves ({@code teamKey}). */
+    private static String teamKey(GroupStanding standing) {
+        return standing.getTeam().getName().replaceAll("[.#$\\[\\]]", "");
+    }
+
+    private static Map<String, Integer> statsOf(GroupStanding gs) {
+        Map<String, Integer> stats = new LinkedHashMap<>();
+        stats.put("pts", orZero(gs.getPoints()));
+        stats.put("diff", orZero(gs.getGoalDiff()));
+        stats.put("gls", orZero(gs.getGoalsFor()));
+        stats.put("mp", orZero(gs.getMatchesPlayed()));
+        stats.put("fp", orZero(gs.getFairPlayPoints()));
+        stats.put("pos", orZero(gs.getPosition()));
+        stats.put("status", orZero(gs.getStatus()));
+        return stats;
+    }
+
+    private static int orZero(Integer value) {
+        return value != null ? value : 0;
     }
 
     /**
@@ -207,46 +192,6 @@ public class StandingsService {
 
     private void doRecalculateStandings(Competition competition, List<Match> allMatches) {
         TournamentFormat format = TournamentFormat.of(competition);
-        List<Match> groupMatches = allMatches.stream()
-                .filter(m -> "group".equalsIgnoreCase(m.getRound()) && Boolean.TRUE.equals(m.getFinished())
-                        && m.getHomeTeam() != null && m.getAwayTeam() != null
-                        && m.getHomeScore() != null && m.getAwayScore() != null)
-                .toList();
-
-        Map<Long, int[]> teamStats = new HashMap<>(); // [pts, gd, gf, mp, fp]
-        for (Match m : groupMatches) {
-            Long homeId = m.getHomeTeam().getId();
-            Long awayId = m.getAwayTeam().getId();
-            int hScore = m.getHomeScore();
-            int aScore = m.getAwayScore();
-
-            int[] h = teamStats.computeIfAbsent(homeId, k -> new int[5]);
-            int[] a = teamStats.computeIfAbsent(awayId, k -> new int[5]);
-
-            h[3]++; // mp
-            a[3]++; // mp
-
-            h[2] += hScore; // gf
-            a[2] += aScore; // gf
-
-            h[1] += (hScore - aScore); // gd
-            a[1] += (aScore - hScore); // gd
-
-            int homeFp = m.getHomeFairPlay() != null ? m.getHomeFairPlay() : 0;
-            int awayFp = m.getAwayFairPlay() != null ? m.getAwayFairPlay() : 0;
-            h[4] += homeFp;
-            a[4] += awayFp;
-
-            if (hScore > aScore) {
-                h[0] += 3;
-            } else if (aScore > hScore) {
-                a[0] += 3;
-            } else {
-                h[0] += 1;
-                a[0] += 1;
-            }
-        }
-
         // Actualización in-place sin borrar la tabla para evitar StaleObjectStateException concurrente
         Map<Long, GroupStanding> existingByTeam = standingRepository
                 .findByCompetitionIdOrderByGroupNameAscPositionAsc(competition.getId()).stream()
@@ -255,89 +200,107 @@ public class StandingsService {
         Map<Long, List<Object>> previousStandings = new HashMap<>();
         existingByTeam.forEach((teamId, gs) -> previousStandings.put(teamId, scoringFields(gs)));
 
+        Map<Long, TeamTotals> totals = totalsOf(allMatches);
         Map<String, List<GroupStanding>> standingsByGroup = new TreeMap<>();
-
-        for (Map.Entry<Team, String> member : groupTeams(competition, format, allMatches).entrySet()) {
-            Team team = member.getKey();
-            String groupName = member.getValue();
-            int[] stats = teamStats.getOrDefault(team.getId(), new int[5]);
+        groupTeams(competition, format, allMatches).forEach((team, groupName) -> {
             GroupStanding standing = existingByTeam.get(team.getId());
-            if (standing == null) {
-                standing = GroupStanding.builder()
-                        .competition(competition)
-                        .team(team)
-                        .groupName(groupName)
-                        .build();
-            }
+            if (standing == null) standing = GroupStanding.builder().competition(competition).team(team).build();
             standing.setGroupName(groupName);
-            standing.setPoints(stats[0]);
-            standing.setGoalDiff(stats[1]);
-            standing.setGoalsFor(stats[2]);
-            standing.setMatchesPlayed(stats[3]);
-            standing.setFairPlayPoints(stats[4]);
-            standing.setPosition(0);
-            standing.setStatus(0);
-
+            totals.getOrDefault(team.getId(), new TeamTotals()).copyTo(standing);
             standingsByGroup.computeIfAbsent(groupName, k -> new ArrayList<>()).add(standing);
-        }
+        });
 
-        List<GroupStanding> allSortedStandings = new ArrayList<>();
-        List<GroupStanding> thirdPlaceTeams = new ArrayList<>();
+        List<GroupStanding> sorted = new ArrayList<>();
+        List<GroupStanding> thirds = new ArrayList<>();
+        standingsByGroup.forEach((group, standings) -> {
+            List<GroupStanding> ranked = rankGroup(group, standings, allMatches);
+            if (ranked.size() >= 3) thirds.add(ranked.get(2));
+            sorted.addAll(ranked);
+        });
+        if (format.ranksThirds()) eliminatedThirds(format, thirds, allMatches).forEach(third -> third.setStatus(-1));
+        standingRepository.saveAll(sorted);
 
-        for (Map.Entry<String, List<GroupStanding>> entry : standingsByGroup.entrySet()) {
-            String group = entry.getKey();
-            List<GroupStanding> groupList = entry.getValue();
-            List<Match> matches = allMatches.stream()
-                    .filter(m -> group.equalsIgnoreCase(m.getGroupName()))
-                    .sorted(Comparator.comparing(Match::getMatchDate, Comparator.nullsLast(Comparator.naturalOrder())))
-                    .toList();
-
-            List<GroupStanding> sortedGroup = sortGroupStandings(groupList, matches);
-            Map<Long, Integer> statusMap = MathematicalStatusCalculator.calculateStatus(sortedGroup, matches);
-
-            for (int i = 0; i < sortedGroup.size(); i++) {
-                GroupStanding gs = sortedGroup.get(i);
-                gs.setPosition(i + 1);
-                gs.setStatus(statusMap.getOrDefault(gs.getTeam().getId(), 0));
-            }
-
-            if (sortedGroup.size() >= 3) {
-                thirdPlaceTeams.add(sortedGroup.get(2));
-            }
-            allSortedStandings.addAll(sortedGroup);
-        }
-
-        if (format.ranksThirds()) {
-            eliminateWorstThirds(format, thirdPlaceTeams, allMatches);
-        }
-
-        standingRepository.saveAll(allSortedStandings);
-
-        boolean changed = allSortedStandings.stream()
+        boolean changed = sorted.stream()
                 .anyMatch(gs -> !scoringFields(gs).equals(previousStandings.get(gs.getTeam().getId())));
         if (changed) {
             scoreInvalidationService.invalidateCompetition(competition.getId());
         }
     }
 
-    /** Marca como eliminados a los terceros que ya no pueden estar entre los mejores. */
-    private static void eliminateWorstThirds(TournamentFormat format, List<GroupStanding> thirdPlaceTeams, List<Match> allMatches) {
-        int bestThirds = format.bestThirds();
-        int perTeam = format.groupMatchesPerTeam();
-        thirdPlaceTeams.sort(GroupTiebreaker.thirdPlaceOrder(format.tiebreak(), allMatches));
+    /** Lo que suma un equipo en sus partidos de grupo terminados. */
+    private static final class TeamTotals {
+        private int points;
+        private int goalDiff;
+        private int goalsFor;
+        private int played;
+        private int fairPlay;
 
-        List<Match> allGroupMatches = allMatches.stream()
-                .filter(m -> "group".equalsIgnoreCase(m.getRound()))
-                .toList();
-        boolean isGroupStageDone = !allGroupMatches.isEmpty() && allGroupMatches.stream().allMatch(m -> Boolean.TRUE.equals(m.getFinished()));
-        boolean allThirdsPlayed = thirdPlaceTeams.size() >= bestThirds && thirdPlaceTeams.stream().allMatch(gs -> gs.getMatchesPlayed() >= perTeam);
-        boolean bottomPlayed = thirdPlaceTeams.size() > bestThirds && thirdPlaceTeams.subList(bestThirds, thirdPlaceTeams.size()).stream().allMatch(gs -> gs.getMatchesPlayed() >= perTeam);
-
-        if (isGroupStageDone || allThirdsPlayed || bottomPlayed) {
-            for (int i = bestThirds; i < thirdPlaceTeams.size(); i++) {
-                thirdPlaceTeams.get(i).setStatus(-1);
-            }
+        private void add(int scored, int conceded, Integer fairPlayPoints) {
+            points += scored > conceded ? 3 : scored == conceded ? 1 : 0;
+            goalDiff += scored - conceded;
+            goalsFor += scored;
+            played++;
+            fairPlay += orZero(fairPlayPoints);
         }
+
+        private void copyTo(GroupStanding standing) {
+            standing.setPoints(points);
+            standing.setGoalDiff(goalDiff);
+            standing.setGoalsFor(goalsFor);
+            standing.setMatchesPlayed(played);
+            standing.setFairPlayPoints(fairPlay);
+            standing.setPosition(0);
+            standing.setStatus(0);
+        }
+    }
+
+    private static Map<Long, TeamTotals> totalsOf(List<Match> matches) {
+        Map<Long, TeamTotals> totals = new HashMap<>();
+        for (Match m : matches) {
+            if (!"group".equalsIgnoreCase(m.getRound()) || !Boolean.TRUE.equals(m.getFinished())
+                    || m.getHomeTeam() == null || m.getAwayTeam() == null
+                    || m.getHomeScore() == null || m.getAwayScore() == null) continue;
+            totals.computeIfAbsent(m.getHomeTeam().getId(), k -> new TeamTotals())
+                    .add(m.getHomeScore(), m.getAwayScore(), m.getHomeFairPlay());
+            totals.computeIfAbsent(m.getAwayTeam().getId(), k -> new TeamTotals())
+                    .add(m.getAwayScore(), m.getHomeScore(), m.getAwayFairPlay());
+        }
+        return totals;
+    }
+
+    /** Ordena un grupo y le pone a cada equipo su puesto y su estado matemático. */
+    private List<GroupStanding> rankGroup(String group, List<GroupStanding> standings, List<Match> allMatches) {
+        List<Match> matches = allMatches.stream()
+                .filter(m -> group.equalsIgnoreCase(m.getGroupName()))
+                .sorted(Comparator.comparing(Match::getMatchDate, Comparator.nullsLast(Comparator.naturalOrder())))
+                .toList();
+        List<GroupStanding> ranked = sortGroupStandings(standings, matches);
+        Map<Long, Integer> statuses = MathematicalStatusCalculator.calculateStatus(ranked, matches);
+        for (int i = 0; i < ranked.size(); i++) {
+            GroupStanding standing = ranked.get(i);
+            standing.setPosition(i + 1);
+            standing.setStatus(statuses.getOrDefault(standing.getTeam().getId(), 0));
+        }
+        return ranked;
+    }
+
+    /** Terceros que ya no pueden estar entre los mejores; ninguno mientras quede algo por decidir. */
+    private static List<GroupStanding> eliminatedThirds(TournamentFormat format, List<GroupStanding> thirds,
+                                                        List<Match> allMatches) {
+        int bestThirds = format.bestThirds();
+        List<GroupStanding> ranked = thirds.stream()
+                .sorted(GroupTiebreaker.thirdPlaceOrder(format.tiebreak(), allMatches))
+                .toList();
+        if (ranked.size() <= bestThirds) return List.of();
+        List<GroupStanding> worst = ranked.subList(bestThirds, ranked.size());
+
+        List<Match> groupMatches = allMatches.stream().filter(m -> "group".equalsIgnoreCase(m.getRound())).toList();
+        boolean groupStageDone = !groupMatches.isEmpty()
+                && groupMatches.stream().allMatch(m -> Boolean.TRUE.equals(m.getFinished()));
+        // Con sus partidos jugados ya no suben más; los de arriba, si acaso, sumarán.
+        boolean worstPlayed = worst.stream()
+                .allMatch(gs -> orZero(gs.getMatchesPlayed()) >= format.groupMatchesPerTeam());
+        return groupStageDone || worstPlayed ? worst : List.of();
     }
 
     /**

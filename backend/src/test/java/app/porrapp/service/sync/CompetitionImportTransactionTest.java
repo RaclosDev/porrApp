@@ -47,7 +47,7 @@ import static org.mockito.Mockito.*;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Testcontainers(disabledWithoutDocker = true)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-@Import({CompetitionImportService.class, SyncLock.class, MatchEventProcessor.class, MatchPointsService.class,
+@Import({CompetitionImportService.class, SyncLock.class, MatchEventProcessor.class, EventTeams.class, MatchPointsService.class,
         MatchScoringCalculator.class, StandingsService.class, ScoreInvalidationService.class, CustomLockService.class,
         FightCardService.class, MatchResultGuard.class, CompetitionSeasonService.class,
         CompetitionImportTransactionTest.Caches.class})
@@ -69,6 +69,7 @@ class CompetitionImportTransactionTest {
     @Autowired MatchPredictionRepository matchPredictions;
     @Autowired CacheManager caches;
     @MockitoSpyBean MatchEventProcessor processor;
+    @Autowired EventTeams eventTeams;
     @MockitoBean SportsDataProviderRegistry providers;
     @Autowired StandingsService standings;
     @Autowired PlatformTransactionManager transactions;
@@ -105,7 +106,7 @@ class CompetitionImportTransactionTest {
         for (String id : java.util.List.of("soccer-991001", "soccer-991002", "991001", "991002")) {
             teams.findByExternalId(id).ifPresent(teams::delete);
         }
-        processor.teamCache().clear();
+        eventTeams.cache().clear();
         caches.getCache("leaderboard").clear();
     }
 
@@ -275,7 +276,7 @@ class CompetitionImportTransactionTest {
         editions.save(Edition.builder().league(league).competition(competition).poolFormat(PoolFormat.MATCH_DAY).build());
         caches.getCache("leaderboard").put(league.getId(), "league ranking");
         when(provider.fetchScoreboardEvents(anyString(), anyString())).thenReturn(events());
-        Map<String, app.porrapp.model.Team> before = processor.teamCache();
+        Map<String, app.porrapp.model.Team> before = eventTeams.cache();
         doThrow(new IllegalStateException("second event failed")).when(processor)
                 .process(argThat(event -> event != null && "990002".equals(event.path("id").asText())), any(), any());
 
