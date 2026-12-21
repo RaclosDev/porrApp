@@ -461,6 +461,7 @@ export const DEFAULT_SCORING_RULES: ScoringRules = {
   nbaConferenceSemifinalExactPoints: 10,
   nbaConferenceFinalExactPoints: 15,
   nbaFinalsExactPoints: 25,
+  standingsZonePoints: 2,
 };
 export const SCORING_MAX_POINTS = 1000;
 
