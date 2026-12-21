@@ -179,13 +179,7 @@ public class BoardLeagueService {
      * @return si ha cambiado algo
      */
     boolean sweep(League league) {
-        List<BoardMatch> open = matches.findByLeagueIdAndStatusOrderByIdAsc(league.getId(), BoardMatch.PLAYING);
-        if (open.isEmpty()) return false;
-        LocalDate today = access.today();
-        Map<Long, LocalDate> days = nights.findByIdIn(open.stream().map(BoardMatch::getNightId).toList()).stream()
-                .collect(Collectors.toMap(BoardNight::getId, BoardNight::getPlayedOn));
-        List<BoardMatch> stale = open.stream().filter(match -> days.get(match.getNightId()) != null
-                && days.get(match.getNightId()).isBefore(today)).toList();
+        List<BoardMatch> stale = matches.findStaleWithLock(league.getId(), access.today());
         if (stale.isEmpty()) return false;
         Map<Long, BoardViews.MatchData> data = views.loadAll(stale);
         for (BoardMatch match : stale) {
@@ -353,12 +347,16 @@ public class BoardLeagueService {
         sidePlayers.flush();
         moved.forEach(row -> sidePlayers.save(new BoardSidePlayer(row.getSideId(), intoPlayerId, leagueId)));
         List<BoardNightPlayer> answers = nightPlayers.findByPlayerId(playerId);
-        Set<Long> targetNights = nightPlayers.findByPlayerId(intoPlayerId).stream().map(BoardNightPlayer::getNightId)
-                .collect(Collectors.toSet());
+        Map<Long, BoardNightPlayer> targetNights = nightPlayers.findByPlayerId(intoPlayerId).stream()
+                .collect(Collectors.toMap(BoardNightPlayer::getNightId, Function.identity()));
         nightPlayers.deleteAll(answers);
         nightPlayers.flush();
-        answers.stream().filter(row -> !targetNights.contains(row.getNightId()))
-                .forEach(row -> nightPlayers.save(new BoardNightPlayer(row.getNightId(), intoPlayerId, row.getAnswer())));
+        // Si uno de los dos jugaba el torneo de esa quedada, el que queda ocupa su sitio.
+        answers.stream().filter(row -> row.isInTournament() && targetNights.containsKey(row.getNightId()))
+                .forEach(row -> targetNights.get(row.getNightId()).setInTournament(true));
+        answers.stream().filter(row -> !targetNights.containsKey(row.getNightId()))
+                .forEach(row -> nightPlayers.save(new BoardNightPlayer(row.getNightId(), intoPlayerId, row.getAnswer(),
+                        row.isInTournament())));
         Long account = source.getUserId();
         players.delete(source);
         players.flush();
@@ -541,7 +539,10 @@ public class BoardLeagueService {
             throw BusinessException.forbidden("Solo puedes contestar por ti o por quien no tiene cuenta");
         }
         if (!ANSWERS.contains(request.answer())) throw BusinessException.badRequest("Respuesta no válida");
-        nightPlayers.save(new BoardNightPlayer(night.getId(), player.getId(), request.answer()));
+        BoardNightPlayer row = nightPlayers.findById(new BoardNightPlayer.Key(night.getId(), player.getId()))
+                .orElseGet(() -> new BoardNightPlayer(night.getId(), player.getId(), null));
+        row.setAnswer(request.answer());
+        nightPlayers.save(row);
         return changed(league, userId);
     }
 

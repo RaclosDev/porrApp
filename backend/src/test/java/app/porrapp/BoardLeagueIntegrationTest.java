@@ -46,6 +46,8 @@ class BoardLeagueIntegrationTest {
     @MockitoBean TopScorerService topScorerService;
     @Autowired UserAccountRepository users;
     @Autowired JwtUtil jwt;
+    @Autowired app.porrapp.repository.BoardNightRepository nights;
+    @Autowired app.porrapp.repository.BoardMatchRepository matches;
     @LocalServerPort int port;
     private final ObjectMapper json = new ObjectMapper();
     private final HttpClient http = HttpClient.newHttpClient();
@@ -518,6 +520,106 @@ class BoardLeagueIntegrationTest {
         JsonNode finished = ok(send("POST", sheet + "/finish", bea,
                 Map.of("expectedVersion", fields.get("version").asInt())), 200);
         assertThat(finished.get("status").asText()).isEqualTo("FINISHED");
+    }
+
+    @Test
+    void aLeagueTournamentPlaysEveryPairOnceWithOnlyTheChosenPlayers() throws Exception {
+        UserAccount owner = user("Organiza");
+        JsonNode league = ok(send("POST", "/api/board", owner, Map.of("creationKey", UUID.randomUUID(), "name", "Liguilla",
+                "players", List.of("Bruno", "Cris", "Diego", "Elena"))), 201);
+        String base = "/api/board/" + league.get("id").asLong();
+        List<Long> ids = new ArrayList<>();
+        league.get("players").forEach(p -> ids.add(p.get("id").asLong()));
+        java.util.Collections.sort(ids);
+        long chess = ok(send("POST", base + "/games", owner, Map.of("templateKey", "ajedrez")), 201).get("id").asLong();
+        // La quedada estaba convocada y los cinco dijeron que sí, pero el torneo es de cuatro, elegidos sin orden.
+        ok(send("POST", base + "/nights", owner, Map.of("playedOn", nightDay().toString())), 201);
+        long nightId = nights.findByLeagueIdAndPlayedOn(league.get("id").asLong(), nightDay()).orElseThrow().getId();
+        String answer = base + "/nights/" + nightId + "/answer";
+        for (Long id : ids) ok(send("PUT", answer, owner, Map.of("playerId", id, "answer", "YES")), 200);
+        ok(send("POST", base + "/tournaments", owner, Map.of("format", "LEAGUE", "gameId", chess,
+                "playerIds", List.of(ids.get(2), ids.get(0), ids.get(1), ids.get(3)))), 201);
+        // Contestar a mitad de torneo no mete ni saca a nadie.
+        ok(send("PUT", answer, owner, Map.of("playerId", ids.get(0), "answer", "NO")), 200);
+
+        for (int round = 1; round <= 3; round++) {
+            playRound(base, owner, nightId, true);
+            if (round < 3) ok(send("POST", base + "/nights/" + nightId + "/tournament/next", owner, null), 200);
+        }
+
+        JsonNode done = ok(send("GET", base + "/nights/" + nightId + "/tournament", owner, null), 200);
+        assertThat(done.get("finished").asBoolean()).isTrue();
+        assertThat(done.get("table")).hasSize(4);
+        java.util.Set<String> pairs = new java.util.TreeSet<>();
+        for (JsonNode match : done.get("matches")) {
+            long a = match.get("sides").get(0).get("playerIds").get(0).asLong();
+            long b = match.get("sides").get(1).get("playerIds").get(0).asLong();
+            assertThat(List.of(a, b)).doesNotContain(ids.get(4));
+            pairs.add(Math.min(a, b) + "-" + Math.max(a, b));
+        }
+        assertThat(done.get("matches")).hasSize(6);
+        assertThat(pairs).hasSize(6);
+    }
+
+    @Test
+    void openingTheTableFromSeveralPhonesClosesYesterdaysEmptyMatchOnce() throws Exception {
+        UserAccount owner = user("Anfitrión");
+        JsonNode league = ok(send("POST", "/api/board", owner, Map.of("name", "Ayer", "players", List.of("Bruno"))), 201);
+        String base = "/api/board/" + league.get("id").asLong();
+        long chess = ok(send("POST", base + "/games", owner, Map.of("templateKey", "ajedrez")), 201).get("id").asLong();
+        List<List<Long>> sides = List.of(List.of(league.get("players").get(0).get("id").asLong()),
+                List.of(league.get("players").get(1).get("id").asLong()));
+        JsonNode match = ok(send("POST", base + "/matches", owner, Map.of("gameId", chess, "sides", sides)), 201);
+        var night = nights.findById(match.get("nightId").asLong()).orElseThrow();
+        night.setPlayedOn(night.getPlayedOn().minusDays(1));
+        nights.save(night);
+
+        assertThat(atOnce(4, () -> send("GET", base, owner, null).statusCode())).containsOnly(200);
+
+        assertThat(matches.existsById(match.get("id").asLong())).isFalse();
+    }
+
+    @Test
+    void repeatingTheSameNewMatchGivesOneAndTwoDifferentOnesDoNotShareNumber() throws Exception {
+        UserAccount owner = user("Anfitrión");
+        JsonNode league = ok(send("POST", "/api/board", owner, Map.of("name", "Doble toque", "players", List.of("Bruno"))), 201);
+        String base = "/api/board/" + league.get("id").asLong();
+        long chess = ok(send("POST", base + "/games", owner, Map.of("templateKey", "ajedrez")), 201).get("id").asLong();
+        List<List<Long>> sides = List.of(List.of(league.get("players").get(0).get("id").asLong()),
+                List.of(league.get("players").get(1).get("id").asLong()));
+        Map<String, Object> once = Map.of("gameId", chess, "sides", sides, "clientRequestId", UUID.randomUUID());
+
+        // Es la primera partida del día: también compiten por crear la quedada.
+        assertThat(atOnce(4, () -> send("POST", base + "/matches", owner, once).statusCode())).containsOnly(201);
+        assertThat(ok(send("GET", base, owner, null), 200).get("playing")).hasSize(1);
+
+        assertThat(atOnce(4, () -> send("POST", base + "/matches", owner, Map.of("gameId", chess, "sides", sides))
+                .statusCode())).containsOnly(201);
+        List<Integer> numbers = new ArrayList<>();
+        ok(send("GET", base, owner, null), 200).get("playing").forEach(row -> numbers.add(row.get("number").asInt()));
+        assertThat(numbers).containsExactlyInAnyOrder(1, 2, 3, 4, 5);
+    }
+
+    /** El día de juego de ahora: hasta las 6:00 cuenta como la noche anterior. */
+    private static java.time.LocalDate nightDay() {
+        return java.time.ZonedDateTime.now(java.time.ZoneId.of("Europe/Madrid")).minusHours(6).toLocalDate();
+    }
+
+    private static <T> List<T> atOnce(int times, java.util.concurrent.Callable<T> call) throws Exception {
+        var gate = new java.util.concurrent.CountDownLatch(1);
+        List<java.util.concurrent.Future<T>> calls = new ArrayList<>();
+        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(times)) {
+            for (int i = 0; i < times; i++) {
+                calls.add(pool.submit(() -> {
+                    gate.await();
+                    return call.call();
+                }));
+            }
+            gate.countDown();
+            List<T> results = new ArrayList<>();
+            for (var one : calls) results.add(one.get());
+            return results;
+        }
     }
 
     @Test

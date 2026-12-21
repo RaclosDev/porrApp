@@ -65,7 +65,8 @@ public class BoardTournamentService {
         BoardGame game = games.findById(request.gameId()).filter(found -> found.getLeagueId().equals(leagueId))
                 .orElseThrow(() -> BusinessException.badRequest("Juego no válido"));
         if (BoardRules.COOP.equals(game.getSheet())) throw BusinessException.badRequest("Un cooperativo no se juega en torneo");
-        List<Long> players = request.playerIds().stream().filter(Objects::nonNull).distinct().toList();
+        // Por id, como los lee state(): la liguilla necesita el mismo orden en todas las rondas para no repetir cruces.
+        List<Long> players = request.playerIds().stream().filter(Objects::nonNull).distinct().sorted().toList();
         if (players.size() < MIN_PLAYERS || players.size() > MAX_PLAYERS) {
             throw BusinessException.badRequest("Un torneo necesita entre " + MIN_PLAYERS + " y " + MAX_PLAYERS + " jugadores");
         }
@@ -77,7 +78,7 @@ public class BoardTournamentService {
         String title = BoardAccess.clean(request.title());
         if (!title.isEmpty()) night.setTitle(title);
         nights.save(night);
-        for (Long playerId : players) nightPlayers.save(new BoardNightPlayer(night.getId(), playerId, "YES"));
+        for (Long playerId : players) nightPlayers.save(new BoardNightPlayer(night.getId(), playerId, "YES", true));
         nightPlayers.flush();
         createRound(league, night, game, players, List.of(), 1, userId);
         access.changed(league);
@@ -207,7 +208,10 @@ public class BoardTournamentService {
         return pairs;
     }
 
-    /** Eliminatoria: en la primera ronda se sortea; luego pasan los ganadores. Si son impares, uno pasa sin jugar. */
+    /**
+     * Eliminatoria: en la primera ronda se sortea; luego pasan los ganadores. Si son impares, uno pasa sin jugar:
+     * el último que no haya descansado aún.
+     */
     static List<long[]> knockout(List<Long> players, List<Pairing> previous, int round) {
         List<Long> alive;
         if (round == 1) {
@@ -218,7 +222,12 @@ public class BoardTournamentService {
             alive = players.stream().filter(id -> !losers.contains(id)).collect(Collectors.toCollection(ArrayList::new));
         }
         if (alive.size() < 2) return List.of();
-        if (alive.size() % 2 == 1) alive.removeLast();
+        if (alive.size() % 2 == 1) {
+            Set<Long> rested = new HashSet<>(byes(players, previous));
+            int resting = alive.size() - 1;
+            while (resting > 0 && rested.contains(alive.get(resting))) resting--;
+            alive.remove(rested.contains(alive.get(resting)) ? alive.size() - 1 : resting);
+        }
         List<long[]> pairs = new ArrayList<>();
         for (int i = 0; i + 1 < alive.size(); i += 2) pairs.add(new long[]{alive.get(i), alive.get(i + 1)});
         return pairs;
@@ -280,10 +289,19 @@ public class BoardTournamentService {
         boolean finished;
     }
 
+    /**
+     * Los elegidos al empezar el torneo. Los torneos anteriores a guardarlo no marcan a nadie: siguen con
+     * quienes contestaron que sí.
+     */
+    static List<Long> participants(List<BoardNightPlayer> rows) {
+        boolean chosen = rows.stream().anyMatch(BoardNightPlayer::isInTournament);
+        return rows.stream().filter(row -> chosen ? row.isInTournament() : "YES".equals(row.getAnswer()))
+                .map(BoardNightPlayer::getPlayerId).sorted().toList();
+    }
+
     private State state(League league, BoardNight night) {
         State state = new State();
-        state.players = nightPlayers.findByNightIdIn(List.of(night.getId())).stream()
-                .filter(row -> "YES".equals(row.getAnswer())).map(BoardNightPlayer::getPlayerId).sorted().toList();
+        state.players = participants(nightPlayers.findByNightIdIn(List.of(night.getId())));
         state.matches = matches.findByNightIdOrderByIdAsc(night.getId()).stream()
                 .filter(match -> match.getTournamentRound() != null).toList();
         Map<Long, BoardViews.MatchData> data = views.loadAll(state.matches);

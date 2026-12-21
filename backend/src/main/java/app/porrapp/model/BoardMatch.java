@@ -9,6 +9,7 @@ import org.hibernate.type.SqlTypes;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.UUID;
 
 /**
  * Una partida de un juego dentro de una quedada. Guarda una copia de las reglas del juego al empezarla, así
@@ -70,6 +71,10 @@ public class BoardMatch {
 
     @Column(name = "created_by_user_id")
     private Long createdByUserId;
+
+    /** Clave de quien la crea: repetir la petición (reintento de red) devuelve la partida ya creada. */
+    @Column(name = "client_request_id")
+    private UUID clientRequestId;
 
     @Builder.Default
     @Column(name = "started_at", nullable = false)
