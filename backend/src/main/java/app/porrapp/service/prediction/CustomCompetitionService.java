@@ -46,6 +46,7 @@ public class CustomCompetitionService {
     private final UserAccountRepository userAccountRepository;
     private final PredictionRepository predictionRepository;
     private final CompetitionService competitionService;
+    private final SeasonStandingsService seasonStandingsService;
     private final CustomLockService lockService;
 
     private static final java.time.format.DateTimeFormatter FIRST_MATCH_FORMAT =
@@ -154,6 +155,12 @@ public class CustomCompetitionService {
     @Transactional(readOnly = true)
     public CustomLockService.LockState lockState(Long leagueId, String email) {
         return lockService.state(memberEdition(leagueId, email));
+    }
+
+    /** Predicción de zonas de una liga de temporada completa: tablas, zonas con sus plazas y cierre. */
+    @Transactional(readOnly = true)
+    public app.porrapp.dto.SeasonStandingsPickerDTO seasonStandings(Long leagueId, String email) {
+        return seasonStandingsService.picker(memberEdition(leagueId, email), Instant.now());
     }
 
     /** La liga pronostica los playoffs de la NBA, serie a serie. */

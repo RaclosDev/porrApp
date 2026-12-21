@@ -50,6 +50,8 @@ export default function LeagueStandings() {
     customBracket: <Navigate to="/bracket" replace />,
     ownBracket: <Navigate to="/bracket" replace />,
     knockoutDraw: <Navigate to="/bracket" replace />,
+    // Temporada completa: la tabla está en Resultados, junto a las eliminatorias.
+    season: <Navigate to="/bracket" replace />,
     // En la Fórmula 1, el Mundial de pilotos y de constructores.
     grandPrix: <FormulaOneStandings />,
   };

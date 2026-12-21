@@ -41,6 +41,9 @@ vi.mock('../../hooks/useLeaguePredictions', () => ({
   useLeaguePredictions: () => [],
 }));
 vi.mock('../../pages/CustomBracket', () => ({ default: () => <p>Cuadro propio</p> }));
+vi.mock('../../components/season/SeasonStandingsPicker', () => ({
+  default: () => <p>Zonas de la temporada</p>,
+}));
 vi.mock('../../pages/KnockoutDrawPredictor', () => ({
   default: () => <p>Eliminatorias sorteadas</p>,
 }));
@@ -111,6 +114,19 @@ vi.mock('../../components/CustomPredictionViewer', () => ({
 vi.mock('../../services/api', async (original) => ({
   ...(await original<typeof import('../../services/api')>()),
   fetchCompetitionStandings: vi.fn(async () => []),
+  fetchCustomLockState: vi.fn(async () => ({
+    mode: 'PER_ROUND',
+    offsetMinutes: 0,
+    lockDate: null,
+    lockedGroups: [],
+    lockedPicks: [],
+    anyLocked: false,
+    fullyLocked: false,
+    nextLockAt: null,
+    knockoutRounds: [],
+    standingsLockAt: null,
+    standingsLocked: false,
+  })),
 }));
 
 /** Pinta el mensaje del error: así se ve qué vista se ha intentado abrir. */
@@ -147,6 +163,7 @@ const renderScreen = (kind: LeagueKind, path: string, screenElement: ReactNode) 
       isAuthenticated: true,
       userName: 'Ana',
       viewerPredictionId: 5,
+      activeGroupSeasonPhases: kind === 'season' ? ['STANDINGS', 'MATCHDAYS', 'KNOCKOUTS'] : [],
     }),
   );
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -189,6 +206,7 @@ const SCREENS: ScreenCase[] = [
       customBracket: 'Cuadro propio',
       ownBracket: 'Cuadro propio',
       knockoutDraw: 'Eliminatorias sorteadas',
+      season: 'Zonas de la temporada',
       matchday: ROUTES['/jornadas'],
       fightCard: ROUTES['/jornadas'],
       tennisDraw: ROUTES['/jornadas'],
@@ -211,6 +229,7 @@ const SCREENS: ScreenCase[] = [
       customBracket: 'Más elegidos del cuadro',
       ownBracket: 'Más elegidos del cuadro',
       knockoutDraw: 'Más elegidos del cuadro',
+      season: 'Estadísticas por partido',
       matchday: 'Estadísticas por partido',
       fightCard: 'Estadísticas por partido',
       tennisDraw: 'Estadísticas por partido',
@@ -233,6 +252,7 @@ const SCREENS: ScreenCase[] = [
       customBracket: 'Buscador de equipos del cuadro',
       ownBracket: 'Buscador de equipos del cuadro',
       knockoutDraw: 'Buscador de equipos del cuadro',
+      season: ROUTES['/stats'],
       matchday: ROUTES['/stats'],
       fightCard: ROUTES['/stats'],
       tennisDraw: 'Buscador de jugadores',
@@ -255,6 +275,7 @@ const SCREENS: ScreenCase[] = [
       customBracket: 'Resultados de la competición personalizada',
       ownBracket: 'Resultados del torneo',
       knockoutDraw: 'Resultados de las eliminatorias',
+      season: 'Eliminatorias',
       matchday: ROUTES['/tabla'],
       fightCard: ROUTES['/tabla'],
       tennisDraw: ROUTES['/tabla'],
@@ -277,6 +298,7 @@ const SCREENS: ScreenCase[] = [
       customBracket: 'Portada de la liga',
       ownBracket: 'Portada de la liga',
       knockoutDraw: 'Portada de la liga',
+      season: 'Portada de la liga',
       matchday: 'Portada de la liga',
       fightCard: 'Portada de la liga',
       tennisDraw: 'Portada de la liga',
@@ -299,6 +321,7 @@ const SCREENS: ScreenCase[] = [
       customBracket: 'Resultados de la competición personalizada',
       ownBracket: 'Resultados del torneo',
       knockoutDraw: 'Resultados de las eliminatorias',
+      season: 'Portada de la liga',
       matchday: 'Portada de la liga',
       fightCard: 'Portada de la liga',
       tennisDraw: 'Portada de la liga',
@@ -321,6 +344,7 @@ const SCREENS: ScreenCase[] = [
       customBracket: ROUTES['/bracket'],
       ownBracket: ROUTES['/bracket'],
       knockoutDraw: ROUTES['/bracket'],
+      season: ROUTES['/bracket'],
       matchday: 'Tabla de equipos',
       fightCard: 'Cartelera',
       tennisDraw: 'Cuadro del torneo',
@@ -343,6 +367,7 @@ const SCREENS: ScreenCase[] = [
       customBracket: ROUTES['/prediction'],
       ownBracket: ROUTES['/prediction'],
       knockoutDraw: ROUTES['/prediction'],
+      season: ROUTES['/prediction'],
       matchday: 'Jornadas de la liga',
       fightCard: 'Jornadas de la liga',
       tennisDraw: 'Jornadas de la liga',
@@ -383,6 +408,7 @@ describe('Visor de porras para cada clase de liga', () => {
     customBracket: 'Visor del cuadro propio',
     ownBracket: 'Visor del cuadro propio',
     knockoutDraw: 'Visor del cuadro propio',
+    season: 'Visor del cuadro propio',
     matchday: null,
     fightCard: null,
     tennisDraw: null,
@@ -410,6 +436,7 @@ describe('Ranking para cada clase de liga', () => {
     customBracket: 'viewer',
     ownBracket: 'viewer',
     knockoutDraw: 'viewer',
+    season: 'viewer',
     matchday: ROUTES['/jornadas'],
     fightCard: ROUTES['/jornadas'],
     tennisDraw: ROUTES['/jornadas'],

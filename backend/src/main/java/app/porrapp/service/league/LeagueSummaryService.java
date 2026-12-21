@@ -3,6 +3,7 @@ package app.porrapp.service.league;
 import app.porrapp.service.prediction.MatchSelectionService;
 import app.porrapp.service.prediction.MatchdayLock;
 import app.porrapp.service.prediction.LeaderboardService;
+import app.porrapp.service.prediction.SeasonStandingsService;
 import app.porrapp.dto.LeagueSummaryDTO;
 import app.porrapp.dto.ParticipantScoreDTO;
 import app.porrapp.model.Edition;
@@ -52,6 +53,7 @@ public class LeagueSummaryService {
     private final MatchPredictionRepository matchPredictionRepository;
     private final MatchSelectionService matchSelectionService;
     private final LeagueClosure leagueClosure;
+    private final SeasonStandingsService seasonStandingsService;
 
     /**
      * Una liga cuyos partidos son los de su única competición, sin elegir ninguno: lo habitual. Sus consultas
@@ -138,6 +140,7 @@ public class LeagueSummaryService {
                     int pending = prediction == null ? pendingWithoutPrediction(edition, now, shared)
                             : (int) Math.max(0, open.size() - open.stream()
                                     .filter(answered.getOrDefault(prediction.getId(), Set.of())::contains).count());
+                    if (zonesPending(edition, prediction, now)) pending++;
                     return summary(league.getId(), edition, prediction, pending,
                             plain(edition) ? shared.open : null, now);
                 })
@@ -190,6 +193,15 @@ public class LeagueSummaryService {
         }
         return new LeagueSummaryDTO(groupId, rank, points, paid.size(), pending,
                 leagueClosure.isFinished(edition, now, openCompetitions));
+    }
+
+    /** Temporada completa: las zonas de la clasificación, abiertas y sin acabar, cuentan como una predicción más. */
+    private boolean zonesPending(Edition edition, Prediction prediction, Instant now) {
+        if (edition == null || edition.isLocked() || !edition.playsPhase(app.porrapp.model.SeasonPhase.STANDINGS)) {
+            return false;
+        }
+        var data = prediction == null ? null : prediction.getBracketData();
+        return seasonStandingsService.incomplete(edition, data == null ? null : data.getStandings(), now);
     }
 
     /** Si la liga cuenta partidos pendientes: solo las de jornadas con la porra aún abierta. */

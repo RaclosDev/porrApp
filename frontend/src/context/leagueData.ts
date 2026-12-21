@@ -18,7 +18,13 @@ import { isApiError } from '../services/apiError';
 import { queryKeys } from '../services/queryKeys';
 import { featuredGroupQuery, leaguePredictionsQuery, myGroupsQuery } from '../services/queries';
 import { useAppStore } from '../store/useAppStore';
-import type { Group, LeagueCompetition, MatchRadar, TournamentFormat } from '../types/api';
+import type {
+  Group,
+  LeagueCompetition,
+  MatchRadar,
+  SeasonPhase,
+  TournamentFormat,
+} from '../types/api';
 import { WORLD_CUP_2026_FORMAT } from '../utils/firstKnockoutRound';
 import { leagueHintOf, rememberLeagueHint } from '../services/leagueKindHint';
 import { forgetLeague, isLeaving, pickMostRecentLeague } from './leagueFallback';
@@ -40,6 +46,7 @@ const isWinnerOnlyCompetition = (externalId: string | null | undefined): boolean
 const EMPTY_OBJECT = Object.freeze({}) as Record<string, never>;
 const EMPTY_ARRAY = Object.freeze([]) as never[];
 const EMPTY_COMPETITIONS: LeagueCompetition[] = [];
+const EMPTY_PHASES: SeasonPhase[] = [];
 const EMPTY_RADAR = Object.freeze({ live: [], last: [], next: [] }) as MatchRadar;
 const NO_GROUP_NAME = 'Ninguna liga seleccionada';
 
@@ -192,6 +199,8 @@ function useLeagueState() {
     // Liga por jornadas que elige sus partidos (de una o de varias competiciones).
     activeGroupPicksMatches: groupInfo?.matchSelection === 'CUSTOM',
     activeGroupMultiCompetition: Boolean(groupInfo?.multiCompetition),
+    // Temporada completa: las fases que juega (zonas, jornadas y eliminatorias).
+    activeGroupSeasonPhases: (leagueKind === 'season' && groupInfo?.seasonPhases) || EMPTY_PHASES,
     // Las competiciones de una liga que junta varias, para elegir cuál se ve en la Tabla.
     activeGroupCompetitions:
       (groupInfo?.multiCompetition && groupInfo.competitions) || EMPTY_COMPETITIONS,

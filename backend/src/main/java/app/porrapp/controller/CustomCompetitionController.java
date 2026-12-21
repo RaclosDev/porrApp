@@ -87,7 +87,7 @@ public class CustomCompetitionController {
     public record LockStateResponse(String mode, int offsetMinutes, String lockDate, List<String> lockedGroups,
                                     List<List<Boolean>> lockedPicks, boolean anyLocked, boolean fullyLocked,
                                     String nextLockAt, List<KnockoutRoundResponse> knockoutRounds,
-                                    String playoffsStart) {
+                                    String playoffsStart, String standingsLockAt, boolean standingsLocked) {
         static LockStateResponse of(CustomLockService.LockState state) {
             return of(state, null);
         }
@@ -99,7 +99,8 @@ public class CustomCompetitionController {
                     state.anyLocked(), state.fullyLocked(), MadridDateTimeSerializer.format(state.nextLockAt()),
                     state.knockoutRounds() == null ? null
                             : state.knockoutRounds().stream().map(KnockoutRoundResponse::of).toList(),
-                    MadridDateTimeSerializer.format(playoffsStart));
+                    MadridDateTimeSerializer.format(playoffsStart),
+                    MadridDateTimeSerializer.format(state.standingsLockAt()), state.standingsLocked());
         }
     }
 
@@ -146,6 +147,12 @@ public class CustomCompetitionController {
         service.setLockConfig(leagueId, principal.getName(), request.mode(), request.offsetMinutes(),
                 AppTime.fromLocal(request.lockDate()));
         return LockStateResponse.of(service.lockState(leagueId, principal.getName()));
+    }
+
+    /** Temporada completa: tablas y zonas de la predicción de la clasificación, con su cierre. */
+    @GetMapping("/season-standings")
+    public app.porrapp.dto.SeasonStandingsPickerDTO seasonStandings(@PathVariable Long leagueId, Principal principal) {
+        return service.seasonStandings(leagueId, principal.getName());
     }
 
     @GetMapping("/lock-state")

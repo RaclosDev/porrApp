@@ -25,7 +25,17 @@ export interface LeaderboardRow {
 
 /** Columnas numéricas por las que se puede ordenar la clasificación. */
 export type SortColumn =
-  'total' | 'matchday' | 'matchPoints' | 'r1' | 'r32' | 'r16' | 'qf' | 'sf' | 'finals' | 'scorer';
+  | 'total'
+  | 'matchday'
+  | 'matchPoints'
+  | 'standings'
+  | 'r1'
+  | 'r32'
+  | 'r16'
+  | 'qf'
+  | 'sf'
+  | 'finals'
+  | 'scorer';
 
 const EMPTY_MATCHDAYS: MatchdayPoints[] = [];
 

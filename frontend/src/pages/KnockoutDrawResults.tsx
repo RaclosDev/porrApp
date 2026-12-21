@@ -12,8 +12,13 @@ import PaperLoading from '../components/PaperLoading';
  * cada cruce con sus partidos, el global y quién pasa.
  */
 export default function KnockoutDrawResults() {
-  const { activeGroupId, activeCompetitionName, activeCompetitionExternalId, allGames } =
-    useAppContext();
+  const {
+    activeGroupId,
+    activeCompetitionName,
+    activeCompetitionExternalId,
+    allGames,
+    leagueKind,
+  } = useAppContext();
   const nba = isNbaCompetition(activeCompetitionExternalId);
   const lock = useCustomLock(activeGroupId);
   const rounds = lock.state?.knockoutRounds ?? [];
@@ -24,7 +29,8 @@ export default function KnockoutDrawResults() {
       className="view-section active block paper-panel album-sheet"
       aria-label={`${nba ? 'Playoffs' : 'Eliminatorias'} de ${activeCompetitionName ?? 'la competición'}`}
     >
-      <div className="section-header mb-5 text-center">
+      {/* En una temporada completa la pestaña ya lo dice. */}
+      <div className={leagueKind === 'season' ? 'sr-only' : 'section-header mb-5 text-center'}>
         <h2 className="m-0 poster-title">{nba ? 'Playoffs' : 'Eliminatorias'}</h2>
         {activeCompetitionName && <p className="text-muted mt-2">{activeCompetitionName}</p>}
       </div>

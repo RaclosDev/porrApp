@@ -68,26 +68,22 @@ function roundStatus(
   const series = isSeriesRound(round);
   if (series && round.ties.length === 0) {
     return round.round === 'playin' || round.round === 'r16'
-      ? 'Por decidir: los cruces se conocen al acabar la temporada regular.'
-      : 'Por decidir: las series se conocen al acabar la ronda anterior.';
+      ? 'Por decidir al acabar la temporada regular.'
+      : 'Por decidir al acabar la ronda anterior.';
   }
   if (!round.drawn) {
-    return round.ties.length > 0
-      ? 'Faltan cruces por sortear: podrás elegir cuando estén todos.'
-      : 'Por sortear: los cruces se conocerán tras el sorteo.';
+    return round.ties.length > 0 ? 'Faltan cruces por sortear.' : 'Por sortear.';
   }
   const pending = Math.max(0, round.expectedTies - round.ties.length);
   if (pending === 0 && round.ties.every((tie) => tie.winner)) return 'Ronda terminada.';
-  if (roundLocked) return 'Cerrada: ya ha empezado.';
+  if (roundLocked) return 'Cerrada.';
   if (series) {
     const missing = pending > 0 ? ` Faltan ${pending} por decidir.` : '';
     return editable
-      ? `Abierta: cada ${round.bestOf === 1 ? 'partido' : 'serie'} se cierra al empezar.${missing}`
+      ? `Cada ${round.bestOf === 1 ? 'partido' : 'serie'} se cierra al empezar.${missing}`
       : `Empieza el ${formatDate(firstDate)}.${missing}`;
   }
-  return editable
-    ? `Abierta: se cierra al empezar el primer partido (${formatDate(firstDate)}).`
-    : `Empieza el ${formatDate(firstDate)}.`;
+  return editable ? `Cierra ${formatDate(firstDate)}` : `Empieza ${formatDate(firstDate)}`;
 }
 
 /**

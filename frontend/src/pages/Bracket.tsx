@@ -17,6 +17,7 @@ import { isMathematicallyQualified } from '../utils/groupStatus';
 import InkStamp from '../components/InkStamp';
 import CustomBracket from './CustomBracket';
 import KnockoutDrawPredictor from './KnockoutDrawPredictor';
+import SeasonPredictor from './SeasonPredictor';
 import { NoLeagueState, UnsupportedLeagueState } from '../components/NoLeagueState';
 import type { LeagueKind } from '../context/leagueKind';
 import { useUnsavedChanges } from '../utils/unsavedChanges';
@@ -42,6 +43,8 @@ function Bracket() {
     ownBracket: <CustomBracket />,
     // Champions, Copa del Rey, NBA…: los cruces se sortean y se pronostican ronda a ronda.
     knockoutDraw: <KnockoutDrawPredictor />,
+    // Temporada completa: una pestaña por fase (zonas, jornadas y eliminatorias).
+    season: <SeasonPredictor />,
     matchday: <Navigate to="/jornadas" replace />,
     fightCard: <Navigate to="/jornadas" replace />,
     tennisDraw: <Navigate to="/jornadas" replace />,

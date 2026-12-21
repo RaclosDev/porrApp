@@ -27,11 +27,21 @@ import java.util.Map;
  * @param bracketClosesAt por formato de cuadro, cuándo empieza lo que pronostica (su primer cruce y, en el
  *                        cuadro completo, también los grupos): desde entonces no se puede crear la liga.
  *                        Vacío si se puede crear en cualquier momento
+ * @param seasonPool si se puede jugar como temporada completa (zonas, jornadas y eliminatorias); null si no
  */
 public record CompetitionDTO(Long id, String name, String externalId, String formatType, Sport sport,
                              boolean finished, Boolean groupStage, boolean knockoutDraw, boolean groupTournament,
                              TournamentRoundsDTO tournamentRounds, TennisInfo tennis,
-                             Map<PoolFormat, Instant> bracketClosesAt) {
+                             Map<PoolFormat, Instant> bracketClosesAt, SeasonPool seasonPool) {
+
+    /**
+     * Temporada completa de la competición.
+     *
+     * @param standingsCloseAt cuándo empieza su fase regular: desde entonces ya no se predicen las zonas; null
+     *                         si aún no hay partidos de la fase regular
+     */
+    public record SeasonPool(Instant standingsCloseAt) {
+    }
 
     /** Partidos importados de una competición: todos, los que faltan por terminar y los de grupos. */
     public record CalendarStats(long matches, long unfinished, long groupMatches) {
@@ -58,7 +68,7 @@ public record CompetitionDTO(Long id, String name, String externalId, String for
     }
 
     public static CompetitionDTO of(Competition competition, CalendarStats stats) {
-        return of(competition, stats, null, Instant.now(), Map.of());
+        return of(competition, stats, null, Instant.now(), Map.of(), null);
     }
 
     /**
@@ -67,7 +77,7 @@ public record CompetitionDTO(Long id, String name, String externalId, String for
      * se jugara entera.
      */
     public static CompetitionDTO of(Competition competition, CalendarStats stats, TennisDates dates, Instant now,
-                                    Map<PoolFormat, Instant> bracketClosesAt) {
+                                    Map<PoolFormat, Instant> bracketClosesAt, SeasonPool seasonPool) {
         CalendarStats calendar = stats == null ? CalendarStats.NONE : stats;
         boolean imported = calendar.matches() > 0;
         TennisInfo tennis = TennisTournaments.parse(competition.getExternalId())
@@ -86,6 +96,6 @@ public record CompetitionDTO(Long id, String name, String externalId, String for
                 tennis != null ? Boolean.FALSE : imported ? calendar.groupMatches() > 0 : null,
                 competition.drawsKnockoutRounds(), competition.isGroupTournament(),
                 TournamentRoundsDTO.of(competition), tennis,
-                bracketClosesAt == null ? Map.of() : Map.copyOf(bracketClosesAt));
+                bracketClosesAt == null ? Map.of() : Map.copyOf(bracketClosesAt), seasonPool);
     }
 }

@@ -1,0 +1,117 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import SeasonStandingsPicker from '../../../components/season/SeasonStandingsPicker';
+import { queryKeys } from '../../../services/queryKeys';
+import { useAppStore } from '../../../store/useAppStore';
+import type { SeasonStandingsPicker as PickerData } from '../../../types/api';
+
+const { createPrediction, league } = vi.hoisted(() => ({
+  createPrediction: vi.fn(),
+  league: { id: '1' },
+}));
+
+vi.mock('../../../services/api', async (original) => ({
+  ...(await original<object>()),
+  createPrediction,
+}));
+vi.mock('../../../context/AppContext', () => ({
+  useAppContext: () => ({ activeGroupId: league.id, userName: 'Ana', isAuthenticated: true }),
+}));
+
+const picker = (overrides: Partial<PickerData> = {}): PickerData => ({
+  lockAt: '2027-09-08T16:45:00Z',
+  locked: false,
+  tables: [
+    {
+      key: '',
+      title: null,
+      teams: ['Betis', 'Porto', 'Lille'].map((name, index) => ({
+        id: index + 1,
+        name,
+        shortName: null,
+        logo: null,
+        rank: index + 1,
+      })),
+      zones: [
+        { key: 'direct', label: 'Octavos', tone: 'top', places: 1 },
+        { key: 'playoff', label: 'Playoff', tone: 'middle', places: 1 },
+      ],
+      deducedZone: { key: 'out', label: 'Eliminado', tone: 'bottom', places: 1 },
+    },
+  ],
+  ...overrides,
+});
+
+/** Lo guardado: Betis en octavos en la liga 1 y Porto en la 2. */
+const saved = [
+  { key: 'a', groupId: 1, data: { standings: { '': { direct: [1] } } } },
+  { key: 'b', groupId: 2, data: { standings: { '': { direct: [2] } } } },
+];
+
+const open = (data = picker()) => {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, staleTime: Infinity } },
+  });
+  client.setQueryData(queryKeys.myPredictions(), saved);
+  client.setQueryData(queryKeys.seasonStandings('1'), data);
+  client.setQueryData(queryKeys.seasonStandings('2'), data);
+  const tree = () => (
+    <QueryClientProvider client={client}>
+      <SeasonStandingsPicker />
+    </QueryClientProvider>
+  );
+  const view = render(tree());
+  return { switchTo: (id: string) => act(() => goTo(id, () => view.rerender(tree()))) };
+};
+const goTo = (id: string, then: () => void) => {
+  league.id = id;
+  useAppStore.setState({ activeGroupId: id });
+  then();
+};
+const team = (name: string) => screen.getByRole('button', { name: new RegExp(name) });
+
+describe('predicción de zonas', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    createPrediction.mockReset().mockResolvedValue({});
+    goTo('1', () => useAppStore.setState({ isAuthenticated: true }));
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('guarda lo elegido y también que se quite el último equipo', async () => {
+    open();
+    fireEvent.click(team('Betis'));
+    await act(() => vi.advanceTimersByTimeAsync(700));
+
+    expect(createPrediction).toHaveBeenCalledWith(expect.objectContaining({ standings: {} }), '1');
+  });
+
+  it('al cambiar de liga enseña lo de esa liga, sin arrastrar ni guardar lo de la otra', async () => {
+    const { switchTo } = open();
+    expect(team('Betis')).toHaveAttribute('data-zone', 'top');
+
+    switchTo('2');
+    await act(() => vi.advanceTimersByTimeAsync(700));
+
+    expect(team('Betis')).not.toHaveAttribute('data-zone');
+    expect(team('Porto')).toHaveAttribute('data-zone', 'top');
+    expect(createPrediction).not.toHaveBeenCalled();
+  });
+
+  it('avisa si la zona está llena y deduce la última al completar las demás', () => {
+    open();
+    fireEvent.click(team('Porto'));
+    expect(screen.getByRole('status')).toHaveTextContent('«Octavos» está llena');
+
+    fireEvent.click(screen.getByRole('tab', { name: /Playoff/ }));
+    fireEvent.click(team('Porto'));
+    expect(team('Lille')).toHaveTextContent('Eliminado');
+  });
+
+  it('cerrada no se puede tocar, y dice si no se eligió nada', () => {
+    open(picker({ locked: true }));
+    expect(screen.getByText('Predicción cerrada')).toBeInTheDocument();
+    expect(team('Betis')).toBeDisabled();
+  });
+});

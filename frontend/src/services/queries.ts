@@ -12,6 +12,7 @@ import {
   fetchPredictionScore,
 } from './api';
 import { isApiError } from './apiError';
+import { fetchSeasonStandings } from './endpoints/leagues';
 import { fetchBoardLeagues } from './endpoints/board';
 import { queryKeys } from './queryKeys';
 
@@ -107,5 +108,14 @@ export const myPredictionsQuery = (isAuthenticated: boolean) =>
     queryKey: queryKeys.myPredictions(),
     queryFn: fetchMyPredictions,
     enabled: isAuthenticated,
+    staleTime: 60_000,
+  });
+
+/** Temporada completa: tablas y zonas de la predicción de la clasificación, con su cierre. */
+export const seasonStandingsQuery = (groupId: string | null | undefined) =>
+  queryOptions({
+    queryKey: queryKeys.seasonStandings(groupId ?? undefined),
+    queryFn: () => fetchSeasonStandings(Number(groupId)),
+    enabled: Boolean(groupId),
     staleTime: 60_000,
   });

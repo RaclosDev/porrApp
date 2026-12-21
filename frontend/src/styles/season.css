@@ -1,0 +1,188 @@
+/*
+ * Temporada completa: la predicción de zonas (una lista de equipos que se tocan para pasarlos a la zona
+ * elegida) y las pestañas de sus fases, en papel como el resto de la porra.
+ */
+@layer components {
+  /* Con el ancho de la pantalla de jornadas (.md-page). La doble clase gana al ancho de .tabs. */
+  .tabs.season-phases {
+    max-width: 900px;
+    margin: 0 auto 18px;
+  }
+
+  .season-zones {
+    display: grid;
+    gap: 14px;
+    max-width: 900px;
+    margin: 0 auto;
+  }
+
+  /* Compensa el relleno de la barra: el hueco tras las pestañas es el de las otras fases. */
+  .season-zones:has(.season-zones-toolbar) {
+    margin-top: -8px;
+  }
+
+  .season-zones-status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 1.4em;
+    margin: 0;
+    font-size: 0.9375rem;
+    color: var(--text-muted);
+    text-align: center;
+  }
+
+  /* La tabla es larga: la zona elegida, las plazas y el guardado siguen a la vista bajo la cabecera. */
+  .season-zones-toolbar {
+    position: sticky;
+    top: calc(56px + env(safe-area-inset-top, 0px));
+    z-index: 2;
+    display: grid;
+    gap: 6px;
+    padding: 8px 0;
+    background: var(--bg-color);
+  }
+
+  @media (min-width: 1025px) {
+    .season-zones-toolbar {
+      top: 82px;
+    }
+  }
+
+  /* `hidden` haría de contenedor de scroll y la barra no se pegaría a la ventana. */
+  .app-container:has(.season-zones-toolbar) {
+    overflow: clip;
+  }
+
+  .season-zones-notice {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 4px 12px;
+    min-height: 1.4em;
+    margin: 0;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    text-align: center;
+  }
+
+  .season-zones-table {
+    overflow: hidden;
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+    background: var(--panel-bg);
+    color: var(--text-main);
+  }
+
+  .season-zones-title {
+    margin: 0;
+    padding: 10px 14px;
+    font-size: 0.9375rem;
+    border-bottom: 1px solid var(--border-color);
+  }
+
+  .season-zones-teams {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .season-zones-teams li + li {
+    border-top: 1px solid var(--border-color);
+  }
+
+  .season-zones-team {
+    --zone-color: transparent;
+    display: grid;
+    grid-template-columns: 2ch 24px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 48px;
+    padding: 6px 12px;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    box-shadow: inset 4px 0 0 var(--zone-color);
+    transition: background-color 0.15s ease;
+  }
+
+  .season-zones-team:disabled {
+    cursor: default;
+  }
+
+  .season-zones-team[data-zone='top'] {
+    --zone-color: var(--hit);
+  }
+
+  .season-zones-team[data-zone='middle'] {
+    --zone-color: #d97706;
+  }
+
+  .season-zones-team[data-zone='bottom'] {
+    --zone-color: var(--miss);
+  }
+
+  .season-zones-team[aria-pressed='true'] {
+    background: rgb(var(--ink-rgb) / 0.07);
+  }
+
+  @media (hover: hover) {
+    .season-zones-team:not(:disabled):hover {
+      background: rgb(var(--ink-rgb) / 0.05);
+    }
+  }
+
+  .season-zones-team:focus-visible {
+    outline: 2px solid var(--accent-cyan);
+    outline-offset: -2px;
+  }
+
+  .season-zones-rank {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+
+  /* Nombre entero en dos líneas antes que «Paris Saint-Germ…». */
+  .season-zones-name {
+    font-size: 0.9375rem;
+    font-weight: 600;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+
+  .season-zones-tag {
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+
+  .season-zones-add {
+    display: inline-flex;
+    padding: 0 8px;
+    color: var(--text-muted);
+  }
+
+  .season-zones-team[data-zone] .season-zones-tag {
+    color: var(--text-main);
+    background: color-mix(in srgb, var(--zone-color) 16%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--zone-color) 45%, transparent);
+  }
+
+  .season-zones-team[data-deduced='true'] .season-zones-tag {
+    font-style: italic;
+  }
+}

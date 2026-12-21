@@ -8,6 +8,7 @@ import { fetchGroup, fetchLeagueScoring } from '../services/api';
 import { queryKeys } from '../services/queryKeys';
 import { errorMessage } from '../utils/errors';
 import RulesTabs, { type RulesTab } from './league/RulesTabs';
+import { describeLockOffset, seasonLockText } from './groups/custom/lockModes';
 import ScoringRulesPanel from './league/ScoringRulesPanel';
 
 /** Quién se cierra y, según haya margen o no, cuándo. */
@@ -183,7 +184,16 @@ export default function LeagueRulesModal({
               )}
               {scoring && (
                 <LeagueBasics
-                  lock={lockText(lockMode, lockOffset, lockDate)}
+                  lock={
+                    scoring.poolFormat === 'SEASON'
+                      ? [
+                          seasonLockText(scoring.seasonPhases ?? [], lockMode),
+                          lockOffset ? `Todo, ${describeLockOffset(lockOffset)}.` : '',
+                        ]
+                          .filter(Boolean)
+                          .join(' ')
+                      : lockText(lockMode, lockOffset, lockDate)
+                  }
                   fee={group?.entryFee ? group.entryFeeNote || 'la indica quien administra' : null}
                 />
               )}

@@ -147,6 +147,17 @@ describe('scoringRules', () => {
     expect(nba).not.toContain('roundOf16Points');
   });
 
+  it('la temporada completa enseña las reglas de cada fase que juega', () => {
+    const keys = (phases: Parameters<typeof scoringSections>[8]) =>
+      scoringSections('SEASON', false, false, false, false, null, false, undefined, phases).flatMap(
+        (section) => section.fields.map((field) => field.key),
+      );
+    expect(keys(['STANDINGS'])).toEqual(['standingsZonePoints']);
+    expect(keys(['MATCHDAYS', 'KNOCKOUTS'])).toContain('exactScorePoints');
+    expect(keys(['MATCHDAYS', 'KNOCKOUTS'])).toContain('roundOf16Points');
+    expect(keys(['MATCHDAYS', 'KNOCKOUTS'])).not.toContain('standingsZonePoints');
+  });
+
   it('las reglas del cuadro, las de jornadas, las de peleas, las de superviviente, las de la NBA y las de Fórmula 1 cubren todas las del backend', () => {
     const shown = new Set([
       ...keysOf('FULL_BRACKET', true),
@@ -155,14 +166,16 @@ describe('scoringRules', () => {
         section.fields.map((field) => field.key),
       ),
       ...keysOf('SURVIVOR', false),
+      ...keysOf('SEASON', false),
+      ...scoringSections('SEASON', false, false, false, false, null, false, undefined, [
+        'STANDINGS',
+      ]).flatMap((section) => section.fields.map((field) => field.key)),
       ...keysOf('GRAND_PRIX', false),
       ...scoringSections('KNOCKOUTS_ONLY', false, true, true).flatMap((section) =>
         section.fields.map((field) => field.key),
       ),
     ]);
-    // Las zonas de la temporada completa aún no tienen pantalla: solo las conoce el servidor.
-    const withScreen = Object.keys(DEFAULT_SCORING).filter((key) => key !== 'standingsZonePoints');
-    expect([...shown].sort()).toEqual(withScreen.sort());
+    expect([...shown].sort()).toEqual(Object.keys(DEFAULT_SCORING).sort());
   });
 
   it('solo admite enteros entre 0 y el máximo', () => {

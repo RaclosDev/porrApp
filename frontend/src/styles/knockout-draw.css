@@ -32,7 +32,7 @@
 
 .knockout-tie {
   background: var(--surface-raised);
-  color: var(--ink);
+  color: var(--text-main);
   border: 1px solid rgb(var(--ink-rgb) / 0.55);
   border-radius: 8px;
   box-shadow: 0 1px 0 rgb(var(--ink-rgb) / 0.08);
@@ -53,7 +53,7 @@
 .knockout-tie-closed {
   margin-left: auto;
   font-weight: 700;
-  color: var(--ink);
+  color: var(--text-main);
 }
 
 .knockout-tie-teams .team-slot {
@@ -64,7 +64,7 @@
   border: 0 !important;
   border-radius: 0 !important;
   background: transparent;
-  color: var(--ink);
+  color: var(--text-main);
   width: 100%;
 }
 
@@ -137,19 +137,19 @@
   border: 1px solid rgb(var(--ink-rgb) / 0.45);
   border-radius: 6px;
   background: var(--surface-raised);
-  color: var(--ink);
+  color: var(--text-main);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
 }
 
 .knockout-series-option.is-active {
-  background: var(--ink);
+  background: var(--text-main);
   color: var(--surface-raised);
-  border-color: var(--ink);
+  border-color: var(--text-main);
 }
 
 .knockout-series-option:focus-visible {
-  outline: 2px solid var(--ink);
+  outline: 2px solid var(--text-main);
   outline-offset: 2px;
 }

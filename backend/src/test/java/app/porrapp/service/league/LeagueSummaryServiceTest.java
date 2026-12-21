@@ -48,6 +48,7 @@ class LeagueSummaryServiceTest {
     @Mock private PredictionRepository predictionRepository;
     @Mock private MatchPredictionRepository matchPredictionRepository;
     @Mock private LeagueClosure leagueClosure;
+    @Mock private app.porrapp.service.prediction.SeasonStandingsService seasonStandingsService;
 
     @InjectMocks private LeagueSummaryService service;
 
@@ -145,6 +146,24 @@ class LeagueSummaryServiceTest {
 
         // El del lunes se cierra el jueves con su semana; la semana 11 aún no toca.
         assertThat(service.summaries(EMAIL).get(0).pendingPredictions()).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("Temporada completa: las zonas abiertas y sin acabar cuentan como una predicción pendiente")
+    void unfinishedZonesCountAsPending() {
+        League league = League.builder().id(10L).name("Temporada").build();
+        Edition edition = Edition.builder().league(league).competition(Competition.builder().id(3L).build())
+                .poolFormat(PoolFormat.SEASON).status("ACTIVE")
+                .seasonPhases(java.util.EnumSet.of(app.porrapp.model.SeasonPhase.STANDINGS)).build();
+        when(leagueService.getUserLeagues(EMAIL)).thenReturn(List.of(league));
+        when(editionRepository.findByLeagueIdInAndStatus(anyList(), eq("ACTIVE"))).thenReturn(List.of(edition));
+        when(predictionRepository.findByUserGoogleEmailAndLeagueIdIn(eq(EMAIL), anyCollection()))
+                .thenReturn(List.of());
+        when(leaderboardService.getLeaderboard(10L)).thenReturn(List.of());
+        when(seasonStandingsService.incomplete(eq(edition), any(), any(Instant.class))).thenReturn(true, false);
+
+        assertThat(service.summaries(EMAIL).get(0).pendingPredictions()).isEqualTo(1);
+        assertThat(service.summaries(EMAIL).get(0).pendingPredictions()).isZero();
     }
 
     @Test

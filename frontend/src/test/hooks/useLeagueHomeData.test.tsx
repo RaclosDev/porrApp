@@ -204,7 +204,7 @@ describe('useLeagueHomeData', () => {
 
     expect(result.current.matches.items).toEqual([]);
     expect(result.current.matches.title).toBe('Próximos partidos');
-    expect(result.current.matches.empty).toMatch(/empiezan al acabar la fase de liga/);
+    expect(result.current.matches.empty).toMatch(/se sortean al acabar la fase de liga/);
   });
 
   it('en el tenis la ronda de la portada lleva el torneo delante', () => {

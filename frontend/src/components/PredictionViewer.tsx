@@ -53,6 +53,7 @@ function PredictionViewer(props: PredictionViewerProps) {
     customBracket: ownBracket,
     ownBracket,
     knockoutDraw: ownBracket,
+    season: ownBracket,
     matchday: null,
     fightCard: null,
     tennisDraw: null,

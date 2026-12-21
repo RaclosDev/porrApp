@@ -28,6 +28,7 @@ const EXPECTED: Record<LeagueKind, string[] | null> = {
   customBracket: ['Inicio', 'Mi Porra', 'Resultados', 'Ranking', 'Mis Ligas'],
   ownBracket: ['Inicio', 'Mi Porra', 'Resultados', 'Ranking', 'Mis Ligas'],
   knockoutDraw: ['Inicio', 'Mi Porra', 'Resultados', 'Ranking', 'Mis Ligas'],
+  season: ['Inicio', 'Mi Porra', 'Resultados', 'Ranking', 'Mis Ligas'],
   matchday: ['Inicio', 'Jornadas', 'Ranking', 'Tabla', 'Mis Ligas'],
   fightCard: ['Inicio', 'Jornadas', 'Ranking', 'Cartelera', 'Mis Ligas'],
   tennisDraw: ['Inicio', 'Jornadas', 'Ranking', 'Cuadro', 'Mis Ligas'],
@@ -95,7 +96,13 @@ describe('Navegación por clase de liga', () => {
   });
 
   it.each(LEAGUE_KINDS)('«Rellenar mi porra» en una liga %s', (kind) => {
-    const bracket = ['groupStage', 'customBracket', 'ownBracket', 'knockoutDraw'].includes(kind);
+    const bracket = [
+      'groupStage',
+      'customBracket',
+      'ownBracket',
+      'knockoutDraw',
+      'season',
+    ].includes(kind);
     expect(showsFillBracketButton(kind)).toBe(bracket);
   });
 });

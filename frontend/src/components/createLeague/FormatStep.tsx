@@ -27,6 +27,7 @@ import {
   matchSelectionApplies,
 } from './leagueDraft';
 import CardSegmentsField from './CardSegmentsField';
+import SeasonPhasesField from './SeasonPhasesField';
 import { FieldError, OptionCard, StepSection } from './parts';
 import type { StepProps } from './useLeagueDraft';
 
@@ -263,6 +264,7 @@ export default function FormatStep(props: StepProps) {
             : 'Los equipos y los cruces los añades después de crearla.'}
         </p>
       )}
+      {draft.poolFormat === 'SEASON' && <SeasonPhasesField {...props} />}
       {draft.sport === 'TENNIS' && draft.tennisScope && !draft.custom && (
         <TennisSeasonSection {...props} />
       )}

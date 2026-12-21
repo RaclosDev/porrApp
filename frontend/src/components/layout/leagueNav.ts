@@ -68,6 +68,8 @@ const LEAGUE_NAV: Record<LeagueKind, readonly LeagueNavItem[] | null> = {
   customBracket: BRACKET_NAV,
   ownBracket: BRACKET_NAV,
   knockoutDraw: BRACKET_NAV,
+  // Temporada completa: las jornadas, las zonas y las eliminatorias van por pestañas dentro de «Mi porra».
+  season: BRACKET_NAV,
   matchday: MATCHDAY_NAV,
   fightCard: [HOME, MATCHDAYS, RANKING, FIGHT_CARD, MY_LEAGUES],
   tennisDraw: [HOME, MATCHDAYS, RANKING, TENNIS_DRAW, MY_LEAGUES],

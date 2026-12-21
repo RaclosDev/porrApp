@@ -406,7 +406,9 @@ export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNo
   const voters = useMatchVoters(activeGroupId, [
     ...new Set(matches.items.map((match) => match.id).filter(Boolean)),
   ]);
-  const twoWayVoters = activeGroupPoolFormat !== 'MATCH_DAY' || activeGroupWinnerOnly;
+  // Las jornadas de una temporada completa van a 1X2, como las de una liga por jornadas.
+  const drawVotes = activeGroupPoolFormat === 'MATCH_DAY' || activeGroupPoolFormat === 'SEASON';
+  const twoWayVoters = !drawVotes || activeGroupWinnerOnly;
   // Quién ya ha hecho su predicción en la jornada: solo las ligas por jornadas y solo el quién.
   const participants = useRoundParticipants(
     activeGroupId,
@@ -539,7 +541,7 @@ export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNo
                 <button
                   type="button"
                   className="home-status-cta"
-                  onClick={() => navigate(matches.to)}
+                  onClick={() => navigate(matches.pendingTo ?? matches.to)}
                 >
                   Predecir (<AnimatedNumber value={pending} />) →
                 </button>
@@ -673,7 +675,7 @@ export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNo
                       <button
                         type="button"
                         className="home-status-cta mt-3"
-                        onClick={() => navigate(matches.to)}
+                        onClick={() => navigate(matches.pendingTo ?? matches.to)}
                       >
                         Predecir (<AnimatedNumber value={pending} />) →
                       </button>

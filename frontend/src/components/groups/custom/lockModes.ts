@@ -1,4 +1,5 @@
 import type { CustomLockMode } from '../../../services/api';
+import type { SeasonPhase } from '../../../types/api';
 
 export interface LockModeOption {
   value: CustomLockMode;
@@ -146,6 +147,42 @@ export const SERIES_LOCK_MODES: LockModeOption[] = [
     hint: 'Todas las series de una ronda se cierran al empezar la primera.',
   },
 ];
+
+/** «Cada jornada y cada ronda se cierran con su primer partido.», según las fases que juega la liga. */
+export function seasonLockText(
+  phases: readonly SeasonPhase[],
+  mode: string | null | undefined,
+): string {
+  const matchdays = phases.includes('MATCHDAYS');
+  const knockouts = phases.includes('KNOCKOUTS');
+  if (!matchdays && !knockouts) return 'Se cierra al empezar la competición.';
+  const perMatch = mode === 'PER_MATCH';
+  const text = perMatch
+    ? `Cada ${matchdays ? 'partido' : 'cruce'} se cierra al empezar`
+    : matchdays && knockouts
+      ? 'Cada jornada y cada ronda se cierran con su primer partido'
+      : `Cada ${matchdays ? 'jornada' : 'ronda'} se cierra con su primer partido`;
+  // Con jornadas enteras, las zonas se cierran a la vez que la primera: no hace falta decirlo.
+  const zones = phases.includes('STANDINGS') && (perMatch || !matchdays);
+  return `${text}${zones ? '; la clasificación, al empezar la competición' : ''}.`;
+}
+
+/** Temporada completa: jornadas y eliminatorias por rondas o por partidos. Con solo las zonas no hay qué elegir. */
+export const seasonLockModes = (phases: readonly SeasonPhase[]): LockModeOption[] =>
+  phases.some((phase) => phase !== 'STANDINGS')
+    ? [
+        {
+          value: 'PER_ROUND',
+          label: phases.includes('MATCHDAYS') ? 'Por jornadas y rondas' : 'Por rondas',
+          hint: seasonLockText(phases, 'PER_ROUND'),
+        },
+        {
+          value: 'PER_MATCH',
+          label: 'Por partidos',
+          hint: seasonLockText(phases, 'PER_MATCH'),
+        },
+      ]
+    : [];
 
 export const SINGLE_LOCK_MODES = BRACKET_LOCK_MODES.filter(
   (item) => item.value === 'FIXED_DATE' || item.value === 'FIRST_MATCH',

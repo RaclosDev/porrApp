@@ -14,6 +14,8 @@ import type {
   PaymentStatusResponse,
   PoolFormat,
   ScoringRules,
+  SeasonPhase,
+  SeasonStandingsPicker,
   Sport,
   StatusResponse,
 } from '../../types/api';
@@ -54,6 +56,8 @@ export interface CreateGroupRequest {
   lockDate?: string;
   /** Partidos que entran en una liga por jornadas; sin él, todos. */
   matchSelection?: MatchSelectionRequest;
+  /** Temporada completa: las fases que juega la liga (al menos una). */
+  seasonPhases?: SeasonPhase[];
 }
 
 /** Calendario de una competición oficial para elegir los partidos de una liga nueva. */
@@ -138,6 +142,10 @@ interface CustomLockState {
   knockoutRounds?: KnockoutRound[] | null;
   /** Playoffs de la NBA aún sin series: cuándo empiezan (el play-in), si se sabe. */
   playoffsStart?: string | null;
+  /** Temporada completa: cuándo se cierra la predicción de zonas; null si no la tiene o sin partidos aún. */
+  standingsLockAt?: string | null;
+  /** Temporada completa: la predicción de zonas ya está cerrada. */
+  standingsLocked?: boolean;
 }
 
 /** Cruce de unas eliminatorias sorteadas: el local es el de la ida; `winner`, quién pasa. */
@@ -162,6 +170,9 @@ export interface KnockoutRound {
   ties: KnockoutTie[];
 }
 
+/** Temporada completa: tablas, zonas con sus plazas y cierre de la predicción de la clasificación. */
+export const fetchSeasonStandings = (groupId: number) =>
+  request<SeasonStandingsPicker>(`/groups/${groupId}/competition/season-standings`);
 export const fetchCustomLockState = (groupId: number) =>
   request<CustomLockState>(`/groups/${groupId}/competition/lock-state`);
 export const setCustomLockConfig = (

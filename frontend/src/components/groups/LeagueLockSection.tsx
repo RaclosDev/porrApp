@@ -15,6 +15,7 @@ const PROGRESSIVE_LOCK: Record<LeagueKind, boolean> = {
   ownBracket: true,
   groupStage: false,
   knockoutDraw: false,
+  season: false,
   matchday: false,
   fightCard: false,
   tennisDraw: false,
