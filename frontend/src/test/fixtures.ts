@@ -73,6 +73,7 @@ export const DEFAULT_SCORING: ScoringRules = {
   nbaConferenceSemifinalExactPoints: 10,
   nbaConferenceFinalExactPoints: 15,
   nbaFinalsExactPoints: 25,
+  standingsZonePoints: 2,
 };
 
 /** Puntuación de una liga de cuadro completo con las reglas por defecto. */
