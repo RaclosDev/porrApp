@@ -170,7 +170,8 @@ export function timeLabel(ms: number) {
 }
 
 export interface Payment {
-  fromId: number;
+  /** `null`: se repartió más que el bote y ese premio no lo cubre nadie. */
+  fromId: number | null;
   from: string;
   /** `null`: lo paga al sobrante, el dinero del bote que no se llevó nadie. */
   toId: number | null;
@@ -215,6 +216,18 @@ export function settlements(results: PokerSession['results']): Payment[] {
         toId: null,
         to: 'sobrante',
         cents: -debtor.cents,
+      });
+    }
+  }
+  // Y al revés: si se repartió más que el bote, lo que alguien ganó y nadie debe, para que se vea que falta.
+  for (const creditor of creditors.slice(c)) {
+    if (creditor.cents > 0) {
+      payments.push({
+        fromId: null,
+        from: 'bote',
+        toId: creditor.id,
+        to: creditor.name,
+        cents: creditor.cents,
       });
     }
   }

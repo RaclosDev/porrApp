@@ -348,6 +348,15 @@ public final class PokerDTO {
                           List<Edit> edits) {
     }
 
+    /**
+     * Un eliminado que volvió a la mesa con una recompra.
+     *
+     * @param rebuys recompras que llevaba contando esa; deshacer justo esa lo devuelve a los eliminados
+     * @param after  quiénes habían caído antes que él
+     */
+    public record Comeback(long playerId, int rebuys, List<Long> after) {
+    }
+
     /** Una corrección a mano: cuándo, quién y qué. */
     public record Edit(long at, String by, String text) {
     }

@@ -49,6 +49,16 @@ describe('PokerResultEditor', () => {
     );
   });
 
+  it('deja guardar unas recompras apuntadas a mano por encima del límite', () => {
+    const over = session(null);
+    over.settings.rebuy = { costCents: 500, chips: 1000, limit: 2, throughLevel: 1 };
+    over.results[0].rebuys = 3;
+    render(<PokerResultEditor session={over} busy={false} onSave={vi.fn()} onClose={vi.fn()} />);
+
+    expect(screen.getByLabelText<HTMLInputElement>('Recompras de Kike').max).toBe('3');
+    expect(screen.getByLabelText<HTMLInputElement>('Recompras de Toto').max).toBe('2');
+  });
+
   it('sin fichas no ofrece quitarlas', () => {
     render(
       <PokerResultEditor session={session(null)} busy={false} onSave={vi.fn()} onClose={vi.fn()} />,

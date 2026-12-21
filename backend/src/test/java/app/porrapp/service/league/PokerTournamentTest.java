@@ -73,6 +73,79 @@ class PokerTournamentTest {
     }
 
     @Test
+    void extrasNotedByHandOverTheLimitDoNotBlockLaterEdits() {
+        var session = activeSession();
+        var settings = new Settings(101, 100, new Extra(100, 100, 2, 1), null, List.of(70, 30),
+                List.of(new BlindLevel(10, 1, 2, 0)));
+        session.setSettings(settings);
+        session.setEntries(List.of(new Entry(1, "Ana", 3, 0), new Entry(2, "Luis", 1, 0), new Entry(3, "Paz", 0, 0)));
+
+        PokerTournament.editLive(session, settings, 1000);
+
+        // Bajar el límite por debajo de lo apuntado, o quitar las recompras, sigue sin caber.
+        for (Extra rebuy : java.util.Arrays.asList(null, new Extra(100, 100, 1, 1))) {
+            var fits = new java.util.ArrayList<>(session.getEntries());
+            fits.set(0, new Entry(1, "Ana", 2, 0));
+            var other = activeSession();
+            other.setSettings(settings);
+            other.setEntries(fits);
+            assertThatThrownBy(() -> PokerTournament.editLive(other, new Settings(101, 100, rebuy, null,
+                    List.of(70, 30), settings.levels()), 1000)).isInstanceOf(BusinessException.class);
+        }
+
+        session.setEliminations(List.of(3L, 2L));
+        PokerTournament.apply(session, new Command(Action.CLOSE, 0L, null), 1000);
+        var day = java.time.LocalDate.of(2026, 12, 1);
+        PokerTournament.editResults(session, new EditResults(day, 0L, List.of(new ResultEdit(1, 3, 0),
+                new ResultEdit(2, 1, 0), new ResultEdit(3, 0, 0))));
+        assertThat(session.getScheduledOn()).isEqualTo(day);
+        assertThatThrownBy(() -> PokerTournament.editResults(session, new EditResults(day, 0L, List.of(
+                new ResultEdit(1, 4, 0), new ResultEdit(2, 1, 0), new ResultEdit(3, 0, 0)))))
+                .isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    void undoingTheRebuyThatBroughtAPlayerBackReturnsThemToTheirPlace() {
+        var session = activeSession();
+        session.setSettings(new Settings(101, 100, new Extra(100, 100, null, 1), null, List.of(70, 30),
+                List.of(new BlindLevel(10, 1, 2, 0))));
+        session.setEntries(List.of(new Entry(1, "Ana", 0, 0), new Entry(2, "Luis", 1, 0), new Entry(3, "Paz", 0, 0),
+                new Entry(4, "Eva", 0, 0), new Entry(5, "Leo", 0, 0)));
+        session.setEliminations(List.of(3L, 2L));
+        PokerTournament.apply(session, new Command(Action.REBUY, 0L, 2L), 1000);
+        PokerTournament.apply(session, new Command(Action.ELIMINATE, 0L, 4L), 1000);
+        assertThat(session.getEliminations()).containsExactly(3L, 4L);
+
+        // Otra recompra más tarde: deshacerla no lo elimina, porque no fue la que lo devolvió a la mesa.
+        PokerTournament.apply(session, new Command(Action.REBUY, 0L, 2L), 1000);
+        PokerTournament.apply(session, new Command(Action.UNDO_REBUY, 0L, 2L), 1000);
+        assertThat(session.getEliminations()).containsExactly(3L, 4L);
+
+        PokerTournament.apply(session, new Command(Action.UNDO_REBUY, 0L, 2L), 1000);
+        assertThat(session.getEliminations()).containsExactly(3L, 2L, 4L);
+        assertThat(session.getEntries().get(1).rebuys()).isEqualTo(1);
+
+        // La recompra que ya llevaba de antes tampoco lo mueve.
+        PokerTournament.apply(session, new Command(Action.UNDO_REBUY, 0L, 2L), 1000);
+        assertThat(session.getEliminations()).containsExactly(3L, 2L, 4L);
+    }
+
+    @Test
+    void theOnlyPlayerLeftCannotBeSentBackToTheEliminated() {
+        var session = activeSession();
+        session.setSettings(new Settings(101, 100, new Extra(100, 100, null, 1), null, List.of(70, 30),
+                List.of(new BlindLevel(10, 1, 2, 0))));
+        session.setEliminations(List.of(3L));
+        PokerTournament.apply(session, new Command(Action.REBUY, 0L, 3L), 1000);
+        PokerTournament.apply(session, new Command(Action.ELIMINATE, 0L, 1L), 1000);
+        PokerTournament.apply(session, new Command(Action.ELIMINATE, 0L, 2L), 1000);
+
+        assertThatThrownBy(() -> PokerTournament.apply(session, new Command(Action.UNDO_REBUY, 0L, 3L), 1000))
+                .isInstanceOf(BusinessException.class);
+        assertThat(session.getEntries().get(2).rebuys()).isEqualTo(1);
+    }
+
+    @Test
     void addOnsFollowTheirOwnLimitPerPlayer() {
         var limited = activeSession();
         var levels = List.of(new BlindLevel(10, 1, 2, 0));

@@ -232,10 +232,22 @@ export function PokerHistory({
                   {payments.map((payment) => (
                     <li
                       key={`${payment.fromId}-${payment.toId}`}
-                      className={payment.toId === null ? 'is-leftover' : undefined}
+                      className={
+                        payment.toId === null || payment.fromId === null ? 'is-leftover' : undefined
+                      }
                     >
-                      <RosterAvatar playerId={payment.fromId} name={payment.from} size={32} />
-                      {payment.toId === null ? (
+                      {payment.fromId === null ? (
+                        <span className="poker-payment-pot" aria-hidden="true">
+                          <Coins size={18} />
+                        </span>
+                      ) : (
+                        <RosterAvatar playerId={payment.fromId} name={payment.from} size={32} />
+                      )}
+                      {payment.fromId === null ? (
+                        <span>
+                          Sin cubrir por el bote: falta por pagar a <strong>{payment.to}</strong>
+                        </span>
+                      ) : payment.toId === null ? (
                         <span>
                           <strong>{payment.from}</strong> paga al <strong>sobrante</strong>
                         </span>
