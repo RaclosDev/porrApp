@@ -268,6 +268,7 @@ public class CompetitionImportService {
             checkImportCancellation();
             matchEventProcessor.process(event, teams, batch);
         }
+        matchEventProcessor.resolveQualifiers(batch);
         if (batch.resultsChanged()) {
             if (GroupTournamentTables.applies(competition)) {
                 GroupTournamentTables.refresh(competition, knockoutBracketService, standingsService);
