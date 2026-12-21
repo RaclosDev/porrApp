@@ -42,10 +42,6 @@ public final class DrawnKnockout {
     /** Entre las eliminatorias de una temporada y las de la siguiente pasan meses. */
     private static final Duration NEW_SEASON_GAP = Duration.ofDays(90);
 
-    private static final Comparator<Match> BY_DATE = Comparator
-            .comparing(Match::getMatchDate, Comparator.nullsLast(Comparator.<Instant>naturalOrder()))
-            .thenComparing(Match::getId, Comparator.nullsLast(Comparator.<Long>naturalOrder()));
-
     private DrawnKnockout() {
     }
 
@@ -143,7 +139,7 @@ public final class DrawnKnockout {
         List<Match> knockout = all.stream()
                 .filter(match -> match.getRound() != null && order.contains(match.getRound()))
                 .filter(match -> isReal(match.getHomeTeam()) || isReal(match.getAwayTeam()))
-                .sorted(BY_DATE)
+                .sorted(Match.BY_DATE)
                 .toList();
         knockout = lastSeason(knockout);
         Instant created = edition == null ? null : edition.getCreatedAt();
@@ -176,7 +172,7 @@ public final class DrawnKnockout {
     /** Partidos de la ronda agrupados en cruces por pareja de rivales, por orden de importación. */
     static List<Tie> ties(List<Match> matches) {
         Map<String, List<Match>> byPair = new LinkedHashMap<>();
-        for (Match match : matches.stream().sorted(BY_DATE).toList()) {
+        for (Match match : matches.stream().sorted(Match.BY_DATE).toList()) {
             byPair.computeIfAbsent(pairKey(match), key -> new ArrayList<>()).add(match);
         }
         return byPair.values().stream().map(legs -> new Tie(List.copyOf(legs)))

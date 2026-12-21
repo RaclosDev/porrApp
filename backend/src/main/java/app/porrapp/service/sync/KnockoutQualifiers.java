@@ -6,7 +6,6 @@ import app.porrapp.model.Team;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -31,9 +30,6 @@ final class KnockoutQualifiers {
     /** La ronda siguiente empieza antes de este margen; más allá ya es otra temporada u otro torneo. */
     private static final Duration NEXT_ROUND = Duration.ofDays(75);
 
-    private static final Comparator<Match> BY_DATE = Comparator.comparing(Match::getMatchDate)
-            .thenComparing(Match::getId, Comparator.nullsLast(Comparator.<Long>naturalOrder()));
-
     private KnockoutQualifiers() {
     }
 
@@ -46,7 +42,7 @@ final class KnockoutQualifiers {
         List<Match> knockout = matches.stream()
                 .filter(m -> ORDER.contains(m.getRound()) && m.getMatchDate() != null
                         && real(m.getHomeTeam()) && real(m.getAwayTeam()))
-                .sorted(BY_DATE)
+                .sorted(Match.BY_DATE)
                 .toList();
 
         List<List<Match>> ties = new ArrayList<>();

@@ -62,7 +62,7 @@ public class StandingsService {
         byGroup.keySet().stream().sorted().forEach(group -> {
             List<Match> groupMatches = allMatches.stream()
                 .filter(m -> group.equalsIgnoreCase(m.getGroupName()))
-                .sorted(Comparator.comparing(Match::getMatchDate, Comparator.nullsLast(Comparator.naturalOrder())))
+                .sorted(Match.BY_DATE)
                 .collect(Collectors.toList());
             sorted.addAll(sortGroupStandings(byGroup.get(group), groupMatches));
         });
@@ -272,7 +272,7 @@ public class StandingsService {
     private List<GroupStanding> rankGroup(String group, List<GroupStanding> standings, List<Match> allMatches) {
         List<Match> matches = allMatches.stream()
                 .filter(m -> group.equalsIgnoreCase(m.getGroupName()))
-                .sorted(Comparator.comparing(Match::getMatchDate, Comparator.nullsLast(Comparator.naturalOrder())))
+                .sorted(Match.BY_DATE)
                 .toList();
         List<GroupStanding> ranked = sortGroupStandings(standings, matches);
         Map<Long, Integer> statuses = MathematicalStatusCalculator.calculateStatus(ranked, matches);
