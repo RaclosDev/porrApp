@@ -1,7 +1,7 @@
 import { lazy, Suspense, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ScrollText, Settings, Trophy, UserPlus } from 'lucide-react';
-import { useAppContext } from '../../context/AppContext';
+import { useActiveLeague, useSession } from '../../context/leagueData';
 import ActiveLeagueDropdown from '../ActiveLeagueDropdown';
 import LeagueRulesModal from '../LeagueRulesModal';
 import LeagueInviteDialog from './LeagueInviteDialog';
@@ -24,7 +24,8 @@ interface Props {
  * siempre en el mismo sitio, Reglas, Premios (en las porras), Invitar y —para quien administra— Administrar.
  */
 export default function LeagueHero({ fallbackName, children, invite, inviteCode }: Props) {
-  const { activeGroupId, activeGroupName, activeGroupRules, userGroups, userId } = useAppContext();
+  const { activeGroupId, userId } = useSession();
+  const { activeGroupName, activeGroupRules, userGroups } = useActiveLeague();
   const navigate = useNavigate();
   const [showRules, setShowRules] = useState(false);
   const [showInvite, setShowInvite] = useState(false);

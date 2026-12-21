@@ -7,31 +7,8 @@ import { SESSION_REVISION_KEY } from '../services/sessionHint';
 import { useWebSocket } from '../hooks/useWebSocket';
 import { useAppStore, defaultBracketState, getInitialBracketState } from '../store/useAppStore';
 import { writeDraft } from '../utils/drafts';
-import {
-  useActiveLeague,
-  useLeagueDataEffects,
-  useLeagueRanking,
-  useOfficialData,
-} from './leagueData';
+import { LeagueDataLoader, useLeagueDataEffects } from './leagueEffects';
 import { pickMostRecentLeague } from './leagueFallback';
-
-type StoreState = ReturnType<typeof useAppStore.getState>;
-
-/** Borrador del cuadro: cambia con cada clic, así que solo lo lee quien lo edita. */
-const BRACKET_DRAFT_KEYS = [
-  'bracketState',
-  'setBracketState',
-  'topScorer',
-  'setTopScorer',
-] as const;
-type BracketDraftKey = (typeof BRACKET_DRAFT_KEYS)[number];
-
-const withoutBracketDraft = (state: StoreState) =>
-  Object.fromEntries(
-    Object.entries(state).filter(
-      ([key]) => !(BRACKET_DRAFT_KEYS as readonly string[]).includes(key),
-    ),
-  ) as Omit<StoreState, BracketDraftKey>;
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
@@ -197,7 +174,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     queryClient,
   ]);
 
-  return children;
+  return (
+    <>
+      <LeagueDataLoader />
+      {children}
+    </>
+  );
 }
 
 /** Borrador del cuadro y goleador elegido, para el editor del cuadro (useBracket). */
@@ -210,16 +192,3 @@ export const useBracketDraft = () =>
       setTopScorer: s.setTopScorer,
     })),
   );
-
-/**
- * Sesión, liga activa, datos oficiales y ranking en un solo objeto. Para lo que use una sola
- * parte, mejor el hook de esa parte (`useActiveLeague`, `useOfficialData`, `useLeagueRanking`).
- * No incluye el borrador del cuadro (`useBracketDraft`): cambiaría en cada clic del editor.
- */
-export const useAppContext = () => {
-  const session = useAppStore(useShallow(withoutBracketDraft));
-  const league = useActiveLeague();
-  const official = useOfficialData();
-  const ranking = useLeagueRanking();
-  return { ...session, ...league, ...official, ...ranking };
-};

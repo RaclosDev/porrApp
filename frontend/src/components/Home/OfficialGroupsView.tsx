@@ -1,7 +1,6 @@
 import PaperLoading from '../PaperLoading';
 import { useState } from 'react';
-import { useAppContext } from '../../context/AppContext';
-import { useTournamentData } from '../../context/leagueData';
+import { useLeagueMatches, useMatchRadar, useTournamentData } from '../../context/leagueData';
 import GroupStandingsCard from './GroupStandingsCard';
 import GroupMatchesModal from '../GroupMatchesModal';
 import BestThirdsPanel from './BestThirdsPanel';
@@ -18,7 +17,8 @@ import InkStamp from '../InkStamp';
  * tablas de posiciones por grupo, panel de mejores terceros, partidos en directo y pichichi.
  */
 export default function OfficialGroupsView() {
-  const { allGames, loading: loadingOfficial, matchRadar } = useAppContext();
+  const { allGames, loading: loadingOfficial } = useLeagueMatches();
+  const { matchRadar } = useMatchRadar();
   const {
     groupOdds,
     groupStandings: officialPoints,

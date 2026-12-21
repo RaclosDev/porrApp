@@ -1,3 +1,4 @@
+import { appState } from '../context/leagueDataMock';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { beforeEach, describe, it, expect, vi } from 'vitest';
 import ActiveLeagueDropdown from '../../components/ActiveLeagueDropdown';
@@ -29,32 +30,34 @@ vi.mock('react-router-dom', async () => {
   };
 });
 
-vi.mock('../../context/AppContext', () => ({
-  useAppContext: () => ({
-    activeGroupId: 1,
-    activeGroupName: 'Peña Madridista',
-    activeCompetitionName: 'LaLiga EA Sports',
-    activeCompetitionFormatType: 'LEAGUE',
-    userGroups: [
-      {
-        id: 1,
-        name: 'Peña Madridista',
-        competitionName: 'LaLiga EA Sports',
-        poolFormat: 'MATCH_DAY',
-      },
-      {
-        id: 2,
-        name: 'Amigos Mundial 2026',
-        competitionName: 'FIFA World Cup 2026',
-        poolFormat: 'TOURNAMENT',
-      },
-      ...mockState.extraGroups,
-    ],
-    changeGroup: mockChangeGroup,
-    isAuthenticated: true,
-    userGroupsLoaded: mockState.userGroupsLoaded,
-  }),
-}));
+vi.mock('../../context/leagueData', () => import('../context/leagueDataMock'));
+appState.mockImplementation(
+  () =>
+    ({
+      activeGroupId: 1,
+      activeGroupName: 'Peña Madridista',
+      activeCompetitionName: 'LaLiga EA Sports',
+      activeCompetitionFormatType: 'LEAGUE',
+      userGroups: [
+        {
+          id: 1,
+          name: 'Peña Madridista',
+          competitionName: 'LaLiga EA Sports',
+          poolFormat: 'MATCH_DAY',
+        },
+        {
+          id: 2,
+          name: 'Amigos Mundial 2026',
+          competitionName: 'FIFA World Cup 2026',
+          poolFormat: 'TOURNAMENT',
+        },
+        ...mockState.extraGroups,
+      ],
+      changeGroup: mockChangeGroup,
+      isAuthenticated: true,
+      userGroupsLoaded: mockState.userGroupsLoaded,
+    }) as never,
+);
 
 describe('ActiveLeagueDropdown Component', () => {
   beforeEach(() => {

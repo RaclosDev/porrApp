@@ -2,14 +2,14 @@ import ActiveLeagueDropdown from './ActiveLeagueDropdown';
 import { NavLink, useNavigate } from 'react-router-dom';
 import React, { lazy, useState, useEffect, Suspense } from 'react';
 import { lazyPage } from '../services/chunkReload';
-import { useAppContext } from '../context/AppContext';
-import { useMyLeaguePrediction } from '../hooks/useLeaguePredictions';
+import { useActiveLeague, usePredictionViewer, useSession } from '../context/leagueData';
 import type { SettingsSection } from './ProfileSettingsModal';
 import { useAppStore } from '../store/useAppStore';
 import MobileBottomNav from './MobileBottomNav';
 import DemoBanner from './layout/DemoBanner';
 import DemoBar from '../demo/DemoBar';
 import { DEMO, EMBED } from '../demo/mode';
+import FillBracketButton from './layout/FillBracketButton';
 import MainNav from './layout/MainNav';
 import HeaderActions from './layout/HeaderActions';
 import PublicHeader from './landing/PublicHeader';
@@ -56,19 +56,9 @@ const noLeagueAllowed = (pathname: string) =>
  * @component
  */
 function Layout({ children }: { children: React.ReactNode }) {
-  const {
-    userName,
-    viewerPredictionId,
-    leagueKind,
-    loading,
-    isDemoMode,
-    exitDemoMode,
-    isAuthenticated,
-    userGroups,
-    userGroupsLoaded,
-  } = useAppContext();
-  // Basta con los pronósticos propios: la lista de toda la liga solo la piden las pantallas que la usan.
-  const myPrediction = useMyLeaguePrediction();
+  const { userName, isDemoMode, exitDemoMode, isAuthenticated } = useSession();
+  const { viewerPredictionId } = usePredictionViewer();
+  const { leagueKind, userGroups, userGroupsLoaded } = useActiveLeague();
   const navigate = useNavigate();
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   // Ajustes de cuenta abiertos y en qué sección: «Avisos» abre directamente la suya.
@@ -217,23 +207,7 @@ function Layout({ children }: { children: React.ReactNode }) {
                 <>
                   <ActiveLeagueDropdown variant="compact" />
 
-                  {loading ||
-                  !showsFillBracketButton(leagueKind) ||
-                  (userName && myPrediction) ? null : (
-                    <button
-                      id="btn-complete-my-prediction-header"
-                      className={`glass-btn primary-btn header-porra-cta py-1.5 px-3.5 min-h-9.5 rounded-[10px] font-bold text-[0.875rem] whitespace-nowrap ${isNavLocked ? 'cursor-not-allowed' : 'cursor-pointer'} ${isNavLocked ? 'opacity-[0.4]' : 'opacity-[1]'}`}
-                      onClick={() => navigate('/prediction')}
-                      disabled={isNavLocked}
-                      aria-label="Rellenar mi porra"
-                      title="Rellenar mi porra"
-                    >
-                      <span className="header-porra-cta-label">Rellenar mi porra</span>
-                      <span className="header-porra-cta-short" aria-hidden="true">
-                        Rellenar
-                      </span>
-                    </button>
-                  )}
+                  {showsFillBracketButton(leagueKind) && <FillBracketButton locked={isNavLocked} />}
                 </>
               )}
             </div>

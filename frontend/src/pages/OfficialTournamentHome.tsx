@@ -1,5 +1,10 @@
 import { useMemo, useState } from 'react';
-import { useAppContext } from '../context/AppContext';
+import {
+  useActiveLeague,
+  useLeagueMatches,
+  useMatchRadar,
+  useSession,
+} from '../context/leagueData';
 import { splitCustomRounds } from '../utils/customBracket';
 import {
   SWISS_LOSSES_TO_EXIT,
@@ -28,8 +33,10 @@ import { useFlip } from '../hooks/useFlip';
  * series reales de la competición y la fase previa se muestra como balance de victorias y derrotas.
  */
 export default function OfficialTournamentHome() {
-  const { allGames, matchRadar, loading, activeCompetitionName, activeGroupName, activeGroupId } =
-    useAppContext();
+  const { activeGroupId } = useSession();
+  const { activeCompetitionName, activeGroupName } = useActiveLeague();
+  const { allGames, loading } = useLeagueMatches();
+  const { matchRadar } = useMatchRadar();
   const [activeTab, setActiveTab] = useState<'cuadro' | 'grupos'>('cuadro');
   const [activePanel, setActivePanel] = useState<'live' | 'scorers' | null>(null);
 

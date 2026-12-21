@@ -5,7 +5,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createGroup, fetchCompetitions, uploadGroupImage } from '../services/api';
 import { queryKeys } from '../services/queryKeys';
-import { useAppContext } from '../context/AppContext';
+import { useSession } from '../context/leagueData';
 import PaperLoading from '../components/PaperLoading';
 import { undoToast } from '../utils/undoToast';
 import { celebrate } from '../utils/celebrate';
@@ -79,7 +79,7 @@ function focusFirstError(errors: StepErrors) {
  */
 export default function CreateLeague() {
   const queryClient = useQueryClient();
-  const { changeGroup } = useAppContext();
+  const { changeGroup } = useSession();
   const competitions = useQuery({
     queryKey: queryKeys.competitions(),
     queryFn: fetchCompetitions,

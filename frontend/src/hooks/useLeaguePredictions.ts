@@ -8,7 +8,7 @@ const NO_PREDICTIONS: PredictionSummary[] = [];
 
 /**
  * Pronósticos de todos los participantes de la liga activa. Los piden solo las pantallas que los
- * usan; `useAppContext().participantsHashes` lee los mismos datos de la caché sin pedirlos.
+ * usan; `useLeagueRanking().participantsHashes` lee los mismos datos de la caché sin pedirlos.
  */
 export function useLeaguePredictions(): PredictionSummary[] {
   const activeGroupId = useAppStore((state) => state.activeGroupId);

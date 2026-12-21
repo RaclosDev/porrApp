@@ -1,6 +1,11 @@
 import toast from 'react-hot-toast';
 import { useState, useMemo } from 'react';
-import { useAppContext } from '../context/AppContext';
+import {
+  useActiveLeague,
+  useLeagueMatches,
+  useLeagueRanking,
+  useSession,
+} from '../context/leagueData';
 import type { MatchdayPoints, ParticipantScore } from '../types/api';
 import { rankingMatchday } from '../utils/matchday';
 import { canvasToPngBlob, shareOrDownload } from '../utils/shareImage';
@@ -71,21 +76,16 @@ function rankRows(list: LeaderboardRow[], col: SortColumn) {
 }
 
 export function useLeaderboard() {
-  const state = useAppContext();
+  const { activeGroupId, userId, userName } = useSession();
   const {
-    leaderboardData,
-    leaderboardMatchdays,
-    loading: loadingData,
-    loadingLeaderboard,
     activeGroupName,
-    activeGroupId,
     activeGroupPichichi,
     activeGroupScorerPick,
     activeGroupPoolFormat,
     activeGroupAdminIds,
-    userId,
-    userName,
-  } = state;
+  } = useActiveLeague();
+  const { loading: loadingData } = useLeagueMatches();
+  const { leaderboardData, leaderboardMatchdays, loadingLeaderboard } = useLeagueRanking();
   const [sharing, setSharing] = useState(false);
   const [sortColumn, setSortColumn] = useState<SortColumn>('total');
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
@@ -254,7 +254,6 @@ export function useLeaderboard() {
   };
 
   return {
-    state,
     results,
     loading,
     activeGroupName,

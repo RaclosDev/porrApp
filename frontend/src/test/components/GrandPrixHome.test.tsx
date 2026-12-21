@@ -1,3 +1,4 @@
+import { appState } from '../context/leagueDataMock';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -5,20 +6,22 @@ import { describe, expect, it, vi } from 'vitest';
 import GrandPrixHome from '../../components/grandPrix/GrandPrixHome';
 import type { GrandPrix, GrandPrixBoard, RaceDriver } from '../../types/api';
 
-vi.mock('../../context/AppContext', () => ({
-  useAppContext: () => ({
-    activeGroupId: 7,
-    activeGroupName: 'Porra del paddock',
-    activeCompetitionName: 'Fórmula 1',
-    isAuthenticated: true,
-    userId: 1,
-    userName: 'Ana',
-    leaderboardData: [
-      { id: 1, userId: 1, name: 'Ana', total: 42 },
-      { id: 2, userId: 2, name: 'Luis', total: 30 },
-    ],
-  }),
-}));
+vi.mock('../../context/leagueData', () => import('../context/leagueDataMock'));
+appState.mockImplementation(
+  () =>
+    ({
+      activeGroupId: 7,
+      activeGroupName: 'Porra del paddock',
+      activeCompetitionName: 'Fórmula 1',
+      isAuthenticated: true,
+      userId: 1,
+      userName: 'Ana',
+      leaderboardData: [
+        { id: 1, userId: 1, name: 'Ana', total: 42 },
+        { id: 2, userId: 2, name: 'Luis', total: 30 },
+      ],
+    }) as never,
+);
 
 const api = vi.hoisted(() => ({
   fetchGrandPrixBoard: vi.fn(),

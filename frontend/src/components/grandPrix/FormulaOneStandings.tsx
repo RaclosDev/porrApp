@@ -3,7 +3,7 @@ import { useState } from 'react';
 import AnimatedNumber from '../AnimatedNumber';
 import { useQuery } from '@tanstack/react-query';
 import { Trophy } from 'lucide-react';
-import { useAppContext } from '../../context/AppContext';
+import { useSession } from '../../context/leagueData';
 import { fetchFormulaOneStandings } from '../../services/api';
 import { queryKeys } from '../../services/queryKeys';
 import PaperLoading from '../PaperLoading';
@@ -25,7 +25,7 @@ const standingsGap = (points: number, leader: number) =>
 
 /** «Mundial»: clasificación de pilotos y de constructores de la temporada, según ESPN. */
 export default function FormulaOneStandings() {
-  const { activeGroupId, isAuthenticated } = useAppContext();
+  const { activeGroupId, isAuthenticated } = useSession();
   const [table, setTable] = useState<Table>('drivers');
   const standings = useQuery({
     queryKey: queryKeys.formulaOneStandings(activeGroupId),

@@ -1,18 +1,18 @@
+import { appState } from '../context/leagueDataMock';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { expect, it, vi } from 'vitest';
 import GroupsDashboard from '../../pages/GroupsDashboard';
 import type GroupMembersModal from '../../components/GroupMembersModal';
-import { useAppContext } from '../../context/AppContext';
 import {
   fetchMyGroups,
   fetchCompetitions,
   uploadGroupImage,
   deleteGroupImage,
 } from '../../services/api';
-import { appContext, group } from '../context/fixtures';
-vi.mock('../../context/AppContext', () => ({ useAppContext: vi.fn() }));
+import { appStateWith, group } from '../context/fixtures';
+vi.mock('../../context/leagueData', () => import('../context/leagueDataMock'));
 vi.mock('../../services/api', async (original) => ({
   ...(await original<typeof import('../../services/api')>()),
   fetchMyGroups: vi.fn(),
@@ -44,9 +44,7 @@ it.each(['upload', 'remove'] as const)(
     vi.mocked(deleteGroupImage).mockReturnValue(
       pending.then(() => ({ status: 'success', imageUrl: null })),
     );
-    vi.mocked(useAppContext).mockReturnValue(
-      appContext({ isAuthenticated: true, userId: '1', userName: 'Ana' }),
-    );
+    appState.mockReturnValue(appStateWith({ isAuthenticated: true, userId: '1', userName: 'Ana' }));
     vi.mocked(fetchMyGroups).mockResolvedValue([
       group({ id: 1, name: 'Liga A', adminUserId: 1, imageUrl: '/a.png' }),
       group({ id: 2, name: 'Liga B', adminUserId: 1, imageUrl: '/b.png' }),

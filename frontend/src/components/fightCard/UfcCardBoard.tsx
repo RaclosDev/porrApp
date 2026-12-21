@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import PaperLoading from '../PaperLoading';
-import { useAppContext } from '../../context/AppContext';
+import { useActiveLeague, useSession } from '../../context/leagueData';
 import { useMatchdayStats } from '../../hooks/useMatchdayStats';
 import { fetchMatchdayFixtures } from '../../services/api';
 import { leaderboardMatchdaysQuery } from '../../services/queries';
@@ -256,7 +256,8 @@ function Summary({ summary }: { summary: CardSummary }) {
  * cada luchador, cómo acabó cada pelea, qué eligió la liga (cuando ya se puede ver) y tu predicción.
  */
 export default function UfcCardBoard() {
-  const { activeGroupId, activeCompetitionName, userId, userName } = useAppContext();
+  const { activeGroupId, userId, userName } = useSession();
+  const { activeCompetitionName } = useActiveLeague();
   const [selected, setSelected] = useState<string | null>(null);
   const selectId = useId();
   const groupId = activeGroupId ?? '';

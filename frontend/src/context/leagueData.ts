@@ -1,11 +1,9 @@
-import { useEffect, useMemo, useRef } from 'react';
-import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMemo } from 'react';
+import { keepPreviousData, queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useShallow } from 'zustand/react/shallow';
-import { normalizeCountryName } from '../utils/constants';
 import {
   fetchCustomMatches,
   fetchGroup,
-  fetchLeaderboard,
   fetchLeaderboardMatchdays,
   fetchMatchRadar,
   fetchMatches,
@@ -16,7 +14,7 @@ import {
 } from '../services/api';
 import { isApiError } from '../services/apiError';
 import { queryKeys } from '../services/queryKeys';
-import { featuredGroupQuery, leaguePredictionsQuery, myGroupsQuery } from '../services/queries';
+import { leaderboardQuery, leaguePredictionsQuery, myGroupsQuery } from '../services/queries';
 import { useAppStore } from '../store/useAppStore';
 import type {
   Group,
@@ -26,8 +24,7 @@ import type {
   TournamentFormat,
 } from '../types/api';
 import { WORLD_CUP_2026_FORMAT } from '../utils/firstKnockoutRound';
-import { leagueHintOf, rememberLeagueHint } from '../services/leagueKindHint';
-import { forgetLeague, isLeaving, pickMostRecentLeague } from './leagueFallback';
+import { localCopy } from './localCopy';
 import { useLeagueDataWanted } from './leagueDataRoute';
 import { isScoreboardLeague } from '../utils/scoreboardLeague';
 import { MATCH_KINDS, leagueKindOf, type LeagueKind } from './leagueKind';
@@ -61,34 +58,6 @@ try {
   /* almacenamiento bloqueado */
 }
 
-/**
- * Copia local de los datos oficiales y públicos (clasificación, cuotas, partidos) para pintar algo
- * al abrir la app sin red. Solo datos públicos: nada de una liga privada se guarda en el dispositivo.
- */
-const localCopy = {
-  read(key: string): unknown {
-    try {
-      const raw = localStorage.getItem(key);
-      return raw ? JSON.parse(normalizeCountryName(raw)) : undefined;
-    } catch {
-      return undefined;
-    }
-  },
-  write(key: string, data: unknown) {
-    if (!data) return;
-    try {
-      localStorage.setItem(key, JSON.stringify(data));
-    } catch {
-      /* almacenamiento lleno o bloqueado */
-    }
-  },
-  /** La copia guardada si es un objeto; si no, los datos anteriores de la consulta. */
-  objectOr<T>(key: string, previous: T | undefined): T | undefined {
-    const cached = localCopy.read(key);
-    return cached && typeof cached === 'object' ? (cached as T) : previous;
-  },
-};
-
 /** La respuesta trae los cruces de la primera ronda: sin ellos no hay cuadro que pintar. */
 const isTournamentFormat = (value: unknown): value is TournamentFormat =>
   Boolean(value) &&
@@ -99,15 +68,42 @@ const isTournamentFormat = (value: unknown): value is TournamentFormat =>
 const isObject = (value: unknown): value is object =>
   Boolean(value) && typeof value === 'object' && typeof value !== 'function';
 
-/** Estado de la liga activa, con los datos en bruto que usan los demás hooks de este módulo. */
-function useLeagueState() {
-  const { activeGroupId, isAuthenticated, choosingLeague } = useAppStore(
+/** La liga activa; sin ninguna elegida, solo el nombre que lo dice. */
+export const activeGroupQuery = (activeGroupId: string) =>
+  queryOptions<Partial<Group>>({
+    queryKey: queryKeys.group(activeGroupId),
+    queryFn: () =>
+      activeGroupId ? fetchGroup(activeGroupId) : Promise.resolve({ name: NO_GROUP_NAME }),
+  });
+
+/** Quién usa la app y qué liga tiene abierta. */
+export const useSession = () =>
+  useAppStore(
     useShallow((s) => ({
       activeGroupId: s.activeGroupId,
+      userId: s.userId,
+      userName: s.userName,
       isAuthenticated: s.isAuthenticated,
+      isDemoMode: s.isDemoMode,
       choosingLeague: s.choosingLeague,
+      changeGroup: s.changeGroup,
+      setUserName: s.setUserName,
+      exitDemoMode: s.exitDemoMode,
     })),
   );
+
+/** La porra de otra persona que se está mirando, y cómo abrirla o cerrarla. */
+export const usePredictionViewer = () =>
+  useAppStore(
+    useShallow((s) => ({
+      viewerPredictionId: s.viewerPredictionId,
+      setViewerPredictionId: s.setViewerPredictionId,
+    })),
+  );
+
+/** Estado de la liga activa, con los datos en bruto que usan los demás hooks de este módulo. */
+export function useLeagueState() {
+  const { activeGroupId, isAuthenticated, choosingLeague } = useSession();
 
   const {
     data: userGroups,
@@ -119,10 +115,8 @@ function useLeagueState() {
     data: groupInfo,
     isPending: groupPending,
     error: groupError,
-  } = useQuery<Partial<Group>>({
-    queryKey: queryKeys.group(activeGroupId),
-    queryFn: () =>
-      activeGroupId ? fetchGroup(activeGroupId) : Promise.resolve({ name: NO_GROUP_NAME }),
+  } = useQuery({
+    ...activeGroupQuery(activeGroupId),
     placeholderData: () => {
       if (!activeGroupId) return { name: NO_GROUP_NAME };
       const fromList = Array.isArray(userGroups)
@@ -228,17 +222,14 @@ export function useActiveLeague() {
   return league;
 }
 
-/** Datos oficiales de la competición activa: partidos y radar. */
-export function useOfficialData() {
-  const activeGroupId = useAppStore((s) => s.activeGroupId);
+/** Marcador en directo, últimos resultados y próximos partidos de la competición activa. */
+export function useMatchRadar() {
   const wanted = useLeagueDataWanted();
   const {
     competitionReady,
-    loadingGroup,
     activeCompetitionId,
     activeGroupCustomCompetition: isCustomCompetition,
   } = useLeagueState();
-
   const {
     data: radar,
     isError: radarFailed,
@@ -249,6 +240,26 @@ export function useOfficialData() {
     queryFn: () => (isCustomCompetition ? EMPTY_RADAR : fetchMatchRadar(activeCompetitionId!)),
     enabled: wanted && competitionReady && !isCustomCompetition,
   });
+  return {
+    matchRadar: competitionReady && isObject(radar) ? radar : EMPTY_RADAR,
+    /** El radar aún no ha llegado: evita decir «no hay partidos» mientras se pide. */
+    loadingMatchRadar: competitionReady && !isCustomCompetition && radarPending && !radarFailed,
+    /** No se ha podido pedir y no hay nada guardado que enseñar: no es lo mismo que no tener partidos. */
+    matchRadarError: competitionReady && radarFailed && !isObject(radar),
+    retryMatchRadar: refetchRadar,
+  };
+}
+
+/** Todos los partidos de la competición activa. */
+export function useLeagueMatches() {
+  const activeGroupId = useAppStore((s) => s.activeGroupId);
+  const wanted = useLeagueDataWanted();
+  const {
+    competitionReady,
+    loadingGroup,
+    activeCompetitionId,
+    activeGroupCustomCompetition: isCustomCompetition,
+  } = useLeagueState();
 
   const matchesCacheKey = `cached_matches_${activeCompetitionId}`;
   const {
@@ -286,16 +297,11 @@ export function useOfficialData() {
   }, [matches]);
 
   return {
-    matchRadar: competitionReady && isObject(radar) ? radar : EMPTY_RADAR,
     allGames: competitionReady && Array.isArray(matches) ? matches : EMPTY_ARRAY,
     nameToIdMap,
     loading: loadingGroup || (loadingMatches && !matches),
-    /** El radar aún no ha llegado: evita decir «no hay partidos» mientras se pide. */
-    loadingMatchRadar: competitionReady && !isCustomCompetition && radarPending && !radarFailed,
-    /** No se han podido pedir y no hay nada guardado que enseñar: no es lo mismo que no tener partidos. */
-    matchRadarError: competitionReady && radarFailed && !isObject(radar),
+    /** No se han podido pedir y no hay ninguno guardado. */
     matchesError: matchesFailed && !Array.isArray(matches),
-    retryMatchRadar: refetchRadar,
     retryMatches: refetchMatches,
   };
 }
@@ -391,7 +397,7 @@ export function useTournamentData() {
  * Una liga de juegos de mesa no tiene ranking de predicciones (el servidor lo rechaza). Hasta saber qué
  * liga es no se pide: así no sale una petición de más al abrir el marcador.
  */
-const hasPredictionRanking = (
+export const hasPredictionRanking = (
   activeGroupId: string | null | undefined,
   groupInfo: Pick<Group, 'kind'> | null | undefined,
 ) =>
@@ -402,7 +408,6 @@ const hasPredictionRanking = (
 
 /** Ranking de la liga activa y pronósticos ya descargados. */
 export function useLeagueRanking() {
-  const queryClient = useQueryClient();
   const activeGroupId = useAppStore((s) => s.activeGroupId);
   const wanted = useLeagueDataWanted();
   const { leagueKind, groupInfo } = useLeagueState();
@@ -421,11 +426,7 @@ export function useLeagueRanking() {
     error: leaderboardError,
     isPending: leaderboardPending,
     refetch: refetchLeaderboard,
-  } = useQuery({
-    queryKey: queryKeys.leaderboard(activeGroupId),
-    queryFn: () => fetchLeaderboard(activeGroupId),
-    enabled: wanted && hasRanking,
-  });
+  } = useQuery({ ...leaderboardQuery(activeGroupId), enabled: wanted && hasRanking });
 
   const { data: leaderboardMatchdays } = useQuery({
     queryKey: queryKeys.leaderboardMatchdays(activeGroupId),
@@ -443,155 +444,26 @@ export function useLeagueRanking() {
     /** El ranking no ha podido cargarse y no hay ninguno guardado: no es una liga sin participantes. */
     leaderboardError: Boolean(hasRanking && leaderboardError) && !Array.isArray(leaderboard),
     retryLeaderboard: refetchLeaderboard,
-    /** Recarga los datos de la liga activa (tras guardar, aceptar o borrar un pronóstico). */
-    fetchData: () =>
-      Promise.all(
-        [
-          queryKeys.group(activeGroupId),
-          queryKeys.groupMembers(activeGroupId),
-          queryKeys.customMatches(activeGroupId),
-          queryKeys.customTeams(activeGroupId),
-          queryKeys.predictions(activeGroupId),
-          queryKeys.myPredictions(),
-          queryKeys.leaderboard(activeGroupId),
-          queryKeys.leaderboardMatchdays(activeGroupId),
-          queryKeys.matchdayFixtures(activeGroupId),
-          queryKeys.predictionScore(),
-        ].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
-      ),
   };
 }
 
-/**
- * Efectos de la liga activa. Van una sola vez en `AppProvider`: dentro de los hooks de datos se
- * repetían en cada componente que los usaba.
- */
-export function useLeagueDataEffects() {
+/** Recarga los datos de la liga activa (tras guardar, aceptar o borrar un pronóstico). */
+export function useRefreshLeague() {
   const queryClient = useQueryClient();
-  const {
-    activeGroupId,
-    storeCompetitionId,
-    setActiveCompetitionId,
-    isDemoMode,
-    changeGroup,
-    isAuthenticated,
-    choosingLeague,
-  } = useAppStore(
-    useShallow((s) => ({
-      activeGroupId: s.activeGroupId,
-      storeCompetitionId: s.activeCompetitionId,
-      setActiveCompetitionId: s.setActiveCompetitionId,
-      isDemoMode: s.isDemoMode,
-      changeGroup: s.changeGroup,
-      isAuthenticated: s.isAuthenticated,
-      choosingLeague: s.choosingLeague,
-    })),
-  );
-  const wanted = useLeagueDataWanted();
-  const { groupInfo, leagueKind } = useLeagueState();
-  const { data: myGroups, dataUpdatedAt: myGroupsUpdatedAt } = useQuery(
-    myGroupsQuery(isAuthenticated),
-  );
-
-  // La clase de la liga activa se guarda como pista para el próximo arranque (`screenWarmup`): con
-  // ella empieza a pedir la pantalla antes de que llegue la liga. Cada vez que llega la real, la corrige.
-  useEffect(() => {
-    const hint = leagueHintOf(leagueKind);
-    if (!isDemoMode && activeGroupId && hint) rememberLeagueHint(activeGroupId, hint);
-  }, [leagueKind, activeGroupId, isDemoMode]);
-
-  // La competición de la liga activa se guarda para el próximo arranque.
-  useEffect(() => {
-    if (groupInfo?.competitionId != null && groupInfo.competitionId !== storeCompetitionId) {
-      setActiveCompetitionId(groupInfo.competitionId);
-    }
-  }, [groupInfo?.competitionId, storeCompetitionId, setActiveCompetitionId]);
-
-  // Un 403 o 404 en la liga activa (p. ej. tras una expulsión o si la han borrado) refresca la lista
-  // de ligas; si ya no está, el efecto de abajo abre otra. El ranking se pide en todas las
-  // pantallas; los pronósticos, solo en las que los usan.
-  const { error: predictionsError } = useQuery({
-    ...leaguePredictionsQuery(activeGroupId),
-    enabled: false,
-  });
-  const { error: leaderboardError } = useQuery({
-    queryKey: queryKeys.leaderboard(activeGroupId),
-    queryFn: () => fetchLeaderboard(activeGroupId),
-    enabled: wanted && hasPredictionRanking(activeGroupId, groupInfo),
-  });
-  const { error: groupError } = useQuery<Partial<Group>>({
-    queryKey: queryKeys.group(activeGroupId),
-    // Solo mira el error de la consulta de la liga, pero lleva su lectura: si esta consulta se crea
-    // antes que la que la pide, una invalidación la relanzaría sin saber cómo leerla.
-    queryFn: () =>
-      activeGroupId ? fetchGroup(activeGroupId) : Promise.resolve({ name: NO_GROUP_NAME }),
-    enabled: false,
-  });
-  const forbiddenError = [groupError, predictionsError, leaderboardError].find(
-    (error) => isApiError(error, 403) || isApiError(error, 404) || isApiError(error, 410),
-  );
-  useEffect(() => {
-    if (!isDemoMode && forbiddenError && activeGroupId) {
-      console.warn('No se pudieron cargar los datos de la liga activa', {
-        activeGroupId,
-        message: forbiddenError.message,
-      });
-      queryClient.invalidateQueries({ queryKey: queryKeys.myGroups() });
-    }
-  }, [forbiddenError, activeGroupId, queryClient, isDemoMode]);
-
-  // Cuándo se eligió la liga activa: una lista de ligas anterior aún no la incluye (recién creada).
-  const selectedAt = useRef({ groupId: activeGroupId, at: 0 });
-  useEffect(() => {
-    if (selectedAt.current.groupId !== activeGroupId)
-      selectedAt.current = { groupId: activeGroupId, at: Date.now() };
-  }, [activeGroupId]);
-
-  // La liga abandonada se olvida cuando las pantallas ya piden la nueva: antes, sus consultas
-  // aún montadas la volverían a guardar.
-  const leftGroupId = useRef<string | null>(null);
-  useEffect(() => {
-    const left = leftGroupId.current;
-    if (!left || left === activeGroupId) return;
-    leftGroupId.current = null;
-    forgetLeague(queryClient, left);
-  }, [activeGroupId, queryClient]);
-
-  // La liga activa ya no es del usuario (se ha salido, la han borrado o le han quitado el acceso) o
-  // no hay ninguna elegida teniendo ligas: se abre la más reciente sin recargar y se olvida la
-  // anterior. Sin ligas queda vacía y cada pantalla lo explica. Al arrancar elige AppProvider.
-  useEffect(() => {
-    if (isDemoMode || !isAuthenticated || choosingLeague || !Array.isArray(myGroups)) return;
-    if (localStorage.getItem('pendingJoinCode')) return;
-    if (activeGroupId && myGroups.some((g) => String(g.id) === activeGroupId)) return;
-    if (!activeGroupId && myGroups.length === 0) return;
-    if (activeGroupId && myGroupsUpdatedAt < selectedAt.current.at) {
-      // Lista anterior a la elección (p. ej. una liga recién creada): se confirma con el servidor.
-      void queryClient.invalidateQueries({ queryKey: queryKeys.myGroups() });
-      return;
-    }
-    const left = activeGroupId;
-    // Si la salida aún espera al servidor no se olvida nada: lo hará al confirmarse y, si falla, la liga vuelve.
-    leftGroupId.current = left && !isLeaving(left) ? left : null;
-    changeGroup(pickMostRecentLeague(myGroups.filter((g) => String(g.id) !== left)));
-  }, [
-    activeGroupId,
-    myGroups,
-    myGroupsUpdatedAt,
-    isAuthenticated,
-    isDemoMode,
-    choosingLeague,
-    changeGroup,
-    queryClient,
-  ]);
-
-  // La demo sin liga elegida abre la liga pública destacada.
-  const needsFeaturedGroup = isDemoMode && !activeGroupId;
-  const { data: featuredGroup } = useQuery({
-    ...featuredGroupQuery(),
-    enabled: needsFeaturedGroup,
-  });
-  useEffect(() => {
-    if (needsFeaturedGroup && featuredGroup?.id != null) changeGroup(featuredGroup.id);
-  }, [needsFeaturedGroup, featuredGroup, changeGroup]);
+  const activeGroupId = useAppStore((s) => s.activeGroupId);
+  return () =>
+    Promise.all(
+      [
+        queryKeys.group(activeGroupId),
+        queryKeys.groupMembers(activeGroupId),
+        queryKeys.customMatches(activeGroupId),
+        queryKeys.customTeams(activeGroupId),
+        queryKeys.predictions(activeGroupId),
+        queryKeys.myPredictions(),
+        queryKeys.leaderboard(activeGroupId),
+        queryKeys.leaderboardMatchdays(activeGroupId),
+        queryKeys.matchdayFixtures(activeGroupId),
+        queryKeys.predictionScore(),
+      ].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
+    );
 }

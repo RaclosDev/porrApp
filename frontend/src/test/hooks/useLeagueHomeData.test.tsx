@@ -1,15 +1,15 @@
+import { appState } from '../context/leagueDataMock';
 import { renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useLeagueHomeData } from '../../hooks/useLeagueHomeData';
-import { useAppContext } from '../../context/AppContext';
 import * as api from '../../services/api';
 import type { CardSegment, Match } from '../../types/api';
-import { appContext, matchdayFixture } from '../context/fixtures';
+import { appStateWith, matchdayFixture } from '../context/fixtures';
 
-vi.mock('../../context/AppContext', () => ({ useAppContext: vi.fn() }));
-vi.mock('../../context/leagueData', () => ({
+vi.mock('../../context/leagueData', async () => ({
+  ...(await import('../context/leagueDataMock')),
   useTournamentData: () => ({ groupOdds: {}, groupStandings: {} }),
 }));
 vi.mock('../../services/api', () => ({
@@ -58,8 +58,8 @@ describe('useLeagueHomeData', () => {
   });
 
   it('una liga de varias competiciones enseña su semana y no la tabla de una competición', async () => {
-    vi.mocked(useAppContext).mockReturnValue(
-      appContext({
+    appState.mockReturnValue(
+      appStateWith({
         activeGroupId: '5',
         activeCompetitionId: 2,
         activeGroupPoolFormat: 'MATCH_DAY',
@@ -96,8 +96,8 @@ describe('useLeagueHomeData', () => {
   });
 
   it('en la UFC enseña la velada en el orden de la cartelera, con la estelar arriba', async () => {
-    vi.mocked(useAppContext).mockReturnValue(
-      appContext({
+    appState.mockReturnValue(
+      appStateWith({
         activeGroupId: '7',
         activeCompetitionId: 17,
         activeGroupPoolFormat: 'MATCH_DAY',
@@ -142,8 +142,8 @@ describe('useLeagueHomeData', () => {
   });
 
   it('una liga con todos los partidos sigue con la jornada y la tabla de su competición', async () => {
-    vi.mocked(useAppContext).mockReturnValue(
-      appContext({
+    appState.mockReturnValue(
+      appStateWith({
         activeGroupId: '5',
         activeCompetitionId: 2,
         activeGroupPoolFormat: 'MATCH_DAY',
@@ -167,8 +167,8 @@ describe('useLeagueHomeData', () => {
       { ...row, group: 'Fase suiza', teamName: 'Gen.G', rank: 1 },
       { ...row, group: 'Fase suiza', teamName: 'T1', rank: 2, wins: 3, losses: 2 },
     ] as never);
-    vi.mocked(useAppContext).mockReturnValue(
-      appContext({
+    appState.mockReturnValue(
+      appStateWith({
         activeGroupId: '5',
         activeCompetitionId: 3,
         activeCompetitionExternalId: 'lol.worlds',
@@ -186,8 +186,8 @@ describe('useLeagueHomeData', () => {
   });
 
   it('unas eliminatorias aún sin sortear explican cuándo empiezan en vez de decir que no hay partidos', () => {
-    vi.mocked(useAppContext).mockReturnValue(
-      appContext({
+    appState.mockReturnValue(
+      appStateWith({
         activeGroupId: '12',
         activeCompetitionId: 3,
         activeCompetitionExternalId: 'uefa.champions',
@@ -208,8 +208,8 @@ describe('useLeagueHomeData', () => {
   });
 
   it('en el tenis la ronda de la portada lleva el torneo delante', () => {
-    vi.mocked(useAppContext).mockReturnValue(
-      appContext({
+    appState.mockReturnValue(
+      appStateWith({
         activeGroupId: '5',
         activeCompetitionId: 41,
         activeCompetitionName: 'Masters de París',
@@ -225,8 +225,8 @@ describe('useLeagueHomeData', () => {
   });
 
   it('en una liga de varios torneos de tenis la ronda ya trae el torneo', async () => {
-    vi.mocked(useAppContext).mockReturnValue(
-      appContext({
+    appState.mockReturnValue(
+      appStateWith({
         activeGroupId: '6',
         activeCompetitionId: 41,
         activeGroupPoolFormat: 'MATCH_DAY',
@@ -251,8 +251,8 @@ describe('useLeagueHomeData', () => {
   });
 
   it('una liga de temporada de tenis enseña sus partidos y no los de su competición principal', async () => {
-    vi.mocked(useAppContext).mockReturnValue(
-      appContext({
+    appState.mockReturnValue(
+      appStateWith({
         activeGroupId: '15',
         activeCompetitionId: 19,
         activeGroupPoolFormat: 'MATCH_DAY',

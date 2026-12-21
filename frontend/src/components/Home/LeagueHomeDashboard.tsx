@@ -1,7 +1,12 @@
 import { useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { useAppContext } from '../../context/AppContext';
+import {
+  useActiveLeague,
+  useLeagueMatches,
+  useLeagueRanking,
+  useSession,
+} from '../../context/leagueData';
 import { MATCH_KINDS } from '../../context/leagueKind';
 import { useLeagueHomeData } from '../../hooks/useLeagueHomeData';
 import { useMatchVoters } from '../../hooks/useMatchVoters';
@@ -36,23 +41,17 @@ const sameText = (a: string | null | undefined, b: string | null | undefined) =>
  * `afterHero` va justo bajo el título de la liga: el cierre de una liga terminada.
  */
 export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNode }) {
+  const { activeGroupId, userId, isAuthenticated, isDemoMode } = useSession();
   const {
-    activeGroupId,
     activeGroupName,
     activeCompetitionName,
-    leaderboardData,
-    userId,
-    isAuthenticated,
     activeGroupPoolFormat,
     leagueKind,
     activeGroupWinnerOnly,
-    loading: loadingOfficialData,
-    loadingLeaderboard,
-    matchesError,
-    retryMatches,
     userGroups,
-    isDemoMode,
-  } = useAppContext();
+  } = useActiveLeague();
+  const { loading: loadingOfficialData, matchesError, retryMatches } = useLeagueMatches();
+  const { leaderboardData, loadingLeaderboard } = useLeagueRanking();
   const { data: summaries, isLoading: loadingSummaries } = useQuery(
     myLeagueSummariesQuery(isAuthenticated),
   );

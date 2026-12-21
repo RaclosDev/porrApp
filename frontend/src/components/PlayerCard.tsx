@@ -2,7 +2,7 @@ import { createContext, useContext, useMemo, useState, type ReactNode } from 're
 import PersonCard from './PersonCard';
 import { UserAvatar } from './Avatar';
 import ZoomableAvatar from './ZoomableAvatar';
-import { useAppContext } from '../context/AppContext';
+import { useLeagueRanking } from '../context/leagueData';
 import { displayRoundLabel } from '../utils/matchday';
 import type { MatchdayPoints, ParticipantScore } from '../types/api';
 import { rankByTotal } from '../utils/leaderboardRank';
@@ -147,7 +147,7 @@ function matchdayStats(id: number, rows: ParticipantScore[], matchdays: Matchday
 }
 
 function PlayerCard({ player, onClose }: { player: PlayerRef; onClose: () => void }) {
-  const { leaderboardData, leaderboardMatchdays } = useAppContext();
+  const { leaderboardData, leaderboardMatchdays } = useLeagueRanking();
   const { row, rank, stats } = useMemo(() => {
     const rows = leaderboardData as ParticipantScore[];
     const byRank = rankByTotal(rows);

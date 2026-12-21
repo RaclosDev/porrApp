@@ -2,6 +2,7 @@
 import { queryOptions } from '@tanstack/react-query';
 import {
   fetchFeaturedGroup,
+  fetchLeaderboard,
   fetchLeaderboardLogs,
   fetchLeaderboardMatchdays,
   fetchMyGroups,
@@ -43,6 +44,13 @@ export const myLeagueSummariesQuery = (isAuthenticated: boolean) =>
     queryFn: fetchMyLeagueSummaries,
     enabled: isAuthenticated,
     staleTime: 30_000,
+  });
+
+/** Clasificación de una liga. */
+export const leaderboardQuery = (groupId: string) =>
+  queryOptions({
+    queryKey: queryKeys.leaderboard(groupId),
+    queryFn: () => fetchLeaderboard(groupId),
   });
 
 /**

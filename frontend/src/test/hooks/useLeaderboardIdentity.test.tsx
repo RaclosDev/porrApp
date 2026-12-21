@@ -1,14 +1,14 @@
+import { appState } from '../context/leagueDataMock';
 import { renderHook } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import { useLeaderboard } from '../../hooks/useLeaderboard';
-import { useAppContext } from '../../context/AppContext';
-import { appContext, participantScore } from '../context/fixtures';
+import { appStateWith, participantScore } from '../context/fixtures';
 
-vi.mock('../../context/AppContext', () => ({ useAppContext: vi.fn() }));
+vi.mock('../../context/leagueData', () => import('../context/leagueDataMock'));
 
 it('uses user ids for admin status and own matchday points despite duplicate names', () => {
-  vi.mocked(useAppContext).mockReturnValue(
-    appContext({
+  appState.mockReturnValue(
+    appStateWith({
       userId: '2',
       userName: 'Ana',
       activeGroupAdminId: 1,
@@ -35,8 +35,13 @@ it('uses user ids for admin status and own matchday points despite duplicate nam
 });
 
 it('does not infer administrator status from an absent id and a matching name', () => {
-  vi.mocked(useAppContext).mockReturnValue(
-    appContext({ userId: '2', userName: 'Ana', activeGroupAdminId: null, activeGroupAdmin: 'Ana' }),
+  appState.mockReturnValue(
+    appStateWith({
+      userId: '2',
+      userName: 'Ana',
+      activeGroupAdminId: null,
+      activeGroupAdmin: 'Ana',
+    }),
   );
   const { result } = renderHook(() => useLeaderboard());
   expect(result.current.isLeagueAdmin).toBe(false);

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Check, ChevronRight, Lock } from 'lucide-react';
-import { useAppContext } from '../../context/AppContext';
+import { useActiveLeague, useLeagueRanking, useSession } from '../../context/leagueData';
 import { fetchFormulaOneStandings, fetchGrandPrixBoard } from '../../services/api';
 import { queryKeys } from '../../services/queryKeys';
 import type { GrandPrix, RaceDriver } from '../../types/api';
@@ -33,14 +33,9 @@ const TOP_COUNT = 5;
  * predicción, el ranking de la liga, el Mundial y las ya disputadas con su podio.
  */
 export default function GrandPrixHome({ afterHero }: { afterHero?: ReactNode }) {
-  const {
-    activeGroupId,
-    activeCompetitionName,
-    isAuthenticated,
-    leaderboardData,
-    userId,
-    userName,
-  } = useAppContext();
+  const { activeGroupId, isAuthenticated, userId, userName } = useSession();
+  const { activeCompetitionName } = useActiveLeague();
+  const { leaderboardData } = useLeagueRanking();
   const navigate = useNavigate();
   const board = useQuery({
     queryKey: queryKeys.grandPrix(activeGroupId, userId),

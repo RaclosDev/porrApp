@@ -1,3 +1,4 @@
+import { appState } from '../context/leagueDataMock';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -11,23 +12,25 @@ vi.mock(import('react-router-dom'), async (original) => ({
   ...(await original()),
   useNavigate: () => navigate,
 }));
-vi.mock('../../context/AppContext', () => ({
-  useAppContext: () => ({
-    activeGroupId: '10',
-    activeGroupName: 'Tebas League',
-    activeCompetitionName: 'LaLiga',
-    activeGroupRules: null,
-    leaderboardData: [],
-    userGroups: [],
-    userId: '7',
-    isAuthenticated: false,
-    activeGroupPoolFormat: 'MATCH_DAY',
-    leagueKind: 'matchday',
-    activeGroupWinnerOnly: false,
-    loading: false,
-    loadingLeaderboard: false,
-  }),
-}));
+vi.mock('../../context/leagueData', () => import('../context/leagueDataMock'));
+appState.mockImplementation(
+  () =>
+    ({
+      activeGroupId: '10',
+      activeGroupName: 'Tebas League',
+      activeCompetitionName: 'LaLiga',
+      activeGroupRules: null,
+      leaderboardData: [],
+      userGroups: [],
+      userId: '7',
+      isAuthenticated: false,
+      activeGroupPoolFormat: 'MATCH_DAY',
+      leagueKind: 'matchday',
+      activeGroupWinnerOnly: false,
+      loading: false,
+      loadingLeaderboard: false,
+    }) as never,
+);
 vi.mock('../../components/ActiveLeagueDropdown', () => ({ default: () => null }));
 vi.mock('../../hooks/useMatchVoters', () => ({ useMatchVoters: () => new Map() }));
 vi.mock('../../hooks/useRoundParticipants', () => ({ useRoundParticipants: () => [] }));

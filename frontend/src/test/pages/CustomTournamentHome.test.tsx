@@ -1,15 +1,15 @@
+import { appState } from '../context/leagueDataMock';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import CustomTournamentHome from '../../pages/CustomTournamentHome';
 import * as api from '../../services/api';
-import * as appContextModule from '../../context/AppContext';
-import { appContext } from '../context/fixtures';
+import { appStateWith } from '../context/fixtures';
 import type { Match } from '../../types/api';
 
 vi.mock('../../services/api');
-vi.mock('../../context/AppContext');
+vi.mock('../../context/leagueData', () => import('../context/leagueDataMock'));
 vi.mock('../../hooks/useLeaguePredictions', () => ({ useMyLeaguePrediction: () => undefined }));
 
 const knockout = (fields: Partial<Match>) =>
@@ -29,8 +29,8 @@ const renderHome = () =>
 describe('CustomTournamentHome', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(appContextModule.useAppContext).mockReturnValue(
-      appContext({
+    appState.mockReturnValue(
+      appStateWith({
         activeGroupId: '10',
         activeGroupName: 'LOL Worlds 2026',
         activeCompetitionName: 'Worlds 2026',

@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import type { QueryClient } from '@tanstack/react-query';
 import type { Group, Match } from '../types/api';
+import { tournamentKey } from '../services/endpoints/organizedTournaments';
 import { queryKeys } from '../services/queryKeys';
 import { getAuthToken } from '../services/api';
 import { DEMO } from '../demo/mode';
@@ -58,7 +59,7 @@ const leagueKeys = (leagueId: string | number, isMine: boolean) => [
   queryKeys.group(leagueId),
   queryKeys.groupMembers(leagueId),
   queryKeys.poker(leagueId),
-  ['organizedTournament', 'admin', String(leagueId)],
+  tournamentKey(String(leagueId), false),
   queryKeys.leagueScoring(leagueId),
   queryKeys.leaguePrizes(leagueId),
   queryKeys.predictions(leagueId),

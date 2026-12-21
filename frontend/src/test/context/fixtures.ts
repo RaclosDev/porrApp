@@ -1,5 +1,5 @@
 import { vi } from 'vitest';
-import type { useAppContext } from '../../context/AppContext';
+import type { AppState } from './leagueDataMock';
 import { useAppStore } from '../../store/useAppStore';
 import type {
   Group,
@@ -9,8 +9,7 @@ import type {
   FriendPrediction,
 } from '../../types/api';
 
-export type AppContextValue = ReturnType<typeof useAppContext>;
-export const appContext = (fields: Partial<AppContextValue> = {}): AppContextValue => ({
+export const appStateWith = (fields: Partial<AppState> = {}): AppState => ({
   ...useAppStore.getInitialState(),
   leagueKind: 'none',
   matchRadar: { live: [], last: [], next: [] },

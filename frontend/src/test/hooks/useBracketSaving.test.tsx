@@ -1,10 +1,10 @@
+import { appState, useTournamentData, type AppState } from '../context/leagueDataMock';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import toast from 'react-hot-toast';
 import { MemoryRouter } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useAppContext, useBracketDraft } from '../../context/AppContext';
-import { useTournamentData } from '../../context/leagueData';
+import { useBracketDraft } from '../../context/AppContext';
 import { useBracket } from '../../hooks/useBracket';
 import * as api from '../../services/api';
 import {
@@ -19,8 +19,8 @@ import { standing } from '../fixtures';
 
 const navigate = vi.fn();
 
-vi.mock('../../context/AppContext', () => ({ useAppContext: vi.fn(), useBracketDraft: vi.fn() }));
-vi.mock('../../context/leagueData', () => ({ useTournamentData: vi.fn() }));
+vi.mock('../../context/AppContext', () => ({ useBracketDraft: vi.fn() }));
+vi.mock('../../context/leagueData', () => import('../context/leagueDataMock'));
 vi.mock('../../services/api', () => ({
   createPrediction: vi.fn(),
   fetchMyPredictions: vi.fn(),
@@ -110,13 +110,11 @@ beforeEach(() => {
     participantsHashes: [],
   };
   tournament = { groupOdds: {}, groupStandings: {} };
-  vi.mocked(useAppContext).mockImplementation(
-    () => context as unknown as ReturnType<typeof useAppContext>,
-  );
+  appState.mockImplementation(() => context as unknown as AppState);
   vi.mocked(useBracketDraft).mockImplementation(
     () => context as unknown as ReturnType<typeof useBracketDraft>,
   );
-  vi.mocked(useTournamentData).mockImplementation(
+  useTournamentData.mockImplementation(
     () => tournament as unknown as ReturnType<typeof useTournamentData>,
   );
   vi.mocked(api.getAuthToken).mockReturnValue(null);

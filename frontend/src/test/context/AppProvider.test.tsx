@@ -1,12 +1,13 @@
 import { render, screen, act, waitFor } from '@testing-library/react';
 import { describe, it, expect, beforeEach } from 'vitest';
-import { AppProvider, useAppContext } from '../../context/AppContext';
+import { AppProvider } from '../../context/AppContext';
+import { useAllLeagueData } from './useAllLeagueData';
 import { useTournamentData } from '../../context/leagueData';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useAppStore, defaultBracketState } from '../../store/useAppStore';
 
 function ConsumerComponent() {
-  const { allGames, nameToIdMap, leaderboardData } = useAppContext();
+  const { allGames, nameToIdMap, leaderboardData } = useAllLeagueData();
   const { groupStandings: officialPoints, groupOdds } = useTournamentData();
   return (
     <div>
@@ -21,7 +22,7 @@ function ConsumerComponent() {
   );
 }
 
-describe('AppProvider & useAppContext', () => {
+describe('AppProvider', () => {
   let queryClient: QueryClient;
 
   beforeEach(() => {

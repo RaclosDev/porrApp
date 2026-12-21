@@ -1,13 +1,13 @@
+import { appState, type AppState } from '../context/leagueDataMock';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { useAppContext } from '../../context/AppContext';
 import { useGrandPrixInsights } from '../../hooks/useGrandPrixInsights';
 import { fetchGrandPrixBoard, fetchGrandPrixSeasonPicks } from '../../services/api';
 import type { GrandPrix, GrandPrixBoard, GrandPrixMemberPick, RaceDriver } from '../../types/api';
 
-vi.mock('../../context/AppContext', () => ({ useAppContext: vi.fn() }));
+vi.mock('../../context/leagueData', () => import('../context/leagueDataMock'));
 vi.mock(import('../../services/api'), async (original) => ({
   ...(await original()),
   fetchGrandPrixBoard: vi.fn(),
@@ -66,12 +66,12 @@ const board: GrandPrixBoard = {
 };
 
 const league = (over: object = {}) =>
-  vi.mocked(useAppContext).mockReturnValue({
+  appState.mockReturnValue({
     activeGroupId: '7',
     activeGroupName: 'Fórmula 1 de la oficina',
     userId: 3,
     ...over,
-  } as unknown as ReturnType<typeof useAppContext>);
+  } as unknown as AppState);
 
 const render = () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });

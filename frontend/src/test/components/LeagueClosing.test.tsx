@@ -1,3 +1,4 @@
+import { appState, type AppState } from '../context/leagueDataMock';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
@@ -5,14 +6,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import LeagueClosing from '../../components/league/LeagueClosing';
 import * as api from '../../services/api';
-import * as appContextModule from '../../context/AppContext';
-import { appContext, participantScore } from '../context/fixtures';
+import { appStateWith, participantScore } from '../context/fixtures';
 import type { LeagueSummary } from '../../types/api';
 
-type AppContextValue = ReturnType<typeof appContextModule.useAppContext>;
-
 vi.mock('../../services/api');
-vi.mock('../../context/AppContext');
+vi.mock('../../context/leagueData', () => import('../context/leagueDataMock'));
 vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(), error: vi.fn() } }));
 
 const players = ['Ana', 'Luis', 'Eva', 'Marta'].map((name, index) =>
@@ -29,10 +27,10 @@ const summary = (fields: Partial<LeagueSummary>): LeagueSummary => ({
   ...fields,
 });
 
-const renderClosing = (summaries: LeagueSummary[], fields: Partial<AppContextValue> = {}) => {
+const renderClosing = (summaries: LeagueSummary[], fields: Partial<AppState> = {}) => {
   vi.mocked(api.fetchMyLeagueSummaries).mockResolvedValue(summaries);
-  vi.mocked(appContextModule.useAppContext).mockReturnValue(
-    appContext({
+  appState.mockReturnValue(
+    appStateWith({
       isAuthenticated: true,
       activeGroupId: '10',
       activeGroupName: 'Los Cracks',

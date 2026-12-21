@@ -2,7 +2,7 @@ import toast from 'react-hot-toast';
 import { useState, useEffect, useEffectEvent, useMemo, useRef, useCallback } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router-dom';
-import type { useAppContext } from '../context/AppContext';
+import { useActiveLeague, useSession } from '../context/leagueData';
 import {
   fetchMatchdayFixtures,
   fetchSurvivorStatus,
@@ -65,16 +65,9 @@ const requestedRoundIn = (state: unknown): string | null =>
  * jornada elegida. Si el resumen falla o viene vacío, se pide la temporada entera y las
  * jornadas se sacan de los partidos.
  */
-export function useMatchdayPredictor(context: ReturnType<typeof useAppContext>) {
-  const {
-    activeGroupId,
-    activeGroupIsLocked,
-    activeGroupPoolFormat,
-    leagueKind,
-    userId,
-    userName,
-    isAuthenticated,
-  } = context;
+export function useMatchdayPredictor() {
+  const { activeGroupId, userId, userName, isAuthenticated } = useSession();
+  const { activeGroupIsLocked, activeGroupPoolFormat, leagueKind } = useActiveLeague();
 
   const isMatchDay = MATCH_KINDS[leagueKind];
 

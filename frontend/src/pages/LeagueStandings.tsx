@@ -5,7 +5,7 @@ import { useState, type ReactNode } from 'react';
 import { useFlip } from '../hooks/useFlip';
 import { useQuery } from '@tanstack/react-query';
 import { Link, Navigate } from 'react-router-dom';
-import { useAppContext } from '../context/AppContext';
+import { useActiveLeague, useSession } from '../context/leagueData';
 import { fetchCompetitionStandings, fetchCustomStandings } from '../services/api';
 import { queryKeys } from '../services/queryKeys';
 import { NoLeagueState, UnsupportedLeagueState } from '../components/NoLeagueState';
@@ -31,7 +31,7 @@ import {
  * Fórmula 1, el Mundial.
  */
 export default function LeagueStandings() {
-  const { leagueKind, groupError } = useAppContext();
+  const { leagueKind, groupError } = useActiveLeague();
   const views: Record<LeagueKind, ReactNode> = {
     loading: <LeagueLoadState />,
     error: <LeagueLoadState error={groupError} />,
@@ -66,15 +66,15 @@ export function CompetitionTable() {
   const [showComplete, setShowComplete] = useState(false);
   // NFL: por divisiones (como la publica la liga) o por conferencias (la carrera a los playoffs).
   const [byConference, setByConference] = useState(false);
+  const { activeGroupId } = useSession();
   const {
     activeCompetitionId: leagueCompetitionId,
-    activeGroupId,
     activeGroupCustomCompetition,
     activeGroupCompetitions: competitions,
     activeCompetitionName: leagueCompetitionName,
     activeCompetitionExternalId: leagueCompetitionExternalId,
     activeCompetitionKnockoutCup: knockoutCup,
-  } = useAppContext();
+  } = useActiveLeague();
   // Liga de varias competiciones: se ve la tabla de una cada vez (la principal, al entrar).
   const [pickedCompetitionId, setPickedCompetitionId] = useState<number | null>(null);
   const picked = competitions.find((c) => c.id === pickedCompetitionId) ?? competitions[0] ?? null;

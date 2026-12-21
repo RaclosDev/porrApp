@@ -1,14 +1,14 @@
+import { appState } from '../context/leagueDataMock';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { expect, it, vi } from 'vitest';
 import Search from '../../pages/Search';
-import { useAppContext } from '../../context/AppContext';
-import { appContext, group } from '../context/fixtures';
-vi.mock('../../context/AppContext', () => ({ useAppContext: vi.fn() }));
+import { appStateWith, group } from '../context/fixtures';
+vi.mock('../../context/leagueData', () => import('../context/leagueDataMock'));
 it('does not render the active league results for a different shared league', () => {
   const changeGroup = vi.fn();
-  vi.mocked(useAppContext).mockReturnValue(
-    appContext({
+  appState.mockReturnValue(
+    appStateWith({
       activeGroupId: '2',
       activeGroupPoolFormat: 'MATCH_DAY',
       leagueKind: 'matchday',
@@ -26,7 +26,7 @@ it('does not render the active league results for a different shared league', ()
   expect(changeGroup).toHaveBeenCalledWith(1);
 });
 it('does not offer switching into an unknown league', () => {
-  vi.mocked(useAppContext).mockReturnValue(appContext({ activeGroupId: '2' }));
+  appState.mockReturnValue(appStateWith({ activeGroupId: '2' }));
   render(
     <MemoryRouter initialEntries={['/search?group=9']}>
       <Search />

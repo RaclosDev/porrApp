@@ -1,3 +1,4 @@
+import { queryKeys } from '../services/queryKeys';
 import { useQuery } from '@tanstack/react-query';
 import {
   BarChart3,
@@ -63,7 +64,7 @@ export default function AdminPanel() {
     );
 
   const { data, isPending, isError, refetch, isFetching } = useQuery({
-    queryKey: ['admin', 'overview'],
+    queryKey: queryKeys.adminOverview(),
     queryFn: fetchAdminOverview,
     refetchInterval: 60_000,
     retry: false,

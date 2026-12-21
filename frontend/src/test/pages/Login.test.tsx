@@ -1,11 +1,11 @@
+import { appState } from '../context/leagueDataMock';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { beforeEach, expect, it, vi } from 'vitest';
 import Login from '../../pages/Login';
-import { useAppContext } from '../../context/AppContext';
-import { appContext } from '../context/fixtures';
+import { appStateWith } from '../context/fixtures';
 
-vi.mock('../../context/AppContext', () => ({ useAppContext: vi.fn() }));
+vi.mock('../../context/leagueData', () => import('../context/leagueDataMock'));
 vi.mock('../../services/api', () => ({
   loginWithGoogle: vi.fn(),
   loginWithApple: vi.fn(),
@@ -38,7 +38,7 @@ const renderAt = (url: string) =>
 
 beforeEach(() => {
   localStorage.clear();
-  vi.mocked(useAppContext).mockReturnValue(appContext({ isAuthenticated: false }));
+  appState.mockReturnValue(appStateWith({ isAuthenticated: false }));
 });
 
 it('shows the email form with password-manager friendly fields', () => {
@@ -55,20 +55,20 @@ it('shows the email form with password-manager friendly fields', () => {
 });
 
 it('sends a signed-in user to the requested internal route', () => {
-  vi.mocked(useAppContext).mockReturnValue(appContext({ isAuthenticated: true, userName: 'Ana' }));
+  appState.mockReturnValue(appStateWith({ isAuthenticated: true, userName: 'Ana' }));
   renderAt('/login?redirect=%2Fcrear-liga');
   expect(screen.getByTestId('where')).toHaveTextContent('/crear-liga');
 });
 
 it('ignores an external redirect', () => {
-  vi.mocked(useAppContext).mockReturnValue(appContext({ isAuthenticated: true, userName: 'Ana' }));
+  appState.mockReturnValue(appStateWith({ isAuthenticated: true, userName: 'Ana' }));
   renderAt('/login?redirect=https%3A%2F%2Fevil.com');
   expect(screen.getByTestId('where')).toHaveTextContent('/');
 });
 
 it('prefers a pending invitation', () => {
   localStorage.setItem('pendingJoinCode', 'ABC');
-  vi.mocked(useAppContext).mockReturnValue(appContext({ isAuthenticated: true, userName: 'Ana' }));
+  appState.mockReturnValue(appStateWith({ isAuthenticated: true, userName: 'Ana' }));
   renderAt('/login?redirect=%2Fcrear-liga');
   expect(screen.getByTestId('where')).toHaveTextContent('/join/ABC');
 });
@@ -81,7 +81,7 @@ it('opens the same door on /registro as on /login: one «Continuar», no switchi
 });
 
 it('sends a new account from /registro to create the league', () => {
-  vi.mocked(useAppContext).mockReturnValue(appContext({ isAuthenticated: true, userName: 'Ana' }));
+  appState.mockReturnValue(appStateWith({ isAuthenticated: true, userName: 'Ana' }));
   renderAt('/registro?redirect=%2Fcrear-liga');
   expect(screen.getByTestId('where')).toHaveTextContent('/crear-liga');
 });

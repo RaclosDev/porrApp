@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
-import { useAppContext } from '../context/AppContext';
+import { useActiveLeague, useSession } from '../context/leagueData';
 import { useCustomLock } from '../hooks/useCustomLock';
 import { useMyLeaguePrediction } from '../hooks/useLeaguePredictions';
 import { myPredictionsQuery, seasonStandingsQuery } from '../services/queries';
@@ -32,12 +32,13 @@ const PANELS: Record<SeasonPhase, () => ReactNode> = {
  * ronda sorteada por jugar y, si no, las jornadas.
  */
 export default function SeasonPredictor() {
-  const { activeGroupId } = useAppContext();
+  const { activeGroupId } = useSession();
   return <SeasonPhases key={activeGroupId} />;
 }
 
 function SeasonPhases() {
-  const { activeGroupId, activeGroupSeasonPhases, isAuthenticated } = useAppContext();
+  const { activeGroupId, isAuthenticated } = useSession();
+  const { activeGroupSeasonPhases } = useActiveLeague();
   const lock = useCustomLock(activeGroupId);
   const [params, setParams] = useSearchParams();
   const phases = useMemo(

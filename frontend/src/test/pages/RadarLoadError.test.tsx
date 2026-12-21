@@ -1,14 +1,14 @@
+import { appState } from '../context/leagueDataMock';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
 import Radar from '../../pages/Radar';
-import { useAppContext } from '../../context/AppContext';
-import { appContext } from '../context/fixtures';
+import { appStateWith } from '../context/fixtures';
 
-vi.mock('../../context/AppContext', () => ({ useAppContext: vi.fn() }));
+vi.mock('../../context/leagueData', () => import('../context/leagueDataMock'));
 
-const open = (fields: Parameters<typeof appContext>[0]) => {
-  vi.mocked(useAppContext).mockReturnValue(appContext(fields));
+const open = (fields: Parameters<typeof appStateWith>[0]) => {
+  appState.mockReturnValue(appStateWith(fields));
   render(
     <MemoryRouter>
       <Radar />

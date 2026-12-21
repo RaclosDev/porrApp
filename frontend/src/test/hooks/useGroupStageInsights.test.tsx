@@ -1,15 +1,14 @@
+import { appState, type AppState } from '../context/leagueDataMock';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { useAppContext } from '../../context/AppContext';
 import { useGroupStageInsights } from '../../hooks/useGroupStageInsights';
 import { fetchPredictions, fetchTournamentOfficialBracket } from '../../services/api';
 import type { PredictionData, PredictionSummary } from '../../types/api';
 
-vi.mock('../../context/AppContext', () => ({ useAppContext: vi.fn() }));
-vi.mock(import('../../context/leagueData'), async (original) => ({
-  ...(await original()),
+vi.mock('../../context/leagueData', async () => ({
+  ...(await import('../context/leagueDataMock')),
   useTournamentData: () => ({ groupStandings: {}, tournamentId: 2 }) as never,
 }));
 vi.mock(import('../../services/api'), async (original) => ({
@@ -39,7 +38,7 @@ const prediction = (key: string, data: PredictionData | null): PredictionSummary
 });
 
 const league = (over: object = {}) =>
-  vi.mocked(useAppContext).mockReturnValue({
+  appState.mockReturnValue({
     activeGroupId: '7',
     activeGroupName: 'Mundial de la oficina',
     activeGroupPoolFormat: 'FULL_BRACKET',
@@ -51,7 +50,7 @@ const league = (over: object = {}) =>
     ],
     setViewerPredictionId: vi.fn(),
     ...over,
-  } as unknown as ReturnType<typeof useAppContext>);
+  } as unknown as AppState);
 
 const insights = async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });

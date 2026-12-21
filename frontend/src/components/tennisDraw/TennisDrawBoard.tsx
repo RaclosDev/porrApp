@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import PaperLoading from '../PaperLoading';
 import { TeamSlot } from '../BracketCanvas';
-import { useAppContext } from '../../context/AppContext';
+import { useActiveLeague, useSession } from '../../context/leagueData';
 import { fetchCompetitions, fetchMatchdayFixtures } from '../../services/api';
 import { queryKeys } from '../../services/queryKeys';
 import type { Competition, MatchdayFixture } from '../../types/api';
@@ -280,14 +280,8 @@ function startsOn(competitions: Competition[] | undefined, competitionId: number
  * ganador real o con lo que ha predicho el usuario.
  */
 export default function TennisDrawBoard() {
-  const {
-    activeGroupId,
-    activeGroupName,
-    activeCompetitionId,
-    activeCompetitionName,
-    userId,
-    userName,
-  } = useAppContext();
+  const { activeGroupId, userId, userName } = useSession();
+  const { activeGroupName, activeCompetitionId, activeCompetitionName } = useActiveLeague();
   const [view, setView] = useState<DrawView>('results');
   const [selected, setSelected] = useState<string | null>(null);
   // Resultados / Mis predicciones: el cuadro entra por el lado hacia el que se cambia.

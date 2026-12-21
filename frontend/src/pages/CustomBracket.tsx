@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useAppContext } from '../context/AppContext';
+import { useActiveLeague, useLeagueMatches, useSession } from '../context/leagueData';
 import { useMyLeaguePrediction } from '../hooks/useLeaguePredictions';
 import { createPrediction } from '../services/api';
 import { queryKeys } from '../services/queryKeys';
@@ -47,15 +47,14 @@ const toCanvasMatch = (slot: CustomBracketMatchSlot): CanvasMatch<string | null>
  * competición personalizada o los cruces reales de un torneo oficial (Worlds de LoL…).
  */
 export default function CustomBracket() {
+  const { activeGroupId, userName } = useSession();
   const {
-    activeGroupId,
     activeGroupPoolFormat,
     activeGroupName,
     activeGroupIsLocked,
     activeGroupCustomCompetition,
-    allGames,
-    userName,
-  } = useAppContext();
+  } = useActiveLeague();
+  const { allGames } = useLeagueMatches();
   const official = !activeGroupCustomCompetition;
   const saved = useMyLeaguePrediction();
   const customLock = useCustomLock(activeGroupId);

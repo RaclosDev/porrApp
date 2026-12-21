@@ -1,3 +1,4 @@
+import { appState } from '../context/leagueDataMock';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -14,9 +15,8 @@ const mockContext = vi.hoisted(() => ({
   isDemoMode: false,
 }));
 
-vi.mock('../../context/AppContext', () => ({
-  useAppContext: () => mockContext,
-}));
+vi.mock('../../context/leagueData', () => import('../context/leagueDataMock'));
+appState.mockImplementation(() => mockContext as never);
 
 /** Secciones de cada clase de liga, en el orden de la barra. `null`: aún no se sabe. */
 const EXPECTED: Record<LeagueKind, string[] | null> = {

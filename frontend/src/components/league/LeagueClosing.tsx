@@ -2,7 +2,7 @@ import { useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Check, Share2 } from 'lucide-react';
-import { useAppContext } from '../../context/AppContext';
+import { useActiveLeague, useSession } from '../../context/leagueData';
 import { useLeaderboard } from '../../hooks/useLeaderboard';
 import { myLeagueSummariesQuery } from '../../services/queries';
 import { useCopiedFlag } from '../../hooks/useCopiedFlag';
@@ -23,8 +23,8 @@ import MatchdayPodium from '../MatchdayPodium';
  * un resumen para compartir. Solo lo ven sus miembros: que ha terminado lo dice el resumen de «mis ligas».
  */
 export default function LeagueClosing() {
-  const { isAuthenticated, activeGroupId, activeGroupName, activeCompetitionName, userId } =
-    useAppContext();
+  const { isAuthenticated, activeGroupId, userId } = useSession();
+  const { activeGroupName, activeCompetitionName } = useActiveLeague();
   const { data: summaries } = useQuery(myLeagueSummariesQuery(isAuthenticated));
   const finished = Boolean(
     activeGroupId &&

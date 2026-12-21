@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { useAppContext } from '../context/AppContext';
+import { useActiveLeague, useSession } from '../context/leagueData';
 import { fetchCustomTeams, fetchCustomMatches } from '../services/api';
 import { queryKeys } from '../services/queryKeys';
 import { errorMessage } from '../utils/errors';
@@ -27,7 +27,8 @@ import { useSlideDirection } from '../hooks/useSlideDirection';
  * grupos, el cuadro real con sus resultados y la clasificación de cada grupo.
  */
 export default function CustomTournamentHome() {
-  const { activeGroupId, activeGroupName, activeCompetitionName } = useAppContext();
+  const { activeGroupId } = useSession();
+  const { activeGroupName, activeCompetitionName } = useActiveLeague();
   const groupId = activeGroupId ? Number(activeGroupId) : null;
   const [activeTab, setActiveTab] = useState<'cuadro' | 'grupos'>('cuadro');
   const [activePanel, setActivePanel] = useState<'live' | 'scorers' | null>(null);
