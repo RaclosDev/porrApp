@@ -16,6 +16,11 @@ public record NewLeague(String name, String adminEmail, Long competitionId, Pool
                         Boolean pichichi, String customCompetitionName, String creationKey, Sport customSport,
                         java.util.Set<app.porrapp.model.SeasonPhase> seasonPhases) {
 
+    /** Sin fases es un conjunto vacío: dos peticiones iguales dan la misma liga nueva. */
+    public NewLeague {
+        seasonPhases = seasonPhases == null ? java.util.Set.of() : java.util.Set.copyOf(seasonPhases);
+    }
+
     public NewLeague(String name, String adminEmail, Long competitionId, PoolFormat poolFormat,
                      Boolean pichichi, String customCompetitionName, String creationKey, Sport customSport) {
         this(name, adminEmail, competitionId, poolFormat, pichichi, customCompetitionName, creationKey, customSport,

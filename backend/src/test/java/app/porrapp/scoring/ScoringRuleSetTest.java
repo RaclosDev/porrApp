@@ -58,6 +58,7 @@ class ScoringRuleSetTest {
         expected.put("fightWinnerPoints", 3);
         expected.put("fightMethodPoints", 2);
         expected.put("fightRoundPoints", 2);
+        expected.put("standingsZonePoints", 2);
 
         assertEquals(expected, ScoringRuleSet.defaults().asMap());
     }
@@ -192,7 +193,7 @@ class ScoringRuleSetTest {
     void asMapListsEveryRule() {
         Map<String, Integer> rules = ScoringRuleSet.defaults().asMap();
 
-        assertEquals(33, rules.size());
+        assertEquals(34, rules.size());
         assertEquals(3, rules.get("fightWinnerPoints"));
         assertEquals(10, rules.get("f1ExactPositionPoints"));
         assertEquals(50, rules.get("championPoints"));
