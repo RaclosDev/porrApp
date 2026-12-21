@@ -122,7 +122,7 @@ public class LegacyFixtureRepairService {
             teams.save(team);
             cache.put(externalId, team);
         }
-        var batch = new MatchEventProcessor.Batch(current.getCompetition());
+        var batch = new SyncBatch(current.getCompetition());
         processor.process(event, cache, batch);
         if (legacy(current.getHomeTeam()) || legacy(current.getAwayTeam())) {
             throw new IllegalStateException("El evento no resolvió los equipos provisionales");

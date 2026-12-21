@@ -33,8 +33,10 @@ import app.porrapp.service.league.LeagueSetupService;
 import app.porrapp.service.league.NewLeague;
 import app.porrapp.service.notification.FightCardChangedEvent;
 import app.porrapp.service.prediction.LeaderboardService;
+import app.porrapp.service.prediction.MatchdayBreakdownService;
 import app.porrapp.service.prediction.MatchPredictionService;
 import app.porrapp.service.sync.MatchEventProcessor;
+import app.porrapp.service.sync.SyncBatch;
 import app.porrapp.service.sync.SyncService;
 import app.porrapp.service.tournament.TopScorerService;
 import org.junit.jupiter.api.BeforeEach;
@@ -88,6 +90,7 @@ class UfcFightCardIntegrationTest {
     @Autowired private LeagueSetupService leagueSetupService;
     @Autowired private MatchPredictionService matchPredictionService;
     @Autowired private LeaderboardService leaderboardService;
+    @Autowired private MatchdayBreakdownService matchdayBreakdownService;
     @Autowired private CompetitionRepository competitions;
     @Autowired private MatchRepository matches;
     @Autowired private FightRepository fights;
@@ -204,7 +207,7 @@ class UfcFightCardIntegrationTest {
         });
         assertThat(leaderboardService.getLeaderboard(league.getId())).singleElement()
                 .extracting(ParticipantScoreDTO::getTotal).isEqualTo(7);
-        assertThat(leaderboardService.getMatchdayBreakdown(league.getId())).extracting(MatchdayPointsDTO::getLabel)
+        assertThat(matchdayBreakdownService.getMatchdayBreakdown(league.getId())).extracting(MatchdayPointsDTO::getLabel)
                 .containsExactly(night);
     }
 
@@ -340,7 +343,7 @@ class UfcFightCardIntegrationTest {
                     .put("home", fighterId(bout, true)).put("away", fighterId(bout, false))
                     .put("homeName", bout.red()).put("awayName", bout.blue());
         }
-        MatchEventProcessor.Batch batch = new MatchEventProcessor.Batch(ufc);
+        SyncBatch batch = new SyncBatch(ufc);
         Map<String, Team> cache = new HashMap<>();
         for (Bout bout : bouts) {
             processor.process(event(eventId, eventName, date, bout, card, results.get(bout.id())), cache, batch);

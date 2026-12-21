@@ -4,6 +4,7 @@ import app.porrapp.dto.ParticipantScoreDTO;
 import app.porrapp.repository.UserAccountRepository;
 import app.porrapp.service.league.LeagueService;
 import app.porrapp.service.prediction.LeaderboardService;
+import app.porrapp.service.prediction.MatchdayBreakdownService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,6 +33,8 @@ class LeaderboardControllerTest {
 
     @MockitoBean
     private LeaderboardService leaderboardService;
+    @MockitoBean
+    private MatchdayBreakdownService matchdayBreakdownService;
 
     @MockitoBean
     private LeagueService leagueService;

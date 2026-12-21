@@ -54,6 +54,7 @@ public class CompetitionImportService {
     private final CompetitionRepository competitionRepository;
     private final SportsDataProviderRegistry sportsDataProviderRegistry;
     private final MatchEventProcessor matchEventProcessor;
+    private final EventTeams eventTeams;
     private final KnockoutBracketService knockoutBracketService;
     private final StandingsService standingsService;
     private final WebSocketService webSocketService;
@@ -94,7 +95,7 @@ public class CompetitionImportService {
             ImportCommit committed = new TransactionTemplate(transactionManager)
                     .execute(status -> applyImport(snapshot, competition));
             if (committed == null) throw new IllegalStateException("La importación no confirmó sus datos");
-            matchEventProcessor.invalidateTeamCache();
+            eventTeams.invalidateCache();
             // ESPN no numera las jornadas de liga: sin esto cada día con partidos sería una jornada.
             if (!Thread.currentThread().isInterrupted()) officialMatchdayService.numberMatchdays(competition);
             committed.batch().publishNotifications();
@@ -155,7 +156,7 @@ public class CompetitionImportService {
 
     private record ImportSnapshot(Competition competition, JsonNode teams, List<JsonNode> events,
             CompetitionSeasonService.Season season) {}
-    private record ImportCommit(ImportResult result, MatchEventProcessor.Batch batch) {}
+    private record ImportCommit(ImportResult result, SyncBatch batch) {}
 
     /** Descarga secuencial y acotada; no se abre la transacción de escritura hasta tener toda la respuesta. */
     private ImportSnapshot downloadImport(Long competitionId) {
@@ -215,7 +216,7 @@ public class CompetitionImportService {
             if (eventId == null || eventId.isBlank()) throw new IllegalStateException("Evento sin identificador");
             if (!seenEventIds.add(eventId)) continue;
             if (seenEventIds.size() > MAX_IMPORT_EVENTS) throw new IllegalStateException("Demasiados eventos en la importación");
-            Instant date = matchEventProcessor.parseDate(event.path("date").asText(null));
+            Instant date = EspnEvent.parseDate(event.path("date").asText(null));
             if (window != null && date != null && (date.isBefore(window.start()) || date.isAfter(window.end()))) continue;
             selected.add(event);
         }
@@ -261,9 +262,9 @@ public class CompetitionImportService {
                 || competition.isArchived()) {
             throw new IllegalStateException("La competición cambió durante la descarga");
         }
-        Map<String, Team> teams = matchEventProcessor.freshTeamCache();
-        int importedTeams = matchEventProcessor.importTeams(snapshot.teams(), teams, competition);
-        MatchEventProcessor.Batch batch = new MatchEventProcessor.Batch(competition, true);
+        Map<String, Team> teams = eventTeams.freshCache();
+        int importedTeams = eventTeams.importAll(snapshot.teams(), teams, competition);
+        SyncBatch batch = new SyncBatch(competition, true);
         for (JsonNode event : snapshot.events()) {
             checkImportCancellation();
             matchEventProcessor.process(event, teams, batch);

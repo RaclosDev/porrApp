@@ -1,6 +1,6 @@
 package app.porrapp.service.tournament;
 
-import app.porrapp.service.sync.MatchEventProcessor;
+import app.porrapp.service.sync.EventRounds;
 import app.porrapp.service.prediction.ScoreInvalidationService;
 import app.porrapp.model.Competition;
 import app.porrapp.model.Match;
@@ -98,7 +98,7 @@ public class OfficialMatchdayService {
             }
             int count = 0;
             for (var assigned : assignment.matchdays().entrySet()) {
-                String round = MatchEventProcessor.MATCHDAY_PREFIX + assigned.getValue();
+                String round = EventRounds.MATCHDAY_PREFIX + assigned.getValue();
                 Match match = assigned.getKey();
                 if (!round.equals(match.getRound())) {
                     match.setRound(round);
@@ -136,7 +136,7 @@ public class OfficialMatchdayService {
         Map<Instant, List<Match>> oursBySlot = new HashMap<>();
         List<Match> season = new ArrayList<>();
         for (Match match : matches) {
-            if (MatchEventProcessor.isKnockoutRound(match.getRound())) continue;
+            if (EventRounds.isKnockout(match.getRound())) continue;
             if (match.getMatchDate() == null || match.getHomeTeam() == null || match.getAwayTeam() == null
                     || match.getHomeTeam().getId() == null || match.getAwayTeam().getId() == null) continue;
             Instant kickoff = kickoff(match);
@@ -277,7 +277,7 @@ public class OfficialMatchdayService {
             Integer inferred = new TransactionTemplate(transactionManager).execute(status -> {
                 int count = 0;
                 for (var assigned : inferMatchdays(matchRepository.findByCompetitionId(competition.getId())).entrySet()) {
-                    String round = MatchEventProcessor.MATCHDAY_PREFIX + assigned.getValue();
+                    String round = EventRounds.MATCHDAY_PREFIX + assigned.getValue();
                     Match match = assigned.getKey();
                     if (!round.equals(match.getRound())) {
                         match.setRound(round);
@@ -308,7 +308,7 @@ public class OfficialMatchdayService {
     static Map<Match, Integer> inferMatchdays(List<Match> matches) {
         List<Match> dated = matches.stream()
                 // Las eliminatorias de una competición de liga (Champions…) llevan su ronda, no una jornada.
-                .filter(m -> !MatchEventProcessor.isKnockoutRound(m.getRound()))
+                .filter(m -> !EventRounds.isKnockout(m.getRound()))
                 .filter(m -> m.getMatchDate() != null && m.getHomeTeam() != null && m.getAwayTeam() != null
                         && m.getHomeTeam().getId() != null && m.getAwayTeam().getId() != null
                         && !app.porrapp.model.Team.isPlaceholder(m.getHomeTeam())

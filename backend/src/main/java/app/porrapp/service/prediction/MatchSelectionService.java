@@ -1,6 +1,7 @@
 package app.porrapp.service.prediction;
 
 import app.porrapp.service.league.LeagueAdmins;
+import app.porrapp.service.sync.EventRounds;
 import app.porrapp.dto.MatchSelectionDTO;
 import app.porrapp.dto.MatchSelectionRequest;
 import app.porrapp.exception.BusinessException;
@@ -15,6 +16,7 @@ import app.porrapp.model.Fight;
 import app.porrapp.model.Match;
 import app.porrapp.model.MatchSelectionMode;
 import app.porrapp.model.PoolFormat;
+import app.porrapp.model.SeasonPhase;
 import app.porrapp.model.Sport;
 import app.porrapp.model.Team;
 import app.porrapp.model.TennisScope;
@@ -36,7 +38,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -86,7 +87,7 @@ public class MatchSelectionService {
     public static boolean selects(Edition edition) {
         return edition != null && (edition.getMatchSelection() == MatchSelectionMode.CUSTOM || since(edition) != null
                 || segments(edition) != null || tennisSince(edition) != null
-                || edition.getPoolFormat() == app.porrapp.model.PoolFormat.SEASON);
+                || edition.getPoolFormat() == PoolFormat.SEASON);
     }
 
     /**
@@ -95,9 +96,9 @@ public class MatchSelectionService {
      * formatos, siempre.
      */
     public static boolean seasonMatchday(Edition edition, Match match) {
-        if (edition == null || edition.getPoolFormat() != app.porrapp.model.PoolFormat.SEASON) return true;
-        return edition.playsPhase(app.porrapp.model.SeasonPhase.MATCHDAYS) && match != null
-                && !app.porrapp.service.sync.MatchEventProcessor.isKnockoutRound(match.getRound());
+        if (edition == null || edition.getPoolFormat() != PoolFormat.SEASON) return true;
+        return edition.playsPhase(SeasonPhase.MATCHDAYS) && match != null
+                && !EventRounds.isKnockout(match.getRound());
     }
 
     /**
@@ -234,7 +235,7 @@ public class MatchSelectionService {
     @Transactional(readOnly = true)
     public List<Match> filter(Edition edition, List<Match> matches) {
         List<Match> selected = inSegments(segments(edition), of(edition).filter(matches));
-        if (edition != null && edition.getPoolFormat() == app.porrapp.model.PoolFormat.SEASON) {
+        if (edition != null && edition.getPoolFormat() == PoolFormat.SEASON) {
             selected = selected.stream().filter(match -> seasonMatchday(edition, match)).toList();
         }
         if (tennisSince(edition) != null) {
@@ -377,8 +378,7 @@ public class MatchSelectionService {
         List<Long> beforeCompetitions = competitionIds(edition);
         MatchSelectionMode mode = request.mode();
         // Tenis con todos los partidos: varios torneos (los cuadros del alcance) o uno solo.
-        boolean tennis = Sport.isTennis(edition.getCompetition());
-        TennisScope scope = !tennis || mode != MatchSelectionMode.ALL ? null
+        TennisScope scope = !Sport.isTennis(edition.getCompetition()) || mode != MatchSelectionMode.ALL ? null
                 : request.tennisScope() != null ? request.tennisScope() : edition.getTennisScope();
         TennisTour tour = scope == null ? null
                 : request.tennisTour() != null ? request.tennisTour()
@@ -401,21 +401,8 @@ public class MatchSelectionService {
         List<Match> calendar = new ArrayList<>();
         allCompetitions.forEach(id -> calendar.addAll(matchRepository.findByCompetitionId(id)));
         List<Match> requestedCalendar = calendar.stream().filter(match -> in(match, requestedSet)).toList();
-        Set<Long> matchIds = requestedCalendar.stream().map(Match::getId).collect(Collectors.toSet());
-        Set<Long> teamIds = teams(requestedCalendar).stream().map(MatchSelectionDTO.TeamItem::id)
-                .collect(Collectors.toSet());
+        MatchSelection requestedSelection = requestedSelection(request, requestedCalendar);
 
-        Set<Long> requestedTeams = new HashSet<>(request.teamIdsOrEmpty());
-        if (!teamIds.containsAll(requestedTeams)) {
-            throw BusinessException.badRequest("Algún equipo no juega en las competiciones de la liga");
-        }
-        Set<Long> requestedMatches = new HashSet<>(request.includedOrEmpty());
-        requestedMatches.addAll(request.excludedOrEmpty());
-        if (!matchIds.containsAll(requestedMatches)) {
-            throw BusinessException.badRequest("Algún partido no es de las competiciones de la liga");
-        }
-        MatchSelection requestedSelection = new MatchSelection(mode, requestedTeams,
-                new HashSet<>(request.includedOrEmpty()), new HashSet<>(request.excludedOrEmpty()));
         // UFC: las partes de la cartelera pedidas, o las que ya tenía; en el resto de ligas no aplican.
         boolean mma = !multi && Sport.isMma(edition.getCompetition());
         if (request.cardSegments() != null && request.cardSegments().stream().noneMatch(Objects::nonNull)) {
@@ -426,14 +413,13 @@ public class MatchSelectionService {
                 : request.cardSegments() != null ? CardSegment.normalized(request.cardSegments()) : beforeSegments;
         Map<Long, String> fightSegments = beforeSegments == null && requestedSegments == null ? Map.of()
                 : fightSegments(calendar.stream().map(Match::getId).toList());
-        Predicate<Match> requested = match -> in(match, requestedSet) && requestedSelection.contains(match)
-                && CardSegment.includes(requestedSegments, fightSegments.get(match.getId()));
 
         MatchSelection beforeSelection = of(edition);
         Predicate<Match> before = match -> in(match, beforeSet) && beforeSelection.contains(match)
                 && CardSegment.includes(beforeSegments, fightSegments.get(match.getId()));
+        Predicate<Match> requested = match -> in(match, requestedSet) && requestedSelection.contains(match)
+                && CardSegment.includes(requestedSegments, fightSegments.get(match.getId()));
         Map<Long, Integer> predictions = predictionCounts(edition);
-        Instant now = Instant.now();
         // Cierre de cada partido con la selección actual (la jornada o el día son los de la liga).
         Map<Long, Instant> beforeLocks = MatchdayLock.lockTimes(edition, calendar,
                 calendar.stream().filter(before).toList());
@@ -441,93 +427,63 @@ public class MatchSelectionService {
         edition.setMultiCompetition(multi);
         edition.setTennisScope(scope);
         edition.setTennisTour(tour);
-        Function<Match, Object> group = MatchdayLock.groupKey(edition);
+        SelectionChange change = new SelectionChange(edition, calendar, before, requested, beforeLocks,
+                predictions, Instant.now());
+        requireAllowed(change, mode, requestedSet, requestedSegments, fightSegments);
 
-        Map<Long, Match> wanted = new LinkedHashMap<>();
-        int kept = 0;
-        for (Match match : calendar) {
-            boolean in = requested.test(match);
-            if (!in && before.test(match) && predictions.getOrDefault(match.getId(), 0) > 0
-                    && startedOrClosed(match, beforeLocks.get(match.getId()), now)) {
-                // Ya cerrado con predicciones: quitarlo cambiaría la clasificación.
-                in = true;
-                kept++;
-            }
-            if (in) wanted.put(match.getId(), match);
-        }
+        // UFC con todas las veladas: la serie pedida, o la que ya tenía; con otra selección no aplica.
+        edition.setEventSeries(mode != MatchSelectionMode.ALL || !mma ? null
+                : request.eventSeries() != null ? request.eventSeries() : edition.getEventSeries());
+        edition.setCardSegments(requestedSegments);
+        persistCompetitions(edition, multi ? competitions : List.of());
+        persist(edition, MatchSelection.normalized(mode, requestedSelection.teamIds(), requestedCalendar,
+                change.matches().keySet()));
+        return view(edition, requestedCalendar, deletePredictions(edition, change.removedWithPredictions()), change.kept());
+    }
 
-        // Con cierre por día o por jornada, quitar o añadir partidos mueve el cierre de los demás del
-        // grupo. Nunca se reabre un partido con predicciones (ya se ven las de los demás) ni se cierra
-        // antes de tiempo uno abierto: se conservan los quitados o se descartan los añadidos culpables.
-        boolean changed = true;
-        while (changed) {
-            changed = false;
-            Map<Long, Instant> afterLocks = MatchdayLock.lockTimes(edition, calendar, List.copyOf(wanted.values()));
-            Set<Object> reopened = new HashSet<>();
-            Set<Object> closedEarly = new HashSet<>();
-            for (Match match : wanted.values()) {
-                if (!before.test(match)) continue;
-                boolean closedBefore = startedOrClosed(match, beforeLocks.get(match.getId()), now);
-                boolean closedAfter = startedOrClosed(match, afterLocks.get(match.getId()), now);
-                if (closedBefore && !closedAfter && predictions.getOrDefault(match.getId(), 0) > 0) {
-                    reopened.add(group.apply(match));
-                }
-                if (!closedBefore && closedAfter) closedEarly.add(group.apply(match));
-            }
-            for (Match match : calendar) {
-                Object key = group.apply(match);
-                boolean in = wanted.containsKey(match.getId());
-                if (!in && before.test(match) && reopened.contains(key)
-                        && startedOrClosed(match, beforeLocks.get(match.getId()), now)) {
-                    wanted.put(match.getId(), match);
-                    kept++;
-                    changed = true;
-                } else if (in && !before.test(match) && closedEarly.contains(key)
-                        && startedOrClosed(match, ownLock(edition, match), now)) {
-                    wanted.remove(match.getId());
-                    changed = true;
-                }
-            }
+    /** Los equipos y partidos pedidos, comprobando que son de las competiciones de la liga. */
+    private static MatchSelection requestedSelection(MatchSelectionRequest request, List<Match> calendar) {
+        Set<Long> matchIds = calendar.stream().map(Match::getId).collect(Collectors.toSet());
+        Set<Long> teamIds = teams(calendar).stream().map(MatchSelectionDTO.TeamItem::id).collect(Collectors.toSet());
+        MatchSelection selection = new MatchSelection(request.mode(), new HashSet<>(request.teamIdsOrEmpty()),
+                new HashSet<>(request.includedOrEmpty()), new HashSet<>(request.excludedOrEmpty()));
+        if (!teamIds.containsAll(selection.teamIds())) {
+            throw BusinessException.badRequest("Algún equipo no juega en las competiciones de la liga");
         }
-        // Una competición con partidos que se quedan en la liga no se puede quitar.
-        for (Match match : wanted.values()) {
-            if (!in(match, requestedSet)) {
+        if (!matchIds.containsAll(selection.included()) || !matchIds.containsAll(selection.excluded())) {
+            throw BusinessException.badRequest("Algún partido no es de las competiciones de la liga");
+        }
+        return selection;
+    }
+
+    /** Lo que se queda por estar cerrado con predicciones no deja quitar su competición ni su parte de la cartelera. */
+    private static void requireAllowed(SelectionChange change, MatchSelectionMode mode, Set<Long> competitions,
+                                       Set<CardSegment> segments, Map<Long, String> fightSegments) {
+        Collection<Match> matches = change.matches().values();
+        for (Match match : matches) {
+            if (!in(match, competitions)) {
                 throw BusinessException.conflict("No puedes quitar " + match.getCompetition().getName()
                         + ": tiene partidos cerrados con predicciones");
             }
         }
-        // Ni una parte de la cartelera con peleas cerradas y predicciones.
-        if (wanted.values().stream().anyMatch(m -> !CardSegment.includes(requestedSegments, fightSegments.get(m.getId())))) {
+        if (matches.stream().anyMatch(m -> !CardSegment.includes(segments, fightSegments.get(m.getId())))) {
             throw BusinessException.conflict("No puedes quitar esa parte de la cartelera: tiene peleas cerradas con predicciones");
         }
-        if (mode == MatchSelectionMode.CUSTOM && wanted.isEmpty()) {
+        if (mode == MatchSelectionMode.CUSTOM && matches.isEmpty()) {
             throw BusinessException.badRequest("Elige al menos un equipo o un partido");
         }
-        // Lo que sale de la liga con predicciones solo puede estar abierto: se borran, aún no daban puntos.
-        Set<Long> removedWithPredictions = calendar.stream()
-                .filter(match -> before.test(match) && !wanted.containsKey(match.getId())
-                        && predictions.getOrDefault(match.getId(), 0) > 0)
-                .map(Match::getId)
-                .collect(Collectors.toSet());
+    }
 
-        // UFC con todas las veladas: la serie pedida, o la que ya tenía; con otra selección no aplica.
-        boolean followsSeries = mode == MatchSelectionMode.ALL && !multi && Sport.isMma(edition.getCompetition());
-        edition.setEventSeries(!followsSeries ? null
-                : request.eventSeries() != null ? request.eventSeries() : edition.getEventSeries());
-        edition.setCardSegments(requestedSegments);
-        persistCompetitions(edition, multi ? competitions : List.of());
-        persist(edition, MatchSelection.normalized(mode, requestedTeams, requestedCalendar, wanted.keySet()));
-
-        int removedPredictions = 0;
-        if (!removedWithPredictions.isEmpty()) {
-            removedPredictions = matchPredictionRepository.deleteByEditionIdAndMatchIdIn(edition.getId(),
-                    removedWithPredictions);
-            scoreInvalidationService.invalidateEdition(edition.getId());
-        } else {
+    /** Borra las predicciones de los partidos que salen de la liga y pone al día su clasificación. */
+    private int deletePredictions(Edition edition, Set<Long> matchIds) {
+        if (matchIds.isEmpty()) {
             // Las jornadas de la liga pueden haber cambiado (por semanas o por competición).
             scoreInvalidationService.evictLeaderboardAfterCommit(edition.getLeague().getId());
+            return 0;
         }
-        return view(edition, requestedCalendar, removedPredictions, kept);
+        int deleted = matchPredictionRepository.deleteByEditionIdAndMatchIdIn(edition.getId(), matchIds);
+        scoreInvalidationService.invalidateEdition(edition.getId());
+        return deleted;
     }
 
     /** Competiciones pedidas, con la principal siempre la primera; sin pedir ninguna, las de ahora. */
@@ -729,12 +685,6 @@ public class MatchSelectionService {
         return new MatchSelectionDTO(selection.mode().name(), sortedIds(selection.teamIds()),
                 sortedIds(selection.included()), sortedIds(selection.excluded()), teams(calendar), items,
                 removedPredictions, kept, competitionIds, competitions);
-    }
-
-    /** Cierre del partido por sí solo, sin contar el resto de su día o su jornada. */
-    private static Instant ownLock(Edition edition, Match match) {
-        return match.getMatchDate() == null ? null
-                : match.getMatchDate().minus(Math.max(0, edition.getLockOffsetMinutes()), ChronoUnit.MINUTES);
     }
 
     /** Ya no admite predicciones: terminado, empezado, suspendido o pasado su cierre. */

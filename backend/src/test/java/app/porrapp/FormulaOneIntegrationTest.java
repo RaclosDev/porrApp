@@ -29,6 +29,7 @@ import app.porrapp.service.league.LeagueScoringService;
 import app.porrapp.service.league.LeagueSetupService;
 import app.porrapp.service.league.NewLeague;
 import app.porrapp.service.prediction.LeaderboardService;
+import app.porrapp.service.prediction.MatchdayBreakdownService;
 import app.porrapp.service.sync.SyncService;
 import app.porrapp.service.tournament.CompetitionService;
 import app.porrapp.service.tournament.TopScorerService;
@@ -94,6 +95,7 @@ class FormulaOneIntegrationTest {
     @Autowired private LeagueSetupService leagueSetupService;
     @Autowired private LeagueScoringService leagueScoringService;
     @Autowired private LeaderboardService leaderboardService;
+    @Autowired private MatchdayBreakdownService matchdayBreakdownService;
     @Autowired private CompetitionService competitionService;
     @Autowired private CompetitionRepository competitions;
     @Autowired private EditionRepository editions;
@@ -192,7 +194,7 @@ class FormulaOneIntegrationTest {
 
         List<ParticipantScoreDTO> table = leaderboardService.getLeaderboard(league.getId());
         assertThat(table).singleElement().satisfies(row -> assertThat(row.getTotal()).isEqualTo(26));
-        assertThat(leaderboardService.getMatchdayBreakdown(league.getId()))
+        assertThat(matchdayBreakdownService.getMatchdayBreakdown(league.getId()))
                 .filteredOn(day -> day.getLabel().equals("GP de São Paulo"))
                 .singleElement()
                 .extracting(MatchdayPointsDTO::getPointsByPrediction)

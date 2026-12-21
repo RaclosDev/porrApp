@@ -15,7 +15,6 @@ import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -50,12 +49,13 @@ class LeaderboardBenchmarkTest {
     @Spy
     private DefaultScoringStrategy scoringStrategy = new DefaultScoringStrategy();
 
-    @InjectMocks
-    private LeaderboardService leaderboardService;
 
     @Test
     @DisplayName("Benchmark: calcula el ranking de 1000 participantes en menos de 2 segundos")
     void benchmark1000ParticipantsScoring() {
+        LeaderboardService leaderboardService = new LeaderboardService(predictionRepository, matchRepository,
+                matchPredictionRepository, null, null, new PredictionScorer(topScorerService, matchRepository,
+                officialResultsService, scoringStrategy, null, null, null, null, null));
         PredictionDataDTO officialData = new PredictionDataDTO();
         officialData.setChampion("España");
         officialData.setScorer("Kylian Mbappé");

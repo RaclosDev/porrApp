@@ -31,6 +31,7 @@ import app.porrapp.service.league.LeagueSetup;
 import app.porrapp.service.league.LeagueSetupService;
 import app.porrapp.service.league.NewLeague;
 import app.porrapp.service.prediction.LeaderboardService;
+import app.porrapp.service.prediction.MatchdayBreakdownService;
 import app.porrapp.service.prediction.MatchPredictionService;
 import app.porrapp.service.prediction.MatchSelectionService;
 import app.porrapp.service.prediction.ScoreInvalidationService;
@@ -78,6 +79,7 @@ class MultiCompetitionLeagueIntegrationTest {
     @Autowired private MatchSelectionService selectionService;
     @Autowired private MatchPredictionService matchPredictionService;
     @Autowired private LeaderboardService leaderboardService;
+    @Autowired private MatchdayBreakdownService matchdayBreakdownService;
     @Autowired private ScoreInvalidationService scoreInvalidationService;
     @Autowired private CompetitionRepository competitions;
     @Autowired private TeamRepository teams;
@@ -147,7 +149,7 @@ class MultiCompetitionLeagueIntegrationTest {
                 .containsExactly(champions.getName(), laliga.getName(), premier.getName());
 
         // La «Jornada 12» de LaLiga y la de la Premier no se juntan: cada una cae en su semana.
-        assertThat(leaderboardService.getMatchdayBreakdown(league.getId())).extracting(MatchdayPointsDTO::getLabel)
+        assertThat(matchdayBreakdownService.getMatchdayBreakdown(league.getId())).extracting(MatchdayPointsDTO::getLabel)
                 .containsExactly("Semana " + week1, "Semana " + week2);
         assertThat(fixtures(admin, league, "Semana " + week1)).extracting(MatchdayFixturePredictionDTO::getMatchId)
                 .containsExactly(championsTuesday.getId(), clasico.getId());

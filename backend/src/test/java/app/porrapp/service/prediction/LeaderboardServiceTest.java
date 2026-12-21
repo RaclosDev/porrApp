@@ -24,7 +24,6 @@ import app.porrapp.util.AppTime;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -76,8 +75,18 @@ class LeaderboardServiceTest {
     @Spy
     private DefaultScoringStrategy scoringStrategy = new DefaultScoringStrategy();
 
-    @InjectMocks
     private LeaderboardService leaderboardService;
+    private MatchdayBreakdownService matchdayBreakdownService;
+
+    @org.junit.jupiter.api.BeforeEach
+    void createServices() {
+        PredictionScorer scorer = new PredictionScorer(topScorerService, matchRepository, officialResultsService,
+                scoringStrategy, membershipRepository, null, scorerPickRepository, leagueClosure, null);
+        leaderboardService = new LeaderboardService(predictionRepository, matchRepository, matchPredictionRepository,
+                membershipRepository, editionRepository, scorer);
+        matchdayBreakdownService = new MatchdayBreakdownService(editionRepository, predictionRepository,
+                matchRepository, matchPredictionRepository, membershipRepository, null);
+    }
 
     @Test
     void pichichiFlagAppliesToBothLeaderboardAndIndividualScore() {
@@ -330,7 +339,7 @@ class LeaderboardServiceTest {
     void getMatchdayBreakdown_WithoutActiveEditionIsEmpty() {
         when(editionRepository.findByLeagueIdAndStatus(10L, "ACTIVE")).thenReturn(Optional.empty());
 
-        assertTrue(leaderboardService.getMatchdayBreakdown(10L).isEmpty());
+        assertTrue(matchdayBreakdownService.getMatchdayBreakdown(10L).isEmpty());
         verify(matchRepository, never()).findAll();
         verify(matchPredictionRepository, never()).findAll();
     }
@@ -384,7 +393,7 @@ class LeaderboardServiceTest {
         when(matchPredictionRepository.findByPredictionEditionLeagueId(10L))
                 .thenReturn(List.of(jornada1Exact, jornada2Sign, jornada2Exact, jornada3Sign));
 
-        List<MatchdayPointsDTO> breakdown = leaderboardService.getMatchdayBreakdown(10L);
+        List<MatchdayPointsDTO> breakdown = matchdayBreakdownService.getMatchdayBreakdown(10L);
 
         assertEquals(3, breakdown.size());
         assertEquals("Jornada 1", breakdown.get(0).getLabel());
@@ -423,7 +432,7 @@ class LeaderboardServiceTest {
         when(matchRepository.findByCompetitionId(4L)).thenReturn(List.of(played, late, next));
         when(matchPredictionRepository.findByPredictionEditionLeagueId(10L)).thenReturn(List.of());
 
-        List<MatchdayPointsDTO> breakdown = leaderboardService.getMatchdayBreakdown(10L);
+        List<MatchdayPointsDTO> breakdown = matchdayBreakdownService.getMatchdayBreakdown(10L);
 
         assertEquals(List.of("Jornada 8", "Jornada 14"), breakdown.stream().map(MatchdayPointsDTO::getLabel).toList());
         assertFalse(breakdown.get(0).isFinished());
