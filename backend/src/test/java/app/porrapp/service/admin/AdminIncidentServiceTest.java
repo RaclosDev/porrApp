@@ -13,7 +13,7 @@ import app.porrapp.repository.MatchRepository;
 import app.porrapp.repository.MatchSyncIncidentRepository;
 import app.porrapp.repository.TeamRepository;
 import app.porrapp.service.notification.WebSocketService;
-import app.porrapp.service.prediction.MatchPredictionService;
+import app.porrapp.service.prediction.MatchPointsService;
 import app.porrapp.service.prediction.ScoreInvalidationService;
 import app.porrapp.service.sync.FightCardService;
 import app.porrapp.service.sync.SyncLock;
@@ -43,7 +43,7 @@ class AdminIncidentServiceTest {
     private final MatchSyncIncidentRepository incidents = mock(MatchSyncIncidentRepository.class);
     private final MatchRepository matchRepository = mock(MatchRepository.class);
     private final TeamRepository teamRepository = mock(TeamRepository.class);
-    private final MatchPredictionService predictions = mock(MatchPredictionService.class);
+    private final MatchPointsService predictions = mock(MatchPointsService.class);
     private final FightCardService fightCards = mock(FightCardService.class);
     private final ScoreInvalidationService invalidation = mock(ScoreInvalidationService.class);
     private final WebSocketService webSocket = mock(WebSocketService.class);

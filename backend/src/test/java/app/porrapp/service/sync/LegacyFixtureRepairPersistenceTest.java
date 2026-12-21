@@ -1,6 +1,6 @@
 package app.porrapp.service.sync;
 
-import app.porrapp.service.prediction.MatchPredictionService;
+import app.porrapp.service.prediction.MatchPointsService;
 import app.porrapp.service.prediction.ScoreInvalidationService;
 import app.porrapp.service.notification.WebSocketService;
 import app.porrapp.model.*;
@@ -43,7 +43,7 @@ class LegacyFixtureRepairPersistenceTest {
     @Autowired PredictionRepository predictions;
     @Autowired MatchPredictionRepository matchPredictions;
     @MockitoBean SportsDataProviderRegistry providers;
-    @MockitoBean MatchPredictionService matchPredictionService;
+    @MockitoBean MatchPointsService matchPointsService;
     @MockitoBean ScoreInvalidationService scores;
     @MockitoBean WebSocketService updates;
 

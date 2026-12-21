@@ -3,7 +3,7 @@ package app.porrapp.service.sync;
 import app.porrapp.sports.LolEsportsDataProvider;
 import app.porrapp.sports.NflSchedule;
 import app.porrapp.sports.SportsDataProvider;
-import app.porrapp.service.prediction.MatchPredictionService;
+import app.porrapp.service.prediction.MatchPointsService;
 import app.porrapp.service.notification.WebSocketService;
 import tools.jackson.databind.JsonNode;
 import app.porrapp.model.Competition;
@@ -51,7 +51,7 @@ public class MatchEventProcessor {
     private final TeamRepository teamRepository;
     private final CompetitionTeamRepository competitionTeamRepository;
     private final MatchRepository matchRepository;
-    private final MatchPredictionService matchPredictionService;
+    private final MatchPointsService matchPointsService;
     private final WebSocketService webSocketService;
     private final FightCardService fightCardService;
     private final MatchResultGuard resultGuard;
@@ -769,7 +769,7 @@ public class MatchEventProcessor {
         // Suspendido, aplazado, cancelado o abandonado: los puntos provisionales dejan de contar hasta que
         // se reanude o se acabe.
         if (statusChanged && previousStatus != null && voidsPoints(normalized)) {
-            matchPredictionService.clearMatchPoints(match);
+            matchPointsService.clearMatchPoints(match);
             batch.markResultsChanged();
         }
 
@@ -781,7 +781,7 @@ public class MatchEventProcessor {
             // El cambio de estado (empieza el partido) también cuenta: en superviviente puede cerrar
             // una jornada y eliminar a quien no eligió equipo.
             evaluateScoredMatch(match, scoreChanged || finishedChanged || statusChanged || fightResultChanged
-                    || matchPredictionService.hasUnscoredPredictions(match.getId()), batch.atomic);
+                    || matchPointsService.hasUnscoredPredictions(match.getId()), batch.atomic);
         }
     }
 
@@ -811,10 +811,10 @@ public class MatchEventProcessor {
      */
     private void evaluateScoredMatch(Match match, boolean resultChanged, boolean atomic) {
         try {
-            if (resultChanged || matchPredictionService.hasUnscoredPredictions(match.getId())) {
+            if (resultChanged || matchPointsService.hasUnscoredPredictions(match.getId())) {
                 log.info("Evaluando pronósticos de {} - {} ({}-{})", teamName(match.getHomeTeam()),
                         teamName(match.getAwayTeam()), match.getHomeScore(), match.getAwayScore());
-                matchPredictionService.evaluatePredictionsForMatch(match);
+                matchPointsService.evaluatePredictionsForMatch(match);
             }
         } catch (Exception e) {
             if (atomic) throw new IllegalStateException("Falló la puntuación de un partido importado", e);

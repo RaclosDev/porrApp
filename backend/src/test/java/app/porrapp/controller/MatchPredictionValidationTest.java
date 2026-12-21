@@ -5,6 +5,7 @@ import app.porrapp.config.JwtUtil;
 import app.porrapp.repository.UserAccountRepository;
 import app.porrapp.dto.MatchPredictionItemDTO;
 import app.porrapp.dto.MatchdaySubmissionDTO;
+import app.porrapp.service.prediction.FriendPredictionsService;
 import app.porrapp.service.prediction.MatchPredictionService;
 import app.porrapp.service.notification.WebSocketService;
 import org.junit.jupiter.api.DisplayName;
@@ -41,6 +42,9 @@ class MatchPredictionValidationTest {
 
     @MockitoBean
     private MatchPredictionService matchPredictionService;
+
+    @MockitoBean
+    private FriendPredictionsService friendPredictionsService;
 
     @MockitoBean
     private WebSocketService webSocketService;

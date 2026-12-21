@@ -1,6 +1,6 @@
 package app.porrapp.service.league;
 
-import app.porrapp.service.prediction.MatchPredictionService;
+import app.porrapp.service.prediction.MatchPointsService;
 import app.porrapp.service.prediction.ScoreInvalidationService;
 import app.porrapp.exception.BusinessException;
 import app.porrapp.dto.LeagueScoringDTO;
@@ -29,7 +29,7 @@ public class LeagueScoringService {
     private final LeagueRepository leagueRepository;
     private final EditionRepository editionRepository;
     private final LeagueService leagueService;
-    private final MatchPredictionService matchPredictionService;
+    private final MatchPointsService matchPointsService;
     private final ScoreInvalidationService scoreInvalidationService;
     private final app.porrapp.service.formulaone.GrandPrixScoringService grandPrixScoringService;
 
@@ -68,7 +68,7 @@ public class LeagueScoringService {
             editionRepository.save(edition);
             int rescored = app.porrapp.model.PoolFormat.isRaceBased(edition.getPoolFormat())
                     ? grandPrixScoringService.rescoreEdition(edition)
-                    : matchPredictionService.rescoreEdition(edition);
+                    : matchPointsService.rescoreEdition(edition);
             int invalidated = scoreInvalidationService.invalidateEdition(edition.getId());
             log.info("Puntuación de la liga {} cambiada: {} pronósticos de partido repuntuados y {} porras por recalcular",
                     leagueId, rescored, invalidated);

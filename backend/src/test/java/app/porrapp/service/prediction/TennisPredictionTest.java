@@ -42,6 +42,8 @@ class TennisPredictionTest {
 
     @InjectMocks
     private MatchPredictionService service;
+    @InjectMocks
+    private MatchPointsService matchPoints;
 
     private final UserAccount user = UserAccount.builder().id(1L).googleEmail("player@test.com").participantName("Ana").build();
     private final Team sinner = Team.builder().id(1L).name("Jannik Sinner").build();
@@ -122,7 +124,7 @@ class TennisPredictionTest {
         finalMatch.setWinnerTeam(sinner);
         MatchPrediction pick = predicted(finalMatch, 3, 1, "1");
 
-        service.evaluatePredictionsForMatch(finalMatch);
+        matchPoints.evaluatePredictionsForMatch(finalMatch);
 
         ScoringRuleSet rules = ScoringRuleSet.defaultTennis();
         assertEquals(rules.getChampionPoints() + rules.getExactScorePoints(), pick.getPointsAwarded());
@@ -138,7 +140,7 @@ class TennisPredictionTest {
         quarter.setWinnerTeam(alcaraz);
         MatchPrediction pick = predicted(quarter, 2, 3, "2");
 
-        service.evaluatePredictionsForMatch(quarter);
+        matchPoints.evaluatePredictionsForMatch(quarter);
 
         assertEquals(ScoringRuleSet.defaultTennis().getQuarterFinalPoints(), pick.getPointsAwarded());
         assertFalse(pick.getIsExactScore());
@@ -153,7 +155,7 @@ class TennisPredictionTest {
         walkover.setWinnerTeam(alcaraz);
         MatchPrediction pick = predicted(walkover, 0, 3, "2");
 
-        service.evaluatePredictionsForMatch(walkover);
+        matchPoints.evaluatePredictionsForMatch(walkover);
 
         assertEquals(ScoringRuleSet.defaultTennis().getRoundOf16Points(), pick.getPointsAwarded());
     }
@@ -165,7 +167,7 @@ class TennisPredictionTest {
         live.setHomeScore(1);
         live.setAwayScore(0);
 
-        service.evaluatePredictionsForMatch(live);
+        matchPoints.evaluatePredictionsForMatch(live);
 
         verify(matchPredictionRepository, never()).findByMatchId(any());
         verify(matchPredictionRepository, never()).save(any());

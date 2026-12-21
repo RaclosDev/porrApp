@@ -41,6 +41,8 @@ class LolSeriesPredictionTest {
 
     @InjectMocks
     private MatchPredictionService service;
+    @InjectMocks
+    private MatchPointsService matchPoints;
 
     private final UserAccount user = UserAccount.builder().id(1L).googleEmail("player@test.com").participantName("Ana").build();
     private final Team t1 = Team.builder().id(1L).name("T1").build();
@@ -124,7 +126,7 @@ class LolSeriesPredictionTest {
         finish(match, 3, 1);
         MatchPrediction pick = predicted(match, 3, 1, "1");
 
-        service.evaluatePredictionsForMatch(match);
+        matchPoints.evaluatePredictionsForMatch(match);
 
         assertEquals(ScoringRuleSet.defaults().getExactScorePoints(), pick.getPointsAwarded());
         assertTrue(pick.getIsExactScore());
@@ -137,7 +139,7 @@ class LolSeriesPredictionTest {
         finish(match, 3, 2);
         MatchPrediction pick = predicted(match, 3, 0, "1");
 
-        service.evaluatePredictionsForMatch(match);
+        matchPoints.evaluatePredictionsForMatch(match);
 
         assertEquals(ScoringRuleSet.defaults().getCorrectSignPoints(), pick.getPointsAwarded());
         assertFalse(pick.getIsExactScore());
@@ -150,7 +152,7 @@ class LolSeriesPredictionTest {
         finish(match, 0, 2);
         MatchPrediction pick = predicted(match, null, null, "1");
 
-        service.evaluatePredictionsForMatch(match);
+        matchPoints.evaluatePredictionsForMatch(match);
 
         assertEquals(0, pick.getPointsAwarded());
     }
@@ -162,7 +164,7 @@ class LolSeriesPredictionTest {
         live.setHomeScore(1);
         live.setAwayScore(0);
 
-        service.evaluatePredictionsForMatch(live);
+        matchPoints.evaluatePredictionsForMatch(live);
 
         verify(matchPredictionRepository, never()).findByMatchId(any());
         verify(matchPredictionRepository, never()).save(any());

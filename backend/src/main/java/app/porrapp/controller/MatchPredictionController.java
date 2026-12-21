@@ -5,6 +5,7 @@ import app.porrapp.dto.MatchdayFriendPredictionDTO;
 import app.porrapp.dto.MatchdaySubmissionDTO;
 import app.porrapp.dto.MatchdaySubmissionResponse;
 import app.porrapp.dto.SurvivorStatusDTO;
+import app.porrapp.service.prediction.FriendPredictionsService;
 import app.porrapp.service.prediction.MatchPredictionService;
 import app.porrapp.service.notification.WebSocketService;
 import jakarta.validation.Valid;
@@ -24,6 +25,7 @@ import java.util.List;
 public class MatchPredictionController {
 
     private final MatchPredictionService matchPredictionService;
+    private final FriendPredictionsService friendPredictionsService;
     private final WebSocketService webSocketService;
 
     /**
@@ -63,6 +65,6 @@ public class MatchPredictionController {
     public List<MatchdayFriendPredictionDTO> getMatchdayFriendPredictions(@PathVariable Long matchId,
                                                                           @RequestParam Long groupId,
                                                                           Principal principal) {
-        return matchPredictionService.getFriendPredictionsForMatch(CurrentUser.email(principal), groupId, matchId);
+        return friendPredictionsService.getFriendPredictionsForMatch(CurrentUser.email(principal), groupId, matchId);
     }
 }

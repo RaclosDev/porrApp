@@ -63,6 +63,11 @@ public record NewLeague(String name, String adminEmail, Long competitionId, Pool
                 creationKey, customSport, phases);
     }
 
+    /** Sobre una competición nueva, propia de la liga. */
+    boolean isCustom() {
+        return customCompetitionName != null && !customCompetitionName.isBlank();
+    }
+
     boolean countsScorers() {
         return pichichi == null || pichichi;
     }
