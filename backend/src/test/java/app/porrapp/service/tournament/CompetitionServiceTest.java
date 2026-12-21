@@ -25,6 +25,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.any;
 
 @ExtendWith(MockitoExtension.class)
 class CompetitionServiceTest {
@@ -34,6 +35,7 @@ class CompetitionServiceTest {
     @Mock private EspnSportsDataProvider espn;
     @Mock private TennisDataProvider tennis;
     @Mock private EspnNbaDataProvider nba;
+    @Mock private app.porrapp.repository.TeamRepository teams;
     @InjectMocks private CompetitionService service;
 
     @Test
@@ -423,5 +425,47 @@ class CompetitionServiceTest {
 
     private static Team team(String name) {
         return Team.builder().name(name).build();
+    }
+
+    @Test
+    void eachRowCarriesItsCatalogTeamAndTheZoneItsRankFallsIn() throws Exception {
+        when(competitions.findById(5L)).thenReturn(Optional.of(Competition.builder().id(5L)
+                .externalId("uefa.champions").formatType("LEAGUE").season("2026/27").build()));
+        StringBuilder entries = new StringBuilder();
+        for (int rank = 1; rank <= 36; rank++) {
+            if (rank > 1) entries.append(",");
+            entries.append("{\"team\": {\"id\": \"").append(1000 + rank).append("\", \"displayName\": \"Club ")
+                    .append(rank).append("\"}, \"stats\": [{\"name\": \"rank\", \"value\": ").append(rank)
+                    .append("}, {\"name\": \"gamesPlayed\", \"value\": 6}]}");
+        }
+        when(espn.fetchStandings("uefa.champions")).thenReturn(json(
+                "{\"children\": [{\"name\": \"League Phase\", \"standings\": {\"entries\": [" + entries + "]}}]}"));
+        when(teams.findByExternalIdIn(any())).thenReturn(List.of(
+                Team.builder().id(77L).name("Club 8").externalId("soccer-1008").build()));
+
+        List<LeagueStandingDTO> table = service.getStandings(5L);
+
+        assertThat(table).hasSize(36);
+        assertThat(table.get(7).getTeamId()).isEqualTo(77L);
+        assertThat(table.get(8).getTeamId()).as("sin equipo en el catálogo").isNull();
+        assertThat(table.get(7).getZone().key()).isEqualTo("direct");
+        assertThat(table.get(8).getZone().key()).isEqualTo("playoff");
+        assertThat(table.get(24).getZone().key()).isEqualTo("out");
+        assertThat(table.get(24).getZone().tone()).isEqualTo("bottom");
+        assertThat(table.get(0).getProviderTable()).isEqualTo("League Phase");
+    }
+
+    @Test
+    void theTableFromMatchesSkipsTheKnockoutsThatFollowTheLeaguePhase() {
+        when(competitions.findById(5L)).thenReturn(Optional.of(Competition.builder().id(5L)
+                .externalId("uefa.champions").formatType("LEAGUE").archivedAt(java.time.Instant.now()).build()));
+        Match knockout = result("Sevilla", "Betis", 3, 0);
+        knockout.setRound("r16");
+        when(matches.findByCompetitionId(5L)).thenReturn(List.of(result("Betis", "Sevilla", 2, 0), knockout));
+
+        List<LeagueStandingDTO> table = service.getStandings(5L);
+
+        assertThat(table).extracting(LeagueStandingDTO::getTeamName).containsExactly("Betis", "Sevilla");
+        assertThat(table.get(0).getGamesPlayed()).isEqualTo(1);
     }
 }

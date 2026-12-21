@@ -67,11 +67,14 @@ describe('tabla de la NBA', () => {
     expect(gamesBehind(east[3], east)).toBe('2,5');
   });
 
-  it('marca las zonas de playoffs y play-in', () => {
-    expect(nbaZone(1)).toBe('playoff');
-    expect(nbaZone(6)).toBe('playoff');
-    expect(nbaZone(7)).toBe('playin');
-    expect(nbaZone(10)).toBe('playin');
-    expect(nbaZone(11)).toBeNull();
+  it('marca las zonas de playoffs y play-in que manda el servidor', () => {
+    const zoned = (tone: 'top' | 'middle' | 'bottom') => ({
+      ...row(1, 'Equipo', 5, 0, 'x', 'y'),
+      zone: { key: tone, label: tone, tone },
+    });
+    expect(nbaZone(zoned('top'))).toBe('playoff');
+    expect(nbaZone(zoned('middle'))).toBe('playin');
+    expect(nbaZone(zoned('bottom'))).toBeNull();
+    expect(nbaZone(row(11, 'Sin zona', 1, 9, 'x', 'y'))).toBeNull();
   });
 });

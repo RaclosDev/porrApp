@@ -7,6 +7,11 @@ import app.porrapp.model.Competition;
 import app.porrapp.model.Sport;
 import app.porrapp.model.Match;
 import app.porrapp.model.PoolFormat;
+import app.porrapp.model.SeasonFormat;
+import app.porrapp.model.Team;
+import app.porrapp.model.TeamExternalIds;
+import app.porrapp.repository.TeamRepository;
+import app.porrapp.service.sync.MatchEventProcessor;
 import app.porrapp.repository.CompetitionRepository;
 import app.porrapp.repository.MatchRepository;
 import app.porrapp.service.prediction.PredictableBracket;
@@ -28,6 +33,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 
 /** Competiciones disponibles y su clasificación oficial. */
 @Service
@@ -40,6 +46,7 @@ public class CompetitionService {
     private final EspnSportsDataProvider espnSportsDataProvider;
     private final TennisDataProvider tennisDataProvider;
     private final EspnNbaDataProvider espnNbaDataProvider;
+    private final TeamRepository teamRepository;
 
     private static long count(Object value) {
         return value instanceof Number number ? number.longValue() : 0;
@@ -115,7 +122,14 @@ public class CompetitionService {
         if (competition.getOwnerLeague() != null) {
             throw BusinessException.notFound("Competición no encontrada");
         }
+        List<LeagueStandingDTO> standings = loadStandings(competition);
+        linkCatalogTeams(competition, standings);
+        markZones(SeasonFormat.of(competition), standings);
+        return standings;
+    }
 
+    private List<LeagueStandingDTO> loadStandings(Competition competition) {
+        Long competitionId = competition.getId();
         if (LolEsportsDataProvider.isLolCompetition(competition.getExternalId())) {
             return lolStandings(matchRepository.findByCompetitionId(competitionId));
         }
@@ -183,6 +197,8 @@ public class CompetitionService {
                         .rank(rank > 0 ? rank : rows.size() + 1)
                         .teamName(entry.path("team").path("displayName").asText(entry.path("team").path("name").asText("Equipo")))
                         .teamLogo(entry.path("team").path("logos").path(0).path("href").asText(null))
+                        .providerTeamId(entry.path("team").path("id").asText(null))
+                        .providerTable(group.path("name").asText(null))
                         .points(stats.getOrDefault("points", 0))
                         .gamesPlayed(stats.getOrDefault("gamesPlayed", 0))
                         .wins(stats.getOrDefault("wins", 0))
@@ -363,6 +379,8 @@ public class CompetitionService {
                             .division(divisionName)
                             .teamName(entry.path("team").path("displayName").asText(entry.path("team").path("name").asText("Equipo")))
                             .teamLogo(entry.path("team").path("logos").path(0).path("href").asText(null))
+                            .providerTeamId(entry.path("team").path("id").asText(null))
+                            .providerTable(conference.path("name").asText(null))
                             .points(wins)
                             .gamesPlayed(wins + losses)
                             .wins(wins)
@@ -448,14 +466,60 @@ public class CompetitionService {
     }
 
     /** Clasificación calculada con los partidos terminados: puntos, diferencia de goles y goles a favor. */
+    /**
+     * Casa cada fila de la tabla del proveedor con su equipo del catálogo por su id en el proveedor, no por el
+     * nombre: los nombres del catálogo están en español y el proveedor los da en inglés.
+     */
+    private void linkCatalogTeams(Competition competition, List<LeagueStandingDTO> standings) {
+        Map<String, List<LeagueStandingDTO>> byExternalId = new HashMap<>();
+        for (LeagueStandingDTO row : standings) {
+            String externalId = catalogExternalId(competition, row.getProviderTeamId());
+            if (row.getTeamId() == null && externalId != null) {
+                byExternalId.computeIfAbsent(externalId, key -> new ArrayList<>()).add(row);
+            }
+        }
+        if (byExternalId.isEmpty()) return;
+        for (Team team : teamRepository.findByExternalIdIn(byExternalId.keySet())) {
+            byExternalId.getOrDefault(team.getExternalId(), List.of()).forEach(row -> row.setTeamId(team.getId()));
+        }
+    }
+
+    /** Id externo con el que el catálogo guarda al equipo que el proveedor llama {@code providerId}. */
+    static String catalogExternalId(Competition competition, String providerId) {
+        if (providerId == null || providerId.isBlank()) return null;
+        if (EspnNbaDataProvider.isRegularSeason(competition.getExternalId())) {
+            return providerId.startsWith(EspnNbaDataProvider.TEAM_PREFIX) ? providerId
+                    : EspnNbaDataProvider.TEAM_PREFIX + providerId;
+        }
+        return TeamExternalIds.of(competition, providerId);
+    }
+
+    /**
+     * Zona de cada fila según el formato de temporada: dentro de su tabla (su grupo o conferencia), por su
+     * puesto y el tamaño de la tabla.
+     */
+    static void markZones(SeasonFormat format, List<LeagueStandingDTO> standings) {
+        if (format == null) return;
+        Map<String, Long> sizes = standings.stream().collect(java.util.stream.Collectors.groupingBy(
+                row -> Objects.toString(row.getGroup(), ""), java.util.stream.Collectors.counting()));
+        for (LeagueStandingDTO row : standings) {
+            int size = sizes.getOrDefault(Objects.toString(row.getGroup(), ""), 0L).intValue();
+            row.setZone(LeagueStandingDTO.ZoneDTO.of(format.zoneOf(row.getRank(), size)));
+        }
+    }
+
     private List<LeagueStandingDTO> standingsFromMatches(Long competitionId) {
         Map<String, LeagueStandingDTO> table = new HashMap<>();
         for (Match m : matchRepository.findByCompetitionId(competitionId)) {
             if (!Boolean.TRUE.equals(m.getFinished()) || m.getHomeScore() == null || m.getAwayScore() == null) continue;
+            // Las eliminatorias que siguen a la fase de liga (Champions…) no suman en su tabla.
+            if (MatchEventProcessor.isKnockoutRound(m.getRound())) continue;
             LeagueStandingDTO home = row(table, m.getHomeTeam() != null ? m.getHomeTeam().getName() : "Local",
                     m.getHomeTeam() != null ? m.getHomeTeam().getLogoUrl() : null);
             LeagueStandingDTO away = row(table, m.getAwayTeam() != null ? m.getAwayTeam().getName() : "Visitante",
                     m.getAwayTeam() != null ? m.getAwayTeam().getLogoUrl() : null);
+            if (m.getHomeTeam() != null) home.setTeamId(m.getHomeTeam().getId());
+            if (m.getAwayTeam() != null) away.setTeamId(m.getAwayTeam().getId());
             addResult(home, m.getHomeScore(), m.getAwayScore());
             addResult(away, m.getAwayScore(), m.getHomeScore());
         }

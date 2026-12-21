@@ -34,4 +34,6 @@ public interface TeamRepository extends JpaRepository<Team, Long> {
     /** Equipo con ese id externo, único entre deportes y proveedores (lleva el prefijo de su deporte). */
     Optional<Team> findByExternalId(String externalId);
 
+    List<Team> findByExternalIdIn(java.util.Collection<String> externalIds);
+
 }
