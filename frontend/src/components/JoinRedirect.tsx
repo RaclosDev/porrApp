@@ -6,7 +6,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import AuthPanel from './AuthPanel';
 import { FormError } from './Field';
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { useAppContext } from '../context/AppContext';
+import { useSession } from '../context/leagueData';
 import { useAppleSignIn, useGoogleSignIn } from '../hooks/useGoogleSignIn';
 import { usePasskeyAutoSignIn } from '../hooks/usePasskeyAutoSignIn';
 import { fetchGroupInvitationPreview, joinGroup } from '../services/api';
@@ -55,7 +55,7 @@ export default function JoinRedirect() {
   // En una liga de póker, el torneo al que apuntarse.
   const invitedTournament = Number(searchParams.get('torneo')) || null;
   const queryClient = useQueryClient();
-  const { isAuthenticated, userName, changeGroup } = useAppContext();
+  const { isAuthenticated, userName, changeGroup } = useSession();
   const signedIn = isAuthenticated && Boolean(userName);
   const signIn = useGoogleSignIn({ navigateAfterLogin: false });
   const appleSignIn = useAppleSignIn({ navigateAfterLogin: false });
@@ -63,7 +63,7 @@ export default function JoinRedirect() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const invitation = useQuery({
-    queryKey: ['invitation', normalizedCode],
+    queryKey: queryKeys.invitation(normalizedCode),
     queryFn: () => fetchGroupInvitationPreview(normalizedCode),
     enabled: Boolean(normalizedCode),
     retry: false,

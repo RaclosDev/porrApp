@@ -1,10 +1,12 @@
+import { appState } from '../context/leagueDataMock';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { expect, it, vi } from 'vitest';
 import LeagueOnly from '../../components/league/LeagueOnly';
 
 const context = vi.hoisted(() => ({ value: {} as Record<string, unknown> }));
-vi.mock('../../context/AppContext', () => ({ useAppContext: () => context.value }));
+vi.mock('../../context/leagueData', () => import('../context/leagueDataMock'));
+appState.mockImplementation(() => context.value as never);
 vi.mock('../../components/LeagueLoadState', () => ({
   default: ({ error }: { error?: unknown }) => <p>{error ? 'error de carga' : 'cargando'}</p>,
 }));

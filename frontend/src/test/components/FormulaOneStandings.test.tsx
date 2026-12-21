@@ -1,12 +1,12 @@
+import { appState } from '../context/leagueDataMock';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, expect, it, vi } from 'vitest';
 import FormulaOneStandings from '../../components/grandPrix/FormulaOneStandings';
 import type { FormulaOneStandings as Standings } from '../../types/api';
 
-vi.mock('../../context/AppContext', () => ({
-  useAppContext: () => ({ activeGroupId: 7, isAuthenticated: true }),
-}));
+vi.mock('../../context/leagueData', () => import('../context/leagueDataMock'));
+appState.mockImplementation(() => ({ activeGroupId: 7, isAuthenticated: true }) as never);
 
 const standings: Standings = {
   season: '2026',

@@ -1,4 +1,4 @@
-import { useAppContext } from '../../context/AppContext';
+import { useActiveLeague } from '../../context/leagueData';
 import { CompetitionTable } from '../../pages/LeagueStandings';
 import { hasLeaguePhase, knockoutDrawPendingText } from '../../utils/knockoutDrawPending';
 
@@ -8,7 +8,7 @@ import { hasLeaguePhase, knockoutDrawPendingText } from '../../utils/knockoutDra
  * temporada completa la tabla ya tiene su pestaña en «Resultados».
  */
 export default function KnockoutDrawPending({ externalId }: { externalId: string | null }) {
-  const { leagueKind } = useAppContext();
+  const { leagueKind } = useActiveLeague();
   const showTable = hasLeaguePhase(externalId) && leagueKind !== 'season';
   const text = knockoutDrawPendingText(externalId);
   return (

@@ -2,7 +2,13 @@ import PaperLoading from '../components/PaperLoading';
 import Tabs from '../components/Tabs';
 import LeagueLoadState from '../components/LeagueLoadState';
 import { useState, useEffect, type ReactNode } from 'react';
-import { useAppContext } from '../context/AppContext';
+import {
+  useActiveLeague,
+  useLeagueMatches,
+  useMatchRadar,
+  useSession,
+  useTournamentData,
+} from '../context/leagueData';
 import { useSortedGroups } from '../hooks/useSortedGroups';
 import { normalizeCountryName } from '../utils/constants';
 import Flag from '../components/Flag';
@@ -18,7 +24,6 @@ import { isMathematicallyEliminated, isMathematicallyQualified } from '../utils/
 import InkStamp from '../components/InkStamp';
 import GrandPrixHome from '../components/grandPrix/GrandPrixHome';
 import { NoLeagueState, UnsupportedLeagueState } from '../components/NoLeagueState';
-import { useTournamentData } from '../context/leagueData';
 import type { LeagueKind } from '../context/leagueKind';
 import BoardTable from './BoardTable';
 import PokerLeague from './PokerLeague';
@@ -32,7 +37,8 @@ type HomeMode = 'home' | 'groups';
  * en los demás cuadros, su vista de resultados.
  */
 function Home({ defaultMode = 'home' }: { defaultMode?: HomeMode }) {
-  const { leagueKind, groupError, activeGroupId } = useAppContext();
+  const { activeGroupId } = useSession();
+  const { leagueKind, groupError } = useActiveLeague();
   const [viewMode, setViewMode] = useState(defaultMode);
   useEffect(() => {
     setViewMode(defaultMode);
@@ -75,7 +81,8 @@ function Home({ defaultMode = 'home' }: { defaultMode?: HomeMode }) {
 
 /** Fase de grupos del Mundial: clasificación de cada grupo, mejores terceros, partidos y pichichi. */
 function GroupStageGroups() {
-  const { allGames, loading: loadingOfficial, matchRadar } = useAppContext();
+  const { allGames, loading: loadingOfficial } = useLeagueMatches();
+  const { matchRadar } = useMatchRadar();
   const {
     groupOdds,
     groupStandings,

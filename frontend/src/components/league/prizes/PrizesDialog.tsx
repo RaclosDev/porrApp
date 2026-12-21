@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import type { Group } from '../../../types/api';
-import { useAppContext } from '../../../context/AppContext';
+import { useActiveLeague, useLeagueRanking, useSession } from '../../../context/leagueData';
 import { fetchLeaguePrizes, removeLeaguePrizes, saveLeaguePrizes } from '../../../services/api';
 import type { PrizesConfig } from '../../../services/endpoints/prizes';
 import { queryKeys } from '../../../services/queryKeys';
@@ -26,8 +26,9 @@ interface Props {
 /** Calculadora de premios de una porra: quién va ganando el bote y, para quien administra, sus ajustes. */
 export default function PrizesDialog({ league, administers, onClose }: Props) {
   const queryClient = useQueryClient();
-  const { leaderboardData, leaderboardMatchdays, loadingLeaderboard, leagueKind, isAuthenticated } =
-    useAppContext();
+  const { isAuthenticated } = useSession();
+  const { leagueKind } = useActiveLeague();
+  const { leaderboardData, leaderboardMatchdays, loadingLeaderboard } = useLeagueRanking();
   const [editing, setEditing] = useState(false);
   const queryKey = queryKeys.leaguePrizes(league.id);
   const { data, isPending, error } = useQuery({

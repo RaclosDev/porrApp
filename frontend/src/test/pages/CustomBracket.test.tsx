@@ -1,16 +1,16 @@
+import { appState } from '../context/leagueDataMock';
 import { render, screen, waitFor, fireEvent, within } from '@testing-library/react';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import CustomBracket from '../../pages/CustomBracket';
 import * as api from '../../services/api';
-import * as appContextModule from '../../context/AppContext';
 import * as leaguePredictions from '../../hooks/useLeaguePredictions';
-import { appContext } from '../context/fixtures';
+import { appStateWith } from '../context/fixtures';
 import type { Match } from '../../types/api';
 
 vi.mock('../../services/api');
-vi.mock('../../context/AppContext');
+vi.mock('../../context/leagueData', () => import('../context/leagueDataMock'));
 vi.mock('react-hot-toast', () => ({ default: Object.assign(vi.fn(), { success: vi.fn() }) }));
 vi.mock('../../hooks/useLeaguePredictions', () => ({ useMyLeaguePrediction: vi.fn() }));
 
@@ -45,8 +45,8 @@ describe('CustomBracket', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(leaguePredictions.useMyLeaguePrediction).mockReturnValue(undefined);
-    vi.mocked(appContextModule.useAppContext).mockReturnValue(
-      appContext({
+    appState.mockReturnValue(
+      appStateWith({
         activeGroupId: '10',
         activeGroupCustomCompetition: true,
         activeCompetitionId: null,
@@ -248,8 +248,8 @@ describe('CustomBracket', () => {
   });
 
   it('en un torneo oficial pronostica sobre los cruces reales con su estado de cierre', async () => {
-    vi.mocked(appContextModule.useAppContext).mockReturnValue(
-      appContext({
+    appState.mockReturnValue(
+      appStateWith({
         activeGroupId: '10',
         activeGroupCustomCompetition: false,
         leagueKind: 'ownBracket',

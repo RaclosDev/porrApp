@@ -1,5 +1,6 @@
 import { Check } from 'lucide-react';
-import { FIELD_IDS, SPORT_LABELS, errorId, sportChoices } from './leagueDraft';
+import { SPORT_LABELS, sportChoices } from './draft/competitions';
+import { errorId, FIELD_IDS } from './draft/validation';
 import { FieldError } from './parts';
 import { SportArt } from './SportArt';
 import type { StepProps } from './useLeagueDraft';

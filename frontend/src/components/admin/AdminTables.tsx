@@ -1,3 +1,4 @@
+import { queryKeys } from '../../services/queryKeys';
 import { ArrowUp, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useFlip } from '../../hooks/useFlip';
@@ -325,7 +326,7 @@ function AdminLeaguePlan({ league }: { league: AdminLeague }) {
     setBusy(true);
     try {
       await setAdminLeaguePlan(league.id, plan, pokerMusic);
-      await queryClient.invalidateQueries({ queryKey: ['admin', 'overview'] });
+      await queryClient.invalidateQueries({ queryKey: queryKeys.adminOverview() });
       toast.success('Plan guardado');
     } catch (error) {
       toast.error(errorMessage(error, 'No se pudo cambiar el plan'));

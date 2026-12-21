@@ -1,14 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { Competition, TennisInfo } from '../../types/api';
+import { emptyDraft, type LeagueDraft } from '../../components/createLeague/draft/leagueDraft';
+import { normalizeDraft } from '../../components/createLeague/draft/normalizeDraft';
+import { buildCreateRequest } from '../../components/createLeague/draft/request';
+import { readStoredDraft } from '../../components/createLeague/draft/storage';
 import {
-  buildCreateRequest,
-  emptyDraft,
-  normalizeDraft,
-  readStoredDraft,
   tennisScopeCompetitions,
   tennisScopeDrawChoices,
-  type LeagueDraft,
-} from '../../components/createLeague/leagueDraft';
+} from '../../components/createLeague/draft/tennis';
 import { competitionLabel } from '../../utils/poolFormat';
 
 const tennis = (id: number, info: Partial<TennisInfo>, finished = false): Competition => ({

@@ -1,4 +1,4 @@
-import type { SportChoice } from './leagueDraft';
+import type { SportChoice } from './draft/competitions';
 import football from '../../assets/sports/football.svg';
 import tennis from '../../assets/sports/tennis.svg';
 import formulaOne from '../../assets/sports/formula-1.svg';

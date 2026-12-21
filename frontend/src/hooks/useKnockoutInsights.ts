@@ -1,6 +1,12 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { useAppContext } from '../context/AppContext';
+import {
+  useActiveLeague,
+  useLeagueMatches,
+  useLeagueRanking,
+  usePredictionViewer,
+  useSession,
+} from '../context/leagueData';
 import { leaguePredictionsQuery } from '../services/queries';
 import { fieldFromDraw, fieldFromMatches, toKnockoutEntries } from '../utils/knockoutStats';
 import { logosOf } from '../utils/knockoutDraw';
@@ -13,16 +19,12 @@ import { useCustomLock } from './useCustomLock';
  * elecciones ya cerradas de la liga y el cuadro real de esa competición para compararlas.
  */
 export function useKnockoutInsights() {
-  const {
-    leagueKind,
-    activeGroupId,
-    activeGroupName,
-    activeGroupCustomCompetition,
-    activeCompetitionExternalId,
-    allGames,
-    leaderboardData,
-    setViewerPredictionId,
-  } = useAppContext();
+  const { activeGroupId } = useSession();
+  const { setViewerPredictionId } = usePredictionViewer();
+  const { leagueKind, activeGroupName, activeGroupCustomCompetition, activeCompetitionExternalId } =
+    useActiveLeague();
+  const { allGames } = useLeagueMatches();
+  const { leaderboardData } = useLeagueRanking();
   const hasLeague = Boolean(activeGroupId);
   const drawn = leagueKind === 'knockoutDraw' || leagueKind === 'season';
   const official = !activeGroupCustomCompetition;

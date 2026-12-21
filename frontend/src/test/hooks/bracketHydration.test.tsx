@@ -1,10 +1,10 @@
+import { appState, useTournamentData, type AppState } from '../context/leagueDataMock';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useBracket } from '../../hooks/useBracket';
-import { useTournamentData } from '../../context/leagueData';
-import { useAppContext, useBracketDraft } from '../../context/AppContext';
+import { useBracketDraft } from '../../context/AppContext';
 import * as api from '../../services/api';
 import {
   defaultBracketState,
@@ -14,8 +14,8 @@ import {
 import type { PredictionSummary } from '../../types/api';
 import { readJsonDraft, writeDraft } from '../../utils/drafts';
 
-vi.mock('../../context/AppContext', () => ({ useAppContext: vi.fn(), useBracketDraft: vi.fn() }));
-vi.mock('../../context/leagueData', () => ({ useTournamentData: vi.fn() }));
+vi.mock('../../context/AppContext', () => ({ useBracketDraft: vi.fn() }));
+vi.mock('../../context/leagueData', () => import('../context/leagueDataMock'));
 vi.mock('../../services/api', () => ({
   createPrediction: vi.fn(),
   fetchMyPredictions: vi.fn(),
@@ -92,11 +92,9 @@ describe('useBracket: hidratación desde fetchMyPredictions', () => {
       activeGroupPichichi: true,
       participantsHashes: [],
     };
-    vi.mocked(useAppContext).mockImplementation(
-      () => context as unknown as ReturnType<typeof useAppContext>,
-    );
+    appState.mockImplementation(() => context as unknown as AppState);
     // Los datos del Mundial también salen del mismo objeto.
-    vi.mocked(useTournamentData).mockImplementation(
+    useTournamentData.mockImplementation(
       () =>
         ({
           groupOdds: context.groupOdds,

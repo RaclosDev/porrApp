@@ -1,19 +1,19 @@
+import { appState } from '../context/leagueDataMock';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, expect, it, vi } from 'vitest';
 import LeagueStandings from '../../pages/LeagueStandings';
-import { useAppContext } from '../../context/AppContext';
 import {
   fetchCompetitionStandings,
   fetchLeaderboardMatchdays,
   fetchMatchdayFixtures,
   fetchMatchdayStats,
 } from '../../services/api';
-import { appContext, matchdayFixture } from '../context/fixtures';
+import { appStateWith, matchdayFixture } from '../context/fixtures';
 import type { FightInfo, MatchStats, MatchdayPoints } from '../../types/api';
 
-vi.mock('../../context/AppContext', () => ({ useAppContext: vi.fn() }));
+vi.mock('../../context/leagueData', () => import('../context/leagueDataMock'));
 vi.mock('../../services/api', () => ({
   fetchCompetitionStandings: vi.fn(),
   fetchLeaderboardMatchdays: vi.fn(),
@@ -86,8 +86,8 @@ const setup = () =>
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(useAppContext).mockReturnValue(
-    appContext({
+  appState.mockReturnValue(
+    appStateWith({
       activeGroupId: '7',
       activeCompetitionId: 9,
       activeCompetitionName: 'UFC',

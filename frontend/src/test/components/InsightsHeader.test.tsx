@@ -1,15 +1,15 @@
+import { appState, type AppState } from '../context/leagueDataMock';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { expect, it, vi } from 'vitest';
 import InsightsHeader from '../../components/insights/InsightsHeader';
-import { useAppContext } from '../../context/AppContext';
 import type { LeagueKind } from '../../context/leagueKind';
 
-vi.mock('../../context/AppContext', () => ({ useAppContext: vi.fn() }));
+vi.mock('../../context/leagueData', () => import('../context/leagueDataMock'));
 vi.mock('../../components/layout/prefetchRoute', () => ({ prefetchRoute: vi.fn() }));
 
 const header = (leagueKind: LeagueKind) => {
-  vi.mocked(useAppContext).mockReturnValue({ leagueKind } as ReturnType<typeof useAppContext>);
+  appState.mockReturnValue({ leagueKind } as AppState);
   return render(
     <MemoryRouter initialEntries={['/search']}>
       <InsightsHeader leagueName="Mi liga" summary="Por jugador" />

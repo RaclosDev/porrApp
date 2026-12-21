@@ -1,8 +1,8 @@
+import { appState, type AppState } from '../context/leagueDataMock';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { useAppContext } from '../../context/AppContext';
 import { useKnockoutInsights } from '../../hooks/useKnockoutInsights';
 import {
   fetchCustomLockState,
@@ -13,7 +13,7 @@ import {
 import type { PredictionSummary } from '../../types/api';
 import { game } from '../fixtures';
 
-vi.mock('../../context/AppContext', () => ({ useAppContext: vi.fn() }));
+vi.mock('../../context/leagueData', () => import('../context/leagueDataMock'));
 vi.mock(import('../../services/api'), async (original) => ({
   ...(await original()),
   fetchPredictions: vi.fn(),
@@ -61,7 +61,7 @@ const prediction = (key: string, customRounds: (string | null)[][]): PredictionS
 
 const openPrediction = vi.fn();
 const league = (over: object = {}) =>
-  vi.mocked(useAppContext).mockReturnValue({
+  appState.mockReturnValue({
     leagueKind: 'knockoutDraw',
     activeGroupId: '7',
     activeGroupName: 'Champions de la oficina',
@@ -77,7 +77,7 @@ const league = (over: object = {}) =>
     ],
     setViewerPredictionId: openPrediction,
     ...over,
-  } as unknown as ReturnType<typeof useAppContext>);
+  } as unknown as AppState);
 
 const render = () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });

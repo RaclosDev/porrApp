@@ -1,3 +1,4 @@
+import { appState } from '../context/leagueDataMock';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
@@ -21,15 +22,17 @@ const day = (number: number, finished: boolean, pointsByPrediction: Record<strin
 });
 
 vi.mock('../../services/api', async (original) => ({ ...(await original<object>()), ...api }));
-vi.mock('../../context/AppContext', () => ({
-  useAppContext: () => ({
-    leaderboardData: [row(1, 'Ana'), row(2, 'Luis')],
-    leaderboardMatchdays: [day(1, true, { 1: 9 }), day(2, false, {})],
-    loadingLeaderboard: false,
-    leagueKind: 'matchday',
-    isAuthenticated: false,
-  }),
-}));
+vi.mock('../../context/leagueData', () => import('../context/leagueDataMock'));
+appState.mockImplementation(
+  () =>
+    ({
+      leaderboardData: [row(1, 'Ana'), row(2, 'Luis')],
+      leaderboardMatchdays: [day(1, true, { 1: 9 }), day(2, false, {})],
+      loadingLeaderboard: false,
+      leagueKind: 'matchday',
+      isAuthenticated: false,
+    }) as never,
+);
 
 const league = { id: 9, name: 'Porra', poolFormat: 'MATCH_DAY' } as Group;
 const config = {

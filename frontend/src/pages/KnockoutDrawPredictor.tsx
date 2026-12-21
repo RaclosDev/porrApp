@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useAppContext } from '../context/AppContext';
+import { useActiveLeague, useLeagueMatches, useSession } from '../context/leagueData';
 import { useMyLeaguePrediction } from '../hooks/useLeaguePredictions';
 import { useCustomLock } from '../hooks/useCustomLock';
 import { createPrediction } from '../services/api';
@@ -35,15 +35,10 @@ const START = new Intl.DateTimeFormat('es-ES', {
  * playoffs de la NBA se elige quién gana cada serie y en cuántos partidos.
  */
 export default function KnockoutDrawPredictor() {
-  const {
-    activeGroupId,
-    activeGroupName,
-    activeGroupIsLocked,
-    activeCompetitionExternalId,
-    allGames,
-    leagueKind,
-    userName,
-  } = useAppContext();
+  const { activeGroupId, userName } = useSession();
+  const { activeGroupName, activeGroupIsLocked, activeCompetitionExternalId, leagueKind } =
+    useActiveLeague();
+  const { allGames } = useLeagueMatches();
   // En una temporada completa la pestaña ya dice qué es: sin título.
   const inSeason = leagueKind === 'season';
   const nba = isNbaCompetition(activeCompetitionExternalId);

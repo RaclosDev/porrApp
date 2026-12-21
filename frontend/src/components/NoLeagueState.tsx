@@ -1,12 +1,12 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { useAppContext } from '../context/AppContext';
+import { useActiveLeague, useSession } from '../context/leagueData';
 import EmptyIllustration from './EmptyIllustration';
 import LeagueLoadState from './LeagueLoadState';
 
 /** Sin liga activa: qué hacer para tenerla. Es el mismo aviso en todas las pantallas de liga. */
 export function NoLeagueState({ title, what }: { title: string; what: string }) {
-  const { isAuthenticated, userName } = useAppContext();
+  const { isAuthenticated, userName } = useSession();
   const signedIn = isAuthenticated && Boolean(userName);
   return (
     <section className="view-section active">
@@ -80,14 +80,8 @@ export function RequireLeague({
   what: string;
   children: ReactNode;
 }) {
-  const {
-    activeGroupId,
-    isDemoMode,
-    choosingLeague,
-    isAuthenticated,
-    userGroups,
-    userGroupsLoaded,
-  } = useAppContext();
+  const { activeGroupId, isDemoMode, choosingLeague, isAuthenticated } = useSession();
+  const { userGroups, userGroupsLoaded } = useActiveLeague();
   if (activeGroupId) return children;
   // La demo abre enseguida la liga pública destacada; con sesión y ligas, se abre la más reciente.
   const opening =

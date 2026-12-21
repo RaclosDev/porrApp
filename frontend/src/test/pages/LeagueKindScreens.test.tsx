@@ -1,3 +1,4 @@
+import { appState } from '../context/leagueDataMock';
 import { Component, type ReactNode } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -12,21 +13,17 @@ import LeagueStandings from '../../pages/LeagueStandings';
 import MatchdayPredictor from '../../pages/MatchdayPredictor';
 import Leaderboard from '../../pages/Leaderboard';
 import PredictionViewer from '../../components/PredictionViewer';
-import { useAppContext } from '../../context/AppContext';
 import { LEAGUE_KINDS, type LeagueKind } from '../../context/leagueKind';
 import { LEAGUE_INSIGHTS } from '../../context/leagueInsights';
-import { appContext, participantScore } from '../context/fixtures';
+import { appStateWith, participantScore } from '../context/fixtures';
 
 /** Lo que enseña una vista del Mundial: aquí ninguna llega a pintarse, solo se ve si se abre. */
 const WORLD_CUP = 'Vista del Mundial';
 
-vi.mock('../../context/AppContext', () => ({
-  useAppContext: vi.fn(),
-  useBracketDraft: () => ({}),
-}));
+vi.mock('../../context/AppContext', () => ({ useBracketDraft: () => ({}) }));
 // Todas las vistas del Mundial piden sus datos: si alguna se abre, lo dice.
-vi.mock(import('../../context/leagueData'), async (original) => ({
-  ...(await original()),
+vi.mock('../../context/leagueData', async () => ({
+  ...(await import('../context/leagueDataMock')),
   useTournamentData: () => {
     throw new Error(WORLD_CUP);
   },
@@ -155,8 +152,8 @@ const ERROR = 'No hemos podido abrir la liga';
 const UNKNOWN = 'Esta liga no se puede abrir aquí';
 
 const renderScreen = (kind: LeagueKind, path: string, screenElement: ReactNode) => {
-  vi.mocked(useAppContext).mockReturnValue(
-    appContext({
+  appState.mockReturnValue(
+    appStateWith({
       leagueKind: kind,
       activeGroupId: kind === 'none' ? '' : '7',
       groupError: kind === 'error' ? new Error('caída') : null,
@@ -454,8 +451,8 @@ describe('Ranking para cada clase de liga', () => {
 
   it.each(LEAGUE_KINDS)('%s', (kind) => {
     const setViewerPredictionId = vi.fn();
-    vi.mocked(useAppContext).mockReturnValue(
-      appContext({
+    appState.mockReturnValue(
+      appStateWith({
         leagueKind: kind,
         activeGroupId: '7',
         activeGroupName: 'Liga',

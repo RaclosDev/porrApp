@@ -1,18 +1,18 @@
+import { appState } from '../context/leagueDataMock';
 import type { ReactNode } from 'react';
-import { appContext, group } from '../context/fixtures';
+import { appStateWith, group } from '../context/fixtures';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import JoinRedirect from '../../components/JoinRedirect';
-import { useAppContext } from '../../context/AppContext';
 import { fetchGroupInvitationPreview, fetchMyGroups, joinGroup } from '../../services/api';
 import { claimBoardPlayer } from '../../services/endpoints/board';
 
 const signIn = vi.hoisted(() => vi.fn());
 const emailSignIn = vi.hoisted(() => vi.fn());
 const changeGroup = vi.hoisted(() => vi.fn());
-vi.mock('../../context/AppContext', () => ({ useAppContext: vi.fn() }));
+vi.mock('../../context/leagueData', () => import('../context/leagueDataMock'));
 vi.mock('../../hooks/useGoogleSignIn', () => ({
   useGoogleSignIn: () => signIn,
   useAppleSignIn: () => vi.fn(),
@@ -41,8 +41,8 @@ const league = group({ id: 42, name: 'Tebas League', poolFormat: 'MATCH_DAY' });
 beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
-  vi.mocked(useAppContext).mockReturnValue(
-    appContext({
+  appState.mockReturnValue(
+    appStateWith({
       isAuthenticated: false,
       userName: '',
       changeGroup,
@@ -139,8 +139,8 @@ it('se une tras crear una cuenta con email', async () => {
 });
 
 it('permite aceptar con sesión ya iniciada', async () => {
-  vi.mocked(useAppContext).mockReturnValue(
-    appContext({
+  appState.mockReturnValue(
+    appStateWith({
       isAuthenticated: true,
       userName: 'Carlos',
       changeGroup,
@@ -155,8 +155,8 @@ it('permite aceptar con sesión ya iniciada', async () => {
 });
 
 it('abre directamente la liga de quien ya es miembro', async () => {
-  vi.mocked(useAppContext).mockReturnValue(
-    appContext({
+  appState.mockReturnValue(
+    appStateWith({
       isAuthenticated: true,
       userName: 'Carlos',
       changeGroup,
@@ -199,9 +199,7 @@ it('el enlace de un torneo de póker une a la liga y abre el torneo para pregunt
   const poker = group({ id: 7, name: 'Sábados', kind: 'POKER' });
   vi.mocked(fetchGroupInvitationPreview).mockResolvedValue(poker);
   vi.mocked(joinGroup).mockResolvedValue(poker);
-  vi.mocked(useAppContext).mockReturnValue(
-    appContext({ isAuthenticated: true, userName: 'Ana', changeGroup }),
-  );
+  appState.mockReturnValue(appStateWith({ isAuthenticated: true, userName: 'Ana', changeGroup }));
   showInvitation('/join/p0ker8?torneo=31');
   fireEvent.click(await screen.findByRole('button', { name: 'Unirme y ver el torneo' }));
   expect(await screen.findByText('Inicio ?torneo=31&invitacion=1')).toBeInTheDocument();
@@ -212,9 +210,7 @@ it('quien ya es de la liga va al torneo sin quedar apuntado', async () => {
   const poker = group({ id: 7, name: 'Sábados', kind: 'POKER' });
   vi.mocked(fetchGroupInvitationPreview).mockResolvedValue(poker);
   vi.mocked(fetchMyGroups).mockResolvedValue([poker]);
-  vi.mocked(useAppContext).mockReturnValue(
-    appContext({ isAuthenticated: true, userName: 'Ana', changeGroup }),
-  );
+  appState.mockReturnValue(appStateWith({ isAuthenticated: true, userName: 'Ana', changeGroup }));
   showInvitation('/join/p0ker8?torneo=31');
   expect(await screen.findByText('Inicio ?torneo=31&invitacion=1')).toBeInTheDocument();
   expect(joinGroup).not.toHaveBeenCalled();

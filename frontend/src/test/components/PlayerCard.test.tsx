@@ -1,3 +1,4 @@
+import { appState } from '../context/leagueDataMock';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { PlayerAvatar, PlayerCards, PlayerName } from '../../components/PlayerCard';
@@ -12,42 +13,44 @@ const score = (id: number, userId: number, name: string, total: number, pending 
   pending,
 });
 
-vi.mock('../../context/AppContext', () => ({
-  useAppContext: () => ({
-    leaderboardData: [
-      score(10, 1, 'Ana', 30),
-      score(11, 2, 'Luis', 30),
-      score(12, 3, 'Paz', 12),
-      score(13, 4, 'Sin', 50, true),
-    ],
-    leaderboardMatchdays: [
-      {
-        label: 'Jornada 1',
-        date: null,
-        finished: true,
-        current: false,
-        matchCount: 10,
-        pointsByPrediction: { '10': 18, '11': 10, '12': 4, '13': 40 },
-      },
-      {
-        label: 'Jornada 2',
-        date: null,
-        finished: true,
-        current: false,
-        matchCount: 10,
-        pointsByPrediction: { '10': 12, '11': 20, '12': 8 },
-      },
-      {
-        label: 'Jornada 3',
-        date: null,
-        finished: false,
-        current: true,
-        matchCount: 10,
-        pointsByPrediction: { '10': 99 },
-      },
-    ],
-  }),
-}));
+vi.mock('../../context/leagueData', () => import('../context/leagueDataMock'));
+appState.mockImplementation(
+  () =>
+    ({
+      leaderboardData: [
+        score(10, 1, 'Ana', 30),
+        score(11, 2, 'Luis', 30),
+        score(12, 3, 'Paz', 12),
+        score(13, 4, 'Sin', 50, true),
+      ],
+      leaderboardMatchdays: [
+        {
+          label: 'Jornada 1',
+          date: null,
+          finished: true,
+          current: false,
+          matchCount: 10,
+          pointsByPrediction: { '10': 18, '11': 10, '12': 4, '13': 40 },
+        },
+        {
+          label: 'Jornada 2',
+          date: null,
+          finished: true,
+          current: false,
+          matchCount: 10,
+          pointsByPrediction: { '10': 12, '11': 20, '12': 8 },
+        },
+        {
+          label: 'Jornada 3',
+          date: null,
+          finished: false,
+          current: true,
+          matchCount: 10,
+          pointsByPrediction: { '10': 99 },
+        },
+      ],
+    }) as never,
+);
 
 describe('Cromo de jugador', () => {
   it('la foto abre el cromo con sus números y, dentro, la foto se amplía', () => {

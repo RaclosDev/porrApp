@@ -1,3 +1,4 @@
+import { appState } from '../context/leagueDataMock';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, expect, it, vi } from 'vitest';
@@ -8,7 +9,8 @@ const context = vi.hoisted(() => ({
   value: { leagueKind: 'standard', activeGroupId: '7' } as Record<string, unknown>,
 }));
 
-vi.mock('../../context/AppContext', () => ({ useAppContext: () => context.value }));
+vi.mock('../../context/leagueData', () => import('../context/leagueDataMock'));
+appState.mockImplementation(() => context.value as never);
 vi.mock('../../services/endpoints/poker', () => ({ fetchPokerHistory: vi.fn() }));
 
 const renderButton = () =>

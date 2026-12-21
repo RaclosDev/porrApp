@@ -5,7 +5,7 @@ import { finishedLabel } from '../utils/matchday';
 import { isLiveMatch } from '../utils/homeMatches';
 import { useState } from 'react';
 import { useSlideDirection } from '../hooks/useSlideDirection';
-import { useAppContext } from '../context/AppContext';
+import { useLeagueMatches, useMatchRadar } from '../context/leagueData';
 import { openStats } from '../utils/navigation';
 import Flag from '../components/Flag';
 import type { Match, MatchRadar } from '../types/api';
@@ -115,8 +115,8 @@ function MatchDays({ matches, kind }: { matches: Match[]; kind: Kind }) {
 
 /** Partidos en directo, próximos y últimos resultados de la competición. */
 function Radar() {
-  const { matchRadar, loading, loadingMatchRadar, matchRadarError, retryMatchRadar } =
-    useAppContext();
+  const { loading } = useLeagueMatches();
+  const { matchRadar, loadingMatchRadar, matchRadarError, retryMatchRadar } = useMatchRadar();
   if (loading || loadingMatchRadar) return <PaperLoading label="Cargando partidos" />;
   // Sin respuesta no se sabe si hay partidos: se dice que ha fallado, no que no hay ninguno.
   if (matchRadarError)

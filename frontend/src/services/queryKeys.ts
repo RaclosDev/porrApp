@@ -93,6 +93,11 @@ export const queryKeys = {
   /** Cuelga de `scorerPick`: al cambiar el propio se refrescan también los de la liga. */
   scorerPicks: (groupId: Id) => key('scorerPick', asText(groupId), 'all'),
   predictionScore: (predictionId?: Id) => key('predictionScore', asText(predictionId)),
+  /** Porra de una persona en un cuadro que no es el del Mundial. */
+  predictionViewer: (predictionId: Id) => key('predictionViewer', asText(predictionId)),
+  /** Vista previa de una liga por su código de invitación. */
+  invitation: (code: string) => key('invitation', code),
+  adminOverview: () => key('admin', 'overview'),
   matches: (competitionId?: Id) => key('matches', competitionId),
   radar: (competitionId?: Id) => key('radar', competitionId),
   competitionStandings: (competitionId?: Id) => key('competitionStandings', competitionId),

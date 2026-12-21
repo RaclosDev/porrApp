@@ -3,11 +3,8 @@ import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
 import FormatStep from '../../../components/createLeague/FormatStep';
 import TennisTournamentPicker from '../../../components/createLeague/TennisTournamentPicker';
-import {
-  emptyDraft,
-  normalizeDraft,
-  type LeagueDraft,
-} from '../../../components/createLeague/leagueDraft';
+import { emptyDraft, type LeagueDraft } from '../../../components/createLeague/draft/leagueDraft';
+import { normalizeDraft } from '../../../components/createLeague/draft/normalizeDraft';
 import type { Competition } from '../../../types/api';
 
 const competition = (id: number, draw: 'MEN' | 'WOMEN'): Competition => ({

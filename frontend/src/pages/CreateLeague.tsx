@@ -5,26 +5,28 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createGroup, fetchCompetitions, uploadGroupImage } from '../services/api';
 import { queryKeys } from '../services/queryKeys';
-import { useAppContext } from '../context/AppContext';
+import { useSession } from '../context/leagueData';
 import PaperLoading from '../components/PaperLoading';
 import { undoToast } from '../utils/undoToast';
 import { celebrate } from '../utils/celebrate';
 import { errorMessage } from '../utils/errors';
 import { useSlideDirection } from '../hooks/useSlideDirection';
 import type { Group } from '../types/api';
+import type { DraftContext } from '../components/createLeague/draft/competitions';
+import { emptyDraft } from '../components/createLeague/draft/leagueDraft';
 import {
-  FIELD_IDS,
-  LEAGUE_STEPS,
   buildCreateRequest,
   dataUrlToBlob,
-  emptyDraft,
-  firstIncompleteStep,
   newCreationKey,
+} from '../components/createLeague/draft/request';
+import {
+  FIELD_IDS,
+  firstIncompleteStep,
+  LEAGUE_STEPS,
   validateStep,
-  type DraftContext,
   type LeagueStepId,
   type StepErrors,
-} from '../components/createLeague/leagueDraft';
+} from '../components/createLeague/draft/validation';
 import { useLeagueDraft } from '../components/createLeague/useLeagueDraft';
 import WizardSteps from '../components/createLeague/WizardSteps';
 import SportStep from '../components/createLeague/SportStep';
@@ -77,7 +79,7 @@ function focusFirstError(errors: StepErrors) {
  */
 export default function CreateLeague() {
   const queryClient = useQueryClient();
-  const { changeGroup } = useAppContext();
+  const { changeGroup } = useSession();
   const competitions = useQuery({
     queryKey: queryKeys.competitions(),
     queryFn: fetchCompetitions,

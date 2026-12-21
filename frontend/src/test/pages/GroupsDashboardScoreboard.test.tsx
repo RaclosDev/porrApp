@@ -1,14 +1,14 @@
+import { appState } from '../context/leagueDataMock';
 import { render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, expect, it, vi } from 'vitest';
 import GroupsDashboard from '../../pages/GroupsDashboard';
-import { useAppContext } from '../../context/AppContext';
 import { fetchCompetitions, fetchMyGroups, fetchMyLeagueSummaries } from '../../services/api';
 import { fetchBoardLeagues } from '../../services/endpoints/board';
-import { appContext, group } from '../context/fixtures';
+import { appStateWith, group } from '../context/fixtures';
 
-vi.mock('../../context/AppContext', () => ({ useAppContext: vi.fn() }));
+vi.mock('../../context/leagueData', () => import('../context/leagueDataMock'));
 vi.mock('../../services/api', async (original) => ({
   ...(await original<typeof import('../../services/api')>()),
   fetchMyGroups: vi.fn(),
@@ -34,8 +34,8 @@ const showMyLeagues = () =>
 beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
-  vi.mocked(useAppContext).mockReturnValue(
-    appContext({ isAuthenticated: true, userId: '1', userName: 'Ana', activeGroupId: '1' }),
+  appState.mockReturnValue(
+    appStateWith({ isAuthenticated: true, userId: '1', userName: 'Ana', activeGroupId: '1' }),
   );
   vi.mocked(fetchCompetitions).mockResolvedValue([]);
   vi.mocked(fetchMyLeagueSummaries).mockResolvedValue([]);

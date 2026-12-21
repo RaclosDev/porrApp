@@ -9,7 +9,8 @@ import {
   useLocation,
   useParams,
 } from 'react-router-dom';
-import { AppProvider, useAppContext } from './context/AppContext';
+import { AppProvider } from './context/AppContext';
+import { useLeagueRanking, useSession } from './context/leagueData';
 import { PlayerCards } from './components/PlayerCard';
 import { useAppStore } from './store/useAppStore';
 import { useLeaguePredictions } from './hooks/useLeaguePredictions';
@@ -67,8 +68,7 @@ const Login = lazyPage(() => import('./pages/Login'));
 const ContentPage = lazyPage(() => import('./pages/ContentPage'));
 
 function PokerLeagueRoute({ view }: { view: PokerSection }) {
-  const context = useAppContext();
-  const switchingGroup = useRequestedGroup(context);
+  const switchingGroup = useRequestedGroup();
   if (switchingGroup) return <PageSkeleton />;
   return (
     <LeagueOnly kind="poker">
@@ -105,7 +105,7 @@ const SplashDone = () => {
 const RouteFallback = () => (isSplashVisible() ? null : <PageSkeleton />);
 
 const RootPage = () => {
-  const { isAuthenticated, userName } = useAppContext();
+  const { isAuthenticated, userName } = useSession();
   const isAuthed = isAuthenticated && Boolean(userName);
   const handoffPending = useSessionHandoffPending();
 
@@ -117,7 +117,7 @@ const RootPage = () => {
 
 /** Inicio de la liga activa; los avisos llegan con ?group= de su liga (p. ej. «Nuevo miembro»). */
 const LeagueHome = () => {
-  const switchingGroup = useRequestedGroup(useAppContext());
+  const switchingGroup = useRequestedGroup();
   if (switchingGroup) return <PageSkeleton />;
   return (
     <RequireLeague title="Inicio" what="los partidos y el ranking">
@@ -127,7 +127,7 @@ const LeagueHome = () => {
 };
 
 const DemoPredictionPage = () => {
-  const { leaderboardData, loadingLeaderboard } = useAppContext();
+  const { leaderboardData, loadingLeaderboard } = useLeagueRanking();
   const participantsHashes = useLeaguePredictions();
 
   // La demo muestra en solo lectura la porra del primero de la liga pública; sin clasificación,
@@ -165,7 +165,7 @@ const ProtectedRoute = ({
   children: React.ReactNode;
   guestAllowed?: boolean;
 }) => {
-  const { isAuthenticated, userName, isDemoMode } = useAppContext();
+  const { isAuthenticated, userName, isDemoMode } = useSession();
   const isAuthed = isAuthenticated && Boolean(userName);
   const profileChecked = useAppStore((state) => state.profileChecked);
   const location = useLocation();

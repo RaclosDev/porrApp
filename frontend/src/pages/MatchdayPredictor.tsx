@@ -4,7 +4,7 @@ import LeagueLoadState from '../components/LeagueLoadState';
 import { type ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
-import { useAppContext } from '../context/AppContext';
+import { useActiveLeague, useSession } from '../context/leagueData';
 import MatchFriendsPredictionsModal from '../components/MatchFriendsPredictionsModal';
 import MatchdayHeader from '../components/matchday/MatchdayHeader';
 import NflByeTeams from '../components/matchday/NflByeTeams';
@@ -33,14 +33,14 @@ const EMPTY_FILTER_TEXT: Record<StatusFilter, string> = {
 
 /** «Jornadas»: solo las ligas que se predicen partido a partido; el resto tiene su propia porra. */
 function MatchdayPredictor() {
-  const context = useAppContext();
+  const { leagueKind, groupError, activeGroupSeasonPhases } = useActiveLeague();
   const location = useLocation();
-  const switchingGroup = useRequestedGroup(context);
+  const switchingGroup = useRequestedGroup();
   if (switchingGroup) return <LeagueLoadState />;
   const league = <LeagueMatchdays />;
   const views: Record<LeagueKind, ReactNode> = {
     loading: <LeagueLoadState />,
-    error: <LeagueLoadState error={context.groupError} />,
+    error: <LeagueLoadState error={groupError} />,
     none: <NoLeagueState title="Mi porra" what="las predicciones" />,
     unknown: <UnsupportedLeagueState />,
     // Liga de juegos de mesa: no hay predicciones; su inicio es el marcador.
@@ -54,7 +54,7 @@ function MatchdayPredictor() {
     season: (
       <Navigate
         to={
-          context.activeGroupSeasonPhases.includes('MATCHDAYS')
+          activeGroupSeasonPhases.includes('MATCHDAYS')
             ? '/prediction?fase=jornadas'
             : '/prediction'
         }
@@ -69,18 +69,13 @@ function MatchdayPredictor() {
     // Carreras: la predicción de cada Gran Premio (podio, pole y vuelta rápida).
     grandPrix: <GrandPrixPage />,
   };
-  return views[context.leagueKind];
+  return views[leagueKind];
 }
 
 /** Las jornadas de la liga activa: la pantalla entera o la pestaña «Jornadas» de una temporada completa. */
 export function LeagueMatchdays() {
-  const context = useAppContext();
-  return (
-    <MatchdayLeague
-      key={`${context.userId || context.userName}:${context.activeGroupId}`}
-      context={context}
-    />
-  );
+  const { userId, userName, activeGroupId } = useSession();
+  return <MatchdayLeague key={`${userId || userName}:${activeGroupId}`} />;
 }
 
 /** Persona cuyas predicciones se vienen a mirar desde el ranking. */
@@ -95,20 +90,20 @@ function focusIn(state: unknown): { userId: number; name: string } | null {
  * Pronósticos por jornada (1X2 y marcador exacto), partido a partido: cada uno se cierra al
  * empezar y muestra los puntos obtenidos.
  */
-function MatchdayLeague({ context }: { context: ReturnType<typeof useAppContext> }) {
+function MatchdayLeague() {
+  const { activeGroupId, userId, isAuthenticated } = useSession();
   const {
-    activeGroupId,
+    leagueKind,
     activeGroupName,
     activeGroupIsLocked,
     activeCompetitionId,
     activeCompetitionExternalId,
     activeGroupPicksMatches,
     activeGroupScorerPick,
-    isAuthenticated,
-  } = context;
+  } = useActiveLeague();
   // Los descansos solo se deducen si la liga lleva todos los partidos de la semana.
   const nflWeeks = activeCompetitionExternalId === 'nfl' && !activeGroupPicksMatches;
-  const md = useMatchdayPredictor(context);
+  const md = useMatchdayPredictor();
   // Desde el ranking se llega mirando a una persona: su signo se marca en cada partido cerrado.
   const location = useLocation();
   const [focus, setFocus] = useState(() => focusIn(location.state));
@@ -225,7 +220,7 @@ function MatchdayLeague({ context }: { context: ReturnType<typeof useAppContext>
       )}
       {!md.isLoading && !md.isError && md.fixtures.length === 0 && (
         <div className="paper-panel album-sheet text-center p-10 text-muted rounded-[12px]">
-          {context.leagueKind === 'tennisDraw' && md.availableRounds.length === 0
+          {leagueKind === 'tennisDraw' && md.availableRounds.length === 0
             ? 'El cuadro aún no está publicado: los partidos aparecerán aquí en cuanto ESPN lo publique.'
             : 'No hay partidos programados para esta competición o jornada.'}
         </div>
@@ -259,7 +254,7 @@ function MatchdayLeague({ context }: { context: ReturnType<typeof useAppContext>
               onTennisPick={md.handleTennisPick}
               onShowFriends={md.setSelectedMatchForFriends}
               voters={voters.get(fixture.matchId)}
-              celebrateKey={`exact:${activeGroupId}:${context.userId}:${fixture.matchId}`}
+              celebrateKey={`exact:${activeGroupId}:${userId}:${fixture.matchId}`}
               onShowVoters={md.setSelectedMatchForFriends}
               focus={focus ?? undefined}
               survivor={

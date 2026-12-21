@@ -1,4 +1,5 @@
-import { appContext, group, matchdayFixture, type AppContextValue } from '../context/fixtures';
+import { appState, type AppState } from '../context/leagueDataMock';
+import { appStateWith, group, matchdayFixture } from '../context/fixtures';
 import type { MatchdaySubmissionResult } from '../../types/api';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -6,11 +7,10 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import MatchdayPredictor from '../../pages/MatchdayPredictor';
 import { hasLiveMatch } from '../../utils/matchday';
-import { useAppContext } from '../../context/AppContext';
 import * as api from '../../services/api';
 import { menuOptions, optionLabels, chooseOption } from '../selectMenu';
 
-vi.mock('../../context/AppContext', () => ({ useAppContext: vi.fn() }));
+vi.mock('../../context/leagueData', () => import('../context/leagueDataMock'));
 vi.mock('../../services/api', () => ({
   fetchMatchdayFixtures: vi.fn(),
   fetchLeaderboardMatchdays: vi.fn(),
@@ -37,7 +37,7 @@ const signA = (sign: string) => `Predecir ${sign} en Equipo A - Visitante 101`;
 const signB = (sign: string) => `Predecir ${sign} en Equipo B - Visitante 201`;
 
 describe('matchday editing and navigation', () => {
-  let context: AppContextValue;
+  let context: AppState;
   let client: QueryClient;
   const tree = () => (
     <QueryClientProvider client={client}>
@@ -49,7 +49,7 @@ describe('matchday editing and navigation', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
-    context = appContext({
+    context = appStateWith({
       activeGroupId: '10',
       activeGroupName: 'Liga A',
       activeGroupPoolFormat: 'MATCH_DAY',
@@ -57,7 +57,7 @@ describe('matchday editing and navigation', () => {
       isAuthenticated: true,
       userId: '7',
     });
-    vi.mocked(useAppContext).mockImplementation(() => context);
+    appState.mockImplementation(() => context);
     client = new QueryClient({
       defaultOptions: { queries: { retry: false, staleTime: Infinity } },
     });
@@ -359,7 +359,7 @@ describe('opening a league from a reminder link', () => {
       };
     });
     // Liga activa sin jornadas (p. ej. un cuadro de LoL) y las ligas del usuario aún cargando.
-    let current: AppContextValue = appContext({
+    let current: AppState = appStateWith({
       activeGroupId: '5',
       activeGroupPoolFormat: 'FULL_BRACKET',
       leagueKind: 'ownBracket',
@@ -369,7 +369,7 @@ describe('opening a league from a reminder link', () => {
       userGroupsLoaded: false,
       changeGroup,
     });
-    vi.mocked(useAppContext).mockImplementation(() => current);
+    appState.mockImplementation(() => current);
     vi.mocked(api.fetchMatchdayFixtures).mockResolvedValue([]);
     vi.mocked(api.fetchLeaderboardMatchdays).mockResolvedValue([]);
     const client = new QueryClient();
@@ -398,7 +398,7 @@ describe('opening a league from a reminder link', () => {
 describe('opening a league without matchdays from a notification link', () => {
   it('switches to it and lands on its own prediction', () => {
     const bracket = group({ id: 30, name: 'Cuadro', poolFormat: 'FULL_BRACKET' });
-    let current: AppContextValue = appContext({
+    let current: AppState = appStateWith({
       activeGroupId: '5',
       activeGroupPoolFormat: 'MATCH_DAY',
       leagueKind: 'matchday',
@@ -416,7 +416,7 @@ describe('opening a league without matchdays from a notification link', () => {
       };
     });
     current = { ...current, changeGroup };
-    vi.mocked(useAppContext).mockImplementation(() => current);
+    appState.mockImplementation(() => current);
     vi.mocked(api.fetchMatchdayFixtures).mockResolvedValue([]);
     vi.mocked(api.fetchLeaderboardMatchdays).mockResolvedValue([]);
     const client = new QueryClient();
@@ -458,8 +458,8 @@ describe('matchday screen with the league round summary', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
-    vi.mocked(useAppContext).mockImplementation(() =>
-      appContext({
+    appState.mockImplementation(() =>
+      appStateWith({
         activeGroupId: '10',
         activeGroupName: 'Liga A',
         activeGroupPoolFormat: 'MATCH_DAY',

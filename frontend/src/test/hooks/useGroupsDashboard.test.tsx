@@ -1,3 +1,4 @@
+import { appState, type AppState } from '../context/leagueDataMock';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, useLocation } from 'react-router-dom';
@@ -5,9 +6,8 @@ import type { ReactNode } from 'react';
 import toast from 'react-hot-toast';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { readKnownGroups, useGroupsDashboard } from '../../hooks/useGroupsDashboard';
-import { useAppContext } from '../../context/AppContext';
 import * as api from '../../services/api';
-import { appContext, group } from '../context/fixtures';
+import { appStateWith, group } from '../context/fixtures';
 import { useAppStore } from '../../store/useAppStore';
 import { confirmAction } from '../../utils/confirmAction';
 
@@ -15,7 +15,7 @@ vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(), error: vi.fn() 
 vi.mock('../../utils/confirmAction', () => ({ confirmAction: vi.fn().mockResolvedValue(true) }));
 import { ApiError, NETWORK_ERROR_MESSAGE } from '../../services/apiError';
 
-vi.mock('../../context/AppContext', () => ({ useAppContext: vi.fn() }));
+vi.mock('../../context/leagueData', () => import('../context/leagueDataMock'));
 vi.mock('../../services/api', () => ({
   fetchMyGroups: vi.fn(),
   fetchMyLeagueSummaries: vi.fn(async () => []),
@@ -51,9 +51,7 @@ describe('useGroupsDashboard', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
-    vi.mocked(useAppContext).mockReturnValue(
-      context as unknown as ReturnType<typeof useAppContext>,
-    );
+    appState.mockReturnValue(context as unknown as AppState);
     client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   });
 
@@ -195,8 +193,8 @@ describe('useGroupsDashboard', () => {
       vi.mocked(api.deleteGroup).mockReturnValue(pending.then(() => ({ status: 'success' })));
       vi.mocked(api.fetchMyGroups).mockResolvedValue([group({ id: 1 }), group({ id: 2 })]);
       const changeGroup = vi.fn();
-      vi.mocked(useAppContext).mockReturnValue(
-        appContext({ isAuthenticated: true, userName: 'Ana', activeGroupId: '1', changeGroup }),
+      appState.mockReturnValue(
+        appStateWith({ isAuthenticated: true, userName: 'Ana', activeGroupId: '1', changeGroup }),
       );
       useAppStore.setState({ activeGroupId: '1' });
       const { result } = renderHook(() => useGroupsDashboard(), { wrapper });
@@ -220,8 +218,8 @@ describe('useGroupsDashboard', () => {
     vi.mocked(api.leaveGroup).mockResolvedValue({ status: 'success' });
     vi.mocked(api.fetchMyGroups).mockResolvedValue([group({ id: 1 }), group({ id: 2 })]);
     const changeGroup = vi.fn();
-    vi.mocked(useAppContext).mockReturnValue(
-      appContext({ isAuthenticated: true, userName: 'Ana', activeGroupId: '1', changeGroup }),
+    appState.mockReturnValue(
+      appStateWith({ isAuthenticated: true, userName: 'Ana', activeGroupId: '1', changeGroup }),
     );
     useAppStore.setState({ activeGroupId: '1' });
     const { result } = renderHook(() => useGroupsDashboard(), { wrapper });
@@ -252,8 +250,8 @@ describe('useGroupsDashboard', () => {
         group({ id: 3 }),
       ]);
       const changeGroup = vi.fn();
-      vi.mocked(useAppContext).mockReturnValue(
-        appContext({ isAuthenticated: true, userName: 'Ana', activeGroupId, changeGroup }),
+      appState.mockReturnValue(
+        appStateWith({ isAuthenticated: true, userName: 'Ana', activeGroupId, changeGroup }),
       );
       useAppStore.setState({ activeGroupId });
       const hook = renderHook(() => useGroupsDashboard(), { wrapper });
@@ -369,9 +367,7 @@ describe('useGroupsDashboard', () => {
     'only removes a remembered guest league on definitive not-found (%s)',
     async (status) => {
       localStorage.setItem('knownGroups', '["5"]');
-      vi.mocked(useAppContext).mockReturnValue(
-        appContext({ userName: 'Invitado', isAuthenticated: false }),
-      );
+      appState.mockReturnValue(appStateWith({ userName: 'Invitado', isAuthenticated: false }));
       vi.mocked(api.fetchGroup).mockRejectedValue(new ApiError(status, 'Unavailable'));
       renderHook(() => useGroupsDashboard(), { wrapper });
       await waitFor(() => expect(api.fetchGroup).toHaveBeenCalledWith('5'));

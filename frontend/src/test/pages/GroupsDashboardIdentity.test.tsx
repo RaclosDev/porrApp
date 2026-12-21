@@ -1,13 +1,13 @@
+import { appState } from '../context/leagueDataMock';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { expect, it, vi } from 'vitest';
 import GroupsDashboard from '../../pages/GroupsDashboard';
-import { useAppContext } from '../../context/AppContext';
 import { fetchMyGroups, fetchCompetitions } from '../../services/api';
-import { appContext, group } from '../context/fixtures';
+import { appStateWith, group } from '../context/fixtures';
 
-vi.mock('../../context/AppContext', () => ({ useAppContext: vi.fn() }));
+vi.mock('../../context/leagueData', () => import('../context/leagueDataMock'));
 vi.mock('../../services/api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../services/api')>()),
   fetchMyGroups: vi.fn(),
@@ -15,9 +15,7 @@ vi.mock('../../services/api', async (importOriginal) => ({
 }));
 
 it('does not offer administration of another user league with the same public name', async () => {
-  vi.mocked(useAppContext).mockReturnValue(
-    appContext({ isAuthenticated: true, userId: '2', userName: 'Ana' }),
-  );
+  appState.mockReturnValue(appStateWith({ isAuthenticated: true, userId: '2', userName: 'Ana' }));
   vi.mocked(fetchMyGroups).mockResolvedValue([
     group({ name: 'Liga de Ana', adminUserId: 1, adminParticipantName: 'Ana' }),
   ]);
@@ -35,13 +33,13 @@ it('does not offer administration of another user league with the same public na
 });
 
 it('uses the league card for tracking tournaments and opens them for members', async () => {
-  const ctx = appContext({
+  const ctx = appStateWith({
     isAuthenticated: true,
     userId: '7',
     userName: 'Ana',
     changeGroup: vi.fn(),
   });
-  vi.mocked(useAppContext).mockReturnValue(ctx);
+  appState.mockReturnValue(ctx);
   vi.mocked(fetchMyGroups).mockResolvedValue([
     group({
       id: 30,
@@ -83,8 +81,8 @@ it('uses the league card for tracking tournaments and opens them for members', a
 });
 
 it('lista primero la liga activa, luego las abiertas hace menos y al final las nunca abiertas', async () => {
-  vi.mocked(useAppContext).mockReturnValue(
-    appContext({ isAuthenticated: true, userId: '1', userName: 'Ana', activeGroupId: '3' }),
+  appState.mockReturnValue(
+    appStateWith({ isAuthenticated: true, userId: '1', userName: 'Ana', activeGroupId: '3' }),
   );
   localStorage.setItem('group_last_visited', JSON.stringify({ 1: 100, 2: 300 }));
   vi.mocked(fetchMyGroups).mockResolvedValue([

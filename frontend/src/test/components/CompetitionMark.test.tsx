@@ -4,7 +4,7 @@ import CompetitionMark from '../../components/createLeague/CompetitionMark';
 import { competitionLogo } from '../../components/createLeague/competitionLogo';
 import CompetitionStep from '../../components/createLeague/CompetitionStep';
 import SportStep from '../../components/createLeague/SportStep';
-import { emptyDraft } from '../../components/createLeague/leagueDraft';
+import { emptyDraft } from '../../components/createLeague/draft/leagueDraft';
 import type { Competition } from '../../types/api';
 
 describe('logos de las competiciones al crear una liga', () => {

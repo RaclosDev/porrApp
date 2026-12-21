@@ -1,14 +1,15 @@
+import { appState } from '../context/leagueDataMock';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import CreateLeague from '../../pages/CreateLeague';
-import { useAppContext } from '../../context/AppContext';
 import { createGroup, fetchCompetitions, uploadGroupImage } from '../../services/api';
-import { emptyDraft, storeDraft } from '../../components/createLeague/leagueDraft';
-import { appContext, group } from '../context/fixtures';
+import { emptyDraft } from '../../components/createLeague/draft/leagueDraft';
+import { storeDraft } from '../../components/createLeague/draft/storage';
+import { appStateWith, group } from '../context/fixtures';
 
-vi.mock('../../context/AppContext', () => ({ useAppContext: vi.fn() }));
+vi.mock('../../context/leagueData', () => import('../context/leagueDataMock'));
 vi.mock('../../services/api', async (original) => ({
   ...(await original<typeof import('../../services/api')>()),
   fetchCompetitions: vi.fn(),
@@ -19,8 +20,8 @@ vi.mock('../../services/api', async (original) => ({
 const changeGroup = vi.fn();
 
 beforeEach(() => {
-  vi.mocked(useAppContext).mockReturnValue(
-    appContext({ isAuthenticated: true, userId: '1', userName: 'Ana', changeGroup }),
+  appState.mockReturnValue(
+    appStateWith({ isAuthenticated: true, userId: '1', userName: 'Ana', changeGroup }),
   );
   vi.mocked(fetchCompetitions).mockResolvedValue([
     { id: 1, name: 'LaLiga', externalId: 'esp.1', formatType: 'LEAGUE' },

@@ -14,6 +14,12 @@ import MatchdaySummary from '../components/leaderboard/MatchdaySummary';
 import ShareImageTemplate from '../components/leaderboard/ShareImageTemplate';
 import { leaderboardColumns } from '../components/leaderboard/leaderboardColumns';
 import { useLeaderboard, type LeaderboardRow } from '../hooks/useLeaderboard';
+import {
+  useActiveLeague,
+  useLeagueMatches,
+  useLeagueRanking,
+  usePredictionViewer,
+} from '../context/leagueData';
 import { useRequestedGroup } from '../hooks/useRequestedGroup';
 import { useSlideDirection } from '../hooks/useSlideDirection';
 import type { MatchdayPoints } from '../types/api';
@@ -116,7 +122,6 @@ function useRequestedMatchday(
 /** Clasificación de la liga activa (tabla y gráfica). */
 function Leaderboard() {
   const {
-    state,
     results,
     loading,
     activeGroupName,
@@ -143,9 +148,19 @@ function Leaderboard() {
     handleRankingView,
     handleStepMatchday,
   } = useLeaderboard();
+  const {
+    userGroups,
+    leagueKind,
+    activeTournamentRounds,
+    activeGroupSeasonPhases,
+    activeCompetitionName,
+  } = useActiveLeague();
+  const { setViewerPredictionId } = usePredictionViewer();
+  const { allGames } = useLeagueMatches();
+  const { leaderboardError, retryLeaderboard } = useLeagueRanking();
 
   const navigate = useNavigate();
-  const activeGroup = state.userGroups.find((group) => String(group.id) === String(activeGroupId));
+  const activeGroup = userGroups.find((group) => String(group.id) === String(activeGroupId));
   const administers = Boolean(
     activeGroup &&
     userId &&
@@ -157,7 +172,7 @@ function Leaderboard() {
   const tabSlide = useSlideDirection(activeTab === 'table' ? 0 : 1);
   // En móvil el desglose por fase va oculto hasta que se pide.
   const [showDetail, setShowDetail] = useState(false);
-  const switchingGroup = useRequestedGroup(state);
+  const switchingGroup = useRequestedGroup();
   useRequestedMatchday(switchingGroup || loading, matchdays, handleSelectMatchday);
 
   // Hito raro (O6): ganar una jornada ya terminada. Una vez por liga, persona y jornada.
@@ -173,17 +188,15 @@ function Leaderboard() {
   if (loading || switchingGroup) return <LeaderboardSkeleton />;
   if (!activeGroupId) return <NoLeagueState title="Clasificación" what="la clasificación" />;
   // Una liga de juegos de mesa no tiene predicciones: su ranking son las partidas ganadas.
-  if (state.leagueKind === 'scoreboard') return <BoardRanking leagueId={activeGroupId} />;
-  if (state.leagueKind === 'poker') return <Navigate to="/" replace />;
+  if (leagueKind === 'scoreboard') return <BoardRanking leagueId={activeGroupId} />;
+  if (leagueKind === 'poker') return <Navigate to="/" replace />;
   // Sin respuesta no se sabe quién participa: se dice que ha fallado, no que no hay nadie.
-  if (state.leaderboardError)
-    return (
-      <LoadError message="No se pudo cargar la clasificación." onRetry={state.retryLeaderboard} />
-    );
+  if (leaderboardError)
+    return <LoadError message="No se pudo cargar la clasificación." onRetry={retryLeaderboard} />;
 
-  const layout = RANKING_LAYOUT[state.leagueKind];
+  const layout = RANKING_LAYOUT[leagueKind];
   // Enlaces a Estadísticas y al Buscador: solo en las clases de liga que tienen esas pantallas.
-  const insights = LEAGUE_INSIGHTS[state.leagueKind];
+  const insights = LEAGUE_INSIGHTS[leagueKind];
   const insightLinks = insights.stats && (
     <nav aria-label="Estadísticas de la liga" className="ranking-secondary-links">
       <Link to="/stats" className="ranking-secondary-link">
@@ -206,15 +219,15 @@ function Leaderboard() {
     ownBracketHasGroupPoints: validResults.some((row) => (row.points.r1 ?? 0) !== 0),
     selectedMatchday,
     roundPointsColumn: layout.roundPointsColumn,
-    tournament: state.activeTournamentRounds,
-    seasonPhases: layout.season ? state.activeGroupSeasonPhases : undefined,
+    tournament: activeTournamentRounds,
+    seasonPhases: layout.season ? activeGroupSeasonPhases : undefined,
   });
   const summaryMatchday = selectedMatchdayInfo || currentMatchday;
   // Clasificación de la jornada elegida en vez de la general (se activa al cambiar de jornada).
   const byMatchday = isMatchday && Boolean(summaryMatchday) && sortColumn === 'matchday';
   const matchdayName = summaryMatchday ? displayRoundLabel(summaryMatchday.label) : '';
   const openRow = (row: LeaderboardRow) => {
-    if (layout.openRow === 'viewer') state.setViewerPredictionId(row.id ?? null);
+    if (layout.openRow === 'viewer') setViewerPredictionId(row.id ?? null);
     // En las ligas por jornadas se abre la jornada del ranking: ahí se ve qué predijo cada uno.
     else if (layout.openRow) {
       void navigate(
@@ -292,8 +305,8 @@ function Leaderboard() {
                   groupId={activeGroupId}
                   validResults={validResults}
                   userName={userName}
-                  allGames={state.allGames}
-                  tournament={state.activeTournamentRounds}
+                  allGames={allGames}
+                  tournament={activeTournamentRounds}
                 />
               </Suspense>
             </div>
@@ -317,7 +330,7 @@ function Leaderboard() {
                   canGoNext={canGoNextMatchday}
                   onSelect={handleSelectMatchday}
                   onStep={handleStepMatchday}
-                  fightCard={state.leagueKind === 'fightCard'}
+                  fightCard={leagueKind === 'fightCard'}
                 />
               )}
 
@@ -401,7 +414,7 @@ function Leaderboard() {
 
       <ShareImageTemplate
         rows={generalValidResults}
-        competitionName={state.activeCompetitionName}
+        competitionName={activeCompetitionName}
         leagueName={activeGroupName}
         userId={userId}
         userName={userName}

@@ -11,7 +11,7 @@ import PredictionViewer from '../components/PredictionViewer';
 import { useBracket } from '../hooks/useBracket';
 import { useCompetitionPlayers } from '../hooks/useScorerPick';
 import ScorerInput from '../components/matchday/ScorerInput';
-import { useAppContext } from '../context/AppContext';
+import { useActiveLeague, useSession } from '../context/leagueData';
 import { useMyLeaguePrediction } from '../hooks/useLeaguePredictions';
 import { isMathematicallyQualified } from '../utils/groupStatus';
 import InkStamp from '../components/InkStamp';
@@ -27,7 +27,7 @@ import { useSlideDirection } from '../hooks/useSlideDirection';
 
 /** «Mi porra»: dónde se rellena la predicción de cada clase de liga. */
 function Bracket() {
-  const { leagueKind, groupError } = useAppContext();
+  const { leagueKind, groupError } = useActiveLeague();
   const views: Record<LeagueKind, ReactNode> = {
     loading: <LeagueLoadState />,
     error: <LeagueLoadState error={groupError} />,
@@ -59,7 +59,8 @@ function Bracket() {
  * si no, o al editar, el asistente de grupos y cruces.
  */
 function GroupStageBracket() {
-  const { userId, activeCompetitionId } = useAppContext();
+  const { userId } = useSession();
+  const { activeCompetitionId } = useActiveLeague();
   const myPred = useMyLeaguePrediction();
   const {
     bracketState,

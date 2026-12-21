@@ -2,7 +2,7 @@ import { renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { useAppContext } from '../../context/AppContext';
+import { useAllLeagueData } from '../context/useAllLeagueData';
 import { useLeaguePredictions, useMyLeaguePrediction } from '../../hooks/useLeaguePredictions';
 import { useAppStore } from '../../store/useAppStore';
 import * as api from '../../services/api';
@@ -38,17 +38,17 @@ describe('pronósticos de la liga', () => {
     useAppStore.setState({ activeGroupId: '10', isAuthenticated: true, userId: '7' });
   });
 
-  it('useAppContext no descarga los pronósticos de toda la liga', async () => {
-    const { result } = renderHook(() => useAppContext(), { wrapper });
+  it('los datos de la liga no descargan los pronósticos de toda la liga', async () => {
+    const { result } = renderHook(() => useAllLeagueData(), { wrapper });
     await waitFor(() => expect(api.fetchLeaderboard).toHaveBeenCalled());
 
     expect(api.fetchPredictions).not.toHaveBeenCalled();
     expect(result.current.participantsHashes).toEqual([]);
   });
 
-  it('las pantallas que los usan los piden y useAppContext los lee de la caché', async () => {
+  it('las pantallas que los usan los piden y el ranking los lee de la caché', async () => {
     const { result } = renderHook(
-      () => ({ screen: useLeaguePredictions(), context: useAppContext() }),
+      () => ({ screen: useLeaguePredictions(), context: useAllLeagueData() }),
       { wrapper },
     );
 

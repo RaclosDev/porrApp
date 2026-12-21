@@ -1,10 +1,10 @@
+import { appState, type AppState } from '../context/leagueDataMock';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { MemoryRouter } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { useAppContext } from '../../context/AppContext';
 import { useMatchdayPredictor } from '../../hooks/useMatchdayPredictor';
 import * as api from '../../services/api';
 import type {
@@ -18,6 +18,7 @@ import { withFightPick } from '../../utils/matchday';
 
 const navigate = vi.fn();
 
+vi.mock('../../context/leagueData', () => import('../context/leagueDataMock'));
 vi.mock('../../services/api', () => ({
   fetchMatchdayFixtures: vi.fn(),
   fetchSurvivorStatus: vi.fn(),
@@ -89,6 +90,7 @@ const deferred = <T,>() => {
 };
 
 let context: Record<string, unknown>;
+appState.mockImplementation(() => context as unknown as AppState);
 
 const predictor = (initialState?: unknown) => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -97,10 +99,7 @@ const predictor = (initialState?: unknown) => {
       <QueryClientProvider client={client}>{children}</QueryClientProvider>
     </MemoryRouter>
   );
-  return renderHook(
-    () => useMatchdayPredictor(context as unknown as ReturnType<typeof useAppContext>),
-    { wrapper },
-  );
+  return renderHook(() => useMatchdayPredictor(), { wrapper });
 };
 
 /** Pantalla de jornada con sus partidos ya cargados. */

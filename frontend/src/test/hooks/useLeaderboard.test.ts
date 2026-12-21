@@ -1,22 +1,18 @@
+import { appState, type AppState } from '../context/leagueDataMock';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { useLeaderboard } from '../../hooks/useLeaderboard';
-import * as AppContextModule from '../../context/AppContext';
 import html2canvas from 'html2canvas';
 
 vi.mock('html2canvas', () => ({ default: vi.fn() }));
 
-vi.mock('../../context/AppContext', () => ({
-  useAppContext: vi.fn(),
-}));
+vi.mock('../../context/leagueData', () => import('../context/leagueDataMock'));
 
 const originalCreateObjectURL = URL.createObjectURL;
 
 // El hook solo lee una parte del contexto; los mocks rellenan esa parte.
 const mockAppContext = (value: Record<string, unknown>) =>
-  vi
-    .mocked(AppContextModule.useAppContext)
-    .mockReturnValue(value as unknown as ReturnType<typeof AppContextModule.useAppContext>);
+  appState.mockReturnValue(value as unknown as AppState);
 
 describe('useLeaderboard hook', () => {
   const mockLeaderboardData = [

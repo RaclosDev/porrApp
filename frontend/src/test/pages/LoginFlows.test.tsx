@@ -1,6 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
-import { useShallow } from 'zustand/react/shallow';
 import { beforeEach, expect, it, vi } from 'vitest';
 import Login from '../../pages/Login';
 import {
@@ -30,15 +29,6 @@ vi.mock('../../services/api', () => ({
   resetPassword: vi.fn(),
   setAuthToken: vi.fn(),
 }));
-
-// La página solo mira si hay sesión: se lee directamente del store.
-vi.mock('../../context/AppContext', async () => {
-  const { useAppStore: store } = await import('../../store/useAppStore');
-  return {
-    useAppContext: () =>
-      store(useShallow((s) => ({ isAuthenticated: s.isAuthenticated, userName: s.userName }))),
-  };
-});
 
 vi.mock('../../utils/webauthn', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../utils/webauthn')>()),

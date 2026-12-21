@@ -1,7 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import CompetitionStep from '../../components/createLeague/CompetitionStep';
-import { emptyDraft, sportChoices } from '../../components/createLeague/leagueDraft';
+import { sportChoices } from '../../components/createLeague/draft/competitions';
+import { emptyDraft } from '../../components/createLeague/draft/leagueDraft';
 import type { Competition } from '../../types/api';
 
 const competitions: Competition[] = [

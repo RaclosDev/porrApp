@@ -1,5 +1,5 @@
 import { useSearchParams } from 'react-router-dom';
-import { useAppContext } from '../context/AppContext';
+import { useActiveLeague } from '../context/leagueData';
 import Tabs from '../components/Tabs';
 import { CompetitionTable } from './LeagueStandings';
 import KnockoutDrawResults from './KnockoutDrawResults';
@@ -9,7 +9,7 @@ import KnockoutDrawResults from './KnockoutDrawResults';
  * juega las eliminatorias, sus cruces reales.
  */
 export default function SeasonResults() {
-  const { activeGroupSeasonPhases } = useAppContext();
+  const { activeGroupSeasonPhases } = useActiveLeague();
   const [params, setParams] = useSearchParams();
   const knockouts = activeGroupSeasonPhases.includes('KNOCKOUTS');
   const view =

@@ -1,14 +1,14 @@
+import { appState } from '../../context/leagueDataMock';
 import { render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import TennisDrawBoard from '../../../components/tennisDraw/TennisDrawBoard';
-import { useAppContext } from '../../../context/AppContext';
 import * as api from '../../../services/api';
 import type { Competition } from '../../../types/api';
-import { appContext, matchdayFixture } from '../../context/fixtures';
+import { appStateWith, matchdayFixture } from '../../context/fixtures';
 
-vi.mock('../../../context/AppContext', () => ({ useAppContext: vi.fn() }));
+vi.mock('../../../context/leagueData', () => import('../../context/leagueDataMock'));
 vi.mock('../../../services/api', () => ({
   fetchCompetitions: vi.fn(),
   fetchMatchdayFixtures: vi.fn(),
@@ -45,8 +45,8 @@ describe('TennisDrawBoard', () => {
   });
 
   it('sin cuadro publicado dice cuándo empieza el torneo', async () => {
-    vi.mocked(useAppContext).mockReturnValue(
-      appContext({
+    appState.mockReturnValue(
+      appStateWith({
         activeGroupId: '7',
         activeGroupName: 'Finales con amigos',
         activeCompetitionId: 42,
@@ -62,8 +62,8 @@ describe('TennisDrawBoard', () => {
   });
 
   it('en una liga de varios torneos se titula con el nombre de la liga', async () => {
-    vi.mocked(useAppContext).mockReturnValue(
-      appContext({
+    appState.mockReturnValue(
+      appStateWith({
         activeGroupId: '6',
         activeGroupName: 'Temporada 2026',
         activeCompetitionId: 41,

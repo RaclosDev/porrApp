@@ -1,7 +1,12 @@
 import { useState, useEffect, useMemo, useCallback, useRef, type ReactNode } from 'react';
-import { useAppContext } from '../context/AppContext';
+import {
+  useActiveLeague,
+  useLeagueMatches,
+  useLeagueRanking,
+  usePredictionViewer,
+  useTournamentData,
+} from '../context/leagueData';
 import type { LeagueKind } from '../context/leagueKind';
-import { useTournamentData } from '../context/leagueData';
 import { useDialogFocus } from '../hooks/useDialogFocus';
 import { usePredictionViewerData, type RoundRef } from '../hooks/usePredictionViewerData';
 import { PredictionSkeleton } from './Skeleton';
@@ -39,7 +44,8 @@ const HIDDEN_ROUNDS = { 0: false, 1: false, 2: false, 3: false };
  * terceros y cuadro de eliminatorias con los puntos obtenidos.
  */
 function PredictionViewer(props: PredictionViewerProps) {
-  const { leagueKind, viewerPredictionId, setViewerPredictionId } = useAppContext();
+  const { viewerPredictionId, setViewerPredictionId } = usePredictionViewer();
+  const { leagueKind } = useActiveLeague();
   const id = props.predictionId || viewerPredictionId;
   const ownBracket = id ? (
     <CustomPredictionViewer
@@ -75,8 +81,9 @@ function GroupStagePredictionViewer({
   onEdit = null,
   onClose = null,
 }: PredictionViewerProps) {
-  const state = useAppContext();
-  const { viewerPredictionId, setViewerPredictionId, allGames } = state;
+  const { viewerPredictionId, setViewerPredictionId } = usePredictionViewer();
+  const { allGames } = useLeagueMatches();
+  const { participantsHashes, leaderboardData } = useLeagueRanking();
   // Sin forma del servidor, la del Mundial: la de todos los cuadros anteriores.
   const {
     groupStandings: officialPoints,
@@ -84,7 +91,6 @@ function GroupStagePredictionViewer({
     tournamentId,
     format = WORLD_CUP_2026_FORMAT,
   } = useTournamentData();
-  const { participantsHashes } = state;
   const effectivePredictionId = predictionId || viewerPredictionId;
   const handleClose = useCallback(
     () => (onClose ? onClose() : setViewerPredictionId(null)),
@@ -114,7 +120,7 @@ function GroupStagePredictionViewer({
   } = usePredictionViewerData(
     effectivePredictionId,
     officialPoints,
-    state.leaderboardData,
+    leaderboardData,
     groupOdds,
     allGames,
     initialPart,

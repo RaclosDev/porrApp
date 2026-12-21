@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
-import { useAppContext } from '../../context/AppContext';
+import { useSession } from '../../context/leagueData';
 import { useMyLeaguePrediction } from '../../hooks/useLeaguePredictions';
 import { createPrediction } from '../../services/api';
 import { myPredictionsQuery, seasonStandingsQuery } from '../../services/queries';
@@ -36,7 +36,7 @@ import AutosaveStatus from '../tournament/AutosaveStatus';
  * cierra al empezar la competición.
  */
 export default function SeasonStandingsPicker() {
-  const { activeGroupId, isAuthenticated } = useAppContext();
+  const { activeGroupId, isAuthenticated } = useSession();
   const { data, error, refetch } = useQuery(seasonStandingsQuery(activeGroupId));
   // Sin lo ya guardado no se puede tocar nada: el primer cambio lo borraría.
   const mine = useQuery(myPredictionsQuery(isAuthenticated));
@@ -61,7 +61,7 @@ export default function SeasonStandingsPicker() {
 }
 
 function ZonesPicker({ data }: { data: SeasonStandingsPickerData }) {
-  const { activeGroupId, userName } = useAppContext();
+  const { activeGroupId, userName } = useSession();
   const saved = useMyLeaguePrediction();
   const queryClient = useQueryClient();
   const { tables } = data;

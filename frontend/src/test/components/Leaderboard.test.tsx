@@ -1,14 +1,12 @@
-import { appContext, group, participantScore } from '../context/fixtures';
+import { appState } from '../context/leagueDataMock';
+import { appStateWith, group, participantScore } from '../context/fixtures';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import Leaderboard from '../../pages/Leaderboard';
-import { useAppContext } from '../../context/AppContext';
 import { getSelectMenu, chooseOption } from '../selectMenu';
 
-vi.mock('../../context/AppContext', () => ({
-  useAppContext: vi.fn(),
-}));
+vi.mock('../../context/leagueData', () => import('../context/leagueDataMock'));
 
 describe('Leaderboard Component', () => {
   const sampleLeaderboard = [
@@ -35,8 +33,8 @@ describe('Leaderboard Component', () => {
   });
 
   it('alinea exactamente los encabezados y celdas en modalidad MATCH_DAY', () => {
-    vi.mocked(useAppContext).mockReturnValue(
-      appContext({
+    appState.mockReturnValue(
+      appStateWith({
         leaderboardData: sampleLeaderboard.map(participantScore),
         loading: false,
         activeGroupName: 'Liga Santander',
@@ -80,8 +78,8 @@ describe('Leaderboard Component', () => {
       participantScore({ id: 3, userId: 30, name: 'Jokin', total: 100 }),
       participantScore({ id: 4, userId: 40, name: 'Marta', total: 40 }),
     ];
-    vi.mocked(useAppContext).mockReturnValue(
-      appContext({
+    appState.mockReturnValue(
+      appStateWith({
         activeGroupId: '1',
         leaderboardData: leaderboard,
         activeGroupPoolFormat: 'FULL_BRACKET',
@@ -118,8 +116,8 @@ describe('Leaderboard Component', () => {
       participantScore({ id: 4, userId: 40, name: 'Marta', total: 80 }),
       participantScore({ id: 5, userId: 50, name: 'Pablo', total: 40 }),
     ];
-    vi.mocked(useAppContext).mockReturnValue(
-      appContext({
+    appState.mockReturnValue(
+      appStateWith({
         activeGroupId: '1',
         leaderboardData: leaderboard,
         activeGroupPoolFormat: 'MATCH_DAY',
@@ -146,8 +144,8 @@ describe('Leaderboard Component', () => {
   });
 
   it('en la NFL habla de la semana actual', () => {
-    vi.mocked(useAppContext).mockReturnValue(
-      appContext({
+    appState.mockReturnValue(
+      appStateWith({
         leaderboardData: sampleLeaderboard.map(participantScore),
         leaderboardMatchdays: [
           {
@@ -181,8 +179,8 @@ describe('Leaderboard Component', () => {
   });
 
   it('muestra la jornada actual y permite navegar por las jornadas', () => {
-    vi.mocked(useAppContext).mockReturnValue(
-      appContext({
+    appState.mockReturnValue(
+      appStateWith({
         leaderboardData: sampleLeaderboard.map(participantScore),
         leaderboardMatchdays: [
           {
@@ -245,8 +243,8 @@ describe('Leaderboard Component', () => {
 
   it('el aviso de fin de jornada abre su liga y esa jornada', () => {
     const changeGroup = vi.fn();
-    vi.mocked(useAppContext).mockReturnValue(
-      appContext({
+    appState.mockReturnValue(
+      appStateWith({
         leaderboardData: sampleLeaderboard.map(participantScore),
         leaderboardMatchdays: [
           {
@@ -312,8 +310,8 @@ describe('Leaderboard Component', () => {
       },
     ];
 
-    vi.mocked(useAppContext).mockReturnValue(
-      appContext({
+    appState.mockReturnValue(
+      appStateWith({
         leaderboardData: twoParticipants.map(participantScore),
         leaderboardMatchdays: [
           {
@@ -359,8 +357,8 @@ describe('Leaderboard Component', () => {
   });
 
   it('muestra "Sin pagar" en participantes con el pago pendiente', () => {
-    vi.mocked(useAppContext).mockReturnValue(
-      appContext({
+    appState.mockReturnValue(
+      appStateWith({
         leaderboardData: [participantScore({ ...sampleLeaderboard[0], pending: true })],
         leaderboardMatchdays: [],
         loading: false,
@@ -386,8 +384,8 @@ describe('Leaderboard Component', () => {
   });
 
   it('en la Fórmula 1 no ofrece abrir a cada participante ni las jornadas', () => {
-    vi.mocked(useAppContext).mockReturnValue(
-      appContext({
+    appState.mockReturnValue(
+      appStateWith({
         leaderboardData: [participantScore(sampleLeaderboard[0])],
         leaderboardMatchdays: [],
         loading: false,
@@ -416,8 +414,8 @@ describe('Leaderboard Component', () => {
   });
 
   it('muestra las columnas del cuadro eliminatorio en modalidad FULL_BRACKET', () => {
-    vi.mocked(useAppContext).mockReturnValue(
-      appContext({
+    appState.mockReturnValue(
+      appStateWith({
         leaderboardData: sampleLeaderboard.map(participantScore),
         loading: false,
         activeGroupName: 'Mundial 2026',
@@ -447,8 +445,8 @@ describe('Leaderboard Component', () => {
   });
 
   it('de un torneo que empieza en octavos no enseña la columna de dieciseisavos', () => {
-    vi.mocked(useAppContext).mockReturnValue(
-      appContext({
+    appState.mockReturnValue(
+      appStateWith({
         leaderboardData: sampleLeaderboard.map(participantScore),
         loading: false,
         activeGroupName: 'Eurocopa 2024',
@@ -477,8 +475,8 @@ describe('Leaderboard Component', () => {
   });
 
   it('sin liga ni sesión invita a iniciar sesión en vez de mostrar una tabla vacía', () => {
-    vi.mocked(useAppContext).mockReturnValue(
-      appContext({ activeGroupId: undefined, userName: undefined, loading: false }),
+    appState.mockReturnValue(
+      appStateWith({ activeGroupId: undefined, userName: undefined, loading: false }),
     );
 
     render(
@@ -492,8 +490,8 @@ describe('Leaderboard Component', () => {
   });
 
   it('muestra la carga mientras el ranking no ha llegado, sin podio a cero', () => {
-    vi.mocked(useAppContext).mockReturnValue(
-      appContext({ activeGroupId: '1', loadingLeaderboard: true, loading: false }),
+    appState.mockReturnValue(
+      appStateWith({ activeGroupId: '1', loadingLeaderboard: true, loading: false }),
     );
 
     render(
@@ -508,8 +506,8 @@ describe('Leaderboard Component', () => {
 
   it('si la clasificación no se puede pedir, lo dice y deja reintentar en vez de decir que no hay nadie', () => {
     const retryLeaderboard = vi.fn();
-    vi.mocked(useAppContext).mockReturnValue(
-      appContext({
+    appState.mockReturnValue(
+      appStateWith({
         activeGroupId: '1',
         activeGroupPoolFormat: 'MATCH_DAY',
         leagueKind: 'matchday',

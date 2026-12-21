@@ -1,21 +1,15 @@
 import { useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import type { useAppContext } from '../context/AppContext';
+import { useActiveLeague, useSession } from '../context/leagueData';
 
 /**
  * Abre la liga de `?group=ID` (p. ej. desde un aviso) si el usuario es miembro.
  * Devuelve `true` mientras la petición está pendiente, para no pintar (ni redirigir desde)
  * la liga que estaba activa antes de cambiar.
  */
-export function useRequestedGroup({
-  userGroups,
-  userGroupsLoaded,
-  activeGroupId,
-  changeGroup,
-}: Pick<
-  ReturnType<typeof useAppContext>,
-  'userGroups' | 'userGroupsLoaded' | 'activeGroupId' | 'changeGroup'
->) {
+export function useRequestedGroup() {
+  const { activeGroupId, changeGroup } = useSession();
+  const { userGroups, userGroupsLoaded } = useActiveLeague();
   const [params, setParams] = useSearchParams();
   const requested = params.get('group');
   useEffect(() => {

@@ -3,7 +3,7 @@ import { LeagueAvatar } from '../Avatar';
 import { prepareImageForUpload, validateImageFile } from '../../utils/image';
 import { errorMessage } from '../../utils/errors';
 import Field, { FieldError } from '../Field';
-import { FIELD_IDS, NAME_MAX, RULES_MAX } from './leagueDraft';
+import { FIELD_IDS, NAME_MAX, RULES_MAX } from './draft/validation';
 import { StepSection } from './parts';
 import type { StepProps } from './useLeagueDraft';
 

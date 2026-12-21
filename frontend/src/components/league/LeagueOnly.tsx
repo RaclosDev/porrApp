@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Navigate } from 'react-router-dom';
 import LeagueLoadState from '../LeagueLoadState';
-import { useAppContext } from '../../context/AppContext';
+import { useActiveLeague, useSession } from '../../context/leagueData';
 import type { LeagueKind } from '../../context/leagueKind';
 
 /**
@@ -15,7 +15,8 @@ export default function LeagueOnly({
   kind: LeagueKind;
   children: (leagueId: string) => ReactNode;
 }) {
-  const { leagueKind, groupError, activeGroupId } = useAppContext();
+  const { activeGroupId } = useSession();
+  const { leagueKind, groupError } = useActiveLeague();
   if (leagueKind === 'loading') return <LeagueLoadState />;
   if (leagueKind === 'error') return <LeagueLoadState error={groupError} />;
   if (leagueKind !== kind || !activeGroupId) return <Navigate to="/" replace />;

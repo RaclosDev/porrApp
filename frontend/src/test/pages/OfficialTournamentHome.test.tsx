@@ -1,13 +1,13 @@
+import { appState } from '../context/leagueDataMock';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import OfficialTournamentHome from '../../pages/OfficialTournamentHome';
-import * as appContextModule from '../../context/AppContext';
-import { appContext } from '../context/fixtures';
+import { appStateWith } from '../context/fixtures';
 import type { Match } from '../../types/api';
 
-vi.mock('../../context/AppContext');
+vi.mock('../../context/leagueData', () => import('../context/leagueDataMock'));
 
 let id = 1;
 const series = (fields: Partial<Match>) =>
@@ -51,8 +51,8 @@ const renderHome = () =>
 
 describe('OfficialTournamentHome', () => {
   beforeEach(() => {
-    vi.mocked(appContextModule.useAppContext).mockReturnValue(
-      appContext({
+    appState.mockReturnValue(
+      appStateWith({
         activeCompetitionName: 'Worlds',
         activeCompetitionExternalId: 'lol.worlds',
         allGames: games,

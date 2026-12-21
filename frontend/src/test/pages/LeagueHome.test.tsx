@@ -1,16 +1,15 @@
+import { appState, type AppState } from '../context/leagueDataMock';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import Home from '../../pages/Home';
 import * as api from '../../services/api';
-import * as appContextModule from '../../context/AppContext';
-import { appContext } from '../context/fixtures';
-type AppContextValue = ReturnType<typeof appContextModule.useAppContext>;
+import { appStateWith } from '../context/fixtures';
 import type { Match } from '../../types/api';
 
 vi.mock('../../services/api');
-vi.mock('../../context/AppContext');
+vi.mock('../../context/leagueData', () => import('../context/leagueDataMock'));
 
 let id = 1;
 const match = (fields: Partial<Match>) =>
@@ -37,12 +36,12 @@ const players = ['Ana', 'Bea', 'Carla', 'Dani', 'Eva', 'Fran'].map((name, index)
   total: 60 - index * 10,
 }));
 
-const renderHome = (fields: Partial<AppContextValue>) => {
-  vi.mocked(appContextModule.useAppContext).mockReturnValue(
-    appContext({
+const renderHome = (fields: Partial<AppState>) => {
+  appState.mockReturnValue(
+    appStateWith({
       activeGroupId: '10',
       activeGroupName: 'Liga de amigos',
-      leaderboardData: players as AppContextValue['leaderboardData'],
+      leaderboardData: players as AppState['leaderboardData'],
       ...fields,
     }),
   );
@@ -94,7 +93,7 @@ describe('league home', () => {
         { id: 1, userId: 7, name: 'Ana', total: 0 },
         { id: null, userId: 8, name: 'Bea', total: 0 },
         { id: null, userId: 9, name: 'Carla', total: 0 },
-      ] as AppContextValue['leaderboardData'],
+      ] as AppState['leaderboardData'],
     });
     const rows = within(screen.getByRole('list', { name: 'Top del ranking' })).getAllByRole(
       'listitem',
@@ -106,9 +105,7 @@ describe('league home', () => {
     renderHome({
       leagueKind: 'matchday',
       activeGroupPoolFormat: 'MATCH_DAY',
-      leaderboardData: [
-        { id: 1, userId: 7, name: 'Ana', total: 0 },
-      ] as AppContextValue['leaderboardData'],
+      leaderboardData: [{ id: 1, userId: 7, name: 'Ana', total: 0 }] as AppState['leaderboardData'],
     });
     expect(screen.queryByRole('list', { name: 'Top del ranking' })).not.toBeInTheDocument();
     expect(screen.getByText('Aún no hay puntuaciones')).toBeInTheDocument();
@@ -194,7 +191,7 @@ describe('league home', () => {
       isAuthenticated: true,
       userGroups: [
         { id: 10, name: 'Liga de amigos', joinCode: 'ABC123' },
-      ] as AppContextValue['userGroups'],
+      ] as AppState['userGroups'],
     });
     expect(await screen.findByRole('heading', { name: 'Invita a tu grupo' })).toBeInTheDocument();
     // La tarjeta abre la misma hoja de invitar que la cabecera, no una segunda versión.
@@ -215,7 +212,7 @@ describe('league home', () => {
       isAuthenticated: true,
       userGroups: [
         { id: 10, name: 'Liga de amigos', joinCode: 'ABC123' },
-      ] as AppContextValue['userGroups'],
+      ] as AppState['userGroups'],
     });
     await screen.findByRole('list', { name: 'Top del ranking' });
     expect(screen.queryByRole('heading', { name: 'Invita a tu grupo' })).not.toBeInTheDocument();

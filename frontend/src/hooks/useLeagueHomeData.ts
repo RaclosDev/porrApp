@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { useAppContext } from '../context/AppContext';
+import { useActiveLeague, useLeagueMatches, useSession } from '../context/leagueData';
 import {
   CURRENT_ROUND,
   fetchCompetitionStandings,
@@ -62,7 +62,7 @@ export interface MiniStandingRow {
   value: string;
 }
 
-interface LeagueHomeData {
+export interface LeagueHomeData {
   subtitle: string;
   matches: {
     title: string;
@@ -119,18 +119,18 @@ const tennisRoundTitle = (label: string, tournament: string | null) =>
  * equipos. Cada formato solo cambia de dónde salen; la portada los pinta siempre igual.
  */
 export function useLeagueHomeData(): LeagueHomeData {
+  const { activeGroupId } = useSession();
   const {
     leagueKind,
-    allGames: competitionGames,
     activeCompetitionId,
-    activeGroupId,
     activeGroupCustomCompetition,
     activeGroupPicksMatches,
     activeGroupMultiCompetition,
     activeGroupSeasonPhases,
     activeCompetitionExternalId,
     activeCompetitionName,
-  } = useAppContext();
+  } = useActiveLeague();
+  const { allGames: competitionGames } = useLeagueMatches();
   const format = HOME_SOURCE[leagueKind];
   const knockoutDraw = leagueKind === 'knockoutDraw';
   const season = leagueKind === 'season';

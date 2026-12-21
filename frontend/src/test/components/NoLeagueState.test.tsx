@@ -1,11 +1,11 @@
+import { appState } from '../context/leagueDataMock';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { RequireLeague } from '../../components/NoLeagueState';
-import { useAppContext } from '../../context/AppContext';
-import { appContext, group } from '../context/fixtures';
+import { appStateWith, group } from '../context/fixtures';
 
-vi.mock('../../context/AppContext', () => ({ useAppContext: vi.fn() }));
+vi.mock('../../context/leagueData', () => import('../context/leagueDataMock'));
 vi.mock('../../components/LeagueLoadState', () => ({
   default: () => <p>Cargando liga</p>,
 }));
@@ -23,8 +23,8 @@ describe('RequireLeague', () => {
   beforeEach(() => vi.clearAllMocks());
 
   it('without leagues, invites to join or create one instead of any competition', () => {
-    vi.mocked(useAppContext).mockReturnValue(
-      appContext({ isAuthenticated: true, userName: 'Ana', activeGroupId: '', userGroups: [] }),
+    appState.mockReturnValue(
+      appStateWith({ isAuthenticated: true, userName: 'Ana', activeGroupId: '', userGroups: [] }),
     );
     show();
     expect(screen.queryByText('Formulario de la liga')).toBeNull();
@@ -39,8 +39,8 @@ describe('RequireLeague', () => {
   });
 
   it('while the most recent league is being opened, waits instead of showing the empty state', () => {
-    vi.mocked(useAppContext).mockReturnValue(
-      appContext({
+    appState.mockReturnValue(
+      appStateWith({
         isAuthenticated: true,
         userName: 'Ana',
         activeGroupId: '',
@@ -53,8 +53,8 @@ describe('RequireLeague', () => {
   });
 
   it('asks a visitor to sign in', () => {
-    vi.mocked(useAppContext).mockReturnValue(
-      appContext({ isAuthenticated: false, userName: '', activeGroupId: '' }),
+    appState.mockReturnValue(
+      appStateWith({ isAuthenticated: false, userName: '', activeGroupId: '' }),
     );
     show();
     expect(
@@ -63,8 +63,8 @@ describe('RequireLeague', () => {
   });
 
   it('shows the screen when there is an active league', () => {
-    vi.mocked(useAppContext).mockReturnValue(
-      appContext({ isAuthenticated: true, userName: 'Ana', activeGroupId: '2' }),
+    appState.mockReturnValue(
+      appStateWith({ isAuthenticated: true, userName: 'Ana', activeGroupId: '2' }),
     );
     show();
     expect(screen.getByText('Formulario de la liga')).toBeInTheDocument();

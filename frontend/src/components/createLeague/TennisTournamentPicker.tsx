@@ -1,11 +1,7 @@
 import type { Competition, TennisInfo } from '../../types/api';
-import {
-  FIELD_IDS,
-  TENNIS_DRAW_LABELS,
-  competitionsOfSport,
-  errorId,
-  tennisDrawChoices,
-} from './leagueDraft';
+import { competitionsOfSport } from './draft/competitions';
+import { TENNIS_DRAW_LABELS, tennisDrawChoices } from './draft/tennis';
+import { errorId, FIELD_IDS } from './draft/validation';
 import { FieldError, OptionCard } from './parts';
 import { SportArt } from './SportArt';
 import type { StepProps } from './useLeagueDraft';

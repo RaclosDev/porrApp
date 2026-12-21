@@ -1,13 +1,13 @@
+import { appState } from '../context/leagueDataMock';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, expect, it, vi } from 'vitest';
 import LeagueStandings from '../../pages/LeagueStandings';
-import { useAppContext } from '../../context/AppContext';
 import { fetchCompetitionStandings } from '../../services/api';
-import { appContext } from '../context/fixtures';
+import { appStateWith } from '../context/fixtures';
 import type { LeagueStanding } from '../../types/api';
-vi.mock('../../context/AppContext', () => ({ useAppContext: vi.fn() }));
+vi.mock('../../context/leagueData', () => import('../context/leagueDataMock'));
 vi.mock('../../services/api', () => ({ fetchCompetitionStandings: vi.fn() }));
 const row: LeagueStanding = {
   rank: 1,
@@ -33,8 +33,8 @@ const setup = () =>
     </QueryClientProvider>,
   );
 beforeEach(() => {
-  vi.mocked(useAppContext).mockReturnValue(
-    appContext({
+  appState.mockReturnValue(
+    appStateWith({
       activeCompetitionId: 4,
       activeCompetitionName: 'Champions League',
       activeGroupPoolFormat: 'MATCH_DAY',
@@ -107,8 +107,8 @@ it('shows every group of a group-stage competition under its own title', async (
   expect(tables[1]).not.toHaveTextContent('Flamengo');
 });
 it('shows the LoL phases with their win-loss record and points to Jornadas for the knockouts', async () => {
-  vi.mocked(useAppContext).mockReturnValue(
-    appContext({
+  appState.mockReturnValue(
+    appStateWith({
       activeCompetitionId: 5,
       activeCompetitionName: 'Worlds',
       activeCompetitionExternalId: 'lol.worlds',
@@ -130,8 +130,8 @@ it('shows the LoL phases with their win-loss record and points to Jornadas for t
   expect(screen.getByRole('link', { name: 'Jornadas' })).toHaveAttribute('href', '/jornadas');
 });
 it('shows the NFL by division with records and playoff seeds, and by conference with the playoff line', async () => {
-  vi.mocked(useAppContext).mockReturnValue(
-    appContext({
+  appState.mockReturnValue(
+    appStateWith({
       activeCompetitionId: 14,
       activeCompetitionName: 'NFL',
       activeCompetitionExternalId: 'nfl',
@@ -182,8 +182,8 @@ it('shows the NFL by division with records and playoff seeds, and by conference 
   expect(screen.getByText(/entran los 7 primeros/)).toBeVisible();
 });
 it('lets a league of several competitions switch between their tables', async () => {
-  vi.mocked(useAppContext).mockReturnValue(
-    appContext({
+  appState.mockReturnValue(
+    appStateWith({
       activeCompetitionId: 2,
       activeCompetitionName: null,
       activeGroupMultiCompetition: true,

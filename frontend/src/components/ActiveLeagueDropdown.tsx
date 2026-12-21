@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useAppContext } from '../context/AppContext';
+import { useActiveLeague, useSession } from '../context/leagueData';
 import { sortGroupsByRecent } from '../utils/groupOrder';
 import { confirmAction } from '../utils/confirmAction';
 import {
@@ -59,17 +59,14 @@ export default function ActiveLeagueDropdown({
   variant?: 'full' | 'compact' | 'title';
   fallbackName?: string;
 }) {
+  const { activeGroupId, changeGroup, isAuthenticated, choosingLeague } = useSession();
   const {
-    activeGroupId,
     activeGroupName,
     activeCompetitionName,
     activeGroupMultiCompetition,
     userGroups,
-    changeGroup,
-    isAuthenticated,
     userGroupsLoaded,
-    choosingLeague,
-  } = useAppContext();
+  } = useActiveLeague();
 
   const leagueCount = userGroups?.length || 0;
 

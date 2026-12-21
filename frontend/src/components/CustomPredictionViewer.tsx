@@ -2,7 +2,7 @@ import LoadError from './LoadError';
 import { useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Trophy, X } from 'lucide-react';
-import { useAppContext } from '../context/AppContext';
+import { useActiveLeague, useLeagueMatches, useSession } from '../context/leagueData';
 import { fetchCustomTeams, fetchPrediction } from '../services/api';
 import { seasonStandingsQuery } from '../services/queries';
 import { queryKeys } from '../services/queryKeys';
@@ -23,13 +23,9 @@ export default function CustomPredictionViewer({
   predictionId: string | number;
   onClose: () => void;
 }) {
-  const {
-    activeGroupId,
-    activeGroupCustomCompetition,
-    activeGroupSeasonPhases,
-    leagueKind,
-    allGames,
-  } = useAppContext();
+  const { activeGroupId } = useSession();
+  const { activeGroupCustomCompetition, activeGroupSeasonPhases, leagueKind } = useActiveLeague();
+  const { allGames } = useLeagueMatches();
   // Temporada completa: sus eliminatorias son también sorteadas, y sus zonas van aparte.
   const knockoutDraw =
     leagueKind === 'knockoutDraw' ||
@@ -47,7 +43,7 @@ export default function CustomPredictionViewer({
     error,
     refetch,
   } = useQuery({
-    queryKey: ['predictionViewer', predictionId],
+    queryKey: queryKeys.predictionViewer(predictionId),
     queryFn: () => fetchPrediction(predictionId),
     retry: false,
     gcTime: 0,

@@ -1,8 +1,14 @@
 import toast from 'react-hot-toast';
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useTournamentData } from '../context/leagueData';
-import { useAppContext, useBracketDraft } from '../context/AppContext';
+import { useBracketDraft } from '../context/AppContext';
+import {
+  useActiveLeague,
+  useLeagueRanking,
+  useRefreshLeague,
+  useSession,
+  useTournamentData,
+} from '../context/leagueData';
 import { createPrediction } from '../services/api';
 import { advanceBracketWinner, firstRoundOf, replaceR32Team } from '../utils/bracketTransitions';
 import { getDefaultBracketState, type BracketTeam } from '../store/useAppStore';
@@ -34,19 +40,11 @@ type Side = 'left' | 'right';
 /** Estado y acciones del editor del cuadro (grupos, cruces y guardado). */
 export function useBracket() {
   const { bracketState, setBracketState, topScorer, setTopScorer } = useBracketDraft();
-  const {
-    userName,
-    setUserName,
-    userId,
-    isAuthenticated,
-    activeGroupId,
-    fetchData,
-    activeGroupPoolFormat,
-    activeGroupPichichi,
-    activeGroupIsLocked,
-    activeGroupLockDate,
-    participantsHashes,
-  } = useAppContext();
+  const { userName, setUserName, userId, isAuthenticated, activeGroupId } = useSession();
+  const { activeGroupPoolFormat, activeGroupPichichi, activeGroupIsLocked, activeGroupLockDate } =
+    useActiveLeague();
+  const { participantsHashes } = useLeagueRanking();
+  const fetchData = useRefreshLeague();
   // Sin forma del servidor, la del Mundial: la de todos los cuadros anteriores.
   const {
     groupOdds,

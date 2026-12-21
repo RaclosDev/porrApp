@@ -1,16 +1,16 @@
+import { appState } from '../context/leagueDataMock';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
-import { useAppContext } from '../../context/AppContext';
 import Leaderboard from '../../pages/Leaderboard';
-import { appContext, participantScore } from '../context/fixtures';
+import { appStateWith, participantScore } from '../context/fixtures';
 
-vi.mock('../../context/AppContext', () => ({ useAppContext: vi.fn() }));
+vi.mock('../../context/leagueData', () => import('../context/leagueDataMock'));
 
 describe('Leaderboard accessibility', () => {
   it('exposes focusable sorting controls and the current sort direction', () => {
-    vi.mocked(useAppContext).mockReturnValue(
-      appContext({
+    appState.mockReturnValue(
+      appStateWith({
         activeGroupId: '1',
         activeGroupPoolFormat: 'MATCH_DAY',
         leagueKind: 'matchday',

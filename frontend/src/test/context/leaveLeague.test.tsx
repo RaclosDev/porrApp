@@ -1,8 +1,8 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { useAppContext } from '../../context/AppContext';
-import { useLeagueDataEffects } from '../../context/leagueData';
+import { useAllLeagueData } from './useAllLeagueData';
+import { useLeagueDataEffects } from '../../context/leagueEffects';
 import {
   dropFromMyGroups,
   forgetLeague,
@@ -160,7 +160,7 @@ describe('when the active league stops being available', () => {
     renderHook(
       () => {
         useLeagueDataEffects();
-        return useAppContext();
+        return useAllLeagueData();
       },
       {
         wrapper: ({ children }) => (

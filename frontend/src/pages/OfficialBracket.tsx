@@ -3,7 +3,12 @@ import { isLiveMatch } from '../utils/homeMatches';
 import LeagueLoadState from '../components/LeagueLoadState';
 import { useState, useMemo, type CSSProperties, type ReactNode } from 'react';
 import { Navigate } from 'react-router-dom';
-import { useAppContext } from '../context/AppContext';
+import {
+  useActiveLeague,
+  useLeagueMatches,
+  useMatchRadar,
+  useTournamentData,
+} from '../context/leagueData';
 import BracketCanvas, { TeamSlot, KNOCKOUT_ROUND_LABELS } from '../components/BracketCanvas';
 import BracketTeamStatus from '../components/BracketTeamStatus';
 import {
@@ -26,7 +31,6 @@ import OfficialTournamentHome from './OfficialTournamentHome';
 import KnockoutDrawResults from './KnockoutDrawResults';
 import SeasonResults from './SeasonResults';
 import { NoLeagueState, UnsupportedLeagueState } from '../components/NoLeagueState';
-import { useTournamentData } from '../context/leagueData';
 import type { LeagueKind } from '../context/leagueKind';
 import { WORLD_CUP_2026_FORMAT } from '../utils/firstKnockoutRound';
 import AnimatedNumber from '../components/AnimatedNumber';
@@ -34,7 +38,7 @@ import { useSlideDirection } from '../hooks/useSlideDirection';
 
 /** «Resultados»: el cuadro o los cruces reales de cada clase de liga. */
 function OfficialBracket() {
-  const { leagueKind, groupError } = useAppContext();
+  const { leagueKind, groupError } = useActiveLeague();
   const views: Record<LeagueKind, ReactNode> = {
     loading: <LeagueLoadState />,
     error: <LeagueLoadState error={groupError} />,
@@ -60,7 +64,8 @@ function OfficialBracket() {
 
 /** Cuadro oficial del Mundial: los cruces reales, con los terceros resueltos en vivo. */
 function GroupStageOfficialBracket() {
-  const { allGames, matchRadar } = useAppContext();
+  const { allGames } = useLeagueMatches();
+  const { matchRadar } = useMatchRadar();
   const {
     groupStandings,
     groupOdds,

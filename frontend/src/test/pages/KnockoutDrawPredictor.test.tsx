@@ -1,15 +1,15 @@
+import { appState } from '../context/leagueDataMock';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import KnockoutDrawPredictor from '../../pages/KnockoutDrawPredictor';
 import * as api from '../../services/api';
-import * as appContextModule from '../../context/AppContext';
 import * as leaguePredictions from '../../hooks/useLeaguePredictions';
-import { appContext } from '../context/fixtures';
+import { appStateWith } from '../context/fixtures';
 import type { Match } from '../../types/api';
 
 vi.mock('../../services/api');
-vi.mock('../../context/AppContext');
+vi.mock('../../context/leagueData', () => import('../context/leagueDataMock'));
 vi.mock('../../hooks/useLeaguePredictions', () => ({ useMyLeaguePrediction: vi.fn() }));
 
 const leg = (id: number, home: string, away: string, date: string, fields: Partial<Match> = {}) =>
@@ -62,8 +62,8 @@ describe('KnockoutDrawPredictor', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(leaguePredictions.useMyLeaguePrediction).mockReturnValue(undefined);
-    vi.mocked(appContextModule.useAppContext).mockReturnValue(
-      appContext({
+    appState.mockReturnValue(
+      appStateWith({
         activeGroupId: '10',
         activeGroupName: 'Champions 2027',
         leagueKind: 'knockoutDraw',
@@ -137,8 +137,8 @@ describe('KnockoutDrawPredictor', () => {
     };
 
     beforeEach(() => {
-      vi.mocked(appContextModule.useAppContext).mockReturnValue(
-        appContext({
+      appState.mockReturnValue(
+        appStateWith({
           activeGroupId: '20',
           activeGroupName: 'Playoffs 2027',
           leagueKind: 'knockoutDraw',
@@ -200,8 +200,8 @@ describe('KnockoutDrawPredictor', () => {
   });
 
   it('antes del sorteo de la Champions dice cuándo se sortea y enseña la tabla de la fase de liga', async () => {
-    vi.mocked(appContextModule.useAppContext).mockReturnValue(
-      appContext({
+    appState.mockReturnValue(
+      appStateWith({
         activeGroupId: '10',
         activeCompetitionId: 3,
         activeCompetitionName: 'UEFA Champions League',
@@ -233,8 +233,8 @@ describe('KnockoutDrawPredictor', () => {
   });
 
   it('en la Copa del Rey avisa de que se predice desde dieciseisavos', async () => {
-    vi.mocked(appContextModule.useAppContext).mockReturnValue(
-      appContext({
+    appState.mockReturnValue(
+      appStateWith({
         activeGroupId: '10',
         activeCompetitionExternalId: 'esp.copa_del_rey',
         leagueKind: 'knockoutDraw',

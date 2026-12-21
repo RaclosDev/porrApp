@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { BarChart3, Search } from 'lucide-react';
-import { useAppContext } from '../../context/AppContext';
+import { useActiveLeague } from '../../context/leagueData';
 import { LEAGUE_INSIGHTS } from '../../context/leagueInsights';
 import { prefetchRoute } from '../layout/prefetchRoute';
 import Tabs from '../Tabs';
@@ -17,7 +17,7 @@ interface InsightsHeaderProps {
  * que tienen buscador.
  */
 export default function InsightsHeader({ leagueName, summary }: InsightsHeaderProps) {
-  const { leagueKind } = useAppContext();
+  const { leagueKind } = useActiveLeague();
   const { stats, tab, search } = LEAGUE_INSIGHTS[leagueKind];
   const navigate = useNavigate();
   const { pathname } = useLocation();

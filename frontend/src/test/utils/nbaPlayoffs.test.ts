@@ -9,16 +9,12 @@ import {
   seriesScore,
   seriesWins,
 } from '../../utils/nbaPlayoffs';
-import {
-  emptyDraft,
-  formatCopy,
-  formatUnavailableReason,
-  lockModesFor,
-  normalizeDraft,
-  sportChoices,
-  SPORT_LABELS,
-  type LeagueDraft,
-} from '../../components/createLeague/leagueDraft';
+import { SPORT_LABELS, sportChoices } from '../../components/createLeague/draft/competitions';
+import { formatCopy } from '../../components/createLeague/draft/formatCopy';
+import { formatUnavailableReason } from '../../components/createLeague/draft/formats';
+import { emptyDraft, type LeagueDraft } from '../../components/createLeague/draft/leagueDraft';
+import { lockModesFor } from '../../components/createLeague/draft/lock';
+import { normalizeDraft } from '../../components/createLeague/draft/normalizeDraft';
 
 const tie = (home: string, away: string, matchIds: number[], winner: string | null = null) => ({
   home,

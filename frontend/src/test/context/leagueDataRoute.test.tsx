@@ -1,8 +1,8 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { useAppContext } from '../../context/AppContext';
-import { useLeagueDataEffects } from '../../context/leagueData';
+import { useAllLeagueData } from './useAllLeagueData';
+import { useLeagueDataEffects } from '../../context/leagueEffects';
 import { routeUsesLeagueData, trackRoutePath } from '../../context/leagueDataRoute';
 import { readLeagueHint, rememberLeagueHint } from '../../services/leagueKindHint';
 import { LEAGUE_HINT_KEY } from '../../services/sessionHint';
@@ -92,7 +92,7 @@ describe('datos de la liga según la pantalla', () => {
     renderHook(
       () => {
         useLeagueDataEffects();
-        return useAppContext();
+        return useAllLeagueData();
       },
       { wrapper: wrapperFor(new QueryClient({ defaultOptions: { queries: { retry: false } } })) },
     );

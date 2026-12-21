@@ -1,5 +1,5 @@
 import { Navigate } from 'react-router-dom';
-import { useAppContext } from '../context/AppContext';
+import { useActiveLeague, useSession } from '../context/leagueData';
 import LeagueLoadState from '../components/LeagueLoadState';
 import { useGrandPrixInsights } from '../hooks/useGrandPrixInsights';
 import { useGroupStageInsights } from '../hooks/useGroupStageInsights';
@@ -26,7 +26,7 @@ const NO_LOGOS = {};
  * partido ya empezado.
  */
 function Stats() {
-  const { leagueKind, groupError } = useAppContext();
+  const { leagueKind, groupError } = useActiveLeague();
   const views: Record<LeagueKind, ReactNode> = {
     loading: <LeagueLoadState />,
     error: <LeagueLoadState error={groupError} />,
@@ -53,7 +53,7 @@ function Stats() {
 
 /** Temporada completa: el reparto de los partidos de sus jornadas o, si la liga no las juega, sus cruces. */
 function SeasonStatsPage() {
-  const { activeGroupSeasonPhases } = useAppContext();
+  const { activeGroupSeasonPhases } = useActiveLeague();
   return activeGroupSeasonPhases.includes('MATCHDAYS') ? (
     <MatchdayStatsPage />
   ) : (
@@ -98,7 +98,8 @@ function GrandPrixStatsPage() {
 
 /** Reparto de pronósticos de cada partido ya empezado. */
 function MatchdayStatsPage() {
-  const { activeGroupId, activeGroupName } = useAppContext();
+  const { activeGroupId } = useSession();
+  const { activeGroupName } = useActiveLeague();
   return (
     <section id="view-stats" className="view-section block paper-panel album-sheet">
       <InsightsHeader leagueName={activeGroupName} summary="Por partido" />

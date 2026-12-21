@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { NavLink, matchPath, useLocation } from 'react-router-dom';
-import { useAppContext } from '../context/AppContext';
+import { useActiveLeague, useSession } from '../context/leagueData';
 import { leagueNavItems } from './layout/leagueNav';
 
 /**
@@ -14,7 +14,8 @@ function scrollToTop() {
 
 /** Navegación inferior en móvil (hasta 768 px); el resalte se desliza a la pestaña activa. */
 export default function MobileBottomNav() {
-  const { leagueKind, isAuthenticated, userGroups, userGroupsLoaded, isDemoMode } = useAppContext();
+  const { isAuthenticated, isDemoMode } = useSession();
+  const { leagueKind, userGroups, userGroupsLoaded } = useActiveLeague();
 
   const isDemo = isDemoMode;
   const isNavLocked = isAuthenticated && userGroupsLoaded && userGroups.length === 0 && !isDemo;

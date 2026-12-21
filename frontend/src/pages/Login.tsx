@@ -3,7 +3,7 @@ import type { CredentialResponse } from '@react-oauth/google';
 import AuthPanel, { type AuthIntent } from '../components/AuthPanel';
 import AuthDialog from '../components/landing/AuthDialog';
 import MatchWall from '../components/landing/MatchWall';
-import { useAppContext } from '../context/AppContext';
+import { useSession } from '../context/leagueData';
 import { useAppleSignIn, useGoogleSignIn } from '../hooks/useGoogleSignIn';
 import { usePasskeyAutoSignIn } from '../hooks/usePasskeyAutoSignIn';
 import { PASSKEY_TRIED_STATE } from '../utils/passkeyDevice';
@@ -25,7 +25,7 @@ export default function Login({ intent = 'login', overlay = false }: LoginProps)
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const redirectTo = safeRedirect(params.get('redirect'));
-  const { isAuthenticated, userName } = useAppContext();
+  const { isAuthenticated, userName } = useSession();
   const signedIn = isAuthenticated && Boolean(userName);
   const signInOptions = { redirectTo };
   const googleSignIn = useGoogleSignIn(signInOptions);

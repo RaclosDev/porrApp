@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { Check, ChevronDown, Flag, ListOrdered, Lock, Users } from 'lucide-react';
-import { useAppContext } from '../../context/AppContext';
+import { useActiveLeague, useSession } from '../../context/leagueData';
 import {
   fetchGrandPrixBoard,
   fetchGrandPrixMemberPicks,
@@ -44,7 +44,8 @@ const signed = (value: number) => `+${Math.round(value)}`;
  * siguientes y los ya disputados con el resultado y los puntos de cada uno.
  */
 export default function GrandPrixPage() {
-  const { activeGroupId, activeGroupName, isAuthenticated, userId } = useAppContext();
+  const { activeGroupId, isAuthenticated, userId } = useSession();
+  const { activeGroupName } = useActiveLeague();
   const board = useQuery({
     queryKey: queryKeys.grandPrix(activeGroupId, userId),
     queryFn: () => fetchGrandPrixBoard(activeGroupId as string | number),

@@ -1,16 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { Competition } from '../../types/api';
 import { seasonLockModes, seasonLockText } from '../../components/groups/custom/lockModes';
-import {
-  buildCreateRequest,
-  emptyDraft,
-  formatsOffered,
-  lockModesFor,
-  normalizeDraft,
-  seasonPhaseUnavailableReason,
-  validateStep,
-  type LeagueDraft,
-} from '../../components/createLeague/leagueDraft';
+import { formatsOffered } from '../../components/createLeague/draft/formats';
+import { emptyDraft, type LeagueDraft } from '../../components/createLeague/draft/leagueDraft';
+import { lockModesFor } from '../../components/createLeague/draft/lock';
+import { normalizeDraft } from '../../components/createLeague/draft/normalizeDraft';
+import { buildCreateRequest } from '../../components/createLeague/draft/request';
+import { seasonPhaseUnavailableReason } from '../../components/createLeague/draft/seasonPhases';
+import { validateStep } from '../../components/createLeague/draft/validation';
 
 const champions = (overrides: Partial<Competition> = {}): Competition => ({
   id: 2,

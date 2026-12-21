@@ -11,7 +11,7 @@ import {
   uploadGroupImage,
   deleteGroupImage,
 } from '../services/api';
-import { useAppContext } from '../context/AppContext';
+import { useSession } from '../context/leagueData';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../services/queryKeys';
@@ -67,7 +67,7 @@ const forgetKnownGroups = (groupIds: GroupId[]) => {
 
 export function useGroupsDashboard() {
   const queryClient = useQueryClient();
-  const { changeGroup, userName, userId, activeGroupId, isAuthenticated } = useAppContext();
+  const { changeGroup, userName, userId, activeGroupId, isAuthenticated } = useSession();
 
   // La lista sale directamente de la consulta compartida: si falla, se muestra el error y la
   // caché no se toca (antes se guardaba [] y la app creía que el usuario no tenía ligas).

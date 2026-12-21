@@ -4,7 +4,8 @@ import { game } from '../fixtures';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { useAppContext } from '../../context/AppContext';
+import { useRefreshLeague } from '../../context/leagueData';
+import { useAllLeagueData } from './useAllLeagueData';
 import { useAppStore, defaultBracketState } from '../../store/useAppStore';
 import * as api from '../../services/api';
 
@@ -62,7 +63,7 @@ describe('league switching', () => {
     const client = new QueryClient({
       defaultOptions: { queries: { retry: false, staleTime: Infinity } },
     });
-    return renderHook(() => useAppContext(), {
+    return renderHook(() => useAllLeagueData(), {
       wrapper: ({ children }) => (
         <QueryClientProvider client={client}>{children}</QueryClientProvider>
       ),
@@ -113,7 +114,7 @@ describe('league switching', () => {
     'keeps cached league data only for transient refresh errors (%s)',
     async (status) => {
       const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-      const { result } = renderHook(() => useAppContext(), {
+      const { result } = renderHook(() => useAllLeagueData(), {
         wrapper: ({ children }) => (
           <QueryClientProvider client={client}>{children}</QueryClientProvider>
         ),
@@ -135,17 +136,17 @@ describe('league switching', () => {
     },
   );
 
-  it('fetchData only invalidates the active league queries', async () => {
+  it('refreshing only invalidates the active league queries', async () => {
     const client = new QueryClient({
       defaultOptions: { queries: { retry: false, staleTime: Infinity } },
     });
     const invalidate = vi.spyOn(client, 'invalidateQueries');
-    const { result } = renderHook(() => useAppContext(), {
+    const { result } = renderHook(() => useRefreshLeague(), {
       wrapper: ({ children }) => (
         <QueryClientProvider client={client}>{children}</QueryClientProvider>
       ),
     });
-    await act(() => result.current.fetchData());
+    await act(() => result.current());
     const keys = invalidate.mock.calls.map(([filters]) => filters?.queryKey);
     expect(keys).not.toContain(undefined);
     expect(keys).toContainEqual(['predictions', '10']);

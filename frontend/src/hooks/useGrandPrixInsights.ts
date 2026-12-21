@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { useAppContext } from '../context/AppContext';
+import { useActiveLeague, useSession } from '../context/leagueData';
 import { fetchGrandPrixBoard, fetchGrandPrixSeasonPicks } from '../services/api';
 import { queryKeys } from '../services/queryKeys';
 import type { RaceDriver } from '../types/api';
@@ -11,7 +11,8 @@ import { closedRaces } from '../utils/grandPrixStats';
  * con las predicciones de la liga. Los que siguen abiertos no llegan del servidor.
  */
 export function useGrandPrixInsights() {
-  const { activeGroupId, activeGroupName, userId } = useAppContext();
+  const { activeGroupId, userId } = useSession();
+  const { activeGroupName } = useActiveLeague();
   const hasLeague = Boolean(activeGroupId);
 
   const board = useQuery({

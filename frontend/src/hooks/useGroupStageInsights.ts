@@ -1,7 +1,12 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { useTournamentData } from '../context/leagueData';
-import { useAppContext } from '../context/AppContext';
+import {
+  useActiveLeague,
+  useLeagueRanking,
+  usePredictionViewer,
+  useSession,
+  useTournamentData,
+} from '../context/leagueData';
 import { leaguePredictionsQuery, tournamentOfficialBracketQuery } from '../services/queries';
 import { groupStageTournament, toGroupStageEntries } from '../utils/groupStageBracket';
 
@@ -11,15 +16,11 @@ import { groupStageTournament, toGroupStageEntries } from '../utils/groupStageBr
  * la misma forma que `useKnockoutInsights`, más lo propio de la fase de grupos.
  */
 export function useGroupStageInsights() {
-  const {
-    activeGroupId,
-    activeGroupName,
-    activeGroupPoolFormat,
-    activeGroupPichichi,
-    activeGroupLockDate,
-    leaderboardData,
-    setViewerPredictionId,
-  } = useAppContext();
+  const { activeGroupId } = useSession();
+  const { setViewerPredictionId } = usePredictionViewer();
+  const { activeGroupName, activeGroupPoolFormat, activeGroupPichichi, activeGroupLockDate } =
+    useActiveLeague();
+  const { leaderboardData } = useLeagueRanking();
   const { groupStandings, tournamentId } = useTournamentData();
   const hasLeague = Boolean(activeGroupId);
   const knockoutsOnly = activeGroupPoolFormat === 'KNOCKOUTS_ONLY';

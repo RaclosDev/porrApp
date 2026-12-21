@@ -1,3 +1,4 @@
+import { appState } from '../../context/leagueDataMock';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -15,9 +16,10 @@ vi.mock('../../../services/api', async (original) => ({
   ...(await original<object>()),
   createPrediction,
 }));
-vi.mock('../../../context/AppContext', () => ({
-  useAppContext: () => ({ activeGroupId: league.id, userName: 'Ana', isAuthenticated: true }),
-}));
+vi.mock('../../../context/leagueData', () => import('../../context/leagueDataMock'));
+appState.mockImplementation(
+  () => ({ activeGroupId: league.id, userName: 'Ana', isAuthenticated: true }) as never,
+);
 
 const picker = (overrides: Partial<PickerData> = {}): PickerData => ({
   lockAt: '2027-09-08T16:45:00Z',

@@ -1,3 +1,4 @@
+import { appState } from '../context/leagueDataMock';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient } from '@tanstack/react-query';
@@ -11,7 +12,8 @@ import { queryKeys } from '../../services/queryKeys';
 const loaded = vi.hoisted(() => ({ pages: [] as string[] }));
 const context = vi.hoisted(() => ({ value: {} as Record<string, unknown> }));
 
-vi.mock('../../context/AppContext', () => ({ useAppContext: () => context.value }));
+vi.mock('../../context/leagueData', () => import('../context/leagueDataMock'));
+appState.mockImplementation(() => context.value as never);
 vi.mock('../../components/LeagueLoadState', () => ({ default: () => <p>cargando</p> }));
 vi.mock('../../services/http', async (original) => ({
   ...(await original<typeof import('../../services/http')>()),

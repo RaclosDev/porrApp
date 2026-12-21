@@ -1,3 +1,4 @@
+import { queryKeys } from '../services/queryKeys';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { fetchMatchdayFriendPredictions } from '../services/api';
@@ -123,7 +124,7 @@ export default function MatchFriendsPredictionsModal({
     isLoading,
     error,
   } = useQuery({
-    queryKey: ['matchFriendPredictions', groupId, matchId],
+    queryKey: queryKeys.matchFriendPredictions(groupId, matchId),
     queryFn: () => fetchMatchdayFriendPredictions(groupId, matchId!),
     enabled: Boolean(groupId && matchId),
   });

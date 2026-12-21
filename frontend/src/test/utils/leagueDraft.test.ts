@@ -4,24 +4,26 @@ import type { Competition } from '../../types/api';
 import { DEFAULT_SCORING_RULES, SCORING_MAX_POINTS } from '../../utils/scoringRules';
 import {
   allowsCustomCompetition,
-  buildCreateRequest,
-  competitionUnavailableReason,
   competitionsOfSport,
+  competitionUnavailableReason,
   sportChoices,
-  emptyDraft,
-  firstIncompleteStep,
+} from '../../components/createLeague/draft/competitions';
+import { formatCopy } from '../../components/createLeague/draft/formatCopy';
+import {
   formatsForSport,
   formatUnavailableReason,
-  formatCopy,
-  rulesSport,
-  lockModesFor,
-  normalizeDraft,
+} from '../../components/createLeague/draft/formats';
+import {
+  emptyDraft,
   pichichiApplies,
-  readStoredDraft,
-  storeDraft,
-  validateStep,
+  rulesSport,
   type LeagueDraft,
-} from '../../components/createLeague/leagueDraft';
+} from '../../components/createLeague/draft/leagueDraft';
+import { lockModesFor } from '../../components/createLeague/draft/lock';
+import { normalizeDraft } from '../../components/createLeague/draft/normalizeDraft';
+import { buildCreateRequest } from '../../components/createLeague/draft/request';
+import { readStoredDraft, storeDraft } from '../../components/createLeague/draft/storage';
+import { firstIncompleteStep, validateStep } from '../../components/createLeague/draft/validation';
 
 const competition = (overrides: Partial<Competition>): Competition => ({
   id: 1,

@@ -1,7 +1,7 @@
 import { useMemo, type ReactNode } from 'react';
 import LeagueLoadState from '../components/LeagueLoadState';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
-import { useAppContext } from '../context/AppContext';
+import { useActiveLeague, useSession } from '../context/leagueData';
 import InsightsHeader from '../components/insights/InsightsHeader';
 import { InsightsNotice } from '../components/insights/InsightCard';
 import TennisSearch from '../components/insights/TennisSearch';
@@ -44,7 +44,8 @@ const NO_LOGOS = {};
  * tenis, elige un jugador y mira quién lo da ganador en cada partido del cuadro.
  */
 function Search() {
-  const { leagueKind, activeGroupId, userGroups, changeGroup, groupError } = useAppContext();
+  const { activeGroupId, changeGroup } = useSession();
+  const { leagueKind, userGroups, groupError } = useActiveLeague();
   const [params] = useSearchParams();
   const requestedGroup = params.get('group');
   if (requestedGroup && requestedGroup !== String(activeGroupId)) {
@@ -90,7 +91,8 @@ function Search() {
 }
 
 function TennisSearchPage() {
-  const { activeGroupId, activeGroupName } = useAppContext();
+  const { activeGroupId } = useSession();
+  const { activeGroupName } = useActiveLeague();
   return (
     <section id="view-search" className="view-section block paper-panel album-sheet">
       <InsightsHeader leagueName={activeGroupName} summary="Por jugador" />

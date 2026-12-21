@@ -1,3 +1,4 @@
+import { queryKeys } from '../services/queryKeys';
 import { useEffect, useState, useRef, type ReactNode } from 'react';
 import Tabs from './Tabs';
 import { Bell, KeyRound, UserRound, UserCog } from 'lucide-react';
@@ -123,9 +124,9 @@ export default function ProfileSettingsModal({
   }, [section, onboarding]);
 
   const refreshEverywhere = () => {
-    queryClient.invalidateQueries({ queryKey: ['myGroups'] });
-    queryClient.invalidateQueries({ queryKey: ['leaderboard'] });
-    queryClient.invalidateQueries({ queryKey: ['groupMembers'] });
+    queryClient.invalidateQueries({ queryKey: queryKeys.myGroups() });
+    queryClient.invalidateQueries({ queryKey: queryKeys.leaderboard() });
+    queryClient.invalidateQueries({ queryKey: queryKeys.groupMembers() });
   };
 
   const saveName = async () => {

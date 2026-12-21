@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import SupportDialog from '../LazySupportDialog';
-import { useAppContext } from '../../context/AppContext';
+import { useActiveLeague, useSession } from '../../context/leagueData';
 import { fetchPokerHistory } from '../../services/endpoints/poker';
 import { queryKeys } from '../../services/queryKeys';
 import { isAndroidApp } from '../../services/androidApp';
@@ -73,7 +73,8 @@ function CrupierFaceIcon() {
  */
 export default function HeaderSupportButton() {
   const [open, setOpen] = useState(false);
-  const { leagueKind, activeGroupId } = useAppContext();
+  const { activeGroupId } = useSession();
+  const { leagueKind } = useActiveLeague();
   const pokerId = leagueKind === 'poker' && activeGroupId ? activeGroupId : null;
   const history = useQuery({
     queryKey: queryKeys.pokerHistory(pokerId ?? ''),

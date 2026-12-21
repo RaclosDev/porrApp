@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { useAppContext } from '../context/AppContext';
+import { useActiveLeague, useLeagueMatches, useSession } from '../context/leagueData';
 import { useCustomLock } from '../hooks/useCustomLock';
 import { logosOf } from '../utils/knockoutDraw';
 import { isNbaCompetition } from '../utils/nbaPlayoffs';
@@ -12,13 +12,9 @@ import PaperLoading from '../components/PaperLoading';
  * cada cruce con sus partidos, el global y quién pasa.
  */
 export default function KnockoutDrawResults() {
-  const {
-    activeGroupId,
-    activeCompetitionName,
-    activeCompetitionExternalId,
-    allGames,
-    leagueKind,
-  } = useAppContext();
+  const { activeGroupId } = useSession();
+  const { activeCompetitionName, activeCompetitionExternalId, leagueKind } = useActiveLeague();
+  const { allGames } = useLeagueMatches();
   const nba = isNbaCompetition(activeCompetitionExternalId);
   const lock = useCustomLock(activeGroupId);
   const rounds = lock.state?.knockoutRounds ?? [];

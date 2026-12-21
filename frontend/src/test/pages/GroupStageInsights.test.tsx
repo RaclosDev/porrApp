@@ -1,7 +1,7 @@
+import { appState, type AppState } from '../context/leagueDataMock';
 import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { useAppContext } from '../../context/AppContext';
 import { useGroupStageInsights } from '../../hooks/useGroupStageInsights';
 import Search from '../../pages/Search';
 import Stats from '../../pages/Stats';
@@ -10,7 +10,7 @@ import { groupStageTournament, toGroupStageEntries } from '../../utils/groupStag
 import { standing } from '../fixtures';
 import { groupLabels } from '../selectMenu';
 
-vi.mock('../../context/AppContext', () => ({ useAppContext: vi.fn() }));
+vi.mock('../../context/leagueData', () => import('../context/leagueDataMock'));
 vi.mock('../../components/layout/prefetchRoute', () => ({ prefetchRoute: vi.fn() }));
 vi.mock('../../hooks/useGroupStageInsights', () => ({ useGroupStageInsights: vi.fn() }));
 
@@ -105,13 +105,13 @@ const card = (name: string) => screen.getByRole('region', { name });
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(useAppContext).mockReturnValue({
+  appState.mockReturnValue({
     leagueKind: 'groupStage',
     activeGroupId: '7',
     userGroups: [],
     changeGroup: vi.fn(),
     groupError: null,
-  } as unknown as ReturnType<typeof useAppContext>);
+  } as unknown as AppState);
   league();
 });
 
