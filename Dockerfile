@@ -63,4 +63,7 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
 
 USER appuser:appgroup
 
-ENTRYPOINT ["java", "-Dfile.encoding=UTF-8", "-Dsun.jnu.encoding=UTF-8", "-Xss256k", "-XX:MaxRAMPercentage=75.0", "-jar", "app.jar"]
+# Heap al 60 %: el contenedor tiene 1 GB y fuera del heap la JVM gasta unos 300-400 MB (metaspace, código, hilos y
+# búferes). Con el 75 % la suma podía pasar del límite, y entonces el sistema mata el proceso sin dejar rastro.
+# ExitOnOutOfMemoryError: si se agota el heap, la JVM termina y la plataforma la reinicia, en vez de seguir a medias.
+ENTRYPOINT ["java", "-Dfile.encoding=UTF-8", "-Dsun.jnu.encoding=UTF-8", "-Xss256k", "-XX:MaxRAMPercentage=60.0", "-XX:+ExitOnOutOfMemoryError", "-jar", "app.jar"]
