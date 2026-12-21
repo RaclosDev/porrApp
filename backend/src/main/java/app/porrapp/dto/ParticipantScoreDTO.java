@@ -39,6 +39,8 @@ public class ParticipantScoreDTO {
     private int scorer;
     /** Puntos obtenidos en pronósticos de partidos directos y jornadas (1X2 y marcador). */
     private int matchPoints;
+    /** Temporada completa: puntos de las zonas de la fase regular. */
+    private int standings;
     private int total;
     
     /** Historial de mensajes detallando exactamente por qué se otorgó cada punto (Ej: "+1 por acertar a España en cuartos"). */

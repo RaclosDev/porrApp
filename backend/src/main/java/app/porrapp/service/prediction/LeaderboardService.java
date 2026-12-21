@@ -55,6 +55,7 @@ public class LeaderboardService {
     private final MatchSelectionService matchSelectionService;
     private final ScorerPickRepository scorerPickRepository;
     private final LeagueClosure leagueClosure;
+    private final SeasonStandingsService seasonStandingsService;
 
     /** Clasificación: más puntos, quien sigue vivo en superviviente, más puntos por partido, nombre. */
     private static final Comparator<ParticipantScoreDTO> LEADERBOARD_ORDER = Comparator
@@ -121,7 +122,7 @@ public class LeaderboardService {
                     java.time.Instant now = java.time.Instant.now();
                     toUpdate.forEach((id, score) -> predictionRepository.saveCalculatedScore(id, score.getTotal(),
                             score.getR1(), score.getR32(), score.getR16(), score.getQf(), score.getSf(),
-                            score.getFinals(), score.getScorer(), score.getMatchPoints(), now));
+                            score.getFinals(), score.getScorer(), score.getMatchPoints(), score.getStandings(), now));
                     survivorIds.forEach(id -> predictionRepository.saveSurvivorEliminated(id,
                             toUpdate.get(id).isEliminated()));
                 } catch (Exception e) {
@@ -177,6 +178,7 @@ public class LeaderboardService {
                 .finals(pred.getFinalsPoints() != null ? pred.getFinalsPoints() : 0)
                 .scorer(pred.getScorerPoints() != null ? pred.getScorerPoints() : 0)
                 .matchPoints(pred.getMatchPoints() != null ? pred.getMatchPoints() : 0)
+                .standings(pred.getStandingsPoints() != null ? pred.getStandingsPoints() : 0)
                 .eliminated(pred.isSurvivorEliminated())
                 .log(new ArrayList<>())
                 .exactMatches(new HashMap<>())
@@ -251,7 +253,7 @@ public class LeaderboardService {
                     // Mismo criterio que en Administrar: con cuota, quien no ha pagado sale pendiente.
                     .pending(membershipPayment != null && !app.porrapp.service.league.PaymentRule.PAID
                             .equalsIgnoreCase(membership.getPaymentStatus()))
-                    .r1(0).r32(0).r16(0).qf(0).sf(0).finals(0).scorer(0).matchPoints(0).total(0)
+                    .r1(0).r32(0).r16(0).qf(0).sf(0).finals(0).scorer(0).matchPoints(0).standings(0).total(0)
                     .eliminated(survivorEdition != null
                             && survivors.standing(survivorEdition, user.getId(), null, List.of()).eliminated())
                     .log(new ArrayList<>())
@@ -498,6 +500,18 @@ public class LeaderboardService {
             return scorers.computeIfAbsent(tournament.getId(), id -> topScorerService.getTopScorers(tournament));
         }
 
+        private final Map<Long, List<app.porrapp.model.SeasonStanding>> frozenTables = new HashMap<>();
+
+        /** Puntos de las zonas de una porra de temporada completa, con la tabla congelada leída una vez. */
+        SeasonStandingsService.Score seasonStandingsFor(Prediction pred, PredictionDataDTO data) {
+            Edition edition = pred.getEdition();
+            Competition competition = edition.getCompetition();
+            List<app.porrapp.model.SeasonStanding> frozen = frozenTables.computeIfAbsent(competition.getId(),
+                    seasonStandingsService::frozen);
+            return SeasonStandingsService.score(data.getStandings(), frozen,
+                    app.porrapp.model.SeasonFormat.of(competition), ScoringRuleSet.effectiveForEdition(edition));
+        }
+
         private final Map<Long, Map<Long, ScorerPick>> scorerPicks = new HashMap<>();
         private final Map<Long, Boolean> finished = new HashMap<>();
         private final Map<Long, Integer> scorerPoints = new HashMap<>();
@@ -568,6 +582,14 @@ public class LeaderboardService {
                     .stage("scorer").amount(scorerAward.points()).msg(scorerAward.message()).build());
         }
 
+        // Temporada completa: las zonas de la fase regular, con la tabla congelada al terminarla.
+        if (participant != null && edition != null && edition.playsPhase(app.porrapp.model.SeasonPhase.STANDINGS)) {
+            SeasonStandingsService.Score standings = tournaments.seasonStandingsFor(pred, participant);
+            score.setStandings(standings.points());
+            score.setTotal(score.getTotal() + standings.points());
+            standings.log().forEach(score.getLog()::add);
+        }
+
         int matchPoints = 0;
         if (edition != null && edition.getPoolFormat() == app.porrapp.model.PoolFormat.SURVIVOR) {
             SurvivorRules.Standing standing = survivors.standing(edition,
@@ -628,7 +650,7 @@ public class LeaderboardService {
 
     private static ParticipantScoreDTO emptyScore() {
         return ParticipantScoreDTO.builder()
-                .r1(0).r32(0).r16(0).qf(0).sf(0).finals(0).scorer(0).matchPoints(0).total(0)
+                .r1(0).r32(0).r16(0).qf(0).sf(0).finals(0).scorer(0).matchPoints(0).standings(0).total(0)
                 .log(new ArrayList<>())
                 .exactMatches(new HashMap<>())
                 .passedTeams(new HashMap<>())

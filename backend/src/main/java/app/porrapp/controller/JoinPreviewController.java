@@ -227,6 +227,7 @@ public class JoinPreviewController {
             case "GRAND_PRIX" -> "Grandes Premios";
             case "FULL_BRACKET" -> "Cuadro completo";
             case "KNOCKOUTS_ONLY" -> "Eliminatorias";
+            case "SEASON" -> "Temporada completa";
             default -> format.toLowerCase().replace('_', ' ');
         };
     }

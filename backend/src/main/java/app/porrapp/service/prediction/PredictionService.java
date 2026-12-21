@@ -41,6 +41,7 @@ public class PredictionService {
     private final CustomBracketPredictionValidator customBracketValidator;
     private final CustomLockService customLockService;
     private final ScorerPickService scorerPickService;
+    private final SeasonStandingsService seasonStandingsService;
 
     @Transactional(readOnly = true)
     public List<Prediction> getPredictionsByGroupId(Long groupId) {
@@ -84,13 +85,19 @@ public class PredictionService {
         scorerPickService.prepareBracketScorer(edition, predictionData);
 
         Optional<Prediction> existing = predictionRepository.findByUserGoogleEmailAndEditionLeagueId(email, groupId);
+        // Temporada completa: las zonas y los cruces se guardan por separado; sin zonas, se conservan las guardadas.
+        if (edition.getPoolFormat() == app.porrapp.model.PoolFormat.SEASON && predictionData.getStandings() == null) {
+            existing.map(Prediction::getBracketData).map(PredictionDataDTO::getStandings)
+                    .ifPresent(predictionData::setStandings);
+        }
         if (progressiveCustom(edition)) {
             CustomLockService.LockState state = customLockService.state(edition);
             if (state.fullyLocked()) {
                 throw BusinessException.conflict("El plazo para enviar o modificar predicciones en esta porra ha finalizado.");
             }
             // En unas eliminatorias sorteadas ronda a ronda se puede entrar tarde: solo se pierde lo ya cerrado.
-            if (existing.isEmpty() && state.anyLocked() && !DrawnKnockout.applies(edition)) {
+            if (existing.isEmpty() && state.anyLocked() && !DrawnKnockout.applies(edition)
+                    && edition.getPoolFormat() != app.porrapp.model.PoolFormat.SEASON) {
                 throw BusinessException.conflict("La competición ya ha empezado: no se admiten predicciones nuevas.");
             }
             // También al entrar tarde: lo ya cerrado tiene que llegar vacío, o se apostaría con el resultado sabido.
@@ -127,13 +134,18 @@ public class PredictionService {
         return predictionRepository.save(prediction);
     }
 
-    /** Competición personalizada de cuadro cuyo cierre llega por partes. */
+    /** Competición de cuadro cuyo cierre llega por partes (también una temporada completa: zonas y rondas). */
     private static boolean progressiveCustom(Edition edition) {
+        if (edition.getPoolFormat() == app.porrapp.model.PoolFormat.SEASON) return true;
         return PredictableBracket.applies(edition) && (DrawnKnockout.applies(edition)
                 || edition.getLockMode() != null && edition.getLockMode().progressive());
     }
 
     private void validateBracket(Edition edition, PredictionDataDTO data) {
+        if (edition.getPoolFormat() == app.porrapp.model.PoolFormat.SEASON) {
+            validateSeason(edition, data);
+            return;
+        }
         if (edition.getCompetition() != null && edition.getCompetition().hasOwnBracket()
                 && !app.porrapp.model.PoolFormat.isMatchBased(edition.getPoolFormat())) {
             customBracketValidator.validate(edition, data);
@@ -148,6 +160,24 @@ public class PredictionService {
         } else {
             bracketValidator.validate(edition, data);
         }
+    }
+
+    /**
+     * Temporada completa: la predicción de zonas, si la hay, y quién pasa en las rondas ya sorteadas, si se ha
+     * elegido alguno. Se puede guardar solo una de las dos partes, pero no ninguna.
+     */
+    private void validateSeason(Edition edition, PredictionDataDTO data) {
+        if (data == null) throw BusinessException.badRequest("Falta la predicción");
+        seasonStandingsService.validate(edition, data.getStandings());
+        boolean picks = data.getCustomRounds() != null && data.getCustomRounds().stream()
+                .anyMatch(row -> row != null && row.stream().anyMatch(java.util.Objects::nonNull));
+        if (picks) {
+            if (!DrawnKnockout.applies(edition)) throw BusinessException.badRequest("Esta liga no predice las eliminatorias");
+            customBracketValidator.validate(edition, data);
+        }
+        boolean standings = data.getStandings() != null && data.getStandings().values().stream()
+                .anyMatch(zones -> zones != null && zones.values().stream().anyMatch(t -> t != null && !t.isEmpty()));
+        if (!picks && !standings) throw BusinessException.badRequest("Elige alguna zona o quién pasa algún cruce");
     }
 
     @Transactional(readOnly = true)

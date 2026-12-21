@@ -13,7 +13,19 @@ import app.porrapp.model.Sport;
  * @param creationKey  clave de idempotencia: repetir la creación con la misma devuelve la misma liga
  */
 public record NewLeague(String name, String adminEmail, Long competitionId, PoolFormat poolFormat,
-                        Boolean pichichi, String customCompetitionName, String creationKey, Sport customSport) {
+                        Boolean pichichi, String customCompetitionName, String creationKey, Sport customSport,
+                        java.util.Set<app.porrapp.model.SeasonPhase> seasonPhases) {
+
+    /** Sin fases es un conjunto vacío: dos peticiones iguales dan la misma liga nueva. */
+    public NewLeague {
+        seasonPhases = seasonPhases == null ? java.util.Set.of() : java.util.Set.copyOf(seasonPhases);
+    }
+
+    public NewLeague(String name, String adminEmail, Long competitionId, PoolFormat poolFormat,
+                     Boolean pichichi, String customCompetitionName, String creationKey, Sport customSport) {
+        this(name, adminEmail, competitionId, poolFormat, pichichi, customCompetitionName, creationKey, customSport,
+                null);
+    }
 
     public NewLeague(String name, String adminEmail, Long competitionId, PoolFormat poolFormat,
                      Boolean pichichi, String customCompetitionName, String creationKey) {
@@ -32,17 +44,23 @@ public record NewLeague(String name, String adminEmail, Long competitionId, Pool
 
     public NewLeague withPichichi(boolean value) {
         return new NewLeague(name, adminEmail, competitionId, poolFormat, value, customCompetitionName, creationKey,
-                customSport);
+                customSport, seasonPhases);
     }
 
     public NewLeague withCreationKey(String key) {
         return new NewLeague(name, adminEmail, competitionId, poolFormat, pichichi, customCompetitionName, key,
-                customSport);
+                customSport, seasonPhases);
     }
 
     public NewLeague withCustomSport(Sport sport) {
         return new NewLeague(name, adminEmail, competitionId, poolFormat, pichichi, customCompetitionName,
-                creationKey, sport);
+                creationKey, sport, seasonPhases);
+    }
+
+    /** Fases de una liga de temporada completa ({@link PoolFormat#SEASON}). */
+    public NewLeague withSeasonPhases(java.util.Set<app.porrapp.model.SeasonPhase> phases) {
+        return new NewLeague(name, adminEmail, competitionId, poolFormat, pichichi, customCompetitionName,
+                creationKey, customSport, phases);
     }
 
     boolean countsScorers() {

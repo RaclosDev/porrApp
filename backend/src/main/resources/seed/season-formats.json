@@ -2,6 +2,7 @@
   "uefa.champions": [
     {
       "from": 2024,
+      "seasonPool": true,
       "games": 8,
       "zones": [
         {"key": "direct", "label": "Octavos de final", "from": 1, "to": 8, "tone": "top"},
@@ -13,6 +14,7 @@
   "uefa.europa": [
     {
       "from": 2024,
+      "seasonPool": true,
       "games": 8,
       "zones": [
         {"key": "direct", "label": "Octavos de final", "from": 1, "to": 8, "tone": "top"},
@@ -24,6 +26,7 @@
   "uefa.europa.conf": [
     {
       "from": 2024,
+      "seasonPool": true,
       "games": 6,
       "zones": [
         {"key": "direct", "label": "Octavos de final", "from": 1, "to": 8, "tone": "top"},
@@ -85,6 +88,7 @@
   "conmebol.libertadores": [
     {
       "from": 2017,
+      "seasonPool": true,
       "games": 6,
       "zones": [
         {"key": "direct", "label": "Octavos de final", "from": 1, "to": 2, "tone": "top"},

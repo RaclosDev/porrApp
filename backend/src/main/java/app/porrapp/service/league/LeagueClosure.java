@@ -65,15 +65,18 @@ public class LeagueClosure {
         if (edition.getTennisScope() != null) return false;
         // Lo habitual es una liga en juego: se descarta con una consulta, sin cargar su calendario. Si elige
         // partidos, los suyos pueden haber acabado aunque la competición siga.
-        if (!MatchSelectionService.selects(edition)) {
+        // Una temporada completa acaba con su final: su calendario es el de la competición entera, eliminatorias
+        // incluidas, aunque sus jornadas solo sean las de la fase regular.
+        boolean season = edition.getPoolFormat() == app.porrapp.model.PoolFormat.SEASON;
+        if (season || !MatchSelectionService.selects(edition)) {
             List<Long> competitionIds = MatchSelectionService.competitionIds(matchSelectionService, edition);
             if (openCompetitions != null ? competitionIds.stream().anyMatch(openCompetitions::contains)
                     : matchRepository.existsOpenInCompetitions(competitionIds)) {
                 return false;
             }
         }
-        List<Match> calendar = MatchSelectionService.leagueCalendar(matchSelectionService, edition,
-                matchRepository::findByCompetitionId);
+        List<Match> calendar = season ? matchRepository.findByCompetitionId(edition.getCompetition().getId())
+                : MatchSelectionService.leagueCalendar(matchSelectionService, edition, matchRepository::findByCompetitionId);
         return isFinished(edition, calendar, now);
     }
 

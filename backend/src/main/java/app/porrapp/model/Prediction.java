@@ -94,6 +94,11 @@ public class Prediction {
     @Builder.Default
     private Integer matchPoints = 0;
 
+    /** Temporada completa: puntos de las zonas de la fase regular. */
+    @Column(name = "standings_points")
+    @Builder.Default
+    private Integer standingsPoints = 0;
+
     /** En una liga superviviente, si ya ha caído; se guarda con los puntos materializados. */
     @Column(name = "survivor_eliminated", nullable = false)
     @Builder.Default

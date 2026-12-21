@@ -208,6 +208,63 @@ class CustomLockServiceTest {
         assertEquals(List.of(List.of("A", "D"), List.of("A")), data.getCustomRounds());
     }
 
+    @Test
+    void seasonStandingsLockWithTheFirstRegularMatch() {
+        Edition season = season();
+        when(matches.findFirstRegularPhaseDate(9L)).thenReturn(NOW.plus(1, ChronoUnit.HOURS));
+
+        var open = service.state(season);
+
+        assertFalse(open.standingsLocked());
+        assertFalse(open.fullyLocked());
+        assertEquals(NOW.plus(1, ChronoUnit.HOURS).minus(10, ChronoUnit.MINUTES), open.standingsLockAt());
+        assertEquals(open.standingsLockAt(), open.nextLockAt());
+
+        when(matches.findFirstRegularPhaseDate(9L)).thenReturn(NOW.plus(5, ChronoUnit.MINUTES));
+        var closed = service.state(season);
+
+        assertTrue(closed.standingsLocked());
+        assertTrue(closed.anyLocked());
+        assertTrue(closed.fullyLocked(), "sin eliminatorias, las jornadas se cierran partido a partido");
+        assertNull(closed.nextLockAt());
+    }
+
+    @Test
+    void seasonStandingsCannotChangeOnceLockedAndStayHiddenUntilThen() {
+        Edition season = season();
+        PredictionDataDTO saved = standings(Map.of("", Map.of("direct", List.of(1L, 2L))));
+        PredictionDataDTO changed = standings(Map.of("", Map.of("direct", List.of(1L, 3L))));
+        when(matches.findFirstRegularPhaseDate(9L)).thenReturn(NOW.plus(1, ChronoUnit.DAYS));
+        var open = service.state(season);
+
+        assertDoesNotThrow(() -> service.requireLockedPartsUnchanged(open, saved, changed));
+        assertNull(service.lockedPartsOnly(open, saved).getStandings());
+
+        when(matches.findFirstRegularPhaseDate(9L)).thenReturn(NOW.minus(1, ChronoUnit.DAYS));
+        var closed = service.state(season);
+
+        assertThrows(BusinessException.class, () -> service.requireLockedPartsUnchanged(closed, saved, changed));
+        assertThrows(BusinessException.class, () -> service.requireLockedPartsUnchanged(closed, null, saved),
+                "quien entra tarde no puede predecir zonas ya cerradas");
+        assertDoesNotThrow(() -> service.requireLockedPartsUnchanged(closed, saved,
+                standings(Map.of("", Map.of("direct", List.of(1L, 2L), "playoff", List.of())))));
+        assertEquals(saved.getStandings(), service.lockedPartsOnly(closed, saved).getStandings());
+    }
+
+    private Edition season() {
+        Competition champions = Competition.builder().id(9L).externalId("uefa.champions").season("2026/27").build();
+        return Edition.builder().competition(champions).poolFormat(PoolFormat.SEASON)
+                .seasonPhases(java.util.EnumSet.of(app.porrapp.model.SeasonPhase.STANDINGS,
+                        app.porrapp.model.SeasonPhase.MATCHDAYS))
+                .lockMode(PredictionLockMode.PER_MATCH).lockOffsetMinutes(10).build();
+    }
+
+    private static PredictionDataDTO standings(Map<String, Map<String, List<Long>>> standings) {
+        PredictionDataDTO data = new PredictionDataDTO();
+        data.setStandings(standings);
+        return data;
+    }
+
     private static PredictionDataDTO bracket(List<List<String>> rounds, String champion) {
         PredictionDataDTO data = new PredictionDataDTO();
         data.setCustomRounds(rounds);

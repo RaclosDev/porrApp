@@ -53,6 +53,9 @@ class PredictionServiceTest {
     @Mock
     private app.porrapp.service.league.ScorerPickService scorerPickService;
 
+    @Mock
+    private SeasonStandingsService seasonStandingsService;
+
     @InjectMocks
     private PredictionService predictionService;
 
@@ -88,6 +91,55 @@ class PredictionServiceTest {
         BusinessException error = assertThrows(BusinessException.class, () ->
                 predictionService.createPrediction("owner@test.com", "Tarde", new PredictionDataDTO(), 100L));
         assertTrue(error.getMessage().contains("ya ha empezado"));
+        verify(predictionRepository, never()).save(any());
+    }
+
+    private Edition seasonEdition(app.porrapp.model.SeasonPhase... phases) {
+        return Edition.builder().league(group).poolFormat(app.porrapp.model.PoolFormat.SEASON)
+                .competition(app.porrapp.model.Competition.builder().id(20L).externalId("uefa.champions")
+                        .season("2026/27").build())
+                .seasonPhases(java.util.EnumSet.copyOf(List.of(phases))).build();
+    }
+
+    private void stubSeasonSave(Edition season) {
+        when(userAccountRepository.findByGoogleEmail("owner@test.com")).thenReturn(Optional.of(owner));
+        when(editionRepository.findByLeagueIdAndStatus(100L, "ACTIVE")).thenReturn(Optional.of(season));
+        when(membershipRepository.existsById(any())).thenReturn(true);
+    }
+
+    @Test
+    @DisplayName("Temporada completa: se entra tarde con las zonas ya cerradas, que se validan y llegan vacías")
+    void seasonAcceptsLateEntrantsAndValidatesStandings() {
+        Edition season = seasonEdition(app.porrapp.model.SeasonPhase.STANDINGS, app.porrapp.model.SeasonPhase.MATCHDAYS);
+        stubSeasonSave(season);
+        when(predictionRepository.findByUserGoogleEmailAndEditionLeagueId("owner@test.com", 100L)).thenReturn(Optional.empty());
+        when(customLockService.state(season)).thenReturn(lockState(true));
+        when(predictionRepository.save(any())).thenAnswer(call -> call.getArgument(0));
+        PredictionDataDTO data = new PredictionDataDTO();
+        data.setStandings(java.util.Map.of("", java.util.Map.of("direct", List.of(1L, 2L))));
+
+        predictionService.createPrediction("owner@test.com", "Mía", data, 100L);
+
+        verify(seasonStandingsService).validate(season, data.getStandings());
+        verify(customLockService).requireLockedPartsUnchanged(any(), isNull(), eq(data));
+        verify(predictionRepository).save(any());
+    }
+
+    @Test
+    @DisplayName("Temporada completa: sin zonas ni cruces no hay nada que guardar, y sin eliminatorias no se eligen cruces")
+    void seasonRejectsEmptyPredictionsAndPicksWithoutKnockouts() {
+        Edition season = seasonEdition(app.porrapp.model.SeasonPhase.STANDINGS);
+        stubSeasonSave(season);
+
+        BusinessException empty = assertThrows(BusinessException.class, () ->
+                predictionService.createPrediction("owner@test.com", null, new PredictionDataDTO(), 100L));
+        assertTrue(empty.getMessage().contains("Elige alguna zona"), empty.getMessage());
+
+        PredictionDataDTO picks = new PredictionDataDTO();
+        picks.setCustomRounds(List.of(List.of("Real Madrid")));
+        BusinessException knockouts = assertThrows(BusinessException.class, () ->
+                predictionService.createPrediction("owner@test.com", null, picks, 100L));
+        assertTrue(knockouts.getMessage().contains("no predice las eliminatorias"), knockouts.getMessage());
         verify(predictionRepository, never()).save(any());
     }
 

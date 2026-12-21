@@ -20,7 +20,13 @@ public enum PoolFormat {
      * Fórmula 1, Gran Premio a Gran Premio: podio, pole y vuelta rápida. Cada Gran Premio se cierra al
      * empezar la clasificación, que decide la pole.
      */
-    GRAND_PRIX;
+    GRAND_PRIX,
+    /**
+     * Temporada completa de una competición con fase regular y eliminatorias (Champions…): en una sola liga,
+     * las zonas en las que acaba cada equipo de la fase regular, sus jornadas si la liga las incluye y quién
+     * pasa cada eliminatoria. Qué fases juega la liga lo dice {@link Edition#getSeasonPhases()}.
+     */
+    SEASON;
 
     /** Se juega partido a partido sobre el calendario (jornadas), no sobre un cuadro. */
     public boolean isMatchBased() {
@@ -30,6 +36,20 @@ public enum PoolFormat {
     /** Se juega carrera a carrera (Fórmula 1), con su propia predicción y puntuación. */
     public static boolean isRaceBased(PoolFormat format) {
         return format == GRAND_PRIX;
+    }
+
+    /**
+     * Admite predicciones partido a partido (1X2 y marcador, o el equipo de superviviente): las ligas por
+     * jornadas y las de temporada completa, que pueden incluir las jornadas de su fase regular. No es lo mismo
+     * que {@link #isMatchBased()}: una temporada completa también tiene cuadro.
+     */
+    public boolean takesMatchPredictions() {
+        return isMatchBased() || this == SEASON;
+    }
+
+    /** Si el formato de una edición admite predicciones por partido; sin formato, no. */
+    public static boolean takesMatchPredictions(PoolFormat format) {
+        return format != null && format.takesMatchPredictions();
     }
 
     /** Si el formato de una edición se juega partido a partido; sin formato, no. */

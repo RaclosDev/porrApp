@@ -146,6 +146,20 @@ public class Edition {
     @Builder.Default
     private boolean multiCompetition = false;
 
+    /**
+     * Fases que juega una liga de temporada completa ({@link PoolFormat#SEASON}): zonas de la fase regular,
+     * jornadas y eliminatorias. Vacío en el resto de formatos.
+     */
+    @Convert(converter = SeasonPhasesConverter.class)
+    @Column(name = "season_phases", length = 60)
+    @Builder.Default
+    private java.util.Set<SeasonPhase> seasonPhases = java.util.EnumSet.noneOf(SeasonPhase.class);
+
+    /** La liga es de temporada completa y juega esa fase. */
+    public boolean playsPhase(SeasonPhase phase) {
+        return poolFormat == PoolFormat.SEASON && seasonPhases != null && seasonPhases.contains(phase);
+    }
+
     /** Configuración serializada de reglas de puntuación para esta edición. */
     @Column(name = "scoring_rules_json", columnDefinition = "TEXT")
     private String scoringRulesJson;

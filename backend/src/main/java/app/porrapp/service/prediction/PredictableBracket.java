@@ -29,6 +29,9 @@ public final class PredictableBracket {
     /** La edición se pronostica sobre un cuadro propio (personalizado u oficial que no es un torneo con grupos). */
     public static boolean applies(Edition edition) {
         if (edition == null || PoolFormat.isMatchBased(edition.getPoolFormat())) return false;
+        // Una temporada completa solo tiene cuadro si juega las eliminatorias.
+        if (edition.getPoolFormat() == PoolFormat.SEASON
+                && !edition.playsPhase(app.porrapp.model.SeasonPhase.KNOCKOUTS)) return false;
         Competition competition = edition.getCompetition();
         return competition != null && (competition.getOwnerLeague() != null || competition.hasOwnBracket());
     }

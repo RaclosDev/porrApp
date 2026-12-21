@@ -57,13 +57,24 @@ public class CustomLockService {
      * @param fullyLocked  todo cerrado: el pronóstico ya no se puede cambiar
      * @param nextLockAt   próximo cierre conocido, o null
      * @param knockoutRounds en unas eliminatorias que se sortean ronda a ronda, sus rondas y cruces; null si no
+     * @param standingsLockAt temporada completa: cuándo se cierra la predicción de zonas; null si no la tiene o
+     *                        aún no hay partidos de la fase regular
+     * @param standingsLocked la predicción de zonas ya está cerrada
      */
     public record LockState(PredictionLockMode mode, int offsetMinutes, Instant lockDate,
                             List<String> groups, List<List<Boolean>> picks, boolean anyLocked,
-                            boolean fullyLocked, Instant nextLockAt, List<DrawnKnockout.Round> knockoutRounds) {
+                            boolean fullyLocked, Instant nextLockAt, List<DrawnKnockout.Round> knockoutRounds,
+                            Instant standingsLockAt, boolean standingsLocked) {
         public LockState(PredictionLockMode mode, int offsetMinutes, Instant lockDate, List<String> groups,
                          List<List<Boolean>> picks, boolean anyLocked, boolean fullyLocked, Instant nextLockAt) {
             this(mode, offsetMinutes, lockDate, groups, picks, anyLocked, fullyLocked, nextLockAt, null);
+        }
+
+        public LockState(PredictionLockMode mode, int offsetMinutes, Instant lockDate, List<String> groups,
+                         List<List<Boolean>> picks, boolean anyLocked, boolean fullyLocked, Instant nextLockAt,
+                         List<DrawnKnockout.Round> knockoutRounds) {
+            this(mode, offsetMinutes, lockDate, groups, picks, anyLocked, fullyLocked, nextLockAt, knockoutRounds,
+                    null, false);
         }
 
         public boolean groupLocked(String group) {
@@ -89,6 +100,7 @@ public class CustomLockService {
     }
 
     private LockState state(Edition edition, List<Match> all) {
+        if (edition.getPoolFormat() == PoolFormat.SEASON) return seasonState(edition, all);
         if (PoolFormat.isMatchBased(edition.getPoolFormat())) {
             // Por jornadas (y superviviente) cada partido se cierra por su cuenta: aquí solo interesa el criterio elegido.
             return new LockState(MatchdayLock.mode(edition), Math.max(0, edition.getLockOffsetMinutes()), null,
@@ -200,8 +212,34 @@ public class CustomLockService {
                 fullyLocked ? null : next, rounds);
     }
 
+    /**
+     * Temporada completa: las eliminatorias (si las juega) se cierran ronda a ronda, como siempre, y la predicción
+     * de zonas al empezar la fase regular. Las jornadas se cierran partido a partido por su cuenta ({@link MatchdayLock}).
+     */
+    private LockState seasonState(Edition edition, List<Match> all) {
+        Instant standingsLockAt = SeasonStandingsService.lockAt(edition, matches);
+        boolean standingsLocked = standingsLockAt != null && !clock.instant().isBefore(standingsLockAt);
+        boolean standings = edition.playsPhase(app.porrapp.model.SeasonPhase.STANDINGS);
+        int offset = Math.max(0, edition.getLockOffsetMinutes());
+        if (!DrawnKnockout.applies(edition)) {
+            return new LockState(MatchdayLock.mode(edition), offset, null, List.of(), List.of(), standingsLocked,
+                    !standings || standingsLocked, standingsLocked ? null : standingsLockAt, null,
+                    standingsLockAt, standingsLocked);
+        }
+        LockState knockouts = drawnState(edition, all);
+        Instant next = standings && !standingsLocked && standingsLockAt != null
+                && (knockouts.nextLockAt() == null || standingsLockAt.isBefore(knockouts.nextLockAt()))
+                ? standingsLockAt : knockouts.nextLockAt();
+        return new LockState(knockouts.mode(), knockouts.offsetMinutes(), null, List.of(), knockouts.picks(),
+                knockouts.anyLocked() || standingsLocked, knockouts.fullyLocked() && (!standings || standingsLocked),
+                next, knockouts.knockoutRounds(), standingsLockAt, standingsLocked);
+    }
+
     /** Lo ya cerrado no se puede cambiar: grupos cerrados y ganadores cerrados deben coincidir con lo guardado. */
     public void requireLockedPartsUnchanged(LockState state, PredictionDataDTO saved, PredictionDataDTO incoming) {
+        if (state.standingsLocked() && !Objects.equals(standingsOf(saved), standingsOf(incoming))) {
+            throw BusinessException.conflict("La fase regular ya ha empezado: la clasificación no se puede cambiar");
+        }
         Map<String, List<String>> before = saved == null || saved.getGroups() == null ? Map.of() : saved.getGroups();
         Map<String, List<String>> after = incoming.getGroups() == null ? Map.of() : incoming.getGroups();
         for (String group : state.groups()) {
@@ -264,7 +302,23 @@ public class CustomLockService {
         }
         int last = rounds.size() - 1;
         copy.setChampion(last >= 0 && state.pickLocked(last, 0) ? data.getChampion() : null);
+        copy.setStandings(state.standingsLocked() ? data.getStandings() : null);
         return copy;
+    }
+
+    /** Predicción de zonas sin tablas ni zonas vacías, para comparar dos versiones. */
+    private static Map<String, Map<String, List<Long>>> standingsOf(PredictionDataDTO data) {
+        if (data == null || data.getStandings() == null) return Map.of();
+        Map<String, Map<String, List<Long>>> clean = new java.util.TreeMap<>();
+        data.getStandings().forEach((table, zones) -> {
+            if (zones == null) return;
+            Map<String, List<Long>> filled = new java.util.TreeMap<>();
+            zones.forEach((zone, teams) -> {
+                if (teams != null && !teams.isEmpty()) filled.put(zone, List.copyOf(teams));
+            });
+            if (!filled.isEmpty()) clean.put(table, filled);
+        });
+        return clean;
     }
 
     private static <T> T pick(List<List<T>> rounds, int round, int index) {

@@ -50,6 +50,7 @@ class LeaderboardReadOnlyTransactionTest {
     @MockitoBean CustomBracketScoringService customBracketScoring;
     @MockitoBean MatchSelectionService matchSelection;
     @MockitoBean app.porrapp.service.league.LeagueClosure leagueClosure;
+    @MockitoBean SeasonStandingsService seasonStandings;
 
     @Test
     void savesStaleScoresWhenCalledFromAReadOnlyTransaction() {

@@ -28,6 +28,13 @@ public class PredictionDataDTO {
     
     private List<String> thirds;
 
+    /**
+     * Temporada completa: en qué zona acaba cada equipo de la fase regular, por tabla (su {@code tableKey}) y
+     * zona ({@code SeasonFormat.Zone#key}), con los ids de equipo del catálogo. La última zona no va: son los que
+     * no están en ninguna otra. El orden dentro de cada zona se guarda, pero aún no puntúa.
+     */
+    private Map<String, Map<String, List<Long>>> standings;
+
     /** Ganadores por ronda de una competición personalizada, en el orden de sus cruces. */
     private List<List<String>> customRounds;
 

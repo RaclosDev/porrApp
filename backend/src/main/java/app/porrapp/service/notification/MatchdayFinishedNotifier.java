@@ -123,6 +123,9 @@ public class MatchdayFinishedNotifier {
     List<Finished> findFinished(Instant now) {
         List<Edition> editions = new ArrayList<>();
         FORMATS.forEach(format -> editions.addAll(editionRepository.findActiveByPoolFormat(format)));
+        editionRepository.findActiveByPoolFormat(PoolFormat.SEASON).stream()
+                .filter(edition -> edition.playsPhase(app.porrapp.model.SeasonPhase.MATCHDAYS))
+                .forEach(editions::add);
         editions.removeIf(edition -> edition.getLeague() == null || edition.getCompetition() == null);
         if (editions.isEmpty()) return List.of();
 

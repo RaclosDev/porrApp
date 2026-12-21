@@ -60,6 +60,14 @@ public interface MatchRepository extends JpaRepository<Match, Long> {
                              @Param("past") Instant past, @Param("soon") Instant soon,
                              @Param("statuses") Collection<MatchStatusNormalized> statuses);
 
+    /**
+     * Primer partido de la fase regular: los de jornada numerada, los de grupos o los que no tienen ronda (ni
+     * eliminatorias ni rondas previas). Null si aún no hay ninguno.
+     */
+    @Query("SELECT MIN(m.matchDate) FROM Match m WHERE m.competition.id = :competitionId"
+            + " AND (m.round IS NULL OR m.round = 'group' OR m.round LIKE 'Jornada %')")
+    java.time.Instant findFirstRegularPhaseDate(@Param("competitionId") Long competitionId);
+
     /** Partidos de una competición con una ronda numerada ("Jornada 12"). */
     @EntityGraph(attributePaths = {"homeTeam", "awayTeam"})
     List<Match> findByCompetitionIdAndRoundStartingWith(Long competitionId, String roundPrefix);

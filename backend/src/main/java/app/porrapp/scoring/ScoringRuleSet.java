@@ -123,6 +123,11 @@ public class ScoringRuleSet {
     private int nbaConferenceFinalExactPoints = 15;
     @Builder.Default
     private int nbaFinalsExactPoints = 25;
+    // Temporada completa: zonas en las que acaba cada equipo de la fase regular
+    /** Por cada equipo que acaba en la zona predicha (octavos, playoff, eliminado…). */
+    @Builder.Default
+    private int standingsZonePoints = 2;
+
     // Peleas de MMA (UFC)
     /** Aciertas quién gana la pelea. */
     @Builder.Default
