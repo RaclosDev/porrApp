@@ -31,6 +31,7 @@ export const LEAGUE_INSIGHTS: Record<LeagueKind, LeagueInsights> = {
   customBracket: MOST_PICKED,
   ownBracket: MOST_PICKED,
   knockoutDraw: MOST_PICKED,
+  season: BY_MATCH,
   loading: NO_INSIGHTS,
   error: NO_INSIGHTS,
   none: NO_INSIGHTS,

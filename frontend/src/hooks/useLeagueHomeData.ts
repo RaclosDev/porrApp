@@ -40,6 +40,8 @@ const HOME_SOURCE: Record<LeagueKind, LeagueHomeSource> = {
   groupStage: 'groupStage',
   ownBracket: 'official',
   knockoutDraw: 'official',
+  // Temporada completa: la jornada en curso y la tabla de la fase regular.
+  season: 'matchday',
   grandPrix: null,
   loading: null,
   error: null,
@@ -77,6 +79,8 @@ interface LeagueHomeData {
     earlyRounds?: Map<Match['id'], string>;
     /** Página a la que lleva cada partido y su verbo para lectores de pantalla. */
     to: string;
+    /** A dónde lleva «Predecir (n)», si no es a los partidos (temporada completa: también cuentan las zonas). */
+    pendingTo?: string;
     action: string;
     allTo: string;
     empty: string;
@@ -123,11 +127,13 @@ export function useLeagueHomeData(): LeagueHomeData {
     activeGroupCustomCompetition,
     activeGroupPicksMatches,
     activeGroupMultiCompetition,
+    activeGroupSeasonPhases,
     activeCompetitionExternalId,
     activeCompetitionName,
   } = useAppContext();
   const format = HOME_SOURCE[leagueKind];
   const knockoutDraw = leagueKind === 'knockoutDraw';
+  const season = leagueKind === 'season';
   // En la UFC no hay tabla de equipos (los «equipos» son luchadores): su tabla es la cartelera.
   const ufc = leagueKind === 'fightCard';
   // La NFL y la NBA no dan puntos: se enseña el balance de victorias y derrotas.
@@ -218,8 +224,13 @@ export function useLeagueHomeData(): LeagueHomeData {
       // UFC: la velada en el orden de su cartelera, con la pelea estelar arriba, no por hora.
       const matches = ufc ? sortFightCard(current.matches) : current.matches;
       const label = round ? displayRoundLabel(round) : null;
+      // Temporada completa: cada partido abre la fase de «Mi porra» en la que se predice.
+      const phase = KNOCKOUT_ROUNDS.includes(matches[0]?.round) ? 'KNOCKOUTS' : 'MATCHDAYS';
+      const seasonTo = !activeGroupSeasonPhases.includes(phase)
+        ? '/prediction'
+        : `/prediction?fase=${phase === 'KNOCKOUTS' ? 'eliminatorias' : 'jornadas'}`;
       return {
-        subtitle: 'Predicciones por jornada',
+        subtitle: season ? 'Temporada completa' : 'Predicciones por jornada',
         matches: {
           // «Jornada 12» y «Semana del 9 nov» se explican solas; las jornadas por fecha siguen como
           // «Partidos Sáb 7 nov».
@@ -236,7 +247,8 @@ export function useLeagueHomeData(): LeagueHomeData {
           flipped: ufc ? [] : current.flipped,
           lateRounds: current.lateRounds,
           earlyRounds: current.earlyRounds,
-          to: '/jornadas',
+          to: season ? seasonTo : '/jornadas',
+          pendingTo: season ? '/prediction' : undefined,
           action: 'hacer tu predicción',
           allTo: ownMatches ? '/jornadas' : '/radar',
           empty:
@@ -252,7 +264,7 @@ export function useLeagueHomeData(): LeagueHomeData {
           !activeGroupMultiCompetition && miniTable
             ? {
                 title: miniTable.title ? `Tabla · ${miniTable.title}` : 'Tabla',
-                to: '/tabla',
+                to: season ? '/bracket' : '/tabla',
                 previewLimit: MINI_TABLE_SIZE,
                 rows: miniTable.rows.map((team) => ({
                   team: team.teamName,
@@ -339,6 +351,8 @@ export function useLeagueHomeData(): LeagueHomeData {
     };
   }, [
     format,
+    season,
+    activeGroupSeasonPhases,
     allGames,
     leagueGames,
     otherRound,

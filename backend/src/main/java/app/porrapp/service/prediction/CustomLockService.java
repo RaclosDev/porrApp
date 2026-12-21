@@ -238,7 +238,7 @@ public class CustomLockService {
     /** Lo ya cerrado no se puede cambiar: grupos cerrados y ganadores cerrados deben coincidir con lo guardado. */
     public void requireLockedPartsUnchanged(LockState state, PredictionDataDTO saved, PredictionDataDTO incoming) {
         if (state.standingsLocked() && !Objects.equals(standingsOf(saved), standingsOf(incoming))) {
-            throw BusinessException.conflict("La fase regular ya ha empezado: la clasificación no se puede cambiar");
+            throw BusinessException.conflict("La competición ya ha empezado: la clasificación no se puede cambiar");
         }
         Map<String, List<String>> before = saved == null || saved.getGroups() == null ? Map.of() : saved.getGroups();
         Map<String, List<String>> after = incoming.getGroups() == null ? Map.of() : incoming.getGroups();

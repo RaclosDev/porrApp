@@ -90,6 +90,21 @@ class SeasonStandingsServiceTest {
     }
 
     @Test
+    @DisplayName("Falta algo por elegir hasta llenar las zonas que se eligen, y nunca con la predicción cerrada")
+    void incompleteUntilEveryPickedZoneIsFull() {
+        Instant before = FIRST_MATCH.minusSeconds(3600);
+        assertFalse(service.incomplete(edition, null, before), "sin partidos aún no hay nada que elegir");
+
+        when(matchRepository.findFirstRegularPhaseDate(COMPETITION_ID)).thenReturn(FIRST_MATCH);
+        List<Long> direct = LongStream.rangeClosed(1, 8).boxed().toList();
+        List<Long> playoff = LongStream.rangeClosed(9, 24).boxed().toList();
+        assertTrue(service.incomplete(edition, null, before));
+        assertTrue(service.incomplete(edition, Map.of("", Map.of("direct", direct)), before));
+        assertFalse(service.incomplete(edition, Map.of("", Map.of("direct", direct, "playoff", playoff)), before));
+        assertFalse(service.incomplete(edition, null, FIRST_MATCH), "cerrada");
+    }
+
+    @Test
     @DisplayName("Se puede guardar a medias, sin pasarse de las plazas de cada zona")
     void acceptsPartialPicksWithinPlaces() {
         assertDoesNotThrow(() -> service.validate(edition, Map.of("", Map.of(
@@ -116,6 +131,27 @@ class SeasonStandingsServiceTest {
         edition.setSeasonPhases(EnumSet.of(SeasonPhase.MATCHDAYS));
 
         assertInvalid(Map.of("", Map.of("direct", List.of(1L))), "no predice la clasificación");
+    }
+
+    @Test
+    @DisplayName("La pantalla recibe cada tabla con sus equipos, las zonas con sus plazas y la zona deducida")
+    void pickerListsTablesZonesAndPlaces() {
+        when(matchRepository.findFirstRegularPhaseDate(COMPETITION_ID)).thenReturn(FIRST_MATCH);
+
+        var picker = service.picker(edition, FIRST_MATCH.minusSeconds(3600));
+
+        assertFalse(picker.locked());
+        assertEquals(FIRST_MATCH.minusSeconds(300), picker.lockAt());
+        var table = picker.tables().get(0);
+        assertNull(table.title());
+        assertEquals(36, table.teams().size());
+        assertEquals(List.of(8, 16), table.zones().stream().map(zone -> zone.places()).toList());
+        assertEquals("out", table.deducedZone().key());
+        assertEquals(12, table.deducedZone().places());
+        assertTrue(service.picker(edition, FIRST_MATCH).locked());
+
+        edition.setSeasonPhases(EnumSet.of(SeasonPhase.MATCHDAYS));
+        assertThrows(BusinessException.class, () -> service.picker(edition, FIRST_MATCH));
     }
 
     @Test

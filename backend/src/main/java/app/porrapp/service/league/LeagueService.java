@@ -229,7 +229,7 @@ public class LeagueService {
         java.time.Instant firstRegular = matchRepository.findFirstRegularPhaseDate(comp.getId());
         if (phases.contains(app.porrapp.model.SeasonPhase.STANDINGS) && firstRegular != null
                 && !firstRegular.isAfter(java.time.Instant.now())) {
-            throw BusinessException.badRequest("La fase regular ya ha empezado: la clasificación ya no se puede predecir");
+            throw BusinessException.badRequest("La competición ya ha empezado: la clasificación ya no se puede predecir");
         }
     }
 

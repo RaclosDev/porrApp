@@ -4,7 +4,12 @@
  */
 
 export type PoolFormat =
-  'FULL_BRACKET' | 'KNOCKOUTS_ONLY' | 'MATCH_DAY' | 'SURVIVOR' | 'GRAND_PRIX';
+  'FULL_BRACKET' | 'KNOCKOUTS_ONLY' | 'MATCH_DAY' | 'SURVIVOR' | 'GRAND_PRIX' | 'SEASON';
+/**
+ * Fases de una liga de temporada completa (`SEASON`): zonas de la fase regular, sus jornadas y quién pasa
+ * cada eliminatoria.
+ */
+export type SeasonPhase = 'STANDINGS' | 'MATCHDAYS' | 'KNOCKOUTS';
 /** RACE: Fórmula 1, Gran Premio a Gran Premio. */
 /** `EVENTS`: competición por veladas (la UFC), cada velada es una jornada con su nombre. */
 type CompetitionFormat = 'LEAGUE' | 'TOURNAMENT' | 'RACE' | 'EVENTS';
@@ -97,6 +102,11 @@ export interface Competition {
    * predicción y la liga no se puede crear. Falta si se puede crear en cualquier momento.
    */
   bracketClosesAt?: Partial<Record<PoolFormat, string>>;
+  /**
+   * Se puede jugar como temporada completa; null si no. `standingsCloseAt` (ISO) es cuándo empieza su fase
+   * regular: desde entonces ya no se predicen las zonas. Null si aún no hay partidos de la fase regular.
+   */
+  seasonPool?: { standingsCloseAt: string | null } | null;
 }
 
 export interface Match {
@@ -177,6 +187,8 @@ export interface LeagueStanding {
   teamId?: number | null;
   /** Zona en la que acabaría con este puesto (octavos, playoff, descenso…); null si no cae en ninguna. */
   zone?: StandingsZone | null;
+  /** Tabla de la fila: la clave de la tabla en las predicciones de zonas; vacía si solo hay una. */
+  tableKey?: string;
 }
 
 /** Zona de una tabla, según el formato de temporada de la competición (lo decide el servidor). */
@@ -285,6 +297,11 @@ export interface PredictionData {
   thirdPlaceWinner?: string | null;
   thirdPlaceMatch?: string[];
   scorer?: string | null;
+  /**
+   * Temporada completa: tabla -> zona -> ids de equipo. Null en la de otro participante mientras las zonas
+   * sigan abiertas.
+   */
+  standings?: Record<string, Record<string, number[]>> | null;
 }
 
 export interface PredictionSummary {
@@ -329,6 +346,8 @@ export interface ParticipantScore {
   finals: number;
   scorer: number;
   matchPoints: number;
+  /** Temporada completa: puntos de las zonas de la fase regular. */
+  standings?: number;
   total: number;
   /** Solo en el desglose de un pronóstico (`/predictions/{id}/score`); la clasificación no lo trae. */
   log?: ScoreLogEntry[] | null;
@@ -405,6 +424,8 @@ export interface Group {
   /** Rondas eliminatorias de ese torneo con grupos, para nombrarlas; null si la competición no lo es. */
   tournamentRounds?: TournamentRounds | null;
   poolFormat: PoolFormat | null;
+  /** Temporada completa: las fases que juega la liga. Vacío en el resto de formatos. */
+  seasonPhases?: SeasonPhase[];
   pichichi: boolean | null;
   lockDate: string | null;
   isLocked: boolean | null;
@@ -571,6 +592,8 @@ export interface ScoringRules {
   f1PodiumPoints: number;
   f1PolePoints: number;
   f1FastestLapPoints: number;
+  /** Temporada completa: cada equipo que acaba en la zona predicha. */
+  standingsZonePoints: number;
 }
 
 /** Podio, pole y vuelta rápida de un Gran Premio (ids de piloto); cualquiera puede faltar. */
@@ -708,6 +731,8 @@ export interface LeagueScoring {
   /** Rondas eliminatorias de su torneo con grupos: solo se enseñan sus reglas. */
   tournamentRounds?: TournamentRounds | null;
   poolFormat: PoolFormat | null;
+  /** Temporada completa: las fases que juega, cada una con sus reglas. */
+  seasonPhases?: SeasonPhase[];
   pichichi: boolean;
   editable: boolean;
   maxPoints: number;
@@ -1061,4 +1086,38 @@ export interface AdminAnnouncementResult {
   retrying: number;
   /** No se entregarán: dispositivo dado de baja o rechazo definitivo. */
   failed: number;
+}
+
+/** Pantalla de la predicción de zonas de una liga de temporada completa (`/competition/season-standings`). */
+export interface SeasonStandingsPicker {
+  /** Cierre (ISO): el primer partido de la fase regular con el margen de la liga; null sin partidos aún. */
+  lockAt: string | null;
+  locked: boolean;
+  tables: SeasonStandingsTable[];
+}
+
+export interface SeasonStandingsTable {
+  /** Clave de la tabla en la predicción; vacía si la competición tiene una sola. */
+  key: string;
+  /** Nombre visible («Grupo A»); null si no lo tiene. */
+  title: string | null;
+  /** Equipos en el orden de la clasificación actual. */
+  teams: {
+    id: number;
+    name: string;
+    shortName: string | null;
+    logo: string | null;
+    rank: number;
+  }[];
+  /** Zonas que se eligen, de arriba abajo, con sus plazas. */
+  zones: SeasonStandingsZone[];
+  /** Última zona: se deduce con las demás; null si el formato no tiene. */
+  deducedZone: SeasonStandingsZone | null;
+}
+
+export interface SeasonStandingsZone {
+  key: string;
+  label: string;
+  tone: 'top' | 'middle' | 'bottom';
+  places: number;
 }

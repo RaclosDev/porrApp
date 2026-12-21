@@ -36,6 +36,8 @@ interface RankingLayout {
   openRow: '/jornadas' | 'viewer' | null;
   /** Columna de puntos de la jornada (no en la Fórmula 1). */
   roundPointsColumn: boolean;
+  /** Temporada completa: una columna por fase que juega la liga. */
+  season?: boolean;
 }
 
 const NO_RANKING: RankingLayout = {
@@ -67,6 +69,8 @@ const RANKING_LAYOUT: Record<LeagueKind, RankingLayout> = {
   customBracket: OWN_BRACKET_RANKING,
   ownBracket: OWN_BRACKET_RANKING,
   knockoutDraw: OWN_BRACKET_RANKING,
+  // Temporada completa: total y una columna por fase; la fila abre su porra (zonas y cruces).
+  season: { ...NO_RANKING, openRow: 'viewer', season: true },
   matchday: MATCHDAY_RANKING,
   fightCard: MATCHDAY_RANKING,
   tennisDraw: MATCHDAY_RANKING,
@@ -203,6 +207,7 @@ function Leaderboard() {
     selectedMatchday,
     roundPointsColumn: layout.roundPointsColumn,
     tournament: state.activeTournamentRounds,
+    seasonPhases: layout.season ? state.activeGroupSeasonPhases : undefined,
   });
   const summaryMatchday = selectedMatchdayInfo || currentMatchday;
   // Clasificación de la jornada elegida en vez de la general (se activa al cambiar de jornada).

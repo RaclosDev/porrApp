@@ -29,5 +29,6 @@ export const competitionLabel = (
 export function poolFormatShortLabel(format: PoolFormat | string | null | undefined): string {
   if (format === 'SURVIVOR') return 'Superviviente';
   if (format === 'GRAND_PRIX') return 'Grandes Premios';
+  if (format === 'SEASON') return 'Temporada';
   return format === 'MATCH_DAY' ? 'Jornadas' : 'Cuadro';
 }

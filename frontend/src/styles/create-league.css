@@ -608,6 +608,11 @@
     margin-top: 2px;
   }
 
+  .create-league-check:has(input:disabled) {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+
   .create-league-segments {
     margin-top: 18px;
   }

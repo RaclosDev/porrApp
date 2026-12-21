@@ -93,6 +93,22 @@ class CompetitionServiceTest {
     }
 
     @Test
+    void seasonPoolCompetitionsSayWhenTheirRegularPhaseStarts() {
+        java.time.Instant start = java.time.Instant.parse("2027-09-14T16:45:00Z");
+        when(competitions.findAll()).thenReturn(List.of(
+                Competition.builder().id(4L).name("Champions").externalId("uefa.champions").season("2027/28")
+                        .formatType("TOURNAMENT").build(),
+                Competition.builder().id(5L).name("LaLiga").externalId("esp.1").season("2027/28").build()));
+        when(matches.findFirstRegularPhaseDate(4L)).thenReturn(start);
+
+        var byName = service.findSyncableCompetitions().stream()
+                .collect(java.util.stream.Collectors.toMap(CompetitionDTO::name, dto -> dto));
+
+        assertThat(byName.get("Champions").seasonPool().standingsCloseAt()).isEqualTo(start);
+        assertThat(byName.get("LaLiga").seasonPool()).isNull();
+    }
+
+    @Test
     void ownBracketsSayWhenTheirBracketLeaguesCanNoLongerBeCreated() {
         Competition worlds = Competition.builder().id(19L).name("Worlds").externalId("lol.worlds").formatType("TOURNAMENT").build();
         when(competitions.findAll()).thenReturn(List.of(worlds,

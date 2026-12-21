@@ -7,12 +7,12 @@ export const hasLeaguePhase = (externalId: string | null | undefined) =>
 /** Qué decir mientras unas eliminatorias sorteadas ronda a ronda aún no tienen cruces. */
 export function knockoutDrawPendingText(externalId: string | null | undefined): string {
   if (hasLeaguePhase(externalId)) {
-    return 'Las eliminatorias empiezan al acabar la fase de liga: los 8 primeros van a octavos y del 9.º al 24.º juegan el playoff. Podrás predecir cada ronda en cuanto se sortee.';
+    return 'Los cruces se sortean al acabar la fase de liga.';
   }
   if (externalId === 'esp.copa_del_rey') {
-    return 'Se predice desde dieciseisavos: las rondas anteriores no cuentan. Podrás predecir cada ronda en cuanto se sortee.';
+    return 'Se predice desde dieciseisavos, tras el sorteo.';
   }
-  return 'Aún no se han sorteado los cruces: podrás hacer tu predicción en cuanto se conozcan.';
+  return 'Aún no se han sorteado los cruces.';
 }
 
 /**

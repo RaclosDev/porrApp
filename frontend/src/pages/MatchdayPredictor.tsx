@@ -34,14 +34,10 @@ const EMPTY_FILTER_TEXT: Record<StatusFilter, string> = {
 /** «Jornadas»: solo las ligas que se predicen partido a partido; el resto tiene su propia porra. */
 function MatchdayPredictor() {
   const context = useAppContext();
+  const location = useLocation();
   const switchingGroup = useRequestedGroup(context);
   if (switchingGroup) return <LeagueLoadState />;
-  const league = (
-    <MatchdayLeague
-      key={`${context.userId || context.userName}:${context.activeGroupId}`}
-      context={context}
-    />
-  );
+  const league = <LeagueMatchdays />;
   const views: Record<LeagueKind, ReactNode> = {
     loading: <LeagueLoadState />,
     error: <LeagueLoadState error={context.groupError} />,
@@ -54,6 +50,18 @@ function MatchdayPredictor() {
     matchday: league,
     fightCard: league,
     tennisDraw: league,
+    // Temporada completa: sus jornadas son una pestaña de «Mi porra» (los avisos enlazan aquí).
+    season: (
+      <Navigate
+        to={
+          context.activeGroupSeasonPhases.includes('MATCHDAYS')
+            ? '/prediction?fase=jornadas'
+            : '/prediction'
+        }
+        state={location.state}
+        replace
+      />
+    ),
     groupStage: <Navigate to="/prediction" replace />,
     customBracket: <Navigate to="/prediction" replace />,
     ownBracket: <Navigate to="/prediction" replace />,
@@ -62,6 +70,17 @@ function MatchdayPredictor() {
     grandPrix: <GrandPrixPage />,
   };
   return views[context.leagueKind];
+}
+
+/** Las jornadas de la liga activa: la pantalla entera o la pestaña «Jornadas» de una temporada completa. */
+export function LeagueMatchdays() {
+  const context = useAppContext();
+  return (
+    <MatchdayLeague
+      key={`${context.userId || context.userName}:${context.activeGroupId}`}
+      context={context}
+    />
+  );
 }
 
 /** Persona cuyas predicciones se vienen a mirar desde el ranking. */

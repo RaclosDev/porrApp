@@ -84,6 +84,7 @@ function Search() {
     customBracket: <KnockoutSearchPage />,
     ownBracket: <KnockoutSearchPage />,
     knockoutDraw: <KnockoutSearchPage />,
+    season: <Navigate to="/stats" replace />,
   };
   return views[leagueKind];
 }

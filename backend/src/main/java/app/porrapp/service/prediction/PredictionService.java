@@ -81,15 +81,16 @@ public class PredictionService {
             }
         }
 
-        validateBracket(edition, predictionData);
+        Optional<Prediction> existing = predictionRepository.findByUserGoogleEmailAndEditionLeagueId(email, groupId);
+        // Temporada completa: las zonas y los cruces se guardan desde pantallas distintas; lo que no llega se
+        // conserva como estaba guardado.
+        if (edition.getPoolFormat() == app.porrapp.model.PoolFormat.SEASON && predictionData != null) {
+            existing.map(Prediction::getBracketData).ifPresent(saved -> keepSeasonParts(saved, predictionData));
+        }
+
+        validateBracket(edition, predictionData, existing.isEmpty());
         scorerPickService.prepareBracketScorer(edition, predictionData);
 
-        Optional<Prediction> existing = predictionRepository.findByUserGoogleEmailAndEditionLeagueId(email, groupId);
-        // Temporada completa: las zonas y los cruces se guardan por separado; sin zonas, se conservan las guardadas.
-        if (edition.getPoolFormat() == app.porrapp.model.PoolFormat.SEASON && predictionData.getStandings() == null) {
-            existing.map(Prediction::getBracketData).map(PredictionDataDTO::getStandings)
-                    .ifPresent(predictionData::setStandings);
-        }
         if (progressiveCustom(edition)) {
             CustomLockService.LockState state = customLockService.state(edition);
             if (state.fullyLocked()) {
@@ -141,9 +142,9 @@ public class PredictionService {
                 || edition.getLockMode() != null && edition.getLockMode().progressive());
     }
 
-    private void validateBracket(Edition edition, PredictionDataDTO data) {
+    private void validateBracket(Edition edition, PredictionDataDTO data, boolean first) {
         if (edition.getPoolFormat() == app.porrapp.model.PoolFormat.SEASON) {
-            validateSeason(edition, data);
+            validateSeason(edition, data, first);
             return;
         }
         if (edition.getCompetition() != null && edition.getCompetition().hasOwnBracket()
@@ -162,11 +163,22 @@ public class PredictionService {
         }
     }
 
+    /** Copia de lo guardado las partes de una temporada completa que no llegan en el envío. */
+    private static void keepSeasonParts(PredictionDataDTO saved, PredictionDataDTO incoming) {
+        if (incoming.getStandings() == null) incoming.setStandings(saved.getStandings());
+        if (incoming.getCustomRounds() == null) {
+            incoming.setCustomRounds(saved.getCustomRounds());
+            if (incoming.getCustomSeriesGames() == null) incoming.setCustomSeriesGames(saved.getCustomSeriesGames());
+            if (incoming.getChampion() == null) incoming.setChampion(saved.getChampion());
+        }
+    }
+
     /**
      * Temporada completa: la predicción de zonas, si la hay, y quién pasa en las rondas ya sorteadas, si se ha
-     * elegido alguno. Se puede guardar solo una de las dos partes, pero no ninguna.
+     * elegido alguno. Se puede guardar solo una de las dos partes; la primera vez, no ninguna (después, quitarlo todo
+     * es deshacer lo elegido).
      */
-    private void validateSeason(Edition edition, PredictionDataDTO data) {
+    private void validateSeason(Edition edition, PredictionDataDTO data, boolean first) {
         if (data == null) throw BusinessException.badRequest("Falta la predicción");
         seasonStandingsService.validate(edition, data.getStandings());
         boolean picks = data.getCustomRounds() != null && data.getCustomRounds().stream()
@@ -177,7 +189,7 @@ public class PredictionService {
         }
         boolean standings = data.getStandings() != null && data.getStandings().values().stream()
                 .anyMatch(zones -> zones != null && zones.values().stream().anyMatch(t -> t != null && !t.isEmpty()));
-        if (!picks && !standings) throw BusinessException.badRequest("Elige alguna zona o quién pasa algún cruce");
+        if (first && !picks && !standings) throw BusinessException.badRequest("Elige alguna zona o quién pasa algún cruce");
     }
 
     @Transactional(readOnly = true)

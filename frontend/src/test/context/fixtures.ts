@@ -41,6 +41,7 @@ export const appContext = (fields: Partial<AppContextValue> = {}): AppContextVal
   activeCompetitionKnockoutCup: false,
   activeGroupPicksMatches: false,
   activeGroupMultiCompetition: false,
+  activeGroupSeasonPhases: [],
   activeGroupCompetitions: [],
   activeGroupPichichi: false,
   activeGroupScorerPick: false,

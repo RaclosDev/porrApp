@@ -12,6 +12,7 @@ import { LeagueAvatar } from '../Avatar';
 import { describeLockOffset } from '../groups/custom/lockModes';
 import {
   LEAGUE_STEPS,
+  SEASON_PHASE_COPY,
   SPORT_LABELS,
   TENNIS_DRAW_LABELS,
   TENNIS_SCOPE_LABELS,
@@ -135,6 +136,15 @@ export default function SummaryStep({
       value: draft.poolFormat ? formatCopy(draft.poolFormat, draft, ctx).title : '',
       step: 'format',
     },
+    ...(draft.poolFormat === 'SEASON'
+      ? [
+          {
+            label: 'Fases',
+            value: draft.seasonPhases.map((phase) => SEASON_PHASE_COPY[phase].title).join(', '),
+            step: 'format' as LeagueStepId,
+          },
+        ]
+      : []),
     ...(picksMatches
       ? [
           {

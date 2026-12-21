@@ -126,6 +126,7 @@ class PoolLeagueGuardTest {
             "POST, /api/groups/7/competition/matches",
             "GET, /api/groups/7/competition/standings",
             "GET, /api/groups/7/competition/lock-state",
+            "GET, /api/groups/7/competition/season-standings",
             "GET, /api/groups/7/competition/match-selection",
             "PUT, /api/groups/7/competition/match-selection",
             "GET, /api/groups/7/scoring",

@@ -1,6 +1,7 @@
 import type {
   LeagueScoring,
   PoolFormat,
+  SeasonPhase,
   ScoringRuleKey,
   ScoringRules,
   Sport,
@@ -12,7 +13,8 @@ import { allowsDraw } from './matchday';
 interface ScoringField {
   key: ScoringRuleKey;
   label: string;
-  hint: string;
+  /** Cuándo se gana; sin ella si el nombre ya lo dice. */
+  hint?: string;
   /** Puntos (por defecto), una cantidad (vidas) o un sí/no guardado como 1/0. */
   kind?: 'points' | 'count' | 'toggle';
 }
@@ -247,6 +249,18 @@ const RANGES: Partial<Record<ScoringRuleKey, [number, number]>> = {
   survivorDrawSurvives: [0, 1],
 };
 
+/** Temporada completa: la predicción de zonas de la clasificación. */
+const SEASON_STANDINGS: ScoringSection = {
+  id: 'standings',
+  title: 'Clasificación',
+  fields: [
+    {
+      key: 'standingsZonePoints',
+      label: 'Equipo en su zona',
+    },
+  ],
+};
+
 const DRAWN_KNOCKOUTS: ScoringSection = {
   id: 'knockouts',
   title: 'Eliminatorias, por cruce acertado',
@@ -254,24 +268,20 @@ const DRAWN_KNOCKOUTS: ScoringSection = {
     {
       key: 'roundOf32Points',
       label: 'Playoff o dieciseisavos',
-      hint: 'Cada cruce de la primera ronda en el que aciertas quién pasa.',
     },
     {
       key: 'roundOf16Points',
       label: 'Octavos',
-      hint: 'Cada cruce de octavos en el que aciertas quién pasa.',
     },
     {
       key: 'quarterFinalPoints',
       label: 'Cuartos',
-      hint: 'Cada cruce de cuartos en el que aciertas quién pasa.',
     },
     {
       key: 'semiFinalPoints',
       label: 'Semifinales',
-      hint: 'Cada semifinal en la que aciertas quién pasa.',
     },
-    { key: 'championPoints', label: 'Final', hint: 'Aciertas quién gana la final.' },
+    { key: 'championPoints', label: 'Final' },
   ],
 };
 
@@ -374,8 +384,17 @@ export function scoringSections(
   sport: Sport | null = null,
   fights = false,
   tournament: TournamentRounds = WORLD_CUP_2026_FORMAT,
+  seasonPhases: readonly SeasonPhase[] = [],
 ): ScoringSection[] {
   if (sport === 'TENNIS') return [TENNIS];
+  // Temporada completa: las reglas de cada fase que juega, en el orden en que se juegan.
+  if (format === 'SEASON') {
+    return [
+      ...(seasonPhases.includes('STANDINGS') ? [SEASON_STANDINGS] : []),
+      ...(seasonPhases.includes('MATCHDAYS') ? [MATCHDAY] : []),
+      ...(seasonPhases.includes('KNOCKOUTS') ? [DRAWN_KNOCKOUTS] : []),
+    ];
+  }
   if (format === 'MATCH_DAY' && sport === 'LEAGUE_OF_LEGENDS') return [LOL_MATCHDAY];
   if (format === 'MATCH_DAY' && fights) return [FIGHTS];
   if (format === 'MATCH_DAY' && winnerOnly)
@@ -416,6 +435,7 @@ export const leagueScoringSections = (scoring: LeagueScoring): ScoringSection[] 
     scoring.sport ?? null,
     scoring.fights,
     scoring.tournamentRounds ?? undefined,
+    scoring.seasonPhases,
   );
 
 /** Sus claves: las demás reglas son de otros deportes o formatos, y en esta liga ni se ven ni se tocan. */
@@ -461,6 +481,7 @@ export const DEFAULT_SCORING_RULES: ScoringRules = {
   nbaConferenceSemifinalExactPoints: 10,
   nbaConferenceFinalExactPoints: 15,
   nbaFinalsExactPoints: 25,
+  standingsZonePoints: 2,
 };
 export const SCORING_MAX_POINTS = 1000;
 

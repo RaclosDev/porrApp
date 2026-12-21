@@ -24,7 +24,7 @@ export function useKnockoutInsights() {
     setViewerPredictionId,
   } = useAppContext();
   const hasLeague = Boolean(activeGroupId);
-  const drawn = leagueKind === 'knockoutDraw';
+  const drawn = leagueKind === 'knockoutDraw' || leagueKind === 'season';
   const official = !activeGroupCustomCompetition;
 
   const predictions = useQuery(leaguePredictionsQuery(activeGroupId));

@@ -53,6 +53,7 @@ function Home({ defaultMode = 'home' }: { defaultMode?: HomeMode }) {
     matchday: <LeagueHomeDashboard afterHero={closing} />,
     fightCard: <LeagueHomeDashboard afterHero={closing} />,
     tennisDraw: <LeagueHomeDashboard afterHero={closing} />,
+    season: <LeagueHomeDashboard afterHero={closing} />,
     // Carreras: las dos próximas, el ranking, el Mundial y las ya disputadas.
     grandPrix: <GrandPrixHome afterHero={closing} />,
     // Juegos de mesa: el inicio es el resumen de la liga (hoy, podio y último día).

@@ -24,6 +24,7 @@ import OfficialMobileCenter from '../components/official/OfficialMobileCenter';
 import CustomTournamentHome from './CustomTournamentHome';
 import OfficialTournamentHome from './OfficialTournamentHome';
 import KnockoutDrawResults from './KnockoutDrawResults';
+import SeasonResults from './SeasonResults';
 import { NoLeagueState, UnsupportedLeagueState } from '../components/NoLeagueState';
 import { useTournamentData } from '../context/leagueData';
 import type { LeagueKind } from '../context/leagueKind';
@@ -47,6 +48,7 @@ function OfficialBracket() {
     customBracket: <CustomTournamentHome />,
     ownBracket: <OfficialTournamentHome />,
     knockoutDraw: <KnockoutDrawResults />,
+    season: <SeasonResults />,
     matchday: <Navigate to="/tabla" replace />,
     fightCard: <Navigate to="/tabla" replace />,
     tennisDraw: <Navigate to="/tabla" replace />,

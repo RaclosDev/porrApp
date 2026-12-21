@@ -1,5 +1,5 @@
 import type { SortColumn } from '../../hooks/useLeaderboard';
-import type { TournamentRounds } from '../../types/api';
+import type { SeasonPhase, TournamentRounds } from '../../types/api';
 import { WORLD_CUP_2026_FORMAT, playsRound } from '../../utils/firstKnockoutRound';
 
 export interface LeaderboardColumn {
@@ -57,6 +57,8 @@ interface ColumnOptions {
    * saldría siempre a 0. Sin el dato, las del Mundial 2026.
    */
   tournament?: TournamentRounds | null;
+  /** Temporada completa: las fases que juega la liga, cada una con su columna. */
+  seasonPhases?: readonly SeasonPhase[];
 }
 
 /** Columnas de la tabla según el formato de la liga. */
@@ -68,7 +70,20 @@ export function leaderboardColumns({
   selectedMatchday,
   roundPointsColumn = true,
   tournament,
+  seasonPhases,
 }: ColumnOptions): LeaderboardColumn[] {
+  if (seasonPhases) {
+    const phaseColumns: Record<SeasonPhase, LeaderboardColumn> = {
+      STANDINGS: { key: 'standings', label: 'Zonas', kind: 'detail' },
+      MATCHDAYS: { key: 'matchPoints', label: 'Jornadas', kind: 'detail' },
+      KNOCKOUTS: { key: 'r32', label: 'Eliminatorias', kind: 'detail' },
+    };
+    const order: SeasonPhase[] = ['STANDINGS', 'MATCHDAYS', 'KNOCKOUTS'];
+    return [
+      { key: 'total', label: 'Total', kind: 'total' },
+      ...order.filter((phase) => seasonPhases.includes(phase)).map((phase) => phaseColumns[phase]),
+    ];
+  }
   const scorerColumn: LeaderboardColumn[] = pichichi
     ? [{ key: 'scorer', label: 'Pichichi', kind: 'detail' }]
     : [];

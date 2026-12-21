@@ -102,9 +102,13 @@ export default function ScoringRulesPanel({
                     ) : (
                       <span className="field-label">{label}</span>
                     )}
-                    <span className="field-hint" id={`${inputId}-hint`}>
-                      {paused ? `No se usa en esta liga (solo se predice el signo). ${hint}` : hint}
-                    </span>
+                    {hint && (
+                      <span className="field-hint" id={`${inputId}-hint`}>
+                        {paused
+                          ? `No se usa en esta liga (solo se predice el signo). ${hint}`
+                          : hint}
+                      </span>
+                    )}
                     {error && (
                       <span className="field-error" id={`${inputId}-error`}>
                         {error}

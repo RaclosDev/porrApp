@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Trophy, X } from 'lucide-react';
 import { useAppContext } from '../context/AppContext';
 import { fetchCustomTeams, fetchPrediction } from '../services/api';
+import { seasonStandingsQuery } from '../services/queries';
 import { queryKeys } from '../services/queryKeys';
 import { errorMessage } from '../utils/errors';
 import { getCustomRoundTitle } from '../utils/customBracket';
@@ -22,8 +23,18 @@ export default function CustomPredictionViewer({
   predictionId: string | number;
   onClose: () => void;
 }) {
-  const { activeGroupId, activeGroupCustomCompetition, leagueKind, allGames } = useAppContext();
-  const knockoutDraw = leagueKind === 'knockoutDraw';
+  const {
+    activeGroupId,
+    activeGroupCustomCompetition,
+    activeGroupSeasonPhases,
+    leagueKind,
+    allGames,
+  } = useAppContext();
+  // Temporada completa: sus eliminatorias son también sorteadas, y sus zonas van aparte.
+  const knockoutDraw =
+    leagueKind === 'knockoutDraw' ||
+    (leagueKind === 'season' && activeGroupSeasonPhases.includes('KNOCKOUTS'));
+  const seasonZones = leagueKind === 'season' && activeGroupSeasonPhases.includes('STANDINGS');
   // En unas eliminatorias sorteadas ronda a ronda cada lista es una ronda real con sus cruces.
   const lock = useCustomLock(knockoutDraw ? activeGroupId : null);
   const knockoutRounds = knockoutDraw ? (lock.state?.knockoutRounds ?? []) : null;
@@ -54,6 +65,10 @@ export default function CustomPredictionViewer({
           [match.away, match.awayLogo || match.awayTeamLogo],
         ]),
       );
+  const { data: season } = useQuery({
+    ...seasonStandingsQuery(activeGroupId),
+    enabled: Boolean(activeGroupId) && seasonZones,
+  });
   const groups = Object.entries(prediction?.groups ?? {});
   const rounds = prediction?.customRounds ?? [];
 
@@ -92,6 +107,54 @@ export default function CustomPredictionViewer({
 
         {prediction && (
           <>
+            {seasonZones && season && (
+              <section
+                className="custom-viewer-section"
+                aria-labelledby="custom-viewer-zones-title"
+              >
+                <h3 id="custom-viewer-zones-title" className="poster-title">
+                  Clasificación
+                </h3>
+                {prediction.standings == null ? (
+                  <p className="custom-viewer-hidden">Se verá cuando empiece la competición.</p>
+                ) : (
+                  <div className="custom-viewer-grid">
+                    {season.tables.flatMap((table) =>
+                      table.zones.map((zone) => {
+                        const chosen = prediction.standings?.[table.key]?.[zone.key] ?? [];
+                        const names = new Map(table.teams.map((team) => [team.id, team]));
+                        return (
+                          <section key={`${table.key}:${zone.key}`} className="custom-viewer-card">
+                            <h4 className="album-sheet-title">
+                              {season.tables.length > 1 ? `${table.title ?? table.key} · ` : ''}
+                              {zone.label} ({chosen.length}/{zone.places})
+                            </h4>
+                            {chosen.length ? (
+                              <ul className="custom-viewer-list">
+                                {chosen.map((id) => {
+                                  const team = names.get(id);
+                                  return (
+                                    <li key={id}>
+                                      <span className="custom-viewer-team">
+                                        <Flag team={team?.name} logo={team?.logo} />
+                                        <span>{team?.name ?? 'Equipo'}</span>
+                                      </span>
+                                    </li>
+                                  );
+                                })}
+                              </ul>
+                            ) : (
+                              <p className="custom-viewer-hidden">Sin elegir</p>
+                            )}
+                          </section>
+                        );
+                      }),
+                    )}
+                  </div>
+                )}
+              </section>
+            )}
+
             {prediction.champion && (
               <div className="custom-viewer-champion">
                 <Trophy size={24} aria-hidden="true" />

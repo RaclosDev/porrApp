@@ -189,7 +189,9 @@ export default function JoinRedirect() {
                           ? 'Superviviente'
                           : preview.poolFormat === 'MATCH_DAY'
                             ? 'Por jornadas'
-                            : 'Cuadro del torneo'
+                            : preview.poolFormat === 'SEASON'
+                              ? 'Temporada completa'
+                              : 'Cuadro del torneo'
                       }`}
             </p>
             {busy ? (

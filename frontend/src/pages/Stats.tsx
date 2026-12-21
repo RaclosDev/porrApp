@@ -46,8 +46,19 @@ function Stats() {
     customBracket: <KnockoutStatsPage />,
     ownBracket: <KnockoutStatsPage />,
     knockoutDraw: <KnockoutStatsPage />,
+    season: <SeasonStatsPage />,
   };
   return views[leagueKind];
+}
+
+/** Temporada completa: el reparto de los partidos de sus jornadas o, si la liga no las juega, sus cruces. */
+function SeasonStatsPage() {
+  const { activeGroupSeasonPhases } = useAppContext();
+  return activeGroupSeasonPhases.includes('MATCHDAYS') ? (
+    <MatchdayStatsPage />
+  ) : (
+    <KnockoutStatsPage />
+  );
 }
 
 /** Lo más elegido en cada ronda de unas eliminatorias o de un cuadro propio. */

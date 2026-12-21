@@ -13,6 +13,8 @@ import { isTennisCompetition } from '../utils/tennisDraw';
  * - `customBracket`: cuadro de una competición personalizada de la liga.
  * - `ownBracket`: cuadro fijo de un torneo oficial que no es el Mundial (Worlds de LoL…).
  * - `knockoutDraw`: eliminatorias sorteadas ronda a ronda (Champions, Copa del Rey, playoffs de la NBA).
+ * - `season`: temporada completa (Champions…): zonas de la fase regular, sus jornadas y las eliminatorias,
+ *   según las fases que juegue la liga (`seasonPhases`).
  * - `matchday`: partido a partido por jornadas o semanas, también superviviente y varias competiciones.
  * - `fightCard`: velada a velada (UFC); su tabla es la cartelera.
  * - `tennisDraw`: partido a partido de tenis; su tabla es el cuadro del torneo.
@@ -28,6 +30,7 @@ export type LeagueKind =
   | 'customBracket'
   | 'ownBracket'
   | 'knockoutDraw'
+  | 'season'
   | 'matchday'
   | 'fightCard'
   | 'tennisDraw'
@@ -45,6 +48,7 @@ const KINDS: Record<LeagueKind, true> = {
   customBracket: true,
   ownBracket: true,
   knockoutDraw: true,
+  season: true,
   matchday: true,
   fightCard: true,
   tennisDraw: true,
@@ -73,6 +77,7 @@ export type LeagueFacts = Pick<
   | 'competitionExternalId'
   | 'multiCompetition'
   | 'kind'
+  | 'seasonPhases'
 >;
 
 export interface LeagueKindInput {
@@ -114,6 +119,8 @@ export function leagueKindOf({ hasLeague, loading, error, league }: LeagueKindIn
     case 'FULL_BRACKET':
     case 'KNOCKOUTS_ONLY':
       return bracketKind(league);
+    case 'SEASON':
+      return 'season';
     case null:
     case undefined:
       return 'unknown';
@@ -122,12 +129,16 @@ export function leagueKindOf({ hasLeague, loading, error, league }: LeagueKindIn
   }
 }
 
-/** La liga se juega sobre un cuadro: su porra se rellena en «Mi porra» y sus resultados están en /bracket. */
+/**
+ * La liga se juega sobre un cuadro: su porra se rellena en «Mi porra» y sus resultados están en /bracket.
+ * La temporada completa es la única que también se predice partido a partido (sus jornadas).
+ */
 export const BRACKET_KINDS = {
   groupStage: true,
   customBracket: true,
   ownBracket: true,
   knockoutDraw: true,
+  season: true,
   matchday: false,
   fightCard: false,
   tennisDraw: false,
@@ -146,6 +157,7 @@ export const MATCH_KINDS = {
   matchday: true,
   fightCard: true,
   tennisDraw: true,
+  season: true,
   groupStage: false,
   customBracket: false,
   ownBracket: false,

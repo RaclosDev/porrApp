@@ -18,6 +18,7 @@ import {
   matchdayLockModes,
   MAX_LOCK_OFFSET_MINUTES,
   SINGLE_LOCK_MODES,
+  seasonLockModes,
   describeLockOffset,
   splitLockOffset,
   type LockUnit,
@@ -68,6 +69,7 @@ export default function CustomLockCard({
   const queryClient = useQueryClient();
   // Superviviente también se pronostica partido a partido.
   const matchday = isMatchBasedFormat(group.poolFormat);
+  const season = group.poolFormat === 'SEASON';
   const series = Boolean(group.knockoutDraw) && isNbaCompetition(group.competitionExternalId);
   const lock = useCustomLock(group.id.toString());
   const current = lock.state;
@@ -95,6 +97,7 @@ export default function CustomLockCard({
     modes = fightNights
       ? FIGHT_NIGHT_LOCK_MODES
       : matchdayLockModes(Boolean(group.multiCompetition), group.competitionExternalId);
+  else if (season) modes = seasonLockModes(group.seasonPhases ?? []);
   else if (series) modes = SERIES_LOCK_MODES;
   else if (group.knockoutDraw) modes = DRAWN_KNOCKOUT_LOCK_MODES;
   else if (!allowProgressive) {
@@ -103,7 +106,10 @@ export default function CustomLockCard({
   const selected = modes.find((item) => item.value === mode) ?? modes[0];
 
   let status = 'Sin fijar';
-  if (current && matchday) {
+  if (current && season) {
+    const label = modes.find((item) => item.value === current.mode)?.label ?? 'Al empezar';
+    status = [label, describeLockOffset(current.offsetMinutes)].filter(Boolean).join(' · ');
+  } else if (current && matchday) {
     status = describe(
       current.mode,
       current.offsetMinutes,
@@ -169,22 +175,24 @@ export default function CustomLockCard({
             }, 'Cierre de predicciones guardado');
           }}
         >
-          <fieldset className="league-admin-field custom-lock-modes">
-            <legend>Cuándo se cierran</legend>
-            {modes.map((item) => (
-              <label key={item.value} className="custom-lock-mode">
-                <input
-                  type="radio"
-                  name="custom-lock-mode"
-                  value={item.value}
-                  checked={mode === item.value}
-                  onChange={() => setMode(item.value)}
-                />
-                <span>{item.label}</span>
-              </label>
-            ))}
-            <p className="league-admin-muted m-0">{selected.hint}</p>
-          </fieldset>
+          {modes.length > 0 && (
+            <fieldset className="league-admin-field custom-lock-modes">
+              <legend>Cuándo se cierran</legend>
+              {modes.map((item) => (
+                <label key={item.value} className="custom-lock-mode">
+                  <input
+                    type="radio"
+                    name="custom-lock-mode"
+                    value={item.value}
+                    checked={mode === item.value}
+                    onChange={() => setMode(item.value)}
+                  />
+                  <span>{item.label}</span>
+                </label>
+              ))}
+              <p className="league-admin-muted m-0">{selected?.hint}</p>
+            </fieldset>
+          )}
 
           {mode === 'FIXED_DATE' ? (
             <Field

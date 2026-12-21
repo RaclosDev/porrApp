@@ -69,6 +69,19 @@ describe('leaderboardColumns', () => {
     expect(matchday).toMatchObject({ key: 'matchday', shortLabel: 'J12', kind: 'matchday' });
     expect(keys({ ...base, isMatchday: true })).toEqual(['total', 'matchPoints']);
   });
+  it('la temporada completa enseña una columna por fase que juega, en su orden', () => {
+    expect(keys({ ...base, seasonPhases: ['KNOCKOUTS', 'STANDINGS'] })).toEqual([
+      'total',
+      'standings',
+      'r32',
+    ]);
+    expect(keys({ ...base, seasonPhases: ['STANDINGS', 'MATCHDAYS', 'KNOCKOUTS'] })).toEqual([
+      'total',
+      'standings',
+      'matchPoints',
+      'r32',
+    ]);
+  });
 });
 
 describe('leaderboard helpers', () => {

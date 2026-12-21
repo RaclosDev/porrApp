@@ -41,8 +41,11 @@ export default function KnockoutDrawPredictor() {
     activeGroupIsLocked,
     activeCompetitionExternalId,
     allGames,
+    leagueKind,
     userName,
   } = useAppContext();
+  // En una temporada completa la pestaña ya dice qué es: sin título.
+  const inSeason = leagueKind === 'season';
   const nba = isNbaCompetition(activeCompetitionExternalId);
   const saved = useMyLeaguePrediction();
   const lock = useCustomLock(activeGroupId);
@@ -142,12 +145,12 @@ export default function KnockoutDrawPredictor() {
 
   return (
     <section className="view-section active block" aria-label={`Predicción de ${activeGroupName}`}>
-      <div className="section-header mb-5 text-center">
+      <div className={inSeason ? 'sr-only' : 'section-header mb-5 text-center'}>
         <h2 className="m-0 poster-title">{nba ? 'Playoffs NBA' : 'Eliminatorias'}</h2>
         <p className="text-muted mt-2 text-[0.9375rem]">
           {nba
-            ? 'Pulsa quién crees que gana cada serie y elige en cuántos partidos. Cada serie se cierra al empezar su primer partido.'
-            : 'Tras cada sorteo, pulsa el equipo que crees que pasa en cada cruce. A ida y vuelta cuenta quién pasa, no cada partido.'}
+            ? 'Elige quién gana cada serie y en cuántos partidos.'
+            : 'Elige quién pasa cada cruce.'}
         </p>
       </div>
 
@@ -177,7 +180,6 @@ export default function KnockoutDrawPredictor() {
       {(activeGroupIsLocked || lock.fullyLocked) && (
         <p className="flex items-center justify-center gap-3 mb-[15px] text-[0.9375rem] text-muted">
           <InkStamp>Predicción cerrada</InkStamp>
-          {nba ? 'Ya han empezado las Finales.' : 'Ya ha empezado la final.'}
         </p>
       )}
 

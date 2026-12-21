@@ -2,7 +2,7 @@ import { RotateCcw } from 'lucide-react';
 import ScoringRulesPanel from '../league/ScoringRulesPanel';
 import type { LeagueScoring } from '../../types/api';
 import { SCORING_MAX_POINTS, defaultScoringRules, toDraft } from '../../utils/scoringRules';
-import { LOCK_UNIT_ITEMS, type LockUnit } from '../groups/custom/lockModes';
+import { LOCK_UNIT_ITEMS, seasonLockText, type LockUnit } from '../groups/custom/lockModes';
 import Field from '../Field';
 import SelectMenu from '../SelectMenu';
 import { undoToast } from '../../utils/undoToast';
@@ -30,6 +30,11 @@ function LockSection({ draft, update, errors, ctx }: StepProps) {
   if (draft.poolFormat === 'GRAND_PRIX') {
     return (
       <p className="create-league-hint">Cada Gran Premio se cierra al empezar la clasificación.</p>
+    );
+  }
+  if (draft.poolFormat === 'SEASON' && modes.length === 0) {
+    return (
+      <p className="create-league-hint">{seasonLockText(draft.seasonPhases, draft.lockMode)}</p>
     );
   }
   if (modes.length === 0) return null;
@@ -113,6 +118,7 @@ function ScoringSection({ draft, update, errors, ctx }: StepProps) {
     poolFormat: draft.poolFormat,
     pichichi: draft.pichichi,
     knockoutDraw: isKnockoutDraw(draft, ctx) && draft.poolFormat === 'KNOCKOUTS_ONLY',
+    seasonPhases: draft.poolFormat === 'SEASON' ? draft.seasonPhases : undefined,
     fights: isFightNights(draft, ctx),
     nbaSeries: isNbaDraft(draft, ctx) && draft.poolFormat === 'KNOCKOUTS_ONLY',
     // En una competición propia, las reglas genéricas: no las de las series del LoL o la NFL.

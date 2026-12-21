@@ -98,6 +98,7 @@ export const queryKeys = {
   customMatches: (groupId?: Id) => key('customMatches', asText(groupId)),
   customTeams: (groupId?: Id) => key('customTeams', asText(groupId)),
   customLockState: (groupId?: Id) => key('customLockState', asText(groupId)),
+  seasonStandings: (groupId?: Id) => key('seasonStandings', asText(groupId)),
   matchSelection: (groupId?: Id) => key('matchSelection', asText(groupId)),
   /** Calendario de una o varias competiciones (la principal primero) para elegir partidos. */
   selectableMatches: (competitionIds?: number[]) =>

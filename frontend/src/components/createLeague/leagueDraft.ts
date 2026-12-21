@@ -4,6 +4,7 @@ import type {
   Competition,
   EventSeries,
   PoolFormat,
+  SeasonPhase,
   Sport,
   TennisInfo,
   TennisScope,
@@ -30,6 +31,7 @@ import {
   FIGHT_NIGHT_LOCK_MODES,
   LOCK_UNIT_MINUTES,
   matchdayLockModes,
+  seasonLockModes,
   MAX_LOCK_OFFSET_MINUTES,
   SERIES_LOCK_MODES,
   SINGLE_LOCK_MODES,
@@ -207,6 +209,8 @@ export interface LeagueDraft {
   custom: boolean;
   customName: string;
   poolFormat: PoolFormat | null;
+  /** Temporada completa: las fases que se juegan (zonas, jornadas y eliminatorias). */
+  seasonPhases: SeasonPhase[];
   lockMode: CustomLockMode | null;
   /** Margen tal como se escribe en el campo. */
   lockAmount: string;
@@ -243,6 +247,7 @@ export const emptyDraft = (): LeagueDraft => ({
   custom: false,
   customName: '',
   poolFormat: null,
+  seasonPhases: [],
   lockMode: null,
   lockAmount: '0',
   lockUnit: 'hours',
@@ -281,6 +286,7 @@ const POOL_FORMAT_ORDER: PoolFormat[] = [
   'SURVIVOR',
   'FULL_BRACKET',
   'KNOCKOUTS_ONLY',
+  'SEASON',
   'GRAND_PRIX',
 ];
 
@@ -318,7 +324,50 @@ const FORMAT_COPY: Record<PoolFormat, { title: string; text: string }> = {
     title: 'Gran Premio a Gran Premio',
     text: 'En cada carrera predices el podio, la pole y la vuelta rápida.',
   },
+  SEASON: {
+    title: 'Temporada completa',
+    text: 'La clasificación, las jornadas y las eliminatorias en una sola porra.',
+  },
 };
+
+/** Fases de una temporada completa en el orden en que se juegan, contadas a quien crea la liga. */
+export const SEASON_PHASE_COPY: Record<SeasonPhase, { title: string; text: string }> = {
+  STANDINGS: {
+    title: 'Clasificación',
+    text: 'En qué zona de la tabla acaba cada equipo.',
+  },
+  MATCHDAYS: {
+    title: 'Jornadas',
+    text: 'El 1X2 de cada partido.',
+  },
+  KNOCKOUTS: {
+    title: 'Eliminatorias',
+    text: 'Quién pasa cada cruce.',
+  },
+};
+
+const SEASON_PHASE_ORDER: SeasonPhase[] = ['STANDINGS', 'MATCHDAYS', 'KNOCKOUTS'];
+
+/** Por qué una fase de la temporada no se puede jugar con la competición elegida, o null si se puede. */
+export function seasonPhaseUnavailableReason(
+  phase: SeasonPhase,
+  draft: LeagueDraft,
+  ctx: DraftContext,
+  now: number = Date.now(),
+): string | null {
+  const competition = selectedCompetition(draft, ctx);
+  if (!competition?.seasonPool) return 'Esta competición no se juega por fases.';
+  const closes = competition.seasonPool.standingsCloseAt;
+  if (phase === 'STANDINGS' && closes && Date.parse(closes) <= now)
+    return 'La competición ya ha empezado.';
+  if (phase === 'KNOCKOUTS' && !competition.knockoutDraw)
+    return 'Sus eliminatorias aún no se pueden predecir.';
+  return null;
+}
+
+/** Fases que se pueden jugar con la competición elegida, en orden. */
+const seasonPhasesAvailable = (draft: LeagueDraft, ctx: DraftContext, now?: number) =>
+  SEASON_PHASE_ORDER.filter((phase) => !seasonPhaseUnavailableReason(phase, draft, ctx, now));
 
 /** Un torneo de tenis se juega partido a partido, desde octavos. */
 const TENNIS_COPY = {
@@ -457,6 +506,11 @@ function formatBlock(
   }
   const formulaOne = competition?.formatType === 'RACE';
   if (format === 'GRAND_PRIX' && !formulaOne) return hide('Solo para la Fórmula 1.');
+  // Temporada completa: solo las competiciones oficiales con tabla y eliminatorias que la admiten.
+  if (format === 'SEASON' && (draft.custom || !competition?.seasonPool)) {
+    return hide('Solo en competiciones con tabla y eliminatorias.');
+  }
+  if (format === 'SEASON') return null;
   if (format !== 'GRAND_PRIX' && formulaOne) {
     return hide('La Fórmula 1 se juega Gran Premio a Gran Premio.');
   }
@@ -526,6 +580,7 @@ const allowsProgressiveLock = (draft: LeagueDraft, ctx: DraftContext) => {
 export function lockModesFor(draft: LeagueDraft, ctx: DraftContext): LockModeOption[] {
   // Cada Gran Premio se cierra al empezar su clasificación: no hay nada que elegir.
   if (draft.poolFormat == null || draft.poolFormat === 'GRAND_PRIX') return [];
+  if (draft.poolFormat === 'SEASON') return seasonLockModes(draft.seasonPhases);
   if (draft.poolFormat === 'MATCH_DAY' && isFightNights(draft, ctx)) return FIGHT_NIGHT_LOCK_MODES;
   if (isMatchBasedFormat(draft.poolFormat))
     return matchdayLockModes(
@@ -641,6 +696,13 @@ export function normalizeDraft(draft: LeagueDraft, ctx: DraftContext): LeagueDra
     next.poolFormat =
       formatsOffered(next, ctx).find((format) => !formatUnavailableReason(format, next, ctx)) ??
       null;
+  // Temporada completa: se quitan las fases que ya no se pueden jugar y, sin ninguna, se marcan todas las
+  // que se pueden.
+  if (next.poolFormat === 'SEASON') {
+    const available = seasonPhasesAvailable(next, ctx);
+    const kept = next.seasonPhases.filter((phase) => available.includes(phase));
+    next.seasonPhases = kept.length ? kept : available;
+  } else if (next.seasonPhases.length) next.seasonPhases = [];
   const modes = lockModesFor(next, ctx);
   if (!modes.some((item) => item.value === next.lockMode))
     next.lockMode = defaultLockMode(next, ctx);
@@ -681,6 +743,7 @@ export type StepErrors = Partial<
     | 'competition'
     | 'customName'
     | 'poolFormat'
+    | 'seasonPhases'
     | 'matches'
     | 'cardSegments'
     | 'lockDate'
@@ -698,6 +761,7 @@ export const FIELD_IDS: Record<keyof StepErrors, string> = {
   competition: 'cl-field-competition',
   customName: 'cl-custom-name',
   poolFormat: 'cl-field-format',
+  seasonPhases: 'cl-field-season-phases',
   matches: 'cl-field-matches',
   cardSegments: 'cl-field-card-segments',
   lockDate: 'cl-lock-date',
@@ -734,6 +798,13 @@ export function validateStep(
   }
   if (step === 'format' && !draft.poolFormat) {
     errors.poolFormat = 'Elige un modo de juego.';
+  } else if (step === 'format' && draft.poolFormat === 'SEASON') {
+    if (
+      !draft.seasonPhases.some((phase) =>
+        seasonPhasesAvailable(draft, ctx, now.getTime()).includes(phase),
+      )
+    )
+      errors.seasonPhases = 'Marca al menos una fase.';
   } else if (step === 'format' && matchSelectionApplies(draft, ctx)) {
     const problem =
       isFightNights(draft, ctx) && draft.matches.mode !== 'ALL' && !draft.matches.included.length
@@ -842,6 +913,9 @@ export function buildCreateRequest(draft: LeagueDraft, ctx: DraftContext): Creat
       tennisTour: TENNIS_TOUR[draft.tennisDraw],
     };
   }
+  if (draft.poolFormat === 'SEASON') {
+    request.seasonPhases = SEASON_PHASE_ORDER.filter((phase) => draft.seasonPhases.includes(phase));
+  }
   const scoring = customScoringRules(draft);
   if (scoring) request.scoring = scoring;
   if (draft.lockMode) {
@@ -919,6 +993,12 @@ export function readStoredDraft(): LeagueDraft {
       custom: pick('custom', isBool),
       customName: pick('customName', isString),
       poolFormat: pick('poolFormat', (value) => POOL_FORMAT_ORDER.includes(value as PoolFormat)),
+      seasonPhases: pick(
+        'seasonPhases',
+        (value) =>
+          Array.isArray(value) &&
+          value.every((item) => SEASON_PHASE_ORDER.includes(item as SeasonPhase)),
+      ),
       lockMode: pick('lockMode', isString),
       lockAmount: pick('lockAmount', isString),
       lockUnit: pick(

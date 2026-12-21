@@ -19,6 +19,7 @@ import app.porrapp.scoring.ScoringRuleSet;
  * @param nbaSeries  playoffs de la NBA: puntos por serie acertada y extra por acertar en cuántos partidos
  * @param sport      deporte de la competición principal ({@code Sport}): en la NFL se acierta el ganador, sin
  *                   empate; en tenis el ganador de cada ronda y los sets
+ * @param seasonPhases temporada completa: las fases que juega (cada una con sus reglas); vacío en el resto
  * @param tournamentRounds rondas eliminatorias de su torneo con grupos, para enseñar solo sus reglas; null
  *                   si la competición no lo es
  */
@@ -33,7 +34,8 @@ public record LeagueScoringDTO(
         boolean fights,
         boolean nbaSeries,
         String sport,
-        TournamentRoundsDTO tournamentRounds) {
+        TournamentRoundsDTO tournamentRounds,
+        java.util.List<String> seasonPhases) {
 
     @com.fasterxml.jackson.annotation.JsonProperty("matchSignOnly")
     public boolean matchSignOnly() {
@@ -55,6 +57,8 @@ public record LeagueScoringDTO(
                         && app.porrapp.service.prediction.DrawnKnockout.playsSeries(edition),
                 edition.getCompetition() != null
                         ? edition.getCompetition().rulesSport().name() : null,
-                TournamentRoundsDTO.of(edition.getCompetition()));
+                TournamentRoundsDTO.of(edition.getCompetition()),
+                edition.getSeasonPhases() == null ? java.util.List.of()
+                        : edition.getSeasonPhases().stream().map(Enum::name).toList());
     }
 }

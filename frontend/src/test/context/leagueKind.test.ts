@@ -39,6 +39,13 @@ const EXAMPLES: Record<LeagueKind, LeagueKindInput> = {
     competitionExternalId: 'uefa.champions',
     knockoutDraw: true,
   }),
+  season: ready({
+    poolFormat: 'SEASON',
+    formatType: 'TOURNAMENT',
+    competitionExternalId: 'uefa.champions',
+    knockoutDraw: true,
+    seasonPhases: ['STANDINGS', 'KNOCKOUTS'],
+  }),
   matchday: ready({
     poolFormat: 'MATCH_DAY',
     formatType: 'LEAGUE',
@@ -150,7 +157,8 @@ describe('leagueKindOf', () => {
     expect(leagueKindOf({ ...EXAMPLES.groupStage, error: true })).toBe('error');
   });
 
-  it('ninguna clase es a la vez de cuadro y de partidos', () => {
-    for (const kind of LEAGUE_KINDS) expect(BRACKET_KINDS[kind] && MATCH_KINDS[kind]).toBe(false);
+  it('solo la temporada completa es a la vez de cuadro y de partidos', () => {
+    for (const kind of LEAGUE_KINDS)
+      expect(BRACKET_KINDS[kind] && MATCH_KINDS[kind]).toBe(kind === 'season');
   });
 });

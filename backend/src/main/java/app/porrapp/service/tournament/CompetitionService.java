@@ -76,8 +76,15 @@ public class CompetitionService {
         return syncable.stream()
                 .map(c -> CompetitionDTO.of(c, stats.get(c.getId()),
                         tennis.getOrDefault(c.getId(), java.util.Optional.empty()).orElse(null), now,
-                        bracketClosesAt(c)))
+                        bracketClosesAt(c), seasonPool(c)))
                 .toList();
+    }
+
+    /** Temporada completa de la competición, si su formato la admite, con el inicio de su fase regular. */
+    private CompetitionDTO.SeasonPool seasonPool(Competition competition) {
+        app.porrapp.model.SeasonFormat format = app.porrapp.model.SeasonFormat.of(competition);
+        if (format == null || !format.allowsSeasonPool()) return null;
+        return new CompetitionDTO.SeasonPool(matchRepository.findFirstRegularPhaseDate(competition.getId()));
     }
 
     /**

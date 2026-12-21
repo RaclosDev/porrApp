@@ -2,6 +2,7 @@ package app.porrapp.service.prediction;
 
 import app.porrapp.dto.LeagueStandingDTO;
 import app.porrapp.dto.ParticipantScoreDTO;
+import app.porrapp.dto.SeasonStandingsPickerDTO;
 import app.porrapp.exception.BusinessException;
 import app.porrapp.model.Competition;
 import app.porrapp.model.Edition;
@@ -66,11 +67,60 @@ public class SeasonStandingsService {
         return lockAt != null && !now.isBefore(lockAt);
     }
 
+    /**
+     * A la predicción de zonas le falta algún equipo y aún se puede completar. La última zona no cuenta: se deduce.
+     *
+     * @param picks lo elegido, por tabla y zona; null si no hay nada
+     */
+    public boolean incomplete(Edition edition, Map<String, Map<String, List<Long>>> picks, Instant now) {
+        Instant lockAt = lockAt(edition);
+        SeasonFormat format = lockAt == null || !now.isBefore(lockAt) ? null : SeasonFormat.of(edition.getCompetition());
+        if (format == null) return false;
+        return tables(edition.getCompetition()).entrySet().stream().anyMatch(table -> {
+            Map<String, List<Long>> chosen = picks == null ? Map.of() : picks.getOrDefault(table.getKey(), Map.of());
+            return format.pickedZones().stream().anyMatch(zone ->
+                    chosen.getOrDefault(zone.key(), List.of()).size() < SeasonFormat.places(zone, table.getValue().size()));
+        });
+    }
+
     /** Tablas de la fase regular con los equipos que entran en la predicción: los que casan con el catálogo. */
     public Map<String, List<LeagueStandingDTO>> tables(Competition competition) {
         return competitionService.getStandings(competition.getId()).stream()
                 .filter(row -> row.getTeamId() != null)
                 .collect(Collectors.groupingBy(LeagueStandingDTO::getTableKey, LinkedHashMap::new, Collectors.toList()));
+    }
+
+    /**
+     * Datos de la pantalla de la predicción de zonas: tablas con sus equipos, zonas con sus plazas y cierre.
+     *
+     * @throws BusinessException si la liga no predice la clasificación
+     */
+    public SeasonStandingsPickerDTO picker(Edition edition, Instant now) {
+        SeasonFormat format = edition.playsPhase(SeasonPhase.STANDINGS) ? SeasonFormat.of(edition.getCompetition()) : null;
+        if (format == null || !format.allowsSeasonPool()) {
+            throw BusinessException.notFound("Esta liga no predice la clasificación");
+        }
+        Instant lockAt = lockAt(edition);
+        List<SeasonStandingsPickerDTO.Table> tables = tables(edition.getCompetition()).entrySet().stream()
+                .map(table -> {
+                    int size = table.getValue().size();
+                    List<SeasonStandingsPickerDTO.Team> teams = table.getValue().stream()
+                            .map(row -> new SeasonStandingsPickerDTO.Team(row.getTeamId(), row.getTeamName(),
+                                    row.getTeamShortName(), row.getTeamLogo(), row.getRank()))
+                            .toList();
+                    List<SeasonStandingsPickerDTO.Zone> zones = format.pickedZones().stream()
+                            .map(zone -> zone(zone, size)).toList();
+                    SeasonFormat.Zone last = format.lastZone();
+                    return new SeasonStandingsPickerDTO.Table(table.getKey(), table.getValue().get(0).getGroup(), teams, zones,
+                            last == null ? null : zone(last, size));
+                })
+                .toList();
+        return new SeasonStandingsPickerDTO(lockAt, lockAt != null && !now.isBefore(lockAt), tables);
+    }
+
+    private static SeasonStandingsPickerDTO.Zone zone(SeasonFormat.Zone zone, int size) {
+        return new SeasonStandingsPickerDTO.Zone(zone.key(), zone.label(), zone.tone().name(),
+                SeasonFormat.places(zone, size));
     }
 
     /** Clasificación congelada de la temporada; vacía mientras no termina la fase regular. */

@@ -126,6 +126,38 @@ class PredictionServiceTest {
     }
 
     @Test
+    @DisplayName("Temporada completa: al guardar solo los cruces se conservan las zonas, y al revés")
+    void seasonKeepsThePartThatIsNotSent() {
+        Edition season = seasonEdition(app.porrapp.model.SeasonPhase.STANDINGS, app.porrapp.model.SeasonPhase.KNOCKOUTS);
+        stubSeasonSave(season);
+        PredictionDataDTO saved = new PredictionDataDTO();
+        saved.setStandings(java.util.Map.of("", java.util.Map.of("direct", List.of(1L))));
+        saved.setCustomRounds(List.of(List.of("Real Madrid")));
+        prediction.setEdition(season);
+        prediction.setBracketData(saved);
+        when(predictionRepository.findByUserGoogleEmailAndEditionLeagueId("owner@test.com", 100L))
+                .thenReturn(Optional.of(prediction));
+        when(customLockService.state(season)).thenReturn(lockState(false));
+        when(predictionRepository.save(any())).thenAnswer(call -> call.getArgument(0));
+
+        PredictionDataDTO zones = new PredictionDataDTO();
+        zones.setStandings(java.util.Map.of("", java.util.Map.of("direct", List.of(2L))));
+        Prediction afterZones = predictionService.createPrediction("owner@test.com", null, zones, 100L);
+        assertEquals(List.of(List.of("Real Madrid")), afterZones.getBracketData().getCustomRounds());
+
+        PredictionDataDTO picks = new PredictionDataDTO();
+        picks.setCustomRounds(List.of(java.util.Arrays.asList((String) null)));
+        Prediction afterPicks = predictionService.createPrediction("owner@test.com", null, picks, 100L);
+        assertEquals(java.util.Map.of("", java.util.Map.of("direct", List.of(2L))),
+                afterPicks.getBracketData().getStandings(), "quitar los cruces no deja la porra vacía");
+
+        PredictionDataDTO cleared = new PredictionDataDTO();
+        cleared.setStandings(java.util.Map.of());
+        Prediction afterClearing = predictionService.createPrediction("owner@test.com", null, cleared, 100L);
+        assertTrue(afterClearing.getBracketData().getStandings().isEmpty(), "se puede quitar todo lo elegido");
+    }
+
+    @Test
     @DisplayName("Temporada completa: sin zonas ni cruces no hay nada que guardar, y sin eliminatorias no se eligen cruces")
     void seasonRejectsEmptyPredictionsAndPicksWithoutKnockouts() {
         Edition season = seasonEdition(app.porrapp.model.SeasonPhase.STANDINGS);

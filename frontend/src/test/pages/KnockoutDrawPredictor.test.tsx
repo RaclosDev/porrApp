@@ -104,13 +104,11 @@ describe('KnockoutDrawPredictor', () => {
     vi.mocked(api.fetchCustomLockState).mockResolvedValue(lockState([[true, true], []]));
     renderPredictor();
 
-    expect(await screen.findByText('Cerrada: ya ha empezado.')).toBeInTheDocument();
+    expect(await screen.findByText('Cerrada.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Pasar a/ })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('tab', { name: 'Octavos' }));
-    expect(
-      screen.getByText('Por sortear: los cruces se conocerán tras el sorteo.'),
-    ).toBeInTheDocument();
+    expect(screen.getByText('Por sortear.')).toBeInTheDocument();
   });
 
   describe('playoffs de la NBA', () => {
@@ -201,7 +199,7 @@ describe('KnockoutDrawPredictor', () => {
     expect(await screen.findByText(/Aún no se han sorteado los cruces/)).toBeInTheDocument();
   });
 
-  it('antes del sorteo de la Champions explica quién pasa y enseña la tabla de la fase de liga', async () => {
+  it('antes del sorteo de la Champions dice cuándo se sortea y enseña la tabla de la fase de liga', async () => {
     vi.mocked(appContextModule.useAppContext).mockReturnValue(
       appContext({
         activeGroupId: '10',
@@ -230,7 +228,7 @@ describe('KnockoutDrawPredictor', () => {
     ] as never);
     renderPredictor();
 
-    expect(await screen.findByText(/los 8 primeros van a octavos/)).toBeInTheDocument();
+    expect(await screen.findByText(/se sortean al acabar la fase de liga/)).toBeInTheDocument();
     expect(await screen.findByText('Paris Saint-Germain')).toBeInTheDocument();
   });
 
