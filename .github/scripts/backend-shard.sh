@@ -6,6 +6,17 @@ shard=$1
 count=$2
 cd "$(dirname "$0")/../.."
 weights=.github/ci/backend-test-weights.txt
+
+# Solo se reparten los archivos *Test.java. Una clase con tests y otro nombre (*Tests, *IT) no la ejecutaría ningún
+# grupo y la CI saldría en verde sin haberla corrido: se para aquí con su nombre.
+unassigned=$(grep -rlE '^[[:space:]]*@(Test|ParameterizedTest|RepeatedTest|TestFactory|TestTemplate|ArchTest)\b' \
+  --include='*.java' --exclude='*Test.java' backend/src/test || true)
+if [ -n "$unassigned" ]; then
+  echo "::error::Clases con tests que ningún grupo ejecutaría (su nombre tiene que acabar en Test):" >&2
+  echo "$unassigned" >&2
+  exit 1
+fi
+
 find backend/src/test -name '*Test.java' -printf '%f\n' | sed 's/\.java$//' \
   | awk -v w="$weights" 'BEGIN { while ((getline l < w) > 0) { split(l, a, " "); t[a[1]] = a[2] } }
       { print ($0 in t ? t[$0] : 5), $0 }' \
