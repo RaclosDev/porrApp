@@ -1,0 +1,43 @@
+import type { BoardMatch } from '../../../services/endpoints/board';
+import { roundFieldsOf, type useCounters } from './entryValues';
+
+interface Props {
+  match: BoardMatch;
+  sideId: number;
+  sideName: string;
+  counters: ReturnType<typeof useCounters>;
+}
+
+/** Los contadores de un lado en esta ronda, con − y +. */
+export default function RoundCounters({ match, sideId, sideName, counters }: Props) {
+  const fields = roundFieldsOf(match);
+  if (fields.length === 0) return null;
+  return (
+    <span className="board-counters">
+      {fields.map((field) => {
+        const amount = counters.of(sideId)?.[field.key] ?? 0;
+        return (
+          <span key={field.key} className="board-counter">
+            <button
+              type="button"
+              aria-label={`Quitar ${field.label} a ${sideName}`}
+              onClick={() => counters.add(sideId, field.key, -1)}
+            >
+              −
+            </button>
+            <span>
+              {field.label} {amount > 0 ? amount : ''}
+            </span>
+            <button
+              type="button"
+              aria-label={`Sumar ${field.label} a ${sideName}`}
+              onClick={() => counters.add(sideId, field.key, 1)}
+            >
+              +
+            </button>
+          </span>
+        );
+      })}
+    </span>
+  );
+}

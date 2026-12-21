@@ -2,7 +2,8 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { chooseOption, getSelectMenu } from '../selectMenu';
 import { describe, expect, it, vi } from 'vitest';
 import GameEditor from '../../components/board/GameEditor';
-import MatchSheet, { type SheetActions } from '../../components/board/MatchSheet';
+import MatchSheet from '../../components/board/MatchSheet';
+import type { SheetActions } from '../../components/board/sheet/sheetTypes';
 import {
   bidPoints,
   formOf,
