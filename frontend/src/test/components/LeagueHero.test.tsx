@@ -73,3 +73,16 @@ it('Invitar abre la hoja común con el código; una pantalla puede poner la suya
   fireEvent.click(screen.getByRole('button', { name: 'Invitar' }));
   expect(invite).toHaveBeenCalled();
 });
+
+it('Premios solo sale en las porras privadas', () => {
+  const { unmount } = setup();
+  expect(screen.queryByRole('button', { name: 'Premios' })).not.toBeInTheDocument();
+  unmount();
+  context.value = league({ kind: 'POOL', publicLeague: true });
+  const open = setup();
+  expect(screen.queryByRole('button', { name: 'Premios' })).not.toBeInTheDocument();
+  open.unmount();
+  context.value = league({ kind: 'POOL' });
+  setup();
+  expect(screen.getByRole('button', { name: 'Premios' })).toBeInTheDocument();
+});

@@ -42,6 +42,7 @@ const leagueScopedKeys = (groupId: string) => [
   queryKeys.group(groupId),
   queryKeys.groupMembers(groupId),
   queryKeys.leagueScoring(groupId),
+  queryKeys.leaguePrizes(groupId),
   queryKeys.predictions(groupId),
   queryKeys.leaderboard(groupId),
   queryKeys.leaderboardMatchdays(groupId),

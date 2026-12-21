@@ -53,6 +53,10 @@ class LeagueAccessMatrixIntegrationTest {
 
     private static final HttpClient HTTP = HttpClient.newHttpClient();
 
+    /** Unos premios válidos: 5 € cada 5 jornadas, todo al ganador de cada jornada. */
+    private static final String PRIZES = "{\"feeCents\":500,\"roundsPerPayment\":5,\"fromRound\":\"Jornada 10\","
+            + "\"roundPercent\":100,\"shares\":[100],\"excluded\":{\"Jornada 10\":[\"u7\"]}}";
+
     @MockitoBean private DataInitializer dataInitializer;
     @MockitoBean private TopScorerService topScorerService;
     @MockitoBean private SyncService syncService;
@@ -90,6 +94,7 @@ class LeagueAccessMatrixIntegrationTest {
         return List.of(
                 "/api/groups/" + leagueId + "/members",
                 "/api/groups/" + leagueId + "/scoring",
+                "/api/groups/" + leagueId + "/prizes",
                 "/api/groups/" + leagueId + "/competition/teams",
                 "/api/groups/" + leagueId + "/competition/matches",
                 "/api/groups/" + leagueId + "/competition/standings",
@@ -112,6 +117,8 @@ class LeagueAccessMatrixIntegrationTest {
                 request(base + "/regenerate-code").POST(HttpRequest.BodyPublishers.noBody()),
                 request(base + "/repeat").POST(HttpRequest.BodyPublishers.noBody()),
                 request(base + "/scoring").PUT(HttpRequest.BodyPublishers.ofString("{}")).header("Content-Type", json),
+                request(base + "/prizes").PUT(HttpRequest.BodyPublishers.ofString(PRIZES)).header("Content-Type", json),
+                request(base + "/prizes").DELETE(),
                 request(base + "/members/" + adminId).DELETE(),
                 request(base + "/members/" + adminId + "/payment")
                         .PUT(HttpRequest.BodyPublishers.ofString("{\"status\":\"PAID\"}")).header("Content-Type", json),
@@ -160,6 +167,27 @@ class LeagueAccessMatrixIntegrationTest {
             }
         }
         assertThat(allowed).as("cambios permitidos a quien no administra la liga").isEmpty();
+    }
+
+    @Test
+    void theAdminSetsChangesAndRemovesThePrizes() throws Exception {
+        String path = "/api/groups/" + leagueId + "/prizes";
+        String admin = jwtUtil.generateAccessToken(adminId, "admin-matrix@test.invalid");
+        assertThat(send(request(path).PUT(HttpRequest.BodyPublishers.ofString(PRIZES))
+                .header("Content-Type", "application/json"), admin).statusCode()).isEqualTo(200);
+        assertThat(send(request(path).GET(), memberToken).body())
+                .contains("\"feeCents\":500", "\"fromRound\":\"Jornada 10\"", "\"u7\"")
+                .doesNotContain("sharesComplete");
+
+        for (String wrong : List.of(PRIZES.replace("[100]", "[60,30]"), PRIZES.replace("500", "0"),
+                PRIZES.replace("u7", "7"), PRIZES.replace("\"roundPercent\":100", "\"roundPercent\":101"))) {
+            assertThat(send(request(path).PUT(HttpRequest.BodyPublishers.ofString(wrong))
+                    .header("Content-Type", "application/json"), admin).statusCode()).as(wrong).isEqualTo(400);
+        }
+
+        assertThat(send(request(path).DELETE(), admin).statusCode()).isEqualTo(200);
+        assertThat(send(request(path).DELETE(), admin).statusCode()).isEqualTo(200);
+        assertThat(send(request(path).GET(), memberToken).body()).isEqualTo("{\"config\":null}");
     }
 
     @Test

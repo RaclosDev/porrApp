@@ -1,0 +1,187 @@
+import { describe, expect, it } from 'vitest';
+import type { MatchdayPoints, ParticipantScore } from '../../types/api';
+import type { PrizesConfig } from '../../services/endpoints/prizes';
+import {
+  currentPeriodIndex,
+  parseEuros,
+  prizeBalances,
+  prizePeriods,
+  prizePlayers,
+  prizeRounds,
+  winnersOf,
+  type PrizePlayer,
+} from '../../utils/prizes';
+
+const NOW = Date.parse('2026-12-21T12:00:00Z');
+
+const player = (id: number, total = 0): PrizePlayer => ({
+  key: `u${id}`,
+  name: `Jugador ${id}`,
+  userId: id,
+  avatarUrl: null,
+  predictionId: id,
+  total,
+});
+const four = [1, 2, 3, 4].map((id) => player(id));
+
+const round = (
+  number: number,
+  points: Record<string, number> = {},
+  state: 'done' | 'live' | 'upcoming' = 'done',
+): MatchdayPoints => ({
+  label: `Jornada ${number}`,
+  date: state === 'upcoming' ? '2027-01-10T20:00:00' : '2026-12-01T20:00:00',
+  finished: state === 'done',
+  current: false,
+  matchCount: 10,
+  pointsByPrediction: points,
+});
+
+const config = (over: Partial<PrizesConfig> = {}): PrizesConfig => ({
+  feeCents: 500,
+  roundsPerPayment: 5,
+  fromRound: null,
+  toRound: null,
+  roundPercent: 100,
+  shares: [100],
+  excluded: {},
+  ...over,
+});
+
+const periodsOf = (over: Partial<PrizesConfig>, rounds: MatchdayPoints[], ended = false) =>
+  prizePeriods({ config: config(over), rounds, players: four, ended, now: NOW });
+
+describe('winnersOf', () => {
+  const points = (values: number[]) => (p: PrizePlayer) => values[Number(p.userId) - 1];
+  const cents = (values: number[], pot: number, shares: number[]) =>
+    winnersOf(four, points(values), pot, shares).map((w) => [w.player.userId, w.place, w.cents]);
+
+  it('un empate se reparte los premios de los puestos que ocupa, y el siguiente cobra el suyo', () => {
+    expect(cents([9, 9, 6, 0], 1000, [60, 30, 10])).toEqual([
+      [1, 1, 450],
+      [2, 1, 450],
+      [3, 3, 100],
+    ]);
+  });
+
+  it('reparte el bote entero aunque no salga exacto', () => {
+    const shared = cents([3, 3, 3, 0], 800, [100]);
+    expect(shared.map(([, , won]) => won)).toEqual([267, 267, 266]);
+  });
+
+  it('con menos gente que premios, no se queda dinero sin repartir', () => {
+    const two = winnersOf(four.slice(0, 2), points([9, 3]), 1000, [60, 30, 10]);
+    expect(two.map((w) => w.cents)).toEqual([667, 333]);
+  });
+});
+
+describe('prizePeriods', () => {
+  it('5 € cada 5 jornadas desde la 3: pagos seguidos y un premio por jornada', () => {
+    const rounds = Array.from({ length: 12 }, (_, i) =>
+      round(i + 1, { 1: 9 }, i < 8 ? 'done' : 'upcoming'),
+    );
+    const periods = periodsOf({ fromRound: 'Jornada 3' }, rounds);
+    expect(periods.map((p) => [p.labels[0], p.labels.length, p.status])).toEqual([
+      ['Jornada 3', 5, 'done'],
+      ['Jornada 8', 5, 'live'],
+    ]);
+    expect(periods[0].potCents).toBe(2000);
+    expect(periods[0].rounds.map((r) => r.cents)).toEqual([400, 400, 400, 400, 400]);
+    expect(periods[0].final).toBeNull();
+    expect(currentPeriodIndex(periods)).toBe(1);
+  });
+
+  it('para en la última jornada elegida', () => {
+    const rounds = Array.from({ length: 12 }, (_, i) => round(i + 1));
+    const periods = periodsOf({ fromRound: 'Jornada 3', toRound: 'Jornada 7' }, rounds);
+    expect(periods).toHaveLength(1);
+    expect(periods[0].labels.at(-1)).toBe('Jornada 7');
+  });
+
+  it('una jornada en juego da un premio provisional; sin puntos o sin empezar, ninguno', () => {
+    const [period] = periodsOf({}, [
+      round(1, { 2: 6 }, 'live'),
+      round(2, {}, 'live'),
+      round(3, {}, 'upcoming'),
+    ]);
+    expect(period.rounds.map((r) => [r.status, r.winners.length])).toEqual([
+      ['live', 1],
+      ['live', 0],
+      ['upcoming', 0],
+    ]);
+  });
+
+  it('una jornada acabada en la que nadie puntúa se devuelve entre todos', () => {
+    const [period] = periodsOf({ roundsPerPayment: 1 }, [round(1)]);
+    expect(period.rounds[0].winners.map((w) => w.cents)).toEqual([500, 500, 500, 500]);
+  });
+
+  it('parte por jornadas y parte al final suman el bote; el final va por los puntos del pago', () => {
+    const [period] = periodsOf({ roundsPerPayment: 2, roundPercent: 33 }, [
+      round(1, { 1: 9, 2: 6 }),
+      round(2, { 3: 7, 2: 6 }),
+    ]);
+    expect(period.rounds.map((r) => r.cents)).toEqual([330, 330]);
+    expect(period.final?.cents).toBe(1340);
+    expect(period.final?.winners[0]).toMatchObject({ points: 12, player: { userId: 2 } });
+  });
+
+  it('sin jornadas (un cuadro), se paga una vez y gana la clasificación general al terminar', () => {
+    const input = {
+      config: config({ roundsPerPayment: null, roundPercent: 0 }),
+      rounds: [],
+      players: [player(1, 40), player(2, 55)],
+      now: NOW,
+    };
+    const [live] = prizePeriods({ ...input, ended: false });
+    expect(live.status).toBe('live');
+    expect(live.final?.winners[0].player.userId).toBe(2);
+    expect(prizePeriods({ ...input, ended: true })[0].status).toBe('done');
+  });
+
+  it('quien deja de poner dinero no cuenta desde ese pago, sin tocar los anteriores', () => {
+    const rounds = [1, 2, 3].map((number) => round(number, { 4: 9, 1: 3 }));
+    const periods = periodsOf({ roundsPerPayment: 1, excluded: { 'Jornada 2': ['u4'] } }, rounds);
+    expect(periods.map((p) => p.players.length)).toEqual([4, 3, 3]);
+    expect(periods.map((p) => p.rounds[0].winners[0].player.userId)).toEqual([4, 1, 1]);
+  });
+});
+
+it('el saldo separa lo ganado de lo que está en juego y cuenta los pagos empezados', () => {
+  const periods = periodsOf({ roundsPerPayment: 1 }, [
+    round(1, { 1: 9 }),
+    round(2, { 1: 9 }, 'live'),
+    round(3, {}, 'upcoming'),
+  ]);
+  const [first, second] = prizeBalances(periods, 500);
+  expect(first).toMatchObject({ paidCents: 1000, wonCents: 2000, liveCents: 2000 });
+  expect(second).toMatchObject({ paidCents: 1000, wonCents: 0, liveCents: 0 });
+});
+
+it('solo hay premio por jornada en las ligas que puntúan partido a partido', () => {
+  const rounds = [round(1), { ...round(2), label: 'Octavos de final' }];
+  expect(prizeRounds(rounds, 'MATCH_DAY')).toHaveLength(2);
+  expect(prizeRounds(rounds, 'SEASON', ['MATCHDAYS', 'KNOCKOUTS'])).toHaveLength(1);
+  expect(prizeRounds(rounds, 'SEASON', ['KNOCKOUTS'])).toHaveLength(0);
+  expect(prizeRounds(rounds, 'SURVIVOR')).toHaveLength(0);
+});
+
+it('quien tiene la cuota pendiente no juega', () => {
+  const rows = [
+    { id: 1, userId: 7, name: 'Ana', total: 3, pending: false },
+    { id: 2, userId: null, name: 'Invitado', total: 1, pending: false },
+    { id: 3, userId: 9, name: 'Luis', total: 9, pending: true },
+  ] as ParticipantScore[];
+  expect(prizePlayers(rows).map((p) => p.key)).toEqual(['u7', 'p2']);
+});
+
+it('lee cantidades en euros con coma o punto', () => {
+  expect(['5', '5,5', '0.50', '', 'abc', '5,555'].map(parseEuros)).toEqual([
+    500,
+    550,
+    50,
+    null,
+    null,
+    null,
+  ]);
+});

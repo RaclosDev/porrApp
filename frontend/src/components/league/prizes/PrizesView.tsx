@@ -1,0 +1,262 @@
+import { useMemo, useState } from 'react';
+import { ChevronLeft, ChevronRight, Settings } from 'lucide-react';
+import type { MatchdayPoints } from '../../../types/api';
+import type { PrizesConfig } from '../../../services/endpoints/prizes';
+import {
+  currentPeriodIndex,
+  prizeBalances,
+  prizePeriods,
+  type PrizePeriod,
+  type PrizePlayer,
+  type PrizeRound,
+} from '../../../utils/prizes';
+import { listNames } from './prizeText';
+import { displayRoundLabel } from '../../../utils/matchday';
+import { UserAvatar } from '../../Avatar';
+import Tabs from '../../Tabs';
+import PrizePlayersEditor from './PrizePlayersEditor';
+import { money, periodTitle } from './prizeText';
+
+/** Con más premios que estos se enseñan los últimos jugados y el siguiente. */
+const MAX_ROUNDS = 8;
+
+const STATUS_TEXT = { done: null, live: 'En juego', upcoming: null };
+
+/** Un premio: su jornada, quién se lo lleva (los empatados, juntos) y cuánto. */
+function PrizeRow({ prize, title }: { prize: PrizeRound; title: string }) {
+  const places = [...new Set(prize.winners.map((winner) => winner.place))].map((place) =>
+    prize.winners.filter((winner) => winner.place === place),
+  );
+  return (
+    <li className={`prizes-row is-${prize.status}`}>
+      <div className="prizes-row-head">
+        <span className="prizes-row-title">{title}</span>
+        {STATUS_TEXT[prize.status] && (
+          <span className="prizes-live">{STATUS_TEXT[prize.status]}</span>
+        )}
+        <span className="prizes-row-total">{money(prize.cents)}</span>
+      </div>
+      {places.map((winners) => (
+        <div key={winners[0].place} className="prizes-winner">
+          <span className="prizes-winner-name">
+            {prize.winners[0].place !== winners[0].place || places.length > 1
+              ? `${winners[0].place}.º `
+              : ''}
+            {listNames(winners.map((winner) => winner.player.name))}
+          </span>
+          <span className="prizes-winner-points">{winners[0].points} pts</span>
+          {(winners.length > 1 || places.length > 1) && (
+            <span className="prizes-winner-cents">
+              {money(winners[0].cents)}
+              {winners.length > 1 && ' c/u'}
+            </span>
+          )}
+        </div>
+      ))}
+    </li>
+  );
+}
+
+function Balances({
+  periods,
+  feeCents,
+  all,
+}: {
+  periods: PrizePeriod[];
+  feeCents: number;
+  all: boolean;
+}) {
+  const rows = prizeBalances(periods, feeCents).filter((row) => row.wonCents + row.liveCents > 0);
+  return (
+    <ul className="prizes-balances">
+      {rows.map(({ player, paidCents, wonCents, liveCents }) => (
+        <li key={player.key} className="prizes-balance">
+          <UserAvatar url={player.avatarUrl} userId={player.userId} name={player.name} size={32} />
+          <span className="prizes-balance-name">
+            {player.name}
+            {all && <small>Ha puesto {money(paidCents)}</small>}
+          </span>
+          <span className="prizes-balance-cents">
+            {money(wonCents + liveCents)}
+            {liveCents > 0 && (
+              <small>{wonCents > 0 ? `${money(liveCents)} en juego` : 'en juego'}</small>
+            )}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+interface Props {
+  config: PrizesConfig;
+  rounds: MatchdayPoints[];
+  players: PrizePlayer[];
+  ended: boolean;
+  noun: string;
+  saving: boolean;
+  /** Solo para quien administra. */
+  onEdit?: () => void;
+  onSave?: (config: PrizesConfig) => Promise<unknown>;
+}
+
+/** Quién va ganando los premios: el bote del pago elegido, lo que cobra cada uno y premio a premio. */
+export default function PrizesView({
+  config,
+  rounds,
+  players,
+  ended,
+  noun,
+  saving,
+  onEdit,
+  onSave,
+}: Props) {
+  const periods = useMemo(
+    () => prizePeriods({ config, rounds, players, ended }),
+    [config, rounds, players, ended],
+  );
+  const [chosen, setChosen] = useState<number | null>(null);
+  const [scope, setScope] = useState<'period' | 'all'>('period');
+  const [editingPlayers, setEditingPlayers] = useState(false);
+  const [allRounds, setAllRounds] = useState(false);
+
+  const index = Math.min(chosen ?? currentPeriodIndex(periods), periods.length - 1);
+  const period = periods[index];
+  const step = (delta: number) => {
+    setChosen(index + delta);
+    setEditingPlayers(false);
+  };
+
+  if (editingPlayers && onSave) {
+    return (
+      <PrizePlayersEditor
+        players={players}
+        playing={period.players}
+        title={periodTitle(period.labels)}
+        saving={saving}
+        onCancel={() => setEditingPlayers(false)}
+        onSave={(excluded) =>
+          void onSave({
+            ...config,
+            excluded: { ...config.excluded, [period.key]: excluded },
+          }).then(
+            () => setEditingPlayers(false),
+            // El aviso del fallo ya lo enseña la hoja; la lista sigue abierta para reintentar.
+            () => undefined,
+          )
+        }
+      />
+    );
+  }
+
+  const started = periods.filter((item) => item.status !== 'upcoming');
+  const all = scope === 'all' && started.length > 1;
+  const shownPeriods = all ? started : [period];
+  const title = periodTitle(shownPeriods.flatMap((item) => item.labels));
+  const pot = shownPeriods.reduce((sum, item) => sum + item.potCents, 0);
+  const hasWinners = shownPeriods.some(
+    (item) => item.final?.winners.length || item.rounds.some((round) => round.winners.length),
+  );
+  const played = period.rounds.filter((round) => round.status !== 'upcoming').length;
+  const collapsed = period.rounds.length > MAX_ROUNDS && !allRounds;
+  const shownRounds = collapsed
+    ? period.rounds.slice(Math.max(0, played - MAX_ROUNDS + 1), Math.max(played + 1, MAX_ROUNDS))
+    : period.rounds;
+  const playersText = `${period.players.length} × ${money(config.feeCents)}`;
+
+  return (
+    <>
+      <div className="prizes-nav">
+        {periods.length > 1 && !all && (
+          <button
+            type="button"
+            className="prizes-step"
+            onClick={() => step(-1)}
+            disabled={index === 0}
+            aria-label="Pago anterior"
+          >
+            <ChevronLeft size={18} aria-hidden="true" />
+          </button>
+        )}
+        <h3 className="prizes-period" aria-live="polite">
+          {title}
+        </h3>
+        {periods.length > 1 && !all && (
+          <button
+            type="button"
+            className="prizes-step"
+            onClick={() => step(1)}
+            disabled={index === periods.length - 1}
+            aria-label="Pago siguiente"
+          >
+            <ChevronRight size={18} aria-hidden="true" />
+          </button>
+        )}
+      </div>
+
+      <div className="prizes-pot">
+        <span className="prizes-pot-total">
+          <small>Bote</small>
+          <strong>{money(pot)}</strong>
+        </span>
+        {all ? null : onSave ? (
+          <button
+            type="button"
+            className="prizes-pot-players"
+            onClick={() => setEditingPlayers(true)}
+            aria-label={`${playersText}: elegir quién juega`}
+          >
+            {playersText}
+          </button>
+        ) : (
+          <span>{playersText}</span>
+        )}
+        {onEdit && (
+          <button
+            type="button"
+            className="prizes-step"
+            onClick={onEdit}
+            aria-label="Configurar los premios"
+          >
+            <Settings size={18} aria-hidden="true" />
+          </button>
+        )}
+      </div>
+
+      {started.length > 1 && (
+        <Tabs
+          fill
+          size="sm"
+          aria-label="Qué se suma"
+          value={scope}
+          onChange={setScope}
+          items={[
+            { id: 'period', label: 'Este pago' },
+            { id: 'all', label: 'Todo' },
+          ]}
+        />
+      )}
+      {hasWinners && (
+        <section aria-label="Quién va ganando">
+          <Balances periods={shownPeriods} feeCents={config.feeCents} all={all} />
+        </section>
+      )}
+
+      {!all && (
+        <ul className="prizes-rows" aria-label="Premios">
+          {shownRounds.map((round) => (
+            <PrizeRow key={round.label} prize={round} title={displayRoundLabel(round.label)} />
+          ))}
+          {collapsed && (
+            <li>
+              <button type="button" className="prizes-more" onClick={() => setAllRounds(true)}>
+                Ver las {period.rounds.length} {noun}s
+              </button>
+            </li>
+          )}
+          {period.final && <PrizeRow prize={period.final} title="Al final" />}
+        </ul>
+      )}
+    </>
+  );
+}

@@ -1,0 +1,290 @@
+import { useState, type FormEvent } from 'react';
+import type { MatchdayPoints } from '../../../types/api';
+import type { PrizesConfig } from '../../../services/endpoints/prizes';
+import { displayRoundLabel } from '../../../utils/matchday';
+import { parseEuros } from '../../../utils/prizes';
+import { MONEY_NOTE } from '../../poker/pokerFormat';
+import Field from '../../Field';
+import SelectMenu from '../../SelectMenu';
+import Tabs from '../../Tabs';
+import { money } from './prizeText';
+
+type Frequency = 'round' | 'block' | 'whole';
+type Award = 'round' | 'final' | 'both';
+
+/** Reparto de partida según cuántos puestos se premian. */
+const SHARES: Record<number, number[]> = { 1: [100], 2: [70, 30], 3: [60, 30, 10] };
+
+const isCount = (text: string, max: number) =>
+  /^\d+$/.test(text) && Number(text) >= 1 && Number(text) <= max;
+
+interface Props {
+  config: PrizesConfig | null;
+  rounds: MatchdayPoints[];
+  noun: string;
+  playerCount: number;
+  saving: boolean;
+  onSave: (config: PrizesConfig) => void;
+  onCancel?: () => void;
+  onRemove?: () => void;
+}
+
+/** Ajustes de los premios: cuota, cada cuánto se paga, qué jornadas cubre y cómo se reparte el bote. */
+export default function PrizesForm({
+  config,
+  rounds,
+  noun,
+  playerCount,
+  saving,
+  onSave,
+  onCancel,
+  onRemove,
+}: Props) {
+  const byRounds = rounds.length > 0;
+  const current = rounds.find((round) => round.current)?.label ?? rounds[0]?.label ?? '';
+  const [fee, setFee] = useState(config ? String(config.feeCents / 100).replace('.', ',') : '');
+  const [frequency, setFrequency] = useState<Frequency>(() => {
+    if (!byRounds) return 'whole';
+    if (!config) return 'block';
+    if (!config.roundsPerPayment) return 'whole';
+    return config.roundsPerPayment === 1 ? 'round' : 'block';
+  });
+  const [block, setBlock] = useState(
+    String(config?.roundsPerPayment && config.roundsPerPayment > 1 ? config.roundsPerPayment : 5),
+  );
+  const [from, setFrom] = useState(config ? (config.fromRound ?? '') : current);
+  const [to, setTo] = useState(config?.toRound ?? '');
+  const [award, setAward] = useState<Award>(() => {
+    if (!byRounds || config?.roundPercent === 0) return 'final';
+    return !config || config.roundPercent === 100 ? 'round' : 'both';
+  });
+  const [percent, setPercent] = useState(
+    String(config && config.roundPercent % 100 ? config.roundPercent : 50),
+  );
+  const [shares, setShares] = useState((config?.shares ?? SHARES[1]).map(String));
+
+  const feeCents = parseEuros(fee);
+  const sharesTotal = shares.reduce((sum, share) => sum + (Number(share) || 0), 0);
+  const labels = rounds.map((round) => round.label);
+  const start = Math.max(0, labels.indexOf(from));
+  const end = to ? labels.indexOf(to) : -1;
+  const left = (end >= start ? end + 1 : labels.length) - start;
+  const covered =
+    frequency === 'round' ? 1 : frequency === 'block' ? Math.min(Number(block) || 1, left) : left;
+  // Pagando cada jornada, el premio es siempre el de esa jornada.
+  const splitsRounds = byRounds && frequency !== 'round';
+  const roundPercent = !byRounds
+    ? 0
+    : !splitsRounds || award === 'round'
+      ? 100
+      : award === 'final'
+        ? 0
+        : Number(percent);
+
+  const valid =
+    feeCents != null &&
+    feeCents > 0 &&
+    feeCents <= 1_000_000 &&
+    (frequency !== 'block' || isCount(block, 100)) &&
+    (award !== 'both' || !splitsRounds || isCount(percent, 99)) &&
+    shares.every((share) => isCount(share, 100)) &&
+    sharesTotal === 100;
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (!valid || feeCents == null) return;
+    onSave({
+      feeCents,
+      roundsPerPayment: frequency === 'whole' ? null : frequency === 'round' ? 1 : Number(block),
+      fromRound: byRounds && from ? from : null,
+      toRound: byRounds && to && end >= start ? to : null,
+      roundPercent,
+      shares: shares.map(Number),
+      excluded: config?.excluded ?? {},
+    });
+  };
+
+  const pot = (feeCents ?? 0) * playerCount;
+  const perRound = Math.floor((pot * roundPercent) / 100 / covered);
+  const final = pot - Math.floor((pot * roundPercent) / 100);
+  const summary = [
+    `Bote ${money(pot)}`,
+    splitsRounds && perRound > 0 && `${money(perRound)} por ${noun}`,
+    splitsRounds && final > 0 && roundPercent > 0 && `${money(final)} al final`,
+  ].filter(Boolean);
+
+  const roundItems = labels.map((label) => ({ value: label, label: displayRoundLabel(label) }));
+
+  return (
+    <form className="prizes-form" onSubmit={submit}>
+      <Field label="Cuota por persona" className="prizes-fee">
+        {(control) => (
+          <span className="prizes-unit" data-unit="€">
+            <input
+              {...control}
+              className="glass-input"
+              inputMode="decimal"
+              autoComplete="off"
+              placeholder="5"
+              maxLength={8}
+              value={fee}
+              onChange={(event) => setFee(event.target.value)}
+            />
+          </span>
+        )}
+      </Field>
+
+      {byRounds && (
+        <div className="field">
+          <span className="field-label">Se paga</span>
+          <Tabs<Frequency>
+            fill
+            aria-label="Cada cuánto se paga"
+            value={frequency}
+            onChange={setFrequency}
+            items={[
+              { id: 'round', label: `Cada ${noun}` },
+              { id: 'block', label: `Cada varias` },
+              { id: 'whole', label: 'Una vez' },
+            ]}
+          />
+        </div>
+      )}
+      {frequency === 'block' && (
+        <Field label={`${noun[0].toUpperCase()}${noun.slice(1)}s por pago`}>
+          <input
+            className="glass-input"
+            inputMode="numeric"
+            maxLength={3}
+            value={block}
+            onChange={(event) => setBlock(event.target.value)}
+          />
+        </Field>
+      )}
+      {byRounds && (
+        <div className="prizes-range">
+          <Field label="Desde">
+            <SelectMenu
+              className="glass-input"
+              label="Desde"
+              value={from}
+              onChange={(value) => {
+                setFrom(value);
+                if (to && labels.indexOf(to) < labels.indexOf(value)) setTo('');
+              }}
+              items={[{ value: '', label: 'El principio' }, ...roundItems]}
+            />
+          </Field>
+          <Field label="Hasta">
+            <SelectMenu
+              className="glass-input"
+              label="Hasta"
+              value={to}
+              onChange={setTo}
+              items={[{ value: '', label: 'El final' }, ...roundItems.slice(start)]}
+            />
+          </Field>
+        </div>
+      )}
+
+      {splitsRounds && (
+        <div className="field">
+          <span className="field-label">Se premia</span>
+          <Tabs<Award>
+            fill
+            aria-label="Qué se premia"
+            value={award}
+            onChange={setAward}
+            items={[
+              { id: 'round', label: `Cada ${noun}` },
+              { id: 'final', label: 'Al final' },
+              { id: 'both', label: 'Las dos' },
+            ]}
+          />
+        </div>
+      )}
+      {splitsRounds && award === 'both' && (
+        <Field label={`Parte del bote para las ${noun}s`}>
+          {(control) => (
+            <span className="prizes-unit" data-unit="%">
+              <input
+                {...control}
+                className="glass-input"
+                inputMode="numeric"
+                maxLength={2}
+                value={percent}
+                onChange={(event) => setPercent(event.target.value)}
+              />
+            </span>
+          )}
+        </Field>
+      )}
+
+      <div className="field">
+        <span className="field-label">Cobran</span>
+        <Tabs
+          fill
+          aria-label="Cuántos puestos cobran"
+          value={String(shares.length)}
+          onChange={(count) => setShares(SHARES[Number(count)].map(String))}
+          items={[
+            { id: '1', label: 'El 1.º' },
+            { id: '2', label: '1.º y 2.º' },
+            { id: '3', label: '1.º a 3.º' },
+          ]}
+        />
+        {shares.length > 1 && (
+          <div className="prizes-shares">
+            {shares.map((share, index) => (
+              <label key={index} className="prizes-share">
+                <span>{index + 1}.º</span>
+                <span className="prizes-unit" data-unit="%">
+                  <input
+                    className="glass-input"
+                    aria-label={`Porcentaje del ${index + 1}.º`}
+                    inputMode="numeric"
+                    maxLength={3}
+                    value={share}
+                    onChange={(event) =>
+                      setShares(shares.map((old, i) => (i === index ? event.target.value : old)))
+                    }
+                  />
+                </span>
+              </label>
+            ))}
+          </div>
+        )}
+        {sharesTotal !== 100 ? (
+          <p className="field-error" role="alert">
+            Suma {sharesTotal} %: tiene que ser 100 %.
+          </p>
+        ) : (
+          <p className="field-hint">Los empates se reparten el premio.</p>
+        )}
+      </div>
+
+      {pot > 0 && (
+        <p className="prizes-summary" aria-live="polite">
+          {summary.join(' · ')}
+        </p>
+      )}
+
+      <div className="prizes-actions">
+        {onCancel && (
+          <button type="button" className="glass-btn" onClick={onCancel}>
+            Cancelar
+          </button>
+        )}
+        <button type="submit" className="glass-btn primary-btn" disabled={!valid || saving}>
+          Guardar
+        </button>
+      </div>
+      <p className="field-hint">{MONEY_NOTE}</p>
+      {onRemove && (
+        <button type="button" className="prizes-remove" onClick={onRemove} disabled={saving}>
+          Quitar premios
+        </button>
+      )}
+    </form>
+  );
+}

@@ -29,7 +29,7 @@ public class PoolLeagueGuard implements WebMvcConfigurer, HandlerInterceptor {
 
     /** Rutas de porra que llevan la liga en la ruta: {@code /api/groups/{id}/...}. */
     static final String[] BY_PATH = {"/api/groups/*/competition/**", "/api/groups/*/scoring",
-            "/api/groups/*/repeat", "/api/groups/*/scorer-pick", "/api/groups/*/scorer-picks",
+            "/api/groups/*/prizes", "/api/groups/*/repeat", "/api/groups/*/scorer-pick", "/api/groups/*/scorer-picks",
             "/api/groups/*/scorer-picks/**"};
 
     private final ObjectProvider<LeagueRepository> leagues;

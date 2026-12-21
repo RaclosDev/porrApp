@@ -26,6 +26,7 @@ export * from './endpoints/tournament';
 export * from './endpoints/predictions';
 export * from './endpoints/leaderboard';
 export * from './endpoints/leagues';
+export * from './endpoints/prizes';
 export * from './endpoints/users';
 export * from './endpoints/pushApi';
 export * from './endpoints/scorerPicks';
