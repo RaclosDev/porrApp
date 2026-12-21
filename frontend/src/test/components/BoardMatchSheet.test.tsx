@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import MatchSheet, { type SheetActions } from '../../components/board/MatchSheet';
+import MatchSheet from '../../components/board/MatchSheet';
+import type { SheetActions } from '../../components/board/sheet/sheetTypes';
 import { finished, match, names } from '../boardFixtures';
 
 function actions(overrides: Partial<SheetActions> = {}): SheetActions {

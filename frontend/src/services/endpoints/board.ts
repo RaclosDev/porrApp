@@ -158,7 +158,7 @@ export interface BoardEntry {
   createdAt: string;
 }
 
-export interface BoardSideState {
+interface BoardSideState {
   sideId: number;
   total: number;
   current: number;

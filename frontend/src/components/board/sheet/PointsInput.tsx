@@ -1,0 +1,200 @@
+import { useRef, useState } from 'react';
+import { correctionTitle, shownTotal } from '../boardFormat';
+import EntryButtons from './EntryButtons';
+import RoundCounters from './RoundCounters';
+import SideFaces from './SideFaces';
+import { parseWhole, savedValue, sendEntry, useCounters } from './entryValues';
+import type { EntryInputProps } from './sheetTypes';
+
+/** Puntos por lado: por ronda, por juegos, resultado final y enfrentamiento con marcador. */
+export default function PointsInput(props: EntryInputProps) {
+  const { match, label, actions, editing, onDone, onInstantWin } = props;
+  const mode = match.rules.mode ?? null;
+  // Un juego ganado de golpe se guarda como «ganó» con la mano a cero: al corregirlo, eso es lo que se ve.
+  const instantWinner =
+    match.sheet === 'SETS' &&
+    editing &&
+    editing.values.every((value) => !value.points) &&
+    editing.values.find((value) => value.won)?.sideId;
+  const [setWinner, setSetWinner] = useState<number | null>(instantWinner || null);
+  const [points, setPoints] = useState<Record<number, string>>(() =>
+    Object.fromEntries(
+      match.sides.map((side) => [
+        side.id,
+        instantWinner ? '' : (savedValue(editing, side.id)?.points?.toString() ?? ''),
+      ]),
+    ),
+  );
+  const counters = useCounters(match, editing);
+  const inputs = useRef<(HTMLInputElement | null)[]>([]);
+  const alive = match.sides.filter(
+    (side) => !match.state.sides.find((s) => s.sideId === side.id)?.eliminated,
+  );
+
+  const parsed = (sideId: number) => parseWhole(points[sideId]);
+  const anyPoints = match.sides.some((side) => parsed(side.id) !== null);
+  const invertSign = (sideId: number) =>
+    setPoints((current) => {
+      const text = current[sideId] ?? '';
+      return { ...current, [sideId]: text.startsWith('-') ? text.slice(1) : `-${text}` };
+    });
+  const save = (winner?: number) =>
+    sendEntry(
+      props,
+      match.sides.map((side) => ({
+        sideId: side.id,
+        points: parsed(side.id) ?? (match.sheet === 'FINAL' || match.sheet === 'VERSUS' ? null : 0),
+        won: side.id === winner,
+        extras: counters.of(side.id),
+      })),
+      () => {
+        setPoints({});
+        counters.reset();
+        inputs.current[0]?.focus();
+      },
+    );
+
+  // Marcador a la vista del dedo: con el móvil en la mano, el de arriba se queda fuera de pantalla.
+  const miniScore =
+    !editing && match.entries.length > 0
+      ? match.sides
+          .map((side) => {
+            const own = match.state.sides.find((item) => item.sideId === side.id);
+            return `${label(side)} ${match.sheet === 'SETS' ? (own?.total ?? 0) : shownTotal(match.rules, own?.total ?? 0)}`;
+          })
+          .join(' · ')
+      : null;
+  const balance = match.sides.reduce((total, side) => total + (parsed(side.id) ?? 0), 0);
+  const unbalanced = mode === 'CHIPS' && balance !== 0;
+  return (
+    <section className="board-input" aria-label="Apuntar">
+      {miniScore && (
+        <p className="board-mini-score" aria-label="Cómo va">
+          {miniScore}
+        </p>
+      )}
+      <p className="field-label">
+        {editing
+          ? correctionTitle(match, editing)
+          : mode === 'CHIPS'
+            ? 'Lo que gana o pierde cada uno'
+            : mode === 'COUNTDOWN'
+              ? `Ronda ${match.entries.length + 1}: puntos que hace cada uno`
+              : match.sheet === 'FINAL'
+                ? 'Puntos de cada uno al acabar'
+                : match.sheet === 'VERSUS'
+                  ? 'Marcador'
+                  : match.sheet === 'SETS'
+                    ? `Juego ${match.state.currentSet ?? 1}: puntos de esta mano`
+                    : `Ronda ${match.entries.length + 1}`}
+      </p>
+      <ul className="board-points-list">
+        {match.sides.map((side, index) => {
+          const out = !alive.includes(side);
+          return (
+            <li key={side.id} className={out ? 'is-out' : undefined}>
+              <span className="board-points-name">
+                <SideFaces side={side} size={32} />
+                {label(side)}
+              </span>
+              <span className="board-points-field">
+                <button
+                  type="button"
+                  className={`board-sign${(points[side.id] ?? '').trim().startsWith('-') ? ' is-negative' : ''}`}
+                  aria-label={`Cambiar el signo de ${label(side)}`}
+                  onClick={() => invertSign(side.id)}
+                >
+                  ±
+                </button>
+                <input
+                  ref={(element) => {
+                    inputs.current[index] = element;
+                  }}
+                  className="glass-input board-points-input"
+                  inputMode="numeric"
+                  enterKeyHint={index === match.sides.length - 1 ? 'done' : 'next'}
+                  aria-label={`Puntos de ${label(side)}`}
+                  value={points[side.id] ?? ''}
+                  placeholder={out ? 'fuera' : '0'}
+                  onChange={(event) =>
+                    setPoints((current) => ({
+                      ...current,
+                      [side.id]: event.target.value.replace(/[^\d,.-]/g, ''),
+                    }))
+                  }
+                  onKeyDown={(event) => {
+                    if (event.key !== 'Enter') return;
+                    event.preventDefault();
+                    const next = inputs.current[index + 1];
+                    if (next) next.focus();
+                    else if (anyPoints) void save();
+                  }}
+                />
+              </span>
+              {match.sheet === 'SETS' && (
+                <button
+                  type="button"
+                  className={`glass-btn create-league-small-btn${setWinner === side.id ? ' is-on' : ''}`}
+                  disabled={actions.busy}
+                  aria-pressed={editing ? setWinner === side.id : undefined}
+                  onClick={() =>
+                    editing
+                      ? // Corrigiendo se marca y se guarda con «Guardar corrección», como lo demás.
+                        setSetWinner((current) => (current === side.id ? null : side.id))
+                      : void save(side.id).then((ok) => ok && onInstantWin?.(label(side)))
+                  }
+                  title="Gana el juego de golpe (órdago, leg…)"
+                >
+                  Gana el juego
+                </button>
+              )}
+              <RoundCounters
+                match={match}
+                sideId={side.id}
+                sideName={label(side)}
+                counters={counters}
+              />
+            </li>
+          );
+        })}
+      </ul>
+      <EntryButtons
+        saveLabel={
+          match.sheet === 'FINAL' || match.sheet === 'VERSUS' ? 'Guardar resultado' : 'Apuntar'
+        }
+        editing={!!editing}
+        disabled={actions.busy || unbalanced || (!anyPoints && setWinner === null && !counters.any)}
+        onSave={() => void save(setWinner ?? undefined)}
+        onCancel={onDone}
+      />
+      {mode === 'COUNTDOWN' && match.rules.atTarget !== 'OUT' && (
+        <p className="poker-note">
+          {match.sides.some((side) => {
+            const left =
+              (match.rules.start ?? 0) -
+              (match.state.sides.find((item) => item.sideId === side.id)?.total ?? 0);
+            return (parsed(side.id) ?? 0) > left;
+          })
+            ? 'Quien se pasa de cero no resta nada en esta ronda.'
+            : 'Gana quien llega justo a cero; quien se pasa no resta nada en esa ronda.'}
+        </p>
+      )}
+      {mode === 'CHIPS' && (
+        <p className={`poker-note${unbalanced ? ' board-unbalanced' : ''}`} role="status">
+          {!anyPoints
+            ? 'Lo que se pierde va en negativo (botón ±). Entre todos tiene que dar cero.'
+            : unbalanced
+              ? balance > 0
+                ? `Sobran ${balance}: entre todos tiene que dar cero.`
+                : `Faltan ${-balance}: entre todos tiene que dar cero.`
+              : 'Cuadra: lo que ganan unos lo pierden otros.'}
+        </p>
+      )}
+      {match.sheet === 'FINAL' && !mode && !editing && (
+        <p className="poker-note">
+          ¿Solo queréis el ganador? Pon 1 punto al que gana y deja el resto vacío.
+        </p>
+      )}
+    </section>
+  );
+}

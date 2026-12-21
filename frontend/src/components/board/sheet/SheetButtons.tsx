@@ -1,0 +1,85 @@
+import { Check } from 'lucide-react';
+import { useCopiedFlag } from '../../../hooks/useCopiedFlag';
+import type { SheetPartProps } from './sheetTypes';
+
+/** Lo que se puede hacer con la partida entera: terminarla, repetirla, compartirla, reabrirla o borrarla. */
+export default function SheetButtons({ match, actions }: Omit<SheetPartProps, 'label'>) {
+  const playing = match.status === 'PLAYING';
+  const manual = match.rules.leagueSystem === 'MANUAL';
+  // «Enlace para mirar» dice «Copiado» 2 s tras copiar.
+  const [copied, copiedFlag] = useCopiedFlag<'watch'>();
+  return (
+    <div className="tracker-actions board-sheet-actions">
+      {playing && match.canEdit && match.entries.length > 0 && !match.state.finished && !manual && (
+        <button
+          type="button"
+          className="glass-btn"
+          disabled={actions.busy}
+          onClick={() => actions.finish()}
+        >
+          Terminar partida
+        </button>
+      )}
+      {!playing && (
+        <>
+          <button
+            type="button"
+            className="glass-btn primary-btn"
+            disabled={actions.busy}
+            onClick={actions.rematch}
+          >
+            Revancha
+          </button>
+          <button type="button" className="glass-btn" onClick={actions.newGame}>
+            Otro juego
+          </button>
+          <button type="button" className="glass-btn" onClick={actions.share}>
+            Compartir
+          </button>
+        </>
+      )}
+      {!playing && match.canReopen && (
+        <button
+          type="button"
+          className="glass-btn"
+          disabled={actions.busy}
+          onClick={actions.reopen}
+        >
+          Reabrir
+        </button>
+      )}
+      {playing && match.watchToken && (
+        <button
+          type="button"
+          className="glass-btn"
+          onClick={async () => {
+            if ((await actions.watchLink()) === true) copiedFlag('watch');
+          }}
+        >
+          {copied === 'watch' ? (
+            <span className="icon-swap">
+              <Check size={16} strokeWidth={2.25} aria-hidden="true" /> Copiado
+            </span>
+          ) : (
+            'Enlace para mirar'
+          )}
+        </button>
+      )}
+      {playing && actions.regroup && match.entries.length === 0 && match.sides.length > 1 && (
+        <button type="button" className="glass-btn" onClick={actions.regroup}>
+          {match.rules.teams === 'FACTIONS' ? 'Cambiar bandos' : 'Cambiar equipos'}
+        </button>
+      )}
+      {match.canDelete && (
+        <button
+          type="button"
+          className="glass-btn danger-btn"
+          disabled={actions.busy}
+          onClick={actions.deleteMatch}
+        >
+          {playing ? 'Quitar partida' : 'Borrar partida'}
+        </button>
+      )}
+    </div>
+  );
+}

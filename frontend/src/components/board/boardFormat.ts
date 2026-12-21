@@ -1,5 +1,6 @@
 import { longDay, parseIsoDay } from '../../utils/format';
 import type {
+  BoardEntry,
   BoardMatch,
   BoardMatchSummary,
   BoardMode,
@@ -287,7 +288,7 @@ export const nameMap = (players: { id: number; name: string }[]) =>
   new Map(players.map((player) => [player.id, player.name]));
 
 /** Número de una ronda o mano según la hoja. */
-export function entryLabel(sheet: BoardSheet): string {
+function entryLabel(sheet: BoardSheet): string {
   switch (sheet) {
     case 'SETS':
       return 'Mano';
@@ -310,3 +311,9 @@ export const isSingleShot = (sheet: BoardSheet, rules: BoardRules) =>
 
 /** «3 puntos», «1 punto». */
 export const pointsLabel = (points: number) => `${points} ${points === 1 ? 'punto' : 'puntos'}`;
+
+export const signed = (value: number) => (value > 0 ? `+${value}` : String(value));
+
+/** «Corregir ronda 3»: qué apunte se está corrigiendo. */
+export const correctionTitle = (match: BoardMatch, entry: BoardEntry) =>
+  `Corregir ${entryLabel(match.sheet).toLowerCase()} ${entry.number}`;
