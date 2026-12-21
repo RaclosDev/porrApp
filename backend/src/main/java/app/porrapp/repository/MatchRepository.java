@@ -54,7 +54,7 @@ public interface MatchRepository extends JpaRepository<Match, Long> {
               AND (m.finished = FALSE OR m.finished IS NULL)
               AND (m.status IS NULL OR m.status IN :statuses)
               AND m.matchDate > :past AND m.matchDate < :soon
-            ORDER BY m.matchDate DESC
+            ORDER BY m.matchDate DESC, m.id
             """)
     List<Match> findRadarLive(@Param("competitionId") Long competitionId,
                              @Param("past") Instant past, @Param("soon") Instant soon,
@@ -74,15 +74,17 @@ public interface MatchRepository extends JpaRepository<Match, Long> {
 
     /** Todos los partidos de una ronda exacta ("Jornada 16", "UFC 335: Oliveira vs. Lopes"), por fecha. */
     @EntityGraph(attributePaths = {"homeTeam", "awayTeam"})
-    List<Match> findByCompetitionIdAndRoundOrderByMatchDateAsc(Long competitionId, String round);
+    @Query("SELECT m FROM Match m WHERE m.competition.id = :competitionId AND m.round = :round ORDER BY m.matchDate ASC, m.id")
+    List<Match> findByCompetitionIdAndRoundOrderByMatchDateAsc(@Param("competitionId") Long competitionId,
+                                                              @Param("round") String round);
 
-    @Query(RADAR_MATCHES + " AND m.finished = TRUE ORDER BY m.matchDate DESC")
+    @Query(RADAR_MATCHES + " AND m.finished = TRUE ORDER BY m.matchDate DESC, m.id")
     List<Match> findRadarLast(@Param("competitionId") Long competitionId, Pageable pageable);
 
     @Query(RADAR_MATCHES + """
               AND m.finished = FALSE AND (m.status IS NULL OR m.status = :scheduled)
               AND m.matchDate > :now
-            ORDER BY m.matchDate ASC
+            ORDER BY m.matchDate ASC, m.id
             """)
     List<Match> findRadarNext(@Param("competitionId") Long competitionId, @Param("now") Instant now,
                              @Param("scheduled") MatchStatusNormalized scheduled, Pageable pageable);
@@ -124,7 +126,8 @@ public interface MatchRepository extends JpaRepository<Match, Long> {
     List<Match> findByCompetitionIdIn(Collection<Long> competitionIds);
 
     @EntityGraph(attributePaths = {"homeTeam", "awayTeam"})
-    List<Match> findByCompetitionIdOrderByMatchDateAsc(Long competitionId);
+    @Query("SELECT m FROM Match m WHERE m.competition.id = :competitionId ORDER BY m.matchDate ASC, m.id")
+    List<Match> findByCompetitionIdOrderByMatchDateAsc(@Param("competitionId") Long competitionId);
 
     long countByCompetitionId(Long competitionId);
 
@@ -188,7 +191,7 @@ public interface MatchRepository extends JpaRepository<Match, Long> {
               AND (LOWER(m.round) IN :names OR LOWER(m.groupName) IN :names
                    OR (m.matchDate >= :dayStart AND m.matchDate < :dayEnd)
                    OR (:undated = TRUE AND m.matchDate IS NULL))
-            ORDER BY m.matchDate ASC
+            ORDER BY m.matchDate ASC, m.id
             """)
     List<Match> findRoundCandidates(@Param("competitionId") Long competitionId,
                                     @Param("names") Collection<String> names,

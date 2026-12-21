@@ -19,7 +19,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -69,8 +68,7 @@ public class MatchdayBreakdownService {
             if (!scores(pick, participants, eliminatedAt)) continue;
             String label = MatchRound.label(edition, pick.getMatch());
             if (!isUsable(label)) continue;
-            matchdays.computeIfAbsent(label, key -> new Matchday(label, pick.getMatch().getMatchDate()))
-                    .addPoints(pick.getPrediction().getId(), pick.getPointsAwarded());
+            matchdays.computeIfAbsent(label, Matchday::new).addPoints(pick);
         }
 
         List<Matchday> ordered = new ArrayList<>(matchdays.values());
@@ -89,11 +87,11 @@ public class MatchdayBreakdownService {
         Map<String, Matchday> matchdays = new LinkedHashMap<>();
         MatchSelectionService.leagueCalendar(matchSelectionService, edition, matchRepository::findByCompetitionId).stream()
                 .filter(match -> match != null && match.getMatchDate() != null)
-                .sorted(Comparator.comparing(Match::getMatchDate))
+                .sorted(Match.BY_DATE)
                 .forEach(match -> {
                     String label = MatchRound.label(edition, match);
                     if (isUsable(label)) {
-                        matchdays.computeIfAbsent(label, key -> new Matchday(label, match.getMatchDate())).add(match);
+                        matchdays.computeIfAbsent(label, Matchday::new).add(match);
                     }
                 });
         return matchdays;
@@ -158,21 +156,26 @@ public class MatchdayBreakdownService {
         private Instant date;
         private boolean finished = true;
 
-        private Matchday(String label, Instant date) {
+        private Matchday(String label) {
             this.label = label;
-            this.date = date;
         }
 
         private void add(Match match) {
             matches.add(match);
-            if (match.getMatchDate() != null && (date == null || match.getMatchDate().isBefore(date))) {
-                date = match.getMatchDate();
-            }
+            startsWith(match);
             if (LateMatches.isStillToPlay(match)) finished = false;
         }
 
-        private void addPoints(Long predictionId, int pointsAwarded) {
-            points.merge(predictionId, pointsAwarded, Integer::sum);
+        private void addPoints(MatchPrediction pick) {
+            startsWith(pick.getMatch());
+            points.merge(pick.getPrediction().getId(), pick.getPointsAwarded(), Integer::sum);
+        }
+
+        /** La fecha de la jornada es la de su primer partido. */
+        private void startsWith(Match match) {
+            if (match.getMatchDate() != null && (date == null || match.getMatchDate().isBefore(date))) {
+                date = match.getMatchDate();
+            }
         }
 
         private MatchdayPointsDTO toDto(boolean current) {

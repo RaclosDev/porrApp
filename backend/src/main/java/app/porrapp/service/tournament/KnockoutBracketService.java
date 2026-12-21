@@ -12,7 +12,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
-import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Supplier;
@@ -96,7 +95,7 @@ public class KnockoutBracketService {
         List<Match> knockout = matches.stream().filter(KnockoutBracketService::isKnockoutMatch).toList();
         List<Match> semis = knockout.stream()
                 .filter(m -> KnockoutRound.fromLabel(m.getRound()) == KnockoutRound.SEMI_FINAL)
-                .sorted(Comparator.comparing(Match::getMatchDate, Comparator.nullsLast(Comparator.naturalOrder())))
+                .sorted(Match.BY_DATE)
                 .toList();
         Match finalMatch = knockout.stream()
                 .filter(m -> KnockoutRound.fromLabel(m.getRound()) == KnockoutRound.FINAL)

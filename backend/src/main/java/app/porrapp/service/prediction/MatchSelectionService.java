@@ -723,8 +723,7 @@ public class MatchSelectionService {
     private static List<Match> sorted(List<Match> calendar) {
         return calendar.stream()
                 .filter(match -> !(Team.isPlaceholder(match.getHomeTeam()) && Team.isPlaceholder(match.getAwayTeam())))
-                .sorted(Comparator.comparing(Match::getMatchDate, Comparator.nullsLast(Comparator.naturalOrder()))
-                        .thenComparing(Match::getId))
+                .sorted(Match.BY_DATE)
                 .toList();
     }
 

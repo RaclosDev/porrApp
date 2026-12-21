@@ -66,7 +66,7 @@ public class AdminMisplacedMatchService {
     static List<AdminMisplacedMatchDTO> find(String competition, List<Match> matches) {
         Map<String, List<Match>> byRound = new LinkedHashMap<>();
         matches.stream()
-                .sorted(Comparator.comparing(Match::getMatchDate, NULLS_LAST))
+                .sorted(Match.BY_DATE)
                 .forEach(m -> byRound.computeIfAbsent(MatchRound.label(m), label -> new ArrayList<>()).add(m));
 
         // Lo que se juega con su jornada: con eso se ve qué va adelantado y con qué jornada va cada uno.

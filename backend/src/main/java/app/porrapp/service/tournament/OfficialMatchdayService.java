@@ -313,8 +313,7 @@ public class OfficialMatchdayService {
                         && m.getHomeTeam().getId() != null && m.getAwayTeam().getId() != null
                         && !app.porrapp.model.Team.isPlaceholder(m.getHomeTeam())
                         && !app.porrapp.model.Team.isPlaceholder(m.getAwayTeam()))
-                .sorted(java.util.Comparator.comparing(Match::getMatchDate)
-                        .thenComparing(Match::getId, java.util.Comparator.nullsLast(Long::compareTo)))
+                .sorted(Match.BY_DATE)
                 .toList();
         int seasonStart = 0;
         for (int i = 1; i < dated.size(); i++) {

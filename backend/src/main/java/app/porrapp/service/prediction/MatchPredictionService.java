@@ -118,7 +118,7 @@ public class MatchPredictionService {
             // Varias competiciones: la jornada es la semana de la liga, que no se guarda en los partidos.
             matches = leagueCalendar(edition).stream()
                     .filter(m -> round.isEmpty() || round.equalsIgnoreCase(MatchRound.label(edition, m)))
-                    .sorted(Comparator.comparing(Match::getMatchDate, Comparator.nullsLast(Comparator.naturalOrder())))
+                    .sorted(Match.BY_DATE)
                     .toList();
         } else if (!round.isEmpty()) {
             // La jornada se filtra en SQL; el filtro en Java solo afina lo que la consulta deja pasar.

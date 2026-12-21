@@ -4,12 +4,21 @@ import jakarta.persistence.*;
 import lombok.*;
 
 import java.time.Instant;
+import java.util.Comparator;
 
 /** Partido real; se sincroniza con el proveedor deportivo para tener los resultados en directo. */
 @Entity
 @Table(name = "matches")
 @Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
 public class Match {
+
+    /**
+     * Por fecha y, a la misma hora, por id: sin el id, la base de datos los da en un orden distinto cada vez
+     * que cambia un marcador y las tarjetas saltan de sitio. Sin fecha, al final.
+     */
+    public static final Comparator<Match> BY_DATE = Comparator
+            .comparing(Match::getMatchDate, Comparator.nullsLast(Comparator.<Instant>naturalOrder()))
+            .thenComparing(Match::getId, Comparator.nullsLast(Comparator.<Long>naturalOrder()));
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

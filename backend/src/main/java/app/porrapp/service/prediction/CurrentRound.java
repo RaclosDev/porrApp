@@ -21,8 +21,10 @@ record CurrentRound(String label, List<Match> matches) {
     private static final Pattern MATCHDAY =
             Pattern.compile("^(?:jornada|semana)\\s+(\\d+)$", Pattern.CASE_INSENSITIVE);
 
-    private static final Comparator<Match> BY_DATE =
-            Comparator.comparing(m -> m.getMatchDate() == null ? Instant.EPOCH : m.getMatchDate());
+    /** Aquí, sin fecha va primero. */
+    private static final Comparator<Match> BY_DATE = Comparator
+            .comparing((Match m) -> m.getMatchDate() == null ? Instant.EPOCH : m.getMatchDate())
+            .thenComparing(Match.BY_DATE);
 
     /**
      * La jornada en curso de una liga: la de número más bajo con algún partido por jugar en su fecha o, si

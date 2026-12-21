@@ -29,6 +29,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -96,6 +97,33 @@ class MatchRepositoryTest {
         assertThat(roundIds(worldCup.getId(), "Fecha 2026-06-20")).containsExactly(dated.getId());
         assertThat(roundIds(worldCup.getId(), "Fecha 2026-06-20"))
                 .isEqualTo(seasonFilteredInJava(worldCup.getId(), "Fecha 2026-06-20"));
+    }
+
+    @Test
+    void matchesAtTheSameTimeKeepTheirOrderWhenOneOfThemChanges() {
+        Competition league = em.persist(Competition.builder().name("Mismo horario").externalId("t-order").build());
+        Team home = em.persist(Team.builder().name("Local O").build());
+        Team away = em.persist(Team.builder().name("Visitante O").build());
+        Instant kickOff = Instant.now().minus(1, ChronoUnit.HOURS);
+        List<Long> ids = new ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            ids.add(em.persist(Match.builder().competition(league).homeTeam(home).awayTeam(away).round("Jornada 1")
+                    .externalId("t-order-" + i).matchDate(kickOff).finished(true).build()).getId());
+        }
+        em.flush();
+
+        // Un gol en los primeros: Postgres mueve sus filas al final de la tabla.
+        for (Long id : ids.subList(0, 2)) em.find(Match.class, id).setHomeScore(1);
+        em.flush();
+        em.clear();
+
+        assertThat(matchRepository.findByCompetitionIdOrderByMatchDateAsc(league.getId())).extracting(Match::getId)
+                .isEqualTo(ids);
+        assertThat(matchRepository.findByCompetitionIdAndRoundOrderByMatchDateAsc(league.getId(), "Jornada 1"))
+                .extracting(Match::getId).isEqualTo(ids);
+        assertThat(roundIds(league.getId(), "Jornada 1")).isEqualTo(ids);
+        assertThat(matchRepository.findRadarLast(league.getId(), PageRequest.of(0, 10))).extracting(Match::getId)
+                .isEqualTo(ids);
     }
 
     @Autowired private MembershipRepository membershipRepository;

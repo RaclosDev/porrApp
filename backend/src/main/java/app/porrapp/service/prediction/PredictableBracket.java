@@ -78,10 +78,8 @@ public final class PredictableBracket {
                 .collect(Collectors.groupingBy(Match::getRound));
         int first = 0;
         while (first < KNOCKOUT_ROUNDS.size() && !byRound.containsKey(KNOCKOUT_ROUNDS.get(first))) first++;
-        Comparator<Match> byDate = Comparator.comparing(Match::getMatchDate,
-                Comparator.nullsLast(Comparator.<Instant>naturalOrder())).thenComparing(BY_ID);
         for (int index = first; index < KNOCKOUT_ROUNDS.size(); index++) {
-            result.add(byRound.getOrDefault(KNOCKOUT_ROUNDS.get(index), List.of()).stream().sorted(byDate).toList());
+            result.add(byRound.getOrDefault(KNOCKOUT_ROUNDS.get(index), List.of()).stream().sorted(Match.BY_DATE).toList());
         }
         return result;
     }

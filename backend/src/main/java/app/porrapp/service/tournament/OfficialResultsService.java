@@ -84,7 +84,7 @@ public class OfficialResultsService {
 
         List<Match> knockout = matches.stream()
                 .filter(OfficialResultsService::isKnockoutMatch)
-                .sorted(Comparator.comparing(Match::getMatchDate, Comparator.nullsLast(Comparator.naturalOrder())))
+                .sorted(Match.BY_DATE)
                 .toList();
         Match finalMatch = knockout.stream().filter(FINAL).findFirst().orElse(null);
 
