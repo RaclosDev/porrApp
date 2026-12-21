@@ -11,7 +11,7 @@ import app.porrapp.model.SeasonFormat;
 import app.porrapp.model.Team;
 import app.porrapp.model.TeamExternalIds;
 import app.porrapp.repository.TeamRepository;
-import app.porrapp.service.sync.MatchEventProcessor;
+import app.porrapp.service.sync.EventRounds;
 import app.porrapp.repository.CompetitionRepository;
 import app.porrapp.repository.MatchRepository;
 import app.porrapp.service.prediction.PredictableBracket;
@@ -520,7 +520,7 @@ public class CompetitionService {
         for (Match m : matchRepository.findByCompetitionId(competitionId)) {
             if (!Boolean.TRUE.equals(m.getFinished()) || m.getHomeScore() == null || m.getAwayScore() == null) continue;
             // Las eliminatorias que siguen a la fase de liga (Champions…) no suman en su tabla.
-            if (MatchEventProcessor.isKnockoutRound(m.getRound())) continue;
+            if (EventRounds.isKnockout(m.getRound())) continue;
             LeagueStandingDTO home = row(table, m.getHomeTeam() != null ? m.getHomeTeam().getName() : "Local",
                     m.getHomeTeam() != null ? m.getHomeTeam().getLogoUrl() : null);
             LeagueStandingDTO away = row(table, m.getAwayTeam() != null ? m.getAwayTeam().getName() : "Visitante",

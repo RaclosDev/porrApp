@@ -59,6 +59,7 @@ class SyncServiceTest {
     @Mock private app.porrapp.repository.EditionRepository editionRepository;
     @Mock private SportsDataProviderRegistry sportsDataProviderRegistry;
     @Mock private MatchEventProcessor matchEventProcessor;
+    @Mock private EventTeams eventTeams;
     @Mock private KnockoutBracketService knockoutBracketService;
     @Mock private StandingsService standingsService;
     @Mock private WebSocketService webSocketService;
@@ -89,7 +90,7 @@ class SyncServiceTest {
     @BeforeEach
     void setUp() {
         importService = new CompetitionImportService(competitionRepository, sportsDataProviderRegistry,
-                matchEventProcessor, knockoutBracketService, standingsService, webSocketService,
+                matchEventProcessor, eventTeams, knockoutBracketService, standingsService, webSocketService,
                 scoreInvalidationService, transactionManager, topScorerService, customLockService, syncLock,
                 officialMatchdayService, formulaOneSyncService, seasonService);
         when(competitionRepository.findAll()).thenReturn(List.of(worldCup));
@@ -99,7 +100,7 @@ class SyncServiceTest {
         when(sportsDataProviderRegistry.findProviderForCompetition(anyString())).thenReturn(java.util.Optional.of(provider));
         when(provider.getProviderName()).thenReturn("ESPN");
         when(provider.isAvailable(org.mockito.ArgumentMatchers.<String>any())).thenReturn(true);
-        when(matchEventProcessor.teamCache()).thenReturn(new HashMap<>());
+        when(eventTeams.cache()).thenReturn(new HashMap<>());
     }
 
     private static boolean isEvent(JsonNode event, String id) {
@@ -109,7 +110,7 @@ class SyncServiceTest {
     /** El evento con ese id cambia un resultado, como haría el procesador real al guardarlo. */
     private void givenTheEventChangesAResult(String eventId) {
         doAnswer(inv -> {
-            inv.<MatchEventProcessor.Batch>getArgument(2).markResultsChanged();
+            inv.<SyncBatch>getArgument(2).markResultsChanged();
             return null;
         }).when(matchEventProcessor).process(argThat(e -> isEvent(e, eventId)), any(), any());
     }
@@ -303,7 +304,7 @@ class SyncServiceTest {
                 () -> importService.importCompetitionData(5L));
 
         verifyNoInteractions(transactionManager);
-        verify(matchEventProcessor, never()).importTeams(any(), any(), any());
+        verify(eventTeams, never()).importAll(any(), any(), any());
     }
 
     @Test
@@ -450,7 +451,7 @@ class SyncServiceTest {
         when(provider.fetchScoreboardEvents(Competition.WORLD_CUP_EXTERNAL_ID, "2026")).thenReturn(JSON.createArrayNode());
         doAnswer(inv -> {
             org.springframework.test.util.ReflectionTestUtils.setField(
-                    inv.<MatchEventProcessor.Batch>getArgument(2), "matchesUpdated", 1);
+                    inv.<SyncBatch>getArgument(2), "matchesUpdated", 1);
             return null;
         }).when(matchEventProcessor).process(argThat(e -> isEvent(e, "liga")), any(), any());
 

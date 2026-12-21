@@ -17,7 +17,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -50,7 +49,7 @@ class MatchEventProcessorTest {
     @Mock private WebSocketService webSocketService;
     @Mock private MatchResultGuard resultGuard;
 
-    @InjectMocks
+    private EventTeams eventTeams;
     private MatchEventProcessor processor;
 
     private Map<String, Team> cache;
@@ -61,6 +60,9 @@ class MatchEventProcessorTest {
 
     @BeforeEach
     void setUp() {
+        eventTeams = new EventTeams(teamRepository, competitionTeamRepository);
+        processor = new MatchEventProcessor(eventTeams, matchRepository, matchPointsService, webSocketService, null,
+                resultGuard);
         spain = Team.builder().id(1L).name("España").nameEn("Spain").externalId("soccer-164").build();
         uruguay = Team.builder().id(2L).name("Uruguay").nameEn("Uruguay").externalId("soccer-212").build();
         cache = new HashMap<>(Map.of("soccer-164", spain, "soccer-212", uruguay));
@@ -101,7 +103,7 @@ class MatchEventProcessorTest {
                 """;
 
         processor.process(event("post", true, "Group H", "2", "1", "Spain", "164", "Uruguay", "212", cards), cache,
-                new MatchEventProcessor.Batch(euro));
+                new SyncBatch(euro));
 
         Match match = savedMatch();
         assertEquals(-3, match.getHomeFairPlay(), "amarilla (-1) + segunda amarilla (-2)");
@@ -115,7 +117,7 @@ class MatchEventProcessorTest {
         ((tools.jackson.databind.node.ObjectNode) event.path("competitions").get(0).path("status").path("type"))
                 .put("name", external);
 
-        processor.process(event, cache, new MatchEventProcessor.Batch(worldCup));
+        processor.process(event, cache, new SyncBatch(worldCup));
 
         assertEquals(expected, savedMatch().getStatus());
         verify(matchPointsService, never()).evaluatePredictionsForMatch(any());
@@ -130,7 +132,7 @@ class MatchEventProcessorTest {
                  {"yellowCard": true, "team": {"id": "164"}, "athletesInvolved": [{"id": "p1"}]},
                  {"redCard": true, "team": {"id": "212"}, "athletesInvolved": [{"id": "p9"}]}]
                 """;
-        MatchEventProcessor.Batch batch = new MatchEventProcessor.Batch(worldCup);
+        SyncBatch batch = new SyncBatch(worldCup);
 
         processor.process(event("post", true, "Group H", "2", "1", "Spain", "164", "Uruguay", "212", cards), cache, batch);
 
@@ -158,7 +160,7 @@ class MatchEventProcessorTest {
         var event = event("pre", false, "Semifinals", "", "", "Spain", "164", "Uruguay", "212", "[]");
         ((tools.jackson.databind.node.ObjectNode) event.path("competitions").get(0)).put("bestOf", 5);
 
-        processor.process(event, cache, new MatchEventProcessor.Batch(worldCup));
+        processor.process(event, cache, new SyncBatch(worldCup));
 
         assertEquals(5, savedMatch().getBestOf());
     }
@@ -169,7 +171,7 @@ class MatchEventProcessorTest {
         when(matchRepository.findByExternalId("401")).thenReturn(Optional.empty());
 
         processor.process(event("pre", false, "Round of 16", "", "", "Spain", "164", "Uruguay", "212", "[]"),
-                cache, new MatchEventProcessor.Batch(worldCup));
+                cache, new SyncBatch(worldCup));
 
         Match match = savedMatch();
         assertEquals("r16", match.getRound());
@@ -185,7 +187,7 @@ class MatchEventProcessorTest {
         JsonNode event = event("pre", false, "FIFA World Cup, 3rd-Place Match", "", "", "Spain", "164", "Uruguay", "212", "[]");
         ((tools.jackson.databind.node.ObjectNode) event).putObject("season").put("slug", "3rd-place-match");
 
-        processor.process(event, cache, new MatchEventProcessor.Batch(worldCup));
+        processor.process(event, cache, new SyncBatch(worldCup));
 
         assertEquals("third", savedMatch().getRound());
     }
@@ -196,7 +198,7 @@ class MatchEventProcessorTest {
         when(matchRepository.findByExternalId("401")).thenReturn(Optional.empty());
 
         processor.process(event("pre", false, "FIFA World Cup, 3rd-Place Match", "", "", "Spain", "164", "Uruguay", "212", "[]"),
-                cache, new MatchEventProcessor.Batch(worldCup));
+                cache, new SyncBatch(worldCup));
 
         assertEquals("third", savedMatch().getRound());
     }
@@ -204,21 +206,21 @@ class MatchEventProcessorTest {
     @Test
     @DisplayName("Cada season.slug de ESPN se traduce a su ronda")
     void mapsEverySeasonSlug() {
-        assertEquals("playin", MatchEventProcessor.roundFromSlug("play-in"));
-        assertEquals("group", MatchEventProcessor.roundFromSlug("group-stage"));
-        assertEquals("r32", MatchEventProcessor.roundFromSlug("round-of-32"));
-        assertEquals("r16", MatchEventProcessor.roundFromSlug("round-of-16"));
-        assertEquals("qf", MatchEventProcessor.roundFromSlug("quarterfinals"));
-        assertEquals("sf", MatchEventProcessor.roundFromSlug("semifinals"));
-        assertEquals("third", MatchEventProcessor.roundFromSlug("3rd-place-match"));
-        assertEquals("final", MatchEventProcessor.roundFromSlug("final"));
-        assertEquals("playoff", MatchEventProcessor.roundFromSlug("knockout-round-playoffs"));
-        assertEquals("round1", MatchEventProcessor.roundFromSlug("first-round"));
-        assertEquals("round2", MatchEventProcessor.roundFromSlug("second-round"));
-        assertEquals("qualifying", MatchEventProcessor.roundFromSlug("qualifying-round"));
-        assertEquals("roundrobin", MatchEventProcessor.roundFromSlug("round-robin"));
-        assertNull(MatchEventProcessor.roundFromSlug("league-phase"));
-        assertNull(MatchEventProcessor.roundFromSlug(null));
+        assertEquals("playin", EventRounds.fromSlug("play-in"));
+        assertEquals("group", EventRounds.fromSlug("group-stage"));
+        assertEquals("r32", EventRounds.fromSlug("round-of-32"));
+        assertEquals("r16", EventRounds.fromSlug("round-of-16"));
+        assertEquals("qf", EventRounds.fromSlug("quarterfinals"));
+        assertEquals("sf", EventRounds.fromSlug("semifinals"));
+        assertEquals("third", EventRounds.fromSlug("3rd-place-match"));
+        assertEquals("final", EventRounds.fromSlug("final"));
+        assertEquals("playoff", EventRounds.fromSlug("knockout-round-playoffs"));
+        assertEquals("round1", EventRounds.fromSlug("first-round"));
+        assertEquals("round2", EventRounds.fromSlug("second-round"));
+        assertEquals("qualifying", EventRounds.fromSlug("qualifying-round"));
+        assertEquals("roundrobin", EventRounds.fromSlug("round-robin"));
+        assertNull(EventRounds.fromSlug("league-phase"));
+        assertNull(EventRounds.fromSlug(null));
     }
 
     @Test
@@ -235,7 +237,7 @@ class MatchEventProcessorTest {
                      {"homeAway": "away", "winner": false, "team": {"id": "tennis-2", "displayName": "Carlos Alcaraz", "logo": "https://flags/esp.png"}}]}]}
                 """);
 
-        processor.process(event, cache, new MatchEventProcessor.Batch(paris));
+        processor.process(event, cache, new SyncBatch(paris));
 
         Match saved = savedMatch();
         assertEquals("Ben Shelton", saved.getHomeTeam().getName());
@@ -252,7 +254,7 @@ class MatchEventProcessorTest {
         when(teamRepository.findCatalogByName(Team.PLACEHOLDER_NAME)).thenReturn(Optional.of(placeholder));
 
         processor.process(event("pre", false, "Final", "", "", "Winner SF1", "9001", "Winner SF2", "9002", "[]"),
-                cache, new MatchEventProcessor.Batch(worldCup));
+                cache, new SyncBatch(worldCup));
 
         verify(matchRepository, never()).save(any());
     }
@@ -262,13 +264,13 @@ class MatchEventProcessorTest {
     void doesNotSaveUnchangedMatch() throws Exception {
         JsonNode e = event("pre", false, "Group H", "", "", "Spain", "164", "Uruguay", "212", "[]");
         when(matchRepository.findByExternalId("401")).thenReturn(Optional.empty());
-        processor.process(e, cache, new MatchEventProcessor.Batch(worldCup));
+        processor.process(e, cache, new SyncBatch(worldCup));
         Match stored = savedMatch();
         stored.setId(10L);
 
         reset(matchRepository);
         when(matchRepository.findByExternalId("401")).thenReturn(Optional.of(stored));
-        MatchEventProcessor.Batch second = new MatchEventProcessor.Batch(worldCup);
+        SyncBatch second = new SyncBatch(worldCup);
         processor.process(e, cache, second);
 
         verify(matchRepository, never()).save(any());
@@ -280,19 +282,19 @@ class MatchEventProcessorTest {
     void flagsLiveAndFinalScoreChanges() throws Exception {
         when(matchRepository.findByExternalId("401")).thenReturn(Optional.empty());
         processor.process(event("in", false, "Round of 16", "1", "0", "Spain", "164", "Uruguay", "212", "[]"),
-                cache, new MatchEventProcessor.Batch(worldCup));
+                cache, new SyncBatch(worldCup));
         Match stored = savedMatch();
         stored.setId(10L);
         reset(matchRepository);
         when(matchRepository.findByExternalId("401")).thenReturn(Optional.of(stored));
 
-        MatchEventProcessor.Batch goal = new MatchEventProcessor.Batch(worldCup);
+        SyncBatch goal = new SyncBatch(worldCup);
         processor.process(event("in", false, "Round of 16", "2", "0", "Spain", "164", "Uruguay", "212", "[]"),
                 cache, goal);
         assertEquals(1, goal.matchesUpdated());
         assertTrue(goal.resultsChanged());
 
-        MatchEventProcessor.Batch fullTime = new MatchEventProcessor.Batch(worldCup);
+        SyncBatch fullTime = new SyncBatch(worldCup);
         processor.process(event("post", true, "Round of 16", "2", "0", "Spain", "164", "Uruguay", "212", "[]"),
                 cache, fullTime);
         assertTrue(fullTime.resultsChanged());
@@ -303,7 +305,7 @@ class MatchEventProcessorTest {
     void comparesTeamsById() throws Exception {
         JsonNode e = event("post", true, "Group H", "2", "1", "Spain", "164", "Uruguay", "212", "[]");
         when(matchRepository.findByExternalId("401")).thenReturn(Optional.empty());
-        processor.process(e, cache, new MatchEventProcessor.Batch(worldCup));
+        processor.process(e, cache, new SyncBatch(worldCup));
         Match stored = savedMatch();
         stored.setId(10L);
         stored.setHomeTeam(Team.builder().id(spain.getId()).name(spain.getName()).build());
@@ -311,7 +313,7 @@ class MatchEventProcessorTest {
 
         reset(matchRepository);
         when(matchRepository.findByExternalId("401")).thenReturn(Optional.of(stored));
-        MatchEventProcessor.Batch second = new MatchEventProcessor.Batch(worldCup);
+        SyncBatch second = new SyncBatch(worldCup);
         processor.process(e, cache, second);
 
         verify(matchRepository, never()).save(any());
@@ -322,7 +324,7 @@ class MatchEventProcessorTest {
     private Match storedFinishedMatch(String homeScore, String awayScore) throws Exception {
         when(matchRepository.findByExternalId("401")).thenReturn(Optional.empty());
         processor.process(event("post", true, "Group H", homeScore, awayScore, "Spain", "164", "Uruguay", "212", "[]"),
-                cache, new MatchEventProcessor.Batch(worldCup));
+                cache, new SyncBatch(worldCup));
         Match stored = savedMatch();
         stored.setId(10L);
         reset(matchRepository, matchPointsService, topScorerService);
@@ -334,7 +336,7 @@ class MatchEventProcessorTest {
     @DisplayName("Si ESPN corrige el marcador de un partido terminado, se vuelven a puntuar sus pronósticos")
     void reevaluatesWhenAFinishedScoreIsCorrected() throws Exception {
         Match stored = storedFinishedMatch("2", "1");
-        MatchEventProcessor.Batch batch = new MatchEventProcessor.Batch(worldCup);
+        SyncBatch batch = new SyncBatch(worldCup);
 
         processor.process(event("post", true, "Group H", "2", "2", "Spain", "164", "Uruguay", "212", "[]"), cache, batch);
 
@@ -351,7 +353,7 @@ class MatchEventProcessorTest {
         Match stored = storedFinishedMatch("2", "1");
         when(resultGuard.holdsResult(eq(stored), eq(3), eq(1), any(), eq(MatchStatusNormalized.FINISHED)))
                 .thenReturn(true);
-        MatchEventProcessor.Batch batch = new MatchEventProcessor.Batch(worldCup);
+        SyncBatch batch = new SyncBatch(worldCup);
 
         processor.process(event("post", true, "Group H", "3", "1", "Spain", "164", "Uruguay", "212", "[]"), cache, batch);
 
@@ -368,7 +370,7 @@ class MatchEventProcessorTest {
         Match stored = storedFinishedMatch("2", "1");
 
         processor.process(event("post", true, "Group H", "", "", "Spain", "164", "Uruguay", "212", "[]"),
-                cache, new MatchEventProcessor.Batch(worldCup));
+                cache, new SyncBatch(worldCup));
 
         assertEquals(2, stored.getHomeScore());
         assertEquals(1, stored.getAwayScore());
@@ -381,7 +383,7 @@ class MatchEventProcessorTest {
         String lateCard = """
                 [{"yellowCard": true, "team": {"id": "212"}, "athletesInvolved": [{"id": "p9"}]}]
                 """;
-        MatchEventProcessor.Batch batch = new MatchEventProcessor.Batch(worldCup);
+        SyncBatch batch = new SyncBatch(worldCup);
 
         processor.process(event("post", true, "Group H", "2", "1", "Spain", "164", "Uruguay", "212", lateCard), cache, batch);
 
@@ -396,7 +398,7 @@ class MatchEventProcessorTest {
         when(matchPointsService.hasUnscoredPredictions(10L)).thenReturn(true);
 
         processor.process(event("post", true, "Group H", "2", "1", "Spain", "164", "Uruguay", "212", "[]"),
-                cache, new MatchEventProcessor.Batch(worldCup));
+                cache, new SyncBatch(worldCup));
 
         verify(matchRepository, never()).save(any());
         verify(matchPointsService).evaluatePredictionsForMatch(stored);
@@ -410,7 +412,7 @@ class MatchEventProcessorTest {
         when(matchPointsService.hasUnscoredPredictions(10L)).thenReturn(false);
 
         processor.process(event("post", true, "Group H", "2", "1", "Spain", "164", "Uruguay", "212", "[]"),
-                cache, new MatchEventProcessor.Batch(worldCup));
+                cache, new SyncBatch(worldCup));
 
         verify(matchPointsService, never()).evaluatePredictionsForMatch(any());
         verify(topScorerService, never()).refresh(org.mockito.ArgumentMatchers.any());
@@ -421,15 +423,15 @@ class MatchEventProcessorTest {
     void teamCacheRefreshReplacesTheMapAtomically() {
         when(teamRepository.findAll()).thenReturn(List.of(spain), List.of(spain, uruguay));
 
-        Map<String, Team> inUse = processor.teamCache();
-        ReflectionTestUtils.setField(processor, "lastTeamCacheRefresh", 0L);
-        Map<String, Team> refreshed = processor.teamCache();
+        Map<String, Team> inUse = eventTeams.cache();
+        ReflectionTestUtils.setField(eventTeams, "lastRefresh", 0L);
+        Map<String, Team> refreshed = eventTeams.cache();
 
         assertNotSame(inUse, refreshed);
         assertSame(spain, inUse.get("soccer-164"), "una sincronización en curso conserva sus equipos");
         assertNull(inUse.get("España"), "un equipo con id externo no se busca por su nombre");
         assertSame(uruguay, refreshed.get("soccer-212"));
-        assertSame(refreshed, processor.teamCache());
+        assertSame(refreshed, eventTeams.cache());
     }
 
     private final Competition laLiga = Competition.builder().id(4L).name("LaLiga EA Sports")
@@ -503,7 +505,7 @@ class MatchEventProcessorTest {
         when(matchRepository.findByExternalId("401")).thenReturn(Optional.empty());
 
         processor.process(legEvent("round-of-16", 1, ", \"winner\": true", ", \"winner\": false"), cache,
-                new MatchEventProcessor.Batch(champions));
+                new SyncBatch(champions));
 
         Match match = savedMatch();
         assertEquals("r16", match.getRound());
@@ -517,7 +519,7 @@ class MatchEventProcessorTest {
         when(matchRepository.findByExternalId("401")).thenReturn(Optional.empty());
 
         processor.process(legEvent("knockout-round-playoffs", 2, ", \"winner\": true",
-                ", \"winner\": false, \"advance\": true"), cache, new MatchEventProcessor.Batch(champions));
+                ", \"winner\": false, \"advance\": true"), cache, new SyncBatch(champions));
 
         Match match = savedMatch();
         assertEquals("playoff", match.getRound());
@@ -531,7 +533,7 @@ class MatchEventProcessorTest {
         when(matchRepository.findByExternalId("401")).thenReturn(Optional.empty());
         lenient().when(matchRepository.findByCompetitionIdAndRoundStartingWith(5L, "Jornada ")).thenReturn(List.of());
 
-        processor.process(legEvent("league-phase", 1, "", ""), cache, new MatchEventProcessor.Batch(champions));
+        processor.process(legEvent("league-phase", 1, "", ""), cache, new SyncBatch(champions));
 
         assertNotEquals("r16", savedMatch().getRound());
     }
@@ -555,8 +557,8 @@ class MatchEventProcessorTest {
         when(matchRepository.findByExternalId("401873037")).thenReturn(Optional.empty());
         when(matchRepository.save(any(Match.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        processor.process(nflEvent("Jacksonville Jaguars at Baltimore Ravens"), nflTeams, new MatchEventProcessor.Batch(nfl));
-        processor.process(nflEvent("Indianapolis Colts at Baltimore Ravens"), nflTeams, new MatchEventProcessor.Batch(nfl));
+        processor.process(nflEvent("Jacksonville Jaguars at Baltimore Ravens"), nflTeams, new SyncBatch(nfl));
+        processor.process(nflEvent("Indianapolis Colts at Baltimore Ravens"), nflTeams, new SyncBatch(nfl));
 
         Match game = savedMatch();
         assertEquals("Semana 9", game.getRound());
@@ -577,7 +579,7 @@ class MatchEventProcessorTest {
                 """);
         Map<String, Team> imported = new HashMap<>();
 
-        assertEquals(1, processor.importTeams(teams, imported, worldCup));
+        assertEquals(1, eventTeams.importAll(teams, imported, worldCup));
 
         assertEquals("España", spain.getName());
         assertEquals("Spain", spain.getNameEn());
@@ -604,7 +606,7 @@ class MatchEventProcessorTest {
                 [{"team": {"id": "5492", "displayName": "Liverpool", "logos": [{"href": "https://example.test/5492.png"}]}}]
                 """);
 
-        processor.importTeams(teams, known, libertadores);
+        eventTeams.importAll(teams, known, libertadores);
 
         Team uruguayan = known.get("soccer-5492");
         assertNotSame(english, uruguayan);
@@ -626,7 +628,7 @@ class MatchEventProcessorTest {
         when(matchRepository.findByExternalId("401")).thenReturn(Optional.empty());
 
         processor.process(event("pre", false, "", "", "", "Liverpool", "5492", "Uruguay", "212", "[]"),
-                cache, new MatchEventProcessor.Batch(worldCup));
+                cache, new SyncBatch(worldCup));
 
         assertSame(placeholder, savedMatch().getHomeTeam());
         assertEquals("soccer-364", english.getExternalId());
@@ -641,7 +643,7 @@ class MatchEventProcessorTest {
         when(matchRepository.findByExternalId("401")).thenReturn(Optional.empty());
 
         processor.process(event("pre", false, "Group H", "", "", "France", "478", "Uruguay", "212", "[]"),
-                cache, new MatchEventProcessor.Batch(worldCup));
+                cache, new SyncBatch(worldCup));
 
         assertSame(legacy, savedMatch().getHomeTeam());
         assertEquals("soccer-478", legacy.getExternalId());
@@ -659,7 +661,7 @@ class MatchEventProcessorTest {
         when(matchRepository.findByExternalId("401")).thenReturn(Optional.empty());
 
         processor.process(event("pre", false, "Group H", "", "", "France", "478", "Uruguay", "212", "[]"),
-                cache, new MatchEventProcessor.Batch(worldCup));
+                cache, new SyncBatch(worldCup));
 
         assertSame(legacy, savedMatch().getHomeTeam());
         assertEquals("soccer-478", legacy.getExternalId());
@@ -676,7 +678,7 @@ class MatchEventProcessorTest {
         when(matchRepository.findByExternalId("401")).thenReturn(Optional.empty());
 
         processor.process(event("pre", false, "Group A", "", "", "Mexico", "203", "Uruguay", "212", "[]"),
-                cache, new MatchEventProcessor.Batch(worldCup));
+                cache, new SyncBatch(worldCup));
 
         assertSame(seeded, savedMatch().getHomeTeam());
         assertEquals("México", seeded.getName());
@@ -691,7 +693,7 @@ class MatchEventProcessorTest {
         cache.put(Team.PLACEHOLDER_NAME, placeholder);
         cache.put(Team.PLACEHOLDER_NAME_EN, placeholder);
         when(matchRepository.findByExternalId("401")).thenReturn(Optional.empty());
-        MatchEventProcessor.Batch batch = new MatchEventProcessor.Batch(worldCup);
+        SyncBatch batch = new SyncBatch(worldCup);
 
         processor.process(event("pre", false, "Final", "", "", "Spain", "164", "TBD", "-2", "[]"), cache, batch);
 
@@ -708,7 +710,7 @@ class MatchEventProcessorTest {
     void aTeamIsLinkedToTheCompetitionItPlaysOnlyOnce() throws Exception {
         when(competitionTeamRepository.findTeamIdsByCompetitionId(2L)).thenReturn(List.of(2L));
         when(matchRepository.findByExternalId("401")).thenReturn(Optional.empty());
-        MatchEventProcessor.Batch batch = new MatchEventProcessor.Batch(worldCup);
+        SyncBatch batch = new SyncBatch(worldCup);
         JsonNode event = event("pre", false, "Group H", "", "", "Spain", "164", "Uruguay", "212", "[]");
 
         processor.process(event, cache, batch);
@@ -729,7 +731,7 @@ class MatchEventProcessorTest {
                 [{"team": {"id": "660", "displayName": "United States", "localName": "Estados Unidos"}}]
                 """);
 
-        processor.importTeams(teams, known, worldCup);
+        eventTeams.importAll(teams, known, worldCup);
 
         assertEquals("EEUU", usa.getName());
         assertEquals("United States", usa.getNameEn());
@@ -747,7 +749,7 @@ class MatchEventProcessorTest {
                 """);
         Map<String, Team> imported = new HashMap<>();
 
-        processor.importTeams(teams, imported, worldCup);
+        eventTeams.importAll(teams, imported, worldCup);
 
         Team france = imported.get("soccer-478");
         assertEquals("Francia", france.getName());
@@ -778,7 +780,7 @@ class MatchEventProcessorTest {
 
     private Match processTie(Competition competition, JsonNode event) {
         when(matchRepository.findByExternalId("401")).thenReturn(Optional.empty());
-        processor.process(event, cache, new MatchEventProcessor.Batch(competition));
+        processor.process(event, cache, new SyncBatch(competition));
         return savedMatch();
     }
 
@@ -846,18 +848,18 @@ class MatchEventProcessorTest {
     @Test
     @DisplayName("Los playoffs de la MLS y la Liga MX y las fases previas de la Libertadores llevan su ronda")
     void mapsPhasedPlayoffSlugs() {
-        assertEquals("playoff", MatchEventProcessor.roundFromSlug("western-conference-playoffs---wild-card"));
-        assertEquals("r16", MatchEventProcessor.roundFromSlug("eastern-conference-playoffs---round-one"));
-        assertEquals("qf", MatchEventProcessor.roundFromSlug("eastern-conference-playoffs---semifinals"));
-        assertEquals("sf", MatchEventProcessor.roundFromSlug("western-conference-playoffs---final"));
-        assertEquals("final", MatchEventProcessor.roundFromSlug("mls-cup"));
-        assertEquals("qf", MatchEventProcessor.roundFromSlug("apertura---quarterfinals"));
-        assertEquals("sf", MatchEventProcessor.roundFromSlug("clausura---semifinals"));
-        assertEquals("final", MatchEventProcessor.roundFromSlug("apertura---finals"));
-        assertEquals("playoff", MatchEventProcessor.roundFromSlug("apertura---play-in"));
-        assertEquals("qualifying", MatchEventProcessor.roundFromSlug("second-stage"));
-        assertNull(MatchEventProcessor.roundFromSlug("apertura---something-new"));
-        assertNull(MatchEventProcessor.roundFromSlug("torneo-apertura"));
+        assertEquals("playoff", EventRounds.fromSlug("western-conference-playoffs---wild-card"));
+        assertEquals("r16", EventRounds.fromSlug("eastern-conference-playoffs---round-one"));
+        assertEquals("qf", EventRounds.fromSlug("eastern-conference-playoffs---semifinals"));
+        assertEquals("sf", EventRounds.fromSlug("western-conference-playoffs---final"));
+        assertEquals("final", EventRounds.fromSlug("mls-cup"));
+        assertEquals("qf", EventRounds.fromSlug("apertura---quarterfinals"));
+        assertEquals("sf", EventRounds.fromSlug("clausura---semifinals"));
+        assertEquals("final", EventRounds.fromSlug("apertura---finals"));
+        assertEquals("playoff", EventRounds.fromSlug("apertura---play-in"));
+        assertEquals("qualifying", EventRounds.fromSlug("second-stage"));
+        assertNull(EventRounds.fromSlug("apertura---something-new"));
+        assertNull(EventRounds.fromSlug("torneo-apertura"));
     }
 
     @Test
@@ -870,7 +872,7 @@ class MatchEventProcessorTest {
         Match finalMatch = Match.builder().id(11L).externalId("f1").round("final").homeTeam(third).awayTeam(spain)
                 .matchDate(date.plus(4, ChronoUnit.DAYS)).finished(false).build();
         when(matchRepository.findByCompetitionId(6L)).thenReturn(List.of(decider, finalMatch));
-        MatchEventProcessor.Batch batch = new MatchEventProcessor.Batch(libertadores, true);
+        SyncBatch batch = new SyncBatch(libertadores, true);
 
         processor.resolveQualifiers(batch);
 
@@ -882,7 +884,7 @@ class MatchEventProcessorTest {
     @Test
     @DisplayName("Una sincronización sin cambios en eliminatorias no consulta los cruces")
     void aSyncWithoutKnockoutChangesDoesNotLookForQualifiers() {
-        processor.resolveQualifiers(new MatchEventProcessor.Batch(libertadores));
+        processor.resolveQualifiers(new SyncBatch(libertadores));
 
         verify(matchRepository, never()).findByCompetitionId(any());
     }

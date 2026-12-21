@@ -25,6 +25,7 @@ import app.porrapp.service.league.ScorerPickService;
 import app.porrapp.service.notification.WebSocketService;
 import app.porrapp.service.prediction.CustomCompetitionService;
 import app.porrapp.service.prediction.LeaderboardService;
+import app.porrapp.service.prediction.MatchdayBreakdownService;
 import app.porrapp.service.prediction.FriendPredictionsService;
 import app.porrapp.service.prediction.MatchPredictionService;
 import app.porrapp.service.prediction.MatchSelectionService;
@@ -81,6 +82,8 @@ class PoolLeagueGuardTest {
     private PredictionService predictionService;
     @MockitoBean
     private LeaderboardService leaderboardService;
+    @MockitoBean
+    private MatchdayBreakdownService matchdayBreakdownService;
     @MockitoBean
     private MatchdayStatsService matchdayStatsService;
     @MockitoBean

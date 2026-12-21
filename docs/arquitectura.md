@@ -22,7 +22,7 @@ Spring Boot 4.1 sobre Java 21, organizado por capas bajo `app.porrapp`. La base 
 `SyncService` hace una pasada completa cada `app.sync.interval-ms` (15 min) y, mientras haya partidos en juego, otra solo de esas competiciones cada `app.sync.live-interval-ms` (1 min). Las dos van bajo un mismo cerrojo (`SyncLock`) para no solaparse:
 
 1. Pide los partidos de cada competición a su proveedor a través de `SportsDataProviderRegistry` (hoy, `EspnSportsDataProvider`).
-2. `MatchEventProcessor` aplica los cambios de marcador y estado a cada `Match`.
+2. `EspnEvent` lee cada evento, `EventTeams` pone sus equipos y `MatchEventProcessor` aplica los cambios de marcador y estado a cada `Match`.
 3. Al final de la pasada, y solo si cambió algún resultado de un torneo con fase de grupos (hoy, el Mundial; o falló su recálculo anterior), se cargan una vez sus partidos y se recalcula todo lo que depende de ellos:
    - `KnockoutBracketService` coloca a los ganadores y perdedores de semifinales en la final y en el partido por el tercer puesto.
    - `StandingsService` recalcula la clasificación de grupos y `MathematicalStatusCalculator` marca a los equipos ya clasificados o eliminados.
@@ -48,7 +48,7 @@ Los cuadros nuevos usan `topologyVersion: 2`, con las ramas del [apéndice A del
 
 ### Puntuación
 
-`ScoringStrategy` define cómo se puntúa un pronóstico y `ScoringRuleSet` guarda los valores de cada regla. `DefaultScoringStrategy` puntúa los cuadros completos (grupos, cruces, campeón, pichichi) y `MatchScoringCalculator` los pronósticos jornada a jornada (signo 1X2, marcador exacto y bonus por diferencia de goles). `LeaderboardService` reúne esos resultados en la clasificación de cada liga.
+`ScoringStrategy` define cómo se puntúa un pronóstico y `ScoringRuleSet` guarda los valores de cada regla. `DefaultScoringStrategy` puntúa los cuadros completos (grupos, cruces, campeón, pichichi) y `MatchScoringCalculator` los pronósticos jornada a jornada (signo 1X2, marcador exacto y bonus por diferencia de goles). `PredictionScorer` los aplica a cada participante, `LeaderboardService` ordena la clasificación de cada liga y `MatchdayBreakdownService` la desglosa por jornadas.
 
 Cada liga tiene sus propios valores, guardados en su edición activa. El administrador los cambia con `PUT /api/groups/{id}/scoring` (`LeagueScoringService`; la Porra Global no se puede cambiar); cada regla es un entero entre 0 y 1000. Si cambian, se vuelven a puntuar los partidos terminados y se invalidan las puntuaciones guardadas para que la clasificación se recalcule con `ScoringStrategy#withRules`.
 

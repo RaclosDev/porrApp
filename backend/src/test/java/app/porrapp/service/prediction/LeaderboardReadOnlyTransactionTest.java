@@ -31,7 +31,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Testcontainers(disabledWithoutDocker = true)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-@Import(LeaderboardService.class)
+@Import({LeaderboardService.class, PredictionScorer.class})
 class LeaderboardReadOnlyTransactionTest {
     @ServiceConnection
     static final PostgreSQLContainer<?> POSTGRES = app.porrapp.SharedPostgres.committing();

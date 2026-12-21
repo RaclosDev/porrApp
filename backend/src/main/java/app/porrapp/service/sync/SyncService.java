@@ -8,7 +8,6 @@ import app.porrapp.service.prediction.CustomLockService;
 import app.porrapp.service.notification.WebSocketService;
 import tools.jackson.databind.JsonNode;
 import app.porrapp.model.Competition;
-import app.porrapp.model.Match;
 import app.porrapp.model.Team;
 import app.porrapp.repository.CompetitionRepository;
 import app.porrapp.repository.MatchRepository;
@@ -20,7 +19,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -60,6 +58,7 @@ public class SyncService {
     private final app.porrapp.repository.EditionRepository editionRepository;
     private final SportsDataProviderRegistry sportsDataProviderRegistry;
     private final MatchEventProcessor matchEventProcessor;
+    private final EventTeams eventTeams;
     private final KnockoutBracketService knockoutBracketService;
     private final StandingsService standingsService;
     private final WebSocketService webSocketService;
@@ -268,10 +267,10 @@ public class SyncService {
                     competition.getName(), provider.getProviderName());
             return CompetitionSync.failed(competition.getName(), STATUS_CIRCUIT_OPEN, "circuit breaker abierto");
         }
-        MatchEventProcessor.Batch batch = new MatchEventProcessor.Batch(competition);
+        SyncBatch batch = new SyncBatch(competition);
         boolean tournament = GroupTournamentTables.applies(competition);
         try {
-            Map<String, Team> teams = matchEventProcessor.teamCache();
+            Map<String, Team> teams = eventTeams.cache();
 
             if (tournament) {
                 // Un torneo se pide entero, por su temporada, y no día a día.
@@ -341,7 +340,7 @@ public class SyncService {
      * siguiente.
      */
     private void syncUpcomingDays(Competition competition, SportsDataProvider provider, Map<String, Team> teams,
-                                  MatchEventProcessor.Batch batch, LocalDate today) {
+                                  SyncBatch batch, LocalDate today) {
         Instant now = Instant.now();
         Instant last = lastUpcomingSync.get(competition.getId());
         if (last != null && now.isBefore(last.plus(UPCOMING_REFRESH))) return;
@@ -378,7 +377,7 @@ public class SyncService {
         }
     }
 
-    private void processEvents(JsonNode events, Map<String, Team> teams, MatchEventProcessor.Batch batch) {
+    private void processEvents(JsonNode events, Map<String, Team> teams, SyncBatch batch) {
         if (events == null || !events.isArray()) return;
         for (JsonNode event : events) {
             if (Thread.currentThread().isInterrupted()) throw new IllegalStateException("Sincronización interrumpida");
@@ -387,7 +386,7 @@ public class SyncService {
     }
 
     /** Un evento que no se puede procesar se salta: no tiene que abortar la pasada entera. */
-    private void processEvent(JsonNode event, Map<String, Team> teams, MatchEventProcessor.Batch batch) {
+    private void processEvent(JsonNode event, Map<String, Team> teams, SyncBatch batch) {
         try {
             matchEventProcessor.process(event, teams, batch);
         } catch (Exception e) {

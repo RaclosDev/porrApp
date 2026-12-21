@@ -29,6 +29,7 @@ import app.porrapp.service.league.LeagueSetup;
 import app.porrapp.service.league.LeagueSetupService;
 import app.porrapp.service.league.NewLeague;
 import app.porrapp.service.prediction.LeaderboardService;
+import app.porrapp.service.prediction.MatchdayBreakdownService;
 import app.porrapp.service.prediction.MatchPredictionService;
 import app.porrapp.service.prediction.MatchSelectionService;
 import app.porrapp.service.sync.SyncService;
@@ -70,6 +71,7 @@ class MatchSelectionIntegrationTest {
     @Autowired private MatchSelectionService selectionService;
     @Autowired private MatchPredictionService matchPredictionService;
     @Autowired private LeaderboardService leaderboardService;
+    @Autowired private MatchdayBreakdownService matchdayBreakdownService;
     @Autowired private CompetitionRepository competitions;
     @Autowired private TeamRepository teams;
     @Autowired private MatchRepository matches;
@@ -111,7 +113,7 @@ class MatchSelectionIntegrationTest {
                 null, null));
 
         assertThat(fixtureIds(admin, league)).containsExactly(playedMadridBetis.getId(), madridCelta.getId());
-        assertThat(leaderboardService.getMatchdayBreakdown(league.getId())).extracting(MatchdayPointsDTO::getLabel)
+        assertThat(matchdayBreakdownService.getMatchdayBreakdown(league.getId())).extracting(MatchdayPointsDTO::getLabel)
                 .containsExactly("Jornada 1", "Jornada 2");
 
         // ESPN carga más tarde otro partido del equipo: entra solo.

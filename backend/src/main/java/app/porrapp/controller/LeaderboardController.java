@@ -6,6 +6,7 @@ import org.springframework.http.ResponseEntity;
 import app.porrapp.dto.ParticipantScoreDTO;
 import app.porrapp.service.league.LeagueService;
 import app.porrapp.service.prediction.LeaderboardService;
+import app.porrapp.service.prediction.MatchdayBreakdownService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -23,6 +24,7 @@ import java.util.Map;
 public class LeaderboardController {
 
     private final LeaderboardService leaderboardService;
+    private final MatchdayBreakdownService matchdayBreakdownService;
     private final LeagueService leagueService;
 
     /**
@@ -66,7 +68,7 @@ public class LeaderboardController {
     @GetMapping("/matchdays")
     public ResponseEntity<List<MatchdayPointsDTO>> getMatchdayBreakdown(@RequestParam Long groupId, Principal principal) {
         leagueService.assertCanView(groupId, CurrentUser.email(principal));
-        return revalidated(leaderboardService.getMatchdayBreakdown(groupId));
+        return revalidated(matchdayBreakdownService.getMatchdayBreakdown(groupId));
     }
 
     /**

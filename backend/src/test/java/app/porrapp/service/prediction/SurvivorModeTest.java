@@ -343,7 +343,14 @@ class SurvivorModeTest {
         @Mock MembershipRepository membershipRepository;
         @Mock EditionRepository editionRepository;
         @Spy DefaultScoringStrategy scoringStrategy = new DefaultScoringStrategy();
-        @InjectMocks LeaderboardService leaderboardService;
+        LeaderboardService leaderboardService;
+
+        @BeforeEach
+        void createService() {
+            leaderboardService = new LeaderboardService(predictionRepository, matchRepository, matchPredictionRepository,
+                    membershipRepository, editionRepository, new PredictionScorer(topScorerService, matchRepository,
+                    officialResultsService, scoringStrategy, membershipRepository, null, null, null, null));
+        }
 
         @Test
         void aliveBeatsEliminatedWithTheSamePointsAndEliminationIsStored() {

@@ -28,6 +28,7 @@ import app.porrapp.service.league.LeagueSetup;
 import app.porrapp.service.league.LeagueSetupService;
 import app.porrapp.service.league.NewLeague;
 import app.porrapp.service.prediction.LeaderboardService;
+import app.porrapp.service.prediction.MatchdayBreakdownService;
 import app.porrapp.service.prediction.MatchPointsService;
 import app.porrapp.service.prediction.MatchPredictionService;
 import app.porrapp.service.prediction.MatchSelectionService;
@@ -73,6 +74,7 @@ class TennisScopeIntegrationTest {
     @Autowired private MatchPointsService matchPointsService;
     @Autowired private MatchSelectionService matchSelectionService;
     @Autowired private LeaderboardService leaderboardService;
+    @Autowired private MatchdayBreakdownService matchdayBreakdownService;
     @Autowired private CompetitionRepository competitions;
     @Autowired private MatchRepository matches;
     @Autowired private TeamRepository teams;
@@ -122,7 +124,7 @@ class TennisScopeIntegrationTest {
         // demás tests de la clase usan los mismos cuadros, así que puede haber más jornadas).
         String rgYear = "Roland Garros " + AppTime.day(rgOctavos.getMatchDate()).getYear();
         String wimbledonLabel = "Wimbledon " + AppTime.day(wimbledonFinal.getMatchDate()).getYear() + " · Final";
-        assertThat(leaderboardService.getMatchdayBreakdown(league.getId())).extracting(MatchdayPointsDTO::getLabel)
+        assertThat(matchdayBreakdownService.getMatchdayBreakdown(league.getId())).extracting(MatchdayPointsDTO::getLabel)
                 .containsSubsequence(rgYear + " · Octavos de final", rgYear + " · Cuartos de final", wimbledonLabel)
                 .noneMatch(label -> label.contains("Montecarlo"));
         assertThat(fixtures(ana, league, wimbledonLabel)).extracting(MatchdayFixturePredictionDTO::getMatchId)
