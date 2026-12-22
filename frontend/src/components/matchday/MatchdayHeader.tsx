@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import InkStamp from '../InkStamp';
 import AnimatedNumber from '../AnimatedNumber';
 import { TriangleAlert } from 'lucide-react';
@@ -14,9 +15,33 @@ interface MatchdayHeaderProps {
   survivor?: boolean;
   /** Se está mirando lo que predijo otra persona: mi cuenta no viene a cuento. */
   watching?: string;
+  /** Los partidos no se han podido cargar: no se cuenta nada. */
+  unavailable?: boolean;
+  /** Predicciones de la liga, de cualquier jornada, que el servidor aún no ha confirmado. */
+  unsent: number;
+  /** Aviso de lo que se perdió por llegar con el partido cerrado. */
+  discardedNotice: string | null;
+  onDismissDiscarded: () => void;
   saveStatus: SaveStatus;
   errorMsg: string;
   onRetry: () => void;
+}
+
+/** Un guardado normal tarda menos: antes de esto no se avisa, para que el texto no parpadee. */
+const SLOW_SAVE_MS = 1000;
+
+/** Lo pendiente lleva ya un rato sin confirmarse. */
+function useSlow(waiting: boolean): boolean {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = setTimeout(() => setSlow(true), SLOW_SAVE_MS);
+    return () => {
+      clearTimeout(timer);
+      setSlow(false);
+    };
+  }, [waiting]);
+  return slow;
 }
 
 /**
@@ -31,10 +56,17 @@ export default function MatchdayHeader({
   total,
   survivor = false,
   watching,
+  unavailable = false,
+  unsent,
+  discardedNotice,
+  onDismissDiscarded,
   saveStatus,
   errorMsg,
   onRetry,
 }: MatchdayHeaderProps) {
+  const slow = useSlow(unsent > 0);
+  const allPicked = !survivor && total > 0 && predicted >= total;
+  const notSent = unsent > 0 && (slow || saveStatus === 'error');
   return (
     <>
       <div className="md-page-header">
@@ -45,7 +77,7 @@ export default function MatchdayHeader({
               <InkStamp>Porra cerrada</InkStamp>
             ) : isLoading ? (
               <span className="skeleton inline-block h-[0.9em] w-24 rounded" aria-hidden="true" />
-            ) : watching ? (
+            ) : unavailable ? null : watching ? (
               `Predicciones de ${watching}`
             ) : (
               <>
@@ -55,17 +87,24 @@ export default function MatchdayHeader({
                   ) : (
                     'Sin equipo elegido'
                   )
-                ) : total > 0 && predicted >= total ? (
-                  `✓ Todo completado (${predicted}/${total})`
+                ) : allPicked ? (
+                  unsent > 0 ? (
+                    !notSent && 'Guardando…'
+                  ) : discardedNotice ? (
+                    `Guardadas: ${predicted}`
+                  ) : (
+                    `✓ Todo completado (${predicted}/${total})`
+                  )
                 ) : (
                   <AnimatedNumber
                     value={total - predicted}
                     format={(n) => `Por completar: ${Math.round(n)} de ${total}`}
                   />
                 )}
+                {notSent && `${allPicked ? '' : ' · '}Sin enviar: ${unsent}`}
                 {/* El signo pulsado ya enseña que se ha apuntado: esto queda para lectores de pantalla. */}
                 <span className="sr-only" role="status" aria-live="polite">
-                  {saveStatus === 'saving' && 'Guardando…'}
+                  {saveStatus === 'saving' && (notSent ? 'Sin enviar' : 'Guardando…')}
                   {saveStatus === 'saved' && 'Guardado'}
                 </span>
               </>
@@ -74,6 +113,15 @@ export default function MatchdayHeader({
         </div>
       </div>
 
+      {discardedNotice && (
+        <div className="md-save-notice is-error" role="alert">
+          <TriangleAlert size={18} aria-hidden="true" />
+          <span className="min-w-0 flex-1">{discardedNotice}</span>
+          <button type="button" className="md-save-retry" onClick={onDismissDiscarded}>
+            Vale
+          </button>
+        </div>
+      )}
       {saveStatus === 'error' && errorMsg && (
         <div className="md-save-notice is-error" role="alert">
           <TriangleAlert size={18} aria-hidden="true" />

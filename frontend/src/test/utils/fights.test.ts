@@ -182,18 +182,12 @@ describe('borrador de una pelea', () => {
       2: { homeScore: '', awayScore: '', sign: 'X' },
     });
 
-    expect(submission).toEqual({
-      kind: 'ready',
-      items: [
-        { matchId: 1, homeScore: null, awayScore: null, sign: '2', method: 'KO_TKO', round: 1 },
-        { matchId: 2, homeScore: null, awayScore: null, sign: 'X' },
-      ],
-    });
-    if (submission.kind !== 'ready') return;
-    expect(withoutSaved({ 1: withFightPick('2', 'KO_TKO', '1') }, submission.items)).toEqual({});
-    expect(withoutSaved({ 1: withFightPick('2', 'KO_TKO', '2') }, submission.items)).toHaveProperty(
-      '1',
-    );
+    expect(submission).toEqual([
+      { matchId: 1, homeScore: null, awayScore: null, sign: '2', method: 'KO_TKO', round: 1 },
+      { matchId: 2, homeScore: null, awayScore: null, sign: 'X' },
+    ]);
+    expect(withoutSaved({ 1: withFightPick('2', 'KO_TKO', '1') }, submission)).toEqual({});
+    expect(withoutSaved({ 1: withFightPick('2', 'KO_TKO', '2') }, submission)).toHaveProperty('1');
   });
 
   it('recupera del servidor el método y el asalto', () => {

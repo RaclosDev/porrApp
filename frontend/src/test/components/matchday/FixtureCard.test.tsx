@@ -1,3 +1,4 @@
+import type { ComponentProps } from 'react';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import FixtureCard from '../../../components/matchday/FixtureCard';
@@ -77,7 +78,10 @@ describe('FixtureCard', () => {
 });
 
 describe('MatchdayHeader', () => {
-  const header = (isLoading: boolean) =>
+  const header = (
+    isLoading: boolean,
+    fields: Partial<ComponentProps<typeof MatchdayHeader>> = {},
+  ) =>
     render(
       <MatchdayHeader
         title="Liga"
@@ -85,9 +89,13 @@ describe('MatchdayHeader', () => {
         isLoading={isLoading}
         predicted={3}
         total={3}
+        unsent={0}
+        discardedNotice={null}
+        onDismissDiscarded={vi.fn()}
         saveStatus="idle"
         errorMsg=""
         onRetry={vi.fn()}
+        {...fields}
       />,
     );
 
@@ -101,6 +109,17 @@ describe('MatchdayHeader', () => {
     // Con todo predicho se dice: es el cierre que buscaba quien entra con prisa.
     expect(screen.getByText('✓ Todo completado (3/3)')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Guardar/ })).not.toBeInTheDocument();
+  });
+
+  it('no dice «Todo completado» con algo sin confirmar ni tras perder una predicción', () => {
+    const { unmount } = header(false, { unsent: 2, saveStatus: 'error' });
+    expect(screen.getByText(/Sin enviar: 2/)).toBeInTheDocument();
+    expect(screen.queryByText(/Todo completado/)).not.toBeInTheDocument();
+    unmount();
+
+    header(false, { discardedNotice: 'Una predicción no se guardó.' });
+    expect(screen.getByRole('alert')).toHaveTextContent('Una predicción no se guardó.');
+    expect(screen.queryByText(/Todo completado/)).not.toBeInTheDocument();
   });
 
   describe('mirando lo que predijo otra persona', () => {
@@ -162,6 +181,9 @@ describe('MatchdayHeader', () => {
         predicted={3}
         total={5}
         watching="Dani"
+        unsent={0}
+        discardedNotice={null}
+        onDismissDiscarded={vi.fn()}
         saveStatus="idle"
         errorMsg=""
         onRetry={vi.fn()}

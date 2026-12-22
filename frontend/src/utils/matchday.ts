@@ -257,43 +257,103 @@ export function parseDraft(raw: string | null): Draft | null {
 const scoreText = (score: number | null | undefined) =>
   score !== null && score !== undefined ? String(score) : '';
 
+/** Predicción guardada en el servidor, con la forma del borrador. */
+const savedPrediction = (f: MatchdayFixture): DraftPrediction => ({
+  homeScore: scoreText(f.predHomeScore),
+  awayScore: scoreText(f.predAwayScore),
+  sign: f.predSign || '',
+  ...(f.fight ? { method: f.predMethod || '', round: scoreText(f.predRound) } : {}),
+});
+
+const samePrediction = (a: DraftPrediction, b: DraftPrediction): boolean =>
+  (['homeScore', 'awayScore', 'sign', 'method', 'round'] as const).every(
+    (field) => (a[field] || '') === (b[field] || ''),
+  );
+
 interface MergedDraft {
   /** Lo que muestran los inputs de cada partido recibido. */
   predictions: Draft;
-  /** Borrador que se conserva: el de los partidos abiertos y el de los que no han llegado. */
+  /** Borrador que se conserva: lo de partidos abiertos sin guardar y lo de los que no han llegado. */
   draft: Draft;
+  /** Predicciones que se pierden: su partido se cerró sin que llegaran a guardarse. */
+  discarded: number;
 }
 
 /**
  * Combina los partidos del servidor con el borrador local.
  *
- * En un partido abierto manda el borrador; en uno bloqueado, lo guardado en el servidor, y su
- * borrador se descarta. El borrador de los partidos que no vienen en `fixtures` (otras jornadas)
- * se conserva tal cual.
+ * En un partido abierto manda el borrador; en uno bloqueado (o con la liga cerrada), lo guardado en el
+ * servidor, y su borrador se descarta. Lo que ya está guardado igual sale del borrador. El de los
+ * partidos que no vienen en `fixtures` (otras jornadas) se conserva tal cual.
+ *
+ * Con un guardado en camino (`saving`) no se quita nada: aún no se sabe qué ha aceptado el servidor.
  */
-export function mergeDraftWithServer(fixtures: MatchdayFixture[], draft: Draft): MergedDraft {
-  const predictions: Draft = {};
+export function mergeDraftWithServer(
+  fixtures: MatchdayFixture[],
+  draft: Draft,
+  { saving = false, leagueLocked = false } = {},
+): MergedDraft {
   const kept: Draft = { ...draft };
+  const closedRounds = new Set<string>();
+  let discarded = 0;
+  if (!saving) {
+    fixtures.forEach((f) => {
+      const d = draft[f.matchId];
+      if (!d) return;
+      const saved = savedPrediction(f);
+      const same = typeof d === 'object' && samePrediction(d, saved);
+      if (!same && !f.locked && !leagueLocked) return;
+      delete kept[f.matchId];
+      if (same || !hasPrediction(d)) return;
+      discarded++;
+      closedRounds.add(roundLabelFor(f));
+    });
+    // Superviviente: si el cambio de equipo no llegó a tiempo, sigue valiendo el elegido antes.
+    closedRounds.forEach((round) => {
+      const inRound = fixtures.filter((f) => kept[f.matchId] && roundLabelFor(f) === round);
+      if (inRound.some((f) => hasPrediction(kept[f.matchId]))) return;
+      inRound.forEach((f) => delete kept[f.matchId]);
+    });
+  }
+  const predictions: Draft = {};
   fixtures.forEach((f) => {
-    const d = draft[f.matchId];
-    const useDraft = !f.locked && Boolean(d) && typeof d === 'object';
-    if (!useDraft) delete kept[f.matchId];
-    const base = useDraft
-      ? { homeScore: d.homeScore ?? '', awayScore: d.awayScore ?? '', sign: d.sign || '' }
-      : {
-          homeScore: scoreText(f.predHomeScore),
-          awayScore: scoreText(f.predAwayScore),
-          sign: f.predSign || '',
-        };
-    predictions[f.matchId] = f.fight
-      ? {
-          ...base,
-          method: useDraft ? d.method || '' : f.predMethod || '',
-          round: useDraft ? d.round || '' : scoreText(f.predRound ?? null),
-        }
-      : base;
+    const d = kept[f.matchId];
+    if (!d) {
+      predictions[f.matchId] = savedPrediction(f);
+      return;
+    }
+    predictions[f.matchId] = {
+      homeScore: d.homeScore ?? '',
+      awayScore: d.awayScore ?? '',
+      sign: d.sign || '',
+      ...(f.fight ? { method: d.method || '', round: d.round || '' } : {}),
+    };
   });
-  return { predictions, draft: kept };
+  return { predictions, draft: kept, discarded };
+}
+
+/** Los partidos con el plazo ya vencido a la hora `now` del servidor pasan a cerrados. */
+export function closePastDeadline(
+  fixtures: MatchdayFixture[],
+  now: number | null,
+): MatchdayFixture[] {
+  const isPast = (f: MatchdayFixture) =>
+    now !== null && !f.locked && Boolean(f.lockAt) && Date.parse(f.lockAt as string) <= now;
+  if (!fixtures.some(isPast)) return fixtures;
+  return fixtures.map((f) =>
+    isPast(f) ? { ...f, locked: true, lockReason: f.lockReason ?? 'El plazo ha terminado' } : f,
+  );
+}
+
+/**
+ * Partidos de la jornada que siguen abiertos y sin predicción guardada. En superviviente basta con un
+ * equipo por jornada.
+ */
+export function openWithoutPrediction(fixtures: MatchdayFixture[], survivor: boolean): number {
+  const done = (f: MatchdayFixture) => hasPrediction(savedPrediction(f));
+  if (survivor && fixtures.some(done)) return 0;
+  const open = fixtures.filter((f) => !f.locked && !done(f)).length;
+  return survivor ? Math.min(open, 1) : open;
 }
 
 /**
@@ -377,40 +437,37 @@ export function tennisPickedSign(prediction: DraftPrediction): '1' | '2' | null 
   return home > away ? '1' : away > home ? '2' : null;
 }
 
-type Submission =
-  { kind: 'incomplete' } | { kind: 'empty' } | { kind: 'ready'; items: MatchdayPredictionInput[] };
+/** Está completa: un marcador a medias no se puede enviar. */
+const isSendable = (pred: DraftPrediction): boolean =>
+  hasPrediction(pred) && (pred.homeScore === '') === (pred.awayScore === '');
+
+/** Predicciones del borrador que faltan por enviar, sean de la jornada que sean. */
+export const unsentCount = (draft: Draft): number => Object.values(draft).filter(isSendable).length;
 
 /**
- * Pronósticos del borrador que se envían: los de partidos de la jornada que siguen abiertos.
- * Un marcador a medias bloquea el envío.
+ * Lo que se envía: todo el borrador de la liga, también el de otras jornadas, menos los partidos que ya
+ * se sabe que están cerrados y los marcadores a medias.
  */
-export function buildSubmission(fixtures: MatchdayFixture[], draft: Draft): Submission {
-  const byId = new Map(fixtures.map((f) => [f.matchId, f]));
-  const items: MatchdayPredictionInput[] = [];
-  let incomplete = false;
-  Object.entries(draft).forEach(([matchIdStr, pred]) => {
-    const matchId = Number(matchIdStr);
-    const fixture = byId.get(matchId);
-    if (!fixture || fixture.locked) return;
-    if ((pred.homeScore === '') !== (pred.awayScore === '')) {
-      incomplete = true;
-      return;
-    }
-    if (!hasPrediction(pred)) return;
-    const item: MatchdayPredictionInput = {
-      matchId,
+export function buildSubmission(
+  fixtures: MatchdayFixture[],
+  draft: Draft,
+): MatchdayPredictionInput[] {
+  const closed = new Set(fixtures.filter((f) => f.locked).map((f) => String(f.matchId)));
+  return Object.entries(draft)
+    .filter(([matchId, pred]) => !closed.has(matchId) && isSendable(pred))
+    .map(([matchId, pred]) => ({
+      matchId: Number(matchId),
       homeScore: pred.homeScore !== '' ? parseInt(pred.homeScore, 10) : null,
       awayScore: pred.awayScore !== '' ? parseInt(pred.awayScore, 10) : null,
       sign: pred.sign || null,
-    };
-    if (fixture.fight) {
-      item.method = (pred.method || null) as FightMethod | null;
-      item.round = pred.round ? parseInt(pred.round, 10) : null;
-    }
-    items.push(item);
-  });
-  if (incomplete) return { kind: 'incomplete' };
-  return items.length ? { kind: 'ready', items } : { kind: 'empty' };
+      // Solo las peleas llevan método, aunque sea vacío.
+      ...(pred.method !== undefined
+        ? {
+            method: (pred.method || null) as FightMethod | null,
+            round: pred.round ? parseInt(pred.round, 10) : null,
+          }
+        : {}),
+    }));
 }
 
 /**

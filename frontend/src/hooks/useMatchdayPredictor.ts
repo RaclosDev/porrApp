@@ -1,5 +1,6 @@
 import toast from 'react-hot-toast';
-import { useState, useEffect, useEffectEvent, useMemo, useRef, useCallback } from 'react';
+import { useState, useEffect, useEffectEvent, useMemo, useRef } from 'react';
+import { useClosedOnTime } from './useClosedOnTime';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useActiveLeague, useSession } from '../context/leagueData';
@@ -8,6 +9,8 @@ import {
   fetchSurvivorStatus,
   submitMatchdayPredictions,
 } from '../services/api';
+import { isApiError } from '../services/apiError';
+import { useOnline } from '../services/connection';
 import { leaderboardMatchdaysQuery } from '../services/queries';
 import { queryKeys } from '../services/queryKeys';
 import type {
@@ -34,6 +37,7 @@ import {
   roundsFromMatchdays,
   sortFightCard,
   withSign,
+  unsentCount,
   withoutSaved,
   type Draft,
   type DraftPrediction,
@@ -41,6 +45,7 @@ import {
   type StatusFilter,
 } from '../utils/matchday';
 import { MATCH_KINDS } from '../context/leagueKind';
+import { safeLocal } from '../services/safeStorage';
 
 interface SaveVariables {
   groupId: string;
@@ -49,6 +54,14 @@ interface SaveVariables {
 
 /** Estado del guardado automático, para la cabecera de la jornada. */
 export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
+
+/** El servidor no admite lo enviado tal cual: repetirlo no sirve. */
+const REJECTED = new Set([400, 404, 409]);
+
+const discardedText = (count: number) =>
+  count === 1
+    ? 'Una predicción no se guardó: el partido ya estaba cerrado.'
+    : `${count} predicciones no se guardaron: los partidos ya estaban cerrados.`;
 
 const EMPTY_FIXTURES: MatchdayFixture[] = [];
 
@@ -91,31 +104,48 @@ export function useMatchdayPredictor() {
   const [localPredictions, setLocalPredictions] = useState<Draft>({});
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle');
   const [saveErrorMsg, setSaveErrorMsg] = useState('');
-  const draftRef = useRef<Draft | null>(null);
+  // Predicciones del borrador, de cualquier jornada, que el servidor aún no ha confirmado.
+  const [unsent, setUnsent] = useState(0);
+  // Predicciones que no llegaron a tiempo: su partido se cerró antes de guardarse.
+  const [discarded, setDiscarded] = useState(0);
   // Un solo guardado a la vez: lo que se elija mientras tanto sale en cuanto termine.
   const inFlightRef = useRef(false);
   const queuedRef = useRef(false);
+  const mountedRef = useRef(true);
+  const online = useOnline();
   // El borrador es de cada usuario: en un dispositivo compartido no se ve el de otro.
   const draftUser = userId || userName;
   const storageKey = draftKey('matchday', activeGroupId, draftUser);
 
-  const persistDraft = useCallback(
-    (draft: Draft) => {
-      draftRef.current = draft;
-      try {
-        if (Object.keys(draft).length) localStorage.setItem(storageKey, JSON.stringify(draft));
-        else localStorage.removeItem(storageKey);
-      } catch {
-        /* ignore */
-      }
-    },
-    [storageKey],
-  );
-
-  // Al cambiar de liga, el borrador en memoria pertenece a la anterior: se relee del almacenamiento.
   useEffect(() => {
-    draftRef.current = null;
-  }, [storageKey]);
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  /** El borrador de la liga, de todas sus jornadas. Se lee siempre de su sitio: es la única copia. */
+  const readStored = (): Draft => {
+    try {
+      return parseDraft(readDraft('matchday', activeGroupId, draftUser)) ?? {};
+    } catch (e) {
+      console.warn('Error reading matchday draft', e);
+      return {};
+    }
+  };
+
+  const persistDraft = (draft: Draft) => {
+    if (Object.keys(draft).length) safeLocal.setItem(storageKey, JSON.stringify(draft));
+    else safeLocal.removeItem(storageKey);
+    setUnsent(unsentCount(draft));
+  };
+
+  /** La cola sigue aunque se cambie de pantalla: entonces lo perdido se dice con un aviso flotante. */
+  const reportDiscarded = (count: number) => {
+    if (count === 0) return;
+    if (mountedRef.current) setDiscarded((previous) => previous + count);
+    else toast.error(discardedText(count));
+  };
 
   // Sin liga seleccionada, a Mis ligas. Las demás clases de liga no llegan aquí (MatchdayPredictor).
   useEffect(() => {
@@ -142,7 +172,10 @@ export function useMatchdayPredictor() {
     // juego (reloj y marcador en directo) por si se pierde un mensaje.
     refetchInterval: (query) => (hasLiveMatch(query.state.data) ? 30_000 : false),
   });
-  const fixtures = fixturesQuery.data ?? EMPTY_FIXTURES;
+  const serverFixtures = fixturesQuery.data ?? EMPTY_FIXTURES;
+  const refreshFixtures = () =>
+    queryClient.invalidateQueries({ queryKey: queryKeys.matchdayFixtures(activeGroupId) });
+  const fixtures = useClosedOnTime(serverFixtures, () => void refreshFixtures());
 
   // Superviviente: si sigue vivo y qué equipos ya ha gastado en otras jornadas.
   const survivorQuery = useQuery({
@@ -151,21 +184,25 @@ export function useMatchdayPredictor() {
     enabled: enabled && isSurvivor && isAuthenticated,
   });
 
-  // Al llegar partidos, el borrador local manda en los abiertos y el servidor en los bloqueados.
-  useEffect(() => {
-    if (fixtures.length === 0) return;
-    let draft = draftRef.current;
-    if (draft === null) {
-      try {
-        draft = parseDraft(readDraft('matchday', activeGroupId, draftUser));
-      } catch (e) {
-        console.warn('Error reading matchday draft', e);
-      }
-    }
-    const merged = mergeDraftWithServer(fixtures, draft ?? {});
+  /** El borrador local manda en los partidos abiertos y el servidor en los cerrados. */
+  const syncDraft = () => {
+    const merged = mergeDraftWithServer(serverFixtures, readStored(), {
+      saving: inFlightRef.current,
+      leagueLocked: activeGroupIsLocked,
+    });
     setLocalPredictions(merged.predictions);
     persistDraft(merged.draft);
-  }, [fixtures, storageKey, activeGroupId, draftUser, persistDraft]);
+    reportDiscarded(merged.discarded);
+    // Se perdió la respuesta, pero el servidor ya lo tiene: el aviso de error sobra.
+    if (unsentCount(merged.draft) === 0) {
+      setSaveErrorMsg('');
+      setSaveStatus((status) => (status === 'error' ? 'idle' : status));
+    }
+  };
+  const syncOnData = useEffectEvent(syncDraft);
+  useEffect(() => {
+    if (serverFixtures.length > 0) syncOnData();
+  }, [serverFixtures, storageKey, activeGroupIsLocked]);
 
   const roundList = useMemo(
     () => summaryRounds ?? roundsFromFixtures(fixtures),
@@ -183,21 +220,24 @@ export function useMatchdayPredictor() {
   const saveMutation = useMutation<MatchdaySubmissionResult, Error, SaveVariables>({
     mutationFn: ({ groupId, items }) => submitMatchdayPredictions(groupId, items),
     onSuccess: (_data, { groupId, items }) => {
-      const rest = withoutSaved(draftRef.current ?? {}, items);
+      const rest = withoutSaved(readStored(), items);
       // Superviviente: los huecos que dejó cambiar de partido ya están en el servidor.
-      persistDraft(
-        isSurvivor
-          ? Object.fromEntries(Object.entries(rest).filter(([, pred]) => hasPrediction(pred)))
-          : rest,
-      );
+      persistDraft(isSurvivor && unsentCount(rest) === 0 ? {} : rest);
       setSaveErrorMsg('');
       setSaveStatus('saved');
       queryClient.invalidateQueries({ queryKey: queryKeys.matchdayFixtures(groupId) });
       queryClient.invalidateQueries({ queryKey: queryKeys.leaderboard(groupId) });
     },
-    onError: (err) => {
+    onError: async (err) => {
+      if (isApiError(err) && REJECTED.has(err.status) && (await dropClosed())) {
+        // Sin los que ya no admiten predicción, el resto se puede enviar.
+        queuedRef.current = true;
+        return;
+      }
       setSaveErrorMsg(errorMessage(err, 'No se pudo guardar la predicción'));
       setSaveStatus('error');
+      // Sin respuesta no se sabe si llegó a guardarse: lo dirán los partidos.
+      if (isApiError(err, 0)) void refreshFixtures();
     },
     onSettled: () => {
       inFlightRef.current = false;
@@ -208,6 +248,33 @@ export function useMatchdayPredictor() {
     },
   });
 
+  /**
+   * El servidor rechaza el envío entero por un solo partido cerrado (o que ya no está en la liga), y
+   * puede ser de otra jornada. Se piden todos y se quitan del borrador los que ya no valen. Dice si ha
+   * quitado alguno.
+   */
+  async function dropClosed(): Promise<boolean> {
+    let season: MatchdayFixture[];
+    try {
+      season = await fetchMatchdayFixtures(activeGroupId, '');
+    } catch {
+      return false;
+    }
+    if (season.length === 0) return false;
+    const draft = readStored();
+    const merged = mergeDraftWithServer(season, draft);
+    const inLeague = new Set(season.map((fixture) => String(fixture.matchId)));
+    const rest = Object.fromEntries(
+      Object.entries(merged.draft).filter(([id]) => inLeague.has(id)),
+    );
+    if (Object.keys(rest).length === Object.keys(draft).length) return false;
+    persistDraft(rest);
+    setLocalPredictions((previous) => ({ ...previous, ...merged.predictions }));
+    reportDiscarded(merged.discarded + unsentCount(merged.draft) - unsentCount(rest));
+    void refreshFixtures();
+    return true;
+  }
+
   // «Guardado» se queda 3 s y vuelve a desaparecer.
   useEffect(() => {
     if (saveStatus !== 'saved') return;
@@ -216,7 +283,7 @@ export function useMatchdayPredictor() {
   }, [saveStatus]);
 
   const updatePrediction = (matchId: number, prediction: DraftPrediction) => {
-    persistDraft({ ...draftRef.current, [matchId]: prediction });
+    persistDraft({ ...readStored(), [matchId]: prediction });
     setLocalPredictions((previous) => ({ ...previous, [matchId]: prediction }));
   };
 
@@ -230,26 +297,33 @@ export function useMatchdayPredictor() {
     [fixtures, activeRound],
   );
 
-  /** Envía el borrador de la jornada; si ya hay un guardado en curso, sale justo después. */
+  /** Envía el borrador de la liga, de todas sus jornadas; si ya hay un guardado en curso, sale justo después. */
   function saveDraft() {
     if (activeGroupIsLocked || !isAuthenticated) return;
     if (inFlightRef.current) {
       queuedRef.current = true;
       return;
     }
-    const submission = buildSubmission(roundFixtures, draftRef.current || {});
-    if (submission.kind !== 'ready') return;
+    const items = buildSubmission(fixtures, readStored());
+    if (items.length === 0) {
+      setSaveErrorMsg('');
+      setSaveStatus((status) => (status === 'saved' ? status : 'idle'));
+      syncDraft();
+      return;
+    }
     inFlightRef.current = true;
     setSaveStatus('saving');
-    saveMutation.mutate({ groupId: activeGroupId, items: submission.items });
+    saveMutation.mutate({ groupId: activeGroupId, items });
   }
 
   // Lo que quedó sin guardar (sin conexión, o se cerró la app a medias) se envía al llegar los
-  // partidos. Va después del efecto que mezcla el borrador, así que ya lo tiene al día.
-  const resumeSave = useEffectEvent(saveDraft);
+  // partidos y al volver la red. Va después del efecto que mezcla el borrador, así que ya lo tiene al día.
+  const resumeSave = useEffectEvent(() => {
+    if (unsentCount(readStored()) > 0) saveDraft();
+  });
   useEffect(() => {
-    if (fixtures.length > 0 && Object.keys(draftRef.current ?? {}).length > 0) resumeSave();
-  }, [fixtures]);
+    if (online && serverFixtures.length > 0) resumeSave();
+  }, [serverFixtures, online]);
 
   /** Elegir un signo lo guarda al momento: no hay botón de guardar. */
   /** Tenis: ganador y, si se eligen, sets; se guarda al momento como un signo. */
@@ -302,7 +376,7 @@ export function useMatchdayPredictor() {
         before[f.matchId] = localPredictions[f.matchId] ?? EMPTY_PREDICTION;
       });
     const picked = withSign(sign);
-    persistDraft({ ...draftRef.current, ...cleared, [matchId]: picked });
+    persistDraft({ ...readStored(), ...cleared, [matchId]: picked });
     setLocalPredictions((previous) => ({ ...previous, ...cleared, [matchId]: picked }));
     saveDraft();
     if (Object.keys(before).length === 0) return;
@@ -311,7 +385,7 @@ export function useMatchdayPredictor() {
       'Solo vale una elección por jornada: se ha quitado la anterior.',
       () => {
         const restored: Draft = { ...before, [matchId]: previousPick };
-        persistDraft({ ...draftRef.current, ...restored });
+        persistDraft({ ...readStored(), ...restored });
         setLocalPredictions((previous) => ({ ...previous, ...restored }));
         saveDraft();
       },
@@ -392,6 +466,9 @@ export function useMatchdayPredictor() {
     retrySave: saveDraft,
     saveStatus,
     saveErrorMsg,
+    unsent,
+    discardedNotice: discarded > 0 ? discardedText(discarded) : null,
+    dismissDiscarded: () => setDiscarded(0),
     selectedMatchForFriends,
     setSelectedMatchForFriends,
   };
