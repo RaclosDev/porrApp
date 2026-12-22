@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { INVALIDATION_JITTER_MS, useWebSocket } from '../../hooks/useWebSocket';
+import { INVALIDATION_JITTER_MS, reconnectDelay, useWebSocket } from '../../hooks/useWebSocket';
 import {
   LIVE_OFFLINE_POLL_MS,
   LIVE_SAFETY_POLL_MS,
@@ -250,6 +250,48 @@ describe('useWebSocket', () => {
       vi.advanceTimersByTime(20000);
     });
     expect(invalidated).toHaveLength(before);
+  });
+});
+
+describe('espera para reconectar', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.stubGlobal('WebSocket', FakeSocket);
+    vi.spyOn(Math, 'random').mockReturnValue(1);
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('crece con cada intento, con tope', () => {
+    expect([0, 1, 2, 10].map(reconnectDelay)).toEqual([3_000, 6_000, 12_000, 60_000]);
+    vi.mocked(Math.random).mockReturnValue(0);
+    expect(reconnectDelay(10)).toBe(30_000);
+  });
+
+  it.each([
+    ['al recuperar la red', () => window.dispatchEvent(new Event('online'))],
+    ['al volver a primer plano', () => document.dispatchEvent(new Event('visibilitychange'))],
+  ])('%s se conecta ya, sin acabar la espera', (_when, wake) => {
+    const { unmount } = renderHook(() => useWebSocket(new QueryClient()));
+    for (let i = 0; i < 6; i++) {
+      act(() => FakeSocket.last!.onclose!());
+      if (i < 5) act(() => vi.advanceTimersByTime(60_000));
+    }
+    const dead = FakeSocket.last;
+    act(() => vi.advanceTimersByTime(10_000));
+    expect(FakeSocket.last).toBe(dead);
+
+    act(() => void wake());
+
+    const next = FakeSocket.last;
+    expect(next).not.toBe(dead);
+    // Un solo intento: la espera anterior queda anulada.
+    act(() => vi.advanceTimersByTime(60_000));
+    expect(FakeSocket.last).toBe(next);
+    unmount();
   });
 });
 
