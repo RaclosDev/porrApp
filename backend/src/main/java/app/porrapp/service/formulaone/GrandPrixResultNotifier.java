@@ -16,7 +16,6 @@ import app.porrapp.repository.MembershipRepository;
 import app.porrapp.repository.PushSubscriptionRepository;
 import app.porrapp.repository.RaceDriverRepository;
 import app.porrapp.service.notification.PushMessage;
-import app.porrapp.service.notification.QuietHours;
 import app.porrapp.service.notification.PushNotificationLogService;
 import app.porrapp.service.notification.WebPushSender;
 import lombok.RequiredArgsConstructor;
@@ -59,11 +58,6 @@ public class GrandPrixResultNotifier {
     /** @return usuarios a los que ha llegado el aviso */
     @Transactional
     public int notifyResult(Match match, RaceWeekend weekend) {
-        return notifyResult(match, weekend, Instant.now());
-    }
-
-    /** De madrugada (Australia, Japón, Las Vegas) el aviso queda en cola hasta las nueve ({@link QuietHours}). */
-    int notifyResult(Match match, RaceWeekend weekend, Instant now) {
         if (!sender.isEnabled() || match == null || match.getCompetition() == null || weekend == null || !weekend.hasPodium()) {
             return 0;
         }
@@ -72,17 +66,15 @@ public class GrandPrixResultNotifier {
 
         String podium = podium(weekend);
         Map<Long, Boolean> delivered = new LinkedHashMap<>();
-        boolean quiet = QuietHours.isQuiet(now);
+        Instant now = Instant.now();
         Map<Long, PushMessage> messages = new HashMap<>();
         for (PushSubscription device : subscriptionRepository.findByUserIdIn(recipients.keySet())) {
             Long userId = device.getUser().getId();
             Recipient recipient = recipients.get(userId);
             if (recipient == null) continue;
             PushMessage message = messages.computeIfAbsent(userId, id -> message(match, recipient, podium));
-            String payload = message.toJson(objectMapper);
-            WebPushSender.Result result = quiet
-                    ? sender.defer(device.getEndpoint(), payload, TTL_SECONDS, userId)
-                    : sender.send(device.getEndpoint(), device.getP256dh(), device.getAuth(), payload, TTL_SECONDS, userId);
+            WebPushSender.Result result = sender.send(device.getEndpoint(), device.getP256dh(), device.getAuth(),
+                    message.toJson(objectMapper), TTL_SECONDS, device.getUser().getId());
             if (result == WebPushSender.Result.SENT) delivered.put(userId, true);
             if (result == WebPushSender.Result.FAILED) throw new IllegalStateException("No se pudo conservar el resultado de F1");
             if (result == WebPushSender.Result.GONE) subscriptionRepository.deleteByEndpoint(device.getEndpoint());

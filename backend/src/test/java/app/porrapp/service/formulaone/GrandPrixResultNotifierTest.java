@@ -26,26 +26,6 @@ class GrandPrixResultNotifierTest {
     private final Match race = Match.builder().id(8L).round("GP de España")
             .competition(Competition.builder().id(9L).build()).build();
 
-    private static final java.time.Instant NOON = java.time.Instant.parse("2026-11-08T12:00:00Z");
-
-    @Test
-    void aRaceThatEndsInTheEarlyHoursIsAnnouncedInTheMorning() {
-        var user = UserAccount.builder().id(1L).matchdayFinishedAlertsEnabled(true).build();
-        recipients(user);
-        when(sender.isEnabled()).thenReturn(true);
-        when(subscriptions.findByUserIdIn(any())).thenReturn(List.of(PushSubscription.builder()
-                .user(user).endpoint("apple").p256dh("key").auth("auth").build()));
-        when(sender.defer(eq("apple"), contains("gp-result-8"), anyInt(), eq(1L))).thenReturn(WebPushSender.Result.QUEUED);
-        var weekend = RaceWeekend.builder().firstDriverId(1L).secondDriverId(2L).thirdDriverId(3L).build();
-
-        // Las 7:00 en Madrid.
-        assertEquals(0, notifier.notifyResult(race, weekend, java.time.Instant.parse("2026-11-08T06:00:00Z")));
-
-        verify(sender).defer(anyString(), anyString(), anyInt(), eq(1L));
-        verify(sender, never()).send(anyString(), anyString(), anyString(), anyString(), anyInt(), anyLong());
-        verifyNoInteractions(history);
-    }
-
     private void recipients(UserAccount... users) {
         var league = League.builder().id(6L).name("Paddock").build();
         when(editions.findActiveByPoolFormat(PoolFormat.GRAND_PRIX)).thenReturn(List.of(
@@ -75,8 +55,8 @@ class GrandPrixResultNotifierTest {
         when(sender.send(anyString(), anyString(), anyString(), anyString(), anyInt(), eq(1L)))
                 .thenReturn(WebPushSender.Result.QUEUED, WebPushSender.Result.FAILED);
 
-        assertEquals(0, notifier.notifyResult(race, weekend, NOON));
+        assertEquals(0, notifier.notifyResult(race, weekend));
         verifyNoInteractions(history);
-        assertThrows(IllegalStateException.class, () -> notifier.notifyResult(race, weekend, NOON));
+        assertThrows(IllegalStateException.class, () -> notifier.notifyResult(race, weekend));
     }
 }

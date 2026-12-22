@@ -138,22 +138,6 @@ class MatchdayFinishedNotifierTest {
     }
 
     @Test
-    void aMatchdayThatEndsInTheEarlyHoursIsAnnouncedAtNine() {
-        Instant nine = AppTime.fromLocal(LocalDateTime.of(2026, 11, 9, 9, 0));
-        // Empezó a las 8:30 del día anterior y su resultado llegó pasada la medianoche.
-        calendar(finished(1L, "Jornada 12", nine.minus(30, ChronoUnit.MINUTES).minus(1, ChronoUnit.DAYS)));
-        PushSubscription phone = device(ana, "https://push/ana");
-        when(subscriptions.findByUserIdIn(Set.of(1L))).thenReturn(List.of(phone));
-        when(sender.send(eq(phone.getEndpoint()), anyString(), anyString(), anyString(), anyInt(), org.mockito.ArgumentMatchers.anyLong()))
-                .thenReturn(WebPushSender.Result.SENT);
-
-        assertThat(notifier.notifyFinished(nine.minus(5, ChronoUnit.MINUTES))).isZero();
-        verify(notices, never()).save(any());
-        assertThat(notifier.notifyFinished(nine)).isEqualTo(1);
-        verify(notices).save(any());
-    }
-
-    @Test
     void recordsTheMatchdayEvenWhenNobodyWantsTheAlert() {
         when(memberships.findByLeagueId(5L)).thenReturn(List.of(member(muted)));
         calendar(finished(1L, "Jornada 12", NOW.minus(3, ChronoUnit.HOURS)));

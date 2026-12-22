@@ -52,16 +52,14 @@ import java.util.stream.Collectors;
  * Los partidos aplazados, suspendidos o cancelados no retienen el aviso: la jornada termina con los
  * que se han jugado. Solo se avisa de jornadas cuyo último partido empezó hace menos de
  * {@link #RECENT} y después de crearse la liga, para no avisar de jornadas antiguas (al desplegar, al unirse
- * a una liga o al crear una nueva sobre una competición en marcha). La que termina de madrugada se avisa
- * a las nueve ({@link QuietHours}).
+ * a una liga o al crear una nueva sobre una competición en marcha).
  */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class MatchdayFinishedNotifier {
 
-    /** Un día, más las horas de descanso que puede esperar el aviso ({@link QuietHours}). */
-    static final Duration RECENT = Duration.ofHours(24 + 9);
+    static final Duration RECENT = Duration.ofHours(24);
     /** Si el dispositivo está apagado más de un día, el aviso ya no interesa. */
     static final int TTL_SECONDS = 24 * 60 * 60;
     /** Fórmula 1 tiene su propio aviso de resultados (GrandPrixResultNotifier). */
@@ -101,7 +99,6 @@ public class MatchdayFinishedNotifier {
 
     /** @return avisos entregados (un usuario cuenta una vez por liga) */
     int notifyFinished(Instant now) {
-        if (QuietHours.isQuiet(now)) return 0;
         // La jornada de un partido puede depender de su competición (perezosa): se calcula en una transacción.
         TransactionTemplate readOnly = new TransactionTemplate(transactionManager);
         readOnly.setReadOnly(true);
