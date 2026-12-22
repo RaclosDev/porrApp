@@ -57,13 +57,13 @@ export default function LeaderboardTable({
       <span className={`sort-arrow${sortDirection === 'desc' ? ' is-desc' : ''}`}> ▲</span>
     );
 
-  const headerStyle = (key: SortColumn): CSSProperties => ({
+  const headerStyle: CSSProperties = {
     userSelect: 'none',
     whiteSpace: 'nowrap',
     transition: 'color 0.2s, background 0.2s',
     background: 'transparent',
     color: 'inherit',
-  });
+  };
 
   const columnClass = (col: LeaderboardColumn) => {
     if (col.kind === 'matchday') return 'lb-matchday-cell';
@@ -82,7 +82,7 @@ export default function LeaderboardTable({
               <th
                 key={col.key}
                 className={columnClass(col)}
-                style={headerStyle(col.key)}
+                style={headerStyle}
                 aria-sort={
                   sortColumn === col.key
                     ? sortDirection === 'asc'

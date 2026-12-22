@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ScrollText, Settings, Coins, UserPlus } from 'lucide-react';
+import { ScrollText, Settings, Trophy, UserPlus } from 'lucide-react';
 import { useActiveLeague, useSession } from '../../context/leagueData';
 import ActiveLeagueDropdown from '../ActiveLeagueDropdown';
 import LeagueRulesModal from '../LeagueRulesModal';
@@ -67,7 +67,7 @@ export default function LeagueHero({ fallbackName, children, invite, inviteCode 
                 aria-haspopup="dialog"
                 onClick={() => setShowPrizes(true)}
               >
-                <Coins size={15} strokeWidth={2.25} aria-hidden="true" />
+                <Trophy size={15} strokeWidth={2.25} aria-hidden="true" />
                 <span className="home-hero-action-label">Premios</span>
               </button>
             )}
