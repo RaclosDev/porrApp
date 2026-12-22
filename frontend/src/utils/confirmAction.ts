@@ -10,6 +10,8 @@ export interface ConfirmOptions {
   cancelLabel?: string;
   /** `neutral` para lo que no borra nada: el botón no sale en rojo. */
   tone?: 'danger' | 'neutral';
+  /** Pregunta por una navegación retenida (`LeaveGuard`), que ya mueve ella el historial. */
+  holdsNavigation?: boolean;
 }
 
 interface ConfirmRequest extends ConfirmOptions {

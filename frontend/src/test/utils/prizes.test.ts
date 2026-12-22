@@ -56,11 +56,11 @@ describe('winnersOf', () => {
   const cents = (values: number[], pot: number, shares: number[]) =>
     winnersOf(four, points(values), pot, shares).map((w) => [w.player.userId, w.place, w.cents]);
 
-  it('un empate se reparte los premios de los puestos que ocupa, y el siguiente cobra el suyo', () => {
+  it('un empate se reparte los premios de los puestos que ocupa, y el siguiente cobra el suyo con el puesto del ranking', () => {
     expect(cents([9, 9, 6, 0], 1000, [60, 30, 10])).toEqual([
       [1, 1, 450],
       [2, 1, 450],
-      [3, 3, 100],
+      [3, 2, 100],
     ]);
   });
 

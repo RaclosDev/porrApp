@@ -72,5 +72,147 @@
       height: 44px;
       padding: 3px !important;
     }
+
+    /* Un nombre que no cabe se parte: nunca se mete debajo de «Ver». */
+    #view-leaderboard .leaderboard-table td:nth-child(2) > div > div:first-child > div > * {
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    #view-leaderboard .leaderboard-table .player-link {
+      overflow-wrap: anywhere;
+    }
+
+    /*
+     * Con menos sitio del habitual las columnas se reparten de otra forma. Se mide en rem para que
+     * cuente igual una pantalla estrecha que la letra del sistema aumentada.
+     */
+    #view-leaderboard .ranking-table-scroll {
+      container: ranking / inline-size;
+    }
+
+    /* Columnas de números más justas: el nombre conserva el ancho que tiene a 390 px. */
+    @container ranking (max-width: 20rem) {
+      #view-leaderboard .leaderboard-table th:first-child,
+      #view-leaderboard .leaderboard-table td:first-child {
+        width: 2rem;
+        padding-inline: 2px;
+      }
+
+      #view-leaderboard .leaderboard-table th:nth-child(2),
+      #view-leaderboard .leaderboard-table td:nth-child(2) {
+        padding-inline: 3px;
+      }
+
+      #view-leaderboard .leaderboard-table th:nth-child(3),
+      #view-leaderboard .leaderboard-table td:nth-child(3) {
+        width: 4rem;
+      }
+
+      #view-leaderboard .leaderboard-table .lb-matchday-cell {
+        width: 2.75rem;
+        min-width: 2.75rem;
+        padding-inline: 0;
+      }
+
+      #view-leaderboard .leaderboard-table td:nth-child(2) > div,
+      #view-leaderboard .leaderboard-table td:nth-child(2) > div > div:first-child {
+        gap: 4px !important;
+      }
+    }
+
+    /* «Ver» baja a su propia línea, debajo del nombre. */
+    @container ranking (max-width: 17.5rem) {
+      #view-leaderboard .leaderboard-table td:nth-child(2) > div {
+        flex-wrap: wrap !important;
+      }
+
+      #view-leaderboard .leaderboard-table td:nth-child(2) > div > div:first-child {
+        flex: 1 0 100% !important;
+      }
+
+      #view-leaderboard .leaderboard-table td:nth-child(2) .lb-open-btn {
+        margin-left: 32px !important;
+      }
+    }
+
+    /* Letra muy grande: el participante ocupa una línea y sus puntos, la siguiente. */
+    @container ranking (max-width: 15rem) {
+      #view-leaderboard .leaderboard-table,
+      #view-leaderboard .leaderboard-table :is(thead, tbody) {
+        display: block;
+      }
+
+      #view-leaderboard .leaderboard-table tr {
+        display: grid;
+        grid-template-columns: 2rem minmax(0, 1fr) auto;
+        align-items: center;
+        border-bottom: 1px solid var(--border-color);
+      }
+
+      #view-leaderboard .leaderboard-table td {
+        border: 0;
+      }
+
+      #view-leaderboard .leaderboard-table :is(th, td):nth-child(2) {
+        grid-column: 2 / -1;
+      }
+
+      #view-leaderboard .leaderboard-table :is(th, td):nth-child(3) {
+        grid-column: 2;
+        width: auto;
+        text-align: left !important;
+      }
+
+      #view-leaderboard .leaderboard-table .lb-matchday-cell {
+        width: auto;
+        padding-inline: 5px;
+      }
+
+      #view-leaderboard .leaderboard-table td:only-child {
+        grid-column: 1 / -1;
+        width: auto;
+      }
+
+      #view-leaderboard .leaderboard-table tr.is-me {
+        border: 1.5px solid var(--porra-pick, var(--accent-color));
+        border-radius: 10px;
+        background: color-mix(
+          in srgb,
+          var(--porra-pick, var(--accent-color)) 10%,
+          transparent
+        ) !important;
+      }
+
+      #view-leaderboard .leaderboard-table tr.is-me > td {
+        background: transparent;
+      }
+    }
+  }
+
+  /* Podio con letra muy grande: los cromos, uno debajo de otro y del primero al tercero. */
+  .matchday-podium {
+    container: podium / inline-size;
+  }
+
+  @container podium (max-width: 15rem) {
+    .matchday-podium .ranking-podium {
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .matchday-podium .ranking-podium-place {
+      flex: none;
+      order: 0;
+      margin: 0;
+    }
+
+    .matchday-podium .sticker-rank {
+      position: static;
+    }
+
+    .matchday-podium .ranking-podium:has(> :nth-child(2):last-child)::after {
+      content: none;
+    }
   }
 }

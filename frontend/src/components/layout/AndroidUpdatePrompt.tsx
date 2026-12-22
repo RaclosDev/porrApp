@@ -91,7 +91,7 @@ export default function AndroidUpdatePrompt() {
     <div
       role="region"
       aria-label="Nueva versión de PorrApp"
-      className="paper-panel album-sheet fixed bottom-[calc(90px_+_env(safe-area-inset-bottom,_0px))] md:bottom-5 left-1/2 z-[999998] flex w-[90%] max-w-[350px] -translate-x-1/2 flex-col items-center gap-2.5 rounded-[4px] border border-[var(--ink)] px-5 py-[15px] shadow-[4px_4px_0_rgba(0,0,0,0.2)]"
+      className="paper-panel album-sheet fixed bottom-[calc(34px_+_3.5rem_+_env(safe-area-inset-bottom,_0px))] md:bottom-5 left-1/2 z-[999998] flex w-[90%] max-w-[350px] -translate-x-1/2 flex-col items-center gap-2.5 rounded-[4px] border border-[var(--ink)] px-5 py-[15px] shadow-[4px_4px_0_rgba(0,0,0,0.2)]"
     >
       <p className="m-0 text-center font-bold text-main">Hay una versión nueva de PorrApp</p>
       <p className="m-0 text-center text-sm text-main">

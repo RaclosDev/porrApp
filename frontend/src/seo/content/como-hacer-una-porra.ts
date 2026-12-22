@@ -21,7 +21,7 @@ export const comoHacerUnaPorra: ContentPage = {
       heading: '2. Fija los puntos',
       paragraphs: [
         'Decide cuántos puntos da acertar el signo (1X2) y cuántos el marcador exacto. Una regla habitual es 1 punto por el signo y 3 por el resultado exacto: premia el riesgo sin que un acierto de suerte decida la liga.',
-        'En PorrApp el administrador de la liga puede cambiar estos valores antes de empezar.',
+        'En PorrApp el fútbol se juega a 1X2: puntúa el signo, y el administrador de la liga decide cuánto vale.',
       ],
     },
     {

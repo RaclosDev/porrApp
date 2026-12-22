@@ -343,7 +343,10 @@ export default function GroupsDashboard() {
           currentUserId={userId}
           onClose={() => {
             setSelectedGroupForMembers(null);
-            if (backHome) void navigate('/');
+            if (!backHome) return;
+            // La portada es la entrada anterior, salvo que se abriera la dirección directamente.
+            if ((window.history.state?.idx ?? 0) > 0) void navigate(-1);
+            else void navigate('/', { replace: true });
           }}
           onCodeRegenerated={(newCode) => {
             setSelectedGroupForMembers((prev) =>

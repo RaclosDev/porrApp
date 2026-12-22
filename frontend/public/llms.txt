@@ -4,7 +4,7 @@
 
 ## Funciones
 
-- Puntos configurables: el administrador de cada liga decide cuántos puntos vale el resultado exacto, el signo (1X2), el plus por diferencia de goles, cada equipo que pasa de grupo, cada ronda del cuadro, el campeón, el subcampeón, el tercero, el cuarto y el pichichi. Por defecto: 5 por exacto, 3 por signo y 1 por diferencia de goles.
+- Puntos configurables: el administrador de cada liga decide cuántos puntos vale el signo (1X2) de cada partido, cada equipo que pasa de grupo, cada ronda del cuadro, el campeón, el subcampeón, el tercero, el cuarto y el pichichi. En fútbol solo puntúa el signo, 3 puntos por defecto; el marcador exacto y la diferencia de goles no dan puntos.
 - Pichichi y campeón en torneos con cuadro, como el Mundial o la Champions.
 - Formatos: jornada a jornada, cuadro completo (grupos y eliminatorias), solo eliminatorias, superviviente con vidas y gran premio de F1 (podio, pole y vuelta rápida). UFC con ganador, método y asalto; series de playoffs de la NBA; Grand Slams y Masters 1000 de tenis.
 - Cierre automático de predicciones: por partido, por jornada, por día, al empezar el primer partido o en una fecha fija. Nadie ve las predicciones de los demás hasta el cierre.

@@ -11,7 +11,7 @@
 
 @media (max-width: 768px) {
   html:has(.has-mobile-bottom-nav) {
-    --toast-offset: calc(92px + env(safe-area-inset-bottom, 0px));
+    --toast-offset: calc(36px + 3.5rem + env(safe-area-inset-bottom, 0px));
   }
 }
 

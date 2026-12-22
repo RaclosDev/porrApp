@@ -1,5 +1,6 @@
 import { createPortal } from 'react-dom';
 import { useEffect, useRef, type ReactNode } from 'react';
+import { useBackToClose } from '../hooks/useBackToClose';
 
 const FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
 
@@ -23,6 +24,8 @@ export default function CardViewer({
   useEffect(() => {
     onCloseRef.current = onClose;
   }, [onClose]);
+
+  useBackToClose(onClose);
 
   // Con el cromo abierto, la página de detrás no se desplaza.
   useEffect(() => {

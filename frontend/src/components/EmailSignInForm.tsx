@@ -72,7 +72,7 @@ const GLASS: Ui = {
   password: 'flex gap-1.5',
   toggle: 'glass-btn text-[0.8125rem] px-2.5 min-h-11 font-normal inline-flex items-center gap-1',
   forgot: `self-end ${linkButton}`,
-  ok: 'panel-in m-0 text-[0.8125rem] text-[#166534]',
+  ok: 'panel-in m-0 text-[0.8125rem] text-[var(--hit)]',
   primary: 'glass-btn primary-btn font-bold min-h-11',
   secondary: 'glass-btn min-h-11 text-[0.875rem]',
   inlineLink: linkButton,

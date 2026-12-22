@@ -8,7 +8,7 @@ export const porraPremierLeague: ContentPage = {
     'Crea una porra de la Premier League con tus amigos: predicciones de cada jornada, cierre automático al empezar cada partido y clasificación al día.',
   h1: 'Tu porra de la Premier,',
   h1Marked: 'sin hojas de cálculo.',
-  lede: 'Crea una liga privada para la Premier League, invita a tus amigos y predice cada partido, a 1X2 o a marcador exacto. PorrApp se encarga de los resultados y los puntos.',
+  lede: 'Crea una liga privada para la Premier League, invita a tus amigos y predice cada partido a 1X2. PorrApp se encarga de los resultados y los puntos.',
   wall: 'premier',
   sections: [
     {
@@ -26,7 +26,7 @@ export const porraPremierLeague: ContentPage = {
     {
       heading: 'Puntos a vuestra medida',
       paragraphs: [
-        'Por defecto, el marcador exacto vale 5 puntos, el signo (1X2) vale 3 y acertar la diferencia de goles suma 1 más. El administrador de la liga puede cambiar esos valores cuando quiera; si lo hace, los partidos ya jugados se vuelven a puntuar con las reglas nuevas.',
+        'Por defecto, acertar el signo (1X2) vale 3 puntos. El administrador de la liga puede cambiar ese valor cuando quiera; si lo hace, los partidos ya jugados se vuelven a puntuar con las reglas nuevas.',
       ],
     },
     {
@@ -42,7 +42,7 @@ export const porraPremierLeague: ContentPage = {
     {
       question: '¿Cómo se hace una porra de la Premier League con amigos?',
       answer:
-        'Creas una liga privada de la Premier, invitas a tus amigos con un enlace y cada uno predice los partidos de la jornada, a 1X2 o a marcador exacto. Los puntos se calculan solos.',
+        'Creas una liga privada de la Premier, invitas a tus amigos con un enlace y cada uno predice los partidos de la jornada a 1X2. Los puntos se calculan solos.',
     },
     {
       question: '¿Podemos jugar a la vez la Premier y LaLiga?',

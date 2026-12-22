@@ -20,7 +20,7 @@ type PrizeStatus = 'done' | 'live' | 'upcoming';
 
 interface Winner {
   player: PrizePlayer;
-  /** Puesto que ocupa; los empatados comparten el mejor. */
+  /** El puesto que enseña la clasificación: los empatados lo comparten y el siguiente es el consecutivo. */
   place: number;
   points: number;
   cents: number;
@@ -86,13 +86,13 @@ export function winnersOf(
     .map((player) => ({ player, points: pointsOf(player) }))
     .sort((a, b) => b.points - a.points);
   const winners: Winner[] = [];
-  for (let start = 0; start < prizes.length;) {
+  for (let start = 0, place = 1; start < prizes.length; place += 1) {
     const tied = sorted.filter((row) => row.points === sorted[start].points);
     const together = prizes
       .slice(start, start + tied.length)
       .reduce((sum, prize) => sum + prize, 0);
     splitEven(together, tied.length).forEach((share, index) => {
-      if (share > 0) winners.push({ ...tied[index], place: start + 1, cents: share });
+      if (share > 0) winners.push({ ...tied[index], place, cents: share });
     });
     start += tied.length;
   }

@@ -10,7 +10,11 @@ export default function ConfirmDialog() {
   const request = useConfirmStore((state) => state.request);
   const dialogRef = useRef<HTMLDivElement>(null);
 
-  useDialogFocus(dialogRef, { active: request !== null, onEscape: () => answerConfirm(false) });
+  useDialogFocus(dialogRef, {
+    active: request !== null,
+    onEscape: () => answerConfirm(false),
+    backCloses: !request?.holdsNavigation,
+  });
 
   if (!request) return null;
 

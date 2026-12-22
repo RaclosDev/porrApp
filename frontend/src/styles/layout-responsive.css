@@ -508,12 +508,12 @@
 
     /* Padding inferior para que el contenido no quede tapado por la barra flotante */
     .app-container.has-mobile-bottom-nav {
-      padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)) !important;
+      padding-bottom: calc(48px + 3.5rem + env(safe-area-inset-bottom, 0px)) !important;
     }
 
     /* Lo que se enfoca o se trae a la vista (teclado, anclas) tampoco se queda tras la barra. */
     html:has(.has-mobile-bottom-nav) {
-      scroll-padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px));
+      scroll-padding-bottom: calc(48px + 3.5rem + env(safe-area-inset-bottom, 0px));
     }
 
     /*

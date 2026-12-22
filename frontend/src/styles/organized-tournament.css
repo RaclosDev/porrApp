@@ -3,6 +3,12 @@
   margin: 0 auto;
   min-width: 0;
 }
+/* El enlace de vuelta: 44 px de alto para el dedo sin mover la página. */
+.tournament-page > a:first-child {
+  display: inline-block;
+  padding-block: 12px;
+  margin-block: -12px;
+}
 .tournament-page header {
   margin: 1.25rem 0;
 }

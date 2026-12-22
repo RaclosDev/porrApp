@@ -6,6 +6,7 @@ import { BagIcon, BulletIcon } from './PokerBadges';
 import type { CrupierAction } from './crupier/crupierEngine';
 import { chips, chipsRounded, eurosRounded, levelHeading, timeLabel } from './pokerFormat';
 import { useLevelFlash } from './useLevelFlash';
+import { useBackToClose } from '../../hooks/useBackToClose';
 import PokerFreeTable from './PokerFreeTable';
 import PokerTvQueue from './PokerTvQueue';
 import { RosterAvatar } from '../RosterFaces';
@@ -116,6 +117,7 @@ export default function PokerTv({
   useEffect(() => {
     closeRef.current = onClose;
   }, [onClose]);
+  useBackToClose(onClose);
   const level = levels[clock.level];
   const next = levels[clock.level + 1];
   const paused = clock.endsAt === null;

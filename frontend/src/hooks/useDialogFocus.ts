@@ -1,5 +1,5 @@
 import { useEffect, useRef, type RefObject } from 'react';
-import { isAndroidApp } from '../services/androidApp';
+import { useBackToClose } from './useBackToClose';
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), iframe, [tabindex]:not([tabindex="-1"])';
@@ -11,6 +11,8 @@ interface DialogFocusOptions {
   onEscape?: () => void;
   /** Zona donde se atrapa el foco; por defecto, el propio contenedor (p. ej. una confirmación anidada). */
   getScope?: () => HTMLElement | null | undefined;
+  /** El botón «Atrás» hace lo mismo que Escape. Solo se quita si el historial lo lleva otro. */
+  backCloses?: boolean;
 }
 
 /** Diálogos abiertos, del más antiguo al más reciente: solo el último atiende el teclado. */
@@ -18,12 +20,12 @@ const openDialogs: symbol[] = [];
 
 /**
  * Gestión de foco de un diálogo modal: lo enfoca al abrir, atrapa el foco con Tab,
- * cierra con Escape y devuelve el foco al elemento que lo abrió al cerrarse.
+ * cierra con Escape o con «Atrás» y devuelve el foco al elemento que lo abrió al cerrarse.
  * El contenedor debe poder recibir foco (`tabIndex={-1}`).
  */
 export function useDialogFocus(
   containerRef: RefObject<HTMLElement | null>,
-  { active = true, onEscape, getScope }: DialogFocusOptions = {},
+  { active = true, onEscape, getScope, backCloses = true }: DialogFocusOptions = {},
 ) {
   // Siempre la última versión de los callbacks, sin volver a registrar el listener.
   const optionsRef = useRef({ onEscape, getScope });
@@ -83,43 +85,5 @@ export function useDialogFocus(
     };
   }, [active, containerRef]);
 
-  // En la app de Google Play, el botón «atrás» del móvil cierra el diálogo en vez de salir de la
-  // pantalla, como en cualquier app. Se apila una entrada de historial con la misma dirección.
-  const closesOnBack = Boolean(onEscape);
-  useEffect(() => {
-    if (!active || !closesOnBack || !isAndroidApp()) return;
-    const id = Math.random().toString(36).slice(2);
-    // Conserva el estado del router (idx, key) para que no pierda la cuenta del historial.
-    const routerState: unknown = window.history.state;
-    const marker = { ...(routerState as object | null), porrappDialog: id };
-    const ours = () =>
-      (window.history.state as { porrappDialog?: string } | null)?.porrappDialog === id;
-    let closed = false;
-    window.history.pushState(marker, '');
-
-    const handlePopState = () => {
-      if (closed || ours()) return;
-      // Solo el diálogo de arriba: es el que tenía la entrada actual.
-      if (backStack[backStack.length - 1] !== marker) return;
-      optionsRef.current.onEscape?.();
-      // Si no se ha cerrado (p. ej. está guardando), vuelve a ocupar la entrada.
-      setTimeout(() => {
-        if (!closed) window.history.pushState(marker, '');
-      }, 0);
-    };
-
-    backStack.push(marker);
-    window.addEventListener('popstate', handlePopState);
-    return () => {
-      closed = true;
-      window.removeEventListener('popstate', handlePopState);
-      const index = backStack.indexOf(marker);
-      if (index !== -1) backStack.splice(index, 1);
-      // Cerrado desde la propia pantalla: se quita la entrada. Si se ha navegado, ya no es la actual.
-      if (ours()) window.history.back();
-    };
-  }, [active, closesOnBack]);
+  useBackToClose(backCloses ? onEscape : undefined, active);
 }
-
-/** Entradas de historial de los diálogos abiertos en la app, de la más antigua a la más reciente. */
-const backStack: object[] = [];

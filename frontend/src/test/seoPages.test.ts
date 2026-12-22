@@ -60,6 +60,22 @@ describe('seo pages', () => {
     }
   });
 
+  it('no promete puntos por el marcador exacto: en fútbol solo puntúa el signo', () => {
+    // Estas hablan de otros: la plantilla de Excel, la quiniela, La Porra y las porras en general.
+    const aboutOthers = new Set([
+      '/plantilla-porra-excel',
+      '/porra-vs-quiniela',
+      '/alternativa-laporra',
+      '/como-hacer-una-porra',
+    ]);
+    const ours = CONTENT_PAGES.filter((page) => !aboutOthers.has(page.path));
+    const copy = JSON.stringify([HOME_META, LANDING_COPY, ROUTE_META, ours])
+      // Se puede preguntar por él y decir que no puntúa.
+      .replace(/"question":"[^"]*"/g, '')
+      .replace(/el marcador exacto no puntúa/g, '');
+    expect(copy).not.toMatch(/(marcador|resultado) exacto|diferencia de goles/i);
+  });
+
   it('speaks of predictions, never of bets, and uses no em dashes', () => {
     expect(allCopy()).not.toMatch(/apuesta|apostar|\bbet\b|—/i);
   });
