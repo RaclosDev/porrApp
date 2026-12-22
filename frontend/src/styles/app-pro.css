@@ -698,6 +698,24 @@ body:has(.offline-wait) .offline-pill {
   }
 }
 
+@media (max-width: 389px) {
+  .standings-table:not(.is-complete) :is(.standings-position-column, .standings-nba-pos-column) {
+    width: 32px;
+  }
+
+  .paper-panel .standings-table:not(.is-complete) :is(th, td):nth-child(2) {
+    left: 32px;
+  }
+
+  .standings-table:not(.is-complete) :is(.standings-stat-column, .standings-nba-stat-column) {
+    width: 2.375rem;
+  }
+
+  .paper-panel .standings-table:not(.is-complete) .standings-team-cell {
+    padding-inline: 4px;
+  }
+}
+
 /* El mismo ancho en las pestañas de la liga: al cambiar de una a otra nada salta de sitio. */
 #view-leaderboard,
 #view-radar,

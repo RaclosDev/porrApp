@@ -1,7 +1,7 @@
 import PaperLoading from '../components/PaperLoading';
 import Tabs from '../components/Tabs';
 import LeagueLoadState from '../components/LeagueLoadState';
-import { useState, useEffect, type ReactNode } from 'react';
+import { Suspense, useState, useEffect, type ReactNode } from 'react';
 import {
   useActiveLeague,
   useLeagueMatches,
@@ -14,7 +14,6 @@ import { normalizeCountryName } from '../utils/constants';
 import Flag from '../components/Flag';
 import GroupMatchesModal, { type SelectedGroup } from '../components/GroupMatchesModal';
 import type { TeamOdds } from '../types/api';
-import OfficialBracket from './OfficialBracket';
 import BestThirdsPanel from '../components/Home/BestThirdsPanel';
 import LiveMatchesPanel from '../components/Home/LiveMatchesPanel';
 import TopScorersPanel from '../components/Home/TopScorersPanel';
@@ -22,12 +21,16 @@ import LeagueHomeDashboard from '../components/Home/LeagueHomeDashboard';
 import LeagueClosing from '../components/league/LeagueClosing';
 import { isMathematicallyEliminated, isMathematicallyQualified } from '../utils/groupStatus';
 import InkStamp from '../components/InkStamp';
-import GrandPrixHome from '../components/grandPrix/GrandPrixHome';
 import { NoLeagueState, UnsupportedLeagueState } from '../components/NoLeagueState';
 import type { LeagueKind } from '../context/leagueKind';
-import BoardTable from './BoardTable';
-import PokerLeague from './PokerLeague';
+import { lazyPage } from '../services/chunkReload';
 import { Link } from 'react-router-dom';
+
+// Cada liga descarga solo su inicio: el de póker, juegos o carreras no espera a los demás ni los retrasa.
+const OfficialBracket = lazyPage(() => import('./OfficialBracket'));
+const GrandPrixHome = lazyPage(() => import('../components/grandPrix/GrandPrixHome'));
+const BoardTable = lazyPage(() => import('./BoardTable'));
+const PokerLeague = lazyPage(() => import('./PokerLeague'));
 
 type HomeMode = 'home' | 'groups';
 
@@ -76,7 +79,7 @@ function Home({ defaultMode = 'home' }: { defaultMode?: HomeMode }) {
       </section>
     ),
   };
-  return views[leagueKind];
+  return <Suspense fallback={<LeagueLoadState />}>{views[leagueKind]}</Suspense>;
 }
 
 /** Fase de grupos del Mundial: clasificación de cada grupo, mejores terceros, partidos y pichichi. */

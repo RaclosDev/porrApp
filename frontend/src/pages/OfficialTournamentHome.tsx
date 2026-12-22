@@ -125,7 +125,7 @@ export default function OfficialTournamentHome() {
                       <Flag team={row.team} logo={logos[row.team]} />
                     </span>
                     <span
-                      className={`grow whitespace-nowrap overflow-hidden text-ellipsis mr-2 ${through ? 'font-bold' : ''} ${out ? 'text-muted' : ''}`}
+                      className={`grow min-w-0 leading-tight wrap-break-word mr-2 ${through ? 'font-bold' : ''} ${out ? 'text-muted' : ''}`}
                     >
                       {row.team}
                     </span>

@@ -99,7 +99,7 @@ export default function GrandPrixHome({ afterHero }: { afterHero?: ReactNode }) 
           {activeCompetitionName || 'Fórmula 1'}
           {season ? ` ${season}` : ''}
         </span>
-        <span className="home-hero-pill muted">
+        <span className="home-hero-pill muted shrink-0">
           {done.filter((gp) => gp.status === 'FINISHED').length}/
           {board.data.grandsPrix.filter((gp) => gp.status !== 'CANCELLED').length}
           <span className="sr-only"> carreras</span>
@@ -114,7 +114,7 @@ export default function GrandPrixHome({ afterHero }: { afterHero?: ReactNode }) 
         </div>
       )}
 
-      <div className="grid grid-cols-[repeat(auto-fit,_minmax(300px,_1fr))] gap-4.5">
+      <div className="grid grid-cols-[repeat(auto-fit,_minmax(min(100%,300px),_1fr))] gap-4.5">
         <div className="flex flex-col gap-4.5 min-w-0">
           <div className="flat-panel flex flex-col gap-2 min-w-0 p-4">
             <PanelHeader title="Próximas carreras" onSeeAll={() => navigate('/jornadas')} />

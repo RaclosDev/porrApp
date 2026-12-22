@@ -109,10 +109,12 @@ const RouteFallback = () => (isSplashVisible() ? null : <PageSkeleton />);
 const RootPage = () => {
   const { isAuthenticated, userName } = useSession();
   const isAuthed = isAuthenticated && Boolean(userName);
+  const profileChecked = useAppStore((state) => state.profileChecked);
   const handoffPending = useSessionHandoffPending();
 
   if (isAuthed) return <LeagueHome />;
-  if (handoffPending) return <PageSkeleton />;
+  // Con sesión, la portada de visitante no se descarga ni asoma mientras llega el perfil.
+  if (handoffPending || (isAuthenticated && !userName && !profileChecked)) return <PageSkeleton />;
 
   return <Landing />;
 };
