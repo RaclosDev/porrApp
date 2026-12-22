@@ -297,12 +297,6 @@
   .standings-stat-column {
     width: 3.625rem;
   }
-  .standings-table.is-complete .standings-team-column {
-    width: 180px;
-  }
-  .standings-table.is-complete col:last-child {
-    width: auto;
-  }
 
   .standings-table.is-complete .standings-team-cell,
   .standings-table .standings-team-cell {

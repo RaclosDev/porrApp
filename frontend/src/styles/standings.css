@@ -287,7 +287,7 @@
     color: var(--text-main);
     overflow: hidden;
     text-overflow: ellipsis;
-    white-space: nowrap;
+    line-height: 1.15;
   }
 
   .standings-team-short {
@@ -553,12 +553,6 @@
     .standings-table {
       min-width: 16.5rem;
       font-size: 0.8125rem;
-    }
-
-    /* Nombre entero en dos líneas antes que «Atlético Ma…». */
-    .standings-team-name {
-      white-space: normal;
-      line-height: 1.15;
     }
 
     /* «Los Angeles…» no distingue a los Rams de los Chargers: en el móvil, el nombre corto. */

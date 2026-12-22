@@ -653,6 +653,14 @@ body:has(.offline-wait) .offline-pill {
     left: 34px;
   }
 
+  .standings-table.is-complete:not(.is-nba) {
+    min-width: calc(200px + 21.5rem);
+  }
+
+  .standings-table.is-complete:not(.is-nba) .standings-team-column {
+    width: calc(166px - 114px * var(--team-collapse, 0));
+  }
+
   .standings-table .standings-nba-pos-column {
     width: 28px;
   }
@@ -736,4 +744,8 @@ body:has(.offline-wait) .offline-pill {
 /* Los escudos propios no tienen versión para fondo oscuro: un filo claro los separa. */
 [data-theme='dark'] img[src^='/logos/'] {
   filter: drop-shadow(0 0 1px rgb(255 255 255 / 0.9));
+}
+
+[data-theme='dark'] img:is([src*='logos/dplus'], [src*='logos/g2'], [src*='logos/team-secret']) {
+  filter: invert(1) hue-rotate(180deg);
 }

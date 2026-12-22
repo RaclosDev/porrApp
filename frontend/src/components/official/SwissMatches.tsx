@@ -24,7 +24,7 @@ function SwissMatchRow({ match, logos }: { match: Match; logos: Record<string, s
       className={`flex items-center gap-1.5 min-w-0 ${side === 'home' ? 'justify-end text-right' : ''} ${winner === name ? 'font-bold' : ''} ${winner && winner !== name ? 'text-muted' : ''}`}
     >
       {side === 'away' && <Flag team={name} logo={logos[name]} />}
-      <span className="whitespace-nowrap overflow-hidden text-ellipsis">{name}</span>
+      <span className="min-w-0 leading-tight wrap-break-word">{name}</span>
       {side === 'home' && <Flag team={name} logo={logos[name]} />}
     </span>
   );

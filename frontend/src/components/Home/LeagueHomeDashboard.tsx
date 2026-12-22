@@ -7,10 +7,9 @@ import {
   useLeagueRanking,
   useSession,
 } from '../../context/leagueData';
-import { BRACKET_KINDS, MATCH_KINDS } from '../../context/leagueKind';
-import { useLateEntryClosed } from '../../hooks/useCustomLock';
+import { MATCH_KINDS } from '../../context/leagueKind';
+import { useBracketToFill } from '../../hooks/useBracketToFill';
 import { useLeagueHomeData } from '../../hooks/useLeagueHomeData';
-import { useMyLeaguePrediction, useMyPredictionLoad } from '../../hooks/useLeaguePredictions';
 import { useMatchVoters } from '../../hooks/useMatchVoters';
 import { useRoundPending } from '../../hooks/useRoundPending';
 import { useRoundParticipants } from '../../hooks/useRoundParticipants';
@@ -81,20 +80,8 @@ export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNo
       matches.items.some((match) => !match.finished),
   );
   const pending = soonPending || (roundPending ?? 0);
-  const myPrediction = useMyLeaguePrediction();
-  const myPredictionLoad = useMyPredictionLoad();
-  const lateEntryClosed = useLateEntryClosed();
-  // Una liga de cuadro abierta con la porra propia sin rellenar.
-  const unfilled =
-    isAuthenticated &&
-    BRACKET_KINDS[leagueKind] &&
-    !countsMatches &&
-    !activeGroupIsLocked &&
-    !lateEntryClosed &&
-    !myPrediction?.data &&
-    !myPredictionLoad.loading &&
-    !myPredictionLoad.failed &&
-    matches.items.some((match) => !match.finished);
+  const bracketToFill = useBracketToFill();
+  const unfilled = bracketToFill && !countsMatches;
   const settling = loadingOfficialData || loadingLeaderboard || loadingHomeData || loadingSummaries;
   const navigate = useNavigate();
   const desktop = useDesktop();

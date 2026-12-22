@@ -36,13 +36,8 @@ const league = (over: object = {}) =>
 league();
 vi.mock('../../components/ActiveLeagueDropdown', () => ({ default: () => null }));
 vi.mock('../../hooks/useMatchVoters', () => ({ useMatchVoters: () => new Map() }));
-const mine = vi.hoisted(() => ({ prediction: undefined as object | undefined }));
-vi.mock('../../hooks/useLeaguePredictions', () => ({
-  useMyLeaguePrediction: () => mine.prediction,
-  useMyPredictionLoad: () => ({ loading: false, failed: false, retry: vi.fn() }),
-}));
-const late = vi.hoisted(() => ({ closed: false }));
-vi.mock('../../hooks/useCustomLock', () => ({ useLateEntryClosed: () => late.closed }));
+const fill = vi.hoisted(() => ({ needed: true }));
+vi.mock('../../hooks/useBracketToFill', () => ({ useBracketToFill: () => fill.needed }));
 vi.mock('../../services/api', async (original) => ({
   ...(await original<object>()),
   fetchMyLeagueSummaries: () => Promise.resolve([]),
@@ -146,18 +141,9 @@ it('una liga de cuadro sin rellenar lleva a la porra y nunca dice que está todo
   expect(screen.queryByText('Todo completado')).toBeNull();
   unmount();
 
-  // Con un cruce ya cerrado no se puede entrar: tampoco se ofrece.
-  late.closed = true;
-  const { unmount: leave } = renderDashboard();
-  expect(await screen.findByText('Tu puesto')).toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: 'Rellenar mi porra' })).toBeNull();
-  leave();
-  late.closed = false;
-
-  mine.prediction = { groupId: 10, data: {} };
+  fill.needed = false;
   renderDashboard();
   expect(await screen.findByText('Tu puesto')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Rellenar mi porra' })).toBeNull();
   expect(screen.queryByText('Todo completado')).toBeNull();
-  mine.prediction = undefined;
 });
