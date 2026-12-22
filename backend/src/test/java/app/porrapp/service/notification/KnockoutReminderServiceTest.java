@@ -103,30 +103,6 @@ class KnockoutReminderServiceTest {
     }
 
     @Test
-    @DisplayName("Una serie que cierra de madrugada se recuerda la noche anterior, no de madrugada")
-    void earlyHoursAreRemindedTheEveningBefore() {
-        Instant start = AppTime.fromLocal(LocalDateTime.of(2027, 4, 19, 1, 0));
-        series("Cavaliers", "Heat", start);
-        var league = League.builder().id(7L).name("NBA").build();
-        var edition = edition(PredictionLockMode.PER_MATCH, 0);
-        edition.setLeague(league);
-        var editions = mock(app.porrapp.repository.EditionRepository.class);
-        var matches = mock(app.porrapp.repository.MatchRepository.class);
-        var memberships = mock(app.porrapp.repository.MembershipRepository.class);
-        var user = app.porrapp.model.UserAccount.builder().id(1L).matchRemindersEnabled(true).build();
-        when(editions.findActiveByPoolFormat(PoolFormat.KNOCKOUTS_ONLY)).thenReturn(List.of(edition));
-        when(matches.findByCompetitionId(9L)).thenReturn(fixtures);
-        when(memberships.findByLeagueId(7L)).thenReturn(List.of(
-                app.porrapp.model.Membership.builder().user(user).league(league).build()));
-        var service = new KnockoutReminderService(editions, matches, memberships,
-                mock(app.porrapp.repository.PredictionRepository.class), mock(MatchReminderSentRepository.class), null);
-
-        assertTrue(service.findPending(start.minus(5, ChronoUnit.HOURS)).isEmpty());
-        assertEquals(1, service.findPending(start.minus(4, ChronoUnit.HOURS)).size());
-        assertTrue(service.findPending(start.minus(1, ChronoUnit.HOURS)).isEmpty());
-    }
-
-    @Test
     @DisplayName("Con cierre por rondas, todas las eliminatorias de la ronda cierran con la primera")
     void perRoundLocksAllTiesTogether() {
         series("Cavaliers", "Heat", START);
@@ -149,13 +125,13 @@ class KnockoutReminderServiceTest {
         KnockoutReminderService service = service(null, null);
 
         PushMessage one = service.message(List.of(
-                new KnockoutReminderService.Pending(1L, league, ties.get(0), START, true)), START, START);
+                new KnockoutReminderService.Pending(1L, league, ties.get(0), START, true)), START);
         PushMessage series = service.message(List.of(
                 new KnockoutReminderService.Pending(1L, league, ties.get(0), START, true),
-                new KnockoutReminderService.Pending(1L, league, ties.get(1), START, true)), START, START);
+                new KnockoutReminderService.Pending(1L, league, ties.get(1), START, true)), START);
         PushMessage football = service.message(List.of(
                 new KnockoutReminderService.Pending(1L, league, ties.get(0), START, false),
-                new KnockoutReminderService.Pending(1L, league, ties.get(1), START, false)), START, START);
+                new KnockoutReminderService.Pending(1L, league, ties.get(1), START, false)), START);
 
         assertEquals("Te falta predecir Cavaliers – Heat", one.title());
         assertEquals("/prediction?group=7", one.url());

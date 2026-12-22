@@ -1,6 +1,6 @@
 import Flag from '../Flag';
 import AnimatedNumber from '../AnimatedNumber';
-import { CalendarDays, Users } from 'lucide-react';
+import { CalendarDays, Minus, Plus, Users } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import SignVoters from '../voters/SignVoters';
 import type { MatchdayFixture, MatchVoters } from '../../types/api';
@@ -10,11 +10,13 @@ import {
   formatMatchDate,
   isLiveFixture,
   liveLabel,
+  MAX_PICKED_GOALS,
   scoringDetailsText,
   tennisLoserSets,
   tennisPick,
   tennisPickedLoserSets,
   tennisPickedSign,
+  withGoal,
   type DraftPrediction,
   type MatchSign,
 } from '../../utils/matchday';
@@ -44,6 +46,8 @@ interface FixtureCardProps {
   celebrateKey?: string;
   /** Tenis: se elige quién gana y, si se quiere, los sets. */
   onTennisPick?: (matchId: number, prediction: DraftPrediction) => void;
+  /** Fútbol: se puede predecir el marcador además del signo, si la liga lo tiene encendido. */
+  onScorePick?: (matchId: number, prediction: DraftPrediction) => void;
 }
 
 export interface SurvivorOptions {
@@ -72,6 +76,7 @@ export default function FixtureCard({
   survivor,
   celebrateKey,
   onTennisPick,
+  onScorePick,
 }: FixtureCardProps) {
   const card = useRef<HTMLDivElement>(null);
   const tennisSets = onTennisPick && fixture.setsToWin ? fixture.setsToWin : null;
@@ -94,6 +99,8 @@ export default function FixtureCard({
       : voted(voters?.draw)
         ? 'X'
         : null;
+  const scorePick = Boolean(onScorePick && fixture.scorePick && !survivor);
+  const hasScore = prediction.homeScore !== '' && prediction.awayScore !== '';
   const teams = [
     { side: 'home', team: fixture.homeTeam, logo: fixture.homeTeamLogo },
     { side: 'away', team: fixture.awayTeam, logo: fixture.awayTeamLogo },
@@ -225,9 +232,26 @@ export default function FixtureCard({
                 })}
               </span>
             )}
+            {scorePick && !locked && (
+              <GoalPicker
+                team={team}
+                goals={side === 'home' ? prediction.homeScore : prediction.awayScore}
+                onStep={(delta) =>
+                  onScorePick?.(fixture.matchId, withGoal(prediction, side, delta))
+                }
+              />
+            )}
           </div>
         ))}
       </div>
+      {scorePick && locked && hasScore && !watching && (
+        <p className="md-match-note">
+          Tu marcador:{' '}
+          <strong>
+            {prediction.homeScore}-{prediction.awayScore}
+          </strong>
+        </p>
+      )}
       {fixture.awaitingTeams && !fixture.finished && (
         <p className="md-match-note">
           {fixture.lockReason ?? 'Se abre cuando se conozcan los dos equipos'}
@@ -269,6 +293,8 @@ export default function FixtureCard({
                 type="button"
                 disabled={inputDisabled}
                 onClick={() => {
+                  // El marcador ya da este signo: no se borra.
+                  if (scorePick && hasScore && prediction.sign === s) return;
                   if (prediction.sign !== s) setJustPicked(s);
                   onQuickSign(fixture.matchId, s);
                 }}
@@ -336,6 +362,43 @@ export default function FixtureCard({
         </div>
       )}
     </div>
+  );
+}
+
+/** Goles de un equipo en el marcador pronosticado, con − y +. */
+function GoalPicker({
+  team,
+  goals,
+  onStep,
+}: {
+  team: string;
+  goals: string;
+  onStep: (delta: 1 | -1) => void;
+}) {
+  return (
+    <span className="md-goals" role="group" aria-label={`Goles de ${team}`}>
+      <button
+        type="button"
+        className="md-goals-btn"
+        aria-label={`Quitar un gol a ${team}`}
+        disabled={goals === '0'}
+        onClick={() => onStep(-1)}
+      >
+        <Minus size={16} aria-hidden="true" />
+      </button>
+      <output className="md-goals-value" aria-label={`Goles de ${team} en tu predicción`}>
+        {goals === '' ? '–' : goals}
+      </output>
+      <button
+        type="button"
+        className="md-goals-btn"
+        aria-label={`Sumar un gol a ${team}`}
+        disabled={Number(goals) >= MAX_PICKED_GOALS}
+        onClick={() => onStep(1)}
+      >
+        <Plus size={16} aria-hidden="true" />
+      </button>
+    </span>
   );
 }
 

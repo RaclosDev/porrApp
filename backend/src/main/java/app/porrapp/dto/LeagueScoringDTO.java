@@ -37,11 +37,6 @@ public record LeagueScoringDTO(
         TournamentRoundsDTO tournamentRounds,
         java.util.List<String> seasonPhases) {
 
-    @com.fasterxml.jackson.annotation.JsonProperty("matchSignOnly")
-    public boolean matchSignOnly() {
-        return ScoringRuleSet.MATCH_SIGN_ONLY;
-    }
-
     public static LeagueScoringDTO of(Edition edition, boolean editable) {
         boolean tennis = app.porrapp.model.Sport.isTennis(edition.getCompetition());
         return new LeagueScoringDTO(

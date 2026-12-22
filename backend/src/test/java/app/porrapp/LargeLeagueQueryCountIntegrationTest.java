@@ -136,13 +136,13 @@ class LargeLeagueQueryCountIntegrationTest {
             // Primera puntuación: todos los pronósticos salen de «sin puntuar» y cambian.
             all.add(measure("rescore " + members * games + " pronósticos (todos cambian)",
                     () -> scoringService.updateScoring(league.league().getId(),
-                            ScoringRuleSet.builder().correctSignPoints(4).build(), league.adminEmail())));
+                            ScoringRuleSet.builder().correctSignPoints(4).scorePrediction(0).build(), league.adminEmail())));
             assertPoints(league, members, games, 4);
 
             // Segunda: solo cambian los que acertaron el signo (2 de cada 3); los fallos siguen en 0 y no se tocan.
             all.add(measure("rescore " + members * games + " pronósticos (solo cambian los que acertaron el signo)",
                     () -> scoringService.updateScoring(league.league().getId(),
-                            ScoringRuleSet.builder().correctSignPoints(6).build(), league.adminEmail())));
+                            ScoringRuleSet.builder().correctSignPoints(6).scorePrediction(0).build(), league.adminEmail())));
             assertPoints(league, members, games, 6);
             sizes.add(members * games);
             changes.add(members * games - members * games / 3);

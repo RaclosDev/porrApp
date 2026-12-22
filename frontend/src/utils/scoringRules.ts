@@ -30,6 +30,12 @@ const MATCHDAY: ScoringSection = {
   title: 'Cada partido',
   fields: [
     {
+      key: 'scorePrediction',
+      label: 'Predecir el marcador',
+      hint: 'Si no, la liga va solo a 1X2.',
+      kind: 'toggle',
+    },
+    {
       key: 'exactScorePoints',
       label: 'Resultado exacto',
       hint: 'Aciertas el marcador. No se suma al signo.',
@@ -243,10 +249,11 @@ const GRAND_PRIX: ScoringSection = {
   ],
 };
 
-/** Límites de las reglas que no son puntos: vidas de 1 a 10 y el empate como 0 o 1. */
+/** Límites de las reglas que no son puntos: vidas de 1 a 10 y los sí/no como 0 o 1. */
 const RANGES: Partial<Record<ScoringRuleKey, [number, number]>> = {
   survivorLives: [1, 10],
   survivorDrawSurvives: [0, 1],
+  scorePrediction: [0, 1],
 };
 
 /** Temporada completa: la predicción de zonas de la clasificación. */
@@ -391,7 +398,7 @@ export function scoringSections(
   if (format === 'SEASON') {
     return [
       ...(seasonPhases.includes('STANDINGS') ? [SEASON_STANDINGS] : []),
-      ...(seasonPhases.includes('MATCHDAYS') ? [MATCHDAY] : []),
+      ...(seasonPhases.includes('MATCHDAYS') ? [winnerOnly ? WINNER_MATCHDAY : MATCHDAY] : []),
       ...(seasonPhases.includes('KNOCKOUTS') ? [DRAWN_KNOCKOUTS] : []),
     ];
   }
@@ -462,6 +469,7 @@ export const DEFAULT_SCORING_RULES: ScoringRules = {
   exactScorePoints: 5,
   correctSignPoints: 3,
   goalDiffBonusPoints: 1,
+  scorePrediction: 1,
   survivorRoundPoints: 1,
   survivorLives: 1,
   survivorDrawSurvives: 0,
@@ -515,7 +523,7 @@ export function scoringValueError(value: string, max: number): string | null {
   return null;
 }
 
-/** Error de una regla concreta: los puntos van de 0 a `max`; las vidas y el empate, en su rango. */
+/** Error de una regla concreta: los puntos van de 0 a `max`; las vidas y los sí/no, en su rango. */
 export function scoringFieldError(key: ScoringRuleKey, value: string, max: number): string | null {
   const range = RANGES[key];
   if (!range) return scoringValueError(value, max);

@@ -66,12 +66,6 @@ public class PushRetryWorker {
             finish(pending, now);
             return;
         }
-        if (QuietHours.isQuiet(now) && QuietHours.appliesTo(message.tag())) {
-            Instant morning = QuietHours.nextWakeUp(now);
-            pending.setNextAttemptAt(morning.isBefore(pending.getExpiresAt()) ? morning : pending.getExpiresAt());
-            retries.save(pending);
-            return;
-        }
         int ttl = (int) Duration.between(now, pending.getExpiresAt()).toSeconds();
         boolean tracked = pending.getReceiptToken() != null;
         if (ttl < 1 || (tracked && pending.getAttempts() >= PushRetryQueue.MAX_TRACKED_ATTEMPTS)) {

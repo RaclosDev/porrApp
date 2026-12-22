@@ -182,7 +182,7 @@ class MatchReminderServiceTest {
         List<MatchReminderService.Pending> pending =
                 List.of(new MatchReminderService.Pending(1L, league, match, NOW.plus(60, ChronoUnit.MINUTES)));
 
-        PushMessage message = service.message(pending, NOW.plus(60, ChronoUnit.MINUTES), NOW);
+        PushMessage message = service.message(pending, NOW.plus(60, ChronoUnit.MINUTES));
 
         assertThat(message.title()).isEqualTo("Te falta predecir Betis – Sevilla");
         assertThat(message.body()).isEqualTo("Los del barrio · cierra a las 18:00");
@@ -204,39 +204,9 @@ class MatchReminderServiceTest {
 
         assertThat(pending).extracting(MatchReminderService.Pending::userId).containsExactly(1L, 2L);
         assertThat(pending).allSatisfy(p -> assertThat(p.grandPrix()).isTrue());
-        PushMessage message = service.message(pending.subList(0, 1), NOW.plus(40, ChronoUnit.MINUTES), NOW);
+        PushMessage message = service.message(pending.subList(0, 1), NOW.plus(40, ChronoUnit.MINUTES));
         assertThat(message.title()).isEqualTo("Te falta predecir el GP de São Paulo");
         assertThat(message.url()).isEqualTo("/jornadas?group=5");
-    }
-
-    @Test
-    void aMatchOfTheEarlyHoursIsRemindedOnceTheEveningBefore() {
-        Instant evening = AppTime.fromLocal(LocalDateTime.of(2026, 11, 7, 21, 0));
-        Match ufc = match(100L, evening.plus(5, ChronoUnit.HOURS));
-        when(matches.findUnfinishedStartingBetween(eq(9L), any(), any())).thenReturn(List.of(ufc));
-
-        assertThat(service.findPending(evening.minus(5, ChronoUnit.MINUTES))).isEmpty();
-        List<MatchReminderService.Pending> pending = service.findPending(evening);
-        assertThat(pending).extracting(MatchReminderService.Pending::userId).containsExactly(1L, 2L);
-        verify(matches).findUnfinishedStartingBetween(9L, evening, evening.plus(13, ChronoUnit.HOURS));
-        assertThat(service.message(pending.subList(0, 1), ufc.getMatchDate(), evening).body())
-                .isEqualTo("Los del barrio · cierra esta noche a las 02:00");
-
-        // Una hora antes, de madrugada, ya no suena, aunque no se hubiera mandado.
-        assertThat(service.findPending(evening.plus(4, ChronoUnit.HOURS))).isEmpty();
-        when(reminders.findKeysByMatchIdIn(any())).thenReturn(List.of(
-                new MatchReminderSent.Key(1L, 100L), new MatchReminderSent.Key(2L, 100L)));
-        assertThat(service.findPending(evening.plus(5, ChronoUnit.MINUTES))).isEmpty();
-    }
-
-    @Test
-    void aMatchLaterInTheNightWaitsForItsOwnHour() {
-        Instant evening = AppTime.fromLocal(LocalDateTime.of(2026, 11, 7, 21, 0));
-        when(matches.findUnfinishedStartingBetween(eq(9L), any(), any()))
-                .thenReturn(List.of(match(100L, evening.plus(150, ChronoUnit.MINUTES))));
-
-        assertThat(service.findPending(evening)).isEmpty();
-        assertThat(service.findPending(evening.plus(90, ChronoUnit.MINUTES))).hasSize(2);
     }
 
     @Test

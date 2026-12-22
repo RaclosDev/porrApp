@@ -10,7 +10,7 @@ export const SEASON_PHASE_COPY: Record<SeasonPhase, { title: string; text: strin
   },
   MATCHDAYS: {
     title: 'Jornadas',
-    text: 'El 1X2 de cada partido.',
+    text: 'El marcador o el 1X2 de cada partido.',
   },
   KNOCKOUTS: {
     title: 'Eliminatorias',

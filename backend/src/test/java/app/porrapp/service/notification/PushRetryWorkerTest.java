@@ -58,24 +58,6 @@ class PushRetryWorkerTest {
     }
 
     @Test
-    void remindersAreNotRetriedDuringTheNightButLiveGamesAre() {
-        Instant night = Instant.parse("2026-11-11T02:00:00Z");
-        pending.setExpiresAt(Instant.parse("2026-11-11T12:00:00Z"));
-        pending.setPayload(new PushMessage("Jornada terminada", "", "/ranking?group=6", "matchday-finished-6").toJson(mapper));
-        worker.retry(1L, night);
-        verifyNoInteractions(sender);
-        // Las nueve de la mañana en Madrid.
-        assertThat(pending.getNextAttemptAt()).isEqualTo(Instant.parse("2026-11-11T08:00:00Z"));
-        verify(retries).save(pending);
-
-        user.setPokerAlertsEnabled(true);
-        pending.setPayload(new PushMessage("Suben las ciegas", "", "/poker?group=6", "poker-clock-6").toJson(mapper));
-        when(sender.send(anyString(), anyString(), anyString(), anyString(), anyInt())).thenReturn(WebPushSender.Result.SENT);
-        worker.retry(1L, night);
-        verify(sender).send(anyString(), anyString(), anyString(), anyString(), anyInt());
-    }
-
-    @Test
     void keepsFailuresWithBackoffAndTheOriginalExpiry() {
         when(sender.send(anyString(), anyString(), anyString(), anyString(), anyInt())).thenReturn(WebPushSender.Result.FAILED);
         worker.retry(1L, now);

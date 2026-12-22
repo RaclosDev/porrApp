@@ -263,7 +263,7 @@ describe('useMatchdayPredictor: guardado automático', () => {
     const { result } = await loaded();
 
     act(() => result.current.handleQuickSign(1, '1'));
-    act(() => result.current.handleTennisPick(1, { homeScore: '2', awayScore: '0', sign: '1' }));
+    act(() => result.current.handleScorePick(1, { homeScore: '2', awayScore: '0', sign: '1' }));
     act(() => result.current.handleFightPick(1, withFightPick('1', 'KO_TKO', '2')));
     act(() => result.current.handleSurvivorPick(1, '1'));
 
@@ -347,11 +347,11 @@ describe('useMatchdayPredictor: guardado automático', () => {
   it('un marcador a medias no se envía hasta completarlo', async () => {
     const { result } = await loaded();
 
-    act(() => result.current.handleTennisPick(1, { homeScore: '2', awayScore: '', sign: '' }));
+    act(() => result.current.handleScorePick(1, { homeScore: '2', awayScore: '', sign: '' }));
     await act(async () => {});
     expect(api.submitMatchdayPredictions).not.toHaveBeenCalled();
 
-    act(() => result.current.handleTennisPick(1, { homeScore: '2', awayScore: '1', sign: '1' }));
+    act(() => result.current.handleScorePick(1, { homeScore: '2', awayScore: '1', sign: '1' }));
 
     await waitFor(() =>
       expect(submissions()).toEqual([

@@ -66,10 +66,10 @@ describe('LeagueRulesModal', () => {
     setup({ id: 7, name: 'Jornadas' });
 
     expect(await screen.findByText('Signo 1X2')).toBeInTheDocument();
-    expect(screen.getByText(/Por ahora solo puntúa el 1X2/)).toBeInTheDocument();
-    // Lo pausado no sale como fila: lo dice el aviso.
-    expect(screen.queryByText('Resultado exacto')).not.toBeInTheDocument();
-    expect(screen.queryByText('Pausado')).not.toBeInTheDocument();
+    const points = (label: string) =>
+      screen.getByText(label).closest('.scoring-row')?.querySelector('.scoring-points');
+    expect(points('Resultado exacto')).toHaveTextContent('8 pts');
+    expect(points('Bonus por diferencia de goles')).toHaveTextContent('1 pts');
     expect(
       screen.getByText('Signo 1X2').closest('.scoring-row')?.querySelector('.scoring-points'),
     ).toHaveTextContent('3 pts');
@@ -77,7 +77,24 @@ describe('LeagueRulesModal', () => {
     expect(screen.queryByText('Pichichi')).not.toBeInTheDocument();
   });
 
-  it('en el LoL por jornadas puntúan el ganador y el resultado de la serie, sin pausa', async () => {
+  it('en una liga a 1X2 no enseña el resultado exacto ni la diferencia de goles', async () => {
+    api.fetchLeagueScoring.mockResolvedValue(
+      leagueScoring({
+        poolFormat: 'MATCH_DAY',
+        pichichi: false,
+        rules: { ...DEFAULT_SCORING, scorePrediction: 0 },
+      }),
+    );
+    setup({ id: 7, name: 'Jornadas' });
+
+    const row = (await screen.findByText('Predecir el marcador')).closest('.scoring-row');
+    expect(row?.querySelector('.scoring-points')).toHaveTextContent('No');
+    expect(screen.getByText('Signo 1X2')).toBeInTheDocument();
+    expect(screen.queryByText('Resultado exacto')).not.toBeInTheDocument();
+    expect(screen.queryByText('Bonus por diferencia de goles')).not.toBeInTheDocument();
+  });
+
+  it('en el LoL por jornadas puntúan el ganador y el resultado de la serie', async () => {
     api.fetchLeagueScoring.mockResolvedValue(
       leagueScoring({ poolFormat: 'MATCH_DAY', pichichi: false, sport: 'LEAGUE_OF_LEGENDS' }),
     );
@@ -85,8 +102,7 @@ describe('LeagueRulesModal', () => {
 
     expect(await screen.findByText('Resultado de la serie')).toBeInTheDocument();
     expect(pointsOf('Ganador acertado')).toContain('3');
-    expect(screen.queryByText(/Pausado/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/Por ahora solo puntúa/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Predecir el marcador')).not.toBeInTheDocument();
   });
 
   it('las porras de solo eliminatorias no muestran la fase de grupos', async () => {

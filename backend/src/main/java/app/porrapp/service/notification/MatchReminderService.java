@@ -17,6 +17,7 @@ import app.porrapp.repository.MatchReminderSentRepository;
 import app.porrapp.repository.MatchRepository;
 import app.porrapp.repository.MembershipRepository;
 import app.porrapp.repository.PushSubscriptionRepository;
+import app.porrapp.util.AppTime;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -26,6 +27,7 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -39,9 +41,8 @@ import java.util.stream.Collectors;
 
 /**
  * Avisa por push, una hora antes de que cierre un partido, a quien aún no lo ha predicho en una liga
- * por jornadas (o un Gran Premio, que cierra al empezar la clasificación, en una liga de Fórmula 1). Si esa hora
- * es de madrugada, avisa la noche anterior ({@link QuietHours}). Agrupa en un solo aviso todos los partidos
- * pendientes del usuario y no repite el aviso de un mismo partido. A quien no tiene ningún dispositivo que reciba avisos se lo manda por correo
+ * por jornadas (o un Gran Premio, que cierra al empezar la clasificación, en una liga de Fórmula 1). Agrupa en un solo aviso todos los partidos pendientes del usuario y no repite el aviso
+ * de un mismo partido. A quien no tiene ningún dispositivo que reciba avisos se lo manda por correo
  * ({@link ReminderEmailChannel}).
  */
 @Slf4j
@@ -50,6 +51,7 @@ import java.util.stream.Collectors;
 public class MatchReminderService {
 
     static final Duration LEAD = Duration.ofHours(1);
+    private static final DateTimeFormatter HOUR = DateTimeFormatter.ofPattern("HH:mm").withZone(AppTime.ZONE);
 
     private final EditionRepository editionRepository;
     private final MatchRepository matchRepository;
@@ -97,7 +99,7 @@ public class MatchReminderService {
                 List<Pending> pending = entry.getValue();
                 Instant firstLock = pending.stream().map(Pending::lockAt).min(Comparator.naturalOrder()).orElseThrow();
                 int ttl = (int) Math.max(60, Duration.between(now, firstLock).toSeconds());
-                PushMessage message = message(pending, firstLock, now);
+                PushMessage message = message(pending, firstLock);
                 String payload = message.toJson(objectMapper);
 
                 boolean any = false;
@@ -136,10 +138,9 @@ public class MatchReminderService {
         return delivered;
     }
 
-    /** Partidos sin predicción cuyo recordatorio ya toca, por usuario con avisos activados. */
+    /** Partidos que cierran en la próxima hora sin predicción, por usuario con avisos activados. */
     List<Pending> findPending(Instant now) {
-        if (QuietHours.isQuiet(now)) return List.of();
-        Instant horizon = QuietHours.horizon(now, LEAD);
+        Instant horizon = now.plus(LEAD);
         Map<Long, List<Match>> calendars = new HashMap<>();
         List<Pending> pending = new ArrayList<>();
 
@@ -177,8 +178,7 @@ public class MatchReminderService {
                 Map<Long, Instant> locks = MatchdayLock.lockTimes(edition, candidates, calendar);
                 List<Match> due = candidates.stream()
                         .filter(m -> isPredictable(m, PoolFormat.isRaceBased(edition.getPoolFormat())) && locks.containsKey(m.getId()))
-                        .filter(m -> locks.get(m.getId()).isAfter(now)
-                                && QuietHours.isReminderDue(locks.get(m.getId()), LEAD, now))
+                        .filter(m -> locks.get(m.getId()).isAfter(now) && !locks.get(m.getId()).isAfter(horizon))
                         .toList();
                 // Solo se avisa de los partidos que entran en la liga.
                 if (!due.isEmpty() && MatchSelectionService.selects(edition)) {
@@ -221,7 +221,7 @@ public class MatchReminderService {
     }
 
     /** Aviso con título, texto y la jornada a la que lleva al pulsarlo. */
-    PushMessage message(List<Pending> pending, Instant firstLock, Instant now) {
+    PushMessage message(List<Pending> pending, Instant firstLock) {
         Map<Long, League> leagues = new LinkedHashMap<>();
         Set<Long> matches = new HashSet<>();
         for (Pending p : pending) {
@@ -236,12 +236,12 @@ public class MatchReminderService {
             title = pending.get(0).grandPrix() && match.getRound() != null
                     ? "Te falta predecir el " + match.getRound()
                     : "Te falta predecir " + teamName(match.getHomeTeam()) + " – " + teamName(match.getAwayTeam());
-            body = first.getName() + " · cierra " + QuietHours.closingTime(firstLock, now);
+            body = first.getName() + " · cierra a las " + HOUR.format(firstLock);
         } else {
             title = "Te faltan " + pending.size() + " predicciones";
             String where = leagues.size() == 1 ? first.getName() : "En " + leagues.size() + " ligas";
-            body = where + " · " + (matches.size() == 1 ? "cierra" : "la primera cierra") + " "
-                    + QuietHours.closingTime(firstLock, now);
+            body = where + " · " + (matches.size() == 1 ? "cierra" : "la primera cierra") + " a las "
+                    + HOUR.format(firstLock);
         }
         return new PushMessage(title, body, "/jornadas?group=" + first.getId(), "prediction-reminder");
     }

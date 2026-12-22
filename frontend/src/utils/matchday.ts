@@ -44,8 +44,8 @@ const SIGN_DETAILS = /^(Acierto de signo 1X2|Sin acierto en signo)/;
 /**
  * El desglose de puntos de un partido dicho en claro. El del signo, que el backend guarda pensado para el
  * 1X2 («Acierto de signo 1X2 (3 pts)»), pasa a «Acertaste el signo» o «No acertaste»; sin empate (NFL,
- * NBA…) se habla del ganador. Los puntos van aparte. Los demás desgloses (series del LoL, sets del
- * tenis, marcadores) se dejan tal cual.
+ * NBA…) se habla del ganador. Los puntos van aparte, también en los marcadores del fútbol. Los demás
+ * desgloses (series del LoL, sets del tenis) se dejan tal cual.
  */
 export const scoringDetailsText = (
   details: string | null | undefined,
@@ -53,6 +53,11 @@ export const scoringDetailsText = (
   scored: boolean,
 ): string | null => {
   if (!details) return null;
+  if (allowsDraw(sport)) {
+    if (details.startsWith('Resultado exacto')) return 'Resultado exacto';
+    if (details.includes('con diferencia de goles')) return 'Acertaste el signo y la diferencia';
+    if (details.startsWith('Sin acierto en resultado')) return 'No acertaste el signo';
+  }
   if (!SIGN_DETAILS.test(details)) return details;
   if (allowsDraw(sport)) return scored ? 'Acertaste el signo' : 'No acertaste el signo';
   return scored ? 'Acertaste el ganador' : 'No acertaste el ganador';
@@ -394,12 +399,37 @@ export function sortFightCard<T extends { status?: string | null; fight?: FightI
   });
 }
 
-/** Elige un signo 1X2. El pronóstico es solo de signo: se descarta cualquier marcador anterior. */
+/** Elige un signo 1X2 sin marcador: se descarta el que hubiera. */
 export const withSign = (sign: MatchSign): DraftPrediction => ({
   homeScore: '',
   awayScore: '',
   sign,
 });
+
+/** Goles que se pueden predecir para un equipo. */
+export const MAX_PICKED_GOALS = 20;
+
+/**
+ * Suma o quita un gol a un equipo en el marcador pronosticado. Sin marcador, el primer toque lo crea: «+»
+ * pone 1-0 y «−» un 0-0. El signo sale del marcador.
+ */
+export function withGoal(
+  prediction: DraftPrediction,
+  side: 'home' | 'away',
+  delta: 1 | -1,
+): DraftPrediction {
+  const goals = {
+    home: Number(prediction.homeScore || 0),
+    away: Number(prediction.awayScore || 0),
+  };
+  goals[side] = Math.min(MAX_PICKED_GOALS, Math.max(0, goals[side] + delta));
+  const { home, away } = goals;
+  return {
+    homeScore: String(home),
+    awayScore: String(away),
+    sign: home > away ? '1' : home === away ? 'X' : '2',
+  };
+}
 
 /** Sets que puede ganar quien pierde: 0 o 1 al mejor de tres; 0, 1 o 2 al mejor de cinco. */
 export const tennisLoserSets = (setsToWin: number): number[] =>

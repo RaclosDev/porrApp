@@ -36,9 +36,6 @@ public class ScoringRuleSet {
     /** Vidas máximas en superviviente. */
     public static final int MAX_SURVIVOR_LIVES = 10;
 
-    /** Pausa temporal de los bonus de partido; los valores configurados se conservan. */
-    public static final boolean MATCH_SIGN_ONLY = true;
-
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     // Fase de grupos: son muchos aciertos (16 en una Eurocopa, 32 en un Mundial), así que cada uno vale poco
@@ -78,6 +75,12 @@ public class ScoringRuleSet {
     private int correctSignPoints = 3;
     @Builder.Default
     private int goalDiffBonusPoints = 1;
+    /**
+     * Fútbol: 1 si en cada partido se puede predecir el marcador, y entonces puntúan el resultado exacto y la
+     * diferencia de goles; 0 si la liga se juega solo a 1X2.
+     */
+    @Builder.Default
+    private int scorePrediction = 1;
 
     // Superviviente
     /** Puntos por cada jornada superada. */
@@ -146,14 +149,15 @@ public class ScoringRuleSet {
 
     /**
      * Valores con los que nacían las ligas antes de los generales: los del cuadro del Mundial 2026. Solo
-     * completan las reglas guardadas de una liga a las que les falte alguna, para que siga puntuando igual.
+     * completan las reglas guardadas de una liga a las que les falte alguna, para que siga puntuando igual. Sin
+     * marcador: entonces todas se jugaban a 1X2.
      */
     private static ScoringRuleSet legacyDefaults() {
         return ScoringRuleSet.builder()
                 .groupQualifierPoints(10).groupExactPositionPoints(10)
                 .roundOf32Points(25).roundOf16Points(30).quarterFinalPoints(40).semiFinalPoints(60)
                 .championPoints(200).runnerUpPoints(150).thirdPlacePoints(100).fourthPlacePoints(75)
-                .topScorerPoints(200)
+                .topScorerPoints(200).scorePrediction(0)
                 .build();
     }
 
@@ -202,7 +206,8 @@ public class ScoringRuleSet {
     }
 
     /**
-     * Reglas que envía el administrador de una liga. Las que no vengan toman su valor por defecto.
+     * Reglas que envía el administrador de una liga. Las que no vengan toman su valor por defecto, menos el
+     * marcador: una web anterior, que aún no conoce esa regla, enseña la liga a 1X2 y no debe encenderla.
      *
      * @throws BusinessException si alguna no es un número entero entre 0 y {@link #MAX_POINTS}
      */
@@ -219,6 +224,7 @@ public class ScoringRuleSet {
             }
         }
         ScoringRuleSet rules = MAPPER.treeToValue(body, ScoringRuleSet.class);
+        if (!body.has("scorePrediction")) rules.setScorePrediction(0);
         rules.validate();
         return rules;
     }
@@ -255,6 +261,9 @@ public class ScoringRuleSet {
         }
         if (survivorDrawSurvives != 0 && survivorDrawSurvives != 1) {
             throw BusinessException.badRequest("La regla survivorDrawSurvives solo admite 0 o 1.");
+        }
+        if (scorePrediction != 0 && scorePrediction != 1) {
+            throw BusinessException.badRequest("La regla scorePrediction solo admite 0 o 1.");
         }
     }
 }

@@ -54,6 +54,7 @@ export const DEFAULT_SCORING: ScoringRules = {
   exactScorePoints: 5,
   correctSignPoints: 3,
   goalDiffBonusPoints: 1,
+  scorePrediction: 1,
   survivorRoundPoints: 1,
   survivorLives: 1,
   survivorDrawSurvives: 0,

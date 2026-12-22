@@ -70,7 +70,7 @@ class LeagueScoringControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.poolFormat").value("FULL_BRACKET"))
                 .andExpect(jsonPath("$.pichichi").value(true))
-                .andExpect(jsonPath("$.matchSignOnly").value(true))
+                .andExpect(jsonPath("$.rules.scorePrediction").value(1))
                 .andExpect(jsonPath("$.editable").value(false))
                 .andExpect(jsonPath("$.maxPoints").value(1000))
                 .andExpect(jsonPath("$.rules.championPoints").value(50))
@@ -90,10 +90,10 @@ class LeagueScoringControllerTest {
     @Test
     @DisplayName("El administrador cambia la puntuación y se avisa a quien esté viendo la liga")
     void adminUpdatesTheScoring() throws Exception {
-        ScoringRuleSet updated = ScoringRuleSet.builder().championPoints(300).build();
+        ScoringRuleSet updated = ScoringRuleSet.builder().championPoints(300).scorePrediction(0).build();
         when(leagueScoringService.updateScoring(eq(10L), any(), eq("admin@test.com"))).thenReturn(scoring(updated, true));
 
-        // Las reglas que no se envían conservan su valor por defecto.
+        // Las reglas que no se envían conservan su valor por defecto; el marcador, apagado.
         mockMvc.perform(put("/api/groups/10/scoring").principal(ADMIN)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"championPoints\":300}"))

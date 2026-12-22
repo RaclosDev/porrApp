@@ -8,16 +8,6 @@ import org.springframework.stereotype.Component;
 @Component
 public class MatchScoringCalculator {
 
-    private final boolean signOnly;
-
-    public MatchScoringCalculator() {
-        this(ScoringRuleSet.MATCH_SIGN_ONLY);
-    }
-
-    MatchScoringCalculator(boolean signOnly) {
-        this.signOnly = signOnly;
-    }
-
     public MatchScoreResult calculateSign(String sign, Integer actualHome, Integer actualAway, ScoringRuleSet rules) {
         if (actualHome == null || actualAway == null || sign == null) {
             return MatchScoreResult.zero("Resultado o predicción incompleta");
@@ -39,7 +29,8 @@ public class MatchScoringCalculator {
             return MatchScoreResult.zero("Resultado o predicción incompleta");
         }
 
-        if (signOnly) {
+        // Liga a 1X2: un marcador guardado de antes cuenta por su signo.
+        if (rules.getScorePrediction() == 0) {
             String sign = predHome > predAway ? "1" : predHome.equals(predAway) ? "X" : "2";
             MatchScoreResult result = calculateSign(sign, actualHome, actualAway, rules);
             return new MatchScoreResult(result.totalPoints(),

@@ -41,7 +41,7 @@ describe('scoringRules', () => {
 
   it('cada liga solo cuenta las reglas de su deporte y su formato', () => {
     expect(applicableRuleKeys(leagueScoring({ poolFormat: 'MATCH_DAY', pichichi: false }))).toEqual(
-      ['exactScorePoints', 'correctSignPoints', 'goalDiffBonusPoints'],
+      ['scorePrediction', 'exactScorePoints', 'correctSignPoints', 'goalDiffBonusPoints'],
     );
     expect(
       applicableRuleKeys(leagueScoring({ poolFormat: 'MATCH_DAY', sport: 'MMA', fights: true })),
@@ -65,6 +65,7 @@ describe('scoringRules', () => {
 
   it('una liga de fútbol por jornadas con pichichi puntúa también al máximo goleador', () => {
     expect(keysOf('MATCH_DAY', true)).toEqual([
+      'scorePrediction',
       'exactScorePoints',
       'correctSignPoints',
       'goalDiffBonusPoints',
@@ -96,6 +97,7 @@ describe('scoringRules', () => {
 
   it('cada formato muestra sus reglas', () => {
     expect(keysOf('MATCH_DAY', false)).toEqual([
+      'scorePrediction',
       'exactScorePoints',
       'correctSignPoints',
       'goalDiffBonusPoints',

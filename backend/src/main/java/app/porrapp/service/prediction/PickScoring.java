@@ -5,6 +5,7 @@ import app.porrapp.model.Match;
 import app.porrapp.model.MatchPrediction;
 import app.porrapp.model.MatchStatusNormalized;
 import app.porrapp.model.PoolFormat;
+import app.porrapp.model.Sport;
 import app.porrapp.scoring.FightScoring;
 import app.porrapp.scoring.LolSeriesScoring;
 import app.porrapp.scoring.MatchScoreResult;
@@ -38,7 +39,10 @@ final class PickScoring {
             return TennisScoring.score(prediction.getPredictionSign(), prediction.getHomeScore(),
                     prediction.getAwayScore(), match, rules);
         }
-        if (prediction.getHomeScore() == null && prediction.getAwayScore() == null) {
+        // Donde no hay empate (NBA, NFL) solo se predice quién gana: un marcador no da más puntos.
+        boolean signOnly = prediction.getHomeScore() == null && prediction.getAwayScore() == null
+                || prediction.getPredictionSign() != null && !Sport.allowsDraws(match);
+        if (signOnly) {
             return calculator.calculateSign(prediction.getPredictionSign(), match.getHomeScore(),
                     match.getAwayScore(), rules);
         }

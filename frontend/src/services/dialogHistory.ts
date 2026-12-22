@@ -87,6 +87,8 @@ const isOpen = (entry: DialogEntry | null) => entry !== null && open.includes(en
 
 /** Sale de la entrada de un diálogo que ya no está abierto. */
 function leaveClosedEntry() {
+  // El temporizador puede saltar cuando la página ya no existe (los tests, al terminar).
+  if (typeof window === 'undefined') return;
   if (rewinding || !current || isOpen(current)) return;
   // Con una navegación en marcha o retenida (LeaveGuard) el historial lo mueve el enrutador.
   if (router) {

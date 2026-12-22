@@ -54,8 +54,7 @@ const formatTimestamp = (dateStr: string | null) => {
 };
 
 /**
- * Signo pronosticado: el guardado o, si solo hay marcador, el que se deduce de él. Las ligas
- * por jornadas se juegan a 1X2, así que se muestra el signo y nunca un marcador.
+ * Signo pronosticado: el guardado o, si solo hay marcador, el que se deduce de él.
  */
 const signOf = (prediction: FriendPrediction): string | null => {
   const sign = prediction.sign?.trim().toUpperCase();
@@ -64,6 +63,10 @@ const signOf = (prediction: FriendPrediction): string | null => {
   if (home == null || away == null) return null;
   return home > away ? '1' : home === away ? 'X' : '2';
 };
+
+/** «2-1», si la liga predice el marcador y esta persona lo ha dado. */
+const scoreOf = (match: MatchdayFixture, { homeScore, awayScore }: FriendPrediction) =>
+  match.scorePick && homeScore != null && awayScore != null ? `${homeScore}-${awayScore}` : null;
 
 function PredictionRow({
   prediction,
@@ -246,6 +249,9 @@ export default function MatchFriendsPredictionsModal({
                         {methodRoundText(prediction.method, prediction.round)}
                       </span>
                     )}
+                    {scoreOf(match, prediction) && (
+                      <span className="friends-prediction-pick">{scoreOf(match, prediction)}</span>
+                    )}
                     <Points points={prediction.pointsAwarded} />
                   </PredictionRow>
                 ))
@@ -260,7 +266,9 @@ export default function MatchFriendsPredictionsModal({
             return (
               <PredictionRow key={prediction.userId} prediction={prediction} showTime>
                 {sign ? (
-                  <span className="friends-prediction-pick">{sign}</span>
+                  <span className="friends-prediction-pick">
+                    {scoreOf(match, prediction) ?? sign}
+                  </span>
                 ) : prediction.hasPredicted ? (
                   <span className="friends-prediction-status is-hidden">Oculto</span>
                 ) : (

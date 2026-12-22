@@ -18,6 +18,7 @@ import app.porrapp.repository.MatchRepository;
 import app.porrapp.repository.MembershipRepository;
 import app.porrapp.repository.PredictionRepository;
 import app.porrapp.service.prediction.DrawnKnockout;
+import app.porrapp.util.AppTime;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
@@ -26,6 +27,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -42,8 +44,7 @@ import java.util.stream.Collectors;
  * una serie de los playoffs de la NBA), a quien aún no ha elegido quién pasa en su liga. Es el equivalente
  * del aviso de partidos de las ligas por jornadas: agrupa en un solo aviso todo lo pendiente del usuario, va
  * por correo a quien no tiene ningún dispositivo que reciba avisos y no repite el aviso de una misma
- * eliminatoria (se guarda con su primer partido). De madrugada no avisa: lo hace la noche anterior
- * ({@link QuietHours}).
+ * eliminatoria (se guarda con su primer partido).
  */
 @Slf4j
 @Service
@@ -51,6 +52,7 @@ import java.util.stream.Collectors;
 public class KnockoutReminderService {
 
     static final Duration LEAD = MatchReminderService.LEAD;
+    private static final DateTimeFormatter HOUR = DateTimeFormatter.ofPattern("HH:mm").withZone(AppTime.ZONE);
 
     private final EditionRepository editionRepository;
     private final MatchRepository matchRepository;
@@ -96,7 +98,7 @@ public class KnockoutReminderService {
                 Instant firstLock = pending.stream().map(Pending::lockAt).min(Comparator.naturalOrder()).orElseThrow();
                 int ttl = (int) Math.max(60, Duration.between(now, firstLock).toSeconds());
                 ReminderDelivery.Outcome outcome = delivery.deliver(entry.getKey(),
-                        devices.getOrDefault(entry.getKey(), List.of()), message(pending, firstLock, now), ttl, now);
+                        devices.getOrDefault(entry.getKey(), List.of()), message(pending, firstLock), ttl, now);
                 // Los fallos temporales quedan pendientes por dispositivo, incluso si otro ya lo recibió.
                 if (!outcome.delivered()) continue;
                 delivered++;
@@ -113,10 +115,9 @@ public class KnockoutReminderService {
         return delivered;
     }
 
-    /** Eliminatorias sin elección cuyo recordatorio ya toca, por usuario con avisos activados. */
+    /** Eliminatorias que cierran en la próxima hora sin elección, por usuario con avisos activados. */
     List<Pending> findPending(Instant now) {
-        if (QuietHours.isQuiet(now)) return List.of();
-        Instant horizon = QuietHours.horizon(now, LEAD);
+        Instant horizon = now.plus(LEAD);
         Map<Long, List<Match>> calendars = new HashMap<>();
         List<Pending> pending = new ArrayList<>();
 
@@ -129,8 +130,7 @@ public class KnockoutReminderService {
                 if (league == null || !DrawnKnockout.applies(edition) || edition.isLocked()) continue;
                 List<Match> calendar = calendars.computeIfAbsent(edition.getCompetition().getId(),
                         matchRepository::findByCompetitionId);
-                List<Due> due = dueTies(edition, DrawnKnockout.rounds(edition, calendar), now, horizon).stream()
-                        .filter(item -> QuietHours.isReminderDue(item.lockAt(), LEAD, now)).toList();
+                List<Due> due = dueTies(edition, DrawnKnockout.rounds(edition, calendar), now, horizon);
                 if (due.isEmpty()) continue;
 
                 List<UserAccount> members = remindedMembers(league);
@@ -216,7 +216,7 @@ public class KnockoutReminderService {
     }
 
     /** Aviso con título, texto y la predicción a la que lleva al pulsarlo. */
-    PushMessage message(List<Pending> pending, Instant firstLock, Instant now) {
+    PushMessage message(List<Pending> pending, Instant firstLock) {
         Map<Long, League> leagues = new LinkedHashMap<>();
         for (Pending p : pending) leagues.putIfAbsent(p.league().getId(), p.league());
         League first = pending.stream().min(Comparator.comparing(Pending::lockAt)).orElseThrow().league();
@@ -225,12 +225,12 @@ public class KnockoutReminderService {
         if (pending.size() == 1) {
             DrawnKnockout.Tie tie = pending.get(0).tie();
             title = "Te falta predecir " + teamName(tie.home()) + " – " + teamName(tie.away());
-            body = first.getName() + " · cierra " + QuietHours.closingTime(firstLock, now);
+            body = first.getName() + " · cierra a las " + HOUR.format(firstLock);
         } else {
             String what = pending.stream().allMatch(Pending::series) ? " series" : " eliminatorias";
             title = "Te faltan " + pending.size() + what + " por predecir";
             String where = leagues.size() == 1 ? first.getName() : "En " + leagues.size() + " ligas";
-            body = where + " · la primera cierra " + QuietHours.closingTime(firstLock, now);
+            body = where + " · la primera cierra a las " + HOUR.format(firstLock);
         }
         return new PushMessage(title, body, "/prediction?group=" + first.getId(), "prediction-reminder");
     }

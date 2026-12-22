@@ -232,8 +232,12 @@ describe('GroupMembersModal', () => {
 
     const exact = await screen.findByLabelText('Resultado exacto');
     expect(exact).toHaveValue(10);
-    expect(exact).toBeDisabled();
-    expect(screen.getByLabelText('Bonus por diferencia de goles')).toBeDisabled();
+    // A 1X2 esos puntos no cuentan: se quitan, y vuelven al encender el marcador.
+    fireEvent.click(screen.getByLabelText('Predecir el marcador'));
+    expect(screen.queryByLabelText('Resultado exacto')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Bonus por diferencia de goles')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText('Predecir el marcador'));
+    expect(screen.getByLabelText('Resultado exacto')).toHaveValue(10);
     expect(screen.queryByLabelText('Campeón')).not.toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText('Signo 1X2'), { target: { value: '-2' } });

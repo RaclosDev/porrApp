@@ -92,7 +92,7 @@ public class MatchPredictionService {
             Fight fight = fights.get(match.getId());
             boolean otherRound = current != null && current.isFromOtherRound(edition, match);
             result.add(toFixture(edition, match, fight, prediction, currentPoints(prediction, match, fight, rules),
-                    otherRound, lockTimes.get(match.getId()), frozen.contains(match.getId()), now));
+                    picksScore(edition, match, rules), otherRound, lockTimes.get(match.getId()), frozen.contains(match.getId()), now));
         }
         return result;
     }
@@ -171,9 +171,15 @@ public class MatchPredictionService {
         return scorable ? PickScoring.score(matchScoringCalculator, prediction, match, fight, rules) : null;
     }
 
+    /** Si en el partido se puede predecir el marcador, además del signo. */
+    private static boolean picksScore(Edition edition, Match match, ScoringRuleSet rules) {
+        return rules.getScorePrediction() == 1 && edition.getPoolFormat() != PoolFormat.SURVIVOR
+                && Sport.allowsDraws(match);
+    }
+
     private static MatchdayFixturePredictionDTO toFixture(Edition edition, Match match, Fight fight,
                                                           MatchPrediction prediction, MatchScoreResult points,
-                                                          boolean otherRound, Instant lockAt, boolean frozen, Instant now) {
+                                                          boolean scorePick, boolean otherRound, Instant lockAt, boolean frozen, Instant now) {
         Team home = match.getHomeTeam();
         Team away = match.getAwayTeam();
         Competition competition = match.getCompetition();
@@ -209,6 +215,7 @@ public class MatchPredictionService {
                 .actualAwayScore(match.getAwayScore())
                 .displayClock(match.getDisplayClock())
                 .fight(FightInfoDTO.of(fight, match))
+                .scorePick(scorePick)
                 .locked(lockReason != null)
                 .awaitingTeams(MatchdayLock.awaitingTeams(match))
                 .lockAt(lockAt)

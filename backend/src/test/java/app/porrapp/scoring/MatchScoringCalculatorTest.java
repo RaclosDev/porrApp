@@ -13,7 +13,7 @@ class MatchScoringCalculatorTest {
 
     @BeforeEach
     void setUp() {
-        calculator = new MatchScoringCalculator(false);
+        calculator = new MatchScoringCalculator();
         rules = ScoringRuleSet.builder()
                 .exactScorePoints(3)
                 .correctSignPoints(1)
@@ -22,15 +22,15 @@ class MatchScoringCalculatorTest {
     }
 
     @Test
-    void temporaryPolicyAwardsOnlyTheSignWithoutLosingAccuracyOrRules() {
-        MatchScoringCalculator active = new MatchScoringCalculator();
+    @DisplayName("Una liga a 1X2 puntúa solo el signo de un marcador, sin perder si era exacto")
+    void leagueWithoutScoresAwardsOnlyTheSign() {
+        rules.setScorePrediction(0);
         for (int[] scores : new int[][] {{2, 1, 2, 1}, {3, 1, 2, 0}, {1, 1, 1, 1}, {0, 2, 1, 3}}) {
-            assertEquals(1, active.calculate(scores[0], scores[1], scores[2], scores[3], rules).totalPoints());
+            assertEquals(1, calculator.calculate(scores[0], scores[1], scores[2], scores[3], rules).totalPoints());
         }
-        assertTrue(active.calculate(2, 1, 2, 1, rules).exactScore());
-        assertEquals(0, active.calculate(2, 1, 1, 2, rules).totalPoints());
-        assertEquals(0, active.calculate(null, 1, 2, 1, rules).totalPoints());
-        assertEquals(3, active.calculate(2, 1, 2, 1, null).totalPoints());
+        assertTrue(calculator.calculate(2, 1, 2, 1, rules).exactScore());
+        assertEquals(0, calculator.calculate(2, 1, 1, 2, rules).totalPoints());
+        assertEquals(0, calculator.calculate(null, 1, 2, 1, rules).totalPoints());
         assertEquals(3, rules.getExactScorePoints());
         assertEquals(1, rules.getGoalDiffBonusPoints());
     }

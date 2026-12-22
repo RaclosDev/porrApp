@@ -46,7 +46,7 @@ import java.util.stream.Collectors;
  * Superviviente: avisa por push a quien sigue vivo y aún no ha elegido equipo en una jornada, porque
  * dejarla sin elegir le gasta una vida (o le elimina). El aviso sale cuando falta menos de {@link #LEAD}
  * para que se cierre el primer partido de la jornada (y mientras quede alguno abierto), una vez por jornada, liga y
- * usuario, y nunca de madrugada ({@link QuietHours}) (registro de {@link MatchReminderSent} con tipo {@link MatchReminderSent#survivor}).
+ * usuario (registro de {@link MatchReminderSent} con tipo {@link MatchReminderSent#survivor}).
  */
 @Slf4j
 @Service
@@ -130,7 +130,7 @@ public class SurvivorReminderService {
 
     /** Jornadas a punto de cerrarse sin elección, por miembro vivo con avisos activados. */
     List<Pending> findPending(Instant now) {
-        if (QuietHours.isQuiet(now)) return List.of();
+        Instant horizon = now.plus(LEAD);
         Map<Long, List<Match>> calendars = new HashMap<>();
         List<Pending> pending = new ArrayList<>();
 
@@ -140,7 +140,7 @@ public class SurvivorReminderService {
                 if (league == null || edition.getCompetition() == null || edition.isLocked()) continue;
                 List<Match> calendar = calendars.computeIfAbsent(edition.getCompetition().getId(),
                         matchRepository::findByCompetitionId);
-                List<Round> rounds = dueRounds(edition, calendar, now);
+                List<Round> rounds = dueRounds(edition, calendar, now, horizon);
                 if (rounds.isEmpty()) continue;
 
                 List<Membership> members = membershipRepository.findByLeagueId(league.getId()).stream()
@@ -185,10 +185,10 @@ public class SurvivorReminderService {
         return pending;
     }
 
-    /** Jornada con partidos aún abiertos y cuyo recordatorio ya toca. */
+    /** Jornada con partidos aún abiertos y cuyo primer cierre cae antes del horizonte. */
     private record Round(String label, Long markerMatchId, Instant firstStart, Instant deadline) {}
 
-    private static List<Round> dueRounds(Edition edition, List<Match> calendar, Instant now) {
+    private static List<Round> dueRounds(Edition edition, List<Match> calendar, Instant now, Instant horizon) {
         Map<String, List<Match>> byRound = new LinkedHashMap<>();
         for (Match match : calendar) {
             if (match == null || match.getId() == null) continue;
@@ -210,7 +210,7 @@ public class SurvivorReminderService {
             // Cuenta el primer cierre de la jornada aunque ya haya pasado: quien entra con la jornada empezada
             // también recibe el aviso mientras quede algún partido abierto.
             Instant firstLock = locks.values().stream().min(Comparator.naturalOrder()).orElse(null);
-            if (open.isEmpty() || firstLock == null || !QuietHours.isReminderDue(firstLock, LEAD, now)) continue;
+            if (open.isEmpty() || firstLock == null || firstLock.isAfter(horizon)) continue;
             Instant firstStart = matches.stream().map(Match::getMatchDate).min(Comparator.naturalOrder()).orElseThrow();
             Long marker = matches.stream().map(Match::getId).min(Comparator.naturalOrder()).orElseThrow();
             due.add(new Round(entry.getKey(), marker, firstStart, open.get(open.size() - 1)));

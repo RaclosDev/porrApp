@@ -164,7 +164,7 @@ class LeagueControllerTest {
     void createGroupPassesSetup() throws Exception {
         League createdGroup = League.builder().id(32L).name("Liga Nueva").joinCode("NUEVA32").build();
         LeagueSetup expected = new LeagueSetup("Bizum a Ana", true,
-                app.porrapp.scoring.ScoringRuleSet.builder().correctSignPoints(4).build(),
+                app.porrapp.scoring.ScoringRuleSet.builder().correctSignPoints(4).scorePrediction(0).build(),
                 app.porrapp.model.PredictionLockMode.FIXED_DATE, null,
                 java.time.Instant.parse("2026-12-01T19:00:00Z"));
         Mockito.when(leagueSetupService.create(new NewLeague("Liga Nueva", "user@test.com", 1L, PoolFormat.MATCH_DAY, false, null, null), expected))
