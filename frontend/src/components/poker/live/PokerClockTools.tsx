@@ -57,23 +57,26 @@ export default function PokerClockTools({
       </button>
       {owner && (
         <>
-          <button
-            type="button"
-            className={clock.endsAt === null ? 'poker-tool is-primary' : 'poker-tool'}
-            disabled={busy || clock.remainingMs === 0}
-            onClick={() => void onCommand(clock.endsAt === null ? 'RESUME' : 'PAUSE')}
-          >
-            <span className="poker-tool-icon icon-swap">
-              {clock.endsAt === null ? (
-                <Play key="play" aria-hidden="true" />
-              ) : (
-                <Pause key="pause" aria-hidden="true" />
-              )}
-            </span>
-            <span className="poker-tool-label">
-              {waiting ? 'Arrancar' : clock.endsAt === null ? 'Reanudar' : 'Pausar'}
-            </span>
-          </button>
+          {/* Antes de empezar, el botón de arrancar es el grande del reloj. */}
+          {!waiting && (
+            <button
+              type="button"
+              className={clock.endsAt === null ? 'poker-tool is-primary' : 'poker-tool'}
+              disabled={busy || clock.remainingMs === 0}
+              onClick={() => void onCommand(clock.endsAt === null ? 'RESUME' : 'PAUSE')}
+            >
+              <span className="poker-tool-icon icon-swap">
+                {clock.endsAt === null ? (
+                  <Play key="play" aria-hidden="true" />
+                ) : (
+                  <Pause key="pause" aria-hidden="true" />
+                )}
+              </span>
+              <span className="poker-tool-label">
+                {clock.endsAt === null ? 'Reanudar' : 'Pausar'}
+              </span>
+            </button>
+          )}
           <button
             type="button"
             className="poker-tool"

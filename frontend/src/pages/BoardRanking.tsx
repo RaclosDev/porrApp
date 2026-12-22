@@ -76,6 +76,7 @@ export default function BoardRanking({ leagueId }: { leagueId: string | null }) 
   return (
     <BoardPeople league={board.league} gameId={gameId}>
       <section className="poker board-ranking">
+        <h1 className="sr-only">Ranking</h1>
         <section className="paper-panel album-sheet poker-panel">
           <div className="poker-section-head">
             <h2>Ranking</h2>
@@ -147,7 +148,9 @@ export default function BoardRanking({ leagueId }: { leagueId: string | null }) 
                     <tr>
                       <th scope="col">Jugador</th>
                       <th scope="col">{byAverage ? 'Media' : 'Puntos'}</th>
-                      <th scope="col">Partidas</th>
+                      <th scope="col" className="is-extra">
+                        Partidas
+                      </th>
                       <th scope="col">Victorias</th>
                     </tr>
                   </thead>
@@ -183,7 +186,7 @@ export default function BoardRanking({ leagueId }: { leagueId: string | null }) 
                         <td className="poker-strong">
                           {byAverage ? decimal.format(row.average) : row.leaguePoints}
                         </td>
-                        <td>{row.played}</td>
+                        <td className="is-extra">{row.played}</td>
                         <td>{row.wins}</td>
                       </tr>
                     ))}

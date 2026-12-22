@@ -287,7 +287,7 @@ test('un miembro confirma su asistencia desde la liga sin controles de organizad
     'Mesa',
     'Histórico',
     'Estadísticas',
-    'Hall of Fame',
+    'Salón de la fama',
     'Mis Ligas',
   ]);
   await expect(page.getByRole('heading', { name: /^Próximo torneo:/ })).toBeVisible();

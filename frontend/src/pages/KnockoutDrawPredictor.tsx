@@ -149,11 +149,13 @@ export default function KnockoutDrawPredictor() {
     <section className="view-section active block" aria-label={`Predicción de ${activeGroupName}`}>
       <div className={inSeason ? 'sr-only' : 'section-header mb-5 text-center'}>
         <h2 className="m-0 poster-title">{nba ? 'Playoffs NBA' : 'Eliminatorias'}</h2>
-        <p className="text-muted mt-2 text-[0.9375rem]">
-          {nba
-            ? 'Elige quién gana cada serie y en cuántos partidos.'
-            : 'Elige quién pasa cada cruce.'}
-        </p>
+        {rounds.some((round) => round.ties.length > 0) && (
+          <p className="text-muted mt-2 text-[0.9375rem]">
+            {nba
+              ? 'Elige quién gana cada serie y en cuántos partidos.'
+              : 'Elige quién pasa cada cruce.'}
+          </p>
+        )}
       </div>
 
       {editable && revision > 0 && (
@@ -189,7 +191,7 @@ export default function KnockoutDrawPredictor() {
       {lock.state &&
         (rounds.length === 0 || (nba && rounds.every((round) => !round.ties.length))) &&
         (nba ? (
-          <p className="paper-panel album-sheet p-5 text-center max-w-145 mx-auto">
+          <p className="m-0 p-5 text-center text-muted">
             {lock.state.playoffsStart
               ? `Los playoffs empiezan el ${START.format(new Date(lock.state.playoffsStart))} con el play-in. Podrás predecir cada serie en cuanto se conozcan sus dos equipos.`
               : 'Los playoffs aún no tienen cruces: podrás predecir cada serie en cuanto se conozcan sus dos equipos.'}

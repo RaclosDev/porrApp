@@ -107,13 +107,13 @@ describe('apuntarse a un torneo sin empezar', () => {
     const button = await show();
     expect(confirmed()).toHaveTextContent('Confirmados1 / 100');
     await act(async () => void fireEvent.click(button));
-    expect(await screen.findByRole('button', { name: 'Desapuntarme' })).toBeInTheDocument();
+    expect(await screen.findByText('Asistencia confirmada')).toBeInTheDocument();
     expect(confirmed()).toHaveTextContent('Confirmados2 / 100');
     expect(screen.getByRole('status')).toHaveTextContent('Asistencia confirmada');
     expect(puts).toEqual([{ attending: true, playerId: undefined }]);
 
     await accept(leagueWith(session([luis, ana])));
-    expect(screen.getByRole('button', { name: 'Desapuntarme' })).toBeInTheDocument();
+    expect(screen.getByText('Asistencia confirmada')).toBeInTheDocument();
     expect(confirmed()).toHaveTextContent('Confirmados2 / 100');
   });
 
@@ -123,7 +123,7 @@ describe('apuntarse a un torneo sin empezar', () => {
   ])('si el servidor responde %s, vuelve a como estaba y avisa', async (status, message) => {
     const button = await show();
     await act(async () => void fireEvent.click(button));
-    await screen.findByRole('button', { name: 'Desapuntarme' });
+    await screen.findByText('Asistencia confirmada');
     await reject(status, message);
     expect(await screen.findByRole('button', { name: 'Apuntarme al torneo' })).toBeEnabled();
     expect(confirmed()).toHaveTextContent('Confirmados1 / 100');
@@ -144,13 +144,13 @@ describe('apuntarse a un torneo sin empezar', () => {
   it('un aviso del servidor a mitad de camino no deshace lo pintado ni duplica a nadie', async () => {
     const button = await show();
     await act(async () => void fireEvent.click(button));
-    await screen.findByRole('button', { name: 'Desapuntarme' });
+    await screen.findByText('Asistencia confirmada');
     // El WebSocket invalida la mesa mientras el servidor aún no ha aplicado el cambio.
     await act(async () => {
       await client.invalidateQueries({ queryKey: queryKeys.poker('8'), exact: true });
       await new Promise((resolve) => setTimeout(resolve, 20));
     });
-    expect(screen.getByRole('button', { name: 'Desapuntarme' })).toBeInTheDocument();
+    expect(screen.getByText('Asistencia confirmada')).toBeInTheDocument();
     expect(client.getQueryData<PokerLeagueData>(queryKeys.poker('8'))?.current?.entries).toEqual([
       luis,
       ana,

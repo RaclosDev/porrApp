@@ -17,23 +17,25 @@ export default function PrizesStep({ draft, onPatch, showPoints, onShowPoints }:
   return (
     <fieldset className="poker-fieldset">
       <legend>Reparto de premios</legend>
-      <label className="poker-points-toggle">
-        <span>
+      {/* El título lleva un botón de ayuda: no va dentro de un label para que no lo lea el interruptor. */}
+      <div className="poker-points-toggle">
+        <span className="poker-title-with-tip">
           Según las entradas
-          <span className="poker-note">
+          <InfoTip label="Cómo se reparte según las entradas">
             Cobran 2, 3 desde 9 jugadores, 4 desde 18 y uno más cada 9; uno más o menos según el
             bote. Cada puesto se lleva un 45 % más que el siguiente. Puntos: 1 por jugar y 1 por
-            entrada para los que cobran
-          </span>
+            entrada para los que cobran.
+          </InfoTip>
         </span>
         <input
           type="checkbox"
+          aria-label="Según las entradas"
           role="switch"
           className="poker-switch"
           checked={Boolean(draft.prizesByEntries)}
           onChange={(event) => onPatch({ prizesByEntries: event.currentTarget.checked })}
         />
-      </label>
+      </div>
       {!draft.prizesByEntries && (
         <>
           <label className="poker-points-toggle">

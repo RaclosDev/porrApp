@@ -122,19 +122,20 @@ export default function PokerRegistration({ league, session, busy, change, onEdi
           <p className="poker-note">Aún no hay confirmaciones.</p>
         )}
         <div className="poker-next-actions">
-          {myPlayerId !== null && (
+          {/* Desapuntarse está en el inicio de la liga. */}
+          {myPlayerId !== null && !playing && (
             <button
               type="button"
-              className={playing ? 'glass-btn' : 'glass-btn primary-btn'}
-              disabled={busy || (!playing && full)}
+              className="glass-btn primary-btn"
+              disabled={busy || full}
               onClick={() =>
                 void change(
-                  () => setPokerAttendance(league.id, session.id, !playing),
-                  withAttendance(session.id, myPlayerId, !playing),
+                  () => setPokerAttendance(league.id, session.id, true),
+                  withAttendance(session.id, myPlayerId, true),
                 )
               }
             >
-              {playing ? 'Desapuntarme' : 'Apuntarme al torneo'}
+              Apuntarme al torneo
             </button>
           )}
           {league.owner && (
@@ -230,7 +231,7 @@ export default function PokerRegistration({ league, session, busy, change, onEdi
             </button>
             {addingGuest && (
               <div className="panel-in">
-                <TrackerAddPlayer busy={busy || full} onAddPlayer={addGuest} />
+                <TrackerAddPlayer focusOnOpen busy={busy || full} onAddPlayer={addGuest} />
               </div>
             )}
           </div>

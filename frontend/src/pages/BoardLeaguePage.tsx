@@ -42,6 +42,7 @@ export default function BoardLeaguePage({ leagueId }: { leagueId: string }) {
   return (
     <BoardPeople league={league}>
       <section className="poker board board-settings">
+        <h1 className="sr-only">Liga</h1>
         <Players board={board} league={league} />
         <Games board={board} league={league} />
         <Nights board={board} league={league} />

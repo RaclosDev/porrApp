@@ -684,6 +684,13 @@
     min-width: 0;
   }
 
+  /* Sin sitio para todo, manda el nombre: las partidas jugadas se quedan fuera. */
+  @media (max-width: 22.5rem) {
+    .board-ranking .board-ranking-table .is-extra {
+      display: none;
+    }
+  }
+
   .board-ranking .poker-table-scroll {
     overflow-x: clip;
   }

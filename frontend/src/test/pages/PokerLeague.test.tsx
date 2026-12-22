@@ -570,13 +570,8 @@ it('guarda asistencia, edita con revisión y cancela un torneo abierto', async (
   vi.mocked(confirmAction).mockResolvedValue(true);
   renderLeague();
   await screen.findByRole('heading', { name: /Inscripciones abiertas/ });
-  click('Desapuntarme');
-  await waitFor(() =>
-    expect(api).toHaveBeenLastCalledWith('/poker/8/sessions/13/attendance', {
-      method: 'PUT',
-      json: { attending: false, playerId: undefined },
-    }),
-  );
+  // Desapuntarse se hace en el inicio de la liga, no también en la mesa.
+  expect(screen.queryByRole('button', { name: 'Desapuntarme' })).not.toBeInTheDocument();
 
   fireEvent.click(screen.getByRole('button', { name: 'Jugadores' }));
   fireEvent.click(screen.getByRole('checkbox', { name: 'Paz (invitado)' }));

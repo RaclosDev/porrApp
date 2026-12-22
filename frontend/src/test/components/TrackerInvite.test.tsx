@@ -44,7 +44,7 @@ describe('InvitePanel', () => {
 
     await waitFor(() => expect(screen.getByLabelText('Nombre del jugador')).toHaveValue(''));
     expect(onAddPlayer).toHaveBeenCalledWith('Luis');
-    expect(screen.getByRole('status')).toHaveTextContent('Luis ya está en la liga.');
+    expect(screen.getByRole('status')).toHaveTextContent('Luis, añadido.');
     expect(screen.getByLabelText('Nombre del jugador')).toHaveFocus();
   });
 

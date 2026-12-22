@@ -14,9 +14,11 @@ interface ViewerSlotProps {
  */
 export default function ViewerSlot({ name, details, featured }: ViewerSlotProps) {
   const { isWinner, slotPoints } = details;
-  let style: CSSProperties = isWinner
-    ? { borderLeft: '3px solid var(--hit)', background: 'rgba(46, 204, 113, 0.1)' }
-    : {};
+  // Con 0 puntos el hueco ya se ha fallado: el verde diría lo contrario.
+  let style: CSSProperties =
+    isWinner && slotPoints !== '0'
+      ? { borderLeft: '3px solid var(--hit)', background: 'rgba(46, 204, 113, 0.1)' }
+      : {};
   if (featured.isFeatured) {
     style = {
       ...style,

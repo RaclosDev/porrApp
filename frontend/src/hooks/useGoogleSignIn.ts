@@ -123,7 +123,7 @@ export async function signInWithPasskey(
   } catch (err) {
     if (isPasskeyCancel(err) || signal?.aborted) {
       if (automatic) notePasskeyAutoCancel();
-    } else if (!automatic) {
+    } else if (!automatic && !conditional) {
       toast.error(errorMessage(err, 'No se ha podido entrar con la llave de acceso'));
     }
     return false;

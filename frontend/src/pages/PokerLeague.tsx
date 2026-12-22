@@ -329,9 +329,9 @@ export default function PokerLeague({
                 onInviteTournament={setInvite}
               />
             </>
-          ) : view !== 'table' ? (
+          ) : (
             <h1 className="sr-only">{pokerRoutes[view].label}</h1>
-          ) : null}
+          )}
           {view === 'table' && (
             <>
               {form === null && (

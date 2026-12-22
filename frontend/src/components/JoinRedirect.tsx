@@ -216,11 +216,6 @@ export default function JoinRedirect() {
               <AuthPanel
                 intent="signup"
                 hideHeading
-                lede={
-                  tournament
-                    ? 'Crea tu cuenta o entra para ver el torneo.'
-                    : `Crea tu cuenta o entra para unirte a esta liga. Después te llevaremos directamente ${poker ? (invitedTournament ? 'al torneo y decides si te apuntas' : 'a la mesa') : scoreboard ? 'al marcador' : 'a tu porra'}.`
-                }
                 onGoogleSuccess={(response) => accept(() => signIn(response))}
                 onApple={() => accept(appleSignIn)}
                 signInOptions={{ navigateAfterLogin: false }}

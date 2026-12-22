@@ -215,6 +215,7 @@ function GroupStageBracket() {
 
   return (
     <section id="view-bracket" className="view-section block">
+      <h1 className="sr-only">Mi porra</h1>
       {effectivePredictionId && (
         <div className="flex justify-end mb-4 py-0 px-2">
           <button

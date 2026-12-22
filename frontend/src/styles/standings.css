@@ -585,6 +585,12 @@
       height: 24px;
     }
 
+    @media (max-width: 360px) {
+      .standings-table :is(th, td) {
+        padding-inline: 3px;
+      }
+    }
+
     .standings-team-logo,
     .standings-team-placeholder {
       width: 24px;

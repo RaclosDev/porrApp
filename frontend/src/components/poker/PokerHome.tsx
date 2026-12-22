@@ -150,7 +150,7 @@ export default function PokerHome({
                 onClick={() => onInviteTournament(current)}
               >
                 <UserPlus size={15} strokeWidth={2.25} aria-hidden="true" />
-                Invitar
+                Invitar al torneo
               </button>
             </div>
             {seated.length > 0 && (
@@ -279,7 +279,7 @@ export default function PokerHome({
           {titles.length > 0 && (
             <section className="paper-panel album-sheet poker-panel hall-teaser">
               <header className="home-list-header">
-                <h2>Hall of Fame</h2>
+                <h2>Salón de la fama</h2>
                 <Link className="home-link-btn" to={pokerRoutes.hallOfFame.to}>
                   Ver todos
                 </Link>

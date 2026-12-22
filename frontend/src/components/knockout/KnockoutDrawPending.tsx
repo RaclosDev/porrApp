@@ -7,13 +7,20 @@ import { hasLeaguePhase, knockoutDrawPendingText } from '../../utils/knockoutDra
  * liga (Champions), cómo va su tabla, para que la liga no se quede en blanco hasta febrero. En una
  * temporada completa la tabla ya tiene su pestaña en «Resultados».
  */
-export default function KnockoutDrawPending({ externalId }: { externalId: string | null }) {
+export default function KnockoutDrawPending({
+  externalId,
+  withTable = false,
+}: {
+  externalId: string | null;
+  /** «Resultados» enseña la tabla; «Mi porra» se queda en la fecha, para no repetirla. */
+  withTable?: boolean;
+}) {
   const { leagueKind } = useActiveLeague();
-  const showTable = hasLeaguePhase(externalId) && leagueKind !== 'season';
+  const showTable = withTable && hasLeaguePhase(externalId) && leagueKind !== 'season';
   const text = knockoutDrawPendingText(externalId);
   return (
     <>
-      <p className="paper-panel album-sheet p-5 text-center max-w-145 mx-auto">{text}</p>
+      <p className="m-0 p-5 text-center text-muted">{text}</p>
       {showTable && (
         <div className="mt-5">
           <CompetitionTable />

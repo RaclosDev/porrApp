@@ -7,6 +7,8 @@ interface UndoToastOptions {
   duration?: number;
   /** Aviso cuando se ha deshecho bien; sin él, el aviso solo se cierra. */
   undoneMessage?: string;
+  /** Para poder quitar el aviso si se deshace por otro lado. */
+  id?: string;
 }
 
 /**
@@ -17,7 +19,7 @@ interface UndoToastOptions {
 export function undoToast(
   message: ReactNode,
   onUndo: () => unknown,
-  { duration = 8000, undoneMessage }: UndoToastOptions = {},
+  { duration = 8000, undoneMessage, id }: UndoToastOptions = {},
 ) {
   const undo = async (id: string) => {
     toast.dismiss(id);
@@ -42,6 +44,6 @@ export function undoToast(
         />
       </span>
     ),
-    { duration },
+    { duration, id },
   );
 }

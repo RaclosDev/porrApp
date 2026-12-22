@@ -451,6 +451,11 @@
   color: var(--miss);
 }
 
+/* El tapete es oscuro también en el tema claro. */
+.poker .poker-felt .poker-out-btn {
+  color: #fecaca;
+}
+
 .poker .poker-out-btn {
   border-color: transparent;
 }
@@ -599,4 +604,89 @@
 
 body:has(.offline-wait) .offline-pill {
   display: none;
+}
+
+/* Con poco ancho, el nombre y la fecha de la carrera van enteros y el podio elegido, debajo. */
+@media (max-width: 600px) {
+  .gp-next {
+    flex-wrap: wrap;
+  }
+
+  .gp-next-copy {
+    flex: 1 0 100%;
+  }
+
+  .gp-next-side {
+    flex: 1;
+  }
+
+  .gp-next-side > :last-child {
+    margin-left: auto;
+  }
+}
+
+/* Partidos: una lista seguida, sin recuadros dentro del panel. */
+.radar-day-list {
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.radar-match {
+  padding-inline: 0;
+}
+
+.board-prefilled button {
+  min-height: 44px;
+}
+
+@media (max-width: 359px) {
+  .standings-table .standings-position-column {
+    width: 34px;
+  }
+
+  .standings-table:not(.is-nba) .standings-stat-column {
+    width: 40px;
+  }
+
+  .paper-panel .standings-table:not(.is-nba) :is(th, td):nth-child(2) {
+    left: 34px;
+  }
+
+  .standings-table .standings-nba-pos-column {
+    width: 28px;
+  }
+
+  .standings-table .standings-nba-stat-column {
+    width: 38px;
+  }
+
+  .paper-panel .standings-table.is-nba :is(th, td):nth-child(2) {
+    left: 28px;
+  }
+
+  .paper-panel .standings-table .standings-team-cell {
+    padding-inline: 4px;
+  }
+
+  .poker-history-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* El nombre entero antes que los goles, que están en el detalle del grupo. */
+  .group-card .is-extra {
+    display: none;
+  }
+
+  .mobile-nav-item span {
+    font-size: 0.5625rem;
+    letter-spacing: 0;
+  }
+
+  /* La fila entera ya abre la predicción: aquí la flecha solo le quita sitio al nombre. */
+  #view-leaderboard .lb-open-btn:not(:focus-visible) {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
 }

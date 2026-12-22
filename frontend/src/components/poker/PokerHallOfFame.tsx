@@ -87,7 +87,7 @@ export default function PokerHallOfFame({ sessions }: { sessions: PokerSession[]
   return (
     <section className="paper-panel album-sheet poker-panel hall-of-fame">
       <div className="hall-header">
-        <h2>Hall of Fame</h2>
+        <h2>Salón de la fama</h2>
         <Tabs
           className="hall-period"
           aria-label="Periodo"

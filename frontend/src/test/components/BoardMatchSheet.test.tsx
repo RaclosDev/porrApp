@@ -153,7 +153,6 @@ describe('hoja de una partida', () => {
     render(
       <MatchSheet match={match('FINAL', {}, { entries: [] })} names={names} actions={sheet} />,
     );
-    expect(screen.getByText(/Pon 1 punto al que gana/)).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Puntos de Carlos'), { target: { value: '1,4' } });
     fireEvent.click(screen.getByRole('button', { name: 'Guardar resultado' }));
     await waitFor(() => expect(sheet.add).toHaveBeenCalled());

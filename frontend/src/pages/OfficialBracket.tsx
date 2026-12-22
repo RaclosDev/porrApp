@@ -222,6 +222,7 @@ function GroupStageOfficialBracket() {
 
   return (
     <section className="view-section block pt-0 relative">
+      <h1 className="sr-only">Resultados</h1>
       <OfficialBracketTabs
         activeTab={activeTab}
         setActiveTab={setActiveTab}

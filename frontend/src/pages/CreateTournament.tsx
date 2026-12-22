@@ -42,10 +42,6 @@ export default function CreateTournament() {
       <Link to="/mis-ligas">← Mis ligas</Link>
       <header>
         <h1 className="poster-title">Organizar un torneo</h1>
-        <p>
-          Añade participantes, prepara los encuentros y publica los resultados. Tú lo administras y
-          cualquiera puede seguirlo con un enlace.
-        </p>
       </header>
       <form
         className="paper-panel album-sheet tournament-section"
@@ -84,10 +80,6 @@ export default function CreateTournament() {
             ]}
           />
         </Field>
-        <p>
-          Puedes invitar a gente desde Mis ligas. Si publicas el torneo, cualquiera con el enlace
-          podrá consultarlo.
-        </p>
         {error && <FormError>{error}</FormError>}
         <button className="glass-btn primary-btn" disabled={busy}>
           {busy ? 'Creando…' : 'Crear torneo'}

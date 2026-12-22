@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import KnockoutDrawPredictor from '../../pages/KnockoutDrawPredictor';
+import KnockoutDrawResults from '../../pages/KnockoutDrawResults';
 import * as api from '../../services/api';
 import * as leaguePredictions from '../../hooks/useLeaguePredictions';
 import { appStateWith } from '../context/fixtures';
@@ -52,12 +53,12 @@ const lockState = (lockedPicks: boolean[][] = [[false, false], []]) => ({
   ],
 });
 
-const renderPredictor = () =>
+const renderPredictor = (page = <KnockoutDrawPredictor />) =>
   render(
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
-      <KnockoutDrawPredictor />
+      {page}
     </QueryClientProvider>,
   );
 
@@ -202,7 +203,7 @@ describe('KnockoutDrawPredictor', () => {
     expect(await screen.findByText(/Aún no se han sorteado los cruces/)).toBeInTheDocument();
   });
 
-  it('antes del sorteo de la Champions dice cuándo se sortea y enseña la tabla de la fase de liga', async () => {
+  it('antes del sorteo de la Champions dice cuándo se sortea, y la tabla de la fase de liga solo sale en Resultados', async () => {
     appState.mockReturnValue(
       appStateWith({
         activeGroupId: '10',
@@ -229,8 +230,12 @@ describe('KnockoutDrawPredictor', () => {
         goalsAgainst: 2,
       },
     ] as never);
-    renderPredictor();
+    const { unmount } = renderPredictor();
+    expect(await screen.findByText(/se sortean al acabar la fase de liga/)).toBeInTheDocument();
+    expect(api.fetchCompetitionStandings).not.toHaveBeenCalled();
+    unmount();
 
+    renderPredictor(<KnockoutDrawResults />);
     expect(await screen.findByText(/se sortean al acabar la fase de liga/)).toBeInTheDocument();
     expect(await screen.findByText('Paris Saint-Germain')).toBeInTheDocument();
   });

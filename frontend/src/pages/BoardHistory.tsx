@@ -33,6 +33,7 @@ export default function BoardHistory({ leagueId }: { leagueId: string }) {
   return (
     <BoardPeople league={league}>
       <section className="poker board board-history">
+        <h1 className="sr-only">Historial</h1>
         {nights.length === 0 && (
           <section className="paper-panel album-sheet poker-panel">
             <h2>Historial</h2>

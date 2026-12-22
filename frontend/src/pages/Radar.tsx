@@ -125,7 +125,10 @@ function Radar() {
 }
 
 export function RadarView({ matchRadar }: { matchRadar: MatchRadar | null | undefined }) {
-  const [activeTab, setActiveTab] = useState<Tab>('next');
+  // Con la competición acabada, «Próximos» estaría vacío: se abre en lo que sí hay.
+  const [activeTab, setActiveTab] = useState<Tab>(() =>
+    !matchRadar?.next?.length && matchRadar?.last?.length ? 'last' : 'next',
+  );
   // Próximos y Resultados entran por el lado hacia el que se cambia de pestaña (T09).
   const tabSlide = useSlideDirection(activeTab === 'next' ? 0 : 1);
 
@@ -139,24 +142,19 @@ export function RadarView({ matchRadar }: { matchRadar: MatchRadar | null | unde
       tab: 'next',
       title: 'Próximos',
       matches: nextMatches,
-      empty:
-        lastMatches.length > 0
-          ? 'No hay próximos partidos programados. Si ya se han disputado todos, la competición ha terminado.'
-          : 'No hay próximos partidos programados. Es posible que el calendario aún no esté disponible.',
+      empty: 'Nada programado todavía.',
     },
     {
       tab: 'last',
       title: 'Resultados',
       matches: lastMatches,
-      empty: 'No hay partidos finalizados recientemente.',
+      empty: 'Aún no hay resultados.',
     },
   ];
 
   return (
     <section id="view-radar" className="view-section active block paper-panel album-sheet">
-      <div className="section-header mb-5 text-center">
-        <h1 className="m-0 poster-title">Partidos</h1>
-      </div>
+      <h1 className="m-0 mb-4 poster-title">Partidos</h1>
 
       <div className="radar">
         {liveMatches.length > 0 && (
