@@ -4,7 +4,10 @@ import app.porrapp.dto.LeagueStandingDTO;
 import app.porrapp.model.Competition;
 import app.porrapp.model.SeasonFormat;
 import app.porrapp.model.SeasonStanding;
+import app.porrapp.model.Match;
+import app.porrapp.model.MatchStatusNormalized;
 import app.porrapp.repository.CompetitionRepository;
+import app.porrapp.repository.MatchRepository;
 import app.porrapp.repository.SeasonStandingRepository;
 import app.porrapp.service.prediction.ScoreInvalidationService;
 import org.junit.jupiter.api.DisplayName;
@@ -12,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -27,9 +31,11 @@ class SeasonStandingsFreezerTest {
 
     private final CompetitionRepository competitions = mock(CompetitionRepository.class);
     private final CompetitionService standings = mock(CompetitionService.class);
+    private final MatchRepository matches = mock(MatchRepository.class);
     private final SeasonStandingRepository frozen = mock(SeasonStandingRepository.class);
     private final ScoreInvalidationService scores = mock(ScoreInvalidationService.class);
-    private final SeasonStandingsFreezer freezer = new SeasonStandingsFreezer(competitions, standings, frozen, scores);
+    private final SeasonStandingsFreezer freezer = new SeasonStandingsFreezer(competitions, standings, frozen, scores,
+            matches);
     private final Competition champions = Competition.builder().id(5L).name("UEFA Champions League")
             .externalId("uefa.champions").formatType("LEAGUE").season("2026/27").build();
 
@@ -85,6 +91,41 @@ class SeasonStandingsFreezerTest {
 
         verify(frozen, never()).saveAll(any());
         verify(scores, never()).invalidateCompetition(anyLong());
+    }
+
+    @Test
+    @DisplayName("La clasificación calculada cuando no responde el proveedor no se congela, aunque esté completa")
+    void neverFreezesTheFallbackTable() {
+        when(frozen.findFrozenTables(5L)).thenReturn(Set.of());
+        List<LeagueStandingDTO> fallback = leaguePhase(8, null);
+        fallback.forEach(row -> row.setCalculated(true));
+        when(standings.getStandings(5L)).thenReturn(fallback);
+
+        assertEquals(0, freezer.freeze(champions, NOW));
+        verify(frozen, never()).saveAll(any());
+    }
+
+    @Test
+    @DisplayName("Con un partido de la fase aún en juego espera; las eliminatorias y los restos viejos no la retienen")
+    void waitsForTheLastRegularMatch() {
+        when(frozen.findFrozenTables(5L)).thenReturn(Set.of());
+        when(standings.getStandings(5L)).thenReturn(leaguePhase(8, null));
+        Match last = match(null, MatchStatusNormalized.LIVE, NOW.minus(2, ChronoUnit.HOURS));
+        when(matches.findByCompetitionId(5L)).thenReturn(List.of(last));
+        assertEquals(0, freezer.freeze(champions, NOW));
+
+        last.setStatus(MatchStatusNormalized.FINISHED);
+        last.setFinished(true);
+        when(matches.findByCompetitionId(5L)).thenReturn(List.of(last,
+                match("r16", MatchStatusNormalized.LIVE, NOW.minus(1, ChronoUnit.HOURS)),
+                match(null, MatchStatusNormalized.SCHEDULED, NOW.minus(90, ChronoUnit.DAYS)),
+                match(null, MatchStatusNormalized.POSTPONED, NOW.minus(1, ChronoUnit.HOURS)),
+                match("Jornada 1", MatchStatusNormalized.SCHEDULED, NOW.plus(5, ChronoUnit.DAYS))));
+        assertEquals(1, freezer.freeze(champions, NOW));
+    }
+
+    private static Match match(String round, MatchStatusNormalized status, Instant date) {
+        return Match.builder().round(round).status(status).matchDate(date).finished(false).build();
     }
 
     @Test
