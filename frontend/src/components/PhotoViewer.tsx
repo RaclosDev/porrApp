@@ -1,5 +1,6 @@
 import { createPortal } from 'react-dom';
 import { useEffect, useRef } from 'react';
+import { useBackToClose } from '../hooks/useBackToClose';
 
 /**
  * Foto de perfil en grande, encima de todo (también de la hoja que la abrió). Se cierra pulsando
@@ -20,6 +21,7 @@ export default function PhotoViewer({
   useEffect(() => {
     onCloseRef.current = onClose;
   }, [onClose]);
+  useBackToClose(onClose);
 
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null;

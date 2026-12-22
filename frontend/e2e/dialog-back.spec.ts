@@ -1,0 +1,130 @@
+import { expect, test, type Page } from '@playwright/test';
+import { LEAGUES, mockPredictionApp } from './predictionMocks';
+
+test.use({
+  serviceWorkers: 'block',
+  reducedMotion: 'reduce',
+  viewport: { width: 390, height: 844 },
+});
+
+const tab = (page: Page, name: string) =>
+  page.getByRole('navigation', { name: /móvil/ }).getByRole('link', { name });
+const participants = (page: Page) => page.getByRole('button', { name: /participante/ });
+const openParticipants = (page: Page) => participants(page).click();
+const dialogs = (page: Page) => page.locator('[aria-modal="true"]');
+
+/** Del ranking al inicio, para que «Atrás» tenga adónde volver. */
+async function openHome(page: Page) {
+  await mockPredictionApp(page, LEAGUES.matchday);
+  await page.route('**/api/groups/3/members', (route) =>
+    route.fulfill({ json: [{ userId: 7, participantName: 'Auditor', paid: true }] }),
+  );
+  await page.goto('/ranking');
+  await tab(page, 'Inicio').click();
+  await expect(participants(page)).toBeVisible();
+}
+
+test('«Atrás» cierra el diálogo y el siguiente ya sale de la pantalla', async ({ page }) => {
+  await openHome(page);
+  await openParticipants(page);
+  await expect(dialogs(page)).toHaveCount(1);
+
+  await page.goBack();
+  await expect(dialogs(page)).toHaveCount(0);
+  await expect(page).toHaveURL(/4173\/$/);
+
+  await page.goBack();
+  await expect(page).toHaveURL(/\/ranking$/);
+});
+
+test('cerrado desde la pantalla no deja una entrada de más', async ({ page }) => {
+  await openHome(page);
+  for (let round = 0; round < 3; round += 1) {
+    await openParticipants(page);
+    await dialogs(page).press('Escape');
+    await expect(dialogs(page)).toHaveCount(0);
+  }
+  await page.waitForFunction(() => !window.history.state?.porrappDialog);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/ranking$/);
+});
+
+test('con un cromo encima de una hoja, «Atrás» los cierra de uno en uno', async ({ page }) => {
+  await openHome(page);
+  await openParticipants(page);
+  await expect(dialogs(page)).toHaveCount(1);
+  await dialogs(page)
+    .getByRole('button', { name: /Auditor/ })
+    .first()
+    .click();
+  await expect(dialogs(page)).toHaveCount(2);
+
+  await page.goBack();
+  await expect(dialogs(page)).toHaveCount(1);
+  await page.goBack();
+  await expect(dialogs(page)).toHaveCount(0);
+  await expect(page).toHaveURL(/4173\/$/);
+});
+
+test('ir a otra pantalla desde un diálogo y volver no pasa por entradas vacías', async ({
+  page,
+}) => {
+  await openHome(page);
+  await tab(page, 'Ranking').click();
+  await page.getByRole('button', { name: 'Ver el cromo de Auditor', exact: true }).first().click();
+  await dialogs(page).getByRole('button', { name: 'Ver las jornadas' }).click();
+  await expect(page).toHaveURL(/\/jornadas$/);
+  await expect(dialogs(page)).toHaveCount(0);
+
+  await page.goBack();
+  await expect(page).toHaveURL(/\/ranking$/);
+  await page.waitForFunction(() => !window.history.state?.porrappDialog);
+  await page.goBack();
+  await expect(page).toHaveURL(/4173\/$/);
+});
+
+test('un panel que limpia su dirección al abrirse no se vuelve a abrir con «Atrás»', async ({
+  page,
+}) => {
+  await openHome(page);
+  await page.getByRole('button', { name: 'Administrar' }).click();
+  await expect(dialogs(page)).toHaveCount(1);
+  await expect(page).toHaveURL(/\/mis-ligas$/);
+
+  await page.goBack();
+  await expect(dialogs(page)).toHaveCount(0);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/ranking$/);
+});
+
+test('recargar con un diálogo abierto no deja su entrada en el historial', async ({ page }) => {
+  await openHome(page);
+  await openParticipants(page);
+  await expect(dialogs(page)).toHaveCount(1);
+  await page.reload();
+  await expect(participants(page)).toBeVisible();
+  await page.waitForFunction(() => !window.history.state?.porrappDialog);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/ranking$/);
+});
+
+test('con cambios sin guardar, «Atrás» pregunta; otra vez «Atrás» se queda y «Salir» sale', async ({
+  page,
+}) => {
+  await mockPredictionApp(page, LEAGUES.custom);
+  await page.goto('/ranking');
+  await tab(page, 'Mi porra').click();
+  await page.getByRole('button', { name: 'Pasar a Rojos' }).first().click();
+  const question = page.getByRole('alertdialog', { name: '¿Salir sin guardar?' });
+
+  await page.goBack();
+  await expect(question).toBeVisible();
+  await expect(page).toHaveURL(/\/prediction$/);
+  await page.goBack();
+  await expect(question).toHaveCount(0);
+  await expect(page).toHaveURL(/\/prediction$/);
+
+  await page.goBack();
+  await question.getByRole('button', { name: 'Salir' }).click();
+  await expect(page).toHaveURL(/\/ranking$/);
+});

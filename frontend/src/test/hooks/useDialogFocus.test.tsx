@@ -85,32 +85,52 @@ describe('useDialogFocus', () => {
   });
 });
 
-describe('useDialogFocus en la app de Google Play', () => {
-  beforeAll(() => sessionStorage.setItem('porrapp:android-app', '1'));
-  afterAll(() => sessionStorage.removeItem('porrapp:android-app'));
+/** Espera a que el historial se mueva y a que el módulo termine de atenderlo. */
+const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 60)));
+const entryId = () =>
+  (window.history.state as { porrappDialog?: string } | null)?.porrappDialog ?? null;
 
-  it('el botón atrás del móvil cierra el diálogo sin salir de la pantalla', async () => {
+describe('useDialogFocus y el botón «Atrás»', () => {
+  it('«Atrás» cierra el diálogo sin salir de la pantalla', async () => {
     const onEscape = vi.fn();
     render(<Harness onEscape={onEscape} />);
-    const before = window.history.length;
     fireEvent.click(screen.getByRole('button', { name: 'Abrir' }));
-    expect(window.history.length).toBe(before + 1);
+    expect(entryId()).toBeTruthy();
 
-    await act(async () => {
-      window.history.back();
-      await new Promise((resolve) => window.addEventListener('popstate', resolve, { once: true }));
-    });
+    window.history.back();
+    await settle();
     expect(onEscape).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('dialog')).toBeNull();
+    expect(entryId()).toBeNull();
   });
 
   it('al cerrarlo desde la pantalla quita su entrada del historial', async () => {
     render(<Harness />);
     fireEvent.click(screen.getByRole('button', { name: 'Abrir' }));
-    expect((window.history.state as { porrappDialog?: string }).porrappDialog).toBeTruthy();
-    const back = vi.spyOn(window.history, 'back');
+    expect(entryId()).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Fuera' }));
-    expect(back).toHaveBeenCalledTimes(1);
-    back.mockRestore();
+    await settle();
+    expect(entryId()).toBeNull();
+  });
+
+  it('si no se puede cerrar (está guardando), sigue atendiendo «Atrás»', async () => {
+    const onEscape = vi.fn();
+    render(<Dialog onEscape={onEscape} />);
+    window.history.back();
+    await settle();
+    await act(() => new Promise((resolve) => setTimeout(resolve, 120)));
+    expect(entryId()).toBeTruthy();
+    window.history.back();
+    await settle();
+    expect(onEscape).toHaveBeenCalledTimes(2);
+  });
+
+  it('al pasar de un diálogo a otro reutiliza la entrada', async () => {
+    const { rerender } = render(<Dialog key="a" onEscape={() => {}} />);
+    const length = window.history.length;
+    rerender(<Dialog key="b" onEscape={() => {}} />);
+    await settle();
+    expect(entryId()).toBeTruthy();
+    expect(window.history.length).toBe(length);
   });
 });
