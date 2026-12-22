@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { realFonts } from './fonts';
 import type { OrganizedTournament } from '../src/services/endpoints/organizedTournaments';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
@@ -140,6 +141,7 @@ test('organizer creates, generates, scores and shares a tournament on mobile', a
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   );
+  await realFonts(page);
   await page.screenshot({
     path: testInfo.outputPath('mobile-public-tournament.png'),
     fullPage: true,
@@ -200,6 +202,7 @@ test('anonymous visitors see a league without joining or editing', async ({ page
     page.getByRole('button', { name: /Editar|Publicar|Unirme|Iniciar sesión/i }),
   ).toHaveCount(0);
   expect(writes).toEqual([]);
+  await realFonts(page);
   await page.screenshot({ path: testInfo.outputPath('desktop-public-league.png'), fullPage: true });
 });
 

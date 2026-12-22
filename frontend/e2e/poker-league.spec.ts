@@ -301,10 +301,12 @@ test('un miembro confirma su asistencia desde la liga sin controles de organizad
     'aria-current',
     'page',
   );
-  await expect(page.getByRole('button', { name: 'Desapuntarme', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Empezar torneo' })).toHaveCount(0);
+  // Desapuntarse está solo en el inicio.
+  await expect(page.getByRole('button', { name: 'Desapuntarme' })).toHaveCount(0);
+  await nav.getByRole('link', { name: 'Inicio', exact: true }).click();
   await page.getByRole('button', { name: 'Desapuntarme', exact: true }).click();
-  await expect(page.getByText('Aún no hay confirmaciones.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Apuntarme al torneo' })).toBeVisible();
 });
 
 test('el creador asigna y retira permisos desde los miembros de la liga', async ({ page }) => {

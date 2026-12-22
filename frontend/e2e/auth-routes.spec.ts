@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { isFontRequest } from './fonts';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 
@@ -20,6 +21,7 @@ async function mockApi(page: Page) {
   await page.route('**/*', (route) => {
     const request = route.request();
     const url = new URL(request.url());
+    if (isFontRequest(url)) return route.continue();
     if (url.origin !== ORIGIN) return route.abort();
     if (!url.pathname.startsWith('/api/')) return route.continue();
     if (

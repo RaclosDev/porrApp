@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { realFonts } from './fonts';
 import { withLeagueKind } from './leagueKind';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
@@ -87,6 +88,7 @@ test('en una jornada terminada el filtro cuenta los partidos que lista', async (
   );
   await expect(page.getByText(/^Local \d$/)).toHaveCount(9);
   await expect(page.getByRole('tab', { name: /Todos/ })).toHaveCount(0);
+  await realFonts(page);
   await page.screenshot({ path: testInfo.outputPath('jornada-terminada.png') });
 
   await page.getByRole('tab', { name: 'Por jugar 0' }).click();
@@ -96,6 +98,7 @@ test('en una jornada terminada el filtro cuenta los partidos que lista', async (
   );
   await expect(page.getByText(/^Local \d$/)).toHaveCount(0);
   await expect(page.getByText('No queda nada por jugar.')).toBeVisible();
+  await realFonts(page);
   await page.screenshot({ path: testInfo.outputPath('por-jugar-vacio.png') });
 });
 
@@ -109,6 +112,7 @@ for (const width of [390, 1440]) {
 
     await page.getByRole('button', { name: 'Menú de usuario' }).click();
     await expect(page.getByRole('button', { name: 'Ajustes de cuenta' })).toBeVisible();
+    await realFonts(page);
     await page.screenshot({ path: testInfo.outputPath(`menu-de-cuenta-${width}.png`) });
     await page.getByRole('button', { name: 'Avisos', exact: true }).click();
 
@@ -124,6 +128,7 @@ for (const width of [390, 1440]) {
         name: 'Avisarme cuando termine una jornada, con el ranking',
       }),
     ).not.toBeChecked();
+    await realFonts(page);
     await page.screenshot({ path: testInfo.outputPath(`avisos-${width}.png`) });
 
     // Los ajustes van en pestañas, como la administración de una liga.
@@ -131,10 +136,12 @@ for (const width of [390, 1440]) {
     await dialog.getByRole('tab', { name: 'Perfil' }).click();
     await expect(dialog.getByLabel('Nombre público')).toBeVisible();
     await expect(reminders).toHaveCount(0);
+    await realFonts(page);
     await page.screenshot({ path: testInfo.outputPath(`ajustes-perfil-${width}.png`) });
     await dialog.getByRole('tab', { name: 'Cuenta' }).click();
     await expect(dialog.getByRole('button', { name: 'Cerrar sesión' })).toBeVisible();
     await expect(dialog.getByRole('button', { name: 'Borrar mi cuenta' })).toBeVisible();
+    await realFonts(page);
     await page.screenshot({ path: testInfo.outputPath(`ajustes-cuenta-${width}.png`) });
   });
 }
@@ -192,6 +199,7 @@ test('recupera los avisos desde ajustes tras fallar el registro del dispositivo'
       name: 'Avisarme cuando termine una jornada, con el ranking',
     }),
   ).not.toBeChecked();
+  await realFonts(page);
   await page.screenshot({ path: testInfo.outputPath('avisos-recuperados.png') });
 });
 
@@ -236,11 +244,13 @@ test('el asistente enseña a una competición propia de LoL sus reglas, no las s
     'Predices quién gana cada partido, jornada a jornada.',
   );
   await matchday.check();
+  await realFonts(page);
   await page.screenshot({ path: testInfo.outputPath('lol-propia-modo.png'), fullPage: true });
   await next();
 
   await expect(page.getByRole('heading', { level: 4, name: 'Cada partido' })).toBeVisible();
   await expect(page.getByText(/serie|1X2|goles|NFL/i)).toHaveCount(0);
+  await realFonts(page);
   await page.screenshot({ path: testInfo.outputPath('lol-propia-reglas.png'), fullPage: true });
 
   // La liga oficial de LoL sí se explica con sus series.

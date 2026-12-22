@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { isFontRequest, realFonts } from './fonts';
 import { withLeagueKind } from './leagueKind';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
@@ -32,6 +33,7 @@ test('home previews split the column evenly and fill at least the screen', async
   let finishedCount = 0;
   await page.route('**/*', (route) => {
     const url = new URL(route.request().url());
+    if (isFontRequest(url)) return route.continue();
     if (url.origin !== 'http://127.0.0.1:4173') return route.abort();
     if (!url.pathname.startsWith('/api/')) return route.continue();
     const responses: Record<string, unknown> = {
@@ -112,6 +114,7 @@ test('home previews split the column evenly and fill at least the screen', async
   expect(desktop.panels[1].top).toBeCloseTo(desktop.panels[0].bottom + 18, 0);
   expect(desktop.panels[1].bottom).toBeLessThan(desktop.matches.bottom);
   expect(desktop.overflow).toBe(false);
+  await realFonts(page);
   await page.screenshot({ path: testInfo.outputPath('desktop.png'), fullPage: true });
 
   await page.setViewportSize({ width: 390, height: 844 });
@@ -123,6 +126,7 @@ test('home previews split the column evenly and fill at least the screen', async
   expect(mobile.sidebar.top).toBeGreaterThan(mobile.matches.bottom);
   expect(mobile.panels[0].height).toBeLessThan(desktop.panels[0].height);
   expect(mobile.overflow).toBe(false);
+  await realFonts(page);
   await page.screenshot({ path: testInfo.outputPath('mobile.png'), fullPage: true });
 
   matchCount = 3;

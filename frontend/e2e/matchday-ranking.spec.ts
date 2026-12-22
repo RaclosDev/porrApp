@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { realFonts } from './fonts';
 import { withLeagueKind } from './leagueKind';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
@@ -91,6 +92,7 @@ for (const width of [360, 390, 1440]) {
       true,
     );
     await page.evaluate(() => document.fonts.ready);
+    await realFonts(page);
     await page.screenshot({ path: testInfo.outputPath(`matchday-${width}.png`), fullPage: true });
     await expect(podium.locator('.sticker')).toHaveCount(3);
     await expect(podium.locator('.sticker-featured')).toHaveCount(1);

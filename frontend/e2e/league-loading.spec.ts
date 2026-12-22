@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { isFontRequest, realFonts } from './fonts';
 import type { Group } from '../src/types/api';
 import { withLeagueKind } from './leagueKind';
 
@@ -50,6 +51,7 @@ for (const viewport of [
         let groupRequests = 0;
         await page.route('**/*', async (route) => {
           const url = new URL(route.request().url());
+          if (isFontRequest(url)) return route.continue();
           if (url.origin !== 'http://127.0.0.1:4173') return route.abort();
           if (!url.pathname.startsWith('/api/')) return route.continue();
           if (url.pathname === '/api/groups/1') {
@@ -101,12 +103,14 @@ for (const viewport of [
               ),
             ),
         ).toBe(true);
+        await realFonts(page);
         await page.screenshot({ path: testInfo.outputPath('league-loading.png'), fullPage: true });
 
         releaseGroup();
         const alert = page.getByRole('alert').filter({ hasText: 'No hemos podido abrir la liga' });
         await expect(alert).toBeVisible({ timeout: 10_000 });
         await expect(loading).toHaveCount(0);
+        await realFonts(page);
         await page.screenshot({ path: testInfo.outputPath('league-error.png'), fullPage: true });
         const failedRequests = groupRequests;
         expect(failedRequests).toBeGreaterThanOrEqual(1);
@@ -115,6 +119,7 @@ for (const viewport of [
         await expect(loading).toBeVisible();
         await expect(alert).toHaveCount(0);
         await expect.poll(() => groupRequests).toBe(failedRequests + 1);
+        await realFonts(page);
         await page.screenshot({ path: testInfo.outputPath('league-retrying.png'), fullPage: true });
         releaseRetry();
 

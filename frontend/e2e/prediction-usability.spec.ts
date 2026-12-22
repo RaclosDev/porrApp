@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { realFonts } from './fonts';
 import { LEAGUES, mockPredictionApp } from './predictionMocks';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
@@ -38,6 +39,7 @@ for (const width of [1280, 1440]) {
     expect(slots).toHaveLength(56);
     expect(slots.filter((slot) => slot.cut).map((slot) => slot.name)).toEqual([]);
     expect(slots.filter((slot) => slot.flagWidth !== 18).map((slot) => slot.name)).toEqual([]);
+    await realFonts(page);
     await page
       .locator('.bracket-paper-board')
       .screenshot({ path: testInfo.outputPath(`cuadro-${width}.png`) });

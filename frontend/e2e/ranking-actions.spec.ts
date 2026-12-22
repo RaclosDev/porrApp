@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { isFontRequest, realFonts } from './fonts';
 import { withLeagueKind } from './leagueKind';
 import { readFile } from 'node:fs/promises';
 
@@ -34,6 +35,7 @@ for (const width of [390, 1440]) {
     });
     await page.route('**/*', (route) => {
       const url = new URL(route.request().url());
+      if (isFontRequest(url)) return route.continue();
       if (url.origin !== 'http://127.0.0.1:4173') return route.abort();
       if (!url.pathname.startsWith('/api/')) return route.continue();
       const responses: Record<string, unknown> = {
@@ -104,6 +106,7 @@ for (const width of [390, 1440]) {
     await expect(page.getByRole('tabpanel', { name: 'Ranking', exact: true })).toContainText(
       'Auditor',
     );
+    await realFonts(page);
     await page.screenshot({ path: testInfo.outputPath(`ranking-${width}.png`), fullPage: true });
 
     await chart.click();
@@ -117,6 +120,7 @@ for (const width of [390, 1440]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
     );
+    await realFonts(page);
     await page.screenshot({ path: testInfo.outputPath(`chart-${width}.png`), fullPage: true });
 
     await ranking.click();
