@@ -76,7 +76,8 @@ test('the first visit does not reload the page and a new version waits for a scr
   await page.goto('/registro');
   const email = page.locator('input[type="email"]').first();
   await email.fill('ana@example.test');
-  await expect.poll(controlled).toBe(true);
+  // Se instala unos segundos después de cargar la página.
+  await expect.poll(controlled, { timeout: 20_000 }).toBe(true);
   await expect(email).toHaveValue('ana@example.test');
   expect(documents).toBe(1);
 
