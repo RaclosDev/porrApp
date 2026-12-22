@@ -110,8 +110,8 @@ test('organizer creates, generates, scores and shares a tournament on mobile', a
   await page.getByLabel('Deporte o juego').fill(state.activity);
   await page.getByRole('button', { name: 'Crear torneo', exact: true }).click();
   await expect(page).toHaveURL(/\/torneos\/42$/);
-  await expect(page.getByRole('button', { name: 'Participantes y formato' })).toHaveAttribute(
-    'aria-pressed',
+  await expect(page.getByRole('tab', { name: 'Participantes' })).toHaveAttribute(
+    'aria-selected',
     'true',
   );
   for (const name of ['Las Encinas', 'Los Olivos']) {
@@ -125,7 +125,7 @@ test('organizer creates, generates, scores and shares a tournament on mobile', a
   await page.locator('[role="menuitemradio"][data-value="MANUAL"]').click();
   await page.getByRole('button', { name: 'Generar cuadro' }).click();
   await expect(page.getByRole('button', { name: 'Borrar calendario y recolocar' })).toBeVisible();
-  await page.getByRole('button', { name: 'Resultados y cuadro' }).click();
+  await page.getByRole('tab', { name: 'Resultados' }).click();
   await page.getByRole('button', { name: /Editar encuentro\s*:\s*Las Encinas/ }).click();
   await expect(page.getByRole('heading', { name: 'Las Encinas — Los Olivos' })).toBeFocused();
   await page.getByLabel('Marcador de Las Encinas').fill('13');

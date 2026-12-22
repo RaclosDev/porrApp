@@ -146,8 +146,8 @@ it('opens an empty tournament directly in setup', async () => {
   });
   renderPage();
 
-  expect(await screen.findByRole('button', { name: 'Participantes y formato' })).toHaveAttribute(
-    'aria-pressed',
+  expect(await screen.findByRole('tab', { name: 'Participantes' })).toHaveAttribute(
+    'aria-selected',
     'true',
   );
   expect(screen.getByRole('textbox', { name: 'Nombre del participante' })).toBeVisible();
@@ -283,6 +283,6 @@ it('shows the private tournament to invited members without editing or publishin
   renderPage();
   expect(await screen.findByRole('heading', { name: 'Copa de verano' })).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Publicar torneo' })).toBeNull();
-  expect(screen.queryByRole('button', { name: 'Participantes y formato' })).toBeNull();
+  expect(screen.queryByRole('tab', { name: 'Participantes' })).toBeNull();
   expect(screen.queryByRole('button', { name: /Editar encuentro/ })).toBeNull();
 });
