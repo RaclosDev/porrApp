@@ -456,9 +456,12 @@ export default function PokerLeague({
                       lastWinnerIds={lastWinnerIds(history.data)}
                       onEdit={() => setForm('edit')}
                       onCommand={async (action, playerId, extra) => {
-                        const saved = await change(() =>
-                          pokerCommand(league.id, current, action, playerId, extra),
-                        );
+                        // «Deshacer» sale segundos después: con la revisión de ahora, no la de entonces.
+                        const saved = await change(() => {
+                          const latest = openSessions(client.getQueryData<PokerLeagueData>(key));
+                          const session = latest.find(({ id }) => id === current.id) ?? current;
+                          return pokerCommand(league.id, session, action, playerId, extra);
+                        });
                         if (saved && action === 'CLOSE') {
                           navigate(pokerRoutes.history.to, { state: { pokerTip: true } });
                         }

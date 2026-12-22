@@ -193,5 +193,5 @@ it('sin peleas explica que la cartelera llegará con la próxima velada', async 
   vi.mocked(fetchMatchdayFixtures).mockResolvedValue([]);
   setup();
 
-  expect(await screen.findByText('Esta liga aún no tiene peleas.')).toBeVisible();
+  expect(await screen.findByText('Próxima velada, por anunciar.')).toBeVisible();
 });

@@ -192,9 +192,6 @@ export default function ImagePicker({
             </button>
           )}
         </div>
-        <span className="text-[0.75rem] text-muted">
-          JPG, PNG o WebP. Se recorta en cuadrado y se reduce automáticamente.
-        </span>
         {error && <FieldError>{error}</FieldError>}
       </div>
     </div>

@@ -132,7 +132,7 @@ function GroupStageGroups() {
         <div className="flex justify-between items-center mb-2.5">
           <h3 className="album-sheet-title mb-0 text-left">Grupo {groupName}</h3>
           <div className="flex gap-2 text-[0.75em] font-bold text-muted pr-1.5">
-            <span className="w-5 text-center">DG</span>
+            <span className="is-diff w-5 text-center">DG</span>
             <span className="is-extra w-4 text-center">GF</span>
             <span className="is-extra w-4.5 text-center">FP</span>
             <span className="w-6 text-center">Pts</span>
@@ -178,12 +178,12 @@ function GroupStageGroups() {
                 {idx + 1}
               </span>
               <Flag team={team.name} />
-              <span className="grow min-w-0 mx-2 flex items-center">
+              <span className="group-team grow min-w-0 mx-2 flex items-center">
                 <span className="truncate">{normalizeCountryName(team.name)}</span>
                 {statusDot}
               </span>
               <div className="flex shrink-0 gap-2 text-[0.85em] items-center">
-                <span className="w-5 text-center text-muted">
+                <span className="is-diff w-5 text-center text-muted">
                   {team.stats.diff > 0 ? `+${team.stats.diff}` : team.stats.diff}
                 </span>
                 <span className="is-extra w-4 text-center text-muted">{team.stats.gls}</span>
@@ -206,6 +206,7 @@ function GroupStageGroups() {
 
   return (
     <section id="view-home" className="view-section block">
+      <h1 className="sr-only">Grupos</h1>
       {/* Pestañas y paneles de móvil (sólo en modo grupos) */}
       <Tabs
         className="hide-on-desktop mx-auto mt-0 mb-5 max-w-105"

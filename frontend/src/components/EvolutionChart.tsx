@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { leaderboardLogsQuery } from '../services/queries';
 import {
@@ -22,6 +22,17 @@ export default function EvolutionChart({
   tournament,
 }: EvolutionChartProps) {
   const [mode, setMode] = useState<'rank' | 'points'>('rank');
+  const [box, setBox] = useState<HTMLDivElement | null>(null);
+  const [boxWidth, setBoxWidth] = useState(320);
+  useEffect(() => {
+    if (!box) return;
+    const measure = () => setBoxWidth(box.clientWidth || 320);
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, [box]);
   const [timeScale, setTimeScale] = useState<TimeScale>('rounds');
 
   // La clasificación no trae el registro de puntos; la escala por partidos lo pide aparte.
@@ -60,7 +71,7 @@ export default function EvolutionChart({
 
   const [selectedUsers, setSelectedUsers] = useState(defaultSelected);
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (Object.keys(selectedUsers).length === 0 && validResults.length > 0) {
       setTimeout(() => setSelectedUsers(defaultSelected), 0);
     }
@@ -102,9 +113,16 @@ export default function EvolutionChart({
 
   const { users, yMin, yMax, yGridLines, maxRank } = evolutionData;
 
-  const width = 1100;
-  const height = 350;
-  const padding = { top: 35, right: 45, bottom: 45, left: 60 };
+  // A tamaño real, no a escala: en el móvil la letra se lee y, si las etapas no caben, se desliza.
+  const padding = { top: 24, right: 36, bottom: 36, left: mode === 'rank' ? 40 : 60 };
+  const labels = activeStages.filter((stage) => stage.showLabel).length;
+  const natural = Math.max(
+    boxWidth,
+    padding.left + padding.right + (labels - 1) * 84,
+    timeScale === 'matches' ? 750 : 0,
+  );
+  const width = Math.max(boxWidth, Math.round(natural * zoomLevel));
+  const height = boxWidth < 640 ? 300 : 350;
   const chartW = width - padding.left - padding.right;
   const chartH = height - padding.top - padding.bottom;
 
@@ -125,7 +143,7 @@ export default function EvolutionChart({
   const inspectedIdx = hoveredStageIdx ?? 0;
 
   return (
-    <div className="paper-panel album-sheet py-5 px-3.5 my-0 mx-auto w-full max-w-350 box-border">
+    <div ref={setBox} className="w-full pt-2">
       <ChartToolbar
         mode={mode}
         setMode={setMode}
@@ -148,7 +166,6 @@ export default function EvolutionChart({
       <ChartCanvas
         mode={mode}
         timeScale={timeScale}
-        zoomLevel={zoomLevel}
         hoveredUser={hoveredUser}
         setHoveredUser={setHoveredUser}
         hoveredStageIdx={hoveredStageIdx}

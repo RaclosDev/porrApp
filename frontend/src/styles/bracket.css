@@ -12,31 +12,14 @@
 
   .groups-grid {
     display: grid;
-    grid-template-columns: repeat(6, 1fr);
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr));
     gap: 15px;
     margin-bottom: 40px;
     align-items: start;
   }
 
-  @media (max-width: 1400px) {
-    .groups-grid {
-      grid-template-columns: repeat(4, 1fr);
-    }
-  }
-
-  @media (max-width: 900px) {
-    .groups-grid {
-      grid-template-columns: repeat(2, 1fr);
-    }
-  }
-
-  @media (max-width: 600px) {
-    .groups-grid {
-      grid-template-columns: minmax(0, 1fr);
-    }
-  }
-
   .group-card {
+    container: group-card / inline-size;
     background: var(--panel-bg);
     border: 1px solid var(--border-color);
     border-radius: 12px;

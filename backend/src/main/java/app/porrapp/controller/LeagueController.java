@@ -121,7 +121,7 @@ public class LeagueController {
     @PostMapping("/join")
     public LeagueResponseDTO joinLeague(@Valid @RequestBody LeagueJoinDTO payload, Principal principal) {
         League group = leagueService.getLeagueByJoinCode(payload.getJoinCode().trim().toUpperCase())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Grupo no encontrado con ese código"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No hay ninguna liga con ese código"));
         membershipService.join(group.getId(), principal.getName());
         // Refresca ranking, miembros y contadores de esa liga en las sesiones que la estén viendo.
         webSocketService.notifyLeagueChanged(group.getId());

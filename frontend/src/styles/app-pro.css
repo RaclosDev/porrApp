@@ -673,11 +673,6 @@ body:has(.offline-wait) .offline-pill {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  /* El nombre entero antes que los goles, que están en el detalle del grupo. */
-  .group-card .is-extra {
-    display: none;
-  }
-
   .mobile-nav-item span {
     font-size: 0.5625rem;
     letter-spacing: 0;
@@ -703,4 +698,37 @@ body:has(.offline-wait) .offline-pill {
 .standings-page {
   max-width: 1080px;
   margin-inline: auto;
+}
+
+/* El nombre entero antes que los goles, que están en el detalle del grupo. En rem: también con letra grande. */
+@container group-card (max-width: 17.5rem) {
+  .group-card .is-extra {
+    display: none;
+  }
+}
+
+@container group-card (max-width: 13rem) {
+  .group-card .is-diff {
+    display: none;
+  }
+
+  .group-card .group-team {
+    flex-wrap: wrap;
+  }
+
+  .group-card .group-team > .truncate {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* La «i» se ve pequeña pero se toca como un botón normal. */
+.info-tip-btn {
+  position: relative;
+}
+
+.info-tip-btn::after {
+  position: absolute;
+  inset: -8px;
+  content: '';
 }

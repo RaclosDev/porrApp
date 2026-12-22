@@ -349,10 +349,7 @@ export default function UfcCardBoard() {
         />
       ) : segments.length === 0 ? (
         <div className="paper-panel album-sheet standings-empty">
-          <p className="standings-empty-title">Esta liga aún no tiene peleas.</p>
-          <p className="standings-empty-copy">
-            La cartelera aparecerá en cuanto se anuncie la próxima velada.
-          </p>
+          <p className="standings-empty-title">Próxima velada, por anunciar.</p>
         </div>
       ) : (
         <div key={round} className={slide}>

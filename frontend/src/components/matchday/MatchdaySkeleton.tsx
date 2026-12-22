@@ -1,3 +1,5 @@
+import { useOnline } from '../../services/connection';
+import PaperLoading from '../PaperLoading';
 import { Skeleton } from '../SkeletonBlock';
 
 /**
@@ -11,6 +13,8 @@ export default function MatchdaySkeleton({
   label?: string;
   cards?: number;
 }) {
+  const online = useOnline();
+  if (!online) return <PaperLoading label={label} />;
   return (
     <div className="md-skeleton" role="status" aria-busy="true">
       <span className="sr-only">{label}</span>
