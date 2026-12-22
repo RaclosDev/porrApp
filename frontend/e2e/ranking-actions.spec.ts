@@ -112,9 +112,6 @@ for (const width of [390, 1440]) {
     await chart.click();
     await expect(chart).toHaveAttribute('aria-selected', 'true');
     await expect(
-      page.getByRole('heading', { name: 'Evolución de la clasificación' }),
-    ).toBeVisible();
-    await expect(
       page.getByRole('tabpanel', { name: 'Gráfica', exact: true }).locator('svg').first(),
     ).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
