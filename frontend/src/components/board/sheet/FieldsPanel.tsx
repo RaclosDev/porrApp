@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { BoardField } from '../../../services/endpoints/board';
 import FieldInput from '../FieldInput';
 import type { SheetPartProps } from './sheetTypes';
 
@@ -14,14 +15,29 @@ export default function FieldsPanel({ match, label, actions }: Props) {
     Object.fromEntries(match.sides.map((side) => [side.id, { ...side.fields }])),
   );
   const canEdit = !!actions && match.canEdit;
-  if (matchFields.length === 0 && playerFields.length === 0) return null;
   const filled =
     Object.values(match.fields ?? {}).some(Boolean) ||
     match.sides.some((side) => Object.values(side.fields).some(Boolean));
+  // Solo decide cómo se abre: al guardar el primer dato no debe cerrarse en las manos.
+  const [open] = useState(canEdit && !filled && match.status === 'PLAYING');
+  if (matchFields.length === 0 && playerFields.length === 0) return null;
   if (!canEdit && !filled) return null;
 
+  const update = (
+    field: BoardField,
+    nextValues: Record<string, string>,
+    nextSides: Record<number, Record<string, string>>,
+  ) => {
+    setValues(nextValues);
+    setSideValues(nextSides);
+    actions?.draftFields(nextValues, nextSides);
+    // Una casilla no recibe el foco en iPhone: no habrá salida del campo que la guarde.
+    if (field.type === 'BOOL') actions?.saveFields();
+  };
+
   return (
-    <details className="board-fields" open={canEdit && !filled && match.status === 'PLAYING'}>
+    // Se guarda al salir de cada campo; terminar la partida también envía lo que quede.
+    <details className="board-fields" open={open} onBlur={() => actions?.saveFields()}>
       <summary>Datos extra</summary>
       {matchFields.length > 0 && (
         <div className="board-grid-2">
@@ -31,7 +47,7 @@ export default function FieldsPanel({ match, label, actions }: Props) {
               field={field}
               value={values[field.key] ?? ''}
               disabled={!canEdit}
-              onChange={(value) => setValues((current) => ({ ...current, [field.key]: value }))}
+              onChange={(value) => update(field, { ...values, [field.key]: value }, sideValues)}
             />
           ))}
         </div>
@@ -49,26 +65,16 @@ export default function FieldsPanel({ match, label, actions }: Props) {
                   value={sideValues[side.id]?.[field.key] ?? ''}
                   disabled={!canEdit}
                   onChange={(value) =>
-                    setSideValues((current) => ({
-                      ...current,
-                      [side.id]: { ...(current[side.id] ?? {}), [field.key]: value },
-                    }))
+                    update(field, values, {
+                      ...sideValues,
+                      [side.id]: { ...sideValues[side.id], [field.key]: value },
+                    })
                   }
                 />
               ))}
             </div>
           </fieldset>
         ))}
-      {canEdit && (
-        <button
-          type="button"
-          className="glass-btn create-league-small-btn"
-          disabled={actions.busy}
-          onClick={() => actions.saveFields(values, sideValues)}
-        >
-          Guardar datos
-        </button>
-      )}
     </details>
   );
 }

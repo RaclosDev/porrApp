@@ -38,6 +38,7 @@ import {
   sortFightCard,
   withSign,
   unsentCount,
+  unsentIds,
   withoutSaved,
   type Draft,
   type DraftPrediction,
@@ -105,7 +106,7 @@ export function useMatchdayPredictor() {
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle');
   const [saveErrorMsg, setSaveErrorMsg] = useState('');
   // Predicciones del borrador, de cualquier jornada, que el servidor aún no ha confirmado.
-  const [unsent, setUnsent] = useState(0);
+  const [unsent, setUnsent] = useState<string[]>([]);
   // Predicciones que no llegaron a tiempo: su partido se cerró antes de guardarse.
   const [discarded, setDiscarded] = useState(0);
   // Un solo guardado a la vez: lo que se elija mientras tanto sale en cuanto termine.
@@ -137,7 +138,7 @@ export function useMatchdayPredictor() {
   const persistDraft = (draft: Draft) => {
     if (Object.keys(draft).length) safeLocal.setItem(storageKey, JSON.stringify(draft));
     else safeLocal.removeItem(storageKey);
-    setUnsent(unsentCount(draft));
+    setUnsent(unsentIds(draft));
   };
 
   /** La cola sigue aunque se cambie de pantalla: entonces lo perdido se dice con un aviso flotante. */
@@ -466,7 +467,9 @@ export function useMatchdayPredictor() {
     retrySave: saveDraft,
     saveStatus,
     saveErrorMsg,
-    unsent,
+    unsent: unsent.length,
+    /** El último guardado ha fallado y esta predicción sigue sin llegar al servidor. */
+    notSent: (matchId: number) => saveStatus === 'error' && unsent.includes(String(matchId)),
     discardedNotice: discarded > 0 ? discardedText(discarded) : null,
     dismissDiscarded: () => setDiscarded(0),
     selectedMatchForFriends,

@@ -141,6 +141,11 @@ section[id] {
   border-radius: 2px;
 }
 
+/* La cara propia del botón de Google solo sale en las páginas con este estilo. */
+.fam-btn.fam-google__face {
+  display: none;
+}
+
 /* Buttons: printed blocks with an offset shadow; they lift on hover and press on click. */
 .fam-btn {
   display: inline-flex;

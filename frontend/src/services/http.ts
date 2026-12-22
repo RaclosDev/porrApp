@@ -213,7 +213,7 @@ function withSessionLock<T>(task: () => Promise<T>): Promise<T> {
 async function requestSessionToken(): Promise<string | null> {
   const res = await send(`${SESSION_PATH}/refresh`, { method: 'POST' }, null);
   if (res.status === 401) return null;
-  if (!res.ok) throw new ApiError(res.status, `HTTP error! status: ${res.status}`);
+  if (!res.ok) throw new ApiError(res.status, defaultErrorMessage(res.status));
   const body = (await res.json()) as { token: string };
   return body.token;
 }
@@ -234,20 +234,18 @@ export function endSession(): Promise<void> {
   }).catch(() => {});
 }
 
-/** Token con el que repetir una petición rechazada con 401, o null si no hay sesión. */
+/**
+ * Token con el que repetir una petición rechazada con 401, o null si no hay sesión. Si la renovación
+ * falla por un corte, sale ese error: decir que la sesión ha caducado sería falso.
+ */
 async function tokenAfter401(rejected: string | null, epoch: number): Promise<string | null> {
   if (!currentSession(epoch)) return null;
   const current = getAuthToken();
   // Otra petición ya lo renovó (o se cerró la sesión) mientras esta iba en camino.
   if (current !== rejected) return current;
-  try {
-    const token = await refreshSession();
-    if (!token && currentSession(epoch)) window.dispatchEvent(new Event('auth-expired'));
-    return token;
-  } catch {
-    // Sin respuesta del servidor: se mantiene la sesión y se devuelve el 401.
-    return null;
-  }
+  const token = await refreshSession();
+  if (!token && currentSession(epoch)) window.dispatchEvent(new Event('auth-expired'));
+  return token;
 }
 
 /** Mensaje para quien usa la app cuando el servidor falla sin explicar por qué. */
@@ -339,7 +337,13 @@ export async function request<T>(
     if (!currentSession(epoch))
       throw new ApiError(401, 'La sesión ha cambiado. Vuelve a intentarlo.');
   };
-  if (waitForSession && restoring && sessionRestore) await sessionRestore;
+  if (waitForSession && sessionRestore) {
+    const restored = await sessionRestore;
+    // Se arrancó sin red y la sesión sigue por recuperar: sin ella, una liga privada contesta 404.
+    if (restored === 'unreachable' && !getAuthToken() && hasStoredSession()) {
+      await tokenAfter401(null, epoch);
+    }
+  }
   ensureCurrentSession();
   const sentToken = getAuthToken();
   let res = await send(path, options, sentToken);

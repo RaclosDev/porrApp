@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import toast from 'react-hot-toast';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import PaperLoading from '../components/PaperLoading';
@@ -28,6 +29,7 @@ import { isApiError } from '../services/apiError';
 import { boardMatchQuery } from '../services/leagueScreenQueries';
 import { queryKeys } from '../services/queryKeys';
 import { confirmAction } from '../utils/confirmAction';
+import { errorMessage } from '../utils/errors';
 import { copyWithToast } from '../utils/leagueInvite';
 import { newRequestId } from '../utils/requestId';
 
@@ -67,6 +69,11 @@ export default function BoardMatchPage({ leagueId }: { leagueId: string }) {
   );
 }
 
+interface FieldsDraft {
+  fields: Record<string, string>;
+  sideFields: Record<number, Record<string, string>>;
+}
+
 function SheetView({
   board,
   matchId,
@@ -80,6 +87,9 @@ function SheetView({
   const names = useMemo(() => nameMap(league.players), [league.players]);
   const [regrouping, setRegrouping] = useState(false);
   const match = useQuery(boardMatchQuery(board.id, matchId));
+  // Datos extra escritos y sin enviar, y la cola que evita dos escrituras con la misma versión.
+  const fieldsDraft = useRef<FieldsDraft | null>(null);
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
 
   if (match.isPending) return <PaperLoading label="Cargando la partida" />;
   if (!match.data) return <LeagueUnavailable error={match.error} onRetry={() => match.refetch()} />;
@@ -89,16 +99,45 @@ function SheetView({
   // La hoja tal como está ahora, no como estaba al pintar: toda escritura lleva su versión.
   const latestSheet = () =>
     queryClient.getQueryData<BoardMatch>(queryKeys.boardMatch(board.id, matchId)) ?? current;
-  // Si otro móvil cambió la partida (409), se vuelve a pedir la hoja para que el reintento parta de la buena.
-  const write = (action: (version: number) => Promise<BoardMatch>, failure: string) =>
-    board.changeMatch(async () => {
+  const enqueue = <T,>(job: () => Promise<T>): Promise<T> => {
+    // Si otro móvil cambió la partida (409), se vuelve a pedir la hoja para que el reintento parta de la buena.
+    const guarded = async () => {
       try {
-        return await action(latestSheet().version);
+        return await job();
       } catch (reason) {
         if (isApiError(reason, 409)) void match.refetch();
         throw reason;
       }
-    }, failure);
+    };
+    const sent = queue.current.then(guarded);
+    queue.current = sent.catch(() => undefined);
+    return sent;
+  };
+  const sendFields = async () => {
+    const draft = fieldsDraft.current;
+    if (!draft) return;
+    fieldsDraft.current = null;
+    try {
+      const next = await setMatchFields(league.id, id, {
+        expectedVersion: latestSheet().version,
+        ...draft,
+      });
+      queryClient.setQueryData(queryKeys.boardMatch(board.id, matchId), next);
+    } catch (reason) {
+      // Sigue pendiente, salvo que entretanto se haya escrito otra cosa.
+      fieldsDraft.current ??= draft;
+      throw reason;
+    }
+  };
+  const write = (action: (version: number) => Promise<BoardMatch>, failure: string) =>
+    board.changeMatch(
+      () =>
+        enqueue(async () => {
+          await sendFields();
+          return action(latestSheet().version);
+        }),
+      failure,
+    );
 
   const actions: SheetActions = {
     busy: board.busy,
@@ -172,11 +211,15 @@ function SheetView({
       queryClient.removeQueries({ queryKey: queryKeys.boardMatch(board.id, id) });
       await board.refresh();
     },
-    saveFields: (fields, sideFields) =>
-      void write(
-        (expectedVersion) => setMatchFields(league.id, id, { expectedVersion, fields, sideFields }),
-        'No se pudieron guardar',
-      ),
+    draftFields: (fields, sideFields) => {
+      fieldsDraft.current = { fields, sideFields };
+    },
+    // Sin `busy`: desactivar los botones aquí se comería el toque que ha sacado el foco del campo.
+    saveFields: () => {
+      enqueue(sendFields).catch((reason: unknown) =>
+        toast.error(errorMessage(reason, 'No se pudieron guardar')),
+      );
+    },
     regroup:
       current.rules.teams === 'TEAMS' || current.rules.teams === 'FACTIONS'
         ? () => setRegrouping(true)

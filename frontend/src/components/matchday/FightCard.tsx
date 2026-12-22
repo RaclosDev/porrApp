@@ -25,6 +25,8 @@ interface FightCardProps {
   onPick: (matchId: number, pick: DraftPrediction) => void;
   /** Sin él no sale el botón de ver las predicciones de la liga (la demo de la portada). */
   onShowFriends?: (fixture: MatchdayFixture) => void;
+  /** El guardado ha fallado: lo elegido aún no ha llegado al servidor. */
+  notSent?: boolean;
 }
 
 const METHODS: FightMethod[] = ['KO_TKO', 'SUBMISSION', 'DECISION'];
@@ -39,6 +41,7 @@ export default function FightCard({
   locked,
   onPick,
   onShowFriends,
+  notSent = false,
 }: FightCardProps) {
   const fight = fixture.fight!;
   const cancelled = fixture.status === 'CANCELLED';
@@ -111,7 +114,9 @@ export default function FightCard({
               Cerrado
             </span>
           ) : (
-            <span className="md-badge is-open">Abierto</span>
+            <span className={`md-badge ${notSent ? 'is-unsent' : 'is-open'}`}>
+              {notSent ? 'Sin enviar' : 'Abierto'}
+            </span>
           )}
         </div>
       </div>

@@ -17,6 +17,7 @@ function actions(overrides: Partial<SheetActions> = {}): SheetActions {
     share: vi.fn(),
     watchLink: vi.fn(),
     deleteMatch: vi.fn(),
+    draftFields: vi.fn(),
     saveFields: vi.fn(),
     ...overrides,
   };
@@ -186,8 +187,7 @@ describe('hoja de una partida', () => {
     fireEvent.change(screen.getByLabelText('Mapa'), { target: { value: 'Base' } });
     fireEvent.click(screen.getAllByLabelText('Empieza')[0]);
     fireEvent.change(screen.getAllByLabelText('Color')[1], { target: { value: 'Rojo' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Guardar datos' }));
-    expect(sheet.saveFields).toHaveBeenCalledWith(
+    expect(sheet.draftFields).toHaveBeenLastCalledWith(
       { mapa: 'Base' },
       expect.objectContaining({ 701: { primero: 'true' }, 702: { color: 'Rojo' } }),
     );

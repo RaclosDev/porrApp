@@ -1,7 +1,7 @@
 import LoadError from '../components/LoadError';
 import { FormError } from '../components/Field';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createGroup, fetchCompetitions, uploadGroupImage } from '../services/api';
 import { queryKeys } from '../services/queryKeys';
@@ -80,6 +80,7 @@ function focusFirstError(errors: StepErrors) {
 export default function CreateLeague() {
   const queryClient = useQueryClient();
   const { changeGroup } = useSession();
+  const navigate = useNavigate();
   const competitions = useQuery({
     queryKey: queryKeys.competitions(),
     queryFn: fetchCompetitions,
@@ -115,6 +116,14 @@ export default function CreateLeague() {
       setParams({ paso: String(current + 1) }, { replace: true });
     }
   }, [ctx, created, requested, current, setParams]);
+
+  // Con la liga ya creada, «Atrás» sale a las ligas en vez de volver a un paso del formulario.
+  const createdParams = useRef<URLSearchParams | null>(null);
+  useEffect(() => {
+    if (!created) return;
+    createdParams.current ??= params;
+    if (createdParams.current !== params) navigate('/mis-ligas', { replace: true });
+  }, [created, params, navigate]);
 
   // Al cambiar de paso, el foco va a su título para que el lector anuncie dónde se está.
   const shownStep = useRef(current);

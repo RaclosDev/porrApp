@@ -471,7 +471,7 @@ describe('Hoja de la partida', () => {
     });
 
     fireEvent.change(await screen.findByLabelText('Mano'), { target: { value: 'Ana' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Guardar datos' }));
+    fireEvent.blur(screen.getByLabelText('Mano'));
     await waitFor(() => expect(sent('PUT', '/matches/501/fields')).toBeDefined());
     expect(sent('PUT', '/matches/501/fields')?.json).toMatchObject({
       expectedVersion: state.match.version,

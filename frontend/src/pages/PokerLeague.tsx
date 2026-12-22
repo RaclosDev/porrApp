@@ -97,10 +97,11 @@ export default function PokerLeague({
   const [showTip, setShowTip] = useState(
     () => (location.state as { pokerTip?: boolean } | null)?.pokerTip === true,
   );
-  const closeTip = () => {
-    setShowTip(false);
-    navigate(location.pathname, { replace: true, state: null });
-  };
+  const closeTip = () => setShowTip(false);
+  // La propina se ofrece una vez: sin esto, recargar la página la volvería a abrir.
+  useEffect(() => {
+    if (showTip) navigate(location.pathname, { replace: true, state: null });
+  }, [showTip, navigate, location.pathname]);
   const key = queryKeys.poker(leagueId);
   const historyKey = queryKeys.pokerHistory(leagueId);
   /** Con varios torneos abiertos, el elegido en la dirección; si no, el primero (en juego o el más próximo). */

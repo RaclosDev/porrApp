@@ -567,3 +567,36 @@
     padding-block: 16px;
   }
 }
+
+/* Lo que no se ha podido guardar se marca en su partido, y el aviso va fijo sobre la barra. */
+.paper-panel .md-badge.is-unsent {
+  color: var(--miss);
+}
+
+.md-save-notice.is-fixed {
+  position: fixed;
+  right: 12px;
+  bottom: var(--toast-offset);
+  left: 12px;
+  z-index: 30;
+  max-width: 480px;
+  margin: 0 auto;
+  border: 0;
+  border-radius: 14px;
+  background: var(--ink);
+  color: var(--paper);
+}
+
+/* Cargando sin red: ni esqueleto ni error. */
+.offline-wait {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
+  min-height: 50vh;
+  color: var(--text-muted);
+}
+
+body:has(.offline-wait) .offline-pill {
+  display: none;
+}
