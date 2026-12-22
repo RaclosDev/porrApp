@@ -698,8 +698,8 @@ body:has(.offline-wait) .offline-pill {
   }
 }
 
-@media (max-width: 430px) {
-  .standings-table:not(.is-complete) :is(.standings-position-column, .standings-nba-pos-column) {
+@media (max-width: 389px) {
+  .standings-table:not(.is-complete) .standings-position-column {
     width: 32px;
   }
 
@@ -707,20 +707,27 @@ body:has(.offline-wait) .offline-pill {
     left: 32px;
   }
 
+  .standings-table:not(.is-complete) .standings-stat-column {
+    width: 2.375rem;
+  }
+
+  .paper-panel .standings-table:not(.is-complete) .standings-team-cell {
+    padding-inline: 4px;
+  }
+}
+
+@media (max-width: 430px) {
   .standings-table.is-nba:not(.is-complete) .standings-nba-pos-column {
     width: 28px;
   }
 
   .paper-panel .standings-table.is-nba:not(.is-complete) :is(th, td):nth-child(2) {
     left: 28px;
-  }
-
-  .standings-table:not(.is-complete) :is(.standings-stat-column, .standings-nba-stat-column) {
-    width: 2.375rem;
-  }
-
-  .paper-panel .standings-table:not(.is-complete) .standings-team-cell {
     padding-inline: 4px;
+  }
+
+  .standings-table.is-nba:not(.is-complete) .standings-nba-stat-column {
+    width: 2.375rem;
   }
 }
 
