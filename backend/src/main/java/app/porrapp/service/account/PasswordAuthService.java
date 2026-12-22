@@ -6,6 +6,7 @@ import app.porrapp.repository.PendingRegistrationRepository;
 import app.porrapp.repository.UserAccountRepository;
 import app.porrapp.service.account.SessionService.SessionTokens;
 import app.porrapp.service.notification.EmailSender;
+import app.porrapp.util.KeyedLimiter;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -50,7 +51,6 @@ public class PasswordAuthService {
     static final Duration FAILED_LOGIN_WINDOW = Duration.ofMinutes(15);
 
     private static final int MAX_EMAIL_LENGTH = 254;
-    private static final int MAX_BASE_NAME_LENGTH = 40;
     private static final Pattern EMAIL = Pattern.compile("^[^@\\s]+@[^@\\s.]+(\\.[^@\\s.]+)+$");
     private static final SecureRandom RANDOM = new SecureRandom();
 
@@ -67,8 +67,8 @@ public class PasswordAuthService {
     private final EmailSender emailSender;
     private final AccountEmailThrottle emailThrottle;
     private final String publicBaseUrl;
-    private final EmailKeyedLimiter failedLogins =
-            new EmailKeyedLimiter(MAX_FAILED_LOGINS, FAILED_LOGIN_WINDOW, Clock.systemUTC());
+    private final KeyedLimiter failedLogins =
+            new KeyedLimiter(MAX_FAILED_LOGINS, FAILED_LOGIN_WINDOW, Clock.systemUTC());
 
     public PasswordAuthService(UserAccountRepository userAccountRepository,
                                PendingRegistrationRepository pendingRegistrationRepository,
@@ -105,7 +105,7 @@ public class PasswordAuthService {
         if (existing.isPresent()) {
             UserAccount user = existing.get();
             String provider = user.getPasswordHash() == null ? AccountNoticeEmails.provider(user) : null;
-            emailSender.send(AccountNoticeEmails.alreadyRegistered(user.getGoogleEmail(), user.getParticipantName(),
+            emailThrottle.send(AccountNoticeEmails.alreadyRegistered(user.getGoogleEmail(), user.getParticipantName(),
                     provider, publicBaseUrl));
             log.info("Registro con un email que ya tiene cuenta (usuario {}): se le avisa por correo.", user.getId());
             return Optional.empty();
@@ -122,7 +122,7 @@ public class PasswordAuthService {
         pending.setCreatedAt(now);
         pending.setExpiresAt(now.plus(CODE_TTL));
         pendingRegistrationRepository.save(pending);
-        emailSender.send(AccountNoticeEmails.registrationCode(email, code, CODE_TTL.toMinutes(), publicBaseUrl));
+        emailThrottle.send(AccountNoticeEmails.registrationCode(email, code, CODE_TTL.toMinutes(), publicBaseUrl));
         return Optional.empty();
     }
 
@@ -198,7 +198,7 @@ public class PasswordAuthService {
             user = userAccountRepository.saveAndFlush(UserAccount.builder()
                     .googleEmail(email)
                     .passwordHash(passwordHash)
-                    .participantName(uniqueParticipantName(email))
+                    .participantName(ProvisionalName.unused(userAccountRepository))
                     .build());
         } catch (DataIntegrityViolationException e) {
             // Otro registro con el mismo email se ha adelantado.
@@ -226,17 +226,6 @@ public class PasswordAuthService {
 
     private static String codeHash(String email, String code) {
         return SessionService.hash(email + ":" + code);
-    }
-
-    /** Apodo provisional a partir del email; el usuario lo cambia al completar su perfil. */
-    private String uniqueParticipantName(String email) {
-        String local = email.substring(0, email.indexOf('@'));
-        String baseName = local.length() > MAX_BASE_NAME_LENGTH ? local.substring(0, MAX_BASE_NAME_LENGTH) : local;
-        String participantName = baseName;
-        for (int suffix = 1; userAccountRepository.existsByParticipantNameIgnoreCase(participantName); suffix++) {
-            participantName = baseName + suffix;
-        }
-        return participantName;
     }
 
     private static ResponseStatusException expiredCode() {

@@ -104,11 +104,11 @@ public class AuthService {
             return sessionService.start(user);
         }
 
-        String baseName = name != null && !name.isBlank() ? name.trim() : email.split("@")[0];
         UserAccount user = userAccountRepository.save(UserAccount.builder()
                 .appleSub(apple.subject())
                 .googleEmail(email)
-                .participantName(uniqueParticipantName(baseName))
+                .participantName(name != null && !name.isBlank() ? uniqueParticipantName(name.trim())
+                        : ProvisionalName.unused(userAccountRepository))
                 .build());
         return sessionService.start(user);
     }
@@ -178,11 +178,8 @@ public class AuthService {
     private UserAccount register(GoogleIdentity google) {
         String email = google.email();
         String googleName = google.name();
-        String baseName = googleName != null && !googleName.isBlank() ? googleName.trim() : email.split("@")[0];
-        String participantName = baseName;
-        for (int suffix = 1; userAccountRepository.existsByParticipantNameIgnoreCase(participantName); suffix++) {
-            participantName = baseName + suffix;
-        }
+        String participantName = googleName != null && !googleName.isBlank() ? uniqueParticipantName(googleName.trim())
+                : ProvisionalName.unused(userAccountRepository);
         return userAccountRepository.save(UserAccount.builder()
                 .googleSub(google.subject())
                 .googleEmail(email)

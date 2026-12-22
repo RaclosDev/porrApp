@@ -12,6 +12,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.test.context.TestPropertySource;
@@ -27,6 +28,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Arranca la aplicación entera con el application.properties real (el de src/test/resources
@@ -91,6 +93,18 @@ class PorrAppApplicationTest {
         assertThat(response.statusCode()).isEqualTo(200);
         // Las fechas salen como texto ISO con su desfase, no como números, arrays ni hora sin zona.
         assertThat(response.body()).containsPattern("\"date\":\"\\d{4}-\\d{2}-\\d{2}T[\\d:.]+[+-]\\d{2}:\\d{2}\"");
+    }
+
+    /** El mensaje de un duplicado acaba en el log: no puede llevar el email que choca. */
+    @Test
+    void aDuplicatedEmailIsNotInTheDatabaseErrorMessage() {
+        users.saveAndFlush(UserAccount.builder().googleEmail("duplicado@test.invalid").participantName("Uno").build());
+
+        assertThatThrownBy(() -> users.saveAndFlush(UserAccount.builder().googleEmail("duplicado@test.invalid")
+                .participantName("Dos").build()))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageNotContaining("duplicado@test.invalid")
+                .rootCause().hasMessageNotContaining("duplicado@test.invalid");
     }
 
     @Test

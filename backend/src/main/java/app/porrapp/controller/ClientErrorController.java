@@ -1,5 +1,7 @@
 package app.porrapp.controller;
 
+import app.porrapp.util.KeyedLimiter;
+import app.porrapp.util.SharedCodes;
 import io.sentry.Sentry;
 import io.sentry.SentryEvent;
 import io.sentry.SentryLevel;
@@ -11,13 +13,15 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.Clock;
+import java.time.Duration;
 import java.util.List;
 import java.util.regex.Pattern;
 
 /**
  * Recibe los errores no controlados del navegador para que un fallo en el móvil de un usuario no sea invisible.
- * Los escribe en el log y, si hay SENTRY_DSN, los manda a Sentry, recortados y sin emails ni consultas de la URL;
- * no guarda nada ni identifica al usuario. Así el navegador no carga ningún script ni dominio de terceros.
+ * Los escribe en el log y, si hay SENTRY_DSN, los manda a Sentry, recortados y sin emails, consultas de la URL ni
+ * códigos de invitación; no guarda nada ni identifica al usuario. Así el navegador no carga ningún script ni dominio de terceros.
  */
 @Slf4j
 @RestController
@@ -27,13 +31,22 @@ public class ClientErrorController {
     static final int MAX_MESSAGE = 500;
     static final int MAX_STACK = 2000;
     static final int MAX_PATH = 200;
+    /**
+     * Informes que se registran en una hora entre todos los navegadores. Cualquiera puede mandarlos sin sesión, y
+     * cada mensaje distinto abre una incidencia en Sentry y gasta su cupo; de un fallo real bastan los primeros.
+     */
+    static final int MAX_PER_HOUR = 100;
+    private static final String EVERYONE = "todos";
     private static final Pattern EMAIL = Pattern.compile("[\\w.+-]+@[\\w-]+(\\.[\\w-]+)+");
     private static final Pattern CONTROL = Pattern.compile("[\\p{Cntrl}&&[^\\n]]");
+
+    private final KeyedLimiter reports = new KeyedLimiter(MAX_PER_HOUR, Duration.ofHours(1), Clock.systemUTC());
 
     public record ClientErrorReport(String kind, String message, String stack, String path) {}
 
     @PostMapping
     public ResponseEntity<Void> report(@RequestBody ClientErrorReport report) {
+        if (!reports.tryRecord(EVERYONE)) return ResponseEntity.noContent().build();
         String path = report.path() == null ? "" : report.path().split("[?#]", 2)[0];
         // En warn: el envío a Sentry desde los log.error agruparía todos los fallos del navegador en uno solo.
         log.warn("Error en el cliente [{}] en {}: {} | {}",
@@ -74,7 +87,7 @@ public class ClientErrorController {
     private static String scrub(String value, int max) {
         if (value == null || value.isBlank()) return "-";
         String text = value.length() > max ? value.substring(0, max) + "…" : value;
-        text = EMAIL.matcher(text).replaceAll("[email]");
+        text = SharedCodes.redact(EMAIL.matcher(text).replaceAll("[email]"));
         return CONTROL.matcher(text).replaceAll(" ");
     }
 }

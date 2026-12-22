@@ -1,4 +1,4 @@
-package app.porrapp.service.account;
+package app.porrapp.util;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -7,11 +7,11 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Cuenta sucesos por email en una ventana fija, en memoria (como {@code RateLimitingFilter}). Sirve
- * para limitar los intentos de contraseña por cuenta, además de por IP, y los correos por email.
+ * Cuenta sucesos por clave (un email, una IP, un usuario) en una ventana fija, en memoria (como
+ * {@code RateLimitingFilter}).
  * Si se llena, se vacía entero: mejor perder la cuenta que quedarse sin memoria.
  */
-final class EmailKeyedLimiter {
+public final class KeyedLimiter {
 
     private static final int MAX_TRACKED = 50_000;
 
@@ -23,20 +23,20 @@ final class EmailKeyedLimiter {
     private final Duration window;
     private final Clock clock;
 
-    EmailKeyedLimiter(int max, Duration window, Clock clock) {
+    public KeyedLimiter(int max, Duration window, Clock clock) {
         this.max = max;
         this.window = window;
         this.clock = clock;
     }
 
     /** Si ya se han contado {@code max} sucesos en la ventana actual. */
-    boolean exhausted(String key) {
+    public boolean exhausted(String key) {
         Window current = windows.get(key);
         return current != null && !expired(current) && current.count() >= max;
     }
 
     /** Cuenta un suceso. */
-    void record(String key) {
+    public void record(String key) {
         if (windows.size() >= MAX_TRACKED && !windows.containsKey(key)) {
             windows.clear();
         }
@@ -46,7 +46,7 @@ final class EmailKeyedLimiter {
     }
 
     /** Cuenta un suceso si queda hueco. Devuelve si lo había. */
-    boolean tryRecord(String key) {
+    public boolean tryRecord(String key) {
         boolean[] allowed = {false};
         if (windows.size() >= MAX_TRACKED && !windows.containsKey(key)) {
             windows.clear();
@@ -65,7 +65,7 @@ final class EmailKeyedLimiter {
         return allowed[0];
     }
 
-    void reset(String key) {
+    public void reset(String key) {
         windows.remove(key);
     }
 

@@ -95,7 +95,8 @@ class PasswordAuthServiceTest {
         UserAccount marta = userAccountRepository.findByGoogleEmail("marta.lopez@test.com").orElseThrow();
         assertThat(marta.getGoogleSub()).isNull();
         assertThat(marta.getPasswordHash()).startsWith("$2").doesNotContain("una-clave-larga");
-        assertThat(marta.getParticipantName()).isEqualTo("marta.lopez");
+        // Los demás miembros de la liga lo ven: no puede salir del email.
+        assertThat(marta.getParticipantName()).matches("Jugador \\d{5,6}");
         assertThat(marta.isProfileSetupCompleted()).isFalse();
         assertThat(jwtUtil.verify(session.accessToken()).orElseThrow().userId()).isEqualTo(marta.getId());
     }
@@ -137,11 +138,9 @@ class PasswordAuthServiceTest {
     }
 
     @Test
-    void theNicknameIsMadeUniqueWithASuffix() {
-        em.persist(UserAccount.builder().googleEmail("luis@otro.com").participantName("luis").build());
-        em.flush();
-
-        assertThat(register("luis@test.com", "clave-de-luis").user().getParticipantName()).isEqualTo("luis1");
+    void eachNewAccountGetsItsOwnProvisionalName() {
+        assertThat(register("luis@test.com", "clave-de-luis").user().getParticipantName())
+                .isNotEqualTo(register("luis@otro.com", "clave-de-luis").user().getParticipantName());
     }
 
     @Test
@@ -224,7 +223,7 @@ class PasswordAuthServiceTest {
 
         UserAccount nuria = userAccountRepository.findByGoogleEmail("nuria@test.com").orElseThrow();
         assertThat(session.user().getId()).isEqualTo(nuria.getId());
-        assertThat(nuria.getParticipantName()).isEqualTo("nuria");
+        assertThat(nuria.getParticipantName()).startsWith("Jugador ");
         assertThat(pendingRegistrationRepository.count()).isZero();
         assertThat(passwordAuthService.login("nuria@test.com", "clave-de-nuria").user().getId()).isEqualTo(nuria.getId());
     }
