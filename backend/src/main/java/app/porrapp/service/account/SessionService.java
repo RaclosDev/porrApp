@@ -5,6 +5,7 @@ import app.porrapp.model.RefreshToken;
 import app.porrapp.model.RefreshTokenFamily;
 import app.porrapp.model.UserAccount;
 import app.porrapp.repository.PasskeyChallengeRepository;
+import app.porrapp.repository.PushSubscriptionRepository;
 import app.porrapp.repository.RefreshTokenFamilyRepository;
 import app.porrapp.repository.RefreshTokenRepository;
 import app.porrapp.repository.SessionHandoffRepository;
@@ -23,6 +24,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -33,10 +35,21 @@ import java.util.Optional;
  *   <li>Cada refresco gasta el token presentado y entrega otro de la misma familia.</li>
  *   <li>Si llega un token gastado hace menos de {@link #REUSE_GRACE}, es un reintento tras perder
  *       la respuesta (red móvil): se entrega otro token de la misma familia sin revocarla.</li>
- *   <li>Si llega un token gastado hace más, alguien tiene una copia: se revoca la familia, y con ella
+ *   <li>Si llega más tarde, pero antes de {@link #LOST_RESPONSE_WINDOW} y sin que nadie haya usado ninguno de los
+ *       que se entregaron después, la respuesta se perdió y la cobertura tardó en volver (un túnel, la app cerrada):
+ *       se entrega otro y los anteriores sin usar dejan de valer.</li>
+ *   <li>En cualquier otro caso, alguien tiene una copia: se revoca la familia, y con ella
  *       tanto al atacante como al usuario legítimo, que tendrá que volver a entrar.</li>
  *   <li>En la base solo está el SHA-256 del token. Con 256 bits aleatorios no hace falta un hash lento.</li>
  * </ul>
+ *
+ * <p><b>Por qué aceptar el token anterior no deja pasar un robo.</b> Un navegador con el sucesor en su cookie manda el
+ * sucesor, no el anterior: que llegue el anterior con el sucesor sin estrenar significa que nadie recibió la
+ * respuesta, o que quien lo manda es un ladrón y el dueño aún no ha vuelto a refrescar. No se distinguen en ese
+ * momento, pero sí en el siguiente: el sucesor queda anulado, y cuando el dueño lo presente se revoca la familia
+ * entera, como antes. Lo que cambia es cuándo se descubre: no al entrar el ladrón, sino en el siguiente refresco del
+ * dueño (cada 15 minutos si está usando la app). A cambio, solo sirve el último token gastado de la sesión, durante
+ * un día: en cuanto el dueño refresca una vez, todos los anteriores vuelven a ser un robo.
  */
 @Service
 @RequiredArgsConstructor
@@ -57,6 +70,8 @@ public class SessionService {
      * respuesta del refresco. Un token robado y usado dentro de este margen no se detecta.
      */
     static final Duration REUSE_GRACE = Duration.ofSeconds(30);
+    /** Cuánto se acepta el último token gastado si nadie ha usado el que se entregó a cambio. */
+    static final Duration LOST_RESPONSE_WINDOW = Duration.ofHours(24);
 
     private static final Duration ACTIVITY_PRECISION = Duration.ofMinutes(15);
     private static final int REFRESH_TOKEN_BYTES = 32;
@@ -66,6 +81,7 @@ public class SessionService {
     private final RefreshTokenRepository tokenRepository;
     private final SessionHandoffRepository handoffRepository;
     private final PasskeyChallengeRepository passkeyChallengeRepository;
+    private final PushSubscriptionRepository pushSubscriptionRepository;
     private final JwtUtil jwtUtil;
 
     /** Abre una sesión nueva para el usuario. */
@@ -83,7 +99,7 @@ public class SessionService {
     /**
      * Gasta el refresh token, entrega el siguiente de la misma familia y alarga la sesión
      * ({@link #SESSION_IDLE_TTL}, sin pasar de {@link #SESSION_MAX_LIFETIME}). Vacío si no vale:
-     * desconocido, de una sesión cerrada o caducada, o gastado hace más de {@link #REUSE_GRACE}.
+     * desconocido, de una sesión cerrada o caducada, o ya gastado y fuera de los dos márgenes de la clase.
      * En el último caso se revoca la familia entera.
      */
     @Transactional
@@ -109,6 +125,12 @@ public class SessionService {
                     family.getUser().getId(), family.getId());
             return Optional.of(extendAndIssue(family, now));
         }
+        if (token.getRotatedAt() != null && now.isBefore(token.getRotatedAt().plus(LOST_RESPONSE_WINDOW))
+                && supersedeUnusedSuccessors(token, now)) {
+            log.info("Refresco con el token anterior: el siguiente no se ha usado (usuario {}, familia {}).",
+                    family.getUser().getId(), family.getId());
+            return Optional.of(extendAndIssue(family, now));
+        }
         if (token.getRotatedAt() != null) {
             family.setRevokedAt(now);
             log.warn("Reutilización de un refresh token ya rotado (usuario {}, familia {}): se revoca la sesión.",
@@ -117,6 +139,23 @@ public class SessionService {
         }
         token.setRotatedAt(now);
         return Optional.of(extendAndIssue(family, now));
+    }
+
+    /**
+     * Anula los tokens que la sesión entregó después de este, si nadie ha usado ninguno. Los entregados hace menos
+     * de {@link #REUSE_GRACE} siguen valiendo: son de otra pestaña que reintenta a la vez, y no se sabe cuál de las
+     * dos respuestas se quedará en la cookie. Requiere la familia bloqueada.
+     *
+     * @return {@code false}, sin tocar nada, si alguno ya se ha usado
+     */
+    private boolean supersedeUnusedSuccessors(RefreshToken token, Instant now) {
+        List<RefreshToken> successors = tokenRepository.findByFamilyIdAndIdGreaterThan(token.getFamilyId(), token.getId());
+        if (successors.stream().anyMatch(RefreshToken::wasUsed)) return false;
+        successors.stream()
+                .filter(successor -> successor.getRotatedAt() == null
+                        && !now.isBefore(successor.getCreatedAt().plus(REUSE_GRACE)))
+                .forEach(RefreshToken::supersede);
+        return true;
     }
 
     /**
@@ -137,14 +176,16 @@ public class SessionService {
     }
 
     /**
-     * Cierra todas las sesiones de la cuenta y anula su traspaso pendiente. Se usa cuando cambia la
-     * credencial (reset de contraseña, cuenta reclamada por Google o Apple): nada emitido antes debe
-     * poder abrir una sesión nueva.
+     * Cierra todas las sesiones de la cuenta, anula su traspaso pendiente y da de baja sus dispositivos de
+     * avisos. Se usa cuando cambia la credencial (reset de contraseña, cuenta reclamada por Google o Apple):
+     * nada emitido antes debe poder abrir una sesión nueva, y quien hubiera entrado antes no debe seguir
+     * recibiendo los avisos. Los dispositivos de su dueño se vuelven a registrar al abrir la app.
      */
     @Transactional
     public void revokeAllOfUser(Long userId) {
         familyRepository.revokeAllOfUser(userId, Instant.now());
         handoffRepository.deleteByUserId(userId);
+        pushSubscriptionRepository.deleteAllOfUser(userId);
     }
 
     /**

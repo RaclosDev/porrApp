@@ -34,6 +34,11 @@ public interface PushSubscriptionRepository extends JpaRepository<PushSubscripti
 
     @Modifying
     @Transactional
+    @Query("DELETE FROM PushSubscription s WHERE s.user.id = :userId")
+    int deleteAllOfUser(@Param("userId") Long userId);
+
+    @Modifying
+    @Transactional
     @Query("DELETE FROM PushSubscription s WHERE s.lastSeenAt < :before")
     int deleteLastSeenBefore(@Param("before") java.time.Instant before);
 }
