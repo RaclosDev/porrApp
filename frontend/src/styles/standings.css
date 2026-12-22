@@ -102,10 +102,6 @@
     font-size: 0.9375rem;
   }
 
-  .standings-table.is-complete {
-    min-width: 690px;
-  }
-
   .standings-table td {
     font-variant-numeric: tabular-nums;
   }
@@ -415,10 +411,6 @@
     text-decoration: none;
   }
 
-  .standings-table.is-nba.is-complete {
-    min-width: 520px;
-  }
-
   /* Tabla de la NBA: columnas de números fijas; el resto del ancho es para el equipo. */
   .standings-nba-pos-column {
     width: 52px;
@@ -429,34 +421,6 @@
   /* «21-10» o «8-5-1»: más ancha que una cifra suelta. */
   .standings-record-column {
     width: 4.5rem;
-  }
-
-  /*
-   * En móvil la tabla se desplaza en horizontal: el puesto y el equipo se quedan fijos y opacos, para
-   * que las columnas que pasan por debajo no se vean entre ellos ni a su izquierda.
-   */
-  @media (max-width: 760px) {
-    .standings-table :is(th, td):is(:nth-child(1), :nth-child(2)) {
-      position: sticky;
-      z-index: 2;
-      background: var(--paper);
-    }
-
-    .standings-table :is(th, td):nth-child(1) {
-      left: 0;
-    }
-
-    .standings-table :is(th, td):nth-child(2) {
-      left: 0;
-    }
-
-    .standings-table thead th:is(:nth-child(1), :nth-child(2)) {
-      z-index: 3;
-    }
-
-    .standings-table .standings-row:hover td:is(:nth-child(1), :nth-child(2)) {
-      background: color-mix(in srgb, var(--text-main) 7%, var(--surface));
-    }
   }
 
   @media (max-width: 600px) {
@@ -482,9 +446,6 @@
       width: 38px;
     }
 
-    .paper-panel .standings-table.is-nba :is(th, td):nth-child(2) {
-      left: 38px;
-    }
     .standings-nba-stat-column {
       width: 2.875rem;
     }
@@ -497,7 +458,7 @@
       min-height: 40px;
     }
 
-    /* En rem para que, con la letra del móvil grande, se desplace en vez de pisar las cifras. */
+    /* En rem: con la letra del móvil grande, el nombre no se queda sin sitio. */
     .standings-table {
       min-width: 16.5rem;
       font-size: 0.8125rem;
@@ -555,5 +516,103 @@
   .standings-competitions {
     flex-wrap: wrap;
     max-width: 100%;
+  }
+}
+
+/* Tabla completa en el móvil: todas las columnas caben, sin desplazarla. Sin capa: ciñe los anchos de arriba. */
+@media (max-width: 600px) {
+  .standings-table-wrap {
+    container: standings / inline-size;
+  }
+
+  .paper-panel .standings-table.is-complete {
+    --stat: 1.3125rem;
+    min-width: 0;
+    font-size: 0.75rem;
+  }
+
+  .paper-panel .standings-table.is-complete :is(th, td) {
+    padding-inline: 0;
+    letter-spacing: 0;
+  }
+
+  .paper-panel .standings-table.is-complete th {
+    font-size: 0.625rem;
+  }
+
+  .paper-panel
+    .standings-table.is-complete
+    :is(.standings-position-column, .standings-nba-pos-column) {
+    width: 1.5rem;
+  }
+
+  .paper-panel .standings-table.is-complete .standings-stat-column {
+    width: var(--stat);
+  }
+
+  /* La diferencia lleva signo. */
+  .paper-panel .standings-table.is-complete:not(.is-nfl) col:nth-child(8) {
+    width: 1.625rem;
+  }
+
+  .paper-panel .standings-table.is-complete:is(.is-nba, .is-nfl) {
+    --stat: 1.875rem;
+  }
+
+  .paper-panel .standings-table.is-nba.is-complete {
+    --stat: 2.0625rem;
+  }
+
+  .standings-table.is-nba.is-complete .standings-team-name {
+    font-size: 0.6875rem;
+  }
+
+  .paper-panel .standings-table.is-complete .standings-nba-stat-column {
+    width: var(--stat);
+  }
+
+  .paper-panel .standings-table.is-complete .standings-record-column {
+    width: 2.75rem;
+  }
+
+  .paper-panel .standings-table.is-complete .standings-team-cell {
+    padding-inline: 2px;
+  }
+
+  .standings-table.is-complete .standings-team {
+    gap: 5px;
+  }
+
+  .standings-table.is-complete .standings-team-name {
+    line-height: 1.2;
+    white-space: normal;
+    overflow-wrap: break-word;
+  }
+
+  .standings-table.is-complete :is(.standings-team-logo, .standings-team-placeholder) {
+    width: 20px;
+    height: 20px;
+  }
+
+  .standings-table.is-complete .standings-points-cell {
+    font-size: 0.8125rem;
+  }
+
+  /* En la NFL, V, D y E ya van juntas en V-D. */
+  .standings-table.is-nfl.is-complete
+    :is(col, th, td):is(:nth-child(5), :nth-child(6), :nth-child(7)) {
+    display: none;
+  }
+
+  .standings-table.is-complete:is(.is-nba, .is-nfl) .standings-points-cell {
+    font-size: 0.6875rem;
+  }
+
+  /* Muy estrecho o con letra grande: de los goles queda la diferencia. */
+  @container standings (max-width: 17.5rem) {
+    .standings-table.is-complete :is(col, th, td):is(:nth-child(9), :nth-child(10)),
+    .standings-table.is-nba.is-complete :is(col, th, td):nth-child(4) {
+      display: none;
+    }
   }
 }

@@ -73,7 +73,10 @@ export default function LeaderboardTable({
 
   return (
     <div className="ranking-table-scroll">
-      <table className="leaderboard-table">
+      <table
+        className="leaderboard-table"
+        style={{ '--phases': columns.length - 1 } as CSSProperties}
+      >
         <thead>
           <tr>
             <th>Pos</th>
@@ -98,7 +101,7 @@ export default function LeaderboardTable({
                   title={`Ordenar por ${col.label}`}
                   aria-label={`Ordenar por ${col.label}`}
                 >
-                  {col.shortLabel || col.label}
+                  <span data-phase={col.phaseLabel}>{col.shortLabel || col.label}</span>
                   <span aria-hidden="true">{sortIndicator(col.key)}</span>
                 </button>
               </th>

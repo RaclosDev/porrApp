@@ -352,7 +352,7 @@
   }
 
   .ranking-secondary-link:hover {
-    color: var(--paper);
+    color: var(--text-main);
     text-decoration: underline;
     text-underline-offset: 4px;
   }

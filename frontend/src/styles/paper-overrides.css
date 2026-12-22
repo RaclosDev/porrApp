@@ -303,13 +303,6 @@
     padding-left: 12px;
     padding-right: 12px;
   }
-
-  @media (max-width: 760px) {
-    /* El equipo se fija justo a la derecha del puesto (columna de 52 px). */
-    .paper-panel .standings-table :is(th, td):nth-child(2) {
-      left: 52px;
-    }
-  }
 }
 
 @layer components {

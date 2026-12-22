@@ -485,10 +485,6 @@
   }
 
   .poker-table [scope='row'] {
-    position: sticky;
-    left: 0;
-    z-index: 1;
-    background: var(--paper);
     white-space: normal;
     min-width: 7rem;
     max-width: 13rem;
@@ -1085,7 +1081,7 @@
     gap: 0.55rem;
   }
 
-  /* El nombre no se parte en dos líneas por unos pocos píxeles: la tabla ya se desplaza si no cabe. */
+  /* El nombre no se parte en dos líneas por unos pocos píxeles. */
   .poker-table:not(.poker-results-table) th[scope='row'] {
     min-width: 9.5rem;
   }
@@ -1809,21 +1805,71 @@
     vertical-align: bottom;
   }
 
-  .poker-table thead > tr > :first-child {
-    position: sticky;
-    left: 0;
-    z-index: 1;
-    background: var(--paper);
+  /* Estadísticas: las columnas de cada pestaña se reparten el ancho; el título largo pasa de línea. */
+  .poker-stats-tabs {
+    margin-top: 1rem;
   }
 
-  .poker-table-groups > * {
-    padding-block: 0.5rem 0.1rem;
+  .poker .poker-stats-table {
+    width: 100%;
   }
 
-  .poker-table-groups th {
-    color: var(--ink);
-    font-size: 0.6875rem;
-    text-align: center;
+  .poker .poker-stats-table :is(th, td):first-child {
+    min-width: 0;
+  }
+
+  /* En escritorio las columnas no bailan de una pestaña a otra. */
+  @media (min-width: 601px) {
+    .poker .poker-stats-table {
+      table-layout: fixed;
+    }
+
+    .poker .poker-stats-table :is(th, td):first-child {
+      width: 40%;
+    }
+  }
+
+  @media (max-width: 600px) {
+    .poker .poker-stats-table {
+      font-size: 0.8125rem;
+    }
+
+    .poker .poker-stats-table :is(th, td) {
+      padding-inline: 0.25rem;
+      letter-spacing: 0;
+    }
+
+    .poker .poker-stats-table thead th {
+      font-size: 0.625rem;
+    }
+
+    .poker .poker-table-scroll {
+      container-type: inline-size;
+    }
+
+    /* En el móvil más estrecho manda el dato: el nombre ya abre el perfil. */
+    @container (max-width: 18rem) {
+      .poker .poker-table .poker-player .sheet-person-photo {
+        display: none;
+      }
+
+      .poker .poker-table :is(th, td) {
+        padding-inline: 0.2rem;
+      }
+    }
+
+    .poker .poker-stats-table .poker-player {
+      gap: 0.35rem;
+    }
+  }
+
+  .poker-stats-table .poker-sort {
+    white-space: normal;
+    text-align: inherit;
+  }
+
+  .poker-stats-table th[aria-sort='none'] .poker-sort-icon {
+    display: none;
   }
 
   .poker-table tbody tr:hover > * {
@@ -2982,18 +3028,6 @@
     position: fixed;
     z-index: 1000;
     transform: none;
-  }
-
-  /* Cabecera de columna con su «i»: el botón de ordenar y la explicación, juntos y en una línea. */
-  .poker-th-tip {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.1rem;
-  }
-
-  .poker-th-tip .info-tip-btn {
-    width: 1.5rem;
-    height: 1.5rem;
   }
 
   /* El total con el sobrante: la «i» va en la esquina de la caja y no la hace crecer; el dt recorta su
@@ -4556,53 +4590,6 @@
     border-color: var(--felt-ink);
     background: var(--felt-gold);
     color: var(--felt-ink);
-  }
-
-  /*
- * Clasificación desplazada en horizontal: de la columna fija quedan el puesto y la foto, con un ancho fijo
- * y opaca por encima de lo que pasa por debajo; los títulos de los grupos se quedan a la vista a su lado.
- */
-  .poker-table-scroll.is-scrolled .poker-stats-table :is([scope='row'], thead > tr > :first-child) {
-    z-index: 2;
-    width: 5.5rem;
-    min-width: 5.5rem;
-    max-width: 5.5rem;
-    box-shadow: 6px 0 8px -6px rgb(0 0 0 / 0.35);
-  }
-
-  .poker-table-scroll.is-scrolled
-    .poker-stats-table
-    thead
-    tr:last-child
-    > :first-child
-    .poker-sort-icon {
-    visibility: hidden;
-  }
-
-  .poker-table-groups th > span {
-    position: sticky;
-    left: 6rem;
-    display: inline-block;
-  }
-
-  .poker-table-scroll.is-scrolled .poker-stats-name,
-  .poker-table-scroll.is-scrolled
-    .poker-stats-table
-    thead
-    tr:last-child
-    > :first-child
-    .poker-sort
-    > span {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    margin: -1px;
-    padding: 0;
-    border: 0;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    clip-path: inset(50%);
-    white-space: nowrap;
   }
 
   /* Inicio del póker en escritorio: la mesa a la izquierda y, a su lado, la liga arriba y las jugadas debajo. */

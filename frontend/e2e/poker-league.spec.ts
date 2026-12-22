@@ -229,8 +229,10 @@ test('prepara la mesa, apunta invitados y conserva los resultados para el siguie
   await tip.getByRole('button', { name: 'Cerrar' }).click();
   await expect(tip).toBeHidden();
   await nav.getByRole('link', { name: 'Datos' }).click();
+  await page.getByRole('tab', { name: 'Rachas' }).click();
   await expect(winner).toContainText('100');
-  await expect(page.getByRole('row', { name: /Luis/ })).toContainText('3,00');
+  await page.getByRole('tab', { name: 'Dinero' }).click();
+  await expect(page.getByRole('row', { name: /Luis/ })).toContainText(/3\s€/);
 
   await nav.getByRole('link', { name: 'Inicio' }).click();
   await expect(page.getByText(/Ganó Ana/)).toBeVisible();
