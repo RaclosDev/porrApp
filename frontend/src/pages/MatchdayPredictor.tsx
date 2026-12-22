@@ -226,7 +226,9 @@ function MatchdayLeague() {
         <div className="paper-panel album-sheet text-center p-10 text-muted rounded-[12px]">
           {leagueKind === 'tennisDraw' && md.availableRounds.length === 0
             ? 'El cuadro aún no está publicado.'
-            : 'No hay partidos programados.'}
+            : leagueKind === 'fightCard'
+              ? 'No hay veladas programadas.'
+              : 'No hay partidos programados.'}
         </div>
       )}
 
@@ -251,6 +253,7 @@ function MatchdayLeague() {
                   prediction={md.predictionFor(fixture.matchId)}
                   locked={fixture.locked || activeGroupIsLocked}
                   onPick={md.handleFightPick}
+                  notSent={md.notSent(fixture.matchId)}
                   onShowFriends={md.setSelectedMatchForFriends}
                 />
               ) : (
@@ -262,6 +265,7 @@ function MatchdayLeague() {
                   onTennisPick={md.handleScorePick}
                   onScorePick={md.handleScorePick}
                   underDay
+                  notSent={md.notSent(fixture.matchId)}
                   onShowFriends={md.setSelectedMatchForFriends}
                   voters={voters.get(fixture.matchId)}
                   celebrateKey={`exact:${activeGroupId}:${userId}:${fixture.matchId}`}

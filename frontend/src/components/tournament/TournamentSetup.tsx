@@ -139,9 +139,6 @@ export default function TournamentSetup({
             </button>
           </form>
         )}
-        {!t.participants.length && (
-          <p>Añade personas, equipos o parejas. Solo necesitas sus nombres.</p>
-        )}
         <ol ref={participantsRef} className="tournament-participants">
           {participants.map((p, i) => (
             <li key={p.id} data-flip-key={p.id}>

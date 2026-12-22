@@ -122,8 +122,9 @@ export default function MatchdayHeader({
           </button>
         </div>
       )}
+      {/* Fijo sobre la barra: el fallo puede llegar con la cabecera ya fuera de la vista. */}
       {saveStatus === 'error' && errorMsg && (
-        <div className="md-save-notice is-error" role="alert">
+        <div className="md-save-notice is-error is-fixed" role="alert">
           <TriangleAlert size={18} aria-hidden="true" />
           <span className="min-w-0 flex-1">{errorMsg}</span>
           <button type="button" className="md-save-retry" onClick={onRetry}>

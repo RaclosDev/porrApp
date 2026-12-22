@@ -1,5 +1,11 @@
 const ESPN_IMAGE = /^https:\/\/a\.espncdn\.com(\/i\/(teamlogos|headshots)\/[^?#]+)$/;
 
+const ESPN_CREST = /^(https:\/\/a\.espncdn\.com\/i\/teamlogos\/[^?#]+)\/500\//;
+
+/** El mismo escudo de ESPN dibujado para fondo oscuro; `null` si no es un escudo suyo. */
+export const darkTeamLogo = (url: string): string | null =>
+  ESPN_CREST.test(url) ? url.replace(ESPN_CREST, '$1/500-dark/') : null;
+
 /** Lado en píxeles pedido: cubre los escudos y caras más grandes de la app en pantallas 2x. */
 const LOGO_PX = 96;
 

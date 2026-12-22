@@ -74,8 +74,12 @@ html:has(.landing-page) body {
 }
 /* «pero bien hecha.» en el azul petróleo de la app («Abierto»), como el titular de LoopDeck y Ascension. */
 .landing-muro .marker-ink {
-  white-space: nowrap;
   color: var(--muro-accent);
+}
+@media (min-width: 768px) {
+  .landing-muro .marker-ink {
+    white-space: nowrap;
+  }
 }
 .landing-muro .fam-lede {
   max-width: 50ch;

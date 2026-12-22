@@ -103,7 +103,7 @@ export default function MatchStatsCard({ match, members }: { match: MatchStats; 
                 className={`block text-[0.75rem] ${isReal ? 'text-[var(--hit)]' : 'text-muted'}`}
               >
                 {SIGN_STYLE[s.sign].label}
-                {isReal ? ' ✓' : ''}
+                {isReal && '\u00a0✓'}
               </span>
               <span className="sr-only">
                 {s.count} predicciones{isReal ? ', es el resultado' : ''}

@@ -16,7 +16,8 @@ import FormulaOneStandings from '../components/grandPrix/FormulaOneStandings';
 import { groupStandings, isLolCompetition } from '../utils/standingsGroups';
 import { isNbaRegularSeason } from '../utils/nbaPlayoffs';
 import NbaStandingsTables from '../components/standings/NbaStandingsTables';
-import { smallTeamLogo } from '../utils/teamLogo';
+import StandingsCrest from '../components/standings/StandingsCrest';
+import { collapseTeamOnScroll } from '../utils/teamCollapse';
 import { zonesInTable } from '../utils/standingsZones';
 import {
   formatWinShare,
@@ -64,8 +65,7 @@ export default function LeagueStandings() {
  */
 export function CompetitionTable() {
   const [showComplete, setShowComplete] = useState(false);
-  // NFL: por divisiones (como la publica la liga) o por conferencias (la carrera a los playoffs).
-  const [byConference, setByConference] = useState(false);
+  const [grouping, setGrouping] = useState<'division' | 'conference' | null>(null);
   const { activeGroupId } = useSession();
   const {
     activeCompetitionId: leagueCompetitionId,
@@ -88,6 +88,8 @@ export function CompetitionTable() {
   const lol = isLolCompetition(activeCompetitionExternalId);
   // La NBA va por conferencias o divisiones, con balance, porcentaje y partidos por detrás.
   const nba = isNbaRegularSeason(activeCompetitionExternalId);
+  // De entrada, la NFL por divisiones y la NBA por conferencias, como las publica cada liga.
+  const byConference = grouping ? grouping === 'conference' : nba;
   const labels = winLoss
     ? { points: 'V-D', diff: 'Dif', for: 'PF', against: 'PC' }
     : lol
@@ -146,13 +148,13 @@ export function CompetitionTable() {
           </div>
         )}
 
-        {nflDivisions && (
+        {(nflDivisions || (nba && groups.length > 0)) && (
           <div className="standings-toggle" role="group" aria-label="Agrupar la tabla">
             <button
               type="button"
               className={byConference ? '' : 'is-active'}
               aria-pressed={!byConference}
-              onClick={() => setByConference(false)}
+              onClick={() => setGrouping('division')}
             >
               Divisiones
             </button>
@@ -160,7 +162,7 @@ export function CompetitionTable() {
               type="button"
               className={byConference ? 'is-active' : ''}
               aria-pressed={byConference}
-              onClick={() => setByConference(true)}
+              onClick={() => setGrouping('conference')}
             >
               Conferencias
             </button>
@@ -209,6 +211,7 @@ export function CompetitionTable() {
       ) : nba ? (
         <NbaStandingsTables
           standings={standings ?? []}
+          view={byConference ? 'conference' : 'division'}
           showComplete={showComplete}
           competitionName={activeCompetitionName || 'la NBA'}
         />
@@ -221,14 +224,7 @@ export function CompetitionTable() {
                 // Al cambiar entre Básica y Completa, la tabla vuelve al principio con los nombres.
                 key={showComplete ? 'completa' : 'basica'}
                 className="standings-table-wrap"
-                // Tabla completa en el móvil: el nombre se recoge a medida que la desplazas de lado
-                // (porra-familia.css). Variable directa en el nodo: no hace falta repintar React.
-                onScroll={(event) =>
-                  event.currentTarget.style.setProperty(
-                    '--team-collapse',
-                    showComplete ? String(Math.min(event.currentTarget.scrollLeft / 128, 1)) : '0',
-                  )
-                }
+                onScroll={showComplete ? collapseTeamOnScroll : undefined}
               >
                 <table className={`standings-table${showComplete ? ' is-complete' : ''}`}>
                   <caption className="sr-only">
@@ -239,7 +235,9 @@ export function CompetitionTable() {
                   <colgroup>
                     <col className="standings-position-column" />
                     <col className="standings-team-column" />
-                    <col className="standings-stat-column" />
+                    <col
+                      className={winLoss ? 'standings-record-column' : 'standings-stat-column'}
+                    />
                     <col className="standings-stat-column" />
                     {showComplete &&
                       Array.from({ length: completeColumns }, (_, i) => (
@@ -305,36 +303,7 @@ export function CompetitionTable() {
                             aria-label={`Equipo: ${row.teamName}`}
                           >
                             <div className="standings-team">
-                              {row.teamLogo ? (
-                                <>
-                                  <img
-                                    src={smallTeamLogo(row.teamLogo)}
-                                    alt=""
-                                    width={28}
-                                    height={28}
-                                    className="standings-team-logo"
-                                    loading="lazy"
-                                    decoding="async"
-                                    onError={(event) => {
-                                      event.currentTarget.style.display = 'none';
-                                      const fallback = event.currentTarget
-                                        .nextElementSibling as HTMLElement | null;
-                                      if (fallback) fallback.hidden = false;
-                                    }}
-                                  />
-                                  <span
-                                    className="standings-team-placeholder"
-                                    hidden
-                                    aria-hidden="true"
-                                  >
-                                    {row.teamName.trim().charAt(0).toLocaleUpperCase('es')}
-                                  </span>
-                                </>
-                              ) : (
-                                <span className="standings-team-placeholder" aria-hidden="true">
-                                  {row.teamName.trim().charAt(0).toLocaleUpperCase('es')}
-                                </span>
-                              )}
+                              <StandingsCrest name={row.teamName} logo={row.teamLogo} />
                               <span className="standings-team-name">
                                 {row.teamShortName ? (
                                   <>

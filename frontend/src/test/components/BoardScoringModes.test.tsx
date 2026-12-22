@@ -30,6 +30,7 @@ function actions(overrides: Partial<SheetActions> = {}): SheetActions {
     share: vi.fn(),
     watchLink: vi.fn(),
     deleteMatch: vi.fn(),
+    draftFields: vi.fn(),
     saveFields: vi.fn(),
     ...overrides,
   };

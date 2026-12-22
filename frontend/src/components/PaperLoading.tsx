@@ -1,3 +1,5 @@
+import { WifiOff } from 'lucide-react';
+import { useOnline } from '../services/connection';
 import { Skeleton } from './SkeletonBlock';
 
 export default function PaperLoading({
@@ -7,6 +9,16 @@ export default function PaperLoading({
   label?: string;
   embedded?: boolean;
 }) {
+  const online = useOnline();
+  if (!online) {
+    // Sin red no hay nada cargando: se dice, y al volver la conexión los datos se piden solos.
+    return (
+      <section className="offline-wait" role="status">
+        <WifiOff size={36} strokeWidth={1.75} aria-hidden="true" />
+        <p>Sin conexión</p>
+      </section>
+    );
+  }
   return (
     <section
       className={

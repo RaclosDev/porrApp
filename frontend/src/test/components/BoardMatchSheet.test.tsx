@@ -17,6 +17,7 @@ function actions(overrides: Partial<SheetActions> = {}): SheetActions {
     share: vi.fn(),
     watchLink: vi.fn(),
     deleteMatch: vi.fn(),
+    draftFields: vi.fn(),
     saveFields: vi.fn(),
     ...overrides,
   };
@@ -65,11 +66,24 @@ describe('hoja de una partida', () => {
 
   it('ganador: un toque en quien gana', async () => {
     const sheet = actions();
-    render(<MatchSheet match={match('WINNER')} names={names} actions={sheet} />);
+    render(
+      <MatchSheet match={match('WINNER', {}, { entries: [] })} names={names} actions={sheet} />,
+    );
     expect(screen.getByText('¿Quién ha ganado?')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Bea' }));
     await waitFor(() => expect(sheet.add).toHaveBeenCalled());
     expect(vi.mocked(sheet.add).mock.calls[0][0].find((value) => value.won)?.sideId).toBe(702);
+  });
+
+  it('un resultado único reabierto sale relleno y se corrige, no se añade otro', async () => {
+    const sheet = actions();
+    const reopened = match('FINAL');
+    render(<MatchSheet match={reopened} names={names} actions={sheet} />);
+    fireEvent.change(screen.getAllByLabelText(/^Puntos de /)[0], { target: { value: '9' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar corrección' }));
+    await waitFor(() => expect(sheet.edit).toHaveBeenCalled());
+    expect(vi.mocked(sheet.edit).mock.calls[0][0]).toBe(reopened.entries[0].id);
+    expect(sheet.add).not.toHaveBeenCalled();
   });
 
   it('rondas ganadas y enfrentamiento al mejor de N preguntan quién gana', () => {
@@ -84,7 +98,7 @@ describe('hoja de una partida', () => {
 
   it('cooperativo: se gana o se pierde todos juntos', async () => {
     const sheet = actions();
-    render(<MatchSheet match={match('COOP')} names={names} actions={sheet} />);
+    render(<MatchSheet match={match('COOP', {}, { entries: [] })} names={names} actions={sheet} />);
     const save = screen.getByRole('button', { name: 'Guardar resultado' });
     expect(save).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'Hemos perdido' }));
@@ -152,7 +166,6 @@ describe('hoja de una partida', () => {
     render(
       <MatchSheet match={match('FINAL', {}, { entries: [] })} names={names} actions={sheet} />,
     );
-    expect(screen.getByText(/Pon 1 punto al que gana/)).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Puntos de Carlos'), { target: { value: '1,4' } });
     fireEvent.click(screen.getByRole('button', { name: 'Guardar resultado' }));
     await waitFor(() => expect(sheet.add).toHaveBeenCalled());
@@ -186,8 +199,7 @@ describe('hoja de una partida', () => {
     fireEvent.change(screen.getByLabelText('Mapa'), { target: { value: 'Base' } });
     fireEvent.click(screen.getAllByLabelText('Empieza')[0]);
     fireEvent.change(screen.getAllByLabelText('Color')[1], { target: { value: 'Rojo' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Guardar datos' }));
-    expect(sheet.saveFields).toHaveBeenCalledWith(
+    expect(sheet.draftFields).toHaveBeenLastCalledWith(
       { mapa: 'Base' },
       expect.objectContaining({ 701: { primero: 'true' }, 702: { color: 'Rojo' } }),
     );

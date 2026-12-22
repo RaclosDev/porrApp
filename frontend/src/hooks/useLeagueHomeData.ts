@@ -11,7 +11,8 @@ import {
 } from '../services/api';
 import { queryKeys } from '../services/queryKeys';
 import { computeCustomGroupTables } from '../utils/customBracket';
-import { KNOCKOUT_ROUNDS, computeSwissStandings } from '../utils/officialTournament';
+import { KNOCKOUT_ROUNDS } from '../utils/knockoutRounds';
+import { computeSwissStandings } from '../utils/officialTournament';
 import { groupStandings, isLolCompetition } from '../utils/standingsGroups';
 import { isNbaRegularSeason } from '../utils/nbaPlayoffs';
 import { normalizeCountryName } from '../utils/constants';

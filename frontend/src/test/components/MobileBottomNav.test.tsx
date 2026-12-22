@@ -35,7 +35,7 @@ const EXPECTED: Record<LeagueKind, string[] | null> = {
   grandPrix: ['Inicio', 'Predicciones', 'Ranking', 'Mundial', 'Mis Ligas'],
   scoreboard: ['Inicio', 'Liga', 'Historial', 'Ranking', 'Mis Ligas'],
   tournament: ['Inicio', 'Mis Ligas'],
-  poker: ['Inicio', 'Mesa', 'Histórico', 'Estadísticas', 'Hall of Fame', 'Mis Ligas'],
+  poker: ['Inicio', 'Mesa', 'Histórico', 'Estadísticas', 'Salón de la fama', 'Mis Ligas'],
 };
 
 /** En la barra del móvil el nombre va bajo el icono: los largos se acortan. */
@@ -43,7 +43,7 @@ const SHORT: Record<string, string> = {
   'Mis Ligas': 'Ligas',
   Predicciones: 'Predecir',
   Estadísticas: 'Datos',
-  'Hall of Fame': 'Fama',
+  'Salón de la fama': 'Fama',
 };
 
 const renderMobile = () =>

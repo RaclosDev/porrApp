@@ -49,6 +49,8 @@ export default function MatchSheet({ match, names, actions }: Props) {
     });
   }, [playing, match.id, match.sides]);
   const manual = match.rules.leagueSystem === 'MANUAL';
+  // Una partida de un solo apunte, reabierta: ese resultado sale ya puesto para corregirlo.
+  const reopened = single ? match.entries[0] : undefined;
 
   return (
     <div className="board-sheet">
@@ -82,7 +84,14 @@ export default function MatchSheet({ match, names, actions }: Props) {
         !(single && manual && match.entries.length > 0) &&
         // Con la partida ya decidida solo queda terminarla (o corregir un apunte de la lista).
         !(match.state.finished && !single) && (
-          <EntryInput match={match} label={label} actions={actions} onInstantWin={setUndoWin} />
+          <EntryInput
+            key={reopened?.id}
+            match={match}
+            label={label}
+            actions={actions}
+            editing={reopened}
+            onInstantWin={setUndoWin}
+          />
         )}
 
       {editable && undoWin && match.entries.length > 0 && (
@@ -114,13 +123,16 @@ export default function MatchSheet({ match, names, actions }: Props) {
       )}
 
       {match.entries.length > 0 &&
-        !(single && !playing && match.entries.length === 1 && match.sheet !== 'FINAL') && (
-          <EntryList match={match} label={label} actions={editable ? actions : undefined} />
-        )}
+        !(
+          single &&
+          match.entries.length === 1 &&
+          (playing ? !manual : match.sheet !== 'FINAL')
+        ) && <EntryList match={match} label={label} actions={editable ? actions : undefined} />}
 
+      {/* Terminada, lo siguiente es la revancha: los datos extra van detrás. */}
+      {actions && !playing && <SheetButtons match={match} actions={actions} />}
       <FieldsPanel match={match} label={label} actions={actions} />
-
-      {actions && <SheetButtons match={match} actions={actions} />}
+      {actions && playing && <SheetButtons match={match} actions={actions} />}
     </div>
   );
 }

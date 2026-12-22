@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import toast from 'react-hot-toast';
 import type { PokerAction, PokerExtra, PokerSession } from '../../../services/endpoints/poker';
 import { undoToast } from '../../../utils/undoToast';
 import { BagIcon, BulletIcon, SkullIcon } from '../PokerBadges';
@@ -9,7 +10,7 @@ import type { LiveClock, LiveEntry, SendCommand } from './liveTypes';
 const UNDOABLE: Partial<
   Record<PokerAction, { message: (name: string) => string; command: PokerAction }>
 > = {
-  ELIMINATE: { message: (name) => `${name} eliminada`, command: 'UNDO_ELIMINATION' },
+  ELIMINATE: { message: (name) => `Eliminación de ${name}`, command: 'UNDO_ELIMINATION' },
   REBUY: { message: (name) => `Recompra de ${name}`, command: 'UNDO_REBUY' },
   ADD_ON: { message: (name) => `Add-on de ${name}`, command: 'UNDO_ADD_ON' },
 };
@@ -62,8 +63,12 @@ export default function PlayerActions({
           // Hecho al momento; el aviso deja deshacerlo con la orden contraria (T13).
           const undo = UNDOABLE[action];
           if (saved && undo) {
-            undoToast(undo.message(entry.name), () => onCommand(undo.command, entry.playerId));
+            undoToast(undo.message(entry.name), () => onCommand(undo.command, entry.playerId), {
+              id: `${undo.command}-${entry.playerId}`,
+            });
           }
+          // Deshecho desde su botón: el aviso que lo ofrecía ya no pinta nada.
+          if (saved && !undo) toast.dismiss(`${action}-${entry.playerId}`);
         });
       }}
     >

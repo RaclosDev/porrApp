@@ -18,6 +18,7 @@ import TournamentSetup from '../components/tournament/TournamentSetup';
 import MatchEditor, { type TournamentUpdate } from '../components/tournament/MatchEditor';
 import { errorMessage } from '../utils/errors';
 import SelectMenu from '../components/SelectMenu';
+import Tabs from '../components/Tabs';
 import AnimatedNumber from '../components/AnimatedNumber';
 import { useSlideDirection } from '../hooks/useSlideDirection';
 import { useFlip } from '../hooks/useFlip';
@@ -221,17 +222,7 @@ export default function OrganizedTournament({ publicView = false }: { publicView
               ? 'Liga'
               : 'Calendario manual'}
         </p>
-        {publicView ? (
-          <p>Resultados del organizador. Se actualizan cada 30 segundos.</p>
-        ) : (
-          canEdit && (
-            <p>
-              {t.published
-                ? 'Publicado: cualquiera con el enlace puede consultarlo.'
-                : 'Borrador. La página pública estará disponible cuando lo publiques.'}
-            </p>
-          )
-        )}
+        {canEdit && <p>{t.published ? 'Publicado' : 'Borrador'}</p>}
       </header>
       {canEdit && (
         <section className="paper-panel album-sheet tournament-section">
@@ -252,7 +243,6 @@ export default function OrganizedTournament({ publicView = false }: { publicView
           {t.published && (
             <details>
               <summary>Compartir enlace y QR</summary>
-              <p>Se puede consultar sin registrarse ni unirse.</p>
               <Field label="Enlace público">
                 <input
                   className="glass-input"
@@ -322,22 +312,17 @@ export default function OrganizedTournament({ publicView = false }: { publicView
         {busy ? 'Guardando…' : notice}
       </p>
       {canEdit && (
-        <nav className="tournament-actions" aria-label="Secciones del torneo">
-          <button
-            className="glass-btn"
-            aria-pressed={activeTab === 'results'}
-            onClick={() => setTab('results')}
-          >
-            Resultados y cuadro
-          </button>
-          <button
-            className="glass-btn"
-            aria-pressed={activeTab === 'setup'}
-            onClick={() => setTab('setup')}
-          >
-            Participantes y formato
-          </button>
-        </nav>
+        <Tabs
+          className="mb-3 max-w-105"
+          aria-label="Secciones del torneo"
+          fill
+          items={[
+            { id: 'results', label: 'Resultados' },
+            { id: 'setup', label: 'Participantes' },
+          ]}
+          value={activeTab ?? 'results'}
+          onChange={setTab}
+        />
       )}
       {canEdit && activeTab === 'setup' ? (
         <div key="setup" className={sectionSlide}>
@@ -353,11 +338,6 @@ export default function OrganizedTournament({ publicView = false }: { publicView
           {!t.matches.length && (
             <div className="paper-panel album-sheet tournament-section">
               <h2>Encuentros por anunciar</h2>
-              <p>
-                {!canEdit
-                  ? 'El organizador todavía está preparando el calendario.'
-                  : 'Añade participantes y genera una liga o un cuadro, o introduce los encuentros a mano.'}
-              </p>
               {canEdit && (
                 <button className="glass-btn primary-btn" onClick={() => setTab('setup')}>
                   Preparar torneo

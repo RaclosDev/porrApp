@@ -32,7 +32,7 @@ afterEach(() => vi.useRealTimers());
 
 it('enseña una ficha por título con quien lo lleva', () => {
   renderHall(sessions);
-  expect(screen.getByRole('heading', { name: 'Hall of Fame' })).toBeVisible();
+  expect(screen.getByRole('heading', { name: 'Salón de la fama' })).toBeVisible();
   const fijo = within(screen.getByRole('article', { name: 'El Fijo' }));
   // Ana y Luis empatan a 3 torneos: la ficha enseña a uno y cuántos más lo comparten.
   expect(fijo.getByText('Ana')).toBeVisible();

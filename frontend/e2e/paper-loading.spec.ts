@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { isFontRequest, realFonts } from './fonts';
 import type { Group } from '../src/types/api';
 import { withLeagueKind } from './leagueKind';
 
@@ -49,6 +50,7 @@ for (const viewport of [
         let groupLoaded = false;
         await page.route('**/*', async (route) => {
           const url = new URL(route.request().url());
+          if (isFontRequest(url)) return route.continue();
           if (url.origin !== 'http://127.0.0.1:4173') return route.abort();
           if (!url.pathname.startsWith('/api/')) return route.continue();
           if (url.pathname === '/api/groups/1') {
@@ -101,6 +103,7 @@ for (const viewport of [
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
           true,
         );
+        await realFonts(page);
         await page.screenshot({ path: testInfo.outputPath('paper-loading.png'), fullPage: true });
 
         releaseData();

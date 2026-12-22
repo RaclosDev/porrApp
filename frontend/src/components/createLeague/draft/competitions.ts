@@ -53,7 +53,9 @@ const openCompetitions = (ctx: DraftContext) => ctx.competitions.filter((item) =
 /** Deportes con competiciones oficiales abiertas, en el orden en que llegan, y «otro» al final. */
 export function sportChoices(ctx: DraftContext): SportChoice[] {
   const sports = [...new Set(openCompetitions(ctx).map(competitionSport))];
-  return [...sports, 'OTHER'];
+  // El fútbol, primero: es lo que crea casi todo el mundo.
+  const football = sports.filter((sport) => sport === 'FOOTBALL');
+  return [...football, ...sports.filter((sport) => sport !== 'FOOTBALL'), 'OTHER'];
 }
 
 /** Por qué no se puede crear una liga sobre esta competición, o null si se puede. */

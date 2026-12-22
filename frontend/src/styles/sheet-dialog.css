@@ -161,7 +161,7 @@
     align-items: center;
     justify-content: center;
     padding: 24px;
-    background: rgba(2, 6, 23, 0.86);
+    background: rgb(0 0 0 / 0.86);
     backdrop-filter: blur(var(--overlay-blur));
     cursor: zoom-out;
     animation: photo-viewer-fade 160ms ease-out;
@@ -544,7 +544,7 @@
     justify-content: center;
     padding: 24px;
     overflow-y: auto;
-    background: rgba(2, 6, 23, 0.86);
+    background: rgb(0 0 0 / 0.86);
     backdrop-filter: blur(var(--overlay-blur));
     perspective: 1400px;
     animation: photo-viewer-fade 160ms ease-out;

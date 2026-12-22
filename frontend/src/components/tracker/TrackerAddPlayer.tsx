@@ -1,16 +1,19 @@
-import { useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import Field from '../Field';
 
 interface Props {
   busy: boolean;
   onAddPlayer: (name: string) => Promise<boolean>;
   label?: string;
+  /** Al abrirse a petición de quien lo usa, el cursor va directo al nombre. */
+  focusOnOpen?: boolean;
 }
 
 export default function TrackerAddPlayer({
   busy,
   onAddPlayer,
   label = 'Nombre del jugador',
+  focusOnOpen = false,
 }: Props) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
@@ -18,6 +21,10 @@ export default function TrackerAddPlayer({
   const [name, setName] = useState('');
   const [pending, setPending] = useState(false);
   const [added, setAdded] = useState('');
+
+  useEffect(() => {
+    if (focusOnOpen) input.current?.focus();
+  }, [focusOnOpen]);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -29,7 +36,7 @@ export default function TrackerAddPlayer({
     try {
       if (await onAddPlayer(clean)) {
         setName('');
-        setAdded(`${clean} ya está en la liga.`);
+        setAdded(`${clean}, añadido.`);
         input.current?.focus();
       }
     } finally {
@@ -40,11 +47,7 @@ export default function TrackerAddPlayer({
 
   return (
     <form className="tracker-player-form" onSubmit={submit}>
-      <Field
-        id={id}
-        label={label}
-        hint="No necesita cuenta ni instalar la app. Podéis apuntar sus resultados desde aquí."
-      >
+      <Field id={id} label={label}>
         {(control) => (
           <div className="tracker-add-player">
             <input

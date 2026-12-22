@@ -52,6 +52,8 @@ interface FixtureCardProps {
   onScorePick?: (matchId: number, prediction: DraftPrediction) => void;
   /** La lista ya dice el día en su rótulo: la tarjeta lleva solo la hora y no repite que está abierta. */
   underDay?: boolean;
+  /** El guardado ha fallado: lo elegido aún no ha llegado al servidor. */
+  notSent?: boolean;
 }
 
 export interface SurvivorOptions {
@@ -82,6 +84,7 @@ export default function FixtureCard({
   onTennisPick,
   onScorePick,
   underDay = false,
+  notSent = false,
 }: FixtureCardProps) {
   const card = useRef<HTMLDivElement>(null);
   const tennisSets = onTennisPick && fixture.setsToWin ? fixture.setsToWin : null;
@@ -208,6 +211,8 @@ export default function FixtureCard({
             <span className="md-badge is-locked" title={fixture.lockReason ?? undefined}>
               Cerrado
             </span>
+          ) : notSent ? (
+            <span className="md-badge is-unsent">Sin enviar</span>
           ) : underDay ? null : (
             <span className="md-badge is-open">Abierto</span>
           )}

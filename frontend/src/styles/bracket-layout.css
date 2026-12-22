@@ -115,7 +115,6 @@
   max-width: 100%;
   white-space: normal;
   overflow-wrap: break-word;
-  hyphens: auto;
   font-size: 0.9375rem;
   font-weight: 600;
 }
@@ -160,7 +159,7 @@
   font-family: 'Anton', 'Arial Narrow', sans-serif;
   font-size: 1.5rem;
   border-bottom: 2px solid currentColor;
-  padding-bottom: 4px;
+  padding: 0 4px 4px;
 }
 
 .finale-third {
@@ -187,7 +186,6 @@
 }
 .finale-third summary strong {
   overflow-wrap: break-word;
-  hyphens: auto;
   text-align: right;
 }
 .finale-third summary::after {
@@ -237,10 +235,10 @@
 
 .bracket-paper-board {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(340px, 0.95fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 0.68fr) minmax(0, 1fr);
   align-items: stretch;
-  gap: 24px;
-  min-width: 1160px;
+  gap: 20px;
+  min-width: 1210px;
 }
 
 /* Torneos que empiezan en semifinales o en la final: solo la hoja central. */
@@ -253,7 +251,7 @@
 .bracket-sheet {
   min-width: 0;
   margin: 0;
-  padding: 60px 16px 24px;
+  padding: 60px 12px 24px;
   --paper-angle: -0.4deg;
 }
 
@@ -268,7 +266,7 @@
 .bracket-tree-columns {
   position: relative;
   display: flex;
-  gap: 20px;
+  gap: 18px;
 }
 
 .bracket-tree-column {
@@ -279,7 +277,7 @@
 
 .bracket-round-title {
   position: absolute;
-  top: -38px;
+  top: -44px;
   left: 0;
   width: 100%;
   margin: 0;
@@ -292,7 +290,7 @@
 
 .bracket-round-points {
   position: absolute;
-  top: -20px;
+  top: -26px;
   width: 100%;
   text-align: center;
 }
@@ -319,8 +317,8 @@
   font-size: 0.875rem;
 }
 .bracket-sheet-center .finale-semifinal .team-slot {
-  padding: 8px 6px !important;
-  gap: 4px;
+  padding: 8px 5px !important;
+  gap: 3px;
 }
 .bracket-sheet-center .finale-semifinal .team-slot img {
   margin-right: 0 !important;
@@ -433,7 +431,8 @@
 /* El cruce siguiente es un adelanto y el árbol de escritorio es estrecho: sin sellos;
    el estado se ve por el sombreado, la negrita y el atenuado. */
 .mb-match-next .team-slot-status,
-.bracket-tree-match .team-slot-status {
+.bracket-tree-match .team-slot-status,
+.bracket-sheet-center .finale-semifinal .team-slot-status {
   display: none;
 }
 
@@ -445,6 +444,7 @@
 .bracket-tree-match .team-slot {
   position: relative;
   gap: 0;
+  padding-inline: 6px !important;
 }
 
 .bracket-tree-match .team-slot-points,
@@ -455,6 +455,12 @@
   z-index: 1;
   margin: 0;
   background: var(--surface-raised);
+}
+
+.bracket-sheet-center .finale-semifinal .team-slot-points {
+  margin: 0;
+  padding: 1px 3px;
+  font-size: 0.625rem;
 }
 
 .bracket-tree-match .team-slot-points {
@@ -516,6 +522,17 @@
   line-clamp: 2;
   white-space: normal;
   overflow-wrap: break-word;
-  hyphens: auto;
   line-height: 1.15;
+}
+
+.bracket-tree-match .team-slot .team-slot-name,
+.bracket-sheet-center .finale-semifinal .team-slot-name {
+  font-size: clamp(0.8125rem, 1vw, 0.9375rem);
+  letter-spacing: -0.02em;
+}
+
+.bracket-tree-match .team-slot-score,
+.bracket-sheet-center .finale-semifinal .team-slot-score {
+  margin-left: 2px;
+  padding-inline: 2px;
 }

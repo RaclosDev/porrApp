@@ -109,7 +109,6 @@ describe('Buscador de equipos de un cuadro', () => {
 
     const select = screen.getByLabelText('¿Quién de la liga pone a…?');
     expect(optionLabels(select)).toEqual(['Elige un equipo', 'Bayern', 'Inter', 'Madrid', 'PSG']);
-    expect(screen.getByText('Elige un equipo', { selector: 'p' })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Madrid' }));
     expect(screen.getByRole('heading', { name: 'Madrid' })).toBeInTheDocument();
@@ -174,7 +173,7 @@ describe('Aviso antes de enseñar las estadísticas de un cuadro', () => {
     expect(screen.queryByText('Estadísticas')).toBeNull();
     expect(screen.getByText('Todavía no hay predicciones cerradas')).toBeInTheDocument();
     expect(screen.getByText(/El próximo cierre es el 28 de noviembre/)).toBeInTheDocument();
-    expect(screen.getByText(/De momento hay 3 predicciones enviadas/)).toBeInTheDocument();
+    expect(screen.getByText(/3 enviadas/)).toBeInTheDocument();
   });
 
   it('avisa sin liga o si falla la carga, y con algo cerrado enseña el contenido', () => {

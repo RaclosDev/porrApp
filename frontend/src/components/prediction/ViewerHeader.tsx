@@ -19,6 +19,8 @@ export default function ViewerHeader({
   part,
   points,
 }: ViewerHeaderProps) {
+  // En su página es el título; en la ventana, un apartado.
+  const Title = inline ? 'h1' : 'h3';
   return (
     <div className="flex justify-between items-center border-b border-b-line pb-2.5 mb-[15px] flex-wrap gap-2.5">
       <div className="flex items-center gap-2.5 min-w-0">
@@ -30,9 +32,9 @@ export default function ViewerHeader({
             size={32}
           />
         </span>
-        <h3 className="poster-title text-main text-[1.5rem] m-0 min-w-0 break-words">
+        <Title className="poster-title text-main text-[1.5rem] m-0 min-w-0 break-words">
           Porra de <span className="marker-ink">{part.user}</span>
-        </h3>
+        </Title>
       </div>
       <div className="flex gap-2.5 items-center flex-wrap">
         {part.scorer && (

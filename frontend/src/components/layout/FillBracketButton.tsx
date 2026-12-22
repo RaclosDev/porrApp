@@ -1,15 +1,11 @@
 import { useNavigate } from 'react-router-dom';
-import { useLeagueMatches, useSession } from '../../context/leagueData';
-import { useMyLeaguePrediction } from '../../hooks/useLeaguePredictions';
+import { useBracketToFill } from '../../hooks/useBracketToFill';
 
 /** «Rellenar mi porra», en la cabecera de una liga de cuadro mientras no se haya hecho. */
 export default function FillBracketButton({ locked }: { locked: boolean }) {
-  const { userName } = useSession();
-  const { loading } = useLeagueMatches();
-  // Basta con los pronósticos propios: la lista de toda la liga solo la piden las pantallas que la usan.
-  const myPrediction = useMyLeaguePrediction();
+  const toFill = useBracketToFill();
   const navigate = useNavigate();
-  if (loading || (userName && myPrediction)) return null;
+  if (!toFill) return null;
   return (
     <button
       id="btn-complete-my-prediction-header"

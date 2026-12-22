@@ -11,6 +11,7 @@ export default function StatusBar({
   feeNote,
   pending,
   completed,
+  onFill,
   onRanking,
   onPredict,
 }: {
@@ -22,6 +23,8 @@ export default function StatusBar({
   pending: number;
   /** Con `pending` a cero, se sabe que no queda nada por predecir. */
   completed: boolean;
+  /** Liga de cuadro con la porra sin rellenar. */
+  onFill?: () => void;
   onRanking: () => void;
   onPredict: () => void;
 }) {
@@ -48,6 +51,11 @@ export default function StatusBar({
       )}
       {pending > 0 ? (
         <PredictButton pending={pending} onClick={onPredict} />
+      ) : onFill ? (
+        // En pantallas anchas el mismo botón ya está en la cabecera.
+        <button type="button" className="home-status-cta min-[769px]:hidden!" onClick={onFill}>
+          Rellenar mi porra
+        </button>
       ) : (
         me && completed && <span className="home-status-ok">Todo completado</span>
       )}

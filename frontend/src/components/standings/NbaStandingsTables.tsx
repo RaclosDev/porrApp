@@ -1,6 +1,6 @@
-import { useState } from 'react';
 import type { LeagueStanding } from '../../types/api';
-import { smallTeamLogo } from '../../utils/teamLogo';
+import { collapseTeamOnScroll } from '../../utils/teamCollapse';
+import StandingsCrest from './StandingsCrest';
 import {
   gamesBehind,
   nbaStandingsGroups,
@@ -11,57 +11,44 @@ import {
 
 interface Props {
   standings: LeagueStanding[];
+  view: NbaStandingsView;
   showComplete: boolean;
   competitionName: string;
 }
-
-const VIEWS: { view: NbaStandingsView; label: string }[] = [
-  { view: 'conference', label: 'Conferencias' },
-  { view: 'division', label: 'Divisiones' },
-];
 
 /**
  * Tabla de la temporada regular de la NBA: por conferencias (con las zonas de playoffs y play-in) o por
  * divisiones, con el balance de victorias y derrotas, el porcentaje y los partidos por detrás. En la
  * completa, también la racha y la diferencia de puntos.
  */
-export default function NbaStandingsTables({ standings, showComplete, competitionName }: Props) {
-  const [view, setView] = useState<NbaStandingsView>('conference');
+export default function NbaStandingsTables({
+  standings,
+  view,
+  showComplete,
+  competitionName,
+}: Props) {
   const groups = nbaStandingsGroups(standings, view);
   const zones = view === 'conference';
 
   return (
     <div className="standings-card">
-      <div
-        className="standings-toggle standings-subtoggle"
-        role="group"
-        aria-label="Agrupar la tabla"
-      >
-        {VIEWS.map((option) => (
-          <button
-            key={option.view}
-            type="button"
-            className={view === option.view ? 'is-active' : ''}
-            aria-pressed={view === option.view}
-            onClick={() => setView(option.view)}
-          >
-            {option.label}
-          </button>
-        ))}
-      </div>
-
       {/* Los equipos pasan de una tabla a otra al cambiar de agrupación: entran con un fundido. */}
       <div key={view} className="content-in">
         {groups.map((group) => (
           <div key={group.title ?? 'tabla'} className="standings-group">
             {group.title && <h2 className="standings-group-title">{group.title}</h2>}
-            <div className="standings-table-wrap">
+            <div
+              key={showComplete ? 'completa' : 'basica'}
+              className="standings-table-wrap"
+              onScroll={showComplete ? collapseTeamOnScroll : undefined}
+            >
               <table className={`standings-table is-nba${showComplete ? ' is-complete' : ''}`}>
                 <caption className="sr-only">{`${group.title ?? 'Clasificación'} de ${competitionName}`}</caption>
                 <colgroup>
                   <col className="standings-nba-pos-column" />
-                  <col />
-                  {Array.from({ length: showComplete ? 5 : 3 }, (_, i) => (
+                  <col className="standings-team-column" />
+                  <col className="standings-record-column" />
+                  {Array.from({ length: showComplete ? 4 : 2 }, (_, i) => (
                     <col key={i} className="standings-nba-stat-column" />
                   ))}
                 </colgroup>
@@ -103,21 +90,7 @@ export default function NbaStandingsTables({ standings, showComplete, competitio
                         </td>
                         <td className="standings-team-cell">
                           <div className="standings-team">
-                            {row.teamLogo ? (
-                              <img
-                                src={smallTeamLogo(row.teamLogo)}
-                                alt=""
-                                width={28}
-                                height={28}
-                                className="standings-team-logo"
-                                loading="lazy"
-                                decoding="async"
-                              />
-                            ) : (
-                              <span className="standings-team-placeholder" aria-hidden="true">
-                                {row.teamName.trim().charAt(0).toLocaleUpperCase('es')}
-                              </span>
-                            )}
+                            <StandingsCrest name={row.teamName} logo={row.teamLogo} />
                             <span className="standings-team-name">
                               {row.teamShortName ? (
                                 <>

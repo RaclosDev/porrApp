@@ -372,7 +372,7 @@ export default function CustomBracket() {
       {!loadingData && !loadError && (
         <>
           <div className="section-header mb-7.5 text-center">
-            <h2 className="m-0 poster-title">Eliminatorias</h2>
+            <h1 className="m-0 poster-title">Eliminatorias</h1>
             {editable && firstRound.length > 0 && !saved && revision === 0 && (
               <p className="text-muted mt-2 text-[0.9375rem]">
                 Pulsa un equipo para pasarlo a la siguiente ronda
@@ -397,7 +397,7 @@ export default function CustomBracket() {
             <p className="paper-panel album-sheet p-5 text-center max-w-145 mx-auto">
               {official
                 ? 'Aún no hay cruces del cuadro: podrás hacer tu predicción cuando termine la fase previa.'
-                : 'El administrador aún no ha configurado los cruces.'}
+                : 'Aún no hay cruces.'}
             </p>
           )}
 

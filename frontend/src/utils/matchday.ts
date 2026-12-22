@@ -472,7 +472,11 @@ const isSendable = (pred: DraftPrediction): boolean =>
   hasPrediction(pred) && (pred.homeScore === '') === (pred.awayScore === '');
 
 /** Predicciones del borrador que faltan por enviar, sean de la jornada que sean. */
-export const unsentCount = (draft: Draft): number => Object.values(draft).filter(isSendable).length;
+export const unsentCount = (draft: Draft): number => unsentIds(draft).length;
+
+/** Partidos del borrador cuya predicción aún no ha confirmado el servidor. */
+export const unsentIds = (draft: Draft): string[] =>
+  Object.keys(draft).filter((id) => isSendable(draft[id]));
 
 /**
  * Lo que se envía: todo el borrador de la liga, también el de otras jornadas, menos los partidos que ya

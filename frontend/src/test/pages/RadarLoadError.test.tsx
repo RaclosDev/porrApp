@@ -23,7 +23,7 @@ it('si los partidos no se pueden pedir, lo dice y deja reintentar en vez de deci
   open({ matchRadarError: true, retryMatchRadar });
 
   expect(screen.getByRole('alert')).toHaveTextContent('No se pudieron cargar los partidos.');
-  expect(screen.queryByText(/No hay próximos partidos/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/Nada programado/)).not.toBeInTheDocument();
 
   fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
   expect(retryMatchRadar).toHaveBeenCalledTimes(1);
@@ -32,11 +32,11 @@ it('si los partidos no se pueden pedir, lo dice y deja reintentar en vez de deci
 it('mientras el radar se está pidiendo no dice que no hay partidos', () => {
   open({ loadingMatchRadar: true });
 
-  expect(screen.queryByText(/No hay próximos partidos/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/Nada programado/)).not.toBeInTheDocument();
 });
 
 it('con respuesta y sin partidos sí dice que no hay', () => {
   open({});
 
-  expect(screen.getByText(/No hay próximos partidos/)).toBeInTheDocument();
+  expect(screen.getByText(/Nada programado/)).toBeInTheDocument();
 });

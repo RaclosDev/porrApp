@@ -104,7 +104,7 @@ function PokerPlayerCard({
               {rank}.º de la liga · {row.wins} {row.wins === 1 ? 'victoria' : 'victorias'}
             </p>
             {titles.length > 0 && (
-              <ul className="hall-badges" aria-label="Títulos del Hall of Fame">
+              <ul className="hall-badges" aria-label="Títulos del Salón de la fama">
                 {titles.map((title) => (
                   <li key={title.id} className="hall-badge">
                     <HallBadge id={title.id} size={30} />

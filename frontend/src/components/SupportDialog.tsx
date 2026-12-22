@@ -108,10 +108,12 @@ export default function SupportDialog({
               className="poker-tip-scene"
               title={null}
               heading={
-                <span className="poker-tip-leftover">
-                  <span>Os han sobrado del bote</span>
-                  <strong>{euroFormat.format(leftover / 100)}</strong>
-                </span>
+                leftover > 0 && (
+                  <span className="poker-tip-leftover">
+                    <span>Os han sobrado del bote</span>
+                    <strong>{euroFormat.format(leftover / 100)}</strong>
+                  </span>
+                )
               }
               cue={THANKS}
             >

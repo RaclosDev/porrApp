@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { isFontRequest } from './fonts';
 import { withLeagueKind } from './leagueKind';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
@@ -43,6 +44,7 @@ for (const width of [390, 1440]) {
     await page.route('**/*', (route) => {
       const request = route.request();
       const url = new URL(request.url());
+      if (isFontRequest(url)) return route.continue();
       if (url.origin !== ORIGIN) return route.abort();
       if (!url.pathname.startsWith('/api/')) return route.continue();
       if (request.method() === 'POST' && url.pathname === '/api/groups/1/repeat') {

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { realFonts } from './fonts';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 
@@ -101,12 +102,14 @@ for (const width of [390, 1440]) {
     await openPanel(page, width);
     await expect(page.getByText('1284', { exact: true })).toBeVisible();
     expect(await hasNoHorizontalScroll(page)).toBe(true);
+    await realFonts(page);
     await page.screenshot({ path: testInfo.outputPath(`resumen-${width}.png`), fullPage: true });
 
     await page.getByRole('tab', { name: /Cuentas/ }).click();
     await expect(page).toHaveURL(/seccion=cuentas/);
     await expect(page.getByText('marta.gomez@example.com')).toBeVisible();
     expect(await hasNoHorizontalScroll(page)).toBe(true);
+    await realFonts(page);
     await page.screenshot({ path: testInfo.outputPath(`cuentas-${width}.png`), fullPage: true });
 
     await page.getByRole('tab', { name: /Ligas/ }).click();
@@ -115,6 +118,7 @@ for (const width of [390, 1440]) {
     await expect(page.getByText('Porra de la oficina')).toBeHidden();
     await page.getByRole('button', { name: 'Todas' }).click();
     expect(await hasNoHorizontalScroll(page)).toBe(true);
+    await realFonts(page);
     await page.screenshot({ path: testInfo.outputPath(`ligas-${width}.png`), fullPage: true });
   });
 
@@ -130,11 +134,13 @@ for (const width of [390, 1440]) {
       .getByLabel('Texto')
       .fill('Ya podéis hacer vuestras predicciones de la jornada 12. ¡Suerte!');
     expect(await hasNoHorizontalScroll(page)).toBe(true);
+    await realFonts(page);
     await page.screenshot({ path: testInfo.outputPath(`avisos-${width}.png`), fullPage: true });
 
     await send.click();
     const dialog = page.getByRole('alertdialog').or(page.getByRole('dialog'));
     await expect(dialog).toContainText('Porra de la oficina');
+    await realFonts(page);
     await page.screenshot({ path: testInfo.outputPath(`avisos-confirmar-${width}.png`) });
     await dialog.getByRole('button', { name: 'Mandar aviso' }).click();
 
@@ -142,6 +148,7 @@ for (const width of [390, 1440]) {
     await expect(result).toContainText('31');
     await expect(page.getByLabel('Título')).toHaveValue('');
     await result.scrollIntoViewIfNeeded();
+    await realFonts(page);
     await page.screenshot({
       path: testInfo.outputPath(`avisos-resultado-${width}.png`),
       fullPage: true,

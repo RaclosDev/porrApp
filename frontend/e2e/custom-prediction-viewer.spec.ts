@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { isFontRequest, realFonts } from './fonts';
 import { withLeagueKind } from './leagueKind';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
@@ -33,6 +34,7 @@ for (const viewport of [
     });
     await page.route('**/*', (route) => {
       const url = new URL(route.request().url());
+      if (isFontRequest(url)) return route.continue();
       if (url.origin !== 'http://127.0.0.1:4173') return route.abort();
       if (!url.pathname.startsWith('/api/')) return route.continue();
       const responses: Record<string, unknown> = {
@@ -84,6 +86,7 @@ for (const viewport of [
         return rect.width <= innerWidth && rect.height <= innerHeight;
       }),
     ).toBe(true);
+    await realFonts(page);
     await page.screenshot({ path: testInfo.outputPath(`custom-viewer-${viewport.width}.png`) });
     await dialog.getByRole('button', { name: 'Cerrar' }).click();
     await expect(dialog).toHaveCount(0);

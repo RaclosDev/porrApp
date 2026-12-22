@@ -261,7 +261,7 @@ describe('sesión con refresh token', () => {
       }),
     );
 
-    await expect(fetchMe()).rejects.toThrow('Tu sesión ha caducado');
+    await expect(fetchMe()).rejects.toMatchObject({ status: 0 });
 
     expect(expired).not.toHaveBeenCalled();
     expect(localStorage.getItem('has_session')).toBe('1');
@@ -288,6 +288,25 @@ describe('sesión con refresh token', () => {
 
     await expect(restored).resolves.toBe('restored');
     await standings;
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      '/api/auth/session/refresh',
+      '/api/competitions/2/tournament/standings',
+    ]);
+  });
+
+  it('si se arrancó sin red, la primera petición recupera antes la sesión', async () => {
+    localStorage.setItem('has_session', '1');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))),
+    );
+    await expect(initSession()).resolves.toBe('unreachable');
+
+    const fetchMock = stubFetch((url) =>
+      url === '/api/auth/session/refresh' ? json(200, { token: 'recuperado' }) : json(200, {}),
+    );
+    await fetchTournamentStandings(2);
+
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
       '/api/auth/session/refresh',
       '/api/competitions/2/tournament/standings',

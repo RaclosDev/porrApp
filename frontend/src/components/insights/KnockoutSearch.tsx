@@ -12,7 +12,6 @@ import {
   type KnockoutField,
   type RoundPickers,
 } from '../../utils/knockoutStats';
-import { InsightsNotice } from './InsightCard';
 import { KnockoutTeamIcon, type TeamLogos } from './KnockoutStats';
 import PickFunnel, { type FunnelRow } from './PickFunnel';
 import StagePickersList from './StagePickersList';
@@ -130,12 +129,7 @@ export default function KnockoutSearch({
         placeholder="Elige un equipo"
       />
 
-      {!team || !row ? (
-        <InsightsNotice title="Elige un equipo">
-          Verás cuántas predicciones lo hacen pasar cada ronda o lo ponen campeón, y quién de la
-          liga es.
-        </InsightsNotice>
-      ) : (
+      {!team || !row ? null : (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
           <section
             aria-labelledby="search-team-title"

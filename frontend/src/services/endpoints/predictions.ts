@@ -66,7 +66,7 @@ export const submitMatchdayPredictions = (
   request<MatchdaySubmissionResult>('/predictions/matchday', {
     method: 'POST',
     json: { groupId: Number(groupId), predictions },
-    fallbackError: 'Error al guardar las predicciones de la jornada',
+    fallbackError: 'No se ha podido guardar',
   }).then(announceSaved);
 
 /** Situación del usuario en una liga superviviente: si sigue vivo y qué equipos ha usado. */

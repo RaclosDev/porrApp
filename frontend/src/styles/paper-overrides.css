@@ -295,13 +295,7 @@
     width: 52px;
   }
   .standings-stat-column {
-    width: 58px;
-  }
-  .standings-table.is-complete .standings-team-column {
-    width: 180px;
-  }
-  .standings-table.is-complete col:last-child {
-    width: auto;
+    width: 3.625rem;
   }
 
   .standings-table.is-complete .standings-team-cell,

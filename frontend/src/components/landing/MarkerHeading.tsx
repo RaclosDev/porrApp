@@ -54,9 +54,9 @@ export default function MarkerHeading({
         {marked ? (
           <>
             {' '}
-            <span className="inline-block">
+            <span className="inline-block max-w-full">
               <span
-                className="reveal marker-ink inline-block"
+                className="reveal marker-ink inline-block max-w-full"
                 style={wordStyle(words.length, onLoad)}
               >
                 {marked}

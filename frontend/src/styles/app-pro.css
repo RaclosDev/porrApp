@@ -451,6 +451,11 @@
   color: var(--miss);
 }
 
+/* El tapete es oscuro también en el tema claro. */
+.poker .poker-felt .poker-out-btn {
+  color: #fecaca;
+}
+
 .poker .poker-out-btn {
   border-color: transparent;
 }
@@ -566,4 +571,214 @@
   .home-matches.flat-panel .home-match-card {
     padding-block: 16px;
   }
+}
+
+/* Lo que no se ha podido guardar se marca en su partido, y el aviso va fijo sobre la barra. */
+.paper-panel .md-badge.is-unsent {
+  color: var(--miss);
+}
+
+.md-save-notice.is-fixed {
+  position: fixed;
+  right: 12px;
+  bottom: var(--toast-offset);
+  left: 12px;
+  z-index: 30;
+  max-width: 480px;
+  margin: 0 auto;
+  border: 0;
+  border-radius: 14px;
+  background: var(--ink);
+  color: var(--paper);
+}
+
+/* Cargando sin red: ni esqueleto ni error. */
+.offline-wait {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
+  min-height: 50vh;
+  color: var(--text-muted);
+}
+
+body:has(.offline-wait) .offline-pill {
+  display: none;
+}
+
+/* Con poco ancho, el nombre y la fecha de la carrera van enteros y el podio elegido, debajo. */
+@media (max-width: 600px) {
+  .gp-next {
+    flex-wrap: wrap;
+  }
+
+  .gp-next-copy {
+    flex: 1 0 100%;
+  }
+
+  .gp-next-side {
+    flex: 1;
+  }
+
+  .gp-next-side > :last-child {
+    margin-left: auto;
+  }
+}
+
+/* Partidos: una lista seguida, sin recuadros dentro del panel. */
+.radar-day-list {
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.radar-match {
+  padding-inline: 0;
+}
+
+.board-prefilled button {
+  min-height: 44px;
+}
+
+@media (max-width: 359px) {
+  .standings-table .standings-position-column {
+    width: 34px;
+  }
+
+  .standings-table:not(.is-nba) .standings-stat-column {
+    width: 2.5rem;
+  }
+
+  .paper-panel .standings-table:not(.is-nba) :is(th, td):nth-child(2) {
+    left: 34px;
+  }
+
+  .standings-table.is-complete:not(.is-nba) {
+    min-width: calc(200px + 21.5rem);
+  }
+
+  .standings-table.is-complete:not(.is-nba) .standings-team-column {
+    width: calc(166px - 114px * var(--team-collapse, 0));
+  }
+
+  .standings-table .standings-nba-pos-column {
+    width: 28px;
+  }
+
+  .standings-table .standings-nba-stat-column {
+    width: 2.375rem;
+  }
+
+  .paper-panel .standings-table.is-nba :is(th, td):nth-child(2) {
+    left: 28px;
+  }
+
+  .paper-panel .standings-table .standings-team-cell {
+    padding-inline: 4px;
+  }
+
+  .poker-history-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .mobile-nav-item span {
+    font-size: 0.5625rem;
+    letter-spacing: 0;
+  }
+
+  /* La fila entera ya abre la predicción: aquí la flecha solo le quita sitio al nombre. */
+  #view-leaderboard .lb-open-btn:not(:focus-visible) {
+    position: absolute;
+    width: 1px;
+    min-width: 0;
+    height: 1px;
+    min-height: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+@media (max-width: 389px) {
+  .standings-table:not(.is-complete) .standings-position-column {
+    width: 32px;
+  }
+
+  .paper-panel .standings-table:not(.is-complete) :is(th, td):nth-child(2) {
+    left: 32px;
+  }
+
+  .standings-table:not(.is-complete) .standings-stat-column {
+    width: 2.375rem;
+  }
+
+  .paper-panel .standings-table:not(.is-complete) .standings-team-cell {
+    padding-inline: 4px;
+  }
+}
+
+@media (max-width: 430px) {
+  .standings-table.is-nba:not(.is-complete) .standings-nba-pos-column {
+    width: 28px;
+  }
+
+  .paper-panel .standings-table.is-nba:not(.is-complete) :is(th, td):nth-child(2) {
+    left: 28px;
+    padding-inline: 4px;
+  }
+
+  .standings-table.is-nba:not(.is-complete) .standings-nba-stat-column {
+    width: 2.375rem;
+  }
+}
+
+/* El mismo ancho en las pestañas de la liga: al cambiar de una a otra nada salta de sitio. */
+#view-leaderboard,
+#view-radar,
+#view-stats,
+.md-page,
+.standings-page {
+  max-width: 1080px;
+  margin-inline: auto;
+}
+
+/* El nombre entero antes que los goles, que están en el detalle del grupo. En rem: también con letra grande. */
+@container group-card (max-width: 17.5rem) {
+  .group-card .is-extra {
+    display: none;
+  }
+}
+
+@container group-card (max-width: 13rem) {
+  .group-card .is-diff {
+    display: none;
+  }
+
+  .group-card .group-team {
+    flex-wrap: wrap;
+  }
+
+  .group-card .group-team > .truncate {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* La «i» se ve pequeña pero se toca como un botón normal. */
+.info-tip-btn {
+  position: relative;
+}
+
+.info-tip-btn::after {
+  position: absolute;
+  inset: -8px;
+  content: '';
+}
+
+/* Los escudos propios no tienen versión para fondo oscuro: un filo claro los separa. */
+[data-theme='dark'] img[src^='/logos/'] {
+  filter: drop-shadow(0 0 1px rgb(255 255 255 / 0.9));
+}
+
+[data-theme='dark'] img:is([src*='logos/dplus'], [src*='logos/g2'], [src*='logos/team-secret']) {
+  filter: invert(1) hue-rotate(180deg);
 }

@@ -97,10 +97,11 @@ export default function PokerLeague({
   const [showTip, setShowTip] = useState(
     () => (location.state as { pokerTip?: boolean } | null)?.pokerTip === true,
   );
-  const closeTip = () => {
-    setShowTip(false);
-    navigate(location.pathname, { replace: true, state: null });
-  };
+  const closeTip = () => setShowTip(false);
+  // La propina se ofrece una vez: sin esto, recargar la página la volvería a abrir.
+  useEffect(() => {
+    if (showTip) navigate(location.pathname, { replace: true, state: null });
+  }, [showTip, navigate, location.pathname]);
   const key = queryKeys.poker(leagueId);
   const historyKey = queryKeys.pokerHistory(leagueId);
   /** Con varios torneos abiertos, el elegido en la dirección; si no, el primero (en juego o el más próximo). */
@@ -328,9 +329,9 @@ export default function PokerLeague({
                 onInviteTournament={setInvite}
               />
             </>
-          ) : view !== 'table' ? (
+          ) : (
             <h1 className="sr-only">{pokerRoutes[view].label}</h1>
-          ) : null}
+          )}
           {view === 'table' && (
             <>
               {form === null && (
@@ -455,9 +456,12 @@ export default function PokerLeague({
                       lastWinnerIds={lastWinnerIds(history.data)}
                       onEdit={() => setForm('edit')}
                       onCommand={async (action, playerId, extra) => {
-                        const saved = await change(() =>
-                          pokerCommand(league.id, current, action, playerId, extra),
-                        );
+                        // «Deshacer» sale segundos después: con la revisión de ahora, no la de entonces.
+                        const saved = await change(() => {
+                          const latest = openSessions(client.getQueryData<PokerLeagueData>(key));
+                          const session = latest.find(({ id }) => id === current.id) ?? current;
+                          return pokerCommand(league.id, session, action, playerId, extra);
+                        });
                         if (saved && action === 'CLOSE') {
                           navigate(pokerRoutes.history.to, { state: { pokerTip: true } });
                         }

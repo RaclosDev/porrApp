@@ -1,7 +1,7 @@
 import PaperLoading from '../components/PaperLoading';
 import Tabs from '../components/Tabs';
 import LeagueLoadState from '../components/LeagueLoadState';
-import { useState, useEffect, type ReactNode } from 'react';
+import { Suspense, useState, useEffect, type ReactNode } from 'react';
 import {
   useActiveLeague,
   useLeagueMatches,
@@ -14,7 +14,6 @@ import { normalizeCountryName } from '../utils/constants';
 import Flag from '../components/Flag';
 import GroupMatchesModal, { type SelectedGroup } from '../components/GroupMatchesModal';
 import type { TeamOdds } from '../types/api';
-import OfficialBracket from './OfficialBracket';
 import BestThirdsPanel from '../components/Home/BestThirdsPanel';
 import LiveMatchesPanel from '../components/Home/LiveMatchesPanel';
 import TopScorersPanel from '../components/Home/TopScorersPanel';
@@ -22,12 +21,16 @@ import LeagueHomeDashboard from '../components/Home/LeagueHomeDashboard';
 import LeagueClosing from '../components/league/LeagueClosing';
 import { isMathematicallyEliminated, isMathematicallyQualified } from '../utils/groupStatus';
 import InkStamp from '../components/InkStamp';
-import GrandPrixHome from '../components/grandPrix/GrandPrixHome';
 import { NoLeagueState, UnsupportedLeagueState } from '../components/NoLeagueState';
 import type { LeagueKind } from '../context/leagueKind';
-import BoardTable from './BoardTable';
-import PokerLeague from './PokerLeague';
+import { lazyPage } from '../services/chunkReload';
 import { Link } from 'react-router-dom';
+
+// Cada liga descarga solo su inicio: el de póker, juegos o carreras no espera a los demás ni los retrasa.
+const OfficialBracket = lazyPage(() => import('./OfficialBracket'));
+const GrandPrixHome = lazyPage(() => import('../components/grandPrix/GrandPrixHome'));
+const BoardTable = lazyPage(() => import('./BoardTable'));
+const PokerLeague = lazyPage(() => import('./PokerLeague'));
 
 type HomeMode = 'home' | 'groups';
 
@@ -76,7 +79,7 @@ function Home({ defaultMode = 'home' }: { defaultMode?: HomeMode }) {
       </section>
     ),
   };
-  return views[leagueKind];
+  return <Suspense fallback={<LeagueLoadState />}>{views[leagueKind]}</Suspense>;
 }
 
 /** Fase de grupos del Mundial: clasificación de cada grupo, mejores terceros, partidos y pichichi. */
@@ -132,9 +135,9 @@ function GroupStageGroups() {
         <div className="flex justify-between items-center mb-2.5">
           <h3 className="album-sheet-title mb-0 text-left">Grupo {groupName}</h3>
           <div className="flex gap-2 text-[0.75em] font-bold text-muted pr-1.5">
-            <span className="w-5 text-center">DG</span>
-            <span className="w-4 text-center">GF</span>
-            <span className="w-4.5 text-center">FP</span>
+            <span className="is-diff w-5 text-center">DG</span>
+            <span className="is-extra w-4 text-center">GF</span>
+            <span className="is-extra w-4.5 text-center">FP</span>
             <span className="w-6 text-center">Pts</span>
           </div>
         </div>
@@ -178,17 +181,17 @@ function GroupStageGroups() {
                 {idx + 1}
               </span>
               <Flag team={team.name} />
-              <span className="grow ml-2 whitespace-nowrap overflow-hidden text-ellipsis flex items-center">
-                {normalizeCountryName(team.name)}
+              <span className="group-team grow min-w-0 mx-2 flex items-center">
+                <span className="truncate">{normalizeCountryName(team.name)}</span>
                 {statusDot}
               </span>
-              <div className="flex gap-2 text-[0.85em] items-center">
-                <span className="w-5 text-center text-muted">
+              <div className="flex shrink-0 gap-2 text-[0.85em] items-center">
+                <span className="is-diff w-5 text-center text-muted">
                   {team.stats.diff > 0 ? `+${team.stats.diff}` : team.stats.diff}
                 </span>
-                <span className="w-4 text-center text-muted">{team.stats.gls}</span>
+                <span className="is-extra w-4 text-center text-muted">{team.stats.gls}</span>
                 <span
-                  className="w-4.5 text-center text-muted"
+                  className="is-extra w-4.5 text-center text-muted"
                   title={`Fair Play: ${team.stats.fp || 0}`}
                 >
                   {team.stats.fp || 0}
@@ -206,6 +209,7 @@ function GroupStageGroups() {
 
   return (
     <section id="view-home" className="view-section block">
+      <h1 className="sr-only">Grupos</h1>
       {/* Pestañas y paneles de móvil (sólo en modo grupos) */}
       <Tabs
         className="hide-on-desktop mx-auto mt-0 mb-5 max-w-105"

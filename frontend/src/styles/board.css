@@ -666,6 +666,7 @@
 
   .board-ranking .board-ranking-table {
     width: 100%;
+    min-width: 18.5rem;
     table-layout: fixed;
   }
 
@@ -684,12 +685,15 @@
     min-width: 0;
   }
 
-  .board-ranking .poker-table-scroll {
-    overflow-x: clip;
-  }
+  /* Sin sitio para todo, manda el nombre: las partidas jugadas se quedan fuera. */
+  @media (max-width: 22.5rem) {
+    .board-ranking .board-ranking-table {
+      min-width: 0;
+    }
 
-  .board-ranking .board-ranking-table {
-    min-width: 0;
+    .board-ranking .board-ranking-table .is-extra {
+      display: none;
+    }
   }
 
   .board-ranking .board-ranking-table .poker-stats-name {
@@ -906,13 +910,12 @@
   }
 
   .board-game-tile strong {
-    overflow: hidden;
     font-family: 'Anton', 'Arial Narrow', sans-serif;
     font-size: 1.125rem;
     font-weight: 400;
-    text-overflow: ellipsis;
+    line-height: 1.2;
     text-transform: uppercase;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
 
   .board-game-tile small {

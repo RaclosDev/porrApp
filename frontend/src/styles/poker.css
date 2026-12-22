@@ -507,7 +507,7 @@
 
   /* Tapete: el reloj se lee desde lejos, por eso va sobre fondo oscuro y separado del papel. */
   .poker-felt {
-    --text-muted: #c3d5c6;
+    --text-muted: #dce8de;
     /* El tapete es oscuro en los dos temas: el error de un campo usa el rojo claro. */
     --field-error: #fc9a9a;
     position: relative;
@@ -536,6 +536,8 @@
   .poker-felt.poker-empty {
     /* Las capas de dentro (pared, cifras) no salen de la tarjeta ni tapan menús. */
     isolation: isolate;
+    /* El crupier y las cifras se miden con la tarjeta: en tableta es mucho más estrecha que la ventana. */
+    container-type: inline-size;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -550,9 +552,10 @@
     --accent-on: #111827;
     color: var(--text-main);
     overflow: hidden;
+    isolation: isolate;
     padding: 0 1rem 1.5rem;
     border: 3px solid var(--felt-gold);
-    background: #6e6e6e;
+    background: #4d4d4d;
     box-shadow: 0 6px 18px rgb(0 0 0 / 0.35);
   }
 
@@ -560,6 +563,7 @@
   .poker-felt.poker-empty::after {
     position: absolute;
     inset: 0;
+    z-index: -1;
     background:
       radial-gradient(ellipse at 50% 40%, transparent 55%, rgb(42 29 10 / 0.5)),
       url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' seed='5'/%3E%3CfeColorMatrix values='0 0 0 0 0.18 0 0 0 0 0.13 0 0 0 0 0.04 0 0 0 0.3 0'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23g)'/%3E%3C/svg%3E");
@@ -568,7 +572,7 @@
   }
 
   .poker-empty-stage {
-    --crupier-size: clamp(170px, 52vw, 250px);
+    --crupier-size: clamp(150px, 56cqi, 250px);
 
     display: flex;
     flex-direction: column;
@@ -1146,38 +1150,35 @@
     border-radius: 6px;
   }
 
+  /* Los topes en `vw` son para la letra ampliada: el puesto no se ensancha con ella. */
   .poker-podium-name {
     max-width: 100%;
-    font-size: 0.9375rem;
+    font-size: min(0.9375rem, 4.7vw);
     line-height: 1.15;
     text-align: center;
     overflow-wrap: anywhere;
   }
 
   .poker-podium .sticker-featured .poker-podium-name {
-    font-size: 1.125rem;
+    font-size: min(1.125rem, 5.7vw);
   }
 
   .poker-podium .sticker-rank {
     top: 3px;
     left: 6px;
-    font-size: 0.9375rem;
+    font-size: min(0.9375rem, 4.7vw);
     line-height: 1.15;
   }
 
   .poker-podium-value {
     display: grid;
-    font-size: 0.875rem;
+    font-size: min(0.875rem, 4.4vw);
     line-height: 1.15;
     text-align: center;
   }
 
-  .poker-podium-value > span {
-    white-space: nowrap;
-  }
-
   .poker-podium .sticker-featured .poker-podium-value {
-    font-size: 1rem;
+    font-size: min(1rem, 5vw);
   }
 
   /* Selector de torneo, igual que el de jornadas pero con pulsadores de 44 px. */
@@ -2642,7 +2643,7 @@
   /* Cifras del torneo del histórico: una sola fila de casillas, también en el móvil. */
   .poker-history-facts {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(max(4.6rem, 20%), 1fr));
     gap: 0.4rem;
     margin: 0.5rem 0 0.4rem;
   }
@@ -3620,7 +3621,7 @@
 
   /* Crupier con una cifra pintada en la pared a cada lado, a la altura de los hombros. */
   .poker-empty-stage:has(.poker-empty-row) {
-    --crupier-size: clamp(150px, 44vw, 250px);
+    --crupier-size: clamp(130px, 48cqi, 250px);
   }
 
   .poker-empty-row {
@@ -3655,7 +3656,7 @@
   .poker-wall-metric dd {
     margin: 0.1rem 0 0;
     font-family: 'Anton', 'Arial Narrow', sans-serif;
-    font-size: clamp(1.15rem, 5vw, 2rem);
+    font-size: clamp(1rem, 5.5cqi, 2rem);
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
     line-height: 1.05;
@@ -4096,7 +4097,7 @@
     font-family: 'Anton', 'Arial Narrow', sans-serif;
     font-size: min(clamp(0.85rem, 3.4vw, 1.15rem), calc(100cqi / (var(--wall-chars, 5) * 0.42)));
     font-weight: 400;
-    opacity: 0.6;
+    opacity: 0.85;
   }
 
   /* Esquina de la pared: editar el torneo en juego. */

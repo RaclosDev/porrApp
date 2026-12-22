@@ -77,8 +77,7 @@ export default function TennisSearch({
   if (players.length === 0) {
     return (
       <InsightsNotice title="Todavía no hay partidos que mostrar">
-        Las predicciones de cada partido se ven en cuanto empieza. Entonces podrás buscar aquí a
-        cada jugador.
+        Se ven cuando empieza cada partido.
       </InsightsNotice>
     );
   }
@@ -114,12 +113,7 @@ export default function TennisSearch({
         placeholder="Elige un jugador"
       />
 
-      {!player || !row ? (
-        <InsightsNotice title="Elige un jugador">
-          Verás en qué partidos del cuadro lo da ganador la liga y quién es. Solo salen los partidos
-          que ya han empezado.
-        </InsightsNotice>
-      ) : (
+      {!player || !row ? null : (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
           <section
             aria-labelledby="search-player-title"

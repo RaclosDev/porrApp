@@ -190,11 +190,6 @@ export default function PointsInput(props: EntryInputProps) {
               : 'Cuadra: lo que ganan unos lo pierden otros.'}
         </p>
       )}
-      {match.sheet === 'FINAL' && !mode && !editing && (
-        <p className="poker-note">
-          ¿Solo queréis el ganador? Pon 1 punto al que gana y deja el resto vacío.
-        </p>
-      )}
     </section>
   );
 }

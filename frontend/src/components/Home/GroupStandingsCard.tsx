@@ -49,8 +49,8 @@ export default function GroupStandingsCard({
         <h3 className="album-sheet-title mb-0 text-left">Grupo {groupName}</h3>
         <div className="flex gap-2 text-[0.75em] font-bold text-muted pr-1.5">
           <span className="w-5 text-center">DG</span>
-          <span className="w-4 text-center">GF</span>
-          {showFairPlay && <span className="w-4.5 text-center">FP</span>}
+          <span className="is-extra w-4 text-center">GF</span>
+          {showFairPlay && <span className="is-extra w-4.5 text-center">FP</span>}
           <span className="w-6 text-center">PTS</span>
         </div>
       </div>
@@ -65,12 +65,12 @@ export default function GroupStandingsCard({
             <Flag team={team.name} logo={team.logo} />
           </span>
           <span
-            className={`grow whitespace-nowrap overflow-hidden text-ellipsis mr-2 ${idx < 2 ? 'font-bold' : 'font-normal'}`}
+            className={`grow min-w-0 whitespace-nowrap overflow-hidden text-ellipsis mr-2 ${idx < 2 ? 'font-bold' : 'font-normal'}`}
           >
             {team.name}
           </span>
           {team.status}
-          <div className="flex gap-2 text-[0.85em] text-muted">
+          <div className="flex shrink-0 gap-2 text-[0.85em] text-muted">
             <span
               className="w-5 text-center"
               style={{
@@ -79,8 +79,8 @@ export default function GroupStandingsCard({
             >
               {team.diff > 0 ? `+${team.diff}` : team.diff}
             </span>
-            <span className="w-4 text-center">{team.gls}</span>
-            {showFairPlay && <span className="w-4.5 text-center">{team.fp}</span>}
+            <span className="is-extra w-4 text-center">{team.gls}</span>
+            {showFairPlay && <span className="is-extra w-4.5 text-center">{team.fp}</span>}
             <span className="w-6 text-center font-bold text-main">{team.pts}</span>
           </div>
         </div>

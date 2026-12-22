@@ -2,7 +2,6 @@ import type { ChartStage, ChartUser, Selection, TimeScale } from './evolutionDat
 interface ChartCanvasProps {
   mode: 'rank' | 'points';
   timeScale: TimeScale;
-  zoomLevel: number;
   hoveredUser: ChartUser['key'] | null;
   setHoveredUser: (key: ChartUser['key'] | null) => void;
   hoveredStageIdx: number | null;
@@ -25,7 +24,6 @@ interface ChartCanvasProps {
 export default function ChartCanvas({
   mode,
   timeScale,
-  zoomLevel,
   hoveredUser,
   setHoveredUser,
   hoveredStageIdx,
@@ -49,14 +47,9 @@ export default function ChartCanvas({
       style={{ WebkitOverflowScrolling: 'touch' }}
     >
       <svg
-        className="w-full h-auto block overflow-visible [transition:min-width_0.3s_cubic-bezier(0.2,_0.8,_0.2,_1)]"
-        viewBox={`0 0 ${width} ${height}`}
-        style={{
-          minWidth:
-            timeScale === 'rounds'
-              ? `${Math.max(100, zoomLevel * 100)}%`
-              : `${Math.max(750, zoomLevel * 750)}px`,
-        }}
+        className="block"
+        width={width}
+        height={height}
         onClick={() => {
           setHoveredStageIdx(null);
           setHoveredUser(null);
@@ -78,7 +71,7 @@ export default function ChartCanvas({
                   <text
                     x={padding.left - 10}
                     y={y + 4}
-                    fontSize="11"
+                    fontSize="12"
                     textAnchor="end"
                     fontWeight={rk === 1 ? 'bold' : 'normal'}
                     fill={rk === 1 ? 'var(--accent-cyan)' : 'var(--text-muted)'}
@@ -104,7 +97,7 @@ export default function ChartCanvas({
                     x={padding.left - 10}
                     y={y + 4}
                     fill="var(--text-muted)"
-                    fontSize="11"
+                    fontSize="12"
                     textAnchor="end"
                   >
                     {pts} pts
@@ -159,7 +152,7 @@ export default function ChartCanvas({
                   x={x}
                   y={height - 12}
                   fill={isHovered ? 'var(--accent-cyan)' : 'var(--text-muted)'}
-                  fontSize={isHovered ? '12' : '11'}
+                  fontSize="12"
                   fontWeight={isHovered ? 'bold' : 'normal'}
                   textAnchor="middle"
                 >

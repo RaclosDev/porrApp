@@ -789,11 +789,6 @@
   @media (max-width: 600px) {
     .lb-detail-toggle {
       display: inline-flex;
-      margin: 0 0 10px;
-    }
-
-    #view-leaderboard .table-container.show-detail {
-      overflow-x: auto;
     }
 
     #view-leaderboard .table-container.show-detail .leaderboard-table {

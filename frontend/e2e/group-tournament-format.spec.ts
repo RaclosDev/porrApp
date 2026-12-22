@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { isFontRequest } from './fonts';
 import type { Group, TournamentFormat } from '../src/types/api';
 import { withLeagueKind } from './leagueKind';
 
@@ -46,6 +47,7 @@ test.use({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' });
 test.beforeEach(async ({ page }) => {
   await page.route('**/*', async (route) => {
     const url = new URL(route.request().url());
+    if (isFontRequest(url)) return route.continue();
     if (url.origin !== 'http://127.0.0.1:4173') return route.abort();
     if (!url.pathname.startsWith('/api/')) return route.continue();
 

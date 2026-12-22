@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { fetchCustomLockState } from '../services/api';
 import { queryKeys } from '../services/queryKeys';
+import { useActiveLeague, useSession } from '../context/leagueData';
 
 /**
  * Estado del cierre de una competición personalizada. En los modos por ronda y por partido se
@@ -24,4 +25,16 @@ export function useCustomLock(groupId: string | null | undefined) {
     groupLocked: (group: string) => Boolean(data?.lockedGroups.includes(group)),
     pickLocked: (round: number, index: number) => Boolean(data?.lockedPicks[round]?.[index]),
   };
+}
+
+/**
+ * Si quien no tiene porra ya no puede entrar: en los cuadros propios, desde que se cierra el primer
+ * cruce. Mientras no se sepa, cuenta como cerrado.
+ */
+export function useLateEntryClosed(): boolean {
+  const { activeGroupId } = useSession();
+  const { leagueKind } = useActiveLeague();
+  const ownBracket = leagueKind === 'customBracket' || leagueKind === 'ownBracket';
+  const { state, anyLocked } = useCustomLock(ownBracket ? activeGroupId : null);
+  return ownBracket && (!state || anyLocked);
 }
