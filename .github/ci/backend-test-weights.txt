@@ -1,4 +1,5 @@
 MultiCompetitionLeagueIntegrationTest 41
+PorrAppApplicationTest 40
 LeagueSetupIntegrationTest 37
 TopScorerStoreIntegrationTest 36
 PokerMusicIntegrationTest 33
