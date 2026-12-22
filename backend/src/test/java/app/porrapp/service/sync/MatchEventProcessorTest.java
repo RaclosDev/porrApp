@@ -111,6 +111,47 @@ class MatchEventProcessorTest {
     }
 
     @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"", "mañana"})
+    @DisplayName("Sin fecha, o con una que no se entiende, el partido conserva la que tenía y su cierre")
+    void anEventWithoutADateKeepsTheStoredOne(String date) throws Exception {
+        Instant stored = Instant.parse("2026-06-15T19:00:00Z");
+        Match match = Match.builder().id(5L).externalId("401").competition(worldCup).homeTeam(spain).awayTeam(uruguay)
+                .matchDate(stored).build();
+        when(matchRepository.findByExternalId("401")).thenReturn(Optional.of(match));
+        var event = (tools.jackson.databind.node.ObjectNode) event("pre", false, "Group H", "0", "0", "Spain", "164",
+                "Uruguay", "212", "[]");
+        if (date.isEmpty()) event.remove("date");
+        else event.put("date", date);
+        SyncBatch batch = new SyncBatch(worldCup);
+
+        processor.process(event, cache, batch);
+
+        assertEquals(stored, match.getMatchDate());
+        assertFalse(batch.firstTime("sin-fecha"), "queda avisado una vez por pasada");
+    }
+
+    @Test
+    @DisplayName("Si falla la puntuación de un final ya puntuado en directo, la pasada siguiente la repite")
+    void aFailedFinalScoringIsRetried() throws Exception {
+        Match match = Match.builder().id(5L).externalId("401").competition(worldCup).homeTeam(spain).awayTeam(uruguay)
+                .homeScore(1).awayScore(0).status(MatchStatusNormalized.LIVE).build();
+        when(matchRepository.findByExternalId("401")).thenReturn(Optional.of(match));
+        var end = event("post", true, "Group H", "2", "1", "Spain", "164", "Uruguay", "212", "[]");
+        org.mockito.Mockito.doThrow(new IllegalStateException("sin conexión")).doNothing()
+                .when(matchPointsService).evaluatePredictionsForMatch(match);
+
+        processor.process(end, cache, new SyncBatch(worldCup));
+        verify(matchRepository).setScoringPending(5L, true);
+
+        // La pasada siguiente lee el partido otra vez, ya marcado y sin ningún cambio.
+        match.setScoringPending(true);
+        processor.process(end, cache, new SyncBatch(worldCup));
+
+        verify(matchPointsService, org.mockito.Mockito.times(2)).evaluatePredictionsForMatch(match);
+        verify(matchRepository).setScoringPending(5L, false);
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.CsvSource({"STATUS_CANCELED,CANCELLED", "STATUS_POSTPONED,POSTPONED", "STATUS_SUSPENDED,SUSPENDED", "STATUS_ABANDONED,ABANDONED"})
     void preservesProviderInterruptionStatus(String external, MatchStatusNormalized expected) throws Exception {
         var event = event("pre", false, "Group H", "0", "0", "Spain", "164", "Uruguay", "212", "[]");

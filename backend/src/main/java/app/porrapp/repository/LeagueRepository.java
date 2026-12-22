@@ -64,6 +64,10 @@ public interface LeagueRepository extends JpaRepository<League, Long> {
     @Query("SELECT l FROM League l WHERE l.id = :id")
     Optional<League> findWithLockById(@Param("id") Long id);
 
+    /** Ligas de predicciones que ha creado una cuenta (las antiguas no tienen clase guardada). */
+    @Query("SELECT count(l) FROM League l WHERE l.adminUser.id = :adminUserId AND (l.kind IS NULL OR l.kind = 'POOL')")
+    long countPoolsByAdminUserId(@Param("adminUserId") Long adminUserId);
+
     /** La liga pública más antigua: la que se enseña en la portada y en la demo. */
     @EntityGraph(attributePaths = "adminUser")
     Optional<League> findFirstByPublicLeagueTrueOrderByIdAsc();

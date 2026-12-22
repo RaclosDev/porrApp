@@ -33,8 +33,8 @@ final class PokerTournament {
 
     /**
      * Cambia los ajustes con la mesa ya en juego. Lo apuntado tiene que seguir cabiendo: el nivel en curso,
-     * las recompras y extras hechos y las cantidades fijas del reparto. Si cambia la duración del nivel en
-     * curso, se conserva lo ya jugado de él.
+     * las recompras y extras hechos (salvo los que ya pasaban del límite por una corrección a mano) y las
+     * cantidades fijas del reparto. Si cambia la duración del nivel en curso, se conserva lo ya jugado de él.
      */
     static void editLive(PokerSession session, Settings settings, long now) {
         validate(settings);
@@ -44,11 +44,11 @@ final class PokerTournament {
             throw BusinessException.badRequest("El torneo va por el nivel " + (clock.level() + 1)
                     + ". Deja al menos " + (clock.level() + 1) + " niveles");
         }
-        if (session.getEntries().stream().anyMatch(entry -> !allowed(settings.rebuy(), entry.rebuys())
-                || !allowed(settings.addOn(), entry.addOns()))) {
+        Settings before = session.getSettings();
+        if (session.getEntries().stream().anyMatch(entry -> !fits(before.rebuy(), settings.rebuy(), entry.rebuys())
+                || !fits(before.addOn(), settings.addOn(), entry.addOns()))) {
             throw BusinessException.badRequest("Hay recompras o extras de fichas apuntados que ya no caben. Quítalos antes");
         }
-        Settings before = session.getSettings();
         session.setSettings(settings);
         checkAmountsFit(settings.prizeAmounts(), pot(session));
         if (clock != null && clock.remainingMs() > 0) {
@@ -68,6 +68,7 @@ final class PokerTournament {
         if (entries.isEmpty()) throw BusinessException.conflict("La mesa no puede quedarse sin jugadores");
         session.setEntries(entries);
         session.setEliminations(session.getEliminations().stream().filter(id -> id != playerId).toList());
+        forgetComebacks(session, playerId);
         // Si con el bote menor ya no caben las cantidades fijas, el reparto vuelve a los porcentajes.
         Settings settings = session.getSettings();
         List<Long> amounts = settings.prizeAmounts();
@@ -154,6 +155,7 @@ final class PokerTournament {
                 .filter(entry -> command.playerId() != null && entry.playerId() == command.playerId()).findFirst()
                 .orElseThrow(() -> BusinessException.notFound("Jugador no encontrado"));
         replaceEntry(session, player.withExtras(command.rebuys(), command.addOns()));
+        forgetComebacks(session, player.playerId());
         fitPrizes(session);
     }
 
@@ -169,6 +171,7 @@ final class PokerTournament {
             throw BusinessException.badRequest("Los eliminados tienen que ser jugadores de la mesa y dejar a uno en juego");
         }
         session.setEliminations(List.copyOf(order));
+        session.setComebacks(List.of());
     }
 
     /**
@@ -206,7 +209,14 @@ final class PokerTournament {
                 ? new Entry(newId, newName, entry.rebuys(), entry.addOns(), entry.finalChips(), entry.prizeCents(),
                         entry.points())
                 : entry).toList());
-        session.setEliminations(session.getEliminations().stream().map(id -> id == oldId ? newId : id).toList());
+        session.setEliminations(swapped(session.getEliminations(), oldId, newId));
+        session.setComebacks(session.getComebacks().stream().map(back -> new Comeback(
+                back.playerId() == oldId ? newId : back.playerId(), back.rebuys(),
+                swapped(back.after(), oldId, newId))).toList());
+    }
+
+    private static List<Long> swapped(List<Long> ids, long oldId, long newId) {
+        return ids.stream().map(id -> id == oldId ? newId : id).toList();
     }
 
     /** Edición del organizador: va a cualquier nivel (también hacia atrás) con el tiempo que se diga. */
@@ -272,7 +282,10 @@ final class PokerTournament {
             session.setSettings(settings);
         }
         for (ResultEdit edit : request.standings()) {
-            if (!allowed(settings.rebuy(), edit.rebuys()) || !allowed(settings.addOn(), edit.addOns())) {
+            Entry noted = entries.stream().filter(entry -> entry.playerId() == edit.playerId()).findFirst().orElseThrow();
+            // El límite frena los aumentos: lo que ya se apuntó a mano por encima se puede dejar como está.
+            if (edit.rebuys() > noted.rebuys() && !allowed(settings.rebuy(), edit.rebuys())
+                    || edit.addOns() > noted.addOns() && !allowed(settings.addOn(), edit.addOns())) {
                 throw BusinessException.badRequest("Hay más recompras o add-ons de los que permite el torneo");
             }
         }
@@ -300,6 +313,11 @@ final class PokerTournament {
 
     private static boolean allowed(Extra extra, int count) {
         return count == 0 || extra != null && (extra.limit() == null || count <= extra.limit());
+    }
+
+    /** Lo apuntado cabe en los ajustes nuevos, o ya pasaba de los de antes y el extra sigue existiendo. */
+    private static boolean fits(Extra before, Extra after, int count) {
+        return allowed(after, count) || !allowed(before, count) && (after != null || before == null);
     }
 
     private static void checkAmountsFit(List<Long> amounts, long pot) {
@@ -376,7 +394,14 @@ final class PokerTournament {
                 || clock.remainingMs() == 0) {
             throw BusinessException.conflict("Ese extra de fichas ya no está disponible para este jugador");
         }
-        if (comeback) revive(session, player.playerId());
+        if (comeback) {
+            List<Long> out = session.getEliminations();
+            var comebacks = new ArrayList<>(session.getComebacks());
+            comebacks.add(new Comeback(player.playerId(), player.rebuys() + 1,
+                    List.copyOf(out.subList(0, out.indexOf(player.playerId())))));
+            session.setComebacks(comebacks);
+            revive(session, player.playerId());
+        }
         replaceEntry(session, rebuy ? player.rebuy() : player.addOn());
     }
 
@@ -388,7 +413,30 @@ final class PokerTournament {
         if ((rebuy ? player.rebuys() : player.addOns()) == 0) {
             throw BusinessException.conflict("Este jugador no tiene ningún extra de ese tipo");
         }
+        if (rebuy) undoComeback(session, player);
         replaceEntry(session, player.undoExtra(rebuy));
+    }
+
+    /** Si la recompra que se deshace es la que devolvió al jugador a la mesa, vuelve a su puesto entre los eliminados. */
+    private static void undoComeback(PokerSession session, Entry player) {
+        Comeback back = session.getComebacks().stream().filter(one -> one.playerId() == player.playerId()
+                && one.rebuys() == player.rebuys()).findFirst().orElse(null);
+        if (back == null) return;
+        var out = new ArrayList<>(session.getEliminations());
+        if (!out.contains(player.playerId())) {
+            if (remaining(session) <= 1) {
+                throw BusinessException.conflict("Es el único que queda en la mesa: deshaz antes la última eliminación");
+            }
+            int place = 0;
+            for (int i = 0; i < out.size(); i++) if (back.after().contains(out.get(i))) place = i + 1;
+            out.add(place, player.playerId());
+            session.setEliminations(out);
+        }
+        session.setComebacks(session.getComebacks().stream().filter(one -> one != back).toList());
+    }
+
+    private static void forgetComebacks(PokerSession session, long playerId) {
+        session.setComebacks(session.getComebacks().stream().filter(back -> back.playerId() != playerId).toList());
     }
 
     private static void replaceEntry(PokerSession session, Entry player) {

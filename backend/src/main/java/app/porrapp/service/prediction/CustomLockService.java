@@ -25,6 +25,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.TreeSet;
 
 /**
@@ -87,19 +88,27 @@ public class CustomLockService {
     }
 
     public LockState state(Edition edition) {
+        return state(edition, Set.of());
+    }
+
+    /**
+     * Como {@link #state(Edition)}, para quien movió la fecha de algún partido con las predicciones ya a la vista:
+     * esos partidos ({@code frozen}) cuentan para esa persona como ya empezados.
+     */
+    public LockState state(Edition edition, Set<Long> frozen) {
         List<Match> all = edition.getCompetition() == null ? List.of()
                 : matches.findByCompetitionId(edition.getCompetition().getId());
-        return state(edition, all);
+        return state(edition, all, frozen);
     }
 
     /** Calcula el cierre que quedaría al quitar un partido, antes de modificar la base de datos. */
     public LockState stateWithoutMatch(Edition edition, Long matchId) {
         List<Match> remaining = matches.findByCompetitionId(edition.getCompetition().getId()).stream()
                 .filter(match -> !matchId.equals(match.getId())).toList();
-        return state(edition, remaining);
+        return state(edition, remaining, Set.of());
     }
 
-    private LockState state(Edition edition, List<Match> all) {
+    private LockState state(Edition edition, List<Match> all, Set<Long> frozen) {
         if (edition.getPoolFormat() == PoolFormat.SEASON) return seasonState(edition, all);
         if (PoolFormat.isMatchBased(edition.getPoolFormat())) {
             // Por jornadas (y superviviente) cada partido se cierra por su cuenta: aquí solo interesa el criterio elegido.
@@ -132,7 +141,7 @@ public class CustomLockService {
         }
 
         if (!mode.progressive()) {
-            boolean locked = edition.isLocked(clock);
+            boolean locked = edition.isLocked(clock) || !frozen.isEmpty();
             List<List<Boolean>> picks = new ArrayList<>();
             for (int round = 0, count = firstRound.size(); round < totalRounds; round++, count = (count + 1) / 2) {
                 picks.add(new ArrayList<>(java.util.Collections.nCopies(count, locked)));
@@ -146,7 +155,7 @@ public class CustomLockService {
         for (String group : groupNames) {
             List<Match> fixtures = all.stream()
                     .filter(match -> "group".equals(match.getRound()) && group.equals(match.getGroupName())).toList();
-            groupLocks.put(group, anyStarted(fixtures, offset, now, upcoming));
+            groupLocks.put(group, anyStarted(fixtures, offset, now, upcoming) || anyFrozen(fixtures, frozen));
         }
 
         List<List<Boolean>> picks = new ArrayList<>();
@@ -155,13 +164,15 @@ public class CustomLockService {
         for (int round = 0, count = firstRound.size(); round < totalRounds; round++, previous = count, count = (count + 1) / 2) {
             List<Match> created = round == 0 ? firstRound : placed(competition, firstRound,
                     round < bracket.size() ? bracket.get(round) : List.of(), round, count);
-            boolean roundLocked = mode == PredictionLockMode.PER_ROUND && anyStarted(created, offset, now, upcoming);
+            boolean roundLocked = mode == PredictionLockMode.PER_ROUND
+                    && (anyStarted(created, offset, now, upcoming) || anyFrozen(created, frozen));
             List<Boolean> row = new ArrayList<>();
             for (int index = 0; index < count; index++) {
                 // Quien pasa por descanso no se elige: no cuenta para el cierre.
                 boolean forced = round == 0 ? firstRound.get(index).getAwayTeam() == null : index * 2 + 1 >= previous;
                 boolean locked = !forced && (roundLocked || index < created.size() && created.get(index) != null
-                        && started(created.get(index), offset, now, mode == PredictionLockMode.PER_MATCH ? upcoming : null));
+                        && (frozen.contains(created.get(index).getId()) || started(created.get(index), offset, now,
+                                mode == PredictionLockMode.PER_MATCH ? upcoming : null)));
                 row.add(locked);
                 allPicks &= forced || locked;
             }
@@ -412,6 +423,10 @@ public class CustomLockService {
             slots.set(free, match);
         }
         return slots;
+    }
+
+    private static boolean anyFrozen(List<Match> fixtures, Set<Long> frozen) {
+        return !frozen.isEmpty() && fixtures.stream().anyMatch(match -> match != null && frozen.contains(match.getId()));
     }
 
     private static boolean anyStarted(List<Match> fixtures, int offset, Instant now, List<Instant> upcoming) {

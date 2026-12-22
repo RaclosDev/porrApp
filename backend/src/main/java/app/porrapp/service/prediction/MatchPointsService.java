@@ -12,7 +12,6 @@ import app.porrapp.repository.EditionRepository;
 import app.porrapp.repository.FightRepository;
 import app.porrapp.repository.MatchPredictionRepository;
 import app.porrapp.repository.MatchRepository;
-import app.porrapp.repository.PredictionRepository;
 import app.porrapp.scoring.MatchScoreResult;
 import app.porrapp.scoring.MatchScoringCalculator;
 import app.porrapp.scoring.ScoringRuleSet;
@@ -36,7 +35,6 @@ public class MatchPointsService {
 
     private final MatchRepository matchRepository;
     private final MatchPredictionRepository matchPredictionRepository;
-    private final PredictionRepository predictionRepository;
     private final EditionRepository editionRepository;
     private final MatchScoringCalculator matchScoringCalculator;
     private final ScoreInvalidationService scoreInvalidationService;
@@ -108,10 +106,7 @@ public class MatchPointsService {
     /** Las porras con pronósticos en el partido se vuelven a sumar, y sus clasificaciones dejan la caché. */
     private void recalculate(Set<Prediction> predictions) {
         evictLeaderboardsOf(predictions);
-        for (Prediction prediction : predictions) {
-            prediction.setScoreCalculatedAt(null);
-            predictionRepository.save(prediction);
-        }
+        scoreInvalidationService.invalidatePredictions(predictions);
     }
 
     /** Solo las clasificaciones de las ligas con pronósticos en el partido; las demás no cambian. */

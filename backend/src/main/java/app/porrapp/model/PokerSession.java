@@ -60,4 +60,9 @@ public class PokerSession {
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(nullable = false, columnDefinition = "jsonb")
     private List<app.porrapp.dto.PokerDTO.Edit> edits = List.of();
+
+    /** Eliminados que volvieron con una recompra, para devolverlos a su puesto si se deshace. */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(nullable = false, columnDefinition = "jsonb")
+    private List<app.porrapp.dto.PokerDTO.Comeback> comebacks = List.of();
 }

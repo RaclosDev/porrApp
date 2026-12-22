@@ -253,7 +253,7 @@ export default function CustomLockCard({
         </form>
       )}
       <p className="league-admin-muted">
-        Si retrasas el cierre, lo cerrado se vuelve a abrir.
+        Lo ya cerrado con predicciones no se vuelve a abrir.
         {lock.progressive &&
           !matchday &&
           ' Quien no envíe su predicción antes del primer cierre se queda fuera.'}

@@ -5,14 +5,18 @@ import app.porrapp.model.Competition;
 import app.porrapp.model.SeasonFormat;
 import app.porrapp.model.SeasonStanding;
 import app.porrapp.repository.CompetitionRepository;
+import app.porrapp.repository.MatchRepository;
 import app.porrapp.repository.SeasonStandingRepository;
 import app.porrapp.service.prediction.ScoreInvalidationService;
+import app.porrapp.service.sync.EventRounds;
+import app.porrapp.util.LateMatches;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -25,9 +29,10 @@ import java.util.stream.Collectors;
  * liga de la Champions, la temporada regular de la NBA…) en cuanto todos los equipos de una tabla han jugado
  * sus partidos: el puesto y la zona de cada uno quedan guardados para corregir las predicciones de zonas.
  * <p>
- * Usa el puesto oficial del proveedor, que ya aplica los desempates del reglamento. Una tabla con algún equipo
- * que no casa con el catálogo no se congela: puntuaría con el equipo equivocado. Se queda en el registro de
- * errores y se vuelve a intentar en la siguiente pasada.
+ * Usa el puesto oficial del proveedor, que ya aplica los desempates del reglamento; la clasificación calculada
+ * que se enseña cuando no responde no se congela nunca, ni tampoco con un partido de la fase aún en juego. Una
+ * tabla con algún equipo que no casa con el catálogo no se congela: puntuaría con el equipo equivocado. Se queda
+ * en el registro de errores y se vuelve a intentar en la siguiente pasada.
  */
 @Slf4j
 @Service
@@ -38,6 +43,10 @@ public class SeasonStandingsFreezer {
     private final CompetitionService competitionService;
     private final SeasonStandingRepository seasonStandingRepository;
     private final ScoreInvalidationService scoreInvalidationService;
+    private final MatchRepository matchRepository;
+
+    /** Un partido sin terminar de hace más tiempo es un resto del calendario, no uno que se esté jugando. */
+    private static final Duration STILL_PLAYING = Duration.ofDays(2);
 
     @Scheduled(initialDelay = 300_000, fixedDelay = 3_600_000)
     @SchedulerLock(name = "seasonStandingsFreezer", lockAtMostFor = "PT30M", lockAtLeastFor = "PT5M")
@@ -63,8 +72,13 @@ public class SeasonStandingsFreezer {
                 .collect(Collectors.groupingBy(SeasonStandingsFreezer::tableKey, LinkedHashMap::new, Collectors.toList()));
         Set<String> frozen = seasonStandingRepository.findFrozenTables(competition.getId());
         int count = 0;
+        Boolean playing = null;
         for (Map.Entry<String, List<LeagueStandingDTO>> table : tables.entrySet()) {
+            if (table.getValue().stream().anyMatch(LeagueStandingDTO::isCalculated)) continue;
             if (frozen.contains(table.getKey()) || !finished(format, table.getValue())) continue;
+            // El proveedor puede contar ya como jugado el partido que aún está en juego.
+            if (playing == null) playing = stillPlaying(competition, now);
+            if (playing) continue;
             List<LeagueStandingDTO> unknown = table.getValue().stream().filter(row -> row.getTeamId() == null).toList();
             if (!unknown.isEmpty()) {
                 log.error("{}: la tabla «{}» ha terminado pero {} equipos no casan con el catálogo ({}); no se congela",
@@ -81,6 +95,14 @@ public class SeasonStandingsFreezer {
         }
         if (count > 0) scoreInvalidationService.invalidateCompetition(competition.getId());
         return count;
+    }
+
+    /** Algún partido de la fase regular ha empezado y no consta como terminado. */
+    private boolean stillPlaying(Competition competition, Instant now) {
+        return matchRepository.findByCompetitionId(competition.getId()).stream()
+                .filter(match -> LateMatches.isStillToPlay(match) && !EventRounds.isKnockout(match.getRound()))
+                .anyMatch(match -> match.getMatchDate() != null && !match.getMatchDate().isAfter(now)
+                        && match.getMatchDate().isAfter(now.minus(STILL_PLAYING)));
     }
 
     /**

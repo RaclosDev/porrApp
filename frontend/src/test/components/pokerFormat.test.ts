@@ -44,6 +44,14 @@ describe('settlements', () => {
     ]);
   });
 
+  it('si se repartió más que el bote, enseña lo que queda sin cubrir', () => {
+    const payments = settlements([result(1, 'Ana', 1, 1000, 3000), result(2, 'Luis', 2, 1000, 0)]);
+    expect(payments.map(({ fromId, toId, cents }) => [fromId, toId, cents])).toEqual([
+      [2, 1, 1000],
+      [null, 1, 1000],
+    ]);
+  });
+
   it('no genera pagos si todos quedan a cero', () => {
     expect(settlements([result(1, 'Ana', 1, 0, 0), result(2, 'Luis', 2, 0, 0)])).toEqual([]);
   });

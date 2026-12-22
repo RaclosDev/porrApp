@@ -56,6 +56,9 @@ class MatchPredictionServiceTest {
     private ScoreInvalidationService scoreInvalidationService;
 
     @Mock
+    private ReopeningGuard reopeningGuard;
+
+    @Mock
     private app.porrapp.repository.FightRepository fightRepository;
 
     @InjectMocks
@@ -287,7 +290,7 @@ class MatchPredictionServiceTest {
     @Test
     @DisplayName("Si se corrige el marcador final, los puntos del pronóstico se recalculan")
     void evaluatePredictionsForMatch_ReplacesPointsAfterACorrection() {
-        Prediction prediction = Prediction.builder().id(50L).edition(edition).scoreCalculatedAt(Instant.now()).build();
+        Prediction prediction = Prediction.builder().id(50L).edition(edition).build();
         MatchPrediction mp = MatchPrediction.builder().id(1L).match(finishedMatch).prediction(prediction)
                 .homeScore(2).awayScore(1).build();
         when(matchPredictionRepository.findByMatchId(103L)).thenReturn(List.of(mp));
@@ -296,14 +299,14 @@ class MatchPredictionServiceTest {
         when(matchScoringCalculator.calculate(eq(2), eq(1), eq(2), eq(2), any(ScoringRuleSet.class)))
                 .thenReturn(new MatchScoreResult(0, false, false, false, "Fallo (0 pts)"));
         matchPointsService.evaluatePredictionsForMatch(finishedMatch);
-        prediction.setScoreCalculatedAt(Instant.now());
 
         finishedMatch.setAwayScore(2);
         matchPointsService.evaluatePredictionsForMatch(finishedMatch);
 
         assertEquals(0, mp.getPointsAwarded());
         assertFalse(mp.getIsExactScore());
-        assertNull(prediction.getScoreCalculatedAt(), "la porra tiene que recalcular su total");
+        // La porra tiene que recalcular su total cada vez.
+        verify(scoreInvalidationService, times(2)).invalidatePredictions(java.util.Set.of(prediction));
     }
 
     @Test
@@ -410,7 +413,7 @@ class MatchPredictionServiceTest {
     void rescoreEdition_AppliesTheNewRulesToFinishedMatches() {
         // Calculador real: lo que se comprueba son los puntos que salen de las reglas de la liga.
         MatchPointsService service = new MatchPointsService(matchRepository, matchPredictionRepository,
-                predictionRepository, editionRepository, new MatchScoringCalculator(), scoreInvalidationService,
+                editionRepository, new MatchScoringCalculator(), scoreInvalidationService,
                 null);
         edition.setScoringRulesJson(ScoringRuleSet.builder()
                 .exactScorePoints(10).correctSignPoints(2).goalDiffBonusPoints(0).build().toJson());

@@ -2,6 +2,7 @@ package app.porrapp.service.prediction;
 
 import app.porrapp.util.AfterCommit;
 import app.porrapp.model.Competition;
+import app.porrapp.model.Prediction;
 import app.porrapp.repository.EditionRepository;
 import app.porrapp.repository.PredictionRepository;
 import lombok.RequiredArgsConstructor;
@@ -10,6 +11,9 @@ import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+import java.util.Objects;
 
 /**
  * Invalida las puntuaciones guardadas de las porras ({@code predictions.score_calculated_at}).
@@ -61,6 +65,13 @@ public class ScoreInvalidationService {
         // Solo cambia la clasificación de la liga de esa edición.
         editionRepository.findLeagueIdByEditionId(editionId).ifPresent(this::evictLeaderboardAfterCommit);
         return cleared;
+    }
+
+    /** Invalida unas porras concretas; vaciar la clasificación de sus ligas es cosa de quien llama. */
+    @Transactional
+    public void invalidatePredictions(java.util.Collection<Prediction> predictions) {
+        List<Long> ids = predictions.stream().map(Prediction::getId).filter(Objects::nonNull).sorted().toList();
+        if (!ids.isEmpty()) predictionRepository.clearCalculatedScores(ids);
     }
 
     /** Vacía la caché de clasificaciones cuando se confirma la transacción, para no servir puntos viejos. */

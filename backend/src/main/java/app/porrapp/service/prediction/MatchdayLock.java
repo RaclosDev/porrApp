@@ -5,11 +5,15 @@ import app.porrapp.model.Match;
 import app.porrapp.model.PredictionLockMode;
 import app.porrapp.model.Sport;
 import app.porrapp.model.Team;
+import app.porrapp.service.sync.EventRounds;
 import app.porrapp.util.AppTime;
 import app.porrapp.util.MatchRound;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -17,10 +21,16 @@ import java.util.function.Function;
 
 /**
  * Cuándo se cierra cada partido de una liga por jornadas: al empezar el propio partido, al empezar el
- * primer partido de su día o al empezar el primero de su jornada; siempre menos el margen elegido.
+ * primer partido de su día o al empezar el primero de su jornada; siempre menos el margen elegido. Un partido
+ * jugado mucho antes que el grueso de su jornada se cierra solo y no arrastra a los demás.
  */
 public final class MatchdayLock {
     private MatchdayLock() {}
+
+    /** Más de una semana antes que el grueso de su jornada: el partido se ha adelantado. */
+    static final Duration EARLY_GAP = Duration.ofDays(7);
+    /** Como mucho uno de cada tres: si son más, no son adelantados sino aplazados los otros. */
+    private static final int EARLY_SHARE = 3;
 
     /** Modo efectivo: las ligas creadas antes de poder elegir cierran partido a partido. */
     public static PredictionLockMode mode(Edition edition) {
@@ -45,11 +55,15 @@ public final class MatchdayLock {
         PredictionLockMode mode = mode(edition);
         int offset = edition == null ? 0 : Math.max(0, edition.getLockOffsetMinutes());
         Function<Match, Object> key = groupKey(edition);
-        Map<Object, Instant> first = new HashMap<>();
+        Map<Object, List<Match>> groups = new HashMap<>();
         for (Match match : mode == PredictionLockMode.PER_MATCH ? matches : calendar) {
             if (match.getMatchDate() == null) continue;
-            first.merge(key.apply(match), match.getMatchDate(), (left, right) -> left.isBefore(right) ? left : right);
+            groups.computeIfAbsent(key.apply(match), group -> new ArrayList<>()).add(match);
         }
+        Instant since = edition == null ? null : edition.getEarlyMatchesSince();
+        Map<Object, Instant> first = new HashMap<>();
+        groups.forEach((group, round) -> first.put(group, mode == PredictionLockMode.PER_ROUND
+                ? roundStart(round, offset, since) : earliest(round)));
         Map<Long, Instant> locks = new HashMap<>();
         for (Match match : matches) {
             if (match.getMatchDate() == null || match.getId() == null) continue;
@@ -59,6 +73,24 @@ public final class MatchdayLock {
             locks.put(match.getId(), start.minus(offset, ChronoUnit.MINUTES));
         }
         return locks;
+    }
+
+    /**
+     * Empiece de una jornada: su primer partido, sin contar los adelantados (más de {@link #EARLY_GAP} antes que el
+     * grueso). En las eliminatorias a doble partido la ida nunca es un adelantado de la vuelta. Si con el primer
+     * partido la jornada ya se había cerrado antes de {@code since}, sigue cerrada.
+     */
+    private static Instant roundStart(List<Match> round, int offset, Instant since) {
+        Instant earliest = earliest(round);
+        if (round.stream().anyMatch(match -> EventRounds.isKnockout(match.getRound()))) return earliest;
+        if (since != null && !earliest.minus(offset, ChronoUnit.MINUTES).isAfter(since)) return earliest;
+        List<Instant> dates = round.stream().map(Match::getMatchDate).sorted().toList();
+        Instant bulk = dates.get(dates.size() / EARLY_SHARE);
+        return dates.stream().filter(date -> !date.isBefore(bulk.minus(EARLY_GAP))).findFirst().orElse(earliest);
+    }
+
+    private static Instant earliest(List<Match> matches) {
+        return matches.stream().map(Match::getMatchDate).min(Comparator.naturalOrder()).orElseThrow();
     }
 
     /**

@@ -40,6 +40,9 @@ public class MatchPredictionService {
     private final ScoreInvalidationService scoreInvalidationService;
     private final MatchSelectionService matchSelectionService;
     private final FightRepository fightRepository;
+    private final ReopeningGuard reopeningGuard;
+
+    private static final String FROZEN = "Moviste la fecha con las predicciones ya cerradas: la tuya se queda como estaba";
 
     /** Valor de {@code round} que pide solo la jornada en curso: lo que enseña la portada de la liga. */
     public static final String CURRENT_ROUND = "current";
@@ -77,6 +80,9 @@ public class MatchPredictionService {
         ScoringRuleSet rules = ScoringRuleSet.forEdition(edition);
         Map<Long, Fight> fights = MatchPointsService.fightsOf(fightRepository, matches);
 
+        Set<Long> frozen = email == null || edition.getCompetition().getOwnerLeague() == null ? Set.of()
+                : reopeningGuard.frozenFor(userAccountRepository.findByGoogleEmail(email).map(UserAccount::getId)
+                        .orElse(null), edition);
         Instant now = Instant.now();
         Map<Long, Instant> lockTimes = MatchdayLock.lockTimes(edition, matches,
                 MatchdayLock.needsWholeCalendar(edition) ? leagueCalendar(edition) : matches);
@@ -86,7 +92,7 @@ public class MatchPredictionService {
             Fight fight = fights.get(match.getId());
             boolean otherRound = current != null && current.isFromOtherRound(edition, match);
             result.add(toFixture(edition, match, fight, prediction, currentPoints(prediction, match, fight, rules),
-                    otherRound, lockTimes.get(match.getId()), now));
+                    otherRound, lockTimes.get(match.getId()), frozen.contains(match.getId()), now));
         }
         return result;
     }
@@ -167,7 +173,7 @@ public class MatchPredictionService {
 
     private static MatchdayFixturePredictionDTO toFixture(Edition edition, Match match, Fight fight,
                                                           MatchPrediction prediction, MatchScoreResult points,
-                                                          boolean otherRound, Instant lockAt, Instant now) {
+                                                          boolean otherRound, Instant lockAt, boolean frozen, Instant now) {
         Team home = match.getHomeTeam();
         Team away = match.getAwayTeam();
         Competition competition = match.getCompetition();
@@ -175,6 +181,7 @@ public class MatchPredictionService {
         boolean tennis = TennisScoring.applies(match);
         boolean lol = LolSeriesScoring.applies(match);
         String lockReason = lockReason(edition, match, fight, lockAt, now);
+        if (lockReason == null && frozen) lockReason = FROZEN;
         var fixture = MatchdayFixturePredictionDTO.builder()
                 .matchId(match.getId())
                 // En el LoL, el resultado de la serie (2-1, 3-0) se elige como los sets del tenis; en
@@ -306,6 +313,7 @@ public class MatchPredictionService {
             throw BusinessException.forbidden("No perteneces a esta liga privada. Debes unirte primero con un código de invitación válido.");
         }
 
+        predictionRepository.lockForSaving(user.getId(), edition.getId());
         Prediction prediction = predictionRepository.findByUserGoogleEmailAndEditionLeagueId(email, groupId)
                 .orElseGet(() -> createPrediction(user, edition, memId));
 
@@ -314,7 +322,7 @@ public class MatchPredictionService {
                 ? leagueCalendar(edition) : null;
         int savedCount = 0;
         boolean survivor = edition.getPoolFormat() == PoolFormat.SURVIVOR;
-        List<MatchPrediction> survivorPicks = survivor ? survivorPicks(prediction) : List.of();
+        List<MatchPrediction> survivorPicks = survivor ? new ArrayList<>(survivorPicks(prediction)) : List.of();
         if (survivor && survivorStanding(edition, user.getId(), prediction, survivorPicks).eliminated()) {
             throw BusinessException.conflict("Ya estás eliminado de esta liga superviviente.");
         }
@@ -338,6 +346,7 @@ public class MatchPredictionService {
         // uno costaría una sentencia por partido) y los que ya existían los actualiza Hibernate por lotes.
         Map<Long, Fight> fights = MatchPointsService.fightsOf(fightRepository, new ArrayList<>(matchesById.values()));
         Set<MatchPrediction> created = new LinkedHashSet<>();
+        Set<Long> frozen = reopeningGuard.frozenFor(user.getId(), edition);
 
         for (MatchPredictionItemDTO item : items) {
             if (item.getMatchId() == null) continue;
@@ -355,6 +364,7 @@ public class MatchPredictionService {
             }
 
             requireOpen(edition, match, calendar, now);
+            if (frozen.contains(match.getId())) throw BusinessException.conflict(FROZEN + ".");
 
             boolean mma = Sport.isMma(match.getCompetition());
             String sign = mma ? null : PickRules.sign(match, item, survivor);
@@ -365,7 +375,7 @@ public class MatchPredictionService {
                 if (!survivorRounds.add(MatchRound.label(match))) {
                     throw BusinessException.badRequest("Solo puedes elegir un equipo por " + roundWord(match) + ".");
                 }
-                checkSurvivorPick(edition, match, sign, survivorPicks, calendar, now);
+                checkSurvivorPick(edition, match, sign, survivorPicks, calendar, frozen, now);
             }
 
             MatchPrediction pick = existingByMatchId.computeIfAbsent(match.getId(), id -> MatchPrediction.builder()
@@ -375,6 +385,8 @@ public class MatchPredictionService {
             if (mma) PickRules.applyFight(pick, item, fights.get(match.getId()));
             else PickRules.applyResult(pick, item, sign);
             if (pick.getId() == null) created.add(pick);
+            // La siguiente elección del mismo envío también cuenta con esta.
+            if (survivor && !survivorPicks.contains(pick)) survivorPicks.add(pick);
             savedCount++;
         }
         if (!created.isEmpty()) matchPredictionRepository.insertAll(created);
@@ -446,22 +458,24 @@ public class MatchPredictionService {
      * la elección anterior, salvo que su partido ya esté cerrado.
      */
     private void checkSurvivorPick(Edition edition, Match match, String sign, List<MatchPrediction> picks,
-                                   List<Match> calendar, Instant now) {
+                                   List<Match> calendar, Set<Long> frozen, Instant now) {
         Team team = SurvivorRules.pickedTeam(sign, match);
         if (team == null || team.getId() == null || Team.isPlaceholder(team)) {
             throw BusinessException.badRequest("Ese equipo aún no está definido.");
         }
         String round = MatchRound.label(match);
-        for (MatchPrediction other : picks) {
+        for (MatchPrediction other : List.copyOf(picks)) {
             Match otherMatch = other.getMatch();
             if (otherMatch == null || Objects.equals(otherMatch.getId(), match.getId())) continue;
             if (round.equals(MatchRound.label(otherMatch))) {
                 Instant otherLock = MatchdayLock.lockTimes(edition, List.of(otherMatch),
                         calendar == null ? List.of(otherMatch) : calendar).get(otherMatch.getId());
-                if (MatchdayLock.closure(edition, otherMatch, otherLock, now).isClosed()) {
+                if (frozen.contains(otherMatch.getId())
+                        || MatchdayLock.closure(edition, otherMatch, otherLock, now).isClosed()) {
                     throw BusinessException.conflict("Tu elección de esta " + roundWord(otherMatch) + " ya está cerrada.");
                 }
                 matchPredictionRepository.delete(other);
+                picks.remove(other);
                 continue;
             }
             Team used = SurvivorRules.pickedTeam(other);

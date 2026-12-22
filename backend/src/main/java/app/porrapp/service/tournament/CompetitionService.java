@@ -538,6 +538,7 @@ public class CompetitionService {
                 .reversed());
         for (int i = 0; i < list.size(); i++) {
             list.get(i).setRank(i + 1);
+            list.get(i).setCalculated(true);
         }
         return list;
     }

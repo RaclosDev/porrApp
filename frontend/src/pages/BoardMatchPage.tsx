@@ -29,11 +29,7 @@ import { boardMatchQuery } from '../services/leagueScreenQueries';
 import { queryKeys } from '../services/queryKeys';
 import { confirmAction } from '../utils/confirmAction';
 import { copyWithToast } from '../utils/leagueInvite';
-
-const newRequestId = () =>
-  typeof crypto !== 'undefined' && 'randomUUID' in crypto
-    ? crypto.randomUUID()
-    : `${Date.now().toString(16)}-${Math.random().toString(16).slice(2)}`.padEnd(36, '0');
+import { newRequestId } from '../utils/requestId';
 
 /** Partida: con `?m=` la hoja de esa partida; sin nada, empezar una nueva. */
 export default function BoardMatchPage({ leagueId }: { leagueId: string }) {

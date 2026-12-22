@@ -54,6 +54,13 @@ public class LeagueStandingDTO {
     private String providerTable;
 
     /**
+     * Calculada con los partidos guardados porque el proveedor no ha respondido: sirve para enseñarla, pero no
+     * aplica los desempates oficiales.
+     */
+    @JsonIgnore
+    private boolean calculated;
+
+    /**
      * Tabla a la que pertenece la fila: la del proveedor y, si no la da, su grupo; vacía si no hay ninguna. Es
      * la clave de la tabla en las predicciones de zonas y en la clasificación congelada.
      */

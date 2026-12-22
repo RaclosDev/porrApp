@@ -267,10 +267,11 @@ public final class BoardDTO {
 
     /**
      * Nueva partida. {@code sides} lleva los jugadores de cada lado: uno por lado en juegos individuales,
-     * varios por lado en parejas o equipos; en cooperativos, un solo lado con todos.
+     * varios por lado en parejas o equipos; en cooperativos, un solo lado con todos. Repetirla con el mismo
+     * {@code clientRequestId} devuelve la partida ya creada.
      */
     public record NewMatch(@NotNull Long gameId, @NotNull List<List<Long>> sides, List<@Size(max = 60) String> sideNames,
-                           Map<String, String> fields) {
+                           Map<String, String> fields, UUID clientRequestId) {
     }
 
     /** Rehacer los lados de una partida (parejas o bandos). */

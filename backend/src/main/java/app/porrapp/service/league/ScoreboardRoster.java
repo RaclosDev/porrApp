@@ -5,6 +5,7 @@ import app.porrapp.model.League;
 import app.porrapp.model.ScoreTrackerPlayer;
 import app.porrapp.model.UserAccount;
 import app.porrapp.dto.PokerDTO.Entry;
+import app.porrapp.repository.LeagueRepository;
 import app.porrapp.repository.PokerSessionRepository;
 import app.porrapp.repository.ScoreTrackerPlayerRepository;
 import lombok.RequiredArgsConstructor;
@@ -28,6 +29,7 @@ public class ScoreboardRoster {
 
     private final ScoreTrackerPlayerRepository players;
     private final PokerSessionRepository sessions;
+    private final LeagueRepository leagues;
 
     /**
      * Apunta al usuario como jugador de la liga si aún no lo está. Repetirlo no duplica nada. Con la liga
@@ -59,6 +61,8 @@ public class ScoreboardRoster {
         for (ScoreTrackerPlayer player : players.findByUserIdOrderByLeagueIdAsc(account.getId())) {
             if (!player.getName().equals(oldName)) continue;
             Long leagueId = player.getLeagueId();
+            // El mismo bloqueo que las órdenes de póker: si no, una orden a la vez perdería o pisaría la inscripción.
+            leagues.findWithLockById(leagueId);
             List<ScoreTrackerPlayer> others = players.findByLeagueIdOrderByPositionAsc(leagueId).stream()
                     .filter(other -> !other.getId().equals(player.getId())).toList();
             String newName = freeName(displayName(account), others);

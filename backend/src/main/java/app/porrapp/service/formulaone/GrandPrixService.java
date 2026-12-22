@@ -138,6 +138,7 @@ public class GrandPrixService {
         }
         validate(request, gridFor(match));
 
+        predictionRepository.lockForSaving(user.getId(), edition.getId());
         Prediction prediction = predictionRepository.findByUserGoogleEmailAndEditionLeagueId(email, groupId)
                 .orElseGet(() -> {
                     Membership membership = membershipRepository.findById(memberId).orElse(null);

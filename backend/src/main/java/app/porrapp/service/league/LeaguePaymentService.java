@@ -23,10 +23,6 @@ public class LeaguePaymentService {
         String normalized = "PAID".equalsIgnoreCase(status) ? "PAID" : "PENDING";
         membership.setPaymentStatus(normalized);
         membershipRepository.save(membership);
-        for (var prediction : predictionRepository.findByUserIdAndEditionLeagueId(userId, leagueId)) {
-            prediction.setPaymentStatus(normalized);
-            prediction.setPaymentMarkedBy(markedBy);
-            predictionRepository.save(prediction);
-        }
+        predictionRepository.markPayment(userId, leagueId, normalized, markedBy);
     }
 }

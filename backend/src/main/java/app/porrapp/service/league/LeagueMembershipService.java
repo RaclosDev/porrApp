@@ -47,12 +47,10 @@ public class LeagueMembershipService {
         UserAccount user = userAccountRepository.findByGoogleEmail(email).orElse(null);
         if (user == null) return;
         
-        League group = leagueRepository.findById(groupId).orElse(null);
+        // Las altas van de una en una: dos a la vez no rebasan el tope, y repetir la propia no falla.
+        League group = leagueRepository.findWithLockById(groupId).orElse(null);
         if (group == null) return;
 
-        // Las altas de una liga con tope de jugadores van de una en una: dos a la vez no lo rebasan.
-        if (group.isPoker() || group.isScoreboard()) leagueRepository.findWithLockById(groupId)
-                .orElseThrow(() -> BusinessException.notFound("Liga no encontrada"));
         Membership.MembershipId memId = new Membership.MembershipId(user.getId(), group.getId());
         if (!membershipRepository.existsById(memId)) {
             // Sin tope, la clasificación, los miembros y las estadísticas crecen sin límite con la liga. Volver a

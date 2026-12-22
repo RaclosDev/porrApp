@@ -190,7 +190,7 @@ describe('CustomCompetitionEditor', () => {
     setup();
 
     expect(
-      await screen.findByText(/Si retrasas el cierre, lo cerrado se vuelve a abrir/),
+      await screen.findByText(/Lo ya cerrado con predicciones no se vuelve a abrir/),
     ).toBeInTheDocument();
     fireEvent.click(await screen.findByRole('radio', { name: 'Por partidos' }));
     fireEvent.change(screen.getByLabelText('Margen antes del partido'), { target: { value: '2' } });

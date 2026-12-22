@@ -37,6 +37,7 @@ class LolSeriesPredictionTest {
     @Mock private MembershipRepository membershipRepository;
     @Mock private MatchScoringCalculator matchScoringCalculator;
     @Mock private ScoreInvalidationService scoreInvalidationService;
+    @Mock private ReopeningGuard reopeningGuard;
     @Mock private FightRepository fightRepository;
 
     @InjectMocks

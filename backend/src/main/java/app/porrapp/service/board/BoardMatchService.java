@@ -82,13 +82,18 @@ public class BoardMatchService {
         League league = access.visible(userId, leagueId);
         BoardGame game = games.findById(request.gameId()).filter(found -> found.getLeagueId().equals(leagueId))
                 .orElseThrow(() -> BusinessException.badRequest("Juego no válido"));
-        BoardNight night = tonight(leagueId, userId);
-        BoardMatch match = start(league, game, night, request.sides(), request.sideNames(), userId, null);
-        Map<String, String> fields = cleanFields(game.getRules(), "MATCH", request.fields());
-        if (!fields.isEmpty()) {
-            match.setFields(fields);
-            matches.save(match);
+        // Con la quedada bloqueada, un reintento que llega a la vez que la primera petición ya ve su partida.
+        BoardNight night = lockedTonight(leagueId, userId);
+        if (request.clientRequestId() != null) {
+            BoardMatch existing = matches.findByLeagueIdAndClientRequestId(leagueId, request.clientRequestId())
+                    .orElse(null);
+            if (existing != null) return view(league, existing, userId);
         }
+        BoardMatch match = start(league, game, night, request.sides(), request.sideNames(), userId, null);
+        match.setClientRequestId(request.clientRequestId());
+        Map<String, String> fields = cleanFields(game.getRules(), "MATCH", request.fields());
+        if (!fields.isEmpty()) match.setFields(fields);
+        matches.save(match);
         access.changed(league);
         return view(league, match, userId);
     }
@@ -97,14 +102,19 @@ public class BoardMatchService {
     BoardNight tonight(Long leagueId, Long userId) {
         LocalDate today = access.today();
         return nights.findByLeagueIdAndPlayedOn(leagueId, today).orElseGet(() -> {
-            BoardNight night = nights.save(BoardNight.builder().leagueId(leagueId).playedOn(today)
-                    .createdByUserId(userId).build());
-            events.publishEvent(new ScoreDayStartedEvent(leagueId, userId));
-            return night;
+            if (nights.createIfMissing(leagueId, today, userId) == 1) {
+                events.publishEvent(new ScoreDayStartedEvent(leagueId, userId));
+            }
+            return nights.findByLeagueIdAndPlayedOn(leagueId, today).orElseThrow();
         });
     }
 
-    /** Crea la partida con sus lados; la usan también la revancha y los torneos. */
+    /** La quedada de hoy con su fila bloqueada: dos partidas creadas a la vez no comparten número. */
+    private BoardNight lockedTonight(Long leagueId, Long userId) {
+        return nights.findWithLockById(tonight(leagueId, userId).getId()).orElseThrow();
+    }
+
+    /** Crea la partida con sus lados; la usan también la revancha y los torneos, con la quedada bloqueada. */
     BoardMatch start(League league, BoardGame game, BoardNight night, List<List<Long>> wantedSides,
                      List<String> sideNames, Long userId, Integer tournamentRound) {
         Long leagueId = league.getId();
@@ -489,7 +499,7 @@ public class BoardMatchService {
                 names.add(side.getName());
             }
         }
-        BoardMatch match = start(league, game, tonight(leagueId, userId), sideList, names, userId, null);
+        BoardMatch match = start(league, game, lockedTonight(leagueId, userId), sideList, names, userId, null);
         access.changed(league);
         return view(league, match, userId);
     }

@@ -43,6 +43,7 @@ class AccountDeletionServiceTest {
     @Mock private PredictionRepository predictionRepository;
     @Mock private LeagueService leagueService;
     @Mock private LeagueMembershipService membershipService;
+    @Mock private app.porrapp.service.league.LeaguePrizesService prizesService;
 
     @InjectMocks private AccountDeletionService service;
 
@@ -64,10 +65,12 @@ class AccountDeletionServiceTest {
 
         service.deleteAccount("yo@test.com");
 
-        InOrder order = inOrder(predictionRepository, membershipRepository, userAccountRepository);
+        InOrder order = inOrder(predictionRepository, membershipRepository, prizesService,
+                userAccountRepository);
         order.verify(predictionRepository).clearPaymentMarkedBy(7L);
         order.verify(predictionRepository).deleteAll(List.of(prediction));
         order.verify(membershipRepository).deleteAll(List.of(membership));
+        order.verify(prizesService).forgetUser(user.getId());
         order.verify(userAccountRepository).delete(user);
         verify(leagueService, never()).deleteLeague(anyLong(), anyString());
     }

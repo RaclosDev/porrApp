@@ -13,6 +13,9 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
 import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 /** Calculadora de premios de una porra: la ven sus miembros y la configura quien la administra. */
 @Service
@@ -41,6 +44,25 @@ public class LeaguePrizesService {
         }
         prizesRepository.save(new LeaguePrizes(leagueId, objectMapper.writeValueAsString(config), Instant.now()));
         return new LeaguePrizesResponse(config);
+    }
+
+    /**
+     * Quita a una persona de las listas de quién no pone dinero, al borrar su cuenta. La lista vacía se queda:
+     * dice que desde ese pago ponen todos.
+     */
+    @Transactional
+    public void forgetUser(Long userId) {
+        String key = "u" + userId;
+        for (LeaguePrizes prizes : prizesRepository.findByConfigJsonContaining('"' + key + '"')) {
+            LeaguePrizesConfig config = objectMapper.readValue(prizes.getConfigJson(), LeaguePrizesConfig.class);
+            Map<String, List<String>> excluded = new LinkedHashMap<>();
+            config.excluded().forEach((round, keys) -> excluded.put(round,
+                    keys.stream().filter(other -> !other.equals(key)).toList()));
+            prizes.setConfigJson(objectMapper.writeValueAsString(new LeaguePrizesConfig(config.feeCents(),
+                    config.roundsPerPayment(), config.fromRound(), config.toRound(), config.roundPercent(),
+                    config.shares(), excluded)));
+            prizesRepository.save(prizes);
+        }
     }
 
     /** Quita la calculadora de la liga; repetirlo no falla. */

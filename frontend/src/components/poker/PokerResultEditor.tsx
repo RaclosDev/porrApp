@@ -42,6 +42,9 @@ export default function PokerResultEditor({ session, busy, onSave, onClose }: Pr
       name: result.name,
       rebuys: result.rebuys,
       addOns: result.addOns,
+      // Lo ya apuntado a mano por encima del límite se puede dejar como está.
+      notedRebuys: result.rebuys,
+      notedAddOns: result.addOns,
     })),
   );
   // El premio y los puntos van con el puesto, no con el jugador: al reordenar se quedan en su sitio.
@@ -112,6 +115,7 @@ export default function PokerResultEditor({ session, busy, onSave, onClose }: Pr
     name: string,
     value: number,
     limit: number | null,
+    noted: number,
     set: (n: number) => void,
   ) => (
     <label className="poker-edit-count">
@@ -122,7 +126,7 @@ export default function PokerResultEditor({ session, busy, onSave, onClose }: Pr
         inputMode="numeric"
         className="glass-input"
         min={0}
-        max={limit ?? 99}
+        max={limit === null ? 99 : Math.max(limit, noted)}
         value={value}
         onChange={(event) => set(Math.max(0, Math.trunc(Number(event.target.value) || 0)))}
       />
@@ -247,11 +251,16 @@ export default function PokerResultEditor({ session, busy, onSave, onClose }: Pr
                   />
                 </label>
                 {rebuy &&
-                  counter('Recompras', row.name, row.rebuys, rebuy.limit, (rebuys) =>
-                    patch(index, { rebuys }),
+                  counter(
+                    'Recompras',
+                    row.name,
+                    row.rebuys,
+                    rebuy.limit,
+                    row.notedRebuys,
+                    (rebuys) => patch(index, { rebuys }),
                   )}
                 {addOn &&
-                  counter('Add-ons', row.name, row.addOns, addOn.limit, (addOns) =>
+                  counter('Add-ons', row.name, row.addOns, addOn.limit, row.notedAddOns, (addOns) =>
                     patch(index, { addOns }),
                   )}
               </span>

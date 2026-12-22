@@ -438,6 +438,8 @@ export const createMatch = (
     sides: number[][];
     sideNames?: string[];
     fields?: Record<string, string>;
+    /** Repetir la petición con la misma clave devuelve la partida ya creada. */
+    clientRequestId?: string;
   },
 ) =>
   request<BoardMatch>(`${base(leagueId)}/matches`, {

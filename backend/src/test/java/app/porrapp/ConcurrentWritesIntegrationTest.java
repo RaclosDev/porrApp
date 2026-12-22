@@ -1,0 +1,312 @@
+package app.porrapp;
+
+import app.porrapp.config.DataInitializer;
+import app.porrapp.dto.MatchPredictionItemDTO;
+import app.porrapp.dto.ParticipantScoreDTO;
+import app.porrapp.exception.BusinessException;
+import app.porrapp.model.Competition;
+import app.porrapp.model.Edition;
+import app.porrapp.model.League;
+import app.porrapp.model.Match;
+import app.porrapp.model.PoolFormat;
+import app.porrapp.model.Prediction;
+import app.porrapp.model.Team;
+import app.porrapp.model.UserAccount;
+import app.porrapp.repository.CompetitionRepository;
+import app.porrapp.repository.EditionRepository;
+import app.porrapp.repository.LeagueRepository;
+import app.porrapp.repository.MatchPredictionRepository;
+import app.porrapp.repository.MatchRepository;
+import app.porrapp.repository.MembershipRepository;
+import app.porrapp.repository.PredictionRepository;
+import app.porrapp.repository.TeamRepository;
+import app.porrapp.repository.UserAccountRepository;
+import app.porrapp.service.league.LeagueFactory;
+import app.porrapp.service.league.LeagueMembershipService;
+import app.porrapp.service.league.LeaguePaymentService;
+import app.porrapp.service.prediction.LeaderboardService;
+import app.porrapp.service.prediction.MatchPointsService;
+import app.porrapp.service.prediction.MatchPredictionService;
+import app.porrapp.service.sync.SyncService;
+import app.porrapp.service.tournament.TopScorerService;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.junit.jupiter.Testcontainers;
+
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/** Dos cosas a la vez sobre la misma liga, con Postgres real: ni puntos viejos dados por buenos ni duplicados. */
+@SpringBootTest
+@TestPropertySource(locations = "file:src/main/resources/application.properties",
+        properties = "app.jwt.secret=shared-integration-test-secret-0123456789-abcdefghijklmnop")
+@Testcontainers(disabledWithoutDocker = true)
+class ConcurrentWritesIntegrationTest {
+
+    @ServiceConnection
+    static final PostgreSQLContainer<?> POSTGRES = SharedPostgres.integration();
+
+    @MockitoBean private DataInitializer dataInitializer;
+    @MockitoBean private TopScorerService topScorerService;
+    @MockitoBean private SyncService syncService;
+
+    @Autowired private LeaderboardService leaderboard;
+    @Autowired private MatchPointsService matchPoints;
+    @Autowired private MatchPredictionService matchPredictionService;
+    @Autowired private LeaguePaymentService payments;
+    @Autowired private LeagueMembershipService membershipService;
+    @Autowired private LeagueFactory leagueFactory;
+    @Autowired private LeagueRepository leagues;
+    @Autowired private CompetitionRepository competitions;
+    @Autowired private TeamRepository teams;
+    @Autowired private MatchRepository matches;
+    @Autowired private EditionRepository editions;
+    @Autowired private PredictionRepository predictions;
+    @Autowired private MatchPredictionRepository matchPredictions;
+    @Autowired private MembershipRepository memberships;
+    @Autowired private UserAccountRepository users;
+    @Autowired private PlatformTransactionManager transactions;
+    @Autowired private JdbcTemplate jdbc;
+
+    private final Instant soon = Instant.now().plus(3, ChronoUnit.DAYS);
+    private Competition competition;
+    private Team madrid;
+    private Team betis;
+    private UserAccount admin;
+
+    @BeforeEach
+    void setUp() {
+        String key = UUID.randomUUID().toString().substring(0, 8);
+        competition = competitions.save(Competition.builder().name("Liga " + key).externalId("con." + key).build());
+        madrid = teams.save(Team.builder().name("Madrid " + key).build());
+        betis = teams.save(Team.builder().name("Betis " + key).build());
+        admin = user();
+    }
+
+    @Test
+    @DisplayName("Un resultado que entra mientras se calcula la clasificación no queda tapado por el total de antes")
+    void aResultDuringTheCalculationIsNotHiddenByTheOldTotal() throws Exception {
+        Edition edition = league(PoolFormat.MATCH_DAY);
+        Match first = match("Jornada 1", soon);
+        Match second = match("Jornada 1", soon);
+        predict(edition, admin, pick(first, "1"));
+        predict(edition, admin, pick(second, "1"));
+        finish(first);
+        Long predictionId = prediction(edition, admin).getId();
+        assertThat(jdbc.queryForObject("SELECT score_calculated_at IS NULL FROM predictions WHERE id = ?",
+                Boolean.class, predictionId)).as("ya pendiente de calcular").isTrue();
+
+        // Con la fila bloqueada, la clasificación lee y calcula, y se queda esperando para guardar sus puntos.
+        try (var pool = Executors.newSingleThreadExecutor()) {
+            Future<List<ParticipantScoreDTO>> reading = new TransactionTemplate(transactions).execute(status -> {
+                jdbc.queryForList("SELECT id FROM predictions WHERE id = ? FOR UPDATE", predictionId);
+                Future<List<ParticipantScoreDTO>> started = pool.submit(() -> leaderboard.getLeaderboard(leagueId(edition)));
+                waitForABlockedUpdate();
+                finish(second);
+                return started;
+            });
+            assertThat(reading.get(30, TimeUnit.SECONDS)).hasSize(1);
+        }
+
+        assertThat(leaderboard.getLeaderboard(leagueId(edition)).getFirst().getTotal()).isEqualTo(6);
+    }
+
+    @Test
+    @DisplayName("Marcar una cuota como pagada no devuelve a «calculada» una porra recién invalidada")
+    void markingAPaymentTouchesOnlyItsColumns() {
+        Edition edition = league(PoolFormat.MATCH_DAY);
+        Match first = match("Jornada 1", soon);
+        predict(edition, admin, pick(first, "1"));
+        leaderboard.getLeaderboard(leagueId(edition));
+
+        new TransactionTemplate(transactions).executeWithoutResult(status -> {
+            // Quien marca el pago ya tenía leída la porra; entretanto entra un resultado en otra transacción.
+            assertThat(prediction(edition, admin).getScoreCalculatedAt()).isNotNull();
+            inAnotherThread(() -> finish(first));
+            payments.setPayment(leagueId(edition), admin.getId(), "PAID", admin);
+        });
+
+        Prediction after = prediction(edition, admin);
+        assertThat(after.getPaid()).isTrue();
+        assertThat(after.getPaymentMarkedBy().getId()).isEqualTo(admin.getId());
+        assertThat(after.getScoreCalculatedAt()).isNull();
+        assertThat(leaderboard.getLeaderboard(leagueId(edition)).getFirst().getTotal()).isEqualTo(3);
+    }
+
+    @Test
+    @DisplayName("Unirse y predecir por primera vez varias veces a la vez acaba bien en todas")
+    void repeatedJoinsAndFirstPredictionsAreIdempotent() throws Exception {
+        Edition edition = league(PoolFormat.MATCH_DAY);
+        Match first = match("Jornada 1", soon);
+        UserAccount late = user();
+
+        assertThat(atOnce(4, () -> {
+            membershipService.join(leagueId(edition), late.getGoogleEmail());
+            return "ok";
+        })).containsOnly("ok");
+        assertThat(memberships.countByLeagueId(leagueId(edition))).isEqualTo(2);
+
+        assertThat(atOnce(4, () -> predict(edition, late, pick(first, "1")))).containsOnly("ok");
+        assertThat(matchPredictions.findByPredictionId(prediction(edition, late).getId())).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("Con una plaza libre, dos altas a la vez no pasan del tope de miembros")
+    void simultaneousJoinsRespectTheMemberLimit() throws Exception {
+        Edition edition = league(PoolFormat.MATCH_DAY);
+        for (int i = 0; i < 198; i++) membershipService.join(leagueId(edition), user().getGoogleEmail());
+        List<UserAccount> waiting = List.of(user(), user(), user(), user());
+        var next = new java.util.concurrent.atomic.AtomicInteger();
+
+        List<String> results = atOnce(4, () -> attempt(() -> membershipService.join(leagueId(edition),
+                waiting.get(next.getAndIncrement()).getGoogleEmail())));
+
+        assertThat(results).filteredOn("ok"::equals).hasSize(1);
+        assertThat(memberships.countByLeagueId(leagueId(edition))).isEqualTo(200);
+    }
+
+    @Test
+    @DisplayName("Superviviente: dos elecciones a la vez en la misma jornada dejan una sola")
+    void survivorKeepsOnePickPerRoundWithTwoPhones() throws Exception {
+        Edition edition = league(PoolFormat.SURVIVOR);
+        Team celta = teams.save(Team.builder().name("Celta " + UUID.randomUUID()).build());
+        Team getafe = teams.save(Team.builder().name("Getafe " + UUID.randomUUID()).build());
+        List<Match> round = List.of(match("Jornada 1", soon), match("Jornada 1", soon, celta, getafe));
+        var next = new java.util.concurrent.atomic.AtomicInteger();
+
+        atOnce(2, () -> predict(edition, admin, pick(round.get(next.getAndIncrement()), "1")));
+
+        assertThat(matchPredictions.findByPredictionId(prediction(edition, admin).getId())).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("Superviviente: el mismo equipo en dos jornadas tampoco vale en un solo envío")
+    void survivorRejectsTheSameTeamTwiceInOneRequest() {
+        Edition edition = league(PoolFormat.SURVIVOR);
+        Match first = match("Jornada 1", soon);
+        Match second = match("Jornada 2", soon.plus(7, ChronoUnit.DAYS));
+
+        assertThat(predict(edition, admin, pick(first, "1"), pick(second, "1"))).contains("Ya elegiste a Madrid");
+        assertThat(predict(edition, admin, pick(first, "1"), pick(second, "2"))).isEqualTo("ok");
+        // Cambiar la elección de la jornada 1 libera a su equipo para la 2 en el mismo envío.
+        Team celta = teams.save(Team.builder().name("Celta " + UUID.randomUUID()).build());
+        Match other = match("Jornada 1", soon, celta, teams.save(Team.builder().name("Getafe " + UUID.randomUUID()).build()));
+        assertThat(predict(edition, admin, pick(other, "1"), pick(second, "1"))).isEqualTo("ok");
+    }
+
+    private void waitForABlockedUpdate() {
+        for (int i = 0; i < 200; i++) {
+            // Dentro de una transacción la lista de sesiones se queda congelada si no se pide otra.
+            jdbc.execute("SELECT pg_stat_clear_snapshot()");
+            Integer blocked = jdbc.queryForObject("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock'"
+                    + " AND query ILIKE 'update predictions%'", Integer.class);
+            if (blocked != null && blocked > 0) return;
+            try {
+                Thread.sleep(50);
+            } catch (InterruptedException e) {
+                throw new IllegalStateException(e);
+            }
+        }
+        throw new AssertionError("La clasificación no ha llegado a guardar sus puntos");
+    }
+
+    private static void inAnotherThread(Runnable action) {
+        try (var pool = Executors.newSingleThreadExecutor()) {
+            pool.submit(action).get(30, TimeUnit.SECONDS);
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static <T> List<T> atOnce(int times, Callable<T> call) throws Exception {
+        CountDownLatch gate = new CountDownLatch(1);
+        List<Future<T>> calls = new ArrayList<>();
+        try (var pool = Executors.newFixedThreadPool(times)) {
+            for (int i = 0; i < times; i++) {
+                calls.add(pool.submit(() -> {
+                    gate.await();
+                    return call.call();
+                }));
+            }
+            gate.countDown();
+            List<T> results = new ArrayList<>();
+            for (Future<T> one : calls) results.add(one.get(60, TimeUnit.SECONDS));
+            return results;
+        }
+    }
+
+    private static String attempt(Runnable action) {
+        try {
+            action.run();
+            return "ok";
+        } catch (BusinessException e) {
+            return e.getMessage();
+        }
+    }
+
+    private String predict(Edition edition, UserAccount user, MatchPredictionItemDTO... picks) {
+        return attempt(() -> matchPredictionService.saveMatchdayPredictions(user.getGoogleEmail(), leagueId(edition),
+                List.of(picks)));
+    }
+
+    private static MatchPredictionItemDTO pick(Match match, String sign) {
+        return MatchPredictionItemDTO.builder().matchId(match.getId()).sign(sign).build();
+    }
+
+    private void finish(Match match) {
+        Match current = matches.findById(match.getId()).orElseThrow();
+        current.setHomeScore(1);
+        current.setAwayScore(0);
+        current.setFinished(true);
+        current.setStatus(app.porrapp.model.MatchStatusNormalized.FINISHED);
+        matchPoints.evaluatePredictionsForMatch(matches.save(current));
+    }
+
+    private Prediction prediction(Edition edition, UserAccount user) {
+        return predictions.findByUserGoogleEmailAndEditionLeagueId(user.getGoogleEmail(), leagueId(edition)).orElseThrow();
+    }
+
+    private static Long leagueId(Edition edition) {
+        return edition.getLeague().getId();
+    }
+
+    private Edition league(PoolFormat format) {
+        League league = leagueFactory.create(admin, "Liga a la vez", League.KIND_POOL, null);
+        return editions.save(Edition.builder().league(league).competition(competition).poolFormat(format).build());
+    }
+
+    private Match match(String round, Instant date) {
+        return match(round, date, madrid, betis);
+    }
+
+    private Match match(String round, Instant date, Team home, Team away) {
+        return matches.save(Match.builder().competition(competition).homeTeam(home).awayTeam(away).round(round)
+                .matchDate(date).externalId(UUID.randomUUID().toString()).build());
+    }
+
+    private UserAccount user() {
+        String name = UUID.randomUUID().toString();
+        return users.save(UserAccount.builder().googleEmail(name + "@test.invalid").googleName(name)
+                .participantName(name).profileSetupCompleted(true).build());
+    }
+}

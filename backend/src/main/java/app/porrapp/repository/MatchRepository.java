@@ -5,9 +5,11 @@ import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.domain.Pageable;
 import app.porrapp.model.MatchStatusNormalized;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
@@ -67,6 +69,11 @@ public interface MatchRepository extends JpaRepository<Match, Long> {
     @Query("SELECT MIN(m.matchDate) FROM Match m WHERE m.competition.id = :competitionId"
             + " AND (m.round IS NULL OR m.round = 'group' OR m.round LIKE 'Jornada %')")
     java.time.Instant findFirstRegularPhaseDate(@Param("competitionId") Long competitionId);
+
+    @Modifying
+    @Transactional
+    @Query("UPDATE Match m SET m.scoringPending = :pending WHERE m.id = :id")
+    int setScoringPending(@Param("id") Long id, @Param("pending") boolean pending);
 
     /** Partidos de una competición con una ronda numerada ("Jornada 12"). */
     @EntityGraph(attributePaths = {"homeTeam", "awayTeam"})

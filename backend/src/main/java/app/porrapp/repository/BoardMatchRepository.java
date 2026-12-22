@@ -7,9 +7,11 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 public interface BoardMatchRepository extends JpaRepository<BoardMatch, Long> {
 
@@ -35,6 +37,18 @@ public interface BoardMatchRepository extends JpaRepository<BoardMatch, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT m FROM BoardMatch m WHERE m.id = :id")
     Optional<BoardMatch> findWithLockById(@Param("id") Long id);
+
+    Optional<BoardMatch> findByLeagueIdAndClientRequestId(Long leagueId, UUID clientRequestId);
+
+    /**
+     * Partidas en curso de días anteriores, con su fila bloqueada: si otro móvil las está cerrando, espera y
+     * ya no las ve.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT m FROM BoardMatch m WHERE m.leagueId = :leagueId AND m.status = 'PLAYING'"
+            + " AND m.nightId IN (SELECT n.id FROM BoardNight n WHERE n.leagueId = :leagueId AND n.playedOn < :today)"
+            + " ORDER BY m.id")
+    List<BoardMatch> findStaleWithLock(@Param("leagueId") Long leagueId, @Param("today") LocalDate today);
 
     @Query("SELECT m.leagueId, count(m) FROM BoardMatch m WHERE m.leagueId IN :leagueIds GROUP BY m.leagueId")
     List<Object[]> countByLeague(@Param("leagueIds") Collection<Long> leagueIds);

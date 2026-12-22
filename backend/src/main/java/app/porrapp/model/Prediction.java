@@ -13,6 +13,8 @@ import java.time.Instant;
  * Se guarda en la tabla "predictions" de la base de datos con puntuaciones materializadas.
  */
 @Entity
+// Solo las columnas que cambian: los puntos se invalidan y se guardan con sus propias sentencias a la vez que esto.
+@org.hibernate.annotations.DynamicUpdate
 @Table(name = "predictions", uniqueConstraints = {
     @UniqueConstraint(name = "uq_predictions_user_edition", columnNames = {"user_id", "edition_id"})
 })
@@ -106,6 +108,14 @@ public class Prediction {
 
     @Column(name = "score_calculated_at")
     private Instant scoreCalculatedAt;
+
+    /**
+     * Sube con cada invalidación de los puntos, siempre en la base de datos (la entidad solo la lee): un cálculo
+     * empezado antes de una invalidación no puede guardarse como bueno.
+     */
+    @Column(name = "score_version", nullable = false, insertable = false, updatable = false)
+    @org.hibernate.annotations.ColumnDefault("0")
+    private long scoreVersion;
 
     public String getPredictionName() {
         return name;

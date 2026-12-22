@@ -109,6 +109,13 @@ public class Edition {
     @Builder.Default
     private int lockOffsetMinutes = 0;
 
+    /**
+     * Desde cuándo un partido muy adelantado se cierra solo sin arrastrar a su jornada: las jornadas que ya había
+     * cerrado antes siguen cerradas. Null si la liga nació con esa regla.
+     */
+    @Column(name = "early_matches_since", insertable = false, updatable = false)
+    private Instant earlyMatchesSince;
+
     /** Qué partidos de la competición entran en la liga (solo en ligas por jornadas). */
     @Enumerated(EnumType.STRING)
     @Column(name = "match_selection", nullable = false, length = 20)

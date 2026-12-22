@@ -62,6 +62,96 @@ class MatchdayLockTest {
         assertEquals(nextRound.getMatchDate().minus(1, ChronoUnit.HOURS), locks.get(4L));
     }
 
+    private static Edition perRound() {
+        return edition(PredictionLockMode.PER_ROUND, 0);
+    }
+
+    /** Una jornada de ocho partidos entre el sábado y el domingo, más los que se añadan. */
+    private List<Match> round(String name, Match... extra) {
+        List<Match> round = new java.util.ArrayList<>(List.of(extra));
+        for (int i = 0; i < 8; i++) round.add(match(100 + i, name, saturday.plus(i * 3L, ChronoUnit.HOURS)));
+        return round;
+    }
+
+    @Test
+    void anEarlyMatchLocksAloneAndDoesNotDragItsRound() {
+        Match early = match(1, "Jornada 23", saturday.minus(60, ChronoUnit.DAYS));
+        Match earlyToo = match(2, "Jornada 23", saturday.minus(59, ChronoUnit.DAYS));
+        List<Match> round = round("Jornada 23", early, earlyToo);
+
+        Map<Long, Instant> locks = MatchdayLock.lockTimes(perRound(), round, round);
+
+        assertEquals(early.getMatchDate(), locks.get(1L));
+        assertEquals(earlyToo.getMatchDate(), locks.get(2L));
+        for (long id = 100; id < 108; id++) assertEquals(saturday, locks.get(id));
+        // El margen también vale para el adelantado, y para el resto se cuenta desde su primer partido.
+        Map<Long, Instant> withMargin = MatchdayLock.lockTimes(edition(PredictionLockMode.PER_ROUND, 60), round, round);
+        assertEquals(early.getMatchDate().minus(1, ChronoUnit.HOURS), withMargin.get(1L));
+        assertEquals(saturday.minus(1, ChronoUnit.HOURS), withMargin.get(107L));
+    }
+
+    @Test
+    void aSeasonLeagueFollowsTheSameRule() {
+        Edition season = perRound();
+        season.setPoolFormat(PoolFormat.SEASON);
+        List<Match> round = round("Jornada 23", match(1, "Jornada 23", saturday.minus(60, ChronoUnit.DAYS)));
+        assertEquals(saturday, MatchdayLock.lockTimes(season, round, round).get(107L));
+    }
+
+    @Test
+    void sevenDaysIsTheLimit() {
+        // El grueso se mide en el tercer partido de cada nueve: el sábado 6 horas después del primero.
+        Instant bulk = saturday.plus(6, ChronoUnit.HOURS);
+        List<Match> atLimit = round("Jornada 23", match(1, "Jornada 23", bulk.minus(7, ChronoUnit.DAYS)));
+        assertEquals(bulk.minus(7, ChronoUnit.DAYS), MatchdayLock.lockTimes(perRound(), atLimit, atLimit).get(107L));
+
+        List<Match> beyond = round("Jornada 23",
+                match(1, "Jornada 23", bulk.minus(7, ChronoUnit.DAYS).minusSeconds(1)));
+        assertEquals(saturday, MatchdayLock.lockTimes(perRound(), beyond, beyond).get(107L));
+    }
+
+    @Test
+    void postponedMatchesNeitherReopenTheirRoundNorMakeTheRestEarly() {
+        // Dos aplazados a dentro de un mes: su jornada sigue cerrándose con el primero, y ellos con ella.
+        Match postponed = match(1, "Jornada 12", saturday.plus(30, ChronoUnit.DAYS));
+        List<Match> round = round("Jornada 12", postponed, match(2, "Jornada 12", saturday.plus(31, ChronoUnit.DAYS)));
+        assertEquals(saturday, MatchdayLock.lockTimes(perRound(), round, round).get(1L));
+
+        // Aplazada media jornada: los jugados no pasan a ser adelantados ni reabren a los demás.
+        List<Match> half = new java.util.ArrayList<>();
+        for (int i = 0; i < 5; i++) half.add(match(10 + i, "Jornada 12", saturday.plus(i, ChronoUnit.HOURS)));
+        for (int i = 0; i < 5; i++) half.add(match(20 + i, "Jornada 12", saturday.plus(40 + i, ChronoUnit.DAYS)));
+        assertEquals(saturday, MatchdayLock.lockTimes(perRound(), half, half).get(24L));
+    }
+
+    @Test
+    void aRoundOfTwoNeverHasAnEarlyMatch() {
+        List<Match> two = List.of(match(1, "Jornada 1", saturday), match(2, "Jornada 1", saturday.plus(20, ChronoUnit.DAYS)));
+        assertEquals(saturday, MatchdayLock.lockTimes(perRound(), two, two).get(2L));
+    }
+
+    @Test
+    void twoLeggedKnockoutsStillLockWithTheFirstLeg() {
+        List<Match> ties = new java.util.ArrayList<>();
+        // Una ida adelantada y las vueltas dos semanas después: toda la ronda se cierra con la primera ida.
+        ties.add(match(1, "r16", saturday));
+        for (int i = 0; i < 8; i++) ties.add(match(10 + i, "r16", saturday.plus(14 + i, ChronoUnit.DAYS)));
+        assertEquals(saturday, MatchdayLock.lockTimes(perRound(), ties, ties).get(17L));
+    }
+
+    @Test
+    void aRoundClosedBeforeTheRuleExistedStaysClosed() {
+        Match early = match(1, "Jornada 23", saturday.minus(60, ChronoUnit.DAYS));
+        List<Match> round = round("Jornada 23", early);
+        Edition running = perRound();
+        // La liga ya existía y el adelantado ya se había jugado: las predicciones de la jornada ya se ven.
+        running.setEarlyMatchesSince(early.getMatchDate().plus(1, ChronoUnit.DAYS));
+        assertEquals(early.getMatchDate(), MatchdayLock.lockTimes(running, round, round).get(107L));
+        // Si el adelantado se juega después, la regla nueva ya vale.
+        running.setEarlyMatchesSince(early.getMatchDate().minusSeconds(1));
+        assertEquals(saturday, MatchdayLock.lockTimes(running, round, round).get(107L));
+    }
+
     @Test
     void multiCompetitionLeaguesLockTheWholeWeekWithItsFirstMatch() {
         Edition weekly = edition(PredictionLockMode.PER_ROUND, 0);

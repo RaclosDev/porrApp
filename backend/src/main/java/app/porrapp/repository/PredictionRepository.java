@@ -1,6 +1,7 @@
 package app.porrapp.repository;
 
 import app.porrapp.model.Prediction;
+import app.porrapp.model.UserAccount;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -31,8 +32,6 @@ public interface PredictionRepository extends JpaRepository<Prediction, Long> {
     @Query("DELETE FROM Prediction p WHERE p.edition.id IN (SELECT e.id FROM Edition e WHERE e.league.id = :leagueId)")
     int deleteByLeagueId(@Param("leagueId") Long leagueId);
 
-    List<Prediction> findByUserIdAndEditionLeagueId(Long userId, Long groupId);
-
     List<Prediction> findByUserId(Long userId);
 
     /** Olvida quién marcó el pago para poder borrar la cuenta de ese administrador. */
@@ -58,13 +57,37 @@ public interface PredictionRepository extends JpaRepository<Prediction, Long> {
                                                         @Param("leagueIds") Collection<Long> leagueIds);
 
     /**
+     * Guarda de una en una las predicciones de un usuario en una liga hasta que acabe la transacción: la primera
+     * vez aún no hay fila que bloquear, y dos móviles a la vez crearían dos porras o se saltarían la regla de una
+     * elección por jornada. No choca con la sincronización, que sí bloquea filas.
+     */
+    @Query(value = "SELECT CAST(pg_advisory_xact_lock(hashtextextended('porra:' || :userId || ':' || :editionId, 0))"
+            + " AS text)", nativeQuery = true)
+    String lockForSaving(@Param("userId") Long userId, @Param("editionId") Long editionId);
+
+    /** Marca el pago tocando solo sus columnas: la fila entera pisaría unos puntos o un cuadro guardados a la vez. */
+    @Modifying(flushAutomatically = true)
+    @Query("UPDATE Prediction p SET p.paymentStatus = :status, p.paymentMarkedBy = :markedBy"
+            + " WHERE p.user.id = :userId AND p.edition.id IN (SELECT e.id FROM Edition e WHERE e.league.id = :leagueId)")
+    int markPayment(@Param("userId") Long userId, @Param("leagueId") Long leagueId, @Param("status") String status,
+                    @Param("markedBy") UserAccount markedBy);
+
+    /**
+     * Marca como pendientes de recalcular unas porras. Como las otras dos invalidaciones, sube la versión también
+     * en las que ya estaban pendientes: puede haber un cálculo a medias con los datos de antes.
+     */
+    @Modifying(flushAutomatically = true)
+    @Query("UPDATE Prediction p SET p.scoreCalculatedAt = NULL, p.scoreVersion = p.scoreVersion + 1 WHERE p.id IN :ids")
+    int clearCalculatedScores(@Param("ids") Collection<Long> ids);
+
+    /**
      * Marca como pendientes de recalcular las puntuaciones guardadas de las porras de una competición.
      *
      * @return número de porras invalidadas
      */
     @Modifying(flushAutomatically = true)
-    @Query("UPDATE Prediction p SET p.scoreCalculatedAt = NULL WHERE p.scoreCalculatedAt IS NOT NULL"
-            + " AND (p.edition.id IN (SELECT e.id FROM Edition e WHERE e.competition.id = :competitionId)"
+    @Query("UPDATE Prediction p SET p.scoreCalculatedAt = NULL, p.scoreVersion = p.scoreVersion + 1"
+            + " WHERE (p.edition.id IN (SELECT e.id FROM Edition e WHERE e.competition.id = :competitionId)"
             + " OR p.edition.id IN (SELECT c.id.editionId FROM EditionCompetition c"
             + " WHERE c.id.competitionId = :competitionId))")
     int clearCalculatedScoresByCompetitionId(@Param("competitionId") Long competitionId);
@@ -75,13 +98,14 @@ public interface PredictionRepository extends JpaRepository<Prediction, Long> {
      * @return número de porras invalidadas
      */
     @Modifying(flushAutomatically = true)
-    @Query("UPDATE Prediction p SET p.scoreCalculatedAt = NULL WHERE p.scoreCalculatedAt IS NOT NULL"
-            + " AND p.edition.id = :editionId")
+    @Query("UPDATE Prediction p SET p.scoreCalculatedAt = NULL, p.scoreVersion = p.scoreVersion + 1"
+            + " WHERE p.edition.id = :editionId")
     int clearCalculatedScoresByEditionId(@Param("editionId") Long editionId);
 
     /**
      * Guarda la puntuación calculada de una porra tocando solo las columnas de puntos, para que
-     * leer la clasificación nunca pise una predicción guardada a la vez.
+     * leer la clasificación nunca pise una predicción guardada a la vez. Si la porra se ha invalidado desde que se
+     * leyó ({@code version}), no guarda nada: esos puntos ya son viejos y se calcularán en la lectura siguiente.
      * <p>
      * Va en su propia transacción: la clasificación se pide también desde transacciones de solo lectura
      * («Mis ligas»), donde el UPDATE fallaría y dejaría abortada la transacción de quien llama. No la llames
@@ -92,8 +116,8 @@ public interface PredictionRepository extends JpaRepository<Prediction, Long> {
     @Query("UPDATE Prediction p SET p.totalPoints = :total, p.r1Points = :r1, p.r32Points = :r32,"
             + " p.r16Points = :r16, p.qfPoints = :qf, p.sfPoints = :sf, p.finalsPoints = :finals,"
             + " p.scorerPoints = :scorer, p.matchPoints = :matchPoints, p.standingsPoints = :standings,"
-            + " p.scoreCalculatedAt = :calculatedAt WHERE p.id = :id")
-    int saveCalculatedScore(@Param("id") Long id, @Param("total") Integer total, @Param("r1") Integer r1,
+            + " p.scoreCalculatedAt = :calculatedAt WHERE p.id = :id AND p.scoreVersion = :version")
+    int saveCalculatedScore(@Param("id") Long id, @Param("version") long version, @Param("total") Integer total, @Param("r1") Integer r1,
                             @Param("r32") Integer r32, @Param("r16") Integer r16, @Param("qf") Integer qf,
                             @Param("sf") Integer sf, @Param("finals") Integer finals,
                             @Param("scorer") Integer scorer, @Param("matchPoints") Integer matchPoints,
@@ -103,6 +127,6 @@ public interface PredictionRepository extends JpaRepository<Prediction, Long> {
     /** Guarda si la porra ya está eliminada en una liga superviviente, junto a sus puntos. */
     @Modifying
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    @Query("UPDATE Prediction p SET p.survivorEliminated = :eliminated WHERE p.id = :id")
-    int saveSurvivorEliminated(@Param("id") Long id, @Param("eliminated") boolean eliminated);
+    @Query("UPDATE Prediction p SET p.survivorEliminated = :eliminated WHERE p.id = :id AND p.scoreVersion = :version")
+    int saveSurvivorEliminated(@Param("id") Long id, @Param("version") long version, @Param("eliminated") boolean eliminated);
 }

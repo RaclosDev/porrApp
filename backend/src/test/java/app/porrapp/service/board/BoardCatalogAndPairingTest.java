@@ -1,6 +1,7 @@
 package app.porrapp.service.board;
 
 import app.porrapp.dto.BoardDTO.Template;
+import app.porrapp.model.BoardNightPlayer;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashSet;
@@ -57,6 +58,31 @@ class BoardCatalogAndPairingTest {
         assertThat(first).hasSize(3);
         assertThat(BoardTournamentService.swissRounds(players.size())).isEqualTo(3);
         assertThat(BoardTournamentService.swiss(players, List.of(), 4)).isEmpty();
+    }
+
+    @Test
+    void knockoutNeverRestsTheSamePlayerTwice() {
+        List<Long> players = List.of(1L, 2L, 3L, 4L, 5L);
+        // El 5 descansó en la primera ronda; el 1 y el 3 ganaron.
+        List<BoardTournamentService.Pairing> firstRound = List.of(
+                new BoardTournamentService.Pairing(1, 1, 2, true, false, 0, 3, 1),
+                new BoardTournamentService.Pairing(1, 3, 4, true, false, 0, 2, 0));
+
+        List<long[]> second = BoardTournamentService.knockout(players, firstRound, 2);
+
+        assertThat(second).hasSize(1);
+        assertThat(Set.of(second.getFirst()[0], second.getFirst()[1])).containsExactlyInAnyOrder(1L, 5L);
+    }
+
+    @Test
+    void aTournamentStartedBeforeMarkingItsPlayersKeepsWhoSaidYes() {
+        List<BoardNightPlayer> before = List.of(new BoardNightPlayer(1L, 7L, "YES"), new BoardNightPlayer(1L, 3L, "YES"),
+                new BoardNightPlayer(1L, 5L, "NO"));
+        assertThat(BoardTournamentService.participants(before)).containsExactly(3L, 7L);
+
+        List<BoardNightPlayer> marked = List.of(new BoardNightPlayer(1L, 7L, "YES"),
+                new BoardNightPlayer(1L, 3L, "NO", true), new BoardNightPlayer(1L, 5L, "YES", true));
+        assertThat(BoardTournamentService.participants(marked)).containsExactly(3L, 5L);
     }
 
     @Test

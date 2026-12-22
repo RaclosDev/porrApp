@@ -188,6 +188,7 @@ class SurvivorModeTest {
         @Mock MembershipRepository membershipRepository;
         @Mock MatchScoringCalculator matchScoringCalculator;
         @Mock ScoreInvalidationService scoreInvalidationService;
+        @Mock ReopeningGuard reopeningGuard;
         @InjectMocks MatchPredictionService service;
 
         private final Instant soon = Instant.now().plus(2, ChronoUnit.DAYS);
@@ -378,10 +379,10 @@ class SurvivorModeTest {
             assertEquals(List.of(1, 1), board.stream().map(ParticipantScoreDTO::getTotal).toList());
             assertFalse(board.get(0).isEliminated());
             assertTrue(board.get(1).isEliminated());
-            verify(predictionRepository).saveSurvivorEliminated(2L, true);
-            verify(predictionRepository).saveSurvivorEliminated(1L, false);
-            verify(predictionRepository, times(2)).saveSurvivorEliminated(any(), anyBoolean());
-            verify(predictionRepository).saveCalculatedScore(eq(2L), eq(1), any(), any(), any(), any(), any(),
+            verify(predictionRepository).saveSurvivorEliminated(2L, 0L, true);
+            verify(predictionRepository).saveSurvivorEliminated(1L, 0L, false);
+            verify(predictionRepository, times(2)).saveSurvivorEliminated(any(), anyLong(), anyBoolean());
+            verify(predictionRepository).saveCalculatedScore(eq(2L), eq(0L), eq(1), any(), any(), any(), any(), any(),
                     any(), any(), eq(1), any(), any());
         }
 
