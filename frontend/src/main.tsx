@@ -15,6 +15,7 @@ import { installErrorReporting } from './services/errorReporting';
 import { installChunkReload } from './services/chunkReload';
 import { initInstallPrompt } from './services/installPrompt';
 import { initAnalytics } from './services/analytics';
+import { installUmamiPrivacy } from './services/umamiPrivacy';
 import { initWebVitals } from './services/webVitals';
 import { installSlidingTabs } from './services/slidingTabs';
 import { hideSplash, SPLASH_FAILSAFE_MS } from './services/splash';
@@ -28,6 +29,8 @@ import { initAndroidGoogleSignIn } from './services/androidGoogleSignIn';
 import { captureNativePushLaunch, installNativePushRecheck } from './services/nativePush';
 import { preventIOSFocusZoom } from './services/iosNoFocusZoom';
 
+// Antes de que Umami cuente la primera visita: las invitaciones no salen de la app.
+installUmamiPrivacy();
 // Al tocar un campo en el iPhone sale el teclado y ya está: sin el zoom de Safari.
 preventIOSFocusZoom();
 

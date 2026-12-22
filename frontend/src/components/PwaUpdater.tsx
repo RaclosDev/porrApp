@@ -1,128 +1,115 @@
 import { useEffect, useRef } from 'react';
-import { useRegisterSW } from 'virtual:pwa-register/react';
+import { useLocation } from 'react-router-dom';
+import { unsavedChangesMessage, useUnsavedChangesStore } from '../utils/unsavedChanges';
 
-const UPDATE_CHECK_INTERVAL_MS = 60 * 1000;
+/** Cada cuánto se busca una versión nueva con la app a la vista; al volver a ella se busca siempre. */
+const UPDATE_CHECK_INTERVAL_MS = 5 * 60 * 1000;
+/** Pantalla quieta (el modo TV, por ejemplo): se renueva tras este rato sin que nadie la toque. */
+const IDLE_RELOAD_MS = 5 * 60 * 1000;
+
+const EDITABLE = 'input, textarea, select, [contenteditable="true"]';
+const OPEN_DIALOG = '[role="dialog"], [role="alertdialog"], dialog[open], [aria-modal="true"]';
+
+/** Recargar ahora borraría algo: un campo en uso, un diálogo abierto o cambios sin guardar. */
+function isBusy(): boolean {
+  return (
+    Boolean(document.activeElement?.matches(EDITABLE)) ||
+    document.querySelector(OPEN_DIALOG) !== null ||
+    unsavedChangesMessage(useUnsavedChangesStore.getState()) !== null
+  );
+}
 
 /**
- * Keeps an installed PWA up to date while it remains open.
+ * Registra el service worker y pasa a la versión nueva sin interrumpir a nadie.
  *
- * Browsers can suspend background tabs/apps, so also check as soon as the
- * document becomes visible again. The service worker script is requested
- * without cache before asking the registration to perform its update check.
+ * El worker nuevo toma el control en cuanto se instala. En la primera visita no hay nada que
+ * renovar, así que no se recarga. En una actualización la recarga espera a un momento en que no se
+ * pierda nada: al cambiar de pantalla, al dejar la app en segundo plano o tras un rato sin tocarla.
+ * Si antes hace falta un trozo que ya no existe, de eso se ocupa `services/chunkReload.ts`.
  */
 export default function PwaUpdater() {
-  const {
-    needRefresh: [needRefresh],
-    updateServiceWorker,
-  } = useRegisterSW({
-    immediate: true,
-    onRegisteredSW(swUrl, registration) {
-      if (!registration) return;
-
-      const checkForUpdate = async () => {
-        if (!navigator.onLine || registration.installing) return;
-
-        try {
-          // Avoid a stale HTTP-cache response hiding a newly deployed worker.
-          const response = await fetch(swUrl, {
-            cache: 'no-store',
-            headers: {
-              cache: 'no-store',
-              'cache-control': 'no-cache',
-            },
-          });
-
-          if (response.ok) {
-            await registration.update();
-          }
-        } catch {
-          // Offline/transient network failures must not interrupt the app.
-        }
-      };
-
-      void checkForUpdate();
-
-      // Keep checking while the PWA stays open; browsers may throttle this
-      // timer in the background, so visibility/focus handlers below are vital.
-      const intervalId = window.setInterval(() => void checkForUpdate(), UPDATE_CHECK_INTERVAL_MS);
-
-      // Store the timer on the registration so a repeated registration does
-      // not leave multiple polling loops running.
-      const previousInterval = (
-        registration as ServiceWorkerRegistration & {
-          __porrAppUpdateInterval?: number;
-        }
-      ).__porrAppUpdateInterval;
-      if (previousInterval !== undefined) {
-        window.clearInterval(previousInterval);
-      }
-      (
-        registration as ServiceWorkerRegistration & {
-          __porrAppUpdateInterval?: number;
-        }
-      ).__porrAppUpdateInterval = intervalId;
-    },
-    onRegisterError(error) {
-      console.error('No se pudo registrar el Service Worker de PorrApp:', error);
-    },
-  });
-
-  const updateInProgress = useRef(false);
+  const { pathname } = useLocation();
+  const reloadWhenIdle = useRef<() => void>(() => {});
+  const typed = useRef(false);
 
   useEffect(() => {
-    const checkWhenActive = () => {
-      if (document.visibilityState !== 'visible' || !('serviceWorker' in navigator)) {
-        return;
-      }
+    const workers = navigator.serviceWorker as ServiceWorkerContainer | undefined;
+    if (!workers) return undefined;
 
-      navigator.serviceWorker.ready
-        .then((registration) => registration.update())
-        .catch(() => {
-          // A failed check is harmless; the next foreground/interval check retries.
-        });
-    };
+    let updateReady = false;
+    let reloading = false;
+    let controlled = Boolean(workers.controller);
+    let lastTouch = Date.now();
 
-    // visibilitychange is dispatched on document, not window.
-    document.addEventListener('visibilitychange', checkWhenActive);
-    window.addEventListener('focus', checkWhenActive);
-    window.addEventListener('pageshow', checkWhenActive);
-
-    return () => {
-      document.removeEventListener('visibilitychange', checkWhenActive);
-      window.removeEventListener('focus', checkWhenActive);
-      window.removeEventListener('pageshow', checkWhenActive);
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!needRefresh || updateInProgress.current) return;
-
-    updateInProgress.current = true;
-    void updateServiceWorker(true).catch((error: unknown) => {
-      updateInProgress.current = false;
-      console.error('No se pudo aplicar la actualización de PorrApp:', error);
-    });
-  }, [needRefresh, updateServiceWorker]);
-
-  useEffect(() => {
-    let refreshing = false;
-
-    const onControllerChange = () => {
-      if (refreshing) return;
-      refreshing = true;
+    const reloadIfSafe = () => {
+      if (!updateReady || reloading || typed.current || isBusy()) return;
+      reloading = true;
       window.location.reload();
     };
+    reloadWhenIdle.current = reloadIfSafe;
 
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.addEventListener('controllerchange', onControllerChange);
-    }
+    const onControllerChange = () => {
+      // Primera instalación: la página ya es la versión que acaba de guardar el worker.
+      if (!controlled) {
+        controlled = true;
+        return;
+      }
+      updateReady = true;
+      if (document.visibilityState === 'hidden') reloadIfSafe();
+    };
+    const checkForUpdate = () => {
+      if (!navigator.onLine) return;
+      workers
+        .getRegistration()
+        .then((registration) => registration?.update())
+        .catch(() => {
+          // Sin red o a medio desplegar: se vuelve a mirar en la próxima ocasión.
+        });
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') checkForUpdate();
+      else reloadIfSafe();
+    };
+    const onTouch = () => {
+      lastTouch = Date.now();
+    };
+    const onInput = () => {
+      typed.current = true;
+    };
+    const timer = window.setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      if (Date.now() - lastTouch >= IDLE_RELOAD_MS) reloadIfSafe();
+      checkForUpdate();
+    }, UPDATE_CHECK_INTERVAL_MS);
+
+    workers.addEventListener('controllerchange', onControllerChange);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    document.addEventListener('input', onInput, true);
+    window.addEventListener('pageshow', checkForUpdate);
+    for (const event of ['pointerdown', 'keydown', 'scroll'])
+      window.addEventListener(event, onTouch, { capture: true, passive: true });
+
+    workers.register('/sw.js', { scope: '/' }).catch((error: unknown) => {
+      console.error('No se pudo registrar el Service Worker de PorrApp:', error);
+    });
 
     return () => {
-      if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.removeEventListener('controllerchange', onControllerChange);
-      }
+      reloadWhenIdle.current = () => {};
+      window.clearInterval(timer);
+      workers.removeEventListener('controllerchange', onControllerChange);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      document.removeEventListener('input', onInput, true);
+      window.removeEventListener('pageshow', checkForUpdate);
+      for (const event of ['pointerdown', 'keydown', 'scroll'])
+        window.removeEventListener(event, onTouch, { capture: true });
     };
   }, []);
+
+  // Pantalla nueva: lo escrito en la anterior ya se envió o se dejó.
+  useEffect(() => {
+    typed.current = false;
+    reloadWhenIdle.current();
+  }, [pathname]);
 
   return null;
 }

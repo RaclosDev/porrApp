@@ -53,6 +53,14 @@ class StaticCompressionIntegrationTest {
         assertThat(get("/prueba-modelo.glb", "If-None-Match", etag).statusCode()).isEqualTo(304);
     }
 
+    /** Spring sirve los .js como text/javascript: sin él en la lista salían enteros (3 veces más). */
+    @Test
+    void javaScriptIsServedCompressed() throws Exception {
+        var response = get("/assets/prueba-script.js", "Accept-Encoding", "gzip");
+        assertThat(response.headers().firstValue("Content-Type").orElseThrow()).startsWith("text/javascript");
+        assertThat(response.headers().firstValue("Content-Encoding")).contains("gzip");
+    }
+
     @Test
     void otherStaticFilesKeepTheirStrongEtag() throws Exception {
         var response = get("/prueba-validadores.txt", "Accept-Encoding", "gzip");

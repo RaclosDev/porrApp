@@ -47,6 +47,8 @@ export default defineConfig({
     VitePWA({
       strategies: 'generateSW',
       registerType: 'autoUpdate',
+      // Lo registra PwaUpdater, que decide cuándo recargar sin borrar lo que se está escribiendo.
+      injectRegister: false,
       includeAssets: [
         'favicon.ico',
         'favicon-paper.png',
@@ -82,6 +84,10 @@ export default defineConfig({
         ],
       },
       workbox: {
+        // Con `injectRegister: false` el plugin no los pone solo, y sin ellos la versión nueva
+        // se quedaría esperando sin activarse.
+        skipWaiting: true,
+        clientsClaim: true,
         importScripts: ['/sw-cleanup.js', '/sw-push.js'],
         // Las plantillas se descargan: abrir su dirección no debe devolver la app.
         navigateFallbackDenylist: [/^\/api(?:\/|$)/, /^\/plantillas\//],

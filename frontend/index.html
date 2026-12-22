@@ -397,11 +397,16 @@
     </script>
     <!-- Analítica sin cookies (Umami): cuenta visitas anónimas sin banner, solo en el dominio público.
          Convive con Google Analytics, que sigue cargándose solo si el visitante lo acepta. -->
+    <!-- async: con defer, la app esperaba a que Umami contestara para arrancar.
+         data-exclude-hash: tras la # van el token para cambiar la contraseña, el acceso con Google de la app de
+         Android y su token de avisos. data-before-send (services/umamiPrivacy.ts) quita los códigos de las rutas. -->
     <script
-      defer
+      async
       src="https://cloud.umami.is/script.js"
       data-website-id="1e33ef88-5c81-4566-9144-9dd7d32db92f"
       data-domains="porrapp.app"
+      data-exclude-hash="true"
+      data-before-send="porrappUmamiBeforeSend"
     ></script>
   </head>
   <body>

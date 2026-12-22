@@ -138,7 +138,15 @@ function PrivacyContent() {
           tu IP ni tu cuenta), Umami (cuenta visitas anónimas, alojado en la UE) y, solo si aceptas
           la analítica, Google Analytics, sin compartir los datos con otros servicios de Google ni
           usarlos para publicidad. Los servicios de avisos push del navegador (Google, Apple o
-          Mozilla) solo reciben el aviso cifrado.
+          Mozilla) solo reciben el aviso cifrado; en la app de Android, el texto del aviso pasa por
+          Google sin ese cifrado.
+        </li>
+        <li>
+          Al cargar la página, tu navegador pide las letras a Google Fonts y los escudos, fotos y
+          banderas a ESPN, flagcdn y otras webs de imágenes, que ven tu IP como en cualquier visita.
+          El escudo de un equipo propio puede venir de la web que eligió quien administra la liga.
+          La música del modo TV del póker, si se usa, la ponen YouTube o Spotify, que pueden usar
+          sus propias cookies.
         </li>
         <li>
           Algunos de estos proveedores están en EE. UU. Las transferencias se amparan en el Marco de
@@ -170,10 +178,10 @@ function PrivacyContent() {
         las ligas que administres con más miembros pasan al miembro más antiguo. Las sesiones
         caducadas se borran a diario y la suscripción de avisos de un navegador se borra en cuanto
         el navegador la da de baja. Si borras tu cuenta, se eliminan en ese momento tu perfil, tu
-        foto, tus predicciones, tus ligas sin más miembros, tus avisos y tus sesiones. En los
-        marcadores de juegos de mesa de otras personas se conserva el nombre de jugador con tus
+        foto, tus predicciones, tus ligas sin más miembros, tus avisos y tus sesiones. En las ligas
+        de póker y los juegos de mesa de otras personas se conserva el nombre de jugador con tus
         partidas, para no descuadrar su histórico, pero deja de estar vinculado a ti; si quieres que
-        lo cambien, pídeselo a quien administra ese marcador.
+        lo cambien, pídeselo a quien administra esa liga.
       </p>
 
       <h2>Tus derechos</h2>

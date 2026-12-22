@@ -67,6 +67,7 @@ const stillOnAuthPage = () => expect(screen.queryByTestId('path')).toBeNull();
 beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
+  sessionStorage.clear();
   useAppStore.setState({ isAuthenticated: false, userName: '' });
   vi.mocked(passkeysSupported).mockReturnValue(true);
 });
@@ -395,4 +396,29 @@ it('cancels a passkey that never answers when the button is tapped again', async
   ).toBeInTheDocument();
   expect(loginWithPasskey).not.toHaveBeenCalled();
   stillOnAuthPage();
+});
+
+it('tras recargar la página sigue en el paso del código, sin haber guardado la contraseña', async () => {
+  vi.mocked(loginWithPassword).mockRejectedValue(new ApiError(401, 'No coinciden.'));
+  vi.mocked(registerWithPassword).mockResolvedValue({ verificationRequired: true });
+  vi.mocked(confirmRegistration).mockResolvedValue(session);
+  const { unmount } = renderAuthPage();
+  fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'ana@ejemplo.es' } });
+  fireEvent.change(screen.getByLabelText('Contraseña'), { target: { value: 'clave-larga-9' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
+  await screen.findByLabelText('Código');
+  expect(JSON.stringify({ ...sessionStorage, ...localStorage })).not.toContain('clave-larga-9');
+
+  unmount();
+  renderAuthPage();
+  expect(screen.getByText('ana@ejemplo.es')).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('Código'), { target: { value: '123456' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Escribe la contraseña');
+  fireEvent.change(screen.getByLabelText('Contraseña'), { target: { value: 'clave-larga-9' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }));
+
+  await signedInAndLeft();
+  expect(confirmRegistration).toHaveBeenCalledWith('ana@ejemplo.es', '123456', 'clave-larga-9');
+  expect(sessionStorage.getItem('porrapp:registro-pendiente')).toBeNull();
 });
