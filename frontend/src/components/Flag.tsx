@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { getCountryCode, getCountryEmoji, normalizeCountryName } from '../utils/constants';
-import { smallTeamLogo } from '../utils/teamLogo';
+import { useTeamLogo } from '../hooks/useTeamLogo';
 
 interface FlagProps {
   team: string | null | undefined;
@@ -15,26 +15,25 @@ interface FlagProps {
 /** Bandera o escudo de un equipo; sin logo usa la bandera por código o un emoji. */
 const Flag = ({ team, logo, badge, size = 'w40', style = {}, className = '' }: FlagProps) => {
   const [hasError, setHasError] = useState(false);
-  const [logoError, setLogoError] = useState(false);
+  const crest = useTeamLogo(logo);
 
   useEffect(() => {
     setHasError(false);
-    setLogoError(false);
-  }, [team, logo]);
+  }, [team]);
 
   if (!team && !logo) return null;
   const cleanTeam = normalizeCountryName(team || '');
 
-  if (logo && !logoError && badge && badge !== logo) {
+  if (crest.src && badge && badge !== logo) {
     return (
       <span className="relative inline-flex shrink-0" style={{ width: '24px', height: '24px' }}>
         <img
-          src={smallTeamLogo(logo)}
+          src={crest.src}
           alt={cleanTeam || 'Foto'}
           width={24}
           height={24}
           loading="lazy"
-          onError={() => setLogoError(true)}
+          onError={crest.onError}
           style={{
             width: '24px',
             height: '24px',
@@ -57,15 +56,15 @@ const Flag = ({ team, logo, badge, size = 'w40', style = {}, className = '' }: F
     );
   }
 
-  if (logo && !logoError) {
+  if (crest.src) {
     return (
       <img
-        src={smallTeamLogo(logo)}
+        src={crest.src}
         alt={cleanTeam || 'Escudo'}
         width={20}
         height={20}
         loading="lazy"
-        onError={() => setLogoError(true)}
+        onError={crest.onError}
         style={{
           width: '20px',
           height: '20px',

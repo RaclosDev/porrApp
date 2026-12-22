@@ -552,6 +552,7 @@
     --accent-on: #111827;
     color: var(--text-main);
     overflow: hidden;
+    isolation: isolate;
     padding: 0 1rem 1.5rem;
     border: 3px solid var(--felt-gold);
     background: #4d4d4d;
@@ -562,6 +563,7 @@
   .poker-felt.poker-empty::after {
     position: absolute;
     inset: 0;
+    z-index: -1;
     background:
       radial-gradient(ellipse at 50% 40%, transparent 55%, rgb(42 29 10 / 0.5)),
       url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' seed='5'/%3E%3CfeColorMatrix values='0 0 0 0 0.18 0 0 0 0 0.13 0 0 0 0 0.04 0 0 0 0.3 0'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23g)'/%3E%3C/svg%3E");
@@ -1148,38 +1150,35 @@
     border-radius: 6px;
   }
 
+  /* Los topes en `vw` son para la letra ampliada: el puesto no se ensancha con ella. */
   .poker-podium-name {
     max-width: 100%;
-    font-size: 0.9375rem;
+    font-size: min(0.9375rem, 4.7vw);
     line-height: 1.15;
     text-align: center;
     overflow-wrap: anywhere;
   }
 
   .poker-podium .sticker-featured .poker-podium-name {
-    font-size: 1.125rem;
+    font-size: min(1.125rem, 5.7vw);
   }
 
   .poker-podium .sticker-rank {
     top: 3px;
     left: 6px;
-    font-size: 0.9375rem;
+    font-size: min(0.9375rem, 4.7vw);
     line-height: 1.15;
   }
 
   .poker-podium-value {
     display: grid;
-    font-size: 0.875rem;
+    font-size: min(0.875rem, 4.4vw);
     line-height: 1.15;
     text-align: center;
   }
 
-  .poker-podium-value > span {
-    white-space: nowrap;
-  }
-
   .poker-podium .sticker-featured .poker-podium-value {
-    font-size: 1rem;
+    font-size: min(1rem, 5vw);
   }
 
   /* Selector de torneo, igual que el de jornadas pero con pulsadores de 44 px. */

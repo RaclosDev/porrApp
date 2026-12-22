@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { smallTeamLogo } from '../../utils/teamLogo';
+import { darkTeamLogo, smallTeamLogo } from '../../utils/teamLogo';
 
 describe('smallTeamLogo', () => {
   it('asks ESPN for a small version of its 500 px crests', () => {
@@ -21,6 +21,14 @@ describe('smallTeamLogo', () => {
     expect(
       smallTeamLogo('https://a.espncdn.com/i/headshots/mma/players/full/4916251.png', 64),
     ).toBe('https://a.espncdn.com/combiner/i?img=/i/headshots/mma/players/full/4916251.png&w=64');
+  });
+
+  it('knows the crest drawn for dark backgrounds, only for ESPN crests', () => {
+    expect(darkTeamLogo('https://a.espncdn.com/i/teamlogos/nfl/500/nyg.png')).toBe(
+      'https://a.espncdn.com/i/teamlogos/nfl/500-dark/nyg.png',
+    );
+    expect(darkTeamLogo('https://a.espncdn.com/i/headshots/mma/players/full/1.png')).toBeNull();
+    expect(darkTeamLogo('/logos/g2-esports.png')).toBeNull();
   });
 
   it('leaves local flags and other hosts untouched', () => {

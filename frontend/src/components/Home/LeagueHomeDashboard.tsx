@@ -7,8 +7,9 @@ import {
   useLeagueRanking,
   useSession,
 } from '../../context/leagueData';
-import { MATCH_KINDS } from '../../context/leagueKind';
+import { BRACKET_KINDS, MATCH_KINDS } from '../../context/leagueKind';
 import { useLeagueHomeData } from '../../hooks/useLeagueHomeData';
+import { useMyLeaguePrediction, useMyPredictionLoad } from '../../hooks/useLeaguePredictions';
 import { useMatchVoters } from '../../hooks/useMatchVoters';
 import { useRoundPending } from '../../hooks/useRoundPending';
 import { useRoundParticipants } from '../../hooks/useRoundParticipants';
@@ -62,20 +63,35 @@ export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNo
   const { subtitle, matches, standings, loading: loadingHomeData } = useLeagueHomeData();
   const summary = summaries?.find((s) => s.groupId.toString() === activeGroupId?.toString());
   const soonPending = summary?.pendingPredictions ?? 0;
+  // Solo se cuenta partido a partido: un cuadro sin rellenar no deja nada pendiente que contar.
+  const countsMatches =
+    leagueKind === 'season'
+      ? activeGroupSeasonPhases.includes('MATCHDAYS')
+      : MATCH_KINDS[leagueKind];
   // Sin nada que cierre pronto, falta saber si la jornada que se enseña está sin predecir.
   const roundPending = useRoundPending(
     activeGroupId,
     activeGroupPoolFormat === 'SURVIVOR',
     isAuthenticated &&
-      (leagueKind === 'season'
-        ? activeGroupSeasonPhases.includes('MATCHDAYS')
-        : MATCH_KINDS[leagueKind]) &&
+      countsMatches &&
       !activeGroupIsLocked &&
       summary !== undefined &&
       soonPending === 0 &&
       matches.items.some((match) => !match.finished),
   );
   const pending = soonPending || (roundPending ?? 0);
+  const myPrediction = useMyLeaguePrediction();
+  const myPredictionLoad = useMyPredictionLoad();
+  // Una liga de cuadro abierta con la porra propia sin rellenar.
+  const unfilled =
+    isAuthenticated &&
+    BRACKET_KINDS[leagueKind] &&
+    !countsMatches &&
+    !activeGroupIsLocked &&
+    !myPrediction?.data &&
+    !myPredictionLoad.loading &&
+    !myPredictionLoad.failed &&
+    matches.items.some((match) => !match.finished);
   const settling = loadingOfficialData || loadingLeaderboard || loadingHomeData || loadingSummaries;
   const navigate = useNavigate();
   const desktop = useDesktop();
@@ -159,14 +175,20 @@ export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNo
         <DashboardSkeleton />
       ) : (
         <>
-          {(me || pending > 0) && (
+          {(me || pending > 0 || unfilled) && (
             <StatusBar
               me={me}
               rank={me && ranks.get(me)}
               rankedTotal={rankedCount(leaderboardData)}
               feeNote={activeGroup?.entryFeeNote}
               pending={pending}
-              completed={matches.items.length > 0 && summary !== undefined && roundPending !== null}
+              completed={
+                countsMatches &&
+                matches.items.length > 0 &&
+                summary !== undefined &&
+                roundPending !== null
+              }
+              onFill={unfilled ? () => void navigate('/prediction') : undefined}
               onRanking={openRanking}
               onPredict={openPredictions}
             />

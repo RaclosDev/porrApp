@@ -172,7 +172,7 @@ export default function CustomTournamentHome() {
             />
           ) : (
             <p className="paper-panel album-sheet p-5 text-center max-w-145 mx-auto">
-              El administrador aún no ha configurado los cruces.
+              Aún no hay cruces.
             </p>
           )}
         </div>

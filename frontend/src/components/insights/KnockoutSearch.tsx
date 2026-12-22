@@ -131,10 +131,7 @@ export default function KnockoutSearch({
       />
 
       {!team || !row ? (
-        <InsightsNotice title="Elige un equipo">
-          Verás cuántas predicciones lo hacen pasar cada ronda o lo ponen campeón, y quién de la
-          liga es.
-        </InsightsNotice>
+        <InsightsNotice title="Elige un equipo" />
       ) : (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
           <section

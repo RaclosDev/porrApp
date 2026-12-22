@@ -174,7 +174,7 @@ describe('Aviso antes de enseñar las estadísticas de un cuadro', () => {
     expect(screen.queryByText('Estadísticas')).toBeNull();
     expect(screen.getByText('Todavía no hay predicciones cerradas')).toBeInTheDocument();
     expect(screen.getByText(/El próximo cierre es el 28 de noviembre/)).toBeInTheDocument();
-    expect(screen.getByText(/De momento hay 3 predicciones enviadas/)).toBeInTheDocument();
+    expect(screen.getByText(/3 enviadas/)).toBeInTheDocument();
   });
 
   it('avisa sin liga o si falla la carga, y con algo cerrado enseña el contenido', () => {

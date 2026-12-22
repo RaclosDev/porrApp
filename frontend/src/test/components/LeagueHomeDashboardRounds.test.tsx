@@ -13,26 +13,38 @@ vi.mock(import('react-router-dom'), async (original) => ({
   useNavigate: () => navigate,
 }));
 vi.mock('../../context/leagueData', () => import('../context/leagueDataMock'));
-appState.mockImplementation(
-  () =>
-    ({
-      activeGroupId: '10',
-      activeGroupName: 'Tebas League',
-      activeCompetitionName: 'LaLiga',
-      activeGroupRules: null,
-      leaderboardData: [],
-      userGroups: [],
-      userId: '7',
-      isAuthenticated: false,
-      activeGroupPoolFormat: 'MATCH_DAY',
-      leagueKind: 'matchday',
-      activeGroupWinnerOnly: false,
-      loading: false,
-      loadingLeaderboard: false,
-    }) as never,
-);
+const league = (over: object = {}) =>
+  appState.mockImplementation(
+    () =>
+      ({
+        activeGroupId: '10',
+        activeGroupName: 'Tebas League',
+        activeCompetitionName: 'LaLiga',
+        activeGroupRules: null,
+        leaderboardData: [],
+        userGroups: [],
+        userId: '7',
+        isAuthenticated: false,
+        activeGroupPoolFormat: 'MATCH_DAY',
+        leagueKind: 'matchday',
+        activeGroupWinnerOnly: false,
+        loading: false,
+        loadingLeaderboard: false,
+        ...over,
+      }) as never,
+  );
+league();
 vi.mock('../../components/ActiveLeagueDropdown', () => ({ default: () => null }));
 vi.mock('../../hooks/useMatchVoters', () => ({ useMatchVoters: () => new Map() }));
+const mine = vi.hoisted(() => ({ prediction: undefined as object | undefined }));
+vi.mock('../../hooks/useLeaguePredictions', () => ({
+  useMyLeaguePrediction: () => mine.prediction,
+  useMyPredictionLoad: () => ({ loading: false, failed: false, retry: vi.fn() }),
+}));
+vi.mock('../../services/api', async (original) => ({
+  ...(await original<object>()),
+  fetchMyLeagueSummaries: () => Promise.resolve([]),
+}));
 vi.mock('../../hooks/useRoundParticipants', () => ({ useRoundParticipants: () => [] }));
 
 const match = (id: number, round: string, home: string, away: string): Match =>
@@ -92,7 +104,10 @@ const renderDashboard = () =>
     </MemoryRouter>,
   );
 
-beforeEach(() => navigate.mockClear());
+beforeEach(() => {
+  navigate.mockClear();
+  league();
+});
 
 it('un adelantado de otra jornada abre la suya, no la actual', () => {
   renderDashboard();
@@ -116,4 +131,23 @@ it('un partido de la jornada actual abre la actual', () => {
   fireEvent.click(screen.getByRole('button', { name: /Betis contra Sevilla/ }));
 
   expect(navigate).toHaveBeenCalledWith('/jornadas', undefined);
+});
+
+it('una liga de cuadro sin rellenar lleva a la porra y nunca dice que está todo completado', async () => {
+  const bracket = { leagueKind: 'customBracket', isAuthenticated: true };
+  const me = [{ userId: 7, name: 'Ana', total: 0 }];
+  league({ ...bracket, leaderboardData: me });
+  const { unmount } = renderDashboard();
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Rellenar mi porra' }));
+  expect(navigate).toHaveBeenCalledWith('/prediction');
+  expect(screen.queryByText('Todo completado')).toBeNull();
+  unmount();
+
+  mine.prediction = { groupId: 10, data: {} };
+  renderDashboard();
+  expect(await screen.findByText('Tu puesto')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Rellenar mi porra' })).toBeNull();
+  expect(screen.queryByText('Todo completado')).toBeNull();
+  mine.prediction = undefined;
 });

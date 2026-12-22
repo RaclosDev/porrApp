@@ -646,7 +646,7 @@ body:has(.offline-wait) .offline-pill {
   }
 
   .standings-table:not(.is-nba) .standings-stat-column {
-    width: 40px;
+    width: 2.5rem;
   }
 
   .paper-panel .standings-table:not(.is-nba) :is(th, td):nth-child(2) {
@@ -658,7 +658,7 @@ body:has(.offline-wait) .offline-pill {
   }
 
   .standings-table .standings-nba-stat-column {
-    width: 38px;
+    width: 2.375rem;
   }
 
   .paper-panel .standings-table.is-nba :is(th, td):nth-child(2) {
@@ -731,4 +731,9 @@ body:has(.offline-wait) .offline-pill {
   position: absolute;
   inset: -8px;
   content: '';
+}
+
+/* Los escudos propios no tienen versión para fondo oscuro: un filo claro los separa. */
+[data-theme='dark'] img[src^='/logos/'] {
+  filter: drop-shadow(0 0 1px rgb(255 255 255 / 0.9));
 }

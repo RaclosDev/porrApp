@@ -148,7 +148,7 @@ export default function KnockoutDrawPredictor() {
   return (
     <section className="view-section active block" aria-label={`Predicción de ${activeGroupName}`}>
       <div className={inSeason ? 'sr-only' : 'section-header mb-5 text-center'}>
-        <h2 className="m-0 poster-title">{nba ? 'Playoffs NBA' : 'Eliminatorias'}</h2>
+        <h1 className="m-0 poster-title">{nba ? 'Playoffs NBA' : 'Eliminatorias'}</h1>
         {rounds.some((round) => round.ties.length > 0) && (
           <p className="text-muted mt-2 text-[0.9375rem]">
             {nba

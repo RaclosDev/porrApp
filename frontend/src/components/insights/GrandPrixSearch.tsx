@@ -147,10 +147,7 @@ export default function GrandPrixSearch({
       />
 
       {!selected ? (
-        <InsightsNotice title="Elige un piloto">
-          Verás cuántas veces lo ha puesto la liga de ganador, en el podio, en la pole o con la
-          vuelta rápida, y quién fue en cada Gran Premio.
-        </InsightsNotice>
+        <InsightsNotice title="Elige un piloto" />
       ) : (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
           <section
