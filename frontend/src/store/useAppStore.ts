@@ -3,7 +3,7 @@ import { endSession, updateUserPreferences } from '../services/api';
 import { hasStoredSession, LEAGUE_HINT_KEY } from '../services/sessionHint';
 import { queryClient } from '../services/queryClient';
 import { unsubscribeThisDevice } from '../services/push';
-import { clearAllDrafts, readJsonDraft, writeDraft } from '../utils/drafts';
+import { clearAllDrafts, clearDraftsExceptOf, readJsonDraft, writeDraft } from '../utils/drafts';
 import { isBracketState } from '../utils/bracketValidation';
 import { orderR32, topologyVersion, type TopologyVersion } from '../utils/bracketTopology';
 import {
@@ -91,9 +91,11 @@ interface AppState {
    * Cierra la sesión: la revoca en el servidor, olvida el token, borra los datos del usuario,
    * la liga activa y los borradores de localStorage, vacía la caché de consultas y deja el
    * store como recién abierto.
-   * Es la única forma de cerrar sesión (menú de perfil, token caducado y salida de la demo).
+   * Es la única forma de cerrar sesión a mano (menú de perfil y salida de la demo).
    */
   logout: () => void;
+  /** La sesión ha caducado sola: lo mismo que `logout`, pero sin perder lo que faltaba por enviar. */
+  expireSession: () => void;
   /** Cambia de liga guardando el borrador del cuadro de la anterior. */
   changeGroup: (groupId: string | number | null) => void;
 }
@@ -384,12 +386,18 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   logout: () => {
+    // En la demo no se ha escrito nada propio: lo que haya es de la sesión de verdad.
+    if (!DEMO) clearAllDrafts();
+    get().expireSession();
+  },
+
+  expireSession: () => {
     // En la demo no hay sesión ni avisos reales que cerrar: salir es volver a la aplicación.
     if (DEMO) return leaveDemo();
     void unsubscribeThisDevice().catch(() => undefined);
     endSession();
     SESSION_KEYS.forEach((k) => safeLocal.removeItem(k));
-    clearAllDrafts();
+    clearDraftsExceptOf(get().userId);
     queryClient.clear();
     set({
       isAuthenticated: false,

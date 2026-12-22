@@ -30,13 +30,17 @@ const signIn = () => {
   });
 };
 
-const expectSignedOut = () => {
+const expectSignedOut = (keptDrafts: string[] = []) => {
   expect(localStorage.getItem('token')).toBeNull();
   expect(localStorage.getItem('my_prediction_name')).toBeNull();
   expect(localStorage.getItem('my_user_id')).toBeNull();
   expect(localStorage.getItem('my_avatar_url')).toBeNull();
   expect(localStorage.getItem('activeGroupId')).toBeNull();
-  expect(Object.keys(localStorage).filter((k) => k.startsWith('draft_'))).toEqual([]);
+  expect(
+    Object.keys(localStorage)
+      .filter((k) => k.startsWith('draft_'))
+      .sort(),
+  ).toEqual(keptDrafts);
   expect(localStorage.getItem('createLeagueDraft')).toBeNull();
   // Las preferencias del dispositivo no son de la sesión.
   expect(localStorage.getItem('pwa_banner_dismissed')).toBe('true');
@@ -66,7 +70,7 @@ describe('logout()', () => {
     expectSignedOut();
   });
 
-  it('se ejecuta con el evento auth-expired', () => {
+  it('si la sesión caduca sola, conserva los borradores de quien estaba dentro', () => {
     render(
       <QueryClientProvider client={queryClient}>
         <AppProvider>
@@ -75,10 +79,11 @@ describe('logout()', () => {
       </QueryClientProvider>,
     );
     signIn();
+    localStorage.setItem('draft_matchday_u8_g10', '{}');
     act(() => {
       window.dispatchEvent(new Event('auth-expired'));
     });
-    expectSignedOut();
+    expectSignedOut(['draft_bracket_u7_g10', 'draft_matchday_u7_g10']);
   });
 
   it('salir de la demo cierra la sesión y no deja ninguna liga elegida', () => {

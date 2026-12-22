@@ -24,7 +24,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const setUserAvatarUrl = useAppStore((state) => state.setUserAvatarUrl);
   const setUserId = useAppStore((state) => state.setUserId);
   const changeGroup = useAppStore((state) => state.changeGroup);
-  const logout = useAppStore((state) => state.logout);
+  const expireSession = useAppStore((state) => state.expireSession);
   const setIsAuthenticated = useAppStore((state) => state.setIsAuthenticated);
   const isUserAuthed = useAppStore((state) => state.isAuthenticated);
 
@@ -47,9 +47,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   // api.ts avisa con este evento cuando no ha podido renovar la sesión tras un 401.
   useEffect(() => {
-    window.addEventListener('auth-expired', logout);
-    return () => window.removeEventListener('auth-expired', logout);
-  }, [logout]);
+    window.addEventListener('auth-expired', expireSession);
+    return () => window.removeEventListener('auth-expired', expireSession);
+  }, [expireSession]);
 
   // El store arranca dando la sesión por buena; si al recuperarla el servidor dice que no hay,
   // se cierra. Sin respuesta del servidor se deja como está y se reintentará en el próximo 401.
@@ -58,12 +58,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     whenSessionRestored()?.then((result) => {
       if (!active) return;
       if (result === 'restored') setIsAuthenticated(true);
-      else if (result === 'none' && useAppStore.getState().isAuthenticated) logout();
+      else if (result === 'none' && useAppStore.getState().isAuthenticated) expireSession();
     });
     return () => {
       active = false;
     };
-  }, [logout, setIsAuthenticated]);
+  }, [expireSession, setIsAuthenticated]);
 
   useEffect(() => {
     // La demo pública es de solo lectura: no persistir borradores locales.

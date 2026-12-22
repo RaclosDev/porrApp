@@ -74,6 +74,17 @@ export function clearAllDrafts(): void {
   [...draftKeys(), CREATE_LEAGUE_DRAFT_KEY].forEach((key) => safeLocal.removeItem(key));
 }
 
+/**
+ * Al caducar la sesión sola se quedan los borradores de `userId`: van con su nombre y los recupera al
+ * volver a entrar. Los de otros y los que no llevan usuario se borran igual.
+ */
+export function clearDraftsExceptOf(userId: string): void {
+  const mine = `_u${userId}_g`;
+  [...draftKeys(), CREATE_LEAGUE_DRAFT_KEY]
+    .filter((key) => !userId || !key.includes(mine))
+    .forEach((key) => safeLocal.removeItem(key));
+}
+
 /** Si en este dispositivo hay algún borrador que se perdería al limpiar los datos locales. */
 export const hasDrafts = (): boolean =>
   draftKeys().length > 0 || safeLocal.getItem(CREATE_LEAGUE_DRAFT_KEY) !== null;
