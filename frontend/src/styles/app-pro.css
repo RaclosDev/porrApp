@@ -690,3 +690,13 @@ body:has(.offline-wait) .offline-pill {
     pointer-events: none;
   }
 }
+
+/* El mismo ancho en las pestañas de la liga: al cambiar de una a otra nada salta de sitio. */
+#view-leaderboard,
+#view-radar,
+#view-stats,
+.md-page,
+.standings-page {
+  max-width: 1080px;
+  margin-inline: auto;
+}
