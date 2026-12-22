@@ -168,6 +168,19 @@ class LeagueServiceTest {
     }
 
     @Test
+    @DisplayName("Una cuenta con cien ligas de predicciones no puede crear más, con un mensaje claro")
+    void createLeagueStopsAtTheOwnerLimit() {
+        when(userAccountRepository.findByGoogleEmail("admin@test.com")).thenReturn(Optional.of(admin));
+        when(leagueRepository.countPoolsByAdminUserId(admin.getId())).thenReturn(100L);
+
+        BusinessException error = assertThrows(BusinessException.class, () -> leagueService.createLeague(
+                NewLeague.custom("Una más", "admin@test.com", "Torneo", app.porrapp.model.PoolFormat.MATCH_DAY)));
+
+        assertEquals("Has llegado al máximo de ligas de predicciones", error.getMessage());
+        verify(leagueRepository, never()).save(any());
+    }
+
+    @Test
     @DisplayName("createLeague no admite una temporada ya archivada")
     void createLeague_RejectsAnArchivedSeason() {
         when(userAccountRepository.findByGoogleEmail("admin@test.com")).thenReturn(Optional.of(admin));

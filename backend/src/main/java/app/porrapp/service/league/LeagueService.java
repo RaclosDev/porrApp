@@ -59,6 +59,12 @@ public class LeagueService {
     private final LeagueSeasons leagueSeasons;
     private final LeagueFactory leagueFactory;
 
+    /**
+     * Ligas de predicciones por cuenta. Muy por encima de lo que administra nadie: solo frena a quien las crea en
+     * bucle. Quien ya tuviera más las conserva.
+     */
+    static final int MAX_POOLS_PER_OWNER = 100;
+
     /** Liga ya creada por este usuario con esa clave de idempotencia, si existe. */
     @Transactional(readOnly = true)
     public Optional<League> findCreatedWithKey(String email, String creationKey) {
@@ -81,6 +87,9 @@ public class LeagueService {
         if (existing.isPresent()) {
             log.info("Creación de liga repetida por el usuario {}: se reutiliza la liga {}", adminUser.getId(), existing.get().getId());
             return existing.get();
+        }
+        if (leagueRepository.countPoolsByAdminUserId(adminUser.getId()) >= MAX_POOLS_PER_OWNER) {
+            throw BusinessException.badRequest("Has llegado al máximo de ligas de predicciones");
         }
 
         Competition comp = null;
