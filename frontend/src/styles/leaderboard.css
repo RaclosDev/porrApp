@@ -51,7 +51,6 @@
   .leaderboard-table td {
     padding: 14px;
     text-align: center;
-    border-bottom: 1px solid var(--border-color);
   }
 
   /* La misma cabecera que las tablas de póker y juegos: pequeña, en mayúsculas y apagada, para
@@ -109,19 +108,9 @@
     border-radius: 0 10px 10px 0;
   }
 
-  /* Tu fila: fondo suave y un borde fino alrededor, con las esquinas redondeadas. */
+  /* Tu fila, con el mismo relleno que en Inicio. */
   .leaderboard-table tbody tr.is-me > td {
-    border-top: 1.5px solid var(--porra-pick, var(--accent-color));
-    border-bottom: 1.5px solid var(--porra-pick, var(--accent-color));
-    background: color-mix(in srgb, var(--porra-pick, var(--accent-color)) 10%, transparent);
-  }
-
-  .leaderboard-table tbody tr.is-me > td:first-child {
-    border-left: 1.5px solid var(--porra-pick, var(--accent-color));
-  }
-
-  .leaderboard-table tbody tr.is-me > td:last-child {
-    border-right: 1.5px solid var(--porra-pick, var(--accent-color));
+    background: var(--fill-strong);
   }
 
   .leaderboard-table th:nth-child(2),
@@ -130,7 +119,7 @@
     font-weight: bold;
   }
 
-  /* Puesto de cada fila: el podio en casillas de oro, plata y bronce, como los de la Tabla. */
+  /* Puesto de cada fila; las casillas de oro, plata y bronce solo salen en la imagen que se comparte. */
   .lb-rank {
     display: inline-flex;
     align-items: center;

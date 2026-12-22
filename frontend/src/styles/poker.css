@@ -475,7 +475,6 @@
   .poker-table th,
   .poker-table td {
     padding: 0.55rem 0.65rem;
-    border-bottom: 1px solid var(--border-color);
     text-align: right;
     white-space: nowrap;
   }
@@ -1800,7 +1799,7 @@
     color: #fecaca;
   }
 
-  /* Cabeceras de las tablas: rótulos pequeños en versalitas, sin fondo gris, con una raya de tinta. */
+  /* Cabeceras de las tablas: rótulos pequeños en versalitas, sin fondo ni rayas. */
   .poker-table thead th {
     color: var(--text-muted);
     font-size: 0.6875rem;
@@ -1808,10 +1807,6 @@
     letter-spacing: 0.06em;
     text-transform: uppercase;
     vertical-align: bottom;
-  }
-
-  .poker-table thead tr:last-child > * {
-    border-bottom: 2px solid color-mix(in srgb, var(--ink) 55%, transparent);
   }
 
   .poker-table thead > tr > :first-child {
@@ -1823,27 +1818,12 @@
 
   .poker-table-groups > * {
     padding-block: 0.5rem 0.1rem;
-    border-bottom: 0;
   }
 
   .poker-table-groups th {
     color: var(--ink);
     font-size: 0.6875rem;
     text-align: center;
-    border-bottom: 1px solid color-mix(in srgb, var(--ink) 25%, transparent);
-  }
-
-  /* Cada grupo empieza con una raya fina para que se lean las columnas de un vistazo. */
-  .poker-stats-table
-    :is(th, td):is(:nth-child(2), :nth-child(5), :nth-child(11), :nth-child(14)):not(
-      .poker-table-groups > *
-    ),
-  .poker-table-groups th + th {
-    border-left: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
-  }
-
-  .poker-table tbody tr:nth-child(even) > * {
-    background: color-mix(in srgb, var(--ink) 3%, var(--paper));
   }
 
   .poker-table tbody tr:hover > * {
@@ -1941,6 +1921,13 @@
     border-color: #c2410c;
     background: #fed7aa;
     color: #1f2937;
+  }
+
+  /* En las tablas, el puesto a secas, como en el resto de clasificaciones. */
+  .poker-table .poker-place-badge {
+    border-color: transparent;
+    background: none;
+    color: var(--text-muted);
   }
 
   /* Cuánto queda para recomprar o hacer add-on, en pequeño en la esquina de la mesa. */

@@ -268,14 +268,7 @@ export function CompetitionTable() {
                   </thead>
                   <tbody>
                     {group.rows.map((row) => {
-                      // En la NFL solo destaca el líder de cada división; por conferencias, ninguno: la
-                      // raya marca los 7 que entran en los playoffs.
-                      const podium =
-                        conferences || (winLoss && row.rank !== 1)
-                          ? ''
-                          : row.rank >= 1 && row.rank <= 3
-                            ? ` is-podium-${row.rank}`
-                            : '';
+                      // NFL por conferencias: la raya marca los 7 que entran en los playoffs.
                       const cutline = conferences && row.rank === NFL_PLAYOFF_SPOTS;
                       const seed =
                         winLoss &&
@@ -294,7 +287,7 @@ export function CompetitionTable() {
                           data-zone={zone?.tone}
                         >
                           <td className="standings-rank-cell" title={zone?.label}>
-                            <span className={`standings-rank${podium}`}>{row.rank}</span>
+                            <span className="standings-rank">{row.rank}</span>
                             {zone && <span className="sr-only">{`, ${zone.label}`}</span>}
                           </td>
 

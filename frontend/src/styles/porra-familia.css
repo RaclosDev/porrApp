@@ -288,7 +288,7 @@
     );
   }
 
-  .standings-table :is(th, td):nth-child(2) {
+  .standings-table.is-complete :is(th, td):nth-child(2) {
     box-shadow: 1px 0 0 var(--border-color);
   }
 }

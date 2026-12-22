@@ -7,7 +7,6 @@ import AnimatedNumber from '../AnimatedNumber';
 import { useFlip } from '../../hooks/useFlip';
 import type { LeaderboardRow, SortColumn } from '../../hooks/useLeaderboard';
 import { isOwnRow, type LeaderboardColumn } from './leaderboardColumns';
-import RankBadge from './RankBadge';
 
 interface LeaderboardTableProps {
   rows: LeaderboardRow[];
@@ -58,14 +57,13 @@ export default function LeaderboardTable({
       <span className={`sort-arrow${sortDirection === 'desc' ? ' is-desc' : ''}`}> ▲</span>
     );
 
-  const headerStyle = (key: SortColumn): CSSProperties => ({
+  const headerStyle: CSSProperties = {
     userSelect: 'none',
     whiteSpace: 'nowrap',
     transition: 'color 0.2s, background 0.2s',
     background: 'transparent',
     color: 'inherit',
-    borderBottom: sortColumn === key ? '2px solid var(--ink)' : undefined,
-  });
+  };
 
   const columnClass = (col: LeaderboardColumn) => {
     if (col.kind === 'matchday') return 'lb-matchday-cell';
@@ -84,7 +82,7 @@ export default function LeaderboardTable({
               <th
                 key={col.key}
                 className={columnClass(col)}
-                style={headerStyle(col.key)}
+                style={headerStyle}
                 aria-sort={
                   sortColumn === col.key
                     ? sortDirection === 'asc'
@@ -135,7 +133,7 @@ export default function LeaderboardTable({
                 onClick={open}
               >
                 <td className="text-center">
-                  <RankBadge rank={r.rank} points={r.points.total} />
+                  <span className="lb-rank">{r.rank ?? '-'}</span>
                 </td>
                 <td>
                   <div className="flex justify-start items-center flex-nowrap gap-1.5">
