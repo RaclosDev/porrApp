@@ -10,7 +10,10 @@ import type { Match } from '../../types/api';
 
 vi.mock('../../services/api');
 vi.mock('../../context/leagueData', () => import('../context/leagueDataMock'));
-vi.mock('../../hooks/useLeaguePredictions', () => ({ useMyLeaguePrediction: () => undefined }));
+vi.mock('../../hooks/useLeaguePredictions', () => ({
+  useMyLeaguePrediction: () => undefined,
+  useMyPredictionLoad: () => ({ loading: false, failed: false, retry: () => {} }),
+}));
 
 const knockout = (fields: Partial<Match>) =>
   ({ away_team_id: 2, home_team_id: 1, finished: false, round: 'bracket-1', ...fields }) as Match;

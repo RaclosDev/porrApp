@@ -4,13 +4,14 @@ import { useInstallState } from '../../hooks/useInstallState';
 import { promptInstall } from '../../services/installPrompt';
 import { PREDICTION_SAVED_EVENT } from '../../services/api';
 import InstallGuide from './InstallGuide';
+import { safeLocal } from '../../services/safeStorage';
 
 const SNOOZED_KEY = 'install_guide_snoozed_at';
 /** Tras cerrar la guía, no se vuelve a ofrecer sola hasta pasadas dos semanas. */
 const SNOOZE_MS = 14 * 24 * 60 * 60 * 1000;
 
 function snoozed(): boolean {
-  const at = Number(localStorage.getItem(SNOOZED_KEY));
+  const at = Number(safeLocal.getItem(SNOOZED_KEY));
   return Number.isFinite(at) && at > 0 && Date.now() - at < SNOOZE_MS;
 }
 
@@ -36,7 +37,7 @@ export default function InstallAppButton() {
   if (state !== 'native' && !needsGuide) return null;
 
   const closeGuide = () => {
-    localStorage.setItem(SNOOZED_KEY, String(Date.now()));
+    safeLocal.setItem(SNOOZED_KEY, String(Date.now()));
     setShowGuide(false);
   };
 

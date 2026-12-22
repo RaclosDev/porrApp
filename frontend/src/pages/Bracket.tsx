@@ -1,4 +1,5 @@
 import LeagueLoadState from '../components/LeagueLoadState';
+import LoadError from '../components/LoadError';
 import { useState, type ReactNode } from 'react';
 import { Navigate } from 'react-router-dom';
 import GroupStage from '../components/GroupStage';
@@ -91,6 +92,8 @@ function GroupStageBracket() {
     savedPredictionId,
     hasUnsavedChanges,
     saving,
+    hydrationFailed,
+    retryHydration,
   } = useBracket();
   const { players: scorerPlayers } = useCompetitionPlayers(
     activeCompetitionId,
@@ -116,6 +119,11 @@ function GroupStageBracket() {
         onEdit={!activeGroupIsLocked ? () => setIsEditing(true) : undefined}
       />
     );
+  }
+
+  // Sin saber qué hay guardado, el editor saldría vacío y guardarlo pisaría la porra.
+  if (hydrationFailed) {
+    return <LoadError message="No se pudo cargar tu porra guardada." onRetry={retryHydration} />;
   }
 
   if (shapePending) return <LeagueLoadState />;

@@ -18,6 +18,7 @@ import type { Group } from '../types/api';
 import { isMatchBasedFormat } from '../utils/poolFormat';
 import { isScoreboardLeague } from '../utils/scoreboardLeague';
 import { claimBoardPlayer } from '../services/endpoints/board';
+import { safeLocal } from '../services/safeStorage';
 
 /** Dónde empieza la liga recién abierta: las de jornadas en sus jornadas; el resto, en el inicio. */
 const landingOf = (tableLeague: boolean, poolFormat?: string | null) =>
@@ -72,7 +73,7 @@ export default function JoinRedirect() {
   const preview = invitation.data;
 
   useEffect(() => {
-    if (normalizedCode) localStorage.setItem('pendingJoinCode', normalizedCode);
+    if (normalizedCode) safeLocal.setItem('pendingJoinCode', normalizedCode);
   }, [normalizedCode]);
 
   // Una liga de juegos de mesa no tiene jornadas: su inicio es el marcador.
@@ -84,7 +85,7 @@ export default function JoinRedirect() {
     if (!signedIn || !preview || joining.current) return;
     const existing = membership.data?.find((group) => String(group.id) === String(preview.id));
     if (!existing) return;
-    localStorage.removeItem('pendingJoinCode');
+    safeLocal.removeItem('pendingJoinCode');
     joining.current = true;
     void claimInvited(queryClient, scoreboard ? invitedPlayer : null, existing.id).finally(() => {
       // Sigue marcado: al navegar cambia `navigate` y el efecto no debe volver a entrar.
@@ -128,7 +129,7 @@ export default function JoinRedirect() {
         group,
       ]);
       queryClient.setQueryData(queryKeys.group(String(group.id)), group);
-      localStorage.removeItem('pendingJoinCode');
+      safeLocal.removeItem('pendingJoinCode');
       await claimInvited(queryClient, scoreboard ? invitedPlayer : null, group.id);
       if (!tournament) changeGroup(String(group.id));
       // Quien entra por un enlace no sabía si había funcionado: se le dice dónde está.
@@ -240,7 +241,7 @@ export default function JoinRedirect() {
           className="landing-link self-start bg-transparent border-none cursor-pointer min-h-11"
           disabled={busy}
           onClick={() => {
-            localStorage.removeItem('pendingJoinCode');
+            safeLocal.removeItem('pendingJoinCode');
             navigate('/', { replace: true });
           }}
         >

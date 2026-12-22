@@ -54,6 +54,18 @@ const CLOCK_KEYS = [queryKeys.matches(), queryKeys.radar()];
 export const INVALIDATION_JITTER_MS = 2000;
 const INVALIDATION_BASE_DELAY_MS = 100;
 
+const RECONNECT_BASE_MS = 3_000;
+const RECONNECT_MAX_MS = 60_000;
+
+/**
+ * Espera antes del intento `attempt` (desde 0): se duplica hasta un minuto, con la mitad al azar para
+ * que tras un despliegue no vuelvan todos los clientes a la vez.
+ */
+export const reconnectDelay = (attempt: number): number => {
+  const ceiling = Math.min(RECONNECT_MAX_MS, RECONNECT_BASE_MS * 2 ** attempt);
+  return ceiling / 2 + Math.random() * (ceiling / 2);
+};
+
 /** Consultas de una liga concreta: solo se vuelven a pedir si están en pantalla. */
 const leagueKeys = (leagueId: string | number, isMine: boolean) => [
   queryKeys.group(leagueId),
@@ -135,6 +147,7 @@ export function useWebSocket(queryClient: QueryClient) {
     let invalidationTimer: ReturnType<typeof setTimeout> | null = null;
     const pendingInvalidations = new Map<string, readonly unknown[]>();
     let disconnected = false;
+    let attempts = 0;
     let disposed = false;
 
     const queueInvalidations = (keys: readonly (readonly unknown[])[]) => {
@@ -151,6 +164,7 @@ export function useWebSocket(queryClient: QueryClient) {
     };
 
     const connectWebSocket = () => {
+      reconnectTimer = null;
       if (disposed) return;
       const socket = new WebSocket(wsUrl);
       ws = socket;
@@ -171,6 +185,8 @@ export function useWebSocket(queryClient: QueryClient) {
         socket.send(JSON.stringify({ type: 'AUTH', token: sentToken }));
         wsPingInterval = setInterval(() => {
           if (socket.readyState === WebSocket.OPEN) {
+            // Abrirse no basta: si se cortase al momento, volvería a insistir sin espera.
+            attempts = 0;
             const token = getAuthToken();
             if (token !== sentToken) {
               sentToken = token;
@@ -251,14 +267,29 @@ export function useWebSocket(queryClient: QueryClient) {
         disconnected = true;
         setSocketConnected(false);
         if (wsPingInterval) clearInterval(wsPingInterval);
-        if (!disposed) reconnectTimer = setTimeout(connectWebSocket, 5000);
+        reconnectTimer = setTimeout(connectWebSocket, reconnectDelay(attempts++));
       };
     };
+
+    /** Vuelve a haber motivo para insistir: si se estaba esperando, se conecta ya. */
+    const reconnectNow = () => {
+      attempts = 0;
+      if (reconnectTimer === null) return;
+      clearTimeout(reconnectTimer);
+      connectWebSocket();
+    };
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') reconnectNow();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('online', reconnectNow);
 
     connectWebSocket();
 
     return () => {
       disposed = true;
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('online', reconnectNow);
       setSocketConnected(false);
       if (reconnectTimer) clearTimeout(reconnectTimer);
       if (invalidationTimer !== null) clearTimeout(invalidationTimer);

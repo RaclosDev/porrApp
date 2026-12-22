@@ -21,6 +21,7 @@ import {
 } from './leagueData';
 import { useLeagueDataWanted } from './leagueDataRoute';
 import { forgetLeague, isLeaving, pickMostRecentLeague } from './leagueFallback';
+import { safeLocal } from '../services/safeStorage';
 
 /**
  * Pide los partidos, el marcador en directo y el ranking de la liga activa desde el arranque, sin
@@ -127,7 +128,7 @@ export function useLeagueDataEffects() {
   // anterior. Sin ligas queda vacía y cada pantalla lo explica. Al arrancar elige AppProvider.
   useEffect(() => {
     if (isDemoMode || !isAuthenticated || choosingLeague || !Array.isArray(myGroups)) return;
-    if (localStorage.getItem('pendingJoinCode')) return;
+    if (safeLocal.getItem('pendingJoinCode')) return;
     if (activeGroupId && myGroups.some((g) => String(g.id) === activeGroupId)) return;
     if (!activeGroupId && myGroups.length === 0) return;
     if (activeGroupId && myGroupsUpdatedAt < selectedAt.current.at) {

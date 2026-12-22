@@ -11,16 +11,17 @@ import { createPasskey, deviceName } from './webauthn';
 
 const ANSWERED_PREFIX = 'passkey_prompt_answered:';
 import { DEVICE_KEY, shouldOpenPasskeyAutomatically } from './passkeyDevice';
+import { safeLocal } from '../services/safeStorage';
 
 export { shouldOpenPasskeyAutomatically };
 
 /** Este dispositivo ya entró o añadió una llave: el botón de la llave va el primero. */
 export function deviceHasPasskey(): boolean {
-  return Number(localStorage.getItem(DEVICE_KEY)) > 0;
+  return Number(safeLocal.getItem(DEVICE_KEY)) > 0;
 }
 
 export function markDeviceHasPasskey(): void {
-  localStorage.setItem(DEVICE_KEY, '1');
+  safeLocal.setItem(DEVICE_KEY, '1');
 }
 
 /**
@@ -28,16 +29,16 @@ export function markDeviceHasPasskey(): void {
  * existe. Tras varias seguidas deja de abrirse sola hasta que vuelvan a entrar con una llave.
  */
 export function notePasskeyAutoCancel(): void {
-  const value = Number(localStorage.getItem(DEVICE_KEY));
-  if (value > 0) localStorage.setItem(DEVICE_KEY, String(value + 1));
+  const value = Number(safeLocal.getItem(DEVICE_KEY));
+  if (value > 0) safeLocal.setItem(DEVICE_KEY, String(value + 1));
 }
 
 export function passkeyPromptAnswered(userId: string): boolean {
-  return localStorage.getItem(ANSWERED_PREFIX + userId) !== null;
+  return safeLocal.getItem(ANSWERED_PREFIX + userId) !== null;
 }
 
 export function markPasskeyPromptAnswered(userId: string | number | null | undefined): void {
-  if (userId) localStorage.setItem(ANSWERED_PREFIX + userId, '1');
+  if (userId) safeLocal.setItem(ANSWERED_PREFIX + userId, '1');
 }
 
 /** El dispositivo tiene Face ID, Touch ID, huella o Windows Hello para guardar una llave. */

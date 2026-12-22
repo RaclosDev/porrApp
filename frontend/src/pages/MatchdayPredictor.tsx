@@ -147,6 +147,10 @@ function MatchdayLeague() {
         total={md.counts.predicted + md.counts.pending}
         watching={focus?.name}
         survivor={md.isSurvivor}
+        unavailable={md.isError && md.fixtures.length === 0}
+        unsent={md.unsent}
+        discardedNotice={md.discardedNotice}
+        onDismissDiscarded={md.dismissDiscarded}
         saveStatus={md.saveStatus}
         errorMsg={md.saveErrorMsg}
         onRetry={md.retrySave}

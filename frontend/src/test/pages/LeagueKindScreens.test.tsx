@@ -34,6 +34,7 @@ vi.mock('../../hooks/useMatchdayPredictor', () => ({
   },
 }));
 vi.mock('../../hooks/useLeaguePredictions', () => ({
+  useMyPredictionLoad: () => ({ loading: false, failed: false, retry: () => {} }),
   useMyLeaguePrediction: () => null,
   useLeaguePredictions: () => [],
 }));
@@ -454,6 +455,7 @@ describe('Ranking para cada clase de liga', () => {
     appState.mockReturnValue(
       appStateWith({
         leagueKind: kind,
+        groupError: kind === 'error' ? new Error('caído') : null,
         activeGroupId: '7',
         activeGroupName: 'Liga',
         userId: '10',
@@ -463,16 +465,23 @@ describe('Ranking para cada clase de liga', () => {
       }),
     );
     render(
-      <MemoryRouter initialEntries={['/ranking']}>
-        <Routes>
-          <Route path="/ranking" element={<Leaderboard />} />
-          <Route path="/jornadas" element={<p>{ROUTES['/jornadas']}</p>} />
-          <Route path="/" element={<p>{ROUTES['/']}</p>} />
-        </Routes>
-      </MemoryRouter>,
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={['/ranking']}>
+          <Routes>
+            <Route path="/ranking" element={<Leaderboard />} />
+            <Route path="/jornadas" element={<p>{ROUTES['/jornadas']}</p>} />
+            <Route path="/" element={<p>{ROUTES['/']}</p>} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
     );
     if (kind === 'scoreboard') {
       expect(screen.getByText('Ranking del marcador')).toBeInTheDocument();
+      return;
+    }
+    if (kind === 'error') {
+      // Sin la liga no se sabe quién participa: se dice que ha fallado.
+      expect(screen.getByRole('alert')).toBeInTheDocument();
       return;
     }
     if (kind === 'poker') {

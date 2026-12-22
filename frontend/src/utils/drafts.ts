@@ -6,11 +6,14 @@
  * usuario que lo lee y desaparece de la clave sin usuario.
  */
 import { hasValidGroupSelections, normalizeGroupsDraft, type GroupSelection } from './bracketDraft';
+import { safeLocal } from '../services/safeStorage';
 
 type DraftKind = 'matchday' | 'bracket' | 'groups' | 'advancing';
 
 const DRAFT_PREFIX = 'draft_';
 const ANONYMOUS = 'anon';
+/** Borrador de «Crear liga» (`createLeague/draft/storage`); no lleva usuario en la clave. */
+export const CREATE_LEAGUE_DRAFT_KEY = 'createLeagueDraft';
 
 export const draftKey = (kind: DraftKind, groupId: string, userId: string): string =>
   `${DRAFT_PREFIX}${kind}_u${userId || ANONYMOUS}_g${groupId}`;
@@ -21,19 +24,15 @@ const legacyDraftKey = (kind: DraftKind, groupId: string): string =>
 /** Texto guardado del borrador, o `null` si no hay. */
 export function readDraft(kind: DraftKind, groupId: string, userId: string): string | null {
   if (!groupId) return null;
-  try {
-    const key = draftKey(kind, groupId, userId);
-    const current = localStorage.getItem(key);
-    if (current !== null) return current;
-    const legacyKey = legacyDraftKey(kind, groupId);
-    const legacy = localStorage.getItem(legacyKey);
-    if (legacy === null) return null;
-    localStorage.removeItem(legacyKey);
-    localStorage.setItem(key, legacy);
-    return legacy;
-  } catch {
-    return null;
-  }
+  const key = draftKey(kind, groupId, userId);
+  const current = safeLocal.getItem(key);
+  if (current !== null) return current;
+  const legacyKey = legacyDraftKey(kind, groupId);
+  const legacy = safeLocal.getItem(legacyKey);
+  if (legacy === null) return null;
+  safeLocal.removeItem(legacyKey);
+  safeLocal.setItem(key, legacy);
+  return legacy;
 }
 
 /** Borrador ya interpretado como JSON; `undefined` si no hay o está corrupto. */
@@ -49,53 +48,46 @@ export function readJsonDraft(kind: DraftKind, groupId: string, userId: string):
 
 export function writeDraft(kind: DraftKind, groupId: string, userId: string, value: unknown): void {
   if (!groupId) return;
-  try {
-    localStorage.setItem(draftKey(kind, groupId, userId), JSON.stringify(value));
-  } catch {
-    /* almacenamiento lleno o bloqueado */
-  }
+  safeLocal.setItem(draftKey(kind, groupId, userId), JSON.stringify(value));
 }
 
 export function removeDraft(kind: DraftKind, groupId: string, userId: string): void {
-  try {
-    localStorage.removeItem(draftKey(kind, groupId, userId));
-    localStorage.removeItem(legacyDraftKey(kind, groupId));
-  } catch {
-    /* ignore */
-  }
+  safeLocal.removeItem(draftKey(kind, groupId, userId));
+  safeLocal.removeItem(legacyDraftKey(kind, groupId));
 }
+
+const draftKeys = () => safeLocal.keys().filter((key) => key.startsWith(DRAFT_PREFIX));
 
 /** Borra los borradores de una liga, de cualquier usuario (al salir de ella o si se borra). */
 export function clearGroupDrafts(groupId: string): void {
   if (!groupId) return;
-  try {
-    const keys: string[] = [];
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i);
-      if (key?.startsWith(DRAFT_PREFIX) && key.endsWith(`_g${groupId}`)) keys.push(key);
-    }
-    (['matchday', 'bracket', 'groups', 'advancing'] as const).forEach((kind) =>
-      keys.push(legacyDraftKey(kind, groupId)),
-    );
-    keys.forEach((key) => localStorage.removeItem(key));
-  } catch {
-    /* ignore */
-  }
+  draftKeys()
+    .filter((key) => key.endsWith(`_g${groupId}`))
+    .forEach((key) => safeLocal.removeItem(key));
+  (['matchday', 'bracket', 'groups', 'advancing'] as const).forEach((kind) =>
+    safeLocal.removeItem(legacyDraftKey(kind, groupId)),
+  );
 }
 
-/** Borra todos los borradores de todos los usuarios (al cerrar sesión). */
+/** Borra todos los borradores de todos los usuarios, también el de crear liga (al cerrar sesión). */
 export function clearAllDrafts(): void {
-  try {
-    const keys: string[] = [];
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i);
-      if (key?.startsWith(DRAFT_PREFIX)) keys.push(key);
-    }
-    keys.forEach((key) => localStorage.removeItem(key));
-  } catch {
-    /* ignore */
-  }
+  [...draftKeys(), CREATE_LEAGUE_DRAFT_KEY].forEach((key) => safeLocal.removeItem(key));
 }
+
+/**
+ * Al caducar la sesión sola se quedan los borradores de `userId`: van con su nombre y los recupera al
+ * volver a entrar. Los de otros y los que no llevan usuario se borran igual.
+ */
+export function clearDraftsExceptOf(userId: string): void {
+  const mine = `_u${userId}_g`;
+  [...draftKeys(), CREATE_LEAGUE_DRAFT_KEY]
+    .filter((key) => !userId || !key.includes(mine))
+    .forEach((key) => safeLocal.removeItem(key));
+}
+
+/** Si en este dispositivo hay algún borrador que se perdería al limpiar los datos locales. */
+export const hasDrafts = (): boolean =>
+  draftKeys().length > 0 || safeLocal.getItem(CREATE_LEAGUE_DRAFT_KEY) !== null;
 
 /** Fase de grupos guardada en local por este usuario para esta liga. */
 export const readGroupsDraft = (

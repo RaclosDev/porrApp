@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useActiveLeague, useLeagueMatches, useSession } from '../context/leagueData';
-import { useMyLeaguePrediction } from '../hooks/useLeaguePredictions';
+import { useMyLeaguePrediction, useMyPredictionLoad } from '../hooks/useLeaguePredictions';
 import { useCustomLock } from '../hooks/useCustomLock';
 import { createPrediction } from '../services/api';
 import { queryKeys } from '../services/queryKeys';
@@ -17,6 +17,7 @@ import {
 import { isNbaCompetition } from '../utils/nbaPlayoffs';
 import KnockoutDrawBoard from '../components/knockout/KnockoutDrawBoard';
 import KnockoutDrawPending from '../components/knockout/KnockoutDrawPending';
+import LoadError from '../components/LoadError';
 import PaperLoading from '../components/PaperLoading';
 import InkStamp from '../components/InkStamp';
 import { useUnsavedChanges } from '../utils/unsavedChanges';
@@ -43,6 +44,7 @@ export default function KnockoutDrawPredictor() {
   const inSeason = leagueKind === 'season';
   const nba = isNbaCompetition(activeCompetitionExternalId);
   const saved = useMyLeaguePrediction();
+  const savedLoad = useMyPredictionLoad();
   const lock = useCustomLock(activeGroupId);
   const rounds = useMemo(() => lock.state?.knockoutRounds ?? [], [lock.state]);
   const queryClient = useQueryClient();
@@ -137,6 +139,11 @@ export default function KnockoutDrawPredictor() {
 
   const saving = busy || (data != null && revision > 0 && JSON.stringify(data) !== lastSaved);
   useUnsavedChanges(editable && saving, 'Tus últimos cambios aún no se han guardado.');
+
+  if (savedLoad.failed) {
+    return <LoadError message="No se pudo cargar tu porra guardada." onRetry={savedLoad.retry} />;
+  }
+  if (savedLoad.loading) return <PaperLoading label="Cargando tu predicción…" />;
 
   return (
     <section className="view-section active block" aria-label={`Predicción de ${activeGroupName}`}>

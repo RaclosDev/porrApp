@@ -16,6 +16,8 @@ export class ApiError extends Error {
 }
 
 export const NETWORK_ERROR_MESSAGE = 'Sin conexión. Revisa tu red e inténtalo de nuevo.';
+export const UNREACHABLE_ERROR_MESSAGE =
+  'No se ha podido conectar con el servidor. Inténtalo de nuevo.';
 export const TIMEOUT_ERROR_MESSAGE =
   'El servidor no responde. Inténtalo de nuevo en unos segundos.';
 

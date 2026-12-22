@@ -10,7 +10,10 @@ import type { Match } from '../../types/api';
 
 vi.mock('../../services/api');
 vi.mock('../../context/leagueData', () => import('../context/leagueDataMock'));
-vi.mock('../../hooks/useLeaguePredictions', () => ({ useMyLeaguePrediction: vi.fn() }));
+vi.mock('../../hooks/useLeaguePredictions', () => ({
+  useMyLeaguePrediction: vi.fn(),
+  useMyPredictionLoad: vi.fn(() => ({ loading: false, failed: false, retry: vi.fn() })),
+}));
 
 const leg = (id: number, home: string, away: string, date: string, fields: Partial<Match> = {}) =>
   ({

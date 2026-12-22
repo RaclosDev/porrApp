@@ -1,0 +1,319 @@
+import { appState, type AppState } from '../context/leagueDataMock';
+import { act, renderHook, waitFor } from '@testing-library/react';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import toast from 'react-hot-toast';
+import { MemoryRouter } from 'react-router-dom';
+import type { ReactNode } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useMatchdayPredictor } from '../../hooks/useMatchdayPredictor';
+import * as api from '../../services/api';
+import { ApiError } from '../../services/apiError';
+import { noteServerDate, resetServerClockForTests } from '../../services/serverClock';
+import type {
+  MatchdayFixture,
+  MatchdayPoints,
+  MatchdayPredictionInput,
+  MatchdaySubmissionResult,
+} from '../../types/api';
+
+vi.mock('../../context/leagueData', () => import('../context/leagueDataMock'));
+vi.mock('../../services/api', () => ({
+  fetchMatchdayFixtures: vi.fn(),
+  fetchSurvivorStatus: vi.fn(),
+  submitMatchdayPredictions: vi.fn(),
+  fetchLeaderboardMatchdays: vi.fn(),
+}));
+vi.mock('react-hot-toast', () => ({
+  default: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn() }),
+}));
+
+const DRAFT_KEY = 'draft_matchday_u7_g10';
+const saved: MatchdaySubmissionResult = { success: true, saved: 1, message: 'ok' };
+
+const match = (matchId: number, round: string, fields: Partial<MatchdayFixture> = {}) =>
+  ({
+    matchId,
+    homeTeam: `Local ${matchId}`,
+    awayTeam: `Visitante ${matchId}`,
+    matchDate: '2099-11-14T20:00:00Z',
+    round,
+    groupName: null,
+    finished: false,
+    status: 'SCHEDULED',
+    predHomeScore: null,
+    predAwayScore: null,
+    predSign: null,
+    locked: false,
+    lockReason: null,
+    ...fields,
+  }) as MatchdayFixture;
+
+/** Servidor de mentira: guarda las predicciones y rechaza el envío entero si hay un partido cerrado. */
+let server: MatchdayFixture[];
+const change = (matchId: number, fields: Partial<MatchdayFixture>) => {
+  server = server.map((f) => (f.matchId === matchId ? { ...f, ...fields } : f));
+};
+const signs = () =>
+  Object.fromEntries(server.filter((f) => f.predSign).map((f) => [f.matchId, f.predSign]));
+const save = (items: MatchdayPredictionInput[]) => {
+  if (items.some((item) => server.find((f) => f.matchId === item.matchId)?.locked))
+    throw new ApiError(409, 'La predicción está bloqueada.');
+  items.forEach((item) => change(item.matchId, { predSign: item.sign }));
+  return saved;
+};
+const stored = () => JSON.parse(localStorage.getItem(DRAFT_KEY) ?? '{}');
+const sentIds = () =>
+  vi
+    .mocked(api.submitMatchdayPredictions)
+    .mock.calls.map(([, items]) => items.map((item) => item.matchId));
+
+let context: Record<string, unknown>;
+appState.mockImplementation(() => context as unknown as AppState);
+
+const open = async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <MemoryRouter>
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    </MemoryRouter>
+  );
+  const hook = renderHook(() => useMatchdayPredictor(), { wrapper });
+  await waitFor(() => expect(hook.result.current.roundFixtures.length).toBeGreaterThan(0));
+  return hook;
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  localStorage.clear();
+  resetServerClockForTests();
+  context = {
+    activeGroupId: '10',
+    activeGroupIsLocked: false,
+    activeGroupPoolFormat: 'MATCHDAY',
+    leagueKind: 'matchday',
+    userId: '7',
+    userName: 'Ana',
+    isAuthenticated: true,
+  };
+  server = [
+    match(1, 'Jornada 13'),
+    match(2, 'Jornada 13'),
+    match(3, 'Jornada 14'),
+    match(4, 'Jornada 14'),
+  ];
+  vi.mocked(api.fetchLeaderboardMatchdays).mockResolvedValue(
+    ['Jornada 13', 'Jornada 14'].map(
+      (label, index) => ({ label, current: index === 0, pointsByPrediction: {} }) as MatchdayPoints,
+    ),
+  );
+  vi.mocked(api.fetchMatchdayFixtures).mockImplementation(async (_group, round) =>
+    server.filter((f) => !round || f.round === round),
+  );
+  vi.mocked(api.submitMatchdayPredictions).mockImplementation(async (_group, items) => save(items));
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  onlineManager.setOnline(true);
+});
+
+describe('cola de predicciones: toda la liga', () => {
+  it('lo elegido antes de cambiar de jornada se envía aunque el primer guardado tarde', async () => {
+    let finish = () => {};
+    vi.mocked(api.submitMatchdayPredictions).mockImplementationOnce(
+      (_group, items) => new Promise((resolve) => (finish = () => resolve(save(items)))),
+    );
+    const { result } = await open();
+    act(() => result.current.handleQuickSign(1, '1'));
+    await waitFor(() => expect(api.submitMatchdayPredictions).toHaveBeenCalledTimes(1));
+    act(() => result.current.handleQuickSign(2, 'X'));
+    act(() => result.current.setSelectedRound('Jornada 14'));
+    await waitFor(() => expect(result.current.roundFixtures.map((f) => f.matchId)).toEqual([3, 4]));
+    expect(result.current.unsent).toBe(2);
+
+    await act(async () => finish());
+
+    await waitFor(() => expect(signs()).toEqual({ 1: '1', 2: 'X' }));
+    await waitFor(() => expect(result.current.unsent).toBe(0));
+    expect(stored()).toEqual({});
+  });
+
+  it('«Reintentar» envía lo que falló aunque se mire otra jornada', async () => {
+    vi.mocked(api.submitMatchdayPredictions).mockRejectedValueOnce(new ApiError(503, 'caído'));
+    const { result } = await open();
+    act(() => result.current.handleQuickSign(1, '2'));
+    await waitFor(() => expect(result.current.saveStatus).toBe('error'));
+    act(() => result.current.setSelectedRound('Jornada 14'));
+    await waitFor(() => expect(result.current.activeRound).toBe('Jornada 14'));
+
+    act(() => result.current.retrySave());
+
+    await waitFor(() => expect(signs()).toEqual({ 1: '2' }));
+    await waitFor(() => expect(result.current.saveStatus).not.toBe('error'));
+  });
+
+  it('superviviente: cada jornada manda una sola elección', async () => {
+    context.activeGroupPoolFormat = 'SURVIVOR';
+    localStorage.setItem(
+      DRAFT_KEY,
+      JSON.stringify({ 3: { homeScore: '', awayScore: '', sign: '1' } }),
+    );
+    vi.mocked(api.submitMatchdayPredictions).mockRejectedValueOnce(new ApiError(503, 'caído'));
+    const { result } = await open();
+    await waitFor(() => expect(result.current.saveStatus).toBe('error'));
+
+    act(() => result.current.handleSurvivorPick(1, '1'));
+    act(() => result.current.handleSurvivorPick(2, '2'));
+
+    await waitFor(() => expect(stored()).toEqual({}));
+    vi.mocked(api.submitMatchdayPredictions).mock.calls.forEach(([, items]) =>
+      expect(items.filter((item) => item.matchId <= 2).length).toBeLessThanOrEqual(1),
+    );
+    expect(signs()).toMatchObject({ 2: '2', 3: '1' });
+  });
+});
+
+describe('cola de predicciones: partidos cerrados', () => {
+  it('un partido recién cerrado se descarta con aviso y los demás se guardan', async () => {
+    const { result } = await open();
+    change(1, { locked: true });
+    let finish = () => {};
+    vi.mocked(api.submitMatchdayPredictions).mockImplementationOnce(
+      (_group, items) =>
+        new Promise((resolve, reject) => {
+          finish = () => {
+            try {
+              resolve(save(items));
+            } catch (error) {
+              reject(error);
+            }
+          };
+        }),
+    );
+    act(() => result.current.handleQuickSign(1, '1'));
+    act(() => result.current.handleQuickSign(2, 'X'));
+    await waitFor(() => expect(api.submitMatchdayPredictions).toHaveBeenCalled());
+    await act(async () => finish());
+
+    await waitFor(() => expect(signs()).toEqual({ 2: 'X' }));
+    await waitFor(() => expect(result.current.saveStatus).not.toBe('saving'));
+    expect(result.current.discardedNotice).toMatch(/^Una predicción no se guardó/);
+    expect(result.current.saveErrorMsg).toBe('');
+    expect(result.current.predictionFor(1).sign).toBe('');
+    expect(stored()).toEqual({});
+
+    act(() => result.current.dismissDiscarded());
+    expect(result.current.discardedNotice).toBeNull();
+  });
+
+  it('también si el cerrado es de una jornada que no se está mirando', async () => {
+    change(3, { locked: true });
+    localStorage.setItem(
+      DRAFT_KEY,
+      JSON.stringify({
+        2: { homeScore: '', awayScore: '', sign: '1' },
+        3: { homeScore: '', awayScore: '', sign: '1' },
+      }),
+    );
+
+    const { result } = await open();
+
+    await waitFor(() => expect(signs()).toEqual({ 2: '1' }));
+    expect(sentIds()).toEqual([[2, 3], [2]]);
+    await waitFor(() => expect(result.current.discardedNotice).not.toBeNull());
+  });
+
+  it('un rechazo que no es por un partido cerrado se enseña, sin repetir el envío sin fin', async () => {
+    vi.mocked(api.submitMatchdayPredictions).mockRejectedValue(
+      new ApiError(409, 'Ya estás eliminado'),
+    );
+    const { result } = await open();
+    act(() => result.current.handleQuickSign(1, '1'));
+
+    await waitFor(() => expect(result.current.saveErrorMsg).toBe('Ya estás eliminado'));
+    await act(async () => {});
+    expect(api.submitMatchdayPredictions).toHaveBeenCalledTimes(1);
+    expect(result.current.discardedNotice).toBeNull();
+  });
+
+  it('superviviente: si el cambio llega tarde sigue la elección anterior', async () => {
+    context.activeGroupPoolFormat = 'SURVIVOR';
+    change(1, { predSign: '1' });
+    const { result } = await open();
+    await waitFor(() => expect(result.current.predictionFor(1).sign).toBe('1'));
+    change(2, { locked: true });
+
+    act(() => result.current.handleSurvivorPick(2, '2'));
+
+    await waitFor(() => expect(result.current.discardedNotice).not.toBeNull());
+    expect(result.current.predictionFor(1).sign).toBe('1');
+    expect(signs()).toEqual({ 1: '1' });
+  });
+
+  it('fuera de la pantalla, lo descartado se dice con un aviso flotante', async () => {
+    const { result, unmount } = await open();
+    change(1, { locked: true });
+    act(() => result.current.handleQuickSign(1, '1'));
+    unmount();
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        'Una predicción no se guardó: el partido ya estaba cerrado.',
+      ),
+    );
+  });
+
+  it('al llegar la hora de cierre del servidor la tarjeta se cierra sola', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    // El móvil va una hora atrasado respecto al servidor.
+    const serverTime = Date.now() + 3_600_000;
+    noteServerDate(new Date(serverTime).toUTCString());
+    change(1, { lockAt: new Date(serverTime + 60_000).toISOString() });
+    const { result } = await open();
+    expect(result.current.fixtures[0].locked).toBe(false);
+
+    await act(() => vi.advanceTimersByTimeAsync(62_000));
+
+    expect(result.current.fixtures[0].locked).toBe(true);
+    expect(result.current.fixtures[1].locked).toBe(false);
+  });
+
+  it('sin saber la hora del servidor no se cierra nada antes de tiempo', async () => {
+    change(1, { lockAt: '2020-01-01T00:00:00Z' });
+    const { result } = await open();
+    expect(result.current.fixtures[0].locked).toBe(false);
+  });
+});
+
+describe('cola de predicciones: red', () => {
+  it('si se pierde la respuesta pero ya estaba guardado, el aviso se quita solo', async () => {
+    vi.mocked(api.submitMatchdayPredictions).mockImplementationOnce(async (_group, items) => {
+      save(items);
+      throw new ApiError(0, 'No se ha podido conectar');
+    });
+    const { result } = await open();
+    act(() => result.current.handleQuickSign(1, '1'));
+
+    await waitFor(() => expect(signs()).toEqual({ 1: '1' }));
+    await waitFor(() => expect(result.current.unsent).toBe(0));
+    expect(result.current.saveStatus).toBe('idle');
+    expect(result.current.saveErrorMsg).toBe('');
+    expect(api.submitMatchdayPredictions).toHaveBeenCalledTimes(1);
+  });
+
+  it('al volver la red se envía lo pendiente sin tocar nada', async () => {
+    const { result } = await open();
+    act(() => onlineManager.setOnline(false));
+    vi.mocked(api.submitMatchdayPredictions).mockRejectedValueOnce(new ApiError(0, 'sin red'));
+    localStorage.setItem(
+      DRAFT_KEY,
+      JSON.stringify({ 3: { homeScore: '', awayScore: '', sign: '2' } }),
+    );
+    act(() => onlineManager.setOnline(true));
+    await waitFor(() => expect(result.current.saveStatus).toBe('error'));
+    act(() => onlineManager.setOnline(false));
+    act(() => onlineManager.setOnline(true));
+
+    await waitFor(() => expect(signs()).toEqual({ 3: '2' }));
+  });
+});

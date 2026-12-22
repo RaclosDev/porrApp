@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { fetchMyPredictions, getAuthToken } from '../services/api';
 import { readGroupsDraft, readThirdsDraft, writeDraft } from '../utils/drafts';
 import {
@@ -48,6 +48,10 @@ export function useSavedBracketHydration(input: HydrationInput) {
     latestRef.current = input;
   });
 
+  // Liga (y usuario) cuya porra guardada no se ha podido pedir: el editor vacío la pisaría.
+  const [failedScope, setFailedScope] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+
   // Liga (y usuario) cuya porra guardada ya se ha volcado al editor.
   const hydratedScopeRef = useRef<string | null>(null);
 
@@ -63,6 +67,7 @@ export function useSavedBracketHydration(input: HydrationInput) {
     fetchMyPredictions()
       .then((predictions) => {
         settled = true;
+        if (!cancelled) setFailedScope(null);
         // Si ha cambiado la liga mientras llegaba la respuesta, no es de esta liga.
         if (cancelled || !Array.isArray(predictions)) return;
         const latest = latestRef.current;
@@ -125,6 +130,7 @@ export function useSavedBracketHydration(input: HydrationInput) {
         // Sin respuesta no se ha hidratado nada: se reintentará la próxima vez.
         if (hydratedScopeRef.current === scope) hydratedScopeRef.current = null;
         console.error(err);
+        if (!cancelled) setFailedScope(scope);
       });
 
     return () => {
@@ -132,5 +138,20 @@ export function useSavedBracketHydration(input: HydrationInput) {
       // Una petición cortada a medias no cuenta como hidratada.
       if (!settled && hydratedScopeRef.current === scope) hydratedScopeRef.current = null;
     };
-  }, [userId, activeGroupId, isAuthenticated, format, setBracketState, setTopScorer, setUserName]);
+  }, [
+    userId,
+    activeGroupId,
+    isAuthenticated,
+    format,
+    setBracketState,
+    setTopScorer,
+    setUserName,
+    attempt,
+  ]);
+
+  return {
+    /** No se sabe si hay una porra guardada: la petición ha fallado. */
+    failed: failedScope === `${userId}:${activeGroupId}`,
+    retry: useCallback(() => setAttempt((value) => value + 1), []),
+  };
 }

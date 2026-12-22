@@ -105,7 +105,7 @@ export function useBracket() {
     }
   }, [activeGroupId, navigate, isAuthenticated]);
 
-  useSavedBracketHydration({
+  const hydration = useSavedBracketHydration({
     isAuthenticated,
     activeGroupId,
     userId,
@@ -268,6 +268,8 @@ export function useBracket() {
       setPredictionName(value);
       setHasUnsavedChanges(true);
     },
+    hydrationFailed: hydration.failed,
+    retryHydration: hydration.retry,
     hasUnsavedChanges,
     saving,
     isKnockoutsOnly,

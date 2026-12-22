@@ -2,14 +2,19 @@ import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { AlertTriangle, RefreshCw, Home, Trash2 } from 'lucide-react';
 import { reportClientError } from '../services/errorReporting';
 import { hideSplash } from '../services/splash';
+import { hasDrafts } from '../utils/drafts';
 
 interface ErrorBoundaryProps {
   children?: ReactNode;
+  /** Dirección de la pantalla: al cambiar, se vuelve a intentar. Con ella el aviso va dentro de la maqueta. */
+  screen?: string;
 }
 
 interface ErrorBoundaryState {
   hasError: boolean;
   error: Error | null;
+  /** Se ha pulsado «Limpiar» habiendo borradores: falta confirmarlo. */
+  confirmingReset: boolean;
 }
 
 class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
@@ -18,6 +23,7 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
     this.state = {
       hasError: false,
       error: null,
+      confirmingReset: false,
     };
   }
 
@@ -32,6 +38,12 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
     hideSplash();
   }
 
+  componentDidUpdate(previous: ErrorBoundaryProps) {
+    if (this.state.hasError && previous.screen !== this.props.screen) {
+      this.setState({ hasError: false, error: null, confirmingReset: false });
+    }
+  }
+
   handleReload = () => {
     window.location.reload();
   };
@@ -41,6 +53,11 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
   };
 
   handleResetStorage = () => {
+    // El diálogo de la app puede no estar en pie tras el fallo: se confirma en el propio botón.
+    if (!this.state.confirmingReset && hasDrafts()) {
+      this.setState({ confirmingReset: true });
+      return;
+    }
     try {
       localStorage.clear();
       sessionStorage.clear();
@@ -53,7 +70,10 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen bg-slate-900 text-slate-100 flex flex-col items-center justify-center p-4">
+        <div
+          role="alert"
+          className={`${this.props.screen === undefined ? 'min-h-screen bg-slate-900 text-slate-100 ' : ''}flex flex-col items-center justify-center p-4`}
+        >
           <div className="paper-panel album-sheet w-full max-w-md p-6 text-center space-y-6">
             <div className="w-16 h-16 mx-auto flex items-center justify-center marker-ink">
               <AlertTriangle className="w-8 h-8" />
@@ -95,7 +115,9 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
                 className="w-full min-h-11 py-2 px-3 text-xs text-muted transition flex items-center justify-center gap-1.5"
               >
                 <Trash2 className="w-3.5 h-3.5" />
-                Limpiar datos locales y reiniciar
+                {this.state.confirmingReset
+                  ? 'Se borrarán tus borradores sin enviar. Pulsa otra vez para confirmar'
+                  : 'Limpiar datos locales y reiniciar'}
               </button>
             </div>
           </div>

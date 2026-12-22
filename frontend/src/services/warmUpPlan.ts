@@ -2,6 +2,7 @@ import { DEMO, EMBED } from '../demo/mode';
 import { pokerRoutes } from '../components/poker/pokerRoutes';
 import { readLeagueHint, type LeagueHint } from './leagueKindHint';
 import { hasStoredSession } from './sessionHint';
+import { safeLocal } from './safeStorage';
 
 /** Pantallas que solo existen en una clase de liga (y el inicio, que enseña una u otra según la clase). */
 export type WarmUpScreen =
@@ -64,10 +65,10 @@ export interface WarmUpPlan {
 export function planWarmUp(location: { pathname: string; search: string }): WarmUpPlan | null {
   if (DEMO || EMBED || !hasStoredSession()) return null;
   try {
-    if (localStorage.getItem('isDemoMode') === 'true') return null;
+    if (safeLocal.getItem('isDemoMode') === 'true') return null;
     // Con `?group=` la pantalla cambia de liga al abrirse: la guardada no es la que se va a ver.
     if (new URLSearchParams(location.search).has('group')) return null;
-    const groupId = localStorage.getItem('activeGroupId');
+    const groupId = safeLocal.getItem('activeGroupId');
     if (!groupId) return null;
     const hint = readLeagueHint(groupId);
 

@@ -231,25 +231,23 @@ describe('editing a prediction', () => {
 describe('buildSubmission', () => {
   const round = [fixture(1), fixture(2, { locked: true }), fixture(3)];
 
-  it('sends the open matches of the round that have a prediction', () => {
+  it('sends the whole draft of the league except the matches known to be closed', () => {
     const draft: Draft = {
       1: pred('2', '1', '1'),
       2: pred('0', '0', 'X'),
       3: pred('', '', 'X'),
       99: pred('1', '0', '1'),
     };
-    expect(buildSubmission(round, draft)).toEqual({
-      kind: 'ready',
-      items: [
-        { matchId: 1, homeScore: 2, awayScore: 1, sign: '1' },
-        { matchId: 3, homeScore: null, awayScore: null, sign: 'X' },
-      ],
-    });
+    expect(buildSubmission(round, draft)).toEqual([
+      { matchId: 1, homeScore: 2, awayScore: 1, sign: '1' },
+      { matchId: 3, homeScore: null, awayScore: null, sign: 'X' },
+      { matchId: 99, homeScore: 1, awayScore: 0, sign: '1' },
+    ]);
   });
 
-  it('rejects a half-filled score and reports an empty draft', () => {
-    expect(buildSubmission(round, { 1: pred('1', '') })).toEqual({ kind: 'incomplete' });
-    expect(buildSubmission(round, { 1: pred('', '') })).toEqual({ kind: 'empty' });
+  it('leaves out half-filled scores and empty entries without holding back the rest', () => {
+    const draft: Draft = { 1: pred('1', ''), 3: pred('', ''), 4: pred('', '', '2') };
+    expect(buildSubmission(round, draft).map((item) => item.matchId)).toEqual([4]);
   });
 
   it('removes the saved matches from the draft', () => {

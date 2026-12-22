@@ -1,4 +1,5 @@
 import { CARD_SEGMENTS } from '../../../utils/fights';
+import { CREATE_LEAGUE_DRAFT_KEY } from '../../../utils/drafts';
 import type { ScoringDraft } from '../../../utils/scoringRules';
 import { LOCK_UNIT_MINUTES } from '../../groups/custom/lockModes';
 import {
@@ -11,8 +12,6 @@ import { POOL_FORMAT_ORDER } from './formats';
 import { emptyDraft, type LeagueDraft } from './leagueDraft';
 import { SEASON_PHASE_ORDER } from './seasonPhases';
 import { TENNIS_DRAW_LABELS, TENNIS_SCOPE_LABELS } from './tennis';
-
-const STORAGE_KEY = 'createLeagueDraft';
 
 type Check = (value: unknown) => boolean;
 const isString: Check = (value) => typeof value === 'string';
@@ -72,7 +71,7 @@ function storedMatches(value: unknown): SelectionValue {
 export function readStoredDraft(): LeagueDraft {
   const base = emptyDraft();
   try {
-    const parsed: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+    const parsed: unknown = JSON.parse(localStorage.getItem(CREATE_LEAGUE_DRAFT_KEY) || 'null');
     if (!parsed || typeof parsed !== 'object') return base;
     const stored = parsed as Partial<Record<keyof LeagueDraft, unknown>>;
     const fields = Object.entries(VALID)
@@ -95,11 +94,11 @@ export function readStoredDraft(): LeagueDraft {
 
 export function storeDraft(draft: LeagueDraft) {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(draft));
+    localStorage.setItem(CREATE_LEAGUE_DRAFT_KEY, JSON.stringify(draft));
   } catch {
     // Sin espacio (una imagen grande): se guarda el resto y la imagen se vuelve a elegir.
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...draft, image: null }));
+      localStorage.setItem(CREATE_LEAGUE_DRAFT_KEY, JSON.stringify({ ...draft, image: null }));
     } catch {
       /* sin almacenamiento: el borrador vive solo en memoria */
     }
@@ -108,7 +107,7 @@ export function storeDraft(draft: LeagueDraft) {
 
 export function clearStoredDraft() {
   try {
-    localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(CREATE_LEAGUE_DRAFT_KEY);
   } catch {
     /* ignore */
   }

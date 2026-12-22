@@ -1,6 +1,7 @@
 import { appState } from '../context/leagueDataMock';
 import { appStateWith, group, participantScore } from '../context/fixtures';
 import { fireEvent, render, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import Leaderboard from '../../pages/Leaderboard';
@@ -526,5 +527,22 @@ describe('Leaderboard Component', () => {
     expect(screen.queryByText(/Todavía no hay participantes/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
     expect(retryLeaderboard).toHaveBeenCalledTimes(1);
+  });
+
+  it('si ha fallado la liga entera tampoco dice que no hay participantes', () => {
+    appState.mockReturnValue(
+      appStateWith({ activeGroupId: '1', leagueKind: 'error', groupError: new Error('caído') }),
+    );
+
+    render(
+      <MemoryRouter>
+        <QueryClientProvider client={new QueryClient()}>
+          <Leaderboard />
+        </QueryClientProvider>
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    expect(screen.queryByText(/Todavía no hay participantes/)).not.toBeInTheDocument();
   });
 });
