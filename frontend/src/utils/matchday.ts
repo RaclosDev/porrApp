@@ -544,6 +544,28 @@ export function filterFixtures(
   ];
 }
 
+/** Día de un partido para agrupar la lista: «Hoy», «Mañana», «Ayer» o «Sábado 2 ene». */
+export function matchDayLabel(dateStr: string | null | undefined, now = new Date()): string {
+  const date = dateStr ? new Date(dateStr) : null;
+  if (!date || Number.isNaN(date.getTime())) return 'Fecha por confirmar';
+  const midnight = (value: Date) =>
+    new Date(value.getFullYear(), value.getMonth(), value.getDate()).getTime();
+  const days = Math.round((midnight(date) - midnight(now)) / 86_400_000);
+  const near = { '-1': 'Ayer', 0: 'Hoy', 1: 'Mañana' }[days];
+  if (near) return near;
+  const weekday = date.toLocaleDateString('es-ES', { weekday: 'long' });
+  const day = date.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
+  return `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)} ${day}`;
+}
+
+/** Hora de un partido, «18:00». */
+export function matchTime(dateStr: string | null | undefined): string {
+  const date = dateStr ? new Date(dateStr) : null;
+  return !date || Number.isNaN(date.getTime())
+    ? ''
+    : date.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+}
+
 /** Fecha corta de un partido: «sáb 12 oct, 18:00». Sin fecha válida, devuelve `missing`. */
 export function formatMatchDate(
   dateStr: string | null | undefined,

@@ -71,7 +71,6 @@ export default function HeaderActions({
         <>
           <SupportDialog open={showSupport} onClose={() => setShowSupport(false)} />
           <HeaderSupportButton />
-          <ThemeToggle />
           <InstallAppButton />
           {showNotificationBell && (
             <NotificationBell onOpenSettings={() => onOpenSettings('reminders')} />
@@ -109,6 +108,8 @@ export default function HeaderActions({
                   {label}
                 </button>
               ))}
+
+              <ThemeToggle />
 
               {isAdmin && (
                 <button

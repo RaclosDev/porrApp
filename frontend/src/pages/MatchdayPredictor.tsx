@@ -2,7 +2,7 @@ import LoadError from '../components/LoadError';
 import MatchdaySkeleton from '../components/matchday/MatchdaySkeleton';
 import LeagueLoadState from '../components/LeagueLoadState';
 import { type ReactNode } from 'react';
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useActiveLeague, useSession } from '../context/leagueData';
 import MatchFriendsPredictionsModal from '../components/MatchFriendsPredictionsModal';
@@ -22,7 +22,7 @@ import { useRequestedGroup } from '../hooks/useRequestedGroup';
 import { NoLeagueState, UnsupportedLeagueState } from '../components/NoLeagueState';
 import type { LeagueKind } from '../context/leagueKind';
 import { isNbaRegularSeason } from '../utils/nbaPlayoffs';
-import { type StatusFilter } from '../utils/matchday';
+import { matchDayLabel, type StatusFilter } from '../utils/matchday';
 
 /** Qué decir cuando la pestaña elegida no tiene partidos, en vez de dejar la lista en blanco. */
 const EMPTY_FILTER_TEXT: Record<StatusFilter, string> = {
@@ -238,42 +238,49 @@ function MatchdayLeague() {
         key={navigated ? md.selectedRound : 'first'}
         className={`flex flex-col gap-3.5 ${navigated ? roundSlide : md.isLoading ? '' : 'content-in'}`}
       >
-        {md.displayedFixtures.map((fixture) =>
-          fixture.fight ? (
-            <FightCard
-              key={fixture.matchId}
-              fixture={fixture}
-              prediction={md.predictionFor(fixture.matchId)}
-              locked={fixture.locked || activeGroupIsLocked}
-              onPick={md.handleFightPick}
-              onShowFriends={md.setSelectedMatchForFriends}
-            />
-          ) : (
-            <FixtureCard
-              key={fixture.matchId}
-              fixture={fixture}
-              prediction={md.predictionFor(fixture.matchId)}
-              locked={fixture.locked || activeGroupIsLocked}
-              onQuickSign={md.handleQuickSign}
-              onTennisPick={md.handleScorePick}
-              onScorePick={md.handleScorePick}
-              onShowFriends={md.setSelectedMatchForFriends}
-              voters={voters.get(fixture.matchId)}
-              celebrateKey={`exact:${activeGroupId}:${userId}:${fixture.matchId}`}
-              onShowVoters={md.setSelectedMatchForFriends}
-              focus={focus ?? undefined}
-              survivor={
-                md.isSurvivor
-                  ? {
-                      usedTeams: md.usedTeams,
-                      eliminated: Boolean(md.survivor?.eliminated),
-                      onPick: md.handleSurvivorPick,
-                    }
-                  : undefined
-              }
-            />
-          ),
-        )}
+        {md.displayedFixtures.map((fixture, index) => {
+          const day = matchDayLabel(fixture.matchDate);
+          const newDay =
+            index === 0 || matchDayLabel(md.displayedFixtures[index - 1].matchDate) !== day;
+          return (
+            <Fragment key={fixture.matchId}>
+              {newDay && !fixture.fight && <h2 className="match-day">{day}</h2>}
+              {fixture.fight ? (
+                <FightCard
+                  fixture={fixture}
+                  prediction={md.predictionFor(fixture.matchId)}
+                  locked={fixture.locked || activeGroupIsLocked}
+                  onPick={md.handleFightPick}
+                  onShowFriends={md.setSelectedMatchForFriends}
+                />
+              ) : (
+                <FixtureCard
+                  fixture={fixture}
+                  prediction={md.predictionFor(fixture.matchId)}
+                  locked={fixture.locked || activeGroupIsLocked}
+                  onQuickSign={md.handleQuickSign}
+                  onTennisPick={md.handleScorePick}
+                  onScorePick={md.handleScorePick}
+                  underDay
+                  onShowFriends={md.setSelectedMatchForFriends}
+                  voters={voters.get(fixture.matchId)}
+                  celebrateKey={`exact:${activeGroupId}:${userId}:${fixture.matchId}`}
+                  onShowVoters={md.setSelectedMatchForFriends}
+                  focus={focus ?? undefined}
+                  survivor={
+                    md.isSurvivor
+                      ? {
+                          usedTeams: md.usedTeams,
+                          eliminated: Boolean(md.survivor?.eliminated),
+                          onPick: md.handleSurvivorPick,
+                        }
+                      : undefined
+                  }
+                />
+              )}
+            </Fragment>
+          );
+        })}
       </div>
 
       <MatchFriendsPredictionsModal

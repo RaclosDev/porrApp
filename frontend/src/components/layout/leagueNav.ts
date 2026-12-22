@@ -34,7 +34,12 @@ const HOME: LeagueNavItem = { to: '/', label: 'Inicio', icon: Home, end: true };
 const MY_BRACKET: LeagueNavItem = { to: '/prediction', label: 'Mi Porra', icon: Pencil };
 const RESULTS: LeagueNavItem = { to: '/bracket', label: 'Resultados', icon: Swords };
 const RANKING: LeagueNavItem = { to: '/ranking', label: 'Ranking', icon: Trophy };
-const MY_LEAGUES: LeagueNavItem = { to: '/mis-ligas', label: 'Mis Ligas', icon: Users };
+const MY_LEAGUES: LeagueNavItem = {
+  to: '/mis-ligas',
+  label: 'Mis Ligas',
+  mobileLabel: 'Ligas',
+  icon: Users,
+};
 const MATCHDAYS: LeagueNavItem = { to: '/jornadas', label: 'Jornadas', icon: Calendar };
 const TABLE: LeagueNavItem = { to: '/tabla', label: 'Tabla', icon: ListOrdered };
 const FIGHT_CARD: LeagueNavItem = { to: '/tabla', label: 'Cartelera', icon: ListOrdered };
@@ -46,7 +51,12 @@ const GROUP_STAGE_GROUPS: LeagueNavItem = {
   icon: LayoutGrid,
   demoOnly: true,
 };
-const RACE_PICKS: LeagueNavItem = { to: '/jornadas', label: 'Predicciones', icon: Flag };
+const RACE_PICKS: LeagueNavItem = {
+  to: '/jornadas',
+  label: 'Predicciones',
+  mobileLabel: 'Predecir',
+  icon: Flag,
+};
 
 const SCOREBOARD_HISTORY: LeagueNavItem = { to: '/historico', label: 'Historial', icon: History };
 // El engranaje es de «Administrar», en la cabecera: aquí van los jugadores, los juegos y las quedadas.
@@ -82,8 +92,8 @@ const LEAGUE_NAV: Record<LeagueKind, readonly LeagueNavItem[] | null> = {
     HOME,
     { ...pokerRoutes.table, icon: Spade },
     { ...pokerRoutes.history, icon: History },
-    { ...pokerRoutes.statistics, icon: ChartNoAxesColumn },
-    { ...pokerRoutes.hallOfFame, icon: Award },
+    { ...pokerRoutes.statistics, mobileLabel: 'Datos', icon: ChartNoAxesColumn },
+    { ...pokerRoutes.hallOfFame, mobileLabel: 'Fama', icon: Award },
     MY_LEAGUES,
   ],
 };

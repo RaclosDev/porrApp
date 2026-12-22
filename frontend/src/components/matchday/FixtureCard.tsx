@@ -10,6 +10,7 @@ import {
   formatMatchDate,
   isLiveFixture,
   liveLabel,
+  matchTime,
   MAX_PICKED_GOALS,
   scoringDetailsText,
   tennisLoserSets,
@@ -48,6 +49,8 @@ interface FixtureCardProps {
   onTennisPick?: (matchId: number, prediction: DraftPrediction) => void;
   /** Fútbol: se puede predecir el marcador además del signo, si la liga lo tiene encendido. */
   onScorePick?: (matchId: number, prediction: DraftPrediction) => void;
+  /** La lista ya dice el día en su rótulo: la tarjeta lleva solo la hora y no repite que está abierta. */
+  underDay?: boolean;
 }
 
 export interface SurvivorOptions {
@@ -77,6 +80,7 @@ export default function FixtureCard({
   celebrateKey,
   onTennisPick,
   onScorePick,
+  underDay = false,
 }: FixtureCardProps) {
   const card = useRef<HTMLDivElement>(null);
   const tennisSets = onTennisPick && fixture.setsToWin ? fixture.setsToWin : null;
@@ -149,8 +153,14 @@ export default function FixtureCard({
       {fixture.competitionName && <p className="md-match-competition">{fixture.competitionName}</p>}
       <div className="md-match-top">
         <span className="inline-flex items-center gap-1.5">
-          <CalendarDays size={12} aria-hidden="true" />
-          {formatMatchDate(fixture.matchDate)}
+          {underDay ? (
+            <span className="md-match-time">{matchTime(fixture.matchDate)}</span>
+          ) : (
+            <>
+              <CalendarDays size={12} aria-hidden="true" />
+              {formatMatchDate(fixture.matchDate)}
+            </>
+          )}
           {fixture.bestOf != null && fixture.bestOf > 0 && (
             <span className="md-best-of">Al mejor de {fixture.bestOf}</span>
           )}
@@ -197,7 +207,7 @@ export default function FixtureCard({
             <span className="md-badge is-locked" title={fixture.lockReason ?? undefined}>
               Cerrado
             </span>
-          ) : (
+          ) : underDay ? null : (
             <span className="md-badge is-open">Abierto</span>
           )}
         </div>

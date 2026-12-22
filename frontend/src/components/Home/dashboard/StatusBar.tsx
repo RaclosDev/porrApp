@@ -1,4 +1,5 @@
 import type { ParticipantScore } from '../../../types/api';
+import { pointsUnit } from '../../../utils/points';
 import AnimatedNumber from '../../AnimatedNumber';
 import PredictButton from './PredictButton';
 
@@ -35,7 +36,8 @@ export default function StatusBar({
                 <strong>
                   <AnimatedNumber value={rank} />.<span className="ordinal">º</span>
                 </strong>{' '}
-                de {rankedTotal} · <AnimatedNumber value={me.total || 0} /> pts
+                de {rankedTotal} · <AnimatedNumber value={me.total || 0} />{' '}
+                {pointsUnit(me.total || 0)}
               </>
             ) : (
               <>Falta pagar la cuota</>

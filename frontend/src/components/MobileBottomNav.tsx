@@ -38,7 +38,7 @@ export default function MobileBottomNav() {
   if (leagueKind === 'loading') {
     return (
       <nav
-        className="mobile-bottom-nav floating-capsule-nav fixed bottom-[calc(env(safe-area-inset-bottom,_0px)_+_24px)] left-5 right-5 mx-auto max-w-110 h-14 p-1 flex items-center justify-around rounded-full z-[1000]"
+        className="mobile-bottom-nav floating-capsule-nav fixed bottom-[calc(env(safe-area-inset-bottom,_0px)_+_12px)] left-3 right-3 mx-auto max-w-110 h-15 p-1 flex items-center justify-around rounded-full z-[1000]"
         aria-label="Navegación principal móvil"
         aria-busy="true"
       >
@@ -57,7 +57,7 @@ export default function MobileBottomNav() {
 
   return (
     <nav
-      className={`mobile-bottom-nav floating-capsule-nav fixed bottom-[calc(env(safe-area-inset-bottom,_0px)_+_24px)] left-5 right-5 mx-auto max-w-110 h-14 p-1 flex items-center justify-around rounded-full z-[1000]  ${isNavLocked ? 'opacity-[0.45]' : 'opacity-[1]'} ${isNavLocked ? 'pointer-events-none' : 'pointer-events-auto'}`}
+      className={`mobile-bottom-nav floating-capsule-nav fixed bottom-[calc(env(safe-area-inset-bottom,_0px)_+_12px)] left-3 right-3 mx-auto max-w-110 h-15 p-1 flex items-center justify-around rounded-full z-[1000]  ${isNavLocked ? 'opacity-[0.45]' : 'opacity-[1]'} ${isNavLocked ? 'pointer-events-none' : 'pointer-events-auto'}`}
       aria-label="Navegación principal móvil"
       inert={isNavLocked}
       style={
@@ -89,6 +89,8 @@ export default function MobileBottomNav() {
             style={({ isActive }) => ({
               position: 'relative',
               display: 'flex',
+              flexDirection: 'column',
+              gap: '3px',
               alignItems: 'center',
               justifyContent: 'center',
               textDecoration: 'none',
@@ -105,12 +107,12 @@ export default function MobileBottomNav() {
               <>
                 <span className="flex items-center justify-center leading-[1]">
                   <IconComponent
-                    size={24}
+                    size={21}
                     strokeWidth={2}
                     color={isActive ? 'var(--ink)' : 'var(--text-muted)'}
                   />
                 </span>
-                <span className="sr-only">{item.mobileLabel ?? item.label}</span>
+                <span className="mobile-nav-label">{item.mobileLabel ?? item.label}</span>
               </>
             )}
           </NavLink>

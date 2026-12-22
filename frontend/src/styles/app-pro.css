@@ -1,0 +1,157 @@
+/*
+ * Acabado de la app: una sola superficie por bloque, sin cajas dentro de cajas. Lo que separa es el
+ * espacio y una línea fina; el relleno queda para lo que se puede tocar. Sin capa y la última hoja.
+ */
+:root {
+  --fill: rgb(var(--ink-rgb) / 0.06);
+  --fill-strong: rgb(var(--ink-rgb) / 0.11);
+  --hairline: rgb(var(--ink-rgb) / 0.08);
+}
+
+.app-container :is(.paper-panel.album-sheet, .flat-panel) {
+  border-color: transparent;
+  border-radius: 18px;
+}
+
+/* ── Barra inferior ── */
+.mobile-bottom-nav {
+  border-color: var(--hairline);
+  background: var(--surface-raised);
+}
+
+.mobile-nav-label {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── Rótulo de día ── */
+.match-day {
+  margin: 0;
+  padding: 14px 0 6px;
+  font-family: Inter, sans-serif;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text-muted);
+}
+
+/* ── Inicio ── */
+.home-link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.home-matches.flat-panel .home-list-header {
+  margin-bottom: 0;
+}
+
+.home-matches.flat-panel .home-match-card {
+  padding: 11px 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.home-matches .contents + .contents > .home-match-card:first-child {
+  border-top: 1px solid var(--hairline);
+}
+
+.home-status-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.flat-panel .home-status-cta {
+  border-radius: 999px;
+  padding: 0 18px;
+}
+
+.home-status-count {
+  min-width: 22px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentcolor 16%, transparent);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+}
+
+.flat-panel .home-mini-row,
+.flat-panel .home-mini-row.is-me {
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--text-main);
+}
+
+.flat-panel .home-mini-row.is-me {
+  background: var(--fill-strong);
+}
+
+/* ── Jornadas ── */
+.app-container .md-page.paper-panel.album-sheet {
+  padding-inline: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.paper-panel .md-match {
+  border: 0;
+  border-radius: 16px;
+  background: var(--surface);
+}
+
+.md-match-time {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0;
+  color: var(--text-main);
+}
+
+.paper-panel .md-signs,
+.paper-panel .md-points {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.paper-panel .md-sign-btn,
+.paper-panel .md-round-step,
+.paper-panel .md-round-select {
+  border-color: transparent;
+  background: var(--fill);
+}
+
+.md-page .match-day + .md-match {
+  margin-top: -8px;
+}
+
+.md-goals-value {
+  border: 0;
+  background: none;
+  font-size: 1.25rem;
+}
+
+.md-goals-btn {
+  position: relative;
+  z-index: 0;
+}
+
+.md-goals-btn::before {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  z-index: -1;
+  border-radius: 50%;
+  background: var(--fill);
+}
