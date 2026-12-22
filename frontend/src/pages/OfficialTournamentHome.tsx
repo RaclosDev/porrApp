@@ -87,7 +87,7 @@ export default function OfficialTournamentHome() {
       {activeTab === 'grupos' && hasSwiss && (
         <div
           key="grupos"
-          className={`grid gap-4 max-w-245 mx-auto md:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] md:items-start ${tabSlide}`}
+          className={`grid grid-cols-1 gap-4 max-w-245 mx-auto md:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] md:items-start ${tabSlide}`}
         >
           {swissDays.length > 0 && <SwissMatches days={swissDays} logos={logos} />}
           <div
