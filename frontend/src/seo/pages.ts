@@ -55,7 +55,7 @@ export const LANDING_COPY = {
       path: '/porra-laliga',
       group: 'football',
       name: 'LaLiga',
-      text: 'Cada jornada, a 1X2 o a marcador exacto.',
+      text: 'Cada jornada, a 1X2.',
     },
     {
       path: '/porra-champions',
@@ -103,7 +103,7 @@ export const LANDING_COPY = {
   anatomyNotes: [
     {
       title: '1, X o 2',
-      text: 'O el marcador exacto, si la liga lo juega así. Lo elige quien la crea.',
+      text: 'Eliges quién gana o el empate. Cuántos puntos vale lo decide quien crea la liga.',
     },
     {
       title: 'Hasta que empieza',
@@ -119,7 +119,7 @@ export const LANDING_COPY = {
   formatsPlay: [
     {
       title: 'Jornada a jornada',
-      text: 'Predices cada partido de la jornada, a 1X2 o a marcador exacto. Para LaLiga, la Premier, la Champions y más.',
+      text: 'Predices cada partido de la jornada a 1X2. Para LaLiga, la Premier, la Champions y más.',
     },
     {
       title: 'Cuadro completo',

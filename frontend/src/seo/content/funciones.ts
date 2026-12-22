@@ -10,7 +10,7 @@ export const funciones: ContentPage = {
   navLabel: 'Funciones',
   title: 'Todas las funciones de PorrApp para tu porra',
   description:
-    'Puntos configurables por el administrador, resultado exacto, diferencia de goles, pichichi, cuadro, superviviente, avisos en el móvil y app instalable. Gratis.',
+    'Puntos configurables por el administrador, 1X2, pichichi, cuadro, superviviente, avisos en el móvil y app instalable. Gratis.',
   h1: 'Todo lo que puede hacer',
   h1Marked: 'tu porra en PorrApp.',
   lede: 'PorrApp es una app web gratuita para hacer porras entre amigos de fútbol, F1, UFC, NBA, NFL y tenis. Estas son todas sus funciones, también las que solo se ven al crear una liga.',
@@ -18,8 +18,8 @@ export const funciones: ContentPage = {
     {
       heading: 'Puntos configurables por el administrador',
       paragraphs: [
-        'Cada liga tiene su propio baremo. El administrador decide cuántos puntos vale cada acierto: el resultado exacto, el signo (1X2), el plus por acertar la diferencia de goles, cada equipo que pasa de grupo, cada ronda del cuadro, el campeón, el subcampeón, el tercero y el cuarto, y el pichichi.',
-        'Si no quiere pensar, la liga arranca con un baremo por defecto que ya funciona: 5 puntos por resultado exacto, 3 por el signo y 1 extra por la diferencia de goles.',
+        'Cada liga tiene su propio baremo. El administrador decide cuántos puntos vale cada acierto: el signo (1X2) de cada partido, cada equipo que pasa de grupo, cada ronda del cuadro, el campeón, el subcampeón, el tercero y el cuarto, y el pichichi. Según el deporte también cuentan los sets en el tenis, el método y el asalto en la UFC o la pole en la F1.',
+        'Si no quiere pensar, la liga arranca con un baremo por defecto que ya funciona: en fútbol, 3 puntos por acertar el signo de cada partido.',
       ],
     },
     {
@@ -77,7 +77,7 @@ export const funciones: ContentPage = {
     {
       question: '¿Se puede cambiar cuántos puntos vale cada acierto?',
       answer:
-        'Sí. El administrador de la liga ajusta los puntos del resultado exacto, el signo, la diferencia de goles, cada ronda del cuadro, el campeón y el pichichi.',
+        'Sí. El administrador de la liga ajusta los puntos del signo de cada partido, cada ronda del cuadro, el campeón y el pichichi.',
     },
     {
       question: '¿Se puede elegir pichichi?',

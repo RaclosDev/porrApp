@@ -49,7 +49,7 @@ export const alternativaLaporra: ContentPage = {
     {
       heading: 'Cómo pasar tu porra a PorrApp',
       paragraphs: [
-        'Crea la liga con la misma competición y las mismas reglas de puntos, y manda el enlace de invitación al grupo. Si estáis a mitad de temporada, empezad desde la próxima jornada.',
+        'Crea la liga con la misma competición, decide cuántos puntos vale cada acierto y manda el enlace de invitación al grupo. Si estáis a mitad de temporada, empezad desde la próxima jornada.',
       ],
     },
   ],
