@@ -12,7 +12,10 @@ import type { Match } from '../../types/api';
 vi.mock('../../services/api');
 vi.mock('../../context/leagueData', () => import('../context/leagueDataMock'));
 vi.mock('react-hot-toast', () => ({ default: Object.assign(vi.fn(), { success: vi.fn() }) }));
-vi.mock('../../hooks/useLeaguePredictions', () => ({ useMyLeaguePrediction: vi.fn() }));
+vi.mock('../../hooks/useLeaguePredictions', () => ({
+  useMyLeaguePrediction: vi.fn(),
+  useMyPredictionLoad: vi.fn(),
+}));
 
 const knockout = (id: number, home: string, away: string, fields: Partial<Match> = {}) =>
   ({
@@ -45,6 +48,11 @@ describe('CustomBracket', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(leaguePredictions.useMyLeaguePrediction).mockReturnValue(undefined);
+    vi.mocked(leaguePredictions.useMyPredictionLoad).mockReturnValue({
+      loading: false,
+      failed: false,
+      retry: vi.fn(),
+    });
     appState.mockReturnValue(
       appStateWith({
         activeGroupId: '10',
@@ -299,5 +307,21 @@ describe('CustomBracket', () => {
       customRounds: [['T1', 'IG', 'GEN', 'BLG'], ['IG', 'BLG'], ['IG']],
       champion: 'IG',
     });
+  });
+
+  it('si no se sabe qué hay guardado, lo dice en vez de abrir un cuadro vacío', () => {
+    const retry = vi.fn();
+    vi.mocked(leaguePredictions.useMyPredictionLoad).mockReturnValue({
+      loading: false,
+      failed: true,
+      retry,
+    });
+
+    renderBracket();
+
+    expect(screen.getByRole('alert')).toHaveTextContent('No se pudo cargar tu porra guardada.');
+    expect(screen.queryByRole('button', { name: /^Pasar a / })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+    expect(retry).toHaveBeenCalled();
   });
 });

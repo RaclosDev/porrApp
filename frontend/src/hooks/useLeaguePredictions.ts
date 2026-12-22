@@ -16,6 +16,13 @@ export function useLeaguePredictions(): PredictionSummary[] {
   return Array.isArray(data) ? data : NO_PREDICTIONS;
 }
 
+/** Si no se sabe qué tiene guardado el usuario: un editor abierto así saldría vacío y lo pisaría. */
+export function useMyPredictionLoad() {
+  const isAuthenticated = useAppStore((state) => state.isAuthenticated);
+  const { data, isLoading, isError, refetch } = useQuery(myPredictionsQuery(isAuthenticated));
+  return { loading: isLoading, failed: isError && data === undefined, retry: refetch };
+}
+
 /** Pronóstico del usuario en la liga activa, sacado de los suyos (`/predictions/mine`). */
 export function useMyLeaguePrediction(): PredictionSummary | undefined {
   const isAuthenticated = useAppStore((state) => state.isAuthenticated);

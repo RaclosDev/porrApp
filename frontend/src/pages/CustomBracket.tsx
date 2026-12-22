@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useActiveLeague, useLeagueMatches, useSession } from '../context/leagueData';
-import { useMyLeaguePrediction } from '../hooks/useLeaguePredictions';
+import { useMyLeaguePrediction, useMyPredictionLoad } from '../hooks/useLeaguePredictions';
 import { createPrediction } from '../services/api';
 import { queryKeys } from '../services/queryKeys';
 import { errorMessage } from '../utils/errors';
@@ -22,6 +22,7 @@ import {
 import { useCustomBracketData } from '../hooks/useCustomBracketData';
 import CustomGroupsPicker from '../components/customBracket/CustomGroupsPicker';
 import { useCustomLock } from '../hooks/useCustomLock';
+import LoadError from '../components/LoadError';
 import PaperLoading from '../components/PaperLoading';
 import InkStamp from '../components/InkStamp';
 import BracketCanvas, { TeamSlot, type CanvasMatch } from '../components/BracketCanvas';
@@ -57,6 +58,7 @@ export default function CustomBracket() {
   const { allGames } = useLeagueMatches();
   const official = !activeGroupCustomCompetition;
   const saved = useMyLeaguePrediction();
+  const savedLoad = useMyPredictionLoad();
   const customLock = useCustomLock(activeGroupId);
   // Un torneo oficial siempre tiene cierre (su fecha o sus partidos), aunque aún no se conozca la fecha.
   const lock = official ? { ...customLock, configured: true } : customLock;
@@ -306,6 +308,11 @@ export default function CustomBracket() {
     queryClient,
     revision,
   ]);
+
+  if (savedLoad.failed) {
+    return <LoadError message="No se pudo cargar tu porra guardada." onRetry={savedLoad.retry} />;
+  }
+  if (savedLoad.loading) return <PaperLoading label="Cargando tu predicción…" />;
 
   return (
     <section className="view-section active block" aria-label={`Predicción de ${activeGroupName}`}>

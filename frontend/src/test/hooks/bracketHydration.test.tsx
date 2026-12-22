@@ -374,4 +374,18 @@ describe('useBracket: hidratación desde fetchMyPredictions', () => {
     act(() => result.current.advanceTeam(original.sf.left[0].home, 'left', 3, 0));
     expect(setBracketState.mock.lastCall?.[0]).toEqual(original);
   });
+
+  it('si no se puede pedir la porra guardada lo dice, y al reintentar la carga', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(api.fetchMyPredictions).mockRejectedValueOnce(new Error('caído'));
+    const { result } = renderHook(() => useBracket(), { wrapper });
+    await waitFor(() => expect(result.current.hydrationFailed).toBe(true));
+
+    vi.mocked(api.fetchMyPredictions).mockResolvedValue([prediction(10, 'España')]);
+    act(() => result.current.retryHydration());
+
+    await waitFor(() => expect(result.current.hydrationFailed).toBe(false));
+    expect(result.current.savedPredictionId).toBe('p10');
+    logged.mockRestore();
+  });
 });
