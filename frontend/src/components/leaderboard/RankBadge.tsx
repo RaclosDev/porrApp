@@ -1,6 +1,6 @@
 /**
- * Puesto de una fila del ranking. El podio (solo con puntos) lleva el número en una casilla de oro,
- * plata o bronce, como en la Tabla; el resto, el número a secas.
+ * Puesto de una fila en la imagen que se comparte. El podio (solo con puntos) lleva el número en una
+ * casilla de oro, plata o bronce; el resto, el número a secas.
  */
 export default function RankBadge({
   rank,

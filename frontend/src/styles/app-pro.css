@@ -532,14 +532,6 @@
   background: var(--fill);
 }
 
-#view-leaderboard .leaderboard-table tr.is-me {
-  border-color: transparent;
-}
-
-#view-leaderboard .leaderboard-table tr.is-me > td {
-  border-color: transparent;
-}
-
 /* ── Cuadro: los cruces, sobre relleno; sin marcos blancos ── */
 .bracket-finale .mb-match-card,
 .finale-final {

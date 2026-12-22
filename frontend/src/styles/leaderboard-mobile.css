@@ -147,11 +147,6 @@
         display: grid;
         grid-template-columns: 2rem minmax(0, 1fr) auto;
         align-items: center;
-        border-bottom: 1px solid var(--border-color);
-      }
-
-      #view-leaderboard .leaderboard-table td {
-        border: 0;
       }
 
       #view-leaderboard .leaderboard-table :is(th, td):nth-child(2) {
@@ -175,13 +170,8 @@
       }
 
       #view-leaderboard .leaderboard-table tr.is-me {
-        border: 1.5px solid var(--porra-pick, var(--accent-color));
         border-radius: 10px;
-        background: color-mix(
-          in srgb,
-          var(--porra-pick, var(--accent-color)) 10%,
-          transparent
-        ) !important;
+        background: var(--fill-strong);
       }
 
       #view-leaderboard .leaderboard-table tr.is-me > td {

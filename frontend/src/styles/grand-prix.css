@@ -210,7 +210,6 @@
   .gp-table th,
   .gp-table td {
     padding: 7px 6px;
-    border-bottom: 1px solid var(--border-color);
     text-align: left;
     color: var(--text-main);
   }

@@ -475,7 +475,6 @@
   .poker-table th,
   .poker-table td {
     padding: 0.55rem 0.65rem;
-    border-bottom: 1px solid var(--border-color);
     text-align: right;
     white-space: nowrap;
   }

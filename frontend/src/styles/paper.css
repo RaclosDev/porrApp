@@ -646,12 +646,8 @@
     background-image: none;
   }
 
-  .paper-panel .standings-card,
   .paper-panel .standings-empty,
-  .paper-panel .standings-toggle,
-  .paper-panel .standings-table thead tr,
-  .paper-panel .standings-footer,
-  .paper-panel .standings-legend {
+  .paper-panel .standings-toggle {
     background: transparent;
     border-color: var(--border-color);
     box-shadow: none;
@@ -661,10 +657,6 @@
   .paper-panel .standings-team-name,
   .paper-panel .standings-points-cell {
     color: var(--ink);
-  }
-
-  .paper-panel .standings-row > td {
-    border-color: var(--border-color);
   }
 
   .paper-panel .standings-row:hover,
@@ -709,7 +701,6 @@
   .paper-panel .leaderboard-table th {
     background: transparent;
     color: var(--text-muted);
-    border-bottom: 2px solid var(--ink);
   }
 
   .paper-panel .leaderboard-table tbody tr:hover > td {
