@@ -48,7 +48,7 @@ Los cuadros nuevos usan `topologyVersion: 2`, con las ramas del [apéndice A del
 
 ### Puntuación
 
-`ScoringStrategy` define cómo se puntúa un pronóstico y `ScoringRuleSet` guarda los valores de cada regla. `DefaultScoringStrategy` puntúa los cuadros completos (grupos, cruces, campeón, pichichi) y `MatchScoringCalculator` los pronósticos jornada a jornada (signo 1X2, marcador exacto y bonus por diferencia de goles). `PredictionScorer` los aplica a cada participante, `LeaderboardService` ordena la clasificación de cada liga y `MatchdayBreakdownService` la desglosa por jornadas.
+`ScoringStrategy` define cómo se puntúa un pronóstico y `ScoringRuleSet` guarda los valores de cada regla. `DefaultScoringStrategy` puntúa los cuadros completos (grupos, cruces, campeón, pichichi) y `MatchScoringCalculator` los pronósticos jornada a jornada (signo 1X2; el marcador exacto y la diferencia de goles están pausados). `PredictionScorer` los aplica a cada participante, `LeaderboardService` ordena la clasificación de cada liga y `MatchdayBreakdownService` la desglosa por jornadas.
 
 Cada liga tiene sus propios valores, guardados en su edición activa. El administrador los cambia con `PUT /api/groups/{id}/scoring` (`LeagueScoringService`; la Porra Global no se puede cambiar); cada regla es un entero entre 0 y 1000. Si cambian, se vuelven a puntuar los partidos terminados y se invalidan las puntuaciones guardadas para que la clasificación se recalcule con `ScoringStrategy#withRules`.
 
