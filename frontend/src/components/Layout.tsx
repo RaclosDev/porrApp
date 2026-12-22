@@ -1,11 +1,12 @@
 import ActiveLeagueDropdown from './ActiveLeagueDropdown';
-import { NavLink, useNavigate } from 'react-router-dom';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import React, { lazy, useState, useEffect, Suspense } from 'react';
 import { lazyPage } from '../services/chunkReload';
 import { useActiveLeague, usePredictionViewer, useSession } from '../context/leagueData';
 import type { SettingsSection } from './ProfileSettingsModal';
 import { useAppStore } from '../store/useAppStore';
 import MobileBottomNav from './MobileBottomNav';
+import ErrorBoundary from './ErrorBoundary';
 import DemoBanner from './layout/DemoBanner';
 import DemoBar from '../demo/DemoBar';
 import { DEMO, EMBED } from '../demo/mode';
@@ -30,6 +31,7 @@ import { CONTENT_PAGES } from '../seo/pages';
 import { reportAndroidAppVersion } from '../services/androidApp';
 import { recordAndroidAppVersion } from '../services/endpoints/users';
 import { usePageFade } from '../hooks/usePageFade';
+import { safeLocal } from '../services/safeStorage';
 
 // Los ajustes del perfil se descargan al abrirlos (o al pedir completar el perfil), no al cargar la app.
 const ProfileSettingsModal = lazy(() => import('./ProfileSettingsModal'));
@@ -77,7 +79,7 @@ function Layout({ children }: { children: React.ReactNode }) {
 
   const installState = useInstallState();
   const [installBannerDismissed, setInstallBannerDismissed] = useState(
-    () => localStorage.getItem('pwa_banner_dismissed') === 'true',
+    () => safeLocal.getItem('pwa_banner_dismissed') === 'true',
   );
   // El aviso de cookies va primero; los demás avisos inferiores esperan a que se resuelva.
   const consentPending = useAnalyticsConsentPending();
@@ -89,6 +91,7 @@ function Layout({ children }: { children: React.ReactNode }) {
 
   // Con el acceso abierto encima, la maqueta es la de la página de debajo.
   const location = usePageLocation();
+  const { pathname } = useLocation();
   const mainRef = usePageFade<HTMLElement>(location.pathname);
   const isDemo = isDemoMode;
   // Páginas de acceso: /login (entrar) y /registro (crear la cuenta).
@@ -170,7 +173,7 @@ function Layout({ children }: { children: React.ReactNode }) {
   };
 
   const handleDismissBanner = () => {
-    localStorage.setItem('pwa_banner_dismissed', 'true');
+    safeLocal.setItem('pwa_banner_dismissed', 'true');
     setInstallBannerDismissed(true);
   };
 
@@ -240,13 +243,16 @@ function Layout({ children }: { children: React.ReactNode }) {
         ref={mainRef}
         className={`app-container${isPaperHeader ? ' app-container--public' : ''}${isPaperHeader ? '' : ' has-mobile-bottom-nav'}`}
       >
-        {isNavLocked && !isNoLeagueAllowedPath ? null : isPublicLegal ? (
-          // El pie lo pinta la propia página legal: si fuera aquí, saldría arriba mientras su texto
-          // llega y daría un salto al llegar.
-          <div className={LANDING_PAGE_CLASS}>{children}</div>
-        ) : (
-          children
-        )}
+        {/* Si falla una pantalla, el menú sigue en pie y se puede ir a otra. */}
+        <ErrorBoundary screen={pathname}>
+          {isNavLocked && !isNoLeagueAllowedPath ? null : isPublicLegal ? (
+            // El pie lo pinta la propia página legal: si fuera aquí, saldría arriba mientras su texto
+            // llega y daría un salto al llegar.
+            <div className={LANDING_PAGE_CLASS}>{children}</div>
+          ) : (
+            children
+          )}
+        </ErrorBoundary>
       </main>
 
       {(showProfileSettings ||
