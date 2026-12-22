@@ -10,6 +10,8 @@ import org.springframework.stereotype.Component;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Manda por correo el recordatorio de predicción a quien no tiene ningún dispositivo que reciba avisos.
@@ -24,32 +26,42 @@ public class ReminderEmailChannel {
 
     /** Menos de un día, para que el de mañana a la misma hora sí salga. */
     static final Duration PAUSE = Duration.ofHours(20);
+    /** Tras un rechazo del proveedor, cuánto se espera para volver a intentarlo con esa persona. */
+    static final Duration RETRY_PAUSE = Duration.ofMinutes(15);
 
     private final EmailSender emailSender;
     private final MatchReminderSentRepository reminders;
     private final UserAccountRepository users;
+    private final ReminderUnsubscribe unsubscribe;
     private final String baseUrl;
+    private final Map<Long, Instant> retryAfter = new ConcurrentHashMap<>();
 
     public ReminderEmailChannel(EmailSender emailSender, MatchReminderSentRepository reminders,
-                                UserAccountRepository users,
+                                UserAccountRepository users, ReminderUnsubscribe unsubscribe,
                                 @Value("${app.public-base-url:https://porrapp.app}") String baseUrl) {
         this.emailSender = emailSender;
         this.reminders = reminders;
         this.users = users;
+        this.unsubscribe = unsubscribe;
         this.baseUrl = baseUrl.replaceFirst("/+$", "");
     }
 
     /**
-     * @return si el correo ha salido; {@code false} sin proveedor de correo, si ya se le mandó uno hace poco
-     *         o si la cuenta no tiene dirección
+     * @return si el proveedor ha aceptado el correo; {@code false} si no lo admite (se vuelve a intentar), si no hay
+     *         proveedor, si ya se le mandó uno hace poco o si la cuenta no tiene dirección
      */
     public boolean remind(Long userId, PushMessage message, Instant now) {
         if (!emailSender.enabled()) return false;
+        Instant wait = retryAfter.get(userId);
+        if (wait != null && now.isBefore(wait)) return false;
         if (reminders.existsForUserByChannelSince(userId, MatchReminderSent.EMAIL, now.minus(PAUSE))) return false;
         UserAccount user = users.findById(userId).orElse(null);
         if (user == null || user.getGoogleEmail() == null || user.getGoogleEmail().isBlank()) return false;
-        emailSender.send(ReminderEmails.predictionReminder(user.getGoogleEmail(), user.getParticipantName(),
-                message.title(), message.body(), baseUrl + message.url(), baseUrl));
-        return true;
+        boolean accepted = emailSender.sendAndWait(ReminderEmails.predictionReminder(user.getGoogleEmail(),
+                user.getParticipantName(), message.title(), message.body(), baseUrl + message.url(), baseUrl)
+                .withUnsubscribeLink(unsubscribe.link(userId)));
+        if (accepted) retryAfter.remove(userId);
+        else retryAfter.put(userId, now.plus(RETRY_PAUSE));
+        return accepted;
     }
 }
