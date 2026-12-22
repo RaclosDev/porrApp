@@ -69,6 +69,10 @@ Un HTTP 2xx de Apple, FCM u otro proveedor confirma la aceptación del envío, n
 | Nuevos miembros | Incorporaciones, nueva temporada, inicio de día de juego |
 | Jornada terminada | Fin de jornada y resultados de F1 |
 
+De 0:00 a 9:00 (hora peninsular) no salen recordatorios ni avisos de resultados (`QuietHours`): el recordatorio que caería ahí sale la noche anterior a partir de las 21:00, y «Jornada terminada» y los resultados de F1 esperan a las 9:00. Los avisos de póker y juegos de mesa no descansan.
+
+El recordatorio por correo, para quien no tiene ningún dispositivo que reciba avisos, lleva la cabecera `List-Unsubscribe` con un enlace firmado a `/baja-avisos`: apaga «Predicciones pendientes» sin iniciar sesión.
+
 Las entregas se conservan por dispositivo en `push_delivery_retries` (migraciones V58 y V59), aunque otro dispositivo del usuario acepte el aviso. Cada entrega nueva lleva un token aleatorio dentro del mensaje cifrado. El service worker confirma mediante `POST /api/push/receipts` después de que `showNotification()` termine correctamente; no necesita una sesión abierta. El token solo permite confirmar ese aviso y caduca 24 horas después de su plazo de entrega. El endpoint no devuelve datos y comparte el límite de peticiones de `/api/push/`.
 
 El primer acuse de un dispositivo activa `receipts_enabled`. Hasta entonces, la aceptación del proveedor detiene los reintentos: un worker antiguo nunca podría confirmar. A partir de ese primer acuse, las entregas sin confirmar se reintentan aunque el proveedor las aceptase. Hay un máximo de **tres intentos totales**, con esperas de dos y cuatro minutos, sin ampliar la caducidad original. La prueba manual también registra el acuse y permite activar esta capacidad; su TTL de 60 segundos impide reenvíos tardíos.
@@ -108,6 +112,9 @@ ORDER BY u.id, d.observed_at DESC;
 | `GOOGLE_CLIENT_ID` | Google OAuth; Compose lo usa también en la build del frontend |
 | `VITE_GOOGLE_CLIENT_ID` | Google OAuth en `frontend/.env.local` al ejecutar Vite por separado |
 | `CORS_ALLOWED_ORIGINS` | Orígenes permitidos |
+| `ACCOUNT_EMAILS_PER_HOUR_AND_IP`, `ACCOUNT_EMAILS_PER_HOUR` | Correos de registro y contraseña por hora: desde una IP (20) y en total (60). Al llegar al total se avisa al administrador |
+| `ANDROID_MIN_VERSION` | `versionCode` mínimo de la app de Android; por debajo solo se puede actualizar. 0 (por defecto) no bloquea ninguna |
+| `BACKUP_RUNS_URL` | Dónde mira la vigilancia diaria la última copia de seguridad correcta; vacía, no lo mira |
 | `APP_SEED_PAST_TOURNAMENTS` | `true` da de alta torneos ya jugados (Eurocopa 2024) e importa sus partidos al arrancar, para probar en local un torneo con grupos de otra forma con su cuadro y sus grupos completos. Nunca en producción |
 
 La plantilla completa está en [`.env.example`](../.env.example).
