@@ -1,7 +1,7 @@
 /**
  * Envía al backend los errores no controlados del navegador, que solo los escribe en su log. Sin esto, un
  * fallo en el móvil de un usuario es invisible. No se manda nada que identifique al usuario: solo el tipo,
- * el mensaje, la traza y la ruta sin consulta ni fragmento.
+ * el mensaje, la traza y la ruta sin consulta, fragmento ni códigos de invitación.
  */
 const ENDPOINT = '/api/client-errors';
 const MAX_REPORTS_PER_PAGE = 5;
@@ -11,6 +11,10 @@ type ErrorKind = 'error' | 'unhandledrejection' | 'render';
 const sent = new Set<string>();
 // En desarrollo y en los tests los errores ya se ven en la consola.
 let enabled = import.meta.env.PROD;
+
+/** Las invitaciones y los enlaces compartidos llevan en la ruta un código que da acceso a quien lo tenga. */
+const withoutCodes = (text: string) =>
+  text.replace(/(\/(?:join|ver|t)\/)[^/\s?#"'<>)]+/g, '$1[código]');
 
 function describe(reason: unknown): { message: string; stack?: string } {
   if (reason instanceof Error)
@@ -32,9 +36,9 @@ export function reportClientError(kind: ErrorKind, reason: unknown, extraStack?:
 
   const body = JSON.stringify({
     kind,
-    message: message.slice(0, 500),
-    stack: [stack, extraStack].filter(Boolean).join('\n').slice(0, 2000),
-    path: window.location.pathname,
+    message: withoutCodes(message).slice(0, 500),
+    stack: withoutCodes([stack, extraStack].filter(Boolean).join('\n')).slice(0, 2000),
+    path: withoutCodes(window.location.pathname),
   });
   try {
     const blob = new Blob([body], { type: 'application/json' });
