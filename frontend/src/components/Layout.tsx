@@ -32,6 +32,8 @@ import { reportAndroidAppVersion } from '../services/androidApp';
 import { recordAndroidAppVersion } from '../services/endpoints/users';
 import { usePageFade } from '../hooks/usePageFade';
 import { safeLocal } from '../services/safeStorage';
+import { useContentReady } from '../hooks/useContentReady';
+import { useDialogOpen } from '../hooks/useDialogOpen';
 
 // Los ajustes del perfil se descargan al abrirlos (o al pedir completar el perfil), no al cargar la app.
 const ProfileSettingsModal = lazy(() => import('./ProfileSettingsModal'));
@@ -135,6 +137,8 @@ function Layout({ children }: { children: React.ReactNode }) {
   // Los permisos de notificación van tras completar el perfil y el consentimiento de cookies.
   // Los avisos de instalación y llave de acceso esperan a que se cierre esa petición.
   const bottomPromptFree = !showInstallBanner && !isLanding && !consentPending;
+  const contentReady = useContentReady();
+  const dialogOpen = useDialogOpen();
   const passkeyPrompt = usePasskeyPrompt(
     userId,
     isUserLoggedIn &&
@@ -143,6 +147,7 @@ function Layout({ children }: { children: React.ReactNode }) {
       bottomPromptFree &&
       profileSetupCompleted !== false &&
       !showProfileSettings,
+    contentReady && !dialogOpen,
   );
 
   useEffect(() => {
@@ -285,7 +290,7 @@ function Layout({ children }: { children: React.ReactNode }) {
         />
       )}
 
-      {isUserLoggedIn && !pushPromptVisible && !passkeyPrompt.show && bottomPromptFree && (
+      {isUserLoggedIn && !pushPromptVisible && !passkeyPrompt.due && bottomPromptFree && (
         <AndroidUpdatePrompt />
       )}
 

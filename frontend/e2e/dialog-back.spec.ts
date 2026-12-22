@@ -19,6 +19,8 @@ async function openHome(page: Page) {
   await page.route('**/api/groups/3/members', (route) =>
     route.fulfill({ json: [{ userId: 7, participantName: 'Auditor', paid: true }] }),
   );
+  // El panel de administrar pide las reglas: sin ellas las deja en blanco.
+  await page.route('**/api/groups/3/scoring', (route) => route.fulfill({ status: 404, json: {} }));
   await page.goto('/ranking');
   await tab(page, 'Inicio').click();
   await expect(participants(page)).toBeVisible();
@@ -83,19 +85,26 @@ test('ir a otra pantalla desde un diálogo y volver no pasa por entradas vacías
   await expect(page).toHaveURL(/4173\/$/);
 });
 
-test('un panel que limpia su dirección al abrirse no se vuelve a abrir con «Atrás»', async ({
-  page,
-}) => {
-  await openHome(page);
-  await page.getByRole('button', { name: 'Administrar' }).click();
-  await expect(dialogs(page)).toHaveCount(1);
-  await expect(page).toHaveURL(/\/mis-ligas$/);
+for (const close of ['«Atrás»', 'su botón']) {
+  test(`administrar desde el inicio vuelve al inicio al cerrar con ${close}, sin dar rodeos`, async ({
+    page,
+  }) => {
+    await openHome(page);
+    await page.getByRole('button', { name: 'Administrar' }).click();
+    await expect(dialogs(page)).toHaveCount(1);
+    await expect(page).toHaveURL(/\/mis-ligas$/);
 
-  await page.goBack();
-  await expect(dialogs(page)).toHaveCount(0);
-  await page.goBack();
-  await expect(page).toHaveURL(/\/ranking$/);
-});
+    if (close === '«Atrás»') await page.goBack();
+    else
+      await dialogs(page).getByRole('button', { name: 'Cerrar administración de la liga' }).click();
+    await expect(dialogs(page)).toHaveCount(0);
+    await expect(page).toHaveURL(/4173\/$/);
+    await expect(participants(page)).toBeVisible();
+
+    await page.goBack();
+    await expect(page).toHaveURL(/\/ranking$/);
+  });
+}
 
 test('recargar con un diálogo abierto no deja su entrada en el historial', async ({ page }) => {
   await openHome(page);

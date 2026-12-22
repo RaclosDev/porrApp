@@ -76,6 +76,13 @@ function rewind() {
   }, REWIND_TIMEOUT_MS);
 }
 
+/** Espera a que el diálogo que se está cerrando quite su entrada. */
+function whenOnPage(action: () => void, triesLeft = 25) {
+  if (triesLeft > 0 && (current || rewinding)) {
+    setTimeout(() => whenOnPage(action, triesLeft - 1), 20);
+  } else action();
+}
+
 const isOpen = (entry: DialogEntry | null) => entry !== null && open.includes(entry);
 
 /** Sale de la entrada de un diálogo que ya no está abierto. */
@@ -166,9 +173,12 @@ export function connectDialogHistory(appRouter: Router): void {
   router = appRouter;
   const navigate = appRouter.navigate.bind(appRouter) as (...args: unknown[]) => Promise<void>;
   appRouter.navigate = ((...args: unknown[]) =>
-    rewinding
-      ? new Promise<void>((resolve) => whenSettled(() => resolve(navigate(...args))))
-      : navigate(...args)) as Router['navigate'];
+    new Promise<void>((resolve) => {
+      const go = () => resolve(navigate(...args));
+      // Volver atrás al cerrar un diálogo es salir de la pantalla: su entrada se quita antes.
+      if (typeof args[0] === 'number' && current) whenOnPage(go);
+      else whenSettled(go);
+    })) as Router['navigate'];
   appRouter.subscribe((state) => {
     if (state.historyAction === 'PUSH' && !entryId()) current = null;
     leaveClosedEntry();

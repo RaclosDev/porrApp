@@ -5,8 +5,9 @@ import { passkeyPromptAnswered, platformPasskeyAvailable } from '../utils/passke
 /**
  * Si toca ofrecer una llave de acceso: con sesión, en un dispositivo con Face ID, Touch ID, huella
  * o Windows Hello, y sin haber respondido ya con esta cuenta en este dispositivo.
+ * `due` dice que toca; `show`, que además es el momento (`ready`): la pantalla ha cargado.
  */
-export function usePasskeyPrompt(userId: string, active: boolean) {
+export function usePasskeyPrompt(userId: string, active: boolean, ready = true) {
   const [available, setAvailable] = useState(false);
   // Fuerza a releer la respuesta guardada tras responder.
   const [, setAnsweredAt] = useState(0);
@@ -24,8 +25,10 @@ export function usePasskeyPrompt(userId: string, active: boolean) {
     };
   }, [wanted]);
 
+  const due = wanted && available;
   return {
-    show: wanted && available,
+    due,
+    show: due && ready,
     done: () => setAnsweredAt(Date.now()),
   };
 }
