@@ -1,11 +1,11 @@
 import { expect, test } from '@playwright/test';
 import { withLeagueKind } from './leagueKind';
-import { leagueScoring } from '../src/test/fixtures';
+import { DEFAULT_SCORING, leagueScoring } from '../src/test/fixtures';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 
 for (const width of [390, 1440]) {
-  test(`paused scoring rules remain clear at ${width}px`, async ({ page }) => {
+  test(`las reglas de una liga a 1X2 se leen at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     await page.addInitScript(() => {
       localStorage.setItem('isDemoMode', 'true');
@@ -26,7 +26,10 @@ for (const width of [390, 1440]) {
           pichichi: false,
           isLocked: false,
         }),
-        '/api/groups/1/scoring': leagueScoring({ poolFormat: 'MATCH_DAY', matchSignOnly: true }),
+        '/api/groups/1/scoring': leagueScoring({
+          poolFormat: 'MATCH_DAY',
+          rules: { ...DEFAULT_SCORING, scorePrediction: 0 },
+        }),
         '/api/matches/radar': { live: [], last: [], next: [] },
       };
       return route.fulfill({ json: responses[url.pathname] ?? [] });
@@ -34,8 +37,8 @@ for (const width of [390, 1440]) {
     await page.goto('/grupos');
     await page.getByRole('button', { name: 'Reglas', exact: true }).click();
     const dialog = page.getByRole('dialog');
-    await expect(dialog.getByText(/Por ahora solo puntúa el 1X2/)).toBeVisible();
-    await expect(dialog.getByText('Pausado', { exact: true })).toHaveCount(0);
+    await expect(dialog.getByText('Predecir el marcador', { exact: true })).toBeVisible();
+    await expect(dialog.getByText('Resultado exacto', { exact: true })).toHaveCount(0);
     await expect(dialog.getByText('Signo 1X2', { exact: true })).toBeVisible();
     expect(await dialog.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
       true,

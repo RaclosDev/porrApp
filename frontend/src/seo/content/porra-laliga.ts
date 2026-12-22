@@ -8,7 +8,7 @@ export const porraLaliga: ContentPage = {
     'Monta una porra de LaLiga con tus amigos: predicciones de cada jornada, cierre automático al empezar cada partido y clasificación al día. Gratis.',
   h1: 'Tu porra de LaLiga,',
   h1Marked: 'jornada a jornada.',
-  lede: 'Crea una liga privada para la temporada de LaLiga, invita a tus amigos y predice cada partido a 1X2. Los puntos se suman solos cuando termina.',
+  lede: 'Crea una liga privada para la temporada de LaLiga, invita a tus amigos y predice cada partido, a 1X2 o a marcador exacto. Los puntos se suman solos cuando termina.',
   wall: 'laliga',
   demoLeague: 'laliga',
   sections: [
@@ -42,7 +42,7 @@ export const porraLaliga: ContentPage = {
     {
       question: '¿Se predice el 1X2 o el resultado exacto?',
       answer:
-        'El 1X2: eliges el signo de cada partido y el marcador exacto no puntúa. El administrador decide cuántos puntos vale cada acierto.',
+        'Lo elige la liga: el signo de cada partido (1X2) o el marcador exacto. El administrador decide además cuántos puntos vale cada acierto.',
     },
     { question: '¿Cuánto cuesta?', answer: FREE_ANSWER },
   ],

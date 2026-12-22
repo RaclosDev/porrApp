@@ -14,7 +14,7 @@ export const porraChampions: ContentPage = {
     {
       heading: 'De la fase de liga a la final',
       paragraphs: [
-        'Los partidos de la Champions llegan a tu liga con sus horarios reales. Predices cada uno a 1X2 y la predicción se cierra sola cuando empieza.',
+        'Los partidos de la Champions llegan a tu liga con sus horarios reales. Predices cada uno, a 1X2 o a marcador exacto según la liga, y la predicción se cierra sola cuando empieza.',
         'La clasificación de la liga se actualiza con cada resultado, y también puedes ver quién ganó cada jornada.',
       ],
     },
@@ -33,7 +33,7 @@ export const porraChampions: ContentPage = {
     {
       heading: 'Puntos a vuestra medida',
       paragraphs: [
-        'Por defecto, acertar el signo (1X2) vale 3 puntos. El administrador de la liga puede cambiar ese valor cuando quiera; si lo hace, los partidos ya jugados se vuelven a puntuar con las reglas nuevas.',
+        'En una liga nueva, el marcador exacto vale 5 puntos, el signo (1X2) vale 3 y acertar la diferencia de goles suma 1 más. El administrador de la liga puede cambiar esos valores cuando quiera; si lo hace, los partidos ya jugados se vuelven a puntuar con las reglas nuevas.',
       ],
     },
     setupSection('la Champions', 'la Champions League'),

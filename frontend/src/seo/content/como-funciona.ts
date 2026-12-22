@@ -27,7 +27,7 @@ export const comoFunciona: ContentPage = {
     {
       heading: 'Haz tus predicciones',
       paragraphs: [
-        'En las ligas por jornadas predices el signo (1X2) de cada partido. Puedes cambiarlo hasta que empieza: a esa hora se cierra solo y tu predicción queda a la vista del resto.',
+        'En las ligas por jornadas predices cada partido: el signo (1X2) o el marcador exacto, según elija la liga. Puedes cambiarlo hasta que empieza: a esa hora se cierra solo y tu predicción queda a la vista del resto.',
         'En el cuadro del Mundial ordenas los grupos, rellenas las eliminatorias hasta el campeón y eliges al pichichi antes de que empiece el torneo.',
       ],
     },

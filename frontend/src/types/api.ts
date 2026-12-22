@@ -562,6 +562,8 @@ export interface ScoringRules {
   exactScorePoints: number;
   correctSignPoints: number;
   goalDiffBonusPoints: number;
+  /** Fútbol: 1 si se puede predecir el marcador de cada partido; 0 si la liga va solo a 1X2. */
+  scorePrediction: number;
   /** Superviviente: puntos por jornada superada. */
   survivorRoundPoints: number;
   /** Superviviente: fallos que aguanta cada participante (1: el primero lo elimina). */
@@ -716,7 +718,6 @@ export type ScoringRuleKey = keyof ScoringRules;
 
 /** Puntuación de una liga: sus reglas, las de por defecto y si quien la ve puede cambiarlas. */
 export interface LeagueScoring {
-  matchSignOnly?: boolean;
   /**
    * Deporte de la competición de la liga: en la NFL se puntúa el ganador, sin empate; en tenis, el
    * ganador de cada ronda y los sets.
@@ -799,6 +800,8 @@ export interface MatchdayFixture {
   bestOf?: number | null;
   /** Tenis: quién ha ganado, también tras una retirada o un W.O., que no tienen marcador. */
   winnerSign?: '1' | '2' | null;
+  /** Se puede predecir el marcador, además del signo: fútbol en una liga con esa regla. */
+  scorePick?: boolean;
   predHomeScore: number | null;
   predAwayScore: number | null;
   predSign: string | null;

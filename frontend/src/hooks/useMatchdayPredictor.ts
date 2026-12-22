@@ -325,9 +325,8 @@ export function useMatchdayPredictor() {
     if (online && serverFixtures.length > 0) resumeSave();
   }, [serverFixtures, online]);
 
-  /** Elegir un signo lo guarda al momento: no hay botón de guardar. */
-  /** Tenis: ganador y, si se eligen, sets; se guarda al momento como un signo. */
-  const handleTennisPick = (matchId: number, prediction: DraftPrediction) => {
+  /** Tenis (ganador y sets) o marcador de fútbol: se guarda al momento, como un signo. */
+  const handleScorePick = (matchId: number, prediction: DraftPrediction) => {
     if (!isAuthenticated) {
       toast.error('Inicia sesión para guardar tus predicciones.');
       return;
@@ -336,6 +335,7 @@ export function useMatchdayPredictor() {
     saveDraft();
   };
 
+  /** Elegir un signo lo guarda al momento: no hay botón de guardar. */
   const handleQuickSign = (matchId: number, sign: MatchSign) => {
     if (!isAuthenticated) {
       toast.error('Inicia sesión para guardar tus predicciones.');
@@ -462,7 +462,7 @@ export function useMatchdayPredictor() {
     predictionFor,
     handleQuickSign,
     handleFightPick,
-    handleTennisPick,
+    handleScorePick,
     retrySave: saveDraft,
     saveStatus,
     saveErrorMsg,

@@ -99,7 +99,7 @@ export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNo
     matchIds,
     isAuthenticated && MATCH_KINDS[leagueKind],
   );
-  // Las jornadas de una temporada completa van a 1X2, como las de una liga por jornadas.
+  // Las jornadas de una temporada completa llevan empate, como las de una liga por jornadas.
   const drawVotes = activeGroupPoolFormat === 'MATCH_DAY' || activeGroupPoolFormat === 'SEASON';
   const twoWayVoters = !drawVotes || activeGroupWinnerOnly;
 

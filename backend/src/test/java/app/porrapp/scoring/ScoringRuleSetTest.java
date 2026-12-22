@@ -39,6 +39,7 @@ class ScoringRuleSetTest {
         expected.put("exactScorePoints", 5);
         expected.put("correctSignPoints", 3);
         expected.put("goalDiffBonusPoints", 1);
+        expected.put("scorePrediction", 1);
         expected.put("survivorRoundPoints", 1);
         expected.put("survivorLives", 1);
         expected.put("survivorDrawSurvives", 0);
@@ -129,6 +130,19 @@ class ScoringRuleSetTest {
     }
 
     @Test
+    @DisplayName("El marcador nace encendido en las ligas nuevas y sigue apagado en las que no lo tenían guardado")
+    void scorePredictionIsOnOnlyForNewLeagues() {
+        assertEquals(1, ScoringRuleSet.defaults().getScorePrediction());
+        assertEquals(0, ScoringRuleSet.fromJson(WORLD_CUP_RULES_JSON).getScorePrediction());
+        assertEquals(1, ScoringRuleSet.fromJson("{\"scorePrediction\":1}").getScorePrediction());
+        // Una web anterior no envía la regla: no la enciende.
+        assertEquals(0, ScoringRuleSet.fromRequest(MAPPER.readTree("{\"exactScorePoints\":7}")).getScorePrediction());
+        assertEquals(1, ScoringRuleSet.fromRequest(MAPPER.readTree("{\"scorePrediction\":1}")).getScorePrediction());
+        assertThrows(BusinessException.class,
+                () -> ScoringRuleSet.fromRequest(MAPPER.readTree("{\"scorePrediction\":2}")));
+    }
+
+    @Test
     @DisplayName("Una liga nueva guarda todas sus reglas, así que se leen tal cual")
     void newLeagueRulesRoundTrip() {
         ScoringRuleSet defaults = ScoringRuleSet.defaults();
@@ -189,11 +203,11 @@ class ScoringRuleSetTest {
     }
 
     @Test
-    @DisplayName("asMap lista las diecisiete reglas con su nombre del JSON")
+    @DisplayName("asMap lista todas las reglas con su nombre del JSON")
     void asMapListsEveryRule() {
         Map<String, Integer> rules = ScoringRuleSet.defaults().asMap();
 
-        assertEquals(34, rules.size());
+        assertEquals(35, rules.size());
         assertEquals(3, rules.get("fightWinnerPoints"));
         assertEquals(10, rules.get("f1ExactPositionPoints"));
         assertEquals(50, rules.get("championPoints"));
@@ -227,7 +241,7 @@ class ScoringRuleSetTest {
     void fromRequestReadsAPartialBody() {
         ScoringRuleSet rules = ScoringRuleSet.fromRequest(MAPPER.readTree("{\"exactScorePoints\":7,\"otra\":\"x\"}"));
 
-        assertEquals(ScoringRuleSet.builder().exactScorePoints(7).build(), rules);
+        assertEquals(ScoringRuleSet.builder().exactScorePoints(7).scorePrediction(0).build(), rules);
     }
 
     @Test

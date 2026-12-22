@@ -255,7 +255,8 @@ function MatchdayLeague() {
               prediction={md.predictionFor(fixture.matchId)}
               locked={fixture.locked || activeGroupIsLocked}
               onQuickSign={md.handleQuickSign}
-              onTennisPick={md.handleTennisPick}
+              onTennisPick={md.handleScorePick}
+              onScorePick={md.handleScorePick}
               onShowFriends={md.setSelectedMatchForFriends}
               voters={voters.get(fixture.matchId)}
               celebrateKey={`exact:${activeGroupId}:${userId}:${fixture.matchId}`}

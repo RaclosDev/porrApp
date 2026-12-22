@@ -15,7 +15,7 @@ import {
 const FORMAT_COPY: Record<PoolFormat, { title: string; text: string }> = {
   MATCH_DAY: {
     title: 'Por jornadas',
-    text: 'Predices el 1X2 de cada partido, jornada a jornada.',
+    text: 'Predices el marcador o el 1X2 de cada partido, jornada a jornada.',
   },
   SURVIVOR: {
     title: 'Superviviente',

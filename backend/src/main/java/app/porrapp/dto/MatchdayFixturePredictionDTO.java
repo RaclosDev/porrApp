@@ -50,6 +50,9 @@ public class MatchdayFixturePredictionDTO {
     /** Tenis: quién ha ganado ("1" o "2"), también tras una retirada o un W.O., que no tienen marcador. */
     private String winnerSign;
 
+    /** Se puede predecir el marcador, además del signo: solo fútbol, si la liga lo tiene encendido. */
+    private boolean scorePick;
+
     // Pronóstico del usuario
     private Integer predHomeScore;
     private Integer predAwayScore;

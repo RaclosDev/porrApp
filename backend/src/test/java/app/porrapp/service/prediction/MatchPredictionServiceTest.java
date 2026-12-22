@@ -160,6 +160,25 @@ class MatchPredictionServiceTest {
     }
 
     @Test
+    @DisplayName("getMatchdayFixtures ofrece el marcador solo en fútbol y si la liga lo tiene encendido")
+    void getMatchdayFixtures_OffersTheScoreOnlyWhenTheLeaguePlaysIt() {
+        when(editionRepository.findByLeagueIdAndStatus(10L, "ACTIVE")).thenReturn(Optional.of(edition));
+        when(matchRepository.findByCompetitionIdOrderByMatchDateAsc(2L)).thenReturn(List.of(futureMatch));
+        when(predictionRepository.findByUserGoogleEmailAndEditionLeagueId("player@test.com", 10L)).thenReturn(Optional.empty());
+
+        assertTrue(scorePick());
+        edition.setScoringRulesJson(ScoringRuleSet.builder().scorePrediction(0).build().toJson());
+        assertFalse(scorePick(), "liga a 1X2");
+        // Una liga anterior a la regla sigue a 1X2.
+        edition.setScoringRulesJson("{\"correctSignPoints\":1}");
+        assertFalse(scorePick());
+    }
+
+    private boolean scorePick() {
+        return matchPredictionService.getMatchdayFixtures("player@test.com", 10L, null).get(0).isScorePick();
+    }
+
+    @Test
     @DisplayName("saveMatchdayPredictions guarda pronósticos válidos para partidos futuros")
     void saveMatchdayPredictions_SuccessForFutureMatches() {
         when(userAccountRepository.findByGoogleEmail("player@test.com")).thenReturn(Optional.of(user));
@@ -432,12 +451,19 @@ class MatchPredictionServiceTest {
         int rescored = service.rescoreEdition(edition);
 
         assertEquals(3, rescored);
-        assertEquals(2, exact.getPointsAwarded(), "el marcador exacto solo suma el signo durante la pausa");
+        assertEquals(10, exact.getPointsAwarded());
         assertTrue(exact.getIsExactScore());
         assertEquals(2, sameGoalDiff.getPointsAwarded(), "sin bonus por diferencia de goles en esta liga");
         assertEquals(2, signOnly.getPointsAwarded());
         assertNull(notPlayed.getPointsAwarded(), "un partido por jugar sigue sin puntos");
         verify(matchPredictionRepository).saveAll(List.of(exact, sameGoalDiff, signOnly));
+
+        // Al apagar el marcador en la liga, el mismo pronóstico vale solo por su signo.
+        edition.setScoringRulesJson(ScoringRuleSet.builder()
+                .exactScorePoints(10).correctSignPoints(2).scorePrediction(0).build().toJson());
+        service.rescoreEdition(edition);
+        assertEquals(2, exact.getPointsAwarded());
+        assertTrue(exact.getIsExactScore());
     }
 
     @Test

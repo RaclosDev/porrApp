@@ -362,6 +362,16 @@ describe('scoringDetailsText', () => {
     );
     expect(scoringDetailsText(null, 'AMERICAN_FOOTBALL', true)).toBeNull();
   });
+
+  it('en el marcador del fútbol dice qué se acertó, sin repetir los puntos', () => {
+    const text = (details: string, scored = true) =>
+      scoringDetailsText(details, 'FOOTBALL', scored);
+    expect(text('Resultado exacto 2-1 (5 pts)')).toBe('Resultado exacto');
+    expect(text('Acierto de signo 1X2 con diferencia de goles correcta (4 pts)')).toBe(
+      'Acertaste el signo y la diferencia',
+    );
+    expect(text('Sin acierto en resultado ni signo (0 pts)', false)).toBe('No acertaste el signo');
+  });
 });
 
 describe('rankingMatchday', () => {

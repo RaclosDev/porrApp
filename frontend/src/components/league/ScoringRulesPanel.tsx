@@ -4,7 +4,6 @@ import {
   scoringFieldError,
   type ScoringDraft,
 } from '../../utils/scoringRules';
-import { allowsDraw } from '../../utils/matchday';
 
 /** Cómo se juega superviviente con las vidas y la regla del empate de esta liga. */
 function survivorRules(lives: number, drawSurvives: boolean, draws: boolean, weeks: boolean) {
@@ -36,18 +35,18 @@ export default function ScoringRulesPanel({
   onChange?: (key: ScoringRuleKey, value: string) => void;
 }) {
   const editing = Boolean(draft && onChange);
-  // En tenis los sets y en el LoL el resultado de la serie sí puntúan: la pausa del resultado exacto
-  // es del fútbol.
-  const signOnly =
-    (scoring.matchSignOnly ?? true) &&
-    scoring.sport !== 'TENNIS' &&
-    scoring.sport !== 'LEAGUE_OF_LEGENDS';
-  const winnerOnly = !allowsDraw(scoring.sport);
   // Una serie del LoL nunca acaba en empate: la regla del empate no pinta nada.
   const seriesOnly = scoring.sport === 'LEAGUE_OF_LEGENDS';
   const sections = leagueScoringSections(scoring);
   const current = (key: ScoringRuleKey) =>
-    draft?.[key] ?? String(scoring.rules[key] ?? scoring.defaults[key]);
+    draft?.[key] ?? String(scoring.rules[key] ?? scoring.defaults[key] ?? 0);
+
+  // A 1X2, el resultado exacto y la diferencia de goles no cuentan. Solo en el fútbol: en el tenis y el LoL
+  // no hay regla del marcador y el resultado exacto puntúa siempre.
+  const visibleFields = (fields: (typeof sections)[number]['fields']) =>
+    fields.some(({ key }) => key === 'scorePrediction') && current('scorePrediction') === '0'
+      ? fields.filter(({ key }) => key !== 'exactScorePoints' && key !== 'goalDiffBonusPoints')
+      : fields;
 
   return (
     <div className="scoring-panel">
@@ -67,11 +66,6 @@ export default function ScoringRulesPanel({
           predicción se anula.
         </p>
       )}
-      {scoring.poolFormat === 'MATCH_DAY' && signOnly && !winnerOnly && (
-        <p className="field-hint">
-          Por ahora solo puntúa el 1X2. El resultado exacto y la diferencia de goles están pausados.
-        </p>
-      )}
       {sections.map((section) => (
         <section
           key={section.id}
@@ -80,11 +74,7 @@ export default function ScoringRulesPanel({
         >
           <h4 id={`scoring-${section.id}`}>{section.title}</h4>
           <dl className="scoring-rows">
-            {section.fields.map(({ key, label, hint, kind = 'points' }) => {
-              const paused =
-                signOnly && (key === 'exactScorePoints' || key === 'goalDiffBonusPoints');
-              // Lo pausado no da puntos: al leer las reglas basta con el aviso de arriba.
-              if (paused && !editing) return null;
+            {visibleFields(section.fields).map(({ key, label, hint, kind = 'points' }) => {
               const inputId = `scoring-input-${key}`;
               const value = current(key);
               const error = editing ? scoringFieldError(key, value, scoring.maxPoints) : null;
@@ -104,9 +94,7 @@ export default function ScoringRulesPanel({
                     )}
                     {hint && (
                       <span className="field-hint" id={`${inputId}-hint`}>
-                        {paused
-                          ? `No se usa en esta liga (solo se predice el signo). ${hint}`
-                          : hint}
+                        {hint}
                       </span>
                     )}
                     {error && (
@@ -136,7 +124,6 @@ export default function ScoringRulesPanel({
                           id={inputId}
                           className="glass-input scoring-input"
                           type="number"
-                          disabled={paused}
                           inputMode="numeric"
                           min={kind === 'count' ? 1 : 0}
                           max={kind === 'count' ? 10 : scoring.maxPoints}
@@ -150,14 +137,12 @@ export default function ScoringRulesPanel({
                       </span>
                     ) : (
                       <span className="scoring-points">
-                        {paused ? (
-                          'Pausado'
-                        ) : kind === 'points' ? (
+                        {kind === 'points' ? (
                           <>
                             {scoring.rules[key]} <span>pts</span>
                           </>
                         ) : (
-                          shown(scoring.rules[key] ?? scoring.defaults[key])
+                          shown(current(key))
                         )}
                       </span>
                     )}
