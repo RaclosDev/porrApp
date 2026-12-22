@@ -306,6 +306,7 @@ public class MatchPredictionService {
             throw BusinessException.forbidden("No perteneces a esta liga privada. Debes unirte primero con un código de invitación válido.");
         }
 
+        predictionRepository.lockForSaving(user.getId(), edition.getId());
         Prediction prediction = predictionRepository.findByUserGoogleEmailAndEditionLeagueId(email, groupId)
                 .orElseGet(() -> createPrediction(user, edition, memId));
 
@@ -314,7 +315,7 @@ public class MatchPredictionService {
                 ? leagueCalendar(edition) : null;
         int savedCount = 0;
         boolean survivor = edition.getPoolFormat() == PoolFormat.SURVIVOR;
-        List<MatchPrediction> survivorPicks = survivor ? survivorPicks(prediction) : List.of();
+        List<MatchPrediction> survivorPicks = survivor ? new ArrayList<>(survivorPicks(prediction)) : List.of();
         if (survivor && survivorStanding(edition, user.getId(), prediction, survivorPicks).eliminated()) {
             throw BusinessException.conflict("Ya estás eliminado de esta liga superviviente.");
         }
@@ -375,6 +376,8 @@ public class MatchPredictionService {
             if (mma) PickRules.applyFight(pick, item, fights.get(match.getId()));
             else PickRules.applyResult(pick, item, sign);
             if (pick.getId() == null) created.add(pick);
+            // La siguiente elección del mismo envío también cuenta con esta.
+            if (survivor && !survivorPicks.contains(pick)) survivorPicks.add(pick);
             savedCount++;
         }
         if (!created.isEmpty()) matchPredictionRepository.insertAll(created);
@@ -452,7 +455,7 @@ public class MatchPredictionService {
             throw BusinessException.badRequest("Ese equipo aún no está definido.");
         }
         String round = MatchRound.label(match);
-        for (MatchPrediction other : picks) {
+        for (MatchPrediction other : List.copyOf(picks)) {
             Match otherMatch = other.getMatch();
             if (otherMatch == null || Objects.equals(otherMatch.getId(), match.getId())) continue;
             if (round.equals(MatchRound.label(otherMatch))) {
@@ -462,6 +465,7 @@ public class MatchPredictionService {
                     throw BusinessException.conflict("Tu elección de esta " + roundWord(otherMatch) + " ya está cerrada.");
                 }
                 matchPredictionRepository.delete(other);
+                picks.remove(other);
                 continue;
             }
             Team used = SurvivorRules.pickedTeam(other);

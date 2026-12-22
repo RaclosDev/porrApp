@@ -56,6 +56,9 @@ class PredictionServiceTest {
     @Mock
     private SeasonStandingsService seasonStandingsService;
 
+    @Mock
+    private ScoreInvalidationService scoreInvalidationService;
+
     @InjectMocks
     private PredictionService predictionService;
 

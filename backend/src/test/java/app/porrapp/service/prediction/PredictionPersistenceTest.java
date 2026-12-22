@@ -29,7 +29,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Testcontainers(disabledWithoutDocker = true)
 @Import({PredictionService.class, BracketPredictionValidator.class,
-        CustomBracketPredictionValidator.class, CustomLockService.class})
+        CustomBracketPredictionValidator.class, CustomLockService.class, ScoreInvalidationService.class})
 class PredictionPersistenceTest {
 
     @ServiceConnection
@@ -42,6 +42,8 @@ class PredictionPersistenceTest {
     private app.porrapp.service.league.ScorerPickService scorerPickService;
     @org.springframework.test.context.bean.override.mockito.MockitoBean
     private SeasonStandingsService seasonStandingsService;
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    private org.springframework.cache.CacheManager cacheManager;
 
     @Test
     void savingAgainUpdatesTheExistingPredictionAndPreservesItsPaymentRecord() {

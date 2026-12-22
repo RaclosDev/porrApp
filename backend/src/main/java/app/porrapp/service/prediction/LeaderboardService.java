@@ -76,6 +76,8 @@ public class LeaderboardService {
         Map<Long, List<MatchPrediction>> matchPredsByPrediction = matchPredictionsByPrediction(stale);
         List<ParticipantScoreDTO> rows = new ArrayList<>(stale.size());
         Map<Long, ParticipantScoreDTO> toUpdate = new HashMap<>();
+        // La versión leída antes de calcular: si algo invalida la porra entretanto, sus puntos no se guardan.
+        Map<Long, Long> versions = new HashMap<>();
         // Porras supervivientes: además de los puntos se guarda si ya han caído.
         Set<Long> survivorIds = new HashSet<>();
         for (Prediction pred : stale) {
@@ -86,6 +88,7 @@ public class LeaderboardService {
             rows.add(score);
             if (pred.getId() == null) continue;
             toUpdate.put(pred.getId(), score);
+            versions.put(pred.getId(), pred.getScoreVersion());
             if (pred.getEdition() != null && pred.getEdition().getPoolFormat() == PoolFormat.SURVIVOR) {
                 survivorIds.add(pred.getId());
             }
@@ -93,10 +96,11 @@ public class LeaderboardService {
         try {
             // Solo columnas de puntos: un saveAll de la entidad entera pisaría una predicción guardada a la vez.
             Instant now = Instant.now();
-            toUpdate.forEach((id, score) -> predictionRepository.saveCalculatedScore(id, score.getTotal(),
+            toUpdate.forEach((id, score) -> predictionRepository.saveCalculatedScore(id, versions.get(id), score.getTotal(),
                     score.getR1(), score.getR32(), score.getR16(), score.getQf(), score.getSf(),
                     score.getFinals(), score.getScorer(), score.getMatchPoints(), score.getStandings(), now));
-            survivorIds.forEach(id -> predictionRepository.saveSurvivorEliminated(id, toUpdate.get(id).isEliminated()));
+            survivorIds.forEach(id -> predictionRepository.saveSurvivorEliminated(id, versions.get(id),
+                    toUpdate.get(id).isEliminated()));
         } catch (Exception e) {
             log.warn("Could not save materialized prediction scores: {}", e.getMessage());
         }

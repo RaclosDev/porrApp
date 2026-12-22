@@ -177,7 +177,7 @@ class LeagueMembershipServiceTest {
     @Test
     void joiningPublishesTheMemberJoinedEventForTheNewMemberOnly() {
         when(userAccountRepository.findByGoogleEmail("member@test.com")).thenReturn(Optional.of(member));
-        when(leagueRepository.findById(10L)).thenReturn(Optional.of(league));
+        when(leagueRepository.findWithLockById(10L)).thenReturn(Optional.of(league));
         when(membershipRepository.existsById(any())).thenReturn(false);
 
         membershipService.join(10L, "member@test.com");
@@ -189,7 +189,7 @@ class LeagueMembershipServiceTest {
     @Test
     void joiningAgainDoesNotNotifyTheLeague() {
         when(userAccountRepository.findByGoogleEmail("member@test.com")).thenReturn(Optional.of(member));
-        when(leagueRepository.findById(10L)).thenReturn(Optional.of(league));
+        when(leagueRepository.findWithLockById(10L)).thenReturn(Optional.of(league));
         when(membershipRepository.existsById(any())).thenReturn(true);
 
         membershipService.join(10L, "member@test.com");
@@ -202,7 +202,7 @@ class LeagueMembershipServiceTest {
     void joiningAFullLeagueIsRejected() {
         org.springframework.test.util.ReflectionTestUtils.setField(membershipService, "maxMembers", 3);
         when(userAccountRepository.findByGoogleEmail("stranger@test.com")).thenReturn(Optional.of(stranger));
-        when(leagueRepository.findById(10L)).thenReturn(Optional.of(league));
+        when(leagueRepository.findWithLockById(10L)).thenReturn(Optional.of(league));
         when(membershipRepository.existsById(any())).thenReturn(false);
         when(membershipRepository.countByLeagueId(10L)).thenReturn(3L);
 
@@ -221,7 +221,7 @@ class LeagueMembershipServiceTest {
         org.springframework.test.util.ReflectionTestUtils.setField(membershipService, "maxMembers", 3);
         when(userAccountRepository.findByGoogleEmail("stranger@test.com")).thenReturn(Optional.of(stranger));
         when(userAccountRepository.findByGoogleEmail("member@test.com")).thenReturn(Optional.of(member));
-        when(leagueRepository.findById(10L)).thenReturn(Optional.of(league));
+        when(leagueRepository.findWithLockById(10L)).thenReturn(Optional.of(league));
         when(membershipRepository.existsById(new Membership.MembershipId(3L, 10L))).thenReturn(false);
         when(membershipRepository.existsById(new Membership.MembershipId(2L, 10L))).thenReturn(true);
         when(membershipRepository.countByLeagueId(10L)).thenReturn(2L);

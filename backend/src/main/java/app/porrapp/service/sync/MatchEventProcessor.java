@@ -103,7 +103,7 @@ public class MatchEventProcessor {
                 ? new MatchStatus(match.getStatus(), Boolean.TRUE.equals(match.getFinished()), match.getDisplayClock())
                 : event.status();
 
-        Changes changes = apply(match, event, scores, status, batch.competition);
+        Changes changes = apply(match, event, scores, status, batch);
         if (changes.data()) {
             matchRepository.save(match);
             batch.matchesUpdated++;
@@ -139,7 +139,8 @@ public class MatchEventProcessor {
     }
 
     /** Pone en el partido lo que trae el evento y dice qué ha cambiado; no guarda nada. */
-    private Changes apply(Match match, Incoming event, Scores scores, MatchStatus status, Competition competition) {
+    private Changes apply(Match match, Incoming event, Scores scores, MatchStatus status, SyncBatch batch) {
+        Competition competition = batch.competition;
         boolean updated = match.getId() == null;
         boolean scoreChanged = !Objects.equals(match.getHomeScore(), scores.home())
                 || !Objects.equals(match.getAwayScore(), scores.away());
@@ -154,7 +155,13 @@ public class MatchEventProcessor {
         updated |= teamsChanged | winnerChanged;
         updated |= setIfChanged(match.getHomeScore(), scores.home(), match::setHomeScore);
         updated |= setIfChanged(match.getAwayScore(), scores.away(), match::setAwayScore);
-        updated |= setIfChanged(match.getMatchDate(), event.date(), match::setMatchDate);
+        // Sin fecha, el partido se quedaría sin cierre: se conserva la que había.
+        if (event.date() != null) {
+            updated |= setIfChanged(match.getMatchDate(), event.date(), match::setMatchDate);
+        } else if (match.getMatchDate() != null && batch.firstTime("sin-fecha")) {
+            log.error("{}: el partido {} llega sin fecha o con una ilegible; se conserva {}", batch.competitionName(),
+                    event.eventId(), match.getMatchDate());
+        }
         boolean finishedChanged = setIfChanged(match.getFinished(), status.finished(), match::setFinished);
         updated |= finishedChanged;
         // El reloj cambia en cada pasada mientras se juega: no cuenta como cambio de datos.
@@ -229,16 +236,18 @@ public class MatchEventProcessor {
      */
     private void evaluateScoredMatch(Match match, boolean resultChanged, boolean atomic) {
         try {
-            if (resultChanged || matchPointsService.hasUnscoredPredictions(match.getId())) {
+            if (resultChanged || match.isScoringPending() || matchPointsService.hasUnscoredPredictions(match.getId())) {
                 log.info("Evaluando pronósticos de {} - {} ({}-{})", teamName(match.getHomeTeam()),
                         teamName(match.getAwayTeam()), match.getHomeScore(), match.getAwayScore());
                 matchPointsService.evaluatePredictionsForMatch(match);
+                if (match.isScoringPending()) matchRepository.setScoringPending(match.getId(), false);
             }
         } catch (Exception e) {
             if (atomic) throw new IllegalStateException("Falló la puntuación de un partido importado", e);
             log.error("Falló la evaluación de pronósticos del partido {}", match.getId(), e);
+            // Los pronósticos pueden tener ya los puntos provisionales: sin la marca, la pasada siguiente no los tocaría.
+            matchRepository.setScoringPending(match.getId(), true);
         }
-
     }
 
     /** Estados en los que un partido ya empezado deja de puntuar. */

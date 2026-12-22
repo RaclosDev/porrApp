@@ -81,6 +81,11 @@ public class Match {
     @Builder.Default
     private MatchStatusNormalized status = MatchStatusNormalized.SCHEDULED;
 
+    /** Falló la puntuación de sus pronósticos: la sincronización la repite aunque ya tengan puntos provisionales. */
+    @Column(name = "scoring_pending", nullable = false)
+    @Builder.Default
+    private boolean scoringPending = false;
+
     /** Puntos Fair Play del equipo local en este partido (tarjetas). */
     @Column(name = "home_fair_play")
     @Builder.Default

@@ -140,6 +140,7 @@ public class ScorerPickService {
             throw BusinessException.badRequest("El nombre del pichichi es demasiado largo.");
         }
         boolean chosen = playerId != null && !playerId.isBlank();
+        predictionRepository.lockForSaving(user.getId(), edition.getId());
         Prediction prediction = predictionRepository.findByUserGoogleEmailAndEditionLeagueId(email, leagueId).orElse(null);
         if (written.isEmpty() && !chosen) {
             if (prediction != null) scorerPickRepository.findById(prediction.getId()).ifPresent(scorerPickRepository::delete);

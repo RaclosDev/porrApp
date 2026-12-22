@@ -42,6 +42,7 @@ public class PredictionService {
     private final CustomLockService customLockService;
     private final ScorerPickService scorerPickService;
     private final SeasonStandingsService seasonStandingsService;
+    private final ScoreInvalidationService scoreInvalidationService;
 
     @Transactional(readOnly = true)
     public List<Prediction> getPredictionsByGroupId(Long groupId) {
@@ -81,6 +82,7 @@ public class PredictionService {
             }
         }
 
+        predictionRepository.lockForSaving(user.getId(), edition.getId());
         Optional<Prediction> existing = predictionRepository.findByUserGoogleEmailAndEditionLeagueId(email, groupId);
         // Temporada completa: las zonas y los cruces se guardan desde pantallas distintas; lo que no llega se
         // conserva como estaba guardado.
@@ -110,8 +112,9 @@ public class PredictionService {
             requireSameTopology(prediction.getBracketData(), predictionData);
             prediction.setName(predictionName);
             prediction.setBracketData(predictionData);
-            prediction.setScoreCalculatedAt(null);
-            return predictionRepository.save(prediction);
+            Prediction saved = predictionRepository.save(prediction);
+            scoreInvalidationService.invalidatePredictions(List.of(prediction));
+            return saved;
         }
 
         String paymentStatus = "PENDING";

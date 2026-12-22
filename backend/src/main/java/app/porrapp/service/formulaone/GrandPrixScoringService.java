@@ -7,7 +7,6 @@ import app.porrapp.model.Prediction;
 import app.porrapp.model.RaceDriver;
 import app.porrapp.model.RaceWeekend;
 import app.porrapp.repository.MatchPredictionRepository;
-import app.porrapp.repository.PredictionRepository;
 import app.porrapp.repository.RaceDriverRepository;
 import app.porrapp.repository.RaceWeekendRepository;
 import app.porrapp.scoring.ScoringRuleSet;
@@ -35,7 +34,6 @@ import java.util.stream.Stream;
 public class GrandPrixScoringService {
 
     private final MatchPredictionRepository matchPredictionRepository;
-    private final PredictionRepository predictionRepository;
     private final RaceWeekendRepository raceWeekendRepository;
     private final RaceDriverRepository raceDriverRepository;
     private final ScoreInvalidationService scoreInvalidationService;
@@ -86,10 +84,7 @@ public class GrandPrixScoringService {
             affected.add(prediction);
         }
         matchPredictionRepository.saveAll(scored);
-        for (Prediction prediction : affected) {
-            prediction.setScoreCalculatedAt(null);
-            predictionRepository.save(prediction);
-        }
+        scoreInvalidationService.invalidatePredictions(affected);
         scoreInvalidationService.evictLeaderboardAfterCommit();
         return scored.size();
     }
