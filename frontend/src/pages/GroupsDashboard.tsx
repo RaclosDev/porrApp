@@ -20,6 +20,7 @@ import type { Group } from '../types/api';
 import { sortGroupsByRecent } from '../utils/groupOrder';
 import EmptyIllustration from '../components/EmptyIllustration';
 import { useFlip } from '../hooks/useFlip';
+import { safeLocal } from '../services/safeStorage';
 
 /** Mis ligas: crear, unirse con código y administrar. */
 export default function GroupsDashboard() {
@@ -143,7 +144,7 @@ export default function GroupsDashboard() {
   };
 
   const appleSignIn = useAppleSignIn();
-  const pendingCode = localStorage.getItem('pendingJoinCode');
+  const pendingCode = safeLocal.getItem('pendingJoinCode');
   usePasskeyAutoSignIn(!userName && !pendingCode);
   if (pendingCode) return <Navigate to={`/join/${encodeURIComponent(pendingCode)}`} replace />;
 

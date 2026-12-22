@@ -9,6 +9,7 @@ import { useAppStore, defaultBracketState, getInitialBracketState } from '../sto
 import { writeDraft } from '../utils/drafts';
 import { LeagueDataLoader, useLeagueDataEffects } from './leagueEffects';
 import { pickMostRecentLeague } from './leagueFallback';
+import { safeLocal } from '../services/safeStorage';
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
@@ -114,13 +115,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
         const myGroups = await queryClient.fetchQuery(myGroupsQuery(true));
         if (
           isCancelled ||
-          localStorage.getItem('pendingJoinCode') ||
+          safeLocal.getItem('pendingJoinCode') ||
           useAppStore.getState().activeGroupId !== selectedAtStart
         )
           return;
 
         if (!myGroups || myGroups.length === 0) {
-          localStorage.removeItem('activeGroupId');
+          safeLocal.removeItem('activeGroupId');
           changeGroup('');
         } else {
           // La fuente de verdad es el store (no localStorage): handleGoogleSuccess

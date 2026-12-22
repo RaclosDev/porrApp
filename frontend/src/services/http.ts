@@ -5,7 +5,12 @@
  */
 import type { LoginResponse } from '../types/api';
 import type { BrowserOptions } from '../utils/webauthn';
-import { ApiError, NETWORK_ERROR_MESSAGE, TIMEOUT_ERROR_MESSAGE } from './apiError';
+import {
+  ApiError,
+  NETWORK_ERROR_MESSAGE,
+  TIMEOUT_ERROR_MESSAGE,
+  UNREACHABLE_ERROR_MESSAGE,
+} from './apiError';
 import { MISSING_ROUTE_MESSAGE, reloadForMissingRoute } from './chunkReload';
 import { trackEvent } from './analytics';
 import {
@@ -14,6 +19,8 @@ import {
   SESSION_HINT_KEY,
   SESSION_REVISION_KEY,
 } from './sessionHint';
+import { safeLocal } from './safeStorage';
+import { noteServerDate } from './serverClock';
 
 const API_BASE = '/api';
 
@@ -33,11 +40,11 @@ let restoring = false;
 let pendingRefresh: { epoch: number; promise: Promise<string | null> } | null = null;
 /** Cambia al sustituir la sesión; rotar su access token conserva la generación. */
 let sessionEpoch = 0;
-let boundRevision = localStorage.getItem(SESSION_REVISION_KEY);
+let boundRevision = safeLocal.getItem(SESSION_REVISION_KEY);
 let localSessionQueue: Promise<void> | null = null;
 
 function currentSession(epoch: number): boolean {
-  return epoch === sessionEpoch && boundRevision === localStorage.getItem(SESSION_REVISION_KEY);
+  return epoch === sessionEpoch && boundRevision === safeLocal.getItem(SESSION_REVISION_KEY);
 }
 
 function ensureSession(epoch: number): void {
@@ -47,7 +54,7 @@ function ensureSession(epoch: number): void {
 
 function publishSessionChange(): void {
   boundRevision = crypto.randomUUID();
-  localStorage.setItem(SESSION_REVISION_KEY, boundRevision);
+  safeLocal.setItem(SESSION_REVISION_KEY, boundRevision);
 }
 
 export function getAuthToken(): string | null {
@@ -59,15 +66,15 @@ export function setAuthToken(token: string | null): void {
   if (changed) sessionEpoch++;
   storeAuthToken(token);
   if (changed) publishSessionChange();
-  else if (token === null) boundRevision = localStorage.getItem(SESSION_REVISION_KEY);
+  else if (token === null) boundRevision = safeLocal.getItem(SESSION_REVISION_KEY);
 }
 
 function storeAuthToken(token: string | null): void {
   accessToken = token;
   if (token) {
-    localStorage.setItem(SESSION_HINT_KEY, '1');
+    safeLocal.setItem(SESSION_HINT_KEY, '1');
   } else {
-    localStorage.removeItem(SESSION_HINT_KEY);
+    safeLocal.removeItem(SESSION_HINT_KEY);
   }
 }
 
@@ -91,7 +98,7 @@ export function whenSessionRestored(): Promise<SessionRestore> | null {
 async function restoreSession(): Promise<SessionRestore> {
   const epoch = sessionEpoch;
   // El JWT de antes de la v5 ya no se acepta: no se deja en localStorage.
-  localStorage.removeItem(LEGACY_TOKEN_KEY);
+  safeLocal.removeItem(LEGACY_TOKEN_KEY);
   if (!hasStoredSession()) return redeemHandoff(epoch);
   try {
     const refreshed = await refreshSession();
@@ -117,13 +124,13 @@ function isIosHomeScreenApp(): boolean {
  * gastado o caducado solo deja la app sin sesión, como antes. Se intenta una vez por instalación.
  */
 async function redeemHandoff(epoch: number): Promise<SessionRestore> {
-  if (!isIosHomeScreenApp() || localStorage.getItem(HANDOFF_CHECKED_KEY)) return 'none';
+  if (!isIosHomeScreenApp() || safeLocal.getItem(HANDOFF_CHECKED_KEY)) return 'none';
   redeemingHandoff = true;
   try {
     const token = await withSessionLock(async () => {
       const res = await send(`${SESSION_PATH}/handoff`, { method: 'POST' }, null);
       if (res.status !== 200 && res.status !== 401) throw new ApiError(res.status, 'handoff');
-      localStorage.setItem(HANDOFF_CHECKED_KEY, '1');
+      safeLocal.setItem(HANDOFF_CHECKED_KEY, '1');
       if (res.status === 401 || !currentSession(epoch)) return null;
       const body = (await res.json()) as { token: string };
       storeAuthToken(body.token);
@@ -215,7 +222,7 @@ async function requestSessionToken(): Promise<string | null> {
 export function endSession(): Promise<void> {
   sessionEpoch++;
   storeAuthToken(null);
-  localStorage.removeItem(LEGACY_TOKEN_KEY);
+  safeLocal.removeItem(LEGACY_TOKEN_KEY);
   publishSessionChange();
   // Serializar también logout evita que un Set-Cookie anterior reabra la sesión.
   return withSessionLock(async () => {
@@ -300,19 +307,25 @@ async function send(
   if (token) headers.Authorization = `Bearer ${token}`;
 
   try {
-    return await fetch(`${API_BASE}${path}`, {
+    const res = await fetch(`${API_BASE}${path}`, {
       method,
       headers,
       body: form ?? (json !== undefined ? JSON.stringify(json) : undefined),
       signal: requestSignal(signal, timeoutMs),
     });
+    noteServerDate(res.headers?.get('date'));
+    return res;
   } catch (err) {
     // Una cancelación pedida por quien llama (p. ej. TanStack Query) se propaga tal cual.
     if (signal?.aborted) throw err;
     if (err instanceof DOMException && err.name === 'TimeoutError') {
       throw new ApiError(0, TIMEOUT_ERROR_MESSAGE);
     }
-    throw new ApiError(0, NETWORK_ERROR_MESSAGE);
+    // Con red, lo que ha fallado es la conexión con el servidor: la petición pudo llegarle.
+    throw new ApiError(
+      0,
+      navigator.onLine === false ? NETWORK_ERROR_MESSAGE : UNREACHABLE_ERROR_MESSAGE,
+    );
   }
 }
 

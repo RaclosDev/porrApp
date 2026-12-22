@@ -14,6 +14,7 @@ const signIn = () => {
   localStorage.setItem('draft_bracket_u7_g10', '{}');
   localStorage.setItem('draft_matchday_u7_g10', '{}');
   localStorage.setItem('draft_groups_10', '{}');
+  localStorage.setItem('createLeagueDraft', '{"name":"Liga"}');
   localStorage.setItem('pwa_banner_dismissed', 'true');
   queryClient.setQueryData(['myGroups', true], [{ id: 10 }]);
   useAppStore.setState({
@@ -36,6 +37,7 @@ const expectSignedOut = () => {
   expect(localStorage.getItem('my_avatar_url')).toBeNull();
   expect(localStorage.getItem('activeGroupId')).toBeNull();
   expect(Object.keys(localStorage).filter((k) => k.startsWith('draft_'))).toEqual([]);
+  expect(localStorage.getItem('createLeagueDraft')).toBeNull();
   // Las preferencias del dispositivo no son de la sesión.
   expect(localStorage.getItem('pwa_banner_dismissed')).toBe('true');
   expect(queryClient.getQueryData(['myGroups', true])).toBeUndefined();

@@ -12,6 +12,7 @@ import {
   ApiError,
   isApiError,
   NETWORK_ERROR_MESSAGE,
+  UNREACHABLE_ERROR_MESSAGE,
   TIMEOUT_ERROR_MESSAGE,
 } from '../../services/apiError';
 
@@ -163,12 +164,16 @@ describe('api.ts service', () => {
     expect(isApiError(err, 404)).toBe(false);
   });
 
-  it('traduce un fallo de red a un mensaje en español', async () => {
+  it('con red, un fallo de conexión no dice «Sin conexión»; sin red, sí', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
     const err = await fetchTournamentStandings(2).catch((e) => e);
     expect(err).toBeInstanceOf(ApiError);
     expect(err.status).toBe(0);
-    expect(err.message).toBe(NETWORK_ERROR_MESSAGE);
+    expect(err.message).toBe(UNREACHABLE_ERROR_MESSAGE);
+
+    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    await expect(fetchTournamentStandings(2)).rejects.toThrow(NETWORK_ERROR_MESSAGE);
+    onLine.mockRestore();
   });
 
   it('distingue el tiempo de espera agotado de la falta de red', async () => {

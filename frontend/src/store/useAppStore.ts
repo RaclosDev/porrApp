@@ -14,6 +14,7 @@ import {
 } from '../utils/firstKnockoutRound';
 import type { TournamentFormat } from '../types/api';
 import { DEMO, leaveDemo } from '../demo/mode';
+import { safeLocal } from '../services/safeStorage';
 
 /** Equipo colocado en un hueco del cuadro (o la descripción del hueco, p. ej. "1º Grupo E"). */
 export interface BracketTeam {
@@ -226,7 +227,7 @@ export const getInitialBracketState = (groupId: string, userId: string): Bracket
 export const readGroupVisits = (): Record<string, number> => {
   if (typeof window === 'undefined') return {};
   try {
-    const raw = localStorage.getItem('group_last_visited');
+    const raw = safeLocal.getItem('group_last_visited');
     const parsed = raw ? JSON.parse(raw) : {};
     return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
   } catch {
@@ -240,7 +241,7 @@ export const forgetGroupVisit = (groupId: string) => {
   if (!(groupId in visits)) return;
   delete visits[groupId];
   try {
-    localStorage.setItem('group_last_visited', JSON.stringify(visits));
+    safeLocal.setItem('group_last_visited', JSON.stringify(visits));
   } catch {
     /* ignore */
   }
@@ -259,12 +260,12 @@ const SESSION_KEYS = [
 
 // Sin sesión, los datos de un usuario anterior no son de nadie.
 if (typeof window !== 'undefined' && !hasStoredSession()) {
-  ['my_prediction_name', 'my_user_id', 'my_avatar_url'].forEach((k) => localStorage.removeItem(k));
+  ['my_prediction_name', 'my_user_id', 'my_avatar_url'].forEach((k) => safeLocal.removeItem(k));
 }
 
 const initialGroupId =
-  typeof window !== 'undefined' ? localStorage.getItem('activeGroupId') || '' : '';
-const initialUserId = typeof window !== 'undefined' ? localStorage.getItem('my_user_id') || '' : '';
+  typeof window !== 'undefined' ? safeLocal.getItem('activeGroupId') || '' : '';
+const initialUserId = typeof window !== 'undefined' ? safeLocal.getItem('my_user_id') || '' : '';
 
 export const useAppStore = create<AppState>((set, get) => ({
   profileSetupCompleted: null,
@@ -272,24 +273,24 @@ export const useAppStore = create<AppState>((set, get) => ({
     set((state) => ({ profileSetupCompleted: state.profileSetupCompleted === true || completed })),
   profileChecked: false,
   setProfileChecked: (profileChecked) => set({ profileChecked }),
-  userName: localStorage.getItem('my_prediction_name') || '',
+  userName: safeLocal.getItem('my_prediction_name') || '',
   setUserName: (userName) => {
     if (userName) {
-      localStorage.setItem('my_prediction_name', userName);
+      safeLocal.setItem('my_prediction_name', userName);
     } else {
-      localStorage.removeItem('my_prediction_name');
+      safeLocal.removeItem('my_prediction_name');
     }
     set({ userName });
   },
 
   isAdmin: false,
   setIsAdmin: (isAdmin) => set({ isAdmin }),
-  userAvatarUrl: localStorage.getItem('my_avatar_url') || '',
+  userAvatarUrl: safeLocal.getItem('my_avatar_url') || '',
   setUserAvatarUrl: (userAvatarUrl) => {
     if (userAvatarUrl) {
-      localStorage.setItem('my_avatar_url', userAvatarUrl);
+      safeLocal.setItem('my_avatar_url', userAvatarUrl);
     } else {
-      localStorage.removeItem('my_avatar_url');
+      safeLocal.removeItem('my_avatar_url');
     }
     set({ userAvatarUrl: userAvatarUrl || '' });
   },
@@ -300,9 +301,9 @@ export const useAppStore = create<AppState>((set, get) => ({
     if (current.userId === userId) return;
     // Copia local para cargar los borradores al arrancar; la fuente es /api/users/me.
     if (userId) {
-      localStorage.setItem('my_user_id', userId);
+      safeLocal.setItem('my_user_id', userId);
     } else {
-      localStorage.removeItem('my_user_id');
+      safeLocal.removeItem('my_user_id');
     }
     // El borrador del cuadro es de cada usuario: al cambiar de usuario se carga el suyo.
     set({
@@ -315,22 +316,22 @@ export const useAppStore = create<AppState>((set, get) => ({
   activeGroupId: initialGroupId,
   setActiveGroupId: (activeGroupId) => {
     if (activeGroupId) {
-      localStorage.setItem('activeGroupId', activeGroupId);
+      safeLocal.setItem('activeGroupId', activeGroupId);
     } else {
-      localStorage.removeItem('activeGroupId');
+      safeLocal.removeItem('activeGroupId');
     }
     set({ activeGroupId: activeGroupId || '' });
   },
 
   activeCompetitionId:
-    typeof window !== 'undefined' && localStorage.getItem('activeCompetitionId')
-      ? Number(localStorage.getItem('activeCompetitionId'))
+    typeof window !== 'undefined' && safeLocal.getItem('activeCompetitionId')
+      ? Number(safeLocal.getItem('activeCompetitionId'))
       : null,
   setActiveCompetitionId: (activeCompetitionId) => {
     if (activeCompetitionId != null) {
-      localStorage.setItem('activeCompetitionId', activeCompetitionId.toString());
+      safeLocal.setItem('activeCompetitionId', activeCompetitionId.toString());
     } else {
-      localStorage.removeItem('activeCompetitionId');
+      safeLocal.removeItem('activeCompetitionId');
     }
     set({ activeCompetitionId });
   },
@@ -349,25 +350,25 @@ export const useAppStore = create<AppState>((set, get) => ({
   setIsAuthenticated: (isAuthenticated) => set({ isAuthenticated }),
 
   choosingLeague:
-    hasStoredSession() && !initialGroupId && localStorage.getItem('isDemoMode') !== 'true',
+    hasStoredSession() && !initialGroupId && safeLocal.getItem('isDemoMode') !== 'true',
   setChoosingLeague: (choosingLeague) => set({ choosingLeague }),
 
-  isDemoMode: localStorage.getItem('isDemoMode') === 'true',
+  isDemoMode: safeLocal.getItem('isDemoMode') === 'true',
   setIsDemoMode: (isDemoMode) => {
     if (isDemoMode) {
-      localStorage.setItem('isDemoMode', 'true');
+      safeLocal.setItem('isDemoMode', 'true');
     } else {
-      localStorage.removeItem('isDemoMode');
+      safeLocal.removeItem('isDemoMode');
     }
     set({ isDemoMode });
   },
 
   enterDemoMode: (groupId = null) => {
     const nextGroupId = groupId ?? '';
-    localStorage.setItem('isDemoMode', 'true');
-    if (nextGroupId) localStorage.setItem('activeGroupId', nextGroupId);
-    else localStorage.removeItem('activeGroupId');
-    localStorage.removeItem('activeCompetitionId');
+    safeLocal.setItem('isDemoMode', 'true');
+    if (nextGroupId) safeLocal.setItem('activeGroupId', nextGroupId);
+    else safeLocal.removeItem('activeGroupId');
+    safeLocal.removeItem('activeCompetitionId');
     set({
       isDemoMode: true,
       activeGroupId: nextGroupId,
@@ -378,7 +379,7 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   exitDemoMode: () => {
     get().logout();
-    localStorage.removeItem('activeGroupId');
+    safeLocal.removeItem('activeGroupId');
     set({ activeGroupId: '' });
   },
 
@@ -387,7 +388,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     if (DEMO) return leaveDemo();
     void unsubscribeThisDevice().catch(() => undefined);
     endSession();
-    SESSION_KEYS.forEach((k) => localStorage.removeItem(k));
+    SESSION_KEYS.forEach((k) => safeLocal.removeItem(k));
     clearAllDrafts();
     queryClient.clear();
     set({
@@ -414,13 +415,13 @@ export const useAppStore = create<AppState>((set, get) => ({
     if (current.activeGroupId) {
       writeDraft('bracket', current.activeGroupId, current.userId, current.bracketState);
     }
-    localStorage.removeItem('activeCompetitionId');
+    safeLocal.removeItem('activeCompetitionId');
     if (groupId) {
-      localStorage.setItem('activeGroupId', groupId.toString());
+      safeLocal.setItem('activeGroupId', groupId.toString());
       try {
         const visits = readGroupVisits();
         visits[groupId.toString()] = Date.now();
-        localStorage.setItem('group_last_visited', JSON.stringify(visits));
+        safeLocal.setItem('group_last_visited', JSON.stringify(visits));
       } catch {
         /* ignore */
       }
@@ -433,7 +434,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         /* ignore */
       }
     } else {
-      localStorage.removeItem('activeGroupId');
+      safeLocal.removeItem('activeGroupId');
     }
 
     const parsedBracket = getInitialBracketState(nextGroupId, current.userId);

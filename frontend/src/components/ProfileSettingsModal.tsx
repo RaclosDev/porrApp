@@ -23,6 +23,7 @@ import { UserAvatar } from './Avatar';
 import { errorMessage } from '../utils/errors';
 import { useDialogFocus } from '../hooks/useDialogFocus';
 import { passkeysSupported } from '../utils/webauthn';
+import { safeLocal } from '../services/safeStorage';
 
 /** Pestaña en la que se abren los ajustes; el menú de cuenta y la campana eligen la suya. */
 export type SettingsSection = 'profile' | 'reminders' | 'passkeys' | 'account';
@@ -136,7 +137,7 @@ export default function ProfileSettingsModal({
     try {
       const res = await updateMyProfile(name);
       setUserName(res.participantName);
-      localStorage.setItem('my_prediction_name', res.participantName);
+      safeLocal.setItem('my_prediction_name', res.participantName);
       setName(res.participantName);
       refreshEverywhere();
       toast.success('Nombre actualizado');

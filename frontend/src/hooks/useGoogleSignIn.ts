@@ -23,6 +23,7 @@ import {
   notePasskeyAutoCancel,
 } from '../utils/passkeyPrompt';
 import { isAppleCancel, signInWithApple } from '../utils/appleSignIn';
+import { safeLocal } from '../services/safeStorage';
 
 export interface SignInOptions {
   /** Ir a la invitación pendiente, a `redirectTo` o a «Mis ligas» al entrar. */
@@ -59,10 +60,10 @@ function completeSignIn(
     newAccount ? '¡Cuenta creada! Bienvenido a PorrApp' : `¡Hola, ${data.participantName}!`,
   );
   if (navigateAfterLogin) {
-    const pendingCode = localStorage.getItem('pendingJoinCode');
+    const pendingCode = safeLocal.getItem('pendingJoinCode');
     if (pendingCode) navigate(`/join/${encodeURIComponent(pendingCode)}`, { replace: true });
     else if (redirectTo) navigate(redirectTo);
-    else if (!localStorage.getItem('activeGroupId')) navigate('/mis-ligas');
+    else if (!safeLocal.getItem('activeGroupId')) navigate('/mis-ligas');
   }
 }
 
@@ -202,7 +203,7 @@ export function usePasswordReset() {
   return async (token: string, password: string): Promise<void> => {
     const data = await resetPassword(token, password);
     completeSignIn(data, navigate, { navigateAfterLogin: false });
-    const pendingCode = localStorage.getItem('pendingJoinCode');
+    const pendingCode = safeLocal.getItem('pendingJoinCode');
     navigate(pendingCode ? `/join/${encodeURIComponent(pendingCode)}` : '/', { replace: true });
   };
 }

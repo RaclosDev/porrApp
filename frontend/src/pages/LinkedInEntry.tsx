@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useSession } from '../context/leagueData';
 import { featuredGroupQuery } from '../services/queries';
+import { safeLocal } from '../services/safeStorage';
 
 /** Entrada desde LinkedIn: activa el modo invitado, abre la liga pública destacada y lleva a Inicio. */
 export default function LinkedInEntry() {
@@ -13,9 +14,9 @@ export default function LinkedInEntry() {
 
   useEffect(() => {
     if (!featured && !isError) return;
-    localStorage.setItem('guest_mode', 'true');
+    safeLocal.setItem('guest_mode', 'true');
     if (featured) {
-      localStorage.setItem('activeGroupId', String(featured.id));
+      safeLocal.setItem('activeGroupId', String(featured.id));
       changeGroup(featured.id);
     }
     navigate('/', { replace: true });

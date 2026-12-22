@@ -8,6 +8,7 @@ import { useAppleSignIn, useGoogleSignIn } from '../hooks/useGoogleSignIn';
 import { usePasskeyAutoSignIn } from '../hooks/usePasskeyAutoSignIn';
 import { PASSKEY_TRIED_STATE } from '../utils/passkeyDevice';
 import { safeRedirect } from '../utils/safeRedirect';
+import { safeLocal } from '../services/safeStorage';
 
 interface LoginProps {
   /** /login (entrar) o /registro (crear la cuenta). */
@@ -40,7 +41,7 @@ export default function Login({ intent = 'login', overlay = false }: LoginProps)
   if (signedIn) {
     // Con la sesión puesta (también tras entrar aquí) se sigue a la invitación pendiente, al
     // destino pedido o al inicio; `replace` para que «atrás» no vuelva a esta pantalla.
-    const pendingCode = localStorage.getItem('pendingJoinCode');
+    const pendingCode = safeLocal.getItem('pendingJoinCode');
     const target = pendingCode ? `/join/${encodeURIComponent(pendingCode)}` : (redirectTo ?? '/');
     return <Navigate to={target} replace />;
   }
