@@ -12,11 +12,18 @@ import org.springframework.core.env.Environment;
 import org.springframework.core.env.Profiles;
 import org.springframework.stereotype.Component;
 
+import javax.crypto.Mac;
 import javax.crypto.SecretKey;
+import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Base64;
 import java.util.Date;
+import java.util.HexFormat;
 import java.util.Optional;
 
 /**
@@ -56,6 +63,14 @@ public class JwtUtil {
     );
 
     /**
+     * SHA-256 de claves que han estado en el historial público del repositorio (la que traía por defecto
+     * application.properties el 25-oct-2026): cualquiera podría firmar tokens con ellas. Se guarda su huella para
+     * rechazarlas sin volver a publicarlas.
+     */
+    static final java.util.Set<String> LEAKED_SECRET_HASHES = java.util.Set.of(
+            "af8317746ff31951c5fa91f3934ba4ebd0cb8e7055b38e2fe363c439d2fb44a4");
+
+    /**
      * Constructor que inyecta el secreto JWT.
      * Si no se provee en el entorno, es débil o es un valor de ejemplo:
      * - En producción: aborta el arranque lanzando IllegalStateException.
@@ -89,8 +104,33 @@ public class JwtUtil {
         String trimmed = secret.trim();
         if (trimmed.getBytes(StandardCharsets.UTF_8).length < 32) return true;
         if (INSECURE_DEFAULT_SECRETS.contains(trimmed)) return true;
+        if (LEAKED_SECRET_HASHES.contains(sha256(trimmed))) return true;
         String lower = trimmed.toLowerCase();
         return lower.contains("change-me") || lower.contains("example");
+    }
+
+    static String sha256(String value) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                    .digest(value.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 no disponible", e);
+        }
+    }
+
+    /**
+     * Firma de un valor para un uso concreto (HMAC-SHA256, base64url). Lo firmado empieza por el uso y lleva dos
+     * puntos, que no aparecen en lo que firma un JWT: una firma de aquí no vale como token, ni la de un uso para otro.
+     */
+    public String signature(String purpose, String value) {
+        try {
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(key.getEncoded(), "HmacSHA256"));
+            return Base64.getUrlEncoder().withoutPadding()
+                    .encodeToString(mac.doFinal((purpose + ":" + value).getBytes(StandardCharsets.UTF_8)));
+        } catch (GeneralSecurityException e) {
+            throw new IllegalStateException("HMAC-SHA256 no disponible", e);
+        }
     }
 
     /** Access token de {@link #ACCESS_TOKEN_TTL} para el usuario. */
