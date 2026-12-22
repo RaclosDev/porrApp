@@ -689,7 +689,9 @@ it('en los pagos recuerda lo que sobró del bote', () => {
   expect(rest).toEqual([]);
   expect(toAna).toHaveTextContent(`Paz paga a Ana${money(800)}`);
   expect(toLeftover).toHaveTextContent(`Paz paga al sobrante${money(200)}`);
-  expect(screen.getByText(/del bote sin repartir/)).toHaveTextContent(`Sobran ${money(200)}`);
+  expect(within(screen.getByRole('dialog')).getByText(/sin repartir/)).toHaveTextContent(
+    `Sobran ${money(200)}`,
+  );
   // Con el sobrante repartido, Ana cuenta los 20 € enteros en las estadísticas.
   fireEvent.click(
     within(screen.getByRole('dialog')).getByRole('button', { name: 'Cuánto cuenta para cada uno' }),

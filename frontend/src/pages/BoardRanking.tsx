@@ -72,7 +72,6 @@ export default function BoardRanking({ leagueId }: { leagueId: string | null }) 
     return (first >= 0 ? first : index) + 1;
   });
   const podium = data.rows.filter((row) => row.qualified).slice(0, 3);
-  const waiting = data.rows.filter((row) => !row.qualified).length;
 
   return (
     <BoardPeople league={board.league} gameId={gameId}>
@@ -193,7 +192,7 @@ export default function BoardRanking({ leagueId }: { leagueId: string | null }) 
               </div>
               <p className="poker-note">
                 {data.mode === 'AVERAGE'
-                  ? `Mínimo para tener puesto: ${data.minPlayed} ${data.minPlayed === 1 ? 'partida' : 'partidas'}${waiting > 0 ? `: ${waiting === 1 ? 'a 1 jugador le falta' : `a ${waiting} jugadores les falta`} jugar más` : ''}.`
+                  ? `Puesto a partir de ${data.minPlayed} ${data.minPlayed === 1 ? 'partida' : 'partidas'}.`
                   : data.mode === 'BEST'
                     ? 'Cuentan las 5 mejores noches de cada uno.'
                     : 'A igualdad de puntos, más victorias.'}

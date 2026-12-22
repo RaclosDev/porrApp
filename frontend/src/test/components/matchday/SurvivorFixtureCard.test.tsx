@@ -46,7 +46,7 @@ describe('FixtureCard en superviviente', () => {
 
     const used = screen.getByRole('button', { name: /Gana Sevilla/ });
     expect(used).toBeDisabled();
-    expect(used).toHaveTextContent('Usado en Jornada 3');
+    expect(used).toHaveAccessibleName('Gana Sevilla, usado en Jornada 3');
     expect(screen.getByRole('button', { name: 'Gana Betis' })).toBeEnabled();
   });
 
@@ -121,7 +121,7 @@ describe('SurvivorStatusBar', () => {
 
     expect(screen.getByText('Sigues vivo')).toBeInTheDocument();
     expect(screen.getByText('2 jornadas superadas')).toBeInTheDocument();
-    expect(screen.getByText('Equipos usados: Sevilla, Betis')).toBeInTheDocument();
+    expect(screen.getByText('Usados: Sevilla, Betis')).toBeInTheDocument();
   });
 
   it('en la NFL habla de semanas', () => {

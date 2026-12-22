@@ -97,8 +97,8 @@ describe('GroupMembersModal', () => {
       screen.queryByRole('button', { name: /Copiar enlace|WhatsApp|Descargar QR/ }),
     ).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: /Regenerar código/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Regenerar' }));
+    fireEvent.click(screen.getByRole('button', { name: /Regenerar/ }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Regenerar' }).at(-1)!);
     expect(await screen.findByText('NEW123')).toBeVisible();
   });
 
@@ -107,7 +107,7 @@ describe('GroupMembersModal', () => {
 
     expect(await screen.findByText('Bruno')).toBeInTheDocument();
     expect(screen.queryByText('ABC123')).toBeNull();
-    expect(screen.queryByRole('button', { name: /Regenerar código/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Regenerar/ })).toBeNull();
   });
 
   it('el administrador activa la cuota desde el interruptor', async () => {
@@ -284,6 +284,7 @@ describe('GroupMembersModal', () => {
     setup();
     await screen.findByText('Bruno');
 
+    fireEvent.click(screen.getByRole('button', { name: 'Opciones de Bruno' }));
     fireEvent.click(screen.getByRole('button', { name: 'Expulsar a Bruno' }));
     expect(screen.getByText('¿Expulsar?')).toBeInTheDocument();
     expect(api.kickGroupMember).not.toHaveBeenCalled();
@@ -301,7 +302,8 @@ describe('GroupMembersModal', () => {
       return { status: 'success' };
     });
     setup({ leagueKind: 'POKER' });
-    const select = await screen.findByRole('button', { name: /^Permisos de Bruno: / });
+    fireEvent.click(await screen.findByRole('button', { name: 'Opciones de Bruno' }));
+    const select = screen.getByRole('button', { name: /^Permisos de Bruno: / });
     expect(screen.getByText('Creador · Admin')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Permisos de Ana: / })).not.toBeInTheDocument();
     for (const role of ['ADMIN', 'ORGANIZER', 'MEMBER']) {
@@ -317,6 +319,9 @@ describe('GroupMembersModal', () => {
     );
     setup({ currentUserId: 2 });
     await screen.findByText('Bruno');
+    screen
+      .queryAllByRole('button', { name: /^Opciones de/ })
+      .forEach((button) => fireEvent.click(button));
     expect(screen.queryByRole('button', { name: /^Permisos de/ })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: /General/ }));
     expect(screen.queryByText('Eliminar liga')).not.toBeInTheDocument();

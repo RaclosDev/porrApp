@@ -165,9 +165,9 @@ test('prepara la mesa, apunta invitados y conserva los resultados para el siguie
     'Inicio',
     'Mesa',
     'Histórico',
-    'Estadísticas',
-    'Hall of Fame',
-    'Mis Ligas',
+    'Datos',
+    'Fama',
+    'Ligas',
   ]);
   await expect(page.getByText('La mesa está libre')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Primeros pasos' })).toBeVisible();
@@ -178,7 +178,7 @@ test('prepara la mesa, apunta invitados y conserva los resultados para el siguie
     .getByRole('dialog', { name: 'Invitar a la liga' })
     .getByRole('button', { name: 'Cerrar' })
     .click();
-  await nav.getByRole('link', { name: 'Mis Ligas' }).click();
+  await nav.getByRole('link', { name: 'Ligas' }).click();
   await page.getByRole('button', { name: 'Más opciones de Póker de los sábados' }).click();
   await expect(
     page.getByRole('button', { name: 'Administrar Póker de los sábados' }),
@@ -228,7 +228,7 @@ test('prepara la mesa, apunta invitados y conserva los resultados para el siguie
   await expect(tip).toBeVisible();
   await tip.getByRole('button', { name: 'Cerrar' }).click();
   await expect(tip).toBeHidden();
-  await nav.getByRole('link', { name: 'Estadísticas' }).click();
+  await nav.getByRole('link', { name: 'Datos' }).click();
   await expect(winner).toContainText('100');
   await expect(page.getByRole('row', { name: /Luis/ })).toContainText('3,00');
 
@@ -330,6 +330,7 @@ test('el creador asigna y retira permisos desde los miembros de la liga', async 
     .click();
   await page.getByRole('button', { name: 'Administrar Póker de los sábados', exact: true }).click();
   await expect(page.getByText('Creador · Admin', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Opciones de Bruno' }).click();
   const permissions = page.getByRole('button', { name: /^Permisos de Bruno: / });
   for (const role of ['ADMIN', 'ORGANIZER', 'MEMBER']) {
     await permissions.click();

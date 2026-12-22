@@ -137,14 +137,14 @@ describe('Más elegidos de un torneo con fase de grupos', () => {
     expect(within(rounds).getByRole('link', { name: /Japón/ })).toHaveTextContent('No pasó');
 
     const champion = card('Campeón más elegido');
-    expect(champion).toHaveTextContent('Campeón: España. Lo acertó el 33 % de la liga.');
+    expect(champion).toHaveTextContent('España · lo acertó el 33 %');
     expect(within(champion).getByRole('link', { name: /Francia/ })).toHaveTextContent('Subcampeón');
     expect(within(champion).getByRole('link', { name: /Japón/ })).toHaveTextContent(
       'Cayó en dieciseisavos',
     );
 
     const finals = card('Finales más repetidas');
-    expect(finals).toHaveTextContent('Final real: España - Francia.');
+    expect(finals).toHaveTextContent('Real: España - Francia');
     expect(within(finals).getAllByRole('listitem')[0]).toHaveTextContent('2 de 3');
     expect(within(finals).getAllByRole('listitem')[0]).toHaveTextContent('Fue la final');
   });

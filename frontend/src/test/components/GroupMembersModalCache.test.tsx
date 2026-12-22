@@ -76,6 +76,7 @@ describe('GroupMembersModal: invalidación de la caché', () => {
   it('al expulsar invalida miembros, ranking, pronósticos de la liga y myGroups', async () => {
     setup();
     await screen.findByText('Bruno');
+    fireEvent.click(screen.getByRole('button', { name: 'Opciones de Bruno' }));
     fireEvent.click(screen.getByRole('button', { name: 'Expulsar a Bruno' }));
     fireEvent.click(screen.getByRole('button', { name: 'Sí' }));
 
@@ -88,8 +89,8 @@ describe('GroupMembersModal: invalidación de la caché', () => {
   it('al regenerar el código invalida myGroups y la liga', async () => {
     setup();
     await screen.findByText('Bruno');
-    fireEvent.click(screen.getByRole('button', { name: /Regenerar código/i }));
-    fireEvent.click(screen.getByRole('button', { name: 'Regenerar' }));
+    fireEvent.click(screen.getByRole('button', { name: /Regenerar/ }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Regenerar' }).at(-1)!);
 
     await waitFor(() => expect(invalidated).toContainEqual(['group', '1']));
     expect(invalidated).toContainEqual(['myGroups']);

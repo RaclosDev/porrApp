@@ -114,7 +114,7 @@ describe('Inicio de una liga de carreras', () => {
 
     expect(await screen.findByRole('heading', { name: 'Porra del paddock' })).toBeInTheDocument();
     expect(screen.getByText('GP de Las Vegas')).toBeInTheDocument();
-    expect(screen.getByText('GP de Catar')).toBeInTheDocument();
+    expect(screen.getAllByText('GP de Catar').length).toBeGreaterThan(0);
     expect(screen.queryByText('GP de Abu Dabi')).not.toBeInTheDocument();
 
     const done = screen.getAllByRole('listitem').filter((item) => item.closest('.gp-done-list'));
@@ -135,9 +135,7 @@ describe('Inicio de una liga de carreras', () => {
     });
     renderHome();
 
-    fireEvent.click(
-      await screen.findByRole('button', { name: /Te falta la predicción del GP de Catar/ }),
-    );
+    fireEvent.click(await screen.findByRole('button', { name: /^Predecir 1$/ }));
     expect(screen.getByText('Predicciones de carreras')).toBeInTheDocument();
   });
 

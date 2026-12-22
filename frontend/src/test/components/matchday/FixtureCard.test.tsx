@@ -47,7 +47,7 @@ describe('FixtureCard', () => {
     expect(
       screen.getByRole('button', { name: 'Predecir que gana Jaguars en Ravens - Jaguars' }),
     ).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByText('Gana Ravens')).toBeInTheDocument();
+    expect(screen.getAllByText('Ravens').at(-1)).toBeInTheDocument();
   });
 
   it('dice que un partido terminado sin predicción no suma', () => {

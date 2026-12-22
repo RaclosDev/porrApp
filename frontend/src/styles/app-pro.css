@@ -550,3 +550,20 @@
 .ranking-podium:has(> :nth-child(2):last-child)::after {
   content: none;
 }
+
+/* En escritorio, con ratón, el ranking y la tabla van más juntos: la columna mide lo que los partidos. */
+@media (min-width: 721px) {
+  .flat-panel .home-mini-row,
+  .flat-panel .home-mini-row.is-me {
+    min-height: 34px;
+    padding-block: 2px;
+  }
+
+  .home-dashboard-sidebar ol {
+    gap: 0;
+  }
+
+  .home-matches.flat-panel .home-match-card {
+    padding-block: 16px;
+  }
+}

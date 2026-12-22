@@ -91,7 +91,7 @@ describe('quitar un jugador sin partidas', () => {
     await waitFor(() =>
       expect(screen.queryByRole('button', { name: 'Dani' })).not.toBeInTheDocument(),
     );
-    expect(screen.getByText('Jugadores (3)')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Jugadores 3' })).toBeInTheDocument();
     expect(deletes).toEqual(['/board/9/players/14']);
     await accept(league());
     expect(screen.queryByRole('button', { name: 'Dani' })).not.toBeInTheDocument();
@@ -101,7 +101,7 @@ describe('quitar un jugador sin partidas', () => {
     await tap(await open());
     await reject(409, 'Ese jugador ya ha jugado: júntalo con otro en vez de quitarlo');
     expect(await screen.findByRole('button', { name: 'Dani' })).toBeInTheDocument();
-    expect(screen.getByText('Jugadores (4)')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Jugadores 4' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Quitar a Dani' })).toBeInTheDocument();
     expect(toast.error).toHaveBeenCalledWith(
       'Ese jugador ya ha jugado: júntalo con otro en vez de quitarlo',
@@ -179,7 +179,7 @@ describe('borrar un juego', () => {
     const row = (await screen.findByText('Eliminando…')).closest('li');
     expect(row).toHaveClass('is-removing');
     expect(row).toHaveTextContent('Chinchón');
-    expect(screen.getByText('Juegos (2)')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Juegos 2' })).toBeInTheDocument();
     await accept({ ...league(), games: league().games.slice(1) });
     await waitFor(() => expect(screen.queryByText('Chinchón')).not.toBeInTheDocument());
     expect(screen.queryByText('Eliminando…')).not.toBeInTheDocument();
