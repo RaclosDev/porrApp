@@ -7,6 +7,9 @@ const UPDATE_CHECK_INTERVAL_MS = 5 * 60 * 1000;
 /** Pantalla quieta (el modo TV, por ejemplo): se renueva tras este rato sin que nadie la toque. */
 const IDLE_RELOAD_MS = 5 * 60 * 1000;
 
+/** Primera visita: el worker guarda toda la app, y mientras la página carga le quitaría red. */
+const FIRST_INSTALL_DELAY_MS = 3000;
+
 const EDITABLE = 'input, textarea, select, [contenteditable="true"]';
 const OPEN_DIALOG = '[role="dialog"], [role="alertdialog"], dialog[open], [aria-modal="true"]';
 
@@ -89,13 +92,24 @@ export default function PwaUpdater() {
     for (const event of ['pointerdown', 'keydown', 'scroll'])
       window.addEventListener(event, onTouch, { capture: true, passive: true });
 
-    workers.register('/sw.js', { scope: '/' }).catch((error: unknown) => {
-      console.error('No se pudo registrar el Service Worker de PorrApp:', error);
-    });
+    let installTimer: number | undefined;
+    const register = () => {
+      workers.register('/sw.js', { scope: '/' }).catch((error: unknown) => {
+        console.error('No se pudo registrar el Service Worker de PorrApp:', error);
+      });
+    };
+    const registerLater = () => {
+      installTimer = window.setTimeout(register, FIRST_INSTALL_DELAY_MS);
+    };
+    if (controlled) register();
+    else if (document.readyState === 'complete') registerLater();
+    else window.addEventListener('load', registerLater, { once: true });
 
     return () => {
       reloadWhenIdle.current = () => {};
       window.clearInterval(timer);
+      window.clearTimeout(installTimer);
+      window.removeEventListener('load', registerLater);
       workers.removeEventListener('controllerchange', onControllerChange);
       document.removeEventListener('visibilitychange', onVisibilityChange);
       document.removeEventListener('input', onInput, true);

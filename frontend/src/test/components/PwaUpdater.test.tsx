@@ -52,12 +52,21 @@ afterEach(() => {
 
 describe('PwaUpdater', () => {
   it('no recarga la primera visita cuando el worker termina de instalarse', () => {
+    vi.useFakeTimers();
     setup(null);
+    // Se instala con la página ya cargada, para no quitarle red.
+    expect(workers.register).not.toHaveBeenCalled();
+    act(() => void vi.advanceTimersByTime(3000));
     newWorker();
     act(() => void navigate('/otra'));
     setVisibility('hidden');
     expect(workers.register).toHaveBeenCalledWith('/sw.js', { scope: '/' });
     expect(reload).not.toHaveBeenCalled();
+  });
+
+  it('en las visitas siguientes busca la versión nueva al momento', () => {
+    setup({});
+    expect(workers.register).toHaveBeenCalledWith('/sw.js', { scope: '/' });
   });
 
   it('con una versión nueva espera al cambio de pantalla y recarga una sola vez', () => {
