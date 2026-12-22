@@ -85,6 +85,9 @@ function click(name: string) {
   fireEvent.click(screen.getByRole('button', { name }));
 }
 
+/** Pestaña de las estadísticas del póker. */
+const statsTab = (name: string) => fireEvent.click(screen.getByRole('tab', { name }));
+
 function set(label: string, value: string, scope: Pick<typeof screen, 'getByLabelText'> = screen) {
   setValue(scope.getByLabelText(label, { exact: true }), value);
 }
@@ -618,29 +621,37 @@ it('calcula porcentajes y neto por participante', () => {
   const third = { ...entries[1], place: 3, paidCents: 2000, prizeCents: 0 };
   const past = { ...session, closedAt: 5000, results: [won, third] };
   render(<PokerStatistics sessions={[past]} />);
-  const row = within(screen.getByRole('row', { name: /Ana/ }));
-  expect(row.getAllByText(/100\s*%/)).toHaveLength(2);
-  expect(row.getByText(/11,00/)).toBeVisible();
+  const row = () => within(screen.getByRole('row', { name: /Ana/ }));
+  statsTab('Rachas');
+  expect(row().getByText(/100\s*%/)).toBeVisible();
+  statsTab('Compras');
+  expect(row().getByText(/100\s*%/)).toBeVisible();
+  statsTab('Dinero');
+  expect(row().getByText(/^\+11\s€$/)).toBeVisible();
 });
 
-it('al desplazar la clasificación, la columna fija se queda en la foto', () => {
+it('cada pestaña enseña solo sus columnas y vuelve al orden de la clasificación', () => {
   const past = {
     ...session,
     closedAt: 5000,
-    results: [{ ...entries[0], place: 1, paidCents: 1000, prizeCents: 1000 }],
+    results: [
+      { ...entries[0], place: 1, paidCents: 1000, prizeCents: 1050 },
+      { ...entries[1], place: 2, paidCents: 1000, prizeCents: 950 },
+    ],
   };
   render(<PokerStatistics sessions={[past]} />);
-  const table = screen.getByRole('region', { name: 'Clasificación de la liga de póker' });
-  const scrollTo = (left: number) => {
-    table.scrollLeft = left;
-    fireEvent.scroll(table);
-  };
-  scrollTo(40);
-  expect(table).toHaveClass('is-scrolled');
-  scrollTo(10);
-  expect(table).toHaveClass('is-scrolled');
-  scrollTo(0);
-  expect(table).not.toHaveClass('is-scrolled');
+  const headers = () => screen.getAllByRole('columnheader').map((header) => header.textContent);
+  const first = () => screen.getAllByRole('rowheader')[0];
+  expect(headers()).toEqual(['Jugador', 'Puntos', 'Torneos', 'Victorias']);
+  statsTab('Dinero');
+  expect(headers()).toEqual(['Jugador', 'Premios', 'Neto', 'ROI']);
+  // Los céntimos salen solo cuando los hay.
+  expect(screen.getByRole('row', { name: /Ana/ })).toHaveTextContent(/10,50\s€/);
+  click('Premios');
+  click('Premios');
+  expect(first()).toHaveTextContent('Luis');
+  statsTab('Podios');
+  expect(first()).toHaveTextContent('Ana');
 });
 
 it('recorre el histórico torneo a torneo', () => {
@@ -1221,19 +1232,21 @@ it('acumula recompras, add-ons y aplausos por jugador entre torneos cerrados', (
   };
   const second = { ...first, id: 14, results: [{ ...first.results[0], rebuys: 3, addOns: 1 }] };
   render(<PokerStatistics sessions={[second, first]} />);
-  // La primera fila de la cabecera agrupa columnas; la segunda trae una por columna.
-  const headers = within(screen.getAllByRole('row')[1])
-    .getAllByRole('columnheader')
-    .map((header) => header.textContent);
-  const ana = within(screen.getByRole('row', { name: /Ana/ })).getAllByRole('cell');
-  const luis = within(screen.getByRole('row', { name: /Luis/ })).getAllByRole('cell');
-  expect(ana[headers.indexOf('Recompras') - 1]).toHaveTextContent(/^5$/);
-  expect(ana[headers.indexOf('Add-ons') - 1]).toHaveTextContent(/^2$/);
-  expect(luis[headers.indexOf('Recompras') - 1]).toHaveTextContent(/^0$/);
-  expect(luis[headers.indexOf('Add-ons') - 1]).toHaveTextContent(/^0$/);
+  const cell = (name: RegExp, column: string) => {
+    const index = screen
+      .getAllByRole('columnheader')
+      .findIndex((header) => header.textContent === column);
+    return within(screen.getByRole('row', { name })).getAllByRole('cell')[index - 1];
+  };
+  statsTab('Compras');
+  expect(cell(/Ana/, 'Recompras')).toHaveTextContent(/^5$/);
+  expect(cell(/Ana/, 'Add-ons')).toHaveTextContent(/^2$/);
+  expect(cell(/Luis/, 'Recompras')).toHaveTextContent(/^0$/);
+  expect(cell(/Luis/, 'Add-ons')).toHaveTextContent(/^0$/);
   // Solo cobra el primero: el segundo se lleva el aplauso.
-  expect(luis[headers.indexOf('Aplausos') - 1]).toHaveTextContent(/^1$/);
-  expect(ana[headers.indexOf('Aplausos') - 1]).toHaveTextContent(/^0$/);
+  statsTab('Podios');
+  expect(cell(/Luis/, 'Aplausos')).toHaveTextContent(/^1$/);
+  expect(cell(/Ana/, 'Aplausos')).toHaveTextContent(/^0$/);
 });
 
 it('ordena cada columna por su valor y alterna el sentido sin cambiar el podio', () => {
@@ -1257,19 +1270,20 @@ it('ordena cada columna por su valor y alterna el sentido sin cambiar el podio',
     screen
       .getAllByRole('rowheader')
       .map((cell) => cell.querySelector('.poker-player')?.lastChild?.textContent);
-  const expected: [string, string[]][] = [
-    ['Jugador', ['Ana', 'Luis']],
-    ['Torneos', ['Ana', 'Luis']],
-    ['Recompras', ['Luis', 'Ana']],
-    ['Add-ons', ['Ana', 'Luis']],
-    ['Victorias', ['Ana', 'Luis']],
-    ['% victorias', ['Ana', 'Luis']],
-    ['% con premio', ['Luis', 'Ana']],
-    ['Puesto medio', ['Luis', 'Ana']],
-    ['Premios', ['Luis', 'Ana']],
-    ['Neto', ['Luis', 'Ana']],
+  const expected: [string, string, string[]][] = [
+    ['General', 'Jugador', ['Ana', 'Luis']],
+    ['General', 'Torneos', ['Ana', 'Luis']],
+    ['Compras', 'Recompras', ['Luis', 'Ana']],
+    ['Compras', 'Add-ons', ['Ana', 'Luis']],
+    ['General', 'Victorias', ['Ana', 'Luis']],
+    ['Rachas', '% victorias', ['Ana', 'Luis']],
+    ['Compras', '% con premio', ['Luis', 'Ana']],
+    ['Podios', 'Puesto medio', ['Luis', 'Ana']],
+    ['Dinero', 'Premios', ['Luis', 'Ana']],
+    ['Dinero', 'Neto', ['Luis', 'Ana']],
   ];
-  for (const [label, names] of expected) {
+  for (const [tab, label, names] of expected) {
+    statsTab(tab);
     click(label);
     expect(order()).toEqual(names);
     expect(screen.getByRole('columnheader', { name: label })).toHaveAttribute(
@@ -1280,6 +1294,7 @@ it('ordena cada columna por su valor y alterna el sentido sin cambiar el podio',
     expect(order()).toEqual([...names].reverse());
   }
   // Empatan en podios: en los dos sentidos siguen la clasificación (Luis, mismos puntos en menos torneos).
+  statsTab('Podios');
   click('Podios');
   expect(order()).toEqual(['Luis', 'Ana']);
   click('Podios');
