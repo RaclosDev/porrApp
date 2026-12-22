@@ -7,10 +7,9 @@ import {
   RotateCcw,
   Trash2,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { PokerResultsEdit, PokerSession } from '../../services/endpoints/poker';
 import { confirmAction } from '../../utils/confirmAction';
-import InfoTip from '../InfoTip';
 import SheetDialog from '../SheetDialog';
 import { useFlip } from '../../hooks/useFlip';
 import { useSlideDirection } from '../../hooks/useSlideDirection';
@@ -35,10 +34,15 @@ import {
 } from './pokerFormat';
 import { pokerRoutes } from './pokerRoutes';
 import SelectMenu from '../SelectMenu';
+import Tabs from '../Tabs';
+
+/** Verde si gana, rojo si pierde. */
+const netClass = (cents: number) =>
+  cents > 0 ? 'poker-net is-up' : cents < 0 ? 'poker-net is-down' : 'poker-net';
 
 function Net({ cents, paidCents }: { cents: number; paidCents?: number }) {
   return (
-    <td className={cents > 0 ? 'poker-net is-up' : cents < 0 ? 'poker-net is-down' : 'poker-net'}>
+    <td className={netClass(cents)}>
       {signedEuros(cents)}
       {/* En el móvil no cabe la columna de lo aportado: baja bajo el neto. */}
       {paidCents != null && <small className="poker-row-extra">aportó {euros(paidCents)}</small>}
@@ -382,68 +386,115 @@ export function PokerHistory({
 }
 
 type Standing = ReturnType<typeof pokerStandings>[number];
-const statisticColumns: {
+interface StatisticColumn {
   label: string;
   value: (row: Standing) => number | string;
   /** Si sube cuanto más bajo es (el puesto medio): el primer clic ordena de menor a mayor. */
   lowFirst?: boolean;
-  /** Cómo se calcula, en una línea, para la «i» de la cabecera. */
-  tip?: string;
+  cell: (row: Standing) => ReactNode;
+}
+
+const playerColumn: Omit<StatisticColumn, 'cell'> = {
+  label: 'Jugador',
+  value: (row) => row.name,
+  lowFirst: true,
+};
+
+/** «188 €» en vez de «188,00 €»: en la tabla solo salen los céntimos si los hay. */
+const wholeEuros = (amount: string) => amount.replace(/,00(?!\d)/, '');
+
+/** Una pestaña por tema, con las columnas que caben en el móvil sin desplazar la tabla. */
+const statisticTabs: {
+  id: string;
+  label: string;
+  columns: StatisticColumn[];
+  /** Lo que no se entiende por el rótulo, en una línea bajo la tabla. */
+  note?: string;
 }[] = [
-  { label: 'Jugador', value: (row) => row.name, lowFirst: true },
-  { label: 'Puntos', value: (row) => row.points, tip: 'Suma de los puntos de cada torneo.' },
-  { label: 'Torneos', value: (row) => row.played, tip: 'Torneos cerrados en los que jugó.' },
-  { label: 'Recompras', value: (row) => row.rebuys, tip: 'Recompras en todos sus torneos.' },
-  { label: 'Add-ons', value: (row) => row.addOns, tip: 'Add-ons en todos sus torneos.' },
-  { label: 'Victorias', value: (row) => row.wins },
   {
-    label: '% victorias',
-    value: (row) => row.wins / row.played,
-    tip: 'Victorias entre torneos jugados.',
-  },
-  { label: 'Podios', value: (row) => row.podiums, tip: 'Veces entre los tres primeros.' },
-  {
-    label: 'Aplausos',
-    value: (row) => row.applause,
-    tip: 'Quedarse a las puertas: el primer puesto sin premio.',
+    id: 'general',
+    label: 'General',
+    columns: [
+      {
+        label: 'Puntos',
+        value: (row) => row.points,
+        cell: (row) => <b className="poker-strong">{pointsText(row.points)}</b>,
+      },
+      { label: 'Torneos', value: (row) => row.played, cell: (row) => row.played },
+      { label: 'Victorias', value: (row) => row.wins, cell: (row) => row.wins },
+    ],
   },
   {
-    label: '% con premio',
-    value: (row) => row.cashes / row.played,
-    tip: 'Torneos con premio entre torneos jugados.',
+    id: 'places',
+    label: 'Podios',
+    note: 'Aplausos: el primer puesto sin premio',
+    columns: [
+      { label: 'Podios', value: (row) => row.podiums, cell: (row) => row.podiums },
+      { label: 'Aplausos', value: (row) => row.applause, cell: (row) => row.applause },
+      {
+        label: 'Puesto medio',
+        value: (row) => row.places / row.played,
+        lowFirst: true,
+        cell: (row) => `${formatPlace.format(row.places / row.played)}.º`,
+      },
+    ],
   },
   {
-    label: 'Puesto medio',
-    value: (row) => row.places / row.played,
-    lowFirst: true,
-    tip: 'Media de sus puestos finales.',
+    id: 'money',
+    label: 'Dinero',
+    note: 'Neto: premios menos lo aportado · ROI: neto entre lo aportado',
+    columns: [
+      {
+        label: 'Premios',
+        value: (row) => row.prizes,
+        cell: (row) => wholeEuros(euros(row.prizes)),
+      },
+      {
+        label: 'Neto',
+        value: (row) => row.prizes - row.paid,
+        cell: (row) => (
+          <span className={netClass(row.prizes - row.paid)}>
+            {wholeEuros(signedEuros(row.prizes - row.paid))}
+          </span>
+        ),
+      },
+      {
+        label: 'ROI',
+        value: (row) => roi(row) ?? -Infinity,
+        cell: (row) => (roi(row) === null ? '—' : percent(roi(row)!)),
+      },
+    ],
   },
-  { label: 'Premios', value: (row) => row.prizes, tip: 'Todo el dinero que ha ganado.' },
   {
-    label: 'Neto',
-    value: (row) => row.prizes - row.paid,
-    tip: 'Premios menos entradas, recompras y add-ons.',
+    id: 'streaks',
+    label: 'Rachas',
+    note: 'Racha: podios seguidos',
+    columns: [
+      { label: 'Racha', value: (row) => row.streak, cell: (row) => row.streak },
+      { label: 'Mejor racha', value: (row) => row.bestStreak, cell: (row) => row.bestStreak },
+      {
+        label: '% victorias',
+        value: (row) => row.wins / row.played,
+        cell: (row) => percent(row.wins / row.played),
+      },
+    ],
   },
   {
-    label: 'ROI',
-    value: (row) => roi(row) ?? -Infinity,
-    tip: 'Neto dividido entre todo lo que ha puesto.',
+    id: 'buys',
+    label: 'Compras',
+    columns: [
+      { label: 'Recompras', value: (row) => row.rebuys, cell: (row) => row.rebuys },
+      { label: 'Add-ons', value: (row) => row.addOns, cell: (row) => row.addOns },
+      {
+        label: '% con premio',
+        value: (row) => row.cashes / row.played,
+        cell: (row) => percent(row.cashes / row.played),
+      },
+    ],
   },
-  {
-    label: 'Racha',
-    value: (row) => row.streak,
-    tip: 'Podios seguidos hasta su último torneo.',
-  },
-  { label: 'Mejor racha', value: (row) => row.bestStreak, tip: 'Su serie más larga de podios.' },
 ];
 
-/** Grupos de columnas de la cabecera, en el orden de `statisticColumns` sin el jugador. */
-const statisticGroups = [
-  { label: 'Participación', span: 3 },
-  { label: 'Resultados', span: 6 },
-  { label: 'Dinero', span: 3 },
-  { label: 'Rachas', span: 2 },
-];
+const formatPlace = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 1 });
 
 /** Flechas de ordenar: las dos tenues sin orden; la del sentido elegido, marcada. */
 function SortIcon() {
@@ -462,11 +513,12 @@ export function PokerStatistics({ sessions }: { sessions: PokerSession[] }) {
   const standings = pokerStandings(sessions);
   const rankOf = new Map(standings.map((row) => [row.playerId, row.rank]));
   const [sort, setSort] = useState<{ column: number; ascending: boolean } | null>(null);
-  // Al desplazar la tabla en horizontal, la columna fija se queda en la foto y deja ver los datos.
-  const [scrolled, setScrolled] = useState(false);
+  const [tabId, setTabId] = useState(statisticTabs[0].id);
+  const tab = statisticTabs.find((item) => item.id === tabId) ?? statisticTabs[0];
+  const columns = [playerColumn, ...tab.columns];
   const sorted = [...standings];
   if (sort) {
-    const { value } = statisticColumns[sort.column];
+    const { value } = columns[sort.column];
     sorted.sort((a, b) => {
       const left = value(a);
       const right = value(b);
@@ -485,9 +537,8 @@ export function PokerStatistics({ sessions }: { sessions: PokerSession[] }) {
   }
   // Al ordenar una columna las filas se deslizan a su nuevo sitio.
   const bodyRef = useFlip<HTMLTableSectionElement>(
-    `${sort?.column}-${sort?.ascending}-${sorted.map((row) => row.playerId).join(',')}`,
+    `${tabId}-${sort?.column}-${sort?.ascending}-${sorted.map((row) => row.playerId).join(',')}`,
   );
-  const formatPlace = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 1 });
   return (
     <section className="paper-panel album-sheet poker-panel">
       <h2>Estadísticas de la liga</h2>
@@ -513,30 +564,26 @@ export function PokerStatistics({ sessions }: { sessions: PokerSession[] }) {
               value: standingLabel(row),
             }))}
           />
+          <Tabs
+            className="poker-stats-tabs"
+            aria-label="Estadísticas por tema"
+            fill
+            items={statisticTabs}
+            value={tabId}
+            onChange={(id) => {
+              setTabId(id);
+              setSort(null);
+            }}
+          />
           <div
-            className={`poker-table-scroll${scrolled ? ' is-scrolled' : ''}`}
+            className="poker-table-scroll"
             role="region"
             aria-label="Clasificación de la liga de póker"
-            tabIndex={0}
-            onScroll={(event) => {
-              // Margen distinto para plegar y desplegar: al plegarse la columna, la tabla mengua.
-              const left = event.currentTarget.scrollLeft;
-              if (!scrolled && left > 24) setScrolled(true);
-              else if (scrolled && left <= 4) setScrolled(false);
-            }}
           >
             <table className="poker-table poker-stats-table">
               <thead>
-                <tr className="poker-table-groups">
-                  <td />
-                  {statisticGroups.map((group) => (
-                    <th key={group.label} scope="colgroup" colSpan={group.span}>
-                      <span>{group.label}</span>
-                    </th>
-                  ))}
-                </tr>
                 <tr>
-                  {statisticColumns.map((column, index) => (
+                  {columns.map((column, index) => (
                     <th
                       key={column.label}
                       scope="col"
@@ -548,29 +595,22 @@ export function PokerStatistics({ sessions }: { sessions: PokerSession[] }) {
                           : 'none'
                       }
                     >
-                      <span className="poker-th-tip">
-                        <button
-                          type="button"
-                          className="poker-sort"
-                          onClick={() =>
-                            setSort((previous) => ({
-                              column: index,
-                              ascending:
-                                previous?.column === index
-                                  ? !previous.ascending
-                                  : Boolean(column.lowFirst),
-                            }))
-                          }
-                        >
-                          <span>{column.label}</span>
-                          <SortIcon />
-                        </button>
-                        {column.tip && (
-                          <InfoTip label={`Cómo se calcula: ${column.label}`} floating>
-                            {column.tip}
-                          </InfoTip>
-                        )}
-                      </span>
+                      <button
+                        type="button"
+                        className="poker-sort"
+                        onClick={() =>
+                          setSort((previous) => ({
+                            column: index,
+                            ascending:
+                              previous?.column === index
+                                ? !previous.ascending
+                                : Boolean(column.lowFirst),
+                          }))
+                        }
+                      >
+                        <span>{column.label}</span>
+                        <SortIcon />
+                      </button>
                     </th>
                   ))}
                 </tr>
@@ -589,26 +629,15 @@ export function PokerStatistics({ sessions }: { sessions: PokerSession[] }) {
                         />
                       </span>
                     </th>
-                    <td className="poker-strong">{pointsText(row.points)}</td>
-                    <td>{row.played}</td>
-                    <td>{row.rebuys}</td>
-                    <td>{row.addOns}</td>
-                    <td>{row.wins}</td>
-                    <td>{percent(row.wins / row.played)}</td>
-                    <td>{row.podiums}</td>
-                    <td>{row.applause}</td>
-                    <td>{percent(row.cashes / row.played)}</td>
-                    <td>{formatPlace.format(row.places / row.played)}.º</td>
-                    <td>{euros(row.prizes)}</td>
-                    <Net cents={row.prizes - row.paid} />
-                    <td>{roi(row) === null ? '—' : percent(roi(row)!)}</td>
-                    <td>{row.streak}</td>
-                    <td>{row.bestStreak}</td>
+                    {tab.columns.map((column) => (
+                      <td key={column.label}>{column.cell(row)}</td>
+                    ))}
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
+          {tab.note && <p className="poker-note">{tab.note}</p>}
         </>
       )}
     </section>

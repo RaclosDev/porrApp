@@ -6,6 +6,8 @@ export interface LeaderboardColumn {
   key: SortColumn;
   label: string;
   shortLabel?: string;
+  /** Rótulo del desglose en el móvil, donde las fases van en una línea bajo cada participante. */
+  phaseLabel?: string;
   kind: 'total' | 'matchday' | 'detail';
 }
 
@@ -85,7 +87,7 @@ export function leaderboardColumns({
     ];
   }
   const scorerColumn: LeaderboardColumn[] = pichichi
-    ? [{ key: 'scorer', label: 'Pichichi', kind: 'detail' }]
+    ? [{ key: 'scorer', label: 'Pichichi', phaseLabel: 'Pich.', kind: 'detail' }]
     : [];
   if (isMatchday) {
     const roundColumn: LeaderboardColumn[] = selectedMatchday
@@ -114,13 +116,13 @@ export function leaderboardColumns({
   }
   const groupTournamentColumns: LeaderboardColumn[] = [
     { key: 'total', label: 'Total', kind: 'total' },
-    { key: 'matchPoints', label: 'Jornadas', kind: 'detail' },
-    { key: 'r1', label: 'F.Grupos', kind: 'detail' },
-    { key: 'r32', label: 'Dieciseisavos', kind: 'detail' },
-    { key: 'r16', label: 'Octavos', kind: 'detail' },
-    { key: 'qf', label: 'Cuartos', kind: 'detail' },
-    { key: 'sf', label: 'Semis', kind: 'detail' },
-    { key: 'finals', label: 'Finales', kind: 'detail' },
+    { key: 'matchPoints', label: 'Jornadas', phaseLabel: 'Jorn.', kind: 'detail' },
+    { key: 'r1', label: 'F.Grupos', phaseLabel: 'Grupos', kind: 'detail' },
+    { key: 'r32', label: 'Dieciseisavos', phaseLabel: '1/16', kind: 'detail' },
+    { key: 'r16', label: 'Octavos', phaseLabel: '1/8', kind: 'detail' },
+    { key: 'qf', label: 'Cuartos', phaseLabel: '1/4', kind: 'detail' },
+    { key: 'sf', label: 'Semis', phaseLabel: 'Semis', kind: 'detail' },
+    { key: 'finals', label: 'Finales', phaseLabel: 'Final', kind: 'detail' },
     ...scorerColumn,
   ];
   const rounds = tournament ?? WORLD_CUP_2026_FORMAT;

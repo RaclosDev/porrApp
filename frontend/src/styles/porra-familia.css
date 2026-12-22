@@ -235,64 +235,6 @@
   background: transparent;
 }
 
-/*
- * Tabla completa en el móvil: el nombre del equipo se recoge a la vez que desplazas la tabla de lado
- * (--team-collapse va de 0 a 1 con los primeros 128 px), sin saltos, hasta quedar solo el escudo.
- * Puesto y escudo van fijos y con el fondo del panel: lo que pasa por debajo no se ve.
- */
-@media (max-width: 760px) {
-  .standings-table.is-complete .standings-team-column {
-    width: calc(180px - 128px * var(--team-collapse, 0));
-  }
-
-  /* Nombres cortos: la columna se ciñe. El ancho total no cambia al recogerla (lo gana la última),
-     para poder llegar siempre al final. */
-  .standings-table.is-nba.is-complete {
-    min-width: calc(202px + 15.5rem);
-  }
-
-  .standings-table.is-nba.is-complete .standings-team-column {
-    width: calc(164px - 112px * var(--team-collapse, 0));
-  }
-
-  .standings-table.is-complete col:last-child {
-    width: auto;
-  }
-
-  .standings-table.is-complete .standings-team-cell {
-    min-width: 0;
-  }
-
-  .standings-table.is-complete .standings-team {
-    gap: 0;
-  }
-
-  .standings-table.is-complete :is(.standings-team-name, .standings-team-short, .standings-seed) {
-    display: inline-block;
-    max-width: calc(150px * (1 - var(--team-collapse, 0)));
-    margin-left: calc(10px * (1 - var(--team-collapse, 0)));
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    opacity: calc(1 - 1.6 * var(--team-collapse, 0));
-  }
-
-  /* «Equipo» se va con el nombre: solo el texto, la celda sigue opaca. */
-  .standings-table.is-complete thead th:nth-child(2) {
-    overflow: hidden;
-    white-space: nowrap;
-    color: color-mix(
-      in srgb,
-      currentColor max(0%, calc(100% - 160% * var(--team-collapse, 0))),
-      transparent
-    );
-  }
-
-  .standings-table.is-complete :is(th, td):nth-child(2) {
-    box-shadow: 1px 0 0 var(--border-color);
-  }
-}
-
 /* Móvil: lo que se toca a menudo llega a 44 px (selector de jornada, Básica/Completa) y
    las fotos de la clasificación se tocan en 44 px aunque se vean a 28. */
 @media (max-width: 768px) {

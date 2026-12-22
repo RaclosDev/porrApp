@@ -17,7 +17,6 @@ import { groupStandings, isLolCompetition } from '../utils/standingsGroups';
 import { isNbaRegularSeason } from '../utils/nbaPlayoffs';
 import NbaStandingsTables from '../components/standings/NbaStandingsTables';
 import StandingsCrest from '../components/standings/StandingsCrest';
-import { collapseTeamOnScroll } from '../utils/teamCollapse';
 import { zonesInTable } from '../utils/standingsZones';
 import {
   formatWinShare,
@@ -220,13 +219,10 @@ export function CompetitionTable() {
           {groups.map((group) => (
             <div key={group.title ?? 'tabla'} className="standings-group">
               {group.title && <h2 className="standings-group-title">{group.title}</h2>}
-              <div
-                // Al cambiar entre Básica y Completa, la tabla vuelve al principio con los nombres.
-                key={showComplete ? 'completa' : 'basica'}
-                className="standings-table-wrap"
-                onScroll={showComplete ? collapseTeamOnScroll : undefined}
-              >
-                <table className={`standings-table${showComplete ? ' is-complete' : ''}`}>
+              <div className="standings-table-wrap">
+                <table
+                  className={`standings-table${winLoss ? ' is-nfl' : ''}${showComplete ? ' is-complete' : ''}`}
+                >
                   <caption className="sr-only">
                     {group.title
                       ? `${group.title} de ${activeCompetitionName || 'la competición'}`
