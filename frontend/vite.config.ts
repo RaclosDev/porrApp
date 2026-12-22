@@ -89,8 +89,9 @@ export default defineConfig({
         skipWaiting: true,
         clientsClaim: true,
         importScripts: ['/sw-cleanup.js', '/sw-push.js'],
-        // Las plantillas se descargan: abrir su dirección no debe devolver la app.
-        navigateFallbackDenylist: [/^\/api(?:\/|$)/, /^\/plantillas\//],
+        // Las plantillas se descargan y la baja de los correos la sirve el servidor: abrir su dirección no
+        // debe devolver la app.
+        navigateFallbackDenylist: [/^\/api(?:\/|$)/, /^\/plantillas\//, /^\/baja-avisos/],
         globPatterns: ['**/*.{js,css,html,ico,svg}'],
         // html2canvas solo se carga con import() al compartir la clasificación: se baja al usarlo.
         // Las banderas y logos (≈650 KB) se guardan al verlos, no todos en la primera visita.

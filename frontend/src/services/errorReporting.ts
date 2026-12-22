@@ -14,7 +14,7 @@ let enabled = import.meta.env.PROD;
 
 /** Las invitaciones y los enlaces compartidos llevan en la ruta un código que da acceso a quien lo tenga. */
 const withoutCodes = (text: string) =>
-  text.replace(/(\/(?:join|ver|t)\/)[^/\s?#"'<>)]+/g, '$1[código]');
+  text.replace(/(\/(?:join|ver|t|marcador\/unirse)\/)[^/\s?#"'<>)]+/g, '$1[código]');
 
 function describe(reason: unknown): { message: string; stack?: string } {
   if (reason instanceof Error)

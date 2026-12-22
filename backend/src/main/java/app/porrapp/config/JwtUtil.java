@@ -7,6 +7,7 @@ import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.env.Environment;
 import org.springframework.core.env.Profiles;
@@ -65,7 +66,7 @@ public class JwtUtil {
     /**
      * SHA-256 de claves que han estado en el historial público del repositorio (la que traía por defecto
      * application.properties el 25-oct-2026): cualquiera podría firmar tokens con ellas. Se guarda su huella para
-     * rechazarlas sin volver a publicarlas.
+     * no usarlas sin volver a publicarlas.
      */
     static final java.util.Set<String> LEAKED_SECRET_HASHES = java.util.Set.of(
             "af8317746ff31951c5fa91f3934ba4ebd0cb8e7055b38e2fe363c439d2fb44a4");
@@ -73,17 +74,31 @@ public class JwtUtil {
     /**
      * Constructor que inyecta el secreto JWT.
      * Si no se provee en el entorno, es débil o es un valor de ejemplo:
-     * - En producción: aborta el arranque lanzando IllegalStateException.
+     * - En producción: aborta el arranque lanzando IllegalStateException. Si es una clave filtrada, arranca con una
+     *   nueva en memoria: nadie puede firmar con la vieja y la web no se cae. Las sesiones siguen (el refresh token
+     *   no depende de esta clave), pero los enlaces de baja de los correos dejan de valer en cada arranque.
      * - En desarrollo/test: genera una clave criptográfica segura de 256 bits efímera en memoria.
      *
      * @param secret Clave secreta (mínimo 256 bits recomendados para HS256)
      * @param environment entorno de Spring, incluidos perfiles de argumentos y archivos de configuración
      */
+    @Autowired
     public JwtUtil(@Value("${app.jwt.secret:}") String secret, Environment environment) {
-        boolean isInsecure = isSecretInsecure(secret);
+        this(secret, environment, LEAKED_SECRET_HASHES);
+    }
+
+    JwtUtil(String secret, Environment environment, java.util.Set<String> leakedHashes) {
+        boolean leaked = secret != null && leakedHashes.contains(sha256(secret.trim()));
+        boolean isInsecure = leaked || isSecretInsecure(secret);
         boolean isProd = environment.acceptsProfiles(Profiles.of("prod"));
 
         if (isInsecure) {
+            if (isProd && leaked) {
+                this.key = Jwts.SIG.HS256.key().build();
+                log.error("JWT_SECRET es una clave que estuvo en el historial público: no se usa. Se ha generado una en " +
+                        "memoria; cambia la variable JWT_SECRET por una nueva.");
+                return;
+            }
             if (isProd) {
                 throw new IllegalStateException(
                         "ERROR CRÍTICO DE SEGURIDAD: En perfil de producción es obligatorio configurar una variable " +
@@ -104,7 +119,6 @@ public class JwtUtil {
         String trimmed = secret.trim();
         if (trimmed.getBytes(StandardCharsets.UTF_8).length < 32) return true;
         if (INSECURE_DEFAULT_SECRETS.contains(trimmed)) return true;
-        if (LEAKED_SECRET_HASHES.contains(sha256(trimmed))) return true;
         String lower = trimmed.toLowerCase();
         return lower.contains("change-me") || lower.contains("example");
     }

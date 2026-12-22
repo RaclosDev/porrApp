@@ -9,7 +9,7 @@ import java.util.regex.Pattern;
 public final class SharedCodes {
 
     private static final Pattern CODE = Pattern.compile(
-            "(/(?:join|ver|t|groups/preview|board/watch|tournaments/public)/)[^/\\s?#\"'<>)]+");
+            "(/(?:join|ver|t|marcador/unirse|groups/preview|board/watch|tournaments/public)/)[^/\\s?#\"'<>)]+");
 
     private SharedCodes() {
     }
