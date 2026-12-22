@@ -1,6 +1,7 @@
 import { useFlip } from '../../../hooks/useFlip';
 import type { ParticipantScore } from '../../../types/api';
 import EmptyIllustration from '../../EmptyIllustration';
+import LoadError from '../../LoadError';
 import MiniRow from './MiniRow';
 import PanelHeader from './PanelHeader';
 import PredictButton from './PredictButton';
@@ -27,6 +28,8 @@ export default function RankingPanel({
   pending,
   onSeeAll,
   onPredict,
+  failed = false,
+  onRetry,
 }: {
   participants: ParticipantScore[];
   /** Puesto de cada uno: los empatados lo comparten y quien debe la cuota no tiene. */
@@ -36,6 +39,9 @@ export default function RankingPanel({
   pending: number;
   onSeeAll: () => void;
   onPredict: () => void;
+  /** No se ha podido cargar: no es que no haya puntuaciones. */
+  failed?: boolean;
+  onRetry?: () => unknown;
 }) {
   const rows = topOf(participants, me, limit);
   // Solo en la liga y sin puntos, una fila con tu 0 no dice nada: se enseña qué saldrá aquí. Con
@@ -75,6 +81,8 @@ export default function RankingPanel({
             );
           })}
         </ol>
+      ) : failed ? (
+        <LoadError message="No se pudo cargar la clasificación." onRetry={onRetry} />
       ) : (
         <div className="text-center p-2">
           <EmptyIllustration kind="ranking" className="is-compact" />

@@ -9,7 +9,7 @@ export default function StatusBar({
   rankedTotal,
   feeNote,
   pending,
-  hasMatches,
+  completed,
   onRanking,
   onPredict,
 }: {
@@ -19,7 +19,8 @@ export default function StatusBar({
   rankedTotal: number;
   feeNote?: string | null;
   pending: number;
-  hasMatches: boolean;
+  /** Con `pending` a cero, se sabe que no queda nada por predecir. */
+  completed: boolean;
   onRanking: () => void;
   onPredict: () => void;
 }) {
@@ -46,7 +47,7 @@ export default function StatusBar({
       {pending > 0 ? (
         <PredictButton pending={pending} onClick={onPredict} />
       ) : (
-        me && hasMatches && <span className="home-status-ok">Todo completado</span>
+        me && completed && <span className="home-status-ok">Todo completado</span>
       )}
     </div>
   );

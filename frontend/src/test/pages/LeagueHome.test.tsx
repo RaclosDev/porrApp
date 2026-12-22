@@ -6,7 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import Home from '../../pages/Home';
 import * as api from '../../services/api';
 import { appStateWith } from '../context/fixtures';
-import type { Match } from '../../types/api';
+import type { Match, MatchdayFixture } from '../../types/api';
 
 vi.mock('../../services/api');
 vi.mock('../../context/leagueData', () => import('../context/leagueDataMock'));
@@ -216,6 +216,32 @@ describe('league home', () => {
     });
     await screen.findByRole('list', { name: 'Top del ranking' });
     expect(screen.queryByRole('heading', { name: 'Invita a tu grupo' })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['sin predecir', null, false],
+    ['ya predicha', '1', true],
+  ])('con la jornada que se enseña %s, «Todo completado» dice la verdad', async (_, sign, done) => {
+    vi.mocked(api.fetchMyLeagueSummaries).mockResolvedValue([
+      { groupId: 10, rank: 1, points: 0, participants: 4, pendingPredictions: 0 },
+    ]);
+    vi.mocked(api.fetchMatchdayFixtures).mockResolvedValue([
+      { matchId: 1, round: 'Jornada 5', predSign: sign, locked: false } as MatchdayFixture,
+    ]);
+    renderHome({
+      leagueKind: 'matchday',
+      activeGroupPoolFormat: 'MATCH_DAY',
+      isAuthenticated: true,
+      userId: '2',
+      activeCompetitionId: 5,
+      allGames: [match({ round: 'Jornada 5' })],
+    });
+
+    if (done) expect(await screen.findByText('Todo completado')).toBeInTheDocument();
+    else {
+      expect(await screen.findByRole('button', { name: /Predecir \(/ })).toBeInTheDocument();
+      expect(screen.queryByText('Todo completado')).not.toBeInTheDocument();
+    }
   });
 
   it('shows the closing once the league is over, right under the league title', async () => {

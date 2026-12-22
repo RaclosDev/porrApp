@@ -1,6 +1,7 @@
 import { useEffect, useState, Suspense } from 'react';
 import { lazyPage } from '../services/chunkReload';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
+import LeagueLoadState from '../components/LeagueLoadState';
 import LoadError from '../components/LoadError';
 import { NoLeagueState } from '../components/NoLeagueState';
 import { BarChart3, Search, Share2 } from 'lucide-react';
@@ -151,6 +152,7 @@ function Leaderboard() {
   const {
     userGroups,
     leagueKind,
+    groupError,
     activeTournamentRounds,
     activeGroupSeasonPhases,
     activeCompetitionName,
@@ -187,6 +189,8 @@ function Leaderboard() {
 
   if (loading || switchingGroup) return <LeaderboardSkeleton />;
   if (!activeGroupId) return <NoLeagueState title="Clasificación" what="la clasificación" />;
+  // Sin la liga no hay ranking que pedir: ha fallado, no es que no participe nadie.
+  if (leagueKind === 'error') return <LeagueLoadState error={groupError} />;
   // Una liga de juegos de mesa no tiene predicciones: su ranking son las partidas ganadas.
   if (leagueKind === 'scoreboard') return <BoardRanking leagueId={activeGroupId} />;
   if (leagueKind === 'poker') return <Navigate to="/" replace />;

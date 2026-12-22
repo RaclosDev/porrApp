@@ -10,6 +10,7 @@ import {
 import { MATCH_KINDS } from '../../context/leagueKind';
 import { useLeagueHomeData } from '../../hooks/useLeagueHomeData';
 import { useMatchVoters } from '../../hooks/useMatchVoters';
+import { useRoundPending } from '../../hooks/useRoundPending';
 import { useRoundParticipants } from '../../hooks/useRoundParticipants';
 import { myLeagueSummariesQuery } from '../../services/queries';
 import type { Match, MatchVoters } from '../../types/api';
@@ -48,14 +49,33 @@ export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNo
     activeGroupPoolFormat,
     leagueKind,
     activeGroupWinnerOnly,
+    activeGroupIsLocked,
+    activeGroupSeasonPhases,
     userGroups,
   } = useActiveLeague();
   const { loading: loadingOfficialData, matchesError, retryMatches } = useLeagueMatches();
-  const { leaderboardData, loadingLeaderboard } = useLeagueRanking();
+  const { leaderboardData, loadingLeaderboard, leaderboardError, retryLeaderboard } =
+    useLeagueRanking();
   const { data: summaries, isLoading: loadingSummaries } = useQuery(
     myLeagueSummariesQuery(isAuthenticated),
   );
   const { subtitle, matches, standings, loading: loadingHomeData } = useLeagueHomeData();
+  const summary = summaries?.find((s) => s.groupId.toString() === activeGroupId?.toString());
+  const soonPending = summary?.pendingPredictions ?? 0;
+  // Sin nada que cierre pronto, falta saber si la jornada que se enseña está sin predecir.
+  const roundPending = useRoundPending(
+    activeGroupId,
+    activeGroupPoolFormat === 'SURVIVOR',
+    isAuthenticated &&
+      (leagueKind === 'season'
+        ? activeGroupSeasonPhases.includes('MATCHDAYS')
+        : MATCH_KINDS[leagueKind]) &&
+      !activeGroupIsLocked &&
+      summary !== undefined &&
+      soonPending === 0 &&
+      matches.items.some((match) => !match.finished),
+  );
+  const pending = soonPending || (roundPending ?? 0);
   const settling = loadingOfficialData || loadingLeaderboard || loadingHomeData || loadingSummaries;
   const navigate = useNavigate();
   const desktop = useDesktop();
@@ -63,8 +83,6 @@ export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNo
   const [votersMatch, setVotersMatch] = useState<Match | null>(null);
 
   const participantCount = leaderboardData.length;
-  const summary = summaries?.find((s) => s.groupId.toString() === activeGroupId?.toString());
-  const pending = summary?.pendingPredictions ?? 0;
   const activeGroup = userGroups.find((g) => g.id.toString() === activeGroupId?.toString());
   // Con cuota, el resumen cuenta solo a quien ha pagado: «estás tú solo» saldría con la liga llena.
   const alone = summary?.participants === 1 && !(activeGroup?.entryFee && participantCount > 1);
@@ -148,7 +166,7 @@ export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNo
               rankedTotal={rankedCount(leaderboardData)}
               feeNote={activeGroup?.entryFeeNote}
               pending={pending}
-              hasMatches={matches.items.length > 0}
+              completed={matches.items.length > 0 && summary !== undefined && roundPending !== null}
               onRanking={openRanking}
               onPredict={openPredictions}
             />
@@ -176,6 +194,8 @@ export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNo
                 pending={pending}
                 onSeeAll={openRanking}
                 onPredict={openPredictions}
+                failed={leaderboardError}
+                onRetry={retryLeaderboard}
               />
               {standings && standings.rows.length > 0 && (
                 <StandingsPanel
