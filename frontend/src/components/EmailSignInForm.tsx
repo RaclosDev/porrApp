@@ -1,8 +1,13 @@
 import { Check, Eye, EyeOff } from 'lucide-react';
-import { useId, useState, type FormEvent } from 'react';
+import { useEffect, useId, useState, type FormEvent } from 'react';
 import { useEmailSignIn, type EmailSignInMode, type SignInOptions } from '../hooks/useGoogleSignIn';
 import { requestPasswordReset } from '../services/api';
 import { ApiError, isApiError } from '../services/apiError';
+import {
+  forgetPendingRegistration,
+  pendingRegistrationEmail,
+  rememberPendingRegistration,
+} from '../services/pendingRegistration';
 import { errorMessage } from '../utils/errors';
 import Field, { FormError } from './Field';
 
@@ -33,6 +38,7 @@ interface EmailSignInFormProps {
 export type Step = 'form' | 'code' | 'forgot';
 
 const codeLengthError = `El código tiene ${CODE_LENGTH} cifras.`;
+const missingPasswordError = 'Escribe la contraseña que elegiste.';
 const emailShapeError = 'Escribe un email válido, como nombre@ejemplo.com.';
 const linkButton =
   'bg-transparent border-0 p-0 text-inherit underline cursor-pointer text-[0.8125rem] min-h-11';
@@ -105,20 +111,30 @@ export default function EmailSignInForm({
   const ui = family ? FAMILY : GLASS;
   const id = useId();
   const { signIn, confirm } = useEmailSignIn(signInOptions);
-  const [email, setEmail] = useState('');
+  // Vuelve de mirar el correo con la página recargada: sigue en el código en vez de empezar.
+  const [resumedEmail] = useState(() => (mode === 'login' ? null : pendingRegistrationEmail()));
+  const [email, setEmail] = useState(resumedEmail ?? '');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   // Campo culpable del último error de validación: lo marca aria-invalid (sacudida de O8).
   const [invalidField, setInvalidField] = useState<'email' | 'password' | null>(null);
-  const [step, setStepState] = useState<Step>('form');
+  const [step, setStepState] = useState<Step>(resumedEmail ? 'code' : 'form');
   // Al volver del código o del «olvidé» el formulario entra desde la izquierda (T09).
   const [cameBack, setCameBack] = useState(false);
   const registering = mode === 'register';
   const auto = mode === 'auto';
 
+  // El panel oculta lo demás también cuando se empieza en el código.
+  useEffect(() => {
+    if (resumedEmail) onStepChange?.('code');
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- solo al montar
+  }, []);
+
   const setStep = (next: Step) => {
+    if (next === 'code') rememberPendingRegistration(email.trim());
+    else forgetPendingRegistration();
     setError('');
     setInvalidField(null);
     setStepState(next);
@@ -135,11 +151,18 @@ export default function EmailSignInForm({
       <CodeForm
         ui={ui}
         email={email.trim()}
+        password={password}
+        onPassword={setPassword}
+        askPassword={resumedEmail !== null}
         onConfirm={async (code) => {
           await confirm(email.trim(), code, password);
+          forgetPendingRegistration();
           await onSignedIn?.();
         }}
-        onResend={() => signIn('register', email.trim(), password)}
+        onResend={async () => {
+          await signIn('register', email.trim(), password);
+          rememberPendingRegistration(email.trim());
+        }}
         onBack={() => setStep('form')}
       />
     );
@@ -339,13 +362,26 @@ export default function EmailSignInForm({
 interface CodeFormProps {
   ui: Ui;
   email: string;
+  password: string;
+  onPassword: (password: string) => void;
+  /** La página se recargó en este paso y la contraseña no se guarda: hay que volver a escribirla. */
+  askPassword: boolean;
   onConfirm: (code: string) => Promise<void>;
   onResend: () => Promise<unknown>;
   onBack: () => void;
 }
 
 /** Segundo paso del registro: el código de 6 cifras que llega al email. */
-function CodeForm({ ui, email, onConfirm, onResend, onBack }: CodeFormProps) {
+function CodeForm({
+  ui,
+  email,
+  password,
+  onPassword,
+  askPassword,
+  onConfirm,
+  onResend,
+  onBack,
+}: CodeFormProps) {
   const id = useId();
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
@@ -358,6 +394,10 @@ function CodeForm({ ui, email, onConfirm, onResend, onBack }: CodeFormProps) {
     const digits = code.replace(/\D/g, '');
     if (digits.length !== CODE_LENGTH) {
       setError(codeLengthError);
+      return;
+    }
+    if (!password) {
+      setError(missingPasswordError);
       return;
     }
     setBusy(true);
@@ -374,6 +414,10 @@ function CodeForm({ ui, email, onConfirm, onResend, onBack }: CodeFormProps) {
   const resend = async () => {
     setError('');
     setResent(false);
+    if (!password) {
+      setError(missingPasswordError);
+      return;
+    }
     try {
       await onResend();
       setResent(true);
@@ -413,6 +457,22 @@ function CodeForm({ ui, email, onConfirm, onResend, onBack }: CodeFormProps) {
           />
         )}
       </Field>
+      {askPassword && (
+        <Field id={`${id}-password`} label="Contraseña">
+          {(control) => (
+            <input
+              {...control}
+              type="password"
+              autoComplete="new-password"
+              maxLength={72}
+              value={password}
+              onChange={(event) => onPassword(event.target.value)}
+              aria-invalid={error === missingPasswordError ? true : undefined}
+              className={ui.input}
+            />
+          )}
+        </Field>
+      )}
       {error && <FormError>{error}</FormError>}
       {resent && !error && (
         <p role="status" className={ui.ok}>

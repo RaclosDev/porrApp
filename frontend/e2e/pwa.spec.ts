@@ -63,3 +63,36 @@ test('private API responses are never reused offline, even if an old cache reapp
     }),
   ).toBeNull();
 });
+
+test('the first visit does not reload the page and a new version waits for a screen change', async ({
+  page,
+}) => {
+  let documents = 0;
+  page.on('request', (request) => {
+    if (request.isNavigationRequest() && request.frame() === page.mainFrame()) documents += 1;
+  });
+  const controlled = () => page.evaluate(() => Boolean(navigator.serviceWorker.controller));
+
+  await page.goto('/registro');
+  const email = page.locator('input[type="email"]').first();
+  await email.fill('ana@example.test');
+  await expect.poll(controlled).toBe(true);
+  await expect(email).toHaveValue('ana@example.test');
+  expect(documents).toBe(1);
+
+  await page.evaluate(() => {
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      document.documentElement.dataset.updated = 'true';
+    });
+  });
+  // Otra dirección con el mismo ámbito: para el navegador es una versión nueva del worker.
+  await page.evaluate(() => navigator.serviceWorker.register('/sw.js?version=nueva'));
+  await expect(page.locator('html[data-updated="true"]')).toHaveCount(1);
+  await expect(email).toHaveValue('ana@example.test');
+  expect(documents).toBe(1);
+
+  await email.blur();
+  await page.locator('a[href="/privacidad"]').first().click();
+  await expect.poll(() => documents).toBe(2);
+  await expect(page).toHaveURL(/\/privacidad$/);
+});

@@ -75,6 +75,8 @@ export function initAnalytics(): void {
 
 function loadAnalytics(): void {
   if (loaded || !isAnalyticsAvailable()) return;
+  // El enlace del correo lleva el token para cambiar la contraseña: esa visita no se mide.
+  if (window.location.pathname === '/restablecer-contrasena') return;
   loaded = true;
 
   window.dataLayer = window.dataLayer || [];
