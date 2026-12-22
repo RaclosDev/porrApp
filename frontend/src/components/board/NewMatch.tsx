@@ -1,5 +1,5 @@
 import SelectMenu from '../SelectMenu';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useFlip } from '../../hooks/useFlip';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -14,6 +14,7 @@ import GamePicker from './GamePicker';
 import { formOf, leaguePointsSummary, rulesSummary } from './boardFormat';
 import { RosterAvatar } from '../RosterFaces';
 import FieldInput from './FieldInput';
+import { newRequestId } from '../../utils/requestId';
 
 type Board = ReturnType<typeof useBoardLeague>;
 
@@ -45,6 +46,7 @@ export default function NewMatch({ board, league }: Props) {
   const [teamCount, setTeamCount] = useState(2);
   const [newName, setNewName] = useState('');
   const [fields, setFields] = useState<Record<string, string>>({});
+  const requestRef = useRef<{ content: string; id: string } | null>(null);
   const game: BoardGame | undefined = league.games.find((item) => item.id === gameId);
   const teams =
     game &&
@@ -112,19 +114,24 @@ export default function NewMatch({ board, league }: Props) {
 
   const start = async () => {
     if (!game) return;
+    const draft = {
+      gameId: game.id,
+      sides: sides(),
+      sideNames:
+        teams && game.rules.teams === 'TEAMS'
+          ? filledTeams().map(
+              (group, index) => teamNames[group.index]?.trim() || `Equipo ${index + 1}`,
+            )
+          : undefined,
+      fields,
+    };
+    // Si se pierde la respuesta y se vuelve a pulsar, la misma partida lleva la misma clave y no se duplica.
+    const content = JSON.stringify(draft);
+    if (requestRef.current?.content !== content)
+      requestRef.current = { content, id: newRequestId() };
+    const clientRequestId = requestRef.current.id;
     const match = await board.changeMatch(
-      () =>
-        createMatch(league.id, {
-          gameId: game.id,
-          sides: sides(),
-          sideNames:
-            teams && game.rules.teams === 'TEAMS'
-              ? filledTeams().map(
-                  (group, index) => teamNames[group.index]?.trim() || `Equipo ${index + 1}`,
-                )
-              : undefined,
-          fields,
-        }),
+      () => createMatch(league.id, { ...draft, clientRequestId }),
       'No se pudo empezar la partida',
     );
     if (match) navigate(`/partida?m=${match.id}`, { replace: true });

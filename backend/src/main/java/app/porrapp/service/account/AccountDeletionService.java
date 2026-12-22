@@ -2,6 +2,7 @@ package app.porrapp.service.account;
 
 import app.porrapp.service.league.LeagueService;
 import app.porrapp.service.league.LeagueMembershipService;
+import app.porrapp.service.league.LeaguePrizesService;
 import app.porrapp.exception.BusinessException;
 import app.porrapp.model.League;
 import app.porrapp.model.Membership;
@@ -41,6 +42,7 @@ public class AccountDeletionService {
     private final PredictionRepository predictionRepository;
     private final LeagueService leagueService;
     private final LeagueMembershipService membershipService;
+    private final LeaguePrizesService prizesService;
 
     @Transactional
     @CacheEvict(value = {"userGroups", "groupById", "groupByCode", "leaderboard"}, allEntries = true)
@@ -95,6 +97,7 @@ public class AccountDeletionService {
         membershipRepository.deleteAll(membershipRepository.findByUserId(user.getId()));
         predictionRepository.flush();
         membershipRepository.flush();
+        prizesService.forgetUser(user.getId());
         userAccountRepository.delete(user);
     }
 }
