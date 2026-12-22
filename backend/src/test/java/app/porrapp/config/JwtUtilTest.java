@@ -124,4 +124,37 @@ class JwtUtilTest {
         assertThrows(IllegalStateException.class, () -> new JwtUtil("", environment));
         assertThrows(IllegalStateException.class, () -> new JwtUtil("too-short-key", environment));
     }
+
+    @Test
+    @DisplayName("Una clave que estuvo en el historial público se reconoce por su huella, sin escribirla aquí")
+    void knowsLeakedSecretsByTheirHash() {
+        assertTrue(JwtUtil.LEAKED_SECRET_HASHES.stream().allMatch(hash -> hash.matches("[0-9a-f]{64}")));
+        // Vector conocido de SHA-256: si la huella se calculase de otra forma, no coincidiría ninguna.
+        assertEquals("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", JwtUtil.sha256("abc"));
+    }
+
+    @Test
+    @DisplayName("Con una clave filtrada, producción arranca pero no firma con ella")
+    void replacesLeakedSecretInProduction() {
+        MockEnvironment prod = new MockEnvironment();
+        prod.setActiveProfiles("prod");
+
+        JwtUtil replaced = new JwtUtil(SECRET, prod, java.util.Set.of(JwtUtil.sha256(SECRET)));
+
+        assertNotEquals(new JwtUtil(SECRET, prod).signature("baja", "1"), replaced.signature("baja", "1"));
+        assertNotEquals(new JwtUtil(SECRET, prod, java.util.Set.of(JwtUtil.sha256(SECRET))).signature("baja", "1"),
+                replaced.signature("baja", "1"));
+    }
+
+    @Test
+    @DisplayName("La firma de un enlace depende del uso, del valor y de la clave")
+    void signsLinksPerPurpose() {
+        JwtUtil jwtUtil = new JwtUtil(SECRET, new MockEnvironment());
+
+        assertEquals(jwtUtil.signature("baja", "1"), jwtUtil.signature("baja", "1"));
+        assertNotEquals(jwtUtil.signature("baja", "1"), jwtUtil.signature("baja", "2"));
+        assertNotEquals(jwtUtil.signature("baja", "1"), jwtUtil.signature("otro", "1"));
+        assertNotEquals(jwtUtil.signature("baja", "1"),
+                new JwtUtil(SECRET + "x", new MockEnvironment()).signature("baja", "1"));
+    }
 }

@@ -32,6 +32,15 @@ describe('reportClientError', () => {
     expect(body.path).toBe('/ligas/7');
   });
 
+  it('quita los códigos de invitación y de enlaces compartidos', async () => {
+    window.history.pushState({}, '', '/join/ABC123?x=1');
+    reportClientError('error', new Error('Failed to fetch https://porrapp.app/ver/tok-en'));
+
+    const [body] = await sentBodies();
+    expect(body.path).toBe('/join/[código]');
+    expect(body.message).toBe('Error: Failed to fetch https://porrapp.app/ver/[código]');
+  });
+
   it('no repite el mismo error y envía como mucho cinco por página', () => {
     reportClientError('error', 'mismo');
     reportClientError('error', 'mismo');

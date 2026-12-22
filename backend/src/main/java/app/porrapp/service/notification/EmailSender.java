@@ -13,12 +13,28 @@ public interface EmailSender {
     void send(Email email);
 
     /**
-     * @param to      destinatario
-     * @param subject asunto
-     * @param text    cuerpo en texto plano
-     * @param html    el mismo cuerpo en HTML
+     * Manda el correo y espera la respuesta: para lo que hay que reintentar si no sale.
+     *
+     * @return si el proveedor lo ha aceptado
      */
-    record Email(String to, String subject, String text, String html) {
+    boolean sendAndWait(Email email);
+
+    /**
+     * @param to              destinatario
+     * @param subject         asunto
+     * @param text            cuerpo en texto plano
+     * @param html            el mismo cuerpo en HTML
+     * @param unsubscribeLink enlace de baja para la cabecera List-Unsubscribe, o {@code null} si el correo no la lleva
+     */
+    record Email(String to, String subject, String text, String html, String unsubscribeLink) {
+
+        public Email(String to, String subject, String text, String html) {
+            this(to, subject, text, html, null);
+        }
+
+        public Email withUnsubscribeLink(String link) {
+            return new Email(to, subject, text, html, link);
+        }
 
         /** Que el contenido (con el enlace de un solo uso) no acabe en los logs. */
         @Override

@@ -1,5 +1,6 @@
 package app.porrapp.service.notification;
 
+import app.porrapp.config.JwtUtil;
 import app.porrapp.model.MatchReminderSent;
 import app.porrapp.model.UserAccount;
 import app.porrapp.repository.MatchReminderSentRepository;
@@ -7,6 +8,7 @@ import app.porrapp.repository.UserAccountRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.mock.env.MockEnvironment;
 
 import java.time.Instant;
 import java.util.Optional;
@@ -26,12 +28,16 @@ class ReminderEmailChannelTest {
     private final EmailSender emailSender = mock(EmailSender.class);
     private final MatchReminderSentRepository reminders = mock(MatchReminderSentRepository.class);
     private final UserAccountRepository users = mock(UserAccountRepository.class);
+    private final ReminderUnsubscribe unsubscribe = new ReminderUnsubscribe(
+            new JwtUtil("clave-de-pruebas-de-mas-de-32-caracteres", new MockEnvironment()), users,
+            "https://porrapp.test/");
     private final ReminderEmailChannel channel =
-            new ReminderEmailChannel(emailSender, reminders, users, "https://porrapp.test/");
+            new ReminderEmailChannel(emailSender, reminders, users, unsubscribe, "https://porrapp.test/");
 
     @BeforeEach
     void setUp() {
         when(emailSender.enabled()).thenReturn(true);
+        when(emailSender.sendAndWait(any())).thenReturn(true);
         when(users.findById(1L)).thenReturn(Optional.of(UserAccount.builder().id(1L)
                 .googleEmail("ana@test.invalid").participantName("Ana").build()));
     }
@@ -43,7 +49,8 @@ class ReminderEmailChannelTest {
         verify(reminders).existsForUserByChannelSince(1L, MatchReminderSent.EMAIL,
                 NOW.minus(ReminderEmailChannel.PAUSE));
         ArgumentCaptor<EmailSender.Email> email = ArgumentCaptor.forClass(EmailSender.Email.class);
-        verify(emailSender).send(email.capture());
+        verify(emailSender).sendAndWait(email.capture());
+        assertThat(email.getValue().unsubscribeLink()).isEqualTo(unsubscribe.link(1L));
         assertThat(email.getValue().to()).isEqualTo("ana@test.invalid");
         assertThat(email.getValue().subject()).isEqualTo("Te falta predecir Betis – Sevilla");
         assertThat(email.getValue().text())
@@ -58,12 +65,23 @@ class ReminderEmailChannelTest {
     }
 
     @Test
+    void aRejectedEmailDoesNotCountAsSentAndIsTriedAgainLater() {
+        when(emailSender.sendAndWait(any())).thenReturn(false, true);
+
+        assertThat(channel.remind(1L, MESSAGE, NOW)).isFalse();
+        assertThat(channel.remind(1L, MESSAGE, NOW.plusSeconds(300))).isFalse();
+        verify(emailSender).sendAndWait(any());
+
+        assertThat(channel.remind(1L, MESSAGE, NOW.plus(ReminderEmailChannel.RETRY_PAUSE))).isTrue();
+    }
+
+    @Test
     void sendsAtMostOneEmailADayToEachPerson() {
         when(reminders.existsForUserByChannelSince(any(), any(), any())).thenReturn(true);
 
         assertThat(channel.remind(1L, MESSAGE, NOW)).isFalse();
 
-        verify(emailSender, never()).send(any());
+        verify(emailSender, never()).sendAndWait(any());
     }
 
     @Test
@@ -72,7 +90,7 @@ class ReminderEmailChannelTest {
 
         assertThat(channel.remind(1L, MESSAGE, NOW)).isFalse();
 
-        verify(emailSender, never()).send(any());
+        verify(emailSender, never()).sendAndWait(any());
     }
 
     @Test
@@ -83,6 +101,6 @@ class ReminderEmailChannelTest {
         assertThat(channel.remind(2L, MESSAGE, NOW)).isFalse();
         assertThat(channel.remind(3L, MESSAGE, NOW)).isFalse();
 
-        verify(emailSender, never()).send(any());
+        verify(emailSender, never()).sendAndWait(any());
     }
 }

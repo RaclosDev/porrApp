@@ -73,6 +73,7 @@ class SyncServiceTest {
     @Mock private app.porrapp.service.tournament.OfficialMatchdayService officialMatchdayService;
     @Mock private app.porrapp.service.formulaone.FormulaOneSyncService formulaOneSyncService;
     @Mock private CompetitionSeasonService seasonService;
+    @Mock private SyncOutageAlarm outageAlarm;
 
     @Spy private SyncLock syncLock = new SyncLock();
 
@@ -595,5 +596,32 @@ class SyncServiceTest {
         verify(provider, never()).fetchScoreboardEvents(anyString(), anyString());
         verify(standingsService, never()).recalculate(any(), anyList());
         assertEquals("circuit_breaker_open", syncService.getLastSyncStatus());
+    }
+
+    @Test
+    @DisplayName("Solo cuenta como caída la competición de la que el proveedor no da ningún día")
+    void tellsTheAlarmWhichCompetitionsGaveNoData() throws Exception {
+        when(competitionRepository.findAll()).thenReturn(List.of(worldCup, laLiga));
+        when(provider.fetchScoreboardEvents(eq("esp.1"), anyString()))
+                .thenThrow(new java.io.IOException("HTTP 503"))
+                .thenReturn(JSON.createArrayNode());
+        when(provider.fetchScoreboardEvents(Competition.WORLD_CUP_EXTERNAL_ID, "2026"))
+                .thenReturn(JSON.readTree("[{\"id\": \"1\"}]"));
+        doThrow(new IllegalStateException("evento roto")).when(matchEventProcessor).process(any(), any(), any());
+
+        syncService.syncAll();
+
+        assertEquals("error", syncService.getLastSyncStatus());
+        verify(outageAlarm).passFinished(eq(java.util.Set.of()), any());
+
+        when(provider.fetchScoreboardEvents(eq("esp.1"), anyString())).thenThrow(new java.io.IOException("HTTP 503"));
+        syncService.syncAll();
+
+        verify(outageAlarm).passFinished(eq(java.util.Set.of("LaLiga EA Sports")), any());
+
+        when(provider.isAvailable(org.mockito.ArgumentMatchers.<String>any())).thenReturn(false);
+        syncService.syncAll();
+
+        verify(outageAlarm).passFinished(eq(java.util.Set.of("LaLiga EA Sports", "FIFA World Cup 2026")), any());
     }
 }

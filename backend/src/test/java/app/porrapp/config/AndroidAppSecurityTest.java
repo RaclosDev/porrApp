@@ -18,7 +18,9 @@ import java.time.Instant;
 import java.util.Optional;
 
 import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(AndroidAppController.class)
@@ -55,6 +57,14 @@ class AndroidAppSecurityTest {
                         .contentType("application/json").content("{\"version\":12}"))
                 .andExpect(status().isNoContent());
         verify(versions).record("owner@test.invalid", 12);
+    }
+
+    @Test
+    void servesTheMinimumVersionAndBlocksNobodyByDefault() throws Exception {
+        mvc.perform(get("/api/users/me/android-app")).andExpect(status().isUnauthorized());
+        authenticate();
+        mvc.perform(get("/api/users/me/android-app").header("Authorization", "Bearer test-session"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.minVersion").value(0));
     }
 
     @Test

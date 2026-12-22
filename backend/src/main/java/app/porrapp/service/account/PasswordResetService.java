@@ -80,7 +80,7 @@ public class PasswordResetService {
         }
         if (user.getPasswordHash() == null) {
             if (emailThrottle.tryAcquire(email)) {
-                emailSender.send(AccountNoticeEmails.signsInWithProvider(user.getGoogleEmail(),
+                emailThrottle.send(AccountNoticeEmails.signsInWithProvider(user.getGoogleEmail(),
                         user.getParticipantName(), AccountNoticeEmails.provider(user), publicBaseUrl));
             }
             return;
@@ -98,7 +98,7 @@ public class PasswordResetService {
                 .createdAt(now)
                 .expiresAt(now.plus(TOKEN_TTL))
                 .build());
-        emailSender.send(PasswordResetEmail.build(user.getGoogleEmail(), user.getParticipantName(),
+        emailThrottle.send(PasswordResetEmail.build(user.getGoogleEmail(), user.getParticipantName(),
                 publicBaseUrl + "/restablecer-contrasena#token=" + token, publicBaseUrl));
         log.info("Enlace para cambiar la contraseña enviado (usuario {}).", user.getId());
     }

@@ -21,6 +21,8 @@ Requisitos: Node.js 22, JDK 21 y PostgreSQL.
 
 El archivo `.env` de la raíz lo lee Docker Compose; Maven y Vite no lo cargan automáticamente. Para levantar solo PostgreSQL, prepara ese archivo como arriba y ejecuta `docker compose up -d postgres` desde la raíz.
 
+Compose usa PostgreSQL 18, como producción, con un volumen nuevo (`postgres18_data`). Si ya tenías una base local con la versión 16, sus datos siguen en el volumen `postgres_data`, pero la 18 no los puede abrir: empieza con una base vacía o vuelca la antigua con `pg_dump` y restáurala en la nueva.
+
 Crea `frontend/.env.local` con `VITE_GOOGLE_CLIENT_ID=tu-identificador.apps.googleusercontent.com` (el mismo identificador del backend). Después, en una terminal:
 
 ```bash
@@ -67,6 +69,10 @@ Un HTTP 2xx de Apple, FCM u otro proveedor confirma la aceptación del envío, n
 | Nuevos miembros | Incorporaciones, nueva temporada, inicio de día de juego |
 | Jornada terminada | Fin de jornada y resultados de F1 |
 
+De 0:00 a 9:00 (hora peninsular) no salen recordatorios ni avisos de resultados (`QuietHours`): el recordatorio que caería ahí sale la noche anterior a partir de las 21:00, y «Jornada terminada» y los resultados de F1 esperan a las 9:00. Los avisos de póker y juegos de mesa no descansan.
+
+El recordatorio por correo, para quien no tiene ningún dispositivo que reciba avisos, lleva la cabecera `List-Unsubscribe` con un enlace firmado a `/baja-avisos`: apaga «Predicciones pendientes» sin iniciar sesión.
+
 Las entregas se conservan por dispositivo en `push_delivery_retries` (migraciones V58 y V59), aunque otro dispositivo del usuario acepte el aviso. Cada entrega nueva lleva un token aleatorio dentro del mensaje cifrado. El service worker confirma mediante `POST /api/push/receipts` después de que `showNotification()` termine correctamente; no necesita una sesión abierta. El token solo permite confirmar ese aviso y caduca 24 horas después de su plazo de entrega. El endpoint no devuelve datos y comparte el límite de peticiones de `/api/push/`.
 
 El primer acuse de un dispositivo activa `receipts_enabled`. Hasta entonces, la aceptación del proveedor detiene los reintentos: un worker antiguo nunca podría confirmar. A partir de ese primer acuse, las entregas sin confirmar se reintentan aunque el proveedor las aceptase. Hay un máximo de **tres intentos totales**, con esperas de dos y cuatro minutos, sin ampliar la caducidad original. La prueba manual también registra el acuse y permite activar esta capacidad; su TTL de 60 segundos impide reenvíos tardíos.
@@ -106,6 +112,9 @@ ORDER BY u.id, d.observed_at DESC;
 | `GOOGLE_CLIENT_ID` | Google OAuth; Compose lo usa también en la build del frontend |
 | `VITE_GOOGLE_CLIENT_ID` | Google OAuth en `frontend/.env.local` al ejecutar Vite por separado |
 | `CORS_ALLOWED_ORIGINS` | Orígenes permitidos |
+| `ACCOUNT_EMAILS_PER_HOUR_AND_IP`, `ACCOUNT_EMAILS_PER_HOUR` | Correos de registro y contraseña por hora: desde una IP (20) y en total (60). Al llegar al total se avisa al administrador |
+| `ANDROID_MIN_VERSION` | `versionCode` mínimo de la app de Android; por debajo solo se puede actualizar. 0 (por defecto) no bloquea ninguna |
+| `BACKUP_RUNS_URL` | Dónde mira la vigilancia diaria la última copia de seguridad correcta; vacía, no lo mira |
 | `APP_SEED_PAST_TOURNAMENTS` | `true` da de alta torneos ya jugados (Eurocopa 2024) e importa sus partidos al arrancar, para probar en local un torneo con grupos de otra forma con su cuadro y sus grupos completos. Nunca en producción |
 
 La plantilla completa está en [`.env.example`](../.env.example).
@@ -123,7 +132,7 @@ Las pruebas de navegador usan la build de producción, sin cuentas ni datos real
 
 `npm run lint` incluye la comprobación de tipos (`tsc --noEmit` en modo `strict`). En el backend, los tests de migraciones y el de arranque completo levantan un PostgreSQL real con Testcontainers (se saltan si no hay Docker). La cobertura queda en `frontend/coverage/` y `backend/target/site/jacoco/`.
 
-La CI exige Docker para que las pruebas de integración no se salten. Los mínimos de cobertura son 52 % de líneas, 50 % de sentencias, 46 % de funciones y 42 % de ramas en frontend; 80 % de líneas y 58 % de ramas en backend. Son mínimos para detectar retrocesos respecto al estado medido, no una garantía de ausencia de errores. Consulta el [alcance de las verificaciones y limitaciones](calidad.md).
+La CI exige Docker para que las pruebas de integración no se salten. Los mínimos de cobertura son 82 % de líneas, 81 % de sentencias, 76 % de funciones y 72 % de ramas en frontend (más altos en `src/utils` y `src/hooks`); 80 % de líneas y 58 % de ramas en backend. Son mínimos para detectar retrocesos respecto al estado medido, no una garantía de ausencia de errores. Consulta el [alcance de las verificaciones y limitaciones](calidad.md).
 
 El workflow de [GitHub Actions](../.github/workflows/ci.yml) ejecuta lo mismo en cada PR y en cada push a `main`, pero solo los jobs de la parte que cambia (lo decide `.github/scripts/detect-changes.sh`): el frontend si cambia `frontend/`, el backend si cambia `backend/` y la imagen Docker si cambian el `Dockerfile` o los manifiestos de dependencias. Un cambio en la propia CI, la ejecución semanal y la manual lo pasan todo. La cobertura de las dos partes queda en el resumen de la ejecución. Railway solo despliega cuando la CI pasa.
 

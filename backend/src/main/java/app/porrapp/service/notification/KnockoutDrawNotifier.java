@@ -114,6 +114,8 @@ public class KnockoutDrawNotifier {
 
     /** Rondas recién sorteadas sin completar, por usuario con avisos activados y liga. */
     List<Pending> findPending(Instant now) {
+        // Los cruces de la NBA se conocen de madrugada: el aviso espera a la mañana.
+        if (QuietHours.isQuiet(now)) return List.of();
         Map<Long, List<Match>> calendars = new HashMap<>();
         List<Pending> pending = new ArrayList<>();
         List<Edition> editions = new ArrayList<>(editionRepository.findActiveByPoolFormat(PoolFormat.KNOCKOUTS_ONLY));

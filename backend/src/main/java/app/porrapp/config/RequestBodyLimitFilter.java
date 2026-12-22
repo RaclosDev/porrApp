@@ -1,5 +1,6 @@
 package app.porrapp.config;
 
+import app.porrapp.util.SharedCodes;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ReadListener;
 import jakarta.servlet.ServletException;
@@ -59,7 +60,8 @@ public class RequestBodyLimitFilter extends OncePerRequestFilter {
         int limit = limitFor(request);
         long declared = request.getContentLengthLong();
         if (declared > limit) {
-            log.warn("Cuerpo de {} bytes rechazado en {} (máximo {})", declared, request.getRequestURI(), limit);
+            log.warn("Cuerpo de {} bytes rechazado en {} (máximo {})", declared,
+                    SharedCodes.redact(request.getRequestURI()), limit);
             response.setStatus(HttpStatus.PAYLOAD_TOO_LARGE.value());
             response.setContentType(MediaType.APPLICATION_JSON_VALUE);
             response.setCharacterEncoding("UTF-8");

@@ -107,6 +107,15 @@ public class WebPushSender {
     }
 
     /**
+     * Deja el aviso en la cola de reintentos en vez de mandarlo ya: {@link PushRetryWorker} lo entrega al acabar el
+     * horario de descanso ({@link QuietHours}), si su etiqueta lo respeta.
+     */
+    public Result defer(String endpoint, String payload, int ttlSeconds, Long userId) {
+        return retryQueue != null && retryQueue.enqueue(endpoint, userId, payload, Instant.now(), ttlSeconds)
+                ? Result.QUEUED : Result.FAILED;
+    }
+
+    /**
      * Deja escrito qué cuenta pierde un dispositivo y de qué tipo. Quien recibe {@link Result#GONE} lo
      * borra, y sin esta línea no queda rastro de por qué alguien ha dejado de recibir avisos.
      */

@@ -1,5 +1,6 @@
 package app.porrapp.config;
 
+import app.porrapp.util.SharedCodes;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.ServletRequest;
@@ -95,7 +96,7 @@ public class RateLimitingFilter extends OncePerRequestFilter {
         if (isRateLimitedPath(path, request.getMethod()) && !DemoCrawl.isCrawl(request)) {
             String clientKey = rateLimitKey(request);
             if (!isAllowed(clientKey)) {
-                log.warn("Rate limit excedido para {} en {}", clientKey, path);
+                log.warn("Rate limit excedido para {} en {}", clientKey, SharedCodes.redact(path));
                 response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
                 response.setContentType(MediaType.APPLICATION_JSON_VALUE);
                 response.setHeader("Retry-After", "60");
@@ -178,7 +179,7 @@ public class RateLimitingFilter extends OncePerRequestFilter {
      * ForwardedHeaderFilter (server.forward-headers-strategy=framework) oculta la cabecera y pone
      * en getRemoteAddr() su primer valor, que elige el cliente.
      */
-    String getClientIp(HttpServletRequest request) {
+    public String getClientIp(HttpServletRequest request) {
         ServletRequest original = request;
         while (original instanceof ServletRequestWrapper wrapper) {
             original = wrapper.getRequest();

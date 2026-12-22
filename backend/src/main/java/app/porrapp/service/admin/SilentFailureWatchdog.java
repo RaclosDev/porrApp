@@ -13,12 +13,14 @@ import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
+import java.io.IOException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
@@ -49,9 +51,16 @@ public class SilentFailureWatchdog {
     static final Duration SCORING_OVERDUE = Duration.ofHours(12);
     /** Todas las tareas vigiladas se repiten cada cuarto de hora o menos. */
     static final Duration JOB_IDLE = Duration.ofHours(2);
+    /** La copia es diaria; las dos horas de más cubren lo que GitHub retrasa las tareas programadas. */
+    static final Duration BACKUP_STALE = Duration.ofHours(26);
+    /** Una consulta suelta a GitHub puede fallar (tiene un cupo por IP compartida) sin que la copia esté mal. */
+    static final int MAX_UNREADABLE_BACKUP_CHECKS = 2;
     private static final int MAX_NAMES = 5;
 
-    /** Tareas que se repiten todo el día, con el nombre que entiende quien lee la alarma. */
+    /**
+     * Tareas que se repiten todo el día, por el nombre de su {@code @SchedulerLock}, con el que entiende quien lee la
+     * alarma. Solo se pregunta por estas: la fila que deja en {@code shedlock} una tarea renombrada no cuenta.
+     */
     static final Map<String, String> JOBS = jobs();
 
     private final EditionRepository editions;
@@ -61,6 +70,10 @@ public class SilentFailureWatchdog {
     private final UserAccountRepository users;
     private final SchedulerLockReader locks;
     private final AdminAlertSender alerts;
+    private final BackupStatusReader backups;
+
+    /** Comprobaciones seguidas en las que no se ha podido saber nada de la copia. */
+    private int unreadableBackupChecks;
 
     @Scheduled(cron = "0 5 10 * * *", zone = "Europe/Madrid")
     @SchedulerLock(name = "silentFailureWatchdog", lockAtMostFor = "PT10M")
@@ -79,6 +92,7 @@ public class SilentFailureWatchdog {
         look(findings, "las predicciones sin puntuar", () -> unscoredPredictions(now));
         look(findings, "los avisos sin confirmar", () -> unconfirmedDevices(now));
         look(findings, "las tareas programadas", this::idleJobs);
+        look(findings, "las copias de seguridad", () -> staleBackup(now));
         if (findings.isEmpty()) return findings;
 
         log.warn("Comprobación diaria: {}", findings);
@@ -138,12 +152,33 @@ public class SilentFailureWatchdog {
                 + idle.stream().map(name -> JOBS.getOrDefault(name, name)).collect(Collectors.joining(", ")) + ".";
     }
 
+    private String staleBackup(Instant now) {
+        if (!backups.enabled()) return null;
+        Optional<Instant> last;
+        try {
+            last = backups.lastSuccess();
+        } catch (IOException e) {
+            unreadableBackupChecks++;
+            log.warn("No se pudo consultar la última copia de seguridad ({} seguidas): {}", unreadableBackupChecks,
+                    e.getMessage());
+            return unreadableBackupChecks < MAX_UNREADABLE_BACKUP_CHECKS ? null
+                    : "No se ha podido comprobar la copia de seguridad en las últimas " + unreadableBackupChecks
+                            + " revisiones.";
+        }
+        unreadableBackupChecks = 0;
+        if (last.isEmpty()) return "No hay ninguna copia de seguridad correcta de la base de datos.";
+        Duration age = Duration.between(last.get(), now);
+        if (age.compareTo(BACKUP_STALE) <= 0) return null;
+        return "La última copia de seguridad correcta es de hace "
+                + (age.toHours() < 48 ? age.toHours() + " horas." : age.toDays() + " días.");
+    }
+
     private static Map<String, String> jobs() {
         Map<String, String> jobs = new LinkedHashMap<>();
         jobs.put("fullSync", "sincronización de resultados");
         jobs.put("liveSync", "marcadores en directo");
         jobs.put("matchReminders", "recordatorios de predicción");
-        jobs.put("seriesReminders", "recordatorios de eliminatorias");
+        jobs.put("knockoutReminders", "recordatorios de eliminatorias");
         jobs.put("survivorReminders", "recordatorios de superviviente");
         jobs.put("matchdayFinishedAlerts", "avisos de fin de jornada");
         jobs.put("pushDeliveryRetries", "reintentos de avisos");

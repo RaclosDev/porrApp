@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 
 public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long> {
@@ -16,6 +17,9 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long
     Optional<Long> findFamilyIdByTokenHash(@Param("hash") String tokenHash);
 
     Optional<RefreshToken> findByTokenHash(String tokenHash);
+
+    /** Los que ha entregado la sesión después de ese token. */
+    List<RefreshToken> findByFamilyIdAndIdGreaterThan(Long familyId, Long id);
 
     /** Olvida los tokens rotados hace tiempo de las sesiones que siguen vivas. */
     @Modifying

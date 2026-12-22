@@ -1,7 +1,7 @@
 services:
   postgres:
-    # Fijada por digest como las imágenes del Dockerfile.
-    image: postgres:16-alpine@sha256:aa6cb33cf4c19c765cefcf48d96176258800870a9a1e930ad126200f9d825139
+    # La misma versión que producción, fijada por digest como las imágenes del Dockerfile.
+    image: postgres:18-alpine@sha256:123b17998ccaf47e53b502e8c6a1e79afd8f579c6f3eec83c563da026f957395
     container_name: porrapp-db
     restart: unless-stopped
     environment:
@@ -11,7 +11,8 @@ services:
     ports:
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      # Volumen con nombre propio: PostgreSQL 18 no abre los datos del 16, que se quedan en postgres_data.
+      - postgres18_data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 10s
@@ -47,5 +48,5 @@ services:
 
 
 volumes:
-  postgres_data:
+  postgres18_data:
 

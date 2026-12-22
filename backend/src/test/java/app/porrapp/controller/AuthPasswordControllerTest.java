@@ -7,6 +7,7 @@ import app.porrapp.config.RateLimitingFilter;
 import app.porrapp.config.SecurityConfig;
 import app.porrapp.model.UserAccount;
 import app.porrapp.repository.UserAccountRepository;
+import app.porrapp.service.account.AccountEmailThrottle;
 import app.porrapp.service.account.PasswordAuthService;
 import app.porrapp.service.account.PasswordResetService;
 import app.porrapp.service.account.SessionService.SessionTokens;
@@ -26,6 +27,7 @@ import java.time.Instant;
 import java.util.Optional;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -50,6 +52,9 @@ class AuthPasswordControllerTest {
 
     @MockitoBean
     private PasswordResetService passwordResetService;
+
+    @MockitoBean
+    private AccountEmailThrottle accountEmails;
 
     @MockitoBean
     private JwtUtil jwtUtil;
@@ -142,5 +147,19 @@ class AuthPasswordControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.token").value("access-9"))
                 .andExpect(header().string(HttpHeaders.SET_COOKIE, containsString("refresh-9")));
+    }
+
+    @Test
+    void tooManyEmailsFromTheSameAddressStopRegistrationAndRecovery() throws Exception {
+        doThrow(new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Demasiados")).when(accountEmails)
+                .requireRoom("203.0.113.7");
+
+        for (String path : new String[] {"/api/auth/password/register", "/api/auth/password/reset-request"}) {
+            mockMvc.perform(post(path).header(HttpHeaders.ORIGIN, APP_ORIGIN)
+                            .header("X-Forwarded-For", "10.0.0.1, 203.0.113.7")
+                            .contentType(MediaType.APPLICATION_JSON).content(BODY))
+                    .andExpect(status().isTooManyRequests());
+        }
+        verifyNoInteractions(passwordAuthService, passwordResetService);
     }
 }

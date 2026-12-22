@@ -212,6 +212,16 @@ class SurvivorReminderServiceTest {
     }
 
     @Test
+    void aRoundThatStartsInTheEarlyHoursIsRemindedTheEveningBefore() {
+        friday.setMatchDate(AppTime.fromLocal(LocalDateTime.of(2026, 11, 14, 2, 0)));
+
+        // Un día antes son las 2:00 del viernes: el aviso sale el jueves a las 21:00.
+        assertThat(service.findPending(AppTime.fromLocal(LocalDateTime.of(2026, 11, 12, 20, 55)))).isEmpty();
+        assertThat(service.findPending(AppTime.fromLocal(LocalDateTime.of(2026, 11, 12, 21, 0)))).hasSize(2);
+        assertThat(service.findPending(AppTime.fromLocal(LocalDateTime.of(2026, 11, 13, 2, 0)))).isEmpty();
+    }
+
+    @Test
     void doesNothingWithoutVapidKeys() {
         when(sender.isEnabled()).thenReturn(false);
 

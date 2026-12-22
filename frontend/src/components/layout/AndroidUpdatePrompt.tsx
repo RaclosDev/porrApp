@@ -1,5 +1,11 @@
-import { useState } from 'react';
-import { androidAppOutdated, openAndroidStoreListing } from '../../services/androidApp';
+import { useEffect, useState } from 'react';
+import {
+  androidAppOutdated,
+  androidAppVersion,
+  isAndroidApp,
+  openAndroidStoreListing,
+} from '../../services/androidApp';
+import { request } from '../../services/http';
 
 const DISMISSED_KEY = 'porrapp:android-update-dismissed';
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -13,13 +19,63 @@ function dismissedRecently(): boolean {
   }
 }
 
+/** La versión instalada es más antigua que la mínima que admite el servidor. Sin respuesta, no se bloquea. */
+function useUnsupportedVersion(): boolean {
+  const [unsupported, setUnsupported] = useState(false);
+  useEffect(() => {
+    const version = androidAppVersion();
+    if (!isAndroidApp() || version === null) return;
+    let active = true;
+    request<{ minVersion: number }>('/users/me/android-app')
+      .then(({ minVersion }) => {
+        if (active && version < minVersion) setUnsupported(true);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+  return unsupported;
+}
+
 /**
  * Aviso de la app de Google Play cuando hay una versión más nueva publicada. Casi todo PorrApp es la
  * web y se actualiza sola: esto es solo para la parte nativa (acceso con Google, ajustes de
- * notificaciones, pantalla de arranque). Si se cierra, vuelve como mucho una vez al día.
+ * notificaciones, pantalla de arranque). Si se cierra, vuelve como mucho una vez al día. Por debajo de
+ * la versión mínima del servidor tapa la app y no se puede cerrar.
  */
 export default function AndroidUpdatePrompt() {
   const [hidden, setHidden] = useState(() => !androidAppOutdated() || dismissedRecently());
+  const unsupported = useUnsupportedVersion();
+
+  if (unsupported) {
+    return (
+      <div className="fixed inset-0 z-[999999] flex items-center justify-center bg-black/60 p-5">
+        <div
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="android-unsupported-title"
+          aria-describedby="android-unsupported-text"
+          className="paper-panel album-sheet flex w-full max-w-[350px] flex-col items-center gap-2.5 rounded-[4px] border border-[var(--ink)] px-5 py-5"
+        >
+          <p id="android-unsupported-title" className="m-0 text-center font-bold text-main">
+            Actualiza PorrApp para seguir
+          </p>
+          <p id="android-unsupported-text" className="m-0 text-center text-sm text-main">
+            Esta versión ya no funciona.
+          </p>
+          <button
+            type="button"
+            autoFocus
+            onClick={openAndroidStoreListing}
+            className="glass-btn primary-btn mt-[5px] px-[15px] py-2 font-bold text-main"
+          >
+            Actualizar en Google Play
+          </button>
+        </div>
+      </div>
+    );
+  }
   if (hidden) return null;
 
   const dismiss = () => {

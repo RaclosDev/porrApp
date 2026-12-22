@@ -1,10 +1,12 @@
 package app.porrapp.service.account;
 
 import app.porrapp.config.JwtUtil;
+import app.porrapp.model.PushSubscription;
 import app.porrapp.model.RefreshToken;
 import app.porrapp.model.RefreshTokenFamily;
 import app.porrapp.model.UserAccount;
 import app.porrapp.repository.RefreshTokenFamilyRepository;
+import app.porrapp.repository.PushSubscriptionRepository;
 import app.porrapp.repository.RefreshTokenRepository;
 import app.porrapp.repository.UserAccountRepository;
 import app.porrapp.service.account.SessionService.SessionTokens;
@@ -59,6 +61,9 @@ class SessionServiceTest {
 
     @Autowired
     private UserAccountRepository userAccountRepository;
+
+    @Autowired
+    private PushSubscriptionRepository pushSubscriptionRepository;
 
     private UserAccount user(String email) {
         return em.persist(UserAccount.builder().googleEmail(email).googleName(email).participantName(email).build());
@@ -165,7 +170,8 @@ class SessionServiceTest {
         UserAccount luis = user("luis@test.com");
         SessionTokens stolen = sessionService.start(luis);
         SessionTokens otherDevice = sessionService.start(luis);
-        SessionTokens legit = sessionService.refresh(stolen.refreshToken()).orElseThrow();
+        SessionTokens legit = sessionService.refresh(sessionService.refresh(stolen.refreshToken()).orElseThrow()
+                .refreshToken()).orElseThrow();
         rotatedAgo(stolen.refreshToken(), SessionService.REUSE_GRACE.plusSeconds(1));
 
         assertThat(sessionService.refresh(stolen.refreshToken())).isEmpty();
@@ -188,6 +194,141 @@ class SessionServiceTest {
         assertThat(retry.refreshToken()).isNotEqualTo(lost.refreshToken());
         assertThat(familyOf(retry.refreshToken()).getRevokedAt()).isNull();
         assertThat(sessionService.refresh(retry.refreshToken())).isPresent();
+    }
+
+    /** Como si el token se hubiera entregado hace rato y nadie lo hubiera presentado. */
+    private void issuedAgo(String refreshToken, Duration ago) {
+        RefreshToken token = tokenRepository.findByTokenHash(SessionService.hash(refreshToken)).orElseThrow();
+        token.setCreatedAt(Instant.now().minus(ago));
+        em.flush();
+    }
+
+    /** Rota el token y se pierde la respuesta hace {@code ago}; devuelve el sucesor que nadie recibió. */
+    private String lostResponse(String refreshToken, Duration ago) {
+        String lost = sessionService.refresh(refreshToken).orElseThrow().refreshToken();
+        rotatedAgo(refreshToken, ago);
+        issuedAgo(lost, ago);
+        return lost;
+    }
+
+    @Test
+    void aLostResponseDoesNotCloseTheSessionEvenIfTheNetworkTakesHours() {
+        SessionTokens session = sessionService.start(user("tunel@test.com"));
+        String lost = lostResponse(session.refreshToken(), Duration.ofHours(5));
+
+        SessionTokens recovered = sessionService.refresh(session.refreshToken()).orElseThrow();
+
+        SessionTokens next = sessionService.refresh(recovered.refreshToken()).orElseThrow();
+        assertThat(familyOf(next.refreshToken()).getRevokedAt()).isNull();
+        // El que se perdió ya no vale: si aparece, alguien lo tenía.
+        assertThat(sessionService.refresh(lost)).isEmpty();
+        assertThat(familyOf(next.refreshToken()).getRevokedAt()).isNotNull();
+    }
+
+    @Test
+    void losingTheResponseTwiceInARowIsAlsoRecovered() {
+        SessionTokens session = sessionService.start(user("dos-tuneles@test.com"));
+        lostResponse(session.refreshToken(), Duration.ofHours(3));
+        SessionTokens lostAgain = sessionService.refresh(session.refreshToken()).orElseThrow();
+        issuedAgo(lostAgain.refreshToken(), Duration.ofHours(2));
+
+        SessionTokens recovered = sessionService.refresh(session.refreshToken()).orElseThrow();
+
+        assertThat(sessionService.refresh(recovered.refreshToken())).isPresent();
+    }
+
+    @Test
+    void afterADayALostResponseIsNoLongerForgiven() {
+        SessionTokens session = sessionService.start(user("ayer@test.com"));
+        lostResponse(session.refreshToken(), SessionService.LOST_RESPONSE_WINDOW.plusSeconds(1));
+
+        assertThat(sessionService.refresh(session.refreshToken())).isEmpty();
+        assertThat(familyOf(session.refreshToken()).getRevokedAt()).isNotNull();
+    }
+
+    /** El ladrón entra con el token anterior; cuando el dueño vuelve con el suyo, se cierra todo. */
+    @Test
+    void aThiefWithThePreviousTokenIsCaughtWhenTheOwnerComesBack() {
+        SessionTokens stolen = sessionService.start(user("robada@test.com"));
+        SessionTokens owner = sessionService.refresh(stolen.refreshToken()).orElseThrow();
+        rotatedAgo(stolen.refreshToken(), Duration.ofMinutes(5));
+        issuedAgo(owner.refreshToken(), Duration.ofMinutes(5));
+
+        SessionTokens thief = sessionService.refresh(stolen.refreshToken()).orElseThrow();
+        assertThat(sessionService.refresh(owner.refreshToken())).isEmpty();
+
+        assertThat(sessionService.refresh(thief.refreshToken())).isEmpty();
+        assertThat(sessionService.refresh(stolen.refreshToken())).isEmpty();
+    }
+
+    @Test
+    void onceTheOwnerHasRefreshedThePreviousTokenIsATheft() {
+        SessionTokens stolen = sessionService.start(user("tarde@test.com"));
+        SessionTokens second = sessionService.refresh(stolen.refreshToken()).orElseThrow();
+        SessionTokens owner = sessionService.refresh(second.refreshToken()).orElseThrow();
+        rotatedAgo(stolen.refreshToken(), Duration.ofMinutes(5));
+
+        assertThat(sessionService.refresh(stolen.refreshToken())).isEmpty();
+        assertThat(sessionService.refresh(owner.refreshToken())).isEmpty();
+    }
+
+    /** Tras un corte largo, dos pestañas reintentan a la vez: vale la respuesta que se quede en la cookie, sea cual sea. */
+    @Test
+    void twoTabsRecoveringAtOnceBothGetATokenThatWorks() {
+        SessionTokens session = sessionService.start(user("pestanas@test.com"));
+        lostResponse(session.refreshToken(), Duration.ofMinutes(10));
+
+        SessionTokens firstTab = sessionService.refresh(session.refreshToken()).orElseThrow();
+        SessionTokens secondTab = sessionService.refresh(session.refreshToken()).orElseThrow();
+
+        assertThat(familyOf(secondTab.refreshToken()).getRevokedAt()).isNull();
+        SessionTokens next = sessionService.refresh(firstTab.refreshToken()).orElseThrow();
+        assertThat(familyOf(next.refreshToken()).getRevokedAt()).isNull();
+        assertThat(sessionService.refresh(secondTab.refreshToken())).isPresent();
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void concurrentRecoveriesKeepTheSession() {
+        UserAccount user = userAccountRepository.save(UserAccount.builder().googleEmail("carrera-tardia@test.com")
+                .googleName("Tardía").participantName("Tardía").build());
+        SessionTokens session = sessionService.start(user);
+        String lost = sessionService.refresh(session.refreshToken()).orElseThrow().refreshToken();
+        for (String token : List.of(session.refreshToken(), lost)) {
+            RefreshToken stored = tokenRepository.findByTokenHash(SessionService.hash(token)).orElseThrow();
+            stored.setCreatedAt(Instant.now().minus(Duration.ofHours(1)));
+            if (stored.getRotatedAt() != null) stored.setRotatedAt(stored.getCreatedAt().plusSeconds(1));
+            tokenRepository.save(stored);
+        }
+        ExecutorService pool = Executors.newFixedThreadPool(4);
+        List<Optional<SessionTokens>> results;
+        try {
+            results = List.of(1, 2, 3, 4).stream()
+                    .map(i -> CompletableFuture.supplyAsync(() -> sessionService.refresh(session.refreshToken()), pool))
+                    .toList().stream().map(CompletableFuture::join).toList();
+        } finally {
+            pool.shutdown();
+        }
+
+        assertThat(results).allMatch(Optional::isPresent);
+        assertThat(sessionService.refresh(results.get(0).orElseThrow().refreshToken())).isPresent();
+        assertThat(sessionService.refresh(lost)).isEmpty();
+    }
+
+    @Test
+    void closingEverySessionAlsoUnregistersTheNotificationDevices() {
+        UserAccount ana = user("dispositivos@test.com");
+        UserAccount luis = user("otra-persona@test.com");
+        for (UserAccount owner : List.of(ana, luis)) {
+            em.persist(PushSubscription.builder().user(owner).endpoint("https://fcm.googleapis.com/fcm/send/" + owner.getId())
+                    .p256dh("k").auth("a").build());
+        }
+        em.flush();
+
+        sessionService.revokeAllOfUser(ana.getId());
+
+        assertThat(pushSubscriptionRepository.findByUserIdIn(List.of(ana.getId(), luis.getId())))
+                .extracting(device -> device.getUser().getId()).containsExactly(luis.getId());
     }
 
     @Test

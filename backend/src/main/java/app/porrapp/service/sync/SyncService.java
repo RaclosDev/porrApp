@@ -69,6 +69,7 @@ public class SyncService {
     private final MatchRepository matchRepository;
     private final SyncLock syncLock;
     private final app.porrapp.service.formulaone.FormulaOneSyncService formulaOneSyncService;
+    private final SyncOutageAlarm outageAlarm;
 
 
     /** Un partido cuenta como «en juego» desde 15 min antes del inicio hasta 4 h después si no ha terminado. */
@@ -137,11 +138,25 @@ public class SyncService {
         }
     }
 
-    /** Resultado de sincronizar una competición en una pasada. */
+    /**
+     * Resultado de sincronizar una competición en una pasada.
+     *
+     * @param unreachable el proveedor no ha dado ningún dato: no es lo mismo que un evento suelto que no se entiende
+     */
     private record CompetitionSync(String competition, String status, int matchesUpdated, int teamsUpdated,
-                                   String error, boolean tournamentResultsChanged, int clockUpdated) {
+                                   String error, boolean tournamentResultsChanged, int clockUpdated,
+                                   boolean unreachable) {
+        CompetitionSync(String competition, String status, int matchesUpdated, int teamsUpdated, String error,
+                        boolean tournamentResultsChanged, int clockUpdated) {
+            this(competition, status, matchesUpdated, teamsUpdated, error, tournamentResultsChanged, clockUpdated, false);
+        }
+
         static CompetitionSync failed(String competition, String status, String error) {
             return new CompetitionSync(competition, status, 0, 0, error, false, 0);
+        }
+
+        static CompetitionSync unreachable(String competition, String status, String error) {
+            return new CompetitionSync(competition, status, 0, 0, error, false, 0, true);
         }
     }
 
@@ -158,6 +173,7 @@ public class SyncService {
             log.info("Sincronización omitida: ya hay otra en curso.");
             return;
         }
+        List<CompetitionSync> results = List.of();
         try {
             java.util.Set<Long> inUse = new java.util.HashSet<>(editionRepository.findCompetitionIdsInUse());
             List<Competition> competitions = competitionRepository.findAll().stream()
@@ -166,12 +182,16 @@ public class SyncService {
                     .toList();
             if (competitions.isEmpty()) {
                 log.info("No hay competiciones con ligas activas que sincronizar.");
-                return;
+            } else {
+                results = syncCompetitions(competitions, false);
             }
-            recordStatus(syncCompetitions(competitions, false));
+            recordStatus(results);
         } finally {
             syncLock.unlock();
         }
+        // Con el cierre ya suelto: avisar puede esperar a la red.
+        outageAlarm.passFinished(results.stream().filter(CompetitionSync::unreachable)
+                .map(CompetitionSync::competition).collect(java.util.stream.Collectors.toSet()), Instant.now());
     }
 
     /**
@@ -265,10 +285,11 @@ public class SyncService {
         if (!provider.isAvailable(competition.getExternalId())) {
             log.warn("Sincronización de {} omitida: el circuit breaker de {} está abierto",
                     competition.getName(), provider.getProviderName());
-            return CompetitionSync.failed(competition.getName(), STATUS_CIRCUIT_OPEN, "circuit breaker abierto");
+            return CompetitionSync.unreachable(competition.getName(), STATUS_CIRCUIT_OPEN, "circuit breaker abierto");
         }
         SyncBatch batch = new SyncBatch(competition);
         boolean tournament = GroupTournamentTables.applies(competition);
+        boolean unreachable = false;
         try {
             Map<String, Team> teams = eventTeams.cache();
 
@@ -285,13 +306,16 @@ public class SyncService {
                 List<LocalDate> days = liveOnly
                         ? List.of(today, today.minusDays(1))
                         : List.of(today.minusDays(1), today, today.plusDays(1));
+                boolean answered = false;
                 for (LocalDate day : days) {
                     try {
                         processEvents(provider.fetchScoreboardEvents(slug, day.format(ESPN_DATE)), teams, batch);
+                        answered = true;
                     } catch (Exception e) {
                         batch.recordError(day + ": " + e.getMessage());
                     }
                 }
+                unreachable = !answered;
                 if (!liveOnly) syncUpcomingDays(competition, provider, teams, batch, today);
             }
             matchEventProcessor.resolveQualifiers(batch);
@@ -308,12 +332,12 @@ public class SyncService {
             boolean available = provider.isAvailable(competition.getExternalId());
             return new CompetitionSync(competition.getName(), batch.hasErrors() ? STATUS_ERROR : available ? STATUS_SUCCESS : STATUS_CIRCUIT_OPEN,
                     batch.matchesUpdated(), batch.teamsUpdated(), batch.hasErrors() ? batch.errorMessage() : available ? null : "circuit breaker abierto",
-                    tournament && batch.resultsChanged(), batch.clockUpdated());
+                    tournament && batch.resultsChanged(), batch.clockUpdated(), unreachable);
         } catch (Exception e) {
             log.error("Falló la sincronización de {} con {}: {}", competition.getName(), provider.getProviderName(), e.getMessage(), e);
             // Lo que ya se haya guardado antes del fallo también cuenta para el aviso y el recálculo.
             return new CompetitionSync(competition.getName(), STATUS_ERROR, batch.matchesUpdated(),
-                    batch.teamsUpdated(), e.getMessage(), tournament && batch.resultsChanged(), batch.clockUpdated());
+                    batch.teamsUpdated(), e.getMessage(), tournament && batch.resultsChanged(), batch.clockUpdated(), true);
         }
     }
 
@@ -329,7 +353,7 @@ public class SyncService {
             return new CompetitionSync(competition.getName(), STATUS_SUCCESS, result.updated(), 0, null, false, 0);
         } catch (Exception e) {
             log.warn("Falló la sincronización de {}: {}", competition.getName(), e.getMessage());
-            return CompetitionSync.failed(competition.getName(), STATUS_ERROR, e.getMessage());
+            return CompetitionSync.unreachable(competition.getName(), STATUS_ERROR, e.getMessage());
         }
     }
 

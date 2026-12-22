@@ -16,6 +16,9 @@ import java.time.Instant;
 @RequiredArgsConstructor
 public class SyncHealthIndicator implements HealthIndicator {
 
+    /** Con una pasada completa cada 15 minutos, una hora sin ninguna es que ha dejado de ejecutarse. */
+    static final long STALE_MINUTES = 60;
+
     private final SyncService syncService;
 
     @Override
@@ -31,7 +34,8 @@ public class SyncHealthIndicator implements HealthIndicator {
         long minutesSinceLastSync = Duration.between(lastSync, Instant.now()).toMinutes();
         String status = syncService.getLastSyncStatus();
 
-        Health.Builder builder = ("success".equalsIgnoreCase(status) || "INITIALIZING".equalsIgnoreCase(status))
+        boolean ok = "success".equalsIgnoreCase(status) || "INITIALIZING".equalsIgnoreCase(status);
+        Health.Builder builder = ok && minutesSinceLastSync <= STALE_MINUTES
                 ? Health.up()
                 : Health.down();
 

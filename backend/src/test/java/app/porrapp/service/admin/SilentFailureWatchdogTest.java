@@ -10,14 +10,28 @@ import app.porrapp.service.notification.PushMessage;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
+import org.springframework.beans.factory.config.BeanDefinition;
+import org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider;
+import org.springframework.core.type.filter.AnnotationTypeFilter;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
 
+import java.io.IOException;
+import java.lang.reflect.Method;
+import java.time.Duration;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -34,8 +48,9 @@ class SilentFailureWatchdogTest {
     private final UserAccountRepository users = mock(UserAccountRepository.class);
     private final SchedulerLockReader locks = mock(SchedulerLockReader.class);
     private final AdminAlertSender alerts = mock(AdminAlertSender.class);
+    private final BackupStatusReader backups = mock(BackupStatusReader.class);
     private final SilentFailureWatchdog watchdog = new SilentFailureWatchdog(editions, matches, matchPredictions,
-            deliveries, users, locks, alerts);
+            deliveries, users, locks, alerts, backups);
 
     @BeforeEach
     void everythingIsFine() {
@@ -96,6 +111,59 @@ class SilentFailureWatchdogTest {
                 "1 partido de una liga empezó hace más de 6 horas y sigue sin cerrar.",
                 "12 predicciones de partidos terminados siguen sin puntos.",
                 "Ana no confirma ningún aviso desde hace 7 días: se dan por entregados y su móvil no los enseña.");
+    }
+
+    /** Con un nombre que ya no existe, la alarma sale cada día por la fila antigua y la tarea real queda sin vigilar. */
+    @Test
+    void watchesOnlyScheduledTasksThatExistAndRunOftenEnough() throws Exception {
+        var scanner = new ClassPathScanningCandidateComponentProvider(false);
+        scanner.addIncludeFilter(new AnnotationTypeFilter(Component.class));
+        Map<String, Scheduled> tasks = new HashMap<>();
+        for (BeanDefinition bean : scanner.findCandidateComponents("app.porrapp")) {
+            for (Method method : Class.forName(bean.getBeanClassName()).getDeclaredMethods()) {
+                SchedulerLock lock = method.getAnnotation(SchedulerLock.class);
+                if (lock != null) tasks.put(lock.name(), method.getAnnotation(Scheduled.class));
+            }
+        }
+
+        assertThat(tasks.keySet()).containsAll(SilentFailureWatchdog.JOBS.keySet());
+        // Una tarea con hora fija (cron) pasaría más de JOB_IDLE parada sin que falle nada.
+        assertThat(SilentFailureWatchdog.JOBS.keySet()).allSatisfy(name ->
+                assertThat(tasks.get(name).cron()).as(name).isEmpty());
+    }
+
+    @Test
+    void reportsABackupOlderThanADayAndABit() throws Exception {
+        when(backups.enabled()).thenReturn(true);
+        when(backups.lastSuccess()).thenReturn(Optional.of(NOW.minus(Duration.ofHours(26))));
+        assertThat(watchdog.check(NOW)).isEmpty();
+
+        when(backups.lastSuccess()).thenReturn(Optional.of(NOW.minus(Duration.ofHours(27))));
+        assertThat(watchdog.check(NOW))
+                .containsExactly("La última copia de seguridad correcta es de hace 27 horas.");
+
+        when(backups.lastSuccess()).thenReturn(Optional.of(NOW.minus(Duration.ofDays(8))));
+        assertThat(watchdog.check(NOW)).containsExactly("La última copia de seguridad correcta es de hace 8 días.");
+
+        when(backups.lastSuccess()).thenReturn(Optional.empty());
+        assertThat(watchdog.check(NOW))
+                .containsExactly("No hay ninguna copia de seguridad correcta de la base de datos.");
+    }
+
+    @Test
+    void oneFailedBackupQueryIsNotAnAlarmButASecondInARowIs() throws Exception {
+        when(backups.enabled()).thenReturn(true);
+        when(backups.lastSuccess()).thenThrow(new IOException("GitHub respondió 403"));
+        assertThat(watchdog.check(NOW)).isEmpty();
+        verifyNoInteractions(alerts);
+        assertThat(watchdog.check(NOW))
+                .containsExactly("No se ha podido comprobar la copia de seguridad en las últimas 2 revisiones.");
+
+        // Una consulta que contesta vuelve a empezar la cuenta.
+        doReturn(Optional.of(NOW)).when(backups).lastSuccess();
+        assertThat(watchdog.check(NOW)).isEmpty();
+        doThrow(new IOException("sin red")).when(backups).lastSuccess();
+        assertThat(watchdog.check(NOW)).isEmpty();
     }
 
     @Test
