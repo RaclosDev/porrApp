@@ -58,6 +58,15 @@ class SyncHealthIndicatorTest {
     }
 
     @Test
+    @DisplayName("Una sincronizacion que lleva mas de una hora sin ejecutarse reporta DOWN aunque la ultima fuera bien")
+    void testStaleSync() {
+        when(syncService.getLastSyncTime()).thenReturn(Instant.now().minus(61, ChronoUnit.MINUTES));
+        when(syncService.getLastSyncStatus()).thenReturn("success");
+
+        assertEquals(Status.DOWN, healthIndicator.health().getStatus());
+    }
+
+    @Test
     @DisplayName("Fallo en sincronizacion reporta DOWN con mensaje de error")
     void testFailedSync() {
         when(syncService.getLastSyncTime()).thenReturn(Instant.now().minus(10, ChronoUnit.MINUTES));
