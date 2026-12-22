@@ -44,6 +44,8 @@ class PredictionPersistenceTest {
     private SeasonStandingsService seasonStandingsService;
     @org.springframework.test.context.bean.override.mockito.MockitoBean
     private org.springframework.cache.CacheManager cacheManager;
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    private ReopeningGuard reopeningGuard;
 
     @Test
     void savingAgainUpdatesTheExistingPredictionAndPreservesItsPaymentRecord() {

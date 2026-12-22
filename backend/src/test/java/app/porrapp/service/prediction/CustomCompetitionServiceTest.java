@@ -45,6 +45,7 @@ class CustomCompetitionServiceTest {
     @Mock UserAccountRepository users;
     @Mock MembershipRepository memberships;
     @Mock CustomLockService lockService;
+    @Mock ReopeningGuard reopeningGuard;
     @InjectMocks CustomCompetitionService service;
 
     private final Long leagueId = 7L;
@@ -290,7 +291,7 @@ class CustomCompetitionServiceTest {
     }
 
     @Test
-    void changingTheCriterionMayReopenClosedPicks() {
+    void changingTheCriterionWithNothingClosedIsAllowed() {
         Edition edition = bracketEdition();
         edition.setLockMode(app.porrapp.model.PredictionLockMode.PER_ROUND);
 

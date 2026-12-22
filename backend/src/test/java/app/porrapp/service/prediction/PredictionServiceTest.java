@@ -59,6 +59,9 @@ class PredictionServiceTest {
     @Mock
     private ScoreInvalidationService scoreInvalidationService;
 
+    @Mock
+    private ReopeningGuard reopeningGuard;
+
     @InjectMocks
     private PredictionService predictionService;
 
@@ -89,7 +92,7 @@ class PredictionServiceTest {
         when(editionRepository.findByLeagueIdAndStatus(100L, "ACTIVE")).thenReturn(Optional.of(custom));
         when(membershipRepository.existsById(any())).thenReturn(true);
         when(predictionRepository.findByUserGoogleEmailAndEditionLeagueId("owner@test.com", 100L)).thenReturn(Optional.empty());
-        when(customLockService.state(custom)).thenReturn(lockState(true));
+        when(customLockService.state(custom, java.util.Set.of())).thenReturn(lockState(true));
 
         BusinessException error = assertThrows(BusinessException.class, () ->
                 predictionService.createPrediction("owner@test.com", "Tarde", new PredictionDataDTO(), 100L));
@@ -116,7 +119,7 @@ class PredictionServiceTest {
         Edition season = seasonEdition(app.porrapp.model.SeasonPhase.STANDINGS, app.porrapp.model.SeasonPhase.MATCHDAYS);
         stubSeasonSave(season);
         when(predictionRepository.findByUserGoogleEmailAndEditionLeagueId("owner@test.com", 100L)).thenReturn(Optional.empty());
-        when(customLockService.state(season)).thenReturn(lockState(true));
+        when(customLockService.state(season, java.util.Set.of())).thenReturn(lockState(true));
         when(predictionRepository.save(any())).thenAnswer(call -> call.getArgument(0));
         PredictionDataDTO data = new PredictionDataDTO();
         data.setStandings(java.util.Map.of("", java.util.Map.of("direct", List.of(1L, 2L))));
@@ -140,7 +143,7 @@ class PredictionServiceTest {
         prediction.setBracketData(saved);
         when(predictionRepository.findByUserGoogleEmailAndEditionLeagueId("owner@test.com", 100L))
                 .thenReturn(Optional.of(prediction));
-        when(customLockService.state(season)).thenReturn(lockState(false));
+        when(customLockService.state(season, java.util.Set.of())).thenReturn(lockState(false));
         when(predictionRepository.save(any())).thenAnswer(call -> call.getArgument(0));
 
         PredictionDataDTO zones = new PredictionDataDTO();
@@ -422,7 +425,7 @@ class PredictionServiceTest {
         when(editionRepository.findByLeagueIdAndStatus(100L, "ACTIVE")).thenReturn(Optional.of(knockouts));
         when(membershipRepository.existsById(any())).thenReturn(true);
         when(predictionRepository.findByUserGoogleEmailAndEditionLeagueId("owner@test.com", 100L)).thenReturn(Optional.empty());
-        when(customLockService.state(knockouts)).thenReturn(lockState(true));
+        when(customLockService.state(knockouts, java.util.Set.of())).thenReturn(lockState(true));
 
         predictionService.createPrediction("owner@test.com", "Tarde", new PredictionDataDTO(), 100L);
 
@@ -441,7 +444,7 @@ class PredictionServiceTest {
         when(editionRepository.findByLeagueIdAndStatus(100L, "ACTIVE")).thenReturn(Optional.of(knockouts));
         when(membershipRepository.existsById(any())).thenReturn(true);
         when(predictionRepository.findByUserGoogleEmailAndEditionLeagueId("owner@test.com", 100L)).thenReturn(Optional.empty());
-        when(customLockService.state(knockouts)).thenReturn(lockState(true));
+        when(customLockService.state(knockouts, java.util.Set.of())).thenReturn(lockState(true));
         doThrow(BusinessException.conflict("Ese cruce ya ha empezado y no se puede cambiar"))
                 .when(customLockService).requireLockedPartsUnchanged(any(), isNull(), any());
 

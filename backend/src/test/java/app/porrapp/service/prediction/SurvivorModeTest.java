@@ -188,6 +188,7 @@ class SurvivorModeTest {
         @Mock MembershipRepository membershipRepository;
         @Mock MatchScoringCalculator matchScoringCalculator;
         @Mock ScoreInvalidationService scoreInvalidationService;
+        @Mock ReopeningGuard reopeningGuard;
         @InjectMocks MatchPredictionService service;
 
         private final Instant soon = Instant.now().plus(2, ChronoUnit.DAYS);

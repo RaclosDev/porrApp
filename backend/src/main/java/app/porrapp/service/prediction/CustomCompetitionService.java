@@ -15,6 +15,7 @@ import app.porrapp.model.MatchStatusNormalized;
 import app.porrapp.model.Membership;
 import app.porrapp.model.PredictionLockMode;
 import app.porrapp.model.Team;
+import app.porrapp.model.UserAccount;
 import app.porrapp.repository.CompetitionTeamRepository;
 import app.porrapp.repository.EditionRepository;
 import app.porrapp.repository.MatchRepository;
@@ -48,6 +49,7 @@ public class CustomCompetitionService {
     private final CompetitionService competitionService;
     private final SeasonStandingsService seasonStandingsService;
     private final CustomLockService lockService;
+    private final ReopeningGuard reopeningGuard;
 
     private static final java.time.format.DateTimeFormatter FIRST_MATCH_FORMAT =
             java.time.format.DateTimeFormatter.ofPattern("d/M/yyyy HH:mm")
@@ -56,7 +58,7 @@ public class CustomCompetitionService {
     /** Margen máximo antes del partido: 30 días. */
     static final int MAX_LOCK_OFFSET_MINUTES = 30 * 24 * 60;
 
-    /** Cambia el cierre; si la nueva fecha es posterior, los pronósticos ya cerrados vuelven a abrirse. */
+    /** Cambia el cierre. Lo que ya está cerrado con predicciones no se puede reabrir: un cambio que lo haría se rechaza. */
     @Transactional
     @CacheEvict(value = {"userGroups", "groupById", "groupByCode"}, allEntries = true)
     public Edition setLockConfig(Long leagueId, String email, PredictionLockMode mode, Integer offsetMinutes,
@@ -64,6 +66,13 @@ public class CustomCompetitionService {
         Edition edition = editionRepository.findByLeagueIdAndStatus(leagueId, "ACTIVE")
                 .orElseThrow(() -> BusinessException.notFound("Liga no encontrada"));
         LeagueAdmins.require(edition.getLeague(), email, "Solo el administrador puede cambiar el cierre");
+        ReopeningGuard.Snapshot before = reopeningGuard.snapshot(edition);
+        applyLockConfig(edition, mode, offsetMinutes, lockDate);
+        reopeningGuard.requireNothingReopened(before, edition);
+        return edition;
+    }
+
+    private void applyLockConfig(Edition edition, PredictionLockMode mode, Integer offsetMinutes, Instant lockDate) {
         if (mode == null) throw BusinessException.badRequest("Elige cómo se cierran las predicciones");
         if (app.porrapp.model.PoolFormat.isRaceBased(edition.getPoolFormat())) {
             throw BusinessException.badRequest("En Fórmula 1 cada Gran Premio se cierra al empezar la clasificación");
@@ -74,7 +83,8 @@ public class CustomCompetitionService {
         }
         // Por jornadas y superviviente se pronostica partido a partido: se cierran igual.
         if (app.porrapp.model.PoolFormat.isMatchBased(edition.getPoolFormat())) {
-            return setMatchdayLock(edition, mode, offset);
+            setMatchdayLock(edition, mode, offset);
+            return;
         }
         // Temporada completa: jornadas y eliminatorias se cierran por partes (por rondas o por partidos) y las
         // zonas al empezar la fase regular. Nunca una fecha: cerraría la liga entera.
@@ -85,7 +95,7 @@ public class CustomCompetitionService {
             edition.setLockMode(mode);
             edition.setLockOffsetMinutes(offset);
             edition.setLockDate(null);
-            return edition;
+            return;
         }
         if (mode == PredictionLockMode.PER_DAY) {
             throw BusinessException.badRequest("El cierre por días es solo para ligas por jornadas");
@@ -122,11 +132,10 @@ public class CustomCompetitionService {
                 throw BusinessException.badRequest("Con ese margen el cierre ya habría pasado");
             }
         }
-        return edition;
     }
 
     /** Liga por jornadas: cada partido, cada día o cada jornada al empezar su primer partido, menos el margen. */
-    private Edition setMatchdayLock(Edition edition, PredictionLockMode mode, int offset) {
+    private static void setMatchdayLock(Edition edition, PredictionLockMode mode, int offset) {
         if (mode != PredictionLockMode.PER_MATCH && mode != PredictionLockMode.PER_DAY
                 && mode != PredictionLockMode.PER_ROUND) {
             throw BusinessException.badRequest("Una liga por jornadas se cierra por partidos, por días o por jornadas");
@@ -135,26 +144,14 @@ public class CustomCompetitionService {
         edition.setLockOffsetMinutes(offset);
         // Cada partido se cierra por su cuenta: una fecha de cierre de antes cerraría toda la liga.
         edition.setLockDate(null);
-        return edition;
-    }
-
-    private static boolean reopensClosedParts(CustomLockService.LockState before, CustomLockService.LockState after) {
-        if (before.fullyLocked() && !after.fullyLocked()) return true;
-        for (String group : before.groups()) {
-            if (!after.groupLocked(group)) return true;
-        }
-        for (int round = 0; round < before.picks().size(); round++) {
-            for (int index = 0; index < before.picks().get(round).size(); index++) {
-                if (before.pickLocked(round, index) && !after.pickLocked(round, index)) return true;
-            }
-        }
-        return false;
     }
 
     /** Estado del cierre para los miembros: qué grupos y ganadores siguen abiertos. */
     @Transactional(readOnly = true)
     public CustomLockService.LockState lockState(Long leagueId, String email) {
-        return lockService.state(memberEdition(leagueId, email));
+        Edition edition = memberEdition(leagueId, email);
+        Long userId = userAccountRepository.findByGoogleEmail(email).map(UserAccount::getId).orElse(null);
+        return lockService.state(edition, reopeningGuard.frozenFor(userId, edition));
     }
 
     /** Predicción de zonas de una liga de temporada completa: tablas, zonas con sus plazas y cierre. */
@@ -451,8 +448,11 @@ public class CustomCompetitionService {
         }
         Edition edition = editionRepository.findByLeagueIdAndStatus(leagueId, "ACTIVE")
                 .orElseThrow(() -> BusinessException.notFound("Liga no encontrada"));
+        ReopeningGuard.Snapshot before = reopeningGuard.snapshot(edition);
         match.setMatchDate(date);
         refreshFirstMatchLock(leagueId);
+        reopeningGuard.dateMoved(before, edition, match, userAccountRepository.findByGoogleEmail(email)
+                .map(UserAccount::getId).orElse(null));
         scoreInvalidationService.invalidateCompetition(competition.getId());
         return MatchResponseDTO.fromEntity(match);
     }
@@ -475,7 +475,7 @@ public class CustomCompetitionService {
             PredictionLockMode mode = edition.getLockMode();
             if (mode != null && mode.progressive()) {
                 CustomLockService.LockState before = lockService.state(edition);
-                if (before.anyLocked() && reopensClosedParts(before, lockService.stateWithoutMatch(edition, matchId))) {
+                if (before.anyLocked() && ReopeningGuard.reopened(before, lockService.stateWithoutMatch(edition, matchId))) {
                     throw BusinessException.conflict("Ese partido mantiene cerradas predicciones que ya no se pueden reabrir");
                 }
             } else if (mode == PredictionLockMode.FIRST_MATCH && edition.isLocked()) {
@@ -485,7 +485,14 @@ public class CustomCompetitionService {
                 }
             }
         }
+        // Por jornadas o por días, el partido quitado puede ser el que mantiene cerrados a los demás.
+        boolean byMatches = app.porrapp.model.PoolFormat.isMatchBased(edition.getPoolFormat());
+        ReopeningGuard.Snapshot before = byMatches ? reopeningGuard.snapshot(edition) : null;
         matchRepository.delete(match);
+        if (byMatches) {
+            matchRepository.flush();
+            reopeningGuard.requireNothingReopened(before, edition);
+        }
         refreshFirstMatchLock(leagueId);
         scoreInvalidationService.invalidateCompetition(competition.getId());
     }

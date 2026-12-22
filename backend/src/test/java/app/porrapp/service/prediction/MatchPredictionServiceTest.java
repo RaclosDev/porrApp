@@ -56,6 +56,9 @@ class MatchPredictionServiceTest {
     private ScoreInvalidationService scoreInvalidationService;
 
     @Mock
+    private ReopeningGuard reopeningGuard;
+
+    @Mock
     private app.porrapp.repository.FightRepository fightRepository;
 
     @InjectMocks

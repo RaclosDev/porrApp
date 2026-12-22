@@ -91,7 +91,7 @@ describe('temporada completa en el asistente', () => {
 it('el cierre se elige por rondas o por partidos y se explica solo con las fases que se juegan', () => {
   const all = ['STANDINGS', 'MATCHDAYS', 'KNOCKOUTS'] as const;
   expect(seasonLockText(all, 'PER_ROUND')).toBe(
-    'Cada jornada y cada ronda se cierran con su primer partido.',
+    'Cada jornada y cada ronda se cierran con su primer partido; los adelantados más de una semana, al empezar.',
   );
   expect(seasonLockText(['STANDINGS', 'KNOCKOUTS'], 'PER_ROUND')).toBe(
     'Cada ronda se cierra con su primer partido; la clasificación, al empezar la competición.',

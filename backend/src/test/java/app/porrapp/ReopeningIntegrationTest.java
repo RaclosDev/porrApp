@@ -1,0 +1,264 @@
+package app.porrapp;
+
+import app.porrapp.config.DataInitializer;
+import app.porrapp.dto.CustomMatchRequest;
+import app.porrapp.dto.LeaguePrizesConfig;
+import app.porrapp.dto.MatchPredictionItemDTO;
+import app.porrapp.dto.MatchdayFixturePredictionDTO;
+import app.porrapp.dto.PredictionDataDTO;
+import app.porrapp.exception.BusinessException;
+import app.porrapp.model.Competition;
+import app.porrapp.model.Edition;
+import app.porrapp.model.League;
+import app.porrapp.model.Match;
+import app.porrapp.model.PoolFormat;
+import app.porrapp.model.PredictionLockMode;
+import app.porrapp.model.Team;
+import app.porrapp.model.UserAccount;
+import app.porrapp.repository.CompetitionRepository;
+import app.porrapp.repository.EditionRepository;
+import app.porrapp.repository.MatchRepository;
+import app.porrapp.repository.TeamRepository;
+import app.porrapp.repository.UserAccountRepository;
+import app.porrapp.service.league.LeagueMembershipService;
+import app.porrapp.service.league.LeaguePrizesService;
+import app.porrapp.service.league.LeagueService;
+import app.porrapp.service.league.NewLeague;
+import app.porrapp.service.prediction.CustomCompetitionService;
+import app.porrapp.service.prediction.MatchPredictionService;
+import app.porrapp.service.prediction.MatchReopenedEvent;
+import app.porrapp.service.prediction.PredictionService;
+import app.porrapp.service.sync.SyncService;
+import app.porrapp.service.tournament.TopScorerService;
+import app.porrapp.util.AppTime;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
+import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.junit.jupiter.Testcontainers;
+
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+/** Quien administra no puede ver las predicciones cerradas y volver a abrir el plazo para cambiar la suya. */
+@SpringBootTest
+@TestPropertySource(locations = "file:src/main/resources/application.properties",
+        properties = "app.jwt.secret=shared-integration-test-secret-0123456789-abcdefghijklmnop")
+@Testcontainers(disabledWithoutDocker = true)
+@RecordApplicationEvents
+class ReopeningIntegrationTest {
+
+    @ServiceConnection
+    static final PostgreSQLContainer<?> POSTGRES = SharedPostgres.integration();
+
+    @MockitoBean private DataInitializer dataInitializer;
+    @MockitoBean private TopScorerService topScorerService;
+    @MockitoBean private SyncService syncService;
+
+    @Autowired private LeagueService leagueService;
+    @Autowired private LeagueMembershipService membershipService;
+    @Autowired private CustomCompetitionService custom;
+    @Autowired private MatchPredictionService matchPredictionService;
+    @Autowired private PredictionService predictionService;
+    @Autowired private LeaguePrizesService prizes;
+    @Autowired private CompetitionRepository competitions;
+    @Autowired private TeamRepository teams;
+    @Autowired private MatchRepository matches;
+    @Autowired private EditionRepository editions;
+    @Autowired private UserAccountRepository users;
+    @Autowired private ApplicationEvents events;
+
+    private final Instant tomorrow = Instant.now().plus(1, ChronoUnit.DAYS).truncatedTo(ChronoUnit.MINUTES);
+    private UserAccount admin;
+    private UserAccount member;
+
+    @BeforeEach
+    void people() {
+        admin = user();
+        member = user();
+    }
+
+    @Test
+    @DisplayName("Mover la fecha reabre el partido, pero quien la mueve se queda con su predicción y se avisa")
+    void movingAClosedMatchFreezesTheMoversPrediction() {
+        League league = customLeague(PoolFormat.MATCH_DAY);
+        Long match = customMatch(league, "Uno", "Dos", "Jornada 1");
+        predict(admin, league, match, "X");
+        predict(member, league, match, "1");
+
+        custom.setMatchDate(league.getId(), match, admin.getGoogleEmail(), Instant.now().minus(1, ChronoUnit.HOURS));
+        assertThatThrownBy(() -> predict(member, league, match, "2")).isInstanceOf(BusinessException.class);
+        assertThat(events.stream(MatchReopenedEvent.class)).isEmpty();
+        custom.setMatchDate(league.getId(), match, admin.getGoogleEmail(), tomorrow);
+
+        assertThatThrownBy(() -> predict(admin, league, match, "1"))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("Moviste la fecha");
+        assertThat(fixture(admin, league, match).isLocked()).isTrue();
+        assertThat(fixture(admin, league, match).getPredSign()).isEqualTo("X");
+        predict(member, league, match, "2");
+        assertThat(fixture(member, league, match).getPredSign()).isEqualTo("2");
+        assertThat(events.stream(MatchReopenedEvent.class))
+                .containsExactly(new MatchReopenedEvent(league.getId(), match, admin.getId()));
+    }
+
+    @Test
+    @DisplayName("Cambiar de día un partido aún abierto no congela nada")
+    void movingAnOpenMatchChangesNothing() {
+        League league = customLeague(PoolFormat.MATCH_DAY);
+        Long match = customMatch(league, "Uno", "Dos", "Jornada 1");
+        predict(admin, league, match, "X");
+
+        custom.setMatchDate(league.getId(), match, admin.getGoogleEmail(), tomorrow.plus(3, ChronoUnit.DAYS));
+
+        predict(admin, league, match, "1");
+        assertThat(events.stream(MatchReopenedEvent.class)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Con cierre por jornadas, mover o quitar el primer partido tampoco abre los demás a quien lo hace")
+    void theRestOfTheRoundIsProtectedToo() {
+        League league = customLeague(PoolFormat.MATCH_DAY);
+        custom.setLockConfig(league.getId(), admin.getGoogleEmail(), PredictionLockMode.PER_ROUND, 0, null);
+        Long first = customMatch(league, "Uno", "Dos", "Jornada 1");
+        Long second = customMatch(league, "Tres", "Cuatro", "Jornada 1");
+        predict(member, league, second, "1");
+
+        custom.setMatchDate(league.getId(), first, admin.getGoogleEmail(), Instant.now().minus(1, ChronoUnit.HOURS));
+        assertThatThrownBy(() -> custom.deleteMatch(league.getId(), first, admin.getGoogleEmail()))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("ya cerradas");
+        assertThat(matches.existsById(first)).isTrue();
+
+        custom.setMatchDate(league.getId(), first, admin.getGoogleEmail(), tomorrow);
+        assertThatThrownBy(() -> predict(admin, league, second, "1")).isInstanceOf(BusinessException.class);
+        predict(member, league, second, "2");
+    }
+
+    @Test
+    @DisplayName("En un cuadro propio, el cruce movido se queda cerrado para quien lo mueve")
+    void movingABracketMatchFreezesThatPick() {
+        League league = customLeague(PoolFormat.KNOCKOUTS_ONLY);
+        custom.setLockConfig(league.getId(), admin.getGoogleEmail(), PredictionLockMode.PER_MATCH, 0, null);
+        Long first = customMatch(league, "Uno", "Dos", "bracket-1");
+        customMatch(league, "Tres", "Cuatro", "bracket-1");
+        bracket(admin, league, "Uno", "Tres");
+        bracket(member, league, "Uno", "Tres");
+
+        custom.setMatchDate(league.getId(), first, admin.getGoogleEmail(), Instant.now().minus(1, ChronoUnit.HOURS));
+        custom.setMatchDate(league.getId(), first, admin.getGoogleEmail(), tomorrow);
+
+        assertThatThrownBy(() -> bracket(admin, league, "Dos", "Tres")).isInstanceOf(BusinessException.class);
+        bracket(admin, league, "Uno", "Cuatro");
+        bracket(member, league, "Dos", "Tres");
+        assertThat(custom.lockState(league.getId(), admin.getGoogleEmail()).pickLocked(0, 0)).isTrue();
+        assertThat(custom.lockState(league.getId(), member.getGoogleEmail()).pickLocked(0, 0)).isFalse();
+        assertThat(events.stream(MatchReopenedEvent.class)).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("En una liga oficial, subir y bajar el margen no vuelve a abrir un partido cerrado con predicciones")
+    void loweringTheMarginDoesNotReopenAnOfficialMatch() {
+        String key = UUID.randomUUID().toString().substring(0, 8);
+        Competition competition = competitions.save(Competition.builder().name("Liga " + key).externalId("reo." + key).build());
+        Match soon = officialMatch(competition, "Jornada 1", Instant.now().plus(5, ChronoUnit.DAYS));
+        Match later = officialMatch(competition, "Jornada 2", Instant.now().plus(40, ChronoUnit.DAYS));
+        League league = leagueService.createLeague(new NewLeague("Oficial", admin.getGoogleEmail(), competition.getId(),
+                PoolFormat.MATCH_DAY, false, null, null));
+        membershipService.join(league.getId(), member.getGoogleEmail());
+        predict(member, league, soon.getId(), "1");
+        predict(member, league, later.getId(), "1");
+
+        lock(league, PredictionLockMode.PER_MATCH, 10 * 1440);
+        assertThatThrownBy(() -> lock(league, PredictionLockMode.PER_MATCH, 0))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("ya cerradas");
+        assertThat(editions.findByLeagueIdAndStatus(league.getId(), "ACTIVE").orElseThrow().getLockOffsetMinutes())
+                .isEqualTo(10 * 1440);
+        // Lo que no reabre nada se puede cambiar: más margen, u otro que deje cerrado lo cerrado.
+        lock(league, PredictionLockMode.PER_MATCH, 6 * 1440);
+        lock(league, PredictionLockMode.PER_ROUND, 12 * 1440);
+    }
+
+    @Test
+    @DisplayName("Sin predicciones, el margen se puede corregir libremente")
+    void withoutPredictionsTheMarginCanBeCorrected() {
+        League league = customLeague(PoolFormat.MATCH_DAY);
+        customMatch(league, "Uno", "Dos", "Jornada 1");
+        lock(league, PredictionLockMode.PER_MATCH, 10 * 1440);
+        lock(league, PredictionLockMode.PER_MATCH, 0);
+        assertThat(editions.findByLeagueIdAndStatus(league.getId(), "ACTIVE").map(Edition::getLockOffsetMinutes)).contains(0);
+    }
+
+    @Test
+    @DisplayName("Al borrar una cuenta, su clave desaparece de los premios de la liga y las demás se quedan")
+    void aDeletedAccountLeavesThePrizes() {
+        League league = customLeague(PoolFormat.MATCH_DAY);
+        String gone = "u" + member.getId();
+        String longer = gone + "7";
+        prizes.save(league.getId(), new LeaguePrizesConfig(500, 5, null, null, 0, List.of(100),
+                Map.of("Jornada 1", List.of(gone, longer), "Jornada 6", List.of(gone))), admin.getGoogleEmail());
+
+        prizes.forgetUser(member.getId());
+
+        assertThat(prizes.get(league.getId(), admin.getGoogleEmail()).config().excluded())
+                .isEqualTo(Map.of("Jornada 1", List.of(longer), "Jornada 6", List.of()));
+    }
+
+    private void lock(League league, PredictionLockMode mode, int minutes) {
+        custom.setLockConfig(league.getId(), admin.getGoogleEmail(), mode, minutes, null);
+    }
+
+    private League customLeague(PoolFormat format) {
+        League league = leagueService.createLeague(NewLeague.custom("Propia", admin.getGoogleEmail(), "Torneo", format));
+        membershipService.join(league.getId(), member.getGoogleEmail());
+        return league;
+    }
+
+    private Long customMatch(League league, String home, String away, String round) {
+        String email = admin.getGoogleEmail();
+        return custom.addMatch(league.getId(), email, new CustomMatchRequest(
+                custom.addTeam(league.getId(), email, home).getId(), custom.addTeam(league.getId(), email, away).getId(),
+                java.time.LocalDateTime.ofInstant(tomorrow, AppTime.ZONE), round)).id();
+    }
+
+    private Match officialMatch(Competition competition, String round, Instant date) {
+        return matches.save(Match.builder().competition(competition).round(round).matchDate(date)
+                .homeTeam(teams.save(Team.builder().name("L " + UUID.randomUUID()).build()))
+                .awayTeam(teams.save(Team.builder().name("V " + UUID.randomUUID()).build()))
+                .externalId(UUID.randomUUID().toString()).build());
+    }
+
+    private void predict(UserAccount user, League league, Long matchId, String sign) {
+        matchPredictionService.saveMatchdayPredictions(user.getGoogleEmail(), league.getId(),
+                List.of(MatchPredictionItemDTO.builder().matchId(matchId).sign(sign).build()));
+    }
+
+    private void bracket(UserAccount user, League league, String first, String second) {
+        PredictionDataDTO data = new PredictionDataDTO();
+        data.setCustomRounds(List.of(List.of(first, second), List.of("Tres".equals(second) ? "Tres" : second)));
+        data.setChampion("Tres".equals(second) ? "Tres" : second);
+        predictionService.createPrediction(user.getGoogleEmail(), "Cuadro", data, league.getId());
+    }
+
+    private MatchdayFixturePredictionDTO fixture(UserAccount user, League league, Long matchId) {
+        return matchPredictionService.getMatchdayFixtures(user.getGoogleEmail(), league.getId(), null).stream()
+                .filter(one -> one.getMatchId().equals(matchId)).findFirst().orElseThrow();
+    }
+
+    private UserAccount user() {
+        String name = UUID.randomUUID().toString();
+        return users.save(UserAccount.builder().googleEmail(name + "@test.invalid").googleName(name)
+                .participantName(name).profileSetupCompleted(true).build());
+    }
+}

@@ -43,6 +43,7 @@ public class PredictionService {
     private final ScorerPickService scorerPickService;
     private final SeasonStandingsService seasonStandingsService;
     private final ScoreInvalidationService scoreInvalidationService;
+    private final ReopeningGuard reopeningGuard;
 
     @Transactional(readOnly = true)
     public List<Prediction> getPredictionsByGroupId(Long groupId) {
@@ -93,8 +94,13 @@ public class PredictionService {
         validateBracket(edition, predictionData, existing.isEmpty());
         scorerPickService.prepareBracketScorer(edition, predictionData);
 
+        java.util.Set<Long> frozen = reopeningGuard.frozenFor(user.getId(), edition);
+        if (!frozen.isEmpty() && !progressiveCustom(edition)) {
+            throw BusinessException.conflict(
+                    "Moviste la fecha de un partido con las predicciones ya cerradas: la tuya se queda como estaba.");
+        }
         if (progressiveCustom(edition)) {
-            CustomLockService.LockState state = customLockService.state(edition);
+            CustomLockService.LockState state = customLockService.state(edition, frozen);
             if (state.fullyLocked()) {
                 throw BusinessException.conflict("El plazo para enviar o modificar predicciones en esta porra ha finalizado.");
             }

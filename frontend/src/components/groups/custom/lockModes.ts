@@ -31,6 +31,9 @@ export const BRACKET_LOCK_MODES: LockModeOption[] = [
   },
 ];
 
+/** Un partido jugado más de una semana antes que el grueso de su jornada se cierra solo, sin arrastrarla. */
+const EARLY_MATCHES = '; los adelantados más de una semana, al empezar';
+
 /** Ligas por jornadas: cada partido se pronostica por separado. */
 const MATCHDAY_LOCK_MODES: LockModeOption[] = [
   {
@@ -46,7 +49,7 @@ const MATCHDAY_LOCK_MODES: LockModeOption[] = [
   {
     value: 'PER_ROUND',
     label: 'Por jornadas',
-    hint: 'Toda la jornada se cierra con su primer partido.',
+    hint: `Toda la jornada se cierra con su primer partido${EARLY_MATCHES}.`,
   },
 ];
 
@@ -164,7 +167,8 @@ export function seasonLockText(
       : `Cada ${matchdays ? 'jornada' : 'ronda'} se cierra con su primer partido`;
   // Con jornadas enteras, las zonas se cierran a la vez que la primera: no hace falta decirlo.
   const zones = phases.includes('STANDINGS') && (perMatch || !matchdays);
-  return `${text}${zones ? '; la clasificación, al empezar la competición' : ''}.`;
+  const early = matchdays && !perMatch ? EARLY_MATCHES : '';
+  return `${text}${early}${zones ? '; la clasificación, al empezar la competición' : ''}.`;
 }
 
 /** Temporada completa: jornadas y eliminatorias por rondas o por partidos. Con solo las zonas no hay qué elegir. */
