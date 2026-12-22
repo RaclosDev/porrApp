@@ -1,6 +1,6 @@
 import { useActiveLeague, useLeagueMatches, useSession } from '../context/leagueData';
 import { BRACKET_KINDS } from '../context/leagueKind';
-import { KNOCKOUT_ROUNDS } from '../utils/officialTournament';
+import { KNOCKOUT_ROUNDS } from '../utils/knockoutRounds';
 import { useLateEntryClosed } from './useCustomLock';
 import { useMyLeaguePrediction, useMyPredictionLoad } from './useLeaguePredictions';
 
