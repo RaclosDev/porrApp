@@ -1,5 +1,6 @@
 import { QueryClient } from '@tanstack/react-query';
 import { isApiError } from './apiError';
+import { waitForNetwork } from './connection';
 
 /** Reintentos de una consulta que falla (los de `retry: 1` de siempre). */
 const MAX_RETRIES = 1;
@@ -23,6 +24,10 @@ export const queryClient = new QueryClient({
       refetchOnWindowFocus: false,
       retry: shouldRetryQuery,
       staleTime: 300_000,
+      // Sin red las consultas esperan «cargando» (`waitForNetwork`), no en pausa.
+      networkMode: 'always',
+      refetchOnReconnect: true,
+      behavior: waitForNetwork,
     },
   },
 });

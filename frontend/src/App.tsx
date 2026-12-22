@@ -21,6 +21,7 @@ import PwaUpdater from './components/PwaUpdater';
 import PushNavigation from './components/PushNavigation';
 import ScrollOnNavigate from './components/ScrollOnNavigate';
 import CookieConsent from './components/layout/CookieConsent';
+import OfflineNotice from './components/layout/OfflineNotice';
 import RouteHead from './components/layout/RouteHead';
 import { RequireLeague } from './components/NoLeagueState';
 import LeagueOnly from './components/league/LeagueOnly';
@@ -212,6 +213,7 @@ function AppShell() {
       {!EMBED && <CookieConsent />}
       <ConfirmDialog />
       <LeaveGuard />
+      {!EMBED && <OfflineNotice />}
       <PlayerCards>
         <Layout>
           <Suspense fallback={<RouteFallback />}>
