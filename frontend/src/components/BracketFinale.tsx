@@ -7,7 +7,6 @@ export default function BracketFinale<T extends SlotTeam>({
   renderSlot,
   semiIndex = 3,
   center,
-  renderRoundFooter,
 }: {
   leftRounds: CanvasMatch<T>[][];
   rightRounds: CanvasMatch<T>[][];
@@ -15,7 +14,6 @@ export default function BracketFinale<T extends SlotTeam>({
   /** Ronda de las semifinales; negativa si el torneo empieza en la final. */
   semiIndex?: number;
   center?: () => ReactNode;
-  renderRoundFooter?: (roundIndex: number, side: 'left' | 'right') => ReactNode;
 }) {
   const semifinal = (side: 'left' | 'right') => {
     const match = (side === 'left' ? leftRounds : rightRounds)[semiIndex]?.[0];
@@ -26,7 +24,6 @@ export default function BracketFinale<T extends SlotTeam>({
           {renderSlot(match?.home, { side, roundIndex: semiIndex, matchIndex: 0, isHome: true })}
           {renderSlot(match?.away, { side, roundIndex: semiIndex, matchIndex: 0, isHome: false })}
         </div>
-        {renderRoundFooter?.(semiIndex, side)}
       </section>
     );
   };

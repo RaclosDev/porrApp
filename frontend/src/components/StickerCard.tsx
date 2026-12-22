@@ -1,3 +1,4 @@
+import { pointsUnit } from '../utils/points';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { UserAvatar } from './Avatar';
 import { usePlayerCard, type PlayerRef } from './PlayerCard';
@@ -179,7 +180,7 @@ export default function StickerCard({
           className={`marker-ink ${featured ? 'text-2xl' : 'text-lg'}`}
           aria-label={`${leader.total} puntos`}
         >
-          {shownPoints.toLocaleString('es-ES')} pts
+          {shownPoints.toLocaleString('es-ES')} {pointsUnit(shownPoints)}
         </span>
       )}
       {caption ? <span className="text-sm text-[#4b5563] text-center">{caption}</span> : null}

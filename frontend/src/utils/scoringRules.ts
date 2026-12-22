@@ -38,17 +38,16 @@ const MATCHDAY: ScoringSection = {
     {
       key: 'exactScorePoints',
       label: 'Resultado exacto',
-      hint: 'Aciertas el marcador. No se suma al signo.',
+      hint: 'No se suma al signo.',
     },
     {
       key: 'correctSignPoints',
       label: 'Signo 1X2',
-      hint: 'Aciertas quién gana o que hay empate.',
     },
     {
       key: 'goalDiffBonusPoints',
       label: 'Bonus por diferencia de goles',
-      hint: 'Se suma al signo si aciertas la diferencia en una victoria (2-0 y acaba 3-1).',
+      hint: 'Se suma al signo: 2-0 y acaba 3-1.',
     },
   ],
 };
@@ -58,16 +57,16 @@ const FIGHTS: ScoringSection = {
   id: 'fights',
   title: 'Cada pelea',
   fields: [
-    { key: 'fightWinnerPoints', label: 'Ganador', hint: 'Aciertas quién gana la pelea.' },
+    { key: 'fightWinnerPoints', label: 'Ganador' },
     {
       key: 'fightMethodPoints',
       label: 'Método',
-      hint: 'Se suma al ganador si aciertas cómo acaba: KO/TKO, sumisión o decisión.',
+      hint: 'Se suma al ganador.',
     },
     {
       key: 'fightRoundPoints',
       label: 'Asalto',
-      hint: 'Se suma si además aciertas el asalto de un KO/TKO o una sumisión.',
+      hint: 'Se suma al método.',
     },
   ],
 };
@@ -80,7 +79,6 @@ const WINNER_MATCHDAY: ScoringSection = {
     {
       key: 'correctSignPoints',
       label: 'Ganador acertado',
-      hint: 'Aciertas quién gana el partido.',
     },
   ],
 };
@@ -91,7 +89,7 @@ const NFL_MATCHDAY: ScoringSection = {
   fields: [
     {
       ...WINNER_MATCHDAY.fields[0],
-      hint: 'Aciertas quién gana el partido. Si acaba en empate, no suma nadie.',
+      hint: 'Si empatan, no suma nadie.',
     },
   ],
 };
@@ -104,12 +102,11 @@ const LOL_MATCHDAY: ScoringSection = {
     {
       key: 'correctSignPoints',
       label: 'Ganador acertado',
-      hint: 'Aciertas quién gana la serie.',
     },
     {
       key: 'exactScorePoints',
       label: 'Resultado de la serie',
-      hint: 'Aciertas además el resultado (3-1) de una serie al mejor de tres o de cinco. Vale esto en vez del ganador.',
+      hint: 'En vez del ganador, en series al mejor de 3 o 5.',
     },
   ],
 };
@@ -121,12 +118,12 @@ const GROUPS: ScoringSection = {
     {
       key: 'groupQualifierPoints',
       label: 'Pasa de grupo',
-      hint: 'Por cada equipo de tu cuadro que se clasifica (1.º, 2.º o mejor tercero elegido).',
+      hint: 'Cada equipo que se clasifica.',
     },
     {
       key: 'groupExactPositionPoints',
       label: 'Posición exacta',
-      hint: 'Se suma si además aciertas su puesto en el grupo.',
+      hint: 'Se suma si aciertas su puesto.',
     },
   ],
 };
@@ -157,14 +154,13 @@ const PODIUM: ScoringSection = {
   id: 'podium',
   title: 'Podio',
   fields: [
-    { key: 'championPoints', label: 'Campeón', hint: 'Aciertas quién gana la final.' },
-    { key: 'runnerUpPoints', label: 'Subcampeón', hint: 'Aciertas quién pierde la final.' },
+    { key: 'championPoints', label: 'Campeón' },
+    { key: 'runnerUpPoints', label: 'Subcampeón' },
     {
       key: 'thirdPlacePoints',
       label: 'Tercer puesto',
-      hint: 'Aciertas quién gana el partido por el tercer puesto.',
     },
-    { key: 'fourthPlacePoints', label: 'Cuarto puesto', hint: 'Aciertas quién lo pierde.' },
+    { key: 'fourthPlacePoints', label: 'Cuarto puesto' },
   ],
 };
 
@@ -175,7 +171,7 @@ const TOP_SCORER: ScoringSection = {
     {
       key: 'topScorerPoints',
       label: 'Máximo goleador',
-      hint: 'Si hay empate en cabeza, se reparten entre los empatados.',
+      hint: 'Si empatan, se reparten.',
     },
   ],
 };
@@ -187,18 +183,18 @@ const SURVIVOR: ScoringSection = {
     {
       key: 'survivorRoundPoints',
       label: 'Jornada superada',
-      hint: 'Puntos por cada jornada en que tu equipo gana.',
+      hint: 'Si gana tu equipo.',
     },
     {
       key: 'survivorLives',
       label: 'Vidas',
-      hint: 'Fallos que aguanta cada uno antes de quedar eliminado. Con 1, el primero elimina.',
+      hint: 'Fallos antes de quedar eliminado.',
       kind: 'count',
     },
     {
       key: 'survivorDrawSurvives',
       label: 'El empate salva',
-      hint: 'Si tu equipo empata, sigues vivo y la jornada cuenta como superada.',
+      hint: 'Un empate cuenta como superada.',
       kind: 'toggle',
     },
   ],
@@ -212,10 +208,10 @@ const SURVIVOR_WEEKS: ScoringSection = {
       ? {
           ...field,
           label: 'Semana superada',
-          hint: 'Puntos por cada semana en que tu equipo gana.',
+          hint: 'Si gana tu equipo.',
         }
       : field.key === 'survivorDrawSurvives'
-        ? { ...field, hint: 'Si tu equipo empata, sigues vivo y la semana cuenta como superada.' }
+        ? { ...field, hint: 'Un empate cuenta como superada.' }
         : field,
   ),
 };
@@ -233,18 +229,17 @@ const GRAND_PRIX: ScoringSection = {
     {
       key: 'f1ExactPositionPoints',
       label: 'Puesto exacto del podio',
-      hint: 'Por cada piloto que aciertas en su puesto: 1.º, 2.º o 3.º.',
+      hint: 'Cada piloto en su puesto.',
     },
     {
       key: 'f1PodiumPoints',
       label: 'En el podio, otro puesto',
-      hint: 'Por cada piloto de tu podio que sube, pero en otro puesto.',
+      hint: 'Sube al podio, pero en otro puesto.',
     },
-    { key: 'f1PolePoints', label: 'Pole', hint: 'Aciertas quién sale primero.' },
+    { key: 'f1PolePoints', label: 'Pole' },
     {
       key: 'f1FastestLapPoints',
       label: 'Vuelta rápida',
-      hint: 'Aciertas quién hace la vuelta más rápida de la carrera.',
     },
   ],
 };

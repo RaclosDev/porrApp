@@ -229,9 +229,6 @@ export default function CreateLeague() {
       {/* Unirse con código va por su lado (selector de liga y Mis ligas): aquí solo se crea. */}
       <header className="create-league-header">
         <h1 className="m-0 poster-title text-[1.75rem] text-[var(--text-main)]">Crear liga</h1>
-        <p className="create-league-progress">
-          Paso {current + 1} de {LEAGUE_STEPS.length}
-        </p>
       </header>
 
       <WizardSteps current={current} reachable={reachable} onSelect={goTo} />

@@ -60,7 +60,9 @@ function Players({ board, league }: { board: Board; league: BoardLeague }) {
 
   return (
     <section className="paper-panel album-sheet poker-panel" aria-labelledby="board-players-title">
-      <h2 id="board-players-title">Jugadores ({league.players.length})</h2>
+      <h2 id="board-players-title">
+        Jugadores <span className="title-count">{league.players.length}</span>
+      </h2>
       <ul className="board-player-list">
         {league.players.map((player) => (
           <li key={player.id}>
@@ -207,7 +209,7 @@ function Players({ board, league }: { board: Board; league: BoardLeague }) {
           value={name}
           maxLength={40}
           onChange={(event) => setName(event.target.value)}
-          placeholder="Nombre (no hace falta cuenta)"
+          placeholder="Nombre"
           aria-label="Nombre del jugador nuevo"
         />
         <button
@@ -233,12 +235,10 @@ function Games({ board, league }: { board: Board; league: BoardLeague }) {
 
   return (
     <section className="paper-panel album-sheet poker-panel" aria-labelledby="board-games-title">
-      <h2 id="board-games-title">Juegos ({league.games.length})</h2>
-      {league.games.length === 0 && !adding && (
-        <p className="poker-note">
-          Añade los juegos a los que jugáis; también se añaden al empezar una partida.
-        </p>
-      )}
+      <h2 id="board-games-title">
+        Juegos <span className="title-count">{league.games.length}</span>
+      </h2>
+      {league.games.length === 0 && !adding && <p className="poker-note">Todavía no hay juegos.</p>}
       <ul className="board-player-list">
         {league.games.map((item) => (
           <li
@@ -267,10 +267,7 @@ function Games({ board, league }: { board: Board; league: BoardLeague }) {
       </ul>
       {game && (
         <div className="board-edit panel-in">
-          <p className="poker-note">
-            Los cambios valen para las partidas nuevas; las ya jugadas no cambian. Puntos de liga
-            ahora: {leaguePointsSummary(game.rules)}.
-          </p>
+          <p className="poker-note">Puntos de liga: {leaguePointsSummary(game.rules)}</p>
           <GameEditor
             key={game.id}
             initial={{ name: game.name, sheet: game.sheet, rules: game.rules }}
@@ -348,11 +345,7 @@ function Nights({ board, league }: { board: Board; league: BoardLeague }) {
   const [title, setTitle] = useState('');
   return (
     <section className="paper-panel album-sheet poker-panel" aria-labelledby="board-nights-title">
-      <h2 id="board-nights-title">Programar una quedada</h2>
-      <p className="poker-note">
-        Opcional: sale en Inicio con su «¿vienes?». Si no, la quedada de hoy se crea sola con la
-        primera partida.
-      </p>
+      <h2 id="board-nights-title">Próxima quedada</h2>
       <form
         className="board-grid-2"
         onSubmit={(event) => {
@@ -448,7 +441,7 @@ const TOURNAMENT_FORMATS: { value: TournamentFormat; label: string; hint: string
   {
     value: 'SWISS',
     label: 'Suizo',
-    hint: 'Unas pocas rondas; cada ronda juegas con alguien de tu nivel.',
+    hint: 'Cada ronda, contra alguien de tu nivel.',
   },
   { value: 'LEAGUE', label: 'Liguilla', hint: 'Todos contra todos.' },
   { value: 'KNOCKOUT', label: 'Eliminatoria', hint: 'Quien pierde, fuera.' },
@@ -469,10 +462,6 @@ function Tournament({ board, league }: { board: Board; league: BoardLeague }) {
       aria-labelledby="board-tournament-title"
     >
       <h2 id="board-tournament-title">Torneo</h2>
-      <p className="poker-note">
-        Para tardes de Magic, Warhammer, ajedrez o futbolín: la app empareja cada ronda, uno contra
-        uno, y lleva la clasificación.
-      </p>
       {!open ? (
         <button
           type="button"

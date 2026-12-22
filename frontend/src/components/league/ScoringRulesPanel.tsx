@@ -14,11 +14,8 @@ function survivorRules(lives: number, drawSurvives: boolean, draws: boolean, wee
     : drawSurvives
       ? `Si gana o empata, superas la ${round}`
       : `Si gana, superas la ${round}; si empata o pierde, fallas`;
-  const fail =
-    lives > 1
-      ? `Cada fallo te quita una vida y con la última quedas eliminado: empiezas con ${lives}.`
-      : 'Al primer fallo quedas eliminado.';
-  return `Cada ${round} eliges un equipo, sin repetir. ${survive}. ${fail} No elegir cuenta como fallo. Gana quien supere más ${round}s.`;
+  const fail = lives > 1 ? `Empiezas con ${lives} vidas.` : 'Un fallo elimina.';
+  return `Un equipo por ${round}, sin repetir. ${survive}. ${fail} No elegir es fallo.`;
 }
 
 /**
@@ -62,8 +59,7 @@ export default function ScoringRulesPanel({
       )}
       {scoring.poolFormat === 'MATCH_DAY' && scoring.fights && (
         <p className="field-hint">
-          Un empate, una pelea sin resultado o cancelada no dan puntos. Si cambia un rival, esa
-          predicción se anula.
+          Empates y peleas canceladas no puntúan. Si cambia un rival, se anula.
         </p>
       )}
       {sections.map((section) => (

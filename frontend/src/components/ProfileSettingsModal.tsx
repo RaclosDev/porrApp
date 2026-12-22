@@ -257,7 +257,7 @@ export default function ProfileSettingsModal({
                 <Field
                   id="profile-name-input"
                   label="Nombre público"
-                  hint="Es el nombre que ven tus amigos en clasificaciones y ligas. Tu email y tu forma de entrar no cambian."
+                  hint="El que ven tus amigos."
                   error={error}
                 >
                   {(control) => (

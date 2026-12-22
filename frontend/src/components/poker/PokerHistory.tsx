@@ -269,18 +269,13 @@ export function PokerHistory({
                 </ul>
                 {(session.leftoverCents ?? 0) > 0 && (
                   <p className="poker-payments-leftover">
-                    Sobran <strong>{euros(session.leftoverCents ?? 0)}</strong> del bote sin
-                    repartir: no tienen dueño, se quedan para lo que decida la mesa.
+                    Sobran <strong>{euros(session.leftoverCents ?? 0)}</strong> sin repartir
                     <FullPrizesTip
                       rows={session.results}
                       leftoverCents={session.leftoverCents ?? 0}
                     />
                   </p>
                 )}
-                <p className="poker-note">
-                  Pagos mínimos según lo aportado y el premio de cada jugador. Si ya pagasteis en la
-                  mesa, no hace falta nada.
-                </p>
               </div>
             </SheetDialog>
           )}

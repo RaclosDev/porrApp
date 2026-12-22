@@ -1,3 +1,4 @@
+import { Bell, LogOut, ShieldCheck, UserRound } from 'lucide-react';
 import { useState } from 'react';
 import { UserAvatar } from '../Avatar';
 import InstallAppButton from './InstallAppButton';
@@ -87,8 +88,8 @@ export default function HeaderActions({
           </button>
 
           {showProfileMenu && (
-            <div className="profile-menu paper-panel album-sheet absolute top-full right-0 p-3 mt-2.5 z-[100] min-w-50 flex flex-col gap-2.5">
-              <div className="border-b border-b-line pb-2 flex items-center gap-2">
+            <div className="profile-menu paper-panel album-sheet absolute top-full right-0 p-2 mt-2.5 z-[100] w-60 flex flex-col">
+              <div className="flex items-center gap-3 px-2.5 py-2">
                 <UserAvatar url={userAvatarUrl} userId={userId} name={userName} size={32} />
                 <div className="overflow-hidden font-bold text-main text-[0.9375rem] text-ellipsis whitespace-nowrap">
                   {userName || 'Usuario'}
@@ -103,8 +104,13 @@ export default function HeaderActions({
                     setShowProfileMenu(false);
                     onOpenSettings(section);
                   }}
-                  className="glass-btn py-[9px] px-3 rounded-[8px] cursor-pointer text-[0.875rem] font-bold w-full flex items-center justify-center gap-2"
+                  className="profile-menu-item"
                 >
+                  {section === 'reminders' ? (
+                    <Bell size={20} aria-hidden="true" />
+                  ) : (
+                    <UserRound size={20} aria-hidden="true" />
+                  )}
                   {label}
                 </button>
               ))}
@@ -118,8 +124,9 @@ export default function HeaderActions({
                     setShowProfileMenu(false);
                     navigate('/gestion-7k2q');
                   }}
-                  className="glass-btn py-[9px] px-3 rounded-[8px] cursor-pointer text-[0.875rem] font-bold w-full flex items-center justify-center gap-2"
+                  className="profile-menu-item"
                 >
+                  <ShieldCheck size={20} aria-hidden="true" />
                   Panel de gestión
                 </button>
               )}
@@ -132,20 +139,22 @@ export default function HeaderActions({
                     setShowProfileMenu(false);
                     setShowSupport(true);
                   }}
-                  className="glass-btn py-[9px] px-3 rounded-[8px] cursor-pointer text-[0.875rem] font-bold w-full flex items-center justify-center gap-2"
+                  className="profile-menu-item"
                 >
-                  <BeerIcon size={22} />
+                  <BeerIcon size={20} />
                   Apoyar el proyecto
                 </button>
               )}
 
               <button
-                className="bg-[rgba(185,_28,_28,_0.08)] bg-none border border-[var(--miss)] text-[var(--miss)] py-[9px] px-3 rounded-[8px] cursor-pointer text-[0.875rem] flex items-center gap-2 font-bold w-full justify-center [transition:all_0.15s_ease]"
+                type="button"
+                className="profile-menu-item is-danger"
                 onClick={() => {
                   setShowProfileMenu(false);
                   onLogout();
                 }}
               >
+                <LogOut size={20} aria-hidden="true" />
                 Cerrar sesión
               </button>
             </div>

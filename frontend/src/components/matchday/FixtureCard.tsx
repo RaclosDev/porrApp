@@ -1,3 +1,4 @@
+import { pointsUnit } from '../../utils/points';
 import Flag from '../Flag';
 import AnimatedNumber from '../AnimatedNumber';
 import { CalendarDays, Minus, Plus, Users } from 'lucide-react';
@@ -312,7 +313,7 @@ export default function FixtureCard({
                 aria-label={`${winnerOnly ? `Predecir que gana ${winner}` : `Predecir ${s}`} en ${matchName}${isResult ? ' (resultado final)' : ''}`}
                 aria-pressed={isSelected}
               >
-                {winnerOnly ? <span className="md-survivor-team">Gana {winner}</span> : s}
+                {winnerOnly ? <span className="md-survivor-team">{winner}</span> : s}
               </button>
             );
           })}
@@ -365,7 +366,7 @@ export default function FixtureCard({
             <span className="md-points-value">
               <AnimatedNumber
                 value={scored ? (points ?? 0) : 0}
-                format={(n) => `${scored ? '+' : ''}${Math.round(n)} pts`}
+                format={(n) => `${scored ? '+' : ''}${Math.round(n)} ${pointsUnit(Math.round(n))}`}
               />
             </span>
           )}
@@ -464,8 +465,9 @@ function TennisPick({
               onClick={() => onPick(tennisPick(s, setsToWin, isSelected ? loserSets : null))}
               className={`md-sign-btn md-survivor-btn${isSelected ? ' is-active' : ''}${isResult ? ' is-result' : ''}${isSelected && resultSign && !isResult ? ' is-miss' : ''}`}
               aria-pressed={isSelected}
+              aria-label={`Gana ${player}`}
             >
-              <span className="md-survivor-team">Gana {player}</span>
+              <span className="md-survivor-team">{player}</span>
             </button>
           );
         })}
@@ -537,10 +539,11 @@ function SurvivorPick({ fixture, sign, resultSign, locked, options }: SurvivorPi
             onClick={() => options.onPick(fixture.matchId, s)}
             className={`md-sign-btn md-survivor-btn${isSelected ? ' is-active' : ''}${isResult ? ' is-result' : ''}${isSelected && resultSign && !isResult ? ' is-miss' : ''}`}
             aria-pressed={isSelected}
+            aria-label={`Gana ${team}${usedIn && !isSelected ? `, usado en ${usedIn}` : ''}`}
             title={usedIn ? `Ya lo elegiste en ${usedIn}` : undefined}
           >
-            <span className="md-survivor-team">Gana {team}</span>
-            {usedIn && !isSelected && <span className="md-survivor-used">Usado en {usedIn}</span>}
+            <span className="md-survivor-team">{team}</span>
+            {usedIn && !isSelected && <span className="md-survivor-used">{usedIn}</span>}
           </button>
         );
       })}

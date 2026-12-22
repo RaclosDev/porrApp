@@ -67,7 +67,7 @@ function LeagueBasics({ lock, fee }: { lock: string | null; fee: string | null }
       {fee && (
         <div>
           <dt>Cuota</dt>
-          <dd>{fee}. Hasta que quien administra te marque como pagado, no sales en el ranking.</dd>
+          <dd>{fee}. Sin pagar no sales en el ranking.</dd>
         </div>
       )}
     </dl>
@@ -142,14 +142,11 @@ export default function LeagueRulesModal({
         <div className="py-4 px-5 border-b border-b-[rgb(var(--ink-rgb)/0.15)] flex flex-col gap-3">
           <div className="flex justify-between items-center gap-3">
             <div className="min-w-0">
-              <div className="marker-ink text-[1rem]">
-                {isTournament ? 'Reglas del torneo' : 'Reglas de la liga'}
-              </div>
               <h2
                 className="m-0 poster-title text-[1.5rem] text-[var(--text-main)] overflow-hidden text-ellipsis whitespace-nowrap"
                 id="league-rules-title"
               >
-                {group?.name}
+                Reglas
               </h2>
             </div>
             <button
@@ -214,10 +211,10 @@ export default function LeagueRulesModal({
               ) : (
                 <p className="m-0 text-[var(--text-muted)] text-[0.9375rem]">
                   {isTournament
-                    ? 'Todavía no se han publicado las normas del torneo.'
+                    ? 'Todavía no hay normas escritas.'
                     : normsOnly
-                      ? 'Quien administra esta liga todavía no ha escrito normas.'
-                      : 'El administrador de esta liga todavía no ha escrito normas: cuota, pagos o premios.'}
+                      ? 'Todavía no hay normas escritas.'
+                      : 'Todavía no hay normas escritas.'}
                 </p>
               )}
             </div>

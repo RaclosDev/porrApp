@@ -1,3 +1,5 @@
+import { pointsUnit } from '../../utils/points';
+
 /** Puntos de una columna del cuadro, bajo la columna. */
 export default function RoundFooter({ total }: { total: number }) {
   if (total === 0) {
@@ -5,7 +7,7 @@ export default function RoundFooter({ total }: { total: number }) {
   }
   return (
     <div className="text-[0.875rem] font-bold text-cyan bg-[color-mix(in_srgb,var(--marker-ink)_8%,transparent)] bg-none inline-block py-0.5 px-2 rounded-[4px] pointer-events-none">
-      +{total} pts
+      +{total} {pointsUnit(total)}
     </div>
   );
 }

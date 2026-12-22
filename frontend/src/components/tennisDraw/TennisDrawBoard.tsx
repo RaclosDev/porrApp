@@ -315,7 +315,6 @@ export default function TennisDrawBoard() {
     <section className="standings-page paper-panel album-sheet tennis-draw-page">
       <header className="standings-head">
         <div className="standings-head-copy">
-          <span className="standings-eyebrow">Cuadro</span>
           {/* En una liga de varios torneos, el nombre de la liga: cada torneo sale en el selector. */}
           <h1 className="standings-title">{activeCompetitionName || activeGroupName || 'Tenis'}</h1>
         </div>
@@ -360,10 +359,6 @@ export default function TennisDrawBoard() {
         <div className="paper-panel album-sheet standings-empty">
           <p className="standings-empty-title">El cuadro aún no está publicado.</p>
           {startText && <p className="standings-empty-copy">{startText}</p>}
-          <p className="standings-empty-copy">
-            Los partidos aparecerán aquí en cuanto ESPN publique el cuadro del torneo: desde octavos
-            o, en las ATP Finals y las WTA Finals, desde la fase de grupos.
-          </p>
         </div>
       ) : (
         <div key={view} className={viewSlide}>

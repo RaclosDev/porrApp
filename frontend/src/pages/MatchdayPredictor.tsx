@@ -202,7 +202,7 @@ function MatchdayLeague() {
         <div ref={focusSlot} className="md-focus-slot">
           <p className={`md-focus-bar${focusFloating ? ' is-floating' : ''}`} role="status">
             <span>
-              Viendo lo que predijo <strong>{focus.name}</strong> en los partidos ya cerrados.
+              Predicciones de <strong>{focus.name}</strong>
             </span>
             <button
               type="button"
@@ -211,7 +211,7 @@ function MatchdayLeague() {
                 md.setSelectedRound(null);
               }}
             >
-              Volver a lo mío
+              Volver
             </button>
           </p>
         </div>
@@ -225,8 +225,8 @@ function MatchdayLeague() {
       {!md.isLoading && !md.isError && md.fixtures.length === 0 && (
         <div className="paper-panel album-sheet text-center p-10 text-muted rounded-[12px]">
           {leagueKind === 'tennisDraw' && md.availableRounds.length === 0
-            ? 'El cuadro aún no está publicado: los partidos aparecerán aquí en cuanto ESPN lo publique.'
-            : 'No hay partidos programados para esta competición o jornada.'}
+            ? 'El cuadro aún no está publicado.'
+            : 'No hay partidos programados.'}
         </div>
       )}
 

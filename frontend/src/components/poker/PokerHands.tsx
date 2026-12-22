@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ChevronDown } from 'lucide-react';
 
 /** Jugadas del Texas Hold'em de mejor a peor, con un ejemplo de cinco cartas. */
 const HANDS: { name: string; text: string; cards: string[] }[] = [
@@ -49,7 +50,7 @@ export default function PokerHands() {
       <details open={open}>
         <summary>
           <h2>Jugadas del póker</h2>
-          <span className="poker-note">De la mejor a la peor</span>
+          <ChevronDown size={20} aria-hidden="true" />
         </summary>
         <ol className="poker-hands-list">
           {HANDS.map((hand) => (

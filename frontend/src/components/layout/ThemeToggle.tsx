@@ -20,12 +20,12 @@ export default function ThemeToggle() {
         setTheme(next);
         setCurrent(next);
       }}
-      className="glass-btn py-[9px] px-3 rounded-[8px] cursor-pointer text-[0.875rem] font-bold w-full flex items-center justify-center gap-2"
+      className="profile-menu-item"
     >
       <span key={theme} className="icon-swap inline-flex">
         <svg
-          width="18"
-          height="18"
+          width="20"
+          height="20"
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"

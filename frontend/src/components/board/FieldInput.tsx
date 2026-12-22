@@ -36,6 +36,7 @@ export default function FieldInput({ field, value, onChange, label, disabled }: 
               {...control}
               className="glass-input"
               list={listId}
+              placeholder={field.options?.slice(0, 2).join(', ')}
               value={value}
               maxLength={60}
               disabled={disabled}

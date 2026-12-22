@@ -441,7 +441,7 @@ const HALL_TITLES: HallDefinition[] = [
     name: 'En llamas',
     tagline: 'Racha más larga de podios con premio seguidos',
     value: (p) => p.paidStreak,
-    label: (v) => `${v} seguidos`,
+    label: (v) => `${v} ${v === 1 ? 'seguido' : 'seguidos'}`,
   },
   {
     id: 'burbuja',
@@ -504,7 +504,7 @@ const HALL_TITLES: HallDefinition[] = [
     name: 'El Inevitable',
     tagline: 'Más torneos seguidos sin faltar a ninguno',
     value: (p) => p.attendance,
-    label: (v) => `${v} seguidos`,
+    label: (v) => `${v} ${v === 1 ? 'seguido' : 'seguidos'}`,
   },
   {
     id: 'pupas',

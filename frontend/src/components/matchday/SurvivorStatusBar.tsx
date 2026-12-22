@@ -18,10 +18,7 @@ export default function SurvivorStatusBar({ status, weeks = false }: SurvivorSta
   const round = status?.eliminatedRound;
   const lives = status?.lives ?? 1;
   const livesLeft = status?.livesLeft ?? lives;
-  const failure = lives > 1 ? 'pierdes una vida' : 'quedas eliminado';
-  const howTo = `Elige un equipo que gane en cada ${unit}, sin repetirlo. ${
-    status?.drawSurvives ? 'El empate también te salva. ' : ''
-  }Si no eliges, ${failure}.`;
+  const howTo = `Un ganador por ${unit}, sin repetir`;
   return (
     <div
       className={`md-survivor-status${status?.eliminated ? ' is-out' : ''}`}
@@ -49,9 +46,7 @@ export default function SurvivorStatusBar({ status, weeks = false }: SurvivorSta
           <AnimatedNumber value={livesLeft} format={(n) => `${Math.round(n)} de ${lives} vidas`} />
         </span>
       )}
-      <span className="text-muted">
-        {used.length > 0 ? `Equipos usados: ${used.join(', ')}` : howTo}
-      </span>
+      <span className="text-muted">{used.length > 0 ? `Usados: ${used.join(', ')}` : howTo}</span>
     </div>
   );
 }

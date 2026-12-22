@@ -25,7 +25,7 @@ export function InsightCard({
   return (
     <section
       aria-labelledby={titleId}
-      className={`min-w-0 rounded-[14px] border border-line bg-panel p-3.5 sm:p-4.5 ${className}`}
+      className={`insight-card min-w-0 p-3.5 sm:p-4.5 ${className}`}
     >
       <h3 id={titleId} className="m-0 flex items-center gap-2 text-[1rem] font-bold text-main">
         {icon && <span aria-hidden="true">{icon}</span>}
@@ -116,10 +116,7 @@ export function InsightsNotice({
   illustration?: EmptyIllustrationKind;
 }) {
   return (
-    <div
-      role="status"
-      className="mx-auto max-w-130 rounded-[14px] border border-line bg-panel px-5 py-8 text-center"
-    >
+    <div role="status" className="mx-auto max-w-130 insight-card px-5 py-8 text-center">
       {illustration && <EmptyIllustration kind={illustration} className="is-compact" />}
       <p className="m-0 text-[1rem] font-bold text-main text-balance">{title}</p>
       {children && <div className="mt-2 text-[0.9375rem] text-muted text-pretty">{children}</div>}

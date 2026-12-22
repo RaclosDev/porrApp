@@ -45,8 +45,7 @@ export default function MatchdayStatsView({ groupId }: { groupId: string }) {
   if (!selected) {
     return (
       <InsightsNotice title="Todavía no hay partidos que mostrar">
-        Las predicciones de cada partido se ven en cuanto empieza. Entonces aparecerá aquí qué ha
-        puesto la liga.
+        Se ven cuando empieza cada partido.
       </InsightsNotice>
     );
   }
@@ -59,10 +58,6 @@ export default function MatchdayStatsView({ groupId }: { groupId: string }) {
         value={selected.label}
         onChange={select}
       />
-      <p className="m-0 text-center text-[0.875rem] text-muted">
-        Solo salen los partidos que ya han empezado: antes, las predicciones de los demás están
-        ocultas.
-      </p>
       <div
         key={selected.label}
         className={`grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 ${slide}`}

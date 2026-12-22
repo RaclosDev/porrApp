@@ -150,7 +150,7 @@ export default function PokerHome({
                 onClick={() => onInviteTournament(current)}
               >
                 <UserPlus size={15} strokeWidth={2.25} aria-hidden="true" />
-                Invitar al torneo
+                Invitar
               </button>
             </div>
             {seated.length > 0 && (
@@ -312,8 +312,7 @@ export default function PokerHome({
       )}
       <PokerHands />
       <p className="poker-note poker-legal-note">
-        PorrApp solo lleva las cuentas: no organiza el juego ni cobra, guarda o paga el dinero de
-        las partidas.{' '}
+        PorrApp solo lleva las cuentas.{' '}
         <Link to="/aviso-legal" className="underline">
           Aviso legal
         </Link>

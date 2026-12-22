@@ -156,7 +156,6 @@ export default function FormulaOneStandings() {
           </tbody>
         </table>
       )}
-      <p className="gp-note">Puntos oficiales del campeonato, con los sprints. Fuente: ESPN.</p>
     </section>
   );
 }

@@ -96,9 +96,9 @@ function GroupStageGroups() {
   } = useTournamentData();
   const loading = loadingOfficial || loadingTournament;
   const [selectedGroup, setSelectedGroup] = useState<SelectedGroup | null>(null);
-  const [activeMobilePanel, setActiveMobilePanel] = useState<'thirds' | 'live' | 'scorers' | null>(
-    null,
-  );
+  const [activeMobilePanel, setActiveMobilePanel] = useState<
+    'groups' | 'thirds' | 'live' | 'scorers'
+  >('groups');
   const sortedGroups = useSortedGroups();
 
   const hasGroupsData = groupOdds && Object.keys(groupOdds).length > 0;
@@ -178,7 +178,7 @@ function GroupStageGroups() {
                 {idx + 1}
               </span>
               <Flag team={team.name} />
-              <span className="grow whitespace-nowrap overflow-hidden text-ellipsis flex items-center">
+              <span className="grow ml-2 whitespace-nowrap overflow-hidden text-ellipsis flex items-center">
                 {normalizeCountryName(team.name)}
                 {statusDot}
               </span>
@@ -212,12 +212,13 @@ function GroupStageGroups() {
         aria-label="Paneles de la fase de grupos"
         fill
         items={[
+          { id: 'groups', label: 'Grupos' },
           { id: 'thirds', label: 'Terceros' },
           { id: 'live', label: 'Partidos' },
           ...(pichichi ? [{ id: 'scorers' as const, label: 'Pichichi' }] : []),
         ]}
         value={activeMobilePanel}
-        onChange={(panel) => setActiveMobilePanel((p) => (p === panel ? null : panel))}
+        onChange={setActiveMobilePanel}
       />
 
       <div className="hide-on-desktop mb-5 flex flex-col items-center w-full">
@@ -267,7 +268,10 @@ function GroupStageGroups() {
         )}
       </div>
 
-      <div id="home-standings-grid" className="groups-grid">
+      <div
+        id="home-standings-grid"
+        className={`groups-grid ${activeMobilePanel === 'groups' ? '' : 'mobile-step-hidden'}`}
+      >
         {Object.keys(groupOdds).map((groupName) => renderGroup(groupName, groupOdds[groupName]))}
       </div>
       <GroupMatchesModal

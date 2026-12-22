@@ -193,10 +193,10 @@ export default function BoardRanking({ leagueId }: { leagueId: string | null }) 
               </div>
               <p className="poker-note">
                 {data.mode === 'AVERAGE'
-                  ? `Puntos de liga por partida jugada. Para tener puesto hacen falta ${data.minPlayed} ${data.minPlayed === 1 ? 'partida' : 'partidas'}${waiting > 0 ? `: ${waiting === 1 ? 'a 1 jugador le falta' : `a ${waiting} jugadores les falta`} jugar más` : ''}.`
+                  ? `Mínimo para tener puesto: ${data.minPlayed} ${data.minPlayed === 1 ? 'partida' : 'partidas'}${waiting > 0 ? `: ${waiting === 1 ? 'a 1 jugador le falta' : `a ${waiting} jugadores les falta`} jugar más` : ''}.`
                   : data.mode === 'BEST'
-                    ? 'Solo cuentan las 5 mejores noches de cada uno: faltar un día no te hunde.'
-                    : 'Cada juego reparte sus puntos de liga a su manera; lo normal son 3 al primero y 1 al segundo. A igualdad de puntos, va delante quien más victorias tiene.'}
+                    ? 'Cuentan las 5 mejores noches de cada uno.'
+                    : 'A igualdad de puntos, más victorias.'}
               </p>
             </>
           )}

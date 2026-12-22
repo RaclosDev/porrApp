@@ -10,25 +10,9 @@ import {
   useUnsavedChangesStore,
 } from '../utils/unsavedChanges';
 import { LeagueAvatar } from './Avatar';
+import { getCompetitionBadge, leagueBadge } from '../utils/leagueBadge';
 import { competitionLabel, poolFormatShortLabel } from '../utils/poolFormat';
 import { isScoreboardLeague } from '../utils/scoreboardLeague';
-
-/** Bandera del país de la competición; sin país conocido, la liga muestra su monograma. */
-function getCompetitionBadge(competitionName: string | null | undefined) {
-  if (!competitionName) return null;
-  const lower = competitionName.toLowerCase();
-  if (lower.includes('laliga') || lower.includes('copa del rey') || lower.includes('españa'))
-    return '🇪🇸';
-  if (lower.includes('premier') || lower.includes('inglaterra')) return '🏴󠁧󠁢󠁥󠁮󠁧󠁿';
-  if (lower.includes('champions') || lower.includes('europa') || lower.includes('conference'))
-    return '🇪🇺';
-  if (lower.includes('serie a') || lower.includes('italia')) return '🇮🇹';
-  if (lower.includes('bundesliga') || lower.includes('alemania')) return '🇩🇪';
-  if (lower.includes('ligue 1') || lower.includes('francia')) return '🇫🇷';
-  if (lower.includes('mex') || lower.includes('bbva')) return '🇲🇽';
-  if (lower.includes('mls') || lower.includes('usa')) return '🇺🇸';
-  return null;
-}
 
 /**
  * Selector de liga. `title` es el título de Inicio (foto, nombre y flecha); `compact` es solo la
@@ -249,14 +233,6 @@ export default function ActiveLeagueDropdown({
             {/* La liga en la que estás ya se ve en el botón: la lista es solo para cambiar a otra. */}
             {otherGroups.length > 0 ? (
               otherGroups.map((g) => {
-                const gBadge =
-                  g.kind === 'POKER'
-                    ? '♠️'
-                    : isScoreboardLeague(g)
-                      ? '🎲'
-                      : g.multiCompetition
-                        ? null
-                        : getCompetitionBadge(g.competitionName);
                 return (
                   <button
                     className="flex items-center justify-between gap-2.5 py-2 px-2.5 rounded-[8px] cursor-pointer text-left [transition:background_0.15s_ease] w-full border border-transparent bg-transparent bg-none hover:bg-[rgb(var(--ink-rgb)/0.06)] focus-visible:bg-[rgb(var(--ink-rgb)/0.06)] text-main"
@@ -268,7 +244,12 @@ export default function ActiveLeagueDropdown({
                     }}
                   >
                     <div className="flex items-center gap-2 min-w-0">
-                      <LeagueAvatar url={g.imageUrl} badge={gBadge} name={g.name} size={30} />
+                      <LeagueAvatar
+                        url={g.imageUrl}
+                        badge={leagueBadge(g)}
+                        name={g.name}
+                        size={30}
+                      />
                       <div className="min-w-0 flex flex-col">
                         <span className="text-[0.875rem] overflow-hidden text-ellipsis whitespace-nowrap font-medium">
                           {g.name}

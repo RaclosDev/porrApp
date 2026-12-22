@@ -6,6 +6,7 @@ import type { UseMutationResult } from '@tanstack/react-query';
 import {
   Clock3,
   Crown,
+  Ellipsis,
   Loader2,
   Link2,
   RefreshCw,
@@ -105,6 +106,8 @@ export default function LeagueMembersTab({
   onSaveEntryFeeNote,
 }: LeagueMembersTabProps) {
   const [transferTargetId, setTransferTargetId] = useState<number | null>(null);
+  // Miembro con sus acciones a la vista: permisos, ceder la liga y expulsar.
+  const [openMemberId, setOpenMemberId] = useState<number | null>(null);
   // null: se enseña lo guardado; al escribir, el borrador.
   const [feeNoteDraft, setFeeNoteDraft] = useState<string | null>(null);
   const feeNote = feeNoteDraft ?? entryFeeNote;
@@ -128,7 +131,7 @@ export default function LeagueMembersTab({
               <small>
                 {entryFee
                   ? 'El ranking marca a quien no ha pagado.'
-                  : 'Sin cuota: todos puntúan y nadie sale como «Sin pagar».'}
+                  : 'Marca en el ranking a quien no ha pagado.'}
               </small>
             </span>
             <input
@@ -251,15 +254,13 @@ export default function LeagueMembersTab({
               onClick={() => setConfirmRegenerate((open) => !open)}
             >
               <RefreshCw size={13} aria-hidden="true" />
-              Regenerar código
+              Regenerar
             </button>
           </div>
           <p className="league-admin-muted">
             {activeCode ? (
               <>
-                El código vigente es{' '}
-                <strong className="league-admin-code-inline">{activeCode}</strong>. Si ha llegado a
-                quien no debía, regenéralo: el actual dejará de valer.
+                <strong className="league-admin-code-inline">{activeCode}</strong>
               </>
             ) : (
               'Esta liga no tiene código de invitación.'
@@ -355,14 +356,6 @@ export default function LeagueMembersTab({
           </div>
         )}
 
-        {isCreator && visibleMembers.some((member) => !member.creator) && (
-          <p className="league-admin-muted league-admin-roles-note">
-            Permisos: al nombrar administradores, conservas el control como creador.
-            {supportsOrganizers &&
-              ' Los organizadores preparan y dirigen sus torneos, sin cambiar los ajustes ni los permisos de la liga.'}
-          </p>
-        )}
-
         {!isLoading &&
           !error &&
           visibleMembers.map((member) => {
@@ -374,6 +367,9 @@ export default function LeagueMembersTab({
             const confirmingKick = String(kickTargetId) === String(member.userId);
             const canManage =
               isAdmin && !member.creator && !isSelf && (isCreator || member.role === 'MEMBER');
+
+            const manageable = canManage || (isCreator && !member.creator && !isSelf);
+            const open = openMemberId === member.userId;
 
             return (
               <article
@@ -418,7 +414,7 @@ export default function LeagueMembersTab({
                   </div>
                 </div>
 
-                <div className="league-admin-member-actions">
+                <div className="league-admin-member-side">
                   {!tracksPayments ? null : isAdmin ? (
                     <button
                       type="button"
@@ -453,119 +449,138 @@ export default function LeagueMembersTab({
                     </span>
                   )}
 
-                  {isCreator && !member.creator && !isSelf && (
-                    <SelectMenu
-                      className="league-admin-btn"
-                      label={`Permisos de ${member.participantName}`}
-                      value={member.role}
-                      disabled={roleMutation.isPending}
-                      onChange={(role) =>
-                        roleMutation.mutate({
-                          userId: member.userId,
-                          role: role as LeagueMemberRole,
-                        })
-                      }
-                      items={[
-                        { value: 'MEMBER', label: 'Miembro' },
-                        { value: 'ADMIN', label: 'Administrador' },
-                        ...(supportsOrganizers
-                          ? [{ value: 'ORGANIZER', label: 'Organizador de torneos' }]
-                          : []),
-                      ]}
-                    />
+                  {manageable && (
+                    <button
+                      type="button"
+                      className="league-admin-more"
+                      aria-expanded={open}
+                      aria-label={`Opciones de ${member.participantName}`}
+                      onClick={() => {
+                        setOpenMemberId(open ? null : member.userId);
+                        setTransferTargetId(null);
+                        setKickTargetId(null);
+                      }}
+                    >
+                      <Ellipsis size={20} aria-hidden="true" />
+                    </button>
                   )}
-
-                  {isCreator &&
-                    !member.creator &&
-                    !isSelf &&
-                    !confirmingKick &&
-                    (transferTargetId === member.userId ? (
-                      <div
-                        className="league-admin-inline-confirm panel-in"
-                        role="group"
-                        aria-label={`Confirmar cesión de la liga a ${member.participantName}`}
-                      >
-                        <span>¿Ceder la liga? Pasarás a ser miembro.</span>
-                        <button
-                          type="button"
-                          className="league-admin-mini-btn is-danger"
-                          onClick={() => transferMutation.mutate(member.userId)}
-                          disabled={transferMutation.isPending}
-                        >
-                          {transferMutation.isPending ? (
-                            <Loader2 className="league-admin-spin" size={12} aria-hidden="true" />
-                          ) : (
-                            'Sí'
-                          )}
-                        </button>
-                        <button
-                          type="button"
-                          className="league-admin-mini-btn"
-                          onClick={() => setTransferTargetId(null)}
-                          disabled={transferMutation.isPending}
-                        >
-                          No
-                        </button>
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        className="league-admin-mini-btn"
-                        onClick={() => {
-                          setKickTargetId(null);
-                          setTransferTargetId(member.userId);
-                        }}
-                        title={`Ceder la liga a ${member.participantName}`}
-                        aria-label={`Ceder la liga a ${member.participantName}`}
-                      >
-                        Ceder liga
-                      </button>
-                    ))}
-
-                  {canManage &&
-                    transferTargetId !== member.userId &&
-                    (confirmingKick ? (
-                      <div
-                        className="league-admin-inline-confirm panel-in"
-                        role="group"
-                        aria-label={`Confirmar expulsión de ${member.participantName}`}
-                      >
-                        <span>¿Expulsar?</span>
-                        <button
-                          type="button"
-                          className="league-admin-mini-btn is-danger"
-                          onClick={() => kickMutation.mutate(member.userId)}
-                          disabled={rowKickPending}
-                        >
-                          {rowKickPending ? (
-                            <Loader2 className="league-admin-spin" size={12} aria-hidden="true" />
-                          ) : (
-                            'Sí'
-                          )}
-                        </button>
-                        <button
-                          type="button"
-                          className="league-admin-mini-btn"
-                          onClick={() => setKickTargetId(null)}
-                          disabled={rowKickPending}
-                        >
-                          No
-                        </button>
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        className="league-admin-mini-btn is-danger league-admin-kick"
-                        onClick={() => {
-                          setKickTargetId(member.userId);
-                        }}
-                        aria-label={`Expulsar a ${member.participantName}`}
-                      >
-                        <UserMinus size={14} aria-hidden="true" />
-                        Expulsar
-                      </button>
-                    ))}
                 </div>
+                {manageable && open && (
+                  <div className="league-admin-member-actions panel-in">
+                    {isCreator && !member.creator && !isSelf && (
+                      <SelectMenu
+                        className="league-admin-btn"
+                        label={`Permisos de ${member.participantName}`}
+                        value={member.role}
+                        disabled={roleMutation.isPending}
+                        onChange={(role) =>
+                          roleMutation.mutate({
+                            userId: member.userId,
+                            role: role as LeagueMemberRole,
+                          })
+                        }
+                        items={[
+                          { value: 'MEMBER', label: 'Miembro' },
+                          { value: 'ADMIN', label: 'Administrador' },
+                          ...(supportsOrganizers
+                            ? [{ value: 'ORGANIZER', label: 'Organizador de torneos' }]
+                            : []),
+                        ]}
+                      />
+                    )}
+
+                    {isCreator &&
+                      !member.creator &&
+                      !isSelf &&
+                      !confirmingKick &&
+                      (transferTargetId === member.userId ? (
+                        <div
+                          className="league-admin-inline-confirm panel-in"
+                          role="group"
+                          aria-label={`Confirmar cesión de la liga a ${member.participantName}`}
+                        >
+                          <span>¿Ceder la liga? Pasarás a ser miembro.</span>
+                          <button
+                            type="button"
+                            className="league-admin-mini-btn is-danger"
+                            onClick={() => transferMutation.mutate(member.userId)}
+                            disabled={transferMutation.isPending}
+                          >
+                            {transferMutation.isPending ? (
+                              <Loader2 className="league-admin-spin" size={12} aria-hidden="true" />
+                            ) : (
+                              'Sí'
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            className="league-admin-mini-btn"
+                            onClick={() => setTransferTargetId(null)}
+                            disabled={transferMutation.isPending}
+                          >
+                            No
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          className="league-admin-mini-btn"
+                          onClick={() => {
+                            setKickTargetId(null);
+                            setTransferTargetId(member.userId);
+                          }}
+                          title={`Ceder la liga a ${member.participantName}`}
+                          aria-label={`Ceder la liga a ${member.participantName}`}
+                        >
+                          Ceder liga
+                        </button>
+                      ))}
+
+                    {canManage &&
+                      transferTargetId !== member.userId &&
+                      (confirmingKick ? (
+                        <div
+                          className="league-admin-inline-confirm panel-in"
+                          role="group"
+                          aria-label={`Confirmar expulsión de ${member.participantName}`}
+                        >
+                          <span>¿Expulsar?</span>
+                          <button
+                            type="button"
+                            className="league-admin-mini-btn is-danger"
+                            onClick={() => kickMutation.mutate(member.userId)}
+                            disabled={rowKickPending}
+                          >
+                            {rowKickPending ? (
+                              <Loader2 className="league-admin-spin" size={12} aria-hidden="true" />
+                            ) : (
+                              'Sí'
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            className="league-admin-mini-btn"
+                            onClick={() => setKickTargetId(null)}
+                            disabled={rowKickPending}
+                          >
+                            No
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          className="league-admin-mini-btn is-danger league-admin-kick"
+                          onClick={() => {
+                            setKickTargetId(member.userId);
+                          }}
+                          aria-label={`Expulsar a ${member.participantName}`}
+                        >
+                          <UserMinus size={14} aria-hidden="true" />
+                          Expulsar
+                        </button>
+                      ))}
+                  </div>
+                )}
               </article>
             );
           })}

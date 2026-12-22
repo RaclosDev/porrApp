@@ -300,7 +300,6 @@ export default function UfcCardBoard() {
     <section className="standings-page paper-panel album-sheet ufc-card-page">
       <header className="standings-head">
         <div className="standings-head-copy">
-          <span className="standings-eyebrow">Cartelera</span>
           <h1 className="standings-title">
             {round ? displayRoundLabel(round) : activeCompetitionName || 'UFC'}
           </h1>

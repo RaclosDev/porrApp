@@ -52,7 +52,6 @@ export default function MobileBracket<T extends SlotTeam>({
   renderFinal,
   roundLabels,
   defaultTab = 0,
-  renderRoundFooter,
 }: {
   leftRounds: CanvasMatch<T>[][];
   rightRounds: CanvasMatch<T>[][];
@@ -62,7 +61,6 @@ export default function MobileBracket<T extends SlotTeam>({
   /** Nombre de cada ronda; la última son las semifinales. */
   roundLabels: string[];
   defaultTab?: number;
-  renderRoundFooter?: (roundIndex: number, side: Side) => ReactNode;
 }) {
   const semiIndex = roundLabels.length - 1;
   const hasR32 = (leftRounds?.[0]?.length || 0) + (rightRounds?.[0]?.length || 0) > 0;
@@ -130,7 +128,6 @@ export default function MobileBracket<T extends SlotTeam>({
           renderSlot={renderSlot}
           semiIndex={semiIndex}
           center={renderFinal}
-          renderRoundFooter={renderRoundFooter}
         />
       );
     }
