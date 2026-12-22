@@ -12,7 +12,10 @@ export default function PredictButton({
 }) {
   return (
     <button type="button" className={`home-status-cta ${className}`.trim()} onClick={onClick}>
-      Predecir (<AnimatedNumber value={pending} />) →
+      Predecir{' '}
+      <span className="home-status-count">
+        <AnimatedNumber value={pending} />
+      </span>
     </button>
   );
 }

@@ -7,13 +7,15 @@ import { useActiveLeague, useLeagueRanking, useSession } from '../../context/lea
 import { fetchFormulaOneStandings, fetchGrandPrixBoard } from '../../services/api';
 import { queryKeys } from '../../services/queryKeys';
 import type { GrandPrix, RaceDriver } from '../../types/api';
-import ActiveLeagueDropdown from '../ActiveLeagueDropdown';
+import LeagueHero from '../league/LeagueHero';
 import PaperLoading from '../PaperLoading';
+import PredictButton from '../Home/dashboard/PredictButton';
 import MiniRow from '../Home/dashboard/MiniRow';
 import PanelHeader from '../Home/dashboard/PanelHeader';
 import RaceClassificationSheet from './RaceClassificationSheet';
 import { DriverFace } from './DriverFace';
 import AnimatedNumber from '../AnimatedNumber';
+import { pointsUnit } from '../../utils/points';
 import { celebrate } from '../../utils/celebrate';
 import { driverShortName, formatWhen, placeLabel, splitGrandsPrix } from './grandPrix';
 
@@ -92,43 +94,29 @@ export default function GrandPrixHome({ afterHero }: { afterHero?: ReactNode }) 
 
   return (
     <section className="view-section active max-w-270 my-0 mx-auto pt-1 pb-6 px-0">
-      <header className="home-hero paper-panel album-sheet">
-        <div className="home-hero-info">
-          <ActiveLeagueDropdown variant="title" fallbackName="Carreras" />
-          <div className="home-hero-pills">
-            <span className="home-hero-pill">
-              {activeCompetitionName || 'Fórmula 1'}
-              {season ? ` · ${season}` : ''}
-            </span>
-            <span className="home-hero-pill muted">
-              <AnimatedNumber value={done.filter((gp) => gp.status === 'FINISHED').length} /> de{' '}
-              <AnimatedNumber
-                value={board.data.grandsPrix.filter((gp) => gp.status !== 'CANCELLED').length}
-              />{' '}
-              carreras
-            </span>
-          </div>
-        </div>
-      </header>
+      <LeagueHero fallbackName="Carreras">
+        <span className="home-hero-pill">
+          {activeCompetitionName || 'Fórmula 1'}
+          {season ? ` ${season}` : ''}
+        </span>
+        <span className="home-hero-pill muted">
+          {done.filter((gp) => gp.status === 'FINISHED').length}/
+          {board.data.grandsPrix.filter((gp) => gp.status !== 'CANCELLED').length}
+          <span className="sr-only"> carreras</span>
+        </span>
+      </LeagueHero>
       {afterHero}
 
       {missing.length > 0 && (
-        <button
-          type="button"
-          className="paper-panel album-sheet w-full flex items-center justify-between gap-3 px-4 py-3 mb-4.5 text-left cursor-pointer font-[inherit] border-0"
-          onClick={() => navigate('/jornadas')}
-        >
-          <span className="font-bold text-[var(--stamp-red)]">
-            Te falta la predicción{' '}
-            {missing.length === 1 ? `del ${missing[0].name}` : 'de las próximas carreras'}
-          </span>
-          <span className="shrink-0 font-bold">Predecir →</span>
-        </button>
+        <div className="flat-panel gp-missing">
+          <strong>{missing[0].name}</strong>
+          <PredictButton pending={missing.length} onClick={() => navigate('/jornadas')} />
+        </div>
       )}
 
       <div className="grid grid-cols-[repeat(auto-fit,_minmax(300px,_1fr))] gap-4.5">
         <div className="flex flex-col gap-4.5 min-w-0">
-          <div className="paper-panel album-sheet flex flex-col gap-2 min-w-0 p-4">
+          <div className="flat-panel flex flex-col gap-2 min-w-0 p-4">
             <PanelHeader title="Próximas carreras" onSeeAll={() => navigate('/jornadas')} />
             {coming.length > 0 ? (
               coming.map((gp) => (
@@ -149,7 +137,7 @@ export default function GrandPrixHome({ afterHero }: { afterHero?: ReactNode }) 
           </div>
 
           {done.length > 0 && (
-            <div className="paper-panel album-sheet flex flex-col gap-2 min-w-0 p-4">
+            <div className="flat-panel flex flex-col gap-2 min-w-0 p-4">
               <PanelHeader title="Disputadas" onSeeAll={() => navigate('/jornadas')} />
               <ul className="gp-done-list">
                 {shownDone.map((gp, index) => (
@@ -178,7 +166,7 @@ export default function GrandPrixHome({ afterHero }: { afterHero?: ReactNode }) 
         </div>
 
         <div className="flex flex-col gap-4.5 min-w-0">
-          <div className="paper-panel album-sheet p-4">
+          <div className="flat-panel p-4">
             <PanelHeader title="Ranking" onSeeAll={() => navigate('/ranking')} />
             {ranking.length > 0 ? (
               <ol className="flex flex-col gap-1.5 m-0 p-0 list-none" aria-label="Top del ranking">
@@ -189,7 +177,7 @@ export default function GrandPrixHome({ afterHero }: { afterHero?: ReactNode }) 
                       key={p.id ?? `member-${p.userId ?? index}`}
                       rank={rankingTotals.indexOf(p.total || 0) + 1}
                       name={`${p.name}${isMe ? ' (Tú)' : ''}`}
-                      value={`${p.total || 0} pts`}
+                      value={`${p.total || 0} ${pointsUnit(p.total || 0)}`}
                       highlighted={isMe}
                       player={{
                         name: p.name,
@@ -209,7 +197,7 @@ export default function GrandPrixHome({ afterHero }: { afterHero?: ReactNode }) 
           </div>
 
           {topDrivers.length > 0 && (
-            <div className="paper-panel album-sheet p-4">
+            <div className="flat-panel p-4">
               <PanelHeader title="Mundial de pilotos" onSeeAll={() => navigate('/tabla')} />
               <ol
                 className="flex flex-col gap-1.5 m-0 p-0 list-none"
@@ -221,7 +209,7 @@ export default function GrandPrixHome({ afterHero }: { afterHero?: ReactNode }) 
                     rank={driver.rank}
                     name={driver.name}
                     detail={driver.team ?? undefined}
-                    value={`${driver.points} pts`}
+                    value={`${driver.points} ${pointsUnit(driver.points)}`}
                     crest={
                       <DriverFace
                         name={driver.name}
@@ -276,7 +264,7 @@ function NextRaceCard({
           {gp.locked ? (
             <>
               <Lock size={12} aria-hidden="true" />
-              {gp.status === 'LIVE' ? 'En marcha · predicción cerrada' : 'Predicción cerrada'}
+              {gp.status === 'LIVE' ? 'En marcha' : 'Cerrada'}
             </>
           ) : (
             `Cierra ${formatWhen(gp.lockAt)}`
@@ -305,7 +293,7 @@ function NextRaceCard({
             </span>
           </>
         ) : !gp.locked ? (
-          <span className="gp-badge is-pending">Sin predecir</span>
+          <span className="gp-badge is-pending">Predecir</span>
         ) : null}
         <ChevronRight size={18} aria-hidden="true" />
       </span>

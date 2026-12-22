@@ -21,7 +21,7 @@ describe('reglas de superviviente', () => {
     const draft = toDraft(DEFAULT_SCORING);
     render(<ScoringRulesPanel scoring={survivor()} draft={draft} onChange={onChange} />);
 
-    expect(screen.getByText(/Al primer fallo quedas eliminado/)).toBeInTheDocument();
+    expect(screen.getByText(/Un fallo elimina/)).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Vidas'), { target: { value: '3' } });
     expect(onChange).toHaveBeenCalledWith('survivorLives', '3');
     fireEvent.click(screen.getByRole('checkbox', { name: 'El empate salva' }));
@@ -39,8 +39,7 @@ describe('reglas de superviviente', () => {
       />,
     );
 
-    expect(screen.getByText(/Cada semana eliges un equipo/)).toBeInTheDocument();
-    expect(screen.getByText(/Gana quien supere más semanas/)).toBeInTheDocument();
+    expect(screen.getByText(/Un equipo por semana/)).toBeInTheDocument();
     expect(screen.getByLabelText('Semana superada')).toHaveValue(1);
   });
 
@@ -49,7 +48,7 @@ describe('reglas de superviviente', () => {
     render(<ScoringRulesPanel scoring={survivor(rules)} />);
 
     expect(screen.getByText(/Si gana o empata, superas la jornada/)).toBeInTheDocument();
-    expect(screen.getByText(/empiezas con 3/)).toBeInTheDocument();
+    expect(screen.getByText(/Empiezas con 3 vidas/)).toBeInTheDocument();
     expect(screen.getByText('Sí')).toBeInTheDocument();
     expect(draftToRules({ ...toDraft(DEFAULT_SCORING), survivorLives: '0' }, 1000)).toBeNull();
     expect(draftToRules({ ...toDraft(DEFAULT_SCORING), survivorLives: '11' }, 1000)).toBeNull();
@@ -72,8 +71,6 @@ describe('reglas de superviviente', () => {
     );
 
     expect(screen.getByText('2 de 3 vidas')).toBeInTheDocument();
-    expect(
-      screen.getByText(/El empate también te salva\. Si no eliges, pierdes una vida\./),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/Un ganador por jornada, sin repetir/)).toBeInTheDocument();
   });
 });

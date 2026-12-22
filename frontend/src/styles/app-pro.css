@@ -1,0 +1,569 @@
+/*
+ * Acabado de la app: una sola superficie por bloque, sin cajas dentro de cajas. Lo que separa es el
+ * espacio y una línea fina; el relleno queda para lo que se puede tocar. Sin capa y la última hoja.
+ */
+:root {
+  --fill: rgb(var(--ink-rgb) / 0.06);
+  --fill-strong: rgb(var(--ink-rgb) / 0.11);
+  --hairline: rgb(var(--ink-rgb) / 0.08);
+}
+
+.app-container :is(.paper-panel.album-sheet, .flat-panel) {
+  border-color: transparent;
+  border-radius: 18px;
+}
+
+/* ── Barra inferior ── */
+.mobile-bottom-nav {
+  border-color: var(--hairline);
+  background: var(--surface-raised);
+}
+
+.mobile-nav-label {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: min(0.6875rem, 14px);
+  font-weight: 600;
+  line-height: 1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── Rótulo de día ── */
+.match-day {
+  margin: 0;
+  padding: 14px 0 6px;
+  font-family: Inter, sans-serif;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text-muted);
+}
+
+/* ── Inicio ── */
+.home-link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.home-matches.flat-panel .home-list-header {
+  margin-bottom: 0;
+}
+
+.home-matches.flat-panel .home-match-card {
+  padding: 11px 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.home-matches .contents + .contents > .home-match-card:first-child {
+  border-top: 1px solid var(--hairline);
+}
+
+.home-status-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.flat-panel .home-status-cta {
+  border-radius: 999px;
+  padding: 0 18px;
+}
+
+.home-status-count {
+  min-width: 22px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentcolor 16%, transparent);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+}
+
+.flat-panel .home-mini-row,
+.flat-panel .home-mini-row.is-me {
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--text-main);
+}
+
+.flat-panel .home-mini-row.is-me {
+  background: var(--fill-strong);
+}
+
+/* ── Jornadas ── */
+.app-container .md-page.paper-panel.album-sheet {
+  padding-inline: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.paper-panel .md-match {
+  border: 0;
+  border-radius: 16px;
+  background: var(--surface);
+}
+
+.md-match-time {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0;
+  color: var(--text-main);
+}
+
+.paper-panel .md-signs,
+.paper-panel .md-points {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.paper-panel .md-sign-btn,
+.paper-panel .md-round-step,
+.paper-panel .md-round-select {
+  border-color: transparent;
+  background: var(--fill);
+}
+
+.md-page .match-day + .md-match {
+  margin-top: -8px;
+}
+
+.md-goals-value {
+  border: 0;
+  background: none;
+  font-size: 1.25rem;
+}
+
+.md-goals-btn {
+  position: relative;
+  z-index: 0;
+}
+
+.md-goals-btn::before {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  z-index: -1;
+  border-radius: 50%;
+  background: var(--fill);
+}
+
+/* La hoja del inicio pinta «tu fila» como un botón: aquí es solo un relleno, con la tinta de siempre. */
+.flat-panel .home-mini-row.is-me {
+  --text-main: inherit;
+  --text-muted: inherit;
+}
+
+.app-container :is(.home-hero-pill, .paper-panel .home-hero-pill) {
+  border-color: transparent;
+  background: var(--fill);
+}
+
+.app-container .home-hero-pills.is-meta > .home-hero-pill {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── Ranking ── */
+.lb-open-btn {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  margin-left: auto;
+  padding: 0;
+  cursor: pointer;
+}
+
+.paper-panel .lb-open-btn {
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+}
+
+/* ── Controles de dos opciones: el mismo segmentado que las pestañas ── */
+.paper-panel .standings-toggle {
+  gap: 4px;
+  padding: 3px;
+  border-radius: 12px;
+  background: rgb(var(--ink-rgb) / 0.05);
+}
+
+.paper-panel .standings-toggle button {
+  border: 0;
+  border-radius: 9px;
+}
+
+.paper-panel .standings-toggle.has-slider {
+  --slider-bg: var(--tab-active-bg);
+  --slider-border: transparent;
+  --slider-radius: 9px;
+}
+
+.paper-panel .standings-toggle button.is-active,
+.paper-panel .standings-toggle.has-slider > :is(.is-active, .slider-active) {
+  color: var(--tab-active-fg);
+}
+
+.paper-panel .standings-toggle:not(.has-slider) button.is-active {
+  background: var(--tab-active-bg);
+}
+
+.tabs {
+  border-color: transparent;
+}
+
+/* ── Mis ligas ── */
+.group-card.paper-panel {
+  border-color: transparent;
+  border-radius: 16px;
+}
+
+.group-card .glass-btn {
+  border-color: transparent;
+  background: var(--fill);
+}
+
+.group-more,
+.league-admin-more {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.group-more:active,
+.league-admin-more:active,
+.league-admin-more[aria-expanded='true'] {
+  background: var(--fill);
+}
+
+.group-pending {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--porra-pick);
+  color: var(--porra-pick-ink);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+/* ── Administrar: una fila por persona y sus acciones, al tocar «…» ── */
+.league-admin-member {
+  flex-wrap: wrap;
+  gap: 0 8px;
+  padding: 6px 0;
+  border: 0;
+  border-bottom: 1px solid var(--hairline);
+  border-radius: 0;
+  background: none;
+}
+
+.league-admin-member-list {
+  gap: 0;
+}
+
+.league-admin-member-side {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+}
+
+.league-admin-member-actions {
+  flex-basis: 100%;
+  justify-content: flex-start;
+  padding: 4px 0 8px 48px;
+}
+
+.league-admin-card {
+  border-color: transparent;
+}
+
+/* ── Fondo de las ventanas: el mismo negro en todas ── */
+.paper-dialog-overlay,
+.friends-predictions-overlay,
+.league-admin-confirm-overlay,
+.app-confirm-overlay {
+  background: rgb(0 0 0 / 0.72);
+}
+
+@media (min-width: 640px) {
+  .league-admin-overlay {
+    background: rgb(0 0 0 / 0.72);
+  }
+}
+
+.friends-prediction {
+  border: 0;
+  border-bottom: 1px solid var(--hairline);
+  border-radius: 0;
+  background: none;
+}
+
+.friends-prediction:last-child {
+  border-bottom: 0;
+}
+
+.friends-predictions-list {
+  gap: 0;
+}
+
+/* ── Cabecera de liga ── */
+.gp-missing {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+  padding: 12px 16px;
+}
+
+.title-count {
+  margin-left: 4px;
+  color: var(--text-muted);
+}
+
+/* ── Crear liga: una barra que se llena, con el nombre del paso solo para el lector ── */
+.create-league-steps {
+  gap: 5px;
+}
+
+.create-league-step > :is(button, span) {
+  justify-content: center;
+  min-height: 28px;
+}
+
+.create-league-step .create-league-step-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.create-league-step .create-league-step-num {
+  width: 100%;
+  height: 4px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 999px;
+  background: var(--fill-strong);
+  color: transparent;
+}
+
+.create-league-step.is-current {
+  flex-grow: 1;
+}
+
+.create-league-step:is(.is-current, .is-done) .create-league-step-num {
+  background: var(--text-main);
+  color: transparent;
+}
+
+.paper-panel .create-league-kind {
+  border-color: transparent;
+  border-radius: 16px;
+  background: var(--fill);
+}
+
+/* ── Fórmula 1 ── */
+.gp-page .gp-section-title {
+  margin: 22px 0 8px;
+  font-size: 0.875rem;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.gp-page .gp-section-title:first-of-type {
+  margin-top: 0;
+}
+
+.gp-page .gp-card {
+  border-color: transparent;
+  border-radius: 16px;
+  background: var(--fill);
+}
+
+.gp-page .gp-card-body {
+  border-top-color: var(--hairline);
+}
+
+.gp-page .gp-select {
+  border: 0;
+  border-radius: 12px;
+  background: var(--fill);
+}
+
+.gp-badge {
+  border: 0;
+  background: var(--fill);
+}
+
+.gp-badge.is-pending {
+  background: var(--porra-pick);
+  color: var(--porra-pick-ink);
+}
+
+/* ── Superviviente ── */
+.md-survivor-status,
+.md-survivor-status.is-out {
+  border: 0;
+  border-radius: 12px;
+  background: var(--fill);
+}
+
+.md-survivor-status.is-out strong {
+  color: var(--miss);
+}
+
+/* ── Estadísticas ── */
+.insight-card {
+  border-radius: 18px;
+  background: var(--panel-bg);
+}
+
+/* ── Póker ── */
+.poker-net.is-up {
+  color: var(--hit);
+}
+
+.poker-net.is-down,
+.poker .poker-out-btn {
+  color: var(--miss);
+}
+
+.poker .poker-out-btn {
+  border-color: transparent;
+}
+
+.poker-hands summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  list-style: none;
+}
+
+.poker-hands summary::-webkit-details-marker {
+  display: none;
+}
+
+.poker-hands summary svg {
+  color: var(--text-muted);
+  transition: transform var(--motion-base, 200ms) var(--ease-out, ease-out);
+}
+
+.poker-hands details[open] summary svg {
+  transform: rotate(180deg);
+}
+
+/* ── Botones secundarios y desplegables: relleno, sin contorno ── */
+.app-container
+  :is(.paper-panel, .flat-panel, .home-dashboard-grid)
+  .glass-btn:not(.primary-btn, .danger-btn),
+.app-container button.glass-input {
+  border-color: transparent;
+}
+
+.app-container .paper-panel .glass-btn:not(.primary-btn, .danger-btn),
+.app-container button.glass-input {
+  background: var(--fill);
+}
+
+/* ── Menú de la cuenta: una lista con su icono ── */
+.profile-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--text-main);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.profile-menu-item:active {
+  background: var(--fill);
+}
+
+.profile-menu-item.is-danger {
+  color: var(--miss);
+}
+
+@media (hover: hover) {
+  .profile-menu-item:hover {
+    background: var(--fill);
+  }
+}
+
+:is(.paper-dialog, .friends-predictions-panel) .glass-btn:not(.primary-btn, .danger-btn) {
+  border-color: transparent;
+  background: var(--fill);
+}
+
+#view-leaderboard .leaderboard-table tr.is-me {
+  border-color: transparent;
+}
+
+#view-leaderboard .leaderboard-table tr.is-me > td {
+  border-color: transparent;
+}
+
+/* ── Cuadro: los cruces, sobre relleno; sin marcos blancos ── */
+.bracket-finale .mb-match-card,
+.finale-final {
+  border-color: transparent;
+  border-radius: 14px;
+}
+
+.app-container main .glass-btn:not(.primary-btn, .danger-btn) {
+  border-color: transparent;
+}
+
+/* Con solo dos puestos, el podio reparte todo el ancho: sin el hueco del tercero. */
+.ranking-podium:has(> :nth-child(2):last-child)::after {
+  content: none;
+}
+
+/* En escritorio, con ratón, el ranking y la tabla van más juntos: la columna mide lo que los partidos. */
+@media (min-width: 721px) {
+  .flat-panel .home-mini-row,
+  .flat-panel .home-mini-row.is-me {
+    min-height: 34px;
+    padding-block: 2px;
+  }
+
+  .home-dashboard-sidebar ol {
+    gap: 0;
+  }
+
+  .home-matches.flat-panel .home-match-card {
+    padding-block: 16px;
+  }
+}

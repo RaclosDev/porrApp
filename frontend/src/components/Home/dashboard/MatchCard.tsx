@@ -6,7 +6,7 @@ import {
   weightClassLabel,
 } from '../../../utils/fights';
 import { hasShownScore, isLiveMatch } from '../../../utils/homeMatches';
-import { displayRoundLabel, formatMatchDate, resultNote } from '../../../utils/matchday';
+import { displayRoundLabel, resultNote } from '../../../utils/matchday';
 import { FightBadge, FightResultLine, FightTitleTag } from '../../fight/FightResult';
 import Flag from '../../Flag';
 import InkStamp from '../../InkStamp';
@@ -69,6 +69,11 @@ export default function MatchCard({
         onOpen={() => onShowVoters(match)}
       />
     ) : null;
+  const tags = [
+    fightTag,
+    lateRound && `Aplazado · ${displayRoundLabel(lateRound)}`,
+    earlyRound && `Adelantado · ${displayRoundLabel(earlyRound)}`,
+  ].filter(Boolean);
   return (
     <div
       className={`home-match-card${isLive ? ' is-live' : ''}`}
@@ -81,21 +86,19 @@ export default function MatchCard({
         onClick={onOpen}
         aria-label={`${home} contra ${away}${result ? ` (${result})` : ''}${note ? ` (${note})` : ''}, ${action}`}
       />
-      <div className="home-match-meta">
-        <span>
-          {formatMatchDate(match.date)}
-          {fightTag && ` · ${fightTag}`}
-          {lateRound && ` · Aplazado · ${displayRoundLabel(lateRound)}`}
-          {earlyRound && ` · Adelantado · ${displayRoundLabel(earlyRound)}`}
-        </span>
-        <FightTitleTag fight={match.fight} />
-        {isLive && (
-          <InkStamp size="sm">
-            <span className="live-dot" aria-hidden="true" />
-            En directo
-          </InkStamp>
-        )}
-      </div>
+      {/* El día va en el rótulo de la lista y la hora, entre los equipos: aquí solo lo que se sale de lo normal. */}
+      {(tags.length > 0 || isLive || match.fight) && (
+        <div className="home-match-meta">
+          <span>{tags.join(' · ')}</span>
+          <FightTitleTag fight={match.fight} />
+          {isLive && (
+            <InkStamp size="sm">
+              <span className="live-dot" aria-hidden="true" />
+              En directo
+            </InkStamp>
+          )}
+        </div>
+      )}
       <div className="home-match-teams">
         <div className="home-match-side home">
           <div className="home-match-team home">

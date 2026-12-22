@@ -19,11 +19,7 @@ export default function GroupWinnerPicks({
   if (winners.length === 0) return null;
 
   return (
-    <InsightCard
-      title="Primero de grupo más elegido"
-      subtitle="El favorito de la liga en cada grupo y, si el grupo ha terminado, el primero real."
-      className="lg:col-span-2"
-    >
+    <InsightCard title="Primero de grupo más elegido" className="lg:col-span-2">
       <ul className="m-0 grid list-none grid-cols-1 gap-2 p-0 min-[420px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
         {winners.map(({ group, team, count, percent, real }) => (
           <PickRow

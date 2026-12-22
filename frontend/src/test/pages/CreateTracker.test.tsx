@@ -29,10 +29,10 @@ it('crea un grupo sin elegir juego, puntuación ni asistentes', async () => {
   renderPage();
 
   expect(screen.queryByLabelText(/jugador/i)).not.toBeInTheDocument();
-  fireEvent.change(screen.getByLabelText('Nombre'), { target: { value: ' Gym ' } });
+  fireEvent.change(screen.getByLabelText('Nombre de la liga'), { target: { value: ' Gym ' } });
   expect(screen.queryByText('¿Cómo se puntúa?')).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Catán' })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Crear marcador' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Crear liga' }));
 
   expect(await screen.findByText('Marcador abierto')).toBeInTheDocument();
   expect(createBoardLeague).toHaveBeenCalledWith('Gym', expect.any(String));
@@ -42,11 +42,11 @@ it('avisa si falta el nombre y enseña el error del servidor', async () => {
   vi.mocked(createBoardLeague).mockRejectedValue(new Error('Sin conexión'));
   renderPage();
 
-  fireEvent.click(screen.getByRole('button', { name: 'Crear marcador' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Crear liga' }));
   expect(screen.getByRole('alert')).toHaveTextContent('Ponle nombre');
   expect(createBoardLeague).not.toHaveBeenCalled();
 
-  fireEvent.change(screen.getByLabelText('Nombre'), { target: { value: 'Mus' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Crear marcador' }));
+  fireEvent.change(screen.getByLabelText('Nombre de la liga'), { target: { value: 'Mus' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Crear liga' }));
   await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Sin conexión'));
 });

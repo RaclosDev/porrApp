@@ -54,7 +54,7 @@ export default function MatchStatsCard({ match, members }: { match: MatchStats; 
   return (
     <article
       aria-label={`${match.homeTeam} contra ${match.awayTeam}`}
-      className="min-w-0 rounded-[14px] border border-line bg-panel p-3.5"
+      className="min-w-0 insight-card p-3.5"
     >
       <div className="flex items-center gap-2">
         <Team name={match.homeTeam} logo={match.homeTeamLogo} align="left" />
@@ -67,8 +67,8 @@ export default function MatchStatsCard({ match, members }: { match: MatchStats; 
         <span className={match.live ? 'font-bold text-[var(--miss)]' : 'font-semibold'}>
           {status}
         </span>
-        {when ? ` · ${when}` : ''} · {match.predictions} de {members}{' '}
-        {members === 1 ? 'miembro' : 'miembros'} han hecho su predicción
+        {when ? ` · ${when}` : ''} · {match.predictions}/{members}
+        <span className="sr-only"> predicciones</span>
       </p>
 
       <div
@@ -115,9 +115,7 @@ export default function MatchStatsCard({ match, members }: { match: MatchStats; 
 
       {match.topScores.length > 0 && (
         <div className="mt-3">
-          <p className="m-0 mb-1.5 text-[0.8125rem] font-semibold text-muted">
-            Marcadores más repetidos
-          </p>
+          <p className="m-0 mb-1.5 text-[0.8125rem] font-semibold text-muted">Más repetidos</p>
           <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
             {match.topScores.map((s) => {
               const exact =
@@ -141,8 +139,8 @@ export default function MatchStatsCard({ match, members }: { match: MatchStats; 
 
       {match.exactHits != null && match.signHits != null && (
         <p className="mt-3 mb-0 border-t border-line pt-2.5 text-[0.875rem] text-muted">
-          Acertaron el resultado <strong className="text-main">{match.exactHits}</strong> y el signo{' '}
-          <strong className="text-main">{match.signHits}</strong> de {match.predictions}.
+          Exacto <strong className="text-main">{match.exactHits}</strong> · Signo{' '}
+          <strong className="text-main">{match.signHits}</strong>
         </p>
       )}
     </article>

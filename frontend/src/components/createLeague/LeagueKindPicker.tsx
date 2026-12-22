@@ -9,14 +9,14 @@ import { KindArt } from './SportArt';
 export default function LeagueKindPicker({ onPorra }: { onPorra: () => void }) {
   return (
     <div className="paper-panel album-sheet create-league-sheet">
-      <h2 className="poster-title create-league-title">¿Qué quieres montar?</h2>
+      <h2 className="poster-title create-league-title">Elige el tipo</h2>
       <ul className="create-league-kinds" aria-label="Tipo de liga">
         <li>
           <button type="button" className="create-league-kind" onClick={onPorra}>
             <KindArt kind="porra" size={40} />
             <span className="create-league-kind-body">
               <strong>Porra</strong>
-              <small>Predicciones de fútbol, F1, tenis, UFC y más deportes.</small>
+              <small>Fútbol, F1, tenis, UFC y más</small>
             </span>
             <ChevronRight className="create-league-kind-go" size={20} aria-hidden="true" />
           </button>
@@ -26,7 +26,7 @@ export default function LeagueKindPicker({ onPorra }: { onPorra: () => void }) {
             <KindArt kind="poker" size={40} />
             <span className="create-league-kind-body">
               <strong>Póker</strong>
-              <small>Torneos de Texas Hold’em con reloj de ciegas, premios e histórico.</small>
+              <small>Torneos con reloj de ciegas y premios</small>
             </span>
             <ChevronRight className="create-league-kind-go" size={20} aria-hidden="true" />
           </Link>
@@ -36,7 +36,7 @@ export default function LeagueKindPicker({ onPorra }: { onPorra: () => void }) {
             <KindArt kind="board" size={40} />
             <span className="create-league-kind-body">
               <strong>Juegos de mesa</strong>
-              <small>Un marcador para llevar la cuenta de las partidas con tus amigos.</small>
+              <small>El marcador de vuestras partidas</small>
             </span>
             <ChevronRight className="create-league-kind-go" size={20} aria-hidden="true" />
           </Link>

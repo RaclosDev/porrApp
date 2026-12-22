@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import type { LeagueHomeData } from '../../../hooks/useLeagueHomeData';
 import type { Match, MatchVoter, MatchVoters } from '../../../types/api';
+import { matchDayLabel } from '../../../utils/matchday';
 import LoadError from '../../LoadError';
 import RoundParticipants from '../../voters/RoundParticipants';
 import MatchCard from './MatchCard';
@@ -38,7 +39,7 @@ export default function MatchesPanel({
   const flipped = matches.flipped ?? [];
   const shownMatches = flipped.length > 0 && resultsFirst ? flipped : matches.items;
   return (
-    <div className="home-matches flat-panel flex flex-col gap-2 min-w-0">
+    <div className="home-matches flat-panel flex flex-col min-w-0">
       <PanelHeader
         title={matches.title}
         onSeeAll={() => navigate(matches.allTo)}
@@ -81,6 +82,11 @@ export default function MatchesPanel({
                   {blockName(match)}
                 </div>
               )}
+            {(index === 0 ||
+              shownMatches[index - 1].finished !== match.finished ||
+              matchDayLabel(shownMatches[index - 1].date) !== matchDayLabel(match.date)) && (
+              <h3 className="match-day">{matchDayLabel(match.date)}</h3>
+            )}
             <MatchCard
               match={match}
               // Empezado el partido, la tarjeta enseña quién eligió cada opción; antes, lleva a
@@ -104,7 +110,7 @@ export default function MatchesPanel({
       ) : failed ? (
         <LoadError message="No se pudieron cargar los partidos." onRetry={onRetry} />
       ) : (
-        <div className="flat-panel p-6 text-center text-muted">{matches.empty}</div>
+        <p className="m-0 py-6 text-center text-muted text-[0.875rem]">{matches.empty}</p>
       )}
     </div>
   );

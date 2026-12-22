@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { MiniStandingRow } from '../../../hooks/useLeagueHomeData';
+import { pointsUnit } from '../../../utils/points';
 import AnimatedNumber from '../../AnimatedNumber';
 import { PlayerAvatar, PlayerName, type PlayerRef } from '../../PlayerCard';
 
@@ -30,7 +31,7 @@ export default function MiniRow({
   return (
     <li
       data-flip-key={flipKey}
-      className={`home-mini-row${highlighted ? ' is-me' : ''} flex items-center justify-between gap-2 py-1.5 px-2.5 rounded-[8px] border bg-none ${highlighted ? 'border-[var(--marker-ink)]' : 'bg-[rgb(var(--ink-rgb)/0.04)] border-transparent'}`}
+      className={`home-mini-row${highlighted ? ' is-me' : ''} flex items-center justify-between gap-2 py-1.5 px-2.5 rounded-[8px]`}
     >
       <div className="flex items-center gap-2 min-w-0">
         <span className="w-4 text-center text-[0.8125rem] text-muted shrink-0 tabular-nums">
@@ -44,7 +45,7 @@ export default function MiniRow({
               name={player.name}
               userId={player.userId}
               predictionId={player.predictionId}
-              size={22}
+              size={28}
             />
             <PlayerName {...player} className={nameClass}>
               {name}
@@ -61,7 +62,7 @@ export default function MiniRow({
             value
           ) : (
             <>
-              <AnimatedNumber value={points} /> pts
+              <AnimatedNumber value={points} /> {pointsUnit(points)}
             </>
           )}
         </span>

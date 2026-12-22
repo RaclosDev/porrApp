@@ -117,7 +117,8 @@ test('home previews split the column evenly and fill at least the screen', async
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(rankingRows).toHaveCount(5);
   await expect(tableRows).toHaveCount(5);
-  expect(await rowHeight()).toBeCloseTo(desktopRowHeight);
+  // En el móvil cada fila se toca con el dedo: 44 px.
+  expect(await rowHeight()).toBeGreaterThanOrEqual(44);
   const mobile = await bounds();
   expect(mobile.sidebar.top).toBeGreaterThan(mobile.matches.bottom);
   expect(mobile.panels[0].height).toBeLessThan(desktop.panels[0].height);

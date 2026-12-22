@@ -119,7 +119,7 @@ describe('FixtureCard de tenis', () => {
     expect(sinner).toHaveTextContent('656');
     expect(sinner.querySelector('sup')).toHaveTextContent('5');
     expect(screen.getByLabelText('Juegos de Carlos Alcaraz por set')).toHaveTextContent('743');
-    expect(screen.getByText('Carlos Alcaraz')).toHaveClass('is-loser');
+    expect(screen.getAllByText('Carlos Alcaraz')[0]).toHaveClass('is-loser');
   });
 
   it('distingue un W.O. de una retirada', () => {

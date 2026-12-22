@@ -11,7 +11,7 @@ export default function ThemeToggle() {
     return () => window.removeEventListener(THEME_EVENT, sync);
   }, []);
   const next: Theme = theme === 'dark' ? 'light' : 'dark';
-  const label = next === 'light' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro';
+  const label = next === 'light' ? 'Modo claro' : 'Modo oscuro';
 
   return (
     <button
@@ -20,9 +20,7 @@ export default function ThemeToggle() {
         setTheme(next);
         setCurrent(next);
       }}
-      title={label}
-      aria-label={label}
-      className="glass-btn header-icon-btn header-theme-btn"
+      className="profile-menu-item"
     >
       <span key={theme} className="icon-swap inline-flex">
         <svg
@@ -46,6 +44,7 @@ export default function ThemeToggle() {
           )}
         </svg>
       </span>
+      {label}
     </button>
   );
 }

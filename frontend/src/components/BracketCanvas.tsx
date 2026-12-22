@@ -396,7 +396,6 @@ export default function BracketCanvas<T extends SlotTeam>({
           renderFinal={renderFinal}
           roundLabels={roundLabels}
           defaultTab={defaultRound ?? computeActiveTab(leftRounds, rightRounds, semiIndex)}
-          renderRoundFooter={renderRoundFooter}
         />
       </div>
       <div className="bracket-desktop-scroll">
@@ -419,7 +418,6 @@ export default function BracketCanvas<T extends SlotTeam>({
               renderSlot={renderSlot}
               semiIndex={semiIndex}
               center={renderFinal ? () => renderFinal(true) : undefined}
-              renderRoundFooter={renderRoundFooter}
             />
           </section>
           {sideRounds.length > 0 && renderSide(rightRounds, 'right')}

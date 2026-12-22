@@ -12,11 +12,10 @@ export default function CreatePokerLeague() {
   return (
     <CreateSimpleLeague
       title="Crear liga de póker"
-      intro="Reúne al grupo y organiza vuestros torneos de Texas Hold’em."
       field={{
         id: 'poker-league-name',
         label: 'Nombre de la liga',
-        placeholder: 'Por ejemplo, Póker de los sábados',
+        placeholder: 'Póker de los sábados',
       }}
       submitLabel="Crear liga"
       back={{ to: '/crear-liga', label: 'Volver' }}

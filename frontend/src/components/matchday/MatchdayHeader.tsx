@@ -95,7 +95,7 @@ export default function MatchdayHeader({
                   ) : (
                     `✓ Todo completado (${predicted}/${total})`
                   )
-                ) : (
+                ) : total === 0 ? null : (
                   <AnimatedNumber
                     value={total - predicted}
                     format={(n) => `Por completar: ${Math.round(n)} de ${total}`}

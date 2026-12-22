@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { ChevronRight } from 'lucide-react';
 
 /** Título de un panel de la portada, con su «Ver todo». */
 export default function PanelHeader({
@@ -30,7 +31,8 @@ export default function PanelHeader({
       {children}
       {action ?? (
         <button type="button" className="home-link-btn" onClick={onSeeAll}>
-          Ver todo →
+          Ver todo
+          <ChevronRight size={16} strokeWidth={2.5} aria-hidden="true" />
         </button>
       )}
     </div>

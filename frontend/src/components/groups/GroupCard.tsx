@@ -3,6 +3,8 @@ import { Check, ChevronDown } from 'lucide-react';
 import type { GroupsDashboardState } from '../../hooks/useGroupsDashboard';
 import type { Group, LeagueSummary } from '../../types/api';
 import { LeagueAvatar } from '../Avatar';
+import { leagueBadge } from '../../utils/leagueBadge';
+import { pointsUnit } from '../../utils/points';
 import AnimatedNumber from '../AnimatedNumber';
 import InkStamp from '../InkStamp';
 import { useCopiedFlag } from '../../hooks/useCopiedFlag';
@@ -79,7 +81,7 @@ export default function GroupCard({
   return (
     <li
       data-flip-key={group.id}
-      className={`group-card paper-panel album-sheet list-none min-w-0 !p-0${isSelected ? ' is-selected' : ''}`}
+      className={`group-card paper-panel album-sheet list-none min-w-0 !p-0 ${isSelected ? 'is-selected' : ''}`}
     >
       <div className="flex items-center gap-1 p-2">
         <button
@@ -88,7 +90,12 @@ export default function GroupCard({
           className="flex-1 min-w-0 flex items-center gap-3 p-1.5 text-left bg-transparent border-0 rounded-[8px] cursor-pointer text-inherit font-[inherit] min-h-11"
           aria-label={`Abrir ${group.name}`}
         >
-          <LeagueAvatar url={group.imageUrl} name={group.name} size={44} />
+          <LeagueAvatar
+            url={group.imageUrl}
+            badge={leagueBadge(group)}
+            name={group.name}
+            size={44}
+          />
           <span className="min-w-0 flex-1">
             <span
               className="block poster-title text-[1rem] leading-tight overflow-hidden text-ellipsis whitespace-nowrap"
@@ -97,10 +104,7 @@ export default function GroupCard({
               {group.name}
             </span>
             <span className="block text-muted text-[0.8125rem] mt-0.5 overflow-hidden text-ellipsis whitespace-nowrap">
-              {canAdminister
-                ? 'Administras'
-                : `Admin: ${group.adminParticipantName ?? 'sin asignar'}`}
-              {meta.length > 0 && ` · ${meta.join(' · ')}`}
+              {meta.join(' · ')}
             </span>
             {detail && <span className="block mt-1 text-[0.8125rem] font-bold">{detail}</span>}
             {summary && (summary.rank != null || pending > 0) && (
@@ -110,18 +114,15 @@ export default function GroupCard({
                     className="font-bold"
                     value={summary.points ?? 0}
                     format={(points) =>
-                      `${summary.rank}.º de ${summary.participants} · ${Math.round(points)} pts`
+                      `${summary.rank}.º de ${summary.participants} · ${Math.round(points)} ${pointsUnit(Math.round(points))}`
                     }
                   />
                 )}
                 {pending > 0 && (
                   <AnimatedNumber
-                    className="text-[var(--stamp-red)] font-bold"
+                    className="group-pending"
                     value={pending}
-                    format={(count) => {
-                      const left = Math.round(count);
-                      return `Te ${left === 1 ? 'falta 1 predicción' : `faltan ${left} predicciones`}`;
-                    }}
+                    format={(count) => `${Math.round(count)} por predecir`}
                   />
                 )}
               </span>
@@ -141,7 +142,7 @@ export default function GroupCard({
         <button
           type="button"
           onClick={() => setExpanded((value) => !value)}
-          className="glass-btn shrink-0 w-11 h-11 !p-0 rounded-[10px] flex items-center justify-center"
+          className="group-more"
           aria-expanded={expanded}
           aria-controls={actionsId}
           aria-label={`Más opciones de ${group.name}`}

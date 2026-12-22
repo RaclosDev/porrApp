@@ -156,7 +156,7 @@ it('recupera el borrador al recargar y no deja saltarse pasos pendientes', async
   expect(
     await screen.findByRole('heading', { level: 2, name: 'Ponle nombre' }),
   ).toBeInTheDocument();
-  expect(screen.getByText('Paso 5 de 6')).toBeInTheDocument();
+  expect(screen.getByLabelText(/^Paso 5: /)).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Atrás' }));
   expect(screen.getByRole('radio', { name: 'Por rondas' })).toBeChecked();
   // El pichichi se juega con los goleadores del Mundial: la Champions no lo ofrece.
@@ -210,7 +210,6 @@ it('una competición propia de LoL enseña sus reglas, no las series oficiales n
 
   expect(screen.getByRole('heading', { level: 4, name: 'Cada partido' })).toBeInTheDocument();
   expect(screen.getByText('Ganador acertado')).toBeInTheDocument();
-  expect(screen.getByText('Aciertas quién gana el partido.')).toBeInTheDocument();
   expect(screen.queryByText(/serie|1X2|goles|NFL/i)).not.toBeInTheDocument();
 });
 

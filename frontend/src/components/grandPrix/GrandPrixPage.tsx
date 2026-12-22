@@ -2,7 +2,7 @@ import LoadError from '../LoadError';
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
-import { Check, ChevronDown, Flag, ListOrdered, Lock, Users } from 'lucide-react';
+import { Check, ChevronDown, ListOrdered, Lock, Users } from 'lucide-react';
 import { useActiveLeague, useSession } from '../../context/leagueData';
 import {
   fetchGrandPrixBoard,
@@ -82,26 +82,11 @@ export default function GrandPrixPage() {
     );
   }
 
-  const { rules } = board.data;
-  const season = (live[0] ?? next ?? done[0])?.raceAt?.slice(0, 4);
-
   return (
     <section className="gp-page md-page paper-panel album-sheet">
-      <header className="gp-header">
-        <span className="gp-eyebrow">
-          <Flag size={14} aria-hidden="true" /> Fórmula 1{season ? ` · ${season}` : ''}
-        </span>
-        <h1>{activeGroupName || 'Grandes Premios'}</h1>
-        <p className="gp-rules">
-          Podio exacto {rules.exactPosition} · En el podio {rules.podium} · Pole {rules.pole} ·
-          Vuelta rápida {rules.fastestLap}
-        </p>
-      </header>
-
+      <h1 className="sr-only">{activeGroupName || 'Grandes Premios'}</h1>
       {board.data.grandsPrix.length === 0 && (
-        <p className="gp-empty">
-          Aún no hay Grandes Premios cargados. El calendario llega solo desde ESPN.
-        </p>
+        <p className="gp-empty">Aún no hay Grandes Premios cargados. El calendario llega solo.</p>
       )}
 
       {board.data.grandsPrix.length > 0 && !next && live.length === 0 && (
@@ -128,9 +113,7 @@ export default function GrandPrixPage() {
 
       {next && (
         <>
-          <h2 className="gp-section-title">
-            {live.length > 0 ? 'Próximo para predecir' : 'Próximo Gran Premio'}
-          </h2>
+          <h2 className="gp-section-title">Próximo</h2>
           <GrandPrixCard
             gp={next}
             drivers={drivers}
@@ -203,9 +186,8 @@ function statusText(gp: GrandPrix, drivers: Drivers): string {
     const winner = gp.result?.first;
     return winner != null ? `Ganó ${shortName(drivers.get(winner))}` : 'Disputado';
   }
-  if (gp.locked)
-    return gp.status === 'LIVE' ? 'En marcha · predicción cerrada' : 'Predicción cerrada';
-  return `Cierra ${formatWhen(gp.lockAt)}, al empezar la clasificación`;
+  if (gp.locked) return gp.status === 'LIVE' ? 'En marcha' : 'Cerrada';
+  return `Cierra ${formatWhen(gp.lockAt)}`;
 }
 
 function GrandPrixCard({
@@ -259,7 +241,7 @@ function GrandPrixCard({
               <Check size={12} aria-hidden="true" /> Predicho
             </span>
           ) : !gp.locked ? (
-            <span className="gp-badge is-pending">Sin predecir</span>
+            <span className="gp-badge is-pending">Predecir</span>
           ) : null}
           <ChevronDown size={18} aria-hidden="true" className={open ? 'is-open' : ''} />
         </span>
@@ -315,11 +297,7 @@ function PickForm({
   );
 
   if (options.length === 0) {
-    return (
-      <p className="gp-note">
-        ESPN aún no ha publicado los pilotos. En cuanto lleguen podrás hacer tu predicción.
-      </p>
-    );
+    return <p className="gp-note">Aún no están los pilotos.</p>;
   }
 
   const submit = (event: React.FormEvent) => {
@@ -404,7 +382,6 @@ function PickForm({
               ? 'Cambiar predicción'
               : 'Guardar predicción'}
       </button>
-      <p className="gp-note">Puedes cambiarla hasta {formatWhen(gp.lockAt)}.</p>
     </form>
   );
 }

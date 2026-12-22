@@ -38,6 +38,14 @@ const EXPECTED: Record<LeagueKind, string[] | null> = {
   poker: ['Inicio', 'Mesa', 'Histórico', 'Estadísticas', 'Hall of Fame', 'Mis Ligas'],
 };
 
+/** En la barra del móvil el nombre va bajo el icono: los largos se acortan. */
+const SHORT: Record<string, string> = {
+  'Mis Ligas': 'Ligas',
+  Predicciones: 'Predecir',
+  Estadísticas: 'Datos',
+  'Hall of Fame': 'Fama',
+};
+
 const renderMobile = () =>
   render(
     <MemoryRouter>
@@ -62,7 +70,9 @@ describe('Navegación por clase de liga', () => {
       expect(nav.querySelectorAll('.chrome-placeholder')).toHaveLength(5);
       return;
     }
-    expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual(expected);
+    expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual(
+      expected.map((label) => SHORT[label] ?? label),
+    );
   });
 
   it.each(LEAGUE_KINDS)('la de escritorio de una liga %s', (kind) => {
@@ -166,7 +176,7 @@ describe('Pulsar la pestaña activa', () => {
 
   it('desde una subpágina la pestaña vuelve a su raíz', () => {
     renderAt('/mis-ligas/5');
-    fireEvent.click(screen.getByRole('link', { name: 'Mis Ligas' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Ligas' }));
     expect(screen.getByTestId('path')).toHaveTextContent(/^\/mis-ligas$/);
     expect(scrollTo).not.toHaveBeenCalled();
   });

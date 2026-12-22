@@ -58,7 +58,7 @@ it('quien no administra no ve Administrar, ni Invitar si no conoce el código', 
 it('Reglas abre las normas de la liga, sin puntuación si no es una porra', () => {
   setup();
   fireEvent.click(screen.getByRole('button', { name: 'Reglas' }));
-  expect(screen.getByRole('dialog', { name: 'Póker de los sábados' })).toBeInTheDocument();
+  expect(screen.getByRole('dialog', { name: 'Reglas' })).toBeInTheDocument();
   expect(screen.getByText('Entrada de 10 €')).toBeInTheDocument();
   expect(screen.queryByRole('tab')).not.toBeInTheDocument();
 });

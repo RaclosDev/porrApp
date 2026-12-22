@@ -240,7 +240,6 @@ test('el asistente enseña a una competición propia de LoL sus reglas, no las s
   await next();
 
   await expect(page.getByRole('heading', { level: 4, name: 'Cada partido' })).toBeVisible();
-  await expect(page.getByText('Aciertas quién gana el partido.')).toBeVisible();
   await expect(page.getByText(/serie|1X2|goles|NFL/i)).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath('lol-propia-reglas.png'), fullPage: true });
 

@@ -1,3 +1,4 @@
+import { pointsUnit } from '../../utils/points';
 import type { ViewerPrediction } from '../../utils/predictionData';
 import { type ViewerData } from './viewerTypes';
 import { PlayerAvatar } from '../PlayerCard';
@@ -40,7 +41,10 @@ export default function ViewerHeader({
           </div>
         )}
         <span className="marker-ink text-[1.25rem]" aria-label={`${points.total} puntos en total`}>
-          <AnimatedNumber value={points.total} format={(n) => `${Math.round(n)} pts`} />
+          <AnimatedNumber
+            value={points.total}
+            format={(n) => `${Math.round(n)} ${pointsUnit(Math.round(n))}`}
+          />
         </span>
         {inline && onEdit ? (
           <button

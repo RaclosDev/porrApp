@@ -12,16 +12,15 @@ export default function CreateTracker() {
 
   return (
     <CreateSimpleLeague
-      title="Marcadores de juegos"
-      intro="Un grupo para llevar la cuenta de todos los juegos a los que juguéis."
+      title="Crear liga de juegos"
       field={{
         id: 'tracker-name',
-        label: 'Nombre',
-        placeholder: 'Por ejemplo: Gym o Los del viernes',
+        label: 'Nombre de la liga',
+        placeholder: 'Los del viernes',
       }}
-      submitLabel="Crear marcador"
-      back={{ to: '/mis-ligas', label: 'Cancelar' }}
-      errors={{ empty: 'Ponle nombre al marcador.', failed: 'No se pudo crear el marcador' }}
+      submitLabel="Crear liga"
+      back={{ to: '/crear-liga', label: 'Volver' }}
+      errors={{ empty: 'Ponle nombre a la liga.', failed: 'No se pudo crear la liga' }}
       create={async (name) => {
         const tracker = await createBoardLeague(name, creationKey);
         // La liga nueva tiene que estar en «Mis ligas» antes de abrirla como activa.
@@ -31,17 +30,6 @@ export default function CreateTracker() {
         ]);
         return scoreboardPath(tracker.id);
       }}
-    >
-      <p className="create-league-hint">
-        Cada día eliges quién ha venido y a qué jugáis. Puedes usar juegos preparados o añadir
-        cualquiera con su nombre y sus reglas de puntuación. Las partidas se guardan por día y suman
-        al ranking general y al de cada juego.
-      </p>
-
-      <p className="create-league-hint">
-        Desde el grupo puedes compartir un QR o un enlace para invitar a tus amigos; cada uno
-        aparecerá como jugador al entrar.
-      </p>
-    </CreateSimpleLeague>
+    />
   );
 }

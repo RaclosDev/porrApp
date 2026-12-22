@@ -1,3 +1,4 @@
+import { pointsUnit } from '../utils/points';
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useActiveLeague, useLeagueMatches, useSession } from '../context/leagueData';
@@ -254,11 +255,11 @@ export function useLeagueHomeData(): LeagueHomeData {
           empty:
             tennis && !round
               ? activeGroupMultiCompetition
-                ? 'Aún no hay partidos de los torneos de la liga: aparecerán en cuanto ESPN publique el cuadro del próximo.'
-                : 'El cuadro aún no está publicado: los partidos aparecerán en cuanto ESPN lo publique.'
+                ? 'El próximo cuadro aún no está publicado.'
+                : 'El cuadro aún no está publicado.'
               : ownMatches
                 ? 'Esta liga aún no tiene partidos por jugar.'
-                : 'No hay partidos programados para esta jornada.',
+                : 'No hay partidos programados.',
         },
         standings:
           !activeGroupMultiCompetition && miniTable
@@ -273,7 +274,8 @@ export function useLeagueHomeData(): LeagueHomeData {
                   logo: team.teamLogo,
                   detail: `${team.gamesPlayed} PJ`,
                   // En la NFL y el LoL no hay puntos: se enseña el balance de victorias y derrotas.
-                  value: winLoss || lol ? nflRecord(team) : `${team.points} pts`,
+                  value:
+                    winLoss || lol ? nflRecord(team) : `${team.points} ${pointsUnit(team.points)}`,
                 })),
               }
             : null,
@@ -283,7 +285,11 @@ export function useLeagueHomeData(): LeagueHomeData {
     // Sin portada de partidos (Fórmula 1, sin liga o aún cargando): nada que enseñar.
     if (format === null) return NO_HOME;
 
-    const { finished, matches } = upcomingMatches(allGames);
+    const { finished, matches } = upcomingMatches(
+      allGames,
+      // Unas eliminatorias se repiten cada temporada; un Mundial acabado sigue siendo el suyo.
+      knockoutDraw ? undefined : Infinity,
+    );
     const groupName = nextGroupName(allGames);
     let standings: LeagueHomeData['standings'] = null;
 
@@ -296,7 +302,7 @@ export function useLeagueHomeData(): LeagueHomeData {
           rank: index + 1,
           name: normalizeCountryName(team.name),
           detail: `${team.stats.mp} PJ`,
-          value: `${team.stats.pts} pts`,
+          value: `${team.stats.pts} ${pointsUnit(team.stats.pts)}`,
         })),
       };
     } else if (format === 'custom' && groupName && customTeams) {
@@ -314,7 +320,7 @@ export function useLeagueHomeData(): LeagueHomeData {
             name: row.team,
             logo: teamLogos[row.team] ?? logos[row.team],
             detail: `${row.played} PJ`,
-            value: `${row.points} pts`,
+            value: `${row.points} ${pointsUnit(row.points)}`,
           })),
         };
     } else if (format === 'official' && !knockoutDraw) {

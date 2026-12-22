@@ -31,7 +31,7 @@ describe('GroupCard', () => {
     renderCard({ groupId: 7, rank: 2, points: 40, participants: 9, pendingPredictions: 3 });
 
     expect(screen.getByText('2.º de 9 · 40 pts')).toBeInTheDocument();
-    expect(screen.getByText('Te faltan 3 predicciones')).toBeInTheDocument();
+    expect(screen.getByText('3 por predecir')).toBeInTheDocument();
   });
 
   it('no muestra nada si aún no hay predicción ni pendientes', () => {

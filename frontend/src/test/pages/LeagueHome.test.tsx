@@ -239,7 +239,7 @@ describe('league home', () => {
 
     if (done) expect(await screen.findByText('Todo completado')).toBeInTheDocument();
     else {
-      expect(await screen.findByRole('button', { name: /Predecir \(/ })).toBeInTheDocument();
+      expect(await screen.findByRole('button', { name: /^Predecir \d/ })).toBeInTheDocument();
       expect(screen.queryByText('Todo completado')).not.toBeInTheDocument();
     }
   });

@@ -1,3 +1,4 @@
+import { pointsUnit } from '../utils/points';
 import { queryKeys } from '../services/queryKeys';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -107,7 +108,7 @@ function Points({ points }: { points: number | null }) {
   if (points == null) return null;
   return (
     <span className={`friends-prediction-points${points > 0 ? '' : ' is-zero'}`}>
-      {points > 0 ? `+${points} pts` : '0 pts'}
+      {points > 0 ? `+${points} ${pointsUnit(points)}` : '0 pts'}
     </span>
   );
 }

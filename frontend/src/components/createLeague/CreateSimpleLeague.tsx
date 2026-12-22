@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { LEAGUE_NAME_MAX } from '../../utils/constants';
 import { errorMessage } from '../../utils/errors';
@@ -6,7 +6,6 @@ import Field, { FormError } from '../Field';
 
 interface Props {
   title: string;
-  intro: string;
   /** El campo del nombre: su id, su etiqueta y un ejemplo. */
   field: { id: string; label: string; placeholder: string };
   submitLabel: string;
@@ -15,20 +14,16 @@ interface Props {
   errors: { empty: string; failed: string };
   /** Crea la liga y devuelve la pantalla a la que se va al terminar. */
   create: (name: string) => Promise<string>;
-  /** Explicaciones bajo el campo. */
-  children?: ReactNode;
 }
 
 /** Crear una liga que solo pide el nombre: la de póker y la de juegos de mesa. */
 export default function CreateSimpleLeague({
   title,
-  intro,
   field,
   submitLabel,
   back,
   errors,
   create,
-  children,
 }: Props) {
   const navigate = useNavigate();
   const [name, setName] = useState('');
@@ -53,7 +48,6 @@ export default function CreateSimpleLeague({
     <section className="view-section active create-league">
       <header className="create-league-header">
         <h1 className="m-0 poster-title text-[1.75rem] text-[var(--text-main)]">{title}</h1>
-        <p className="create-league-progress">{intro}</p>
       </header>
       <form
         className="paper-panel album-sheet create-league-sheet"
@@ -74,7 +68,6 @@ export default function CreateSimpleLeague({
             />
           )}
         </Field>
-        {children}
         {error && <FormError>{error}</FormError>}
         <div className="create-league-nav">
           <Link to={back.to} className="glass-btn create-league-nav-btn">

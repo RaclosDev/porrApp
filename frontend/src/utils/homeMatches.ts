@@ -194,8 +194,9 @@ const PAST_SEASON_MS = 90 * 24 * 60 * 60 * 1000;
  */
 export function upcomingMatches(
   matches: Match[],
-  limit = 6,
+  maxResultAge = PAST_SEASON_MS,
   now: number = Date.now(),
+  limit = 6,
 ): { finished: boolean; matches: Match[] } {
   const defined = matches.filter((match) => isDefinedTeam(match.home) && isDefinedTeam(match.away));
   // Un partido cuya hora ya ha pasado sin que el proveedor lo dé por empezado no es «próximo».
@@ -212,7 +213,7 @@ export function upcomingMatches(
     };
   }
   const played = defined
-    .filter((match) => match.finished && (!match.date || timeOf(match) >= now - PAST_SEASON_MS))
+    .filter((match) => match.finished && (!match.date || timeOf(match) >= now - maxResultAge))
     .sort((a, b) => byDate(b, a));
   return { finished: true, matches: played.slice(0, limit) };
 }

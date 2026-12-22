@@ -90,25 +90,20 @@ function RoundPicks({
   return (
     <InsightCard
       title="Más elegidos por ronda"
-      subtitle="Cuántas predicciones hacen pasar a cada equipo la ronda."
       footer={
         accuracy || surprises.length > 0 ? (
           <>
             {accuracy && (
               <p className="m-0">
-                De media, cada predicción acertó{' '}
+                Acierto medio{' '}
                 <strong className="text-main">
                   {formatAverage(accuracy.average)} de {accuracy.size}
-                </strong>{' '}
-                {accuracy.size === 1 ? 'equipo que ya ha pasado' : 'equipos que ya han pasado'}.
+                </strong>
               </p>
             )}
             {surprises.length > 0 && (
               <p className="mt-1 mb-0">
-                {surprises.length === 1
-                  ? 'Pasó sin que nadie lo pusiera'
-                  : 'Pasaron sin que nadie los pusiera'}
-                : <strong className="text-main">{joinNames(surprises)}</strong>.
+                Sorpresa: <strong className="text-main">{joinNames(surprises)}</strong>
               </p>
             )}
           </>
@@ -167,8 +162,8 @@ function ChampionPicks({ entries, field, logos, round }: KnockoutStatsProps & { 
       title="Campeón más elegido"
       subtitle={
         champion
-          ? `Campeón: ${champion}. ${real ? `Lo acertó el ${picks.find((pick) => pick.team === real)?.percent ?? 0} % de la liga.` : 'Nadie de la liga lo acertó.'}`
-          : 'Toca un equipo para ver quién lo pone campeón.'
+          ? `${champion} · ${real ? `lo acertó el ${picks.find((pick) => pick.team === real)?.percent ?? 0} %` : 'no lo acertó nadie'}`
+          : undefined
       }
     >
       <ExpandableList
@@ -209,7 +204,7 @@ function FinalPicks({
   return (
     <InsightCard
       title="Finales más repetidas"
-      subtitle={real ? `Final real: ${real[0]} - ${real[1]}.` : undefined}
+      subtitle={real ? `Real: ${real[0]} - ${real[1]}` : undefined}
     >
       <ExpandableList
         items={finals}

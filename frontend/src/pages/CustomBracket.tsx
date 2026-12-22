@@ -350,7 +350,6 @@ export default function CustomBracket() {
       {(activeGroupIsLocked || lock.fullyLocked) && (
         <p className="flex items-center justify-center gap-3 mb-[15px] text-[0.9375rem] text-muted">
           <InkStamp>Predicción cerrada</InkStamp>
-          El plazo para enviarlo o cambiarlo ha terminado.
         </p>
       )}
       {loadError && (

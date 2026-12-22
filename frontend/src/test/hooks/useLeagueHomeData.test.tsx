@@ -269,6 +269,6 @@ describe('useLeagueHomeData', () => {
     await waitFor(() => expect(api.fetchMatchdayFixtures).toHaveBeenCalledWith(15, 'current'));
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current.matches.items).toEqual([]);
-    expect(result.current.matches.empty).toMatch(/torneos de la liga/);
+    expect(result.current.matches.empty).toMatch(/cuadro aún no está publicado/);
   });
 });

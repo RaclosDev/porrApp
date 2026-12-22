@@ -1,6 +1,8 @@
 import MarkPaidButton from './MarkPaidButton';
 import type { CSSProperties } from 'react';
 import { PlayerAvatar, PlayerName } from '../PlayerCard';
+import { ChevronRight } from 'lucide-react';
+import { pointsUnit } from '../../utils/points';
 import AnimatedNumber from '../AnimatedNumber';
 import { useFlip } from '../../hooks/useFlip';
 import type { LeaderboardRow, SortColumn } from '../../hooks/useLeaderboard';
@@ -62,7 +64,7 @@ export default function LeaderboardTable({
     transition: 'color 0.2s, background 0.2s',
     background: 'transparent',
     color: 'inherit',
-    borderBottom: sortColumn === key ? '3px solid var(--ink)' : undefined,
+    borderBottom: sortColumn === key ? '2px solid var(--ink)' : undefined,
   });
 
   const columnClass = (col: LeaderboardColumn) => {
@@ -187,16 +189,14 @@ export default function LeaderboardTable({
 
                     {open && (
                       <button
-                        className="lb-open-btn glass-btn bg-[color-mix(in_srgb,var(--marker-ink)_8%,transparent)] bg-none text-accent-text border border-accent py-[5px] px-[7px] min-w-11 min-h-11 ml-auto shrink-0 whitespace-nowrap text-[0.9375rem] leading-[1] inline-flex items-center justify-center"
+                        className="lb-open-btn"
                         onClick={(e) => {
                           e.stopPropagation();
                           open();
                         }}
                         title={isMatchday ? `Ver lo que predijo ${r.name}` : 'Ver porra'}
                       >
-                        <span aria-hidden="true" className="poster-title text-[0.75rem]">
-                          Ver
-                        </span>
+                        <ChevronRight size={18} strokeWidth={2.25} aria-hidden="true" />
                         <span className="sr-only">
                           {isMatchday
                             ? `Ver lo que predijo ${r.name}`
@@ -217,7 +217,7 @@ export default function LeaderboardTable({
                         {r.paid ? (
                           <AnimatedNumber
                             value={r.points.total ?? 0}
-                            format={(n) => `${Math.round(n)} pts`}
+                            format={(n) => `${Math.round(n)} ${pointsUnit(Math.round(n))}`}
                           />
                         ) : (
                           '-'

@@ -123,7 +123,6 @@ export function CompetitionTable() {
     <section className="standings-page paper-panel album-sheet">
       <header className="standings-head">
         <div className="standings-head-copy">
-          <span className="standings-eyebrow">Clasificación</span>
           <h1 className="standings-title">{activeCompetitionName || 'Tabla de equipos'}</h1>
         </div>
 
@@ -444,18 +443,7 @@ export function CompetitionTable() {
                   : 'V victorias · E empates · D derrotas · DG diferencia de marcador'}
               </span>
             </div>
-          ) : (
-            <div className="standings-footer">
-              <span>Vista rápida de la clasificación.</span>
-              <button
-                type="button"
-                className="standings-link"
-                onClick={() => setShowComplete(true)}
-              >
-                Ver tabla completa →
-              </button>
-            </div>
-          )}
+          ) : null}
         </div>
       )}
     </section>

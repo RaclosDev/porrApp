@@ -340,7 +340,7 @@ describe('Nueva partida', () => {
 
   it('los de la última partida vienen marcados y se quitan de golpe', async () => {
     show('/partida');
-    expect(await screen.findByText(/Vienen marcados los de la última partida/)).toBeInTheDocument();
+    expect(await screen.findByText(/Los de la última partida/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Ana' })).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(screen.getByRole('button', { name: 'Vaciar' }));
     expect(screen.getByRole('button', { name: 'Ana' })).toHaveAttribute('aria-pressed', 'false');
@@ -568,7 +568,7 @@ describe('Ranking, historial, ficha y torneo', () => {
     );
     fireEvent.click(screen.getByRole('menuitemradio', { name: 'Media por partida', hidden: true }));
     expect(await screen.findByRole('columnheader', { name: 'Media' })).toBeInTheDocument();
-    expect(screen.getByText(/Para tener puesto hacen falta 2 partidas/)).toBeInTheDocument();
+    expect(screen.getByText(/Puesto a partir de 2 partidas/)).toBeInTheDocument();
     expect(screen.getAllByLabelText('Sin puesto todavía').length).toBe(standings.rows.length - 1);
     expect(screen.getByRole('list', { name: 'Podio de la liga por puntos' })).toHaveTextContent(
       'de media',
@@ -668,7 +668,7 @@ describe('Ajustes de la liga', () => {
   it('juegos: cambiar las reglas, borrar y añadir del catálogo', async () => {
     show('/liga-juegos');
     fireEvent.click(await screen.findByRole('button', { name: 'Chinchón' }));
-    expect(screen.getByText(/Puntos de liga ahora: 1.º 3 · 2.º 1/)).toBeInTheDocument();
+    expect(screen.getByText(/Puntos de liga: 1.º 3 · 2.º 1/)).toBeInTheDocument();
     chooseOption(getSelectMenu('Gana'), 'HIGH');
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
     await waitFor(() => expect(sent('PUT', '/games/301')).toBeDefined());

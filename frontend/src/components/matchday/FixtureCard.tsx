@@ -1,3 +1,4 @@
+import { pointsUnit } from '../../utils/points';
 import Flag from '../Flag';
 import AnimatedNumber from '../AnimatedNumber';
 import { CalendarDays, Minus, Plus, Users } from 'lucide-react';
@@ -10,6 +11,7 @@ import {
   formatMatchDate,
   isLiveFixture,
   liveLabel,
+  matchTime,
   MAX_PICKED_GOALS,
   scoringDetailsText,
   tennisLoserSets,
@@ -48,6 +50,8 @@ interface FixtureCardProps {
   onTennisPick?: (matchId: number, prediction: DraftPrediction) => void;
   /** Fútbol: se puede predecir el marcador además del signo, si la liga lo tiene encendido. */
   onScorePick?: (matchId: number, prediction: DraftPrediction) => void;
+  /** La lista ya dice el día en su rótulo: la tarjeta lleva solo la hora y no repite que está abierta. */
+  underDay?: boolean;
 }
 
 export interface SurvivorOptions {
@@ -77,6 +81,7 @@ export default function FixtureCard({
   celebrateKey,
   onTennisPick,
   onScorePick,
+  underDay = false,
 }: FixtureCardProps) {
   const card = useRef<HTMLDivElement>(null);
   const tennisSets = onTennisPick && fixture.setsToWin ? fixture.setsToWin : null;
@@ -149,8 +154,14 @@ export default function FixtureCard({
       {fixture.competitionName && <p className="md-match-competition">{fixture.competitionName}</p>}
       <div className="md-match-top">
         <span className="inline-flex items-center gap-1.5">
-          <CalendarDays size={12} aria-hidden="true" />
-          {formatMatchDate(fixture.matchDate)}
+          {underDay ? (
+            <span className="md-match-time">{matchTime(fixture.matchDate)}</span>
+          ) : (
+            <>
+              <CalendarDays size={12} aria-hidden="true" />
+              {formatMatchDate(fixture.matchDate)}
+            </>
+          )}
           {fixture.bestOf != null && fixture.bestOf > 0 && (
             <span className="md-best-of">Al mejor de {fixture.bestOf}</span>
           )}
@@ -197,7 +208,7 @@ export default function FixtureCard({
             <span className="md-badge is-locked" title={fixture.lockReason ?? undefined}>
               Cerrado
             </span>
-          ) : (
+          ) : underDay ? null : (
             <span className="md-badge is-open">Abierto</span>
           )}
         </div>
@@ -302,7 +313,7 @@ export default function FixtureCard({
                 aria-label={`${winnerOnly ? `Predecir que gana ${winner}` : `Predecir ${s}`} en ${matchName}${isResult ? ' (resultado final)' : ''}`}
                 aria-pressed={isSelected}
               >
-                {winnerOnly ? <span className="md-survivor-team">Gana {winner}</span> : s}
+                {winnerOnly ? <span className="md-survivor-team">{winner}</span> : s}
               </button>
             );
           })}
@@ -355,7 +366,7 @@ export default function FixtureCard({
             <span className="md-points-value">
               <AnimatedNumber
                 value={scored ? (points ?? 0) : 0}
-                format={(n) => `${scored ? '+' : ''}${Math.round(n)} pts`}
+                format={(n) => `${scored ? '+' : ''}${Math.round(n)} ${pointsUnit(Math.round(n))}`}
               />
             </span>
           )}
@@ -454,8 +465,9 @@ function TennisPick({
               onClick={() => onPick(tennisPick(s, setsToWin, isSelected ? loserSets : null))}
               className={`md-sign-btn md-survivor-btn${isSelected ? ' is-active' : ''}${isResult ? ' is-result' : ''}${isSelected && resultSign && !isResult ? ' is-miss' : ''}`}
               aria-pressed={isSelected}
+              aria-label={`Gana ${player}`}
             >
-              <span className="md-survivor-team">Gana {player}</span>
+              <span className="md-survivor-team">{player}</span>
             </button>
           );
         })}
@@ -527,10 +539,11 @@ function SurvivorPick({ fixture, sign, resultSign, locked, options }: SurvivorPi
             onClick={() => options.onPick(fixture.matchId, s)}
             className={`md-sign-btn md-survivor-btn${isSelected ? ' is-active' : ''}${isResult ? ' is-result' : ''}${isSelected && resultSign && !isResult ? ' is-miss' : ''}`}
             aria-pressed={isSelected}
+            aria-label={`Gana ${team}${usedIn && !isSelected ? `, usado en ${usedIn}` : ''}`}
             title={usedIn ? `Ya lo elegiste en ${usedIn}` : undefined}
           >
-            <span className="md-survivor-team">Gana {team}</span>
-            {usedIn && !isSelected && <span className="md-survivor-used">Usado en {usedIn}</span>}
+            <span className="md-survivor-team">{team}</span>
+            {usedIn && !isSelected && <span className="md-survivor-used">{usedIn}</span>}
           </button>
         );
       })}

@@ -11,7 +11,7 @@ import {
 } from '../../services/endpoints/board';
 import type { useBoardLeague } from '../../hooks/useBoardLeague';
 import GamePicker from './GamePicker';
-import { formOf, leaguePointsSummary, rulesSummary } from './boardFormat';
+import { formOf, rulesSummary } from './boardFormat';
 import { RosterAvatar } from '../RosterFaces';
 import FieldInput from './FieldInput';
 import { newRequestId } from '../../utils/requestId';
@@ -178,14 +178,7 @@ export default function NewMatch({ board, league }: Props) {
                 <small>Del catálogo o propio</small>
               </button>
             </div>
-            {game && (
-              <p className="poker-note">
-                {rulesSummary(game.sheet, game.rules)}. Puntos de liga:{' '}
-                {leaguePointsSummary(game.rules)}.
-                {!game.rules.leagueSystem &&
-                  ' En un duelo de dos lados solo puntúa quien gana; si empatan, 1 cada uno.'}
-              </p>
-            )}
+            {game && <p className="poker-note">{rulesSummary(game.sheet, game.rules)}</p>}
           </>
         )}
       </section>
@@ -213,7 +206,7 @@ export default function NewMatch({ board, league }: Props) {
           </div>
           {prefilled && selected.length > 1 && (
             <p className="poker-note board-prefilled">
-              Vienen marcados los de la última partida.
+              Los de la última partida
               <button
                 type="button"
                 onClick={() => {
@@ -271,9 +264,7 @@ export default function NewMatch({ board, league }: Props) {
                 </button>
               </div>
               {game.rules.teams === 'FACTIONS' && (
-                <p className="poker-note">
-                  Si los bandos son secretos, déjalos así y cámbialos al acabar.
-                </p>
+                <p className="poker-note">¿Bandos secretos? Cámbialos al acabar.</p>
               )}
               <ul ref={teamListRef} className="board-team-list">
                 {selected.map((id) => (
@@ -311,7 +302,7 @@ export default function NewMatch({ board, league }: Props) {
                       className="glass-input"
                       value={teamNames[index] ?? ''}
                       maxLength={30}
-                      placeholder={`Nombre del equipo ${index + 1} (opcional)`}
+                      placeholder={`Nombre del equipo ${index + 1} `}
                       aria-label={`Nombre del equipo ${index + 1}`}
                       onChange={(event) =>
                         setTeamNames((current) => ({ ...current, [index]: event.target.value }))

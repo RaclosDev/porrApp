@@ -1,3 +1,4 @@
+import { pointsUnit } from '../../../utils/points';
 import { useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, Settings } from 'lucide-react';
 import type { MatchdayPoints } from '../../../types/api';
@@ -44,7 +45,9 @@ function PrizeRow({ prize, title }: { prize: PrizeRound; title: string }) {
               : ''}
             {listNames(winners.map((winner) => winner.player.name))}
           </span>
-          <span className="prizes-winner-points">{winners[0].points} pts</span>
+          <span className="prizes-winner-points">
+            {winners[0].points} {pointsUnit(winners[0].points)}
+          </span>
           {(winners.length > 1 || places.length > 1) && (
             <span className="prizes-winner-cents">
               {money(winners[0].cents)}

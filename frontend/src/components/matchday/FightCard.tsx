@@ -1,3 +1,4 @@
+import { pointsUnit } from '../../utils/points';
 import AnimatedNumber from '../AnimatedNumber';
 import { CalendarDays, Users } from 'lucide-react';
 import type { FightMethod, MatchdayFixture } from '../../types/api';
@@ -241,7 +242,7 @@ export default function FightCard({
           >
             <AnimatedNumber
               value={scored ? (points ?? 0) : 0}
-              format={(n) => `${scored ? '+' : ''}${Math.round(n)} pts`}
+              format={(n) => `${scored ? '+' : ''}${Math.round(n)} ${pointsUnit(Math.round(n))}`}
             />
           </span>
         </div>
