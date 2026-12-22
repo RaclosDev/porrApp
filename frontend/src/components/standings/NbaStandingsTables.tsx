@@ -1,4 +1,5 @@
 import type { LeagueStanding } from '../../types/api';
+import { collapseTeamOnScroll } from '../../utils/teamCollapse';
 import StandingsCrest from './StandingsCrest';
 import {
   gamesBehind,
@@ -36,12 +37,16 @@ export default function NbaStandingsTables({
         {groups.map((group) => (
           <div key={group.title ?? 'tabla'} className="standings-group">
             {group.title && <h2 className="standings-group-title">{group.title}</h2>}
-            <div className="standings-table-wrap">
+            <div
+              key={showComplete ? 'completa' : 'basica'}
+              className="standings-table-wrap"
+              onScroll={showComplete ? collapseTeamOnScroll : undefined}
+            >
               <table className={`standings-table is-nba${showComplete ? ' is-complete' : ''}`}>
                 <caption className="sr-only">{`${group.title ?? 'Clasificación'} de ${competitionName}`}</caption>
                 <colgroup>
                   <col className="standings-nba-pos-column" />
-                  <col />
+                  <col className="standings-team-column" />
                   <col className="standings-record-column" />
                   {Array.from({ length: showComplete ? 4 : 2 }, (_, i) => (
                     <col key={i} className="standings-nba-stat-column" />

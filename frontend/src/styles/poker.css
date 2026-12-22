@@ -4097,7 +4097,7 @@
     font-family: 'Anton', 'Arial Narrow', sans-serif;
     font-size: min(clamp(0.85rem, 3.4vw, 1.15rem), calc(100cqi / (var(--wall-chars, 5) * 0.42)));
     font-weight: 400;
-    opacity: 0.6;
+    opacity: 0.85;
   }
 
   /* Esquina de la pared: editar el torneo en juego. */

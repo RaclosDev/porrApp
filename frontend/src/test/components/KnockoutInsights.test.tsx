@@ -109,7 +109,6 @@ describe('Buscador de equipos de un cuadro', () => {
 
     const select = screen.getByLabelText('¿Quién de la liga pone a…?');
     expect(optionLabels(select)).toEqual(['Elige un equipo', 'Bayern', 'Inter', 'Madrid', 'PSG']);
-    expect(screen.getByText('Elige un equipo', { selector: 'p' })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Madrid' }));
     expect(screen.getByRole('heading', { name: 'Madrid' })).toBeInTheDocument();

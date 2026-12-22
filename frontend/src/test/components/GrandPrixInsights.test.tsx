@@ -153,7 +153,6 @@ describe('Buscador de pilotos', () => {
       'O. Piastri',
       'M. Verstappen',
     ]);
-    expect(screen.getByText('Elige un piloto', { selector: 'p' })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'M. Verstappen' }));
     expect(screen.getByRole('heading', { name: 'Max Verstappen' })).toBeInTheDocument();

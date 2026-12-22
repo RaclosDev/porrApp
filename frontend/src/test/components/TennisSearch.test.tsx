@@ -85,7 +85,6 @@ describe('Buscador de jugadores de tenis', () => {
 
     const select = screen.getByLabelText('¿Quién de la liga pone a…?');
     expect(optionLabels(select)).toEqual(['Elige un jugador', 'Alcaraz', 'Sinner', 'Zverev']);
-    expect(screen.getByText('Elige un jugador', { selector: 'p' })).toBeInTheDocument();
     // Sin jugador elegido no se pide quién ha puesto qué.
     expect(useMatchVoters).toHaveBeenCalledWith('7', []);
 

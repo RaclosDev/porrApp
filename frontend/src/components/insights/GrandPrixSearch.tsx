@@ -17,7 +17,6 @@ import {
 import WhatsAppIcon from '../WhatsAppIcon';
 import { driverShortName } from '../grandPrix/grandPrix';
 import { TeamStripe } from './DriverTag';
-import { InsightsNotice } from './InsightCard';
 import PickFunnel, { type FunnelRow } from './PickFunnel';
 import { RealMark } from './PickRow';
 import SubjectPicker, { type PickerOption } from './SubjectPicker';
@@ -146,9 +145,7 @@ export default function GrandPrixSearch({
         placeholder="Elige un piloto"
       />
 
-      {!selected ? (
-        <InsightsNotice title="Elige un piloto" />
-      ) : (
+      {!selected ? null : (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
           <section
             aria-labelledby="search-driver-title"

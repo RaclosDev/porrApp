@@ -17,6 +17,7 @@ import { groupStandings, isLolCompetition } from '../utils/standingsGroups';
 import { isNbaRegularSeason } from '../utils/nbaPlayoffs';
 import NbaStandingsTables from '../components/standings/NbaStandingsTables';
 import StandingsCrest from '../components/standings/StandingsCrest';
+import { collapseTeamOnScroll } from '../utils/teamCollapse';
 import { zonesInTable } from '../utils/standingsZones';
 import {
   formatWinShare,
@@ -223,14 +224,7 @@ export function CompetitionTable() {
                 // Al cambiar entre Básica y Completa, la tabla vuelve al principio con los nombres.
                 key={showComplete ? 'completa' : 'basica'}
                 className="standings-table-wrap"
-                // Tabla completa en el móvil: el nombre se recoge a medida que la desplazas de lado
-                // (porra-familia.css). Variable directa en el nodo: no hace falta repintar React.
-                onScroll={(event) =>
-                  event.currentTarget.style.setProperty(
-                    '--team-collapse',
-                    showComplete ? String(Math.min(event.currentTarget.scrollLeft / 128, 1)) : '0',
-                  )
-                }
+                onScroll={showComplete ? collapseTeamOnScroll : undefined}
               >
                 <table className={`standings-table${showComplete ? ' is-complete' : ''}`}>
                   <caption className="sr-only">

@@ -39,9 +39,11 @@ export default function SubjectPicker({
       <Field id={selectId} label="¿Quién de la liga pone a…?">
         {(control) => (
           <div className="flex items-center gap-2.5">
-            <span className="flex w-6 shrink-0 justify-center" aria-hidden="true">
-              {value && icon(value)}
-            </span>
+            {value && (
+              <span className="flex w-6 shrink-0 justify-center" aria-hidden="true">
+                {icon(value)}
+              </span>
+            )}
             <SelectMenu
               {...control}
               className="glass-input min-w-0 flex-1 text-[1rem]"

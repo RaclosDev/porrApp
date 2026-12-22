@@ -245,6 +245,10 @@
     width: calc(180px - 128px * var(--team-collapse, 0));
   }
 
+  .standings-table.is-nba.is-complete .standings-team-column {
+    width: calc(156px - 104px * var(--team-collapse, 0));
+  }
+
   .standings-table.is-complete .standings-team-cell {
     min-width: 0;
   }
@@ -253,8 +257,7 @@
     gap: 0;
   }
 
-  .standings-table.is-complete
-    :is(.standings-team-name, .standings-team-short, .standings-team-full, .standings-seed) {
+  .standings-table.is-complete :is(.standings-team-name, .standings-team-short, .standings-seed) {
     display: inline-block;
     max-width: calc(150px * (1 - var(--team-collapse, 0)));
     margin-left: calc(10px * (1 - var(--team-collapse, 0)));
