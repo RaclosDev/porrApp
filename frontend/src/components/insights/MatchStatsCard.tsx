@@ -22,23 +22,12 @@ const kickoff = (value: string | null) => {
   });
 };
 
-function Team({
-  name,
-  logo,
-  align,
-}: {
-  name: string;
-  logo: string | null;
-  align: 'left' | 'right';
-}) {
+/** Con letra grande no caben a los lados del marcador: pasan debajo, y si tampoco, uno bajo otro. */
+function Team({ name, logo }: { name: string; logo: string | null }) {
   return (
-    <span
-      className={`flex min-w-0 flex-1 flex-col items-center gap-1 text-center sm:flex-row sm:gap-2 ${align === 'right' ? 'sm:flex-row-reverse sm:text-right' : 'sm:text-left'}`}
-    >
+    <span className="flex min-w-0 flex-1 flex-col items-center gap-1 text-center @max-[16rem]:min-w-min">
       <Flag team={name} logo={logo} style={{ width: 24, height: 24 }} />
-      <span className="min-w-0 text-[0.875rem] font-semibold leading-tight text-main [overflow-wrap:break-word] sm:text-base">
-        {name}
-      </span>
+      <span className="text-[0.875rem] font-semibold leading-tight text-main">{name}</span>
     </span>
   );
 }
@@ -75,12 +64,14 @@ export default function MatchStatsCard({
       aria-label={`${match.homeTeam} contra ${match.awayTeam}`}
       className="min-w-0 insight-card p-3.5"
     >
-      <div className="flex items-center gap-2">
-        <Team name={match.homeTeam} logo={match.homeTeamLogo} align="left" />
-        <span className="shrink-0 rounded-[8px] bg-[rgb(var(--ink-rgb)/0.06)] px-2.5 py-1 text-[1rem] font-extrabold tabular-nums text-main">
-          {hasScore && !fight ? `${match.homeScore} - ${match.awayScore}` : 'vs'}
-        </span>
-        <Team name={match.awayTeam} logo={match.awayTeamLogo} align="right" />
+      <div className="@container">
+        <div className="flex items-center gap-2 @max-[16rem]:flex-wrap @max-[16rem]:justify-center">
+          <Team name={match.homeTeam} logo={match.homeTeamLogo} />
+          <span className="shrink-0 @max-[16rem]:order-first @max-[16rem]:mx-[20%] rounded-[8px] bg-[rgb(var(--ink-rgb)/0.06)] px-2.5 py-1 text-[1rem] font-extrabold tabular-nums text-main">
+            {hasScore && !fight ? `${match.homeScore} - ${match.awayScore}` : 'vs'}
+          </span>
+          <Team name={match.awayTeam} logo={match.awayTeamLogo} />
+        </div>
       </div>
       <p className="mt-1.5 mb-3 text-center text-[0.8125rem] text-muted">
         <span className={match.live ? 'font-bold text-[var(--miss)]' : 'font-semibold'}>
