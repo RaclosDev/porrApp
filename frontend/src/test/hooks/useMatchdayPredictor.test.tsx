@@ -178,6 +178,27 @@ describe('useMatchdayPredictor: lo que ya pidió la portada', () => {
     expect(submissions()[0]).toEqual(['10', [signItem(1, '1')]]);
   });
 
+  it('lo que se predice sobre ella no lo borra una respuesta anterior a guardarlo', async () => {
+    const { answer, open } = fromHome([fixture(1), fixture(2)]);
+    const { result } = open();
+    await waitFor(() => expect(result.current.roundFixtures).toHaveLength(2));
+    const afterSave = deferred<MatchdayFixture[]>();
+    vi.mocked(api.fetchMatchdayFixtures).mockReturnValue(afterSave.promise);
+
+    act(() => result.current.handleQuickSign(1, '1'));
+    await waitFor(() => expect(submissions()).toHaveLength(1));
+    await waitFor(() => expect(api.fetchMatchdayFixtures).toHaveBeenCalledTimes(2));
+    // Mientras tanto la lista sigue en pantalla.
+    expect(result.current.isLoading).toBe(false);
+    expect(result.current.roundFixtures).toHaveLength(2);
+
+    await act(async () => answer.resolve([fixture(1), fixture(2)]));
+    expect(result.current.predictionFor(1)).toMatchObject({ sign: '1' });
+    await act(async () => afterSave.resolve([fixture(1, { predSign: '1' }), fixture(2)]));
+    await waitFor(() => expect(result.current.predictionFor(1)).toMatchObject({ sign: '1' }));
+    expect(submissions()).toHaveLength(1);
+  });
+
   it('no la usa si algo la ha dejado vieja', async () => {
     const { client, open } = fromHome([fixture(1)]);
     await client.invalidateQueries({ queryKey: queryKeys.matchdayFixtures('10') });

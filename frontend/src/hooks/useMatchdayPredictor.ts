@@ -66,6 +66,9 @@ const discardedText = (count: number) =>
 
 const EMPTY_FIXTURES: MatchdayFixture[] = [];
 
+/** Lo que pidió la portada hace más de esto no se enseña ni un momento. */
+const HOME_FIXTURES_MAX_AGE = 5 * 60_000;
+
 /** Jornada que pide el enlace que trae a la pantalla: `navigate('/jornadas', { state: { round } })`. */
 const requestedRoundIn = (state: unknown): string | null =>
   state && typeof state === 'object' && 'round' in state && typeof state.round === 'string'
@@ -166,17 +169,26 @@ export function useMatchdayPredictor() {
   const requestedRound = summaryRounds ? resolveRound(selectedRound, summaryRounds) : null;
 
   // La portada ya pidió la jornada en curso: se enseña mientras llega la respuesta de esta pantalla.
-  const homeFixtures = (): MatchdayFixture[] | undefined => {
-    const current = matchdaysQuery.data?.find((matchday) => matchday.current)?.label;
-    if (!requestedRound || requestedRound !== current) return undefined;
-    const key = queryKeys.leagueCurrentRound(activeGroupId);
-    const state = queryClient.getQueryState<MatchdayFixture[]>(key);
+  // Se mira una vez, al abrir: si algo la invalida después, no desaparece lo que ya se está viendo.
+  const [fromHome] = useState(() => {
+    const state = queryClient.getQueryState<MatchdayFixture[]>(
+      queryKeys.leagueCurrentRound(activeGroupId),
+    );
     // Tras guardar una predicción o cambiar un resultado, lo de la portada ya no vale.
-    if (!state?.data || state.isInvalidated) return undefined;
+    if (!state?.data || state.isInvalidated) return null;
+    if (Date.now() - state.dataUpdatedAt > HOME_FIXTURES_MAX_AGE) return null;
+    return { groupId: activeGroupId, fixtures: state.data };
+  });
+  const homeFixtures = useMemo(() => {
+    const current = matchdaysQuery.data?.find((matchday) => matchday.current)?.label;
+    if (fromHome?.groupId !== activeGroupId || !requestedRound || requestedRound !== current)
+      return undefined;
     // Trae también partidos de otras jornadas que se juegan estos días.
-    const own = state.data.filter((f) => !f.otherRound && roundLabelFor(f) === requestedRound);
+    const own = fromHome.fixtures.filter(
+      (f) => !f.otherRound && roundLabelFor(f) === requestedRound,
+    );
     return own.length > 0 ? own : undefined;
-  };
+  }, [fromHome, activeGroupId, matchdaysQuery.data, requestedRound]);
 
   const fixturesQuery = useQuery({
     queryKey: queryKeys.matchdayFixtures(activeGroupId, draftUser, requestedRound ?? ''),
@@ -237,12 +249,14 @@ export function useMatchdayPredictor() {
 
   const saveMutation = useMutation<MatchdaySubmissionResult, Error, SaveVariables>({
     mutationFn: ({ groupId, items }) => submitMatchdayPredictions(groupId, items),
-    onSuccess: (_data, { groupId, items }) => {
+    onSuccess: async (_data, { groupId, items }) => {
       const rest = withoutSaved(readStored(), items);
       // Superviviente: los huecos que dejó cambiar de partido ya están en el servidor.
       persistDraft(isSurvivor && unsentCount(rest) === 0 ? {} : rest);
       setSaveErrorMsg('');
       setSaveStatus('saved');
+      // Una petición de antes de guardar llegaría sin esta predicción: se corta y se pide otra.
+      await queryClient.cancelQueries({ queryKey: queryKeys.matchdayFixtures(groupId) });
       queryClient.invalidateQueries({ queryKey: queryKeys.matchdayFixtures(groupId) });
       queryClient.invalidateQueries({ queryKey: queryKeys.leaderboard(groupId) });
     },
