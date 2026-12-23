@@ -177,7 +177,11 @@ export default function ProfileSettingsModal({
   };
 
   return (
-    <DialogBackdrop className="paper-dialog-overlay" onDismiss={() => void dismiss()}>
+    <DialogBackdrop
+      // Pegado arriba: centrado, las pestañas se movían de sitio al pasar a una más corta o más larga.
+      className={`paper-dialog-overlay${onboarding ? '' : ' items-start pt-[10dvh]'}`}
+      onDismiss={() => void dismiss()}
+    >
       <div
         className="paper-panel paper-dialog"
         role="dialog"
@@ -223,15 +227,12 @@ export default function ProfileSettingsModal({
           role={onboarding ? undefined : 'tabpanel'}
           aria-labelledby={onboarding ? undefined : `account-settings-tab-${currentTab}`}
         >
-          {onboarding && (
-            <p className="m-0 text-muted">
-              Elige tu nombre y, si te apetece, una foto. Puedes cambiarlos después desde tu cuenta.
-            </p>
-          )}
           {currentTab === 'profile' && (
             <>
               <section className="flex flex-col gap-2">
-                <span className="text-[0.8125rem] font-bold text-muted">Foto de perfil</span>
+                <span className="text-[0.8125rem] font-bold text-muted">
+                  Foto de perfil{onboarding && ' (opcional)'}
+                </span>
                 <ImagePicker
                   idPrefix="avatar-picker"
                   currentUrl={avatarUrl}
@@ -257,7 +258,7 @@ export default function ProfileSettingsModal({
                 <Field
                   id="profile-name-input"
                   label="Nombre público"
-                  hint="El que ven tus amigos."
+                  hint={onboarding ? undefined : 'El que ven tus amigos.'}
                   error={error}
                 >
                   {(control) => (

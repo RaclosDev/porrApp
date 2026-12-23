@@ -2,7 +2,7 @@ import { appState } from '../context/leagueDataMock';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import CreateLeague from '../../pages/CreateLeague';
 import { createGroup, fetchCompetitions, uploadGroupImage } from '../../services/api';
 import { emptyDraft } from '../../components/createLeague/draft/leagueDraft';
@@ -53,6 +53,8 @@ const renderAt = (path = '/crear-liga?paso=1') =>
   );
 
 const next = () => fireEvent.click(screen.getByRole('button', { name: 'Siguiente' }));
+/** Las reglas habituales no paran a nadie: se entra desde la barra de pasos o el resumen. */
+const openRules = () => fireEvent.click(screen.getByRole('button', { name: /^Paso 4: Reglas/ }));
 
 it('empieza eligiendo el tipo de liga y solo la porra sigue a los deportes', async () => {
   renderAt('/crear-liga');
@@ -92,7 +94,7 @@ it('crea una liga por jornadas paso a paso y deja el código para invitar', asyn
   // En una liga regular no hay cuadro que rellenar: ni se ofrece.
   expect(screen.queryByRole('radio', { name: 'Cuadro completo' })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('radio', { name: 'Por jornadas' }));
-  next();
+  openRules();
 
   fireEvent.click(screen.getByRole('radio', { name: 'Por días' }));
   fireEvent.click(screen.getByRole('checkbox', { name: /La liga tiene cuota/ }));
@@ -132,6 +134,105 @@ it('crea una liga por jornadas paso a paso y deja el código para invitar', asyn
   expect(localStorage.getItem('createLeagueDraft')).toBeNull();
 });
 
+describe('crear con pocos toques', () => {
+  /** Un toque de verdad (`detail` 1); las flechas del teclado mandan 0. */
+  const tap = (name: string) => fireEvent.click(screen.getByRole('radio', { name }), { detail: 1 });
+
+  it('tocar el deporte y la competición sigue solo, y al volver también vale tocar la marcada', async () => {
+    renderAt();
+    await screen.findByRole('radio', { name: 'Fútbol' });
+    tap('Fútbol');
+    const laLiga = await screen.findByRole('radio', { name: 'LaLiga' });
+    // Un doble toque no elige en el paso siguiente.
+    expect(laLiga.closest('.pointer-events-none')).not.toBeNull();
+    await waitFor(() => expect(laLiga.closest('.pointer-events-none')).toBeNull());
+    tap('LaLiga');
+    expect(
+      await screen.findByRole('heading', { level: 2, name: 'Elige el modo de juego' }),
+    ).toHaveFocus();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Atrás' }));
+    expect(screen.getByRole('radio', { name: 'LaLiga' })).toBeChecked();
+    tap('LaLiga');
+    expect(
+      await screen.findByRole('heading', { level: 2, name: 'Elige el modo de juego' }),
+    ).toBeInTheDocument();
+  });
+
+  it('el cierre que nadie ha elegido sigue al modo y no para en las reglas', async () => {
+    renderAt();
+    fireEvent.click(await screen.findByRole('radio', { name: 'Fútbol' }));
+    next();
+    fireEvent.click(screen.getByRole('radio', { name: 'Champions' }));
+    next();
+    screen.getAllByRole('radio').forEach((mode) => {
+      if ((mode as HTMLInputElement).name !== 'cl-format') return;
+      fireEvent.click(mode);
+      expect(screen.getByRole('button', { name: /^Paso 5/, hidden: true })).toBeInTheDocument();
+      next();
+      expect(screen.getByRole('heading', { level: 2, name: 'Ponle nombre' })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Atrás' }));
+    });
+  });
+
+  it('con el teclado solo elige', async () => {
+    renderAt();
+    fireEvent.click(await screen.findByRole('radio', { name: 'Fútbol' }));
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    expect(screen.getByRole('heading', { level: 2, name: 'Elige deporte' })).toBeInTheDocument();
+  });
+
+  it('del modo se pasa al nombre, y «Cambiar» vuelve al resumen', async () => {
+    renderAt();
+    fireEvent.click(await screen.findByRole('radio', { name: 'Fútbol' }));
+    next();
+    fireEvent.click(screen.getByRole('radio', { name: 'LaLiga' }));
+    next();
+    next();
+    fireEvent.change(screen.getByLabelText('Nombre de la liga'), { target: { value: 'Amigos' } });
+    expect(
+      screen.getByRole('button', { name: 'Paso 4: Reglas (las habituales)' }),
+    ).toBeInTheDocument();
+    // «Atrás» tampoco pasa por las reglas.
+    fireEvent.click(screen.getByRole('button', { name: 'Atrás' }));
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Elige el modo de juego' }),
+    ).toBeInTheDocument();
+    next();
+    next();
+
+    expect(screen.getByText('Por defecto, sin pichichi')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Cambiar cierre (paso Reglas)' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Por días' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Listo' }));
+    expect(screen.getByRole('heading', { level: 2, name: 'Revisa y crea' })).toBeInTheDocument();
+    expect(screen.getByText('Por días')).toBeInTheDocument();
+    // «Atrás» deshace el «Cambiar», también desde el primer paso.
+    fireEvent.click(screen.getByRole('button', { name: 'Cambiar deporte (paso Deporte)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Atrás' }));
+    expect(screen.getByRole('heading', { level: 2, name: 'Revisa y crea' })).toBeInTheDocument();
+    // Si el cambio deja algo a medias, «Atrás» va al paso anterior.
+    fireEvent.click(screen.getByRole('button', { name: 'Cambiar deporte (paso Deporte)' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'League of Legends' }));
+    next();
+    fireEvent.click(screen.getByRole('button', { name: 'Atrás' }));
+    expect(screen.getByRole('heading', { level: 2, name: 'Elige deporte' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: 'Fútbol' }));
+    next();
+    fireEvent.click(screen.getByRole('radio', { name: 'LaLiga' }));
+    next();
+    fireEvent.click(screen.getByRole('button', { name: 'Listo' }));
+    expect(screen.getByRole('heading', { level: 2, name: 'Revisa y crea' })).toBeInTheDocument();
+    expect(screen.getByText('Por días')).toBeInTheDocument();
+    // Con las reglas tocadas ya no se saltan.
+    fireEvent.click(screen.getByRole('button', { name: 'Atrás' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Atrás' }));
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Ajusta las reglas' }),
+    ).toBeInTheDocument();
+  });
+});
+
 it('no avanza sin elegir deporte y lleva el foco al campo', async () => {
   renderAt();
   await screen.findByRole('radio', { name: 'Fútbol' });
@@ -157,7 +258,7 @@ it('recupera el borrador al recargar y no deja saltarse pasos pendientes', async
     await screen.findByRole('heading', { level: 2, name: 'Ponle nombre' }),
   ).toBeInTheDocument();
   expect(screen.getByLabelText(/^Paso 5: /)).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Atrás' }));
+  openRules();
   expect(screen.getByRole('radio', { name: 'Por rondas' })).toBeChecked();
   // El pichichi se juega con los goleadores del Mundial: la Champions no lo ofrece.
   expect(screen.queryByRole('checkbox', { name: /pichichi/ })).not.toBeInTheDocument();
@@ -230,7 +331,7 @@ it('una liga oficial de LoL sí explica sus series', async () => {
   fireEvent.click(screen.getByRole('radio', { name: 'LEC' }));
   next();
   fireEvent.click(screen.getByRole('radio', { name: /Por jornadas/ }));
-  next();
+  openRules();
 
   expect(screen.getByRole('heading', { level: 4, name: 'Cada serie' })).toBeInTheDocument();
   expect(screen.getByText('Resultado de la serie')).toBeInTheDocument();

@@ -1,4 +1,4 @@
-import { useEffect, useState, Suspense } from 'react';
+import { useCallback, useEffect, useMemo, useState, Suspense } from 'react';
 import { lazyPage } from '../services/chunkReload';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import LeagueLoadState from '../components/LeagueLoadState';
@@ -9,6 +9,7 @@ import MatchdayPodium from '../components/MatchdayPodium';
 import PaperLoading from '../components/PaperLoading';
 import Tabs from '../components/Tabs';
 import LeaderboardSkeleton from '../components/leaderboard/LeaderboardSkeleton';
+import RankingLive from '../components/leaderboard/RankingLive';
 import LeaderboardTable from '../components/leaderboard/LeaderboardTable';
 import MatchdaySummary from '../components/leaderboard/MatchdaySummary';
 import ShareImageTemplate from '../components/leaderboard/ShareImageTemplate';
@@ -137,7 +138,7 @@ function Leaderboard() {
     validResults,
     generalValidResults,
     sortColumn,
-    sortDirection,
+    view,
     handleSort,
     matchdays,
     currentMatchday,
@@ -181,13 +182,64 @@ function Leaderboard() {
 
   // Hito raro (O6): ganar una jornada ya terminada. Una vez por liga, persona y jornada.
   const wonMatchdayLabel =
-    selectedMatchdayInfo?.finished && sortColumn === 'matchday' && matchdayStats?.myRank === 1
-      ? selectedMatchdayInfo.label
+    view.matchday?.finished && view.column === 'matchday' && matchdayStats?.myRank === 1
+      ? view.matchday.label
       : null;
   useEffect(() => {
     if (!wonMatchdayLabel || !activeGroupId || !userId || loading || switchingGroup) return;
     celebrate({ key: `matchday-win:${activeGroupId}:${userId}:${wonMatchdayLabel}` });
   }, [wonMatchdayLabel, activeGroupId, userId, loading, switchingGroup]);
+
+  const layout = RANKING_LAYOUT[leagueKind];
+  const isMatchday = layout.byRound;
+  const summaryMatchday = selectedMatchdayInfo || currentMatchday;
+  // La tabla y el podio van un instante por detrás de las pestañas (`view`): lo suyo sale de ahí, y
+  // no cambia mientras tanto para que tocar una pestaña no los repinte.
+  const viewMatchday = view.matchday || currentMatchday;
+  const viewLabel = view.matchday?.label ?? null;
+  const ownBracketHasGroupPoints = validResults.some((row) => (row.points.r1 ?? 0) !== 0);
+  const columns = useMemo(
+    () =>
+      leaderboardColumns({
+        isMatchday: layout.byRound,
+        ownBracket: layout.ownBracket,
+        pichichi: activeGroupPichichi || activeGroupScorerPick,
+        ownBracketHasGroupPoints,
+        selectedMatchday: viewLabel,
+        roundPointsColumn: layout.roundPointsColumn,
+        tournament: activeTournamentRounds,
+        seasonPhases: layout.season ? activeGroupSeasonPhases : undefined,
+      }),
+    [
+      layout,
+      activeGroupPichichi,
+      activeGroupScorerPick,
+      ownBracketHasGroupPoints,
+      viewLabel,
+      activeTournamentRounds,
+      activeGroupSeasonPhases,
+    ],
+  );
+  const openRow = useCallback(
+    (row: LeaderboardRow) => {
+      if (layout.openRow === 'viewer') setViewerPredictionId(row.id ?? null);
+      // En las ligas por jornadas se abre la jornada del ranking: ahí se ve qué predijo cada uno.
+      else if (layout.openRow) {
+        void navigate(
+          layout.openRow,
+          viewMatchday
+            ? {
+                state: {
+                  round: viewMatchday.label,
+                  focus: row.userId != null ? { userId: row.userId, name: row.name } : undefined,
+                },
+              }
+            : undefined,
+        );
+      }
+    },
+    [layout, viewMatchday, navigate, setViewerPredictionId],
+  );
 
   if (loading || switchingGroup) return <LeaderboardSkeleton />;
   if (!activeGroupId) return <NoLeagueState title="Clasificación" what="la clasificación" />;
@@ -205,7 +257,6 @@ function Leaderboard() {
   if (leaderboardError)
     return <LoadError message="No se pudo cargar la clasificación." onRetry={retryLeaderboard} />;
 
-  const layout = RANKING_LAYOUT[leagueKind];
   // Enlaces a Estadísticas y al Buscador: solo en las clases de liga que tienen esas pantallas.
   const insights = LEAGUE_INSIGHTS[leagueKind];
   const insightLinks = insights.stats && (
@@ -222,39 +273,11 @@ function Leaderboard() {
       )}
     </nav>
   );
-  const isMatchday = layout.byRound;
-  const columns = leaderboardColumns({
-    isMatchday,
-    ownBracket: layout.ownBracket,
-    pichichi: activeGroupPichichi || activeGroupScorerPick,
-    ownBracketHasGroupPoints: validResults.some((row) => (row.points.r1 ?? 0) !== 0),
-    selectedMatchday,
-    roundPointsColumn: layout.roundPointsColumn,
-    tournament: activeTournamentRounds,
-    seasonPhases: layout.season ? activeGroupSeasonPhases : undefined,
-  });
-  const summaryMatchday = selectedMatchdayInfo || currentMatchday;
   // Clasificación de la jornada elegida en vez de la general (se activa al cambiar de jornada).
   const byMatchday = isMatchday && Boolean(summaryMatchday) && sortColumn === 'matchday';
   const matchdayName = summaryMatchday ? displayRoundLabel(summaryMatchday.label) : '';
-  const openRow = (row: LeaderboardRow) => {
-    if (layout.openRow === 'viewer') setViewerPredictionId(row.id ?? null);
-    // En las ligas por jornadas se abre la jornada del ranking: ahí se ve qué predijo cada uno.
-    else if (layout.openRow) {
-      void navigate(
-        layout.openRow,
-        summaryMatchday
-          ? {
-              state: {
-                round: summaryMatchday.label,
-                focus: row.userId != null ? { userId: row.userId, name: row.name } : undefined,
-              },
-            }
-          : undefined,
-      );
-    }
-  };
-
+  const viewByMatchday = isMatchday && Boolean(viewMatchday) && view.column === 'matchday';
+  const viewName = viewMatchday ? displayRoundLabel(viewMatchday.label) : '';
   const showsChart = !isMatchday && activeTab === 'evolution';
 
   return (
@@ -278,6 +301,7 @@ function Leaderboard() {
           <h2 className="poster-title">
             {byMatchday ? `Clasificación · ${matchdayName}` : 'Clasificación general'}
           </h2>
+          {(!byMatchday || summaryMatchday?.current) && <RankingLive />}
           <button
             type="button"
             id="btn-share-wa"
@@ -369,9 +393,9 @@ function Leaderboard() {
                   )}
                 <MatchdayPodium
                   rows={results}
-                  by={byMatchday ? 'matchday' : 'total'}
+                  by={viewByMatchday ? 'matchday' : 'total'}
                   label={
-                    byMatchday ? `Podio de la ${matchdayName}` : 'Podio de la clasificación general'
+                    viewByMatchday ? `Podio de la ${viewName}` : 'Podio de la clasificación general'
                   }
                 />
                 <LeaderboardTable
@@ -380,8 +404,8 @@ function Leaderboard() {
                   isMatchday={isMatchday}
                   userId={userId}
                   userName={userName}
-                  sortColumn={sortColumn}
-                  sortDirection={sortDirection}
+                  sortColumn={view.column}
+                  sortDirection={view.direction}
                   onSort={handleSort}
                   onOpenRow={layout.openRow ? openRow : undefined}
                   markPaidIn={
@@ -389,8 +413,8 @@ function Leaderboard() {
                   }
                   openRowLabel={
                     layout.openRow === '/jornadas'
-                      ? matchdayName
-                        ? `Ver lo que predijo en ${matchdayName}`
+                      ? viewName
+                        ? `Ver lo que predijo en ${viewName}`
                         : 'Ver las jornadas'
                       : undefined
                   }

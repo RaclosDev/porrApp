@@ -661,7 +661,9 @@ body:has(.offline-wait) .offline-pill {
     font-size: 0.5625rem;
     letter-spacing: 0;
   }
+}
 
+@media (max-width: 480px) {
   /* La fila entera ya abre la predicción: aquí la flecha solo le quita sitio al nombre. */
   #view-leaderboard .lb-open-btn:not(:focus-visible) {
     position: absolute;

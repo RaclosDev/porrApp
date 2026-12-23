@@ -57,6 +57,25 @@ describe('useLeagueHomeData', () => {
     vi.mocked(api.fetchCompetitionStandings).mockResolvedValue(STANDINGS as never);
   });
 
+  it('una fase final se titula por su nombre', async () => {
+    appState.mockReturnValue(
+      appStateWith({
+        activeGroupId: '5',
+        activeCompetitionId: 2,
+        activeGroupPoolFormat: 'MATCH_DAY',
+        leagueKind: 'matchday',
+        activeGroupPicksMatches: true,
+      }),
+    );
+    vi.mocked(api.fetchMatchdayFixtures).mockResolvedValue([
+      matchdayFixture({ matchId: 1, round: 'sf', matchDate: '2099-11-10T21:00:00+01:00' }),
+    ]);
+
+    const { result } = renderHook(() => useLeagueHomeData(), { wrapper });
+
+    await waitFor(() => expect(result.current.matches.title).toBe('Semifinales'));
+  });
+
   it('una liga de varias competiciones enseña su semana y no la tabla de una competición', async () => {
     appState.mockReturnValue(
       appStateWith({

@@ -215,6 +215,8 @@ export function useMatchdayPredictor() {
     enabled: enabled && isSurvivor && isAuthenticated,
   });
 
+  /** Últimos partidos del servidor ya mezclados con el borrador: antes no se sabe qué falta por predecir. */
+  const [synced, setSynced] = useState<MatchdayFixture[] | null>(null);
   /** El borrador local manda en los partidos abiertos y el servidor en los cerrados. */
   const syncDraft = (repaint = true) => {
     const merged = mergeDraftWithServer(serverFixtures, readStored(), {
@@ -224,6 +226,7 @@ export function useMatchdayPredictor() {
     if (repaint) setLocalPredictions(merged.predictions);
     // Con lo de la portada solo se pinta: qué se guardó y qué no lo dice la respuesta de verdad.
     if (provisional) return;
+    setSynced(serverFixtures);
     persistDraft(merged.draft);
     reportDiscarded(merged.discarded);
     // Se perdió la respuesta, pero el servidor ya lo tiene: el aviso de error sobra.
@@ -507,6 +510,14 @@ export function useMatchdayPredictor() {
     setStatusFilter,
     counts,
     canCopy,
+    /** Primer partido de la lista que falta por predecir. */
+    firstPendingId:
+      counts.pending === 0
+        ? null
+        : (displayedFixtures.find((f) => isPendingFixture(f, localPredictions, activeGroupIsLocked))
+            ?.matchId ?? null),
+    /** Los partidos y las predicciones ya son los del servidor. */
+    settled: synced === serverFixtures && !survivorQuery.isLoading,
     displayedFixtures,
     predictionFor,
     handleQuickSign,

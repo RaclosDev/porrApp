@@ -8,11 +8,14 @@ import { LEAGUE_STEPS } from './draft/validation';
 export default function WizardSteps({
   current,
   reachable,
+  usualRules,
   onSelect,
 }: {
   current: number;
   /** Último paso al que se puede saltar (el primero con algo pendiente). */
   reachable: number;
+  /** Las reglas son las habituales: quizá no se ha pasado por ellas. */
+  usualRules: boolean;
   onSelect: (index: number) => void;
 }) {
   return (
@@ -21,7 +24,7 @@ export default function WizardSteps({
         {LEAGUE_STEPS.map((step, index) => {
           const done = index < current;
           const isCurrent = index === current;
-          const name = `Paso ${index + 1}: ${step.label}${done ? ' (hecho)' : ''}`;
+          const name = `Paso ${index + 1}: ${step.label}${done ? (usualRules && step.id === 'rules' ? ' (las habituales)' : ' (hecho)') : ''}`;
           const content = (
             <>
               <span className="create-league-step-num" aria-hidden="true">

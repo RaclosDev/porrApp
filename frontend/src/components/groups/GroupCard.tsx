@@ -4,6 +4,7 @@ import type { GroupsDashboardState } from '../../hooks/useGroupsDashboard';
 import type { Group, LeagueSummary } from '../../types/api';
 import { LeagueAvatar } from '../Avatar';
 import { leagueBadge } from '../../utils/leagueBadge';
+import { nobodyHasScored } from '../../utils/leaderboardRank';
 import { pointsUnit } from '../../utils/points';
 import AnimatedNumber from '../AnimatedNumber';
 import InkStamp from '../InkStamp';
@@ -16,6 +17,8 @@ interface GroupCardProps {
   summary?: LeagueSummary;
   /** Lo que resume una liga sin predicciones: «4 jugadores · 3 partidas» en una de juegos. */
   detail?: string;
+  /** Su resumen aún está en camino: se guarda la línea para que la lista no se mueva al llegar. */
+  waiting?: boolean;
   isSelected: boolean;
   isCreator: boolean;
   canAdminister?: boolean;
@@ -35,6 +38,7 @@ export default function GroupCard({
   group,
   summary,
   detail,
+  waiting = false,
   isSelected,
   isCreator,
   canAdminister = isCreator,
@@ -106,10 +110,18 @@ export default function GroupCard({
             <span className="block text-muted text-[0.8125rem] mt-0.5 overflow-hidden text-ellipsis whitespace-nowrap">
               {meta.join(' · ')}
             </span>
+            {waiting && (
+              <span className="block mt-1 text-[0.8125rem]" aria-hidden="true">
+                &nbsp;
+              </span>
+            )}
             {detail && <span className="block mt-1 text-[0.8125rem] font-bold">{detail}</span>}
             {summary && (summary.rank != null || pending > 0) && (
               <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1 text-[0.8125rem]">
-                {summary.rank != null && (
+                {nobodyHasScored(summary.rank, summary.points) && (
+                  <span className="font-bold">Sin puntos</span>
+                )}
+                {summary.rank != null && !nobodyHasScored(summary.rank, summary.points) && (
                   <AnimatedNumber
                     className="font-bold"
                     value={summary.points ?? 0}

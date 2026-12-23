@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { DraftContext } from './draft/competitions';
 import { emptyDraft, type LeagueDraft } from './draft/leagueDraft';
+import { defaultLockMode } from './draft/lock';
 import { normalizeDraft } from './draft/normalizeDraft';
 import { clearStoredDraft, readStoredDraft, storeDraft } from './draft/storage';
 import type { StepErrors } from './draft/validation';
@@ -25,9 +26,13 @@ export function useLeagueDraft(ctx: DraftContext | null) {
 
   const update = useCallback(
     (patch: Partial<LeagueDraft>) =>
-      setDraft((prev) =>
-        ctx ? normalizeDraft({ ...prev, ...patch }, ctx) : { ...prev, ...patch },
-      ),
+      setDraft((prev) => {
+        if (!ctx) return { ...prev, ...patch };
+        // Un cierre que nadie ha elegido sigue al modo nuevo: el habitual de antes puede no ser el suyo.
+        const before = normalizeDraft(prev, ctx);
+        const usualLock = before.lockMode === defaultLockMode(before, ctx);
+        return normalizeDraft({ ...prev, ...(usualLock && { lockMode: null }), ...patch }, ctx);
+      }),
     [ctx],
   );
 
@@ -49,5 +54,7 @@ export interface StepProps {
   draft: LeagueDraft;
   update: DraftUpdate;
   errors: StepErrors;
+  /** Elige con un toque y sigue al paso siguiente. */
+  pick?: DraftUpdate;
   ctx: DraftContext;
 }

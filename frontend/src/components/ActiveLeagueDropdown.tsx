@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useActiveLeague, useSession } from '../context/leagueData';
 import { sortGroupsByRecent } from '../utils/groupOrder';
 import { confirmAction } from '../utils/confirmAction';
@@ -50,6 +50,7 @@ export default function ActiveLeagueDropdown({
     activeGroupMultiCompetition,
     userGroups,
     userGroupsLoaded,
+    userGroupsFailed,
   } = useActiveLeague();
 
   const leagueCount = userGroups?.length || 0;
@@ -57,6 +58,7 @@ export default function ActiveLeagueDropdown({
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
+  const { pathname } = useLocation();
 
   // La liga activa primero y, después, las visitadas más recientemente.
   const sortedGroups = useMemo(
@@ -109,7 +111,21 @@ export default function ActiveLeagueDropdown({
   // Mientras llegan las ligas o se elige cuál abrir, «Crear o unirse» o «Ninguna liga» asomarían
   // un instante antes del selector.
   if (variant === 'title' && (!isAuthenticated || !userGroupsLoaded || leagueCount === 0)) {
-    return <h1 className="home-hero-title">{activeGroupName || fallbackName}</h1>;
+    const name = activeGroupName || fallbackName;
+    if (!isAuthenticated || userGroupsLoaded || userGroupsFailed)
+      return <h1 className="home-hero-title">{name}</h1>;
+    // Aún sin la lista: el nombre ya en su sitio, con el hueco del escudo, para que nada se mueva al llegar.
+    return (
+      <div className="league-title inline-flex items-center">
+        <h1 className="home-hero-title">
+          <span className="league-title-btn">
+            <span className="chrome-placeholder h-[34px] w-[34px]" aria-hidden="true" />
+            <span className="league-selection min-w-0">{name}</span>
+            <span className="league-title-caret" aria-hidden="true" />
+          </span>
+        </h1>
+      </div>
+    );
   }
 
   if (isAuthenticated && (!userGroupsLoaded || choosingLeague)) {
@@ -123,6 +139,7 @@ export default function ActiveLeagueDropdown({
 
   // Sin ligas va a Mis ligas, que ofrece crear y unirse; el asistente de crear liga solo crea.
   if (isAuthenticated && leagueCount === 0) {
+    if (pathname === '/mis-ligas') return null;
     return (
       <button
         type="button"

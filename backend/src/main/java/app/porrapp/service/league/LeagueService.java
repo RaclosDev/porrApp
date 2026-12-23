@@ -363,7 +363,15 @@ public class LeagueService {
     @Transactional(readOnly = true)
     public Optional<LeagueResponseDTO> findInvitationPreview(String joinCode) {
         return getLeagueByJoinCode(joinCode).map(league -> LeagueResponseDTO.preview(
-                league, editionRepository.findByLeagueIdAndStatus(league.getId(), "ACTIVE").orElse(null)));
+                league, editionRepository.findByLeagueIdAndStatus(league.getId(), "ACTIVE").orElse(null),
+                previewMembers(league)));
+    }
+
+    /** Solo en las porras y desde dos personas: decir «1» sería contar quién la ha creado. */
+    private Integer previewMembers(League league) {
+        if (league.isScoreboard() || league.isTournament() || league.isPoker()) return null;
+        long members = membershipRepository.countByLeagueId(league.getId());
+        return members > 1 ? (int) members : null;
     }
 
     /**

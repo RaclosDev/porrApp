@@ -103,6 +103,30 @@ describe('useFlip', () => {
     now.mockRestore();
   });
 
+  it('las filas que salen y llegan fuera de la pantalla se colocan sin animarse', () => {
+    const animate = stubAnimate();
+    const index = (el: HTMLElement) => Array.from(el.parentElement?.children ?? []).indexOf(el);
+    const offsetTop = vi
+      .spyOn(HTMLElement.prototype, 'offsetTop', 'get')
+      .mockImplementation(function (this: HTMLElement) {
+        return index(this) * 2000;
+      });
+    const rect = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement) {
+        return { top: index(this) * 2000, height: 40 } as DOMRect;
+      });
+    const now = vi.spyOn(performance, 'now').mockReturnValue(0);
+    const { rerender } = render(<Rows order={['a', 'b', 'c', 'd']} />);
+    now.mockReturnValue(2000);
+    rerender(<Rows order={['b', 'a', 'd', 'c']} />);
+    // a y b cruzan la pantalla; c y d están muy por debajo.
+    expect(animate).toHaveBeenCalledTimes(2);
+    offsetTop.mockRestore();
+    rect.mockRestore();
+    now.mockRestore();
+  });
+
   it('no anima sin Web Animations', () => {
     const { rerender } = render(<Rows order={['a', 'b']} />);
     rerender(<Rows order={['b', 'a']} />);

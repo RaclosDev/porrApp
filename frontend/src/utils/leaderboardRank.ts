@@ -46,6 +46,12 @@ export function rankMovement(
   return moves;
 }
 
+/** Primero con 0 puntos es que todos van a cero (no hay puntos negativos): ese puesto no dice nada. */
+export const nobodyHasScored = (
+  rank: number | null | undefined,
+  points: number | null | undefined,
+) => rank === 1 && !points;
+
 /** Cuántos cuentan para el puesto: quien no tiene la cuota pendiente. */
 export const rankedCount = (rows: readonly ParticipantScore[]) =>
   rows.filter((r) => !r.pending).length;

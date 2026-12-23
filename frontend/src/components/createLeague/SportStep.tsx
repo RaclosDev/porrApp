@@ -1,7 +1,7 @@
 import { Check } from 'lucide-react';
 import { SPORT_LABELS, sportChoices } from './draft/competitions';
 import { errorId, FIELD_IDS } from './draft/validation';
-import { FieldError } from './parts';
+import { FieldError, onRadioTap } from './parts';
 import { SportArt } from './SportArt';
 import type { StepProps } from './useLeagueDraft';
 
@@ -9,7 +9,7 @@ import type { StepProps } from './useLeagueDraft';
  * Paso 1: el deporte, en filas con su ilustración. Filtra las competiciones del paso siguiente.
  * Cada ficha lleva su radio nativo (oculto a la vista) para el teclado y el lector.
  */
-export default function SportStep({ draft, update, errors, ctx }: StepProps) {
+export default function SportStep({ draft, update, pick, errors, ctx }: StepProps) {
   return (
     <fieldset
       id={FIELD_IDS.sport}
@@ -21,6 +21,8 @@ export default function SportStep({ draft, update, errors, ctx }: StepProps) {
         {sportChoices(ctx).map((sport) => {
           const id = `cl-sport-${sport}`;
           const checked = draft.sport === sport;
+          // Al dejar «otro deporte» se vuelve a poder elegir una competición oficial.
+          const choice = draft.sport === 'OTHER' ? { sport, custom: false } : { sport };
           return (
             <label
               key={sport}
@@ -35,10 +37,8 @@ export default function SportStep({ draft, update, errors, ctx }: StepProps) {
                 checked={checked}
                 aria-labelledby={`${id}-name`}
                 aria-describedby={sport === 'OTHER' ? `${id}-text` : undefined}
-                // Al dejar «otro deporte» se vuelve a poder elegir una competición oficial.
-                onChange={() =>
-                  update(draft.sport === 'OTHER' ? { sport, custom: false } : { sport })
-                }
+                onChange={() => update(choice)}
+                onClick={onRadioTap(pick && (() => pick(choice)))}
               />
               <SportArt sport={sport} size={30} />
               <span className="create-league-sport-body">

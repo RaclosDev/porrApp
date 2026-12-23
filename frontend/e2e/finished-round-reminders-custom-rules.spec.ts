@@ -233,8 +233,8 @@ test('el asistente enseña a una competición propia de LoL sus reglas, no las s
   await page.goto('/crear-liga?paso=1');
   const next = () => page.getByRole('button', { name: 'Siguiente' }).click();
 
-  await page.getByRole('radio', { name: 'League of Legends' }).check();
-  await next();
+  // Tocar el deporte o una competición oficial ya pasa al paso siguiente.
+  await page.getByRole('radio', { name: 'League of Legends' }).click();
   await page.getByRole('radio', { name: 'Competición personalizada' }).check();
   await page.getByLabel('Nombre de la competición').fill('Liga del barrio');
   await next();
@@ -256,10 +256,10 @@ test('el asistente enseña a una competición propia de LoL sus reglas, no las s
   // La liga oficial de LoL sí se explica con sus series.
   await page.getByRole('button', { name: 'Atrás' }).click();
   await page.getByRole('button', { name: 'Atrás' }).click();
-  await page.getByRole('radio', { name: 'LEC' }).check();
-  await next();
+  await page.getByRole('radio', { name: 'LEC' }).click();
   await page.getByRole('radio', { name: 'Por jornadas' }).check();
-  await next();
+  // Las reglas habituales no paran a nadie: se abren desde la barra de pasos.
+  await page.getByRole('button', { name: /^Paso 4: Reglas/ }).click();
   await expect(page.getByRole('heading', { level: 4, name: 'Cada serie' })).toBeVisible();
   await expect(page.getByText('Resultado de la serie')).toBeVisible();
 });

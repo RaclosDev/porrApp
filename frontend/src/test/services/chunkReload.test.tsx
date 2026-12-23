@@ -1,5 +1,6 @@
 import { Suspense } from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { onlineManager } from '@tanstack/react-query';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   isChunkLoadError,
@@ -76,6 +77,50 @@ describe('recarga por trozo obsoleto tras un despliegue', () => {
 
     await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
     expect(screen.getByText('Cargando')).toBeInTheDocument();
+  });
+
+  it('sin conexión no recarga: espera a que vuelva y pide el trozo otra vez', async () => {
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    const load = vi
+      .fn()
+      .mockRejectedValueOnce(
+        new TypeError('Failed to fetch dynamically imported module: /assets/Stats.js'),
+      )
+      .mockResolvedValue({ default: () => <p>Estadísticas</p> });
+    const Stats = lazyPage<() => React.JSX.Element>(load);
+    render(
+      <Suspense fallback={<p>Sin red</p>}>
+        <Stats />
+      </Suspense>,
+    );
+    await waitFor(() => expect(onlineManager.isOnline()).toBe(false));
+    expect(screen.getByText('Sin red')).toBeInTheDocument();
+
+    online.mockReturnValue(true);
+    act(() => onlineManager.setOnline(true));
+    expect(await screen.findByText('Estadísticas')).toBeInTheDocument();
+    expect(reload).not.toHaveBeenCalled();
+    online.mockRestore();
+  });
+
+  it('si lo que faltó sin red fue la hoja de estilos, recarga al volver', async () => {
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    const load = vi
+      .fn()
+      .mockRejectedValue(new Error('Unable to preload CSS for /assets/PokerLeague.css'));
+    const Poker = lazyPage<() => null>(load);
+    render(
+      <Suspense fallback={<p>Sin red</p>}>
+        <Poker />
+      </Suspense>,
+    );
+    await waitFor(() => expect(onlineManager.isOnline()).toBe(false));
+    expect(reload).not.toHaveBeenCalled();
+    online.mockReturnValue(true);
+    act(() => onlineManager.setOnline(true));
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+    expect(load).toHaveBeenCalledTimes(1);
+    online.mockRestore();
   });
 
   it('una dirección de la API que ya no existe recarga una vez, y no otra vez seguida', async () => {

@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { memo, useSyncExternalStore } from 'react';
 import StickerCard from './StickerCard';
 import { UserAvatar } from './Avatar';
 import { usePodiumSwap } from '../hooks/usePodiumSwap';
@@ -50,7 +50,7 @@ function useNarrow() {
 }
 
 /** Podio de la clasificación, el mismo en todos los formatos de liga. */
-export default function MatchdayPodium({
+export default memo(function MatchdayPodium({
   rows,
   by = 'total',
   label = 'Podio de la clasificación general',
@@ -139,4 +139,4 @@ export default function MatchdayPodium({
       </ul>
     </section>
   );
-}
+});

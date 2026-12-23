@@ -104,6 +104,7 @@ class LeagueAccessMatrixIntegrationTest {
                 "/api/leaderboard/matchdays?groupId=" + leagueId,
                 "/api/predictions?groupId=" + leagueId,
                 "/api/predictions/matchday?groupId=" + leagueId,
+                "/api/predictions/matchday/copy?round=Jornada%201&groupId=" + leagueId,
                 "/api/predictions/matchday/stats?groupId=" + leagueId);
     }
 
@@ -223,6 +224,24 @@ class LeagueAccessMatrixIntegrationTest {
         jdbc.update("UPDATE leagues SET name = ? WHERE id = ?", "Liga renombrada", league.getId());
 
         assertThat(leagueService.getLeagueById(league.getId()).orElseThrow().getName()).isEqualTo("Liga renombrada");
+    }
+
+    @Test
+    void theInvitationOnlyAddsHowManyPeopleAreInside() throws Exception {
+        String code = jdbc.queryForObject("SELECT join_code FROM leagues WHERE id = ?", String.class, leagueId);
+        HttpResponse<String> preview = send(request("/api/groups/preview/" + code).GET(), null);
+        assertThat(preview.statusCode()).isEqualTo(200);
+        assertThat(preview.body()).contains("\"memberCount\":2")
+                .doesNotContain("Miembro", "Admin", "@test.invalid", code);
+
+        // Con una sola persona no se cuenta: diría quién la ha creado.
+        UserAccount owner = user("owner-alone@test.invalid", "Solitario");
+        League alone = leagueService.createLeague(NewLeague.custom("Liga de uno", owner.getGoogleEmail(),
+                "Torneo de prueba", PoolFormat.MATCH_DAY).withPichichi(false));
+        assertThat(send(request("/api/groups/preview/" + alone.getJoinCode()).GET(), null).body())
+                .contains("Liga de uno").doesNotContain("memberCount");
+        // Fuera de la invitación, la ficha de la liga no lo lleva.
+        assertThat(send(request("/api/groups/" + leagueId).GET(), memberToken).body()).doesNotContain("memberCount");
     }
 
     private UserAccount user(String email, String name) {

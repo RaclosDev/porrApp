@@ -6,7 +6,7 @@ import {
   weightClassLabel,
 } from '../../../utils/fights';
 import { hasShownScore, isLiveMatch } from '../../../utils/homeMatches';
-import { displayRoundLabel, resultNote } from '../../../utils/matchday';
+import { displayRoundLabel, liveClock, resultNote } from '../../../utils/matchday';
 import { FightBadge, FightResultLine, FightTitleTag } from '../../fight/FightResult';
 import Flag from '../../Flag';
 import InkStamp from '../../InkStamp';
@@ -43,6 +43,7 @@ export default function MatchCard({
   earlyRound?: string;
 }) {
   const isLive = isLiveMatch(match);
+  const clock = isLive && !match.fight ? liveClock(match.displayClock) : null;
   const home = match.home || 'Local';
   const away = match.away || 'Visitante';
   // Una pelea de la UFC no tiene marcador: cada luchador lleva su W o L y debajo va cómo acabó.
@@ -94,7 +95,14 @@ export default function MatchCard({
           {isLive && (
             <InkStamp size="sm">
               <span className="live-dot" aria-hidden="true" />
-              En directo
+              {clock ? (
+                <>
+                  <span className="sr-only">En directo: </span>
+                  {clock}
+                </>
+              ) : (
+                'En directo'
+              )}
             </InkStamp>
           )}
         </div>

@@ -11,6 +11,7 @@ import {
   resultNote,
   formatMatchDate,
   isLiveFixture,
+  liveClock,
   liveLabel,
   matchTime,
   MAX_PICKED_GOALS,
@@ -154,7 +155,11 @@ export default function FixtureCard({
   }, [celebrateKey, exactHit, matchDate]);
 
   return (
-    <div ref={card} className={`md-match${locked ? ' is-locked' : ''}`}>
+    <div
+      ref={card}
+      id={`partido-${fixture.matchId}`}
+      className={`md-match${locked ? ' is-locked' : ''}`}
+    >
       {fixture.competitionName && <p className="md-match-competition">{fixture.competitionName}</p>}
       <div className="md-match-top">
         <span className="inline-flex items-center gap-1.5">
@@ -200,11 +205,18 @@ export default function FixtureCard({
           ) : isLiveFixture(fixture) ? (
             <span className="md-badge is-live">
               <span className="live-dot" aria-hidden="true" />
-              {tennisGames
-                ? 'En juego'
-                : tennisSets && home != null && away != null
-                  ? `En juego · ${home}-${away}`
-                  : liveLabel(fixture.displayClock)}
+              {tennisGames ? (
+                'En juego'
+              ) : tennisSets && home != null && away != null ? (
+                `En juego · ${home}-${away}`
+              ) : home != null && away != null ? (
+                <>
+                  <span className="sr-only">En juego: </span>
+                  {`${home} - ${away} · ${liveClock(fixture.displayClock) ?? 'En juego'}`}
+                </>
+              ) : (
+                liveLabel(fixture.displayClock)
+              )}
             </span>
           ) : fixture.awaitingTeams ? (
             <span className="md-badge is-pending">Por definir</span>

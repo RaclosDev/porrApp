@@ -78,7 +78,9 @@ export function useGroupsDashboard() {
     error: myGroupsError,
     refetch: refetchMyGroups,
   } = useQuery(myGroupsQuery(isAuthenticated));
-  const { data: summaryList } = useQuery(myLeagueSummariesQuery(isAuthenticated));
+  const { data: summaryList, isLoading: summariesLoading } = useQuery(
+    myLeagueSummariesQuery(isAuthenticated),
+  );
   const summaries = useMemo(
     () => new Map<number, LeagueSummary>((summaryList ?? []).map((s) => [s.groupId, s])),
     [summaryList],
@@ -375,6 +377,7 @@ export function useGroupsDashboard() {
 
   return {
     summaries,
+    summariesLoading,
     groups,
     loading,
     error,

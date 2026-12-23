@@ -77,6 +77,21 @@ function showInvitation(path = '/join/abc123') {
   );
 }
 
+it('dice cuánta gente hay dentro, si lo sabe', async () => {
+  vi.mocked(fetchGroupInvitationPreview).mockResolvedValue({
+    ...league,
+    competitionName: 'Fórmula 1',
+    poolFormat: 'GRAND_PRIX',
+    memberCount: 6,
+  });
+  showInvitation();
+  expect(
+    await screen.findByText('Fórmula 1 · Gran Premio a Gran Premio', { exact: false }),
+  ).toBeInTheDocument();
+  // En su propia línea: así ningún separador queda colgando al partirse el texto.
+  expect(screen.getByText('6 participantes')).toBeInTheDocument();
+});
+
 it('mantiene la invitación y se une tras Google sin pasar por Mis ligas', async () => {
   showInvitation();
   expect(await screen.findByRole('heading', { name: 'Tebas League' })).toBeInTheDocument();

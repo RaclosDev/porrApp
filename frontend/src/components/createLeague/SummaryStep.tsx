@@ -55,7 +55,8 @@ function describeScoring(draft: LeagueDraft, ctx: DraftContext) {
     ].join(', ');
   }
   const base = rules ? 'Personalizada' : 'Por defecto';
-  return pichichiApplies(draft, ctx) && draft.pichichi ? `${base}, con pichichi` : base;
+  // También sin él: quien no ha pasado por las reglas se entera de que existe.
+  return pichichiApplies(draft, ctx) ? `${base}, ${draft.pichichi ? 'con' : 'sin'} pichichi` : base;
 }
 
 const excerpt = (text: string, max = 160) =>

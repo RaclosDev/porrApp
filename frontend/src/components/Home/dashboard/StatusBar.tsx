@@ -1,4 +1,5 @@
 import type { ParticipantScore } from '../../../types/api';
+import { nobodyHasScored } from '../../../utils/leaderboardRank';
 import { pointsUnit } from '../../../utils/points';
 import AnimatedNumber from '../../AnimatedNumber';
 import PredictButton from './PredictButton';
@@ -34,7 +35,9 @@ export default function StatusBar({
         <button type="button" className="home-status-me" onClick={onRanking}>
           <span className="home-status-label">Tu puesto</span>
           <span className="home-status-value">
-            {rank ? (
+            {nobodyHasScored(rank, me.total) ? (
+              <>Sin puntos</>
+            ) : rank ? (
               <>
                 <strong>
                   <AnimatedNumber value={rank} />.<span className="ordinal">º</span>

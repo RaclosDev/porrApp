@@ -41,6 +41,18 @@ export function markPasskeyPromptAnswered(userId: string | number | null | undef
   if (userId) safeLocal.setItem(ANSWERED_PREFIX + userId, '1');
 }
 
+const SINCE_PREFIX = 'passkey_prompt_since:';
+
+/**
+ * El primer día en este dispositivo no se ofrece: antes hay que ver la liga y predecir algo. Apunta
+ * ese día y dice si hoy ya es otro.
+ */
+export function passkeyPromptRipe(userId: string, today = new Date().toDateString()): boolean {
+  const since = safeLocal.getItem(SINCE_PREFIX + userId);
+  if (since === null) safeLocal.setItem(SINCE_PREFIX + userId, today);
+  return since !== null && since !== today;
+}
+
 /** El dispositivo tiene Face ID, Touch ID, huella o Windows Hello para guardar una llave. */
 export async function platformPasskeyAvailable(): Promise<boolean> {
   try {

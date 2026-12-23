@@ -420,9 +420,15 @@
     gap: 8px;
   }
 
+  /* Con tres, los tres en la misma fila: el último no se queda solo debajo. Con contadores no caben. */
+  .board-winner-grid:has(> :nth-child(3):last-child):not(:has(.board-counters)) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
   .board-winner-cell {
     display: grid;
     gap: 6px;
+    min-width: 0;
   }
 
   .board-winner-btn {
@@ -567,8 +573,8 @@
   }
 
   .board .danger-btn {
-    color: #b5412b;
-    border-color: rgb(181 65 43 / 0.5);
+    color: var(--miss);
+    border-color: color-mix(in srgb, var(--miss) 50%, transparent);
   }
 
   .board-ranking tr.is-out td,
@@ -671,8 +677,9 @@
   }
 
   .board-ranking .board-ranking-table thead th:not(:first-child) {
-    width: 4.3rem;
-    font-size: 0.6875rem;
+    /* Con la letra del sistema aumentada crecen hasta un tope: el resto es para el nombre. */
+    width: min(4.3rem, 21vw);
+    font-size: min(0.6875rem, 3.4vw);
     letter-spacing: 0;
   }
 
@@ -952,11 +959,11 @@
     background: none;
     border: 0;
     cursor: pointer;
-    opacity: 0.55;
   }
 
   .board-face-toggle > :first-child {
     border-radius: 50%;
+    opacity: 0.55;
     outline: 3px solid transparent;
     outline-offset: 2px;
   }
@@ -970,10 +977,10 @@
 
   .board-face-toggle.is-on {
     color: var(--text-main);
-    opacity: 1;
   }
 
   .board-face-toggle.is-on > :first-child {
+    opacity: 1;
     outline-color: var(--felt-gold);
   }
 
@@ -1016,6 +1023,8 @@
     justify-content: center;
     width: 100%;
     min-height: 5.2rem;
+    padding-inline: 0.4rem;
+    overflow-wrap: anywhere;
   }
 
   .board-sheet .board-result-headline {

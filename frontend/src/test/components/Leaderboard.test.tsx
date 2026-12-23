@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import Leaderboard from '../../pages/Leaderboard';
+import { game } from '../fixtures';
 import { getSelectMenu, chooseOption } from '../selectMenu';
 
 vi.mock('../../context/leagueData', () => import('../context/leagueDataMock'));
@@ -70,6 +71,74 @@ describe('Leaderboard Component', () => {
     const row = screen.getByRole('row', { name: /Carlos/ });
     const cells = row.querySelectorAll('td');
     expect(cells.length).toBe(headers.length);
+  });
+
+  it('con partidos en juego lo dice, salvo en ligas que eligen partidos o mirando otra jornada', () => {
+    const live = {
+      ...game({ home: 'Betis', away: 'Getafe', finished: false }),
+      status: 'LIVE',
+      home_score: 1,
+      away_score: 0,
+    };
+    const show = (over: object) => {
+      appState.mockReturnValue(
+        appStateWith({
+          activeGroupId: '1',
+          leaderboardData: sampleLeaderboard.map(participantScore),
+          activeGroupPoolFormat: 'MATCH_DAY',
+          leagueKind: 'matchday',
+          matchRadar: { live: [live], last: [], next: [] },
+          loading: false,
+          ...over,
+        }),
+      );
+      const view = render(
+        <MemoryRouter>
+          <Leaderboard />
+        </MemoryRouter>,
+      );
+      const shown = screen.queryByText('En directo') !== null;
+      view.unmount();
+      return shown;
+    };
+    expect(show({})).toBe(true);
+    expect(show({ activeGroupPicksMatches: true })).toBe(false);
+    expect(show({ activeGroupMultiCompetition: true })).toBe(false);
+    expect(
+      show({ matchRadar: { live: [{ ...live, status: 'SCHEDULED' }], last: [], next: [] } }),
+    ).toBe(false);
+  });
+
+  it('en una liga larga, tu fila sale también encima de la tabla y lleva hasta ella', () => {
+    const rows = Array.from({ length: 14 }, (_, i) =>
+      participantScore({ id: i + 1, userId: i + 1, name: `Persona ${i + 1}`, total: 200 - i }),
+    );
+    const show = (userId: string) => {
+      appState.mockReturnValue(
+        appStateWith({
+          activeGroupId: '1',
+          leaderboardData: rows,
+          leagueKind: 'matchday',
+          userId,
+          loading: false,
+        }),
+      );
+      return render(
+        <MemoryRouter>
+          <Leaderboard />
+        </MemoryRouter>,
+      );
+    };
+    const near = show('10');
+    expect(screen.queryByRole('button', { name: /Ir a tu fila/ })).not.toBeInTheDocument();
+    near.unmount();
+
+    const { container } = show('12');
+    const scroll = vi.fn();
+    const own = container.querySelector<HTMLElement>('tr.is-me')!;
+    own.scrollIntoView = scroll;
+    fireEvent.click(screen.getByRole('button', { name: 'Ir a tu fila: 12.º, 189 pts' }));
+    expect(scroll).toHaveBeenCalled();
   });
 
   it('incluye los tres primeros como cromos en la imagen y deja el resto en la lista', () => {

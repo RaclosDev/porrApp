@@ -380,6 +380,8 @@ export interface LeagueSummary {
   pendingPredictions: number;
   /** La liga ha terminado: se ha jugado todo lo que cuenta para ella. */
   finished?: boolean;
+  /** En una liga de póker, el torneo en juego o el próximo. */
+  nextPoker?: { date: string; time: string | null; playing: boolean };
 }
 
 /** Una de las competiciones de una liga que junta varias. */
@@ -395,6 +397,8 @@ export interface Group {
   /** Clase de liga: porra de predicciones o marcador de juegos de mesa. Sin dato, una porra. */
   kind?: 'POOL' | 'SCOREBOARD' | 'TOURNAMENT' | 'POKER';
   joinCode: string | null;
+  /** Cuánta gente hay dentro: solo en la vista previa de una invitación y si hay más de una persona. */
+  memberCount?: number | null;
   /** Liga pública: cualquiera puede consultarla sin ser miembro. */
   publicLeague?: boolean;
   /** Liga con cuota de inscripción: el ranking marca a quien no ha pagado. */

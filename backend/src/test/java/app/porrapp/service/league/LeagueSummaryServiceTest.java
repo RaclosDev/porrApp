@@ -50,7 +50,27 @@ class LeagueSummaryServiceTest {
     @Mock private LeagueClosure leagueClosure;
     @Mock private app.porrapp.service.prediction.SeasonStandingsService seasonStandingsService;
 
+    @Mock private app.porrapp.repository.PokerSessionRepository pokerSessionRepository;
+
     @InjectMocks private LeagueSummaryService service;
+
+    @Test
+    @DisplayName("Una liga de póker enseña el torneo en juego o el próximo, sin una consulta por liga")
+    void showsTheNextPokerTournament() {
+        League first = League.builder().id(1L).kind(League.KIND_POKER).build();
+        League second = League.builder().id(2L).kind(League.KIND_POKER).build();
+        League empty = League.builder().id(3L).kind(League.KIND_POKER).build();
+        java.time.LocalDate day = java.time.LocalDate.of(2027, 1, 5);
+        java.time.LocalTime nine = java.time.LocalTime.of(21, 0);
+        when(leagueService.getUserLeagues(EMAIL)).thenReturn(List.of(first, second, empty));
+        when(pokerSessionRepository.findUpcoming(eq(List.of(1L, 2L, 3L)), any())).thenReturn(List.of(
+                new Object[]{1L, day, null, 5L}, new Object[]{1L, day.plusDays(7), nine, null},
+                new Object[]{2L, day, nine, null}));
+
+        assertThat(service.summaries(EMAIL)).extracting(LeagueSummaryDTO::nextPoker).containsExactly(
+                new LeagueSummaryDTO.NextPoker(day, null, true),
+                new LeagueSummaryDTO.NextPoker(day, nine, false), null);
+    }
 
     private static ParticipantScoreDTO row(long predictionId, int total) {
         return ParticipantScoreDTO.builder().id(predictionId).total(total).build();

@@ -73,7 +73,14 @@ for (const viewport of [
     });
 
     await page.goto('/ranking');
-    await page.getByRole('button', { name: 'Ver la porra de Ana' }).click();
+    // En el móvil no hay flecha: se pulsa la fila (el botón queda para teclado y lector de pantalla).
+    const open = page.getByRole('button', { name: 'Ver la porra de Ana' });
+    if (viewport.width < 480) {
+      await expect(open).toBeAttached();
+      await page.getByRole('cell', { name: '28 pts' }).click();
+    } else {
+      await open.click();
+    }
     const dialog = page.getByRole('dialog', { name: 'Visor de porra' });
     await expect(dialog.getByRole('heading', { name: 'Porra de Ana' })).toBeVisible();
     await expect(dialog.getByText('Campeón elegido')).toBeVisible();
