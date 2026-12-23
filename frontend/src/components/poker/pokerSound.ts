@@ -38,8 +38,8 @@ export const POKER_DUCK_LEVEL = 0.15;
  */
 export const POKER_DUCK_FADE_MS = 1000;
 
-/** Segundos, desde que arranca el sonido, en que cae cada golpe: el crupier se mueve con ellos. */
-export const POKER_SOUND_HITS: Record<PokerSoundKind, number[]> = {
+/** Segundos, desde que arranca el sonido, en que cae cada golpe. */
+const POKER_SOUND_HITS: Record<PokerSoundKind, number[]> = {
   level: POKER_SOUND_FILES.level?.hits ?? [0],
   rebuy: POKER_SOUND_FILES.rebuy?.hits ?? [0],
   // El ¡ching! de la caja registradora llega un poco después del arranque del archivo.

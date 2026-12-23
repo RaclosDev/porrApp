@@ -25,6 +25,16 @@ export function sharesByEntries(places: number) {
 }
 
 /**
+ * Qué tanto por ciento del bote es cada premio según entradas, como sale ya redondeado a euros; sin bote
+ * todavía, la parte que le tocará.
+ */
+export function prizePercents(prizes: number[], potCents: number) {
+  return potCents > 0
+    ? prizes.map((prize) => Math.round((prize / potCents) * 100))
+    : sharesByEntries(prizes.length).map((share) => Math.round(share * 100));
+}
+
+/**
  * Puntos enteros por puesto: uno por entrada, repartidos con los mismos porcentajes que el dinero. El
  * ganador siempre se lleva más que el segundo: 3 y 1 con cuatro entradas, no 2 y 2 (igual que el servidor).
  */

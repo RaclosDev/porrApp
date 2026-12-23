@@ -159,10 +159,10 @@ export function RadarView({ matchRadar }: { matchRadar: MatchRadar | null | unde
       <div className="radar">
         {liveMatches.length > 0 && (
           <div className="radar-block radar-live">
-            <h3 className="radar-block-title">
+            <h2 className="radar-block-title">
               {isActuallyLive && <span className="radar-live-dot" aria-hidden="true" />}
               {isActuallyLive ? 'En directo' : 'A punto de comenzar'}
-            </h3>
+            </h2>
             <ul className="radar-day-list">
               {liveMatches.map((match) => (
                 <MatchRow key={match.id} match={match} kind="live" />
@@ -191,7 +191,7 @@ export function RadarView({ matchRadar }: { matchRadar: MatchRadar | null | unde
               aria-labelledby={`radar-tab-${tab}`}
               className={`radar-block${activeTab === tab ? ' is-active' : ''} ${tabSlide}`}
             >
-              <h3 className="radar-block-title radar-column-title">{title}</h3>
+              <h2 className="radar-block-title radar-column-title">{title}</h2>
               {matches.length === 0 ? (
                 <p className="radar-empty">{empty}</p>
               ) : (

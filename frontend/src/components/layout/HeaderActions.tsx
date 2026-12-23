@@ -79,7 +79,7 @@ export default function HeaderActions({
           <button
             id="btn-profile-menu"
             onClick={() => setShowProfileMenu(!showProfileMenu)}
-            className="glass-btn h-11 w-11 min-w-11 max-w-11 min-h-11 max-h-11 [aspect-ratio:1_/_1] rounded-full p-0 flex items-center justify-center cursor-pointer shrink-0"
+            className="glass-btn size-[44px] min-h-0 rounded-full p-0 flex items-center justify-center cursor-pointer shrink-0"
             title="Menú de usuario"
             aria-label="Menú de usuario"
             aria-expanded={showProfileMenu}

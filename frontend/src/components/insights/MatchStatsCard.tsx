@@ -117,7 +117,7 @@ export default function MatchStatsCard({
               <span className="block text-[0.9375rem] font-extrabold tabular-nums text-main">
                 <AnimatedNumber
                   value={s.percent}
-                  format={(n) => `${twoWay ? '' : `${s.sign} · `}${Math.round(n)} %`}
+                  format={(n) => `${twoWay ? '' : `${s.sign} · `}${Math.round(n)}\u00a0%`}
                 />
               </span>
               <span

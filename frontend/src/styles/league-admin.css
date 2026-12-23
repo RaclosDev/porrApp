@@ -226,10 +226,6 @@
     outline-offset: 2px;
   }
 
-  .league-admin-roles-note {
-    margin: 0 0 8px;
-  }
-
   .league-rules-basics {
     display: grid;
     gap: 8px;

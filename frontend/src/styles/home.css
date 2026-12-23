@@ -188,6 +188,12 @@
     }
   }
 
+  @media (max-width: 340px) {
+    .home-hero-actions > .home-hero-rules {
+      min-width: 36px;
+    }
+  }
+
   .home-hero-pills.is-meta > .home-hero-pill {
     min-width: 0;
   }
@@ -562,7 +568,7 @@
   .home-match-card {
     container: home-match / inline-size;
   }
-  @container home-match (max-width: 12rem) {
+  @container home-match (max-width: 13rem) {
     .home-match-teams {
       grid-template-columns: minmax(0, 1fr);
     }

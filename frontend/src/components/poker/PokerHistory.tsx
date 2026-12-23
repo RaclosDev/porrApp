@@ -366,7 +366,7 @@ export function PokerHistory({
                     <td className={result.prizeCents > 0 ? 'poker-strong' : undefined}>
                       {euros(result.prizeCents)}
                       <small className="poker-points-extra">
-                        {pointsText(result.points ?? 0)} pts
+                        {pointsText(result.points ?? 0)} {result.points === 1 ? 'pt' : 'pts'}
                       </small>
                     </td>
                     <td className="poker-col-points">{pointsText(result.points ?? 0)}</td>

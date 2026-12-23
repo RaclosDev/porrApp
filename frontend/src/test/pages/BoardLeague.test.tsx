@@ -257,7 +257,7 @@ describe('Mesa de la liga de juegos', () => {
     show('/');
     expect(await screen.findByRole('heading', { name: 'Los viernes' })).toBeInTheDocument();
     expect(screen.getByText('Mus en juego')).toBeInTheDocument();
-    expect(screen.getByText('Lidera')).toBeInTheDocument();
+    expect(screen.getByText('Lidera la liga')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Noche de Catan' })).toBeInTheDocument();
     expect(screen.getByRole('list', { name: 'Van' })).toHaveTextContent('Bea');
     expect(screen.getByRole('heading', { name: 'Esta noche' })).toBeInTheDocument();

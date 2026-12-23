@@ -9,10 +9,14 @@ import {
   pokerLeagueQuery,
 } from './leagueScreenQueries';
 import {
+  competitionStandingsQuery,
   leaderboardMatchdaysQuery,
   leaderboardQuery,
+  leagueCurrentRoundQuery,
   matchesQuery,
   matchRadarQuery,
+  myLeagueSummariesQuery,
+  myPredictionsQuery,
 } from './queries';
 import { planWarmUp, type WarmUpPage, type WarmUpPlan } from './warmUpPlan';
 
@@ -71,6 +75,14 @@ function prefetch(
       if (needs?.competitionId != null) {
         if (matches) void client.prefetchQuery(matchesQuery(needs.competitionId));
         void client.prefetchQuery(matchRadarQuery(needs.competitionId));
+        if (matches && needs.standings)
+          void client.prefetchQuery(competitionStandingsQuery(needs.competitionId));
+      }
+      // El resto de la portada: `matches` solo es cierto en ella.
+      if (matches && needs?.ranking) {
+        void client.prefetchQuery(myLeagueSummariesQuery(true));
+        void client.prefetchQuery(myPredictionsQuery(true));
+        if (needs.ownRound) void client.prefetchQuery(leagueCurrentRoundQuery(Number(groupId)));
       }
       return;
     case 'home':

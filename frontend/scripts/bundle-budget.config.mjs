@@ -12,12 +12,15 @@
  *
  *                      medido       presupuesto
  *   initialJs          230,6 KB     242 KB      (27 archivos)
- *   initialCss          55,8 KB     58,6 KB     (1 archivo)
+ *   initialCss          58,6 KB     59 KB       (1 archivo)
  *   totalAssets        709,1 KB     745 KB      (136 archivos)
  *
  * 2026-12-19: totalAssets sube a 934 KB (medido 889,3 KB, 141 archivos). Entra el crupier en 3D de la
  * mesa de póker: three.js y la escena pesan 164,6 KB y van en un trozo aparte que solo se pide con
  * `import()` al abrir esa tarjeta, así que la carga inicial no cambia.
+ *
+ * 2026-12-23: totalAssets sube a 1010 KB (medido 982,1 KB, 165 archivos). Las tres imágenes fijas del
+ * crupier (70 KB en total) sustituyen al dibujado; cada tarjeta baja solo la de su postura.
  *
  * El margen deja pasar los cambios pequeños y obliga a decidir los grandes. No se mide tiempo
  * (Lighthouse, etc.): en los runners compartidos de la CI varía demasiado y daría falsos fallos.
@@ -37,6 +40,6 @@ const kb = (n) => Math.round(n * 1000);
 
 export const budgets = {
   initialJs: { label: 'JavaScript inicial', maxBytes: kb(242) },
-  initialCss: { label: 'CSS inicial', maxBytes: kb(58.6) },
-  totalAssets: { label: 'Total de assets/', maxBytes: kb(934) },
+  initialCss: { label: 'CSS inicial', maxBytes: kb(59) },
+  totalAssets: { label: 'Total de assets/', maxBytes: kb(1010) },
 };

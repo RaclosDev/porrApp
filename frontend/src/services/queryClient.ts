@@ -6,15 +6,15 @@ import { waitForNetwork } from './connection';
 const MAX_RETRIES = 1;
 
 /**
- * Un 4xx (salvo 408 y 429) es la respuesta del servidor a esta petición y repetirla da lo mismo: un
+ * Un 4xx (salvo 408) es la respuesta del servidor a esta petición y repetirla da lo mismo: un
  * 400, un 403 o un 404 no mejoran solos. Se reintentan los fallos que sí pueden pasar: sin red, tiempo
- * agotado, 5xx, «demasiadas peticiones» y «petición lenta».
+ * agotado, 5xx y «petición lenta». Con «demasiadas peticiones» hay que esperar: lo hace `autoRecover`.
  */
 export const shouldRetryQuery = (failureCount: number, error: unknown): boolean => {
   if (failureCount >= MAX_RETRIES) return false;
   if (!isApiError(error)) return true;
   const { status } = error;
-  return status < 400 || status >= 500 || status === 408 || status === 429;
+  return status < 400 || status >= 500 || status === 408;
 };
 
 /** Caché de consultas de la app. Es un módulo para que `logout()` pueda vaciarla. */

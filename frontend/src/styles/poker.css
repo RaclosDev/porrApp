@@ -526,10 +526,14 @@
     margin: 0.4rem 0;
   }
 
-  /* Mesa sin torneo: la tarjeta entera es la escena del crupier, con la pared sepia arriba y su mesa de lado a
-   lado, y el título encima de la mesa. */
+  /* Mesa sin torneo: la tarjeta entera es la escena del crupier, con la pared arriba, el canto de madera de lado a
+   lado y el tapete debajo. Los mismos colores que la escena 3D (crupier3dScene.ts). */
   .poker-felt.poker-empty {
     /* Las capas de dentro (pared, cifras) no salen de la tarjeta ni tapan menús. */
+    --cloth: #277440;
+    --wall: #e8dfca;
+    --wood: #9a6230;
+    --wood-line: #2a160b;
     isolation: isolate;
     /* El crupier y las cifras se miden con la tarjeta: en tableta es mucho más estrecha que la ventana. */
     container-type: inline-size;
@@ -541,29 +545,16 @@
     --ink-rgb: 255 255 255;
     --text-main: #f8fafc;
     --text-primary: var(--text-main);
-    --text-muted: #e9dcb8;
+    --text-muted: #f6efdc;
     --border-color: rgb(255 255 255 / 0.18);
     --accent-fill: var(--felt-paper);
     --accent-on: #111827;
     color: var(--text-main);
     overflow: hidden;
-    isolation: isolate;
     padding: 0 1rem 1.5rem;
-    border: 3px solid var(--felt-gold);
-    background: #4d4d4d;
+    border: 3px solid var(--wood-line);
+    background: var(--cloth);
     box-shadow: 0 6px 18px rgb(0 0 0 / 0.35);
-  }
-
-  /* Grano y viñeta sobre toda la tarjeta, como en el dibujo. */
-  .poker-felt.poker-empty::after {
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    background:
-      radial-gradient(ellipse at 50% 40%, transparent 55%, rgb(42 29 10 / 0.5)),
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' seed='5'/%3E%3CfeColorMatrix values='0 0 0 0 0.18 0 0 0 0 0.13 0 0 0 0 0.04 0 0 0 0.3 0'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23g)'/%3E%3C/svg%3E");
-    content: '';
-    pointer-events: none;
   }
 
   .poker-empty-stage {
@@ -575,24 +566,12 @@
     width: calc(100% + 2rem);
     margin-inline: -1rem;
     padding-top: 1rem;
-    /* La mesa del dibujo (del 82 % al 88 % de su alto, contado desde abajo) sigue hasta los bordes; encima, el foco y
-     los rayos en la pared. */
-    background:
-      linear-gradient(
-        to bottom,
-        transparent calc(100% - var(--crupier-size) * 0.1775),
-        #111 calc(100% - var(--crupier-size) * 0.1775) calc(100% - var(--crupier-size) * 0.1625),
-        #6e6e6e calc(100% - var(--crupier-size) * 0.1625) calc(100% - var(--crupier-size) * 0.155),
-        #2a2a2a calc(100% - var(--crupier-size) * 0.155) calc(100% - var(--crupier-size) * 0.125),
-        #6e6e6e calc(100% - var(--crupier-size) * 0.125)
-      ),
-      radial-gradient(
-        ellipse 45% 75% at 50% 45%,
-        rgb(255 246 220 / 0.9),
-        rgb(255 246 220 / 0) 100%
-      ),
-      repeating-conic-gradient(from 0deg at 50% 30%, #cbbe98 0deg 7deg, transparent 7deg 22deg),
-      #d9cdaa;
+    /* El tapete ya pintado bajo la escena: ni costuras a los lados ni un salto de color al llegar. */
+    background: linear-gradient(
+      to top,
+      var(--cloth) calc(var(--crupier-size) * 0.16),
+      var(--wall) 0
+    );
   }
 
   .poker .poker-empty-crupier {
@@ -1165,6 +1144,11 @@
     line-height: 1.15;
   }
 
+  /* El tercero queda 8 px por debajo del primero: su puesto se aparta para no pegarse al borde dorado. */
+  .poker-podium .ranking-podium-place-3 .sticker-rank {
+    left: 14px;
+  }
+
   .poker-podium-value {
     display: grid;
     font-size: min(0.875rem, 4.4vw);
@@ -1734,9 +1718,11 @@
     cursor: wait;
   }
 
-  /* Acciones del jugador: tarjeta fija abajo, siempre a la vista sin hacer scroll, con el tapete y el marco
-   dorado de la mesa del crupier. */
+  /* Acciones del jugador: tarjeta fija abajo, siempre a la vista sin hacer scroll, con el tapete de la
+   mesa en más oscuro para separarse de ella. */
   .poker-felt.poker-empty.poker-seat-actions {
+    --cloth: #1a4f2d;
+
     position: fixed;
     z-index: 70;
     left: 50%;
@@ -1767,7 +1753,7 @@
 
   .poker-seat-actions .poker-player {
     padding-bottom: 0.65rem;
-    border-bottom: 1px dashed rgb(240 201 76 / 0.45);
+    border-bottom: 1px solid rgb(255 255 255 / 0.18);
   }
 
   .poker-seat-actions .glass-btn:not(.primary-btn) {
@@ -3618,12 +3604,16 @@
 
   /* Todas las caras a la vista: seis por fila, foto pequeña y el nombre en una línea. */
   .poker-felt.poker-next-card .poker-faces {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
     gap: 0.6rem 0.25rem;
     width: 100%;
   }
 
+  /* Seis por fila; los que sobran, centrados. */
   .poker-felt.poker-next-card .poker-faces li {
+    width: calc((100% - 5 * 0.25rem) / 6);
     gap: 0.2rem;
     font-size: 0.6875rem;
   }
@@ -3877,13 +3867,6 @@
     border: 0;
     border-radius: 0;
     box-shadow: none;
-    /* Opaco: tapa del todo el reproductor de la música, que queda detrás. */
-    background: #6e6e6e;
-  }
-
-  /* En su propia capa: cada fotograma del crupier no obliga a repintar la pared y el grano que tiene alrededor. */
-  .poker-tv-scene .crupier {
-    will-change: transform;
   }
 
   .poker-tv-scene .poker-empty-stage,
@@ -3965,7 +3948,13 @@
     font-weight: 700;
     letter-spacing: 0.12em;
     text-transform: uppercase;
-    opacity: 0.7;
+    opacity: 1;
+  }
+
+  /* El número grande no hereda el tamaño de su rótulo. */
+  .poker-tv-scene .poker-tv-facts strong span {
+    font: inherit;
+    letter-spacing: inherit;
   }
 
   /* Móvil en vertical: las dos cifras arriba, una a cada lado, y el crupier a todo el ancho debajo. */
@@ -4557,7 +4546,7 @@
     position: relative;
     z-index: 1;
     display: flex;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     justify-content: center;
     gap: 0.3rem;
     margin: 0.4rem 0 0;

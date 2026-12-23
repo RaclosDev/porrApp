@@ -33,6 +33,10 @@ export interface LeagueNeeds {
   competitionId: number | null;
   ranking: boolean;
   matchdays: boolean;
+  /** La portada enseña la tabla de la competición. */
+  standings?: boolean;
+  /** La portada enseña los partidos que la liga ha elegido, no los de la competición. */
+  ownRound?: boolean;
 }
 
 export function rememberLeagueHint(groupId: string, hint: LeagueHint, needs?: LeagueNeeds): void {
@@ -68,6 +72,8 @@ export function readLeagueNeeds(groupId: string): LeagueNeeds | null {
       competitionId: typeof needs.competitionId === 'number' ? needs.competitionId : null,
       ranking: needs.ranking === true,
       matchdays: needs.matchdays === true,
+      standings: needs.standings === true,
+      ownRound: needs.ownRound === true,
     };
   } catch {
     return null;

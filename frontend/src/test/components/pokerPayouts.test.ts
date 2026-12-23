@@ -3,6 +3,7 @@ import {
   entryCount,
   equalSplit,
   pointsByEntries,
+  prizePercents,
   sharesByEntries,
   icm,
   placePoints,
@@ -127,4 +128,10 @@ describe('pokerPayouts', () => {
     expect(payouts.map((row) => row.points)).toEqual([5, 3, 1]);
     expect(payouts.map((row) => row.prizeCents)).toEqual([1400, 900, 0]);
   });
+});
+
+it('el porcentaje del premio según entradas es el del dinero que se reparte', () => {
+  // Bote de 40 €: 24 y 16 son el 60 % y el 40 %, aunque el reparto exacto sea 59,2 y 40,8.
+  expect(prizePercents([2400, 1600], 4000)).toEqual([60, 40]);
+  expect(prizePercents([0, 0], 0)).toEqual([59, 41]);
 });

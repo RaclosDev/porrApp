@@ -98,7 +98,30 @@ describe('liga de predicciones', () => {
 
   it('en el inicio pide a la vez el ranking, las jornadas y los partidos de su competición', async () => {
     const asked = await start('/', { competitionId: 2, ranking: true, matchdays: true });
-    expect(asked.sort()).toEqual(['leaderboard', 'leaderboardMatchdays', 'matches', 'radar']);
+    expect(asked).toEqual(
+      expect.arrayContaining(['leaderboard', 'leaderboardMatchdays', 'matches', 'radar']),
+    );
+    // Sin saber que la portada enseña la tabla o partidos elegidos, no se piden.
+    expect(asked).not.toContain('competitionStandings');
+    expect(asked).not.toContain('matchdayFixtures');
+  });
+
+  it('en el inicio pide también tu resumen, tus predicciones, la tabla y los partidos elegidos', async () => {
+    const asked = await start('/', {
+      competitionId: 2,
+      ranking: true,
+      matchdays: true,
+      standings: true,
+      ownRound: true,
+    });
+    expect(asked).toEqual(
+      expect.arrayContaining([
+        'myGroups',
+        'myPredictions',
+        'competitionStandings',
+        'matchdayFixtures',
+      ]),
+    );
   });
 
   it.each(['/ranking', '/jornadas'])('en %s no pide los partidos: no los enseña', async (path) => {
@@ -107,9 +130,8 @@ describe('liga de predicciones', () => {
   });
 
   it('con partidos propios no pide los de ninguna competición', async () => {
-    expect(await start('/', { competitionId: null, ranking: true, matchdays: false })).toEqual([
-      'leaderboard',
-    ]);
+    const asked = await start('/', { competitionId: null, ranking: true, matchdays: false });
+    expect(asked.sort()).toEqual(['leaderboard', 'myGroups', 'myPredictions']);
   });
 
   it('en una pantalla que no los usa no pide nada', async () => {

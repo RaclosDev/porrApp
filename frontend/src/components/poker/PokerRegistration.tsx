@@ -16,7 +16,7 @@ import { confirmAction } from '../../utils/confirmAction';
 import { RosterAvatar } from '../RosterFaces';
 import { chips, euros, eurosRounded, maxEntries } from './pokerFormat';
 import PokerWhen from './PokerWhen';
-import { sharesByEntries } from './pokerPayouts';
+import { prizePercents } from './pokerPayouts';
 import { withAttendance, type PokerChange } from './pokerOptimistic';
 
 interface Props {
@@ -39,7 +39,7 @@ export default function PokerRegistration({ league, session, busy, change, onEdi
   const prizesFit = byEntries || session.settings.prizeShares.length <= count;
   // Con el reparto según entradas, lo que saldría ahora con los apuntados.
   const shares = byEntries
-    ? sharesByEntries(session.prizes.length).map((share) => Math.round(share * 100))
+    ? prizePercents(session.prizes, session.potCents)
     : session.settings.prizeShares;
   const canStart = count >= 2 && prizesFit;
 

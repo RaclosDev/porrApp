@@ -1,11 +1,7 @@
-import { lazy, Suspense, useId, useState, type ReactNode } from 'react';
-import type { CrupierCue } from './crupier/Crupier';
-import { Crupier3D, crupier3dEnabled } from './crupier/Crupier3D';
-
-/** El crupier dibujado solo hace falta donde el navegador no puede con la escena 3D: se descarga entonces. */
-const Crupier = lazy(() =>
-  import('./crupier/Crupier').then((module) => ({ default: module.Crupier })),
-);
+import { useId, useState, type ReactNode } from 'react';
+import { Crupier3D, canRender3d } from './crupier/Crupier3D';
+import type { CrupierCue } from './crupier/crupierCue';
+import { CrupierStill } from './crupier/CrupierStill';
 
 /**
  * Mesa sin torneo: la tarjeta entera es la escena del crupier, con su pared arriba y la mesa de lado a lado, y debajo
@@ -45,39 +41,30 @@ export default function PokerFreeTable({
   children: ReactNode;
 }) {
   const headingId = useId();
-  // La escena 3D entera va detrás de todo el escenario y aquí queda solo el hueco del crupier.
-  const [failed3d, setFailed3d] = useState(false);
-  const use3d = !scene && !failed3d && crupier3dEnabled();
-  const figure =
-    scene ??
-    (use3d ? (
-      <div className="poker-empty-crupier poker-empty-3dspace" aria-hidden="true" />
-    ) : (
-      <Suspense
-        fallback={<div className="poker-empty-crupier poker-empty-3dspace" aria-hidden="true" />}
-      >
-        <Crupier
-          bare
-          holding={holding}
-          asleep={asleep}
-          cue={cue}
-          paused={paused}
-          auto={!holding}
-          className="poker-empty-crupier"
-        />
-      </Suspense>
-    ));
+  // La escena 3D entera va detrás de todo el escenario y aquí queda solo el hueco del crupier, con su imagen
+  // fija hasta que la escena se pinta (o para siempre, si no llega a pintarse).
+  const [live, setLive] = useState(false);
+  const use3d = !scene && canRender3d();
+  const figure = scene ?? (
+    <div className="poker-empty-crupier poker-empty-3dspace" aria-hidden="true">
+      {!(use3d && live) && <CrupierStill asleep={asleep} holding={holding} />}
+    </div>
+  );
   return (
     <section
-      className={['poker-felt poker-empty', use3d && 'poker-empty-3d', className]
-        .filter(Boolean)
-        .join(' ')}
+      className={['poker-felt poker-empty', className].filter(Boolean).join(' ')}
       aria-labelledby={heading ? headingId : undefined}
       aria-label={heading ? undefined : (title ?? undefined)}
     >
       <div className="poker-empty-stage">
         {use3d && (
-          <Crupier3D cue={cue} asleep={asleep} holding={holding} onFail={() => setFailed3d(true)} />
+          <Crupier3D
+            cue={cue}
+            asleep={asleep}
+            holding={holding}
+            paused={paused}
+            onLive={() => setLive(true)}
+          />
         )}
         {corner && <div className="poker-empty-corner">{corner}</div>}
         {heading && <h2 id={headingId}>{heading}</h2>}

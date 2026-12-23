@@ -59,16 +59,29 @@ describe('league switching', () => {
     );
   });
 
-  const mount = () => {
-    const client = new QueryClient({
+  const mount = (
+    client = new QueryClient({
       defaultOptions: { queries: { retry: false, staleTime: Infinity } },
-    });
+    }),
+  ) => {
     return renderHook(() => useAllLeagueData(), {
       wrapper: ({ children }) => (
         <QueryClientProvider client={client}>{children}</QueryClientProvider>
       ),
     });
   };
+
+  it('no da por vacía la lista de ligas mientras la repite tras un fallo', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    vi.mocked(api.fetchMyGroups).mockRejectedValueOnce(new ApiError(503, 'caído'));
+    const { result } = mount(client);
+    await waitFor(() => expect(result.current.userGroupsFailed).toBe(true));
+    vi.mocked(api.fetchMyGroups).mockImplementation(() => new Promise(() => {}));
+    act(() => void client.refetchQueries({ queryKey: ['myGroups'] }));
+    await waitFor(() => expect(result.current.userGroupsFailed).toBe(false));
+    // «Cargada» y sin ligas llevaría a Mis ligas a quien estaba en otra pantalla.
+    expect(result.current.userGroupsLoaded).toBe(false);
+  });
 
   it('never shows the previous competition, predictions or leaderboard while the next loads', async () => {
     const { result } = mount();

@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import AnimatedNumber from '../AnimatedNumber';
 import type { BlindClock, BlindLevel } from '../../services/endpoints/poker';
 import { BagIcon, BulletIcon } from './PokerBadges';
-import type { CrupierAction } from './crupier/crupierEngine';
+import type { CrupierAction } from './crupier/crupierCue';
 import { chips, chipsRounded, eurosRounded, levelHeading, timeLabel } from './pokerFormat';
 import { useLevelFlash } from './useLevelFlash';
 import { useBackToClose } from '../../hooks/useBackToClose';

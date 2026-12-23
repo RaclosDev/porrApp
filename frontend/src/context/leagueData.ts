@@ -110,11 +110,7 @@ export const usePredictionViewer = () =>
 export function useLeagueState() {
   const { activeGroupId, isAuthenticated, choosingLeague } = useSession();
 
-  const {
-    data: userGroups,
-    isFetched: userGroupsFetched,
-    isError: userGroupsError,
-  } = useQuery(myGroupsQuery(isAuthenticated));
+  const { data: userGroups, isError: userGroupsError } = useQuery(myGroupsQuery(isAuthenticated));
 
   // La lista trae la liga con lo que hace falta para abrirla mientras llega, o si no llega.
   const listed = Array.isArray(userGroups)
@@ -198,8 +194,10 @@ export function useLeagueState() {
     activeCompetitionName: groupInfo?.multiCompetition ? null : groupInfo?.competitionName || null,
     activeCompetitionExternalId: groupInfo?.competitionExternalId || null,
     userGroups: Array.isArray(userGroups) ? userGroups : EMPTY_ARRAY,
-    userGroupsFailed: userGroupsError,
-    userGroupsLoaded: !isAuthenticated || (userGroupsFetched && !userGroupsError),
+    // Con la lista a la vista, un fallo al refrescarla no la quita. Y al repetirla tras un error aún no se
+    // sabe si hay ligas: darla por cargada y vacía sacaba de la pantalla a quien estaba en ella.
+    userGroupsFailed: userGroupsError && userGroups === undefined,
+    userGroupsLoaded: !isAuthenticated || userGroups !== undefined,
   };
 }
 

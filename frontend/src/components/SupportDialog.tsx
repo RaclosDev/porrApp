@@ -13,7 +13,7 @@ import {
   Zap,
 } from 'lucide-react';
 import DialogBackdrop from './DialogBackdrop';
-import { type CrupierCue } from './poker/crupier/Crupier';
+import type { CrupierCue } from './poker/crupier/crupierCue';
 import PokerFreeTable from './poker/PokerFreeTable';
 import BarScene from './support/BarScene';
 import './support/support.css';
