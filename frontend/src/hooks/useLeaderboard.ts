@@ -1,5 +1,5 @@
 import toast from 'react-hot-toast';
-import { useState, useMemo } from 'react';
+import { useCallback, useDeferredValue, useMemo, useState } from 'react';
 import { useActiveLeague, useLeagueRanking, useSession } from '../context/leagueData';
 import type { MatchdayPoints, ParticipantScore } from '../types/api';
 import { rankMovement } from '../utils/leaderboardRank';
@@ -39,6 +39,11 @@ export type SortColumn =
   | 'sf'
   | 'finals'
   | 'scorer';
+
+interface Sort {
+  column: SortColumn;
+  direction: 'asc' | 'desc';
+}
 
 const EMPTY_MATCHDAYS: MatchdayPoints[] = [];
 
@@ -87,8 +92,7 @@ export function useLeaderboard() {
   const { leaderboardData, leaderboardMatchdays, loadingLeaderboard, loadingMatchdays } =
     useLeagueRanking();
   const [sharing, setSharing] = useState(false);
-  const [sortColumn, setSortColumn] = useState<SortColumn>('total');
-  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
+  const [sort, setSort] = useState<Sort>({ column: 'total', direction: 'desc' });
   const [selectedMatchdayState, setSelectedMatchdayState] = useState<string | null>(null);
   // Con las jornadas llegan el selector, las pestañas y otra columna: sin esperarlas, la tabla saltaría.
   // Los partidos no hacen falta: solo los usa la gráfica, que los espera ella.
@@ -111,7 +115,16 @@ export function useLeaderboard() {
     );
   }, [selectedMatchdayState, matchdays, currentMatchday]);
 
+  // Las pestañas y el selector responden al momento; la tabla y el podio, que en una liga grande
+  // tardan en pintarse, van justo detrás sin bloquear el toque.
+  // Se aplaza la jornada por su nombre: con un objeto que cambiara en cada pintado no acabaría nunca.
   const selectedMatchday = selectedMatchdayInfo?.label || null;
+  const { column: sortColumn, direction: sortDirection } = useDeferredValue(sort);
+  const viewLabel = useDeferredValue(selectedMatchday);
+  const viewMatchday = useMemo(
+    () => matchdays.find((matchday) => matchday.label === viewLabel) ?? null,
+    [matchdays, viewLabel],
+  );
   const matchdayIndex = selectedMatchdayInfo
     ? matchdays.findIndex((matchday) => matchday.label === selectedMatchdayInfo.label)
     : -1;
@@ -136,10 +149,10 @@ export function useLeaderboard() {
     activeGroupScorerPick,
   ]);
 
-  const { results, generalResults, matchdayStats } = useMemo(() => {
+  const { results, validResults, generalValidResults, matchdayStats } = useMemo(() => {
     const getMatchdayPoints = (backendScore: ParticipantScore) => {
-      if (!selectedMatchdayInfo || backendScore.id == null) return 0;
-      const pointsByPrediction = selectedMatchdayInfo.pointsByPrediction;
+      if (!viewMatchday || backendScore.id == null) return 0;
+      const pointsByPrediction = viewMatchday.pointsByPrediction;
       if (!pointsByPrediction) return 0;
       const value = pointsByPrediction[String(backendScore.id)];
       return Number(value) || 0;
@@ -187,7 +200,7 @@ export function useLeaderboard() {
       myRank: number | null;
       leader: LeaderboardRow | null;
     } | null = null;
-    if (selectedMatchdayInfo) {
+    if (viewMatchday) {
       const paidList = rows.filter((r) => r.paid);
       const namedRows = paidList.filter((r) => Boolean(userName) && r.name === userName);
       const me = userId
@@ -218,10 +231,11 @@ export function useLeaderboard() {
 
     return {
       results: rows,
-      generalResults: general.rows,
+      validResults: rows.filter((r) => r.paid),
+      generalValidResults: general.rows.filter((r) => r.paid),
       matchdayStats: stats,
     };
-  }, [leaderboardData, sortColumn, sortDirection, selectedMatchdayInfo, userId, userName, moves]);
+  }, [leaderboardData, sortColumn, sortDirection, viewMatchday, userId, userName, moves]);
 
   const handleShare = async () => {
     setSharing(true);
@@ -246,27 +260,33 @@ export function useLeaderboard() {
     }
   };
 
-  const handleSort = (column: SortColumn) => {
-    if (sortColumn === column) {
-      setSortDirection((prev) => (prev === 'desc' ? 'asc' : 'desc'));
-    } else {
-      setSortColumn(column);
-      setSortDirection('desc');
-    }
-  };
+  const handleSort = useCallback((column: SortColumn) => {
+    setSort((current) => ({
+      column,
+      direction: current.column === column && current.direction === 'desc' ? 'asc' : 'desc',
+    }));
+  }, []);
 
   /** Ordena la clasificación por el total («general») o por los puntos de la jornada elegida. */
-  const handleRankingView = (view: 'general' | 'matchday') => {
-    setSortColumn(view === 'matchday' ? 'matchday' : 'total');
-    setSortDirection('desc');
-  };
+  const handleRankingView = useCallback((view: 'general' | 'matchday') => {
+    const column = view === 'matchday' ? 'matchday' : 'total';
+    // Pedir lo que ya se ve no repinta nada.
+    setSort((current) =>
+      current.column === column && current.direction === 'desc'
+        ? current
+        : { column, direction: 'desc' },
+    );
+  }, []);
 
   // Al moverse entre jornadas, la clasificación y el podio pasan a contar esa jornada.
-  const handleSelectMatchday = (label: string) => {
-    if (!label) return;
-    setSelectedMatchdayState(label);
-    handleRankingView('matchday');
-  };
+  const handleSelectMatchday = useCallback(
+    (label: string) => {
+      if (!label) return;
+      setSelectedMatchdayState(label);
+      handleRankingView('matchday');
+    },
+    [handleRankingView],
+  );
 
   const handleStepMatchday = (direction: 1 | -1) => {
     const nextIndex = matchdayIndex + direction;
@@ -289,11 +309,13 @@ export function useLeaderboard() {
     isLeagueAdmin,
     sharing,
     handleShare,
-    validResults: results.filter((r) => r.paid),
+    validResults,
     /** Pagados por el total, sea cual sea el orden de la tabla. */
-    generalValidResults: generalResults.filter((r) => r.paid),
-    sortColumn,
-    sortDirection,
+    generalValidResults,
+    /** Lo elegido, para los controles. */
+    sortColumn: sort.column,
+    /** Lo que enseñan la tabla y el podio: lo elegido, un instante después. */
+    view: { column: sortColumn, direction: sortDirection, matchday: viewMatchday },
     handleSort,
     matchdays,
     currentMatchday,

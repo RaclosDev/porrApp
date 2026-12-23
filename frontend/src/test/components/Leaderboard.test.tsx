@@ -72,6 +72,38 @@ describe('Leaderboard Component', () => {
     expect(cells.length).toBe(headers.length);
   });
 
+  it('en una liga larga, tu fila sale también encima de la tabla y lleva hasta ella', () => {
+    const rows = Array.from({ length: 14 }, (_, i) =>
+      participantScore({ id: i + 1, userId: i + 1, name: `Persona ${i + 1}`, total: 200 - i }),
+    );
+    const show = (userId: string) => {
+      appState.mockReturnValue(
+        appStateWith({
+          activeGroupId: '1',
+          leaderboardData: rows,
+          leagueKind: 'matchday',
+          userId,
+          loading: false,
+        }),
+      );
+      return render(
+        <MemoryRouter>
+          <Leaderboard />
+        </MemoryRouter>,
+      );
+    };
+    const near = show('10');
+    expect(screen.queryByRole('button', { name: /Ir a tu fila/ })).not.toBeInTheDocument();
+    near.unmount();
+
+    const { container } = show('12');
+    const scroll = vi.fn();
+    const own = container.querySelector<HTMLElement>('tr.is-me')!;
+    own.scrollIntoView = scroll;
+    fireEvent.click(screen.getByRole('button', { name: 'Ir a tu fila: 12.º, 189 pts' }));
+    expect(scroll).toHaveBeenCalled();
+  });
+
   it('incluye los tres primeros como cromos en la imagen y deja el resto en la lista', () => {
     const leaderboard = [
       participantScore({ id: 1, userId: 10, name: 'Carlos', total: 150 }),

@@ -38,16 +38,28 @@ export function useFlip<T extends HTMLElement>(trigger: unknown) {
     firstMeasure.current ??= performance.now();
     const settled = performance.now() - firstMeasure.current > SETTLE_MS;
     const animate = previous.size > 0 && settled && canAnimate();
+    // Primero se mide todo y después se anima: alternarlo obligaría a recalcular en cada fila.
+    const moves: { row: HTMLElement; running: Animation[]; delta: number }[] = [];
     rows.forEach((row) => {
       const key = row.dataset.flipKey ?? '';
       const top = row.offsetTop;
       next.set(key, top);
-      if (!animate) return;
-      const before = previous.get(key);
+      const before = animate ? previous.get(key) : undefined;
       if (before === undefined) return;
-      const shift = currentShift(row);
-      row.getAnimations().forEach((animation) => animation.cancel());
+      const running = row.getAnimations();
+      const shift = running.length > 0 ? currentShift(row) : 0;
       const delta = before + shift - top;
+      const rect = row.getBoundingClientRect();
+      const from = rect.top - shift + delta;
+      const to = rect.top - shift;
+      // La fila que sale y llega fuera de la pantalla no se ve deslizarse: se coloca sin más.
+      const seen = Math.max(from, to) + rect.height >= 0 && Math.min(from, to) <= innerHeight;
+      if (running.length > 0 || (seen && Math.abs(delta) >= 1)) {
+        moves.push({ row, running, delta: seen ? delta : 0 });
+      }
+    });
+    moves.forEach(({ row, running, delta }) => {
+      running.forEach((animation) => animation.cancel());
       if (Math.abs(delta) < 1) return;
       row.animate([{ transform: `translateY(${delta}px)` }, { transform: 'translateY(0)' }], {
         duration: 320,

@@ -196,7 +196,13 @@ export default function JoinRedirect() {
                               : preview.poolFormat === 'GRAND_PRIX'
                                 ? 'Gran Premio a Gran Premio'
                                 : 'Cuadro del torneo'
-                      }${preview.memberCount ? `\u00a0· ${preview.memberCount}\u00a0participantes` : ''}`}
+                      }`}
+              {!tournament && !poker && !scoreboard && preview.memberCount ? (
+                <span className="block">
+                  {preview.memberCount}{' '}
+                  {preview.memberCount === 1 ? 'participante' : 'participantes'}
+                </span>
+              ) : null}
             </p>
             {busy ? (
               <p role="status">

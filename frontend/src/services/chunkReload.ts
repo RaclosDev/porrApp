@@ -1,4 +1,6 @@
 import React from 'react';
+import { onlineManager } from '@tanstack/react-query';
+import { whenOnline } from './connection';
 
 /**
  * Tras un despliegue, los trozos de la versión anterior (`assets/Stats-<hash>.js`) dejan de existir. Una pestaña
@@ -20,6 +22,8 @@ export function isChunkLoadError(error: unknown): boolean {
 /** Recarga la página si no se ha hecho hace poco. Devuelve si la ha recargado. */
 export function reloadForStaleChunk(): boolean {
   if (reloading) return true;
+  // Sin conexión, recargar cambiaría la app por la página de error del navegador.
+  if (navigator.onLine === false) return false;
   try {
     const last = Number(sessionStorage.getItem(RELOAD_KEY) ?? 0);
     if (Date.now() - last < MIN_RELOAD_GAP_MS) return false;
@@ -76,10 +80,26 @@ async function freshWorker(): Promise<void> {
   }
 }
 
+/**
+ * Sin conexión no hay nada que arreglar recargando: la pantalla dice que no hay red y el trozo se vuelve a pedir
+ * en cuanto la hay.
+ */
+async function loadWhenOnline<T>(factory: () => Promise<T>): Promise<T> {
+  for (;;) {
+    try {
+      return await factory();
+    } catch (error) {
+      if (!isChunkLoadError(error) || navigator.onLine !== false) throw error;
+      onlineManager.setOnline(false);
+      await whenOnline();
+    }
+  }
+}
+
 /** `React.lazy` que, si el trozo ya no existe tras un despliegue, recarga en vez de fallar. */
 export const lazyPage: typeof React.lazy = (factory) =>
   React.lazy(() =>
-    factory().catch((error: unknown) => {
+    loadWhenOnline(factory).catch((error: unknown) => {
       // Mientras la página se recarga no se pinta nada: la promesa no se resuelve nunca.
       if (reloading || (isChunkLoadError(error) && reloadForStaleChunk()))
         return new Promise<never>(() => {});

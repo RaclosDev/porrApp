@@ -86,8 +86,10 @@ it('dice cuánta gente hay dentro, si lo sabe', async () => {
   });
   showInvitation();
   expect(
-    await screen.findByText('Fórmula 1 · Gran Premio a Gran Premio · 6 participantes'),
+    await screen.findByText('Fórmula 1 · Gran Premio a Gran Premio', { exact: false }),
   ).toBeInTheDocument();
+  // En su propia línea: así ningún separador queda colgando al partirse el texto.
+  expect(screen.getByText('6 participantes')).toBeInTheDocument();
 });
 
 it('mantiene la invitación y se une tras Google sin pasar por Mis ligas', async () => {

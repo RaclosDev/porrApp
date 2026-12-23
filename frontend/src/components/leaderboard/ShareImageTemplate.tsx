@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { memo, useMemo } from 'react';
 import { UserAvatar } from '../Avatar';
 import StickerCard from '../StickerCard';
 import { podiumPlaces } from '../MatchdayPodium';
@@ -19,7 +19,7 @@ interface ShareImageTemplateProps {
  * Plantilla de la imagen que se comparte (html2canvas la lee por su id). Queda fuera de la
  * pantalla: no la ve nadie ni la leen los lectores de pantalla.
  */
-export default function ShareImageTemplate({
+export default memo(function ShareImageTemplate({
   rows,
   competitionName,
   leagueName,
@@ -128,4 +128,4 @@ export default function ShareImageTemplate({
       </div>
     </div>
   );
-}
+});

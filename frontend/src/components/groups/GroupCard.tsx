@@ -4,6 +4,7 @@ import type { GroupsDashboardState } from '../../hooks/useGroupsDashboard';
 import type { Group, LeagueSummary } from '../../types/api';
 import { LeagueAvatar } from '../Avatar';
 import { leagueBadge } from '../../utils/leagueBadge';
+import { nobodyHasScored } from '../../utils/leaderboardRank';
 import { pointsUnit } from '../../utils/points';
 import AnimatedNumber from '../AnimatedNumber';
 import InkStamp from '../InkStamp';
@@ -117,7 +118,10 @@ export default function GroupCard({
             {detail && <span className="block mt-1 text-[0.8125rem] font-bold">{detail}</span>}
             {summary && (summary.rank != null || pending > 0) && (
               <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1 text-[0.8125rem]">
-                {summary.rank != null && (
+                {nobodyHasScored(summary.rank, summary.points) && (
+                  <span className="font-bold">{ended ? 'Sin puntos' : 'Sin puntos aún'}</span>
+                )}
+                {summary.rank != null && !nobodyHasScored(summary.rank, summary.points) && (
                   <AnimatedNumber
                     className="font-bold"
                     value={summary.points ?? 0}

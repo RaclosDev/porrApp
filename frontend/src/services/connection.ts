@@ -3,7 +3,7 @@ import { onlineManager, type QueryOptions } from '@tanstack/react-query';
 import { isApiError } from './apiError';
 
 /** Resuelve cuando hay red; al momento si ya la hay. */
-function whenOnline(): Promise<void> {
+export function whenOnline(): Promise<void> {
   if (onlineManager.isOnline()) return Promise.resolve();
   return new Promise((resolve) => {
     const stop = onlineManager.subscribe((online) => {

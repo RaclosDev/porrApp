@@ -1,7 +1,8 @@
 import MarkPaidButton from './MarkPaidButton';
-import type { CSSProperties } from 'react';
+import { memo, type CSSProperties } from 'react';
 import { PlayerAvatar, PlayerName } from '../PlayerCard';
-import { ChevronRight } from 'lucide-react';
+import { ArrowDown, ChevronRight } from 'lucide-react';
+import { UserAvatar } from '../Avatar';
 import { pointsUnit } from '../../utils/points';
 import AnimatedNumber from '../AnimatedNumber';
 import { useFlip } from '../../hooks/useFlip';
@@ -50,8 +51,40 @@ function RankMove({ places }: { places: number }) {
   );
 }
 
-/** Tabla de la clasificación, ordenable por columna. */
-export default function LeaderboardTable({
+/** Filas que se ven de un vistazo: por debajo, la tuya sale también encima de la tabla. */
+const NEAR_ROWS = 10;
+
+/** Baja a tu fila y deja ahí el foco. */
+function goToOwnRow() {
+  const row = document.querySelector<HTMLElement>('#leaderboard-body-tab tr.is-me');
+  const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+  row?.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' });
+  row?.querySelector<HTMLElement>('.player-link')?.focus({ preventScroll: true });
+}
+
+/** Tu puesto y tus puntos en la columna ordenada; al tocarlo, tu fila. */
+function OwnRowJump({ row, column }: { row: LeaderboardRow; column: SortColumn }) {
+  const points = Number(row.points[column]) || 0;
+  return (
+    <button
+      type="button"
+      className="lb-own-jump"
+      onClick={goToOwnRow}
+      aria-label={`Ir a tu fila: ${row.rank}.º, ${points} ${pointsUnit(points)}`}
+    >
+      <span className="lb-rank">{row.rank}</span>
+      <UserAvatar url={row.avatarUrl} userId={row.userId} name={row.name} size={28} />
+      <span className="lb-own-jump-name">{row.name}</span>
+      <span className="tabular-nums">
+        {points} {pointsUnit(points)}
+      </span>
+      <ArrowDown size={16} aria-hidden="true" />
+    </button>
+  );
+}
+
+/** Tabla de la clasificación, ordenable por columna. Con las mismas filas no se repinta. */
+export default memo(function LeaderboardTable({
   rows,
   columns,
   isMatchday,
@@ -88,8 +121,11 @@ export default function LeaderboardTable({
     return isMatchday ? 'lb-matchday-cell' : 'leaderboard-mobile-detail';
   };
 
+  const own = rows.findIndex((row) => isOwnRow(row, userId, userName));
+
   return (
     <div className="ranking-table-scroll">
+      {own >= NEAR_ROWS && rows[own].paid && <OwnRowJump row={rows[own]} column={sortColumn} />}
       <table
         className={`leaderboard-table${isMatchday && columns.length > 2 ? ' is-tight' : ''}`}
         style={{ '--phases': columns.length - 1 } as CSSProperties}
@@ -256,4 +292,4 @@ export default function LeaderboardTable({
       </table>
     </div>
   );
-}
+});
