@@ -187,6 +187,60 @@ describe('CustomBracket', () => {
     expect(Object.keys(localStorage).filter((key) => key.startsWith('draft_custom'))).toEqual([]);
   });
 
+  it.each([
+    ['otra cuenta en el mismo móvil', { userId: '2' }, undefined, false],
+    ['otra liga', { activeGroupId: '11' }, undefined, false],
+    ['ya guardada desde otro dispositivo', {}, [['Gen.G', 'DK'], ['DK']], true],
+  ])('lo elegido a medias no aparece: %s', async (_, session, savedRounds, discarded) => {
+    localStorage.clear();
+    const base = {
+      activeGroupId: '10',
+      userId: '1',
+      activeGroupCustomCompetition: true,
+      activeCompetitionId: null,
+      activeGroupPoolFormat: 'KNOCKOUTS_ONLY' as const,
+      activeGroupIsLocked: false,
+      userName: 'Tester',
+    };
+    appState.mockReturnValue(appStateWith(base));
+    vi.mocked(api.fetchCustomMatches).mockResolvedValue([
+      knockout(1, 'T1', 'Gen.G'),
+      knockout(2, 'HLE', 'DK'),
+    ]);
+    vi.mocked(api.fetchCustomLockState).mockResolvedValue({
+      mode: 'FIXED_DATE',
+      offsetMinutes: 0,
+      lockDate: '2026-11-07T00:00:00+01:00',
+      lockedGroups: [],
+      lockedPicks: [],
+      anyLocked: false,
+      fullyLocked: false,
+      nextLockAt: '2026-11-07T00:00:00+01:00',
+    });
+    const first = renderBracket();
+    await screen.findAllByRole('button', { name: 'Pasar a T1' });
+    pick('T1');
+    await screen.findByText('faltan 2 cruces');
+    first.unmount();
+    expect(localStorage.getItem('draft_custom_u1_g10')).toContain('T1');
+
+    appState.mockReturnValue(appStateWith({ ...base, ...session }));
+    if (savedRounds) {
+      vi.mocked(leaguePredictions.useMyLeaguePrediction).mockReturnValue({
+        key: '9',
+        data: { customRounds: savedRounds, champion: 'DK' },
+      } as never);
+    }
+    renderBracket();
+    const rival = await screen.findAllByRole('button', { name: 'Pasar a T1' });
+    await waitFor(() => expect(api.fetchCustomLockState).toHaveBeenCalledTimes(2));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(rival[0]).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.queryByText(/Sin guardar/)).toBeNull();
+    expect(api.createPrediction).not.toHaveBeenCalled();
+    expect(localStorage.getItem('draft_custom_u1_g10') === null).toBe(discarded);
+  });
+
   it('en el cierre por partidos bloquea solo los cruces que ya han empezado', async () => {
     vi.mocked(leaguePredictions.useMyLeaguePrediction).mockReturnValue({
       key: '7',
