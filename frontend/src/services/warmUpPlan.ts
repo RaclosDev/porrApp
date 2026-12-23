@@ -19,6 +19,7 @@ type WarmUpScreen =
   | 'boardHistory'
   | 'boardLeague'
   | 'boardTournament'
+  | 'boardRanking'
   | 'home'
   /** Una liga de predicciones: inicio, ranking o jornadas. */
   | 'league';
@@ -50,6 +51,7 @@ const KIND_OF_SCREEN: Record<WarmUpPage, Exclude<LeagueHint, 'other'>> = {
   boardHistory: 'scoreboard',
   boardLeague: 'scoreboard',
   boardTournament: 'scoreboard',
+  boardRanking: 'scoreboard',
 };
 
 export interface WarmUpPlan {
@@ -107,6 +109,17 @@ export function planWarmUp(location: { pathname: string; search: string }): Warm
         hint,
         search: location.search,
         loadChunk: false,
+        prefetch: true,
+      };
+    }
+    // El ranking es de todas las ligas: solo si es de juegos hay otro trozo que descargar.
+    if (location.pathname === '/ranking' && hint === 'scoreboard') {
+      return {
+        screen: 'boardRanking',
+        groupId,
+        hint,
+        search: location.search,
+        loadChunk: true,
         prefetch: true,
       };
     }

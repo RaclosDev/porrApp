@@ -68,6 +68,14 @@ describe('useLeaderboard hook', () => {
     expect(renderHook(() => useLeaderboard()).result.current.loading).toBe(false);
   });
 
+  it('espera a saber qué liga es, pero no a los partidos de la competición', () => {
+    const state = { ...appState(), loadingLeaderboard: false, loadingMatchdays: false };
+    mockAppContext({ ...state, loadingGroup: true });
+    expect(renderHook(() => useLeaderboard()).result.current.loading).toBe(true);
+    mockAppContext({ ...state, loadingGroup: false, loading: true });
+    expect(renderHook(() => useLeaderboard()).result.current.loading).toBe(false);
+  });
+
   afterEach(() => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();

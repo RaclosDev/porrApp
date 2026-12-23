@@ -165,15 +165,30 @@ export function useMatchdayPredictor() {
     matchdaysQuery.isError || (matchdaysQuery.isSuccess && !matchdaysQuery.data.length);
   const requestedRound = summaryRounds ? resolveRound(selectedRound, summaryRounds) : null;
 
+  // La portada ya pidió la jornada en curso: se enseña mientras llega la respuesta de esta pantalla.
+  const homeFixtures = (): MatchdayFixture[] | undefined => {
+    const current = matchdaysQuery.data?.find((matchday) => matchday.current)?.label;
+    if (!requestedRound || requestedRound !== current) return undefined;
+    const key = queryKeys.leagueCurrentRound(activeGroupId);
+    const state = queryClient.getQueryState<MatchdayFixture[]>(key);
+    // Tras guardar una predicción o cambiar un resultado, lo de la portada ya no vale.
+    if (!state?.data || state.isInvalidated) return undefined;
+    // Trae también partidos de otras jornadas que se juegan estos días.
+    const own = state.data.filter((f) => !f.otherRound && roundLabelFor(f) === requestedRound);
+    return own.length > 0 ? own : undefined;
+  };
+
   const fixturesQuery = useQuery({
     queryKey: queryKeys.matchdayFixtures(activeGroupId, draftUser, requestedRound ?? ''),
     queryFn: () => fetchMatchdayFixtures(activeGroupId, requestedRound ?? ''),
+    placeholderData: homeFixtures,
     enabled: enabled && (requestedRound !== null || wholeSeason),
     // El WebSocket ya invalida al cambiar un resultado; el sondeo solo cubre los partidos en
     // juego (reloj y marcador en directo) por si se pierde un mensaje.
     refetchInterval: (query) => (hasLiveMatch(query.state.data) ? 30_000 : false),
   });
   const serverFixtures = fixturesQuery.data ?? EMPTY_FIXTURES;
+  const provisional = fixturesQuery.isPlaceholderData;
   const refreshFixtures = () =>
     queryClient.invalidateQueries({ queryKey: queryKeys.matchdayFixtures(activeGroupId) });
   const fixtures = useClosedOnTime(serverFixtures, () => void refreshFixtures());
@@ -192,6 +207,8 @@ export function useMatchdayPredictor() {
       leagueLocked: activeGroupIsLocked,
     });
     setLocalPredictions(merged.predictions);
+    // Con lo de la portada solo se pinta: qué se guardó y qué no lo dice la respuesta de verdad.
+    if (provisional) return;
     persistDraft(merged.draft);
     reportDiscarded(merged.discarded);
     // Se perdió la respuesta, pero el servidor ya lo tiene: el aviso de error sobra.
@@ -203,7 +220,7 @@ export function useMatchdayPredictor() {
   const syncOnData = useEffectEvent(syncDraft);
   useEffect(() => {
     if (serverFixtures.length > 0) syncOnData();
-  }, [serverFixtures, storageKey, activeGroupIsLocked]);
+  }, [serverFixtures, provisional, storageKey, activeGroupIsLocked]);
 
   const roundList = useMemo(
     () => summaryRounds ?? roundsFromFixtures(fixtures),
@@ -323,8 +340,8 @@ export function useMatchdayPredictor() {
     if (unsentCount(readStored()) > 0) saveDraft();
   });
   useEffect(() => {
-    if (online && serverFixtures.length > 0) resumeSave();
-  }, [serverFixtures, online]);
+    if (online && !provisional && serverFixtures.length > 0) resumeSave();
+  }, [serverFixtures, provisional, online]);
 
   /** Tenis (ganador y sets) o marcador de fútbol: se guarda al momento, como un signo. */
   const handleScorePick = (matchId: number, prediction: DraftPrediction) => {

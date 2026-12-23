@@ -6,6 +6,7 @@ import { MemoryRouter } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useMatchdayPredictor } from '../../hooks/useMatchdayPredictor';
+import { queryKeys } from '../../services/queryKeys';
 import * as api from '../../services/api';
 import type {
   FightInfo,
@@ -92,8 +93,9 @@ const deferred = <T,>() => {
 let context: Record<string, unknown>;
 appState.mockImplementation(() => context as unknown as AppState);
 
-const predictor = (initialState?: unknown) => {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+const predictor = (initialState?: unknown, client = newClient()) => {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <MemoryRouter initialEntries={[{ pathname: '/jornadas', state: initialState }]}>
       <QueryClientProvider client={client}>{children}</QueryClientProvider>
@@ -130,6 +132,67 @@ beforeEach(() => {
   ]);
   vi.mocked(api.fetchMatchdayFixtures).mockResolvedValue([fixture(1), fixture(2)]);
   vi.mocked(api.submitMatchdayPredictions).mockResolvedValue(saved);
+});
+
+describe('useMatchdayPredictor: lo que ya pidió la portada', () => {
+  /** La portada ha pedido la jornada en curso y la respuesta de esta pantalla aún no ha llegado. */
+  const fromHome = (fixtures: MatchdayFixture[], state?: unknown) => {
+    const client = newClient();
+    client.setQueryData(queryKeys.leagueCurrentRound('10'), fixtures);
+    const answer = deferred<MatchdayFixture[]>();
+    vi.mocked(api.fetchMatchdayFixtures).mockReturnValue(answer.promise);
+    return { client, answer, open: () => predictor(state, client) };
+  };
+  const roundsReady = () =>
+    waitFor(() => expect(api.fetchMatchdayFixtures).toHaveBeenCalledTimes(1));
+
+  it('la enseña mientras llega la respuesta, sin los partidos de otras jornadas', async () => {
+    const { answer, open } = fromHome([
+      fixture(1),
+      fixture(2),
+      fixture(9, { round: 'Jornada 5', otherRound: true }),
+    ]);
+    const { result } = open();
+    await waitFor(() => expect(result.current.roundFixtures.map((f) => f.matchId)).toEqual([1, 2]));
+    expect(result.current.isLoading).toBe(false);
+
+    await act(async () => answer.resolve([fixture(1, { predSign: '2' }), fixture(2), fixture(3)]));
+    await waitFor(() => expect(result.current.roundFixtures).toHaveLength(3));
+    expect(result.current.predictionFor(1)).toMatchObject({ sign: '2' });
+  });
+
+  it('no da por guardado un borrador que solo coincide con lo que traía la portada', async () => {
+    localStorage.setItem(
+      DRAFT_KEY,
+      JSON.stringify({ 1: { homeScore: '', awayScore: '', sign: '1' } }),
+    );
+    const { answer, open } = fromHome([fixture(1, { predSign: '1' }), fixture(2)]);
+    const { result } = open();
+    await waitFor(() => expect(result.current.roundFixtures).toHaveLength(2));
+    expect(localStorage.getItem(DRAFT_KEY)).not.toBeNull();
+    expect(submissions()).toHaveLength(0);
+
+    // En el servidor había otra: el borrador sigue pendiente y se envía.
+    await act(async () => answer.resolve([fixture(1, { predSign: '2' }), fixture(2)]));
+    await waitFor(() => expect(submissions()).toHaveLength(1));
+    expect(submissions()[0]).toEqual(['10', [signItem(1, '1')]]);
+  });
+
+  it('no la usa si algo la ha dejado vieja', async () => {
+    const { client, open } = fromHome([fixture(1)]);
+    await client.invalidateQueries({ queryKey: queryKeys.matchdayFixtures('10') });
+    const { result } = open();
+    await roundsReady();
+    expect(result.current.roundFixtures).toHaveLength(0);
+    expect(result.current.isLoading).toBe(true);
+  });
+
+  it('no la usa para otra jornada', async () => {
+    const { open } = fromHome([fixture(1)], { round: 'Jornada 14' });
+    const { result } = open();
+    await roundsReady();
+    expect(result.current.roundFixtures).toHaveLength(0);
+  });
 });
 
 describe('useMatchdayPredictor: jornadas y partidos', () => {

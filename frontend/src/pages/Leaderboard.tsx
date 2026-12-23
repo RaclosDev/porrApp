@@ -9,7 +9,6 @@ import MatchdayPodium from '../components/MatchdayPodium';
 import PaperLoading from '../components/PaperLoading';
 import Tabs from '../components/Tabs';
 import LeaderboardSkeleton from '../components/leaderboard/LeaderboardSkeleton';
-import BoardRanking from './BoardRanking';
 import LeaderboardTable from '../components/leaderboard/LeaderboardTable';
 import MatchdaySummary from '../components/leaderboard/MatchdaySummary';
 import ShareImageTemplate from '../components/leaderboard/ShareImageTemplate';
@@ -29,6 +28,8 @@ import type { LeagueKind } from '../context/leagueKind';
 import { LEAGUE_INSIGHTS } from '../context/leagueInsights';
 import { celebrate } from '../utils/celebrate';
 
+/** Solo lo abren las ligas de juegos de mesa: las demás no descargan su código. */
+const BoardRanking = lazyPage(() => import('./BoardRanking'));
 const EvolutionChart = lazyPage(() => import('../components/EvolutionChart'));
 
 type RankingTab = 'table' | 'evolution';
@@ -158,7 +159,7 @@ function Leaderboard() {
     activeCompetitionName,
   } = useActiveLeague();
   const { setViewerPredictionId } = usePredictionViewer();
-  const { allGames } = useLeagueMatches();
+  const { allGames, loading: loadingGames } = useLeagueMatches();
   const { leaderboardError, retryLeaderboard } = useLeagueRanking();
 
   const navigate = useNavigate();
@@ -192,7 +193,12 @@ function Leaderboard() {
   // Sin la liga no hay ranking que pedir: ha fallado, no es que no participe nadie.
   if (leagueKind === 'error') return <LeagueLoadState error={groupError} />;
   // Una liga de juegos de mesa no tiene predicciones: su ranking son las partidas ganadas.
-  if (leagueKind === 'scoreboard') return <BoardRanking leagueId={activeGroupId} />;
+  if (leagueKind === 'scoreboard')
+    return (
+      <Suspense fallback={<PaperLoading label="Cargando el ranking" />}>
+        <BoardRanking leagueId={activeGroupId} />
+      </Suspense>
+    );
   if (leagueKind === 'poker') return <Navigate to="/" replace />;
   // Sin respuesta no se sabe quién participa: se dice que ha fallado, no que no hay nadie.
   if (leaderboardError)
@@ -337,7 +343,9 @@ function Leaderboard() {
           tabIndex={isMatchday ? undefined : 0}
         >
           <div key={activeTab} className={tabSlide}>
-            {showsChart ? (
+            {showsChart && loadingGames ? (
+              <PaperLoading embedded label="Cargando gráfica" />
+            ) : showsChart ? (
               <Suspense fallback={<PaperLoading embedded label="Cargando gráfica" />}>
                 <EvolutionChart
                   groupId={activeGroupId}

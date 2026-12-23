@@ -450,7 +450,7 @@ describe('Ranking para cada clase de liga', () => {
     tournament: null,
   };
 
-  it.each(LEAGUE_KINDS)('%s', (kind) => {
+  it.each(LEAGUE_KINDS)('%s', async (kind) => {
     const setViewerPredictionId = vi.fn();
     appState.mockReturnValue(
       appStateWith({
@@ -476,7 +476,8 @@ describe('Ranking para cada clase de liga', () => {
       </QueryClientProvider>,
     );
     if (kind === 'scoreboard') {
-      expect(screen.getByText('Ranking del marcador')).toBeInTheDocument();
+      // Su pantalla se descarga aparte.
+      expect(await screen.findByText('Ranking del marcador')).toBeInTheDocument();
       return;
     }
     if (kind === 'error') {

@@ -1,11 +1,6 @@
 import toast from 'react-hot-toast';
 import { useState, useMemo } from 'react';
-import {
-  useActiveLeague,
-  useLeagueMatches,
-  useLeagueRanking,
-  useSession,
-} from '../context/leagueData';
+import { useActiveLeague, useLeagueRanking, useSession } from '../context/leagueData';
 import type { MatchdayPoints, ParticipantScore } from '../types/api';
 import { rankingMatchday } from '../utils/matchday';
 import { canvasToPngBlob, shareOrDownload } from '../utils/shareImage';
@@ -83,8 +78,8 @@ export function useLeaderboard() {
     activeGroupScorerPick,
     activeGroupPoolFormat,
     activeGroupAdminIds,
+    loadingGroup,
   } = useActiveLeague();
-  const { loading: loadingData } = useLeagueMatches();
   const { leaderboardData, leaderboardMatchdays, loadingLeaderboard, loadingMatchdays } =
     useLeagueRanking();
   const [sharing, setSharing] = useState(false);
@@ -92,7 +87,8 @@ export function useLeaderboard() {
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
   const [selectedMatchdayState, setSelectedMatchdayState] = useState<string | null>(null);
   // Con las jornadas llegan el selector, las pestañas y otra columna: sin esperarlas, la tabla saltaría.
-  const loading = loadingData || loadingLeaderboard || loadingMatchdays;
+  // Los partidos no hacen falta: solo los usa la gráfica, que los espera ella.
+  const loading = loadingGroup || loadingLeaderboard || loadingMatchdays;
 
   const isLeagueAdmin = Boolean(
     userId && activeGroupAdminIds?.some((id) => String(id) === String(userId)),

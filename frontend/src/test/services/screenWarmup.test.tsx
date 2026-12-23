@@ -52,6 +52,10 @@ async function fresh() {
     loaded.pages.push('BoardMatchPage');
     return { default: () => null };
   });
+  vi.doMock('../../pages/BoardRanking', () => {
+    loaded.pages.push('BoardRanking');
+    return { default: () => null };
+  });
   const poker = await import('../../services/endpoints/poker');
   const board = await import('../../services/endpoints/board');
   const warm = await import('../../services/screenWarmup');
@@ -149,6 +153,21 @@ describe('warmUpScreen', () => {
     expect(w.fetchBoardLeague).toHaveBeenCalledWith('1');
     expect(w.fetchStandings).toHaveBeenCalledWith('1');
     expect(w.fetchPokerLeague).not.toHaveBeenCalled();
+  });
+
+  it('el ranking de una liga de juegos descarga su trozo; el de las demás, no', async () => {
+    rememberLeagueHint('3', 'scoreboard');
+    w.warmUpScreen({ pathname: '/ranking', search: '' }, newClient());
+    await flush();
+    expect(loaded.pages).toContain('BoardRanking');
+    expect(w.fetchBoardLeague).toHaveBeenCalledWith('3');
+    expect(w.fetchStandings).toHaveBeenCalledWith('3');
+
+    loaded.pages.length = 0;
+    rememberLeagueHint('3', 'other', { competitionId: 2, ranking: true, matchdays: true });
+    w.warmUpScreen({ pathname: '/ranking', search: '' }, newClient());
+    await flush();
+    expect(loaded.pages).not.toContain('BoardRanking');
   });
 
   it('sin pista descarga el código que la dirección delata, pero no pide datos', async () => {
