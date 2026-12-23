@@ -195,7 +195,7 @@ export default function JoinRedirect() {
                               : preview.poolFormat === 'GRAND_PRIX'
                                 ? 'Gran Premio a Gran Premio'
                                 : 'Cuadro del torneo'
-                      }${preview.memberCount ? ` · ${preview.memberCount} participantes` : ''}`}
+                      }${preview.memberCount ? ` ·\u00a0${preview.memberCount}\u00a0participantes` : ''}`}
             </p>
             {busy ? (
               <p role="status">
