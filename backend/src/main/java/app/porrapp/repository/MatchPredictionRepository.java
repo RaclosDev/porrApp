@@ -49,6 +49,15 @@ public interface MatchPredictionRepository extends JpaRepository<MatchPrediction
     @EntityGraph(attributePaths = "match")
     List<MatchPrediction> findByPredictionEditionLeagueId(Long leagueId);
 
+    /**
+     * Los pronósticos de una liga que han dado puntos, sin cargar el resto: en una temporada la mayoría aún no
+     * se han jugado o no aciertan.
+     */
+    @Query("SELECT new app.porrapp.repository.ScoredPick(mp.prediction.id, m, mp.pointsAwarded)"
+            + " FROM MatchPrediction mp JOIN mp.match m"
+            + " WHERE mp.prediction.edition.league.id = :leagueId AND mp.pointsAwarded > 0")
+    List<ScoredPick> findScoredByLeagueId(@Param("leagueId") Long leagueId);
+
     /** Los pronósticos por partido de todas las porras de una edición, con su partido y sus equipos. */
     @Query("SELECT mp FROM MatchPrediction mp JOIN FETCH mp.match m"
             + " LEFT JOIN FETCH m.homeTeam LEFT JOIN FETCH m.awayTeam WHERE mp.prediction.edition.id = :editionId")
