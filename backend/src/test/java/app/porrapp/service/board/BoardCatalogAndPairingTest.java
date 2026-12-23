@@ -61,6 +61,43 @@ class BoardCatalogAndPairingTest {
     }
 
     @Test
+    void swissStepsBackInsteadOfRepeatingAPairing() {
+        // Con todos a los mismos puntos, 1-2 y 3-4 dejarían a 5 y 6, que ya han jugado.
+        List<Long> six = List.of(1L, 2L, 3L, 4L, 5L, 6L);
+        List<BoardTournamentService.Pairing> previous = List.of(draw(1, 1, 3), draw(1, 2, 4), draw(1, 5, 6));
+        List<long[]> second = BoardTournamentService.swiss(six, previous, 2);
+        assertThat(second).hasSize(3).noneMatch(pair -> played(previous, pair));
+        assertThat(second.getFirst()).containsExactly(1L, 2L);
+    }
+
+    @Test
+    void swissNeverRepeatsWithAnyNumberOfPlayers() {
+        java.util.Random random = new java.util.Random(7);
+        for (int size = BoardTournamentService.MIN_PLAYERS; size <= BoardTournamentService.MAX_PLAYERS; size++) {
+            List<Long> players = java.util.stream.LongStream.rangeClosed(1, size).boxed().toList();
+            for (int attempt = 0; attempt < 20; attempt++) {
+                List<BoardTournamentService.Pairing> previous = new java.util.ArrayList<>();
+                for (int round = 1; round <= BoardTournamentService.swissRounds(size); round++) {
+                    List<long[]> pairs = BoardTournamentService.swiss(players, previous, round);
+                    assertThat(pairs).hasSize(size / 2).noneMatch(pair -> played(previous, pair));
+                    for (long[] pair : pairs) {
+                        previous.add(new BoardTournamentService.Pairing(round, pair[0], pair[1], true, false,
+                                random.nextInt(2), 1, 0));
+                    }
+                }
+            }
+        }
+    }
+
+    private static BoardTournamentService.Pairing draw(int round, long a, long b) {
+        return new BoardTournamentService.Pairing(round, a, b, true, true, null, 1, 1);
+    }
+
+    private static boolean played(List<BoardTournamentService.Pairing> previous, long[] pair) {
+        return previous.stream().anyMatch(old -> Set.of(old.a(), old.b()).equals(Set.of(pair[0], pair[1])));
+    }
+
+    @Test
     void knockoutNeverRestsTheSamePlayerTwice() {
         List<Long> players = List.of(1L, 2L, 3L, 4L, 5L);
         // El 5 descansó en la primera ronda; el 1 y el 3 ganaron.
