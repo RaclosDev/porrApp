@@ -177,6 +177,11 @@ public class CustomCompetitionController {
         return service.setResult(leagueId, matchId, principal.getName(), request);
     }
 
+    @DeleteMapping("/matches/{matchId}/result")
+    public MatchResponseDTO clearResult(@PathVariable Long leagueId, @PathVariable Long matchId, Principal principal) {
+        return service.clearResult(leagueId, matchId, principal.getName());
+    }
+
     public record MatchDateRequest(LocalDateTime matchDate) {}
 
     @PutMapping("/matches/{matchId}/date")

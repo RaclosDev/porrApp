@@ -142,12 +142,26 @@ public class CustomLockService {
 
         if (!mode.progressive()) {
             boolean locked = edition.isLocked(clock) || !frozen.isEmpty();
+            // Lo que ya tiene resultado se cierra aunque no haya llegado la fecha: se elegiría sabiéndolo.
+            List<String> closedGroups = groupNames.stream().filter(group -> locked || played(all, group)).toList();
             List<List<Boolean>> picks = new ArrayList<>();
+            boolean everyPick = totalRounds > 0;
             for (int round = 0, count = firstRound.size(); round < totalRounds; round++, count = (count + 1) / 2) {
-                picks.add(new ArrayList<>(java.util.Collections.nCopies(count, locked)));
+                List<Match> created = round == 0 ? firstRound : placed(competition, firstRound,
+                        round < bracket.size() ? bracket.get(round) : List.of(), round, count);
+                List<Boolean> row = new ArrayList<>();
+                for (int index = 0; index < count; index++) {
+                    Match tie = index < created.size() ? created.get(index) : null;
+                    row.add(locked || tie != null && tie.getAwayTeam() != null && Boolean.TRUE.equals(tie.getFinished()));
+                    everyPick &= row.get(index) || tie != null && tie.getAwayTeam() == null;
+                }
+                picks.add(row);
             }
-            return new LockState(mode, offset, edition.getLockDate(), locked ? List.copyOf(groupNames) : List.of(),
-                    picks, locked, locked, locked ? null : edition.getLockDate());
+            boolean anyLocked = locked || !closedGroups.isEmpty()
+                    || picks.stream().flatMap(List::stream).anyMatch(Boolean::booleanValue);
+            boolean fullyLocked = locked || everyPick && closedGroups.size() == groupNames.size();
+            return new LockState(mode, offset, edition.getLockDate(), closedGroups, picks, anyLocked, fullyLocked,
+                    fullyLocked ? null : edition.getLockDate());
         }
 
         List<Instant> upcoming = new ArrayList<>();
@@ -423,6 +437,13 @@ public class CustomLockService {
             slots.set(free, match);
         }
         return slots;
+    }
+
+    /** El grupo ha terminado: ya se sabe en qué puesto queda cada uno. */
+    private static boolean played(List<Match> all, String group) {
+        List<Match> fixtures = all.stream()
+                .filter(match -> "group".equals(match.getRound()) && group.equals(match.getGroupName())).toList();
+        return !fixtures.isEmpty() && fixtures.stream().allMatch(match -> Boolean.TRUE.equals(match.getFinished()));
     }
 
     private static boolean anyFrozen(List<Match> fixtures, Set<Long> frozen) {

@@ -18,6 +18,7 @@ import app.porrapp.model.Team;
 import app.porrapp.model.UserAccount;
 import app.porrapp.repository.CompetitionTeamRepository;
 import app.porrapp.repository.EditionRepository;
+import app.porrapp.repository.LeagueRepository;
 import app.porrapp.repository.MatchRepository;
 import app.porrapp.repository.MembershipRepository;
 import app.porrapp.repository.PredictionRepository;
@@ -37,6 +38,7 @@ import java.util.Map;
 @Service
 @RequiredArgsConstructor
 public class CustomCompetitionService {
+    private final LeagueRepository leagueRepository;
     private final EditionRepository editionRepository;
     private final TeamRepository teamRepository;
     private final CompetitionTeamRepository competitionTeamRepository;
@@ -270,7 +272,10 @@ public class CustomCompetitionService {
             throw BusinessException.conflict("Ya existe un equipo con ese nombre");
         }
         Team team = teamRepository.save(Team.builder().name(name).competition(competition).logoUrl(logoUrl).build());
-        String group = groupName == null || groupName.isBlank() ? null : groupName;
+        // «a» es el grupo «A» que ya existe, no otro distinto.
+        String group = groupName == null || groupName.isBlank() ? null
+                : competitionTeamRepository.groupByTeamId(competition.getId()).values().stream()
+                        .filter(groupName::equalsIgnoreCase).findFirst().orElse(groupName);
         competitionTeamRepository.save(CompetitionTeam.builder().competition(competition).team(team)
                 .groupName(group).build());
         return new GroupedTeam(team, group);
@@ -292,10 +297,20 @@ public class CustomCompetitionService {
         String value = raw.trim();
         try {
             java.net.URI uri = new java.net.URI(value);
+            if (uri.getHost() == null && uri.getRawAuthority() != null) {
+                // Un dominio con ñ o tildes se guarda en su forma ASCII (punycode).
+                var authority = java.util.regex.Pattern.compile("([^:@]+)(:\\d+)?").matcher(uri.getRawAuthority());
+                if (authority.matches()) {
+                    String port = authority.group(2) == null ? "" : authority.group(2);
+                    value = value.replaceFirst(java.util.regex.Pattern.quote(uri.getRawAuthority()),
+                            java.net.IDN.toASCII(authority.group(1), java.net.IDN.USE_STD3_ASCII_RULES) + port);
+                    uri = new java.net.URI(value);
+                }
+            }
             if ("https".equalsIgnoreCase(uri.getScheme()) && uri.getHost() != null && value.length() <= 500) {
                 return value;
             }
-        } catch (java.net.URISyntaxException ignored) {
+        } catch (java.net.URISyntaxException | IllegalArgumentException ignored) {
             // Se rechaza abajo con el mismo mensaje.
         }
         throw BusinessException.badRequest("El escudo debe ser una dirección https de hasta 500 caracteres");
@@ -426,6 +441,7 @@ public class CustomCompetitionService {
         if (match.getRound() != null && match.getRound().startsWith("bracket-") && winner == null) {
             throw BusinessException.badRequest("Indica el ganador del empate");
         }
+        if (winner != null && isBracket(match)) replaceEliminated(match, winner);
         match.setHomeScore(request.homeScore());
         match.setAwayScore(request.awayScore());
         match.setFinished(true);
@@ -435,6 +451,83 @@ public class CustomCompetitionService {
         matchPointsService.evaluatePredictionsForMatch(match);
         scoreInvalidationService.invalidateCompetition(competition.getId());
         return MatchResponseDTO.fromEntity(match);
+    }
+
+    /**
+     * Las rondas siguientes ya creadas donde estaba el que ahora cae pasan a tener al ganador. Con alguna ya
+     * jugada no se puede: antes hay que quitar su resultado.
+     */
+    private void replaceEliminated(Match match, Team winner) {
+        Team out = winner == match.getHomeTeam() ? match.getAwayTeam() : match.getHomeTeam();
+        List<Match> later = laterMatches(match, out);
+        requireUnplayed(later);
+        for (Match next : later) {
+            if (plays(next, winner)) {
+                throw BusinessException.conflict("Elimina antes el cruce " + fixture(next));
+            }
+            if (out.getId().equals(next.getHomeTeam().getId())) next.setHomeTeam(winner);
+            else next.setAwayTeam(winner);
+        }
+    }
+
+    /** Vuelve a dejar un partido sin resultado, con sus puntos recalculados. */
+    @Transactional
+    @CacheEvict(value = {"matches", "matchRadar", "competitionStandings", "matchdayStats"}, allEntries = true)
+    public MatchResponseDTO clearResult(Long leagueId, Long matchId, String email) {
+        Competition competition = ownedCompetition(leagueId, email);
+        Match match = matchRepository.findById(matchId)
+                .filter(m -> m.getCompetition() != null && competition.getId().equals(m.getCompetition().getId()))
+                .orElseThrow(() -> BusinessException.notFound("Partido no encontrado"));
+        if (!Boolean.TRUE.equals(match.getFinished())) return MatchResponseDTO.fromEntity(match);
+        if (isBracket(match) && match.getWinnerTeam() != null) {
+            requireUnplayed(laterMatches(match, match.getWinnerTeam()));
+        }
+        Edition edition = editionRepository.findByLeagueIdAndStatus(leagueId, "ACTIVE")
+                .orElseThrow(() -> BusinessException.notFound("Liga no encontrada"));
+        // Donde el resultado enseña las predicciones, quien lo quita se queda con la suya, como al mover una fecha.
+        boolean revealed = app.porrapp.model.PoolFormat.isMatchBased(edition.getPoolFormat())
+                || edition.getLockMode() != null && edition.getLockMode().progressive();
+        ReopeningGuard.Snapshot before = revealed ? reopeningGuard.snapshot(edition) : null;
+        match.setHomeScore(null);
+        match.setAwayScore(null);
+        match.setFinished(false);
+        match.setStatus(MatchStatusNormalized.SCHEDULED);
+        match.setWinnerTeam(null);
+        if (revealed) {
+            reopeningGuard.dateMoved(before, edition, match, userAccountRepository.findByGoogleEmail(email)
+                    .map(UserAccount::getId).orElse(null));
+        }
+        matchPointsService.clearMatchPoints(match);
+        scoreInvalidationService.invalidateCompetition(competition.getId());
+        return MatchResponseDTO.fromEntity(match);
+    }
+
+    private static boolean isBracket(Match match) {
+        return match.getRound() != null && match.getRound().startsWith("bracket-");
+    }
+
+    private static boolean plays(Match match, Team team) {
+        return match.getHomeTeam() != null && team.getId().equals(match.getHomeTeam().getId())
+                || match.getAwayTeam() != null && team.getId().equals(match.getAwayTeam().getId());
+    }
+
+    /** Cruces de rondas posteriores en los que está ese equipo; con descansos por medio puede haber varios. */
+    private List<Match> laterMatches(Match match, Team team) {
+        return matchRepository.findByCompetitionId(match.getCompetition().getId()).stream()
+                .filter(other -> isBracket(other) && roundNumber(other.getRound()) > roundNumber(match.getRound())
+                        && plays(other, team))
+                .toList();
+    }
+
+    private static void requireUnplayed(List<Match> later) {
+        later.stream().filter(next -> Boolean.TRUE.equals(next.getFinished())).findFirst().ifPresent(next -> {
+            throw BusinessException.conflict("Quita antes el resultado de " + fixture(next));
+        });
+    }
+
+    private static String fixture(Match match) {
+        return match.getHomeTeam().getName() + " – "
+                + (match.getAwayTeam() == null ? "Descanso" : match.getAwayTeam().getName());
     }
 
     @Transactional
@@ -484,12 +577,12 @@ public class CustomCompetitionService {
                 .orElseThrow(() -> BusinessException.notFound("Liga no encontrada"));
         if (predictionRepository.existsByEditionLeagueId(leagueId)) {
             PredictionLockMode mode = edition.getLockMode();
-            if (mode != null && mode.progressive()) {
-                CustomLockService.LockState before = lockService.state(edition);
-                if (before.anyLocked() && ReopeningGuard.reopened(before, lockService.stateWithoutMatch(edition, matchId))) {
-                    throw BusinessException.conflict("Ese partido mantiene cerradas predicciones que ya no se pueden reabrir");
-                }
-            } else if (mode == PredictionLockMode.FIRST_MATCH && edition.isLocked()) {
+            CustomLockService.LockState closed = lockService.state(edition);
+            if (closed != null && closed.anyLocked()
+                    && ReopeningGuard.reopened(closed, lockService.stateWithoutMatch(edition, matchId))) {
+                throw BusinessException.conflict("Ese partido mantiene cerradas predicciones que ya no se pueden reabrir");
+            }
+            if (mode == PredictionLockMode.FIRST_MATCH && edition.isLocked()) {
                 Instant nextLock = lockService.firstMatchLockWithoutMatch(edition, matchId);
                 if (nextLock == null || nextLock.isAfter(Instant.now())) {
                     throw BusinessException.conflict("Ese partido mantiene cerrado el plazo de predicciones");
@@ -514,7 +607,9 @@ public class CustomCompetitionService {
                 .orElseThrow(() -> BusinessException.badRequest("El equipo no pertenece a esta competición"));
     }
 
+    /** Con la liga bloqueada hasta el final: dos administradores a la vez no crean lo mismo ni se pisan. */
     private Competition ownedCompetition(Long leagueId, String email) {
+        leagueRepository.findWithLockById(leagueId);
         Edition edition = editionRepository.findByLeagueIdAndStatus(leagueId, "ACTIVE")
                 .orElseThrow(() -> BusinessException.notFound("Liga no encontrada"));
         LeagueAdmins.require(edition.getLeague(), email, "Solo el administrador puede editar esta competición");
