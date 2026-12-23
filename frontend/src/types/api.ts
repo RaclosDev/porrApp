@@ -380,6 +380,8 @@ export interface LeagueSummary {
   pendingPredictions: number;
   /** La liga ha terminado: se ha jugado todo lo que cuenta para ella. */
   finished?: boolean;
+  /** En una liga de póker, el torneo en juego o el próximo. */
+  nextPoker?: { date: string; time: string | null; playing: boolean };
 }
 
 /** Una de las competiciones de una liga que junta varias. */

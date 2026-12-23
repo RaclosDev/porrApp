@@ -16,11 +16,26 @@ import LeagueLockSection, { hasLeagueLockSetting } from '../components/groups/Le
 import LeagueMatchesSection, { hasMatchSelection } from '../components/groups/LeagueMatchesSection';
 import { myTrackersQuery } from '../services/queries';
 import { isScoreboardLeague } from '../utils/scoreboardLeague';
-import type { Group } from '../types/api';
+import type { Group, LeagueSummary } from '../types/api';
 import { sortGroupsByRecent } from '../utils/groupOrder';
 import EmptyIllustration from '../components/EmptyIllustration';
 import { useFlip } from '../hooks/useFlip';
 import { safeLocal } from '../services/safeStorage';
+
+const pokerDay = new Intl.DateTimeFormat('es-ES', {
+  weekday: 'short',
+  day: 'numeric',
+  month: 'short',
+});
+
+/** El próximo torneo de una liga de póker en su tarjeta: «En juego» o «Mar, 29 dic · 21:00». */
+function pokerDetail(next: LeagueSummary['nextPoker']) {
+  if (!next) return undefined;
+  if (next.playing) return 'En juego';
+  const day = pokerDay.format(new Date(`${next.date}T12:00:00`));
+  const when = day.charAt(0).toUpperCase() + day.slice(1);
+  return next.time ? `${when} · ${next.time.slice(0, 5)}` : when;
+}
 
 /** Mis ligas: crear, unirse con código y administrar. */
 export default function GroupsDashboard() {
@@ -165,7 +180,7 @@ export default function GroupsDashboard() {
   return (
     <section className="view-section active">
       {/* Título a la izquierda y las dos acciones a la derecha; en el móvil, las dos a medias, a todo el ancho. */}
-      <div className="flex justify-between items-center flex-wrap gap-3.5 mb-6 pb-4 border-b border-b-[var(--border-color)]">
+      <div className="flex justify-between items-center flex-wrap gap-3.5 mb-6 pb-4 max-w-240 mx-auto border-b border-b-[var(--border-color)]">
         <h1 className="poster-title m-0 text-[1.5rem] leading-none">Mis ligas</h1>
         <div className="grid grid-cols-2 gap-2.5 w-full sm:flex sm:w-auto">
           <button
@@ -286,7 +301,11 @@ export default function GroupsDashboard() {
                     ? undefined
                     : summaries.get(group.id)
                 }
-                detail={isScoreboardLeague(group) ? trackerDetail(group.id) : undefined}
+                detail={
+                  isScoreboardLeague(group)
+                    ? trackerDetail(group.id)
+                    : pokerDetail(summaries.get(group.id)?.nextPoker)
+                }
                 isSelected={isSelected}
                 isCreator={isCreator}
                 canAdminister={isGroupAdmin(group)}

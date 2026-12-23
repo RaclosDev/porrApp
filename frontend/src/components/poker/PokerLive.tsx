@@ -1,7 +1,8 @@
-import { type CSSProperties, type ReactNode, useEffect, useState } from 'react';
+import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react';
 import { Pencil, Play } from 'lucide-react';
 import type { PokerPayout, PokerSession } from '../../services/endpoints/poker';
 import { celebrate } from '../../utils/celebrate';
+import { scrollToTop } from '../../utils/scrollToTop';
 import AnimatedNumber from '../AnimatedNumber';
 import PokerClockTools from './live/PokerClockTools';
 import PokerFinishForm from './live/PokerFinishForm';
@@ -97,6 +98,18 @@ export default function PokerLive({
 
   const averageChips = active.length ? Math.round(chipsInPlay / active.length) : 0;
   usePokerMilestones(session.id, active.length, session.prizes.length);
+
+  // Cae el penúltimo: el ganador y «Cerrar torneo» están arriba y quien lo apunta, abajo en la lista. Solo
+  // sube a quien lo ha apuntado, no a quien mira desde otro móvil.
+  const eliminating = useRef(false);
+  const sendFromRoster: SendCommand = (action, ...rest) => {
+    eliminating.current = action === 'ELIMINATE';
+    return onCommand(action, ...rest);
+  };
+  useEffect(() => {
+    if (active.length === 1 && eliminating.current) scrollToTop();
+    eliminating.current = false;
+  }, [active.length]);
 
   const { soundOn, toggleSound, alert } = usePokerAlerts({
     running: Boolean(clock && clock.endsAt !== null && !winner),
@@ -447,7 +460,7 @@ export default function PokerLive({
             active={active}
             decided={winner !== null}
             busy={busy}
-            onCommand={onCommand}
+            onCommand={sendFromRoster}
             onActed={() => setSelectedPlayerId(null)}
           />
           <PokerLivePrizes

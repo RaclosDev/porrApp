@@ -196,6 +196,9 @@ describe('hoja de una partida', () => {
     await waitFor(() => expect(sheet.add).toHaveBeenCalled());
     expect(vi.mocked(sheet.add).mock.calls[0][0][0].extras).toEqual({ chinchon: 1 });
 
+    // Son muchos campos: empiezan plegados para no empujar «Terminar partida» fuera de la pantalla.
+    expect(screen.getByText('Datos extra').closest('details')).not.toHaveAttribute('open');
+
     fireEvent.change(screen.getByLabelText('Mapa'), { target: { value: 'Base' } });
     fireEvent.click(screen.getAllByLabelText('Empieza')[0]);
     fireEvent.change(screen.getAllByLabelText('Color')[1], { target: { value: 'Rojo' } });

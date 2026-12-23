@@ -14,7 +14,9 @@ import app.porrapp.model.Prediction;
 import app.porrapp.repository.EditionRepository;
 import app.porrapp.repository.MatchPredictionRepository;
 import app.porrapp.repository.MatchRepository;
+import app.porrapp.repository.PokerSessionRepository;
 import app.porrapp.repository.PredictionRepository;
+import app.porrapp.util.AppTime;
 import app.porrapp.util.MatchRound;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -22,6 +24,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -54,6 +58,7 @@ public class LeagueSummaryService {
     private final MatchSelectionService matchSelectionService;
     private final LeagueClosure leagueClosure;
     private final SeasonStandingsService seasonStandingsService;
+    private final PokerSessionRepository pokerSessionRepository;
 
     /**
      * Una liga cuyos partidos son los de su única competición, sin elegir ninguno: lo habitual. Sus consultas
@@ -131,9 +136,11 @@ public class LeagueSummaryService {
             }
         }
 
+        Map<Long, LeagueSummaryDTO.NextPoker> nextPoker = nextPoker(leagues, now);
         return leagues.stream()
                 .map(league -> {
-                    if (!pool(league)) return new LeagueSummaryDTO(league.getId(), null, null, 0, 0, false);
+                    if (!pool(league)) return new LeagueSummaryDTO(league.getId(), null, null, 0, 0, false,
+                            nextPoker.get(league.getId()));
                     Edition edition = editions.get(league.getId());
                     Prediction prediction = predictions.get(league.getId());
                     List<Long> open = openMatches.getOrDefault(league.getId(), List.of());
@@ -145,6 +152,18 @@ public class LeagueSummaryService {
                             plain(edition) ? shared.open : null, now);
                 })
                 .toList();
+    }
+
+    /** De cada liga de póker, el torneo en juego o el próximo desde hoy. */
+    private Map<Long, LeagueSummaryDTO.NextPoker> nextPoker(List<League> leagues, Instant now) {
+        List<Long> ids = leagues.stream().filter(League::isPoker).map(League::getId).toList();
+        Map<Long, LeagueSummaryDTO.NextPoker> next = new HashMap<>();
+        if (ids.isEmpty()) return next;
+        for (Object[] row : pokerSessionRepository.findUpcoming(ids, AppTime.day(now))) {
+            next.putIfAbsent((Long) row[0],
+                    new LeagueSummaryDTO.NextPoker((LocalDate) row[1], (LocalTime) row[2], row[3] != null));
+        }
+        return next;
     }
 
     /** Lo que se lee una vez para todas las ligas del usuario. */

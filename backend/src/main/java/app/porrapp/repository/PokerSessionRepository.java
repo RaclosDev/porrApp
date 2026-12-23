@@ -18,5 +18,12 @@ public interface PokerSessionRepository extends JpaRepository<PokerSession, Long
 
     long countByLeagueIdAndClosedAtIsNull(Long leagueId);
 
+    /** Torneos en juego o por jugar de varias ligas: solo su liga, día, hora y si han empezado; antes los en juego. */
+    @org.springframework.data.jpa.repository.Query("""
+            select s.leagueId, s.scheduledOn, s.startTime, s.startedAt from PokerSession s
+            where s.leagueId in :leagueIds and s.closedAt is null and (s.startedAt is not null or s.scheduledOn >= :today)
+            order by case when s.startedAt is null then 1 else 0 end, s.scheduledOn, s.startTime, s.id""")
+    List<Object[]> findUpcoming(java.util.Collection<Long> leagueIds, java.time.LocalDate today);
+
     List<PokerSession> findByLeagueIdInOrderByScheduledOnAscIdAsc(java.util.Collection<Long> leagueIds);
 }

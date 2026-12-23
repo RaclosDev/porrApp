@@ -3,15 +3,7 @@ import { NavLink, matchPath, useLocation } from 'react-router-dom';
 import { useActiveLeague, useSession } from '../context/leagueData';
 import { leagueNavItems } from './layout/leagueNav';
 import { prefetchRoute } from './layout/prefetchRoute';
-
-/**
- * Pulsar la pestaña en la que ya se está sube al principio de la página, como en otras apps.
- * La página hace scroll en la ventana; con movimiento reducido, el salto es instantáneo.
- */
-function scrollToTop() {
-  const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-  window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
-}
+import { scrollToTop } from '../utils/scrollToTop';
 
 /** Navegación inferior en móvil (hasta 768 px); el resalte se desliza a la pestaña activa. */
 export default function MobileBottomNav() {

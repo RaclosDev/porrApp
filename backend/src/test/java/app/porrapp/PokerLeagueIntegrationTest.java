@@ -107,6 +107,28 @@ class PokerLeagueIntegrationTest {
     }
 
     @Test
+    void theSummaryShowsTheNextTournamentOnlyToMembers() throws Exception {
+        var creator = user("Convoca");
+        var outsider = user("Mira");
+        var league = decode(send("POST", "/api/poker", creator,
+                new CreateLeague("Timba del mes", UUID.randomUUID())), 201);
+        String summary = "/api/groups/mine/summary";
+        assertThat(json.readTree(send("GET", summary, creator, null).body()).get(0).has("nextPoker")).isFalse();
+
+        var settings = new Settings(1000, 10000, null, null, List.of(100),
+                List.of(new BlindLevel(15, 25, 50, 0)));
+        var today = LocalDate.now(java.time.ZoneId.of("Europe/Madrid"));
+        for (var day : List.of(today.minusDays(10), today.plusDays(20), today.plusDays(9))) {
+            assertThat(send("POST", "/api/poker/" + league.id() + "/sessions", creator,
+                    new CreateSession(day, settings)).statusCode()).isEqualTo(201);
+        }
+        var next = json.readTree(send("GET", summary, creator, null).body()).get(0).get("nextPoker");
+        assertThat(next.get("date").asString()).isEqualTo(today.plusDays(9).toString());
+        assertThat(next.get("playing").asBoolean()).isFalse();
+        assertThat(send("GET", summary, outsider, null).body()).isEqualTo("[]");
+    }
+
+    @Test
     void aPokerLeagueTakesANameAndRulesButNoEntryFee() throws Exception {
         var creator = user("Creador");
         var league = decode(send("POST", "/api/poker", creator,

@@ -286,6 +286,39 @@ it('añade un descanso tras el corte de recompras para comprar en él', async ()
   );
 });
 
+it('al eliminar al penúltimo sube al ganador, pero no a quien lo ve desde otro móvil', () => {
+  const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+  const live = (eliminations: number[]) => (
+    <PokerLive
+      session={{
+        ...session,
+        startedAt: 1,
+        clock: { level: 0, endsAt: null, remainingMs: 60_000 },
+        eliminations,
+      }}
+      owner
+      busy={false}
+      serverNow={1_000}
+      receivedAt={1_000}
+      onCommand={vi.fn().mockResolvedValue(true)}
+    />
+  );
+  const { rerender, unmount } = render(live([]));
+  fireEvent.click(screen.getByRole('button', { name: 'Eliminar a Paz' }));
+  rerender(live([3]));
+  expect(scrollTo).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Eliminar a Luis' }));
+  rerender(live([3, 2]));
+  expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ top: 0 }));
+  unmount();
+
+  scrollTo.mockClear();
+  const other = render(live([3]));
+  other.rerender(live([3, 2]));
+  expect(scrollTo).not.toHaveBeenCalled();
+  scrollTo.mockRestore();
+});
+
 it('deja comprar en el descanso que sigue al corte', () => {
   const pause = { small: 0, big: 0, ante: 0, minutes: 10 };
   const extra = { costCents: 500, chips: 5000, limit: null, throughLevel: 1 };
