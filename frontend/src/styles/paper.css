@@ -564,11 +564,6 @@
     }
 
     .ranking-podium .poster-title {
-      display: -webkit-box;
-      -webkit-box-orient: vertical;
-      -webkit-line-clamp: 3;
-      padding-top: 0.15em;
-      overflow: hidden;
       font-size: 1rem;
     }
 

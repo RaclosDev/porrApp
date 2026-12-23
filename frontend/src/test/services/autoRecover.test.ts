@@ -46,6 +46,17 @@ describe('startAutoRecover', () => {
     expect(probe).toHaveBeenCalledTimes(2);
   });
 
+  it('si el nuevo fallo es que ya no es de la liga, la app se entera', async () => {
+    probe.mockResolvedValue({ ok: true });
+    const load = vi
+      .fn()
+      .mockRejectedValueOnce(new ApiError(503, 'caído'))
+      .mockRejectedValue(new ApiError(403, 'fuera'));
+    show(load);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(client.getQueryState(['liga'])?.error).toMatchObject({ status: 403 });
+  });
+
   it('mientras repite no vuelve a «cargando»: lo que se ve no se cambia por el esqueleto', async () => {
     probe.mockResolvedValue({ ok: true });
     const seen = new Set<string>();

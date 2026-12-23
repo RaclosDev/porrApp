@@ -62,7 +62,9 @@ export default function BoardTable({ leagueId }: { leagueId: string | null }) {
   const rulesOf = (match: BoardMatchSummary): BoardRules =>
     league.games.find((game) => game.id === match.gameId)?.rules ?? {};
   const podium = standings.data?.rows?.slice(0, 3) ?? [];
-  const started = podium.length > 0 || playing.length > 0 || finishedTonight.length > 0;
+  // Si la clasificación ha fallado no se sabe: «Primeros pasos» en una liga con historial sería falso.
+  const started =
+    podium.length > 0 || playing.length > 0 || finishedTonight.length > 0 || standings.isError;
 
   return (
     <BoardPeople league={league}>

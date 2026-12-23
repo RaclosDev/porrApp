@@ -54,8 +54,10 @@ async function retryQuietly(client: QueryClient, query: Query): Promise<void> {
     // Mientras tanto pudo cerrarse la sesión o cambiar de liga: solo si la consulta sigue ahí y con su error.
     if (client.getQueryCache().get(query.queryHash) === query && query.state.status === 'error')
       client.setQueryData(query.queryKey, data);
-  } catch {
-    /* sigue con el error que ya enseñaba */
+  } catch (error) {
+    // Otro fallo distinto (ya no es de la liga, sin permiso, cupo agotado): la app tiene que enterarse.
+    if (isApiError(error) && error.status >= 400 && error.status < 500)
+      await client.refetchQueries({ predicate: (other) => other === query });
   } finally {
     aside.clear();
   }
@@ -125,6 +127,7 @@ export function startAutoRecover(client: QueryClient): () => void {
     if (online) now();
   });
   document.addEventListener('visibilitychange', onVisible);
+  schedule();
 
   return () => {
     clearTimeout(timer);

@@ -315,7 +315,9 @@ export function useWebSocket(queryClient: QueryClient) {
     const onVisible = () => {
       if (document.visibilityState !== 'visible') return;
       reconnectNow();
-      if (ws?.readyState !== WebSocket.OPEN || resumeTimer !== null) return;
+      if (resumeTimer !== null) clearTimeout(resumeTimer);
+      resumeTimer = null;
+      if (ws?.readyState !== WebSocket.OPEN) return;
       const checked = ws;
       unanswered = 0;
       ping(checked);
