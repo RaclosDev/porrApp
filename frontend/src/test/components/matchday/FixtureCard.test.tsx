@@ -1,5 +1,5 @@
 import type { ComponentProps } from 'react';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import FixtureCard from '../../../components/matchday/FixtureCard';
 import MatchdayHeader from '../../../components/matchday/MatchdayHeader';
@@ -18,6 +18,30 @@ const renderCard = (fixture: Partial<MatchdayFixture>, sign = '') =>
   );
 
 describe('FixtureCard', () => {
+  it('el signo tocado se pinta al momento y su marca espera a que esté guardado', () => {
+    const card = (sign: string, pending: boolean) => (
+      <FixtureCard
+        fixture={matchdayFixture({ homeTeam: 'Sevilla', awayTeam: 'Betis' })}
+        prediction={{ homeScore: '', awayScore: '', sign }}
+        locked={false}
+        pending={pending}
+        notSent={pending}
+        onQuickSign={vi.fn()}
+      />
+    );
+    const view = render(card('', false));
+    const one = screen.getByRole('button', { name: 'Predecir 1 en Sevilla - Betis' });
+    fireEvent.click(one);
+    view.rerender(card('1', true));
+    expect(one).toHaveClass('is-active');
+    expect(one).not.toHaveClass('is-just-picked');
+    expect(screen.getByText('Sin enviar')).toBeInTheDocument();
+
+    view.rerender(card('1', false));
+    expect(one).toHaveClass('is-just-picked');
+    expect(screen.queryByText('Sin enviar')).toBeNull();
+  });
+
   it('marca el signo real y los puntos de un acierto', () => {
     renderCard({ finished: true, actualHomeScore: 2, actualAwayScore: 0, pointsAwarded: 3 }, '1');
 

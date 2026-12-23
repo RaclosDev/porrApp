@@ -1,7 +1,7 @@
 import toast from 'react-hot-toast';
 import { useState, useEffect, useEffectEvent, useMemo, useRef } from 'react';
 import { useClosedOnTime } from './useClosedOnTime';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { onlineManager, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useActiveLeague, useSession } from '../context/leagueData';
 import {
@@ -11,6 +11,7 @@ import {
 } from '../services/api';
 import { isApiError } from '../services/apiError';
 import { useOnline } from '../services/connection';
+import { draftInFlight, ownDraft, trackDraft } from '../services/pendingDrafts';
 import { leaderboardMatchdaysQuery } from '../services/queries';
 import { queryKeys } from '../services/queryKeys';
 import type {
@@ -19,6 +20,7 @@ import type {
   MatchdaySubmissionResult,
 } from '../types/api';
 import { errorMessage } from '../utils/errors';
+import { useSlow } from './useSlow';
 import { undoToast } from '../utils/undoToast';
 import { draftKey, readDraft } from '../utils/drafts';
 import {
@@ -45,6 +47,7 @@ import {
   type MatchSign,
   type StatusFilter,
 } from '../utils/matchday';
+import { discardedText, withoutClosed } from '../utils/unsentMatchday';
 import { wantsPending } from '../utils/toPending';
 import { MATCH_KINDS } from '../context/leagueKind';
 import { safeLocal } from '../services/safeStorage';
@@ -59,11 +62,6 @@ export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
 
 /** El servidor no admite lo enviado tal cual: repetirlo no sirve. */
 const REJECTED = new Set([400, 404, 409]);
-
-const discardedText = (count: number) =>
-  count === 1
-    ? 'Una predicción no se guardó: el partido ya estaba cerrado.'
-    : `${count} predicciones no se guardaron: los partidos ya estaban cerrados.`;
 
 /** Cuántas jornadas se miran por delante al llegar desde «Predecir». */
 const MAX_SEEK = 3;
@@ -135,6 +133,8 @@ export function useMatchdayPredictor() {
   const inFlightRef = useRef(false);
   const queuedRef = useRef(false);
   const mountedRef = useRef(true);
+  /** El `saveDraft` del último pintado, para quien espera a que acabe otro envío. */
+  const resendRef = useRef(() => {});
   const online = useOnline();
   // El borrador es de cada usuario: en un dispositivo compartido no se ve el de otro.
   const draftUser = userId || userName;
@@ -146,6 +146,12 @@ export function useMatchdayPredictor() {
       mountedRef.current = false;
     };
   }, []);
+
+  // Con la pantalla abierta el borrador lo envía ella; al salir, lo que quede sale de `pendingDrafts`.
+  useEffect(
+    () => (isAuthenticated ? ownDraft(storageKey) : undefined),
+    [storageKey, isAuthenticated],
+  );
 
   /** El borrador de la liga, de todas sus jornadas. Se lee siempre de su sitio: es la única copia. */
   const readStored = (): Draft => {
@@ -273,7 +279,8 @@ export function useMatchdayPredictor() {
   }, [activeRound, selectedRound]);
 
   const saveMutation = useMutation<MatchdaySubmissionResult, Error, SaveVariables>({
-    mutationFn: ({ groupId, items }) => submitMatchdayPredictions(groupId, items),
+    mutationFn: ({ groupId, items }) =>
+      trackDraft(storageKey, submitMatchdayPredictions(groupId, items)),
     onSuccess: async (_data, { groupId, items }) => {
       const rest = withoutSaved(readStored(), items);
       // Superviviente: los huecos que dejó cambiar de partido ya están en el servidor.
@@ -321,18 +328,16 @@ export function useMatchdayPredictor() {
     }
     if (season.length === 0) return false;
     const draft = readStored();
-    const merged = mergeDraftWithServer(season, draft);
-    const inLeague = new Set(season.map((fixture) => String(fixture.matchId)));
-    const rest = Object.fromEntries(
-      Object.entries(merged.draft).filter(([id]) => inLeague.has(id)),
-    );
-    if (Object.keys(rest).length === Object.keys(draft).length) return false;
-    persistDraft(rest);
+    const merged = withoutClosed(season, draft);
+    if (Object.keys(merged.draft).length === Object.keys(draft).length) return false;
+    persistDraft(merged.draft);
     setLocalPredictions((previous) => ({ ...previous, ...merged.predictions }));
-    reportDiscarded(merged.discarded + unsentCount(merged.draft) - unsentCount(rest));
+    reportDiscarded(merged.discarded);
     void refreshFixtures();
     return true;
   }
+
+  const slow = useSlow(unsent.length > 0);
 
   // «Guardado» se queda 3 s y vuelve a desaparecer.
   useEffect(() => {
@@ -370,6 +375,21 @@ export function useMatchdayPredictor() {
       queuedRef.current = true;
       return;
     }
+    // Sin red se queda «Sin enviar»: sale solo al volver.
+    if (!onlineManager.isOnline()) {
+      setSaveErrorMsg('');
+      setSaveStatus('idle');
+      return;
+    }
+    // Al abrir la app ya se estaba enviando: al acabar se mira qué queda.
+    const flight = draftInFlight(storageKey);
+    if (flight) {
+      const next = () => {
+        if (mountedRef.current) resendRef.current();
+      };
+      flight.then(next, next);
+      return;
+    }
     const items = buildSubmission(fixtures, readStored());
     if (items.length === 0) {
       setSaveErrorMsg('');
@@ -387,6 +407,9 @@ export function useMatchdayPredictor() {
   // partidos y al volver la red. Va después del efecto que mezcla el borrador, así que ya lo tiene al día.
   const resumeSave = useEffectEvent(() => {
     if (unsentCount(readStored()) > 0) saveDraft();
+  });
+  useEffect(() => {
+    resendRef.current = saveDraft;
   });
   useEffect(() => {
     if (online && !provisional && serverFixtures.length > 0) resumeSave();
@@ -597,8 +620,11 @@ export function useMatchdayPredictor() {
     saveStatus,
     saveErrorMsg,
     unsent: unsent.length,
-    /** El último guardado ha fallado y esta predicción sigue sin llegar al servidor. */
-    notSent: (matchId: number) => saveStatus === 'error' && unsent.includes(String(matchId)),
+    /** Lo elegido aún no lo ha confirmado el servidor. */
+    pending: (matchId: number) => unsent.includes(String(matchId)),
+    /** Y no por ir de camino: no hay red, el guardado ha fallado o tarda demasiado. */
+    notSent: (matchId: number) =>
+      (!online || slow || saveStatus === 'error') && unsent.includes(String(matchId)),
     discardedNotice: discarded > 0 ? discardedText(discarded) : null,
     dismissDiscarded: () => setDiscarded(0),
     selectedMatchForFriends,

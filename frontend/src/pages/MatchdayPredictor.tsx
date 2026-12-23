@@ -278,6 +278,7 @@ function MatchdayLeague() {
                   onTennisPick={md.handleScorePick}
                   onScorePick={md.handleScorePick}
                   underDay
+                  pending={md.pending(fixture.matchId)}
                   notSent={md.notSent(fixture.matchId)}
                   onShowFriends={md.setSelectedMatchForFriends}
                   voters={voters.get(fixture.matchId)}

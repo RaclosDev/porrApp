@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useBackToClose } from '../hooks/useBackToClose';
+import { useOnline } from '../services/connection';
 import { useActiveLeague, useSession } from '../context/leagueData';
 import { sortGroupsByRecent } from '../utils/groupOrder';
 import { confirmAction } from '../utils/confirmAction';
@@ -45,6 +46,7 @@ export default function ActiveLeagueDropdown({
   fallbackName?: string;
 }) {
   const { activeGroupId, changeGroup, isAuthenticated, choosingLeague } = useSession();
+  const online = useOnline();
   const {
     activeGroupName,
     activeCompetitionName,
@@ -134,6 +136,7 @@ export default function ActiveLeagueDropdown({
   }
 
   if (isAuthenticated && (!userGroupsLoaded || choosingLeague)) {
+    if (!online) return null;
     return (
       <span
         className={`chrome-placeholder h-11 ${variant === 'compact' ? 'w-11' : 'w-50'}`}

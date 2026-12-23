@@ -54,7 +54,9 @@ interface FixtureCardProps {
   onScorePick?: (matchId: number, prediction: DraftPrediction) => void;
   /** La lista ya dice el día en su rótulo: la tarjeta lleva solo la hora y no repite que está abierta. */
   underDay?: boolean;
-  /** El guardado ha fallado: lo elegido aún no ha llegado al servidor. */
+  /** El servidor aún no ha confirmado lo elegido: la marca de «hecho» espera. */
+  pending?: boolean;
+  /** Lo elegido no ha podido llegar al servidor: sin red o con el guardado fallido. */
   notSent?: boolean;
 }
 
@@ -86,13 +88,20 @@ export default function FixtureCard({
   onTennisPick,
   onScorePick,
   underDay = false,
+  pending = false,
   notSent = false,
 }: FixtureCardProps) {
   const card = useRef<HTMLDivElement>(null);
   const tennisSets = onTennisPick && fixture.setsToWin ? fixture.setsToWin : null;
   const inputDisabled = locked;
-  // El signo recién pulsado da un pequeño salto con su marca: se ve que ha quedado apuntado.
+  // El signo pulsado se pinta al momento; su marca, con un pequeño salto, cuando ha quedado guardado.
+  const tapped = useRef<MatchSign | null>(null);
   const [justPicked, setJustPicked] = useState<MatchSign | null>(null);
+  useEffect(() => {
+    if (pending || !tapped.current || tapped.current !== prediction.sign) return;
+    setJustPicked(tapped.current);
+    tapped.current = null;
+  }, [pending, prediction.sign]);
   useEffect(() => {
     if (!justPicked) return;
     const timer = window.setTimeout(() => setJustPicked(null), 900);
@@ -324,7 +333,7 @@ export default function FixtureCard({
                 onClick={() => {
                   // El marcador ya da este signo: no se borra.
                   if (scorePick && hasScore && prediction.sign === s) return;
-                  if (prediction.sign !== s) setJustPicked(s);
+                  if (prediction.sign !== s) tapped.current = s;
                   onQuickSign(fixture.matchId, s);
                 }}
                 className={`md-sign-btn${winnerOnly ? ' md-survivor-btn' : ''}${justPicked === s && isSelected ? ' is-just-picked' : ''}${isSelected ? ' is-active' : ''}${isResult ? ' is-result' : ''}${isSelected && resultSign && !isResult ? ' is-miss' : ''}`}

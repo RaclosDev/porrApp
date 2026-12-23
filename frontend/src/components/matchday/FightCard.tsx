@@ -25,7 +25,7 @@ interface FightCardProps {
   onPick: (matchId: number, pick: DraftPrediction) => void;
   /** Sin él no sale el botón de ver las predicciones de la liga (la demo de la portada). */
   onShowFriends?: (fixture: MatchdayFixture) => void;
-  /** El guardado ha fallado: lo elegido aún no ha llegado al servidor. */
+  /** Lo elegido no ha podido llegar al servidor: sin red o con el guardado fallido. */
   notSent?: boolean;
 }
 

@@ -344,9 +344,8 @@ export default function CreateLeague() {
           </div>
         )}
 
-        {submitError && <FormError>{submitError}</FormError>}
-
-        <div className="create-league-nav">
+        <div className="create-league-nav flex-wrap">
+          {submitError && <FormError className="basis-full">{submitError}</FormError>}
           {current === 0 && !backToSummary ? (
             // Vuelve a elegir el tipo de liga (porra, póker o juegos de mesa).
             <Link to="/crear-liga" className="glass-btn create-league-nav-btn">

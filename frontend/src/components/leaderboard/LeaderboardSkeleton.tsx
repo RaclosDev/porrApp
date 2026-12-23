@@ -1,3 +1,5 @@
+import { useOnline } from '../../services/connection';
+import PaperLoading from '../PaperLoading';
 import { Skeleton } from '../SkeletonBlock';
 
 /**
@@ -5,6 +7,8 @@ import { Skeleton } from '../SkeletonBlock';
  * puesto, su cara, su nombre y sus puntos, para que al llegar los datos nada se mueva de sitio.
  */
 export default function LeaderboardSkeleton({ label = 'Cargando clasificación', rows = 8 }) {
+  const online = useOnline();
+  if (!online) return <PaperLoading label={label} />;
   return (
     <section
       className="lb-skeleton paper-panel album-sheet"

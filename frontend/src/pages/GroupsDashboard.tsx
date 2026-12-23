@@ -1,3 +1,5 @@
+import PaperLoading from '../components/PaperLoading';
+import { useOnline } from '../services/connection';
 import LoadError from '../components/LoadError';
 import { useState, useEffect } from 'react';
 import GroupMembersModal from '../components/GroupMembersModal';
@@ -42,6 +44,7 @@ function pokerDetail(summary: LeagueSummary | undefined) {
 /** Mis ligas: crear, unirse con código y administrar. */
 export default function GroupsDashboard() {
   const [selectedGroupForMembers, setSelectedGroupForMembers] = useState<Group | null>(null);
+  const online = useOnline();
   const [selectedGroupForRules, setSelectedGroupForRules] = useState<Group | null>(null);
   const [selectedCustomCompetition, setSelectedCustomCompetition] = useState<Group | null>(null);
   // Desde el selector de liga, «Unirse con código» llega abierto (?unirse); desde crear liga, tras
@@ -253,7 +256,9 @@ export default function GroupsDashboard() {
         />
       )}
 
-      {loading ? (
+      {loading && !online ? (
+        <PaperLoading label="Cargando tus ligas" />
+      ) : loading ? (
         // Esqueleto con la forma de las tarjetas de liga (O5).
         <div
           role="status"

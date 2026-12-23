@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import toast from 'react-hot-toast';
 import { useActiveLeague, useLeagueMatches, useSession } from '../context/leagueData';
 import { useMyLeaguePrediction, useMyPredictionLoad } from '../hooks/useLeaguePredictions';
-import { createPrediction } from '../services/api';
-import { queryKeys } from '../services/queryKeys';
+import { CLOSED_TEXT, useBracketAutosave, useDraftSettled } from '../hooks/useBracketAutosave';
+import { baseOf, type BracketDraft } from '../services/pendingDrafts';
 import { errorMessage } from '../utils/errors';
 import { undoToast } from '../utils/undoToast';
 import { celebrate } from '../utils/celebrate';
-import { readJsonDraft, removeDraft, writeDraft } from '../utils/drafts';
+import { readJsonDraft, removeDraft } from '../utils/drafts';
 import {
   computeCustomBracketRounds,
   customRoundMatchIndex,
@@ -31,7 +31,7 @@ import BracketCanvas, { TeamSlot, type CanvasMatch } from '../components/Bracket
 import { BracketFinalMatch } from '../components/BracketFinale';
 import BracketTeamStatus from '../components/BracketTeamStatus';
 import { useUnsavedChanges } from '../utils/unsavedChanges';
-import AutosaveStatus from '../components/tournament/AutosaveStatus';
+import BracketSaveStatus from '../components/tournament/BracketSaveStatus';
 
 /** Texto para el lector de pantalla del equipo elegido en cada cruce. */
 const PICK_LABELS = {
@@ -45,21 +45,23 @@ const toCanvasMatch = (slot: CustomBracketMatchSlot): CanvasMatch<string | null>
   away: slot.isBye ? null : slot.away,
 });
 
-/** Lo elegido y aún sin guardar. `base` es lo que había en el servidor al empezar a cambiarlo. */
-interface StoredPicks {
-  base: string;
+/** Lo elegido y aún sin guardar. */
+interface StoredPicks extends BracketDraft {
   groups: Record<string, string[]>;
   picks: string[][];
 }
-
-const baseOf = (data?: { groups?: object; customRounds?: unknown } | null) =>
-  JSON.stringify([Object.entries(data?.groups ?? {}).sort(), data?.customRounds ?? []]);
 
 /**
  * Pronóstico de un cuadro propio, con el mismo cuadro que el pronóstico del Mundial: el de una
  * competición personalizada o los cruces reales de un torneo oficial (Worlds de LoL…).
  */
 export default function CustomBracket() {
+  const { activeGroupId, userId, userName } = useSession();
+  // Uno por liga y persona: al cambiar no se arrastra lo elegido en la anterior.
+  return <CustomBracketEditor key={`${userId || userName}:${activeGroupId}`} />;
+}
+
+function CustomBracketEditor() {
   const { activeGroupId, userId, userName } = useSession();
   const {
     activeGroupPoolFormat,
@@ -74,19 +76,13 @@ export default function CustomBracket() {
   const customLock = useCustomLock(activeGroupId);
   // Un torneo oficial siempre tiene cierre (su fecha o sus partidos), aunque aún no se conozca la fecha.
   const lock = official ? { ...customLock, configured: true } : customLock;
-  const queryClient = useQueryClient();
   const [groups, setGroups] = useState<Record<string, string[]>>({});
   const [picks, setPicks] = useState<string[][]>([]);
   // Solo hay un pronóstico por persona: se guarda con el nombre que ya tuviera o el del participante.
   const [predictionName, setPredictionName] = useState('');
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
   const [revision, setRevision] = useState(0);
-  const [saveState, setSaveState] = useState<'idle' | 'saved' | 'error'>('idle');
-  const [lastSaved, setLastSaved] = useState('');
-  const failedRevision = useRef(-1);
   const [loadedKey, setLoadedKey] = useState('');
-  const [draftReadFor, setDraftReadFor] = useState('');
+  const [draftRead, setDraftRead] = useState(false);
 
   const {
     matches,
@@ -95,19 +91,6 @@ export default function CustomBracket() {
     loading: loadingData,
     error: loadError,
   } = useCustomBracketData(activeGroupId, official, allGames);
-
-  useEffect(() => {
-    setGroups({});
-    setPicks([]);
-    setPredictionName('');
-    setLoadedKey('');
-    setDraftReadFor('');
-    setError('');
-    setRevision(0);
-    setSaveState('idle');
-    setLastSaved('');
-    failedRevision.current = -1;
-  }, [activeGroupId]);
 
   useEffect(() => {
     if (!saved || saved.key === loadedKey) return;
@@ -180,15 +163,12 @@ export default function CustomBracket() {
           : `Se han borrado ${dropped} elecciones posteriores`,
         () => {
           setRevision((current) => current + 1);
-          setSaveState('idle');
           setPicks(before);
         },
         { undoneMessage: 'Elecciones recuperadas' },
       );
     }
     setRevision((current) => current + 1);
-    setSaveState('idle');
-    setError('');
     setPicks((previous) => {
       const next = previous.slice(0, round + 1).map((items) => [...items]);
       next[round] ??= [];
@@ -200,8 +180,6 @@ export default function CustomBracket() {
   /** Coloca un equipo en un puesto del grupo y lo quita del puesto que ocupaba. */
   const selectGroupPosition = (group: string, position: number, name: string) => {
     setRevision((current) => current + 1);
-    setSaveState('idle');
-    setError('');
     setGroups((current) => {
       const size = groupTeams[group]?.length ?? 0;
       const order = Array.from({ length: size }, (_, index) => current[group]?.[index] ?? '');
@@ -262,23 +240,45 @@ export default function CustomBracket() {
 
   // Lo elegido se queda en el dispositivo hasta que se guarda: a medias, una recarga lo perdía todo.
   const draftUser = userId || userName;
-  const savedBase = baseOf(saved?.data);
-  const ready = !savedLoad.loading && !savedLoad.failed && !loadingData && Boolean(lock.state);
+  const settled = useDraftSettled('custom', activeGroupId, draftUser);
+  const ready =
+    settled && !savedLoad.loading && !savedLoad.failed && !loadingData && Boolean(lock.state);
   useEffect(() => {
-    if (!ready || !activeGroupId || draftReadFor === activeGroupId) return;
-    setDraftReadFor(activeGroupId);
+    if (!ready || !activeGroupId || draftRead) return;
+    setDraftRead(true);
     const draft = readJsonDraft('custom', activeGroupId, draftUser) as StoredPicks | undefined;
     if (!draft) return;
-    // Con algo ya cerrado, o si se guardó desde otro sitio, manda lo del servidor.
-    if (!editable || lock.anyLocked || draft.base !== savedBase || !Array.isArray(draft.picks)) {
-      removeDraft('custom', activeGroupId, draftUser);
+    const discard = () => removeDraft('custom', activeGroupId, draftUser);
+    // Si se guardó desde otro sitio, manda lo del servidor.
+    const server = baseOf('custom', saved?.data);
+    if (!Array.isArray(draft.picks) || (server !== draft.base && server !== draft.sent)) {
+      discard();
+      return;
+    }
+    // Lo que cambia algo ya cerrado no se puede guardar.
+    const changesClosed =
+      Object.entries(draft.groups ?? {}).some(
+        ([group, order]) =>
+          customLock.groupLocked(group) &&
+          order.some((name, index) => name !== (saved?.data?.groups?.[group]?.[index] ?? '')),
+      ) ||
+      draft.picks.some((round, i) =>
+        (round ?? []).some(
+          (pick, j) =>
+            customLock.pickLocked(i, j) &&
+            (pick || null) !== (saved?.data?.customRounds?.[i]?.[j] ?? null),
+        ),
+      );
+    if (!editable || changesClosed) {
+      discard();
+      toast.error(CLOSED_TEXT);
       return;
     }
     setGroups(draft.groups ?? {});
     // Un hueco en la lista se guarda como `null`.
     setPicks(draft.picks.map((round) => (round ?? []).map((pick) => pick ?? '')));
     setRevision((current) => current + 1);
-  }, [ready, activeGroupId, draftReadFor, draftUser, editable, lock.anyLocked, savedBase]);
+  }, [ready, activeGroupId, draftRead, draftUser, editable, customLock, saved]);
 
   const completeData = useMemo(
     () =>
@@ -294,75 +294,21 @@ export default function CustomBracket() {
     [firstRound, groups, isFullBracket, picks, predictionName, groupTeams, userName],
   );
 
-  useEffect(() => {
-    if (!revision || draftReadFor !== activeGroupId || !editable) return;
-    if (completeData && JSON.stringify(completeData) === lastSaved) {
-      removeDraft('custom', activeGroupId, draftUser);
-      return;
-    }
-    const draft: StoredPicks = { base: savedBase, groups, picks };
-    writeDraft('custom', activeGroupId, draftUser, draft);
-  }, [
-    revision,
-    groups,
-    picks,
-    completeData,
-    lastSaved,
-    savedBase,
-    activeGroupId,
-    draftReadFor,
-    draftUser,
-    editable,
-  ]);
-
-  // Incompleta no se guarda; completa, tarda un instante en llegar al servidor.
-  const unsaved =
-    editable &&
-    lock.configured &&
-    revision > 0 &&
-    (completeData ? JSON.stringify(completeData) : null) !== lastSaved;
+  const autosave = useBracketAutosave({
+    kind: 'custom',
+    groupId: activeGroupId,
+    user: draftUser,
+    revision: draftRead ? revision : 0,
+    enabled: editable && lock.configured,
+    data: completeData,
+    saved: saved?.data,
+    picks: { groups, picks },
+  });
+  // Completo se guarda solo, ahora o al volver la red; a medias, al salir no cuenta.
   useUnsavedChanges(
-    unsaved,
-    completeData
-      ? 'Tus últimos cambios aún no se han guardado.'
-      : 'Tu predicción no cuenta hasta completar el cuadro. Lo elegido se queda en este dispositivo.',
+    editable && lock.configured && revision > 0 && !completeData,
+    'Tu predicción no cuenta hasta completar el cuadro. Lo elegido se queda en este dispositivo.',
   );
-
-  useEffect(() => {
-    if (!revision || !editable || !lock.configured || !activeGroupId || !completeData || busy)
-      return;
-    const fingerprint = JSON.stringify(completeData);
-    if (fingerprint === lastSaved || failedRevision.current === revision) return;
-    const timer = window.setTimeout(() => {
-      setBusy(true);
-      void createPrediction(completeData, activeGroupId)
-        .then(async () => {
-          setLastSaved(fingerprint);
-          setSaveState('saved');
-          setError('');
-          await Promise.all([
-            queryClient.invalidateQueries({ queryKey: queryKeys.myPredictions() }),
-            queryClient.invalidateQueries({ queryKey: queryKeys.leaderboard(activeGroupId) }),
-          ]);
-        })
-        .catch((reason: unknown) => {
-          failedRevision.current = revision;
-          setSaveState('error');
-          setError(errorMessage(reason, 'No se pudo guardar la predicción'));
-        })
-        .finally(() => setBusy(false));
-    }, 600);
-    return () => window.clearTimeout(timer);
-  }, [
-    activeGroupId,
-    busy,
-    completeData,
-    editable,
-    lastSaved,
-    lock.configured,
-    queryClient,
-    revision,
-  ]);
 
   const missing =
     revision > 0 && editable && lock.configured && !completeData
@@ -378,28 +324,7 @@ export default function CustomBracket() {
     <section className="view-section active block" aria-label={`Predicción de ${activeGroupName}`}>
       {editable && lock.configured && firstRound.length > 0 && (
         <p className="text-center text-muted text-[0.875rem] mb-[15px] min-h-[1.3em]" role="status">
-          {error ? (
-            <>
-              <span role="alert" className="text-[var(--miss)]">
-                {error}
-              </span>{' '}
-              <button
-                type="button"
-                className="glass-btn"
-                onClick={() => setRevision((value) => value + 1)}
-              >
-                Reintentar
-              </button>
-            </>
-          ) : busy ? (
-            <AutosaveStatus state="saving" />
-          ) : revision === 0 ? null : saveState === 'saved' &&
-            completeData &&
-            JSON.stringify(completeData) === lastSaved ? (
-            <AutosaveStatus state="saved" />
-          ) : completeData ? (
-            <AutosaveStatus state="saving" />
-          ) : null}
+          <BracketSaveStatus {...autosave} />
         </p>
       )}
       {missing && (

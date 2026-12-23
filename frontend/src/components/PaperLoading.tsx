@@ -1,5 +1,5 @@
 import { WifiOff } from 'lucide-react';
-import { useOnline } from '../services/connection';
+import { retryConnection, useOnline } from '../services/connection';
 import { Skeleton } from './SkeletonBlock';
 
 export default function PaperLoading({
@@ -16,6 +16,9 @@ export default function PaperLoading({
       <section className="offline-wait" role="status">
         <WifiOff size={36} strokeWidth={1.75} aria-hidden="true" />
         <p>Sin conexión</p>
+        <button type="button" className="glass-btn" onClick={retryConnection}>
+          Reintentar
+        </button>
       </section>
     );
   }

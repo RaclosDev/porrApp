@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useMatchdayPredictor } from '../../hooks/useMatchdayPredictor';
 import * as api from '../../services/api';
 import { ApiError } from '../../services/apiError';
+import { trackDraft } from '../../services/pendingDrafts';
 import { noteServerDate, resetServerClockForTests } from '../../services/serverClock';
 import type {
   MatchdayFixture,
@@ -315,5 +316,49 @@ describe('cola de predicciones: red', () => {
     act(() => onlineManager.setOnline(true));
 
     await waitFor(() => expect(signs()).toEqual({ 3: '2' }));
+  });
+
+  it('sin red lo elegido sale «Sin enviar» al momento, sin intentarlo, y se envía al volver', async () => {
+    const { result } = await open();
+    act(() => onlineManager.setOnline(false));
+    act(() => result.current.handleQuickSign(1, '1'));
+
+    expect(result.current.predictionFor(1).sign).toBe('1');
+    expect(result.current.pending(1)).toBe(true);
+    expect(result.current.notSent(1)).toBe(true);
+    expect(api.submitMatchdayPredictions).not.toHaveBeenCalled();
+
+    act(() => onlineManager.setOnline(true));
+    await waitFor(() => expect(signs()).toEqual({ 1: '1' }));
+    await waitFor(() => expect(result.current.pending(1)).toBe(false));
+    expect(api.submitMatchdayPredictions).toHaveBeenCalledTimes(1);
+  });
+
+  it('si al abrir la app ya se estaba enviando, la pantalla no lo manda otra vez', async () => {
+    localStorage.setItem(
+      DRAFT_KEY,
+      JSON.stringify({ 1: { homeScore: '', awayScore: '', sign: '1' } }),
+    );
+    let finish = () => {};
+    const flight = trackDraft(
+      DRAFT_KEY,
+      new Promise<void>((resolve) => {
+        finish = () => {
+          change(1, { predSign: '1' });
+          localStorage.removeItem(DRAFT_KEY);
+          resolve();
+        };
+      }),
+    );
+    const { result } = await open();
+    expect(result.current.pending(1)).toBe(true);
+
+    await act(async () => {
+      finish();
+      await flight;
+    });
+
+    await waitFor(() => expect(result.current.pending(1)).toBe(false));
+    expect(api.submitMatchdayPredictions).not.toHaveBeenCalled();
   });
 });

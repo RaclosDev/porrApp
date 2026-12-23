@@ -1,7 +1,7 @@
 import { appState } from '../context/leagueDataMock';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import KnockoutDrawPredictor from '../../pages/KnockoutDrawPredictor';
 import KnockoutDrawResults from '../../pages/KnockoutDrawResults';
 import * as api from '../../services/api';
@@ -63,6 +63,7 @@ const renderPredictor = (page = <KnockoutDrawPredictor />) =>
   );
 
 describe('KnockoutDrawPredictor', () => {
+  afterEach(() => onlineManager.setOnline(true));
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(leaguePredictions.useMyLeaguePrediction).mockReturnValue(undefined);
@@ -113,6 +114,29 @@ describe('KnockoutDrawPredictor', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: 'Octavos' }));
     expect(screen.getByText('Por sortear.')).toBeInTheDocument();
+  });
+
+  it('sin red queda «Sin enviar», sobrevive a cerrar la pantalla y se envía al volver a abrirla con conexión', async () => {
+    localStorage.clear();
+    vi.mocked(api.fetchCustomLockState).mockResolvedValue(lockState());
+    const first = renderPredictor();
+    await screen.findByRole('tab', { name: 'Playoff' });
+    act(() => onlineManager.setOnline(false));
+    fireEvent.click(screen.getByRole('button', { name: 'Pasar a Real Madrid' }));
+    expect(await screen.findByText('Sin enviar')).toBeInTheDocument();
+    first.unmount();
+
+    expect(api.createPrediction).not.toHaveBeenCalled();
+
+    act(() => onlineManager.setOnline(true));
+    renderPredictor();
+    expect(await screen.findByText('Guardado')).toBeInTheDocument();
+    expect(api.createPrediction).toHaveBeenCalledTimes(1);
+    expect(api.createPrediction).toHaveBeenCalledWith(
+      expect.objectContaining({ customRounds: [[null, 'Real Madrid']] }),
+      '10',
+    );
+    expect(Object.keys(localStorage).filter((key) => key.startsWith('draft_'))).toEqual([]);
   });
 
   describe('playoffs de la NBA', () => {

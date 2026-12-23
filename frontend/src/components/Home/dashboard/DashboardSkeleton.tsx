@@ -1,3 +1,5 @@
+import { useOnline } from '../../../services/connection';
+import PaperLoading from '../../PaperLoading';
 import { Skeleton } from '../../SkeletonBlock';
 
 /** Filas de un panel mientras llegan sus datos. */
@@ -17,6 +19,8 @@ function SkeletonRows({ count, height }: { count: number; height: number }) {
  * no, cada panel pasaría de vacío a lleno por su cuenta y la página se iría estirando a saltos.
  */
 export default function DashboardSkeleton() {
+  const online = useOnline();
+  if (!online) return <PaperLoading label="Cargando la liga" />;
   return (
     <div
       className="home-dashboard-grid"

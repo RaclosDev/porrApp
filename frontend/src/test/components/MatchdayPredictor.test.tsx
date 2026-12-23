@@ -114,7 +114,10 @@ describe('matchday editing and navigation', () => {
   });
 
   it('keeps a pick being saved across a live refresh and only submits edited matches', async () => {
-    vi.mocked(api.submitMatchdayPredictions).mockReturnValue(new Promise(() => {}));
+    let fail = () => {};
+    vi.mocked(api.submitMatchdayPredictions).mockReturnValue(
+      new Promise((_, reject) => (fail = () => reject(new Error('cortado')))),
+    );
     render(tree());
     fireEvent.click(await screen.findByRole('button', { name: signA('2') }));
     await waitFor(() =>
@@ -143,6 +146,8 @@ describe('matchday editing and navigation', () => {
       ),
     );
     expect(api.submitMatchdayPredictions).toHaveBeenCalledTimes(1);
+    // Un envío a medias es de todos los que miran ese borrador: se acaba antes de la siguiente prueba.
+    await act(async () => fail());
   });
 
   it('sends a pick made while another one is saving as soon as it finishes', async () => {
@@ -161,7 +166,7 @@ describe('matchday editing and navigation', () => {
     expect(api.submitMatchdayPredictions).toHaveBeenLastCalledWith('10', [
       { matchId: 101, homeScore: null, awayScore: null, sign: '2' },
     ]);
-    expect(JSON.parse(localStorage.getItem('draft_matchday_u7_g10') ?? '{}')['101'].sign).toBe('2');
+    expect(JSON.parse(localStorage.getItem('draft_matchday_u7_g10') ?? '{}')['101'].sign).toBe('2');    await act(async () => finishers[1]({ success: true, saved: 1, message: 'ok' }));
   });
 
   it('offers to retry when a save fails and keeps the pick', async () => {

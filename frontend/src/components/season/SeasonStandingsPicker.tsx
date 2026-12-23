@@ -1,14 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import toast from 'react-hot-toast';
 import { Plus } from 'lucide-react';
 import { useSession } from '../../context/leagueData';
 import { useMyLeaguePrediction } from '../../hooks/useLeaguePredictions';
-import { createPrediction } from '../../services/api';
+import { CLOSED_TEXT, useBracketAutosave, useDraftSettled } from '../../hooks/useBracketAutosave';
+import { baseOf, type BracketDraft } from '../../services/pendingDrafts';
 import { myPredictionsQuery, seasonStandingsQuery } from '../../services/queries';
-import { queryKeys } from '../../services/queryKeys';
-import { errorMessage } from '../../utils/errors';
+import { readJsonDraft, removeDraft } from '../../utils/drafts';
 import { formatMatchDate } from '../../utils/matchday';
-import { useUnsavedChanges } from '../../utils/unsavedChanges';
 import {
   assignZone,
   cleanZonePicks,
@@ -19,6 +19,7 @@ import {
   type ZonePicks,
 } from '../../utils/seasonStandings';
 import type {
+  PredictionData,
   SeasonStandingsPicker as SeasonStandingsPickerData,
   SeasonStandingsTable,
   SeasonStandingsZone,
@@ -28,7 +29,7 @@ import Flag from '../Flag';
 import InkStamp from '../InkStamp';
 import PaperLoading from '../PaperLoading';
 import LoadError from '../LoadError';
-import AutosaveStatus from '../tournament/AutosaveStatus';
+import BracketSaveStatus from '../tournament/BracketSaveStatus';
 
 /**
  * Predicción de zonas de una liga de temporada completa: se elige una zona y se tocan sus equipos (otra
@@ -36,7 +37,9 @@ import AutosaveStatus from '../tournament/AutosaveStatus';
  * cierra al empezar la competición.
  */
 export default function SeasonStandingsPicker() {
-  const { activeGroupId, isAuthenticated } = useSession();
+  const { activeGroupId, userId, userName, isAuthenticated } = useSession();
+  const user = userId || userName;
+  const settled = useDraftSettled('zones', activeGroupId, user);
   const { data, error, refetch } = useQuery(seasonStandingsQuery(activeGroupId));
   // Sin lo ya guardado no se puede tocar nada: el primer cambio lo borraría.
   const mine = useQuery(myPredictionsQuery(isAuthenticated));
@@ -48,7 +51,7 @@ export default function SeasonStandingsPicker() {
         onRetry={() => Promise.all([refetch(), mine.refetch()])}
       />
     );
-  if (!data || mine.isLoading) return <PaperLoading label="Cargando equipos…" />;
+  if (!data || mine.isLoading || !settled) return <PaperLoading label="Cargando equipos…" />;
   if (data.tables.length === 0) {
     return (
       <p className="paper-panel album-sheet p-5 text-center max-w-145 mx-auto">
@@ -57,30 +60,44 @@ export default function SeasonStandingsPicker() {
     );
   }
   // Una por liga: al cambiar de liga no se arrastra lo elegido en la anterior.
-  return <ZonesPicker key={activeGroupId} data={data} />;
+  return <ZonesPicker key={`${user}:${activeGroupId}`} data={data} user={user} />;
 }
 
-function ZonesPicker({ data }: { data: SeasonStandingsPickerData }) {
+/** Las zonas elegidas sin red que aún no se han guardado; si se cambiaron desde otro sitio, no valen. */
+function unsentZones(
+  groupId: string,
+  user: string,
+  locked: boolean,
+  saved: PredictionData | null | undefined,
+): ZonePicks | null {
+  const draft = readJsonDraft('zones', groupId, user) as
+    (BracketDraft & { zones?: ZonePicks }) | undefined;
+  const server = baseOf('zones', saved);
+  if (!draft?.zones || locked || (server !== draft.base && server !== draft.sent)) return null;
+  return draft.zones;
+}
+
+function ZonesPicker({ data, user }: { data: SeasonStandingsPickerData; user: string }) {
   const { activeGroupId, userName } = useSession();
   const saved = useMyLeaguePrediction();
-  const queryClient = useQueryClient();
   const { tables } = data;
+  const [unsent] = useState(() => unsentZones(activeGroupId, user, data.locked, saved?.data));
   const [picks, setPicks] = useState<ZonePicks>(() =>
-    cleanZonePicks(saved?.data?.standings ?? {}, tables),
+    cleanZonePicks(unsent ?? saved?.data?.standings ?? {}, tables),
   );
-  const [lastSaved, setLastSaved] = useState(() => JSON.stringify(picks));
+  useEffect(() => {
+    if (unsent) return;
+    if (data.locked && readJsonDraft('zones', activeGroupId, user)) toast.error(CLOSED_TEXT);
+    removeDraft('zones', activeGroupId, user);
+  }, [unsent, data.locked, activeGroupId, user]);
   const [zone, setZone] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
-  const [revision, setRevision] = useState(0);
-  const [busy, setBusy] = useState(false);
-  const [saveError, setSaveError] = useState('');
-  const failedRevision = useRef(-1);
+  const [revision, setRevision] = useState(unsent ? 1 : 0);
 
   const zones = tables[0].zones;
   const activeZone = zone ?? zones[0]?.key ?? null;
   const editable = !data.locked;
   const clean = useMemo(() => cleanZonePicks(picks, tables), [picks, tables]);
-  const fingerprint = JSON.stringify(clean);
 
   const toggle = (table: SeasonStandingsTable, teamId: number) => {
     if (!editable || !activeZone) return;
@@ -93,53 +110,28 @@ function ZonesPicker({ data }: { data: SeasonStandingsPickerData }) {
       return;
     }
     setNotice('');
-    setSaveError('');
     setPicks(result.picks);
     setRevision((value) => value + 1);
   };
 
-  useEffect(() => {
-    if (!revision || !editable || !activeGroupId || busy) return;
-    if (fingerprint === lastSaved || failedRevision.current === revision) return;
-    const timer = window.setTimeout(() => {
-      setBusy(true);
-      void createPrediction(
-        // El servidor exige el cuadro (`r16`) en cualquier predicción: aquí va vacío y los cruces guardados
-        // se conservan (no se envían `customRounds`).
-        { user: userName, prediction: saved?.predictionName ?? '', standings: clean, r16: [] },
-        activeGroupId,
-      )
-        .then(async () => {
-          setLastSaved(fingerprint);
-          setSaveError('');
-          await Promise.all([
-            queryClient.invalidateQueries({ queryKey: queryKeys.myPredictions() }),
-            queryClient.invalidateQueries({ queryKey: queryKeys.leaderboard(activeGroupId) }),
-            queryClient.invalidateQueries({ queryKey: queryKeys.myLeagueSummaries() }),
-          ]);
-        })
-        .catch((reason: unknown) => {
-          failedRevision.current = revision;
-          setSaveError(errorMessage(reason, 'No se pudo guardar la clasificación'));
-        })
-        .finally(() => setBusy(false));
-    }, 600);
-    return () => window.clearTimeout(timer);
-  }, [
-    activeGroupId,
-    busy,
-    clean,
-    editable,
-    fingerprint,
-    lastSaved,
-    queryClient,
+  const predictionName = saved?.predictionName ?? '';
+  // El servidor exige el cuadro (`r16`) en cualquier predicción: aquí va vacío y los cruces guardados
+  // se conservan (no se envían `customRounds`).
+  const prediction = useMemo<PredictionData>(
+    () => ({ user: userName, prediction: predictionName, standings: clean, r16: [] }),
+    [userName, predictionName, clean],
+  );
+  const autosave = useBracketAutosave({
+    kind: 'zones',
+    groupId: activeGroupId,
+    user,
     revision,
-    saved?.predictionName,
-    userName,
-  ]);
-
-  const saving = busy || (revision > 0 && fingerprint !== lastSaved);
-  useUnsavedChanges(editable && saving, 'Tus últimos cambios aún no se han guardado.');
+    enabled: editable,
+    data: prediction,
+    saved: saved?.data,
+    picks: { zones: clean },
+    failText: 'No se pudo guardar la clasificación',
+  });
 
   const progress = zoneProgress(clean, tables);
   return (
@@ -168,27 +160,10 @@ function ZonesPicker({ data }: { data: SeasonStandingsPickerData }) {
             }}
           />
           <p className="season-zones-notice" role="status">
-            {saveError ? (
-              <>
-                <span role="alert" className="text-[var(--miss)]">
-                  {saveError}
-                </span>{' '}
-                <button
-                  type="button"
-                  className="glass-btn"
-                  onClick={() => setRevision((value) => value + 1)}
-                >
-                  Reintentar
-                </button>
-              </>
-            ) : (
-              <>
-                {(notice || data.lockAt) && (
-                  <span>{notice || `Cierra ${formatMatchDate(data.lockAt).replace(',', '')}`}</span>
-                )}
-                {!notice && revision > 0 && <AutosaveStatus state={saving ? 'saving' : 'saved'} />}
-              </>
+            {!autosave.error && (notice || data.lockAt) && (
+              <span>{notice || `Cierra ${formatMatchDate(data.lockAt).replace(',', '')}`}</span>
             )}
+            {(autosave.error || !notice) && <BracketSaveStatus {...autosave} />}
           </p>
         </div>
       )}

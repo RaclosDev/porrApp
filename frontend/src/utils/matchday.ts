@@ -281,7 +281,7 @@ const samePrediction = (a: DraftPrediction, b: DraftPrediction): boolean =>
     (field) => (a[field] || '') === (b[field] || ''),
   );
 
-interface MergedDraft {
+export interface MergedDraft {
   /** Lo que muestran los inputs de cada partido recibido. */
   predictions: Draft;
   /** Borrador que se conserva: lo de partidos abiertos sin guardar y lo de los que no han llegado. */

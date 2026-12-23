@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
 import InkStamp from '../InkStamp';
 import AnimatedNumber from '../AnimatedNumber';
 import { TriangleAlert } from 'lucide-react';
+import { useSlow } from '../../hooks/useSlow';
 import type { SaveStatus } from '../../hooks/useMatchdayPredictor';
 
 interface MatchdayHeaderProps {
@@ -27,23 +27,6 @@ interface MatchdayHeaderProps {
   saveStatus: SaveStatus;
   errorMsg: string;
   onRetry: () => void;
-}
-
-/** Un guardado normal tarda menos: antes de esto no se avisa, para que el texto no parpadee. */
-const SLOW_SAVE_MS = 1000;
-
-/** Lo pendiente lleva ya un rato sin confirmarse. */
-function useSlow(waiting: boolean): boolean {
-  const [slow, setSlow] = useState(false);
-  useEffect(() => {
-    if (!waiting) return;
-    const timer = setTimeout(() => setSlow(true), SLOW_SAVE_MS);
-    return () => {
-      clearTimeout(timer);
-      setSlow(false);
-    };
-  }, [waiting]);
-  return slow;
 }
 
 /**
@@ -107,7 +90,7 @@ export default function MatchdayHeader({
                 {notSent && `${allPicked ? '' : ' · '}Sin enviar: ${unsent}`}
                 {/* El signo pulsado ya enseña que se ha apuntado: esto queda para lectores de pantalla. */}
                 <span className="sr-only" role="status" aria-live="polite">
-                  {saveStatus === 'saving' && (notSent ? 'Sin enviar' : 'Guardando…')}
+                  {notSent ? 'Sin enviar' : saveStatus === 'saving' && 'Guardando…'}
                   {saveStatus === 'saved' && 'Guardado'}
                 </span>
               </>

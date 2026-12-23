@@ -6,10 +6,13 @@ import { myGroupsQuery } from '../services/queries';
 import { SESSION_REVISION_KEY } from '../services/sessionHint';
 import { useWebSocket } from '../hooks/useWebSocket';
 import { useAppStore, defaultBracketState, getInitialBracketState } from '../store/useAppStore';
-import { writeDraft } from '../utils/drafts';
+import { hasUnsentDrafts, writeDraft } from '../utils/drafts';
+import { whenOnline } from '../services/connection';
 import { LeagueDataLoader, useLeagueDataEffects } from './leagueEffects';
 import { pickMostRecentLeague } from './leagueFallback';
 import { safeLocal } from '../services/safeStorage';
+
+const SEND_DRAFTS_DELAY_MS = 2000;
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
@@ -174,6 +177,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setUserId,
     queryClient,
   ]);
+
+  // Lo que se predijo sin red sale al abrir la app, cuando ya ha pedido lo suyo.
+  useEffect(() => {
+    if (isDemoMode || !isUserAuthed || !hasUnsentDrafts(userId)) return;
+    const timer = setTimeout(
+      () =>
+        whenOnline()
+          .then(() => import('../services/pendingDrafts'))
+          .then((drafts) => drafts.sendPendingDrafts())
+          .catch(() => {}),
+      SEND_DRAFTS_DELAY_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [isUserAuthed, userId, isDemoMode]);
 
   return (
     <>
