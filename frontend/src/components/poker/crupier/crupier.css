@@ -1,22 +1,3 @@
-/* Crupier animado: el grano y la viñeta van en un SVG quieto encima del dibujo. */
-.crupier {
-  position: relative;
-  aspect-ratio: 1;
-  overflow: hidden;
-  border-radius: 16px;
-  -webkit-text-stroke: 0;
-  line-height: 0;
-}
-.crupier svg {
-  width: 100%;
-  height: 100%;
-}
-.crupier .crupier-grain {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-
 /* Escena 3D entera: llena el escenario de la tarjeta, que deja de pintar su pared y su mesa de canto. */
 .poker-felt.poker-empty.poker-empty-3d {
   /* Toda la tarjeta es el tapete de la mesa 3D, con su canto de madera. */
@@ -29,7 +10,8 @@
 }
 .poker-empty-3d .poker-empty-stage {
   position: relative;
-  background: #e8dfca;
+  /* El tapete ya pintado bajo la escena: ni costuras a los lados ni un salto de color al llegar. */
+  background: linear-gradient(to top, #2f8a4c calc(var(--crupier-size) * 0.2), #e8dfca 0);
 }
 .crupier-3d-fill {
   position: absolute;
@@ -46,8 +28,40 @@
   z-index: 1;
 }
 .poker-empty-3dspace {
+  position: relative;
   aspect-ratio: 1;
   pointer-events: none;
+}
+
+/* La imagen fija calza con la escena: es el mismo encuadre con un margen alrededor del hueco del crupier. */
+.crupier-still {
+  position: absolute;
+  z-index: -1;
+  top: -12%;
+  left: -30%;
+  width: 160%;
+  aspect-ratio: 768 / 547;
+}
+.crupier-still img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+}
+/* El canto de madera y el tapete siguen hasta los bordes, a la altura que tienen en la imagen. */
+.crupier-still::before {
+  position: absolute;
+  inset: 0 -100vw;
+  background: linear-gradient(
+    to bottom,
+    transparent 78.7%,
+    #2a160b 78.8% 80.4%,
+    #9a6230 80.5% 82.1%,
+    #2a160b 82.2% 82.9%,
+    #2f8a4c 83%
+  );
+  content: '';
 }
 
 /* Sobre el tapete claro las cifras de abajo van a plena tinta, y el número grande no hereda el tamaño de su rótulo. */
@@ -58,13 +72,4 @@
 .poker-empty-3d .poker-tv-facts strong span {
   font: inherit;
   letter-spacing: inherit;
-}
-
-/* Sin decorado: la pared, el grano y la viñeta los pinta el contenedor, para que el dibujo no tenga bordes. */
-.crupier.crupier-bare {
-  border-radius: 0;
-}
-.crupier-bare .scene-wall,
-.crupier-bare .crupier-grain {
-  display: none;
 }

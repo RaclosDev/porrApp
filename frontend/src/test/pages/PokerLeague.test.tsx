@@ -810,7 +810,7 @@ it('reutiliza las reglas del torneo anterior', async () => {
   renderLeague();
   const empty = await screen.findByRole('region', { name: 'Próximo torneo' });
   // La mesa libre solo lleva al crupier, el título y el botón.
-  expect(empty.querySelector('.crupier')).toBeInTheDocument();
+  expect(empty.querySelector('.crupier-still img')).toBeInTheDocument();
   expect(empty.querySelector('ol')).not.toBeInTheDocument();
   click('Preparar torneo');
   await screen.findByLabelText('Entrada (€)');

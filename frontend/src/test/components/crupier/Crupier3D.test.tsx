@@ -1,4 +1,4 @@
-import { render, waitFor } from '@testing-library/react';
+import { act, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 const handle = {
@@ -13,26 +13,25 @@ const handle = {
 const mountCrupier3D = vi.fn();
 vi.mock('../../../components/poker/crupier/crupier3dScene', () => ({ mountCrupier3D }));
 
-import { Crupier3D, crupier3dEnabled } from '../../../components/poker/crupier/Crupier3D';
+import { Crupier3D, canRender3d } from '../../../components/poker/crupier/Crupier3D';
 
 beforeEach(() => {
   mountCrupier3D.mockReset().mockResolvedValue(handle);
   Object.values(handle).forEach((spy) => spy.mockClear());
-  localStorage.clear();
 });
 afterEach(() => vi.useRealTimers());
 
-it('sin WebGL2 no se activa: se queda el crupier dibujado', () => {
-  expect(crupier3dEnabled()).toBe(false);
+it('sin WebGL2 no se activa', () => {
+  expect(canRender3d()).toBe(false);
 });
 
 // Va el primero: después ya queda una escena guardada y no se vuelve a cargar.
-it('si la escena falla avisa y no pinta nada', async () => {
+it('si la escena falla no pinta nada ni dice que esté lista', async () => {
   mountCrupier3D.mockRejectedValue(new Error('sin WebGL'));
-  const onFail = vi.fn();
-  const { container } = render(<Crupier3D onFail={onFail} />);
-  await waitFor(() => expect(onFail).toHaveBeenCalled());
-  expect(container).toBeEmptyDOMElement();
+  const onLive = vi.fn();
+  const { container } = render(<Crupier3D onLive={onLive} />);
+  await waitFor(() => expect(container).toBeEmptyDOMElement());
+  expect(onLive).not.toHaveBeenCalled();
 });
 
 it('monta la escena con el modelo de la liga', async () => {
@@ -79,9 +78,16 @@ it('deja de pintar cuando sale de la pantalla y sigue al volver', async () => {
   );
   render(<Crupier3D />);
   await waitFor(() => expect(handle.mode).toHaveBeenCalled());
-  notify([{ isIntersecting: false }]);
+  act(() => notify([{ isIntersecting: false }]));
   expect(handle.pause).toHaveBeenLastCalledWith(true);
-  notify([{ isIntersecting: true }]);
+  act(() => notify([{ isIntersecting: true }]));
   expect(handle.pause).toHaveBeenLastCalledWith(false);
   vi.unstubAllGlobals();
+});
+
+it('no se pinta mientras otra vista la tapa', async () => {
+  const { rerender } = render(<Crupier3D paused />);
+  await waitFor(() => expect(handle.pause).toHaveBeenLastCalledWith(true));
+  rerender(<Crupier3D />);
+  expect(handle.pause).toHaveBeenLastCalledWith(false);
 });

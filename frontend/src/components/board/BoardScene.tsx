@@ -1,4 +1,4 @@
-import '../poker/crupier/crupier.css';
+import './boardScene.css';
 
 /**
  * La mesa de la liga de juegos: un dado, un meeple, cartas y la libreta de apuntar, con la misma tinta
@@ -8,7 +8,7 @@ import '../poker/crupier/crupier.css';
 export default function BoardScene({ className }: { className?: string }) {
   return (
     <div
-      className={['crupier', 'crupier-bare', className].filter(Boolean).join(' ')}
+      className={['board-scene', className].filter(Boolean).join(' ')}
       aria-hidden="true"
     >
       <svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">

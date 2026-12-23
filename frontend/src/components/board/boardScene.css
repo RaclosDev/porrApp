@@ -1,0 +1,12 @@
+/* El dibujo de la mesa de juegos, sin decorado: la pared y la viñeta las pinta la tarjeta que lo contiene. */
+.board-scene {
+  position: relative;
+  aspect-ratio: 1;
+  overflow: hidden;
+  line-height: 0;
+  -webkit-text-stroke: 0;
+}
+.board-scene svg {
+  width: 100%;
+  height: 100%;
+}

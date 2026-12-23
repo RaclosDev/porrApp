@@ -3881,11 +3881,6 @@
     background: #6e6e6e;
   }
 
-  /* En su propia capa: cada fotograma del crupier no obliga a repintar la pared y el grano que tiene alrededor. */
-  .poker-tv-scene .crupier {
-    will-change: transform;
-  }
-
   .poker-tv-scene .poker-empty-stage,
   .poker-tv-scene .poker-empty-stage:has(.poker-empty-row) {
     /* El crupier manda: tan grande como deja el alto, con el reloj encima y el tapete debajo. */
@@ -4557,7 +4552,7 @@
     position: relative;
     z-index: 1;
     display: flex;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     justify-content: center;
     gap: 0.3rem;
     margin: 0.4rem 0 0;

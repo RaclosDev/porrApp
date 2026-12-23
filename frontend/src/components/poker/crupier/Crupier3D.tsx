@@ -1,18 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import type { CrupierCue } from './Crupier';
-import type { CrupierAction } from './crupierEngine';
+import type { CrupierAction, CrupierCue } from './crupierCue';
+import { warmCrupierStill } from './CrupierStill';
 import './crupier.css';
 
 type Clip =
   'Deal' | 'Wink' | 'Cheer' | 'Bell' | 'Gun' | 'Out' | 'Watch' | 'Coffee' | 'Till' | 'Wake';
 
-/** Cada acción del crupier dibujado y su gesto en 3D; los avisos del torneo tienen el suyo, con su objeto. */
+/** El gesto de cada aviso del torneo, con su objeto. */
 const CLIP: Record<CrupierAction, Clip> = {
-  barajar: 'Deal',
-  repartir: 'Deal',
-  ficha: 'Deal',
-  saludar: 'Wink',
-  guino: 'Wink',
   aviso: 'Watch',
   pausa: 'Coffee',
   gracias: 'Cheer',
@@ -22,7 +17,7 @@ const CLIP: Record<CrupierAction, Clip> = {
   despertar: 'Wake',
   eliminado: 'Out',
 };
-/** Segundo de cada gesto en el que suena el primer golpe del aviso, como en el crupier dibujado. */
+/** Segundo de cada gesto en el que suena el primer golpe del aviso. */
 const AUDIO_AT: Partial<Record<Clip, number>> = {
   Bell: 0.8,
   Gun: 0.7,
@@ -90,7 +85,8 @@ function keepIdle(handle: Handle) {
 
 /** Adelanta la descarga de three.js y del modelo al entrar en la liga de póker, antes de llegar a la mesa. */
 export function warmCrupier3d() {
-  if (!crupier3dEnabled()) return;
+  warmCrupierStill();
+  if (!canRender3d()) return;
   void loadScene().catch(() => undefined);
   void loadModel().catch(() => undefined);
 }
@@ -98,9 +94,9 @@ export function warmCrupier3d() {
 let webgl: boolean | undefined;
 /**
  * ¿Puede este navegador pintar la escena con soltura? Se mira una sola vez. Sin WebGL2, o con un
- * WebGL emulado por programa (sin tarjeta gráfica), se queda el crupier dibujado: la escena iría a tirones.
+ * WebGL emulado por programa (sin tarjeta gráfica), se queda la imagen fija: la escena iría a tirones.
  */
-function canRender3d(): boolean {
+export function canRender3d(): boolean {
   if (webgl === undefined) {
     try {
       const gl =
@@ -120,39 +116,32 @@ function canRender3d(): boolean {
   return webgl;
 }
 
-/** El crupier 3D va de serie donde el navegador puede pintarlo; `?crupier3d=0` vuelve al dibujado y `?crupier3d=1` lo repone. */
-export function crupier3dEnabled(): boolean {
-  try {
-    const asked = new URLSearchParams(window.location.search).get('crupier3d');
-    if (asked === '0') localStorage.setItem('crupier3d', '0');
-    if (asked === '1') localStorage.removeItem('crupier3d');
-    return localStorage.getItem('crupier3d') !== '0' && canRender3d();
-  } catch {
-    return false;
-  }
-}
-
 /**
  * La escena del crupier en 3D (él, su silla, la mesa, las fichas y las cartas) llenando a quien la contiene. three.js
- * y el modelo se cargan aparte, solo aquí; si el navegador no llega a pintarla, avisa con `onFail` y no pinta nada.
+ * y el modelo se cargan aparte, solo aquí. Avisa con `onLive` cuando ya está pintada en su sitio; si no llega a
+ * pintarse, no avisa ni pinta nada.
  */
 export function Crupier3D({
   cue = null,
   asleep = false,
   holding = false,
-  onFail,
+  paused = false,
+  onLive,
 }: {
   cue?: CrupierCue | null;
   asleep?: boolean;
   holding?: boolean;
-  onFail?: () => void;
+  /** Otra vista tapa la escena: no se pinta. */
+  paused?: boolean;
+  onLive?: () => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const handle = useRef<Handle | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
-  const onFailRef = useRef(onFail);
+  const [onScreen, setOnScreen] = useState(true);
+  const onLiveRef = useRef(onLive);
   useEffect(() => {
-    onFailRef.current = onFail;
+    onLiveRef.current = onLive;
   });
 
   useEffect(() => {
@@ -190,9 +179,7 @@ export function Crupier3D({
           setStatus('ready');
         })
         .catch(() => {
-          if (gone) return;
-          setStatus('failed');
-          onFailRef.current?.();
+          if (!gone) setStatus('failed');
         });
     }
     return () => {
@@ -223,19 +210,30 @@ export function Crupier3D({
     const observer = new ResizeObserver(place);
     observer.observe(stage);
     observer.observe(space);
-    return () => observer.disconnect();
+    // La imagen fija se quita con la escena ya pintada en su sitio: dos fotogramas después de colocarla.
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => onLiveRef.current?.());
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
   }, [status]);
 
-  // Con la tarjeta fuera de pantalla no se pinta: ahorra batería y no cambia nada de lo que se ve.
+  // Con la tarjeta fuera de pantalla o tapada no se pinta: ahorra batería y no cambia nada de lo que se ve.
   useEffect(() => {
     const node = box.current;
     if (status !== 'ready' || !node || typeof IntersectionObserver === 'undefined') return;
     const observer = new IntersectionObserver(([entry]) => {
-      if (entry) handle.current?.pause(!entry.isIntersecting);
+      if (entry) setOnScreen(entry.isIntersecting);
     });
     observer.observe(node);
     return () => observer.disconnect();
   }, [status]);
+
+  useEffect(() => {
+    if (status === 'ready') handle.current?.pause(paused || !onScreen);
+  }, [status, paused, onScreen]);
 
   const cueId = cue?.id;
   const cueAction = cue?.action;

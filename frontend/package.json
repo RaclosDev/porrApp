@@ -18,7 +18,8 @@
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
-    "og:render": "node scripts/og/render.mjs"
+    "og:render": "node scripts/og/render.mjs",
+    "crupier:render": "node scripts/crupier/render.mjs"
   },
   "dependencies": {
     "@react-oauth/google": "^0.13.5",
