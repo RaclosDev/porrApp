@@ -5,12 +5,11 @@ import app.porrapp.model.Edition;
 import app.porrapp.model.Match;
 import app.porrapp.model.MatchPrediction;
 import app.porrapp.model.PoolFormat;
-import app.porrapp.model.Prediction;
 import app.porrapp.repository.EditionRepository;
 import app.porrapp.repository.MatchPredictionRepository;
 import app.porrapp.repository.MatchRepository;
 import app.porrapp.repository.MembershipRepository;
-import app.porrapp.repository.PredictionRepository;
+import app.porrapp.repository.ScoredPick;
 import app.porrapp.util.LateMatches;
 import app.porrapp.util.MatchRound;
 import lombok.RequiredArgsConstructor;
@@ -23,8 +22,6 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -35,7 +32,6 @@ import java.util.stream.IntStream;
 public class MatchdayBreakdownService {
 
     private final EditionRepository editionRepository;
-    private final PredictionRepository predictionRepository;
     private final MatchRepository matchRepository;
     private final MatchPredictionRepository matchPredictionRepository;
     private final MembershipRepository membershipRepository;
@@ -56,17 +52,9 @@ public class MatchdayBreakdownService {
             return List.of();
         }
 
-        Set<Long> participants = predictionRepository.findByEditionLeagueIdWithUserAndEdition(groupId).stream()
-                .map(Prediction::getId)
-                .filter(Objects::nonNull)
-                .collect(Collectors.toSet());
         Map<String, Matchday> matchdays = calendarOf(edition);
-        List<MatchPrediction> picks = matchPredictionRepository.findByPredictionEditionLeagueId(groupId);
-        Map<Long, Instant> eliminatedAt = edition.getPoolFormat() == PoolFormat.SURVIVOR
-                ? survivorEliminations(edition, picks) : Map.of();
-        for (MatchPrediction pick : picks) {
-            if (!scores(pick, participants, eliminatedAt)) continue;
-            String label = MatchRound.label(edition, pick.getMatch());
+        for (ScoredPick pick : scoredPicks(edition, groupId)) {
+            String label = MatchRound.label(edition, pick.match());
             if (!isUsable(label)) continue;
             matchdays.computeIfAbsent(label, Matchday::new).addPoints(pick);
         }
@@ -97,14 +85,18 @@ public class MatchdayBreakdownService {
         return matchdays;
     }
 
-    /** Pronóstico con puntos de alguien de la liga; en superviviente, hecho antes de caer. */
-    private static boolean scores(MatchPrediction pick, Set<Long> participants, Map<Long, Instant> eliminatedAt) {
-        if (pick == null || pick.getPointsAwarded() == null || pick.getPointsAwarded() <= 0
-                || pick.getPrediction() == null || pick.getMatch() == null) {
-            return false;
-        }
-        Long id = pick.getPrediction().getId();
-        return id != null && participants.contains(id) && !afterElimination(pick.getMatch(), eliminatedAt.get(id));
+    /**
+     * Pronósticos con puntos de la liga. En superviviente solo cuentan los hechos antes de caer, y para saber
+     * cuándo cayó cada porra hacen falta todos, también los que no puntúan.
+     */
+    private List<ScoredPick> scoredPicks(Edition edition, Long groupId) {
+        List<ScoredPick> scored = matchPredictionRepository.findScoredByLeagueId(groupId);
+        if (edition.getPoolFormat() != PoolFormat.SURVIVOR) return scored;
+        Map<Long, Instant> eliminatedAt = survivorEliminations(edition,
+                matchPredictionRepository.findByPredictionEditionLeagueId(groupId));
+        return scored.stream()
+                .filter(pick -> !afterElimination(pick.match(), eliminatedAt.get(pick.predictionId())))
+                .toList();
     }
 
     /** Elección hecha de antemano para un partido posterior al que eliminó a su porra: ya no suma. */
@@ -166,9 +158,9 @@ public class MatchdayBreakdownService {
             if (LateMatches.isStillToPlay(match)) finished = false;
         }
 
-        private void addPoints(MatchPrediction pick) {
-            startsWith(pick.getMatch());
-            points.merge(pick.getPrediction().getId(), pick.getPointsAwarded(), Integer::sum);
+        private void addPoints(ScoredPick pick) {
+            startsWith(pick.match());
+            points.merge(pick.predictionId(), pick.points(), Integer::sum);
         }
 
         /** La fecha de la jornada es la de su primer partido. */
