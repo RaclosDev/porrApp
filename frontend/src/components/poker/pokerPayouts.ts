@@ -24,12 +24,20 @@ export function sharesByEntries(places: number) {
   return weights.map((weight) => weight / total);
 }
 
-/** Puntos enteros por puesto: uno por entrada, repartidos con los mismos porcentajes que el dinero. */
+/**
+ * Puntos enteros por puesto: uno por entrada, repartidos con los mismos porcentajes que el dinero. El
+ * ganador siempre se lleva más que el segundo: 3 y 1 con cuatro entradas, no 2 y 2 (igual que el servidor).
+ */
 export function pointsByEntries(entries: number, places: number) {
-  return roundToStep(
+  const points = roundToStep(
     sharesByEntries(places).map((share) => entries * share),
     1,
   );
+  if (places > 1 && points[0] === points[1] && points[1] > 0) {
+    points[0]++;
+    points[1]--;
+  }
+  return points;
 }
 
 /** Puntos de la liga por puesto, en centésimas (igual que el servidor): siempre suman 9. */
