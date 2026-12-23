@@ -677,8 +677,9 @@
   }
 
   .board-ranking .board-ranking-table thead th:not(:first-child) {
-    width: 4.3rem;
-    font-size: 0.6875rem;
+    /* Con la letra del sistema aumentada crecen hasta un tope: el resto es para el nombre. */
+    width: min(4.3rem, 21vw);
+    font-size: min(0.6875rem, 3.4vw);
     letter-spacing: 0;
   }
 

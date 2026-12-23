@@ -9,7 +9,9 @@ const scrollTo = vi.fn();
 /** Una tarjeta de partido a esa altura de la página, con el título de su día justo encima. */
 const card = (id: number, top: number) => (
   <section key={id}>
-    <h2 className="match-day" data-top={top - 40} />
+    <h2 className="match-day" data-top={top - 40}>
+      Hoy
+    </h2>
     <div id={`partido-${id}`} data-top={top} />
   </section>
 );
