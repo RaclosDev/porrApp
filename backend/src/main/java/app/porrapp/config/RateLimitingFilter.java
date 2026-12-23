@@ -33,6 +33,12 @@ import java.util.concurrent.atomic.AtomicInteger;
 public class RateLimitingFilter extends OncePerRequestFilter {
 
     private final Map<String, WindowCounter> requestCounts = new ConcurrentHashMap<>();
+    /**
+     * Fotos servidas, dentro del cupo general. Llegan sin token (las pide un img) y cuentan por IP, igual
+     * que renovar la sesión: sin su propio tope, varios abriendo rankings en la wifi de un bar dejaban a
+     * los demás sin poder abrir la app.
+     */
+    private final Map<String, WindowCounter> imageCounts = new ConcurrentHashMap<>();
     private final Map<String, WindowCounter> authLoginCounts = new ConcurrentHashMap<>();
     /** Para contar por usuario a quien trae sesión; null en los tests que solo miran la IP. */
     private final JwtUtil jwtUtil;
@@ -95,7 +101,7 @@ public class RateLimitingFilter extends OncePerRequestFilter {
         // servidor se hace a sí mismo para la demo no cuentan.
         if (isRateLimitedPath(path, request.getMethod()) && !DemoCrawl.isCrawl(request)) {
             String clientKey = rateLimitKey(request);
-            if (!isAllowed(clientKey)) {
+            if (!isAllowed(clientKey, isImageRead(path, request.getMethod()))) {
                 log.warn("Rate limit excedido para {} en {}", clientKey, SharedCodes.redact(path));
                 response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
                 response.setContentType(MediaType.APPLICATION_JSON_VALUE);
@@ -142,8 +148,16 @@ public class RateLimitingFilter extends OncePerRequestFilter {
         return countAndCheck(authLoginCounts, clientIp, 15);
     }
 
-    private boolean isAllowed(String clientIp) {
-        return countAndCheck(requestCounts, clientIp, maxRequestsPerMinute);
+    /** Las fotos gastan como mucho cinco sextos del cupo; el total por cliente no cambia. */
+    private boolean isAllowed(String clientKey, boolean image) {
+        if (image && !countAndCheck(imageCounts, clientKey, maxRequestsPerMinute * 5 / 6)) return false;
+        return countAndCheck(requestCounts, clientKey, maxRequestsPerMinute);
+    }
+
+    private static boolean isImageRead(String path, String method) {
+        if (!"GET".equalsIgnoreCase(method) && !"HEAD".equalsIgnoreCase(method)) return false;
+        return (path.startsWith("/api/users/") && path.contains("/avatar"))
+                || (path.startsWith("/api/groups/") && path.contains("/image"));
     }
 
     private boolean countAndCheck(Map<String, WindowCounter> counts, String clientIp, int limit) {

@@ -64,6 +64,26 @@ class RateLimitingFilterTest {
     }
 
     @Test
+    @DisplayName("Las fotos no agotan el cupo que hace falta para renovar la sesión, y el total no crece")
+    void imagesLeaveRoomForSessionRefresh() throws Exception {
+        ReflectionTestUtils.setField(rateLimitingFilter, "maxRequestsPerMinute", 12);
+        for (int i = 0; i < 30; i++) {
+            assertEquals(i < 10 ? 200 : 429, statusOf("GET", "/api/users/7/avatar/abc"));
+        }
+        assertEquals(200, statusOf("POST", "/api/auth/session/refresh"));
+        assertEquals(200, statusOf("POST", "/api/auth/session/refresh"));
+        assertEquals(429, statusOf("POST", "/api/auth/session/refresh"));
+    }
+
+    private int statusOf(String method, String path) throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest(method, path);
+        request.setRemoteAddr("10.0.0.9");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        rateLimitingFilter.doFilterInternal(request, response, filterChain);
+        return response.getStatus();
+    }
+
+    @Test
     @DisplayName("Rutas no limitadas pasan libremente sin restricción")
     void nonRateLimitedPathsBypassCheck() throws Exception {
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/actuator/health");
