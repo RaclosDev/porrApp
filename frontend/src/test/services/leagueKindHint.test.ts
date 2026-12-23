@@ -31,7 +31,7 @@ describe('readLeagueNeeds', () => {
   it('devuelve lo guardado de esa liga y nada de otra', () => {
     const needs = { competitionId: 2, ranking: true, matchdays: true };
     rememberLeagueHint('3', 'other', needs);
-    expect(readLeagueNeeds('3')).toEqual(needs);
+    expect(readLeagueNeeds('3')).toEqual({ ...needs, standings: false, ownRound: false });
     expect(readLeagueNeeds('4')).toBeNull();
   });
 

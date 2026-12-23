@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { CURRENT_ROUND, fetchMatchdayFixtures } from '../services/api';
-import { queryKeys } from '../services/queryKeys';
+import { leagueCurrentRoundQuery } from '../services/queries';
 import { openWithoutPrediction } from '../utils/matchday';
 
 /**
@@ -9,10 +8,8 @@ import { openWithoutPrediction } from '../utils/matchday';
  */
 export function useRoundPending(groupId: string, survivor: boolean, enabled: boolean) {
   const { data } = useQuery({
-    queryKey: queryKeys.leagueCurrentRound(Number(groupId)),
-    queryFn: () => fetchMatchdayFixtures(Number(groupId), CURRENT_ROUND),
+    ...leagueCurrentRoundQuery(Number(groupId)),
     enabled: enabled && Boolean(groupId),
-    staleTime: 60_000,
   });
   if (!enabled) return 0;
   return data ? openWithoutPrediction(data, survivor) : null;

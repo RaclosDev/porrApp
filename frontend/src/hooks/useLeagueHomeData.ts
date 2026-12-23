@@ -2,13 +2,8 @@ import { pointsUnit } from '../utils/points';
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useActiveLeague, useLeagueMatches, useSession } from '../context/leagueData';
-import {
-  CURRENT_ROUND,
-  fetchCompetitionStandings,
-  fetchCustomStandings,
-  fetchCustomTeams,
-  fetchMatchdayFixtures,
-} from '../services/api';
+import { fetchCustomStandings, fetchCustomTeams } from '../services/api';
+import { competitionStandingsQuery, leagueCurrentRoundQuery } from '../services/queries';
 import { queryKeys } from '../services/queryKeys';
 import { computeCustomGroupTables } from '../utils/customBracket';
 import { KNOCKOUT_ROUNDS } from '../utils/knockoutRounds';
@@ -165,10 +160,8 @@ export function useLeagueHomeData(): LeagueHomeData {
     groupId != null;
   const { data: leagueFixtures, isLoading: loadingLeagueFixtures } = useQuery({
     // Solo la jornada en curso, que es lo que enseña la portada: la temporada entera está en Jornadas.
-    queryKey: queryKeys.leagueCurrentRound(groupId),
-    queryFn: () => fetchMatchdayFixtures(groupId!, CURRENT_ROUND),
+    ...leagueCurrentRoundQuery(groupId),
     enabled: ownMatches,
-    staleTime: 60_000,
   });
   const leagueGames = useMemo(
     () => (leagueFixtures ? leagueFixtures.map(fixtureAsMatch) : null),
@@ -184,11 +177,10 @@ export function useLeagueHomeData(): LeagueHomeData {
   );
 
   const { data: leagueStandings, isLoading: loadingLeagueStandings } = useQuery({
-    queryKey: queryKeys.competitionStandings(activeCompetitionId),
-    queryFn: () =>
-      activeGroupCustomCompetition && groupId != null
-        ? fetchCustomStandings(groupId)
-        : fetchCompetitionStandings(activeCompetitionId),
+    ...competitionStandingsQuery(activeCompetitionId),
+    ...(activeGroupCustomCompetition && groupId != null
+      ? { queryFn: () => fetchCustomStandings(groupId) }
+      : {}),
     // Con partidos de varias competiciones, la tabla de una sola no dice nada de la liga.
     enabled:
       format === 'matchday' &&
@@ -196,7 +188,6 @@ export function useLeagueHomeData(): LeagueHomeData {
       !activeGroupMultiCompetition &&
       !ufc &&
       !tennis,
-    staleTime: 120_000,
   });
   const { data: customTeams, isLoading: loadingCustomTeams } = useQuery({
     queryKey: queryKeys.customTeams(activeGroupId),

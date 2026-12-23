@@ -72,6 +72,10 @@ export function useLeagueDataEffects() {
     ? null
     : (groupInfo?.competitionId ?? null);
   const hasRanking = hasPredictionRanking(activeGroupId, groupInfo);
+  const multiCompetition = Boolean(groupInfo?.multiCompetition);
+  const hasTeamsTable = (leagueKind === 'matchday' || leagueKind === 'season') && !multiCompetition;
+  const hasOwnRound =
+    MATCH_KINDS[leagueKind] && (groupInfo?.matchSelection === 'CUSTOM' || multiCompetition);
   useEffect(() => {
     const hint = leagueHintOf(leagueKind);
     if (isDemoMode || !activeGroupId || !hint) return;
@@ -81,10 +85,20 @@ export function useLeagueDataEffects() {
             competitionId: officialCompetitionId,
             ranking: hasRanking,
             matchdays: MATCH_KINDS[leagueKind],
+            standings: hasTeamsTable,
+            ownRound: hasOwnRound,
           }
         : undefined;
     rememberLeagueHint(activeGroupId, hint, needs);
-  }, [leagueKind, activeGroupId, isDemoMode, officialCompetitionId, hasRanking]);
+  }, [
+    leagueKind,
+    activeGroupId,
+    isDemoMode,
+    officialCompetitionId,
+    hasRanking,
+    hasTeamsTable,
+    hasOwnRound,
+  ]);
 
   // La competición de la liga activa se guarda para el próximo arranque.
   useEffect(() => {

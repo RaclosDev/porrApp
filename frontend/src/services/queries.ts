@@ -2,10 +2,13 @@
 import { queryOptions } from '@tanstack/react-query';
 import { localCopy } from '../context/localCopy';
 import {
+  CURRENT_ROUND,
+  fetchCompetitionStandings,
   fetchFeaturedGroup,
   fetchLeaderboard,
   fetchLeaderboardLogs,
   fetchLeaderboardMatchdays,
+  fetchMatchdayFixtures,
   fetchMatches,
   fetchMatchRadar,
   fetchMyGroups,
@@ -71,6 +74,22 @@ export const matchRadarQuery = (competitionId: number) =>
   queryOptions({
     queryKey: queryKeys.radar(competitionId),
     queryFn: () => fetchMatchRadar(competitionId),
+  });
+
+/** Tabla de equipos de una competición oficial. */
+export const competitionStandingsQuery = (competitionId: number | null) =>
+  queryOptions({
+    queryKey: queryKeys.competitionStandings(competitionId),
+    queryFn: () => fetchCompetitionStandings(competitionId),
+    staleTime: 120_000,
+  });
+
+/** Los partidos de la jornada en curso de una liga: lo que enseña su portada. */
+export const leagueCurrentRoundQuery = (groupId: number | null) =>
+  queryOptions({
+    queryKey: queryKeys.leagueCurrentRound(groupId),
+    queryFn: () => fetchMatchdayFixtures(groupId as number, CURRENT_ROUND),
+    staleTime: 60_000,
   });
 
 /** Clasificación de una liga. */
