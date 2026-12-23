@@ -12,10 +12,11 @@ import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * Situación de cada porra superviviente con todo el calendario de su competición, para contar también las
- * jornadas sin elegir. Vale para un cálculo: carga cada calendario una sola vez.
+ * jornadas sin elegir. Vale para un cálculo: carga una sola vez cada calendario y los miembros de cada liga.
  */
 @RequiredArgsConstructor
 final class SurvivorStandings {
@@ -23,6 +24,8 @@ final class SurvivorStandings {
     private final MatchRepository matchRepository;
     private final MembershipRepository membershipRepository;
     private final Map<Long, List<Match>> calendars = new HashMap<>();
+    /** Cuándo entró cada persona en cada liga. */
+    private final Map<Long, Map<Long, Instant>> joined = new HashMap<>();
     private final Instant now = Instant.now();
 
     /** @param fallbackStart desde cuándo cuenta si no consta cuándo entró en la liga */
@@ -32,10 +35,15 @@ final class SurvivorStandings {
                 : calendars.computeIfAbsent(competitionId, matchRepository::findByCompetitionId);
         Instant startAt = fallbackStart;
         if (userId != null && edition.getLeague() != null && edition.getLeague().getId() != null) {
-            startAt = membershipRepository.findById(new Membership.MembershipId(userId, edition.getLeague().getId()))
-                    .map(Membership::getJoinedAt)
-                    .orElse(fallbackStart);
+            startAt = joined.computeIfAbsent(edition.getLeague().getId(), this::joinedAt)
+                    .getOrDefault(userId, fallbackStart);
         }
         return SurvivorRules.standing(picks, calendar, startAt, now, SurvivorRules.Settings.of(edition));
+    }
+
+    private Map<Long, Instant> joinedAt(Long leagueId) {
+        return membershipRepository.findByLeagueId(leagueId).stream()
+                .filter(membership -> membership.getJoinedAt() != null)
+                .collect(Collectors.toMap(membership -> membership.getUser().getId(), Membership::getJoinedAt));
     }
 }
