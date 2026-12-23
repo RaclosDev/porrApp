@@ -187,7 +187,7 @@ export default function EvolutionChart({
   const inspectedIdx = hoveredStageIdx ?? 0;
 
   // Las rondas salen de sus cruces y del registro: hasta tenerlos se diría «Eliminatorias» un instante.
-  if (drawsKnockouts && (loadingLogs || (!lock.state && !lock.failed)))
+  if (drawsKnockouts && groupId != null && (loadingLogs || (!lock.state && !lock.failed)))
     return <PaperLoading embedded label="Cargando gráfica" />;
 
   return (
