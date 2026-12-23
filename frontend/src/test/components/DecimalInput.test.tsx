@@ -28,6 +28,8 @@ it('entiende la coma y el punto, y no deja pasar lo que no es un importe', () =>
   expect(status).toHaveTextContent('7.25');
   type('08');
   expect(screen.getByLabelText('Entrada')).toHaveValue('8');
+  type('1.250');
+  expect(status).toHaveTextContent('1250');
   type('');
   expect(status).toHaveTextContent('NaN');
 });

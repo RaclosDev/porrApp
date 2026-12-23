@@ -55,10 +55,21 @@ final class PokerTournament {
             long played = duration(before.levels().get(clock.level())) - clock.remainingMs();
             long remaining = Math.max(1000L, duration(levels.get(clock.level())) - Math.max(0L, played));
             session.setBlindClock(new BlindClock(clock.level(), clock.endsAt() == null ? null : now + remaining,
-                    remaining));
+                    remaining, clock.won()));
         } else {
             session.setBlindClock(clock);
         }
+    }
+
+    /** Deja a esos jugadores en la mesa; si con ellos vuelve a haber rival, el reloj sigue. */
+    static void seat(PokerSession session, List<Entry> entries, long now) {
+        int before = remaining(session);
+        session.setEntries(entries);
+        followTable(session, before, now);
+    }
+
+    static boolean won(PokerSession session) {
+        return !session.getEliminations().isEmpty() && remaining(session) <= 1;
     }
 
     /** Saca de la mesa en juego a quien se apuntó por error, con lo que hubiera pagado. */
@@ -249,7 +260,8 @@ final class PokerTournament {
         }
         long remaining = Math.min(Math.max(command.remainingMs(), 1000L), duration(levels.get(command.level())));
         boolean paused = clock == null || clock.endsAt() == null;
-        session.setBlindClock(new BlindClock(command.level(), paused ? null : now + remaining, remaining));
+        session.setBlindClock(new BlindClock(command.level(), paused ? null : now + remaining, remaining,
+                clock == null ? null : clock.won()));
     }
 
     /** Cambia el reparto en juego: por porcentajes o por cantidades fijas que no superen el bote. */

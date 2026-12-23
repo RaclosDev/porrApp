@@ -187,21 +187,6 @@ class CustomResultCorrectionIntegrationTest {
     }
 
     @Test
-    @DisplayName("Con una fecha fija, un cruce con resultado ya no se puede predecir")
-    void aPlayedTieIsClosedBeforeTheFixedDate() {
-        List<Long> semis = bracketLeague();
-        predictBracket(member, "Uno", "Tres", "Uno");
-        result(semis.get(0), 0, 1, null);
-
-        assertThatThrownBy(() -> predictBracket(member, "Dos", "Tres", "Dos")).isInstanceOf(BusinessException.class);
-        predictBracket(member, "Uno", "Cuatro", "Cuatro");
-        assertThatThrownBy(() -> predictBracket(admin, "Dos", "Tres", "Dos")).isInstanceOf(BusinessException.class);
-        // Quitar el partido tampoco lo vuelve a abrir.
-        assertThatThrownBy(() -> custom.deleteMatch(league.getId(), semis.get(0), admin.getGoogleEmail()))
-                .isInstanceOf(BusinessException.class);
-    }
-
-    @Test
     @DisplayName("Dos administradores que crean la final a la vez dejan una sola")
     void creatingTheFinalTwiceAtOnce() throws Exception {
         List<Long> semis = bracketLeague();

@@ -179,7 +179,8 @@ function SheetView({
   const actions: SheetActions = {
     busy: board.busy,
     add: async (values) => {
-      const content = JSON.stringify(values);
+      // Con el apunte ya a la vista, repetirlo es otra mano y no un reintento.
+      const content = JSON.stringify([current.entries.length, values]);
       if (entryKey.current?.content !== content) entryKey.current = { content, id: newRequestId() };
       const clientRequestId = entryKey.current.id;
       return !!(await write(

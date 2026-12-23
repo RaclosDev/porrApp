@@ -99,8 +99,7 @@ public class PredictionService {
             throw BusinessException.conflict(
                     "Moviste la fecha o quitaste el resultado de un partido con las predicciones ya cerradas: la tuya se queda como estaba.");
         }
-        // Con una sola fecha de cierre también hay partes cerradas: las que ya tienen resultado.
-        if (edition.getPoolFormat() == app.porrapp.model.PoolFormat.SEASON || PredictableBracket.applies(edition)) {
+        if (progressiveCustom(edition)) {
             CustomLockService.LockState state = customLockService.state(edition, frozen);
             if (state.fullyLocked()) {
                 throw BusinessException.conflict("El plazo para enviar o modificar predicciones en esta porra ha finalizado.");

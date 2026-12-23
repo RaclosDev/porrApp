@@ -126,7 +126,7 @@ public class PokerLeagueService {
         ScoreTrackerPlayer guest = createGuest(leagueId, name);
         List<Entry> entries = new ArrayList<>(session.getEntries());
         entries.add(new Entry(guest.getId(), guest.getName(), 0, 0));
-        session.setEntries(entries);
+        PokerTournament.seat(session, entries, System.currentTimeMillis());
         return changed(league, userId, session);
     }
 
@@ -253,7 +253,7 @@ public class PokerLeagueService {
         } else {
             entries.removeIf(entry -> entry.playerId() == player.getId());
         }
-        session.setEntries(entries);
+        PokerTournament.seat(session, entries, System.currentTimeMillis());
         return changed(league, userId, session);
     }
 
@@ -400,7 +400,8 @@ public class PokerLeagueService {
         boolean advanced = false;
         for (PokerSession session : sessions.findByLeagueIdAndClosedAtIsNullOrderByScheduledOnAscIdAsc(leagueId)) {
             BlindClock previous = session.getBlindClock();
-            if (previous == null) continue;
+            // Con el torneo ya ganado no hay más niveles que anunciar.
+            if (previous == null || PokerTournament.won(session)) continue;
             BlindClock current = PokerTournament.clockAt(previous, session.getSettings().levels(),
                     System.currentTimeMillis());
             if (current.level() == previous.level()

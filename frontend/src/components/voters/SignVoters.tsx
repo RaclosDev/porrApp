@@ -1,4 +1,5 @@
 import { UserAvatar } from '../Avatar';
+import { useSession } from '../../context/leagueData';
 import type { MatchVoter, MatchVoters } from '../../types/api';
 
 /** Avatares que caben bajo cada signo antes de resumir el resto en «+N». */
@@ -36,17 +37,26 @@ interface VoterStackProps {
  * las opciones de un partido queden a la misma altura.
  */
 export function VoterStack({ list, label, matchName, onOpen, className = '' }: VoterStackProps) {
+  const { userId } = useSession();
   if (list.length === 0) return <span className={`sign-voters-cell ${className}`} />;
+  // Tu cara, la primera: así se ve de un vistazo qué elegiste.
+  const isMe = (voter: MatchVoter) => voter.userId === Number(userId);
+  const mine = list.some(isMe);
+  const shown = mine ? [...list.filter(isMe), ...list.filter((voter) => !isMe(voter))] : list;
   const extra = list.length - VISIBLE_VOTERS;
   return (
     <button
       type="button"
       className={`sign-voters-cell ${className}`}
       onClick={onOpen}
-      aria-label={`Ver quién ha votado ${label} en ${matchName} (${list.length})`}
+      aria-label={`Ver quién ha votado ${label} en ${matchName} (${list.length}${mine ? ', tú entre ellos' : ''})`}
     >
-      {list.slice(0, VISIBLE_VOTERS).map((voter) => (
-        <span key={voter.userId} className="sign-voters-avatar" title={voter.name}>
+      {shown.slice(0, VISIBLE_VOTERS).map((voter) => (
+        <span
+          key={voter.userId}
+          className={`sign-voters-avatar${isMe(voter) ? ' is-me' : ''}`}
+          title={voter.name}
+        >
           <UserAvatar url={voter.avatarUrl} userId={voter.userId} name={voter.name} size={22} />
         </span>
       ))}

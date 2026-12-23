@@ -401,6 +401,11 @@
     margin-left: -8px;
   }
 
+  .sign-voters-avatar.is-me {
+    position: relative;
+    border-color: var(--ink);
+  }
+
   .sign-voters-more {
     margin-left: 4px;
     font-size: 0.75rem;

@@ -577,12 +577,12 @@ public class CustomCompetitionService {
                 .orElseThrow(() -> BusinessException.notFound("Liga no encontrada"));
         if (predictionRepository.existsByEditionLeagueId(leagueId)) {
             PredictionLockMode mode = edition.getLockMode();
-            CustomLockService.LockState closed = lockService.state(edition);
-            if (closed != null && closed.anyLocked()
-                    && ReopeningGuard.reopened(closed, lockService.stateWithoutMatch(edition, matchId))) {
-                throw BusinessException.conflict("Ese partido mantiene cerradas predicciones que ya no se pueden reabrir");
-            }
-            if (mode == PredictionLockMode.FIRST_MATCH && edition.isLocked()) {
+            if (mode != null && mode.progressive()) {
+                CustomLockService.LockState before = lockService.state(edition);
+                if (before.anyLocked() && ReopeningGuard.reopened(before, lockService.stateWithoutMatch(edition, matchId))) {
+                    throw BusinessException.conflict("Ese partido mantiene cerradas predicciones que ya no se pueden reabrir");
+                }
+            } else if (mode == PredictionLockMode.FIRST_MATCH && edition.isLocked()) {
                 Instant nextLock = lockService.firstMatchLockWithoutMatch(edition, matchId);
                 if (nextLock == null || nextLock.isAfter(Instant.now())) {
                     throw BusinessException.conflict("Ese partido mantiene cerrado el plazo de predicciones");

@@ -43,7 +43,9 @@ export default function DecimalInput({ value, onChange, min = 0, max, ...input }
       autoComplete="off"
       value={shown}
       onChange={(event) => {
-        const next = event.target.value.replace(/[\s€]/g, '').replace(/^0+(?=\d)/, '');
+        let next = event.target.value.replace(/[\s€]/g, '').replace(/^0+(?=\d)/, '');
+        // «1.250» son mil doscientos cincuenta: con tres cifras detrás, el punto es de miles.
+        if (/^\d{1,3}(\.\d{3})+(,\d{0,2})?$/.test(next)) next = next.replaceAll('.', '');
         if (!/^\d{0,8}([.,]\d{0,2})?$/.test(next)) return;
         setText(next);
         onChange(parse(next));
