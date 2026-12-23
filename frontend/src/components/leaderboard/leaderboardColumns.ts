@@ -19,7 +19,7 @@ const NFL_PLAYOFF_SHORT: Record<string, string> = {
   'Super Bowl': 'SB',
 };
 
-/** «Jornada 12» -> «J12»; «Semana 9» (NFL) -> «S9»; «Fecha 2026-03-14» -> «14/03». */
+/** «Jornada 12» -> «J12»; «Semana 9» (NFL) -> «S9»; «Fecha 2026-03-14» -> «14/03»; «UFC 335: Oliveira vs. Lopes» -> «335». */
 export const compactMatchdayLabel = (label: string | null) => {
   if (!label) return '';
   const jornada = /^jornada\s+(\d+)$/i.exec(label);
@@ -29,6 +29,9 @@ export const compactMatchdayLabel = (label: string | null) => {
   if (NFL_PLAYOFF_SHORT[label]) return NFL_PLAYOFF_SHORT[label];
   const fecha = /^fecha\s+(\d{4})-(\d{2})-(\d{2})$/i.exec(label);
   if (fecha) return `${fecha[3]}/${fecha[2]}`;
+  const numbered = /^UFC (\d+)/.exec(label);
+  if (numbered) return numbered[1];
+  if (/\bUFC\b/.test(label)) return 'Vel.';
   return label;
 };
 

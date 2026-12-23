@@ -1,7 +1,8 @@
 import { useActiveLeague, useLeagueMatches, useSession } from '../context/leagueData';
 import { BRACKET_KINDS } from '../context/leagueKind';
+import { picksFromSaved } from '../utils/knockoutDraw';
 import { KNOCKOUT_ROUNDS } from '../utils/knockoutRounds';
-import { useLateEntryClosed } from './useCustomLock';
+import { useCustomLock, useLateEntryClosed } from './useCustomLock';
 import { useMyLeaguePrediction, useMyPredictionLoad } from './useLeaguePredictions';
 
 /**
@@ -9,18 +10,35 @@ import { useMyLeaguePrediction, useMyPredictionLoad } from './useLeaguePredictio
  * Lo usan la cabecera (pantalla ancha) y el inicio (móvil), para que digan siempre lo mismo.
  */
 export function useBracketToFill(): boolean {
-  const { isAuthenticated } = useSession();
+  const { isAuthenticated, activeGroupId } = useSession();
   const { leagueKind, activeGroupIsLocked } = useActiveLeague();
   // La cabecera está en todas las pantallas: en una liga sin cuadro no hay que pedir los partidos.
   const { allGames, loading } = useLeagueMatches(BRACKET_KINDS[leagueKind]);
   const prediction = useMyLeaguePrediction();
   const load = useMyPredictionLoad();
   const lateEntryClosed = useLateEntryClosed();
+  const drawn = leagueKind === 'knockoutDraw';
+  const lock = useCustomLock(drawn && prediction?.data ? activeGroupId : null);
   if (!isAuthenticated || !BRACKET_KINDS[leagueKind] || activeGroupIsLocked || lateEntryClosed)
     return false;
   if (loading || load.loading || load.failed) return false;
   // En la temporada completa la porra también son sus jornadas, que no van en el cuadro.
-  if (leagueKind === 'season' ? prediction : prediction?.data) return false;
+  if (leagueKind === 'season' ? prediction : prediction?.data) {
+    if (!drawn) return false;
+    // Sorteo a sorteo se guarda cruce a cruce: hecha a medias, o con una ronda nueva, sigue por rellenar.
+    const rounds = lock.state?.knockoutRounds ?? [];
+    const picks = picksFromSaved(rounds, prediction?.data?.customRounds);
+    return rounds.some((round, index) =>
+      round.ties.some(
+        (tie, position) =>
+          tie.home &&
+          tie.away &&
+          !tie.winner &&
+          !picks[index][position] &&
+          !lock.pickLocked(index, position),
+      ),
+    );
+  }
   return allGames.some(
     (match) =>
       !match.finished &&

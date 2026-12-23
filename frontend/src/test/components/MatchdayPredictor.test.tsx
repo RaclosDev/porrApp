@@ -335,7 +335,7 @@ describe('matchday editing and navigation', () => {
     // Las otras dos dicen 0 y, al abrirlas, no listan ninguno.
     const empties = [
       ['Por jugar 0', 'No queda nada por jugar.'],
-      ['Por completar 0', 'No tienes predicciones pendientes.'],
+      ['Por completar 0', 'No queda nada por completar.'],
     ];
     for (const [tab, message] of empties) {
       fireEvent.click(screen.getByRole('tab', { name: tab }));

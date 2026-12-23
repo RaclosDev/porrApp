@@ -89,6 +89,8 @@ describe('leaderboardColumns', () => {
 describe('leaderboard helpers', () => {
   it('shortens matchday labels', () => {
     expect(compactMatchdayLabel('Fecha 2026-03-14')).toBe('14/03');
+    expect(compactMatchdayLabel('UFC 335: Oliveira vs. Lopes')).toBe('335');
+    expect(compactMatchdayLabel('UFC Fight Night: Allen vs. Costa')).toBe('Vel.');
     expect(compactMatchdayLabel('Octavos')).toBe('Octavos');
     expect(compactMatchdayLabel('Semana 9')).toBe('S9');
     expect(compactMatchdayLabel('Super Bowl')).toBe('SB');

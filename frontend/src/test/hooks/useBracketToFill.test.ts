@@ -6,9 +6,17 @@ import { useBracketToFill } from '../../hooks/useBracketToFill';
 const state = vi.hoisted(() => ({
   late: false,
   prediction: undefined as object | undefined,
+  rounds: [] as object[],
+  locked: [] as string[],
 }));
 vi.mock('../../context/leagueData', () => import('../context/leagueDataMock'));
-vi.mock('../../hooks/useCustomLock', () => ({ useLateEntryClosed: () => state.late }));
+vi.mock('../../hooks/useCustomLock', () => ({
+  useLateEntryClosed: () => state.late,
+  useCustomLock: () => ({
+    state: { knockoutRounds: state.rounds },
+    pickLocked: (round: number, tie: number) => state.locked.includes(`${round}-${tie}`),
+  }),
+}));
 vi.mock('../../hooks/useLeaguePredictions', () => ({
   useMyLeaguePrediction: () => state.prediction,
   useMyPredictionLoad: () => ({ loading: false, failed: false }),
@@ -29,7 +37,9 @@ const offered = (over: object = {}) => {
   return renderHook(() => useBracketToFill()).result.current;
 };
 
-beforeEach(() => Object.assign(state, { late: false, prediction: undefined }));
+beforeEach(() =>
+  Object.assign(state, { late: false, prediction: undefined, rounds: [], locked: [] }),
+);
 
 it('se ofrece en un cuadro abierto y sin rellenar', () => {
   expect(offered()).toBe(true);
@@ -56,4 +66,27 @@ it('antes del sorteo de unas eliminatorias no hay nada que rellenar', () => {
   expect(
     offered({ leagueKind: 'knockoutDraw', allGames: [league, { round: 'r16', finished: false }] }),
   ).toBe(true);
+});
+
+it('en unas eliminatorias sorteadas se sigue ofreciendo mientras quede un cruce abierto sin elegir', () => {
+  const draw = { leagueKind: 'knockoutDraw', allGames: [{ round: 'r16', finished: false }] };
+  const tie = (home: string | null, away: string | null, winner: string | null = null) => ({
+    home,
+    away,
+    winner,
+  });
+  state.rounds = [{ round: 'r16', ties: [tie('A', 'B'), tie('C', 'D')] }];
+  state.prediction = { data: { customRounds: [['A', null]] } };
+  expect(offered(draw)).toBe(true);
+  // Ya cerrado, no hay nada que hacer.
+  state.locked = ['0-1'];
+  expect(offered(draw)).toBe(false);
+  state.locked = [];
+  state.prediction = { data: { customRounds: [['A', 'D']] } };
+  expect(offered(draw)).toBe(false);
+  // La ronda siguiente cuenta cuando se conocen sus dos equipos.
+  state.rounds.push({ round: 'qf', ties: [tie('A', null)] });
+  expect(offered(draw)).toBe(false);
+  state.rounds[1] = { round: 'qf', ties: [tie('A', 'D')] };
+  expect(offered(draw)).toBe(true);
 });

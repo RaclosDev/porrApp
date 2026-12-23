@@ -10,7 +10,7 @@ import PokerPrizeShares, {
   type PrizeDraft,
 } from '../PokerPrizeShares';
 import { chips, cutoffText, euros, eurosRounded } from '../pokerFormat';
-import { sharesByEntries } from '../pokerPayouts';
+import { prizePercents } from '../pokerPayouts';
 import type { LiveEntry, SendCommand } from './liveTypes';
 
 interface Props {
@@ -34,8 +34,10 @@ export default function PokerLivePrizes({
   onDraft,
   onCommand,
 }: Props) {
-  const { levels, rebuy, addOn, prizeShares, prizeAmounts } = session.settings;
-  const byEntries = Boolean(session.settings.prizesByEntries);
+  const { levels, rebuy, addOn, prizeAmounts } = session.settings;
+  const percents = session.settings.prizesByEntries
+    ? prizePercents(session.prizes, session.potCents)
+    : session.settings.prizeShares;
 
   async function savePrizes() {
     if (!draft || !draftValid(draft, session.potCents)) return;
@@ -75,11 +77,9 @@ export default function PokerLivePrizes({
                   <span className="poker-note">Por decidir</span>
                 )}
                 <small>
-                  {byEntries
-                    ? `${Math.round(sharesByEntries(session.prizes.length)[index] * 100)} % del bote`
-                    : prizeAmounts
-                      ? 'Cantidad fija'
-                      : `${prizeShares[index]} % del bote`}
+                  {prizeAmounts && !session.settings.prizesByEntries
+                    ? 'Cantidad fija'
+                    : `${percents[index]} % del bote`}
                 </small>
               </span>
               <strong>

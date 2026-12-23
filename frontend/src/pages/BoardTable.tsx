@@ -89,7 +89,7 @@ export default function BoardTable({ leagueId }: { leagueId: string | null }) {
                   </dd>
                 </dl>,
                 <dl key="leader" className="poker-wall-metric">
-                  <dt>Lidera</dt>
+                  <dt>Lidera la liga</dt>
                   <dd className="board-wall-leader">{league.leader?.name ?? '–'}</dd>
                 </dl>,
               ]}

@@ -30,7 +30,7 @@ import { matchDayLabel, type StatusFilter } from '../utils/matchday';
 /** Qué decir cuando la pestaña elegida no tiene partidos, en vez de dejar la lista en blanco. */
 const EMPTY_FILTER_TEXT: Record<StatusFilter, string> = {
   UPCOMING: 'No queda nada por jugar.',
-  PENDING: 'No tienes predicciones pendientes.',
+  PENDING: 'No queda nada por completar.',
   FINISHED: 'Todavía no hay nada finalizado.',
 };
 

@@ -1165,6 +1165,11 @@
     line-height: 1.15;
   }
 
+  /* El tercero queda 8 px por debajo del primero: su puesto se aparta para no pegarse al borde dorado. */
+  .poker-podium .ranking-podium-place-3 .sticker-rank {
+    left: 14px;
+  }
+
   .poker-podium-value {
     display: grid;
     font-size: min(0.875rem, 4.4vw);
