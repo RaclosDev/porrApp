@@ -11,7 +11,6 @@ import { MATCH_KINDS } from '../../context/leagueKind';
 import { useBracketToFill } from '../../hooks/useBracketToFill';
 import { useLeagueHomeData } from '../../hooks/useLeagueHomeData';
 import { useMatchVoters } from '../../hooks/useMatchVoters';
-import { useRoundPending } from '../../hooks/useRoundPending';
 import { useRoundParticipants } from '../../hooks/useRoundParticipants';
 import { myLeagueSummariesQuery } from '../../services/queries';
 import type { Match, MatchVoters } from '../../types/api';
@@ -51,7 +50,6 @@ export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNo
     activeGroupPoolFormat,
     leagueKind,
     activeGroupWinnerOnly,
-    activeGroupIsLocked,
     activeGroupSeasonPhases,
     userGroups,
   } = useActiveLeague();
@@ -63,23 +61,11 @@ export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNo
   );
   const { subtitle, matches, standings, loading: loadingHomeData } = useLeagueHomeData();
   const summary = summaries?.find((s) => s.groupId.toString() === activeGroupId?.toString());
-  const soonPending = summary?.pendingPredictions ?? 0;
   // Solo se cuenta partido a partido: un cuadro sin rellenar no deja nada pendiente que contar.
   const countsMatches =
     leagueKind === 'season'
       ? activeGroupSeasonPhases.includes('MATCHDAYS')
       : MATCH_KINDS[leagueKind];
-  // Sin nada que cierre pronto, falta saber si la jornada que se enseña está sin predecir.
-  const roundPending = useRoundPending(
-    activeGroupId,
-    activeGroupPoolFormat === 'SURVIVOR',
-    isAuthenticated &&
-      countsMatches &&
-      !activeGroupIsLocked &&
-      summary !== undefined &&
-      soonPending === 0 &&
-      matches.items.some((match) => !match.finished),
-  );
   const bracketToFill = useBracketToFill();
   const unfilled = bracketToFill && !countsMatches;
   const settling = loadingOfficialData || loadingLeaderboard || loadingHomeData || loadingSummaries;
@@ -130,7 +116,7 @@ export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNo
     (p) => userId != null && p.userId?.toString() === userId.toString(),
   );
   // Superviviente: a quien ya ha caído no le queda nada que elegir.
-  const pending = me?.eliminated ? 0 : soonPending || (roundPending ?? 0);
+  const pending = me?.eliminated ? 0 : (summary?.pendingPredictions ?? 0);
   const openRanking = () => void navigate('/ranking');
   const openPredictions = () =>
     void navigate(matches.pendingTo ?? matches.to, { state: TO_PENDING });
@@ -183,7 +169,7 @@ export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNo
                 countsMatches &&
                 matches.items.length > 0 &&
                 summary !== undefined &&
-                roundPending !== null
+                summary.completed !== false
               }
               onFill={unfilled ? () => void navigate('/prediction') : undefined}
               onRanking={openRanking}

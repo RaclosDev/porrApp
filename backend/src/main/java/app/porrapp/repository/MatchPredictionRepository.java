@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 
@@ -83,6 +84,12 @@ public interface MatchPredictionRepository extends JpaRepository<MatchPrediction
             + " AND mp.match.id IN :matchIds AND (mp.homeScore IS NOT NULL OR mp.predictionSign IS NOT NULL)")
     List<Object[]> findAnsweredPairs(@Param("predictionIds") Collection<Long> predictionIds,
                                      @Param("matchIds") Collection<Long> matchIds);
+
+    /** Pares (porra, partido entero) con algún pronóstico dado en los partidos que se juegan desde {@code since}. */
+    @Query("SELECT mp.prediction.id, m FROM MatchPrediction mp JOIN mp.match m WHERE mp.prediction.id IN :predictionIds"
+            + " AND m.matchDate > :since AND (mp.homeScore IS NOT NULL OR mp.predictionSign IS NOT NULL)")
+    List<Object[]> findAnsweredMatchesSince(@Param("predictionIds") Collection<Long> predictionIds,
+                                            @Param("since") Instant since);
 
     List<MatchPrediction> findByMatchId(Long matchId);
 
