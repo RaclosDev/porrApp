@@ -102,6 +102,13 @@ export function useMatchdayPredictor() {
   const [statusFilter, setStatusFilterState] = useState<StatusFilter>('UPCOMING');
   // Jornada en la que se pulsó «Por jugar» a mano: ahí se respeta aunque esté vacía.
   const [upcomingPickedRound, setUpcomingPickedRound] = useState<string | null>(null);
+  // Lo elegido desde que se abrió «Por completar»: se queda a la vista hasta cambiar de pestaña o de
+  // jornada. Si se fuera al primer toque, no se podría afinar el marcador y el siguiente «+» caería en
+  // otro partido.
+  const [touched, setTouched] = useState<{ round: string | null; ids: Set<number> }>({
+    round: null,
+    ids: new Set(),
+  });
   const [selectedMatchForFriends, setSelectedMatchForFriends] = useState<MatchdayFixture | null>(
     null,
   );
@@ -321,9 +328,16 @@ export function useMatchdayPredictor() {
   }, [saveStatus]);
 
   const updatePrediction = (matchId: number, prediction: DraftPrediction) => {
+    keepShown(matchId);
     persistDraft({ ...readStored(), [matchId]: prediction });
     setLocalPredictions((previous) => ({ ...previous, [matchId]: prediction }));
   };
+
+  const keepShown = (matchId: number) =>
+    setTouched((previous) => ({
+      round: activeRound,
+      ids: new Set([...(previous.round === activeRound ? previous.ids : []), matchId]),
+    }));
 
   const predictionFor = (matchId: number) => localPredictions[matchId] || EMPTY_PREDICTION;
 
@@ -415,6 +429,7 @@ export function useMatchdayPredictor() {
         before[f.matchId] = localPredictions[f.matchId] ?? EMPTY_PREDICTION;
       });
     const picked = withSign(sign);
+    keepShown(matchId);
     persistDraft({ ...readStored(), ...cleared, [matchId]: picked });
     setLocalPredictions((previous) => ({ ...previous, ...cleared, [matchId]: picked }));
     saveDraft();
@@ -478,16 +493,27 @@ export function useMatchdayPredictor() {
 
   const setStatusFilter = (filter: StatusFilter) => {
     setStatusFilterState(filter);
+    setTouched({ round: activeRound, ids: new Set() });
     setUpcomingPickedRound(filter === 'UPCOMING' ? activeRound : null);
   };
 
-  const displayedFixtures = useMemo(
-    () =>
-      survivorPicked && activeFilter === 'PENDING'
-        ? []
-        : filterFixtures(roundFixtures, activeFilter, localPredictions, activeGroupIsLocked),
-    [roundFixtures, activeFilter, localPredictions, activeGroupIsLocked, survivorPicked],
-  );
+  const displayedFixtures = useMemo(() => {
+    if (activeFilter !== 'PENDING')
+      return filterFixtures(roundFixtures, activeFilter, localPredictions, activeGroupIsLocked);
+    const kept = touched.round === activeRound ? touched.ids : new Set<number>();
+    if (survivorPicked && kept.size === 0) return [];
+    return roundFixtures.filter(
+      (f) => kept.has(f.matchId) || isPendingFixture(f, localPredictions, activeGroupIsLocked),
+    );
+  }, [
+    roundFixtures,
+    activeFilter,
+    localPredictions,
+    activeGroupIsLocked,
+    survivorPicked,
+    touched,
+    activeRound,
+  ]);
 
   return {
     isMatchDay,

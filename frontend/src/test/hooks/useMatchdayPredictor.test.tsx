@@ -324,6 +324,24 @@ describe('useMatchdayPredictor: jornadas y partidos', () => {
     expect(result.current.counts).toMatchObject({ predicted: 1, pending: 1, total: 3 });
   });
 
+  it('en «Por completar», lo que se va eligiendo sigue a la vista hasta cambiar de pestaña', async () => {
+    const { result } = await loaded();
+    const shown = () => result.current.displayedFixtures.map((f) => f.matchId);
+    act(() => result.current.setStatusFilter('PENDING'));
+    const before = shown();
+    const [first] = before;
+
+    act(() => result.current.handleScorePick(first, { homeScore: '1', awayScore: '0', sign: '1' }));
+    expect(shown()).toEqual(before);
+    expect(result.current.counts.pending).toBe(before.length - 1);
+    await waitFor(() => expect(result.current.saveStatus).toBe('saved'));
+    expect(shown()).toEqual(before);
+
+    act(() => result.current.setStatusFilter('UPCOMING'));
+    act(() => result.current.setStatusFilter('PENDING'));
+    expect(shown()).not.toContain(first);
+  });
+
   it('sin liga elegida manda a Mis ligas y no pide nada', () => {
     context.activeGroupId = '';
 
