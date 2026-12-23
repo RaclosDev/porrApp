@@ -133,7 +133,8 @@ export default function BoardTournament({ leagueId }: { leagueId: string }) {
             </Link>
           </header>
           <p className="poker-note">
-            {FORMATS[data.format]} · {data.finished ? 'terminado' : `ronda ${data.round}`}
+            {FORMATS[data.format]} ·{' '}
+            {data.finished ? 'terminado' : data.round ? `ronda ${data.round}` : 'sin empezar'}
           </p>
           {data.finished && data.table.length > 0 && (
             <>
