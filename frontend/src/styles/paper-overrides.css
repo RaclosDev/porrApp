@@ -110,6 +110,13 @@
 
   .league-title-btn .league-selection {
     overflow-wrap: anywhere;
+    /* Un nombre de 100 letras no se come la pantalla; el margen deja sitio a las tildes. */
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    margin-top: -0.15em;
+    padding-top: 0.15em;
+    overflow: hidden;
   }
 
   .league-title-caret,
