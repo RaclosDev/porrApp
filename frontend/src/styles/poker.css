@@ -1424,6 +1424,7 @@
 
   .poker-roster > li {
     display: flex;
+    flex-wrap: wrap;
     min-width: 0;
     align-items: center;
     gap: 0.65rem;
@@ -1440,10 +1441,10 @@
     flex: none;
   }
 
-  /* El nombre se corta con puntos suspensivos: nunca empuja los botones a otra fila. */
+  /* El nombre se corta con puntos suspensivos; con la letra grande, los botones bajan a otra fila. */
   .poker-roster-name {
     display: flex;
-    flex: 1 1 auto;
+    flex: 1 1 5.5rem;
     min-width: 0;
     align-items: center;
     gap: 0.6rem;
@@ -1466,6 +1467,7 @@
   .poker-roster-actions {
     display: flex;
     flex: none;
+    margin-left: auto;
     gap: 0.4rem;
   }
 
@@ -2027,8 +2029,8 @@
   .poker-buy-timers li {
     display: inline-flex;
     align-items: center;
-    gap: 0.25rem;
-    padding: 0.15rem 0.45rem;
+    gap: 0.33em;
+    padding: 0.2em 0.6em;
     border: 1px solid rgba(243, 236, 220, 0.28);
     border-radius: 999px;
     background: rgb(0 0 0 / 0.25);
@@ -2039,11 +2041,11 @@
   }
 
   .poker-buy-timers .poker-icon-bullet {
-    width: 0.4rem;
+    width: 0.53em;
   }
 
   .poker-buy-timers .poker-icon-bag {
-    width: 0.85rem;
+    width: 1.13em;
   }
 
   .poker-prize-edit {
@@ -3837,8 +3839,7 @@
   /* Controles del reloj: una fila de botones redondos con su nombre pequeño debajo. */
   .poker-felt.poker-live-card .poker-clock-tools {
     display: grid;
-    grid-auto-columns: minmax(0, 1fr);
-    grid-auto-flow: column;
+    grid-template-columns: repeat(auto-fit, minmax(3.4rem, 1fr));
     align-items: start;
     gap: 0.25rem;
     width: min(100%, 22rem);
@@ -4089,14 +4090,15 @@
     letter-spacing: 0;
   }
 
+  /* Los topes en vw solo cuentan con la letra grande: la pared no crece y sus letreros no se pisan. */
   .poker-wall-time {
-    font-size: clamp(3rem, 15vw, 4.5rem);
+    font-size: clamp(min(3rem, 15vw), 15vw, 4.5rem);
     font-variant-numeric: tabular-nums;
     line-height: 0.95;
   }
 
   .poker-wall-time-label {
-    font-size: 0.75rem;
+    font-size: min(0.75rem, 3.75vw);
     letter-spacing: 0.14em;
   }
 
@@ -4151,7 +4153,7 @@
   }
 
   .poker-felt.poker-live-card .poker-wall-metric dt {
-    font-size: 0.875rem;
+    font-size: min(0.875rem, 4.4vw);
   }
 
   /* Las cifras junto al crupier no parten las ciegas («75 / 150»): encogen hasta caber en su columna.
@@ -4161,7 +4163,10 @@
   }
 
   .poker-felt.poker-live-card .poker-wall-metric dd {
-    font-size: min(clamp(1.45rem, 7vw, 2.5rem), calc(100cqi / (var(--wall-chars, 5) * 0.42)));
+    font-size: min(
+      clamp(min(1.45rem, 7.25vw), 7vw, 2.5rem),
+      calc(100cqi / (var(--wall-chars, 5) * 0.42))
+    );
     /* Solo puede bajar de línea el ante, entero. */
     white-space: normal;
   }
@@ -4173,7 +4178,10 @@
   .poker-felt.poker-live-card .poker-wall-metric .poker-wall-metric-next {
     margin-top: 0.15rem;
     font-family: 'Anton', 'Arial Narrow', sans-serif;
-    font-size: min(clamp(0.85rem, 3.4vw, 1.15rem), calc(100cqi / (var(--wall-chars, 5) * 0.42)));
+    font-size: min(
+      clamp(min(0.85rem, 4.25vw), 3.4vw, 1.15rem),
+      calc(100cqi / (var(--wall-chars, 5) * 0.42))
+    );
     font-weight: 400;
     opacity: 0.85;
   }
@@ -4265,41 +4273,7 @@
   }
 
   .poker-edit-tabs {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 0.35rem;
     margin: 0 0 1.1rem;
-  }
-
-  .poker-edit-tabs button {
-    min-height: 44px;
-    padding-inline: 0.25rem;
-    border: 1px solid var(--border-color);
-    border-radius: 999px;
-    background: transparent;
-    color: var(--text-muted);
-    font: inherit;
-    font-size: 0.8125rem;
-    font-weight: 700;
-    cursor: pointer;
-    transition-property: background-color, border-color, color, scale;
-    transition-duration: 150ms;
-    transition-timing-function: ease-out;
-  }
-
-  .poker-edit-tabs button:active {
-    scale: 0.96;
-  }
-
-  .poker-edit-tabs button[aria-selected='true'] {
-    border-color: var(--accent-fill);
-    background: var(--accent-fill);
-    color: var(--accent-on);
-  }
-
-  .poker-edit-tabs button:focus-visible {
-    outline: 2px solid var(--accent-fill);
-    outline-offset: 2px;
   }
 
   .poker-live-players .poker-late-list li.is-editing {
@@ -4572,8 +4546,12 @@
   .poker-felt.poker-live-card .poker-buy-timers {
     z-index: 2;
     right: auto;
-    left: 0.8rem;
+    left: min(0.8rem, 3.3vw);
     justify-items: start;
+  }
+
+  .poker-felt.poker-live-card .poker-buy-timers li {
+    font-size: min(0.75rem, 3.75vw);
   }
 
   /* Propina al cerrar el torneo: la escena de la mesa a sangre arriba del diálogo, con el crupier en grande sacando

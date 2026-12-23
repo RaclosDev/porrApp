@@ -6,6 +6,7 @@ import {
   type PokerLeagueData,
   type PokerSession,
 } from '../../services/endpoints/poker';
+import Tabs from '../Tabs';
 import PokerEditLog from './PokerEditLog';
 import PokerEditOrder from './PokerEditOrder';
 import PokerLivePlayers from './PokerLivePlayers';
@@ -61,22 +62,16 @@ export default function PokerEditMode({
         <PencilLine size={18} strokeWidth={2} aria-hidden="true" />
         Modo edición: los cambios no respetan cortes ni límites
       </p>
-      <div className="poker-edit-tabs" role="tablist" aria-label="Qué editar">
-        {TABS.map(({ id, label }) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            id={`poker-edit-tab-${id}`}
-            aria-selected={tab === id}
-            aria-controls="poker-edit-panel"
-            tabIndex={tab === id ? 0 : -1}
-            onClick={() => setTab(id)}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        fill
+        className="poker-edit-tabs"
+        aria-label="Qué editar"
+        items={TABS}
+        value={tab}
+        onChange={setTab}
+        idPrefix="poker-edit-tab"
+        panelId={() => 'poker-edit-panel'}
+      />
       <div id="poker-edit-panel" role="tabpanel" aria-labelledby={`poker-edit-tab-${tab}`}>
         {tab === 'players' && (
           <>

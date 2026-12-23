@@ -7,6 +7,7 @@ import InfoTip from '../InfoTip';
 import { useDialogFocus } from '../../hooks/useDialogFocus';
 import type { PactPoints, PokerPayout } from '../../services/endpoints/poker';
 import { draftPrizes, draftValid, type PrizeDraft } from './PokerPrizeShares';
+import DecimalInput from './settings/DecimalInput';
 import { MONEY_NOTE, euros, eurosRounded, fullPrizes } from './pokerFormat';
 import { suggestPayouts, type MoneySplit } from './pokerPayouts';
 import { confirmOverPot } from './pokerPlaces';
@@ -250,40 +251,26 @@ export default function PokerCloseDialog({
                     <span className="poker-payout-player">{standing?.name}</span>
                   </span>
                   <label>
-                    <input
-                      type="number"
+                    <DecimalInput
                       className="glass-input"
-                      inputMode="decimal"
                       placeholder="0"
-                      step="0.01"
-                      min={0}
                       aria-label={`Dinero para ${who}`}
                       disabled={busy}
-                      value={Number.isNaN(row.prizeCents) ? '' : row.prizeCents / 100}
-                      onChange={(event) =>
-                        editPayout(row.playerId, {
-                          prizeCents: Math.round(event.currentTarget.valueAsNumber * 100),
-                        })
+                      value={row.prizeCents / 100}
+                      onChange={(euros) =>
+                        editPayout(row.playerId, { prizeCents: Math.round(euros * 100) })
                       }
                     />
                   </label>
                   <label>
-                    <input
-                      type="number"
+                    <DecimalInput
                       className="glass-input"
-                      inputMode="decimal"
                       placeholder="0"
-                      step="0.01"
-                      min={0}
                       max={1000}
                       aria-label={`Puntos para ${who}`}
                       disabled={busy}
-                      value={Number.isNaN(row.points) ? '' : row.points}
-                      onChange={(event) =>
-                        editPayout(row.playerId, {
-                          points: Math.round(event.currentTarget.valueAsNumber * 100) / 100,
-                        })
-                      }
+                      value={row.points}
+                      onChange={(points) => editPayout(row.playerId, { points })}
                     />
                   </label>
                 </div>

@@ -7,6 +7,7 @@ import { useDragReorder } from '../../hooks/useDragReorder';
 import { confirmAction } from '../../utils/confirmAction';
 import type { PokerResultsEdit, PokerSession } from '../../services/endpoints/poker';
 import PokerDatePicker from './PokerDatePicker';
+import DecimalInput from './settings/DecimalInput';
 import { RosterAvatar } from '../RosterFaces';
 import { eurosRounded } from './pokerFormat';
 import {
@@ -31,6 +32,8 @@ const eurosInput = (cents: number) => String(cents / 100);
 /** Lo escrito en un campo de euros, en céntimos; vacío o inválido cuenta como 0. */
 const cents = (text: string) =>
   Math.max(0, Math.round((Number(text.replace(',', '.')) || 0) * 100));
+const asNumber = (text: string) => (text ? Number(text) : NaN);
+const asText = (value: number) => (Number.isNaN(value) ? '' : String(value));
 const pointsValue = (text: string) =>
   Math.max(0, Math.round((Number(text.replace(',', '.')) || 0) * 100) / 100);
 
@@ -196,15 +199,11 @@ export default function PokerResultEditor({ session, busy, onSave, onClose }: Pr
   const money = (label: string, value: string, set: (text: string) => void, aria?: string) => (
     <label className="poker-edit-count">
       <span aria-hidden={aria ? true : undefined}>{label}</span>
-      <input
+      <DecimalInput
         aria-label={aria}
-        type="number"
-        inputMode="decimal"
         className="glass-input"
-        min={0}
-        step={0.01}
-        value={value}
-        onChange={(event) => set(event.target.value)}
+        value={asNumber(value)}
+        onChange={(euros) => set(asText(euros))}
       />
     </label>
   );
@@ -298,16 +297,12 @@ export default function PokerResultEditor({ session, busy, onSave, onClose }: Pr
                 )}
                 <label className="poker-edit-count">
                   <span aria-hidden="true">Puntos</span>
-                  <input
+                  <DecimalInput
                     aria-label={`Puntos de ${row.name}`}
-                    type="number"
-                    inputMode="decimal"
                     className="glass-input"
-                    min={0}
                     max={1000}
-                    step={0.01}
-                    value={places[index].points}
-                    onChange={(event) => patchPlace(index, { points: event.target.value })}
+                    value={asNumber(places[index].points)}
+                    onChange={(points) => patchPlace(index, { points: asText(points) })}
                   />
                 </label>
                 {rebuy &&

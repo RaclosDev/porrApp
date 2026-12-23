@@ -1,5 +1,6 @@
 import type { PokerCommandExtra, PokerSettings } from '../../services/endpoints/poker';
 import { Minus, Plus } from 'lucide-react';
+import DecimalInput from './settings/DecimalInput';
 import { euros, noLeadingZero } from './pokerFormat';
 
 /** `entries`: el reparto según entradas que calcula el servidor; no se edita y no se reenvía. */
@@ -119,6 +120,8 @@ export default function PokerPrizeShares({
   const amounts = mode === 'amount';
   const total = sharesTotal(values);
   const setValues = (next: number[]) => onChange({ mode, values: next });
+  const setValue = (index: number, next: number) =>
+    setValues(values.map((old, i) => (i === index ? Math.round(next) : old)));
   // Cuánto del 100 % (o del bote) está ya repartido, para la barra del total.
   const filled = amounts ? (pot ? (total * 100) / pot : 0) : total;
   let summary: string;
@@ -175,23 +178,31 @@ export default function PokerPrizeShares({
               {placeLabels?.[index] ?? (points ? '' : `${index + 1}.º premio`)}
             </span>
             <span className="poker-input-unit" data-unit={amounts ? '€' : '%'}>
-              <input
-                type="number"
-                className="glass-input"
-                required
-                aria-label={`${placeLabels?.[index] ?? `Puesto ${index + 1}`} (${amounts ? '€' : '%'})`}
-                inputMode={amounts ? 'decimal' : 'numeric'}
-                step={amounts ? '0.01' : '1'}
-                min={amounts ? 0.01 : 1}
-                max={amounts ? undefined : 100}
-                disabled={disabled}
-                value={Number.isNaN(value) ? '' : amounts ? value / 100 : value}
-                onChange={(event) => {
-                  const number = noLeadingZero(event.currentTarget);
-                  const next = Math.round(amounts ? number * 100 : number);
-                  setValues(values.map((old, i) => (i === index ? next : old)));
-                }}
-              />
+              {amounts ? (
+                <DecimalInput
+                  className="glass-input"
+                  required
+                  aria-label={`${placeLabels?.[index] ?? `Puesto ${index + 1}`} (€)`}
+                  min={0.01}
+                  disabled={disabled}
+                  value={value / 100}
+                  onChange={(euros) => setValue(index, euros * 100)}
+                />
+              ) : (
+                <input
+                  type="number"
+                  className="glass-input"
+                  required
+                  aria-label={`${placeLabels?.[index] ?? `Puesto ${index + 1}`} (%)`}
+                  inputMode="numeric"
+                  step="1"
+                  min={1}
+                  max={100}
+                  disabled={disabled}
+                  value={Number.isNaN(value) ? '' : value}
+                  onChange={(event) => setValue(index, noLeadingZero(event.currentTarget))}
+                />
+              )}
             </span>
             {points && (
               <span className="poker-input-unit" data-unit="pts">
