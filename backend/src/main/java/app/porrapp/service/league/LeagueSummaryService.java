@@ -36,6 +36,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 /** Posición, puntos y predicciones pendientes del usuario en cada una de sus ligas. */
@@ -43,8 +44,11 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class LeagueSummaryService {
 
-    /** Ventana de partidos que cuentan como pendientes: los de la próxima semana. */
+    /** Lo que se cierra en la próxima semana cuenta siempre como pendiente. */
     static final Duration PENDING_WINDOW = Duration.ofDays(7);
+
+    /** Hasta dónde se buscan partidos: una jornada en curso cuenta entera aunque se alargue varias semanas. */
+    static final Duration LOOKAHEAD = Duration.ofDays(30);
 
     /** Cuánto atrás se buscan partidos empezados y sin terminar para saber qué jornada está en curso. */
     static final Duration LIVE_WINDOW = Duration.ofDays(1);
@@ -97,7 +101,7 @@ public class LeagueSummaryService {
                 .map(e -> e.getCompetition().getId()).collect(Collectors.toCollection(LinkedHashSet::new));
         if (!pendingCompetitions.isEmpty()) {
             matchRepository.findUnfinishedStartingBetweenIn(pendingCompetitions, now.minus(LIVE_WINDOW),
-                    now.plus(PENDING_WINDOW).plus(PENDING_WINDOW)).forEach(match ->
+                    now.plus(LOOKAHEAD)).forEach(match ->
                     shared.unfinished.computeIfAbsent(match.getCompetition().getId(), id -> new ArrayList<>())
                             .add(match));
             // Las ligas que cierran por jornada o por día necesitan el calendario entero de su competición.
@@ -119,7 +123,7 @@ public class LeagueSummaryService {
             if (!pool(league) || prediction == null || !countsPending(edition)) continue;
             openMatches.put(league.getId(), openMatches(edition, now,
                     plain(edition) ? shared::unfinishedIn : id -> matchRepository.findUnfinishedStartingBetween(id,
-                            now.minus(LIVE_WINDOW), now.plus(PENDING_WINDOW).plus(PENDING_WINDOW)),
+                            now.minus(LIVE_WINDOW), now.plus(LOOKAHEAD)),
                     plain(edition) ? shared::calendarOf : matchRepository::findByCompetitionId));
         }
         Set<Long> answeringPredictions = new HashSet<>();
@@ -231,16 +235,13 @@ public class LeagueSummaryService {
     }
 
     /**
-     * Partidos de la jornada en curso que aún admiten predicción y el usuario no ha predicho, dentro de la
-     * próxima semana. La jornada en curso es la del primer partido sin terminar (aunque ya se esté jugando):
+     * Partidos de la jornada en curso que aún admiten predicción y el usuario no ha predicho. La jornada en curso es la del primer partido sin terminar (aunque ya se esté jugando):
      * la siguiente no avisa hasta que acabe esta. Un aplazado de una jornada anterior también cuenta.
      */
     int pendingPredictions(Edition edition, Prediction prediction, Instant now) {
         if (!countsPending(edition)) return 0;
-        Instant deadline = now.plus(PENDING_WINDOW);
         List<Long> open = openMatches(edition, now,
-                id -> matchRepository.findUnfinishedStartingBetween(id, now.minus(LIVE_WINDOW),
-                        deadline.plus(PENDING_WINDOW)),
+                id -> matchRepository.findUnfinishedStartingBetween(id, now.minus(LIVE_WINDOW), now.plus(LOOKAHEAD)),
                 matchRepository::findByCompetitionId);
         if (open.isEmpty()) return 0;
         if (prediction == null) return open.size();
@@ -251,15 +252,14 @@ public class LeagueSummaryService {
     }
 
     /**
-     * Los partidos de la jornada en curso que aún se pueden predecir y se cierran en la próxima semana.
+     * Los partidos de la jornada en curso que aún se pueden predecir, los mismos que enseña el inicio de la liga,
+     * y los que se cierran en la próxima semana.
      *
      * @param unfinished partidos sin terminar de una competición en la ventana de pendientes
      * @param calendar   calendario entero de una competición, para los cierres por jornada o por día
      */
     private List<Long> openMatches(Edition edition, Instant now, Function<Long, List<Match>> unfinished,
                                    Function<Long, List<Match>> calendar) {
-        // Con cierre por jornada (o por semana, en la NFL) un partido de dentro de diez días se cierra con el
-        // primero de su jornada: se buscan dos ventanas y luego se cuenta lo que se cierra en la próxima semana.
         // Se mira también el último día para dar con el partido en directo que marca la jornada en curso.
         Instant deadline = now.plus(PENDING_WINDOW);
         List<Match> sinceStart = MatchSelectionService.competitionIds(matchSelectionService, edition).stream()
@@ -285,10 +285,17 @@ public class LeagueSummaryService {
         Map<Long, Instant> lockTimes = MatchdayLock.lockTimes(edition, upcoming,
                 MatchdayLock.needsWholeCalendar(edition)
                         ? MatchSelectionService.leagueCalendar(matchSelectionService, edition, calendar) : upcoming);
-        return upcoming.stream()
+        Predicate<Match> open = m -> {
+            Instant lock = lockTimes.getOrDefault(m.getId(), m.getMatchDate());
+            return lock == null || lock.isAfter(now);
+        };
+        String round = upcoming.stream().filter(open).min(Comparator.comparing(Match::getMatchDate))
+                .map(m -> MatchRound.label(edition, m)).orElse(null);
+        return upcoming.stream().filter(open)
                 .filter(m -> {
                     Instant lock = lockTimes.getOrDefault(m.getId(), m.getMatchDate());
-                    return lock == null || lock.isAfter(now) && lock.isBefore(deadline);
+                    return lock == null || lock.isBefore(deadline)
+                            || round != null && round.equals(MatchRound.label(edition, m));
                 })
                 .map(Match::getId)
                 .toList();
