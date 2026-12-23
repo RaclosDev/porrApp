@@ -676,19 +676,35 @@ body:has(.offline-wait) .offline-pill {
   }
 }
 
+.poker-history-actions .poker-history-icon-btn {
+  padding: 0;
+}
+
 /* Letra del sistema muy grande. */
 @media (max-width: 20em) {
-  .home-list-header.has-extra {
+  .home-list-header:has(.round-participants) {
     flex-wrap: wrap;
   }
 
-  .home-list-header.has-extra h2 {
+  .home-list-header:has(.round-participants) h2 {
     flex: 1 0 100%;
   }
 
   .mobile-nav-item span {
     font-size: 11px;
     letter-spacing: 0;
+  }
+
+  .poker-history-actions {
+    flex-wrap: wrap;
+  }
+
+  .poker-history-payments-btn {
+    flex: 1 0 100%;
+  }
+
+  .poker-history-payments-btn > span:first-of-type {
+    white-space: normal;
   }
 
   /* Los puntos, siempre a la vista. */

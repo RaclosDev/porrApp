@@ -568,7 +568,7 @@
   .home-match-card {
     container: home-match / inline-size;
   }
-  @container home-match (max-width: 12rem) {
+  @container home-match (max-width: 13rem) {
     .home-match-teams {
       grid-template-columns: minmax(0, 1fr);
     }
