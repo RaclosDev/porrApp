@@ -10,12 +10,10 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.List;
-import java.util.concurrent.TimeUnit;
 
 /**
  * Pone al día los puntos guardados de los cuadros propios que se calcularon antes de sumar «Pasa de grupo» y
@@ -33,42 +31,45 @@ public class OwnBracketScoreRefresh {
     private final PredictionRepository predictions;
     private final CustomBracketScoringService scoring;
     private final ScoreInvalidationService invalidation;
+    private final TransactionTemplate transactions;
 
     @EventListener(ApplicationReadyEvent.class)
-    @Transactional
     public void onStart() {
         refresh();
     }
 
-    /** Una vez más cuando la versión anterior ya se ha apagado: hasta entonces puede guardar puntos con su cálculo. */
-    @Scheduled(initialDelay = 10, timeUnit = TimeUnit.MINUTES)
-    @Transactional
-    public void afterDeploy() {
-        refresh();
-    }
-
+    /**
+     * Cada liga va en su propia transacción: una que falle, aunque sea por la base de datos, ni impide arrancar ni
+     * deja sin poner al día las demás, y ninguna se queda bloqueada mientras se repasan todas.
+     */
     int refresh() {
+        List<Long> ids;
+        try {
+            ids = transactions.execute(status -> editions.findByPoolFormatIn(FORMATS).stream()
+                    .filter(edition -> PredictableBracket.applies(edition) && !DrawnKnockout.applies(edition))
+                    .map(Edition::getId).toList());
+        } catch (RuntimeException e) {
+            log.warn("No se pudieron repasar los puntos de los cuadros propios", e);
+            return 0;
+        }
         int refreshed = 0;
-        for (Edition edition : editions.findByPoolFormatIn(FORMATS)) {
-            if (!PredictableBracket.applies(edition) || DrawnKnockout.applies(edition)) continue;
-            if (!stale(edition)) continue;
-            invalidation.invalidateEdition(edition.getId());
-            refreshed++;
+        for (Long id : ids) {
+            try {
+                if (Boolean.TRUE.equals(transactions.execute(status -> refresh(id)))) refreshed++;
+            } catch (RuntimeException e) {
+                log.warn("No se pudieron poner al día los puntos de la edición {}", id, e);
+            }
         }
         if (refreshed > 0) log.info("Puntos de cuadro propio pendientes de recalcular en {} ligas", refreshed);
         return refreshed;
     }
 
-    /** Un cuadro que no se pueda puntuar no impide arrancar ni poner al día el resto. */
-    private boolean stale(Edition edition) {
-        try {
-            return predictions.findByEditionId(edition.getId()).stream()
-                    .filter(prediction -> prediction.getScoreCalculatedAt() != null && prediction.getBracketData() != null)
-                    .anyMatch(this::differs);
-        } catch (RuntimeException e) {
-            log.warn("No se pudieron comprobar los puntos de la edición {}", edition.getId(), e);
-            return false;
-        }
+    private boolean refresh(Long editionId) {
+        boolean stale = predictions.findByEditionId(editionId).stream()
+                .filter(prediction -> prediction.getScoreCalculatedAt() != null && prediction.getBracketData() != null)
+                .anyMatch(this::differs);
+        if (stale) invalidation.invalidateEdition(editionId);
+        return stale;
     }
 
     private boolean differs(Prediction prediction) {
