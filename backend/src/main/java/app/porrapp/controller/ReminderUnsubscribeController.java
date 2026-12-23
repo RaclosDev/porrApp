@@ -32,11 +32,10 @@ public class ReminderUnsubscribeController {
     public ResponseEntity<String> ask(@RequestParam(name = "c", required = false) String account,
                                       @RequestParam(name = "f", required = false) String signature) {
         if (!unsubscribe.isValid(account, signature)) return invalid();
-        // Los dos valores ya están comprobados: solo pueden ser cifras y la firma del servidor.
         return page(HttpStatus.OK, "Recordatorios por correo", """
                 <p>¿Quieres dejar de recibir los recordatorios de predicción?</p>
-                <form method="post" action="%s?c=%s&amp;f=%s"><button>Desactivar recordatorios</button></form>"""
-                .formatted(ReminderUnsubscribe.PATH, account, signature));
+                <form method="post" action="%s"><button>Desactivar recordatorios</button></form>"""
+                .formatted(unsubscribe.formAction(account)));
     }
 
     @PostMapping
