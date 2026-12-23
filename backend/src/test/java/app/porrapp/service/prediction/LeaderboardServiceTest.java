@@ -11,6 +11,7 @@ import app.porrapp.model.Match;
 import app.porrapp.model.MatchPrediction;
 import app.porrapp.model.MatchStatusNormalized;
 import app.porrapp.model.Membership;
+import app.porrapp.model.PoolFormat;
 import app.porrapp.model.Prediction;
 import app.porrapp.model.UserAccount;
 import app.porrapp.repository.EditionRepository;
@@ -18,6 +19,7 @@ import app.porrapp.repository.MatchPredictionRepository;
 import app.porrapp.repository.MembershipRepository;
 import app.porrapp.repository.MatchRepository;
 import app.porrapp.repository.PredictionRepository;
+import app.porrapp.repository.ScoredPick;
 import app.porrapp.scoring.ScoringRuleSet;
 import app.porrapp.scoring.DefaultScoringStrategy;
 import app.porrapp.util.AppTime;
@@ -84,7 +86,7 @@ class LeaderboardServiceTest {
                 scoringStrategy, membershipRepository, null, scorerPickRepository, leagueClosure, null);
         leaderboardService = new LeaderboardService(predictionRepository, matchRepository, matchPredictionRepository,
                 membershipRepository, editionRepository, scorer);
-        matchdayBreakdownService = new MatchdayBreakdownService(editionRepository, predictionRepository,
+        matchdayBreakdownService = new MatchdayBreakdownService(editionRepository,
                 matchRepository, matchPredictionRepository, membershipRepository, null);
     }
 
@@ -347,14 +349,6 @@ class LeaderboardServiceTest {
     @Test
     @DisplayName("getMatchdayBreakdown agrupa los puntos por jornada y marca la jornada actual")
     void getMatchdayBreakdown_GroupsPointsByRoundAndMarksCurrentMatchday() {
-        UserAccount user = UserAccount.builder().id(10L).participantName("Jugador 1").build();
-        Prediction pred = Prediction.builder()
-                .id(100L)
-                .user(user)
-                .name("Porra 1")
-                .paymentStatus("PAID")
-                .build();
-
         Match jornada1 = Match.builder()
                 .round("Jornada 1")
                 .matchDate(AppTime.fromLocal(LocalDateTime.of(2026, 8, 15, 17, 30)))
@@ -374,24 +368,17 @@ class LeaderboardServiceTest {
                 .status(MatchStatusNormalized.SCHEDULED)
                 .build();
 
-        MatchPrediction jornada1Exact = MatchPrediction.builder()
-                .id(1L).prediction(pred).match(jornada1).pointsAwarded(3).build();
-        MatchPrediction jornada2Sign = MatchPrediction.builder()
-                .id(2L).prediction(pred).match(jornada2).pointsAwarded(1).build();
-        MatchPrediction jornada2Exact = MatchPrediction.builder()
-                .id(3L).prediction(pred).match(jornada2).pointsAwarded(2).build();
-        MatchPrediction jornada3Sign = MatchPrediction.builder()
-                .id(4L).prediction(pred).match(jornada3).pointsAwarded(4).build();
-
-        when(predictionRepository.findByEditionLeagueIdWithUserAndEdition(10L)).thenReturn(List.of(pred));
         when(editionRepository.findByLeagueIdAndStatus(10L, "ACTIVE"))
                 .thenReturn(Optional.of(Edition.builder()
                         .competition(Competition.builder().id(4L).build())
                         .build()));
         when(matchRepository.findByCompetitionId(4L))
                 .thenReturn(List.of(jornada3, jornada1, jornada2));
-        when(matchPredictionRepository.findByPredictionEditionLeagueId(10L))
-                .thenReturn(List.of(jornada1Exact, jornada2Sign, jornada2Exact, jornada3Sign));
+        when(matchPredictionRepository.findScoredByLeagueId(10L)).thenReturn(List.of(
+                new ScoredPick(100L, jornada1, 3),
+                new ScoredPick(100L, jornada2, 1),
+                new ScoredPick(100L, jornada2, 2),
+                new ScoredPick(100L, jornada3, 4)));
 
         List<MatchdayPointsDTO> breakdown = matchdayBreakdownService.getMatchdayBreakdown(10L);
 
@@ -424,13 +411,12 @@ class LeaderboardServiceTest {
                 .matchDate(AppTime.fromLocal(LocalDateTime.of(2026, 11, 28, 18, 0)))
                 .finished(false).status(MatchStatusNormalized.SCHEDULED).build();
 
-        when(predictionRepository.findByEditionLeagueIdWithUserAndEdition(10L)).thenReturn(List.of());
         when(editionRepository.findByLeagueIdAndStatus(10L, "ACTIVE"))
                 .thenReturn(Optional.of(Edition.builder()
                         .competition(Competition.builder().id(4L).build())
                         .build()));
         when(matchRepository.findByCompetitionId(4L)).thenReturn(List.of(played, late, next));
-        when(matchPredictionRepository.findByPredictionEditionLeagueId(10L)).thenReturn(List.of());
+        when(matchPredictionRepository.findScoredByLeagueId(10L)).thenReturn(List.of());
 
         List<MatchdayPointsDTO> breakdown = matchdayBreakdownService.getMatchdayBreakdown(10L);
 
@@ -440,10 +426,64 @@ class LeaderboardServiceTest {
         assertTrue(breakdown.get(1).isCurrent());
     }
 
+    @Test
+    @DisplayName("getMatchdayBreakdown: los puntos de un partido que ya no está en el calendario se siguen contando")
+    void getMatchdayBreakdown_KeepsPointsOfMatchesOutsideTheCalendar() {
+        Match inCalendar = Match.builder().id(1L).round("Jornada 1")
+                .matchDate(AppTime.fromLocal(LocalDateTime.of(2026, 8, 15, 17, 30)))
+                .finished(true).status(MatchStatusNormalized.FINISHED).build();
+        Match removed = Match.builder().id(2L).round("Jornada 2")
+                .matchDate(AppTime.fromLocal(LocalDateTime.of(2026, 8, 22, 18, 0)))
+                .finished(true).status(MatchStatusNormalized.FINISHED).build();
+        when(editionRepository.findByLeagueIdAndStatus(10L, "ACTIVE")).thenReturn(Optional.of(
+                Edition.builder().competition(Competition.builder().id(4L).build()).build()));
+        when(matchRepository.findByCompetitionId(4L)).thenReturn(List.of(inCalendar));
+        when(matchPredictionRepository.findScoredByLeagueId(10L)).thenReturn(List.of(
+                new ScoredPick(100L, inCalendar, 1),
+                new ScoredPick(100L, removed, 3)));
+
+        List<MatchdayPointsDTO> breakdown = matchdayBreakdownService.getMatchdayBreakdown(10L);
+
+        assertEquals(List.of("Jornada 1", "Jornada 2"), breakdown.stream().map(MatchdayPointsDTO::getLabel).toList());
+        assertEquals(3, breakdown.get(1).getPointsByPrediction().get(100L));
+        assertEquals(0, breakdown.get(1).getMatchCount());
+    }
+
+    @Test
+    @DisplayName("getMatchdayBreakdown en superviviente no cuenta lo elegido para después de caer")
+    void getMatchdayBreakdown_SurvivorIgnoresPointsAfterElimination() {
+        Edition edition = Edition.builder().competition(Competition.builder().id(4L).build())
+                .poolFormat(PoolFormat.SURVIVOR).build();
+        Prediction fallen = Prediction.builder().id(100L).edition(edition).build();
+        Prediction alive = Prediction.builder().id(200L).edition(edition).build();
+        Match lost = survivorMatch(1L, "Jornada 1", 15, 0, 1);
+        Match won = survivorMatch(2L, "Jornada 2", 22, 2, 0);
+        when(editionRepository.findByLeagueIdAndStatus(10L, "ACTIVE")).thenReturn(Optional.of(edition));
+        when(matchRepository.findByCompetitionId(4L)).thenReturn(List.of(lost, won));
+        when(matchPredictionRepository.findScoredByLeagueId(10L)).thenReturn(List.of(
+                new ScoredPick(200L, lost, 1), new ScoredPick(100L, won, 1), new ScoredPick(200L, won, 1)));
+        when(matchPredictionRepository.findByPredictionEditionLeagueId(10L)).thenReturn(List.of(
+                MatchPrediction.builder().prediction(fallen).match(lost).predictionSign("1").build(),
+                MatchPrediction.builder().prediction(fallen).match(won).predictionSign("1").pointsAwarded(1).build(),
+                MatchPrediction.builder().prediction(alive).match(lost).predictionSign("2").pointsAwarded(1).build(),
+                MatchPrediction.builder().prediction(alive).match(won).predictionSign("1").pointsAwarded(1).build()));
+
+        List<MatchdayPointsDTO> breakdown = matchdayBreakdownService.getMatchdayBreakdown(10L);
+
+        assertEquals(java.util.Map.of(200L, 1), breakdown.get(0).getPointsByPrediction());
+        assertEquals(java.util.Map.of(200L, 1), breakdown.get(1).getPointsByPrediction());
+    }
+
+    private static Match survivorMatch(long id, String round, int day, int home, int away) {
+        return Match.builder().id(id).round(round).homeScore(home).awayScore(away)
+                .matchDate(AppTime.fromLocal(LocalDateTime.of(2026, 8, day, 18, 0)))
+                .finished(true).status(MatchStatusNormalized.FINISHED).build();
+    }
+
     /** Cuadro que solo acierta el campeón, para comparar lo que da con cada reglamento. */
     private static Prediction championPrediction(long id, Edition edition) {
         if (edition.getCompetition() == null) edition.setCompetition(Competition.builder().externalId(Competition.WORLD_CUP_EXTERNAL_ID).build());
-        if (edition.getPoolFormat() == null) edition.setPoolFormat(app.porrapp.model.PoolFormat.FULL_BRACKET);
+        if (edition.getPoolFormat() == null) edition.setPoolFormat(PoolFormat.FULL_BRACKET);
         PredictionDataDTO bracket = new PredictionDataDTO();
         bracket.setChampion("España");
         return Prediction.builder()
