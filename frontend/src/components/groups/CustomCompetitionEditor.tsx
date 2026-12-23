@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import DialogBackdrop from '../DialogBackdrop';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
@@ -15,6 +15,7 @@ import { fetchCustomMatches, fetchCustomTeams } from '../../services/api';
 import type { Group } from '../../types/api';
 import { errorMessage } from '../../utils/errors';
 import { queryKeys } from '../../services/queryKeys';
+import { leaguePredictionsQuery } from '../../services/queries';
 import { useDialogFocus } from '../../hooks/useDialogFocus';
 import { LeagueAvatar } from '../Avatar';
 import CustomSummaryTab from './custom/CustomSummaryTab';
@@ -63,6 +64,8 @@ export default function CustomCompetitionEditor({
   });
   const teams = teamsQuery.data ?? [];
   const matches = matchesQuery.data ?? [];
+  const { data: predictions } = useQuery(leaguePredictionsQuery(groupKey));
+  const predicted = Array.isArray(predictions) && predictions.length > 0;
   const loading = teamsQuery.isLoading || matchesQuery.isLoading;
   const loadError = teamsQuery.error ?? matchesQuery.error;
   const results = matches.filter((match) => !isBye(match) && match.finished).length;
@@ -71,7 +74,27 @@ export default function CustomCompetitionEditor({
 
   useDialogFocus(panelRef, { onEscape: () => !busy && onClose() });
 
+  // Al guardar se apaga todo y el foco se pierde: vuelve a donde estaba o, si ya no se puede, a su fila.
+  const focusBack = useRef<(Element | null | undefined)[]>([]);
+  useEffect(() => {
+    if (busy) return;
+    const candidates = focusBack.current;
+    focusBack.current = [];
+    if (document.activeElement && document.activeElement !== document.body) return;
+    const target = candidates.find((item) => item?.isConnected && !item.matches(':disabled'));
+    if (target instanceof HTMLElement) target.focus();
+  }, [busy]);
+
   const save: SaveAction = async (action, success) => {
+    const origin = document.activeElement;
+    const row = origin?.closest('li');
+    focusBack.current = [
+      origin,
+      row,
+      row?.nextElementSibling,
+      row?.previousElementSibling,
+      origin?.closest('[role="tabpanel"]'),
+    ];
     setBusy(true);
     setError('');
     try {
@@ -192,6 +215,7 @@ export default function CustomCompetitionEditor({
             <fieldset
               disabled={busy}
               id={`custom-admin-panel-${tab}`}
+              tabIndex={-1}
               role="tabpanel"
               aria-labelledby={`custom-admin-tab-${tab}`}
               className="league-admin-panel-section min-w-0 border-0 m-0 p-0"
@@ -207,12 +231,20 @@ export default function CustomCompetitionEditor({
                   goTo={goTo}
                 />
               )}
-              {tab === 'teams' && <CustomTeamsTab group={group} teams={teams} save={save} />}
+              {tab === 'teams' && (
+                <CustomTeamsTab group={group} teams={teams} predicted={predicted} save={save} />
+              )}
               {tab === 'matches' && (
                 <CustomMatchesTab group={group} teams={teams} matches={matches} save={save} />
               )}
               {tab === 'results' && (
-                <CustomResultsTab group={group} matches={matches} save={save} goTo={goTo} />
+                <CustomResultsTab
+                  group={group}
+                  matches={matches}
+                  predicted={predicted}
+                  save={save}
+                  goTo={goTo}
+                />
               )}
             </fieldset>
           )}

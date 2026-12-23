@@ -1,4 +1,4 @@
-import { cleanup, render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import CustomCompetitionEditor from '../../components/groups/CustomCompetitionEditor';
@@ -16,6 +16,8 @@ const api = vi.hoisted(() => ({
   deleteCustomTeam: vi.fn(),
   addCustomMatch: vi.fn(),
   setCustomResult: vi.fn(),
+  clearCustomResult: vi.fn(),
+  fetchPredictions: vi.fn(),
   setCustomMatchDate: vi.fn(),
   deleteCustomMatch: vi.fn(),
   fetchCustomLockState: vi.fn(),
@@ -95,6 +97,7 @@ describe('CustomCompetitionEditor', () => {
     Object.values(api).forEach((fn) => fn.mockReset().mockResolvedValue(undefined));
     api.fetchCustomTeams.mockResolvedValue(TEAMS);
     api.fetchCustomMatches.mockResolvedValue([]);
+    api.fetchPredictions.mockResolvedValue([]);
     api.fetchCustomLockState.mockResolvedValue(LOCK_STATE);
     api.fetchCompetitions.mockResolvedValue([
       { id: 4, name: 'LaLiga EA Sports', externalId: 'esp.1', formatType: 'LEAGUE' },
@@ -310,7 +313,12 @@ describe('CustomCompetitionEditor', () => {
     expect(screen.queryByLabelText('Fase')).not.toBeInTheDocument();
     expect(screen.getByLabelText('Ronda')).toHaveAttribute('max', '1');
     chooseOption(screen.getByLabelText('Local'), '3');
-    expect(screen.getByLabelText('Visitante')).toHaveTextContent('Descanso (pasa directo)');
+    // El descanso hay que elegirlo: olvidar el visitante no crea un pase directo.
+    const away = screen.getByLabelText('Visitante');
+    expect(away).toHaveTextContent('Elige equipo');
+    expect(away.closest('form')!.checkValidity()).toBe(false);
+    chooseOption(away, 'bye');
+    expect(away).toHaveTextContent('Descanso (pasa directo)');
     fireEvent.click(screen.getByRole('button', { name: 'Añadir partido' }));
 
     await waitFor(() =>
@@ -444,5 +452,99 @@ describe('CustomCompetitionEditor', () => {
     await waitFor(() => expect(api.linkOfficialCompetition).toHaveBeenCalledWith(7, 10));
     expect(confirm).toHaveBeenCalled();
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith());
+  });
+
+  const done = (fields: Partial<Match> = {}) =>
+    match({ finished: true, homeScore: 2, awayScore: 1, ...fields });
+
+  it('la fila enseña el resultado de otro administrador, salvo si se está cambiando', async () => {
+    api.fetchCustomMatches.mockResolvedValue([done()]);
+    setup();
+    await openTab(/Resultados/);
+    expect(screen.getByLabelText('Goles de Leones')).toHaveValue(2);
+
+    const reload = (homeScore: number) => {
+      api.fetchCustomMatches.mockResolvedValue([done({ homeScore })]);
+      return queryClient.invalidateQueries({ queryKey: ['customMatches', '7'] });
+    };
+    await act(() => reload(4));
+    await waitFor(() => expect(screen.getByLabelText('Goles de Leones')).toHaveValue(4));
+
+    fireEvent.change(screen.getByLabelText('Goles de Tigres'), { target: { value: '3' } });
+    await act(() => reload(5));
+    expect(screen.getByLabelText('Goles de Leones')).toHaveValue(4);
+    expect(screen.getByLabelText('Goles de Tigres')).toHaveValue(3);
+  });
+
+  it('quita un resultado y, con predicciones hechas, lo confirma antes', async () => {
+    api.fetchCustomMatches.mockResolvedValue([done(), match({ id: 11, home: 'Osos' })]);
+    setup();
+    await openTab(/Resultados/);
+    fireEvent.click(screen.getByRole('button', { name: 'Todos' }));
+    const name = 'Quitar resultado de Leones – Tigres';
+    expect(screen.getAllByRole('button', { name: /^Quitar resultado/ })).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name }));
+    await waitFor(() => expect(api.clearCustomResult).toHaveBeenCalledWith(7, 10));
+
+    cleanup();
+    queryClient.clear();
+    api.fetchPredictions.mockResolvedValue([{ key: '1' }]);
+    setup();
+    await openTab(/Resultados/);
+    fireEvent.click(screen.getByRole('button', { name: 'Todos' }));
+    fireEvent.click(screen.getByRole('button', { name }));
+    expect(screen.getByText('¿Quitar el resultado y sus puntos?')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'No' }));
+    await waitFor(() => expect(screen.getByRole('button', { name })).toHaveFocus());
+    expect(api.clearCustomResult).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sí' }));
+    await waitFor(() => expect(api.clearCustomResult).toHaveBeenCalledTimes(2));
+  });
+
+  it('con predicciones hechas no deja añadir ni quitar equipos', async () => {
+    api.fetchPredictions.mockResolvedValue([{ key: '1' }]);
+    setup();
+    await openTab(/Equipos/);
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Añadir equipo' })).toBeDisabled(),
+    );
+    expect(screen.getByRole('button', { name: 'Eliminar equipo Osos' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Cambiar el escudo de Osos' })).toBeEnabled();
+    expect(screen.getAllByText(/Con predicciones hechas/)).toHaveLength(1);
+
+    cleanup();
+    setup('MATCH_DAY');
+    await openTab(/Equipos/);
+    expect(screen.getByRole('button', { name: 'Añadir equipo' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Eliminar equipo Osos' })).toBeDisabled();
+  });
+
+  it('el foco vuelve a la fila al guardar un resultado y a la siguiente al borrar', async () => {
+    api.fetchCustomMatches.mockResolvedValue([match({}), match({ id: 11, home: 'Osos' })]);
+    setup();
+    await openTab(/Resultados/);
+    fireEvent.change(screen.getByLabelText('Goles de Leones'), { target: { value: '2' } });
+    fireEvent.change(
+      screen.getByLabelText('Goles de Tigres', { selector: '#custom-admin-result-10-away' }),
+      {
+        target: { value: '1' },
+      },
+    );
+    const button = screen.getByRole('button', { name: 'Guardar resultado de Leones – Tigres' });
+    button.focus();
+    api.fetchCustomMatches.mockResolvedValue([done(), match({ id: 11, home: 'Osos' })]);
+    fireEvent.click(button);
+    await waitFor(() => expect(document.activeElement).toHaveTextContent('Osos'));
+    expect(document.activeElement!.tagName).toBe('LI');
+
+    await openTab(/Partidos/);
+    fireEvent.click(screen.getByRole('button', { name: 'Eliminar el partido Leones – Tigres' }));
+    api.fetchCustomMatches.mockResolvedValue([match({ id: 11, home: 'Osos' })]);
+    fireEvent.click(screen.getByRole('button', { name: 'Sí' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: /^Eliminar el partido Leones/ })).toBeNull(),
+    );
+    await waitFor(() => expect(document.activeElement).toHaveTextContent('Osos'));
   });
 });
