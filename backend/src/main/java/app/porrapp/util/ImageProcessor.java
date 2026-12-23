@@ -46,6 +46,8 @@ public final class ImageProcessor {
     static final int MAX_JPEG_SCANS = 32;
 
     private static final float JPEG_QUALITY = 0.85f;
+    /** Un PNG sin transparencia que pasa a JPEG: algo más de calidad, para que un logo no saque halos. */
+    private static final float CONVERTED_JPEG_QUALITY = 0.92f;
 
     /**
      * Decodificar ocupa varios MB por imagen: como mucho dos a la vez, para que muchas subidas
@@ -93,11 +95,22 @@ public final class ImageProcessor {
         acquire(slots, waitMillis);
         try {
             BufferedImage source = decode(raw, format);
-            BufferedImage scaled = scaleDown(source, format);
-            return encode(scaled, format);
+            return encode(scaleDown(source, format, MAX_OUTPUT_DIMENSION), format);
         } finally {
             slots.release();
         }
+    }
+
+    /**
+     * Versión pequeña de una imagen ya guardada (normalizada por {@link #process}). No espera turno:
+     * quien la pide limita cuántas se hacen a la vez.
+     */
+    static ProcessedImage thumbnail(byte[] stored, int side) {
+        String format = detectFormat(stored);
+        if (format == null) {
+            throw invalid();
+        }
+        return encode(scaleDown(decode(stored, format), format, side), format);
     }
 
     private static void acquire(Semaphore slots, long waitMillis) {
@@ -203,10 +216,18 @@ public final class ImageProcessor {
         }
     }
 
-    private static BufferedImage scaleDown(BufferedImage source, String format) {
+    private static BufferedImage scaleDown(BufferedImage source, String format, int maxSide) {
+        // Por mitades: reducir de golpe a menos de la mitad deja los bordes dentados.
+        while (Math.max(source.getWidth(), source.getHeight()) > maxSide * 2) {
+            source = resize(source, format, Math.max(source.getWidth(), source.getHeight()) / 2);
+        }
+        return resize(source, format, maxSide);
+    }
+
+    private static BufferedImage resize(BufferedImage source, String format, int maxSide) {
         int w = source.getWidth();
         int h = source.getHeight();
-        double ratio = Math.min(1.0, (double) MAX_OUTPUT_DIMENSION / Math.max(w, h));
+        double ratio = Math.min(1.0, (double) maxSide / Math.max(w, h));
         int targetW = Math.max(1, (int) Math.round(w * ratio));
         int targetH = Math.max(1, (int) Math.round(h * ratio));
 
@@ -231,32 +252,69 @@ public final class ImageProcessor {
 
     private static ProcessedImage encode(BufferedImage image, String format) {
         try {
-            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-            if ("png".equals(format)) {
-                if (!ImageIO.write(image, "png", bytes)) {
-                    throw invalid();
-                }
-                return new ProcessedImage(bytes.toByteArray(), "image/png");
+            if (!"png".equals(format)) {
+                return new ProcessedImage(jpeg(image, JPEG_QUALITY), "image/jpeg");
             }
-
-            Iterator<ImageWriter> writers = ImageIO.getImageWritersByFormatName("jpeg");
-            if (!writers.hasNext()) {
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            if (!ImageIO.write(image, "png", bytes)) {
                 throw invalid();
             }
-            ImageWriter writer = writers.next();
-            try (MemoryCacheImageOutputStream out = new MemoryCacheImageOutputStream(bytes)) {
-                ImageWriteParam param = writer.getDefaultWriteParam();
-                param.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
-                param.setCompressionQuality(JPEG_QUALITY);
-                writer.setOutput(out);
-                writer.write(null, new IIOImage(image, null, null), param);
-            } finally {
-                writer.dispose();
+            // Una foto en PNG pesa unas veinte veces más que en JPEG. Con transparencia, o si apenas se
+            // gana (un logo de colores planos), se queda en PNG.
+            if (isOpaque(image)) {
+                byte[] jpeg = jpeg(withoutAlpha(image), CONVERTED_JPEG_QUALITY);
+                if (jpeg.length * 2 < bytes.size()) {
+                    return new ProcessedImage(jpeg, "image/jpeg");
+                }
             }
-            return new ProcessedImage(bytes.toByteArray(), "image/jpeg");
+            return new ProcessedImage(bytes.toByteArray(), "image/png");
         } catch (IOException e) {
             throw invalid();
         }
+    }
+
+    /** Ningún píxel es transparente, tenga o no canal alfa. */
+    private static boolean isOpaque(BufferedImage image) {
+        if (!image.getColorModel().hasAlpha()) return true;
+        int[] row = new int[image.getWidth()];
+        for (int y = 0; y < image.getHeight(); y++) {
+            image.getRGB(0, y, row.length, 1, row, 0, row.length);
+            for (int pixel : row) {
+                if (pixel >>> 24 != 0xFF) return false;
+            }
+        }
+        return true;
+    }
+
+    private static BufferedImage withoutAlpha(BufferedImage image) {
+        if (image.getType() == BufferedImage.TYPE_INT_RGB) return image;
+        BufferedImage out = new BufferedImage(image.getWidth(), image.getHeight(), BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = out.createGraphics();
+        try {
+            g.drawImage(image, 0, 0, null);
+        } finally {
+            g.dispose();
+        }
+        return out;
+    }
+
+    private static byte[] jpeg(BufferedImage image, float quality) throws IOException {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        Iterator<ImageWriter> writers = ImageIO.getImageWritersByFormatName("jpeg");
+        if (!writers.hasNext()) {
+            throw invalid();
+        }
+        ImageWriter writer = writers.next();
+        try (MemoryCacheImageOutputStream out = new MemoryCacheImageOutputStream(bytes)) {
+            ImageWriteParam param = writer.getDefaultWriteParam();
+            param.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
+            param.setCompressionQuality(quality);
+            writer.setOutput(out);
+            writer.write(null, new IIOImage(image, null, null), param);
+        } finally {
+            writer.dispose();
+        }
+        return bytes.toByteArray();
     }
 
     private static BusinessException invalid() {

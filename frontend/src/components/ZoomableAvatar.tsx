@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { UserAvatar } from './Avatar';
 import PhotoViewer from './PhotoViewer';
+import { sizedPhoto } from '../utils/sizedPhoto';
 
 /**
  * Avatar que se ve en grande al pulsarlo. Sin foto es el avatar de letras de siempre, sin
@@ -10,7 +11,7 @@ export default function ZoomableAvatar({
   url,
   name,
   userId,
-  size,
+  size = 32,
 }: {
   url: string | null | undefined;
   name: string;
@@ -33,7 +34,14 @@ export default function ZoomableAvatar({
       >
         {avatar}
       </button>
-      {zoomed && <PhotoViewer url={url} name={name} onClose={() => setZoomed(false)} />}
+      {zoomed && (
+        <PhotoViewer
+          url={url}
+          preview={sizedPhoto(url, size) ?? undefined}
+          name={name}
+          onClose={() => setZoomed(false)}
+        />
+      )}
     </>
   );
 }

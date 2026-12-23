@@ -20,6 +20,15 @@
   /* Avatar sin foto: letras a rotulador en una tinta por usuario (data-ink 0–4), sobre un fondo
      opaco de la misma tinta para que no se transparente al apilarse. Colores ya mezclados: sin
      color-mix(), que html2canvas no sabe leer. */
+  /* Un instante de margen: una foto que ya está en el móvil sale sin que asomen antes las letras. */
+  .avatar-waiting {
+    animation: avatar-waiting 0.01s 0.08s both;
+  }
+  @keyframes avatar-waiting {
+    from {
+      opacity: 0;
+    }
+  }
   .user-avatar-ink {
     font-family: 'Anton', 'Arial Narrow', sans-serif;
     font-weight: 400;

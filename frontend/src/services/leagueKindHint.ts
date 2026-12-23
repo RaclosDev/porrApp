@@ -6,7 +6,7 @@ import { safeLocal } from './safeStorage';
  * Pista de la clase de la liga activa del arranque anterior. Solo sirve para empezar antes a pedir
  * el código y los datos de la pantalla mientras llega la liga de verdad: nunca decide qué se enseña
  * (eso lo dice `leagueKindOf` con lo que contesta el servidor) y se corrige en cuanto la liga llega.
- * No guarda nada de la liga: solo su id y una de tres clases.
+ * No guarda nada de la liga: solo su id, una de tres clases y qué datos pide (`LeagueNeeds`).
  */
 export type LeagueHint = 'poker' | 'scoreboard' | 'other';
 
@@ -27,9 +27,17 @@ export function leagueHintOf(kind: LeagueKind): LeagueHint | null {
   }
 }
 
-export function rememberLeagueHint(groupId: string, hint: LeagueHint): void {
+/** Qué datos usa una liga de predicciones. Solo ids y sí o no: nada de lo que hay en la liga. */
+export interface LeagueNeeds {
+  /** Competición oficial; `null` si la liga tiene partidos propios. */
+  competitionId: number | null;
+  ranking: boolean;
+  matchdays: boolean;
+}
+
+export function rememberLeagueHint(groupId: string, hint: LeagueHint, needs?: LeagueNeeds): void {
   try {
-    safeLocal.setItem(LEAGUE_HINT_KEY, JSON.stringify({ groupId, kind: hint }));
+    safeLocal.setItem(LEAGUE_HINT_KEY, JSON.stringify({ groupId, kind: hint, needs }));
   } catch {
     /* almacenamiento lleno o bloqueado */
   }
@@ -43,6 +51,24 @@ export function readLeagueHint(groupId: string): LeagueHint | null {
     const saved = JSON.parse(raw) as { groupId?: unknown; kind?: unknown } | null;
     if (!saved || typeof saved !== 'object' || saved.groupId !== groupId) return null;
     return HINTS.find((hint) => hint === saved.kind) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Lo que pedía esa liga la última vez; `null` si no se sabe. */
+export function readLeagueNeeds(groupId: string): LeagueNeeds | null {
+  if (readLeagueHint(groupId) !== 'other') return null;
+  try {
+    const { needs } = JSON.parse(safeLocal.getItem(LEAGUE_HINT_KEY) ?? '{}') as {
+      needs?: Partial<LeagueNeeds>;
+    };
+    if (!needs || typeof needs !== 'object') return null;
+    return {
+      competitionId: typeof needs.competitionId === 'number' ? needs.competitionId : null,
+      ranking: needs.ranking === true,
+      matchdays: needs.matchdays === true,
+    };
   } catch {
     return null;
   }

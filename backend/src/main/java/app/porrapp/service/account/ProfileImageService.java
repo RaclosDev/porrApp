@@ -12,6 +12,7 @@ import app.porrapp.repository.UserAccountRepository;
 import app.porrapp.repository.UserAvatarRepository;
 import app.porrapp.util.ImageKeys;
 import app.porrapp.util.ImageProcessor;
+import app.porrapp.util.Thumbnails;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -47,14 +48,18 @@ public class ProfileImageService {
     private final UserAvatarRepository userAvatarRepository;
     private final app.porrapp.service.league.ScoreboardRoster scoreboardRoster;
     private final app.porrapp.repository.MembershipRepository membershipRepository;
+    private final Thumbnails thumbnails;
 
     /** Las ligas del usuario, para avisar solo a ellas cuando cambia su nombre o su foto. */
     public java.util.List<Long> leagueIdsOf(Long userId) {
         return membershipRepository.findByUserId(userId).stream().map(m -> m.getId().getLeagueId()).toList();
     }
 
-    /** Imagen lista para servir. */
-    public record StoredImage(byte[] data, String contentType, Instant updatedAt) {
+    /** Imagen lista para servir; {@code stable}: esa dirección siempre dará estos mismos bytes. */
+    public record StoredImage(byte[] data, String contentType, Instant updatedAt, boolean stable) {
+        public StoredImage(byte[] data, String contentType, Instant updatedAt) {
+            this(data, contentType, updatedAt, true);
+        }
     }
 
     // Ligas
@@ -126,6 +131,27 @@ public class ProfileImageService {
                 .map(i -> new StoredImage(i.getData(), i.getContentType(), i.getUpdatedAt()));
     }
 
+    /** La imagen de la liga reducida a ese lado; con un lado no admitido, la original. */
+    public Optional<StoredImage> getLeagueImage(Long groupId, String key, Integer side) {
+        if (!Thumbnails.supports(side)) return getLeagueImage(groupId, key);
+        League league = leagueRepository.findById(groupId).orElse(null);
+        if (league == null || league.getImageUpdatedAt() == null || !ImageKeys.matches(league.getImageKey(), key)) {
+            return Optional.empty();
+        }
+        return reduced("liga-" + groupId, key, side, league.getImageUpdatedAt(), () -> getLeagueImage(groupId));
+    }
+
+    /**
+     * Sin transacción a propósito: reducir la imagen no debe retener una conexión. Si ahora no se puede
+     * reducir, sale la original, sin guardarla en el navegador como si fuera la pequeña.
+     */
+    private Optional<StoredImage> reduced(String owner, String key, int side, Instant updatedAt,
+            java.util.function.Supplier<Optional<StoredImage>> original) {
+        return thumbnails.of(owner, key, side, () -> original.get().map(StoredImage::data).orElse(null))
+                .map(small -> new StoredImage(small.data(), small.contentType(), updatedAt))
+                .or(() -> original.get().map(i -> new StoredImage(i.data(), i.contentType(), i.updatedAt(), false)));
+    }
+
     private League requireLeagueAdmin(Long groupId, String email) {
         return LeagueAdmins.require(leagueRepository, groupId, email,
                 "Solo el administrador de la liga puede cambiar su imagen.");
@@ -170,6 +196,17 @@ public class ProfileImageService {
         if (!keyOk) return Optional.empty();
         return userAvatarRepository.findById(userId)
                 .map(a -> new StoredImage(a.getData(), a.getContentType(), a.getUpdatedAt()));
+    }
+
+    /** La foto de perfil reducida a ese lado; con un lado no admitido, la original. */
+    public Optional<StoredImage> getAvatar(Long userId, String key, Integer side) {
+        if (!Thumbnails.supports(side)) return getAvatar(userId, key);
+        UserAccount user = userAccountRepository.findById(userId).orElse(null);
+        if (user == null || user.getAvatarUpdatedAt() == null || !ImageKeys.matches(user.getAvatarKey(), key)) {
+            return Optional.empty();
+        }
+        return reduced("usuario-" + userId, key, side, user.getAvatarUpdatedAt(), () -> userAvatarRepository.findById(userId)
+                .map(a -> new StoredImage(a.getData(), a.getContentType(), a.getUpdatedAt())));
     }
 
     /**

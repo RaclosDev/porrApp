@@ -1,6 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { LEAGUE_HINT_KEY } from '../../services/sessionHint';
-import { leagueHintOf, readLeagueHint, rememberLeagueHint } from '../../services/leagueKindHint';
+import {
+  leagueHintOf,
+  readLeagueHint,
+  readLeagueNeeds,
+  rememberLeagueHint,
+} from '../../services/leagueKindHint';
 import { LEAGUE_KINDS } from '../../context/leagueKind';
 
 beforeEach(() => localStorage.clear());
@@ -19,6 +24,20 @@ describe('leagueHintOf', () => {
       (kind) => !['loading', 'error', 'none', 'poker', 'scoreboard'].includes(kind),
     );
     for (const kind of others) expect(leagueHintOf(kind)).toBe('other');
+  });
+});
+
+describe('readLeagueNeeds', () => {
+  it('devuelve lo guardado de esa liga y nada de otra', () => {
+    const needs = { competitionId: 2, ranking: true, matchdays: true };
+    rememberLeagueHint('3', 'other', needs);
+    expect(readLeagueNeeds('3')).toEqual(needs);
+    expect(readLeagueNeeds('4')).toBeNull();
+  });
+
+  it('una pista antigua, sin esos datos, no pide nada', () => {
+    rememberLeagueHint('3', 'other');
+    expect(readLeagueNeeds('3')).toBeNull();
   });
 });
 

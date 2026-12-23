@@ -6,7 +6,6 @@ import {
   fetchGroup,
   fetchLeaderboardMatchdays,
   fetchMatchRadar,
-  fetchMatches,
   fetchTournamentFormat,
   fetchTournamentGroupOdds,
   fetchTournamentStandings,
@@ -14,7 +13,13 @@ import {
 } from '../services/api';
 import { isApiError } from '../services/apiError';
 import { queryKeys } from '../services/queryKeys';
-import { leaderboardQuery, leaguePredictionsQuery, myGroupsQuery } from '../services/queries';
+import {
+  leaderboardQuery,
+  leaguePredictionsQuery,
+  loadMatches,
+  matchesCopyKey,
+  myGroupsQuery,
+} from '../services/queries';
 import { useAppStore } from '../store/useAppStore';
 import type {
   Group,
@@ -261,7 +266,7 @@ export function useLeagueMatches() {
     activeGroupCustomCompetition: isCustomCompetition,
   } = useLeagueState();
 
-  const matchesCacheKey = `cached_matches_${activeCompetitionId}`;
+  const matchesCacheKey = matchesCopyKey(activeCompetitionId);
   const {
     data: matches,
     isLoading: loadingMatches,
@@ -276,9 +281,7 @@ export function useLeagueMatches() {
       if (isCustomCompetition && activeGroupId) {
         return fetchCustomMatches(Number(activeGroupId));
       }
-      const data = await fetchMatches(activeCompetitionId!);
-      localCopy.write(matchesCacheKey, data || []);
-      return data || [];
+      return loadMatches(activeCompetitionId!);
     },
     placeholderData: () => {
       if (isCustomCompetition || !competitionReady) return undefined;

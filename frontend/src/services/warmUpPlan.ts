@@ -1,11 +1,16 @@
 import { DEMO, EMBED } from '../demo/mode';
 import { pokerRoutes } from '../components/poker/pokerRoutes';
-import { readLeagueHint, type LeagueHint } from './leagueKindHint';
+import {
+  readLeagueHint,
+  readLeagueNeeds,
+  type LeagueHint,
+  type LeagueNeeds,
+} from './leagueKindHint';
 import { hasStoredSession } from './sessionHint';
 import { safeLocal } from './safeStorage';
 
 /** Pantallas que solo existen en una clase de liga (y el inicio, que enseña una u otra según la clase). */
-export type WarmUpScreen =
+type WarmUpScreen =
   | 'pokerTable'
   | 'pokerHistory'
   | 'pokerStatistics'
@@ -14,9 +19,17 @@ export type WarmUpScreen =
   | 'boardHistory'
   | 'boardLeague'
   | 'boardTournament'
-  | 'home';
+  | 'home'
+  /** Una liga de predicciones: inicio, ranking o jornadas. */
+  | 'league';
 
-const SCREEN_OF_PATH: Record<string, Exclude<WarmUpScreen, 'home'>> = {
+/** Las que tienen un trozo de código propio que adelantar aquí. */
+export type WarmUpPage = Exclude<WarmUpScreen, 'home' | 'league'>;
+
+/** Pantallas de una liga de predicciones que esperan a su ranking o a sus partidos. */
+const LEAGUE_PATHS = new Set(['/', '/ranking', '/jornadas']);
+
+const SCREEN_OF_PATH: Record<string, WarmUpPage> = {
   [pokerRoutes.table.to]: 'pokerTable',
   [pokerRoutes.history.to]: 'pokerHistory',
   [pokerRoutes.statistics.to]: 'pokerStatistics',
@@ -28,7 +41,7 @@ const SCREEN_OF_PATH: Record<string, Exclude<WarmUpScreen, 'home'>> = {
 };
 
 /** La clase de liga para la que existe cada pantalla. */
-const KIND_OF_SCREEN: Record<Exclude<WarmUpScreen, 'home'>, Exclude<LeagueHint, 'other'>> = {
+const KIND_OF_SCREEN: Record<WarmUpPage, Exclude<LeagueHint, 'other'>> = {
   pokerTable: 'poker',
   pokerHistory: 'poker',
   pokerStatistics: 'poker',
@@ -44,7 +57,9 @@ export interface WarmUpPlan {
   /** La liga activa de este dispositivo (la misma que pedirán las demás consultas del arranque). */
   groupId: string;
   /** La pista guardada de esa liga: de qué clase era la última vez. */
-  hint: Exclude<LeagueHint, 'other'>;
+  hint: LeagueHint;
+  /** Qué pide la liga, en una de predicciones. */
+  needs?: LeagueNeeds;
   search: string;
   /** Descargar el trozo de la pantalla. */
   loadChunk: boolean;
@@ -90,6 +105,18 @@ export function planWarmUp(location: { pathname: string; search: string }): Warm
         screen: 'home',
         groupId,
         hint,
+        search: location.search,
+        loadChunk: false,
+        prefetch: true,
+      };
+    }
+    const needs = LEAGUE_PATHS.has(location.pathname) ? readLeagueNeeds(groupId) : null;
+    if (needs) {
+      return {
+        screen: 'league',
+        groupId,
+        hint: 'other',
+        needs,
         search: location.search,
         loadChunk: false,
         prefetch: true,

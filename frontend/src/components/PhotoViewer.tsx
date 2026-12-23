@@ -9,10 +9,13 @@ import { useBackToClose } from '../hooks/useBackToClose';
  */
 export default function PhotoViewer({
   url,
+  preview,
   name,
   onClose,
 }: {
   url: string;
+  /** La versión pequeña, ya descargada: se ve mientras llega la grande. */
+  preview?: string;
   name: string;
   onClose: () => void;
 }) {
@@ -62,7 +65,12 @@ export default function PhotoViewer({
         aria-label={`Foto de ${name}`}
       >
         <figure className="photo-viewer-figure">
-          <img src={url} alt={`Foto de ${name}`} className="photo-viewer-img" />
+          <img
+            src={url}
+            alt={`Foto de ${name}`}
+            className="photo-viewer-img"
+            style={preview ? { background: `#fff url("${preview}") center / cover` } : undefined}
+          />
           <figcaption className="photo-viewer-name">{name}</figcaption>
         </figure>
         <button

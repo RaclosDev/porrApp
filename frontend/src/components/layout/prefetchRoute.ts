@@ -1,35 +1,38 @@
-/** Descarga por adelantado el código de una página al pasar el ratón por su enlace. */
+/** Si falla no pasa nada: la pantalla lo vuelve a pedir al abrirse. */
+const ignore = () => undefined;
+
+/** Descarga por adelantado el código de una página al pasar el ratón por su enlace o apoyar el dedo. */
 export const prefetchRoute = (path: string) => {
   switch (path) {
     case '/ranking':
-      import('../../pages/Leaderboard');
+      import('../../pages/Leaderboard').catch(ignore);
       break;
     case '/jornadas':
-      import('../../pages/MatchdayPredictor');
+      import('../../pages/MatchdayPredictor').catch(ignore);
       break;
     case '/tabla':
-      import('../../pages/LeagueStandings');
+      import('../../pages/LeagueStandings').catch(ignore);
       break;
     case '/radar':
-      import('../../pages/Radar');
+      import('../../pages/Radar').catch(ignore);
       break;
     case '/bracket':
-      import('../../pages/OfficialBracket');
+      import('../../pages/OfficialBracket').catch(ignore);
       break;
     case '/grupos':
-      import('../../pages/Home');
+      import('../../pages/Home').catch(ignore);
       break;
     case '/search':
-      import('../../pages/Search');
+      import('../../pages/Search').catch(ignore);
       break;
     case '/stats':
-      import('../../pages/Stats');
+      import('../../pages/Stats').catch(ignore);
       break;
     case '/mis-ligas':
-      import('../../pages/GroupsDashboard');
+      import('../../pages/GroupsDashboard').catch(ignore);
       break;
     case '/crear-liga':
-      import('../../pages/CreateLeague');
+      import('../../pages/CreateLeague').catch(ignore);
       break;
   }
 };
