@@ -1,6 +1,6 @@
 import { matchdayFixture, friendPrediction } from '../context/fixtures';
 import type { MatchdayFixture } from '../../types/api';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import MatchFriendsPredictionsModal from '../../components/MatchFriendsPredictionsModal';
@@ -86,6 +86,8 @@ describe('MatchFriendsPredictionsModal', () => {
       .map((avatar) => avatar.querySelector('img')?.getAttribute('src'));
     // Sin foto no se pide /avatar (daría 404): se genera el avatar en el cliente.
     expect(avatarSources).toEqual(['/api/users/1/avatar?v=10']);
+    // Cuando la foto llega, sus iniciales se quitan y solo quedan las de quien no tiene.
+    fireEvent.load(screen.getByTestId('avatar-image').querySelector('img')!);
     expect(screen.getAllByTestId('avatar-generated')).toHaveLength(2);
 
     expect(screen.getByText('Oculto')).toBeInTheDocument();
