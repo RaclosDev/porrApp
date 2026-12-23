@@ -46,13 +46,13 @@ public class BoardResults {
             side.setLeaguePoints(outcome.leaguePoints().getOrDefault(side.getId(), 0));
         }
         sides.saveAll(data.sides());
+        if (match.isPlaying() || match.getFinishedAt() == null) match.setFinishedAt(at);
         match.setStatus(BoardMatch.FINISHED);
-        if (match.getFinishedAt() == null) match.setFinishedAt(at);
         matches.save(match);
     }
 
     /** Al reabrir, el resultado deja de contar hasta que se vuelva a terminar. */
-    public void clear(BoardViews.MatchData data) {
+    public void clear(BoardViews.MatchData data, Instant reopenedAt) {
         for (BoardMatchSide side : data.sides()) {
             side.setFinalTotal(null);
             side.setPlacement(null);
@@ -61,7 +61,7 @@ public class BoardResults {
         sides.saveAll(data.sides());
         BoardMatch match = data.match();
         match.setStatus(BoardMatch.PLAYING);
-        match.setFinishedAt(null);
+        match.setFinishedAt(reopenedAt);
         matches.save(match);
     }
 

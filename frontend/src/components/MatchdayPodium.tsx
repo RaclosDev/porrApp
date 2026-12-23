@@ -24,7 +24,7 @@ export function podiumPlaces(rows: LeaderboardRow[], by: PodiumScore = 'total') 
 }
 
 /** Caras que caben en la pila de un empate; el resto se cuenta en un «+N». */
-const TIE_FACES = 3;
+export const TIE_FACES = 3;
 
 /** «Ana y Luis», «Ana, Luis y Sara» o, si son más, «Ana, Luis y 3 más». */
 export function tieNames(names: string[]) {
@@ -36,7 +36,7 @@ export function tieNames(names: string[]) {
 
 /** En el móvil el cromo es estrecho: las caras del empate, más pequeñas, para que se vean todas. */
 const NARROW = '(max-width: 480px)';
-function useNarrow() {
+export function useNarrow() {
   return useSyncExternalStore(
     (onChange) => {
       if (typeof window.matchMedia !== 'function') return () => {};

@@ -729,6 +729,14 @@ describe('Ajustes de la liga', () => {
     expect(await screen.findByRole('heading', { name: 'Torneo de Magic' })).toBeInTheDocument();
   });
 
+  it('sin juegos, el torneo dice qué falta', async () => {
+    state.league = league({ games: [], tonight: null });
+    show('/liga-juegos');
+    const start = await screen.findByRole('button', { name: 'Empezar un torneo hoy' });
+    expect(start).toBeDisabled();
+    expect(start).toHaveAccessibleDescription('Añade antes un juego.');
+  });
+
   it('los ajustes no repiten borrar ni salir: se hace desde Administrar y Mis ligas', async () => {
     show('/liga-juegos');
     expect(await screen.findByRole('heading', { name: /Jugadores/ })).toBeInTheDocument();

@@ -464,14 +464,24 @@ function Tournament({ board, league }: { board: Board; league: BoardLeague }) {
     >
       <h2 id="board-tournament-title">Torneo</h2>
       {!open ? (
-        <button
-          type="button"
-          className="glass-btn create-league-small-btn"
-          disabled={games.length === 0}
-          onClick={() => setOpen(true)}
-        >
-          Empezar un torneo hoy
-        </button>
+        <>
+          <button
+            type="button"
+            className="glass-btn create-league-small-btn"
+            disabled={games.length === 0}
+            aria-describedby={games.length === 0 ? 'board-tournament-missing' : undefined}
+            onClick={() => setOpen(true)}
+          >
+            Empezar un torneo hoy
+          </button>
+          {games.length === 0 && (
+            <p id="board-tournament-missing" className="poker-note">
+              {league.games.length === 0
+                ? 'Añade antes un juego.'
+                : 'Añade antes un juego que no sea cooperativo.'}
+            </p>
+          )}
+        </>
       ) : (
         <div className="board-editor board-tournament-form panel-in">
           <div className="board-chips board-format-chips" role="radiogroup" aria-label="Formato">

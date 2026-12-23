@@ -80,6 +80,7 @@ public class BoardMatch {
     @Column(name = "started_at", nullable = false)
     private Instant startedAt = Instant.now();
 
+    /** Cuándo terminó. Si está en curso y lo lleva, cuándo se reabrió: da margen para corregirla. */
     @Column(name = "finished_at")
     private Instant finishedAt;
 

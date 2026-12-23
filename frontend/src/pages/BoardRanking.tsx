@@ -4,7 +4,7 @@ import PaperLoading from '../components/PaperLoading';
 import SelectMenu from '../components/SelectMenu';
 import LeagueUnavailable from '../components/LeagueUnavailable';
 import { BoardPeople } from '../components/board/BoardPlayerCard';
-import { pointsLabel, standingRanks } from '../components/board/boardFormat';
+import { podiumSteps, pointsLabel, standingRanks } from '../components/board/boardFormat';
 import EmptyState from '../components/EmptyState';
 import { RosterAvatar, RosterName } from '../components/RosterFaces';
 import { PlaceBadge } from '../components/PlaceBadge';
@@ -60,7 +60,6 @@ export default function BoardRanking({ leagueId }: { leagueId: string | null }) 
   const matches = game ? game.played : data.games.reduce((sum, item) => sum + item.played, 0);
   const byAverage = data.mode === 'AVERAGE';
   const ranks = standingRanks(data.rows, data.mode);
-  const podium = data.rows.filter((row) => row.qualified).slice(0, 3);
 
   return (
     <BoardPeople league={board.league} gameId={gameId}>
@@ -122,9 +121,10 @@ export default function BoardRanking({ leagueId }: { leagueId: string | null }) 
               </div>
               <RosterPodium
                 label={game ? `Podio de ${game.name}` : 'Podio de la liga por puntos'}
-                places={podium.map((row) => ({
+                places={podiumSteps(data.rows, data.mode).map(({ place, tied, tied: [row] }) => ({
                   playerId: row.playerId,
-                  place: ranks[data.rows.indexOf(row)],
+                  place,
+                  tied,
                   name: row.name,
                   value: byAverage
                     ? `${decimal.format(row.average)} de media · ${row.played} ${row.played === 1 ? 'partida' : 'partidas'}`

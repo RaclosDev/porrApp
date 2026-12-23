@@ -23,6 +23,39 @@ it('shows the top three on the shared sticker, with what each mode celebrates', 
   expect(screen.queryByRole('button')).not.toBeInTheDocument();
 });
 
+it('puts everyone tied for a place on the same sticker, like the pools', () => {
+  render(
+    <RosterProfileContext.Provider value={vi.fn()}>
+      <RosterPodium
+        label="Podio de la liga"
+        places={[
+          { playerId: 1, place: 1, name: 'Marta', value: '4 puntos', tied: [places[1]] },
+          { playerId: 2, place: 2, name: 'Jokin', value: '3 puntos', tied: [places[2]] },
+          {
+            playerId: 4,
+            place: 3,
+            name: 'Ana',
+            value: '0 puntos · 0 victorias',
+            tied: [
+              { playerId: 4, name: 'Ana' },
+              { playerId: 5, name: 'Beto' },
+              { playerId: 6, name: 'Eva' },
+            ],
+          },
+        ]}
+      />
+    </RosterProfileContext.Provider>,
+  );
+  expect(screen.getByText('Empate · 3')).toBeInTheDocument();
+  // El empate no abre el perfil de uno solo: amplía el cromo con todos y lo que se celebra.
+  fireEvent.click(
+    screen.getByRole('button', {
+      name: 'Ver el cromo de Ana, Beto y Eva: 3.º, 0 puntos · 0 victorias',
+    }),
+  );
+  expect(screen.getByRole('dialog')).toHaveTextContent('0 victorias');
+});
+
 it('opens the player profile from the sticker, by click or keyboard', () => {
   const open = vi.fn();
   render(

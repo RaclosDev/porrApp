@@ -122,7 +122,7 @@ public class BoardViews {
         }
         return new MatchSummary(match.getId(), match.getGameId(), gameName, match.getSheet(), match.getStatus(),
                 match.getNumber(), playedOn, list, data.entries().size(), match.getTournamentRound(),
-                match.getStartedAt(), match.getFinishedAt());
+                match.getStartedAt(), match.isPlaying() ? null : match.getFinishedAt());
     }
 
     public BoardDTO.Match full(MatchData data, BoardGame game, String leagueName, LocalDate playedOn,
@@ -150,6 +150,6 @@ public class BoardViews {
                 match.getNumber(), match.getGameId(), game == null ? "Juego" : game.getName(), match.getSheet(),
                 match.getRules(), match.getFields(), match.getStatus(), match.getVersion(), match.getTournamentRound(),
                 sideViews, entryViews, outcome.state(), canEdit, canReopen, canDelete,
-                showToken ? match.getWatchToken() : null, match.getStartedAt(), match.getFinishedAt());
+                showToken ? match.getWatchToken() : null, match.getStartedAt(), match.isPlaying() ? null : match.getFinishedAt());
     }
 }
