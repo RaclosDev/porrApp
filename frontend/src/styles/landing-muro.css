@@ -671,7 +671,14 @@ html[data-landing-theme='dark'] .landing-page .landing-anatomy__panel .md-match 
 .landing-muro--auth .fam-auth {
   position: relative;
   width: 100%;
+  min-width: 0;
   padding-block: 0;
+}
+/* Con la letra del sistema aumentada, un botón largo parte su texto en vez de ensanchar la tarjeta. */
+.landing-muro--auth .fam-access .fam-access__btn {
+  padding-block: 6px;
+  line-height: 1.2;
+  white-space: normal;
 }
 @media (max-width: 760px) {
   .landing-page .fam-hero.landing-muro--auth {
