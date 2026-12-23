@@ -478,7 +478,8 @@ class LargeLeagueQueryCountIntegrationTest {
                 int rank = 1 + (int) ranking.stream().mapToInt(ParticipantScoreDTO::getTotal)
                         .filter(total -> total > mineRow.getTotal()).distinct().count();
                 assertThat(summaries).contains(new LeagueSummaryDTO(league.league().getId(), rank,
-                        mineRow.getTotal(), ranking.size(), 4 - predictedUpcoming, false));
+                        mineRow.getTotal(), ranking.size(), 4 - predictedUpcoming, false,
+                        predictedUpcoming == 4, null));
             }
         }
         assertThat(measured.get(1).roundTrips()).as("consultas con 8 ligas frente a 1")

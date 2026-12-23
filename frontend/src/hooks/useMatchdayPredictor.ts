@@ -103,7 +103,9 @@ export function useMatchdayPredictor() {
   const [selectedRound, setSelectedRound] = useState<string | null>(() =>
     requestedRoundIn(location.state),
   );
-  const [seeking, setSeeking] = useState(() => wantsPending(location.state));
+  // Al entrar desde el menú (sin jornada ni persona que mirar) también se busca, pero solo si en la actual no hay nada que ver tuyo.
+  const [toPending] = useState(() => wantsPending(location.state));
+  const [seeking, setSeeking] = useState(() => toPending || location.state == null);
   /** Elegir una jornada a mano para la búsqueda. */
   const chooseRound = (round: string | null) => {
     setSeeking(false);
@@ -282,6 +284,8 @@ export function useMatchdayPredictor() {
       await queryClient.cancelQueries({ queryKey: queryKeys.matchdayFixtures(groupId) });
       queryClient.invalidateQueries({ queryKey: queryKeys.matchdayFixtures(groupId) });
       queryClient.invalidateQueries({ queryKey: queryKeys.leaderboard(groupId) });
+      // Lo que falta, en Inicio y en Mis ligas.
+      queryClient.invalidateQueries({ queryKey: queryKeys.myLeagueSummaries() });
     },
     onError: async (err) => {
       if (isApiError(err) && REJECTED.has(err.status) && (await dropClosed())) {
@@ -494,14 +498,23 @@ export function useMatchdayPredictor() {
   const settled = synced === serverFixtures && !survivorQuery.isLoading;
 
   // Quien llega a predecir y en la jornada actual ya no puede (su partido empezó y sigue sin resultado)
-  // pasa a la siguiente con algo pendiente. Si no la hay cerca, se queda en la actual.
+  // pasa a la siguiente con algo pendiente. Quien solo entra, igual, salvo que ya predijera algo en la
+  // actual: se queda en ella; y le vale la siguiente abierta aunque ya la tenga hecha. Si no la hay cerca,
+  // se queda en la actual.
   const seekFrom = useRef<string | null>(null);
   const seek = useEffectEvent(() => {
     if (!settled || !activeRound || selectedRound !== activeRound) return;
     seekFrom.current ??= activeRound;
     const hops = roundIndex - availableRounds.indexOf(seekFrom.current);
     const next = availableRounds[roundIndex + 1];
-    if (counts.pending > 0 || survivorPicked) setSeeking(false);
+    const stays = toPending
+      ? survivorPicked
+      : !isAuthenticated ||
+        activeGroupIsLocked ||
+        Boolean(survivorQuery.data?.eliminated) ||
+        counts.predicted > 0 ||
+        roundFixtures.some((f) => !f.locked);
+    if (counts.pending > 0 || stays) setSeeking(false);
     else if (next && hops < MAX_SEEK) setSelectedRound(next);
     else {
       setSeeking(false);

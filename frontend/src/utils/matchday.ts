@@ -357,17 +357,6 @@ export function closePastDeadline(
 }
 
 /**
- * Partidos de la jornada que siguen abiertos y sin predicción guardada. En superviviente basta con un
- * equipo por jornada.
- */
-export function openWithoutPrediction(fixtures: MatchdayFixture[], survivor: boolean): number {
-  const done = (f: MatchdayFixture) => hasPrediction(savedPrediction(f));
-  if (survivor && fixtures.some(done)) return 0;
-  const open = fixtures.filter((f) => !f.locked && !done(f)).length;
-  return survivor ? Math.min(open, 1) : open;
-}
-
-/**
  * Predicción de una pelea: quién gana ('1' o '2') y, si se quiere, el método y el asalto. El asalto
  * solo se guarda con un KO/TKO o una sumisión.
  */

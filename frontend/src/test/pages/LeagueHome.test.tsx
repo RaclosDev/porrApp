@@ -1,12 +1,12 @@
 import { appState, type AppState } from '../context/leagueDataMock';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import Home from '../../pages/Home';
 import * as api from '../../services/api';
 import { appStateWith } from '../context/fixtures';
-import type { Match, MatchdayFixture } from '../../types/api';
+import type { Match } from '../../types/api';
 
 vi.mock('../../services/api');
 vi.mock('../../context/leagueData', () => import('../context/leagueDataMock'));
@@ -219,8 +219,8 @@ describe('league home', () => {
   });
 
   it('en superviviente, a quien está eliminado no se le pide predecir', async () => {
-    vi.mocked(api.fetchMatchdayFixtures).mockResolvedValue([
-      { matchId: 1, round: 'Jornada 5', predSign: null, locked: false } as MatchdayFixture,
+    vi.mocked(api.fetchMyLeagueSummaries).mockResolvedValue([
+      { groupId: 10, rank: 1, points: 0, participants: 4, pendingPredictions: 1 },
     ]);
     renderHome({
       leagueKind: 'matchday',
@@ -232,19 +232,16 @@ describe('league home', () => {
       leaderboardData: players.map((p) => ({ ...p, eliminated: p.userId === 2 })) as never,
     });
     expect(await screen.findByText('Eliminado')).toBeInTheDocument();
-    await waitFor(() => expect(api.fetchMatchdayFixtures).toHaveBeenCalled());
     expect(screen.queryByRole('button', { name: /^Predecir \d/ })).not.toBeInTheDocument();
   });
 
   it.each([
-    ['sin predecir', null, false],
-    ['ya predicha', '1', true],
-  ])('con la jornada que se enseña %s, «Todo completado» dice la verdad', async (_, sign, done) => {
+    ['faltan por predecir', { pendingPredictions: 20, completed: false }, 'Predecir 20'],
+    ['no se predijo nada y ya no se puede', { pendingPredictions: 0, completed: false }, null],
+    ['está predicha', { pendingPredictions: 0, completed: true }, 'Todo completado'],
+  ])('si la jornada %s, Inicio dice lo del resumen', async (_, summary, text) => {
     vi.mocked(api.fetchMyLeagueSummaries).mockResolvedValue([
-      { groupId: 10, rank: 1, points: 0, participants: 4, pendingPredictions: 0 },
-    ]);
-    vi.mocked(api.fetchMatchdayFixtures).mockResolvedValue([
-      { matchId: 1, round: 'Jornada 5', predSign: sign, locked: false } as MatchdayFixture,
+      { groupId: 10, rank: 1, points: 0, participants: 4, ...summary },
     ]);
     renderHome({
       leagueKind: 'matchday',
@@ -255,11 +252,11 @@ describe('league home', () => {
       allGames: [match({ round: 'Jornada 5' })],
     });
 
-    if (done) expect(await screen.findByText('Todo completado')).toBeInTheDocument();
-    else {
-      expect(await screen.findByRole('button', { name: /^Predecir \d/ })).toBeInTheDocument();
-      expect(screen.queryByText('Todo completado')).not.toBeInTheDocument();
-    }
+    await screen.findByText('Tu puesto');
+    expect(screen.queryByText('Todo completado') !== null).toBe(text === 'Todo completado');
+    expect(screen.queryByRole('button', { name: 'Predecir 20' }) !== null).toBe(
+      text === 'Predecir 20',
+    );
   });
 
   it('shows the closing once the league is over, right under the league title', async () => {

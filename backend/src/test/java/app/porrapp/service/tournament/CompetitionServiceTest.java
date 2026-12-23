@@ -457,12 +457,14 @@ class CompetitionServiceTest {
         when(espn.fetchStandings("uefa.champions")).thenReturn(json(
                 "{\"children\": [{\"name\": \"League Phase\", \"standings\": {\"entries\": [" + entries + "]}}]}"));
         when(teams.findByExternalIdIn(any())).thenReturn(List.of(
-                Team.builder().id(77L).name("Club 8").externalId("soccer-1008").build()));
+                Team.builder().id(77L).name("Club Ocho").externalId("soccer-1008").build()));
 
         List<LeagueStandingDTO> table = service.getStandings(5L);
 
         assertThat(table).hasSize(36);
         assertThat(table.get(7).getTeamId()).isEqualTo(77L);
+        assertThat(table.get(7).getTeamName()).as("el nombre de los partidos").isEqualTo("Club Ocho");
+        assertThat(table.get(8).getTeamName()).as("sin equipo, el del proveedor").isEqualTo("Club 9");
         assertThat(table.get(8).getTeamId()).as("sin equipo en el catálogo").isNull();
         assertThat(table.get(7).getZone().key()).isEqualTo("direct");
         assertThat(table.get(8).getZone().key()).isEqualTo("playoff");
