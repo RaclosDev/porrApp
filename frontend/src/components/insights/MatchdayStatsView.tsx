@@ -1,7 +1,7 @@
 import { useActiveLeague } from '../../context/leagueData';
 import LoadError from '../LoadError';
 import PaperLoading from '../PaperLoading';
-import { displayRoundLabel } from '../../utils/matchday';
+import { allowsDraw, displayRoundLabel } from '../../utils/matchday';
 import { useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMatchdayStats } from '../../hooks/useMatchdayStats';
@@ -18,11 +18,9 @@ import { InsightsNotice } from './InsightCard';
  */
 export default function MatchdayStatsView({ groupId }: { groupId: string }) {
   const { data, isPending, error, refetch } = useMatchdayStats(groupId);
-  const { leagueKind, activeGroupPoolFormat, activeGroupWinnerOnly } = useActiveLeague();
+  const { leagueKind, activeGroupPoolFormat } = useActiveLeague();
   const survivor = activeGroupPoolFormat === 'SURVIVOR';
   const fight = leagueKind === 'fightCard';
-  // Sin empate que elegir: superviviente, UFC, tenis, NFL, NBA y LoL.
-  const twoWay = survivor || fight || leagueKind === 'tennisDraw' || activeGroupWinnerOnly;
   const [params, setParams] = useSearchParams();
 
   const rounds = useMemo(() => groupByRound(data?.matches ?? []), [data]);
@@ -73,7 +71,8 @@ export default function MatchdayStatsView({ groupId }: { groupId: string }) {
             key={m.matchId}
             match={m}
             members={data.members}
-            twoWay={twoWay}
+            // Por partido: una liga puede juntar fútbol y NFL.
+            twoWay={survivor || !allowsDraw(m.sport)}
             fight={fight}
             survivor={survivor}
           />

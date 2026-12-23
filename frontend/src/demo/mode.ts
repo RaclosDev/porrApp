@@ -58,9 +58,19 @@ class MemoryStorage implements Storage {
   }
 }
 
+/**
+ * Enlaces que no son de la demo: entrar, una invitación o una vista pública. Quien la ha probado y abre uno en
+ * la misma pestaña quiere el de verdad, no «no disponible en la demo».
+ */
+const REAL_LINK = /^\/(login|registro|restablecer-contrasena|join\/|marcador\/unirse\/|ver\/|t\/)/;
+
 function detectDemo(): boolean {
   if (EMBED) return true;
   try {
+    if (REAL_LINK.test(window.location.pathname)) {
+      window.sessionStorage.removeItem(FLAG);
+      return false;
+    }
     if (window.location.pathname === '/demo') {
       window.sessionStorage.setItem(FLAG, '1');
       return true;

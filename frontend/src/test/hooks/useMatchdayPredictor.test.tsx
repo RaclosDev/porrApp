@@ -199,6 +199,22 @@ describe('useMatchdayPredictor: lo que ya pidió la portada', () => {
     expect(submissions()).toHaveLength(1);
   });
 
+  it('repetir el mismo signo mientras se guarda no lo hace parpadear', async () => {
+    const hook = await loaded();
+    const refreshed = deferred<MatchdayFixture[]>();
+    vi.mocked(api.fetchMatchdayFixtures).mockReturnValue(refreshed.promise);
+    const save = deferred<MatchdaySubmissionResult>();
+    vi.mocked(api.submitMatchdayPredictions).mockReturnValue(save.promise);
+    act(() => hook.result.current.handleQuickSign(1, '1'));
+    await waitFor(() => expect(submissions()).toHaveLength(1));
+    act(() => hook.result.current.handleQuickSign(1, '1'));
+    await act(async () => save.resolve(saved));
+    await waitFor(() => expect(api.fetchMatchdayFixtures).toHaveBeenCalledTimes(2));
+    expect(hook.result.current.predictionFor(1)).toMatchObject({ sign: '1' });
+    await act(async () => refreshed.resolve([fixture(1, { predSign: '1' }), fixture(2)]));
+    expect(hook.result.current.predictionFor(1)).toMatchObject({ sign: '1' });
+  });
+
   it('no la usa si algo la ha dejado vieja', async () => {
     const { client, open } = fromHome([fixture(1)]);
     await client.invalidateQueries({ queryKey: queryKeys.matchdayFixtures('10') });

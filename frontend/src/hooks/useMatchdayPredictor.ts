@@ -190,8 +190,9 @@ export function useMatchdayPredictor() {
     return own.length > 0 ? own : undefined;
   }, [fromHome, activeGroupId, matchdaysQuery.data, requestedRound]);
 
+  const fixturesKey = queryKeys.matchdayFixtures(activeGroupId, draftUser, requestedRound ?? '');
   const fixturesQuery = useQuery({
-    queryKey: queryKeys.matchdayFixtures(activeGroupId, draftUser, requestedRound ?? ''),
+    queryKey: fixturesKey,
     queryFn: () => fetchMatchdayFixtures(activeGroupId, requestedRound ?? ''),
     placeholderData: homeFixtures,
     enabled: enabled && (requestedRound !== null || wholeSeason),
@@ -343,7 +344,7 @@ export function useMatchdayPredictor() {
       setSaveErrorMsg('');
       setSaveStatus((status) => (status === 'saved' ? status : 'idle'));
       // Con una respuesta en camino, repintar con la anterior quitaría lo que se acaba de guardar.
-      syncDraft(!fixturesQuery.isFetching);
+      syncDraft(queryClient.isFetching({ queryKey: fixturesKey, exact: true }) === 0);
       return;
     }
     inFlightRef.current = true;

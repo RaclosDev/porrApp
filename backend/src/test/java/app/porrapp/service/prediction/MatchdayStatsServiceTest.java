@@ -145,6 +145,22 @@ class MatchdayStatsServiceTest {
     }
 
     @Test
+    @DisplayName("Tenis: una retirada sin sets también dice quién ganó y quién acertó")
+    void tennisWalkoverHasWinner() {
+        Match walkover = match(1L, Instant.now().minus(1, ChronoUnit.DAYS), true, null, null);
+        walkover.setCompetition(Competition.builder().id(20L).externalId("tennis.atp.154").build());
+        walkover.setWinnerTeam(away);
+        predictions(List.of(signOnly(walkover, "2"), signOnly(walkover, "1")));
+
+        MatchStats stats = service.getStats(EMAIL, GROUP_ID).matches().get(0);
+
+        assertEquals("TENNIS", stats.sport());
+        assertTrue(stats.finished());
+        assertEquals("2", stats.result());
+        assertEquals(1, stats.signHits());
+    }
+
+    @Test
     @DisplayName("Una liga que no es por jornadas no tiene estadísticas de partidos")
     void bracketLeagueHasNoMatchStats() {
         edition.setPoolFormat(PoolFormat.FULL_BRACKET);

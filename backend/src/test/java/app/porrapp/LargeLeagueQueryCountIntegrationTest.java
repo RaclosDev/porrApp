@@ -327,7 +327,8 @@ class LargeLeagueQueryCountIntegrationTest {
                     .limit(3).toList();
             expected.add(new app.porrapp.dto.MatchdayStatsDTO.MatchStats(match.getId(), match.getRound(),
                     match.getMatchDate(), match.getHomeTeam().getName(), match.getAwayTeam().getName(), null, null,
-                    true, false, 2, 1, total, homeWins, draws, awayWins, top, exact, signHits, List.of()));
+                    true, false, 2, 1, total, homeWins, draws, awayWins, top, exact, signHits, List.of(),
+                    "FOOTBALL", "1"));
         }
         expected.sort(java.util.Comparator.comparing(
                         app.porrapp.dto.MatchdayStatsDTO.MatchStats::matchDate)

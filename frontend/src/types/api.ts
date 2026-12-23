@@ -945,6 +945,10 @@ export interface MatchStats {
   signHits: number | null;
   /** UFC: cuántos eligieron cada método, del más elegido al menos; vacío en el resto. */
   methods?: MethodCount[];
+  /** Deporte de sus reglas: dice si se podía elegir el empate. */
+  sport?: string | null;
+  /** Resultado al terminar; en el tenis, también si acaba por retirada. */
+  result?: '1' | 'X' | '2' | null;
 }
 
 /** Un método de victoria pronosticado en una pelea de la UFC y cuántos lo eligieron. */

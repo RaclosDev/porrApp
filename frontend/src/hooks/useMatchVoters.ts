@@ -25,12 +25,13 @@ export function useMatchVoters(
 ): Map<number, MatchVoters> {
   const ids = [...new Set(lockedMatchIds)].sort((a, b) => a - b).slice(0, MAX_MATCHES);
   const idsKey = ids.join(',');
-  const { data, isLoading } = useQuery({
+  const { data } = useQuery({
     queryKey: queryKeys.matchVoters(groupId ?? null, idsKey),
     queryFn: () => fetchMatchVoters(groupId!, ids),
     enabled: groupId != null && groupId !== '' && ids.length > 0,
     staleTime: 60_000,
   });
-  if (isLoading) return new Map(reserved.map((matchId) => [matchId, { ...NO_VOTERS, matchId }]));
-  return new Map((data ?? []).map((voters) => [voters.matchId, voters]));
+  // Tampoco si falla o no hay red: sin respuesta no se sabe quién votó.
+  if (!data) return new Map(reserved.map((matchId) => [matchId, { ...NO_VOTERS, matchId }]));
+  return new Map(data.map((voters) => [voters.matchId, voters]));
 }
