@@ -3604,12 +3604,16 @@
 
   /* Todas las caras a la vista: seis por fila, foto pequeña y el nombre en una línea. */
   .poker-felt.poker-next-card .poker-faces {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
     gap: 0.6rem 0.25rem;
     width: 100%;
   }
 
+  /* Seis por fila; los que sobran, centrados. */
   .poker-felt.poker-next-card .poker-faces li {
+    width: calc((100% - 5 * 0.25rem) / 6);
     gap: 0.2rem;
     font-size: 0.6875rem;
   }

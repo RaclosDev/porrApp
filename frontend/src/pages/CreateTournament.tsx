@@ -64,7 +64,7 @@ export default function CreateTournament() {
             onChange={(event) => setActivity(event.target.value)}
             required
             maxLength={80}
-            placeholder="Por ejemplo, fútbol, petanca o Pokémon TCG"
+            placeholder="Fútbol, petanca, Pokémon…"
           />
         </Field>
         <Field label="Participan">
