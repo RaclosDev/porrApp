@@ -25,7 +25,7 @@ export default function PokerPlayersDialog({
       name: player.name,
       avatarUrl: player.avatarUrl ?? null,
       badge: player.guest ? 'Invitado' : undefined,
-      avatar: <RosterAvatar playerId={player.id} name={player.name} size={36} zoomable />,
+      avatar: <RosterAvatar playerId={player.id} name={player.name} size={36} zoomable named />,
       label: <RosterName className="sheet-person-name" playerId={player.id} name={player.name} />,
     }));
   return (

@@ -1,5 +1,5 @@
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useSlideDirection } from '../../hooks/useSlideDirection';
 import { isoDay, longDay, parseIsoDay } from '../../utils/format';
 
@@ -48,11 +48,15 @@ export default function PokerDatePicker({
     setOpen(false);
   }
 
+  const button = useRef<HTMLButtonElement>(null);
   // Escape cierra el mes desplegado.
   useEffect(() => {
     if (!open) return;
     const close = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false);
+      if (event.key !== 'Escape') return;
+      setOpen(false);
+      // El foco estaba en un día que desaparece: vuelve al botón que lo abrió.
+      if (document.activeElement?.closest('.poker-calendar')) button.current?.focus();
     };
     document.addEventListener('keydown', close);
     return () => document.removeEventListener('keydown', close);
@@ -67,6 +71,7 @@ export default function PokerDatePicker({
     <div className="poker-date-field poker-date-picker">
       <span className="field-label">{label}</span>
       <button
+        ref={button}
         type="button"
         className="glass-input poker-date-button"
         aria-label={`${label}: ${longDay(selected)}`}

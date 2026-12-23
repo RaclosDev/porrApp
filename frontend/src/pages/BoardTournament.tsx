@@ -178,7 +178,13 @@ export default function BoardTournament({ leagueId }: { leagueId: string }) {
                     <th scope="row">
                       <span className="poker-player">
                         <PlaceBadge place={index + 1} />
-                        <RosterAvatar playerId={row.playerId} name={row.name} size={28} zoomable />
+                        <RosterAvatar
+                          playerId={row.playerId}
+                          name={row.name}
+                          size={28}
+                          zoomable
+                          named
+                        />
                         <RosterName
                           playerId={row.playerId}
                           name={row.name}

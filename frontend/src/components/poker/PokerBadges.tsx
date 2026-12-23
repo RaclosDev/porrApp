@@ -134,12 +134,13 @@ export function BadgedAvatar({
   rebuys?: number;
   addOns?: number;
   crowned?: boolean;
+  /** Pulsarla abre el cromo; el nombre del jugador va al lado. */
   zoomable?: boolean;
 }) {
   const { zoomable, ...seat } = badges;
   return (
     <span className="poker-badged">
-      <RosterAvatar playerId={playerId} name={name} size={size} zoomable={zoomable} />
+      <RosterAvatar playerId={playerId} name={name} size={size} zoomable={zoomable} named />
       <SeatBadges {...seat} />
     </span>
   );

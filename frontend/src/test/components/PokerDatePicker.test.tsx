@@ -30,6 +30,8 @@ it('cierra el mes con Escape', () => {
   render(<PokerDatePicker label="Fecha" value="2026-11-28" onChange={vi.fn()} today={today} />);
   fireEvent.click(screen.getByRole('button', { name: /^Fecha: / }));
   expect(screen.getByRole('group', { name: 'Elegir fecha' })).toBeInTheDocument();
+  screen.getByRole('button', { name: 'Mes siguiente' }).focus();
   fireEvent.keyDown(document, { key: 'Escape' });
   expect(screen.queryByRole('group', { name: 'Elegir fecha' })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /^Fecha: / })).toHaveFocus();
 });
