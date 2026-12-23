@@ -86,6 +86,14 @@ public class BoardStatsService {
             return BoardRules.COOP.equals(match.getSheet());
         }
 
+        /**
+         * En solitario, sin rival: se guarda, pero ni suma ni cuenta como victoria. Las antiguas que se llevaron
+         * puntos siguen contando.
+         */
+        boolean solo() {
+            return sides.size() == 1 && !coop() && sides.getFirst().leaguePoints() == 0;
+        }
+
         /** Ha ganado: primero sin empate general (en cooperativo, si se superó). */
         boolean won(SideResult side) {
             return side.placement() == 1 && !draw;
@@ -150,7 +158,7 @@ public class BoardStatsService {
         String current = season(access.today());
         seasons.add(current);
         String wanted = season == null || season.isBlank() ? current : season;
-        List<Result> inSeason = all.stream()
+        List<Result> inSeason = all.stream().filter(result -> !result.solo())
                 .filter(result -> "all".equals(wanted) || wanted.equals(season(result.playedOn()))).toList();
         List<Result> filtered = gameId == null ? inSeason
                 : inSeason.stream().filter(result -> gameId.equals(result.gameId())).toList();
@@ -295,7 +303,7 @@ public class BoardStatsService {
     static List<NightScore> nightScores(List<MatchSummary> summaries, Map<Long, ScoreTrackerPlayer> roster) {
         Map<Long, int[]> totals = new LinkedHashMap<>();
         for (MatchSummary summary : summaries) {
-            if (!BoardMatch.FINISHED.equals(summary.status())) continue;
+            if (!BoardMatch.FINISHED.equals(summary.status()) || solo(summary)) continue;
             boolean draw = summary.sides().size() > 1
                     && summary.sides().stream().allMatch(side -> Objects.equals(side.placement(), 1));
             for (BoardDTO.SideSummary side : summary.sides()) {
@@ -315,6 +323,13 @@ public class BoardStatsService {
                 .sorted(Comparator.comparingInt(NightScore::leaguePoints).reversed()
                         .thenComparing(Comparator.comparingInt(NightScore::wins).reversed()))
                 .toList();
+    }
+
+    /** Lo mismo que {@link Result#solo()}, para el resumen de una partida. */
+    private static boolean solo(MatchSummary summary) {
+        if (summary.sides().size() != 1 || BoardRules.COOP.equals(summary.sheet())) return false;
+        Integer points = summary.sides().getFirst().leaguePoints();
+        return points == null || points == 0;
     }
 
     static String gameName(Map<Long, BoardGame> games, Long gameId) {
@@ -342,6 +357,12 @@ public class BoardStatsService {
         Map<String, int[]> fieldStats = new LinkedHashMap<>();
         for (Result result : all) {
             SideResult mine = result.sideOf(playerId);
+            // En solitario solo cuenta para la mejor marca del juego.
+            if (result.solo()) {
+                perGame.computeIfAbsent(result.gameId(), id -> new int[2]);
+                bestTotal.merge(result.gameId(), mine.total(), Math::max);
+                continue;
+            }
             boolean won = result.won(mine);
             sequence.add(won);
             points += mine.leaguePoints();
@@ -383,14 +404,14 @@ public class BoardStatsService {
             return new FieldStat(gameId, gameName(gameById, gameId), label, parts[2], entry.getValue()[0],
                     entry.getValue()[1]);
         }).sorted(Comparator.comparingInt(FieldStat::played).reversed()).limit(20).toList();
-        List<BoardMatch> recentMatches = all.reversed().stream().limit(10).map(Result::match).toList();
+        List<BoardMatch> recentMatches = all.reversed().stream().filter(result -> !result.solo()).limit(10).map(Result::match).toList();
         Map<Long, BoardViews.MatchData> data = views.loadAll(recentMatches);
         Map<Long, LocalDate> days = all.stream().collect(Collectors.toMap(result -> result.match().getId(),
                 Result::playedOn, (a, b) -> a));
         List<MatchSummary> recent = recentMatches.stream().map(match -> views.summary(data.get(match.getId()),
                 gameName(gameById, match.getGameId()), days.get(match.getId()))).toList();
         int wins = (int) sequence.stream().filter(Boolean::booleanValue).count();
-        return new BoardDTO.PlayerProfile(playerId, player.getName(), player.getUserId() != null, all.size(), wins,
+        return new BoardDTO.PlayerProfile(playerId, player.getName(), player.getUserId() != null, sequence.size(), wins,
                 points, bestStreak(sequence), streak(sequence), gameRecords, rivalList, fields, recent);
     }
 }

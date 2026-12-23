@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { BoardMatch, BoardSide } from '../../services/endpoints/board';
 import { celebrate } from '../../utils/celebrate';
-import { formatDay, isSingleShot, rulesSummary, sideName } from './boardFormat';
+import { formatDay, isSingleShot, isSolo, rulesSummary, sideName } from './boardFormat';
 import EntryInput from './sheet/EntryInput';
 import EntryList from './sheet/EntryList';
 import FieldsPanel from './sheet/FieldsPanel';
@@ -41,14 +41,14 @@ export default function MatchSheet({ match, names, actions }: Props) {
   useEffect(() => {
     const justFinished = wasPlaying.current && !playing;
     wasPlaying.current = playing;
-    if (!justFinished) return;
+    if (!justFinished || isSolo(match)) return;
     if (match.sides.filter((side) => side.placement === 1).length !== 1) return;
     celebrate({
       key: `board-match-${match.id}`,
       from: document.querySelector('.board-sheet .ranking-podium-place-1 .sticker'),
     });
-  }, [playing, match.id, match.sides]);
-  const manual = match.rules.leagueSystem === 'MANUAL';
+  }, [playing, match]);
+  const manual = match.rules.leagueSystem === 'MANUAL' && !isSolo(match);
   // Una partida de un solo apunte, reabierta: ese resultado sale ya puesto para corregirlo.
   const reopened = single ? match.entries[0] : undefined;
 

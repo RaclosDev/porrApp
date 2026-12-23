@@ -41,6 +41,17 @@ class BoardRulesTest {
     }
 
     @Test
+    void playingAloneGivesNoLeaguePoints() {
+        for (String system : new String[]{null, "GAME", "SIZE", "MANUAL"}) {
+            Rules solo = new Rules(null, null, null, null, null, null, null, null, null, system, true, null, null, null);
+            Outcome outcome = BoardRules.evaluate(BoardRules.FINAL, solo, List.of(1L), List.of(points(40)), Map.of(),
+                    Map.of(1L, 5));
+            assertThat(outcome.leaguePoints()).containsEntry(1L, 0);
+            assertThat(placements(outcome)).containsExactly(1);
+        }
+    }
+
+    @Test
     void chinchonEliminatesWhoeverPassesTheTargetAndTheLastOneStandingWins() {
         Rules chinchon = rules("LOW", 100L, "OUT", null, null);
         Outcome outcome = BoardRules.evaluate(BoardRules.ROUND_POINTS, chinchon, List.of(1L, 2L, 3L), List.of(

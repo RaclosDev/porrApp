@@ -37,6 +37,10 @@ const names = nameMap([
 const match = (...sides: { name?: string; playerIds: number[]; placement: number }[]) =>
   ({ status: 'FINISHED', sheet: 'FINAL', sides }) as unknown as BoardMatchSummary;
 
+it('sin rival no gana nadie', () => {
+  expect(winnerText(match({ playerIds: [1], placement: 1 }), names)).toBe('En solitario');
+});
+
 it('el verbo va con cuántos ganan', () => {
   const loser = { playerIds: [3], placement: 2 };
   expect(winnerText(match({ playerIds: [1], placement: 1 }, loser), names)).toBe('Gana Ana');

@@ -327,6 +327,9 @@ export default function NewMatch({ board, league }: Props) {
             </div>
           )}
 
+          {ready && game.sheet !== 'COOP' && sides().length === 1 && (
+            <p className="poker-note">En solitario: se guarda, pero no cuenta en el ranking.</p>
+          )}
           <button
             type="button"
             className="glass-btn primary-btn board-start"

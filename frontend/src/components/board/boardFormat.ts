@@ -272,6 +272,10 @@ export function sideName(
 }
 
 /** Quién ha ganado una partida terminada, en texto. */
+/** Una partida de un solo lado, sin rival: se guarda, pero no da puntos. */
+export const isSolo = (match: Pick<BoardMatchSummary | BoardMatch, 'sheet' | 'sides'>): boolean =>
+  match.sheet !== 'COOP' && match.sides.length === 1;
+
 export function winnerText(
   match: BoardMatchSummary | BoardMatch,
   names: Map<number, string>,
@@ -279,6 +283,7 @@ export function winnerText(
   const sides = match.sides as AnySide[];
   if (match.status !== 'FINISHED') return 'En juego';
   if (match.sheet === 'COOP') return sides[0]?.placement === 1 ? 'Ganaron todos' : 'Ganó el juego';
+  if (isSolo(match)) return 'En solitario';
   const first = sides.filter((side) => side.placement === 1);
   if (first.length === sides.length && sides.length > 1) return 'Empate';
   const winners = first.map((side) => sideName(side, names)).join(' y ');
