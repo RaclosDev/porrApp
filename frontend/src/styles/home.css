@@ -188,6 +188,12 @@
     }
   }
 
+  @media (max-width: 340px) {
+    .home-hero-actions > .home-hero-rules {
+      min-width: 36px;
+    }
+  }
+
   .home-hero-pills.is-meta > .home-hero-pill {
     min-width: 0;
   }
