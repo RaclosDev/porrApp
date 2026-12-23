@@ -7,6 +7,7 @@ import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useMatchdayPredictor } from '../../hooks/useMatchdayPredictor';
 import { queryKeys } from '../../services/queryKeys';
+import { withSent } from '../../utils/unsentMatchday';
 import * as api from '../../services/api';
 import type {
   FightInfo,
@@ -26,7 +27,9 @@ vi.mock('../../services/api', () => ({
   submitMatchdayPredictions: vi.fn(),
   fetchLeaderboardMatchdays: vi.fn(),
 }));
-vi.mock('react-hot-toast', () => ({ default: { error: vi.fn(), success: vi.fn() } }));
+vi.mock('react-hot-toast', () => ({
+  default: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn() }),
+}));
 vi.mock(import('react-router-dom'), async (original) => ({
   ...(await original()),
   useNavigate: () => navigate,
@@ -131,7 +134,14 @@ beforeEach(() => {
     matchday('Jornada 14'),
   ]);
   vi.mocked(api.fetchMatchdayFixtures).mockResolvedValue([fixture(1), fixture(2)]);
-  vi.mocked(api.submitMatchdayPredictions).mockResolvedValue(saved);
+  // El servidor recuerda lo que se guarda.
+  vi.mocked(api.submitMatchdayPredictions).mockImplementation(async (_group, items) => {
+    const before = vi.mocked(api.fetchMatchdayFixtures).getMockImplementation()!;
+    vi.mocked(api.fetchMatchdayFixtures).mockImplementation(
+      async (...args) => withSent(items)(await before(...args)) as MatchdayFixture[],
+    );
+    return saved;
+  });
 });
 
 describe('useMatchdayPredictor: lo que ya pidió la portada', () => {

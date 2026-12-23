@@ -51,14 +51,14 @@ export function gamesFromSaved(
 /** Elecciones sin enviar. `base` y `sent`: las rondas y los partidos del servidor, en JSON. */
 export interface KnockoutDraft {
   base: string;
-  sent?: string;
+  sent?: string[];
   picks: KnockoutPicks;
   games: SeriesGames;
 }
 
 /**
  * Mezcla cruce a cruce lo elegido sin red con lo guardado: manda lo elegido, salvo donde la ronda ya se ha
- * cerrado (`discarded`) o donde se cambió después desde otro dispositivo.
+ * cerrado (`discarded`) o donde se cambió después desde otro dispositivo (`overridden`).
  */
 export function mergeKnockoutDraft(
   rounds: KnockoutRound[],
@@ -73,16 +73,22 @@ export function mergeKnockoutDraft(
   const parse = (json: string) => aligned(...(JSON.parse(json) as [KnockoutPicks, SeriesGames]));
   const server = aligned(saved?.customRounds, saved?.customSeriesGames);
   const mine = aligned(draft.picks, draft.games);
-  const known = [draft.base, draft.sent].flatMap((json) => (json ? [parse(json)] : []));
+  const base = parse(draft.base);
+  const known = [base, ...(draft.sent ?? []).map(parse)];
   const picks = server.picks.map((row) => [...row]);
   const games = server.games.map((row) => [...row]);
   let changed = false;
   let discarded = 0;
+  let overridden = 0;
   rounds.forEach((round, i) =>
     round.ties.forEach((_, j) => {
       const same = (a: typeof mine, b: typeof mine) =>
         a.picks[i][j] === b.picks[i][j] && a.games[i][j] === b.games[i][j];
-      if (same(mine, server) || !known.some((one) => same(server, one))) return;
+      if (same(mine, server)) return;
+      if (!known.some((one) => same(server, one))) {
+        if (!same(mine, base)) overridden++;
+        return;
+      }
       if (isLocked(i, j)) {
         discarded++;
         return;
@@ -92,7 +98,7 @@ export function mergeKnockoutDraft(
       changed = true;
     }),
   );
-  return { picks, games, changed, discarded };
+  return { picks, games, changed, discarded, overridden };
 }
 
 /**

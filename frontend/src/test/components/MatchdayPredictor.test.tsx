@@ -166,7 +166,8 @@ describe('matchday editing and navigation', () => {
     expect(api.submitMatchdayPredictions).toHaveBeenLastCalledWith('10', [
       { matchId: 101, homeScore: null, awayScore: null, sign: '2' },
     ]);
-    expect(JSON.parse(localStorage.getItem('draft_matchday_u7_g10') ?? '{}')['101'].sign).toBe('2');    await act(async () => finishers[1]({ success: true, saved: 1, message: 'ok' }));
+    expect(JSON.parse(localStorage.getItem('draft_matchday_u7_g10') ?? '{}')['101'].sign).toBe('2');
+    await act(async () => finishers[1]({ success: true, saved: 1, message: 'ok' }));
   });
 
   it('offers to retry when a save fails and keeps the pick', async () => {

@@ -3,7 +3,7 @@ import toast from 'react-hot-toast';
 import { useActiveLeague, useLeagueMatches, useSession } from '../context/leagueData';
 import { useMyLeaguePrediction, useMyPredictionLoad } from '../hooks/useLeaguePredictions';
 import { useCustomLock } from '../hooks/useCustomLock';
-import { useBracketAutosave, useDraftSettled } from '../hooks/useBracketAutosave';
+import { useBracketAutosave, useDraftSettled, useReconnections } from '../hooks/useBracketAutosave';
 import { readJsonDraft, removeDraft } from '../utils/drafts';
 import {
   gamesFromSaved,
@@ -15,7 +15,7 @@ import {
   type KnockoutPicks,
   type SeriesGames,
 } from '../utils/knockoutDraw';
-import { discardedText } from '../utils/unsentMatchday';
+import { discardedText, OVERRIDDEN_TEXT } from '../utils/unsentMatchday';
 import { isNbaCompetition } from '../utils/nbaPlayoffs';
 import KnockoutDrawBoard from '../components/knockout/KnockoutDrawBoard';
 import KnockoutDrawPending from '../components/knockout/KnockoutDrawPending';
@@ -39,7 +39,8 @@ const START = new Intl.DateTimeFormat('es-ES', {
 export default function KnockoutDrawPredictor() {
   const { activeGroupId, userId, userName } = useSession();
   // Una por liga y persona: al cambiar no se arrastra lo elegido en la anterior.
-  return <KnockoutDrawEditor key={`${userId || userName}:${activeGroupId}`} />;
+  const reconnections = useReconnections('knockout', activeGroupId, userId || userName);
+  return <KnockoutDrawEditor key={`${userId || userName}:${activeGroupId}:${reconnections}`} />;
 }
 
 function KnockoutDrawEditor() {
@@ -77,6 +78,7 @@ function KnockoutDrawEditor() {
       setPicks(merged.picks);
       setGames(merged.games);
       if (merged.discarded > 0) toast.error(discardedText(merged.discarded));
+      if (merged.overridden > 0) toast(OVERRIDDEN_TEXT, { id: 'overridden' });
       if (merged.changed) setRevision(1);
       else removeDraft('knockout', activeGroupId, user);
       return;

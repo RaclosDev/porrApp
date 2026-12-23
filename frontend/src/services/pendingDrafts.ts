@@ -27,7 +27,7 @@ import {
   withoutSaved,
   type Draft,
 } from '../utils/matchday';
-import { discardedText, withoutClosed } from '../utils/unsentMatchday';
+import { discardedText, OVERRIDDEN_TEXT, withoutClosed, withSent } from '../utils/unsentMatchday';
 import {
   createPrediction,
   fetchCustomLockState,
@@ -51,8 +51,8 @@ export type BracketDraftKind = Exclude<UnsentDraftKind, 'matchday' | 'race'>;
 /** Borrador de un cuadro. `base` es lo que había en el servidor al empezar a cambiarlo. */
 export interface BracketDraft {
   base: string;
-  /** Lo último que se intentó enviar: si se perdió la respuesta, puede estar ya en el servidor. */
-  sent?: string;
+  /** Lo que se intentó enviar sin confirmar: si se perdió la respuesta, puede estar ya en el servidor. */
+  sent?: string[];
   /** Lo que se envía; null si aún falta algo por elegir. */
   data?: PredictionData | null;
 }
@@ -60,10 +60,14 @@ export interface BracketDraft {
 /** Predicción de un Gran Premio que ya se pidió guardar. */
 interface RaceDraft {
   base: GrandPrixPicks | null;
-  sent?: GrandPrixPicks;
+  sent?: GrandPrixPicks[];
   pick: GrandPrixPicks;
 }
 export type RaceDrafts = Record<string, RaceDraft>;
+
+/** Si lo que hay en el servidor es de aquí: lo de antes de empezar a cambiar o algo que se envió. */
+export const isOwnBase = (draft: BracketDraft, server: string): boolean =>
+  server === draft.base || Boolean(draft.sent?.includes(server));
 
 const sorted = (value: object | null | undefined) =>
   Object.entries(value ?? {}).sort(([a], [b]) => a.localeCompare(b));
@@ -149,7 +153,11 @@ export function submitBracket(
   const key = draftKey(kind, groupId, user);
   const read = () => readJsonDraft(kind, groupId, user) as BracketDraft | undefined;
   const draft = read();
-  if (draft) writeDraft(kind, groupId, user, { ...draft, sent: baseOf(kind, data) });
+  if (draft)
+    writeDraft(kind, groupId, user, {
+      ...draft,
+      sent: [...new Set([...(draft.sent ?? []), baseOf(kind, data)])],
+    });
   const sentDraft = safeLocal.getItem(key);
   return trackDraft(
     key,
@@ -217,13 +225,17 @@ async function sendBracket(kind: BracketDraftKind, { groupId, user, check }: Sen
       : null;
     check();
     if (merged.discarded > 0) toast.error(discardedText(merged.discarded));
+    if (merged.overridden > 0) toast(OVERRIDDEN_TEXT, { id: 'overridden' });
     if (!next) return removeDraft(kind, groupId, user);
     data = next;
   } else {
     const now = baseOf(kind, saved?.data);
     // Ya está guardado, o se cambió después desde otro dispositivo: manda lo del servidor.
-    if (now === baseOf(kind, data) || (now !== draft.base && now !== draft.sent))
+    const same = now === baseOf(kind, data);
+    if (same || !isOwnBase(draft, now)) {
+      if (!same) toast(OVERRIDDEN_TEXT, { id: 'overridden' });
       return removeDraft(kind, groupId, user);
+    }
     check();
   }
   await submitBracket(kind, groupId, user, data);
@@ -255,10 +267,12 @@ async function sendMatchday({ groupId, user, check }: Sending) {
     const open = withoutClosed(season, readMatchday(groupId, user));
     write(open.draft);
     lost += open.discarded;
+    if (open.overridden > 0) toast(OVERRIDDEN_TEXT, { id: 'overridden' });
     const items = buildSubmission(season, open.draft);
     if (items.length === 0) return;
     await submitMatchdayPredictions(groupId, items);
     write(withoutSaved(readMatchday(groupId, user), items));
+    queryClient.setQueriesData({ queryKey: queryKeys.matchdayFixtures(groupId) }, withSent(items));
     void queryClient.invalidateQueries({ queryKey: queryKeys.matchdayFixtures(groupId) });
     void queryClient.invalidateQueries({ queryKey: queryKeys.leaderboard(groupId) });
     void queryClient.invalidateQueries({ queryKey: queryKeys.myLeagueSummaries() });
@@ -323,7 +337,7 @@ export async function submitRace(
   pick: GrandPrixPicks,
 ): Promise<void> {
   const draft = raceDraftOf(groupId, user, gpId);
-  if (draft) putRaceDraft(groupId, user, gpId, { ...draft, sent: pick });
+  if (draft) putRaceDraft(groupId, user, gpId, { ...draft, sent: [...(draft.sent ?? []), pick] });
   try {
     const board = await saveGrandPrixPick(groupId, gpId, pick);
     queryClient.setQueryData(queryKeys.grandPrix(groupId, user), board);
@@ -346,9 +360,10 @@ async function sendRaces({ groupId, user, check }: Sending) {
     const gp = board.grandsPrix.find((item) => item.id === id);
     if (!draft) continue;
     const saved = gp?.pick ?? null;
-    const known = samePick(saved, draft.base) || (draft.sent && samePick(saved, draft.sent));
+    const known = [draft.base, ...(draft.sent ?? [])].some((pick) => samePick(saved, pick));
     // Ya está guardada, o se cambió después desde otro dispositivo: manda la del servidor.
     if (!gp || samePick(saved, draft.pick) || !known) {
+      if (gp && !known) toast(OVERRIDDEN_TEXT, { id: 'overridden' });
       putRaceDraft(groupId, user, id, undefined);
       continue;
     }
@@ -384,17 +399,10 @@ const draftsOf = (userId: string) =>
     return user === userId ? [{ key, kind: kind as UnsentDraftKind, groupId }] : [];
   });
 
-let running: Promise<void> | null = null;
-let again = false;
-
-async function sendAll(): Promise<void> {
-  const { isAuthenticated, isDemoMode, userId } = useAppStore.getState();
-  if (!isAuthenticated || isDemoMode || !userId || !onlineManager.isOnline()) return;
-  if (!hasUnsentDrafts(userId)) return;
-  // De quién es la sesión lo dice el servidor, no lo que recuerde el dispositivo.
+/** Falla si desde ahora cambia la sesión. */
+function sessionCheck(userId: string) {
   const session = safeLocal.getItem(SESSION_REVISION_KEY);
-  const me = await fetchMe();
-  const check = () => {
+  return () => {
     const now = useAppStore.getState();
     if (
       !now.isAuthenticated ||
@@ -403,6 +411,36 @@ async function sendAll(): Promise<void> {
     )
       throw new Error('La sesión ha cambiado');
   };
+}
+
+/**
+ * Al volver la red con el cuadro abierto: mira antes qué hay en el servidor, porque lo de la pantalla es de
+ * antes del corte, y envía el borrador si sigue valiendo.
+ */
+export function resendBracket(kind: BracketDraftKind, groupId: string, user: string): void {
+  const key = draftKey(kind, groupId, user);
+  const check = sessionCheck(user);
+  const before = Promise.resolve(sending.get(key)).catch(() => undefined);
+  trackDraft(
+    key,
+    before.then(async () => {
+      // A medias no se envía, pero la pantalla vuelve a abrirse con lo guardado al día.
+      await savedPrediction(groupId);
+      await sendDraft(kind, { groupId, user, check });
+    }),
+  ).catch(wentOffline);
+}
+
+let running: Promise<void> | null = null;
+let again = false;
+
+async function sendAll(): Promise<void> {
+  const { isAuthenticated, isDemoMode, userId } = useAppStore.getState();
+  if (!isAuthenticated || isDemoMode || !userId || !onlineManager.isOnline()) return;
+  if (!hasUnsentDrafts(userId)) return;
+  // De quién es la sesión lo dice el servidor, no lo que recuerde el dispositivo.
+  const check = sessionCheck(userId);
+  const me = await fetchMe();
   if (String(me.userId) !== userId) return;
   for (const { key, kind, groupId } of draftsOf(userId)) {
     if (owned.has(key) || sending.has(key)) continue;
@@ -413,6 +451,8 @@ async function sendAll(): Promise<void> {
     } catch (error) {
       // Sin red no hay más que intentar; con otro fallo, el borrador espera a la próxima vez.
       if (wentOffline(error)) return;
+      // Ya no está en la liga, o la liga ya no existe: no habrá próxima vez.
+      if (isApiError(error, 403) || isApiError(error, 404)) safeLocal.removeItem(key);
     }
   }
 }

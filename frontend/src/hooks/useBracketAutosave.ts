@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
+import { onlineManager } from '@tanstack/react-query';
 import { useOnline } from '../services/connection';
 import {
   baseOf,
   draftInFlight,
   ownDraft,
+  resendBracket,
   submitBracket,
   wentOffline,
   type BracketDraft,
@@ -54,6 +56,24 @@ export function useDraftSettled(kind: BracketDraftKind, groupId: string, user: s
     };
   }, [key, settled]);
   return settled;
+}
+
+/**
+ * Sube cuando vuelve la red con algo sin enviar. El borrador se envía después de mirar qué hay en el
+ * servidor y la pantalla, con este número en su `key`, se abre otra vez con el resultado.
+ */
+export function useReconnections(kind: BracketDraftKind, groupId: string, user: string): number {
+  const [count, setCount] = useState(0);
+  useEffect(
+    () =>
+      onlineManager.subscribe((online) => {
+        if (!online || !readJsonDraft(kind, groupId, user)) return;
+        resendBracket(kind, groupId, user);
+        setCount((value) => value + 1);
+      }),
+    [kind, groupId, user],
+  );
+  return count;
 }
 
 /**

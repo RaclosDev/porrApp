@@ -220,7 +220,8 @@ describe('cola de predicciones: partidos cerrados', () => {
     const { result } = await open();
 
     await waitFor(() => expect(signs()).toEqual({ 2: '1' }));
-    expect(sentIds()).toEqual([[2, 3], [2]]);
+    // Se miran todos los partidos antes de enviar: el cerrado ni sale.
+    expect(sentIds()).toEqual([[2]]);
     await waitFor(() => expect(result.current.discardedNotice).not.toBeNull());
   });
 
@@ -332,6 +333,41 @@ describe('cola de predicciones: red', () => {
     await waitFor(() => expect(signs()).toEqual({ 1: '1' }));
     await waitFor(() => expect(result.current.pending(1)).toBe(false));
     expect(api.submitMatchdayPredictions).toHaveBeenCalledTimes(1);
+  });
+
+  it('al volver la red con la pantalla abierta no pisa lo que se cambió después en otro dispositivo', async () => {
+    change(1, { predSign: '1' });
+    const { result } = await open();
+    act(() => onlineManager.setOnline(false));
+    act(() => result.current.handleQuickSign(1, 'X'));
+    act(() => result.current.handleQuickSign(3, '1'));
+    change(1, { predSign: '2' });
+
+    act(() => onlineManager.setOnline(true));
+
+    await waitFor(() => expect(signs()).toEqual({ 1: '2', 3: '1' }));
+    await waitFor(() => expect(result.current.predictionFor(1).sign).toBe('2'));
+    expect(sentIds()).toEqual([[3]]);
+    expect(toast).toHaveBeenCalledWith(expect.stringContaining('otro dispositivo'), {
+      id: 'overridden',
+    });
+  });
+
+  it('si se corta justo tras guardar, lo siguiente que se elige no se toma por un cambio ajeno', async () => {
+    const { result } = await open();
+    // Guardado, pero sin red los partidos ya no se vuelven a pedir.
+    vi.mocked(api.submitMatchdayPredictions).mockImplementationOnce(async (_group, items) => {
+      save(items);
+      onlineManager.setOnline(false);
+      return saved;
+    });
+    act(() => result.current.handleQuickSign(1, 'X'));
+    await waitFor(() => expect(result.current.pending(1)).toBe(false));
+    act(() => result.current.handleQuickSign(1, '2'));
+    expect(stored()[1].known).toEqual(['||X||']);
+
+    act(() => onlineManager.setOnline(true));
+    await waitFor(() => expect(signs()).toEqual({ 1: '2' }));
   });
 
   it('si al abrir la app ya se estaba enviando, la pantalla no lo manda otra vez', async () => {

@@ -1,6 +1,32 @@
 /** Lo que solo hace falta al enviar predicciones pendientes: fuera de `matchday`, que va en el arranque. */
-import type { MatchdayFixture } from '../types/api';
+import type { MatchdayFixture, MatchdayPredictionInput } from '../types/api';
 import { mergeDraftWithServer, unsentCount, type Draft, type MergedDraft } from './matchday';
+
+/** Lo elegido sin red no se envía si después se cambió desde otro dispositivo. */
+export const OVERRIDDEN_TEXT = 'Se ha quedado lo que guardaste después en otro dispositivo.';
+
+/**
+ * Los partidos con lo que se acaba de guardar, sin esperar a pedirlos otra vez: si se corta la red justo
+ * entonces, lo siguiente que se elija parte de lo que de verdad hay en el servidor.
+ */
+export const withSent =
+  (items: MatchdayPredictionInput[]) =>
+  (fixtures: unknown): unknown =>
+    Array.isArray(fixtures)
+      ? (fixtures as MatchdayFixture[]).map((fixture) => {
+          const item = items.find(({ matchId }) => matchId === fixture.matchId);
+          if (!item) return fixture;
+          return {
+            ...fixture,
+            predSign: item.sign,
+            predHomeScore: item.homeScore,
+            predAwayScore: item.awayScore,
+            ...(item.method === undefined
+              ? {}
+              : { predMethod: item.method, predRound: item.round ?? null }),
+          };
+        })
+      : fixtures;
 
 /** Aviso de lo que no llegó a tiempo. */
 export const discardedText = (count: number) =>

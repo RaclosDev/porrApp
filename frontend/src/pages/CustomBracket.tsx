@@ -2,8 +2,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useActiveLeague, useLeagueMatches, useSession } from '../context/leagueData';
 import { useMyLeaguePrediction, useMyPredictionLoad } from '../hooks/useLeaguePredictions';
-import { CLOSED_TEXT, useBracketAutosave, useDraftSettled } from '../hooks/useBracketAutosave';
-import { baseOf, type BracketDraft } from '../services/pendingDrafts';
+import {
+  CLOSED_TEXT,
+  useBracketAutosave,
+  useDraftSettled,
+  useReconnections,
+} from '../hooks/useBracketAutosave';
+import { baseOf, isOwnBase, type BracketDraft } from '../services/pendingDrafts';
+import { OVERRIDDEN_TEXT } from '../utils/unsentMatchday';
 import { errorMessage } from '../utils/errors';
 import { undoToast } from '../utils/undoToast';
 import { celebrate } from '../utils/celebrate';
@@ -58,7 +64,8 @@ interface StoredPicks extends BracketDraft {
 export default function CustomBracket() {
   const { activeGroupId, userId, userName } = useSession();
   // Uno por liga y persona: al cambiar no se arrastra lo elegido en la anterior.
-  return <CustomBracketEditor key={`${userId || userName}:${activeGroupId}`} />;
+  const reconnections = useReconnections('custom', activeGroupId, userId || userName);
+  return <CustomBracketEditor key={`${userId || userName}:${activeGroupId}:${reconnections}`} />;
 }
 
 function CustomBracketEditor() {
@@ -251,7 +258,8 @@ function CustomBracketEditor() {
     const discard = () => removeDraft('custom', activeGroupId, draftUser);
     // Si se guardó desde otro sitio, manda lo del servidor.
     const server = baseOf('custom', saved?.data);
-    if (!Array.isArray(draft.picks) || (server !== draft.base && server !== draft.sent)) {
+    if (!Array.isArray(draft.picks) || !isOwnBase(draft, server)) {
+      if (draft.picks) toast(OVERRIDDEN_TEXT, { id: 'overridden' });
       discard();
       return;
     }

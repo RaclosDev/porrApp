@@ -3,7 +3,7 @@ import toast from 'react-hot-toast';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as api from '../../services/api';
 import { ApiError } from '../../services/apiError';
-import { baseOf, ownDraft, sendPendingDrafts } from '../../services/pendingDrafts';
+import { baseOf, ownDraft, resendBracket, sendPendingDrafts } from '../../services/pendingDrafts';
 import { queryClient } from '../../services/queryClient';
 import { useAppStore } from '../../store/useAppStore';
 
@@ -42,7 +42,7 @@ const lockState = (lockedPicks = [[false, false]]) =>
       },
     ],
   }) as never;
-const cup = (picks: (string | null)[], base: (string | null)[][] = [], sent?: string) => ({
+const cup = (picks: (string | null)[], base: (string | null)[][] = [], sent?: string[]) => ({
   base: JSON.stringify([base, []]),
   sent,
   picks: [picks],
@@ -175,7 +175,7 @@ describe('cuadros', () => {
 
   it('lo que ya llegó aunque se perdiera la respuesta no cuenta como cambio de otro', async () => {
     const sent = baseOf('knockout', { customRounds: [['Rayo', null]] });
-    put('draft_knockout_u2_g7', cup(['Betis', null], [], sent));
+    put('draft_knockout_u2_g7', cup(['Betis', null], [], [sent]));
     saved([['Rayo', null]]);
 
     await sendPendingDrafts();
@@ -183,6 +183,58 @@ describe('cuadros', () => {
     expect(vi.mocked(api.createPrediction).mock.calls[0][0].customRounds).toEqual([
       ['Betis', null],
     ]);
+  });
+
+  it('recuerda todos los intentos sin confirmar, no solo el último', async () => {
+    const attempt = (team: string) => baseOf('knockout', { customRounds: [[team, null]] });
+    put(
+      'draft_knockout_u2_g7',
+      cup(['Betis', null], [['Betis', null]], [attempt('Rayo'), attempt('Betis')]),
+    );
+    saved([['Rayo', null]]);
+
+    await sendPendingDrafts();
+
+    expect(vi.mocked(api.createPrediction).mock.calls[0][0].customRounds).toEqual([
+      ['Betis', null],
+    ]);
+  });
+
+  it('dice que se queda lo de otro dispositivo solo si pisa algo propio', async () => {
+    put('draft_knockout_u2_g7', cup(['Rayo', null], [['Betis', null]]));
+    saved([['Betis', 'Dépor']]);
+    await sendPendingDrafts();
+    expect(toast).not.toHaveBeenCalled();
+
+    put('draft_custom_u2_g7', {
+      base: baseOf('custom', null),
+      data: { user: 'Ana', prediction: 'Ana', r16: [], customRounds: [['T1']] },
+    });
+    saved([['T2']]);
+    await sendPendingDrafts();
+    expect(toast).toHaveBeenCalledTimes(1);
+    expect(get('draft_custom_u2_g7')).toBeNull();
+  });
+
+  it('con el cuadro abierto, al volver la red se mira antes lo guardado', async () => {
+    put('draft_knockout_u2_g7', cup(['Rayo', 'Athletic'], [['Betis', 'Athletic']]));
+    const leave = ownDraft('draft_knockout_u2_g7');
+    saved([['Betis', 'Dépor']]);
+
+    resendBracket('knockout', '7', '2');
+
+    await vi.waitFor(() => expect(get('draft_knockout_u2_g7')).toBeNull());
+    expect(vi.mocked(api.createPrediction).mock.calls[0][0].customRounds).toEqual([
+      ['Rayo', 'Dépor'],
+    ]);
+    leave();
+  });
+
+  it('lo de una liga en la que ya no está se borra', async () => {
+    put('draft_matchday_u2_g60', { 1: sign('1') });
+    vi.mocked(api.fetchMatchdayFixtures).mockRejectedValue(new ApiError(403, 'No es tu liga'));
+    await sendPendingDrafts();
+    expect(get('draft_matchday_u2_g60')).toBeNull();
   });
 
   it('un cruce ya cerrado se descarta avisando', async () => {

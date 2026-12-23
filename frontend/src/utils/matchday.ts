@@ -302,6 +302,8 @@ export interface MergedDraft {
   draft: Draft;
   /** Predicciones que se pierden: su partido se cerró sin que llegaran a guardarse. */
   discarded: number;
+  /** Las que no se envían porque después se cambiaron en otro dispositivo. */
+  overridden: number;
 }
 
 /**
@@ -322,15 +324,21 @@ export function mergeDraftWithServer(
   const kept: Draft = { ...draft };
   const closedRounds = new Set<string>();
   let discarded = 0;
+  let overridden = 0;
   if (!saving) {
     fixtures.forEach((f) => {
       const d = draft[f.matchId];
       if (!d) return;
       const saved = pickKey(savedPrediction(f));
-      const done = pickKey(d) === saved || (d.known && !d.known.includes(saved));
-      if (!done && !f.locked && !leagueLocked) return;
+      const same = pickKey(d) === saved;
+      const changed = !same && d.known && !d.known.includes(saved);
+      if (!same && !changed && !f.locked && !leagueLocked) return;
       delete kept[f.matchId];
-      if (done || !hasPrediction(d)) return;
+      if (same || !hasPrediction(d)) return;
+      if (changed) {
+        overridden++;
+        return;
+      }
       discarded++;
       closedRounds.add(roundLabelFor(f));
     });
@@ -355,7 +363,7 @@ export function mergeDraftWithServer(
       ...(f.fight ? { method: d.method || '', round: d.round || '' } : {}),
     };
   });
-  return { predictions, draft: kept, discarded };
+  return { predictions, draft: kept, discarded, overridden };
 }
 
 /** Los partidos con el plazo ya vencido a la hora `now` del servidor pasan a cerrados. */

@@ -4,11 +4,17 @@ import toast from 'react-hot-toast';
 import { Plus } from 'lucide-react';
 import { useSession } from '../../context/leagueData';
 import { useMyLeaguePrediction } from '../../hooks/useLeaguePredictions';
-import { CLOSED_TEXT, useBracketAutosave, useDraftSettled } from '../../hooks/useBracketAutosave';
-import { baseOf, type BracketDraft } from '../../services/pendingDrafts';
+import {
+  CLOSED_TEXT,
+  useBracketAutosave,
+  useDraftSettled,
+  useReconnections,
+} from '../../hooks/useBracketAutosave';
+import { baseOf, isOwnBase, type BracketDraft } from '../../services/pendingDrafts';
 import { myPredictionsQuery, seasonStandingsQuery } from '../../services/queries';
 import { readJsonDraft, removeDraft } from '../../utils/drafts';
 import { formatMatchDate } from '../../utils/matchday';
+import { OVERRIDDEN_TEXT } from '../../utils/unsentMatchday';
 import {
   assignZone,
   cleanZonePicks,
@@ -37,6 +43,11 @@ import BracketSaveStatus from '../tournament/BracketSaveStatus';
  * cierra al empezar la competición.
  */
 export default function SeasonStandingsPicker() {
+  const { activeGroupId, userId, userName } = useSession();
+  return <ZonesLoader key={useReconnections('zones', activeGroupId, userId || userName)} />;
+}
+
+function ZonesLoader() {
   const { activeGroupId, userId, userName, isAuthenticated } = useSession();
   const user = userId || userName;
   const settled = useDraftSettled('zones', activeGroupId, user);
@@ -73,7 +84,7 @@ function unsentZones(
   const draft = readJsonDraft('zones', groupId, user) as
     (BracketDraft & { zones?: ZonePicks }) | undefined;
   const server = baseOf('zones', saved);
-  if (!draft?.zones || locked || (server !== draft.base && server !== draft.sent)) return null;
+  if (!draft?.zones || locked || !isOwnBase(draft, server)) return null;
   return draft.zones;
 }
 
@@ -87,7 +98,10 @@ function ZonesPicker({ data, user }: { data: SeasonStandingsPickerData; user: st
   );
   useEffect(() => {
     if (unsent) return;
-    if (data.locked && readJsonDraft('zones', activeGroupId, user)) toast.error(CLOSED_TEXT);
+    if (readJsonDraft('zones', activeGroupId, user)) {
+      if (data.locked) toast.error(CLOSED_TEXT);
+      else toast(OVERRIDDEN_TEXT, { id: 'overridden' });
+    }
     removeDraft('zones', activeGroupId, user);
   }, [unsent, data.locked, activeGroupId, user]);
   const [zone, setZone] = useState<string | null>(null);
