@@ -388,6 +388,11 @@
     background: currentColor;
   }
 
+  /* En juego ya lleva su punto, que late. */
+  .paper-panel .md-badge.is-live::before {
+    content: none;
+  }
+
   /* Acceso compacto a los pronósticos de la liga, junto al estado del partido. */
   .md-friends-btn {
     position: relative;

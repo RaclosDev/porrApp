@@ -63,6 +63,17 @@ describe('FixtureCard', () => {
     expect(screen.getByText('En juego · 3.er cuarto · 5:00')).toBeInTheDocument();
   });
 
+  it('en juego dice cómo van y el minuto', () => {
+    renderCard({
+      status: 'LIVE',
+      displayClock: "67'",
+      actualHomeScore: 0,
+      actualAwayScore: 2,
+    });
+
+    expect(screen.getByText("0 - 2 · 67'")).toBeInTheDocument();
+  });
+
   it('deja cerrado hasta conocer los dos equipos un partido con un rival por definir', () => {
     renderCard({
       awayTeam: 'Por definir',
