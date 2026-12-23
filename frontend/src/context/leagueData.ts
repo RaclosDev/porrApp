@@ -124,35 +124,10 @@ export function useLeagueState() {
     ...activeGroupQuery(activeGroupId),
     placeholderData: () => {
       if (!activeGroupId) return { name: NO_GROUP_NAME };
-      const fromList = Array.isArray(userGroups)
+      // La lista trae la liga entera: con solo parte de sus datos se colaba un momento otra pantalla.
+      return Array.isArray(userGroups)
         ? userGroups.find((g) => g.id.toString() === activeGroupId.toString())
-        : null;
-      if (fromList) {
-        return {
-          id: fromList.id,
-          name: fromList.name,
-          competitionId: fromList.competitionId,
-          competitionName: fromList.competitionName,
-          multiCompetition: fromList.multiCompetition,
-          tennisScope: fromList.tennisScope,
-          tennisTour: fromList.tennisTour,
-          matchSelection: fromList.matchSelection,
-          competitionExternalId: fromList.competitionExternalId,
-          customCompetition: fromList.customCompetition,
-          formatType: fromList.formatType,
-          poolFormat: fromList.poolFormat,
-          kind: fromList.kind,
-          pichichi: fromList.pichichi,
-          isLocked: fromList.isLocked,
-          lockDate: fromList.lockDate,
-          adminParticipantName: fromList.adminParticipantName,
-          adminUserId: fromList.adminUserId,
-          adminUserIds: fromList.adminUserIds,
-          organizerUserIds: fromList.organizerUserIds,
-          rules: fromList.rules,
-        };
-      }
-      return undefined;
+        : undefined;
     },
   });
 

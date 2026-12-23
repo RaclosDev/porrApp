@@ -52,6 +52,7 @@ class PokerLeagueIntegrationTest {
     @Autowired LeagueMembershipService memberships;
     @Autowired PokerLeagueService service;
     @Autowired JwtUtil jwt;
+    @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
     @LocalServerPort int port;
     private final ObjectMapper json = new ObjectMapper();
     private final HttpClient http = HttpClient.newHttpClient();
@@ -126,6 +127,21 @@ class PokerLeagueIntegrationTest {
         assertThat(next.get("date").asString()).isEqualTo(today.plusDays(9).toString());
         assertThat(next.get("playing").asBoolean()).isFalse();
         assertThat(send("GET", summary, outsider, null).body()).isEqualTo("[]");
+
+        // El mismo día manda la hora, y el que ya se juega va antes que cualquier otro.
+        for (var time : List.of("22:30", "20:00")) {
+            jdbc.update("""
+                    insert into poker_sessions(league_id, scheduled_on, settings, start_time)
+                    select league_id, ?, settings, ?::time from poker_sessions where league_id = ? limit 1""",
+                    today.plusDays(3), time, league.id());
+        }
+        next = json.readTree(send("GET", summary, creator, null).body()).get(0).get("nextPoker");
+        assertThat(next.get("date").asString()).isEqualTo(today.plusDays(3).toString());
+        assertThat(next.get("time").asString()).startsWith("20:00");
+        jdbc.update("update poker_sessions set started_at = 1 where league_id = ? and scheduled_on = ?",
+                league.id(), today.minusDays(10));
+        next = json.readTree(send("GET", summary, creator, null).body()).get(0).get("nextPoker");
+        assertThat(next.get("playing").asBoolean()).isTrue();
     }
 
     @Test

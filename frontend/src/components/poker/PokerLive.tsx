@@ -104,7 +104,10 @@ export default function PokerLive({
   const eliminating = useRef(false);
   const sendFromRoster: SendCommand = (action, ...rest) => {
     eliminating.current = action === 'ELIMINATE';
-    return onCommand(action, ...rest);
+    return onCommand(action, ...rest).then((saved) => {
+      if (!saved) eliminating.current = false;
+      return saved;
+    });
   };
   useEffect(() => {
     if (active.length === 1 && eliminating.current) scrollToTop();

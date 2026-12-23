@@ -420,8 +420,8 @@
     gap: 8px;
   }
 
-  /* Con tres, los tres en la misma fila: el último no se queda solo debajo. */
-  .board-winner-grid:has(> :nth-child(3):last-child) {
+  /* Con tres, los tres en la misma fila: el último no se queda solo debajo. Con contadores no caben. */
+  .board-winner-grid:has(> :nth-child(3):last-child):not(:has(.board-counters)) {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 

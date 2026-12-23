@@ -102,6 +102,23 @@ describe('datos de la liga según la pantalla', () => {
     vi.mocked(api.fetchLeaderboardMatchdays).mockResolvedValue([]);
   });
 
+  it('mientras llega la liga, la de la lista ya dice su clase exacta', async () => {
+    // Sin «knockoutDraw» se colaba un momento la pantalla de un cuadro fijo.
+    vi.mocked(api.fetchMyGroups).mockResolvedValue([
+      group({
+        id: 10,
+        competitionId: 3,
+        formatType: 'TOURNAMENT',
+        poolFormat: 'KNOCKOUTS_ONLY',
+        knockoutDraw: true,
+      }),
+    ]);
+    vi.mocked(api.fetchGroup).mockReturnValue(new Promise(() => {}));
+    const { result } = mount();
+    await waitFor(() => expect(result.current.activeCompetitionId).toBe(3));
+    expect(result.current.leagueKind).toBe('knockoutDraw');
+  });
+
   const mount = () =>
     renderHook(
       () => {
