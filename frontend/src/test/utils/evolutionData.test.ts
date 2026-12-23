@@ -143,3 +143,57 @@ describe('evolutionData', () => {
     );
   });
 });
+
+describe('cuadro propio', () => {
+  const tie = (id: number, round: string, home: string, away: string, winner: string | null) =>
+    ({
+      id,
+      round,
+      home,
+      away,
+      away_team_id: 1,
+      winner,
+      finished: Boolean(winner),
+      date: null,
+    }) as unknown as Match;
+  const semis = [tie(2, 'bracket-1', 'A', 'B', 'A'), tie(3, 'bracket-1', 'C', 'D', 'C')];
+  const games = [tie(1, 'group', 'A', 'B', 'A'), ...semis, tie(4, 'bracket-2', 'A', 'C', 'A')];
+  const won = (team: string, amount: number) => ({
+    stage: 'cuadro',
+    amount,
+    msg: `Ganador acertado: ${team}`,
+  });
+  const results = [
+    row(1, 'Ana', {
+      r1: 10,
+      r32: 80,
+      total: 90,
+      log: [
+        won('A', 20),
+        won('A', 50),
+        { stage: 'cuadro', amount: 10, msg: 'Subcampeón acertado: C' },
+      ],
+    } as never),
+    row(2, 'Luis', { r1: 15, r32: 20, total: 35, log: [won('C', 20)] } as never),
+  ];
+
+  it('nombra sus rondas y reparte los puntos del cuadro entre ellas', () => {
+    const stages = buildStages('rounds', results, games);
+    expect(stages.map((stage) => stage.label)).toEqual(['Grupos', 'Semis', 'Final']);
+    const { users } = buildEvolution(results, 'Ana', 'rounds', stages, {}, games);
+    expect(users.find((user) => user.name === 'Ana')?.pointsEvolution).toEqual([10, 30, 90]);
+    expect(users.find((user) => user.name === 'Luis')?.pointsEvolution).toEqual([15, 35, 35]);
+  });
+
+  it('partido a partido suma en el cruce acertado', () => {
+    const stages = buildStages('matches', results, games);
+    expect(stages.map((stage) => stage.key)).toEqual(['r1', 'tie-2', 'tie-3', 'tie-4']);
+    const { users } = buildEvolution(results, 'Ana', 'matches', stages, {}, games);
+    expect(users.find((user) => user.name === 'Luis')?.pointsEvolution).toEqual([15, 15, 35, 35]);
+  });
+
+  it('sin grupos y sin nada jugado empieza en su primera ronda', () => {
+    const pending = [tie(2, 'bracket-1', 'A', 'B', null), tie(3, 'bracket-1', 'C', 'D', null)];
+    expect(buildStages('rounds', results, pending).map((stage) => stage.label)).toEqual(['Semis']);
+  });
+});

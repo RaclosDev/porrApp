@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { leaderboardLogsQuery } from '../services/queries';
+import { customRoundNumber } from '../utils/customBracket';
 import {
   buildEvolution,
   buildStages,
@@ -35,10 +36,15 @@ export default function EvolutionChart({
   }, [box]);
   const [timeScale, setTimeScale] = useState<TimeScale>('rounds');
 
-  // La clasificación no trae el registro de puntos; la escala por partidos lo pide aparte.
+  const ownBracket = useMemo(
+    () => allGames.some((game) => customRoundNumber(game) != null),
+    [allGames],
+  );
+  // La clasificación no trae el registro de puntos: lo piden aparte la escala por partidos y los cuadros
+  // propios, que solo guardan la suma de todo el cuadro.
   const { data: logs } = useQuery({
     ...leaderboardLogsQuery(groupId ?? ''),
-    enabled: timeScale === 'matches' && groupId != null && groupId !== '',
+    enabled: (timeScale === 'matches' || ownBracket) && groupId != null && groupId !== '',
   });
   const validResults = useMemo(
     () =>
@@ -107,14 +113,14 @@ export default function EvolutionChart({
   );
 
   const evolutionData = useMemo(
-    () => buildEvolution(validResults, userName, timeScale, activeStages, selectedUsers),
-    [validResults, userName, timeScale, activeStages, selectedUsers],
+    () => buildEvolution(validResults, userName, timeScale, activeStages, selectedUsers, allGames),
+    [allGames, validResults, userName, timeScale, activeStages, selectedUsers],
   );
 
   const { users, yMin, yMax, yGridLines, maxRank } = evolutionData;
 
   // A tamaño real, no a escala: en el móvil la letra se lee y, si las etapas no caben, se desliza.
-  const padding = { top: 24, right: 36, bottom: 36, left: mode === 'rank' ? 40 : 60 };
+  const padding = { top: 24, right: 42, bottom: 36, left: mode === 'rank' ? 40 : 60 };
   const labels = activeStages.filter((stage) => stage.showLabel).length;
   const natural = Math.max(
     boxWidth,

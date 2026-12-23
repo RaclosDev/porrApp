@@ -3,6 +3,8 @@ import Flag from '../Flag';
 
 interface GroupStandingsRow {
   name: string;
+  /** Puesto compartido por los empatados; sin él, el de la fila. */
+  rank?: number;
   logo?: string | null;
   diff: number;
   gls: number;
@@ -57,15 +59,17 @@ export default function GroupStandingsCard({
 
       {rows.map((team, idx) => (
         <div
-          className={`flex items-center py-1.5 px-2 mb-1 rounded-[6px] ${idx < 2 ? 'bg-[rgb(var(--ink-rgb)/0.04)] bg-none' : 'bg-transparent bg-none'}`}
+          className={`flex items-center py-1.5 px-2 mb-1 rounded-[6px] ${(team.rank ?? idx + 1) <= 2 ? 'bg-[rgb(var(--ink-rgb)/0.04)] bg-none' : 'bg-transparent bg-none'}`}
           key={team.name}
         >
-          <span className="w-4.5 font-bold text-muted text-[0.85em] shrink-0">{idx + 1}</span>
+          <span className="w-4.5 font-bold text-muted text-[0.85em] shrink-0">
+            {team.rank ?? idx + 1}
+          </span>
           <span className="inline-flex items-center mr-[5px] shrink-0">
             <Flag team={team.name} logo={team.logo} />
           </span>
           <span
-            className={`grow min-w-0 whitespace-nowrap overflow-hidden text-ellipsis mr-2 ${idx < 2 ? 'font-bold' : 'font-normal'}`}
+            className={`grow min-w-0 whitespace-nowrap overflow-hidden text-ellipsis mr-2 ${(team.rank ?? idx + 1) <= 2 ? 'font-bold' : 'font-normal'}`}
           >
             {team.name}
           </span>

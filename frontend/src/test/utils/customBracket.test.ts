@@ -6,6 +6,7 @@ import {
   computeCustomBracketRounds,
   computeCustomGroupTables,
   computeCustomResultRounds,
+  nextCustomRound,
   customMatchRadar,
   customRoundMatchIndex,
   getCustomRoundShortTitle,
@@ -311,5 +312,103 @@ describe('cuadro personalizado en el lienzo del cuadro oficial', () => {
     expect(radar.live).toEqual([]);
     expect(nextCustomBracketMatch([later, undated, bye, played, sooner])?.id).toBe(1);
     expect(nextCustomBracketMatch([sooner])).toBeNull();
+  });
+});
+
+describe('siguiente ronda por crear', () => {
+  const tie = (id: number, round: number, home: string, away: string | null, winner?: string) =>
+    match({
+      id,
+      round: `bracket-${round}`,
+      home,
+      away: away ?? 'Por definir',
+      away_team_id: away ? 2 : null,
+      finished: Boolean(winner),
+      winner: winner ?? null,
+    });
+
+  it('empareja a los ganadores como el cuadro de la porra', () => {
+    const quarters = [
+      tie(1, 1, 'A', 'B', 'B'),
+      tie(2, 1, 'C', 'D', 'C'),
+      tie(3, 1, 'E', 'F', 'E'),
+      tie(4, 1, 'G', 'H', 'H'),
+    ];
+    const next = nextCustomRound(quarters);
+    expect(next).toEqual({
+      round: 2,
+      title: 'Semifinales',
+      pairs: [
+        { home: 'B', away: 'C' },
+        { home: 'E', away: 'H' },
+      ],
+    });
+    const mine = computeCustomBracketRounds(
+      quarters.map((match) => [match.home, match.away]),
+      [['B', 'C', 'E', 'H']],
+    )[1].matches.map(({ home, away }) => ({ home, away }));
+    expect(next?.pairs).toEqual(mine);
+  });
+
+  it('se para en el primer cruce sin decidir y sigue tras el que ya existe', () => {
+    const quarters = [tie(1, 1, 'A', 'B', 'A'), tie(2, 1, 'C', 'D', 'C'), tie(3, 1, 'E', 'F')];
+    expect(nextCustomRound(quarters)?.pairs).toEqual([{ home: 'A', away: 'C' }]);
+    const semi = tie(5, 2, 'A', 'C', 'C');
+    expect(nextCustomRound([...quarters, semi])).toBeNull();
+    // El hueco sin crear sigue en el cuadro, y la final lo espera.
+    const rounds = computeCustomResultRounds([...quarters, semi]);
+    expect(rounds[1].slots).toHaveLength(2);
+    expect(rounds[2].slots[0]).toMatchObject({ home: 'C', away: null, isBye: false });
+    // Con un número impar, el último pasa directo.
+    quarters[2] = tie(3, 1, 'E', 'F', 'F');
+    expect(nextCustomRound([...quarters, semi])?.pairs).toEqual([{ home: 'F', away: null }]);
+    expect(nextCustomRound([...quarters, semi, tie(6, 2, 'F', null)])).toMatchObject({
+      title: 'Final',
+      pairs: [{ home: 'C', away: 'F' }],
+    });
+  });
+
+  it('no falta nada con el cuadro completo, sin decidir o sin cruces', () => {
+    const semis = [tie(1, 1, 'A', 'B', 'A'), tie(2, 1, 'C', 'D', 'D')];
+    expect(nextCustomRound([...semis, tie(3, 2, 'A', 'D')])).toBeNull();
+    expect(nextCustomRound([semis[0], tie(2, 1, 'C', 'D')])).toBeNull();
+    expect(nextCustomRound([])).toBeNull();
+  });
+
+  it('no repite equipos si un cruce se creó fuera del orden del cuadro', () => {
+    const quarters = [
+      tie(1, 1, 'A', 'B', 'A'),
+      tie(2, 1, 'C', 'D', 'C'),
+      tie(3, 1, 'E', 'F', 'E'),
+      tie(4, 1, 'G', 'H', 'G'),
+    ];
+    expect(nextCustomRound([...quarters, tie(5, 2, 'E', 'G')])?.pairs).toEqual([
+      { home: 'A', away: 'C' },
+    ]);
+    expect(nextCustomRound([...quarters, tie(5, 2, 'A', 'E')])).toBeNull();
+  });
+});
+
+describe('empates en un grupo propio', () => {
+  it('los empatados en todo comparten puesto y el siguiente salta', () => {
+    const teams = ['A', 'B', 'C', 'D'].map((name) => ({ name, groupName: 'G' }));
+    const win = (id: number, home: string) =>
+      match({
+        id,
+        round: 'group',
+        groupName: 'G',
+        home,
+        away: 'D',
+        finished: true,
+        homeScore: 1,
+        awayScore: 0,
+      });
+    const table = computeCustomGroupTables(teams, [win(1, 'A'), win(2, 'B'), win(3, 'C')]).G;
+    expect(table.map((row) => [row.team, row.rank])).toEqual([
+      ['A', 1],
+      ['B', 1],
+      ['C', 1],
+      ['D', 4],
+    ]);
   });
 });

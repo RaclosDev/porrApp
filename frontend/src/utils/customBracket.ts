@@ -148,6 +148,8 @@ export function computeCustomBracketRounds(
 }
 
 interface CustomGroupRow {
+  /** Puesto; los empatados en todo comparten el suyo, porque el servidor no puntúa ningún orden entre ellos. */
+  rank: number;
   team: string;
   played: number;
   won: number;
@@ -170,6 +172,7 @@ export function computeCustomGroupTables(
   for (const team of teams) {
     if (!team.groupName) continue;
     (rows[team.groupName] ??= {})[team.name] = {
+      rank: 0,
       team: team.name,
       played: 0,
       won: 0,
@@ -214,6 +217,14 @@ export function computeCustomGroupTables(
         right.goalsFor - left.goalsFor ||
         left.team.localeCompare(right.team),
     );
+    result[group].forEach((row, index, table) => {
+      const above = table[index - 1];
+      const tied =
+        above?.points === row.points &&
+        above.goalsFor === row.goalsFor &&
+        above.goalsAgainst === row.goalsAgainst;
+      row.rank = tied ? above.rank : index + 1;
+    });
   }
   return result;
 }
@@ -233,7 +244,8 @@ export interface CustomResultRound {
   slots: CustomResultSlot[];
 }
 
-function roundNumber(match: Match): number | null {
+/** Ronda del cuadro de un partido, desde 1; null si no es un cruce de un cuadro propio. */
+export function customRoundNumber(match: Match): number | null {
   const found = /^bracket-(\d+)$/.exec(match.round ?? '');
   return found ? Number(found[1]) : null;
 }
@@ -251,7 +263,7 @@ export function customMatchWinner(match: Match): string | null {
 export function computeCustomResultRounds(matches: Match[]): CustomResultRound[] {
   const byRound = new Map<number, Match[]>();
   for (const match of matches) {
-    const round = roundNumber(match);
+    const round = customRoundNumber(match);
     if (round == null) continue;
     const list = byRound.get(round) ?? [];
     list.push(match);
@@ -266,20 +278,22 @@ export function computeCustomResultRounds(matches: Match[]): CustomResultRound[]
 
   for (let roundIndex = 0; roundIndex < totalRounds; roundIndex++) {
     const created = [...(byRound.get(roundIndex + 1) ?? [])].sort((a, b) => a.id - b.id);
-    let slots: CustomResultSlot[];
-    if (created.length) {
-      slots = created.map((match) => ({
-        match,
-        home: match.home,
-        away: match.away_team_id ? match.away : null,
-        homePlaceholder: match.home,
-        awayPlaceholder: match.away_team_id ? match.away : BYE_LABEL,
-        isBye: !match.away_team_id,
-      }));
-      previousWinners = created.map(customMatchWinner);
-    } else {
-      slots = [];
-      for (let slot = 0; slot < Math.max(1, Math.ceil(previousWinners.length / 2)); slot++) {
+    const slots: CustomResultSlot[] = created.map((match) => ({
+      match,
+      home: match.home,
+      away: match.away_team_id ? match.away : null,
+      homePlaceholder: match.home,
+      awayPlaceholder: match.away_team_id ? match.away : BYE_LABEL,
+      isBye: !match.away_team_id,
+    }));
+    if (roundIndex > 0) {
+      // Los huecos que quedan son para las parejas que aún no están en ningún cruce de la ronda.
+      const placed = new Set(created.flatMap((match) => [match.home, match.away]));
+      const count = Math.max(1, Math.ceil(previousWinners.length / 2));
+      const free = Array.from({ length: count }, (_, slot) => slot).filter(
+        (slot) => !previousWinners.slice(slot * 2, slot * 2 + 2).some((team) => placed.has(team!)),
+      );
+      for (const slot of free.slice(0, Math.max(0, count - created.length))) {
         const home = previousWinners[slot * 2] ?? null;
         const away = previousWinners[slot * 2 + 1] ?? null;
         const isBye = slot * 2 + 1 >= previousWinners.length;
@@ -294,11 +308,39 @@ export function computeCustomResultRounds(matches: Match[]): CustomResultRound[]
           isBye,
         });
       }
-      previousWinners = slots.map((slot) => (slot.isBye ? slot.home : null));
     }
+    previousWinners = slots.map((slot) =>
+      slot.match ? customMatchWinner(slot.match) : slot.isBye ? slot.home : null,
+    );
     result.push({ roundIndex, title: getCustomRoundTitle(roundIndex, totalRounds), slots });
   }
   return result;
+}
+
+export interface NextCustomRound {
+  /** Número de la ronda, desde 1. */
+  round: number;
+  title: string;
+  /** Cruces que ya se conocen; sin rival, el equipo pasa directo. */
+  pairs: { home: string; away: string | null }[];
+}
+
+/**
+ * Cruces que faltan por crear y ya se conocen, en el orden del cuadro. Se paran en el primero sin
+ * decidir: el servidor coloca los cruces de una ronda por orden de alta.
+ */
+export function nextCustomRound(matches: Match[]): NextCustomRound | null {
+  const round = computeCustomResultRounds(matches).find((candidate) =>
+    candidate.slots.some((slot) => !slot.match),
+  );
+  if (!round) return null;
+  const pairs: NextCustomRound['pairs'] = [];
+  for (const slot of round.slots) {
+    if (slot.match) continue;
+    if (!slot.home || (!slot.away && !slot.isBye)) break;
+    pairs.push({ home: slot.home, away: slot.away });
+  }
+  return pairs.length ? { round: round.roundIndex + 1, title: round.title, pairs } : null;
 }
 
 /** Nombre corto de una ronda, como en las columnas del cuadro oficial. */
@@ -375,5 +417,5 @@ export function customMatchRadar(matches: Match[], now = new Date()): MatchRadar
 
 /** Próximo cruce pendiente del cuadro con los dos rivales decididos. */
 export function nextCustomBracketMatch(matches: Match[]): Match | null {
-  return pendingCustomMatches(matches).find((match) => roundNumber(match) != null) ?? null;
+  return pendingCustomMatches(matches).find((match) => customRoundNumber(match) != null) ?? null;
 }

@@ -13,6 +13,10 @@ export const isKnockout = (match: Match) => Boolean(match.round?.startsWith('bra
 
 const roundNumber = (match: Match) => (isKnockout(match) ? Number(match.round.substring(8)) : 0);
 
+/** «la final», «los cruces de semifinales»: lo que falta por crear en una ronda. */
+export const roundToCreate = (title: string) =>
+  title === 'Final' ? 'la final' : `los cruces de ${title.toLowerCase()}`;
+
 /** Título de la fase de un partido: grupo, ronda del cuadro o jornada. */
 const phaseLabel = (match: Match) => {
   if (isKnockout(match)) return `Ronda ${roundNumber(match)}`;

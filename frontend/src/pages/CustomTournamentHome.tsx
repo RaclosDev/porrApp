@@ -78,6 +78,7 @@ export default function CustomTournamentHome() {
   const groupRows = (group: string) =>
     (groupTables[group] ?? []).map((row) => ({
       name: row.team,
+      rank: row.rank,
       logo: logos[row.team],
       diff: row.goalsFor - row.goalsAgainst,
       gls: row.goalsFor,

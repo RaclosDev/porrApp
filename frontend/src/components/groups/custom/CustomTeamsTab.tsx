@@ -100,6 +100,7 @@ export default function CustomTeamsTab({
               className="glass-input"
               type="url"
               pattern="https://.*"
+              title="debe empezar por https://"
               maxLength={500}
               value={logo}
               onChange={(event) => setLogo(event.target.value)}
@@ -234,6 +235,7 @@ export default function CustomTeamsTab({
                             className="glass-input"
                             type="url"
                             pattern="https://.*"
+                            title="debe empezar por https://"
                             maxLength={500}
                             autoFocus
                             value={logoDraft}

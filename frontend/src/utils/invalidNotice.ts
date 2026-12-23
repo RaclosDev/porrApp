@@ -27,6 +27,17 @@ export function invalidText(control: Control): string {
     return attribute('step') === '0.01'
       ? `«${label}»: como mucho, dos decimales.`
       : `«${label}»: solo números enteros.`;
+  if (validity.tooShort) return `«${label}»: como mínimo ${attribute('minlength')} caracteres.`;
+  if (validity.typeMismatch || validity.patternMismatch) {
+    // El `title` del campo dice qué se espera, como en el globo del navegador.
+    const expected = attribute('title');
+    if (expected) return `«${label}»: ${expected}.`;
+    if (validity.typeMismatch && attribute('type') === 'email')
+      return `«${label}»: escribe un correo completo.`;
+    if (validity.typeMismatch && attribute('type') === 'url')
+      return `«${label}»: escribe una dirección web completa.`;
+    return `«${label}» no tiene el formato correcto.`;
+  }
   return `«${label}» no es válido.`;
 }
 

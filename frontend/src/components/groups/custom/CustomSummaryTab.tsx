@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { ArrowRight, CheckCircle2, Circle, Info, ListChecks } from 'lucide-react';
-import type { CustomTeam } from '../../../services/api';
+import { addCustomMatch, type CustomTeam } from '../../../services/api';
 import type { Group, Match } from '../../../types/api';
-import { isBye, type CustomTab, type SaveAction } from './customCompetition';
+import { nextCustomRound } from '../../../utils/customBracket';
+import { isBye, roundToCreate, type CustomTab, type SaveAction } from './customCompetition';
 import CustomLockCard from './CustomLockCard';
 import LinkOfficialCard from './LinkOfficialCard';
 import { useCustomLock } from '../../../hooks/useCustomLock';
@@ -12,6 +13,8 @@ interface Step {
   label: string;
   hint: string;
   tab: CustomTab;
+  /** Se resuelve aquí mismo, sin ir a otra sección. */
+  create?: () => void;
 }
 
 /** Estado de la competición, cierre de pronósticos y lo que falta por configurar. */
@@ -82,6 +85,31 @@ export default function CustomSummaryTab({
       tab: 'matches',
     });
   }
+  const next = matchDay ? null : nextCustomRound(matches);
+  if (next) {
+    const idOf = (name: string) => teams.find((team) => team.name === name)!.id;
+    steps.push({
+      done: false,
+      label: `Crea ${roundToCreate(next.title)}`,
+      hint: next.pairs.map(({ home, away }) => `${home} – ${away ?? 'Descanso'}`).join(' · '),
+      tab: 'matches',
+      create: () =>
+        void save(
+          async () => {
+            // De uno en uno: el orden de alta es el del cuadro.
+            for (const { home, away } of next.pairs)
+              await addCustomMatch(
+                group.id,
+                idOf(home),
+                away ? idOf(away) : null,
+                null,
+                `bracket-${next.round}`,
+              );
+          },
+          next.pairs.length === 1 ? 'Cruce creado' : 'Cruces creados',
+        ),
+    });
+  }
   const pendingSteps = steps.filter((step) => !step.done).length;
 
   return (
@@ -93,7 +121,11 @@ export default function CustomSummaryTab({
             Estado
           </h3>
           <span className="league-admin-card-meta">
-            {pendingSteps === 0 ? 'Lista para jugar' : `Faltan ${pendingSteps} pasos`}
+            {pendingSteps === 0
+              ? 'Lista para jugar'
+              : pendingSteps === 1
+                ? 'Falta 1 paso'
+                : `Faltan ${pendingSteps} pasos`}
           </span>
         </div>
         <div className="league-admin-stats">
@@ -149,9 +181,9 @@ export default function CustomSummaryTab({
                 <button
                   type="button"
                   className="league-admin-text-btn"
-                  onClick={() => goTo(step.tab)}
+                  onClick={step.create ?? (() => goTo(step.tab))}
                 >
-                  Ir
+                  {step.create ? 'Crear' : 'Ir'}
                   <ArrowRight size={13} aria-hidden="true" />
                 </button>
               )}

@@ -381,6 +381,40 @@ describe('CustomCompetitionEditor', () => {
     ).toBeDisabled();
   });
 
+  it('avisa de que falta la final y la crea de un toque', async () => {
+    const semi = { round: 'bracket-1', groupName: null, finished: true };
+    api.fetchCustomTeams.mockResolvedValue([
+      ...TEAMS,
+      { id: 4, name: 'Lobos', groupName: 'B', logoUrl: null },
+    ]);
+    api.fetchCustomMatches.mockResolvedValue([
+      match({ ...semi, id: 20, homeScore: 0, awayScore: 1, winner: 'Tigres' }),
+      match({
+        ...semi,
+        id: 21,
+        home: 'Osos',
+        away: 'Lobos',
+        home_team_id: 3,
+        away_team_id: 4,
+        homeScore: 2,
+        awayScore: 0,
+        winner: 'Osos',
+      }),
+    ]);
+    setup('KNOCKOUTS_ONLY');
+    await openTab(/Resultados/);
+    fireEvent.click(screen.getByRole('button', { name: /Pendientes/ }));
+    expect(screen.getByText('Falta crear la final')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ir a Resumen' }));
+    expect(screen.getByText('Tigres – Osos')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Crear' }));
+    await waitFor(() =>
+      expect(api.addCustomMatch).toHaveBeenCalledWith(7, 2, 3, null, 'bracket-2'),
+    );
+    expect(api.addCustomMatch).toHaveBeenCalledTimes(1);
+  });
+
   it('pasa la liga a una competición oficial tras confirmarlo', async () => {
     const confirm = vi.mocked(confirmAction).mockResolvedValue(true);
     const { invalidate } = setup('KNOCKOUTS_ONLY');
