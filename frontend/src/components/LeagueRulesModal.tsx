@@ -131,7 +131,10 @@ export default function LeagueRulesModal({
 
   return (
     // Pegado arriba: centrado, las pestañas se movían al pasar de una a otra.
-    <DialogBackdrop className="paper-dialog-overlay items-start pt-[10dvh]" onDismiss={onClose}>
+    <DialogBackdrop
+      className={`paper-dialog-overlay${normsOnly ? '' : ' items-start pt-[10dvh]'}`}
+      onDismiss={onClose}
+    >
       <div
         className="paper-panel paper-dialog"
         role="dialog"

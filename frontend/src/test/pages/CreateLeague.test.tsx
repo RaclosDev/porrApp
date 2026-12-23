@@ -159,6 +159,22 @@ describe('crear con pocos toques', () => {
     ).toBeInTheDocument();
   });
 
+  it('el cierre que nadie ha elegido sigue al modo y no para en las reglas', async () => {
+    renderAt();
+    fireEvent.click(await screen.findByRole('radio', { name: 'Fútbol' }));
+    next();
+    fireEvent.click(screen.getByRole('radio', { name: 'Champions' }));
+    next();
+    screen.getAllByRole('radio').forEach((mode) => {
+      if ((mode as HTMLInputElement).name !== 'cl-format') return;
+      fireEvent.click(mode);
+      expect(screen.getByRole('button', { name: /^Paso 5/, hidden: true })).toBeInTheDocument();
+      next();
+      expect(screen.getByRole('heading', { level: 2, name: 'Ponle nombre' })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Atrás' }));
+    });
+  });
+
   it('con el teclado solo elige', async () => {
     renderAt();
     fireEvent.click(await screen.findByRole('radio', { name: 'Fútbol' }));
@@ -188,6 +204,23 @@ describe('crear con pocos toques', () => {
     expect(screen.getByText('Por defecto, sin pichichi')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Cambiar cierre (paso Reglas)' }));
     fireEvent.click(screen.getByRole('radio', { name: 'Por días' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Listo' }));
+    expect(screen.getByRole('heading', { level: 2, name: 'Revisa y crea' })).toBeInTheDocument();
+    expect(screen.getByText('Por días')).toBeInTheDocument();
+    // «Atrás» deshace el «Cambiar», también desde el primer paso.
+    fireEvent.click(screen.getByRole('button', { name: 'Cambiar deporte (paso Deporte)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Atrás' }));
+    expect(screen.getByRole('heading', { level: 2, name: 'Revisa y crea' })).toBeInTheDocument();
+    // Si el cambio deja algo a medias, «Atrás» va al paso anterior.
+    fireEvent.click(screen.getByRole('button', { name: 'Cambiar deporte (paso Deporte)' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'League of Legends' }));
+    next();
+    fireEvent.click(screen.getByRole('button', { name: 'Atrás' }));
+    expect(screen.getByRole('heading', { level: 2, name: 'Elige deporte' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: 'Fútbol' }));
+    next();
+    fireEvent.click(screen.getByRole('radio', { name: 'LaLiga' }));
+    next();
     fireEvent.click(screen.getByRole('button', { name: 'Listo' }));
     expect(screen.getByRole('heading', { level: 2, name: 'Revisa y crea' })).toBeInTheDocument();
     expect(screen.getByText('Por días')).toBeInTheDocument();
