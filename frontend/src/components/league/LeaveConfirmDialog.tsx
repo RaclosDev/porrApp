@@ -22,7 +22,7 @@ export default function LeaveConfirmDialog({
           <TriangleAlert size={20} aria-hidden="true" />
         </span>
         <h3 id="league-admin-leave-title">¿Descartar los cambios?</h3>
-        <p>Tienes cambios sin guardar en el nombre o en las reglas de la liga.</p>
+        <p>Lo que no has guardado se perderá.</p>
         <div className="league-admin-confirm-actions">
           <button
             type="button"

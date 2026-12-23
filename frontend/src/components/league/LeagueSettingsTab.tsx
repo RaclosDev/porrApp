@@ -1,5 +1,5 @@
 import PaperLoading from '../PaperLoading';
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { LeagueAvatar } from '../Avatar';
 import ImagePicker from '../ImagePicker';
 import { Check, Loader2, RotateCcw, ShieldCheck, Trash2, TriangleAlert } from 'lucide-react';
@@ -7,6 +7,8 @@ import ScoringRulesPanel from './ScoringRulesPanel';
 import type { ScoringEditor } from '../../hooks/useScoringEditor';
 import { LEAGUE_NAME_MAX } from '../../utils/constants';
 import Field from '../Field';
+import LoadError from '../LoadError';
+import { useSwapFocus } from '../../hooks/useSwapFocus';
 import { errorMessage } from '../../utils/errors';
 
 export type LeagueSettingsSection = 'general' | 'scoring' | 'norms';
@@ -66,6 +68,9 @@ export default function LeagueSettingsTab({
   lockSection,
 }: LeagueSettingsTabProps) {
   const { scoring } = scoringEditor;
+  const deleteInput = useRef<HTMLInputElement>(null);
+  const deleteButton = useRef<HTMLButtonElement>(null);
+  useSwapFocus(deleteOpen, deleteInput, deleteButton);
 
   return (
     <fieldset
@@ -125,9 +130,10 @@ export default function LeagueSettingsTab({
         <section className="league-admin-card">
           {scoringEditor.isLoading && <PaperLoading label="Cargando puntuación" embedded />}
           {scoringEditor.error && (
-            <p className="league-admin-muted" role="alert">
-              {errorMessage(scoringEditor.error, 'No se pudo cargar la puntuación.')}
-            </p>
+            <LoadError
+              message={errorMessage(scoringEditor.error, 'No se pudo cargar la puntuación.')}
+              onRetry={scoringEditor.retry}
+            />
           )}
           {scoring && scoring.editable && (
             <>
@@ -213,6 +219,7 @@ export default function LeagueSettingsTab({
           </p>
           {!deleteOpen ? (
             <button
+              ref={deleteButton}
               type="button"
               className="league-admin-btn is-danger league-admin-danger-action"
               onClick={() => setDeleteOpen(true)}
@@ -234,6 +241,7 @@ export default function LeagueSettingsTab({
                   <div className="league-admin-delete-row">
                     <input
                       {...control}
+                      ref={deleteInput}
                       className="glass-input"
                       value={deleteConfirmName}
                       onChange={(event) => setDeleteConfirmName(event.target.value)}

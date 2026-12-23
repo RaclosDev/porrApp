@@ -32,6 +32,7 @@ export function useLeagueMembersAdmin(groupId: number, setActionError: (message:
   const [search, setSearch] = useState('');
   const [paymentFilter, setPaymentFilter] = useState<PaymentFilter>('ALL');
   const [kickTargetId, setKickTargetId] = useState<number | null>(null);
+  const [openMemberId, setOpenMemberId] = useState<number | null>(null);
   // Quien acaba de ser expulsado: su fila se desvanece un momento antes de salir de la lista.
   const [leavingId, setLeavingId] = useState<number | null>(null);
 
@@ -39,6 +40,7 @@ export function useLeagueMembersAdmin(groupId: number, setActionError: (message:
     data: members = [],
     isLoading,
     error,
+    refetch: retryMembers,
   } = useQuery({
     queryKey: queryKeys.groupMembers(groupId),
     queryFn: () => fetchGroupMembers(groupId),
@@ -238,6 +240,9 @@ export function useLeagueMembersAdmin(groupId: number, setActionError: (message:
     members,
     isLoading,
     error,
+    retryMembers,
+    openMemberId,
+    setOpenMemberId,
     pendingPaymentIds,
     changePayment,
     kickMutation: kick,
