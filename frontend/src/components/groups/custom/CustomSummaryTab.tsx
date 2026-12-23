@@ -44,6 +44,12 @@ export default function CustomSummaryTab({
     (match) => !match.finished && match.date && new Date(match.date).getTime() < now,
   ).length;
 
+  const resultsTone = overdue
+    ? 'is-pending'
+    : finished > 0 && finished === played.length
+      ? 'is-paid'
+      : '';
+
   const steps: Step[] = [];
   if (!matchDay) {
     steps.push({
@@ -137,7 +143,7 @@ export default function CustomSummaryTab({
             <span>Partidos</span>
             <strong>{played.length}</strong>
           </div>
-          <div className={`league-admin-stat ${overdue ? 'is-pending' : 'is-paid'}`}>
+          <div className={`league-admin-stat ${resultsTone}`}>
             <span>Resultados</span>
             <strong>
               {finished}/{played.length}

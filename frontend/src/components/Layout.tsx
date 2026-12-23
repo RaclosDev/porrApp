@@ -167,6 +167,9 @@ function Layout({ children }: { children: React.ReactNode }) {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setShowProfileMenu(false);
+        // El foco estaba dentro del menú que desaparece: vuelve al botón que lo abrió.
+        if (document.activeElement?.closest('.profile-menu'))
+          document.getElementById('btn-profile-menu')?.focus();
       }
     };
     window.addEventListener('keydown', handleKeyDown);

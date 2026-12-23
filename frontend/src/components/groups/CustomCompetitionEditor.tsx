@@ -65,7 +65,7 @@ export default function CustomCompetitionEditor({
   const matches = matchesQuery.data ?? [];
   const loading = teamsQuery.isLoading || matchesQuery.isLoading;
   const loadError = teamsQuery.error ?? matchesQuery.error;
-  const pendingResults = matches.filter((match) => !isBye(match) && !match.finished).length;
+  const results = matches.filter((match) => !isBye(match) && match.finished).length;
 
   useBodyScrollLock();
 
@@ -107,12 +107,13 @@ export default function CustomCompetitionEditor({
   const counts: Partial<Record<CustomTab, number>> = {
     teams: teams.length,
     matches: matches.length,
-    results: pendingResults,
+    results,
   };
 
   return (
+    // Anclado arriba (alto máximo, 85dvh): centrado, saltaría al cambiar de pestaña.
     <DialogBackdrop
-      className="league-admin-overlay"
+      className="league-admin-overlay sm:items-start sm:pt-[7.5dvh]"
       onDismiss={() => {
         if (!busy) onClose();
       }}
@@ -165,12 +166,7 @@ export default function CustomCompetitionEditor({
               id,
               label,
               icon: <Icon size={15} aria-hidden="true" />,
-              count:
-                counts[id] === undefined ? undefined : (
-                  <span aria-label={id === 'results' ? `${counts[id]} pendientes` : undefined}>
-                    <AnimatedNumber value={counts[id]} />
-                  </span>
-                ),
+              count: counts[id] === undefined ? undefined : <AnimatedNumber value={counts[id]} />,
             }))}
             value={tab}
             onChange={goTo}

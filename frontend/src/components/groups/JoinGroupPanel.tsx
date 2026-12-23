@@ -26,7 +26,14 @@ export default function JoinGroupPanel({
 }: JoinGroupPanelProps) {
   // Se abre para escribir el código: el teclado sale ya puesto.
   const input = useRef<HTMLInputElement>(null);
-  useEffect(() => input.current?.focus(), []);
+  useEffect(() => {
+    const opener = document.activeElement;
+    input.current?.focus();
+    return () => {
+      // Al cerrarse con el foco dentro, vuelve al botón que lo abrió.
+      if (document.activeElement === document.body && opener instanceof HTMLElement) opener.focus();
+    };
+  }, []);
 
   return (
     <div className="max-w-120 mt-0 mb-7.5 mx-auto">

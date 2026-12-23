@@ -61,10 +61,13 @@ export default function InvitePanel({
               if (await copyWithToast(code, `Código ${code} copiado`)) flag('code');
             }}
           >
-            <span className="tracker-invite-code-label">
-              {copied === 'code' ? 'Copiado' : 'Código'}
+            {/* La etiqueta va encima: al lado del QR, el código no cabía en una línea. */}
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="tracker-invite-code-label">
+                {copied === 'code' ? 'Copiado' : 'Código'}
+              </span>
+              <span className="tracker-invite-code-value">{code}</span>
             </span>
-            <span className="tracker-invite-code-value">{code}</span>
             {/* El icono gira al cambiar de copiar a copiado. */}
             <span key={copied === 'code' ? 'done' : 'copy'} className="icon-swap inline-flex">
               {copied === 'code' ? (

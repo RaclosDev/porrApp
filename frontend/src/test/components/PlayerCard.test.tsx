@@ -80,7 +80,7 @@ describe('Cromo de jugador: jornadas a cero y duelo', () => {
     appState.mockReturnValue(league(extra));
     render(
       <PlayerCards>
-        <PlayerAvatar url={null} name={name} userId={userId} />
+        <PlayerAvatar url={null} name={name} userId={userId} alone />
       </PlayerCards>,
     );
     fireEvent.click(screen.getByRole('button', { name: `Ver el cromo de ${name}` }));
@@ -124,7 +124,7 @@ describe('Cromo de jugador', () => {
   it('la foto abre el cromo con sus números y, dentro, la foto se amplía', () => {
     render(
       <PlayerCards>
-        <PlayerAvatar url="/api/users/1/avatar/a" name="Ana" userId={1} />
+        <PlayerAvatar url="/api/users/1/avatar/a" name="Ana" userId={1} alone />
       </PlayerCards>,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Ver el cromo de Ana' }));
@@ -147,6 +147,20 @@ describe('Cromo de jugador', () => {
 
     fireEvent.click(within(card).getByRole('button', { name: 'Ver la foto de Ana' }));
     expect(screen.getByRole('dialog', { name: 'Foto de Ana' })).toBeTruthy();
+  });
+
+  it('junto al nombre, la foto abre el cromo pero no es otra parada de Tab', () => {
+    const { container } = render(
+      <PlayerCards>
+        <PlayerAvatar url={null} name="Ana" userId={1} />
+        <PlayerName name="Ana" userId={1} />
+      </PlayerCards>,
+    );
+    expect(screen.getAllByRole('button', { name: 'Ver el cromo de Ana' })).toHaveLength(1);
+    const photo = container.querySelector('.sheet-person-photo')!;
+    expect(photo).toHaveAttribute('tabindex', '-1');
+    fireEvent.click(photo);
+    expect(screen.getByRole('dialog', { name: 'Cromo de Ana' })).toBeInTheDocument();
   });
 
   it('al cerrar el cromo la página vuelve a desplazarse', () => {

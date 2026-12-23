@@ -100,6 +100,9 @@ export default function ActiveLeagueDropdown({
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
         setIsOpen(false);
+        // El foco estaba en una liga del menú que desaparece: vuelve al botón que lo abrió.
+        const root = dropdownRef.current;
+        if (root?.contains(document.activeElement)) root.querySelector('button')?.focus();
       }
     }
     document.addEventListener('mousedown', handleClickOutside);
