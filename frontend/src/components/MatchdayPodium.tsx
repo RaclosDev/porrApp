@@ -71,7 +71,7 @@ export default function MatchdayPodium({
         {places.map(({ score, leaders }, index) => {
           const tied = leaders.length > 1;
           const hidden = leaders.length - TIE_FACES;
-          const faceSize = narrow ? (index === 0 ? 40 : 32) : index === 0 ? 52 : 40;
+          const faceSize = narrow ? (index === 0 ? 36 : 30) : index === 0 ? 52 : 40;
           const faces = leaders.slice(0, hidden > 0 ? TIE_FACES - 1 : TIE_FACES);
           return (
             <li

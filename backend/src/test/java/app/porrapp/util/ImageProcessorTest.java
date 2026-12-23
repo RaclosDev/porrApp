@@ -76,6 +76,23 @@ class ImageProcessorTest {
         assertEquals("image/png", ImageProcessor.process(pngOf(photo)).contentType());
     }
 
+    @Test
+    @DisplayName("Un PNG gris con transparencia conserva su tono, sin aclararse")
+    void grayWithAlphaKeepsItsTone() throws Exception {
+        var model = new java.awt.image.ComponentColorModel(
+                java.awt.color.ColorSpace.getInstance(java.awt.color.ColorSpace.CS_GRAY), true, false,
+                java.awt.Transparency.TRANSLUCENT, java.awt.image.DataBuffer.TYPE_BYTE);
+        var raster = model.createCompatibleWritableRaster(60, 60);
+        for (int y = 0; y < 60; y++) {
+            for (int x = 0; x < 60; x++) raster.setPixel(x, y, new int[]{40, x == 0 ? 0 : 255});
+        }
+        byte[] stored = ImageProcessor.process(pngOf(new BufferedImage(model, raster, false, null))).data();
+
+        int pixel = ImageIO.read(new ByteArrayInputStream(stored)).getRGB(30, 30);
+        assertEquals(40, pixel & 0xFF, 1);
+        assertEquals(40, pixel >> 16 & 0xFF, 1);
+    }
+
     private static byte[] pngOf(BufferedImage image) throws Exception {
         java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
         ImageIO.write(image, "png", out);

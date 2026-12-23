@@ -12,7 +12,9 @@ import javax.imageio.stream.MemoryCacheImageOutputStream;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
+import java.awt.color.ColorSpace;
 import java.awt.image.BufferedImage;
+import java.awt.image.Raster;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -203,7 +205,7 @@ public final class ImageProcessor {
             if (image == null) {
                 throw invalid();
             }
-            return image;
+            return withoutLinearGray(image);
         } catch (IOException | RuntimeException e) {
             if (e instanceof BusinessException businessException) {
                 throw businessException;
@@ -214,6 +216,30 @@ public final class ImageProcessor {
                 reader.dispose();
             }
         }
+    }
+
+    /**
+     * Java trata el gris con transparencia (y el de 16 bits) como luz lineal y al pasarlo a color lo aclara:
+     * un 40 sale como 110. Aquí el valor se copia tal cual a los tres canales.
+     */
+    private static BufferedImage withoutLinearGray(BufferedImage image) {
+        if (image.getType() != BufferedImage.TYPE_CUSTOM && image.getType() != BufferedImage.TYPE_USHORT_GRAY
+                || image.getColorModel().getColorSpace().getType() != ColorSpace.TYPE_GRAY) {
+            return image;
+        }
+        Raster raster = image.getRaster();
+        boolean alpha = image.getColorModel().hasAlpha();
+        int shift = Math.max(0, raster.getSampleModel().getSampleSize(0) - 8);
+        BufferedImage out = new BufferedImage(image.getWidth(), image.getHeight(),
+                alpha ? BufferedImage.TYPE_INT_ARGB : BufferedImage.TYPE_INT_RGB);
+        for (int y = 0; y < image.getHeight(); y++) {
+            for (int x = 0; x < image.getWidth(); x++) {
+                int gray = raster.getSample(x, y, 0) >> shift;
+                int opacity = alpha ? raster.getSample(x, y, 1) >> shift : 0xFF;
+                out.setRGB(x, y, opacity << 24 | gray << 16 | gray << 8 | gray);
+            }
+        }
+        return out;
     }
 
     private static BufferedImage scaleDown(BufferedImage source, String format, int maxSide) {
