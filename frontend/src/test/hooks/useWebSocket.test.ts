@@ -1,7 +1,12 @@
 import { act, renderHook } from '@testing-library/react';
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { INVALIDATION_JITTER_MS, reconnectDelay, useWebSocket } from '../../hooks/useWebSocket';
+import {
+  INVALIDATION_JITTER_MS,
+  reconnectDelay,
+  RESUME_CHECK_MS,
+  useWebSocket,
+} from '../../hooks/useWebSocket';
 import {
   LIVE_OFFLINE_POLL_MS,
   LIVE_SAFETY_POLL_MS,
@@ -45,6 +50,44 @@ describe('useWebSocket', () => {
   });
 
   const send = (msg: object) => FakeSocket.last!.onmessage!({ data: JSON.stringify(msg) });
+
+  const open = () => {
+    renderHook(() => useWebSocket(client));
+    const socket = FakeSocket.last!;
+    socket.readyState = FakeSocket.OPEN;
+    act(() => socket.onopen!());
+    return socket;
+  };
+
+  it('al volver a la app con el canal mudo abre otro y pone los datos al día', () => {
+    const dead = open();
+    document.dispatchEvent(new Event('visibilitychange'));
+    act(() => vi.advanceTimersByTime(RESUME_CHECK_MS));
+    expect(FakeSocket.last).not.toBe(dead);
+    FakeSocket.last!.readyState = FakeSocket.OPEN;
+    act(() => FakeSocket.last!.onopen!());
+    expect(invalidated).toContainEqual(['leaderboard']);
+  });
+
+  it('si el canal contesta al volver, sigue el mismo y no se vuelve a pedir nada', () => {
+    const alive = open();
+    document.dispatchEvent(new Event('visibilitychange'));
+    send({ type: 'PONG' });
+    act(() => vi.advanceTimersByTime(RESUME_CHECK_MS));
+    expect(FakeSocket.last).toBe(alive);
+    expect(invalidated).toEqual([]);
+  });
+
+  it('dos latidos seguidos sin contestar cambian el canal; contestando, no', () => {
+    const socket = open();
+    for (let i = 0; i < 6; i++) {
+      act(() => vi.advanceTimersByTime(10_000));
+      send({ type: 'PONG' });
+    }
+    expect(FakeSocket.last).toBe(socket);
+    act(() => vi.advanceTimersByTime(30_000));
+    expect(FakeSocket.last).not.toBe(socket);
+  });
 
   it.each(['DATA_UPDATED', 'MATCH_SCORE_UPDATED'])(
     '%s invalida solo claves que existen, incluido el cuadro oficial',
