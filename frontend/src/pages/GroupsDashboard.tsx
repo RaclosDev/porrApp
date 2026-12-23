@@ -29,8 +29,10 @@ const pokerDay = new Intl.DateTimeFormat('es-ES', {
 });
 
 /** El próximo torneo de una liga de póker en su tarjeta: «En juego» o «Mar, 29 dic · 21:00». */
-function pokerDetail(next: LeagueSummary['nextPoker']) {
-  if (!next) return undefined;
+function pokerDetail(summary: LeagueSummary | undefined) {
+  if (!summary) return undefined;
+  const next = summary.nextPoker;
+  if (!next) return 'Sin torneo próximo';
   if (next.playing) return 'En juego';
   const day = pokerDay.format(new Date(`${next.date}T12:00:00`));
   const when = day.charAt(0).toUpperCase() + day.slice(1);
@@ -315,7 +317,9 @@ export default function GroupsDashboard() {
                 detail={
                   isScoreboardLeague(group)
                     ? trackerDetail(group.id)
-                    : pokerDetail(summaries.get(group.id)?.nextPoker)
+                    : group.kind === 'POKER'
+                      ? pokerDetail(summaries.get(group.id))
+                      : undefined
                 }
                 isSelected={isSelected}
                 isCreator={isCreator}

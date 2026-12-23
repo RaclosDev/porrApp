@@ -42,11 +42,11 @@ describe('GroupCard', () => {
     expect(screen.queryByText(/1\.º/)).not.toBeInTheDocument();
   });
 
-  it('no muestra nada si aún no hay predicción ni pendientes', () => {
+  it('sin puesto ni nada por predecir, la línea reservada dice «Sin puntos»', () => {
     renderCard({ groupId: 7, rank: null, points: null, participants: 4, pendingPredictions: 0 });
 
-    expect(screen.queryByText(/pts/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/Te falta/)).not.toBeInTheDocument();
+    expect(screen.getByText('Sin puntos')).toBeInTheDocument();
+    expect(screen.queryByText(/pts|por predecir/)).not.toBeInTheDocument();
   });
 
   it('una liga en juego no habla de temporadas', () => {
