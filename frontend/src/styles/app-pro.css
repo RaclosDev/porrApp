@@ -676,6 +676,27 @@ body:has(.offline-wait) .offline-pill {
   }
 }
 
+/* Letra del sistema muy grande. */
+@media (max-width: 20em) {
+  .home-list-header.has-extra {
+    flex-wrap: wrap;
+  }
+
+  .home-list-header.has-extra h2 {
+    flex: 1 0 100%;
+  }
+
+  .mobile-nav-item span {
+    font-size: 11px;
+    letter-spacing: 0;
+  }
+
+  /* Los puntos, siempre a la vista. */
+  .standings-table:not(.is-complete) {
+    min-width: 0;
+  }
+}
+
 @media (max-width: 389px) {
   .standings-table:not(.is-complete) .standings-position-column {
     width: 32px;
