@@ -28,3 +28,28 @@ it('dice el mínimo y el máximo', () => {
   expect(invalidText(field('0'))).toBe('«Ronda»: como mínimo 1.');
   expect(invalidText(field('9'))).toBe('«Ronda»: como máximo 6.');
 });
+
+it('dice qué formato se espera, con el título del campo si lo tiene', () => {
+  const logo = (value: string) =>
+    control(
+      `<input aria-label="Escudo" type="url" pattern="https://.*" title="debe empezar por https://" value="${value}">`,
+    );
+  expect(invalidText(logo('http://a.es/e.png'))).toBe('«Escudo»: debe empezar por https://.');
+  expect(invalidText(logo('escudo'))).toBe('«Escudo»: debe empezar por https://.');
+  expect(invalidText(control('<input aria-label="Correo" type="email" value="ana">'))).toBe(
+    '«Correo»: escribe un correo completo.',
+  );
+  expect(invalidText(control('<input aria-label="Web" type="url" value="ana">'))).toBe(
+    '«Web»: escribe una dirección web completa.',
+  );
+  expect(invalidText(control('<input aria-label="Código" pattern="[0-9]*" value="a">'))).toBe(
+    '«Código» no tiene el formato correcto.',
+  );
+});
+
+it('dice la longitud mínima', () => {
+  const field = control('<input aria-label="Contraseña" minlength="8" value="abc">');
+  // jsdom solo marca `tooShort` si escribe una persona.
+  Object.defineProperty(field, 'validity', { value: { tooShort: true } });
+  expect(invalidText(field)).toBe('«Contraseña»: como mínimo 8 caracteres.');
+});

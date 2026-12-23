@@ -91,6 +91,8 @@ export default function CustomCompetitionEditor({
       return true;
     } catch (reason) {
       setError(errorMessage(reason, 'No se pudieron guardar los cambios'));
+      // Un cambio de varios pasos puede haberse quedado a medias.
+      void queryClient.invalidateQueries({ queryKey: queryKeys.customMatches(groupKey) });
       return false;
     } finally {
       setBusy(false);
@@ -214,7 +216,7 @@ export default function CustomCompetitionEditor({
                 <CustomMatchesTab group={group} teams={teams} matches={matches} save={save} />
               )}
               {tab === 'results' && (
-                <CustomResultsTab group={group} matches={matches} save={save} />
+                <CustomResultsTab group={group} matches={matches} save={save} goTo={goTo} />
               )}
             </fieldset>
           )}

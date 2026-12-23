@@ -8,10 +8,13 @@ import {
   groupByPhase,
   isBye,
   isKnockout,
+  roundToCreate,
+  type CustomTab,
   type SaveAction,
 } from './customCompetition';
 import SelectMenu from '../../SelectMenu';
 import AnimatedNumber from '../../AnimatedNumber';
+import { nextCustomRound } from '../../../utils/customBracket';
 import { useFlip } from '../../../hooks/useFlip';
 
 type ResultFilter = 'PENDING' | 'DONE' | 'ALL';
@@ -27,13 +30,16 @@ export default function CustomResultsTab({
   group,
   matches,
   save,
+  goTo,
 }: {
   group: Group;
   matches: Match[];
   save: SaveAction;
+  goTo: (tab: CustomTab) => void;
 }) {
   const playable = matches.filter((match) => !isBye(match));
   const pending = playable.filter((match) => !match.finished).length;
+  const next = pending ? null : nextCustomRound(matches);
   const [filter, setFilter] = useState<ResultFilter>(pending ? 'PENDING' : 'ALL');
   const visible = playable.filter((match) =>
     filter === 'ALL' ? true : filter === 'DONE' ? match.finished : !match.finished,
@@ -73,14 +79,22 @@ export default function CustomResultsTab({
             {playable.length === 0
               ? 'Aún no hay partidos'
               : filter === 'PENDING'
-                ? 'Todos los resultados están al día'
+                ? next
+                  ? `Falta crear ${roundToCreate(next.title)}`
+                  : 'Todos los resultados están al día'
                 : 'Ningún partido con resultado'}
           </strong>
-          <span>
-            {playable.length === 0
-              ? 'Crea partidos en la sección Partidos para poder meter sus resultados.'
-              : 'Cambia el filtro para ver el resto de partidos.'}
-          </span>
+          {next && filter === 'PENDING' ? (
+            <button type="button" className="league-admin-text-btn" onClick={() => goTo('summary')}>
+              Ir a Resumen
+            </button>
+          ) : (
+            <span>
+              {playable.length === 0
+                ? 'Crea partidos en la sección Partidos para poder meter sus resultados.'
+                : 'Cambia el filtro para ver el resto de partidos.'}
+            </span>
+          )}
         </div>
       ) : (
         <div ref={listRef}>

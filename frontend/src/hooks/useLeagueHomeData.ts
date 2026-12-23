@@ -15,6 +15,7 @@ import {
   currentRoundMatches,
   fixtureAsMatch,
   nextGroupName,
+  undatedRoundTitles,
   upcomingMatches,
 } from '../utils/homeMatches';
 import { displayRoundLabel, sortFightCard } from '../utils/matchday';
@@ -74,6 +75,8 @@ export interface LeagueHomeData {
     lateRounds?: Map<Match['id'], string>;
     /** Adelantados de una jornada posterior que se juegan con la actual, con su jornada. */
     earlyRounds?: Map<Match['id'], string>;
+    /** Cruces de un cuadro propio jugados sin fecha, con la ronda que les hace de rótulo. */
+    undatedRounds?: Map<Match['id'], string>;
     /** Página a la que lleva cada partido y su verbo para lectores de pantalla. */
     to: string;
     /** A dónde lleva «Predecir (n)», si no es a los partidos (temporada completa: también cuentan las zonas). */
@@ -306,9 +309,9 @@ export function useLeagueHomeData(): LeagueHomeData {
         standings = {
           title: `Grupo ${groupName}`,
           to: '/bracket',
-          rows: table.map((row, index) => ({
+          rows: table.map((row) => ({
             team: row.team,
-            rank: index + 1,
+            rank: row.rank,
             name: row.team,
             logo: teamLogos[row.team] ?? logos[row.team],
             detail: `${row.played} PJ`,
@@ -337,6 +340,7 @@ export function useLeagueHomeData(): LeagueHomeData {
       matches: {
         title: finished && matches.length > 0 ? 'Últimos resultados' : 'Próximos partidos',
         items: matches,
+        undatedRounds: format === 'custom' ? undatedRoundTitles(allGames) : undefined,
         to: '/bracket',
         action: 'ver resultados',
         allTo: '/bracket',
