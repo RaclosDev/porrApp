@@ -71,11 +71,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     // La demo pública es de solo lectura: no persistir borradores locales.
     if (isDemoMode || !activeGroupId) return;
-    // Evitar sobreescribir un draft guardado si bracketState coincide con defaultBracketState vacío
-    if (bracketState === defaultBracketState) {
-      const existing = getInitialBracketState(activeGroupId, userId);
-      if (existing !== defaultBracketState) return;
-    }
+    // El cuadro vacío no se guarda: pisaría un borrador, y lo tienen también las ligas sin cuadro.
+    if (bracketState === defaultBracketState) return;
     const timer = setTimeout(() => {
       writeDraft('bracket', activeGroupId, userId, bracketState);
     }, 300);
@@ -137,11 +134,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
             // El usuario ya tiene una liga válida seleccionada en esta sesión (respetar en F5)
             const currentBracket = useAppStore.getState().bracketState;
             if (currentBracket === defaultBracketState) {
-              const saved = getInitialBracketState(
-                currentStoreGroup,
-                useAppStore.getState().userId,
-              );
-              if (saved !== defaultBracketState) useAppStore.getState().setBracketState(saved);
+              const { userId: owner, setBracketState } = useAppStore.getState();
+              setBracketState(getInitialBracketState(currentStoreGroup, owner));
             }
             // Si difiere de la preferencia en BD, sincronizamos la BD sin cambiar la selección local
             if (dbGroupId !== currentStoreGroup) {
