@@ -1,9 +1,11 @@
 import { useActiveLeague, useLeagueMatches, useSession } from '../context/leagueData';
 import { BRACKET_KINDS } from '../context/leagueKind';
-import { picksFromSaved } from '../utils/knockoutDraw';
 import { KNOCKOUT_ROUNDS } from '../utils/knockoutRounds';
 import { useCustomLock, useLateEntryClosed } from './useCustomLock';
 import { useMyLeaguePrediction, useMyPredictionLoad } from './useLeaguePredictions';
+
+const isPickOf = (tie: { home: string | null; away: string | null }, pick?: string | null) =>
+  Boolean(pick) && (pick === tie.home || pick === tie.away);
 
 /**
  * Hay que ofrecer «Rellenar mi porra»: liga de cuadro abierta, con cruces por jugar y sin rellenar.
@@ -27,14 +29,14 @@ export function useBracketToFill(): boolean {
     if (!drawn) return false;
     // Sorteo a sorteo se guarda cruce a cruce: hecha a medias, o con una ronda nueva, sigue por rellenar.
     const rounds = lock.state?.knockoutRounds ?? [];
-    const picks = picksFromSaved(rounds, prediction?.data?.customRounds);
+    const picks = prediction?.data?.customRounds;
     return rounds.some((round, index) =>
       round.ties.some(
         (tie, position) =>
           tie.home &&
           tie.away &&
           !tie.winner &&
-          !picks[index][position] &&
+          !isPickOf(tie, picks?.[index]?.[position]) &&
           !lock.pickLocked(index, position),
       ),
     );

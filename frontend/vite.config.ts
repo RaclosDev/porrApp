@@ -129,7 +129,7 @@ export default defineConfig({
             },
           },
           {
-            // El modelo 3D del crupier (≈3 MB): se guarda al verlo la primera vez y se renueva por detrás.
+            // El modelo 3D del crupier (≈2 MB): se guarda al verlo la primera vez y se renueva por detrás.
             urlPattern: ({ url, sameOrigin }) =>
               sameOrigin && url.pathname === '/poker/crupier.glb',
             handler: 'StaleWhileRevalidate',

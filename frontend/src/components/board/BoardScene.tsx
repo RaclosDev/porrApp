@@ -7,10 +7,7 @@ import './boardScene.css';
  */
 export default function BoardScene({ className }: { className?: string }) {
   return (
-    <div
-      className={['board-scene', className].filter(Boolean).join(' ')}
-      aria-hidden="true"
-    >
+    <div className={['board-scene', className].filter(Boolean).join(' ')} aria-hidden="true">
       <svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
         {/* Mesa */}
         <path d="M0 166 H200 V200 H0Z" fill="#6e6e6e" />
