@@ -1,5 +1,10 @@
 import type { Match, PredictionData } from '../types/api';
-import { customMatchWinner, pairWinners, type CustomPair } from './customBracket';
+import {
+  computeCustomBracketRounds,
+  customMatchWinner,
+  pairWinners,
+  type CustomPair,
+} from './customBracket';
 
 interface NamedTeam {
   name: string;
@@ -65,6 +70,40 @@ interface PredictionInput {
   predictionName: string;
 }
 
+/** Si el orden elegido tiene a todos los equipos del grupo, cada uno una vez. */
+const isGroupOrdered = (order: string[], members: string[]) =>
+  order.length === members.length &&
+  new Set(order).size === members.length &&
+  order.every((name) => members.includes(name));
+
+/** Lo que falta para poder guardar: «falta el grupo A y 2 cruces». Vacío si no falta nada. */
+export function missingCustomPicks({
+  firstRound,
+  picks,
+  groups,
+  teamsByGroup: groupTeams,
+  isFullBracket,
+}: Omit<PredictionInput, 'userName' | 'predictionName'>): string {
+  const open = Object.entries(isFullBracket ? groupTeams : {})
+    .filter(([group, members]) => !isGroupOrdered(groups[group] ?? [], members))
+    .map(([group]) => group);
+  const ties = computeCustomBracketRounds(firstRound, picks).flatMap(({ matches }, round) =>
+    matches.filter((match, index) => {
+      const pick = picks[round]?.[index];
+      return !match.isBye && !(pick && (pick === match.home || pick === match.away));
+    }),
+  ).length;
+  const parts = [
+    open.length === 1 && `el grupo ${open[0]}`,
+    open.length > 1 &&
+      `los grupos ${new Intl.ListFormat('es', { type: 'conjunction' }).format(open)}`,
+    ties > 0 && `${ties} ${ties === 1 ? 'cruce' : 'cruces'}`,
+  ].filter(Boolean);
+  if (!parts.length) return '';
+  const single = parts.length === 1 && open.length + ties === 1;
+  return `${single ? 'falta' : 'faltan'} ${parts.join(' y ')}`;
+}
+
 /** El pronóstico listo para guardar, o null si falta algún grupo o algún cruce por elegir. */
 export function completeCustomPrediction({
   firstRound,
@@ -80,13 +119,7 @@ export function completeCustomPrediction({
   if (isFullBracket) {
     for (const [group, members] of Object.entries(groupTeams)) {
       const order = groups[group] ?? [];
-      if (
-        order.length !== members.length ||
-        new Set(order).size !== members.length ||
-        order.some((name) => !members.includes(name))
-      ) {
-        return null;
-      }
+      if (!isGroupOrdered(order, members)) return null;
       orderedGroups[group] = order;
     }
   }

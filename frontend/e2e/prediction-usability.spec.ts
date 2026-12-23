@@ -99,7 +99,7 @@ test.describe('cuadro propio en móvil', () => {
     await nav.getByRole('link', { name: 'Ranking' }).click();
 
     const dialog = page.getByRole('alertdialog', { name: '¿Salir sin guardar?' });
-    await expect(dialog).toContainText('no se guarda hasta completar el cuadro');
+    await expect(dialog).toContainText('no cuenta hasta completar el cuadro');
     await dialog.getByRole('button', { name: 'Seguir aquí' }).click();
     await expect(dialog).toHaveCount(0);
     await expect(page).toHaveURL(/\/prediction$/);
