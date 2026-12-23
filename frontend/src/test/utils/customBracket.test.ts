@@ -305,8 +305,8 @@ describe('cuadro personalizado en el lienzo del cuadro oficial', () => {
       [later, undated, bye, played, sooner, overdue],
       new Date('2026-11-03T12:00:00Z'),
     );
-    // Sin fecha o con la fecha pasada no son próximos: el panel los daría por en juego.
-    expect(radar.next.map((item) => item.id)).toEqual([2, 1]);
+    // Con la fecha pasada no es próximo: el panel lo daría por en juego. Sin fecha, al final.
+    expect(radar.next.map((item) => item.id)).toEqual([2, 1, 3]);
     expect(radar.last.map((item) => item.id)).toEqual([5]);
     expect(radar.live).toEqual([]);
     expect(nextCustomBracketMatch([later, undated, bye, played, sooner])?.id).toBe(1);

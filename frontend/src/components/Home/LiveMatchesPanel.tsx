@@ -22,7 +22,7 @@ function LiveMatchesPanel({
   const renderLiveMatch = (m: Match) => {
     const d = new Date(m.date ?? 0);
     const dateFormatted = `${d.getDate()}/${d.getMonth() + 1} ${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')}`;
-    const hasStarted = new Date() >= d;
+    const hasStarted = Boolean(m.date) && new Date() >= d;
     const isPlaceholder = (t: string | null | undefined) =>
       !t ||
       t.toLowerCase().includes('por definir') ||
@@ -35,7 +35,7 @@ function LiveMatchesPanel({
     return (
       <div key={m.id} className="last-match-card">
         <div className="last-match-date">
-          {hasStarted ? liveLabel(m.displayClock) : dateFormatted}
+          {!m.date ? 'Sin fecha' : hasStarted ? liveLabel(m.displayClock) : dateFormatted}
         </div>
         <div className="last-match-teams my-auto mx-0">
           <div className="last-match-team">

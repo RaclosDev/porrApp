@@ -80,7 +80,7 @@ describe('borrador de terceros', () => {
       })),
     };
     render(<GroupStage {...props} groupOdds={groupOdds} initialThirds={['Chequia']} />);
-    fireEvent.click(screen.getByRole('combobox', { name: 'Grupo A, 1º clasificado' }));
+    fireEvent.click(screen.getByRole('combobox', { name: 'Grupo A, 1.º clasificado' }));
     fireEvent.click(screen.getByRole('option', { name: /Chequia/ }));
     expect(screen.queryByRole('button', { name: 'Chequia' })).not.toBeInTheDocument();
     expect(readJsonDraft('advancing', '10', '7')).toEqual([]);

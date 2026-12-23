@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { Link, Navigate, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import AnimatedNumber from '../components/AnimatedNumber';
 import PaperLoading from '../components/PaperLoading';
@@ -11,9 +11,14 @@ import { PlaceBadge } from '../components/PlaceBadge';
 import RosterPodium from '../components/RosterPodium';
 import { useBoardLeague } from '../hooks/useBoardLeague';
 import { useFlip } from '../hooks/useFlip';
-import { fetchTournament, nextTournamentRound } from '../services/endpoints/board';
+import {
+  cancelTournament,
+  fetchTournament,
+  nextTournamentRound,
+} from '../services/endpoints/board';
 import { queryKeys } from '../services/queryKeys';
 import { celebrate } from '../utils/celebrate';
+import { confirmAction } from '../utils/confirmAction';
 
 const FORMATS = { SWISS: 'Suizo', LEAGUE: 'Liguilla', KNOCKOUT: 'Eliminatoria' } as const;
 
@@ -21,6 +26,7 @@ const FORMATS = { SWISS: 'Suizo', LEAGUE: 'Liguilla', KNOCKOUT: 'Eliminatoria' }
 export default function BoardTournament({ leagueId }: { leagueId: string }) {
   const board = useBoardLeague(leagueId);
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const [params] = useSearchParams();
   const nightId = params.get('n') ?? '';
   const names = useMemo(() => nameMap(board.league?.players ?? []), [board.league?.players]);
@@ -69,6 +75,28 @@ export default function BoardTournament({ leagueId }: { leagueId: string }) {
       queryClient.setQueryData(queryKeys.boardTournament(board.id, nightId), result);
       void board.refresh();
     }
+  };
+
+  const cancel = async () => {
+    const played = data.matches.filter((match) => match.status === 'FINISHED').length;
+    const confirmed = await confirmAction({
+      title: '¿Cancelar el torneo?',
+      message:
+        played > 0
+          ? `Se ${played === 1 ? 'borra 1 partida jugada' : `borran ${played} partidas jugadas`} y ${played === 1 ? 'deja' : 'dejan'} de contar en el ranking. No se puede deshacer.`
+          : 'Podrás empezar otro con el formato y los jugadores que quieras.',
+      confirmLabel: 'Cancelar torneo',
+      cancelLabel: 'Volver',
+    });
+    if (!confirmed) return;
+    const done = await board.run(async () => {
+      await cancelTournament(board.league!.id, data.nightId);
+      return true;
+    }, 'No se pudo cancelar el torneo');
+    if (!done) return;
+    navigate('/', { replace: true });
+    queryClient.removeQueries({ queryKey: queryKeys.boardTournament(board.id, nightId) });
+    await board.refresh();
   };
 
   const draws = data.table.some((row) => row.draws > 0);
@@ -263,6 +291,16 @@ export default function BoardTournament({ leagueId }: { leagueId: string }) {
             )}
           </section>
         ))}
+        {board.league.admin && (
+          <button
+            type="button"
+            className="glass-btn danger-btn"
+            disabled={board.busy}
+            onClick={() => void cancel()}
+          >
+            Cancelar torneo
+          </button>
+        )}
       </section>
     </BoardPeople>
   );

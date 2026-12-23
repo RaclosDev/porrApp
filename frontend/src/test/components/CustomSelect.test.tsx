@@ -15,11 +15,11 @@ describe('CustomSelect', () => {
         value=""
         options={options}
         onChange={() => {}}
-        label="Grupo A, 1º clasificado"
+        label="Grupo A, 1.º clasificado"
         placeholder="-- Seleccionar --"
       />,
     );
-    expect(screen.getByRole('combobox', { name: 'Grupo A, 1º clasificado' })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Grupo A, 1.º clasificado' })).toBeInTheDocument();
   });
 
   it('opens a listbox and picks an option with the arrow keys and Enter', () => {

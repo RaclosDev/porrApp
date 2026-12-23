@@ -112,6 +112,27 @@ public class BoardTournamentService {
     }
 
     /**
+     * Quita el torneo de una quedada con sus partidas, para poder empezar otro bien hecho. El resto de partidas
+     * de ese día y quién va se quedan como estaban.
+     */
+    @Transactional
+    public void cancel(String email, Long leagueId, Long nightId) {
+        Long userId = access.userId(email);
+        League league = access.visible(userId, leagueId);
+        if (!league.isAdmin(userId)) throw BusinessException.forbidden("Solo el administrador cancela un torneo");
+        BoardNight night = locked(nightOf(leagueId, nightId));
+        matches.deleteAll(matches.findByNightIdOrderByIdAsc(nightId).stream()
+                .filter(match -> match.getTournamentRound() != null).toList());
+        night.setFormat(null);
+        night.setFormatGameId(null);
+        nights.save(night);
+        List<BoardNightPlayer> rows = nightPlayers.findByNightIdIn(List.of(nightId));
+        rows.forEach(row -> row.setInTournament(false));
+        nightPlayers.saveAll(rows);
+        access.changed(league);
+    }
+
+    /**
      * La quedada con su fila bloqueada y releída: dos «empezar torneo» o dos «siguiente ronda» a la vez
      * entran de una en una, y la segunda ya ve lo que dejó la primera en vez de emparejar otra vez.
      */

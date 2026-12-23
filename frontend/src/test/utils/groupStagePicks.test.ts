@@ -64,8 +64,8 @@ const tournament = groupStageTournament(
 describe('puestos de la fase de grupos', () => {
   it('cuenta en cuántas predicciones acaba el equipo en cada puesto y si fue así', () => {
     expect(positionRows(entries, 'España', tournament)).toEqual([
-      { id: 'first', label: '1º de grupo', count: 2, percent: 67, status: 'yes' },
-      { id: 'second', label: '2º de grupo', count: 0, percent: 0, status: 'no' },
+      { id: 'first', label: '1.º de grupo', count: 2, percent: 67, status: 'yes' },
+      { id: 'second', label: '2.º de grupo', count: 0, percent: 0, status: 'no' },
       { id: 'third', label: 'Pasa como 3º', count: 1, percent: 33, status: 'no' },
     ]);
     // Tercero que no está entre los que pasan: no cuenta como «pasa como 3º».

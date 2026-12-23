@@ -585,6 +585,12 @@ export const startTournament = (
 export const fetchTournament = (leagueId: number | string, nightId: number | string) =>
   request<BoardTournament>(`${base(leagueId)}/nights/${nightId}/tournament`);
 
+export const cancelTournament = (leagueId: number, nightId: number) =>
+  request(`${base(leagueId)}/nights/${nightId}/tournament`, {
+    method: 'DELETE',
+    fallbackError: 'No se pudo cancelar el torneo',
+  });
+
 export const nextTournamentRound = (leagueId: number, nightId: number) =>
   request<BoardTournament>(`${base(leagueId)}/nights/${nightId}/tournament/next`, {
     method: 'POST',

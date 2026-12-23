@@ -273,6 +273,23 @@ class BoardLeagueIntegrationTest {
         ok(send("POST", base + "/matches/" + early + "/finish", owner, null), 200);
         assertThat(ok(send("GET", base + "/nights/" + nightId + "/tournament", owner, null), 200)
                 .get("finished").asBoolean()).isTrue();
+
+        // Una partida suelta del torneo no se quita; el administrador cancela el torneo entero y puede hacer otro.
+        UserAccount guest = user("Invitada");
+        ok(send("POST", "/api/groups/join", guest, Map.of("joinCode", league.get("joinCode").asText())), 200);
+        assertThat(send("DELETE", base + "/matches/" + early, owner, null).statusCode()).isEqualTo(409);
+        JsonNode loose = ok(send("POST", base + "/matches", owner, Map.of("gameId", magic, "sides", List.of(
+                List.of(everyone.get(0)), List.of(everyone.get(1))))), 201);
+        String tournamentPath = base + "/nights/" + nightId + "/tournament";
+        assertThat(send("DELETE", tournamentPath, guest, null).statusCode()).isEqualTo(403);
+        assertThat(send("DELETE", tournamentPath, owner, null).statusCode()).isEqualTo(204);
+        assertThat(send("GET", tournamentPath, owner, null).statusCode()).isEqualTo(404);
+        assertThat(send("GET", base + "/matches/" + loose.get("id").asLong(), owner, null).statusCode()).isEqualTo(200);
+        assertThat(ok(send("GET", base + "/standings?season=all", owner, null), 200).get("rows")).isEmpty();
+        JsonNode again = ok(send("POST", base + "/tournaments", owner, Map.of("format", "SWISS",
+                "gameId", magic, "playerIds", everyone.subList(0, 3))), 201);
+        assertThat(again.get("table")).hasSize(3);
+        assertThat(again.get("matches").get(0).get("number").asInt()).isGreaterThan(loose.get("number").asInt());
     }
 
     @Test

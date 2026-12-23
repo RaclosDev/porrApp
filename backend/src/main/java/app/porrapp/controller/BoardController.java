@@ -239,6 +239,12 @@ public class BoardController {
         return tournaments.get(principal.getName(), leagueId, nightId);
     }
 
+    @DeleteMapping("/{leagueId}/nights/{nightId}/tournament")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void cancelTournament(@PathVariable Long leagueId, @PathVariable Long nightId, Principal principal) {
+        tournaments.cancel(principal.getName(), leagueId, nightId);
+    }
+
     @PostMapping("/{leagueId}/nights/{nightId}/tournament/next")
     public BoardDTO.Tournament nextRound(@PathVariable Long leagueId, @PathVariable Long nightId, Principal principal) {
         return tournaments.next(principal.getName(), leagueId, nightId);
