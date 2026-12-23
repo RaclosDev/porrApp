@@ -90,7 +90,7 @@ export default function HeaderActions({
           </button>
 
           {showProfileMenu && (
-            <div className="profile-menu paper-panel album-sheet absolute top-full right-0 p-2 mt-2.5 z-[100] w-60 flex flex-col">
+            <div className="profile-menu paper-panel album-sheet absolute top-full right-0 p-2 mt-2.5 z-[100] w-60 max-w-[85vw] flex flex-col">
               <div className="flex items-center gap-3 px-2.5 py-2">
                 <UserAvatar url={userAvatarUrl} userId={userId} name={userName} size={32} />
                 <div className="overflow-hidden font-bold text-main text-[0.9375rem] text-ellipsis whitespace-nowrap">
