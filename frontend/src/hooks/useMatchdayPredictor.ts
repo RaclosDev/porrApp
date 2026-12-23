@@ -517,7 +517,7 @@ export function useMatchdayPredictor() {
         : (displayedFixtures.find((f) => isPendingFixture(f, localPredictions, activeGroupIsLocked))
             ?.matchId ?? null),
     /** Los partidos y las predicciones ya son los del servidor. */
-    settled: synced === serverFixtures,
+    settled: synced === serverFixtures && !survivorQuery.isLoading,
     displayedFixtures,
     predictionFor,
     handleQuickSign,

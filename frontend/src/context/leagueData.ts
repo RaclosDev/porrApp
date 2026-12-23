@@ -198,6 +198,7 @@ export function useLeagueState() {
     activeCompetitionName: groupInfo?.multiCompetition ? null : groupInfo?.competitionName || null,
     activeCompetitionExternalId: groupInfo?.competitionExternalId || null,
     userGroups: Array.isArray(userGroups) ? userGroups : EMPTY_ARRAY,
+    userGroupsFailed: userGroupsError,
     userGroupsLoaded: !isAuthenticated || (userGroupsFetched && !userGroupsError),
   };
 }

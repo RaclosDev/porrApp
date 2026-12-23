@@ -1,4 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
+import { queryKeys } from '../../services/queryKeys';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAllLeagueData } from './useAllLeagueData';
@@ -122,8 +123,9 @@ describe('datos de la liga según la pantalla', () => {
 
   it('un fallo del servidor al pedir la liga no la cierra si está en la lista; un 403 sí', async () => {
     vi.mocked(api.fetchGroup).mockRejectedValue(new ApiError(500, 'caído'));
-    const down = mount();
-    await waitFor(() => expect(api.fetchGroup).toHaveBeenCalled());
+    const client = newClient();
+    const down = mount(client);
+    await waitFor(() => expect(client.getQueryState(queryKeys.group('10'))?.status).toBe('error'));
     await waitFor(() => expect(down.result.current.leagueKind).toBe('matchday'));
     expect(down.result.current.groupError).toBeNull();
     down.unmount();
@@ -133,13 +135,15 @@ describe('datos de la liga según la pantalla', () => {
     await waitFor(() => expect(out.result.current.leagueKind).toBe('error'));
   });
 
-  const mount = () =>
+  const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+  const mount = (client = newClient()) =>
     renderHook(
       () => {
         useLeagueDataEffects();
         return useAllLeagueData();
       },
-      { wrapper: wrapperFor(new QueryClient({ defaultOptions: { queries: { retry: false } } })) },
+      { wrapper: wrapperFor(client) },
     );
 
   it('en una pantalla que no los usa no pide los partidos, el radar ni el ranking', async () => {

@@ -12,7 +12,8 @@ import {
  * `due` dice que toca; `show`, que además es el momento (`ready`): la pantalla ha cargado.
  */
 export function usePasskeyPrompt(userId: string, active: boolean, ready = true) {
-  const [available, setAvailable] = useState(false);
+  // Para qué cuenta puede ofrecerse ya: al cambiar de cuenta sin recargar se vuelve a mirar.
+  const [availableFor, setAvailableFor] = useState('');
   // Fuerza a releer la respuesta guardada tras responder.
   const [, setAnsweredAt] = useState(0);
   const answered = !userId || passkeyPromptAnswered(userId);
@@ -22,14 +23,14 @@ export function usePasskeyPrompt(userId: string, active: boolean, ready = true) 
     if (!wanted || !passkeyPromptRipe(userId)) return;
     let current = true;
     void platformPasskeyAvailable().then((ok) => {
-      if (current) setAvailable(ok);
+      if (current) setAvailableFor(ok ? userId : '');
     });
     return () => {
       current = false;
     };
   }, [wanted, userId]);
 
-  const due = wanted && available;
+  const due = wanted && availableFor === userId;
   return {
     due,
     show: due && ready,

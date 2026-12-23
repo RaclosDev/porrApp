@@ -45,6 +45,16 @@ it('never shows on the first day, even after reloading, and shows on the next on
   await waitFor(() => expect(nextDay.result.current.show).toBe(true));
 });
 
+it('does not carry the offer over to another account signed in without reloading', async () => {
+  const { result, rerender } = renderHook(({ id }) => usePasskeyPrompt(id, true), {
+    initialProps: { id: '7' },
+  });
+  await waitFor(() => expect(result.current.show).toBe(true));
+  rerender({ id: '99' });
+  await act(async () => {});
+  expect(result.current.due).toBe(false);
+});
+
 it('stays hidden after answering, for that account on this device', async () => {
   const { result } = renderHook(() => usePasskeyPrompt('7', true));
   await waitFor(() => expect(result.current.show).toBe(true));

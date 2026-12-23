@@ -53,6 +53,7 @@ export const appStateWith = (fields: Partial<AppState> = {}): AppState => ({
   activeCompetitionExternalId: null,
   userGroups: [],
   userGroupsLoaded: true,
+  userGroupsFailed: false,
   ...fields,
 });
 export const group = (fields: Partial<Group> = {}): Group => ({

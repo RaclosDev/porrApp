@@ -50,6 +50,7 @@ export default function ActiveLeagueDropdown({
     activeGroupMultiCompetition,
     userGroups,
     userGroupsLoaded,
+    userGroupsFailed,
   } = useActiveLeague();
 
   const leagueCount = userGroups?.length || 0;
@@ -111,7 +112,8 @@ export default function ActiveLeagueDropdown({
   // un instante antes del selector.
   if (variant === 'title' && (!isAuthenticated || !userGroupsLoaded || leagueCount === 0)) {
     const name = activeGroupName || fallbackName;
-    if (!isAuthenticated || userGroupsLoaded) return <h1 className="home-hero-title">{name}</h1>;
+    if (!isAuthenticated || userGroupsLoaded || userGroupsFailed)
+      return <h1 className="home-hero-title">{name}</h1>;
     // Aún sin la lista: el nombre ya en su sitio, con el hueco del escudo, para que nada se mueva al llegar.
     return (
       <div className="league-title inline-flex items-center">
@@ -119,6 +121,7 @@ export default function ActiveLeagueDropdown({
           <span className="league-title-btn">
             <span className="chrome-placeholder h-[34px] w-[34px]" aria-hidden="true" />
             <span className="league-selection min-w-0">{name}</span>
+            <span className="league-title-caret" aria-hidden="true" />
           </span>
         </h1>
       </div>
