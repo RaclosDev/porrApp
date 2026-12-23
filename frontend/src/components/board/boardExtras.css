@@ -1,0 +1,19 @@
+@layer components {
+  /* Un botón secundario apagado se veía igual que activo: atenuado, como el principal. */
+  .board .glass-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .board .glass-btn:disabled:hover {
+      background: none;
+      transform: none;
+    }
+  }
+
+  /* El cromo ya deja sitio al número del puesto: sin este margen el empate no sobresale del primero. */
+  .poker-podium .matchday-podium-faces {
+    margin-top: 0;
+  }
+}

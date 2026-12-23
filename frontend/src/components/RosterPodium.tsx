@@ -1,6 +1,7 @@
 import StickerCard from './StickerCard';
 import { BadgedAvatar } from './poker/PokerBadges';
 import { RosterAvatar, useRosterProfile } from './RosterFaces';
+import { TIE_FACES, tieNames, useNarrow } from './MatchdayPodium';
 import { usePodiumSwap } from '../hooks/usePodiumSwap';
 
 interface Place {
@@ -13,7 +14,36 @@ interface Place {
   addOns?: number;
   /** Una pareja o un equipo: sus caras, una junto a otra, en vez de un solo avatar. */
   faces?: { playerId: number; name: string }[];
+  /** Quienes comparten el puesto: si son varios, un solo cromo con todos, como en las porras. */
+  tied?: { playerId: number; name: string }[];
 }
+
+/** Las caras del empate, un poco pisadas, con el «+N» de quien no cabe. */
+function TiedFaces({ tied, size }: { tied: NonNullable<Place['tied']>; size: number }) {
+  const hidden = tied.length > TIE_FACES ? tied.length - TIE_FACES + 1 : 0;
+  const faces = tied.slice(0, tied.length - hidden);
+  return (
+    <div className="matchday-podium-faces" title={tied.map(({ name }) => name).join(', ')}>
+      {faces.map(({ playerId, name }, face) => (
+        <span key={playerId} style={{ zIndex: faces.length - face + 1 }}>
+          <RosterAvatar playerId={playerId} name={name} size={size} />
+        </span>
+      ))}
+      {hidden > 0 && (
+        <span
+          className="matchday-podium-more"
+          style={{ width: size, height: size, zIndex: 1 }}
+          aria-hidden="true"
+        >
+          +{hidden}
+        </span>
+      )}
+    </div>
+  );
+}
+
+const stepKey = ({ playerId, tied }: Place) =>
+  tied?.map((player) => player.playerId).join('-') ?? String(playerId);
 
 /**
  * Podio de cromos del póker y de los juegos de mesa: el mismo cromo que el de la clasificación de
@@ -23,15 +53,19 @@ export default function RosterPodium({ places, label }: { places: Place[]; label
   // Con perfiles, cada cromo se pulsa y abre los números del jugador.
   const openProfile = useRosterProfile();
   const podium = places.slice(0, 3);
-  const list = usePodiumSwap<HTMLOListElement>(podium.map((place) => place.playerId).join('|'));
+  const list = usePodiumSwap<HTMLOListElement>(podium.map(stepKey).join('|'));
+  const narrow = useNarrow();
   return (
     <ol className="ranking-podium poker-podium" aria-label={label} ref={list}>
-      {podium.map(({ playerId, name, value, place, rebuys, addOns, faces }, index) => {
+      {podium.map((step, index) => {
+        const { playerId, value, place, rebuys, addOns, faces, tied = [] } = step;
         const rank = place ?? index + 1;
+        const isTie = tied.length > 1;
+        const name = isTie ? tieNames(tied.map((player) => player.name)) : step.name;
         return (
           <li
-            key={playerId}
-            data-flip-key={playerId}
+            key={stepKey(step)}
+            data-flip-key={stepKey(step)}
             className={`ranking-podium-place ranking-podium-place-${index + 1}`}
           >
             <StickerCard
@@ -43,10 +77,16 @@ export default function RosterPodium({ places, label }: { places: Place[]; label
                   ? 'poster-title poker-podium-name is-long'
                   : 'poster-title poker-podium-name'
               }
-              onOpen={openProfile ? () => openProfile({ playerId, name }) : undefined}
-              openLabel={`Ver el perfil de ${name}: ${rank}.º, ${value}`}
+              zoomable={isTie}
+              onOpen={openProfile && !isTie ? () => openProfile({ playerId, name }) : undefined}
+              openLabel={`Ver el ${isTie ? 'cromo' : 'perfil'} de ${name}: ${rank}.º, ${value}`}
               avatar={
-                faces && faces.length > 1 ? (
+                isTie ? (
+                  <TiedFaces
+                    tied={tied}
+                    size={narrow ? (index === 0 ? 36 : 30) : index === 0 ? 46 : 34}
+                  />
+                ) : faces && faces.length > 1 ? (
                   <span className="poker-podium-faces">
                     {faces.map((face) => (
                       <RosterAvatar
@@ -75,7 +115,9 @@ export default function RosterPodium({ places, label }: { places: Place[]; label
                   ))}
                 </span>
               }
-            />
+            >
+              {isTie && <span className="matchday-podium-tie">Empate · {tied.length}</span>}
+            </StickerCard>
           </li>
         );
       })}

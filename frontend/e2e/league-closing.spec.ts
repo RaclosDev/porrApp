@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { withLeagueKind } from './leagueKind';
+import { ORIGIN } from './origin';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 
@@ -48,7 +49,7 @@ for (const width of [375, 1280]) {
       const url = new URL(route.request().url());
       if (['fonts.googleapis.com', 'fonts.gstatic.com'].includes(url.hostname))
         return route.continue();
-      if (url.origin !== 'http://127.0.0.1:4173') return route.abort();
+      if (url.origin !== ORIGIN) return route.abort();
       if (!url.pathname.startsWith('/api/')) return route.continue();
       const responses: Record<string, unknown> = {
         '/api/auth/session/refresh': { token: 'local-fixture' },
@@ -123,7 +124,7 @@ for (const width of [375, 1280]) {
           '3.º Jokin y Neglaso · 74 pts',
           'Yo: 4.º de 5 · 61 pts',
         ].join('\n'),
-        url: 'http://127.0.0.1:4173/?group=1',
+        url: `${ORIGIN}/?group=1`,
       },
     ]);
 

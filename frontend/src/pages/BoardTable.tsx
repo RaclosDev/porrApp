@@ -13,6 +13,7 @@ import {
   formatDay,
   isSolo,
   leadersText,
+  podiumSteps,
   pointsLabel,
   sideName,
   standingRanks,
@@ -70,12 +71,12 @@ export default function BoardTable({ leagueId }: { leagueId: string | null }) {
   const rulesOf = (match: BoardMatchSummary): BoardRules =>
     league.games.find((game) => game.id === match.gameId)?.rules ?? {};
   const rows = standings.data?.rows ?? [];
-  const podium = rows.slice(0, 3);
+  const podium = podiumSteps(rows, standings.data?.mode ?? 'TOTAL');
   const ranks = standingRanks(rows, standings.data?.mode ?? 'TOTAL');
   const leaders = rows.filter((_, index) => ranks[index] === 1);
   // Si la clasificación ha fallado no se sabe: «Primeros pasos» en una liga con historial sería falso.
   const started =
-    podium.length > 0 ||
+    rows.length > 0 ||
     playing.length > 0 ||
     finishedTonight.length > 0 ||
     league.games.some((game) => game.played > 0) ||
@@ -202,9 +203,10 @@ export default function BoardTable({ leagueId }: { leagueId: string | null }) {
                   {podium.length > 0 ? (
                     <RosterPodium
                       label="Podio de la liga por puntos"
-                      places={podium.map((row, index) => ({
+                      places={podium.map(({ place, tied, tied: [row] }) => ({
                         playerId: row.playerId,
-                        place: ranks[index],
+                        place,
+                        tied,
                         name: row.name,
                         value: `${pointsLabel(row.leaguePoints)} · ${row.wins} ${row.wins === 1 ? 'victoria' : 'victorias'}`,
                       }))}

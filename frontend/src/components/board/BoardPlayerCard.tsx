@@ -10,6 +10,7 @@ import {
 import { queryKeys } from '../../services/queryKeys';
 import { pointsLabel } from './boardFormat';
 import '../../styles/poker.css';
+import './boardExtras.css';
 
 const RECENT = 6;
 const inARow = (wins: number) => (wins === 1 ? '1 victoria' : `${wins} seguidas`);

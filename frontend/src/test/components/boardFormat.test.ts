@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import {
   leadersText,
   nameMap,
+  podiumSteps,
   standingRanks,
   winnerText,
 } from '../../components/board/boardFormat';
@@ -20,6 +21,21 @@ const row = (playerId: number, leaguePoints: number, wins: number) =>
 it('los empatados comparten puesto y el siguiente salta', () => {
   expect(standingRanks([row(1, 6, 2), row(2, 6, 2), row(3, 1, 0)], 'TOTAL')).toEqual([1, 1, 3]);
   expect(standingRanks([row(1, 6, 3), row(2, 6, 2)], 'TOTAL')).toEqual([1, 2]);
+});
+
+it('el podio junta a los empatados y no pasa del tercer puesto', () => {
+  const steps = (...rows: ReturnType<typeof row>[]) =>
+    podiumSteps(rows, 'TOTAL').map(({ place, tied }) => [place, tied.map((item) => item.playerId)]);
+  const zero = [row(3, 0, 0), row(4, 0, 0), row(5, 0, 0)];
+  expect(steps(row(1, 6, 2), row(2, 3, 1), ...zero)).toEqual([
+    [1, [1]],
+    [2, [2]],
+    [3, [3, 4, 5]],
+  ]);
+  expect(steps(row(1, 6, 2), row(2, 6, 2), row(3, 3, 1), row(4, 0, 0))).toEqual([
+    [1, [1, 2]],
+    [3, [3]],
+  ]);
 });
 
 it('en cabeza salen los empatados', () => {

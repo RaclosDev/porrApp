@@ -312,6 +312,17 @@ export function standingRanks(
   );
 }
 
+/** Puestos del podio (1.º a 3.º), con los empatados juntos en el mismo cromo. */
+export function podiumSteps(rows: BoardStandings['rows'], mode: BoardStandings['mode']) {
+  const ranks = standingRanks(rows, mode);
+  return [1, 2, 3]
+    .map((place) => ({
+      place,
+      tied: rows.filter((row, index) => row.qualified && ranks[index] === place),
+    }))
+    .filter(({ tied }) => tied.length > 0);
+}
+
 /** Quién va en cabeza, con los empatados: «Ana», «Ana y Jokin» o «Ana y 2 más». */
 export function leadersText(names: string[]): string | undefined {
   if (names.length <= 2) return names.join(' y ') || undefined;

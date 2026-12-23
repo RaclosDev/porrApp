@@ -33,7 +33,7 @@ test('«Atrás» cierra el diálogo y el siguiente ya sale de la pantalla', asyn
 
   await page.goBack();
   await expect(dialogs(page)).toHaveCount(0);
-  await expect(page).toHaveURL(/4173\/$/);
+  await expect(page).toHaveURL(/:\d+\/$/);
 
   await page.goBack();
   await expect(page).toHaveURL(/\/ranking$/);
@@ -65,7 +65,7 @@ test('con un cromo encima de una hoja, «Atrás» los cierra de uno en uno', asy
   await expect(dialogs(page)).toHaveCount(1);
   await page.goBack();
   await expect(dialogs(page)).toHaveCount(0);
-  await expect(page).toHaveURL(/4173\/$/);
+  await expect(page).toHaveURL(/:\d+\/$/);
 });
 
 test('ir a otra pantalla desde un diálogo y volver no pasa por entradas vacías', async ({
@@ -82,7 +82,7 @@ test('ir a otra pantalla desde un diálogo y volver no pasa por entradas vacías
   await expect(page).toHaveURL(/\/ranking$/);
   await page.waitForFunction(() => !window.history.state?.porrappDialog);
   await page.goBack();
-  await expect(page).toHaveURL(/4173\/$/);
+  await expect(page).toHaveURL(/:\d+\/$/);
 });
 
 for (const close of ['«Atrás»', 'su botón']) {
@@ -98,7 +98,7 @@ for (const close of ['«Atrás»', 'su botón']) {
     else
       await dialogs(page).getByRole('button', { name: 'Cerrar administración de la liga' }).click();
     await expect(dialogs(page)).toHaveCount(0);
-    await expect(page).toHaveURL(/4173\/$/);
+    await expect(page).toHaveURL(/:\d+\/$/);
     await expect(participants(page)).toBeVisible();
 
     await page.goBack();

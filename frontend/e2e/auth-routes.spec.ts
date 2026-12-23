@@ -1,9 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { isFontRequest } from './fonts';
+import { ORIGIN } from './origin';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
-
-const ORIGIN = 'http://127.0.0.1:4173';
 
 const session = {
   token: 'local-fixture',

@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
@@ -46,15 +47,18 @@ public interface BoardMatchRepository extends JpaRepository<BoardMatch, Long> {
 
     /**
      * Partidas en curso de días anteriores, con su fila bloqueada: si otro móvil las está cerrando, espera y
-     * ya no las ve. Las de un torneo tienen más margen ({@code tournamentsBefore}): puede seguir otro día.
+     * ya no las ve. Las de un torneo tienen más margen ({@code tournamentsBefore}): puede seguir otro día. Las
+     * reabiertas después de {@code reopenedBefore} se están corrigiendo y no salen.
      */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT m FROM BoardMatch m WHERE m.leagueId = :leagueId AND m.status = 'PLAYING'"
+            + " AND (m.finishedAt IS NULL OR m.finishedAt < :reopenedBefore)"
             + " AND m.nightId IN (SELECT n.id FROM BoardNight n WHERE n.leagueId = :leagueId AND n.playedOn < :today"
             + " AND (m.tournamentRound IS NULL OR n.playedOn < :tournamentsBefore))"
             + " ORDER BY m.id")
     List<BoardMatch> findStaleWithLock(@Param("leagueId") Long leagueId, @Param("today") LocalDate today,
-                                       @Param("tournamentsBefore") LocalDate tournamentsBefore);
+                                       @Param("tournamentsBefore") LocalDate tournamentsBefore,
+                                       @Param("reopenedBefore") Instant reopenedBefore);
 
     @Query("SELECT m.leagueId, count(m) FROM BoardMatch m WHERE m.leagueId IN :leagueIds GROUP BY m.leagueId")
     List<Object[]> countByLeague(@Param("leagueIds") Collection<Long> leagueIds);

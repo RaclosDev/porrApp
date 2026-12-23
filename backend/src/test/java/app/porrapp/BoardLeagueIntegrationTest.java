@@ -675,6 +675,53 @@ class BoardLeagueIntegrationTest {
     }
 
     @Test
+    void aReopenedOldMatchHasSomeHoursToBeCorrected() throws Exception {
+        UserAccount owner = user("Organiza");
+        JsonNode league = ok(send("POST", "/api/board", owner, Map.of("name", "Corregir", "players", List.of("Bruno", "Cris"))), 201);
+        String base = "/api/board/" + league.get("id").asLong();
+        long chess = ok(send("POST", base + "/games", owner, Map.of("templateKey", "ajedrez")), 201).get("id").asLong();
+        List<Long> players = new ArrayList<>();
+        league.get("players").forEach(player -> players.add(player.get("id").asLong()));
+        JsonNode tournament = ok(send("POST", base + "/tournaments", owner, Map.of("format", "LEAGUE", "gameId", chess,
+                "playerIds", players)), 201);
+        JsonNode loose = ok(send("POST", base + "/matches", owner, Map.of("gameId", chess, "sides",
+                List.of(List.of(players.get(0)), List.of(players.get(1))))), 201);
+        long nightId = tournament.get("nightId").asLong();
+        List<Long> ids = List.of(tournament.get("matches").get(0).get("id").asLong(), loose.get("id").asLong());
+        for (long id : ids) {
+            JsonNode sides = ok(send("GET", base + "/matches/" + id, owner, null), 200).get("sides");
+            ok(send("POST", base + "/matches/" + id + "/entries", owner, Map.of("values", List.of(
+                    Map.of("sideId", sides.get(0).get("id").asLong(), "won", true),
+                    Map.of("sideId", sides.get(1).get("id").asLong(), "won", false)))), 201);
+            ok(send("POST", base + "/matches/" + id + "/finish", owner, null), 200);
+        }
+        var night = nights.findById(nightId).orElseThrow();
+        night.setPlayedOn(night.getPlayedOn().minusDays(9));
+        nights.save(night);
+
+        for (long id : ids) {
+            JsonNode reopened = ok(send("POST", base + "/matches/" + id + "/reopen", owner, null), 200);
+            assertThat(reopened.get("finishedAt").isNull()).isTrue();
+        }
+        ok(send("GET", base, owner, null), 200);
+        for (long id : ids) assertThat(matches.findById(id).orElseThrow().isPlaying()).isTrue();
+
+        // Corregida y terminada, su hora de fin es la de ahora y vuelve a contar.
+        long corrected = ids.get(1);
+        ok(send("POST", base + "/matches/" + corrected + "/finish", owner, null), 200);
+        assertThat(matches.findById(corrected).orElseThrow().isPlaying()).isFalse();
+
+        // La que se deja abierta se cierra sola pasadas unas horas, con lo apuntado.
+        var forgotten = matches.findById(ids.get(0)).orElseThrow();
+        forgotten.setFinishedAt(forgotten.getFinishedAt().minus(java.time.Duration.ofHours(7)));
+        matches.save(forgotten);
+        ok(send("GET", base, owner, null), 200);
+        JsonNode closed = ok(send("GET", base + "/matches/" + ids.get(0), owner, null), 200);
+        assertThat(closed.get("status").asText()).isEqualTo("FINISHED");
+        assertThat(closed.get("sides").get(0).get("placement").asInt()).isEqualTo(1);
+    }
+
+    @Test
     void repeatingTheSameNewMatchGivesOneAndTwoDifferentOnesDoNotShareNumber() throws Exception {
         UserAccount owner = user("Anfitrión");
         JsonNode league = ok(send("POST", "/api/board", owner, Map.of("name", "Doble toque", "players", List.of("Bruno"))), 201);

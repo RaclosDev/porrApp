@@ -43,6 +43,7 @@ class LeagueSummaryServiceTest {
 
     @Mock private LeagueService leagueService;
     @Mock private LeaderboardService leaderboardService;
+    @Mock private app.porrapp.repository.UserAccountRepository userAccountRepository;
     @Mock private EditionRepository editionRepository;
     @Mock private MatchRepository matchRepository;
     @Mock private PredictionRepository predictionRepository;
@@ -192,6 +193,134 @@ class LeagueSummaryServiceTest {
                 .thenReturn(List.of(first, second, next));
 
         assertThat(service.summaries(EMAIL).get(0).pendingPredictions()).isEqualTo(2);
+    }
+
+    /** Una liga con la jornada 23 ya cerrada (un partido en juego) y la 24 y la 25 por jugar. */
+    private List<Match> closedRound(PoolFormat format, List<Prediction> mine, ParticipantScoreDTO... ranking) {
+        League league = League.builder().id(54L).name("Recién creada").build();
+        Competition competition = Competition.builder().id(2L).build();
+        Edition edition = Edition.builder().league(league).competition(competition)
+                .poolFormat(format).status("ACTIVE").build();
+        mine.forEach(prediction -> prediction.setEdition(edition));
+        Instant now = Instant.now();
+        Match live = match(1L, now.minus(Duration.ofHours(1)), competition);
+        live.setRound("Jornada 23");
+        live.setStatus(MatchStatusNormalized.LIVE);
+        Match next = match(2L, now.plus(Duration.ofDays(9)), competition);
+        next.setRound("Jornada 24");
+        Match nextToo = match(3L, now.plus(Duration.ofDays(10)), competition);
+        nextToo.setRound("Jornada 24");
+        Match later = match(4L, now.plus(Duration.ofDays(16)), competition);
+        later.setRound("Jornada 25");
+        when(leagueService.getUserLeagues(EMAIL)).thenReturn(List.of(league));
+        when(editionRepository.findByLeagueIdInAndStatus(List.of(54L), "ACTIVE")).thenReturn(List.of(edition));
+        when(predictionRepository.findByUserGoogleEmailAndLeagueIdIn(eq(EMAIL), anyCollection())).thenReturn(mine);
+        when(leaderboardService.getLeaderboard(54L)).thenReturn(List.of(ranking));
+        when(matchRepository.findUnfinishedStartingBetweenIn(anyCollection(), any(), any()))
+                .thenReturn(List.of(live, next, nextToo, later));
+        return List.of(live, next, nextToo, later);
+    }
+
+    private LeagueSummaryDTO only() {
+        return service.summaries(EMAIL).get(0);
+    }
+
+    @Test
+    @DisplayName("Con la jornada en curso cerrada y sin nada predicho en ella, cuenta la siguiente abierta")
+    void countsTheNextOpenRoundWhenTheCurrentOneWasMissed() {
+        closedRound(PoolFormat.MATCH_DAY, List.of());
+
+        assertThat(only().pendingPredictions()).isEqualTo(2);
+        assertThat(only().completed()).isFalse();
+    }
+
+    @Test
+    @DisplayName("Al predecir entera esa siguiente jornada, queda todo completado")
+    void theNextRoundCanBeCompleted() {
+        closedRound(PoolFormat.MATCH_DAY, List.of(Prediction.builder().id(21L).build()), row(21L, 0));
+        when(matchPredictionRepository.findAnsweredPairs(anyCollection(), anyCollection()))
+                .thenReturn(java.util.Collections.singletonList(new Object[]{21L, 2L}))
+                .thenReturn(List.of(new Object[]{21L, 2L}, new Object[]{21L, 3L}));
+
+        assertThat(only().pendingPredictions()).isEqualTo(1);
+        LeagueSummaryDTO done = only();
+        assertThat(done.pendingPredictions()).isZero();
+        assertThat(done.completed()).isTrue();
+    }
+
+    @Test
+    @DisplayName("Quien predijo algo en la jornada en curso no recibe avisos de la siguiente")
+    void whoeverPredictedTheCurrentRoundKeepsItCompleted() {
+        List<Match> calendar = closedRound(PoolFormat.MATCH_DAY, List.of(Prediction.builder().id(21L).build()),
+                row(21L, 0));
+        when(matchPredictionRepository.findAnsweredMatchesSince(anyCollection(), any()))
+                .thenReturn(java.util.Collections.singletonList(new Object[]{21L, calendar.get(0)}));
+
+        assertThat(only().pendingPredictions()).isZero();
+        assertThat(only().completed()).isTrue();
+    }
+
+    @Test
+    @DisplayName("Superviviente: falta un equipo, no un partido por cada uno, y con él elegido no falta nada")
+    void survivorNeedsOneTeamPerRound() {
+        List<Match> calendar = closedRound(PoolFormat.SURVIVOR, List.of(Prediction.builder().id(21L).build()),
+                row(21L, 0));
+        when(matchPredictionRepository.findAnsweredPairs(anyCollection(), anyCollection()))
+                .thenReturn(List.of())
+                .thenReturn(java.util.Collections.singletonList(new Object[]{21L, 3L}));
+
+        assertThat(only().pendingPredictions()).isEqualTo(1);
+        assertThat(only().completed()).isTrue();
+
+        when(matchPredictionRepository.findAnsweredMatchesSince(anyCollection(), any()))
+                .thenReturn(java.util.Collections.singletonList(new Object[]{21L, calendar.get(0)}));
+        assertThat(only().pendingPredictions()).isZero();
+    }
+
+    @Test
+    @DisplayName("Superviviente: al eliminado no le falta nada ni ha completado nada, aunque nunca eligiera")
+    void theEliminatedSurvivorHasNothingPending() {
+        closedRound(PoolFormat.SURVIVOR, List.of(),
+                ParticipantScoreDTO.builder().userId(7L).total(0).eliminated(true).build());
+        when(userAccountRepository.findByGoogleEmail(EMAIL)).thenReturn(java.util.Optional.of(
+                app.porrapp.model.UserAccount.builder().id(7L).build()));
+
+        assertThat(only().pendingPredictions()).isZero();
+        assertThat(only().completed()).isFalse();
+    }
+
+    @Test
+    @DisplayName("Un adelantado de otra jornada que se juega con la actual cuenta, como en Inicio")
+    void countsTheEarlyMatchPlayedWithTheCurrentRound() {
+        List<Match> calendar = closedRound(PoolFormat.MATCH_DAY, List.of());
+        calendar.get(1).setRound("Jornada 23");
+        calendar.get(3).setRound("Jornada 30");
+        calendar.get(3).setMatchDate(Instant.now().plus(Duration.ofDays(2)));
+
+        // El de la 23 del día 9 y el de la 30 del día 2; el de la 24, no.
+        assertThat(only().pendingPredictions()).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("Sin partidos en un mes, cuenta la primera jornada aunque esté más lejos")
+    void countsTheFirstRoundEvenIfItIsMonthsAway() {
+        League league = League.builder().id(60L).name("Verano").build();
+        Competition competition = Competition.builder().id(2L).build();
+        Edition edition = Edition.builder().league(league).competition(competition)
+                .poolFormat(PoolFormat.MATCH_DAY).status("ACTIVE").build();
+        Match first = match(1L, Instant.now().plus(Duration.ofDays(50)), competition);
+        first.setRound("Jornada 1");
+        Match second = match(2L, Instant.now().plus(Duration.ofDays(57)), competition);
+        second.setRound("Jornada 2");
+        when(leagueService.getUserLeagues(EMAIL)).thenReturn(List.of(league));
+        when(editionRepository.findByLeagueIdInAndStatus(List.of(60L), "ACTIVE")).thenReturn(List.of(edition));
+        when(predictionRepository.findByUserGoogleEmailAndLeagueIdIn(eq(EMAIL), anyCollection())).thenReturn(List.of());
+        when(leaderboardService.getLeaderboard(60L)).thenReturn(List.of());
+        when(matchRepository.findCompetitionIdsWithOpenMatches(anyCollection())).thenReturn(List.of(2L));
+        when(matchRepository.findUnfinishedStartingBetweenIn(anyCollection(), any(), any()))
+                .thenReturn(List.of()).thenReturn(List.of(first, second));
+
+        assertThat(only().pendingPredictions()).isEqualTo(1);
     }
 
     @Test

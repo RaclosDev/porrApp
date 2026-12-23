@@ -1,4 +1,5 @@
 import type { Match, MatchdayFixture } from '../types/api';
+import { customRoundNumber, getCustomRoundTitle, getTotalRounds } from './customBracket';
 
 const LIVE_STATUSES = new Set(['LIVE', 'PAUSED', 'IN_PLAY', 'IN_PROGRESS']);
 const VOID_STATUSES = new Set(['CANCELLED', 'POSTPONED', 'ABANDONED', 'SUSPENDED']);
@@ -214,8 +215,21 @@ export function upcomingMatches(
   }
   const played = defined
     .filter((match) => match.finished && (!match.date || timeOf(match) >= now - maxResultAge))
-    .sort((a, b) => byDate(b, a));
+    // En un cuadro propio, la ronda más avanzada primero: sus cruces pueden no tener fecha.
+    .sort((a, b) => (customRoundNumber(b) ?? 0) - (customRoundNumber(a) ?? 0) || byDate(b, a));
   return { finished: true, matches: played.slice(0, limit) };
+}
+
+/** Ronda de los cruces de un cuadro propio jugados sin fecha: van bajo ella, no bajo un día. */
+export function undatedRoundTitles(matches: Match[]): Map<Match['id'], string> {
+  const total = getTotalRounds(matches.filter((match) => customRoundNumber(match) === 1).length);
+  const titles = new Map<Match['id'], string>();
+  for (const match of matches) {
+    const round = customRoundNumber(match);
+    if (round != null && match.finished && !match.date)
+      titles.set(match.id, getCustomRoundTitle(round - 1, total));
+  }
+  return titles;
 }
 
 /** Grupo del próximo partido de fase de grupos, o null si ya no quedan partidos de grupos. */

@@ -487,7 +487,11 @@ public class CompetitionService {
         }
         if (byExternalId.isEmpty()) return;
         for (Team team : teamRepository.findByExternalIdIn(byExternalId.keySet())) {
-            byExternalId.getOrDefault(team.getExternalId(), List.of()).forEach(row -> row.setTeamId(team.getId()));
+            byExternalId.getOrDefault(team.getExternalId(), List.of()).forEach(row -> {
+                row.setTeamId(team.getId());
+                // El nombre de los partidos: el del proveedor llega en otro idioma («Club Brugge» por «Club Brujas»).
+                if (team.getName() != null && !team.getName().isBlank()) row.setTeamName(team.getName());
+            });
         }
     }
 

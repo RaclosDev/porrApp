@@ -42,6 +42,8 @@ export default function MatchesPanel({
   const navigate = useNavigate();
   const [resultsFirst, toggleOrder] = useResultsFirst(groupId);
   const flipped = matches.flipped ?? [];
+  // Un partido jugado sin fecha se nombra por su ronda.
+  const dayOf = (match: Match) => matches.undatedRounds?.get(match.id) ?? matchDayLabel(match.date);
   const shownMatches = flipped.length > 0 && resultsFirst ? flipped : matches.items;
   return (
     <div className="home-matches flat-panel flex flex-col min-w-0">
@@ -89,8 +91,8 @@ export default function MatchesPanel({
               )}
             {(index === 0 ||
               shownMatches[index - 1].finished !== match.finished ||
-              matchDayLabel(shownMatches[index - 1].date) !== matchDayLabel(match.date)) && (
-              <h3 className="match-day">{matchDayLabel(match.date)}</h3>
+              dayOf(shownMatches[index - 1]) !== dayOf(match)) && (
+              <h3 className="match-day">{dayOf(match)}</h3>
             )}
             <MatchCard
               match={match}

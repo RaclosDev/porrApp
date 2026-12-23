@@ -477,7 +477,7 @@ public class BoardMatchService {
         if (!league.isAdmin(userId) && (day == null || day.isBefore(access.today()))) {
             throw BusinessException.forbidden("Solo el administrador reabre partidas de otros días");
         }
-        results.clear(views.load(match));
+        results.clear(views.load(match), access.now());
         bump(match);
         access.changed(league);
         return view(league, match, userId);

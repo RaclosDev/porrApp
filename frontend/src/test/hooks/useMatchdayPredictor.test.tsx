@@ -283,6 +283,47 @@ describe('useMatchdayPredictor: jornadas y partidos', () => {
     expect(result.current.activeRound).toBe('Jornada 13');
   });
 
+  /** La 13 cerrada (con o sin predicción propia) y la 14 abierta (hecha o por hacer). */
+  const closedCurrent = (mine: string | null, nextSign: string | null = null) =>
+    vi
+      .mocked(api.fetchMatchdayFixtures)
+      .mockImplementation(async (_group, round) => [
+        round === 'Jornada 14'
+          ? fixture(31, { round, predSign: nextSign })
+          : fixture(21, { round, locked: true, predSign: mine }),
+      ]);
+
+  it.each([
+    ['por hacer', null],
+    ['ya hecha', '1'],
+  ])(
+    'desde el menú, con la actual cerrada y sin nada tuyo, abre la siguiente abierta (%s)',
+    async (_, nextSign) => {
+      closedCurrent(null, nextSign);
+      const { result } = predictor();
+
+      await waitFor(() => expect(result.current.settled).toBe(true));
+      expect(result.current.activeRound).toBe('Jornada 14');
+    },
+  );
+
+  it('desde el menú, con algo predicho en la actual, se queda en ella aunque esté cerrada', async () => {
+    closedCurrent('1');
+    const { result } = predictor();
+
+    await waitFor(() => expect(result.current.settled).toBe(true));
+    expect(result.current.activeRound).toBe('Jornada 13');
+    expect(api.fetchMatchdayFixtures).not.toHaveBeenCalledWith('10', 'Jornada 14');
+  });
+
+  it('quien viene a ver las predicciones de otra persona se queda en la actual', async () => {
+    closedCurrent(null);
+    const { result } = predictor({ focus: { userId: 3, name: 'Luis' } });
+
+    await waitFor(() => expect(result.current.settled).toBe(true));
+    expect(result.current.activeRound).toBe('Jornada 13');
+  });
+
   it('si la jornada pedida no existe abre la actual', async () => {
     const { result } = predictor({ round: 'Jornada 40' });
 

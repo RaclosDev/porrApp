@@ -378,6 +378,8 @@ export interface LeagueSummary {
   points: number | null;
   participants: number;
   pendingPredictions: number;
+  /** Sin pendientes, el usuario sí ha predicho lo que tocaba; `false` si no llegó a predecir nada. */
+  completed?: boolean;
   /** La liga ha terminado: se ha jugado todo lo que cuenta para ella. */
   finished?: boolean;
   /** En una liga de póker, el torneo en juego o el próximo. */

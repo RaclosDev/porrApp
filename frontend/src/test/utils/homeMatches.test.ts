@@ -3,6 +3,7 @@ import {
   currentRoundMatches,
   hasShownScore,
   isLiveMatch,
+  undatedRoundTitles,
   upcomingMatches,
 } from '../../utils/homeMatches';
 import { game } from '../fixtures';
@@ -232,5 +233,34 @@ describe('currentRoundMatches', () => {
       const { round } = currentRoundMatches(season.slice(0, 3));
       expect(round).toBe('Jornada 8');
     });
+  });
+});
+
+describe('cuadro propio con cruces sin fecha', () => {
+  const played = (id: number, round: string, date: string | null) =>
+    game({
+      id,
+      home: `L${id}`,
+      away: `V${id}`,
+      round,
+      date,
+      finished: true,
+      status: 'FINISHED',
+    });
+  const games = [
+    played(1, 'group', '2026-11-07T18:00:00Z'),
+    played(2, 'bracket-1', '2026-11-05T18:00:00Z'),
+    played(3, 'bracket-1', '2026-11-06T18:00:00Z'),
+    played(4, 'bracket-2', null),
+  ];
+
+  it('la final sin fecha sale la primera, y luego por rondas', () => {
+    expect(upcomingMatches(games, Infinity, NOW).matches.map((match) => match.id)).toEqual([
+      4, 3, 2, 1,
+    ]);
+  });
+
+  it('la nombra por su ronda', () => {
+    expect([...undatedRoundTitles(games)]).toEqual([[4, 'Final']]);
   });
 });

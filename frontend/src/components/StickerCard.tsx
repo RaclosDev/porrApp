@@ -194,7 +194,7 @@ export default function StickerCard({
       {card}
       {zoomed && (
         <CardViewer label={`Cromo de ${leader.name}`} onClose={() => setZoomed(false)}>
-          <StickerCard leader={leader} featured caption={caption} avatar={avatar}>
+          <StickerCard leader={leader} featured caption={caption} avatar={avatar} value={value}>
             {children}
           </StickerCard>
         </CardViewer>
