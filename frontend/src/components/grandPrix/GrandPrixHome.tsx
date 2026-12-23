@@ -37,7 +37,7 @@ const TOP_COUNT = 5;
 export default function GrandPrixHome({ afterHero }: { afterHero?: ReactNode }) {
   const { activeGroupId, isAuthenticated, userId, userName } = useSession();
   const { activeCompetitionName } = useActiveLeague();
-  const { leaderboardData } = useLeagueRanking();
+  const { leaderboardData, leaderboardError, retryLeaderboard } = useLeagueRanking();
   const navigate = useNavigate();
   const board = useQuery({
     queryKey: queryKeys.grandPrix(activeGroupId, userId),
@@ -189,6 +189,8 @@ export default function GrandPrixHome({ afterHero }: { afterHero?: ReactNode }) 
                   );
                 })}
               </ol>
+            ) : leaderboardError ? (
+              <LoadError message="No se pudo cargar la clasificación." onRetry={retryLeaderboard} />
             ) : (
               <div className="text-center text-muted text-[0.875rem] p-3">
                 Aún no hay puntuaciones en esta liga.

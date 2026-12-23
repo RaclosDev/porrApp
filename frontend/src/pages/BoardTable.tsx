@@ -2,6 +2,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import LeagueHero from '../components/league/LeagueHero';
 import AnimatedNumber from '../components/AnimatedNumber';
+import LoadError from '../components/LoadError';
 import PaperLoading from '../components/PaperLoading';
 import ParticipantsPill from '../components/league/ParticipantsPill';
 import LeagueUnavailable from '../components/LeagueUnavailable';
@@ -186,6 +187,11 @@ export default function BoardTable({ leagueId }: { leagueId: string | null }) {
                       name: row.name,
                       value: `${pointsLabel(row.leaguePoints)} · ${row.wins} ${row.wins === 1 ? 'victoria' : 'victorias'}`,
                     }))}
+                  />
+                ) : standings.isError ? (
+                  <LoadError
+                    message="No se pudo cargar la clasificación."
+                    onRetry={standings.refetch}
                   />
                 ) : (
                   <p className="poker-note">
