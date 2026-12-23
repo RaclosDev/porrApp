@@ -17,7 +17,7 @@ const NAME = 'cl-competition';
  * Paso 2: sobre qué se juega. Las oficiales del deporte elegido se agrupan por tipo; la personalizada,
  * aparte. Con «otro deporte» solo hay personalizada: se pide su nombre.
  */
-export default function CompetitionStep({ draft, update, errors, ctx }: StepProps) {
+export default function CompetitionStep({ draft, update, pick, errors, ctx }: StepProps) {
   const official = competitionsOfSport(ctx, draft.sport);
   // La NFL y la NBA no tienen jornadas: tienen semanas.
   const basketball = draft.sport === 'BASKETBALL';
@@ -88,6 +88,7 @@ export default function CompetitionStep({ draft, update, errors, ctx }: StepProp
                   value={String(competition.id)}
                   checked={!draft.custom && draft.competitionId === competition.id}
                   onChange={() => update({ custom: false, competitionId: competition.id })}
+                  onTap={pick && (() => pick({ custom: false, competitionId: competition.id }))}
                   title={competition.name}
                   icon={<CompetitionMark competition={competition} />}
                   disabledReason={competitionUnavailableReason(competition)}

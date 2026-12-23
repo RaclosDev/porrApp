@@ -62,5 +62,18 @@ export function defaultLockMode(draft: LeagueDraft, ctx: DraftContext): CustomLo
   return modes.some((item) => item.value === 'PER_ROUND') ? 'PER_ROUND' : 'FIRST_MATCH';
 }
 
+/**
+ * Nadie ha tocado las reglas de una competición oficial: valen las habituales y no hace falta parar en su
+ * paso (se ven y se cambian en el resumen).
+ */
+export const hasUsualRules = (draft: LeagueDraft, ctx: DraftContext) =>
+  !draft.custom &&
+  !draft.customScoring &&
+  !draft.entryFee &&
+  !draft.pichichi &&
+  draft.lockMode !== 'FIXED_DATE' &&
+  draft.lockMode === defaultLockMode(draft, ctx) &&
+  Number(draft.lockAmount) === 0;
+
 export const lockOffsetMinutes = (draft: LeagueDraft) =>
   Number(draft.lockAmount.trim()) * LOCK_UNIT_MINUTES[draft.lockUnit];

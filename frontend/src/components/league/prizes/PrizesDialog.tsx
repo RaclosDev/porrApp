@@ -118,7 +118,13 @@ export default function PrizesDialog({ league, administers, onClose }: Props) {
   }
 
   return (
-    <SheetDialog title="Premios" subtitle={league.name} onClose={onClose}>
+    <SheetDialog
+      title="Premios"
+      subtitle={league.name}
+      onClose={onClose}
+      // Con pestañas, siempre del mismo alto: si no, se mueven al cambiar de una a otra.
+      className={config && !showForm ? 'h-[85dvh]' : undefined}
+    >
       {/* Otra clave al cambiar de pantalla: cada una empieza arriba, no donde se quedó la anterior. */}
       <div key={showForm ? 'form' : 'view'} className="sheet-dialog-body prizes">
         {body}

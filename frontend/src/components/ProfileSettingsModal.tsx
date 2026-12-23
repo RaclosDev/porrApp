@@ -177,7 +177,11 @@ export default function ProfileSettingsModal({
   };
 
   return (
-    <DialogBackdrop className="paper-dialog-overlay" onDismiss={() => void dismiss()}>
+    <DialogBackdrop
+      // Pegado arriba: centrado, las pestañas se movían de sitio al pasar a una más corta o más larga.
+      className={`paper-dialog-overlay${onboarding ? '' : ' items-start pt-[10dvh]'}`}
+      onDismiss={() => void dismiss()}
+    >
       <div
         className="paper-panel paper-dialog"
         role="dialog"

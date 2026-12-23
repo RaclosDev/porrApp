@@ -395,6 +395,8 @@ export interface Group {
   /** Clase de liga: porra de predicciones o marcador de juegos de mesa. Sin dato, una porra. */
   kind?: 'POOL' | 'SCOREBOARD' | 'TOURNAMENT' | 'POKER';
   joinCode: string | null;
+  /** Cuánta gente hay dentro: solo en la vista previa de una invitación y si hay más de una persona. */
+  memberCount?: number | null;
   /** Liga pública: cualquiera puede consultarla sin ser miembro. */
   publicLeague?: boolean;
   /** Liga con cuota de inscripción: el ranking marca a quien no ha pagado. */

@@ -130,7 +130,8 @@ export default function LeagueRulesModal({
   const lockDate = group?.lockDate ?? detail?.lockDate;
 
   return (
-    <DialogBackdrop className="paper-dialog-overlay" onDismiss={onClose}>
+    // Pegado arriba: centrado, las pestañas se movían al pasar de una a otra.
+    <DialogBackdrop className="paper-dialog-overlay items-start pt-[10dvh]" onDismiss={onClose}>
       <div
         className="paper-panel paper-dialog"
         role="dialog"

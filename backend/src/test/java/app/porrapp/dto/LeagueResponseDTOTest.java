@@ -61,7 +61,7 @@ class LeagueResponseDTOTest {
     void tellsTheRoundsOfItsGroupTournament() {
         TournamentRoundsDTO worldCup = new TournamentRoundsDTO("r32", true);
         assertEquals(worldCup, LeagueResponseDTO.of(league, edition, true).getTournamentRounds());
-        assertEquals(worldCup, LeagueResponseDTO.preview(league, edition).getTournamentRounds());
+        assertEquals(worldCup, LeagueResponseDTO.preview(league, edition, null).getTournamentRounds());
         assertEquals(worldCup, LeagueScoringDTO.of(edition, false).tournamentRounds());
 
         Edition euroEdition = Edition.builder().id(6L).league(league).poolFormat(PoolFormat.FULL_BRACKET)
@@ -98,7 +98,7 @@ class LeagueResponseDTOTest {
     @Test
     @DisplayName("La previsualización de invitación no expone administrador, reglas ni código")
     void previewHidesPrivateFields() {
-        LeagueResponseDTO dto = LeagueResponseDTO.preview(league, edition);
+        LeagueResponseDTO dto = LeagueResponseDTO.preview(league, edition, 6);
 
         assertEquals("Liga Mundial", dto.getName());
         assertEquals("KNOCKOUTS_ONLY", dto.getPoolFormat());

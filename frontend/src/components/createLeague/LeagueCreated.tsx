@@ -23,8 +23,8 @@ function nextAction(group: Group): { to: string; label: string } {
 }
 
 /**
- * Liga recién creada: el siguiente paso, invitar (la misma hoja que en la portada de la liga) y
- * volver a las ligas. Tres botones, de más a menos importante.
+ * Liga recién creada: invitar (la misma hoja que en la portada de la liga), que una liga de uno no se
+ * juega; después, predecir y volver a las ligas. La que aún hay que montar, primero se monta.
  */
 export default function LeagueCreated({
   group,
@@ -36,31 +36,34 @@ export default function LeagueCreated({
   const [inviting, setInviting] = useState(false);
   const code = group.joinCode ?? '';
   const next = nextAction(group);
+  const inviteFirst = Boolean(code) && !group.customCompetition;
+  const invite = code && (
+    <button
+      type="button"
+      className={`glass-btn create-league-wide-btn${inviteFirst ? ' primary-btn' : ''}`}
+      onClick={() => setInviting(true)}
+    >
+      <UserPlus size={16} aria-hidden="true" /> Invitar
+    </button>
+  );
   return (
     <div className="create-league-done">
       <span className="create-league-done-mark" aria-hidden="true">
         <Check size={28} strokeWidth={3} />
       </span>
       <p className="create-league-done-name marker-ink">«{group.name}»</p>
-      <p className="create-league-hint">
-        {code ? 'Ya está lista. Invita a tu grupo cuando quieras.' : 'Ya está lista.'}
-      </p>
       {imageFailed && <FormError>La imagen no se pudo subir. Ponla desde Administrar.</FormError>}
 
       <div className="create-league-done-actions">
-        <Link to={next.to} className="glass-btn primary-btn create-league-wide-btn">
+        {inviteFirst && invite}
+        <Link
+          to={next.to}
+          className={`glass-btn create-league-wide-btn${inviteFirst ? '' : ' primary-btn'}`}
+        >
           {next.label}
         </Link>
-        {code && (
-          <button
-            type="button"
-            className="glass-btn create-league-wide-btn"
-            onClick={() => setInviting(true)}
-          >
-            <UserPlus size={16} aria-hidden="true" /> Invitar
-          </button>
-        )}
-        <Link to="/mis-ligas" className="glass-btn create-league-wide-btn">
+        {!inviteFirst && invite}
+        <Link to="/mis-ligas" className="create-league-link self-center">
           Ver mis ligas
         </Link>
       </div>

@@ -49,5 +49,7 @@ export interface StepProps {
   draft: LeagueDraft;
   update: DraftUpdate;
   errors: StepErrors;
+  /** Elige con un toque y sigue al paso siguiente. */
+  pick?: DraftUpdate;
   ctx: DraftContext;
 }

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import { Check } from 'lucide-react';
 import { FieldError as FieldErrorText } from '../Field';
 import { errorId } from './draft/validation';
@@ -10,6 +10,16 @@ export function FieldError({ fieldId, message }: { fieldId: string; message?: st
 }
 
 /**
+ * Tocar una opción de elección única (el radio cubre su ficha) la elige y sigue al paso siguiente. Las
+ * flechas del teclado también mandan un clic, pero sin contar: solo eligen, y ahí sigue el botón.
+ */
+export const onRadioTap =
+  (tap: (() => void) | undefined) =>
+  (event: MouseEvent<HTMLInputElement>): void => {
+    if (event.detail > 0) tap?.();
+  };
+
+/**
  * Opción de una lista de radios con aspecto de ficha. El radio es nativo: las flechas recorren el
  * grupo y el lector anuncia el título como nombre y el texto como descripción.
  */
@@ -18,6 +28,7 @@ export function OptionCard({
   value,
   checked,
   onChange,
+  onTap,
   title,
   description,
   disabledReason,
@@ -27,6 +38,8 @@ export function OptionCard({
   value: string;
   checked: boolean;
   onChange: () => void;
+  /** Tocarla ya basta para seguir (`onRadioTap`). */
+  onTap?: () => void;
   title: ReactNode;
   description?: ReactNode;
   /** Por qué no se puede elegir; sin él, se puede. */
@@ -51,6 +64,7 @@ export function OptionCard({
         checked={checked}
         disabled={Boolean(disabledReason)}
         onChange={onChange}
+        onClick={onRadioTap(onTap)}
         aria-labelledby={`${id}-title`}
         aria-describedby={described || undefined}
       />

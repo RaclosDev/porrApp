@@ -1,6 +1,6 @@
 import LoadError from '../components/LoadError';
 import { FormError } from '../components/Field';
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createGroup, fetchCompetitions, uploadGroupImage } from '../services/api';
@@ -13,7 +13,8 @@ import { errorMessage } from '../utils/errors';
 import { useSlideDirection } from '../hooks/useSlideDirection';
 import type { Group } from '../types/api';
 import type { DraftContext } from '../components/createLeague/draft/competitions';
-import { emptyDraft } from '../components/createLeague/draft/leagueDraft';
+import { emptyDraft, type LeagueDraft } from '../components/createLeague/draft/leagueDraft';
+import { hasUsualRules } from '../components/createLeague/draft/lock';
 import {
   buildCreateRequest,
   dataUrlToBlob,
@@ -53,6 +54,14 @@ function stepTitle(id: LeagueStepId, sport: string | null) {
   if (id === 'competition' && sport === 'OTHER') return 'Nombra tu competición';
   return STEP_TITLES[id];
 }
+
+const FORMAT_STEP = LEAGUE_STEPS.findIndex((item) => item.id === 'format');
+const IDENTITY_STEP = LEAGUE_STEPS.findIndex((item) => item.id === 'identity');
+const SUMMARY_STEP = LEAGUE_STEPS.length - 1;
+
+/** Cuánto se ve la ficha marcada antes de pasar, y cuánto se ignoran los toques después. */
+const PICK_SHOWN_MS = 150;
+const DOUBLE_TAP_MS = 350;
 
 const EMPTY = JSON.stringify(emptyDraft());
 
@@ -99,6 +108,10 @@ export default function CreateLeague() {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [created, setCreated] = useState<{ group: Group; imageFailed: boolean } | null>(null);
+  // Se ha entrado con «Cambiar» desde el resumen: al terminar se vuelve a él.
+  const [fixing, setFixing] = useState(false);
+  // Se acaba de tocar una ficha: un instante sin más toques, que un doble no elija en el paso siguiente.
+  const [settling, setSettling] = useState(0);
   const headingRef = useRef<HTMLHeadingElement>(null);
 
   // No se puede saltar a un paso con otro anterior pendiente.
@@ -108,7 +121,8 @@ export default function CreateLeague() {
   const step = LEAGUE_STEPS[current];
   // Siguiente entra desde la derecha y Atrás desde la izquierda (T09).
   const slide = useSlideDirection(current);
-  const isLast = current === LEAGUE_STEPS.length - 1;
+  const isLast = current === SUMMARY_STEP;
+  const usualRules = Boolean(ctx && hasUsualRules(draft, ctx));
   const errors: StepErrors = attempted && ctx ? validateStep(step.id, draft, ctx) : {};
 
   useEffect(() => {
@@ -141,9 +155,43 @@ export default function CreateLeague() {
     setParams({ paso: String(index + 1) });
   };
 
+  const goNext = () => {
+    if (fixing && current >= FORMAT_STEP) {
+      setFixing(false);
+      goTo(SUMMARY_STEP);
+    } else goTo(current === FORMAT_STEP && usualRules ? IDENTITY_STEP : current + 1);
+  };
+
+  const goBack = () => {
+    if (fixing && !isLast) {
+      setFixing(false);
+      goTo(SUMMARY_STEP);
+      return;
+    }
+    setFixing(false);
+    goTo(current === IDENTITY_STEP && usualRules ? FORMAT_STEP : current - 1);
+  };
+
+  const pick = (patch: Partial<LeagueDraft>) => {
+    update(patch);
+    setSettling((taps) => taps + 1);
+  };
+  const followPick = useEffectEvent(() => {
+    if (ctx && !Object.keys(validateStep(step.id, draft, ctx)).length) goNext();
+  });
+  useEffect(() => {
+    if (!settling) return;
+    const follow = setTimeout(() => followPick(), PICK_SHOWN_MS);
+    const settle = setTimeout(() => setSettling(0), PICK_SHOWN_MS + DOUBLE_TAP_MS);
+    return () => {
+      clearTimeout(follow);
+      clearTimeout(settle);
+    };
+  }, [settling]);
+
   const submit = async () => {
     if (!ctx || submitting) return;
-    if (reachable < LEAGUE_STEPS.length - 1) {
+    if (reachable < SUMMARY_STEP) {
       goTo(reachable);
       return;
     }
@@ -187,13 +235,14 @@ export default function CreateLeague() {
       focusFirstError(stepErrors);
       return;
     }
-    goTo(current + 1);
+    goNext();
   };
 
   // Se hace al momento y el aviso deja volver al borrador anterior y al paso en que se estaba (T13).
   const startOver = () => {
     const previous = draft;
     const previousStep = current;
+    setFixing(false);
     reset();
     goTo(0);
     undoToast('Borrador borrado', () => {
@@ -231,7 +280,7 @@ export default function CreateLeague() {
     );
   }
 
-  const stepProps = { draft, update, errors, ctx: ctx ?? { competitions: [] } };
+  const stepProps = { draft, update, pick, errors, ctx: ctx ?? { competitions: [] } };
 
   return (
     <section className="view-section active create-league">
@@ -240,7 +289,15 @@ export default function CreateLeague() {
         <h1 className="m-0 poster-title text-[1.75rem] text-[var(--text-main)]">Crear liga</h1>
       </header>
 
-      <WizardSteps current={current} reachable={reachable} onSelect={goTo} />
+      <WizardSteps
+        current={current}
+        reachable={reachable}
+        usualRules={usualRules}
+        onSelect={(index) => {
+          setFixing(false);
+          goTo(index);
+        }}
+      />
 
       <form
         className="paper-panel album-sheet create-league-sheet"
@@ -260,7 +317,10 @@ export default function CreateLeague() {
         {!ctx ? (
           <PaperLoading label="Cargando competiciones" embedded />
         ) : (
-          <div key={step.id} className={`flex flex-col gap-[18px] ${slide}`}>
+          <div
+            key={step.id}
+            className={`flex flex-col gap-[18px] ${slide}${settling ? ' pointer-events-none' : ''}`}
+          >
             {competitions.isError && step.id === 'sport' && (
               <LoadError
                 message="No se pudieron cargar las competiciones."
@@ -276,7 +336,10 @@ export default function CreateLeague() {
               <SummaryStep
                 draft={draft}
                 ctx={stepProps.ctx}
-                goTo={(id) => goTo(LEAGUE_STEPS.findIndex((item) => item.id === id))}
+                goTo={(id) => {
+                  setFixing(true);
+                  goTo(LEAGUE_STEPS.findIndex((item) => item.id === id));
+                }}
               />
             )}
           </div>
@@ -294,7 +357,7 @@ export default function CreateLeague() {
             <button
               type="button"
               className="glass-btn create-league-nav-btn"
-              onClick={() => goTo(current - 1)}
+              onClick={goBack}
               disabled={submitting}
             >
               Atrás
@@ -305,7 +368,13 @@ export default function CreateLeague() {
             className="glass-btn primary-btn create-league-nav-btn is-primary"
             disabled={!ctx || submitting}
           >
-            {isLast ? (submitting ? 'Creando liga…' : 'Crear liga') : 'Siguiente'}
+            {isLast
+              ? submitting
+                ? 'Creando liga…'
+                : 'Crear liga'
+              : fixing && current >= FORMAT_STEP
+                ? 'Listo'
+                : 'Siguiente'}
           </button>
         </div>
         {JSON.stringify(draft) !== EMPTY && (

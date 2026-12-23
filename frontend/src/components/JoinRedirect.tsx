@@ -192,8 +192,10 @@ export default function JoinRedirect() {
                             ? 'Por jornadas'
                             : preview.poolFormat === 'SEASON'
                               ? 'Temporada completa'
-                              : 'Cuadro del torneo'
-                      }`}
+                              : preview.poolFormat === 'GRAND_PRIX'
+                                ? 'Gran Premio a Gran Premio'
+                                : 'Cuadro del torneo'
+                      }${preview.memberCount ? ` · ${preview.memberCount} participantes` : ''}`}
             </p>
             {busy ? (
               <p role="status">
