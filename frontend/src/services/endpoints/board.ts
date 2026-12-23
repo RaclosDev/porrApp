@@ -328,7 +328,6 @@ export const createBoardLeague = (name: string, creationKey: string, players: st
   request<BoardLeague>('/board', {
     method: 'POST',
     json: { name, players, creationKey },
-    fallbackError: 'No se pudo crear la liga',
   });
 
 export const fetchCatalog = (query = '') =>
