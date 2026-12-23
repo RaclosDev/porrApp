@@ -530,6 +530,74 @@ class PokerLeagueIntegrationTest {
         assertThat(history(send("DELETE", closedPath, organizer, null))).isEmpty();
     }
 
+    @Test
+    void twoPeopleMarkingAtOnceBothCountUnlessItIsTheSamePlayer() throws Exception {
+        var organizer = user("Ana");
+        var member = user("Luis");
+        var league = decode(send("POST", "/api/poker", organizer, new CreateLeague("Marcas a la vez", UUID.randomUUID())), 201);
+        memberships.join(league.id(), member.getGoogleEmail());
+        String path = "/api/poker/" + league.id();
+        var settings = new Settings(1000, 10000, new Extra(500, 10000, null, 1), new Extra(500, 10000, 1, 1),
+                List.of(100), List.of(new BlindLevel(15, 25, 50, 0)));
+        String tournament = path + "/sessions/" + decode(send("POST", path + "/sessions", organizer,
+                new CreateSession(LocalDate.of(2026, 12, 5), settings)), 201).current().id();
+        decode(send("PUT", tournament + "/attendance", organizer, new Attendance(null, true)), 200);
+        decode(send("PUT", tournament + "/attendance", member, new Attendance(null, true)), 200);
+        for (String guest : List.of("Marta", "Hugo", "Inés")) {
+            decode(send("POST", tournament + "/guests", organizer, new Guest(guest)), 201);
+        }
+        var start = command(tournament, organizer, decode(send("GET", path, organizer, null), 200).current(),
+                Action.START, null);
+        long revision = start.revision();
+        long marta = start.entries().get(2).playerId();
+        long hugo = start.entries().get(3).playerId();
+        long ines = start.entries().get(4).playerId();
+        var clean = new Seen(0, 0, false);
+
+        // Otro jugador: las dos marcas salen de la misma revisión y las dos cuentan.
+        assertThat(atOnce(tournament, organizer, Command.mark(Action.REBUY, revision, marta, clean),
+                member, Command.mark(Action.ADD_ON, revision, hugo, clean))).containsExactly(200, 200);
+        // El mismo jugador y lo mismo: cuenta una sola vez.
+        assertThat(atOnce(tournament, organizer, Command.mark(Action.REBUY, revision, ines, clean),
+                member, Command.mark(Action.REBUY, revision, ines, clean))).containsExactlyInAnyOrder(200, 409);
+        var bought = decode(send("GET", path, member, null), 200).current();
+        assertThat(bought.entries()).filteredOn(entry -> entry.playerId() == marta).extracting(Entry::rebuys).containsExactly(1);
+        assertThat(bought.entries()).filteredOn(entry -> entry.playerId() == hugo).extracting(Entry::addOns).containsExactly(1);
+        assertThat(bought.entries()).filteredOn(entry -> entry.playerId() == ines).extracting(Entry::rebuys).containsExactly(1);
+        assertThat(bought.potCents()).isEqualTo(6500);
+
+        // Dos eliminaciones a la vez: caen los dos; repetir una no lo elimina dos veces.
+        assertThat(atOnce(tournament, organizer, Command.mark(Action.ELIMINATE, revision, marta, new Seen(1, 0, false)),
+                member, Command.mark(Action.ELIMINATE, revision, hugo, new Seen(0, 1, false)))).containsExactly(200, 200);
+        var repeated = send("POST", tournament + "/commands", member,
+                Command.mark(Action.ELIMINATE, revision, marta, new Seen(1, 0, false)));
+        assertThat(repeated.statusCode()).isEqualTo(409);
+        assertThat(repeated.body()).contains("Alguien acaba de cambiar a Marta");
+        // Recomprar a quien se veía en la mesa no lo devuelve a ella si acaba de caer.
+        assertThat(send("POST", tournament + "/commands", organizer,
+                Command.mark(Action.REBUY, revision, hugo, new Seen(0, 1, false))).statusCode()).isEqualTo(409);
+        var fallen = decode(send("GET", path, member, null), 200).current();
+        assertThat(fallen.eliminations()).containsExactlyInAnyOrder(marta, hugo);
+        assertThat(send("POST", tournament + "/commands", member,
+                Command.mark(Action.UNDO_ELIMINATION, revision, marta, new Seen(1, 0, true))).statusCode()).isEqualTo(200);
+
+        // Una web antigua no dice lo que veía: sigue mandando la revisión.
+        assertThat(send("POST", tournament + "/commands", member, new Command(Action.REBUY, revision, ines)).statusCode())
+                .isEqualTo(409);
+        // Y lo que no es de un jugador sigue pidiendo la mesa al día aunque lo mande.
+        assertThat(send("POST", tournament + "/commands", organizer,
+                Command.mark(Action.NEXT_LEVEL, revision, ines, new Seen(1, 0, false))).statusCode()).isEqualTo(409);
+    }
+
+    /** Manda las dos órdenes a la vez y devuelve los códigos de respuesta, en su orden. */
+    private List<Integer> atOnce(String tournament, UserAccount first, Command one, UserAccount second, Command two)
+            throws Exception {
+        var other = new java.util.concurrent.FutureTask<>(() -> send("POST", tournament + "/commands", second, two).statusCode());
+        Thread.ofVirtual().start(other);
+        int mine = send("POST", tournament + "/commands", first, one).statusCode();
+        return List.of(mine, other.get());
+    }
+
     private List<Session> history(HttpResponse<String> response) throws Exception {
         assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
         return List.of(json.readValue(response.body(), Session[].class));

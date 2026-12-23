@@ -125,7 +125,26 @@ public final class PokerDTO {
                           /** SET_CLOCK: nivel (desde 0) y milisegundos que le quedan. */
                           @Min(0) @Max(29) Integer level, @Min(0) @Max(86400000) Long remainingMs,
                           /** SET_ELIMINATIONS: quién ha caído y en qué orden; el primero es el primero en caer. */
-                          @Size(max = MAX_ENTRIES) List<@NotNull @Min(1) Long> order) {
+                          @Size(max = MAX_ENTRIES) List<@NotNull @Min(1) Long> order,
+                          /**
+                           * Recompra, add-on o eliminación: cómo se veía a {@code playerId} al marcarlo. Si sigue
+                           * igual, la marca vale aunque la mesa haya cambiado por otro jugador; sin él (webs
+                           * antiguas) manda {@code revision}.
+                           */
+                          @Valid Seen seen) {
+        public Command(Action action, Long revision, Long playerId, List<FinalStack> finalStacks,
+                       List<Integer> prizeShares, List<Long> prizeAmounts, List<Payout> payouts, Long newPlayerId,
+                       String guestName, Integer rebuys, Integer addOns, Integer level, Long remainingMs,
+                       List<Long> order) {
+            this(action, revision, playerId, finalStacks, prizeShares, prizeAmounts, payouts, newPlayerId, guestName,
+                    rebuys, addOns, level, remainingMs, order, null);
+        }
+
+        public static Command mark(Action action, Long revision, Long playerId, Seen seen) {
+            return new Command(action, revision, playerId, null, null, null, null, null, null, null, null, null,
+                    null, null, seen);
+        }
+
         public Command(Action action, Long revision, Long playerId, List<FinalStack> finalStacks,
                        List<Integer> prizeShares, List<Long> prizeAmounts, List<Payout> payouts) {
             this(action, revision, playerId, finalStacks, prizeShares, prizeAmounts, payouts, null, null, null, null,
@@ -169,6 +188,10 @@ public final class PokerDTO {
                        List<Integer> prizeShares) {
             this(action, revision, playerId, finalStacks, prizeShares, null, null, null, null, null, null, null, null, null);
         }
+    }
+
+    /** Lo que se veía de un jugador al marcarle algo: sus recompras, sus add-ons y si ya había caído. */
+    public record Seen(@NotNull @Min(0) Integer rebuys, @NotNull @Min(0) Integer addOns, @NotNull Boolean out) {
     }
 
     /** Premio en céntimos y puntos (hasta dos decimales) de un jugador al cerrar el torneo. */

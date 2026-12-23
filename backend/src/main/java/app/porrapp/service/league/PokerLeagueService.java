@@ -271,7 +271,11 @@ public class PokerLeagueService {
                 ? visible(leagueId, userId, true)
                 : EDIT_ACTIONS.contains(command.action()) ? editor(leagueId, userId) : owned(leagueId, userId);
         PokerSession session = openSession(leagueId, sessionId);
-        checkRevision(session, command.revision());
+        if (PLAYER_MARKS.contains(command.action()) && command.playerId() != null && command.seen() != null) {
+            checkSeen(session, command);
+        } else {
+            checkRevision(session, command.revision());
+        }
         if (command.action() == Action.SWAP_PLAYER) {
             String replaced = name(session, command.playerId());
             record(session, userId, "cambió a " + replaced + " por " + swap(session, leagueId, command));
@@ -517,6 +521,21 @@ public class PokerLeagueService {
     private static void checkRevision(PokerSession session, long revision) {
         if (session.getRevision() != revision) {
             throw BusinessException.conflict("El torneo ha cambiado. Revisa los datos antes de intentarlo de nuevo");
+        }
+    }
+
+    /**
+     * Dos personas marcan a la vez: con la liga bloqueada, la segunda marca vale si su jugador sigue como lo veía
+     * quien la hizo. La misma marca repetida (doble toque o dos móviles) ya no coincide y se rechaza.
+     */
+    private static void checkSeen(PokerSession session, Command command) {
+        Seen seen = command.seen();
+        boolean same = session.getEntries().stream().anyMatch(entry -> entry.playerId() == command.playerId()
+                && entry.rebuys() == seen.rebuys() && entry.addOns() == seen.addOns()
+                && session.getEliminations().contains(entry.playerId()) == seen.out());
+        if (!same) {
+            throw BusinessException.conflict("Alguien acaba de cambiar a " + name(session, command.playerId())
+                    + ". Revisa sus datos antes de intentarlo de nuevo");
         }
     }
 

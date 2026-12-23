@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useBackToClose } from '../../hooks/useBackToClose';
 import { useSlideDirection } from '../../hooks/useSlideDirection';
 import type { PokerPlace, PokerSession, PokerSettings } from '../../services/endpoints/poker';
@@ -7,14 +7,12 @@ import { sharesTotal } from './PokerPrizeShares';
 import { placeFrom } from './pokerPlace';
 import BlindsStep from './settings/BlindsStep';
 import PrizesStep from './settings/PrizesStep';
-import { draftFrom, hasAnte, levelsAreValid, type Schedule } from './settings/settingsDraft';
+import { clearDraft, loadDraft, saveDraft } from './settings/draftStorage';
+import { draftFrom, hasAnte, levelsError, type Schedule } from './settings/settingsDraft';
 import TournamentStep from './settings/TournamentStep';
 
 /** Pasos del formulario, para no enseñarlo todo de golpe. */
 const STEPS = ['Torneo', 'Ciegas', 'Premios'];
-
-const LEVELS_ERROR =
-  'Pon un nivel de ciegas al principio y al final. La ciega grande debe superar a la pequeña.';
 
 interface Props {
   date: string;
@@ -26,6 +24,8 @@ interface Props {
   /** Sitios donde ya se ha jugado, para elegirlos de un toque. */
   places?: PokerPlace[];
   editing: boolean;
+  /** Con ella, lo escrito sobrevive a recargar la página hasta guardarlo o salir con «Volver». */
+  draftKey?: string;
   /** Torneos cerrados de los que copiar el formato, del más reciente al más antiguo. */
   templates?: PokerSession[];
   /** Con el torneo en juego: sin fecha, y en el primer paso van los jugadores de la mesa. */
@@ -49,6 +49,7 @@ export default function PokerSettingsForm({
   time,
   places = [],
   editing,
+  draftKey,
   templates = [],
   live,
   inPlay = false,
@@ -57,22 +58,38 @@ export default function PokerSettingsForm({
   onSave,
 }: Props) {
   const playing = Boolean(live) || inPlay;
-  const [schedule, setSchedule] = useState<Schedule>(() => ({
-    day: date,
-    hour: time ?? '',
-    placeName: place?.name ?? '',
-    placeAddress: place?.address ?? '',
-  }));
-  const [draft, setDraft] = useState(() => draftFrom(settings));
-  const [anteEnabled, setAnteEnabled] = useState(() => hasAnte(settings));
+  const [saved] = useState(() => loadDraft(draftKey));
+  const [schedule, setSchedule] = useState<Schedule>(() =>
+    saved
+      ? // Un borrador de otro día no deja puesta una fecha ya pasada.
+        { ...saved.schedule, day: saved.schedule.day < date ? date : saved.schedule.day }
+      : {
+          day: date,
+          hour: time ?? '',
+          placeName: place?.name ?? '',
+          placeAddress: place?.address ?? '',
+        },
+  );
+  const [draft, setDraft] = useState(() => saved?.draft ?? draftFrom(settings));
+  const [anteEnabled, setAnteEnabled] = useState(() => saved?.anteEnabled ?? hasAnte(settings));
   /** El torneo del que salen los ajustes con los que se abre el formulario. */
-  const [templateId, setTemplateId] = useState(
-    () => templates.find((session) => session.settings === settings)?.id,
+  const [templateId, setTemplateId] = useState(() =>
+    saved ? saved.templateId : templates.find((session) => session.settings === settings)?.id,
   );
   const [error, setError] = useState('');
-  const [step, setStep] = useState(0);
-  const [showPoints, setShowPoints] = useState(Boolean(settings.prizePoints));
+  const [step, setStep] = useState(() => (saved && STEPS[saved.step] ? saved.step : 0));
+  const [showPoints, setShowPoints] = useState(saved?.showPoints ?? Boolean(settings.prizePoints));
   const [levelsOpen, setLevelsOpen] = useState(false);
+  // Se guarda al cambiar algo, no por abrir el formulario.
+  const untouched = useRef(true);
+  useEffect(() => {
+    if (untouched.current) {
+      untouched.current = false;
+      return;
+    }
+    if (draftKey)
+      saveDraft(draftKey, { schedule, draft, anteEnabled, templateId, showPoints, step });
+  }, [draftKey, schedule, draft, anteEnabled, templateId, showPoints, step]);
   const stepRef = useRef<HTMLDivElement>(null);
   // Al pasar de paso, el contenido entra desde el lado hacia el que se avanza.
   const slide = useSlideDirection(step);
@@ -86,16 +103,16 @@ export default function PokerSettingsForm({
   }
   const patch = (changes: Partial<PokerSettings>) =>
     setDraft((previous) => ({ ...previous, ...changes }));
-  const levelsOk = levelsAreValid(draft.levels);
+  const badLevels = levelsError(draft.levels);
 
   /** Cambia de paso; para avanzar, el paso actual tiene que estar bien. */
   function goTo(target: number) {
     if (target > step) {
       const inputs = [...(stepRef.current?.querySelectorAll('input') ?? [])];
       if (!inputs.every((input) => input.reportValidity())) return;
-      if (step === 1 && !levelsOk) {
+      if (step === 1 && badLevels) {
         setLevelsOpen(true);
-        return setError(LEVELS_ERROR);
+        return setError(badLevels);
       }
     }
     setError('');
@@ -111,10 +128,10 @@ export default function PokerSettingsForm({
     event.preventDefault();
     if (busy) return;
     if (!editing && step < STEPS.length - 1) return goTo(step + 1);
-    if (!levelsOk) {
+    if (badLevels) {
       setStep(1);
       setLevelsOpen(true);
-      return setError(LEVELS_ERROR);
+      return setError(badLevels);
     }
     if (sharesTotal(draft.prizeShares) !== 100) {
       setStep(2);
@@ -132,7 +149,13 @@ export default function PokerSettingsForm({
       })),
     };
     const { day, hour, placeName, placeAddress } = schedule;
-    await onSave(day, settingsToSave, placeFrom(placeName, placeAddress), hour || null);
+    const done = await onSave(
+      day,
+      settingsToSave,
+      placeFrom(placeName, placeAddress),
+      hour || null,
+    );
+    if (done) clearDraft(draftKey);
   }
 
   return (
@@ -205,7 +228,15 @@ export default function PokerSettingsForm({
             Atrás
           </button>
         ) : (
-          <button type="button" className="glass-btn" onClick={onCancel} disabled={busy}>
+          <button
+            type="button"
+            className="glass-btn"
+            onClick={() => {
+              clearDraft(draftKey);
+              onCancel();
+            }}
+            disabled={busy}
+          >
             Volver
           </button>
         )}

@@ -73,8 +73,9 @@ beforeEach(() => {
     removeEventListener: vi.fn(),
   })) as unknown as typeof window.matchMedia;
   served = leagueWith(session([luis]));
-  vi.mocked(request).mockImplementation(async (_path, options) => {
+  vi.mocked(request).mockImplementation(async (path, options) => {
     const init = options as { method?: string; json?: unknown } | undefined;
+    if (path.endsWith('/history')) return [];
     if (init?.method === 'PUT') {
       puts.push(init.json);
       return new Promise((resolve, reject) => {
@@ -85,16 +86,18 @@ beforeEach(() => {
   });
 });
 
-async function show() {
+async function show(view: 'home' | 'table' = 'home') {
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={['/poker/mesa?torneo=13']}>
-        <PokerLeague leagueId="8" view="table" />
+      <MemoryRouter initialEntries={['/?torneo=13']}>
+        <PokerLeague leagueId="8" view={view} />
       </MemoryRouter>
     </QueryClientProvider>,
   );
-  return screen.findByRole('button', { name: 'Apuntarme al torneo' });
+  return screen.findByRole('button', {
+    name: view === 'home' ? 'Apuntarme al torneo' : 'Jugadores',
+  });
 }
 
 const accept = (data: PokerLeagueData) => act(async () => gate.resolve(data));
@@ -103,18 +106,17 @@ const reject = (status: number, message: string) =>
 const confirmed = () => screen.getByText('Confirmados').closest('dl');
 
 describe('apuntarse a un torneo sin empezar', () => {
-  it('cambia al momento (botón, confirmados y bote) sin esperar al servidor', async () => {
+  it('cambia al momento (botón y confirmados) sin esperar al servidor', async () => {
     const button = await show();
-    expect(confirmed()).toHaveTextContent('Confirmados1 / 100');
+    expect(confirmed()).toHaveTextContent('Confirmados1');
     await act(async () => void fireEvent.click(button));
     expect(await screen.findByText('Asistencia confirmada')).toBeInTheDocument();
-    expect(confirmed()).toHaveTextContent('Confirmados2 / 100');
-    expect(screen.getByRole('status')).toHaveTextContent('Asistencia confirmada');
+    expect(confirmed()).toHaveTextContent('Confirmados2');
     expect(puts).toEqual([{ attending: true, playerId: undefined }]);
 
     await accept(leagueWith(session([luis, ana])));
     expect(screen.getByText('Asistencia confirmada')).toBeInTheDocument();
-    expect(confirmed()).toHaveTextContent('Confirmados2 / 100');
+    expect(confirmed()).toHaveTextContent('Confirmados2');
   });
 
   it.each([
@@ -126,7 +128,7 @@ describe('apuntarse a un torneo sin empezar', () => {
     await screen.findByText('Asistencia confirmada');
     await reject(status, message);
     expect(await screen.findByRole('button', { name: 'Apuntarme al torneo' })).toBeEnabled();
-    expect(confirmed()).toHaveTextContent('Confirmados1 / 100');
+    expect(confirmed()).toHaveTextContent('Confirmados1');
     expect(toast.error).toHaveBeenCalledWith(message);
   });
 
@@ -156,12 +158,11 @@ describe('apuntarse a un torneo sin empezar', () => {
       ana,
     ]);
     await accept(leagueWith(session([luis, ana])));
-    expect(confirmed()).toHaveTextContent('Confirmados2 / 100');
+    expect(confirmed()).toHaveTextContent('Confirmados2');
   });
 
   it('quien organiza marca a otro jugador al momento y, si falla, se desmarca', async () => {
-    await show();
-    fireEvent.click(screen.getByRole('button', { name: 'Jugadores' }));
+    fireEvent.click(await show('table'));
     const paz = screen.getByRole('checkbox', { name: 'Paz (invitado)' });
     expect(paz).not.toBeChecked();
     await act(async () => void fireEvent.click(paz));

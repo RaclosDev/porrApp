@@ -55,7 +55,9 @@ export default function PlayerActions({
   ) => (
     <button
       type="button"
-      className={compact ? `${className} poker-icon-btn` : className}
+      className={[className, compact && 'poker-icon-btn', spent && 'is-spent']
+        .filter(Boolean)
+        .join(' ')}
       disabled={busy || Boolean(spent)}
       aria-label={label}
       title={spent ?? label}

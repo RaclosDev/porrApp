@@ -1,0 +1,43 @@
+import type { PokerSettings } from '../../../services/endpoints/poker';
+import type { Schedule } from './settingsDraft';
+
+/** «Preparar torneo» a medias: lo escrito en los tres pasos y por cuál se iba. */
+export interface SavedDraft {
+  schedule: Schedule;
+  draft: PokerSettings;
+  anteEnabled: boolean;
+  templateId?: number;
+  showPoints: boolean;
+  step: number;
+}
+
+/** Clave del borrador: por liga y por jugador, para que otra cuenta en la misma pestaña no lo vea. */
+export const draftKeyOf = (leagueId: number, myPlayerId: number | null) =>
+  `porrapp:preparar-torneo:${leagueId}:${myPlayerId}`;
+
+export function loadDraft(key: string | undefined): SavedDraft | null {
+  if (!key) return null;
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(key) ?? 'null') as SavedDraft | null;
+    return saved?.schedule && saved.draft?.levels?.length && saved.draft.prizeShares ? saved : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveDraft(key: string, draft: SavedDraft): void {
+  try {
+    sessionStorage.setItem(key, JSON.stringify(draft));
+  } catch {
+    // Sin almacenamiento, el borrador dura lo que dure la página.
+  }
+}
+
+export function clearDraft(key: string | undefined): void {
+  if (!key) return;
+  try {
+    sessionStorage.removeItem(key);
+  } catch {
+    // Nada que borrar.
+  }
+}

@@ -132,7 +132,7 @@ it('valida el reparto y guarda la estructura, los límites y los importes en cé
 
   click('Añadir descanso');
   click('Siguiente');
-  expect(screen.getByRole('alert')).toHaveTextContent('al principio y al final');
+  expect(screen.getByRole('alert')).toHaveTextContent('no puede acabar con un descanso');
   click('Añadir nivel');
   const level = within(screen.getByRole('group', { name: 'Ciegas · nivel 3' }));
   set('Pequeña', '75', level);
@@ -544,13 +544,8 @@ it('con varios torneos programados los enseña en inicio y deja apuntarse al ele
     </QueryClientProvider>,
   );
   await screen.findByRole('heading', { name: /Inscripciones abiertas/ });
-  click('Apuntarme al torneo');
-  await waitFor(() =>
-    expect(api).toHaveBeenLastCalledWith('/poker/8/sessions/22/attendance', {
-      method: 'PUT',
-      json: { attending: true, playerId: undefined },
-    }),
-  );
+  // La asistencia propia se confirma en Inicio, no también en la mesa.
+  expect(screen.queryByRole('button', { name: 'Apuntarme al torneo' })).toBeNull();
   // Programar otro torneo se hace desde Inicio, no desde la mesa.
   expect(screen.queryByRole('button', { name: 'Programar otro torneo' })).toBeNull();
 });

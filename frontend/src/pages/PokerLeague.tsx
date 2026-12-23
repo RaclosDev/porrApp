@@ -30,6 +30,8 @@ import { defaultSettings, maxEntries } from '../components/poker/pokerFormat';
 import { todayIso } from '../utils/format';
 import { pokerRoutes, type PokerSection } from '../components/poker/pokerRoutes';
 import PokerFreeTable from '../components/poker/PokerFreeTable';
+import PokerLastResult from '../components/poker/live/PokerLastResult';
+import { draftKeyOf } from '../components/poker/settings/draftStorage';
 import { warmCrupier3d } from '../components/poker/crupier/Crupier3D';
 import PokerLivePlayers from '../components/poker/PokerLivePlayers';
 import PokerEditLog from '../components/poker/PokerEditLog';
@@ -58,12 +60,12 @@ const openSessions = (data: PokerLeagueData | undefined) =>
 
 /** El último torneo cerrado, si sigue dentro de las 24 horas en que se puede reabrir. */
 const REOPEN_WINDOW_MS = 24 * 60 * 60 * 1000;
-function reopenable(history: PokerSession[] | undefined, now: number): number | null {
+function lastClosed(history: PokerSession[] | undefined, now: number): PokerSession | null {
   const last = history?.reduce<PokerSession | undefined>(
     (latest, session) => ((session.closedAt ?? 0) > (latest?.closedAt ?? 0) ? session : latest),
     undefined,
   );
-  return last?.closedAt != null && now - last.closedAt <= REOPEN_WINDOW_MS ? last.id : null;
+  return last?.closedAt != null && now - last.closedAt <= REOPEN_WINDOW_MS ? last : null;
 }
 
 export default function PokerLeague({
@@ -116,11 +118,29 @@ export default function PokerLeague({
     ...pokerLeagueQuery(leagueId),
     refetchInterval: pollInterval,
   });
+  // El torneo que se estaba mirando y que alguien acaba de cerrar: la mesa dice quién lo ha ganado.
+  const [finishedId, setFinishedId] = useState<number | null>(null);
+  const watching = useRef<number | null>(null);
+  useEffect(() => {
+    if (view !== 'table' || !query.data) return;
+    const open = openSessions(query.data);
+    if (watching.current !== null && !open.some(({ id }) => id === watching.current)) {
+      setFinishedId(watching.current);
+      void client.invalidateQueries({ queryKey: queryKeys.pokerHistory(leagueId) });
+    }
+    const shown = open.find(({ id }) => String(id) === requestedSession) ?? open[0];
+    watching.current = shown?.startedAt != null ? shown.id : null;
+  }, [view, query.data, requestedSession, client, leagueId]);
   const history = useQuery({
     ...pokerHistoryQuery(leagueId),
     // Fuera de la mesa, o con el formulario nuevo abierto, no depende de la liga: se pide a la vez.
-    // En la mesa solo hace falta con un torneo empezado, y eso se sabe cuando llega la liga.
-    enabled: view !== 'table' || form === 'new' || Boolean(pick(query.data)?.startedAt),
+    // En la mesa solo hace falta con un torneo empezado o sin ninguno (para decir quién ganó el último), y
+    // eso se sabe cuando llega la liga.
+    enabled:
+      view !== 'table' ||
+      form === 'new' ||
+      finishedId !== null ||
+      (query.data !== undefined && pick(query.data)?.startedAt !== null),
     refetchInterval: view === 'table' ? false : pollInterval,
   });
   const sending = useRef(false);
@@ -200,8 +220,10 @@ export default function PokerLeague({
         : query.data?.myPlayerId == null
           ? 'spectator'
           : null;
+  // Apuntarse desde la propia invitación ya avisa al guardarse: no hace falta decir que ya lo estaba.
+  const accepting = useRef(false);
   useEffect(() => {
-    if (!invitationAnswer) return;
+    if (!invitationAnswer || accepting.current) return;
     if (invitationAnswer === 'closed') toast.error('Ese torneo ya no está abierto');
     if (invitationAnswer === 'attending') toast.success('Ya estás apuntado a este torneo');
     closeInvitation();
@@ -221,6 +243,21 @@ export default function PokerLeague({
   const upcoming = openSessions(league);
   const current = pick(league);
   const busy = mutation.isPending;
+  const finished = history.data?.find(({ id }) => id === finishedId) ?? null;
+  const lastResult = finished ?? lastClosed(history.data, league.serverNow);
+  const prepare = league.owner ? (
+    <button
+      type="button"
+      className={`glass-btn primary-btn${lastResult ? '' : ' poker-empty-cta'}`}
+      onClick={() => {
+        setForm('new');
+        // En la dirección, para que recargar a medias vuelva al formulario y no a la mesa libre.
+        setSearchParams({ nuevo: '1' }, { replace: true });
+      }}
+    >
+      Preparar torneo
+    </button>
+  ) : null;
 
   async function change(request: () => Promise<PokerLeagueData>, preview?: PokerPreview) {
     // `busy` solo cambia al repintar: un segundo toque en el mismo instante tampoco envía nada.
@@ -288,18 +325,20 @@ export default function PokerLeague({
                   session={invitedSession}
                   capacity={maxEntries(league)}
                   busy={busy}
-                  onAttend={() =>
+                  onAttend={() => {
+                    accepting.current = true;
                     void change(
                       () => setPokerAttendance(league.id, invitedSession.id, true),
                       league.myPlayerId === null
                         ? undefined
                         : withAttendance(invitedSession.id, league.myPlayerId, true),
                     ).then((done) => {
+                      accepting.current = done;
                       if (!done) return;
                       toast.success('Te has apuntado al torneo');
                       closeInvitation();
-                    })
-                  }
+                    });
+                  }}
                   onClose={closeInvitation}
                 />
               )}
@@ -339,7 +378,11 @@ export default function PokerLeague({
                   sessions={upcoming}
                   selectedId={current?.id}
                   myPlayerId={league.myPlayerId}
+                  className="mt-2.5 mb-3"
                 />
+              )}
+              {form === null && current && finished && (
+                <PokerLastResult session={finished} free={false} />
               )}
               {league.owner && (form === 'new' || (form === 'edit' && current)) ? (
                 form === 'new' && history.isPending ? (
@@ -359,6 +402,9 @@ export default function PokerLeague({
                       <PokerSettingsForm
                         key={form}
                         editing={form === 'edit'}
+                        draftKey={
+                          form === 'new' ? draftKeyOf(league.id, league.myPlayerId) : undefined
+                        }
                         inPlay={editMode}
                         live={
                           inPlay && !editMode ? (
@@ -404,10 +450,13 @@ export default function PokerLeague({
                             const created = client
                               .getQueryData<PokerLeagueData>(key)
                               ?.upcoming?.find((session) => !before.has(session.id));
-                            if (created)
-                              navigate(`${location.pathname}?torneo=${created.id}`, {
-                                replace: true,
-                              });
+                            if (form === 'new')
+                              navigate(
+                                created
+                                  ? `${location.pathname}?torneo=${created.id}`
+                                  : location.pathname,
+                                { replace: true },
+                              );
                           }
                           return saved;
                         }}
@@ -483,17 +532,13 @@ export default function PokerLeague({
                     )}
                   </>
                 )
+              ) : lastResult ? (
+                <PokerLastResult session={lastResult} free>
+                  {prepare}
+                </PokerLastResult>
               ) : (
                 <PokerFreeTable heading="Próximo torneo">
-                  {league.owner ? (
-                    <button
-                      type="button"
-                      className="glass-btn primary-btn poker-empty-cta"
-                      onClick={() => setForm('new')}
-                    >
-                      Preparar torneo
-                    </button>
-                  ) : (
+                  {prepare ?? (
                     <p className="poker-empty-text">
                       El organizador abrirá aquí las inscripciones.
                     </p>
@@ -523,7 +568,9 @@ export default function PokerLeague({
                 onDelete={(session) =>
                   changeHistory(() => deletePokerResult(league.id, session.id))
                 }
-                reopenId={league.editor ? reopenable(history.data, league.serverNow) : null}
+                reopenId={
+                  league.editor ? (lastClosed(history.data, league.serverNow)?.id ?? null) : null
+                }
                 onReopen={async (session) => {
                   const reopened = await change(() => reopenPokerSession(league.id, session));
                   if (reopened) {

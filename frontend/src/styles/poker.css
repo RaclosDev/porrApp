@@ -250,6 +250,10 @@
     gap: 0.45rem;
   }
 
+  .poker-level-list + .poker-actions {
+    margin-block: 0.65rem;
+  }
+
   .poker-details {
     margin-top: 0.45rem;
     border-top: 1px solid var(--border-color);
@@ -451,6 +455,14 @@
     min-width: 44px;
     justify-content: center;
     padding-inline: 0.6rem;
+  }
+
+  /* Recompras o add-ons agotados: apagado siempre, no solo mientras se guarda otra marca. */
+  .poker-actions .is-spent,
+  .poker-roster-actions .is-spent {
+    opacity: 0.35;
+    filter: grayscale(1);
+    cursor: default;
   }
 
   .poker-undo-icon {
@@ -1801,6 +1813,11 @@
   .poker-seat-actions .glass-btn {
     flex: 1 1 auto;
     justify-content: center;
+  }
+
+  /* La tarjeta va fuera de la mesa y sigue siendo tapete oscuro en el tema claro (app-pro.css le pone su rojo). */
+  .poker-seat-actions .poker-out-btn {
+    color: #fecaca !important;
   }
 
   .poker-felt .poker-out-btn {
@@ -4520,6 +4537,11 @@
     font-variant-numeric: tabular-nums;
   }
 
+  .poker-edit-time .poker-note {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+
   .poker-edit-time .glass-btn {
     grid-column: 1 / -1;
     min-height: 44px;
@@ -4633,6 +4655,22 @@
     .poker-home-grid .home-dashboard-sidebar {
       grid-auto-rows: auto;
       align-items: start;
+    }
+  }
+
+  /* En tableta la mesa llena el alto de la columna de la liga y las jugadas van debajo, a todo el ancho. */
+  @media (min-width: 680px) and (max-width: 899px) {
+    .poker-home-grid > .poker-next-column {
+      grid-template-rows: 1fr auto;
+      align-self: stretch;
+      align-content: stretch;
+    }
+    .poker-home-grid > .poker-hands {
+      grid-column: 1 / -1;
+    }
+    .poker-hands-list {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: 2rem;
     }
   }
 

@@ -26,7 +26,7 @@ export default function PokerInviteDialog({ league, tournament, onClose }: Props
       link={joinLink(league.joinCode, tournament.id)}
       message={`Torneo de póker de ${league.name}, ${when}. Apúntate aquí:`}
       qrLabel={`Código QR para apuntarse al torneo de ${league.name}`}
-      note={`Torneo del ${when}. Quien abra el enlace entra en la liga y queda apuntado.`}
+      note={`Torneo del ${when}. Quien lo acepte entra en la liga y queda apuntado.`}
       onClose={onClose}
     />
   );
