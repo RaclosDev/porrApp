@@ -2,7 +2,8 @@
  * Acabado de la app: una sola superficie por bloque, sin cajas dentro de cajas. Lo que separa es el
  * espacio y una línea fina; el relleno queda para lo que se puede tocar. Sin capa y la última hoja.
  */
-:root {
+:root,
+.landing-page {
   --fill: rgb(var(--ink-rgb) / 0.06);
   --fill-strong: rgb(var(--ink-rgb) / 0.11);
   --hairline: rgb(var(--ink-rgb) / 0.08);

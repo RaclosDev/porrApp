@@ -133,6 +133,44 @@ for (const viewport of [
       expect(errors).toEqual([]);
     });
 
+    for (const colorScheme of ['light', 'dark'] as const) {
+      test(`the landing page ignores the app theme (system ${colorScheme})`, async ({ page }) => {
+        await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+        const colors = async (theme: string) => {
+          await page.goto('/');
+          await page.evaluate((value) => localStorage.setItem('porrapp-theme', value), theme);
+          await page.reload();
+          await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+          await expect(page.locator('.landing-page .landing-play__title')).toBeVisible();
+          return page
+            .locator('.landing-page :is(h1, h2, h3, h4, strong, p, a, button)')
+            .evaluateAll((elements) =>
+              elements
+                .filter((element) => !element.closest('.match-wall'))
+                .map((element) => {
+                  const style = getComputedStyle(element);
+                  return `${element.textContent}: ${style.color} / ${style.backgroundColor}`;
+                }),
+            );
+        };
+        const dark = await colors('dark');
+        expect(dark.length).toBeGreaterThan(20);
+        expect(await colors('light')).toEqual(dark);
+        await expect(page.locator('.landing-play__title')).toHaveCSS(
+          'color',
+          colorScheme === 'light' ? 'rgb(17, 24, 39)' : 'rgb(245, 245, 247)',
+        );
+      });
+    }
+
+    test('the demo opens in the saved theme and leaves it untouched', async ({ page }) => {
+      await page.goto('/');
+      await page.evaluate(() => localStorage.setItem('porrapp-theme', 'light'));
+      await page.goto('/demo');
+      await expect(page.locator('#demo-mode-banner')).toBeVisible();
+      await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+    });
+
     test('opens the demo on a league by link without touching the stored session', async ({
       page,
     }) => {

@@ -150,6 +150,9 @@ export function startDemoStorage(): void {
     // El aviso de cookies ya respondido en este dispositivo no se repite.
     const consent = real.getItem('porrapp:analytics-consent');
     if (consent !== null) storage.setItem('porrapp:analytics-consent', consent);
+    // Con el tema de quien la abre; cambiarlo dentro no toca el suyo. En el visor lo manda la portada.
+    const theme = real.getItem('porrapp-theme');
+    if (theme !== null && !EMBED) storage.setItem('porrapp-theme', theme);
   }
   if (league) storage.setItem('activeGroupId', league.id);
 

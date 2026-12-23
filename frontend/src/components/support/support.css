@@ -259,3 +259,8 @@
   flex: none;
   color: #d9822b;
 }
+
+/* Sobre el panel blanco, el mismo naranja más oscuro: 3:1 como mínimo. */
+[data-theme='light'] .support-pays svg {
+  color: #b8660f;
+}
