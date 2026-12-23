@@ -305,6 +305,11 @@ export default function UfcCardBoard() {
           </h1>
         </div>
 
+        {matchdaysQuery.isPending && (
+          <div className="ufc-round-picker" aria-hidden="true">
+            <span className="chrome-placeholder h-11 w-full" />
+          </div>
+        )}
         {rounds.length > 1 && round && (
           <div className="ufc-round-picker">
             <button

@@ -50,6 +50,7 @@ export default function GroupsDashboard() {
   const {
     groups,
     summaries,
+    summariesLoading,
     loading,
     error,
     joinFailed,
@@ -300,6 +301,11 @@ export default function GroupsDashboard() {
                   group.kind === 'POKER' || group.kind === 'TOURNAMENT' || isScoreboardLeague(group)
                     ? undefined
                     : summaries.get(group.id)
+                }
+                waiting={
+                  isScoreboardLeague(group)
+                    ? trackers.isLoading
+                    : group.kind !== 'TOURNAMENT' && summariesLoading
                 }
                 detail={
                   isScoreboardLeague(group)

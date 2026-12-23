@@ -109,7 +109,19 @@ export default function ActiveLeagueDropdown({
   // Mientras llegan las ligas o se elige cuál abrir, «Crear o unirse» o «Ninguna liga» asomarían
   // un instante antes del selector.
   if (variant === 'title' && (!isAuthenticated || !userGroupsLoaded || leagueCount === 0)) {
-    return <h1 className="home-hero-title">{activeGroupName || fallbackName}</h1>;
+    const name = activeGroupName || fallbackName;
+    if (!isAuthenticated || userGroupsLoaded) return <h1 className="home-hero-title">{name}</h1>;
+    // Aún sin la lista: el nombre ya en su sitio, con el hueco del escudo, para que nada se mueva al llegar.
+    return (
+      <div className="league-title inline-flex items-center">
+        <h1 className="home-hero-title">
+          <span className="league-title-btn">
+            <span className="chrome-placeholder h-[34px] w-[34px]" aria-hidden="true" />
+            <span className="league-selection min-w-0">{name}</span>
+          </span>
+        </h1>
+      </div>
+    );
   }
 
   if (isAuthenticated && (!userGroupsLoaded || choosingLeague)) {
