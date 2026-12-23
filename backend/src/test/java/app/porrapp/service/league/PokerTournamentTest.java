@@ -525,6 +525,26 @@ class PokerTournamentTest {
     }
 
     @Test
+    void theWinnerNeverTiesWithTheRunnerUpExceptInTournamentsAlreadyClosed() {
+        assertThat(PokerTournament.pointsByEntries(4, 2)).containsExactly(300L, 100L);
+        for (int players = 3; players <= 60; players++) {
+            int places = PokerTournament.placesByEntries(players, players * 1000L, 1000);
+            var points = PokerTournament.pointsByEntries(players, places);
+            assertThat(points.stream().mapToLong(Long::longValue).sum()).isEqualTo(players * 100L);
+            if (places > 1) assertThat(points.get(0)).isGreaterThan(points.get(1));
+        }
+
+        var settings = new Settings(1000, 100, null, null, List.of(60, 40),
+                List.of(new BlindLevel(10, 1, 2, 0)), null, null, 100, null, true);
+        var entries = List.of(new Entry(1, "Ana", 0, 0), new Entry(2, "Luis", 0, 0),
+                new Entry(3, "Paz", 0, 0), new Entry(4, "Eva", 0, 0));
+        long since = PokerTournament.WINNER_AHEAD_SINCE;
+        assertThat(PokerTournament.points(settings, entries, since - 1)).containsExactly(200L, 200L);
+        assertThat(PokerTournament.points(settings, entries, since)).containsExactly(300L, 100L);
+        assertThat(PokerTournament.points(settings, entries, null)).containsExactly(300L, 100L);
+    }
+
+    @Test
     void prizesByEntriesGiveAPointForPlayingAndOnePerEntryToThoseWhoCash() {
         var session = new PokerSession();
         session.setId(1L);

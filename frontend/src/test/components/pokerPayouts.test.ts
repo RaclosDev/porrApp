@@ -109,6 +109,9 @@ describe('pokerPayouts', () => {
     expect(first / second).toBeCloseTo(1.45);
     expect(second / third).toBeCloseTo(1.45);
     expect(pointsByEntries(15, 3)).toEqual([7, 5, 3]);
+    // Mesa de cuatro: el redondeo daba 2 y 2, y ganar valía lo mismo que quedar segundo.
+    expect(pointsByEntries(4, 2)).toEqual([3, 1]);
+    expect(pointsByEntries(5, 2)).toEqual([3, 2]);
   });
 
   it('suma a todos el punto por jugar', () => {

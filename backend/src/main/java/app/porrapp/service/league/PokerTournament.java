@@ -582,9 +582,14 @@ final class PokerTournament {
     /**
      * Puntos por puesto según entradas, en centésimas: uno por entrada, repartidos entre los que cobran con
      * los mismos porcentajes que el dinero y en puntos enteros (los que faltan, a los que más perdieron al
-     * redondear). El punto de cada jugador por presentarse va aparte.
+     * redondear). El ganador siempre se lleva más que el segundo: con cuatro entradas y dos premios, 3 y 1 en
+     * vez de 2 y 2. El punto de cada jugador por presentarse va aparte.
      */
     static List<Long> pointsByEntries(int entries, int places) {
+        return pointsByEntries(entries, places, true);
+    }
+
+    private static List<Long> pointsByEntries(int entries, int places, boolean winnerAhead) {
         double[] shares = sharesByEntries(places);
         long[] points = new long[places];
         long given = 0;
@@ -594,6 +599,10 @@ final class PokerTournament {
         order.sort(Comparator.comparingDouble((Integer i) -> -(entries * shares[i] - points[i]))
                 .thenComparingInt(i -> i));
         for (int i = 0; given < entries; i++, given++) points[order.get(i % places)]++;
+        if (winnerAhead && places > 1 && points[0] == points[1] && points[1] > 0) {
+            points[0]++;
+            points[1]--;
+        }
         var result = new ArrayList<Long>(places);
         for (long value : points) result.add(value * 100);
         return List.copyOf(result);
@@ -609,12 +618,19 @@ final class PokerTournament {
         return prizesByEntries(pot, placesByEntries(entries.size(), pot, settings.buyInCents()), step);
     }
 
+    /**
+     * Desde cuándo el ganador se lleva siempre más puntos que el segundo: los torneos cerrados antes conservan
+     * los que ya enseñaban aunque no los tuvieran guardados.
+     */
+    static final long WINNER_AHEAD_SINCE = java.time.Instant.parse("2026-12-25T00:00:00Z").toEpochMilli();
+
     /** Puntos por puesto del torneo, en centésimas, sea cual sea el modo del reparto. */
-    static List<Long> points(Settings settings, List<Entry> entries) {
+    static List<Long> points(Settings settings, List<Entry> entries, Long closedAt) {
         if (!settings.byEntries()) return points(settings);
         long pot = entries.stream().mapToLong(entry -> paid(entry, settings)).sum();
         return pointsByEntries(entryCount(entries),
-                placesByEntries(entries.size(), pot, settings.buyInCents()));
+                placesByEntries(entries.size(), pot, settings.buyInCents()),
+                closedAt == null || closedAt >= WINNER_AHEAD_SINCE);
     }
 
     /**
@@ -624,7 +640,8 @@ final class PokerTournament {
      */
     static void recalculatePoints(PokerSession session, long now) {
         var results = view(session, now).results();
-        List<Long> byPlace = points(session.getSettings().withPrizesByEntries(), session.getEntries());
+        List<Long> byPlace = points(session.getSettings().withPrizesByEntries(), session.getEntries(),
+                session.getClosedAt());
         session.setEntries(session.getEntries().stream().map(entry -> {
             Result result = results.stream().filter(row -> row.playerId() == entry.playerId()).findFirst()
                     .orElseThrow();
@@ -655,7 +672,7 @@ final class PokerTournament {
         List<Long> order = session.getEliminations();
         long pot = pot(session);
         List<Long> prizes = prizes(pot, settings, entries);
-        List<Long> points = points(settings, entries);
+        List<Long> points = points(settings, entries, session.getClosedAt());
         long forPlaying = settings.byEntries() ? POINTS_FOR_PLAYING : 0;
         List<Result> results = session.getClosedAt() == null ? List.of() : entries.stream()
                 .map(entry -> {
