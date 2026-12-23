@@ -387,6 +387,28 @@ describe('CustomCompetitionEditor', () => {
     await waitFor(() => expect(api.setCustomResult).toHaveBeenCalledWith(7, 20, 1, 1, 2));
   });
 
+  it('con las predicciones abiertas, avisa antes de guardar el primer resultado', async () => {
+    api.fetchCustomMatches.mockResolvedValue([
+      match({ id: 20, round: 'bracket-1', groupName: null }),
+      match({ id: 21, round: 'bracket-1', groupName: null }),
+    ]);
+    setup('KNOCKOUTS_ONLY', '2099-01-01T18:00:00Z');
+    await openTab(/Resultados/);
+    fireEvent.change(screen.getAllByLabelText('Goles de Leones')[0], { target: { value: '1' } });
+    fireEvent.change(screen.getAllByLabelText('Goles de Tigres')[0], { target: { value: '0' } });
+    const submit = screen.getAllByRole('button', { name: /^Guardar resultado de/ })[0];
+
+    const confirm = vi
+      .mocked(confirmAction)
+      .mockResolvedValueOnce(false)
+      .mockResolvedValueOnce(true);
+    fireEvent.click(submit);
+    await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
+    expect(api.setCustomResult).not.toHaveBeenCalled();
+    fireEvent.click(submit);
+    await waitFor(() => expect(api.setCustomResult).toHaveBeenCalledTimes(1));
+  });
+
   it('separa los resultados pendientes de los ya metidos', async () => {
     api.fetchCustomMatches.mockResolvedValue([
       match({ id: 30 }),

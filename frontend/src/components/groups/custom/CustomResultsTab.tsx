@@ -16,6 +16,7 @@ import {
 import SelectMenu from '../../SelectMenu';
 import AnimatedNumber from '../../AnimatedNumber';
 import { nextCustomRound } from '../../../utils/customBracket';
+import { confirmAction } from '../../../utils/confirmAction';
 import { useFlip } from '../../../hooks/useFlip';
 
 type ResultFilter = 'PENDING' | 'DONE' | 'ALL';
@@ -31,6 +32,7 @@ export default function CustomResultsTab({
   group,
   matches,
   predicted,
+  lockDate,
   save,
   goTo,
 }: {
@@ -38,12 +40,27 @@ export default function CustomResultsTab({
   matches: Match[];
   /** Ya hay predicciones: quitar un resultado puede quitar puntos. */
   predicted: boolean;
+  lockDate: string | null;
   save: SaveAction;
   goTo: (tab: CustomTab) => void;
 }) {
   const playable = matches.filter((match) => !isBye(match));
   const pending = playable.filter((match) => !match.finished).length;
   const next = pending ? null : nextCustomRound(matches);
+  // Con una sola fecha de cierre, quien prediga después del primer resultado ya lo sabría.
+  const stillOpen =
+    matches.some(isKnockout) &&
+    !group.lockMode?.startsWith('PER_') &&
+    lockDate !== null &&
+    new Date(lockDate) > new Date() &&
+    !matches.some((match) => match.finished);
+  const confirmOpen = () =>
+    confirmAction({
+      title: 'Las predicciones siguen abiertas',
+      message: `Cierran el ${formatMatchDate(lockDate)}. Quien prediga después sabrá este resultado.`,
+      confirmLabel: 'Guardar resultado',
+      tone: 'neutral',
+    });
   const [filter, setFilter] = useState<ResultFilter>(pending ? 'PENDING' : 'ALL');
   const visible = playable.filter((match) =>
     filter === 'ALL' ? true : filter === 'DONE' ? match.finished : !match.finished,
@@ -115,6 +132,7 @@ export default function CustomResultsTab({
                     group={group}
                     match={match}
                     predicted={predicted}
+                    confirmOpen={stillOpen ? confirmOpen : undefined}
                     save={save}
                   />
                 ))}
@@ -131,11 +149,14 @@ function ResultRow({
   group,
   match,
   predicted,
+  confirmOpen,
   save,
 }: {
   group: Group;
   match: Match;
   predicted: boolean;
+  /** Solo si el primer resultado se guardaría con las predicciones abiertas. */
+  confirmOpen?: () => Promise<boolean>;
   save: SaveAction;
 }) {
   const savedWinner =
@@ -201,8 +222,9 @@ function ResultRow({
       </div>
       <form
         className="custom-admin-score"
-        onSubmit={(event) => {
+        onSubmit={async (event) => {
           event.preventDefault();
+          if (confirmOpen && !(await confirmOpen())) return;
           void save(
             () =>
               setCustomResult(

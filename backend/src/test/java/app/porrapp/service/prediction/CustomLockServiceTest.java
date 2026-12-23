@@ -90,6 +90,17 @@ class CustomLockServiceTest {
     }
 
     @Test
+    void perMatchLocksTheRightTieWhenTheNextRoundWasCreatedInAnotherOrder() {
+        for (int index = 0; index < 4; index++) {
+            match("bracket-1", null, "H" + index, "A" + index, NOW.minus(2, ChronoUnit.DAYS));
+        }
+        match("bracket-2", null, "H2", "A3", NOW.minus(1, ChronoUnit.HOURS));
+        match("bracket-2", null, "H0", "H1", NOW.plus(1, ChronoUnit.DAYS));
+
+        assertEquals(List.of(false, true), service.state(edition(PredictionLockMode.PER_MATCH, 0)).picks().get(1));
+    }
+
+    @Test
     void perRoundLocksTheWholeRoundAndGroupsWithTheMargin() {
         match("group", "A", "A", "B", NOW.plus(90, ChronoUnit.MINUTES));
         match("group", "B", "C", "D", NOW.plus(3, ChronoUnit.DAYS));

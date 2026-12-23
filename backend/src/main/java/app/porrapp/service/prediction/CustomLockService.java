@@ -162,7 +162,7 @@ public class CustomLockService {
         boolean allPicks = totalRounds > 0;
         int previous = 0;
         for (int round = 0, count = firstRound.size(); round < totalRounds; round++, previous = count, count = (count + 1) / 2) {
-            List<Match> created = round == 0 ? firstRound : placed(competition, firstRound,
+            List<Match> created = round == 0 ? firstRound : placed(firstRound,
                     round < bracket.size() ? bracket.get(round) : List.of(), round, count);
             boolean roundLocked = mode == PredictionLockMode.PER_ROUND
                     && (anyStarted(created, offset, now, upcoming) || anyFrozen(created, frozen));
@@ -396,12 +396,11 @@ public class CustomLockService {
     }
 
     /**
-     * Cruces de una ronda posterior en el hueco del cuadro que les toca. En una competición personalizada
-     * van en orden; en un torneo oficial, junto a los cruces de la primera ronda de los que salen sus equipos.
+     * Cruces de una ronda posterior en el hueco del cuadro que les toca: el de los cruces de la primera ronda de
+     * los que salen sus equipos, se hayan creado en el orden que se hayan creado.
      */
-    private static List<Match> placed(Competition competition, List<Match> firstRound, List<Match> created,
+    private static List<Match> placed(List<Match> firstRound, List<Match> created,
                                       int round, int count) {
-        if (competition.getOwnerLeague() != null) return created;
         Map<String, Integer> origin = new HashMap<>();
         for (int index = 0; index < firstRound.size(); index++) {
             Match match = firstRound.get(index);

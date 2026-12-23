@@ -242,6 +242,7 @@ export default function CustomCompetitionEditor({
                   group={group}
                   matches={matches}
                   predicted={predicted}
+                  lockDate={lockDate}
                   save={save}
                   goTo={goTo}
                 />
