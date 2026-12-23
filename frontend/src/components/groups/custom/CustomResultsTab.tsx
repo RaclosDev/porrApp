@@ -280,7 +280,7 @@ function ResultRow({
           <button
             type="button"
             id={`${prefix}-clear`}
-            className="league-admin-icon-btn"
+            className="league-admin-icon-btn disabled:opacity-35"
             aria-label={`Quitar resultado de ${match.home} – ${match.away}`}
             title="Quitar resultado"
             onClick={() => (predicted ? setConfirming(true) : clear())}

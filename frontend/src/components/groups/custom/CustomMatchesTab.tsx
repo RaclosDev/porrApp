@@ -325,7 +325,7 @@ export default function CustomMatchesTab({
                           <button
                             type="button"
                             id={`custom-admin-edit-date-${match.id}`}
-                            className="league-admin-icon-btn"
+                            className="league-admin-icon-btn disabled:opacity-35"
                             aria-label={`Cambiar fecha de ${match.home} – ${match.away}`}
                             title="Cambiar fecha"
                             onClick={() => {
@@ -339,7 +339,7 @@ export default function CustomMatchesTab({
                         <button
                           type="button"
                           id={`custom-admin-delete-${match.id}`}
-                          className="league-admin-icon-btn is-danger"
+                          className="league-admin-icon-btn is-danger disabled:opacity-35"
                           aria-label={`Eliminar el partido ${match.home} – ${isBye(match) ? 'descanso' : match.away}`}
                           title="Eliminar partido"
                           onClick={() => setDeleteTarget(match.id)}

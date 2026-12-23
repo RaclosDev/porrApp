@@ -221,7 +221,7 @@ export default function CustomTeamsTab({
                           <button
                             type="button"
                             id={`custom-admin-edit-logo-${team.id}`}
-                            className="league-admin-icon-btn"
+                            className="league-admin-icon-btn disabled:opacity-35"
                             aria-expanded={editingLogo === team.id}
                             aria-controls={`custom-admin-logo-${team.id}`}
                             aria-label={`Cambiar el escudo de ${team.name}`}
@@ -237,7 +237,7 @@ export default function CustomTeamsTab({
                             type="button"
                             id={`custom-admin-delete-${team.id}`}
                             disabled={predicted}
-                            className="league-admin-icon-btn is-danger"
+                            className="league-admin-icon-btn is-danger disabled:opacity-35"
                             aria-label={`Eliminar equipo ${team.name}`}
                             title="Eliminar equipo"
                             onClick={() => setDeleteTarget(team.id)}
