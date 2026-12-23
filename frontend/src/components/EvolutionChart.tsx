@@ -190,6 +190,18 @@ export default function EvolutionChart({
   if (drawsKnockouts && groupId != null && (loadingLogs || (!lock.state && !lock.failed)))
     return <PaperLoading embedded label="Cargando gráfica" />;
 
+  // Sin rondas ni puntos sería un punto suelto. En una temporada puede haber jornadas jugadas sin puntuar.
+  if (
+    activeStages.length < 2 &&
+    !activeStages[0]?.gameIds?.length &&
+    rows.every((row) => !Number(row.points.total))
+  )
+    return (
+      <p className="m-0 p-5 text-center text-muted">
+        {season ? 'Aún no hay puntos.' : 'Aún no hay rondas jugadas.'}
+      </p>
+    );
+
   return (
     <div ref={setBox} className="w-full pt-2">
       <ChartToolbar
