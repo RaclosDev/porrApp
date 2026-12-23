@@ -377,4 +377,19 @@ describe('useGroupsDashboard', () => {
       expect(readKnownGroups()).toEqual(status === 404 ? [] : ['5']);
     },
   );
+
+  it('el error de un código se quita sin tocar los demás avisos', async () => {
+    vi.mocked(api.fetchMyGroups).mockResolvedValue([]);
+    vi.mocked(api.joinGroup).mockRejectedValue(new ApiError(404, 'Ese código no existe'));
+    const { result } = renderHook(() => useGroupsDashboard(), { wrapper });
+    act(() => result.current.setJoinCode('MALO12'));
+    await act(async () => {
+      await result.current.handleJoin();
+    });
+    expect(result.current.error).toBe('Ese código no existe');
+    expect(result.current.joinFailed).toBe(true);
+    act(() => result.current.clearJoinError());
+    expect(result.current.error).toBe('');
+    expect(result.current.joinFailed).toBe(false);
+  });
 });
