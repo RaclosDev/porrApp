@@ -318,9 +318,10 @@ public class BoardMatchService {
     /** Las hojas de un solo apunte (ganador, resultado final, cooperativo) terminan la partida al apuntarlo. */
     private void autoFinish(BoardMatch match) {
         if (!BoardRules.singleShot(match.getSheet(), match.getRules())) return;
-        // Con los puntos de liga a mano, la partida espera a que alguien los reparta.
-        if ("MANUAL".equals(match.getRules().system())) return;
         BoardViews.MatchData data = views.load(match);
+        // Con los puntos de liga a mano, la partida espera a que alguien los reparta. En solitario no hay puntos.
+        boolean solo = data.sideIds().size() == 1 && !BoardRules.COOP.equals(match.getSheet());
+        if ("MANUAL".equals(match.getRules().system()) && !solo) return;
         if (data.outcome().state().finished()) results.finish(data, Map.of(), access.now());
     }
 
