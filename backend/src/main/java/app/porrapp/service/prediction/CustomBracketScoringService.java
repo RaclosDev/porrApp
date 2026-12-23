@@ -60,11 +60,39 @@ public class CustomBracketScoringService {
                 }
             }
         }
+        knockoutPoints += scoreRunnerUp(data.getCustomRounds(), byRound, rules, score);
         score.setR32(knockoutPoints);
-        int groupPoints = scoreGroups(data, all, competitionId, rules, score);
+        int groupPoints = scoreGroups(data, all, byRound.isEmpty() ? List.of() : byRound.get(0), competitionId, rules,
+                score);
         score.setR1(groupPoints);
         score.setTotal(knockoutPoints + groupPoints);
         return score;
+    }
+
+    /**
+     * Subcampeón: el finalista que la porra hace perder la final, si es el que la pierde de verdad. No se elige
+     * aparte, igual que en los torneos con fase de grupos.
+     */
+    private static int scoreRunnerUp(List<List<String>> picks, List<List<Match>> byRound, ScoringRuleSet rules,
+                                     ParticipantScoreDTO score) {
+        int last = picks.size() - 1;
+        if (last < 0 || last >= byRound.size() || byRound.get(last).size() != 1) return 0;
+        Match played = byRound.get(last).get(0);
+        if (!Boolean.TRUE.equals(played.getFinished()) || played.getWinnerTeam() == null
+                || played.getHomeTeam() == null || played.getAwayTeam() == null) return 0;
+        String winner = played.getWinnerTeam().getName();
+        String runnerUp = winner.equals(played.getHomeTeam().getName()) ? played.getAwayTeam().getName()
+                : played.getHomeTeam().getName();
+        // Con una sola ronda, los finalistas son los del propio partido.
+        List<String> finalists = last > 0 ? picks.get(last - 1)
+                : List.of(played.getHomeTeam().getName(), played.getAwayTeam().getName());
+        List<String> champion = picks.get(last);
+        if (finalists == null || champion == null || champion.isEmpty() || champion.get(0) == null
+                || !finalists.contains(champion.get(0))) return 0;
+        if (runnerUp.equals(champion.get(0)) || !finalists.contains(runnerUp)) return 0;
+        score.getLog().add(ParticipantScoreDTO.LogEntry.builder().stage("cuadro").amount(rules.getRunnerUpPoints())
+                .msg("Subcampeón acertado: " + runnerUp).build());
+        return rules.getRunnerUpPoints();
     }
 
     /** Eliminatorias sorteadas ronda a ronda: suma cada cruce en el que pasa el equipo elegido. */
@@ -130,13 +158,20 @@ public class CustomBracketScoringService {
         return tie < row.size() ? row.get(tie) : null;
     }
 
-    private int scoreGroups(PredictionDataDTO data, List<Match> all, Long competitionId,
+    /**
+     * Grupos ya terminados: la posición exacta de cada equipo y, aparte, los que pasan. Pasan los que están en la
+     * primera ronda del cuadro ({@code firstRound}); la porra hace pasar a tantos de cada grupo como pasan de verdad.
+     */
+    private int scoreGroups(PredictionDataDTO data, List<Match> all, List<Match> firstRound, Long competitionId,
                             ScoringRuleSet rules, ParticipantScoreDTO score) {
         if (data.getGroups() == null || data.getGroups().isEmpty()) return 0;
         Map<Long, String> groupOf = competitionTeams.groupByTeamId(competitionId);
         Map<String, List<Team>> byGroup = teams.findByCompetitionIdOrderByNameAsc(competitionId).stream()
                 .filter(team -> groupOf.get(team.getId()) != null)
                 .collect(Collectors.groupingBy(team -> groupOf.get(team.getId())));
+        Set<String> qualified = firstRound.stream()
+                .flatMap(match -> java.util.stream.Stream.of(match.getHomeTeam(), match.getAwayTeam()))
+                .filter(java.util.Objects::nonNull).map(Team::getName).collect(Collectors.toSet());
         int points = 0;
         for (var group : byGroup.entrySet()) {
             List<Match> fixtures = all.stream().filter(match -> "group".equals(match.getRound())
@@ -170,6 +205,13 @@ public class CustomBracketScoringService {
             }).toList();
             List<String> predicted = data.getGroups().get(group.getKey());
             if (predicted == null) continue;
+            long places = actual.stream().filter(qualified::contains).count();
+            for (String team : predicted.stream().limit(places).filter(qualified::contains).toList()) {
+                points += rules.getGroupQualifierPoints();
+                score.getLog().add(ParticipantScoreDTO.LogEntry.builder().stage("grupos")
+                        .amount(rules.getGroupQualifierPoints())
+                        .msg("Pasa del grupo " + group.getKey() + ": " + team).build());
+            }
             for (int index = 0; index < Math.min(actual.size(), predicted.size()); index++) {
                 String team = actual.get(index);
                 int[] row = table.get(team);

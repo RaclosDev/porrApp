@@ -34,6 +34,8 @@ public interface PredictionRepository extends JpaRepository<Prediction, Long> {
 
     List<Prediction> findByUserId(Long userId);
 
+    List<Prediction> findByEditionId(Long editionId);
+
     /** Olvida quién marcó el pago para poder borrar la cuenta de ese administrador. */
     @Modifying(flushAutomatically = true)
     @Query("UPDATE Prediction p SET p.paymentMarkedBy = NULL WHERE p.paymentMarkedBy.id = :userId")
