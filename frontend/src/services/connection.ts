@@ -42,6 +42,9 @@ export const waitForNetwork: NonNullable<QueryOptions['behavior']> = {
   },
 };
 
+/** «Reintentar» sin conexión: lo que espera la red se vuelve a pedir y, si sigue sin haberla, vuelve a esperar. */
+export const retryConnection = () => onlineManager.setOnline(true);
+
 const subscribe = (listener: () => void) => onlineManager.subscribe(listener);
 
 /** Si hay conexión, según lo que sabe TanStack Query. */

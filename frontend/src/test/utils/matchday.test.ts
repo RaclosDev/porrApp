@@ -4,6 +4,7 @@ import {
   formatMatchDate,
   buildSubmission,
   filterFixtures,
+  editDraft,
   mergeDraftWithServer,
   parseDraft,
   rankingMatchday,
@@ -186,6 +187,20 @@ describe('parseDraft', () => {
 });
 
 describe('mergeDraftWithServer', () => {
+  it('si se cambió después en otro dispositivo manda el servidor; lo propio ya enviado no cuenta', () => {
+    const saved = (sign: '1' | 'X' | '2') => [fixture(1, { predSign: sign })];
+    const first = editDraft({}, saved('1'), { 1: pred('', '', '2') });
+    expect(mergeDraftWithServer(saved('1'), first).draft).toHaveProperty('1');
+    expect(mergeDraftWithServer(saved('X'), first)).toMatchObject({ draft: {}, discarded: 0 });
+
+    // El 2 pudo llegar aunque se perdiera la respuesta: lo elegido después sigue pendiente.
+    const second = editDraft(first, saved('1'), { 1: pred('', '', 'X') });
+    expect(mergeDraftWithServer(saved('2'), second).draft).toHaveProperty('1');
+    // Los borradores de antes no lo recuerdan y siguen mandando.
+    const old = editDraft({ 1: pred('', '', '2') }, saved('1'), { 1: pred('', '', 'X') });
+    expect(mergeDraftWithServer(saved('1'), old).draft).toHaveProperty('1');
+  });
+
   it('prefers the draft on open matches and the server on locked ones', () => {
     const fixtures = [
       fixture(1, { predHomeScore: 0, predAwayScore: 0, predSign: 'X' }),

@@ -69,7 +69,8 @@ public class LeagueService {
     @Transactional(readOnly = true)
     public Optional<League> findCreatedWithKey(String email, String creationKey) {
         return userAccountRepository.findByGoogleEmail(email)
-                .flatMap(user -> leagueRepository.findByAdminUserIdAndCreationKey(user.getId(), creationKey));
+                .flatMap(user -> leagueRepository.findByAdminUserIdAndCreationKey(user.getId(), creationKey))
+                .map(LeagueService::withAdminLoaded);
     }
 
     /** Crea una liga; quien la crea pasa a ser su administrador y su primer miembro. */
@@ -86,7 +87,7 @@ public class LeagueService {
         Optional<League> existing = leagueFactory.alreadyCreated(adminUser, request.creationKey());
         if (existing.isPresent()) {
             log.info("Creación de liga repetida por el usuario {}: se reutiliza la liga {}", adminUser.getId(), existing.get().getId());
-            return existing.get();
+            return withAdminLoaded(existing.get());
         }
         if (leagueRepository.countPoolsByAdminUserId(adminUser.getId()) >= MAX_POOLS_PER_OWNER) {
             throw BusinessException.badRequest("Has llegado al máximo de ligas de predicciones");
@@ -385,7 +386,7 @@ public class LeagueService {
     }
 
     /**
-     * La liga con su administrador cargado. Estas ligas se guardan en caché y se leen después sin sesión:
+     * La liga con su administrador cargado. Estas ligas se guardan en caché o se responden ya sin sesión:
      * si la transacción ya tenía la liga sin él (cargada desde su edición), aquí se termina de cargar.
      */
     private static League withAdminLoaded(League league) {

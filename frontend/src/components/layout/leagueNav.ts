@@ -98,9 +98,16 @@ const LEAGUE_NAV: Record<LeagueKind, readonly LeagueNavItem[] | null> = {
   ],
 };
 
-/** Secciones que se enseñan; en la demo el inicio es /demo y no hay Mis Ligas. */
-export function leagueNavItems(kind: LeagueKind, demo: boolean): readonly LeagueNavItem[] | null {
-  const items = LEAGUE_NAV[kind];
+/**
+ * Secciones que se enseñan; en la demo el inicio es /demo y no hay Mis Ligas. Sin red y sin saber la liga,
+ * las que valen para cualquiera.
+ */
+export function leagueNavItems(
+  kind: LeagueKind,
+  demo: boolean,
+  online = true,
+): readonly LeagueNavItem[] | null {
+  const items = LEAGUE_NAV[kind] ?? (online ? null : LEAGUE_NAV.error);
   if (!items) return null;
   if (!demo) return items.filter((item) => !item.demoOnly);
   return items

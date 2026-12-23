@@ -1,6 +1,7 @@
 package app.porrapp;
 
 import app.porrapp.config.DataInitializer;
+import app.porrapp.controller.LeagueController;
 import app.porrapp.exception.BusinessException;
 import app.porrapp.model.Edition;
 import app.porrapp.model.League;
@@ -16,13 +17,17 @@ import app.porrapp.service.league.LeagueSetupService;
 import app.porrapp.service.league.NewLeague;
 import app.porrapp.service.sync.SyncService;
 import app.porrapp.service.tournament.TopScorerService;
+import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
@@ -31,6 +36,8 @@ import java.time.temporal.ChronoUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** Crear una liga ya configurada con Postgres real: todo se guarda junto o no se guarda nada. */
 @SpringBootTest
@@ -46,6 +53,7 @@ class LeagueSetupIntegrationTest {
     @MockitoBean private TopScorerService topScorerService;
     @MockitoBean private SyncService syncService;
 
+    @Autowired private LeagueController leagueController;
     @Autowired private LeagueSetupService leagueSetupService;
     @Autowired private LeagueRepository leagues;
     @Autowired private EditionRepository editions;
@@ -100,6 +108,32 @@ class LeagueSetupIntegrationTest {
 
         assertThat(second.getId()).isEqualTo(first.getId());
         assertThat(leagues.findAll()).filteredOn(league -> "Liga repetida".equals(league.getName())).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("POST /api/groups repetido con la misma Idempotency-Key responde con la liga ya creada")
+    void repeatedRequestAnswersWithTheCreatedLeague() throws Exception {
+        UserAccount admin = user("setup-http-repeat@test.invalid");
+        MockMvc mvc = MockMvcBuilders.standaloneSetup(leagueController).build();
+
+        String first = postLeague(mvc, admin);
+        String second = postLeague(mvc, admin);
+
+        Integer id = JsonPath.read(first, "$.id");
+        assertThat(JsonPath.<Integer>read(second, "$.id")).isEqualTo(id);
+        assertThat(JsonPath.<String>read(second, "$.joinCode")).isEqualTo(JsonPath.read(first, "$.joinCode"));
+        assertThat(leagues.findAll()).filteredOn(league -> "Liga reintentada".equals(league.getName())).hasSize(1);
+    }
+
+    private static String postLeague(MockMvc mvc, UserAccount admin) throws Exception {
+        return mvc.perform(post("/api/groups").principal(admin::getGoogleEmail)
+                        .header("Idempotency-Key", "setup-http-repeat-key-0001")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Liga reintentada","customCompetitionName":"Torneo","poolFormat":"MATCH_DAY"}
+                                """))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
     }
 
     @Test

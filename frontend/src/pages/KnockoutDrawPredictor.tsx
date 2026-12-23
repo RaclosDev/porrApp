@@ -1,27 +1,28 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useMemo, useState } from 'react';
+import toast from 'react-hot-toast';
 import { useActiveLeague, useLeagueMatches, useSession } from '../context/leagueData';
 import { useMyLeaguePrediction, useMyPredictionLoad } from '../hooks/useLeaguePredictions';
 import { useCustomLock } from '../hooks/useCustomLock';
-import { createPrediction } from '../services/api';
-import { queryKeys } from '../services/queryKeys';
-import { errorMessage } from '../utils/errors';
+import { useBracketAutosave, useDraftSettled, useReconnections } from '../hooks/useBracketAutosave';
+import { readJsonDraft, removeDraft } from '../utils/drafts';
 import {
   gamesFromSaved,
   knockoutPrediction,
   logosOf,
+  mergeKnockoutDraft,
   picksFromSaved,
+  type KnockoutDraft,
   type KnockoutPicks,
   type SeriesGames,
 } from '../utils/knockoutDraw';
+import { discardedText, OVERRIDDEN_TEXT } from '../utils/unsentMatchday';
 import { isNbaCompetition } from '../utils/nbaPlayoffs';
 import KnockoutDrawBoard from '../components/knockout/KnockoutDrawBoard';
 import KnockoutDrawPending from '../components/knockout/KnockoutDrawPending';
 import LoadError from '../components/LoadError';
 import PaperLoading from '../components/PaperLoading';
 import InkStamp from '../components/InkStamp';
-import { useUnsavedChanges } from '../utils/unsavedChanges';
-import AutosaveStatus from '../components/tournament/AutosaveStatus';
+import BracketSaveStatus from '../components/tournament/BracketSaveStatus';
 
 const START = new Intl.DateTimeFormat('es-ES', {
   timeZone: 'Europe/Madrid',
@@ -36,7 +37,15 @@ const START = new Intl.DateTimeFormat('es-ES', {
  * playoffs de la NBA se elige quién gana cada serie y en cuántos partidos.
  */
 export default function KnockoutDrawPredictor() {
-  const { activeGroupId, userName } = useSession();
+  const { activeGroupId, userId, userName } = useSession();
+  // Una por liga y persona: al cambiar no se arrastra lo elegido en la anterior.
+  const reconnections = useReconnections('knockout', activeGroupId, userId || userName);
+  return <KnockoutDrawEditor key={`${userId || userName}:${activeGroupId}:${reconnections}`} />;
+}
+
+function KnockoutDrawEditor() {
+  const { activeGroupId, userId, userName } = useSession();
+  const user = userId || userName;
   const { activeGroupName, activeGroupIsLocked, activeCompetitionExternalId, leagueKind } =
     useActiveLeague();
   const { allGames } = useLeagueMatches();
@@ -47,39 +56,39 @@ export default function KnockoutDrawPredictor() {
   const savedLoad = useMyPredictionLoad();
   const lock = useCustomLock(activeGroupId);
   const rounds = useMemo(() => lock.state?.knockoutRounds ?? [], [lock.state]);
-  const queryClient = useQueryClient();
   const [picks, setPicks] = useState<KnockoutPicks>([]);
   const [games, setGames] = useState<SeriesGames>([]);
   const [revision, setRevision] = useState(0);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const [lastSaved, setLastSaved] = useState('');
-  const failedRevision = useRef(-1);
   const [loadedKey, setLoadedKey] = useState('');
-
-  useEffect(() => {
-    setPicks([]);
-    setGames([]);
-    setRevision(0);
-    setError('');
-    setLastSaved('');
-    setLoadedKey('');
-    failedRevision.current = -1;
-  }, [activeGroupId]);
+  const editable = !activeGroupIsLocked && !lock.fullyLocked;
+  const settled = useDraftSettled('knockout', activeGroupId, user);
+  const ready = settled && !savedLoad.loading && !savedLoad.failed;
 
   // Se cargan las elecciones guardadas una vez se conocen los cruces, sin pisar lo que se esté cambiando.
+  // Lo que se eligió sin red y no llegó a guardarse va por encima.
   useEffect(() => {
-    if (revision > 0 || rounds.length === 0) return;
+    if (!ready || revision > 0 || rounds.length === 0) return;
     const key = `${saved?.key ?? ''}:${rounds.map((round) => round.ties.length).join(',')}`;
     if (key === loadedKey) return;
     setLoadedKey(key);
+    const draft = readJsonDraft('knockout', activeGroupId, user) as KnockoutDraft | undefined;
+    if (draft) {
+      const locked = (round: number, tie: number) => !editable || lock.pickLocked(round, tie);
+      const merged = mergeKnockoutDraft(rounds, locked, draft, saved?.data);
+      setPicks(merged.picks);
+      setGames(merged.games);
+      if (merged.discarded > 0) toast.error(discardedText(merged.discarded));
+      if (merged.overridden > 0) toast(OVERRIDDEN_TEXT, { id: 'overridden' });
+      if (merged.changed) setRevision(1);
+      else removeDraft('knockout', activeGroupId, user);
+      return;
+    }
     const savedPicks = picksFromSaved(rounds, saved?.data?.customRounds);
     setPicks(savedPicks);
     setGames(gamesFromSaved(rounds, savedPicks, saved?.data?.customSeriesGames));
-  }, [saved, rounds, loadedKey, revision]);
+  }, [ready, saved, rounds, loadedKey, revision, activeGroupId, user, editable, lock]);
 
   const logos = useMemo(() => logosOf(allGames), [allGames]);
-  const editable = !activeGroupIsLocked && !lock.fullyLocked;
   const data = useMemo(
     () => knockoutPrediction(rounds, picks, userName, saved?.predictionName ?? '', games),
     [rounds, picks, userName, saved?.predictionName, games],
@@ -87,7 +96,6 @@ export default function KnockoutDrawPredictor() {
 
   const choose = (round: number, tie: number, team: string | null) => {
     setRevision((value) => value + 1);
-    setError('');
     setPicks((current) => {
       const next = rounds.map((item, index) =>
         item.ties.map((_, position) => current[index]?.[position] ?? null),
@@ -100,10 +108,7 @@ export default function KnockoutDrawPredictor() {
   };
 
   const setSeriesGames = (round: number, tie: number, value: number | null, bump = true) => {
-    if (bump) {
-      setRevision((current) => current + 1);
-      setError('');
-    }
+    if (bump) setRevision((current) => current + 1);
     setGames((current) => {
       const next = rounds.map((item, index) =>
         item.ties.map((_, position) => current[index]?.[position] ?? null),
@@ -113,32 +118,16 @@ export default function KnockoutDrawPredictor() {
     });
   };
 
-  useEffect(() => {
-    if (!revision || !editable || !activeGroupId || !data || busy) return;
-    const fingerprint = JSON.stringify(data);
-    if (fingerprint === lastSaved || failedRevision.current === revision) return;
-    const timer = window.setTimeout(() => {
-      setBusy(true);
-      void createPrediction(data, activeGroupId)
-        .then(async () => {
-          setLastSaved(fingerprint);
-          setError('');
-          await Promise.all([
-            queryClient.invalidateQueries({ queryKey: queryKeys.myPredictions() }),
-            queryClient.invalidateQueries({ queryKey: queryKeys.leaderboard(activeGroupId) }),
-          ]);
-        })
-        .catch((reason: unknown) => {
-          failedRevision.current = revision;
-          setError(errorMessage(reason, 'No se pudo guardar la predicción'));
-        })
-        .finally(() => setBusy(false));
-    }, 600);
-    return () => window.clearTimeout(timer);
-  }, [activeGroupId, busy, data, editable, lastSaved, queryClient, revision]);
-
-  const saving = busy || (data != null && revision > 0 && JSON.stringify(data) !== lastSaved);
-  useUnsavedChanges(editable && saving, 'Tus últimos cambios aún no se han guardado.');
+  const autosave = useBracketAutosave({
+    kind: 'knockout',
+    groupId: activeGroupId,
+    user,
+    revision,
+    enabled: editable,
+    data,
+    saved: saved?.data,
+    picks: { picks, games },
+  });
 
   if (savedLoad.failed) {
     return <LoadError message="No se pudo cargar tu porra guardada." onRetry={savedLoad.retry} />;
@@ -160,24 +149,10 @@ export default function KnockoutDrawPredictor() {
 
       {editable && (
         <p className="text-center text-muted text-[0.875rem] mb-[15px] min-h-[1.3em]" role="status">
-          {error ? (
-            <>
-              <span role="alert" className="text-[var(--miss)]">
-                {error}
-              </span>{' '}
-              <button
-                type="button"
-                className="glass-btn"
-                onClick={() => setRevision((value) => value + 1)}
-              >
-                Reintentar
-              </button>
-            </>
-          ) : saving ? (
-            <AutosaveStatus state="saving" />
-          ) : data ? (
-            <AutosaveStatus state="saved" />
-          ) : null}
+          <BracketSaveStatus
+            {...autosave}
+            status={autosave.status ?? (data && revision === 0 ? 'saved' : null)}
+          />
         </p>
       )}
 

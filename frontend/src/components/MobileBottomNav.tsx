@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { NavLink, matchPath, useLocation } from 'react-router-dom';
 import { useActiveLeague, useSession } from '../context/leagueData';
+import { useOnline } from '../services/connection';
 import { leagueNavItems } from './layout/leagueNav';
 import { prefetchRoute } from './layout/prefetchRoute';
 import { scrollToTop } from '../utils/scrollToTop';
@@ -12,7 +13,8 @@ export default function MobileBottomNav() {
 
   const isDemo = isDemoMode;
   const isNavLocked = isAuthenticated && userGroupsLoaded && userGroups.length === 0 && !isDemo;
-  const navItems = leagueNavItems(leagueKind, isDemo) ?? [];
+  const knownItems = leagueNavItems(leagueKind, isDemo, useOnline());
+  const navItems = knownItems ?? [];
 
   const { pathname } = useLocation();
   const activeIndex = navItems.findIndex((item) =>
@@ -28,7 +30,7 @@ export default function MobileBottomNav() {
 
   // Hasta saber la clase de la liga activa no se sabe qué pestañas lleva: se reserva el hueco en
   // vez de enseñar las de otra clase y cambiarlas al momento.
-  if (leagueKind === 'loading') {
+  if (!knownItems) {
     return (
       <nav
         className="mobile-bottom-nav floating-capsule-nav fixed bottom-[calc(env(safe-area-inset-bottom,_0px)_+_24px)] left-3 right-3 mx-auto max-w-110 h-15 p-1 flex items-center justify-around rounded-full z-[1000]"

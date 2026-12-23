@@ -1,0 +1,178 @@
+import { useEffect, useRef, useState } from 'react';
+import { onlineManager } from '@tanstack/react-query';
+import { useOnline } from '../services/connection';
+import {
+  baseOf,
+  draftInFlight,
+  ownDraft,
+  resendBracket,
+  submitBracket,
+  wentOffline,
+  type BracketDraft,
+  type BracketDraftKind,
+} from '../services/pendingDrafts';
+import type { PredictionData } from '../types/api';
+import { draftKey, readJsonDraft, removeDraft, writeDraft } from '../utils/drafts';
+import { errorMessage } from '../utils/errors';
+
+const SAVE_DELAY_MS = 600;
+
+/** Lo elegido sin red se cerró antes de enviarse. */
+export const CLOSED_TEXT = 'Tus últimos cambios no se guardaron: ya estaba cerrado.';
+
+interface AutosaveInput {
+  kind: BracketDraftKind;
+  groupId: string;
+  user: string;
+  /** Sube con cada cambio de la persona; a cero no hay nada que guardar. */
+  revision: number;
+  /** Se puede cambiar y guardar. */
+  enabled: boolean;
+  /** Lo que se envía; null si aún falta algo por elegir. */
+  data: PredictionData | null;
+  /** Lo que hay guardado en el servidor. */
+  saved: Partial<PredictionData> | null | undefined;
+  /** Lo elegido, para volver a pintarlo desde el borrador. */
+  picks: object;
+  /** Mensaje si el servidor no explica el fallo. */
+  failText?: string;
+}
+
+/** Espera a que acabe un envío del borrador que ya estaba en camino al abrir la pantalla. */
+export function useDraftSettled(kind: BracketDraftKind, groupId: string, user: string): boolean {
+  const key = draftKey(kind, groupId, user);
+  const [settled, setSettled] = useState(() => !draftInFlight(key));
+  useEffect(() => {
+    if (settled) return;
+    let active = true;
+    const done = () => {
+      if (active) setSettled(true);
+    };
+    const flight = draftInFlight(key);
+    if (flight) flight.then(done, done);
+    else done();
+    return () => {
+      active = false;
+    };
+  }, [key, settled]);
+  return settled;
+}
+
+/**
+ * Sube cuando vuelve la red con algo sin enviar. El borrador se envía después de mirar qué hay en el
+ * servidor y la pantalla, con este número en su `key`, se abre otra vez con el resultado.
+ */
+export function useReconnections(kind: BracketDraftKind, groupId: string, user: string): number {
+  const [count, setCount] = useState(0);
+  useEffect(
+    () =>
+      onlineManager.subscribe((online) => {
+        if (!online || !readJsonDraft(kind, groupId, user)) return;
+        resendBracket(kind, groupId, user);
+        setCount((value) => value + 1);
+      }),
+    [kind, groupId, user],
+  );
+  return count;
+}
+
+/**
+ * Guardado automático de un cuadro. Cada cambio queda antes en un borrador del dispositivo: sin red se ve
+ * «Sin enviar» y sale solo al volver la conexión, también con la pantalla o la app cerradas
+ * (`services/pendingDrafts`).
+ */
+export function useBracketAutosave({
+  kind,
+  groupId,
+  user,
+  revision,
+  enabled,
+  data,
+  saved,
+  picks,
+  failText = 'No se pudo guardar la predicción',
+}: AutosaveInput) {
+  const online = useOnline();
+  const [busy, setBusy] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [error, setError] = useState<{ revision: number; text: string } | null>(null);
+  const [lastSaved, setLastSaved] = useState<PredictionData | null>(null);
+
+  const fingerprint = data && JSON.stringify(data);
+  const dirty =
+    enabled &&
+    revision > 0 &&
+    (fingerprint === null || fingerprint !== (lastSaved && JSON.stringify(lastSaved)));
+  const failed = error?.revision === revision;
+
+  useEffect(() => ownDraft(draftKey(kind, groupId, user)), [kind, groupId, user]);
+
+  const base = baseOf(kind, lastSaved ?? saved);
+  const content = JSON.stringify(picks);
+  useEffect(() => {
+    if (!revision || !enabled) return;
+    if (!dirty) {
+      removeDraft(kind, groupId, user);
+      return;
+    }
+    // La base es la de cuando se empezó a cambiar: si luego llega algo de otro dispositivo, se nota.
+    const draft = readJsonDraft(kind, groupId, user) as BracketDraft | undefined;
+    writeDraft(kind, groupId, user, {
+      base: draft?.base ?? base,
+      sent: draft?.sent,
+      ...JSON.parse(content),
+      data: fingerprint && JSON.parse(fingerprint),
+    });
+  }, [kind, groupId, user, revision, enabled, dirty, base, content, fingerprint]);
+
+  const latest = useRef(data);
+  useEffect(() => {
+    latest.current = data;
+  });
+  useEffect(() => {
+    if (!dirty || !fingerprint || busy || failed || !online) return;
+    const timer = window.setTimeout(() => {
+      const sending = latest.current;
+      if (!sending) return;
+      setBusy(true);
+      submitBracket(kind, groupId, user, sending)
+        .then(
+          () => {
+            setLastSaved(sending);
+            setError(null);
+          },
+          (reason: unknown) => {
+            if (!wentOffline(reason)) setError({ revision, text: errorMessage(reason, failText) });
+          },
+        )
+        .finally(() => setBusy(false));
+    }, SAVE_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [kind, groupId, user, revision, attempt, dirty, fingerprint, busy, failed, online, failText]);
+
+  // Un fallo de antes del corte se vuelve a intentar al recuperar la red.
+  const [wasOnline, setWasOnline] = useState(online);
+  if (wasOnline !== online) {
+    setWasOnline(online);
+    if (online) setError(null);
+  }
+
+  const waiting = dirty && fingerprint !== null;
+  const status: 'saving' | 'saved' | 'unsent' | null = waiting
+    ? online && !failed
+      ? 'saving'
+      : 'unsent'
+    : revision > 0 && fingerprint !== null
+      ? 'saved'
+      : null;
+
+  return {
+    status,
+    /** Por qué no se ha podido guardar, si no es por falta de red. */
+    error: failed && online ? error.text : '',
+    retry: () => {
+      setError(null);
+      setAttempt((value) => value + 1);
+    },
+  };
+}

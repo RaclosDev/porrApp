@@ -1,17 +1,23 @@
 import LoadError from '../LoadError';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { Check, ChevronDown, ListOrdered, Lock, Users } from 'lucide-react';
 import { useActiveLeague, useSession } from '../../context/leagueData';
+import { fetchGrandPrixBoard, fetchGrandPrixMemberPicks } from '../../services/api';
+import { useOnline } from '../../services/connection';
 import {
-  fetchGrandPrixBoard,
-  fetchGrandPrixMemberPicks,
-  saveGrandPrixPick,
-} from '../../services/api';
+  sendPendingDrafts,
+  submitRace,
+  trackDraft,
+  wentOffline,
+  writeRaceDraft,
+} from '../../services/pendingDrafts';
 import { queryKeys } from '../../services/queryKeys';
-import type { GrandPrix, GrandPrixBoard, GrandPrixPicks, RaceDriver } from '../../types/api';
+import { useRaceDraft } from '../../hooks/useRaceDraft';
+import { draftKey } from '../../utils/drafts';
+import type { GrandPrix, GrandPrixPicks, RaceDriver } from '../../types/api';
 import { errorMessage } from '../../utils/errors';
 import PaperLoading from '../PaperLoading';
 import SheetDialog from '../SheetDialog';
@@ -53,6 +59,8 @@ export default function GrandPrixPage() {
     enabled: Boolean(activeGroupId && isAuthenticated),
     staleTime: 60_000,
   });
+  // Lo que quedó por enviar la última vez no espera a volver a abrir la app.
+  useEffect(() => void sendPendingDrafts(), [activeGroupId]);
   const [picksOf, setPicksOf] = useState<GrandPrix | null>(null);
   const [classificationOf, setClassificationOf] = useState<GrandPrix | null>(null);
 
@@ -202,8 +210,8 @@ function GrandPrixCard({
 }: {
   gp: GrandPrix;
   drivers: Drivers;
-  groupId: string | number | null;
-  userId: string | number | null;
+  groupId: string;
+  userId: string;
   defaultOpen?: boolean;
   onShowPicks: (gp: GrandPrix) => void;
   onShowClassification: (gp: GrandPrix) => void;
@@ -217,6 +225,9 @@ function GrandPrixCard({
     // Solo al llegar.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  const online = useOnline();
+  const draft = useRaceDraft(groupId, userId, gp.id);
+  const unsent = Boolean(draft.pick) && !gp.locked && !(online && draft.sending);
   const bodyId = `gp-body-${gp.id}`;
   const place = placeLabel(gp);
   return (
@@ -245,6 +256,8 @@ function GrandPrixCard({
             <span className="gp-points">
               <AnimatedNumber value={gp.points} format={signed} />
             </span>
+          ) : unsent ? (
+            <span className="gp-badge is-pending">Sin enviar</span>
           ) : gp.pick ? (
             <span className="gp-badge">
               <Check size={12} aria-hidden="true" /> Predicho
@@ -284,24 +297,28 @@ function PickForm({
 }: {
   gp: GrandPrix;
   drivers: Drivers;
-  groupId: string | number | null;
-  userId: string | number | null;
+  groupId: string;
+  userId: string;
 }) {
-  const queryClient = useQueryClient();
-  const [pick, setPick] = useState<GrandPrixPicks>(gp.pick ?? EMPTY_PICK);
+  const online = useOnline();
+  const draft = useRaceDraft(groupId, userId, gp.id);
+  // Lo que ya se pidió guardar: está en el servidor o saldrá solo.
+  const kept = draft.pick ?? gp.pick;
+  const [pick, setPick] = useState<GrandPrixPicks>(kept ?? EMPTY_PICK);
   const [error, setError] = useState<string | null>(null);
   const options = useMemo(() => gridDrivers(gp, drivers), [gp, drivers]);
   const save = useMutation({
+    // Sin red falla al momento y se queda «Sin enviar», en vez de esperar guardando.
+    networkMode: 'always',
     mutationFn: (value: GrandPrixPicks) =>
-      saveGrandPrixPick(groupId as string | number, gp.id, value),
-    onSuccess: (board: GrandPrixBoard) => {
-      queryClient.setQueryData(queryKeys.grandPrix(groupId, userId), board);
-      toast.success(`Predicción del ${gp.name} guardada`, { id: `gp-${gp.id}` });
+      trackDraft(draftKey('race', groupId, userId), submitRace(groupId, userId, gp.id, value)),
+    onSuccess: () => toast.success(`Predicción del ${gp.name} guardada`, { id: `gp-${gp.id}` }),
+    onError: (reason) => {
+      if (!wentOffline(reason)) setError(errorMessage(reason, 'No se pudo guardar la predicción'));
     },
-    onError: (reason) => setError(errorMessage(reason, 'No se pudo guardar la predicción')),
   });
   useUnsavedChanges(
-    !samePick(gp.pick ?? EMPTY_PICK, pick),
+    !samePick(kept ?? EMPTY_PICK, pick),
     `Tu predicción del ${gp.name} tiene cambios sin guardar.`,
   );
 
@@ -313,9 +330,13 @@ function PickForm({
     event.preventDefault();
     const problem = pickError(pick);
     setError(problem);
-    if (!problem) save.mutate(pick);
+    if (problem) return;
+    writeRaceDraft(groupId, userId, gp.id, pick, gp.pick);
+    if (online) save.mutate(pick);
   };
-  const saved = gp.pick != null && samePick(gp.pick, pick);
+  const saved = kept != null && samePick(kept, pick);
+  const waiting = saved && draft.pick != null;
+  const sending = online && (save.isPending || (waiting && draft.sending));
 
   return (
     <form className="gp-form" onSubmit={submit} noValidate>
@@ -381,15 +402,17 @@ function PickForm({
       <button
         type="submit"
         className="glass-btn primary-btn gp-save"
-        disabled={save.isPending || saved}
+        disabled={sending || (saved && !(waiting && online))}
       >
-        {save.isPending
+        {sending
           ? 'Guardando…'
-          : saved
-            ? 'Predicción guardada'
-            : gp.pick
-              ? 'Cambiar predicción'
-              : 'Guardar predicción'}
+          : waiting && !online
+            ? 'Sin enviar'
+            : saved && !waiting
+              ? 'Predicción guardada'
+              : gp.pick
+                ? 'Cambiar predicción'
+                : 'Guardar predicción'}
       </button>
     </form>
   );

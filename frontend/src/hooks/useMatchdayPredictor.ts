@@ -1,7 +1,7 @@
 import toast from 'react-hot-toast';
 import { useState, useEffect, useEffectEvent, useMemo, useRef } from 'react';
 import { useClosedOnTime } from './useClosedOnTime';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { onlineManager, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useActiveLeague, useSession } from '../context/leagueData';
 import {
@@ -11,6 +11,7 @@ import {
 } from '../services/api';
 import { isApiError } from '../services/apiError';
 import { useOnline } from '../services/connection';
+import { draftInFlight, ownDraft, trackDraft } from '../services/pendingDrafts';
 import { leaderboardMatchdaysQuery } from '../services/queries';
 import { queryKeys } from '../services/queryKeys';
 import type {
@@ -19,12 +20,14 @@ import type {
   MatchdaySubmissionResult,
 } from '../types/api';
 import { errorMessage } from '../utils/errors';
+import { useSlow } from './useSlow';
 import { undoToast } from '../utils/undoToast';
 import { draftKey, readDraft } from '../utils/drafts';
 import {
   EMPTY_PREDICTION,
   survivorUsedTeams,
   buildSubmission,
+  editDraft,
   filterFixtures,
   hasLiveMatch,
   hasPrediction,
@@ -45,6 +48,7 @@ import {
   type MatchSign,
   type StatusFilter,
 } from '../utils/matchday';
+import { discardedText, OVERRIDDEN_TEXT, withoutClosed, withSent } from '../utils/unsentMatchday';
 import { wantsPending } from '../utils/toPending';
 import { MATCH_KINDS } from '../context/leagueKind';
 import { safeLocal } from '../services/safeStorage';
@@ -59,11 +63,6 @@ export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
 
 /** El servidor no admite lo enviado tal cual: repetirlo no sirve. */
 const REJECTED = new Set([400, 404, 409]);
-
-const discardedText = (count: number) =>
-  count === 1
-    ? 'Una predicción no se guardó: el partido ya estaba cerrado.'
-    : `${count} predicciones no se guardaron: los partidos ya estaban cerrados.`;
 
 /** Cuántas jornadas se miran por delante al llegar desde «Predecir». */
 const MAX_SEEK = 3;
@@ -135,6 +134,8 @@ export function useMatchdayPredictor() {
   const inFlightRef = useRef(false);
   const queuedRef = useRef(false);
   const mountedRef = useRef(true);
+  /** El `resume` del último pintado, para quien espera a que acabe otro envío. */
+  const resendRef = useRef(() => {});
   const online = useOnline();
   // El borrador es de cada usuario: en un dispositivo compartido no se ve el de otro.
   const draftUser = userId || userName;
@@ -146,6 +147,12 @@ export function useMatchdayPredictor() {
       mountedRef.current = false;
     };
   }, []);
+
+  // Con la pantalla abierta el borrador lo envía ella; al salir, lo que quede sale de `pendingDrafts`.
+  useEffect(
+    () => (isAuthenticated ? ownDraft(storageKey) : undefined),
+    [storageKey, isAuthenticated],
+  );
 
   /** El borrador de la liga, de todas sus jornadas. Se lee siempre de su sitio: es la única copia. */
   const readStored = (): Draft => {
@@ -168,6 +175,9 @@ export function useMatchdayPredictor() {
     if (count === 0) return;
     if (mountedRef.current) setDiscarded((previous) => previous + count);
     else toast.error(discardedText(count));
+  };
+  const reportOverridden = (count: number) => {
+    if (count > 0) toast(OVERRIDDEN_TEXT, { id: 'overridden' });
   };
 
   // Sin liga seleccionada, a Mis ligas. Las demás clases de liga no llegan aquí (MatchdayPredictor).
@@ -248,6 +258,7 @@ export function useMatchdayPredictor() {
     setSynced(serverFixtures);
     persistDraft(merged.draft);
     reportDiscarded(merged.discarded);
+    reportOverridden(merged.overridden);
     // Se perdió la respuesta, pero el servidor ya lo tiene: el aviso de error sobra.
     if (unsentCount(merged.draft) === 0) {
       setSaveErrorMsg('');
@@ -273,7 +284,8 @@ export function useMatchdayPredictor() {
   }, [activeRound, selectedRound]);
 
   const saveMutation = useMutation<MatchdaySubmissionResult, Error, SaveVariables>({
-    mutationFn: ({ groupId, items }) => submitMatchdayPredictions(groupId, items),
+    mutationFn: ({ groupId, items }) =>
+      trackDraft(storageKey, submitMatchdayPredictions(groupId, items)),
     onSuccess: async (_data, { groupId, items }) => {
       const rest = withoutSaved(readStored(), items);
       // Superviviente: los huecos que dejó cambiar de partido ya están en el servidor.
@@ -282,6 +294,10 @@ export function useMatchdayPredictor() {
       setSaveStatus('saved');
       // Una petición de antes de guardar llegaría sin esta predicción: se corta y se pide otra.
       await queryClient.cancelQueries({ queryKey: queryKeys.matchdayFixtures(groupId) });
+      queryClient.setQueriesData(
+        { queryKey: queryKeys.matchdayFixtures(groupId) },
+        withSent(items),
+      );
       queryClient.invalidateQueries({ queryKey: queryKeys.matchdayFixtures(groupId) });
       queryClient.invalidateQueries({ queryKey: queryKeys.leaderboard(groupId) });
       // Lo que falta, en Inicio y en Mis ligas.
@@ -319,20 +335,54 @@ export function useMatchdayPredictor() {
     } catch {
       return false;
     }
+    return checkDraft(season);
+  }
+
+  /** Quita del borrador lo que ya no se puede enviar, con la temporada recién pedida. Dice si ha quitado algo. */
+  function checkDraft(season: MatchdayFixture[]): boolean {
     if (season.length === 0) return false;
     const draft = readStored();
-    const merged = mergeDraftWithServer(season, draft);
-    const inLeague = new Set(season.map((fixture) => String(fixture.matchId)));
-    const rest = Object.fromEntries(
-      Object.entries(merged.draft).filter(([id]) => inLeague.has(id)),
-    );
-    if (Object.keys(rest).length === Object.keys(draft).length) return false;
-    persistDraft(rest);
+    const merged = withoutClosed(season, draft);
+    if (Object.keys(merged.draft).length === Object.keys(draft).length) return false;
+    persistDraft(merged.draft);
     setLocalPredictions((previous) => ({ ...previous, ...merged.predictions }));
-    reportDiscarded(merged.discarded + unsentCount(merged.draft) - unsentCount(rest));
+    reportDiscarded(merged.discarded);
+    reportOverridden(merged.overridden);
     void refreshFixtures();
     return true;
   }
+
+  /**
+   * Envía lo que quedó pendiente de antes (un corte, la app cerrada). Los partidos de la pantalla pueden ser
+   * viejos: se piden todos y no se envía lo que mientras tanto se cambió desde otro dispositivo.
+   */
+  async function resume() {
+    if (activeGroupIsLocked || !isAuthenticated || unsentCount(readStored()) === 0) return;
+    if (inFlightRef.current || !onlineManager.isOnline() || draftInFlight(storageKey)) {
+      saveDraft();
+      return;
+    }
+    inFlightRef.current = true;
+    setSaveStatus('saving');
+    let failure: unknown = null;
+    try {
+      const season = await fetchMatchdayFixtures(activeGroupId, '');
+      // Al salir de la pantalla lo envía `pendingDrafts`.
+      if (mountedRef.current) checkDraft(season);
+    } catch (error) {
+      failure = error;
+    }
+    inFlightRef.current = false;
+    queuedRef.current = false;
+    if (!mountedRef.current) return;
+    if (!failure) saveDraft();
+    else {
+      setSaveErrorMsg(errorMessage(failure, 'No se pudo guardar la predicción'));
+      setSaveStatus('error');
+    }
+  }
+
+  const slow = useSlow(unsent.length > 0);
 
   // «Guardado» se queda 3 s y vuelve a desaparecer.
   useEffect(() => {
@@ -343,7 +393,7 @@ export function useMatchdayPredictor() {
 
   const updatePrediction = (matchId: number, prediction: DraftPrediction) => {
     keepShown(matchId);
-    persistDraft({ ...readStored(), [matchId]: prediction });
+    persistDraft(editDraft(readStored(), fixtures, { [matchId]: prediction }));
     setLocalPredictions((previous) => ({ ...previous, [matchId]: prediction }));
   };
 
@@ -370,6 +420,21 @@ export function useMatchdayPredictor() {
       queuedRef.current = true;
       return;
     }
+    // Sin red se queda «Sin enviar»: sale solo al volver.
+    if (!onlineManager.isOnline()) {
+      setSaveErrorMsg('');
+      setSaveStatus('idle');
+      return;
+    }
+    // Al abrir la app ya se estaba enviando: al acabar se mira qué queda.
+    const flight = draftInFlight(storageKey);
+    if (flight) {
+      const next = () => {
+        if (mountedRef.current) resendRef.current();
+      };
+      flight.then(next, next);
+      return;
+    }
     const items = buildSubmission(fixtures, readStored());
     if (items.length === 0) {
       setSaveErrorMsg('');
@@ -385,8 +450,9 @@ export function useMatchdayPredictor() {
 
   // Lo que quedó sin guardar (sin conexión, o se cerró la app a medias) se envía al llegar los
   // partidos y al volver la red. Va después del efecto que mezcla el borrador, así que ya lo tiene al día.
-  const resumeSave = useEffectEvent(() => {
-    if (unsentCount(readStored()) > 0) saveDraft();
+  const resumeSave = useEffectEvent(() => void resume());
+  useEffect(() => {
+    resendRef.current = () => (unsentCount(readStored()) > 0 ? void resume() : saveDraft());
   });
   useEffect(() => {
     if (online && !provisional && serverFixtures.length > 0) resumeSave();
@@ -444,7 +510,7 @@ export function useMatchdayPredictor() {
       });
     const picked = withSign(sign);
     keepShown(matchId);
-    persistDraft({ ...readStored(), ...cleared, [matchId]: picked });
+    persistDraft(editDraft(readStored(), fixtures, { ...cleared, [matchId]: picked }));
     setLocalPredictions((previous) => ({ ...previous, ...cleared, [matchId]: picked }));
     saveDraft();
     if (Object.keys(before).length === 0) return;
@@ -453,7 +519,7 @@ export function useMatchdayPredictor() {
       'Solo vale una elección por jornada: se ha quitado la anterior.',
       () => {
         const restored: Draft = { ...before, [matchId]: previousPick };
-        persistDraft({ ...readStored(), ...restored });
+        persistDraft(editDraft(readStored(), fixtures, restored));
         setLocalPredictions((previous) => ({ ...previous, ...restored }));
         saveDraft();
       },
@@ -597,8 +663,11 @@ export function useMatchdayPredictor() {
     saveStatus,
     saveErrorMsg,
     unsent: unsent.length,
-    /** El último guardado ha fallado y esta predicción sigue sin llegar al servidor. */
-    notSent: (matchId: number) => saveStatus === 'error' && unsent.includes(String(matchId)),
+    /** Lo elegido aún no lo ha confirmado el servidor. */
+    pending: (matchId: number) => unsent.includes(String(matchId)),
+    /** Y no por ir de camino: no hay red, el guardado ha fallado o tarda demasiado. */
+    notSent: (matchId: number) =>
+      (!online || slow || saveStatus === 'error') && unsent.includes(String(matchId)),
     discardedNotice: discarded > 0 ? discardedText(discarded) : null,
     dismissDiscarded: () => setDiscarded(0),
     selectedMatchForFriends,

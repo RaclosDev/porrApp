@@ -2,6 +2,7 @@ import ActiveLeagueDropdown from './ActiveLeagueDropdown';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import React, { lazy, useState, useEffect, Suspense } from 'react';
 import { lazyPage } from '../services/chunkReload';
+import { useOnline } from '../services/connection';
 import { useActiveLeague, usePredictionViewer, useSession } from '../context/leagueData';
 import type { SettingsSection } from './ProfileSettingsModal';
 import { useAppStore } from '../store/useAppStore';
@@ -63,6 +64,7 @@ function Layout({ children }: { children: React.ReactNode }) {
   const { userName, isDemoMode, exitDemoMode, isAuthenticated } = useSession();
   const { viewerPredictionId } = usePredictionViewer();
   const { leagueKind, userGroups, userGroupsLoaded } = useActiveLeague();
+  const online = useOnline();
   const navigate = useNavigate();
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   // Ajustes de cuenta abiertos y en qué sección: «Avisos» abre directamente la suya.
@@ -225,7 +227,7 @@ function Layout({ children }: { children: React.ReactNode }) {
           </div>
 
           {!isInviteAuthScreen && (
-            <MainNav items={leagueNavItems(leagueKind, isDemo)} isNavLocked={isNavLocked} />
+            <MainNav items={leagueNavItems(leagueKind, isDemo, online)} isNavLocked={isNavLocked} />
           )}
 
           {!isInviteAuthScreen && (

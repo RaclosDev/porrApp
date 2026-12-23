@@ -21,6 +21,8 @@ export interface DraftPrediction {
   method?: string;
   /** Pelea de la UFC: asalto elegido, como texto ('' o ausente si no). */
   round?: string;
+  /** Lo que podía haber en el servidor al elegirlo. Si hay otra cosa, se cambió después en otro dispositivo. */
+  known?: string[];
 }
 
 /** Pronósticos en edición por id de partido. */
@@ -276,25 +278,40 @@ const savedPrediction = (f: MatchdayFixture): DraftPrediction => ({
   ...(f.fight ? { method: f.predMethod || '', round: scoreText(f.predRound) } : {}),
 });
 
-const samePrediction = (a: DraftPrediction, b: DraftPrediction): boolean =>
-  (['homeScore', 'awayScore', 'sign', 'method', 'round'] as const).every(
-    (field) => (a[field] || '') === (b[field] || ''),
-  );
+const pickKey = (d: DraftPrediction): string =>
+  [d.homeScore, d.awayScore, d.sign, d.method, d.round].map((field) => field || '').join('|');
 
-interface MergedDraft {
+/** El borrador con los cambios, que recuerdan lo guardado antes y lo que ya se pudo enviar de ese partido. */
+export function editDraft(draft: Draft, fixtures: MatchdayFixture[], changes: Draft): Draft {
+  const next = { ...draft };
+  for (const [id, pick] of Object.entries(changes)) {
+    const before = draft[id];
+    const fixture = fixtures.find((f) => String(f.matchId) === id);
+    const known = before
+      ? before.known && [...new Set([...before.known, pickKey(before)])]
+      : fixture && [pickKey(savedPrediction(fixture))];
+    next[id] = { ...pick, known };
+  }
+  return next;
+}
+
+export interface MergedDraft {
   /** Lo que muestran los inputs de cada partido recibido. */
   predictions: Draft;
   /** Borrador que se conserva: lo de partidos abiertos sin guardar y lo de los que no han llegado. */
   draft: Draft;
   /** Predicciones que se pierden: su partido se cerró sin que llegaran a guardarse. */
   discarded: number;
+  /** Las que no se envían porque después se cambiaron en otro dispositivo. */
+  overridden: number;
 }
 
 /**
  * Combina los partidos del servidor con el borrador local.
  *
  * En un partido abierto manda el borrador; en uno bloqueado (o con la liga cerrada), lo guardado en el
- * servidor, y su borrador se descarta. Lo que ya está guardado igual sale del borrador. El de los
+ * servidor, y su borrador se descarta. Lo que ya está guardado igual sale del borrador, y también lo que
+ * se cambió después en otro dispositivo: manda lo del servidor. El de los
  * partidos que no vienen en `fixtures` (otras jornadas) se conserva tal cual.
  *
  * Con un guardado en camino (`saving`) no se quita nada: aún no se sabe qué ha aceptado el servidor.
@@ -307,15 +324,21 @@ export function mergeDraftWithServer(
   const kept: Draft = { ...draft };
   const closedRounds = new Set<string>();
   let discarded = 0;
+  let overridden = 0;
   if (!saving) {
     fixtures.forEach((f) => {
       const d = draft[f.matchId];
       if (!d) return;
-      const saved = savedPrediction(f);
-      const same = typeof d === 'object' && samePrediction(d, saved);
-      if (!same && !f.locked && !leagueLocked) return;
+      const saved = pickKey(savedPrediction(f));
+      const same = pickKey(d) === saved;
+      const changed = !same && d.known && !d.known.includes(saved);
+      if (!same && !changed && !f.locked && !leagueLocked) return;
       delete kept[f.matchId];
       if (same || !hasPrediction(d)) return;
+      if (changed) {
+        overridden++;
+        return;
+      }
       discarded++;
       closedRounds.add(roundLabelFor(f));
     });
@@ -340,7 +363,7 @@ export function mergeDraftWithServer(
       ...(f.fight ? { method: d.method || '', round: d.round || '' } : {}),
     };
   });
-  return { predictions, draft: kept, discarded };
+  return { predictions, draft: kept, discarded, overridden };
 }
 
 /** Los partidos con el plazo ya vencido a la hora `now` del servidor pasan a cerrados. */

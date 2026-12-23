@@ -595,7 +595,7 @@
   color: var(--text-muted);
 }
 
-body:has(.offline-wait) .offline-pill {
+body:has(.offline-wait, .create-league-nav .form-error) .offline-pill {
   display: none;
 }
 

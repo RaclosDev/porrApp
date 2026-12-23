@@ -151,6 +151,8 @@ export default function PokerLeague({
     OptimisticChange | undefined
   >({
     mutationFn: ({ request }) => request(),
+    // Sin red falla y lo dice: en pausa, la marca saldría sola más tarde sin que nadie lo supiera.
+    networkMode: 'always',
     // Con `preview`, la pantalla muestra ya lo que el cambio va a dejar y, si el servidor lo rechaza,
     // vuelve a como estaba; sin él, solo se cancela lo que haya en vuelo y se espera al servidor.
     onMutate: async ({ preview }) => {
@@ -178,6 +180,7 @@ export default function PokerLeague({
 
   const historyMutation = useMutation({
     mutationFn: (request: () => Promise<PokerSession[]>) => request(),
+    networkMode: 'always',
     onSuccess: (data) => client.setQueryData(historyKey, data),
     onError: (reason) => {
       toast.error(errorMessage(reason, 'No se pudo cambiar el histórico.'));
