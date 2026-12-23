@@ -55,7 +55,7 @@ try {
         const pen = still.getContext('2d');
         pen.drawImage(host.querySelector('canvas'), 0, 0);
         const image = pen.getImageData(0, 0, width, height);
-        const felt = [47, 138, 76];
+        const felt = [39, 116, 64];
         for (let i = 0; i < image.data.length; i += 4) {
           if (felt.every((value, c) => Math.abs(image.data[i + c] - value) <= 3))
             image.data[i + 3] = 0;

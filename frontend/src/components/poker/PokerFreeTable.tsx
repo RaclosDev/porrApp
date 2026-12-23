@@ -51,9 +51,7 @@ export default function PokerFreeTable({
   );
   return (
     <section
-      className={['poker-felt poker-empty', !scene && 'poker-empty-3d', className]
-        .filter(Boolean)
-        .join(' ')}
+      className={['poker-felt poker-empty', className].filter(Boolean).join(' ')}
       aria-labelledby={heading ? headingId : undefined}
       aria-label={heading ? undefined : (title ?? undefined)}
     >

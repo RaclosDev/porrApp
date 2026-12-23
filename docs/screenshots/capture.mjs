@@ -141,7 +141,7 @@ async function openDemo(league, { viewport, theme }) {
       true,
     );
     // El crupier, ya en 3D y no con la imagen fija que se ve mientras carga.
-    if (await page.locator('.poker-empty-3d').count()) {
+    if (await page.locator('.poker-empty-stage').count()) {
       await page.locator('.poker-empty-stage canvas').first().waitFor();
       await expect(page.locator('.crupier-still')).toHaveCount(0);
     }

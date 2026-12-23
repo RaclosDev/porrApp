@@ -2,26 +2,13 @@ import './boardScene.css';
 
 /**
  * La mesa de la liga de juegos: un dado, un meeple, cartas y la libreta de apuntar, con la misma tinta
- * del resto de dibujos de la app. Va sin decorado: la pared y el tapete los pinta la tarjeta, y la
- * línea de la mesa cae a la misma altura que en la escena del póker para seguir de lado a lado.
+ * del resto de dibujos de la app. La pared, el canto de madera y el tapete van en CSS, para seguir de lado
+ * a lado de la tarjeta.
  */
 export default function BoardScene({ className }: { className?: string }) {
   return (
     <div className={['board-scene', className].filter(Boolean).join(' ')} aria-hidden="true">
       <svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
-        {/* Mesa */}
-        <path d="M0 166 H200 V200 H0Z" fill="#6e6e6e" />
-        <path d="M0 166 H200" stroke="#111" strokeWidth="3" />
-        <path d="M0 172 H200" stroke="#2a2a2a" strokeWidth="6" />
-        <path
-          d="M18 192 Q100 180 182 192"
-          fill="none"
-          stroke="#e9dcb8"
-          strokeOpacity="0.45"
-          strokeWidth="1.4"
-          strokeDasharray="4 4"
-        />
-
         {/* Cartas en abanico, detrás del dado */}
         <g stroke="#111" strokeWidth="2.4" strokeLinejoin="round">
           <g transform="rotate(-20 150 168)">

@@ -1,12 +1,26 @@
-/* El dibujo de la mesa de juegos, sin decorado: la pared y la viñeta las pinta la tarjeta que lo contiene. */
+/* El dibujo de la mesa de juegos: la pared la pinta la tarjeta y la mesa sigue de lado a lado, como la del póker. */
 .board-scene {
   position: relative;
   aspect-ratio: 1;
-  overflow: hidden;
   line-height: 0;
   -webkit-text-stroke: 0;
 }
+.board-scene::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0 -100vw;
+  background: linear-gradient(
+    to bottom,
+    transparent 79%,
+    var(--wood-line) 79.1% 80.6%,
+    var(--wood) 80.7% 83.2%,
+    var(--wood-line) 83.3% 84.3%,
+    var(--cloth) 84.4%
+  );
+  content: '';
+}
 .board-scene svg {
+  position: relative;
   width: 100%;
   height: 100%;
 }

@@ -332,7 +332,7 @@ void main(){
       root.add(m);
       return m;
     };
-    mk(new THREE.PlaneGeometry(400, 60), 0x2f8a4c, 'tablefelt', 'felt', 0.2, 31.2).rotation.x =
+    mk(new THREE.PlaneGeometry(400, 60), 0x277440, 'tablefelt', 'felt', 0.2, 31.2).rotation.x =
       -Math.PI / 2;
     mk(new THREE.BoxGeometry(400, 0.22, 0.34), 0x9a6230, 'tablerim', 'wood', 0.15, 1.07);
   }
