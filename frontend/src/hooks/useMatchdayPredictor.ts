@@ -48,7 +48,13 @@ import {
   type MatchSign,
   type StatusFilter,
 } from '../utils/matchday';
-import { discardedText, OVERRIDDEN_TEXT, withoutClosed, withSent } from '../utils/unsentMatchday';
+import {
+  discardedText,
+  onePickPerRound,
+  OVERRIDDEN_TEXT,
+  withoutClosed,
+  withSent,
+} from '../utils/unsentMatchday';
 import { wantsPending } from '../utils/toPending';
 import { MATCH_KINDS } from '../context/leagueKind';
 import { safeLocal } from '../services/safeStorage';
@@ -68,6 +74,9 @@ const REJECTED = new Set([400, 404, 409]);
 const MAX_SEEK = 3;
 
 const EMPTY_FIXTURES: MatchdayFixture[] = [];
+
+/** Aviso de deshacer un cambio de equipo: tapa el sitio donde sale el error de guardado. */
+const SURVIVOR_UNDO = 'survivor-undo';
 
 /** Lo que pidió la portada hace más de esto no se enseña ni un momento. */
 const HOME_FIXTURES_MAX_AGE = 5 * 60_000;
@@ -248,10 +257,11 @@ export function useMatchdayPredictor() {
   const [synced, setSynced] = useState<MatchdayFixture[] | null>(null);
   /** El borrador local manda en los partidos abiertos y el servidor en los cerrados. */
   const syncDraft = (repaint = true) => {
-    const merged = mergeDraftWithServer(serverFixtures, readStored(), {
+    const all = mergeDraftWithServer(serverFixtures, readStored(), {
       saving: inFlightRef.current,
       leagueLocked: activeGroupIsLocked,
     });
+    const merged = isSurvivor ? onePickPerRound(serverFixtures, all) : all;
     if (repaint) setLocalPredictions(merged.predictions);
     // Con lo de la portada solo se pinta: qué se guardó y qué no lo dice la respuesta de verdad.
     if (provisional) return;
@@ -283,6 +293,13 @@ export function useMatchdayPredictor() {
     if (activeRound && activeRound !== selectedRound) setSelectedRound(activeRound);
   }, [activeRound, selectedRound]);
 
+  /** El error se ve en lugar del aviso de deshacer. */
+  const showSaveError = (error: unknown) => {
+    toast.dismiss(SURVIVOR_UNDO);
+    setSaveErrorMsg(errorMessage(error, 'No se pudo guardar la predicción'));
+    setSaveStatus('error');
+  };
+
   const saveMutation = useMutation<MatchdaySubmissionResult, Error, SaveVariables>({
     mutationFn: ({ groupId, items }) =>
       trackDraft(storageKey, submitMatchdayPredictions(groupId, items)),
@@ -309,8 +326,7 @@ export function useMatchdayPredictor() {
         queuedRef.current = true;
         return;
       }
-      setSaveErrorMsg(errorMessage(err, 'No se pudo guardar la predicción'));
-      setSaveStatus('error');
+      showSaveError(err);
       // Sin respuesta no se sabe si llegó a guardarse: lo dirán los partidos.
       if (isApiError(err, 0)) void refreshFixtures();
     },
@@ -342,8 +358,10 @@ export function useMatchdayPredictor() {
   function checkDraft(season: MatchdayFixture[]): boolean {
     if (season.length === 0) return false;
     const draft = readStored();
-    const merged = withoutClosed(season, draft);
-    if (Object.keys(merged.draft).length === Object.keys(draft).length) return false;
+    const open = withoutClosed(season, draft);
+    const merged = isSurvivor ? onePickPerRound(season, open) : open;
+    if (merged === open && Object.keys(open.draft).length === Object.keys(draft).length)
+      return false;
     persistDraft(merged.draft);
     setLocalPredictions((previous) => ({ ...previous, ...merged.predictions }));
     reportDiscarded(merged.discarded);
@@ -377,8 +395,7 @@ export function useMatchdayPredictor() {
     if (!mountedRef.current) return;
     if (!failure) saveDraft();
     else {
-      setSaveErrorMsg(errorMessage(failure, 'No se pudo guardar la predicción'));
-      setSaveStatus('error');
+      showSaveError(failure);
     }
   }
 
@@ -497,24 +514,30 @@ export function useMatchdayPredictor() {
       toast.error('Inicia sesión para guardar tu elección.');
       return;
     }
+    // El borrador puede traer lo elegido en otra pestaña, que aquí aún no se ve.
+    const stored = readStored();
+    const current = (id: number) => stored[id] ?? localPredictions[id] ?? EMPTY_PREDICTION;
     const cleared: Draft = {};
     // Lo que había antes, para poder devolverlo desde el aviso de deshacer (T13).
     const before: Draft = {};
     roundFixtures
       .filter(
-        (f) => f.matchId !== matchId && !f.locked && hasPrediction(localPredictions[f.matchId]),
+        (f) =>
+          f.matchId !== matchId &&
+          !f.locked &&
+          (hasPrediction(stored[f.matchId]) || hasPrediction(localPredictions[f.matchId])),
       )
       .forEach((f) => {
         cleared[f.matchId] = EMPTY_PREDICTION;
-        before[f.matchId] = localPredictions[f.matchId] ?? EMPTY_PREDICTION;
+        before[f.matchId] = current(f.matchId);
       });
     const picked = withSign(sign);
     keepShown(matchId);
-    persistDraft(editDraft(readStored(), fixtures, { ...cleared, [matchId]: picked }));
+    persistDraft(editDraft(stored, fixtures, { ...cleared, [matchId]: picked }));
     setLocalPredictions((previous) => ({ ...previous, ...cleared, [matchId]: picked }));
     saveDraft();
     if (Object.keys(before).length === 0) return;
-    const previousPick = localPredictions[matchId] ?? EMPTY_PREDICTION;
+    const previousPick = current(matchId);
     undoToast(
       'Solo vale una elección por jornada: se ha quitado la anterior.',
       () => {
@@ -523,7 +546,7 @@ export function useMatchdayPredictor() {
         setLocalPredictions((previous) => ({ ...previous, ...restored }));
         saveDraft();
       },
-      { undoneMessage: 'Vuelve tu elección anterior' },
+      { id: SURVIVOR_UNDO, undoneMessage: 'Vuelve tu elección anterior' },
     );
   };
 

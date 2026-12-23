@@ -117,6 +117,26 @@ describe('envío de lo pendiente al abrir la app', () => {
     expect(api.submitMatchdayPredictions).toHaveBeenCalledTimes(1);
   });
 
+  it('superviviente: con dos equipos en una jornada se envía uno solo', async () => {
+    put('draft_matchday_u2_g60', { 1: sign('1'), 2: sign('2'), 3: sign('1') });
+    vi.mocked(api.fetchMatchdayFixtures).mockResolvedValue([
+      fixture(1),
+      fixture(2),
+      fixture(3, { round: 'Jornada 2' }),
+    ]);
+    vi.mocked(api.submitMatchdayPredictions).mockRejectedValueOnce(new ApiError(400, 'una'));
+    vi.mocked(api.fetchGroup).mockResolvedValue({ poolFormat: 'SURVIVOR' } as never);
+
+    await sendPendingDrafts();
+
+    const sent = vi.mocked(api.submitMatchdayPredictions).mock.calls;
+    expect(sent.map(([, items]) => items.map((item) => item.matchId))).toEqual([
+      [1, 2, 3],
+      [2, 3],
+    ]);
+    expect(get('draft_matchday_u2_g60')).toBeNull();
+  });
+
   it('lo de un partido cerrado se descarta avisando y el resto se envía', async () => {
     put('draft_matchday_u2_g60', { 1: sign('1'), 2: sign('2') });
     vi.mocked(api.fetchMatchdayFixtures).mockResolvedValue([
