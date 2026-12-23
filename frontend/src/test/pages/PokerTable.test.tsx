@@ -131,6 +131,14 @@ it('al cerrarse el torneo que se mira, la mesa dice quién ganó y lleva al resu
     '/poker/historico',
   );
   expect(screen.queryByText('La mesa está libre')).toBeNull();
+
+  // Lo reabren: vuelve a estar en juego y ya no lo ha ganado nadie.
+  league = leagueWith([live], { owner: false });
+  await act(async () => {
+    await client.invalidateQueries({ queryKey: queryKeys.poker('8'), exact: true });
+  });
+  expect(await screen.findByRole('timer')).toBeInTheDocument();
+  expect(screen.queryByText('Ganó Ana')).toBeNull();
 });
 
 it('si queda otro torneo abierto, quien miraba el cerrado ve quién ganó encima de él', async () => {

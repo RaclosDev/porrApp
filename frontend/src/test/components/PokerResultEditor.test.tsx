@@ -156,6 +156,29 @@ describe('PokerResultEditor', () => {
     );
   });
 
+  it('al quitar las fichas respeta los puestos si un eliminado ya se corrigió por delante', async () => {
+    const [ana, gus, bea, ...rest] = deal.results;
+    const corrected = {
+      ...deal,
+      results: [{ ...bea, place: 1 }, { ...ana, place: 2 }, { ...gus, place: 2 }, ...rest],
+    };
+    const onSave = vi.fn().mockResolvedValue(false);
+    render(
+      <PokerResultEditor session={corrected} busy={false} onSave={onSave} onClose={vi.fn()} />,
+    );
+    fireEvent.click(screen.getByLabelText(/las fichas no se contaron/i));
+    expect(list()).toEqual(['1.º', '2.º', '2.º', '4.º', '5.º']);
+    press('Guardar cambios');
+    await vi.waitFor(() => expect(onSave).toHaveBeenCalled());
+    expect(sent(onSave).map(([id, place]: number[]) => [id, place])).toEqual([
+      [3, 1],
+      [1, 2],
+      [2, 2],
+      [4, 4],
+      [5, 5],
+    ]);
+  });
+
   it('sin fichas no ofrece quitarlas', () => {
     render(
       <PokerResultEditor session={session(null)} busy={false} onSave={vi.fn()} onClose={vi.fn()} />,

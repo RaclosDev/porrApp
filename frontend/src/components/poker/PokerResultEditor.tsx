@@ -87,11 +87,18 @@ export default function PokerResultEditor({ session, busy, onSave, onClose }: Pr
     if (target !== null) setRows(moveRow(rows, index, target));
   }
 
-  /** Sin fichas, los que seguían en la mesa comparten el primer puesto; al volver atrás, como estaban. */
+  /**
+   * Sin fichas, los que seguían en la mesa comparten el primer puesto; al volver atrás, como estaban. Si una
+   * corrección ya puso a un eliminado por delante de alguno, los puestos son los corregidos.
+   */
   function toggleChips(clear: boolean) {
     setClearChips(clear);
-    const dealt = initialRows.filter((row) => !session.eliminations.includes(row.playerId)).length;
-    const shared = initialRows.map((row, index) => (index < dealt ? { ...row, place: 1 } : row));
+    const isOut = (row: { playerId: number }) => session.eliminations.includes(row.playerId);
+    const dealt = initialRows.filter((row) => !isOut(row)).length;
+    const mixed = initialRows.slice(0, dealt).some(isOut);
+    const shared = initialRows.map((row, index) =>
+      index < dealt && !mixed ? { ...row, place: 1 } : row,
+    );
     const from = clear ? initialRows : shared;
     const untouched = rows.every(
       (row, index) => row.playerId === from[index].playerId && row.place === from[index].place,

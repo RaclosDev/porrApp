@@ -296,7 +296,7 @@ final class PokerTournament {
         List<Result> before = view(session, 0).results();
         List<Integer> places = places(request.standings(), before);
         boolean keepChips = !Boolean.TRUE.equals(request.clearChips());
-        // Sin mover a nadie, al quitar las fichas el puesto vuelve a salir de quién seguía en la mesa.
+        // Al quitar las fichas sin puestos corregidos, el puesto vuelve a salir de quién seguía en la mesa.
         boolean moved = !samePlaces(before, ids, places);
         session.setEntries(request.standings().stream().map(edit -> {
             Entry entry = entries.stream().filter(candidate -> candidate.playerId() == edit.playerId())
@@ -307,7 +307,8 @@ final class PokerTournament {
             return edit.prizeCents() == null || edit.points() == null ? edited
                     : edited.withPayout(edit.prizeCents(), edit.points().setScale(2, RoundingMode.DOWN));
         }).toList());
-        if (moved || !keepChips) placeBy(session, ids, moved ? places : null);
+        boolean corrected = entries.stream().anyMatch(entry -> entry.place() != null);
+        if (moved || !keepChips) placeBy(session, ids, moved || corrected ? places : null);
         session.setScheduledOn(request.date());
         boolean manual = request.standings().stream().allMatch(edit -> edit.prizeCents() != null && edit.points() != null);
         if (!manual) checkAmountsFit(session.getSettings().prizeAmounts(), pot(session));

@@ -212,7 +212,7 @@ export default function JoinRedirect() {
                 ? 'Torneo de seguimiento'
                 : poker
                   ? invitedTournament
-                    ? 'Al entrar en la liga quedas apuntado al torneo.'
+                    ? 'Al entrar en la liga quedas apuntado al torneo, si no ha empezado.'
                     : 'Liga de póker'
                   : scoreboard
                     ? 'Juego de mesa'

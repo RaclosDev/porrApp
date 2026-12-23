@@ -247,7 +247,9 @@ export default function PokerLeague({
   const upcoming = openSessions(league);
   const current = pick(league);
   const busy = mutation.isPending;
-  const finished = history.data?.find(({ id }) => id === finishedId) ?? null;
+  // Si se reabre, deja de estar terminado aunque el histórico guardado aún lo enseñe.
+  const reopened = upcoming.some(({ id }) => id === finishedId);
+  const finished = reopened ? null : (history.data?.find(({ id }) => id === finishedId) ?? null);
   const lastResult = finished ?? lastClosed(history.data, league.serverNow);
   const prepare = league.owner ? (
     <button

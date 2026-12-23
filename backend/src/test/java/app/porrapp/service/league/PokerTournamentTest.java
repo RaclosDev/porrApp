@@ -513,6 +513,20 @@ class PokerTournamentTest {
     }
 
     @Test
+    void droppingTheStacksKeepsThePlacesAlreadyCorrected() {
+        var session = tiedDeal();
+        var day = java.time.LocalDate.of(2026, 11, 7);
+        List<ResultEdit> corrected = List.of(placed(3, 200, 1), placed(1, 150, 2), placed(2, 150, 2),
+                placed(4, 0, 4), placed(5, 0, 5));
+        PokerTournament.editResults(session, new EditResults(day, 0L, corrected));
+        PokerTournament.editResults(session, new EditResults(day, 0L, corrected, null, null, null, true));
+        var view = PokerTournament.view(session, 1000);
+        assertThat(view.results()).extracting(Result::playerId).containsExactly(3L, 1L, 2L, 4L, 5L);
+        assertThat(view.results()).extracting(Result::place).containsExactly(1, 2, 2, 4, 5);
+        assertThat(view.results()).extracting(Result::finalChips).containsOnlyNulls();
+    }
+
+    @Test
     void aTieCanBeBrokenByHandAndTheDealStillComesBackAlive() {
         var session = tiedDeal();
         var day = java.time.LocalDate.of(2026, 11, 7);
