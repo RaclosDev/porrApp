@@ -479,7 +479,7 @@ describe('useMatchdayPredictor: guardado automático', () => {
     act(() => result.current.handleQuickSign(1, '2'));
     await waitFor(() => expect(result.current.saveStatus).toBe('error'));
     expect(result.current.saveErrorMsg).toBe('El partido ya ha empezado');
-    expect(JSON.parse(localStorage.getItem(DRAFT_KEY) ?? '{}')).toEqual({
+    expect(JSON.parse(localStorage.getItem(DRAFT_KEY) ?? '{}')).toMatchObject({
       1: { homeScore: '', awayScore: '', sign: '2' },
     });
 

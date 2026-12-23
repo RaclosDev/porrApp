@@ -27,6 +27,7 @@ import {
   EMPTY_PREDICTION,
   survivorUsedTeams,
   buildSubmission,
+  editDraft,
   filterFixtures,
   hasLiveMatch,
   hasPrediction,
@@ -348,7 +349,7 @@ export function useMatchdayPredictor() {
 
   const updatePrediction = (matchId: number, prediction: DraftPrediction) => {
     keepShown(matchId);
-    persistDraft({ ...readStored(), [matchId]: prediction });
+    persistDraft(editDraft(readStored(), fixtures, { [matchId]: prediction }));
     setLocalPredictions((previous) => ({ ...previous, [matchId]: prediction }));
   };
 
@@ -467,7 +468,7 @@ export function useMatchdayPredictor() {
       });
     const picked = withSign(sign);
     keepShown(matchId);
-    persistDraft({ ...readStored(), ...cleared, [matchId]: picked });
+    persistDraft(editDraft(readStored(), fixtures, { ...cleared, [matchId]: picked }));
     setLocalPredictions((previous) => ({ ...previous, ...cleared, [matchId]: picked }));
     saveDraft();
     if (Object.keys(before).length === 0) return;
@@ -476,7 +477,7 @@ export function useMatchdayPredictor() {
       'Solo vale una elección por jornada: se ha quitado la anterior.',
       () => {
         const restored: Draft = { ...before, [matchId]: previousPick };
-        persistDraft({ ...readStored(), ...restored });
+        persistDraft(editDraft(readStored(), fixtures, restored));
         setLocalPredictions((previous) => ({ ...previous, ...restored }));
         saveDraft();
       },
