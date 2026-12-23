@@ -62,6 +62,9 @@ installErrorReporting();
 void import('./services/autoRecover')
   .then((module) => module.startAutoRecover(queryClient))
   .catch(() => undefined);
+void import('./utils/invalidNotice')
+  .then((module) => module.installInvalidNotice())
+  .catch(() => undefined);
 installChunkReload();
 initInstallPrompt();
 // La demo incrustada en la portada no cuenta visitas: ya las cuenta la portada.

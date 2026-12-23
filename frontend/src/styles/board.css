@@ -677,6 +677,15 @@
     letter-spacing: 0;
   }
 
+  /* G, E y P: columnas de una cifra, que el ancho es para el nombre. */
+  .board-ranking .board-ranking-table thead th.is-count {
+    width: 2rem;
+  }
+
+  .board-ranking-table abbr {
+    text-decoration: none;
+  }
+
   .board-ranking .board-ranking-table th,
   .board-ranking .board-ranking-table td {
     padding-inline: 0.4rem;
@@ -1281,6 +1290,11 @@
     width: 100%;
     max-width: 100%;
     min-width: 0;
+  }
+
+  .board-tournament-form {
+    display: grid;
+    gap: 14px;
   }
 
   .board-watch-cta {

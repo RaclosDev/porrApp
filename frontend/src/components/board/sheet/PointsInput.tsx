@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { correctionTitle, shownTotal } from '../boardFormat';
+import { confirmAction } from '../../../utils/confirmAction';
 import EntryButtons from './EntryButtons';
 import RoundCounters from './RoundCounters';
 import SideFaces from './SideFaces';
@@ -53,6 +54,20 @@ export default function PointsInput(props: EntryInputProps) {
         inputs.current[0]?.focus();
       },
     );
+
+  /** El resultado final cierra la partida: si falta alguien por apuntar, se pregunta antes. */
+  const saveResult = async () => {
+    const missing = match.sides.filter((side) => parsed(side.id) === null).map(label);
+    if ((match.sheet === 'FINAL' || match.sheet === 'VERSUS') && !editing && missing.length > 0) {
+      const sure = await confirmAction({
+        title: 'Faltan puntos',
+        message: `Sin apuntar: ${missing.join(', ')}. Contarán como 0.`,
+        confirmLabel: 'Guardar igual',
+      });
+      if (!sure) return;
+    }
+    await save(setWinner ?? undefined);
+  };
 
   // Marcador a la vista del dedo: con el móvil en la mano, el de arriba se queda fuera de pantalla.
   const miniScore =
@@ -127,7 +142,7 @@ export default function PointsInput(props: EntryInputProps) {
                     event.preventDefault();
                     const next = inputs.current[index + 1];
                     if (next) next.focus();
-                    else if (anyPoints) void save();
+                    else if (anyPoints) void saveResult();
                   }}
                 />
               </span>
@@ -164,7 +179,7 @@ export default function PointsInput(props: EntryInputProps) {
         }
         editing={!!editing}
         disabled={actions.busy || unbalanced || (!anyPoints && setWinner === null && !counters.any)}
-        onSave={() => void save(setWinner ?? undefined)}
+        onSave={() => void saveResult()}
         onCancel={onDone}
       />
       {mode === 'COUNTDOWN' && match.rules.atTarget !== 'OUT' && (

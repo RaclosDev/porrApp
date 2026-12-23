@@ -141,81 +141,83 @@ export default function BoardTable({ leagueId }: { leagueId: string | null }) {
             </PokerFreeTable>
           </div>
 
-          {!league.myPlayerId && <WhoAmI league={league} board={board} />}
+          <div className="poker-home-side">
+            {!league.myPlayerId && <WhoAmI league={league} board={board} />}
 
-          {league.upcoming.map((night) => (
-            <NightCard key={night.id} night={night} league={league} board={board} />
-          ))}
+            {league.upcoming.map((night) => (
+              <NightCard key={night.id} night={night} league={league} board={board} />
+            ))}
 
-          {league.tonight?.format && (
-            <section className="paper-panel album-sheet poker-panel">
-              <header className="home-list-header">
-                <h2>Torneo de hoy</h2>
-                <Link className="home-link-btn" to={`/torneo?n=${league.tonight.id}`}>
-                  Ver el torneo
-                </Link>
-              </header>
-              <p className="poker-note">Emparejamientos de cada ronda y clasificación.</p>
-            </section>
-          )}
-
-          {playing.length > 1 && (
-            <section className="paper-panel album-sheet poker-panel">
-              <header className="home-list-header">
-                <h2>En juego</h2>
-              </header>
-              <ul className="board-live-list">
-                {playing.map((match) => (
-                  <li key={match.id}>
-                    <Link to={`/partida?m=${match.id}`} className="board-live">
-                      <strong>{match.gameName}</strong>
-                      <Scoreline match={match} names={names} rules={rulesOf(match)} />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-
-          {!started ? (
-            <FirstSteps league={league} />
-          ) : (
-            <div className="home-dashboard-sidebar">
-              {finishedTonight.length > 0 && (
-                <Tonight league={league} matches={finishedTonight} names={names} />
-              )}
+            {league.tonight?.format && (
               <section className="paper-panel album-sheet poker-panel">
                 <header className="home-list-header">
-                  <h2>Podio de la temporada</h2>
-                  {podium.length > 0 && (
-                    <Link className="home-link-btn" to="/ranking">
-                      Ver ranking
-                    </Link>
-                  )}
+                  <h2>Torneo de hoy</h2>
+                  <Link className="home-link-btn" to={`/torneo?n=${league.tonight.id}`}>
+                    Ver el torneo
+                  </Link>
                 </header>
-                {podium.length > 0 ? (
-                  <RosterPodium
-                    label="Podio de la liga por puntos"
-                    places={podium.map((row, index) => ({
-                      playerId: row.playerId,
-                      place: ranks[index],
-                      name: row.name,
-                      value: `${pointsLabel(row.leaguePoints)} · ${row.wins} ${row.wins === 1 ? 'victoria' : 'victorias'}`,
-                    }))}
-                  />
-                ) : standings.isError ? (
-                  <LoadError
-                    message="No se pudo cargar la clasificación."
-                    onRetry={standings.refetch}
-                  />
-                ) : (
-                  <p className="poker-note">
-                    El podio se estrenará con la primera partida terminada.
-                  </p>
-                )}
+                <p className="poker-note">Emparejamientos de cada ronda y clasificación.</p>
               </section>
-            </div>
-          )}
+            )}
+
+            {playing.length > 1 && (
+              <section className="paper-panel album-sheet poker-panel">
+                <header className="home-list-header">
+                  <h2>En juego</h2>
+                </header>
+                <ul className="board-live-list">
+                  {playing.map((match) => (
+                    <li key={match.id}>
+                      <Link to={`/partida?m=${match.id}`} className="board-live">
+                        <strong>{match.gameName}</strong>
+                        <Scoreline match={match} names={names} rules={rulesOf(match)} />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
+            {!started ? (
+              <FirstSteps league={league} />
+            ) : (
+              <div className="home-dashboard-sidebar">
+                {finishedTonight.length > 0 && (
+                  <Tonight league={league} matches={finishedTonight} names={names} />
+                )}
+                <section className="paper-panel album-sheet poker-panel">
+                  <header className="home-list-header">
+                    <h2>Podio de la temporada</h2>
+                    {podium.length > 0 && (
+                      <Link className="home-link-btn" to="/ranking">
+                        Ver ranking
+                      </Link>
+                    )}
+                  </header>
+                  {podium.length > 0 ? (
+                    <RosterPodium
+                      label="Podio de la liga por puntos"
+                      places={podium.map((row, index) => ({
+                        playerId: row.playerId,
+                        place: ranks[index],
+                        name: row.name,
+                        value: `${pointsLabel(row.leaguePoints)} · ${row.wins} ${row.wins === 1 ? 'victoria' : 'victorias'}`,
+                      }))}
+                    />
+                  ) : standings.isError ? (
+                    <LoadError
+                      message="No se pudo cargar la clasificación."
+                      onRetry={standings.refetch}
+                    />
+                  ) : (
+                    <p className="poker-note">
+                      El podio se estrenará con la primera partida terminada.
+                    </p>
+                  )}
+                </section>
+              </div>
+            )}
+          </div>
         </div>
       </section>
     </BoardPeople>
@@ -465,7 +467,7 @@ function FirstSteps({ league }: { league: BoardLeague }) {
     {
       done: league.games.length > 0,
       title: 'Elige a qué jugáis',
-      text: 'Hay 164 juegos preparados; si falta el vuestro, se crea en un momento.',
+      text: 'Hay más de 160 juegos preparados; si falta el vuestro, se crea en un momento.',
       action: (
         <Link className="glass-btn" to="/partida">
           Elegir

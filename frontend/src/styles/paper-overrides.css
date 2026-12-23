@@ -114,8 +114,10 @@
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 3;
-    margin-block: -0.15em -0.2em;
-    padding-block: 0.15em 0.2em;
+    /* Con relleno debajo asomaría la cuarta línea: el sitio de la cedilla lo da el alto de línea. */
+    margin-top: -0.15em;
+    padding-top: 0.15em;
+    line-height: 1.25;
     overflow: hidden;
   }
 

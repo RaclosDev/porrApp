@@ -72,6 +72,27 @@ export default function BoardTournament({ leagueId }: { leagueId: string }) {
   };
 
   const draws = data.table.some((row) => row.draws > 0);
+  const knockout = data.format === 'KNOCKOUT';
+  // En una eliminatoria alguien tiene que pasar: el empate se resuelve corrigiendo el resultado.
+  const tied = knockout
+    ? data.matches.find(
+        (match) =>
+          match.status === 'FINISHED' &&
+          match.tournamentRound === data.round &&
+          match.sides.filter((side) => side.placement === 1).length > 1,
+      )
+    : undefined;
+  /** Quién descansa en una ronda: sigue en el torneo y no sale en ninguna de sus partidas. */
+  const restingIn = (round: number) => {
+    const playersOf = (matches: typeof data.matches) =>
+      new Set(matches.flatMap((match) => match.sides.flatMap((side) => side.playerIds)));
+    const playing = playersOf(data.matches.filter((match) => match.tournamentRound === round));
+    const later = playersOf(data.matches.filter((match) => (match.tournamentRound ?? 0) > round));
+    return data.table
+      .filter((row) => !playing.has(row.playerId))
+      .filter((row) => !knockout || !row.eliminated || later.has(row.playerId))
+      .map((row) => row.name);
+  };
 
   return (
     <BoardPeople league={board.league}>
@@ -105,9 +126,17 @@ export default function BoardTournament({ leagueId }: { leagueId: string }) {
                 <tr>
                   <th scope="col">Jugador</th>
                   <th scope="col">Puntos</th>
-                  <th scope="col">Ganadas</th>
-                  {draws && <th scope="col">Empates</th>}
-                  <th scope="col">Perdidas</th>
+                  <th scope="col" className="is-count">
+                    <abbr title="Ganadas">G</abbr>
+                  </th>
+                  {draws && (
+                    <th scope="col" className="is-count">
+                      <abbr title="Empates">E</abbr>
+                    </th>
+                  )}
+                  <th scope="col" className="is-count">
+                    <abbr title="Perdidas">P</abbr>
+                  </th>
                 </tr>
               </thead>
               <tbody ref={tableBody}>
@@ -150,11 +179,24 @@ export default function BoardTournament({ leagueId }: { leagueId: string }) {
               </tbody>
             </table>
           </div>
-          <p className="poker-note">
-            Ganar da 3 puntos y empatar, 1. A igualdad, va delante quien ha jugado contra rivales
-            más fuertes.
-          </p>
-          {!data.finished && !data.roundOpen && (
+          {!knockout && (
+            <p className="poker-note">
+              Ganar da 3 puntos y empatar, 1. A igualdad, va delante quien ha jugado contra rivales
+              más fuertes.
+            </p>
+          )}
+          {!data.finished && !data.roundOpen && tied && (
+            <>
+              <p className="poker-note">
+                {tied.sides.map((side) => sideName(side, names)).join(' y ')} han empatado: corrige
+                el resultado para que pase uno.
+              </p>
+              <Link className="glass-btn primary-btn" to={`/partida?m=${tied.id}`}>
+                Corregir resultado
+              </Link>
+            </>
+          )}
+          {!data.finished && !data.roundOpen && !tied && (
             <button
               type="button"
               className="glass-btn primary-btn"
@@ -213,6 +255,12 @@ export default function BoardTournament({ leagueId }: { leagueId: string }) {
                   </li>
                 ))}
             </ul>
+            {restingIn(round).length > 0 && (
+              <p className="poker-note">
+                {restingIn(round).length > 1 ? 'Descansan' : 'Descansa'}{' '}
+                {restingIn(round).join(' y ')}.
+              </p>
+            )}
           </section>
         ))}
       </section>

@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { useBackToClose } from '../hooks/useBackToClose';
 import { useActiveLeague, useSession } from '../context/leagueData';
 import { sortGroupsByRecent } from '../utils/groupOrder';
 import { confirmAction } from '../utils/confirmAction';
@@ -56,6 +57,7 @@ export default function ActiveLeagueDropdown({
   const leagueCount = userGroups?.length || 0;
 
   const [isOpen, setIsOpen] = useState(false);
+  useBackToClose(() => setIsOpen(false), isOpen);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const { pathname } = useLocation();

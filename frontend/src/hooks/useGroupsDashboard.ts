@@ -242,7 +242,11 @@ export function useGroupsDashboard() {
 
   const handleJoin = async (e?: { preventDefault?: () => void }) => {
     e?.preventDefault?.();
-    if (!joinCode.trim()) return;
+    if (!joinCode.trim()) {
+      setJoinFailed(true);
+      setError('Escribe el código de la liga.');
+      return;
+    }
     setJoinFailed(false);
     try {
       const group = await joinGroup(joinCode);

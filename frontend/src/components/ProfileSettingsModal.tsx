@@ -22,6 +22,8 @@ import PasskeySettings from './PasskeySettings';
 import { UserAvatar } from './Avatar';
 import { errorMessage } from '../utils/errors';
 import { useDialogFocus } from '../hooks/useDialogFocus';
+import { confirmAction } from '../utils/confirmAction';
+import { leaveDialog } from '../utils/unsavedChanges';
 import { passkeysSupported } from '../utils/webauthn';
 import { safeLocal } from '../services/safeStorage';
 
@@ -170,9 +172,11 @@ export default function ProfileSettingsModal({
     }
   };
 
-  const dismiss = () => {
+  const dismiss = async () => {
     if (saving || finishing) return;
     if (onboarding) return finish(false);
+    if (!unchanged && !(await confirmAction(leaveDialog('El nombre nuevo no se ha guardado.'))))
+      return;
     onClose();
   };
 

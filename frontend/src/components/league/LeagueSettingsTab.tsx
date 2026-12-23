@@ -84,7 +84,7 @@ export default function LeagueSettingsTab({
             </h3>
           </div>
           <p className="league-admin-muted">
-            La imagen se actualiza al instante, aunque tengas otros cambios sin guardar.
+            La imagen se guarda con su propio botón, aparte de los demás cambios.
           </p>
           <div className="league-admin-image-row">
             <ImagePicker

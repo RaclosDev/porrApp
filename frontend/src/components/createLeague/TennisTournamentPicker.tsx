@@ -29,7 +29,7 @@ function tennisDates(info: TennisInfo): string | null {
   return `${DAY.format(start)} – ${DAY_YEAR.format(end)}`.replace(/\./g, '');
 }
 
-/** Un torneo por id con sus cuadros abiertos; en el orden en que llegan (por nombre). */
+/** Un torneo por id con sus cuadros abiertos; el próximo, primero. */
 function tournaments(competitions: Competition[]) {
   const byId = new Map<number, { info: TennisInfo; draws: Set<TennisInfo['draw']> }>();
   competitions.forEach((competition) => {
@@ -39,7 +39,8 @@ function tournaments(competitions: Competition[]) {
     entry.draws.add(info.draw);
     byId.set(info.tournamentId, entry);
   });
-  return [...byId.values()];
+  const start = ({ info }: { info: TennisInfo }) => Date.parse(info.startDate ?? '') || Infinity;
+  return [...byId.values()].sort((a, b) => start(a) - start(b));
 }
 
 /**
@@ -59,6 +60,25 @@ export default function TennisTournamentPicker({ draft, update, errors, ctx }: S
     );
     if (first) update({ tennisScope: null, competitionId: first.id });
   };
+
+  // Justo debajo de los torneos entre los que se ha elegido, no al final de una lista larguísima.
+  const drawChoice = selected && !season && choices.length > 1 && (
+    <fieldset className="create-league-fieldset">
+      <legend className="create-league-section-title">Cuadro</legend>
+      <div className="create-league-options is-row">
+        {choices.map((draw) => (
+          <OptionCard
+            key={draw}
+            name="cl-tennis-draw"
+            value={draw}
+            checked={draft.tennisDraw === draw}
+            onChange={() => update({ tennisDraw: draw })}
+            title={TENNIS_DRAW_LABELS[draw]}
+          />
+        ))}
+      </div>
+    </fieldset>
+  );
 
   return (
     <>
@@ -123,6 +143,7 @@ export default function TennisTournamentPicker({ draft, update, errors, ctx }: S
                   />
                 ))}
               </div>
+              {selected?.level === level && drawChoice}
             </div>
           );
         })}
@@ -133,24 +154,6 @@ export default function TennisTournamentPicker({ draft, update, errors, ctx }: S
         </div>
         <FieldError fieldId={FIELD_IDS.competition} message={errors.competition} />
       </fieldset>
-
-      {selected && !season && choices.length > 1 && (
-        <fieldset className="create-league-fieldset">
-          <legend className="create-league-section-title">Cuadro</legend>
-          <div className="create-league-options is-row">
-            {choices.map((draw) => (
-              <OptionCard
-                key={draw}
-                name="cl-tennis-draw"
-                value={draw}
-                checked={draft.tennisDraw === draw}
-                onChange={() => update({ tennisDraw: draw })}
-                title={TENNIS_DRAW_LABELS[draw]}
-              />
-            ))}
-          </div>
-        </fieldset>
-      )}
     </>
   );
 }

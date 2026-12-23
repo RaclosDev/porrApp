@@ -473,7 +473,7 @@ function Tournament({ board, league }: { board: Board; league: BoardLeague }) {
           Empezar un torneo hoy
         </button>
       ) : (
-        <div className="board-editor panel-in">
+        <div className="board-editor board-tournament-form panel-in">
           <div className="board-chips board-format-chips" role="radiogroup" aria-label="Formato">
             {TOURNAMENT_FORMATS.map((item) => (
               <button
