@@ -271,11 +271,11 @@ export function sideName(
   return `${list.slice(0, -1).join(', ')} y ${list[list.length - 1]}`;
 }
 
-/** Quién ha ganado una partida terminada, en texto. */
 /** Una partida de un solo lado, sin rival: se guarda, pero no da puntos. */
 export const isSolo = (match: Pick<BoardMatchSummary | BoardMatch, 'sheet' | 'sides'>): boolean =>
   match.sheet !== 'COOP' && match.sides.length === 1;
 
+/** Quién ha ganado una partida terminada, en texto. */
 export function winnerText(
   match: BoardMatchSummary | BoardMatch,
   names: Map<number, string>,
