@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import PasskeySettings from '../../components/PasskeySettings';
@@ -9,6 +9,7 @@ import {
   startPasskeyRegistration,
 } from '../../services/api';
 import { createPasskey, passkeysSupported } from '../../utils/webauthn';
+import { answerConfirm, useConfirmStore } from '../../utils/confirmAction';
 
 vi.mock('../../services/api', () => ({
   fetchPasskeys: vi.fn(),
@@ -86,8 +87,20 @@ it('lists the keys and deletes one', async () => {
   vi.mocked(deletePasskey).mockResolvedValue([]);
   renderSettings();
 
-  fireEvent.click(await screen.findByRole('button', { name: 'Borrar la llave iPhone' }));
+  const remove = await screen.findByRole('button', { name: 'Borrar la llave iPhone' });
+  fireEvent.click(remove);
+  await waitFor(() =>
+    expect(useConfirmStore.getState().request?.title).toBe('¿Borrar la llave «iPhone»?'),
+  );
+  await act(async () => answerConfirm(false));
+  expect(deletePasskey).not.toHaveBeenCalled();
+
+  fireEvent.click(remove);
+  await waitFor(() => expect(useConfirmStore.getState().request).not.toBeNull());
+  await act(async () => answerConfirm(true));
 
   await waitFor(() => expect(screen.queryByText('iPhone')).toBeNull());
   expect(deletePasskey).toHaveBeenCalledWith(1);
+  // El botón pulsado ya no existe: el foco sigue en la sección.
+  expect(screen.getByRole('button', { name: 'Añadir llave en este dispositivo' })).toHaveFocus();
 });

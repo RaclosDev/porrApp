@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import SignVoters from '../../../components/voters/SignVoters';
 import MatchVotersModal from '../../../components/voters/MatchVotersModal';
+import { useAppStore } from '../../../store/useAppStore';
 import type { MatchVoter, MatchVoters } from '../../../types/api';
 
 const voter = (userId: number, name = `Miembro ${userId}`): MatchVoter => ({
@@ -32,6 +33,24 @@ describe('SignVoters', () => {
 
     fireEvent.click(home);
     expect(onOpen).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('SignVoters con tu voto', () => {
+  it('pone tu cara la primera aunque no cupiera', () => {
+    useAppStore.setState({ userId: '5' });
+    render(<SignVoters voters={voters} matchName="Madrid - Barça" onOpen={() => {}} />);
+    const home = screen.getByRole('button', {
+      name: 'Ver quién ha votado 1 en Madrid - Barça (5, tú entre ellos)',
+    });
+    const faces = [...home.querySelectorAll('.sign-voters-avatar')];
+    expect(faces.map((face) => face.getAttribute('title'))).toEqual([
+      'Miembro 5',
+      'Miembro 1',
+      'Miembro 2',
+    ]);
+    expect(faces[0]).toHaveClass('is-me');
+    useAppStore.setState({ userId: '' });
   });
 });
 

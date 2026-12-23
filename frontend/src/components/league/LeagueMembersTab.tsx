@@ -1,5 +1,5 @@
 import type { LeagueMemberRole } from '../../services/endpoints/leagues';
-import { useState, type Dispatch, type SetStateAction } from 'react';
+import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import type { GroupMember, PaymentStatus } from '../../types/api';
 import type { PaymentFilter } from './useLeagueMembersAdmin';
 import type { UseMutationResult } from '@tanstack/react-query';
@@ -23,6 +23,8 @@ import AnimatedNumber from '../AnimatedNumber';
 import { useBackToClose } from '../../hooks/useBackToClose';
 import { useFlip } from '../../hooks/useFlip';
 import Field from '../Field';
+import LoadError from '../LoadError';
+import { useSectionDraft } from './sectionDraft';
 
 /** Las opciones del último miembro se abren por debajo del borde: se acercan hasta verse enteras. */
 const revealActions = (node: HTMLDivElement | null) => {
@@ -39,6 +41,10 @@ interface LeagueMembersTabProps {
   members: GroupMember[];
   isLoading: boolean;
   error: Error | null;
+  retryMembers: () => unknown;
+  /** Miembro con sus acciones a la vista: permisos, ceder la liga y expulsar. */
+  openMemberId: number | null;
+  setOpenMemberId: (id: number | null) => void;
   activeCode: string;
   confirmRegenerate: boolean;
   currentUserId: string | number | null;
@@ -79,6 +85,9 @@ export default function LeagueMembersTab({
   members,
   isLoading,
   error,
+  retryMembers,
+  openMemberId,
+  setOpenMemberId,
   activeCode,
   confirmRegenerate,
   currentUserId,
@@ -112,8 +121,6 @@ export default function LeagueMembersTab({
   onSaveEntryFeeNote,
 }: LeagueMembersTabProps) {
   const [transferTargetId, setTransferTargetId] = useState<number | null>(null);
-  // Miembro con sus acciones a la vista: permisos, ceder la liga y expulsar.
-  const [openMemberId, setOpenMemberId] = useState<number | null>(null);
   useBackToClose(
     () => setOpenMemberId(null),
     visibleMembers.some((member) => member.userId === openMemberId),
@@ -121,10 +128,22 @@ export default function LeagueMembersTab({
   // null: se enseña lo guardado; al escribir, el borrador.
   const [feeNoteDraft, setFeeNoteDraft] = useState<string | null>(null);
   const feeNote = feeNoteDraft ?? entryFeeNote;
+  useSectionDraft('fee-note', entryFee === true && feeNote.trim() !== entryFeeNote.trim());
   // Solo las ligas con cuota llevan control de pagos; el backend no manda estado de pago en las demás.
   const tracksPayments = entryFee === true && members.some((m) => m.paymentStatus != null);
   // Al buscar o filtrar por pago, las filas que siguen se deslizan a su sitio.
   const memberList = useFlip<HTMLDivElement>(`${search}|${paymentFilter}`);
+
+  // Al cerrarse las opciones con el foco dentro, vuelve al botón «⋯» de ese miembro.
+  const lastOpenId = useRef<number | null>(null);
+  useEffect(() => {
+    const closed = openMemberId === null ? lastOpenId.current : null;
+    lastOpenId.current = openMemberId;
+    if (closed !== null && document.activeElement === document.body)
+      memberList.current
+        ?.querySelector<HTMLElement>(`[data-flip-key="${closed}"] .league-admin-more`)
+        ?.focus();
+  }, [openMemberId, memberList]);
 
   return (
     <div
@@ -347,11 +366,7 @@ export default function LeagueMembersTab({
           ))}
 
         {error && (
-          <div className="league-admin-empty">
-            <TriangleAlert size={20} aria-hidden="true" />
-            <strong>No se pudieron cargar los miembros</strong>
-            <span>Vuelve a abrir la liga para intentarlo de nuevo.</span>
-          </div>
+          <LoadError message="No se pudieron cargar los miembros." onRetry={retryMembers} />
         )}
 
         {!isLoading && !error && visibleMembers.length === 0 && (

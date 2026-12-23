@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Check, Trophy } from 'lucide-react';
-import { setCustomResult } from '../../../services/api';
+import { Check, Trophy, Undo2 } from 'lucide-react';
+import { clearCustomResult, setCustomResult } from '../../../services/api';
 import type { Group, Match } from '../../../types/api';
 import Flag from '../../Flag';
 import {
+  focusSoon,
   formatMatchDate,
   groupByPhase,
   isBye,
@@ -29,11 +30,14 @@ const FILTERS: { id: ResultFilter; label: string }[] = [
 export default function CustomResultsTab({
   group,
   matches,
+  predicted,
   save,
   goTo,
 }: {
   group: Group;
   matches: Match[];
+  /** Ya hay predicciones: quitar un resultado puede quitar puntos. */
+  predicted: boolean;
   save: SaveAction;
   goTo: (tab: CustomTab) => void;
 }) {
@@ -106,7 +110,13 @@ export default function CustomResultsTab({
               </div>
               <ul className="league-admin-member-list custom-admin-list">
                 {section.matches.map((match) => (
-                  <ResultRow key={match.id} group={group} match={match} save={save} />
+                  <ResultRow
+                    key={match.id}
+                    group={group}
+                    match={match}
+                    predicted={predicted}
+                    save={save}
+                  />
                 ))}
               </ul>
             </section>
@@ -117,14 +127,38 @@ export default function CustomResultsTab({
   );
 }
 
-function ResultRow({ group, match, save }: { group: Group; match: Match; save: SaveAction }) {
-  const [home, setHome] = useState(match.homeScore?.toString() ?? '');
-  const [away, setAway] = useState(match.awayScore?.toString() ?? '');
+function ResultRow({
+  group,
+  match,
+  predicted,
+  save,
+}: {
+  group: Group;
+  match: Match;
+  predicted: boolean;
+  save: SaveAction;
+}) {
   const savedWinner =
     match.winner && match.winner === match.away ? match.away_team_id : match.home_team_id;
-  const [winnerId, setWinnerId] = useState(
-    match.finished && match.homeScore === match.awayScore && savedWinner ? String(savedWinner) : '',
-  );
+  // Solo lo tecleado aquí: lo demás es lo del servidor, que puede cambiar otro administrador.
+  const [typed, setTyped] = useState<{ home?: string; away?: string; winnerId?: string }>({});
+  const [confirming, setConfirming] = useState(false);
+  const saved = {
+    home: match.homeScore?.toString() ?? '',
+    away: match.awayScore?.toString() ?? '',
+    winnerId:
+      match.finished && match.homeScore === match.awayScore && savedWinner
+        ? String(savedWinner)
+        : '',
+  };
+  const { home, away, winnerId } = { ...saved, ...typed };
+  const edit = (change: typeof typed) => {
+    const next = { ...saved, ...typed, ...change };
+    const same = (Object.keys(saved) as (keyof typeof saved)[]).every(
+      (field) => next[field] === saved[field],
+    );
+    setTyped(same ? {} : next);
+  };
   const tie = home !== '' && away !== '' && Number(home) === Number(away);
   const needsWinner = isKnockout(match) && tie;
   const unchanged =
@@ -133,9 +167,22 @@ function ResultRow({ group, match, save }: { group: Group; match: Match; save: S
     away === String(match.awayScore) &&
     (!needsWinner || winnerId === String(savedWinner));
   const prefix = `custom-admin-result-${match.id}`;
+  const clear = () =>
+    void save(
+      () => clearCustomResult(group.id, match.id),
+      `Resultado quitado: ${match.home} – ${match.away}`,
+    ).then((ok) => {
+      setConfirming(false);
+      if (ok) setTyped({});
+      else focusSoon(`${prefix}-clear`);
+    });
 
   return (
-    <li className="league-admin-member custom-admin-result" data-flip-key={match.id}>
+    <li
+      tabIndex={-1}
+      className={`league-admin-member custom-admin-result ${confirming ? 'is-confirming' : ''}`}
+      data-flip-key={match.id}
+    >
       <div className="league-admin-member-main">
         <div className="league-admin-member-info">
           <div className="league-admin-member-name custom-admin-fixture">
@@ -166,7 +213,9 @@ function ResultRow({ group, match, save }: { group: Group; match: Match; save: S
                 needsWinner && winnerId ? Number(winnerId) : undefined,
               ),
             `Resultado guardado: ${match.home} ${home}–${away} ${match.away}`,
-          );
+          ).then((ok) => {
+            if (ok) setTyped({});
+          });
         }}
       >
         <label htmlFor={`${prefix}-home`} className="sr-only">
@@ -181,7 +230,7 @@ function ResultRow({ group, match, save }: { group: Group; match: Match; save: S
           max="99"
           required
           value={home}
-          onChange={(event) => setHome(event.target.value)}
+          onChange={(event) => edit({ home: event.target.value })}
         />
         <span aria-hidden="true">–</span>
         <label htmlFor={`${prefix}-away`} className="sr-only">
@@ -196,7 +245,7 @@ function ResultRow({ group, match, save }: { group: Group; match: Match; save: S
           max="99"
           required
           value={away}
-          onChange={(event) => setAway(event.target.value)}
+          onChange={(event) => edit({ away: event.target.value })}
         />
         {needsWinner && (
           <>
@@ -209,7 +258,7 @@ function ResultRow({ group, match, save }: { group: Group; match: Match; save: S
               label="Ganador del desempate"
               required
               value={winnerId}
-              onChange={setWinnerId}
+              onChange={(value) => edit({ winnerId: value })}
               items={[
                 { value: '', label: '¿Quién pasa?' },
                 { value: String(match.home_team_id ?? ''), label: match.home },
@@ -227,7 +276,40 @@ function ResultRow({ group, match, save }: { group: Group; match: Match; save: S
           <Check size={15} aria-hidden="true" />
           {match.finished ? 'Actualizar' : 'Guardar'}
         </button>
+        {match.finished && !confirming && (
+          <button
+            type="button"
+            id={`${prefix}-clear`}
+            className="league-admin-icon-btn disabled:opacity-35"
+            aria-label={`Quitar resultado de ${match.home} – ${match.away}`}
+            title="Quitar resultado"
+            onClick={() => (predicted ? setConfirming(true) : clear())}
+          >
+            <Undo2 size={16} aria-hidden="true" />
+          </button>
+        )}
       </form>
+      {confirming && (
+        <div className="league-admin-member-actions">
+          <span className="league-admin-inline-confirm">
+            <span>¿Quitar el resultado y sus puntos?</span>
+            <button type="button" className="league-admin-mini-btn is-danger" onClick={clear}>
+              Sí
+            </button>
+            <button
+              type="button"
+              className="league-admin-mini-btn"
+              onClick={() => {
+                setConfirming(false);
+                focusSoon(`${prefix}-clear`);
+              }}
+              autoFocus
+            >
+              No
+            </button>
+          </span>
+        </div>
+      )}
     </li>
   );
 }

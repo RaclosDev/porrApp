@@ -421,4 +421,29 @@ describe('CustomBracket', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
     expect(retry).toHaveBeenCalled();
   });
+
+  it('enseña lo guardado al volver la red aunque la predicción sea la misma', async () => {
+    const prediction = (champion: string) =>
+      ({ key: '7', data: { customRounds: [['T1', 'DK'], [champion]], champion } }) as never;
+    vi.mocked(api.fetchCustomMatches).mockResolvedValue([
+      knockout(1, 'T1', 'Gen.G'),
+      knockout(2, 'HLE', 'DK'),
+    ]);
+    vi.mocked(leaguePredictions.useMyLeaguePrediction).mockReturnValue(prediction('T1'));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const page = () => (
+      <QueryClientProvider client={client}>
+        <CustomBracket />
+      </QueryClientProvider>
+    );
+    const { rerender } = render(page());
+    await screen.findByRole('region', { name: 'Semifinales y final' });
+    const picked = (name: string) =>
+      screen.getAllByText(name).filter((item) => item.closest('.team-slot.is-picked')).length;
+    await waitFor(() => expect(picked('T1')).toBeGreaterThan(picked('DK')));
+
+    vi.mocked(leaguePredictions.useMyLeaguePrediction).mockReturnValue(prediction('DK'));
+    rerender(page());
+    await waitFor(() => expect(picked('DK')).toBeGreaterThan(picked('T1')));
+  });
 });

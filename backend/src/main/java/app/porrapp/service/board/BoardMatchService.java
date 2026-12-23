@@ -40,6 +40,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 /**
@@ -53,6 +54,7 @@ public class BoardMatchService {
     static final int MAX_SIDES = 20;
     static final int MAX_MATCH_PLAYERS = 20;
     static final int MAX_ENTRIES = 500;
+    /** Las del torneo no cuentan: ya las limita su número de jugadores. */
     static final int MAX_MATCHES_PER_NIGHT = 100;
     static final long MAX_POINTS = 1_000_000;
     static final int MAX_FIELD_LENGTH = 60;
@@ -118,8 +120,8 @@ public class BoardMatchService {
     BoardMatch start(League league, BoardGame game, BoardNight night, List<List<Long>> wantedSides,
                      List<String> sideNames, Long userId, Integer tournamentRound) {
         Long leagueId = league.getId();
-        long inNight = matches.countByNightId(night.getId());
-        if (inNight >= MAX_MATCHES_PER_NIGHT) throw BusinessException.badRequest("Demasiadas partidas en un día");
+        if (tournamentRound == null
+                && matches.countByNightIdAndTournamentRoundIsNull(night.getId()) >= MAX_MATCHES_PER_NIGHT) throw BusinessException.badRequest("Demasiadas partidas en un día");
         List<List<Long>> sideList = sidesFor(game, cleanSides(leagueId, wantedSides));
         BoardMatch match = matches.save(BoardMatch.builder().leagueId(leagueId).nightId(night.getId())
                 .gameId(game.getId()).number(matches.lastNumber(night.getId()) + 1).sheet(game.getSheet())
@@ -194,6 +196,21 @@ public class BoardMatchService {
                 .orElseThrow(() -> BusinessException.notFound("Partida no encontrada"));
     }
 
+    /** En una eliminatoria, con la ronda siguiente ya emparejada, el resultado de una anterior no se cambia. */
+    private boolean decided(BoardMatch match, BoardNight night) {
+        return match.getTournamentRound() != null && night != null
+                && BoardNight.FORMAT_KNOCKOUT.equals(night.getFormat())
+                && matches.existsByNightIdAndTournamentRoundGreaterThan(night.getId(), match.getTournamentRound());
+    }
+
+    /** Con la quedada bloqueada: emparejar la ronda siguiente y cambiar un resultado no pueden cruzarse. */
+    private void requireUndecided(BoardMatch match) {
+        if (match.getTournamentRound() == null) return;
+        if (decided(match, nights.findWithLockById(match.getNightId()).orElse(null))) {
+            throw BusinessException.conflict("La ronda siguiente ya está emparejada: este resultado no se puede cambiar");
+        }
+    }
+
     BoardDTO.Match view(League league, BoardMatch match, Long userId) {
         BoardViews.MatchData data = views.load(match);
         BoardNight night = nights.findById(match.getNightId()).orElse(null);
@@ -202,7 +219,7 @@ public class BoardMatchService {
         boolean admin = league.isAdmin(userId);
         boolean sameNight = day != null && !day.isBefore(access.today());
         return views.full(data, game, league.getName(), day, views.players(league.getId()), match.isPlaying(),
-                !match.isPlaying() && (admin || sameNight), match.isPlaying() || admin, true);
+                !match.isPlaying() && (admin || sameNight) && !decided(match, night), match.isPlaying() || admin, true);
     }
 
     /** Hoja de solo lectura para quien mira sin cuenta: vale mientras se juega y hasta medio día después. */
@@ -456,11 +473,13 @@ public class BoardMatchService {
         }
         if (!match.isPlaying() && manual.isEmpty()) return view(league, match, userId);
         requireVersion(match, request == null ? null : request.expectedVersion());
+        if (!match.isPlaying()) requireUndecided(match);
         BoardViews.MatchData data = views.load(match);
         if (data.entries().isEmpty() && manual.isEmpty()) throw BusinessException.badRequest("Apunta algo antes de terminar");
         if (!manual.keySet().stream().allMatch(data.sideIds()::contains)) throw BusinessException.badRequest("Jugador no válido");
         Map<Long, Integer> points = request == null || request.points() == null ? Map.of() : request.points();
         if (!points.keySet().stream().allMatch(data.sideIds()::contains)) throw BusinessException.badRequest("Jugador no válido");
+        if (points.values().stream().anyMatch(Objects::isNull)) throw BusinessException.badRequest("Faltan los puntos de alguien");
         results.finish(data, manual, points, access.now());
         bump(match);
         access.changed(league);
@@ -477,15 +496,16 @@ public class BoardMatchService {
         if (!league.isAdmin(userId) && (day == null || day.isBefore(access.today()))) {
             throw BusinessException.forbidden("Solo el administrador reabre partidas de otros días");
         }
+        requireUndecided(match);
         results.clear(views.load(match), access.now());
         bump(match);
         access.changed(league);
         return view(league, match, userId);
     }
 
-    /** Revancha: el mismo juego con los mismos lados, en la quedada de hoy. */
+    /** Revancha: el mismo juego con los mismos lados, en la quedada de hoy. Repetida con la misma clave, es la misma. */
     @Transactional
-    public BoardDTO.Match rematch(String email, Long leagueId, Long matchId) {
+    public BoardDTO.Match rematch(String email, Long leagueId, Long matchId, UUID clientRequestId) {
         Long userId = access.userId(email);
         League league = access.visible(userId, leagueId);
         BoardMatch previous = matchOf(leagueId, matchId);
@@ -500,7 +520,14 @@ public class BoardMatchService {
                 names.add(side.getName());
             }
         }
-        BoardMatch match = start(league, game, lockedTonight(leagueId, userId), sideList, names, userId, null);
+        BoardNight night = lockedTonight(leagueId, userId);
+        if (clientRequestId != null) {
+            BoardMatch existing = matches.findByLeagueIdAndClientRequestId(leagueId, clientRequestId).orElse(null);
+            if (existing != null) return view(league, existing, userId);
+        }
+        BoardMatch match = start(league, game, night, sideList, names, userId, null);
+        match.setClientRequestId(clientRequestId);
+        matches.save(match);
         access.changed(league);
         return view(league, match, userId);
     }

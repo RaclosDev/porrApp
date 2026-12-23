@@ -59,6 +59,7 @@ const renderHome = (fields: Partial<AppState>) => {
 describe('league home', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(api.fetchMatchVoters).mockResolvedValue([]);
     id = 1;
   });
 
@@ -202,9 +203,12 @@ describe('league home', () => {
     expect(within(sheet).getByRole('button', { name: 'WhatsApp' })).toBeInTheDocument();
   });
 
-  it('does not ask to invite once friends have joined', async () => {
+  it.each([
+    ['once friends have joined', { participants: 4 }],
+    ['in a finished league', { participants: 1, finished: true }],
+  ])('does not ask to invite %s', async (_, extra) => {
     vi.mocked(api.fetchMyLeagueSummaries).mockResolvedValue([
-      { groupId: 10, rank: 1, points: 0, participants: 4, pendingPredictions: 0 },
+      { groupId: 10, rank: 1, points: 0, pendingPredictions: 0, ...extra },
     ]);
     renderHome({
       leagueKind: 'matchday',

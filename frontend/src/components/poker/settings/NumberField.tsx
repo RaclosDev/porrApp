@@ -1,4 +1,5 @@
 import Field from '../../Field';
+import DecimalInput from './DecimalInput';
 import { noLeadingZero } from '../pokerFormat';
 
 export default function NumberField({
@@ -19,24 +20,37 @@ export default function NumberField({
   max?: number;
   cents?: boolean;
 }) {
-  const factor = cents ? 100 : 1;
+  const name = unit ? `${label} (${unit})` : undefined;
   return (
     <Field label={label}>
       {(control) => (
         <span className={unit ? 'poker-input-unit' : undefined} data-unit={unit}>
-          <input
-            {...control}
-            type="number"
-            className="glass-input"
-            required
-            aria-label={unit ? `${label} (${unit})` : undefined}
-            inputMode={cents ? 'decimal' : 'numeric'}
-            step={cents ? '0.01' : '1'}
-            min={min}
-            max={cents ? 10_000 : max}
-            value={Number.isNaN(value) ? '' : value / factor}
-            onChange={(event) => onChange(Math.round(noLeadingZero(event.currentTarget) * factor))}
-          />
+          {cents ? (
+            <DecimalInput
+              {...control}
+              className="glass-input"
+              required
+              aria-label={name}
+              min={min}
+              max={10_000}
+              value={value / 100}
+              onChange={(euros) => onChange(Math.round(euros * 100))}
+            />
+          ) : (
+            <input
+              {...control}
+              type="number"
+              className="glass-input"
+              required
+              aria-label={name}
+              inputMode="numeric"
+              step="1"
+              min={min}
+              max={max}
+              value={Number.isNaN(value) ? '' : value}
+              onChange={(event) => onChange(Math.round(noLeadingZero(event.currentTarget)))}
+            />
+          )}
         </span>
       )}
     </Field>

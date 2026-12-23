@@ -84,11 +84,6 @@ html:has(.landing-page) body {
 .landing-muro .marker-ink {
   color: var(--muro-accent);
 }
-@media (min-width: 768px) {
-  .landing-muro .marker-ink {
-    white-space: nowrap;
-  }
-}
 .landing-muro .fam-lede {
   max-width: 50ch;
   margin: 26px auto 0;

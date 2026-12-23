@@ -1,7 +1,7 @@
 import { LeagueAvatar } from './Avatar';
 import DialogBackdrop from './DialogBackdrop';
 import { Check, Loader2, ScrollText, Settings2, Trophy, Users, X } from 'lucide-react';
-import { useRef, useState, type ReactNode } from 'react';
+import { useCallback, useRef, useState, type ReactNode } from 'react';
 import Tabs, { type TabItem } from './Tabs';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
@@ -11,10 +11,13 @@ import LeagueGuestsSection from './league/LeagueGuestsSection';
 import LeagueSettingsTab, { type LeagueSettingsSection } from './league/LeagueSettingsTab';
 import ScorerPicksReview from './league/ScorerPicksReview';
 import LeaveConfirmDialog from './league/LeaveConfirmDialog';
+import { SectionDraftContext } from './league/sectionDraft';
 import PokerOrganizingSwitch from './poker/PokerOrganizingSwitch';
 import { useInviteCode } from './league/useInviteCode';
 import { useLeagueMembersAdmin } from './league/useLeagueMembersAdmin';
 import { errorMessage } from '../utils/errors';
+import { confirmAction } from '../utils/confirmAction';
+import { leaveDialog } from '../utils/unsavedChanges';
 import { useDialogFocus } from '../hooks/useDialogFocus';
 import { useScoringEditor } from '../hooks/useScoringEditor';
 import { useSlideDirection } from '../hooks/useSlideDirection';
@@ -88,7 +91,9 @@ export default function GroupMembersModal({
   const panelRef = useRef<HTMLDivElement>(null);
 
   const membersAdmin = useLeagueMembersAdmin(groupId, setActionError);
-  const { members } = membersAdmin;
+  const { members, openMemberId, setOpenMemberId } = membersAdmin;
+  // Sin la lista no se sabe cuántos son: no se dice «0 participantes».
+  const membersKnown = !membersAdmin.isLoading && (!membersAdmin.error || members.length > 0);
   const currentMember = members.find((member) => String(member.userId) === String(currentUserId));
   const isAdmin = currentMember
     ? Boolean(currentMember.creator || currentMember.role === 'ADMIN')
@@ -133,10 +138,32 @@ export default function GroupMembersModal({
   const rulesDirty = rulesText !== (initialRules || '');
   const settingsDirty = nameDirty || rulesDirty;
   const isDirty = settingsDirty || scoringEditor.isDirty;
+  // Lo que se guarda con su propio botón (cuota, cierre): se pierde al cerrar y al cambiar de pestaña.
+  const [sectionDrafts, setSectionDrafts] = useState<readonly string[]>([]);
+  const reportDraft = useCallback(
+    (section: string, dirty: boolean) =>
+      setSectionDrafts((current) => {
+        const others = current.filter((item) => item !== section);
+        return dirty ? [...others, section] : others;
+      }),
+    [],
+  );
+  const hasSectionDraft = sectionDrafts.length > 0;
+  const losesChanges = isDirty || hasSectionDraft;
+
+  const changeTab = async (next: AdminTab) => {
+    if (
+      hasSectionDraft &&
+      !(await confirmAction(leaveDialog('Lo que no has guardado se perderá.')))
+    )
+      return;
+    setOpenMemberId(null);
+    setTab(next);
+  };
 
   const requestClose = () => {
     if (savingConfig) return;
-    if (isDirty) {
+    if (losesChanges) {
       setLeaveConfirmOpen(true);
       return;
     }
@@ -161,7 +188,11 @@ export default function GroupMembersModal({
         setConfirmRegenerate(false);
         return;
       }
-      if (isDirty) {
+      if (openMemberId !== null) {
+        setOpenMemberId(null);
+        return;
+      }
+      if (losesChanges) {
         setLeaveConfirmOpen(true);
         return;
       }
@@ -244,7 +275,7 @@ export default function GroupMembersModal({
       id: 'members',
       label: 'Miembros',
       icon: <Users size={15} aria-hidden="true" />,
-      count: members.length,
+      count: membersKnown ? members.length : undefined,
     },
     {
       id: 'general',
@@ -302,8 +333,13 @@ export default function GroupMembersModal({
               {groupName}
             </h2>
             <p className="league-admin-subtitle">
-              {members.length} {members.length === 1 ? 'participante' : 'participantes'}
-              {isAdmin && (predicts ? ' · Pagos y miembros' : ' · Miembros')}
+              {[
+                membersKnown &&
+                  `${members.length} ${members.length === 1 ? 'participante' : 'participantes'}`,
+                isAdmin && (predicts && entryFee ? 'Pagos y miembros' : 'Miembros'),
+              ]
+                .filter(Boolean)
+                .join(' · ') || '\u00a0'}
             </p>
           </div>
           <button
@@ -325,7 +361,7 @@ export default function GroupMembersModal({
               panelId={(id) => `league-admin-panel-${id}`}
               items={visibleTabs}
               value={tab}
-              onChange={setTab}
+              onChange={(next) => void changeTab(next)}
             />
           </div>
         )}
@@ -333,61 +369,63 @@ export default function GroupMembersModal({
         <div className="league-admin-body">
           {actionError && <FormError onDismiss={() => setActionError('')}>{actionError}</FormError>}
 
-          <div key={currentTab} className={`league-admin-panel-section ${tabSlide}`}>
-            {currentTab === 'members' && isAdmin && leagueKind === 'POKER' && (
-              <PokerOrganizingSwitch leagueId={groupId} />
-            )}
-            {currentTab === 'members' && (
-              <LeagueMembersTab
-                {...membersAdmin}
-                {...invite}
-                currentUserId={currentUserId}
-                isAdmin={isAdmin}
-                isCreator={isCreator}
-                supportsOrganizers={isTournament || leagueKind === 'POKER'}
-                setActionError={setActionError}
-                entryFee={predicts ? entryFee : undefined}
-                entryFeeSaving={entryFeeMutation.isPending}
-                onToggleEntryFee={(value) => entryFeeMutation.mutate(value)}
-                entryFeeNote={entryFeeNote}
-                entryFeeNoteSaving={entryFeeNoteMutation.isPending}
-                onSaveEntryFeeNote={(value) => entryFeeNoteMutation.mutate(value)}
-              />
-            )}
-            {currentTab === 'members' && (
-              <LeagueGuestsSection leagueId={groupId} leagueKind={leagueKind} isAdmin={isAdmin} />
-            )}
+          <SectionDraftContext value={reportDraft}>
+            <div key={currentTab} className={`league-admin-panel-section ${tabSlide}`}>
+              {currentTab === 'members' && isAdmin && leagueKind === 'POKER' && (
+                <PokerOrganizingSwitch leagueId={groupId} />
+              )}
+              {currentTab === 'members' && (
+                <LeagueMembersTab
+                  {...membersAdmin}
+                  {...invite}
+                  currentUserId={currentUserId}
+                  isAdmin={isAdmin}
+                  isCreator={isCreator}
+                  supportsOrganizers={isTournament || leagueKind === 'POKER'}
+                  setActionError={setActionError}
+                  entryFee={predicts ? entryFee : undefined}
+                  entryFeeSaving={entryFeeMutation.isPending}
+                  onToggleEntryFee={(value) => entryFeeMutation.mutate(value)}
+                  entryFeeNote={entryFeeNote}
+                  entryFeeNoteSaving={entryFeeNoteMutation.isPending}
+                  onSaveEntryFeeNote={(value) => entryFeeNoteMutation.mutate(value)}
+                />
+              )}
+              {currentTab === 'members' && (
+                <LeagueGuestsSection leagueId={groupId} leagueKind={leagueKind} isAdmin={isAdmin} />
+              )}
 
-            {currentTab !== 'members' && (
-              <LeagueSettingsTab
-                section={currentTab}
-                isTournament={isTournament}
-                canDelete={isCreator}
-                deleteConfirmName={deleteConfirmName}
-                deleteOpen={deleteOpen}
-                deleting={deleting}
-                saving={savingConfig}
-                groupName={groupName}
-                handleDelete={handleDelete}
-                imageUrl={imageUrl}
-                isNameValid={isNameValid}
-                name={name}
-                notice={notice}
-                onRemoveImage={onRemoveImage}
-                onUploadImage={onUploadImage}
-                rulesText={rulesText}
-                scoringEditor={scoringEditor}
-                setDeleteConfirmName={setDeleteConfirmName}
-                setDeleteOpen={setDeleteOpen}
-                setName={setName}
-                setNotice={setNotice}
-                setRulesText={setRulesText}
-                lockSection={lockSection}
-              />
-            )}
+              {currentTab !== 'members' && (
+                <LeagueSettingsTab
+                  section={currentTab}
+                  isTournament={isTournament}
+                  canDelete={isCreator}
+                  deleteConfirmName={deleteConfirmName}
+                  deleteOpen={deleteOpen}
+                  deleting={deleting}
+                  saving={savingConfig}
+                  groupName={groupName}
+                  handleDelete={handleDelete}
+                  imageUrl={imageUrl}
+                  isNameValid={isNameValid}
+                  name={name}
+                  notice={notice}
+                  onRemoveImage={onRemoveImage}
+                  onUploadImage={onUploadImage}
+                  rulesText={rulesText}
+                  scoringEditor={scoringEditor}
+                  setDeleteConfirmName={setDeleteConfirmName}
+                  setDeleteOpen={setDeleteOpen}
+                  setName={setName}
+                  setNotice={setNotice}
+                  setRulesText={setRulesText}
+                  lockSection={lockSection}
+                />
+              )}
 
-            {currentTab === 'scoring' && <ScorerPicksReview groupId={groupId} />}
-          </div>
+              {currentTab === 'scoring' && <ScorerPicksReview groupId={groupId} />}
+            </div>
+          </SectionDraftContext>
         </div>
 
         {isAdmin && isDirty && (

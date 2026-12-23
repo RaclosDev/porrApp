@@ -189,6 +189,7 @@ function MatchdayLeague() {
           selected={md.selectedRound}
           index={md.roundIndex}
           onSelect={md.setSelectedRound}
+          fightCard={leagueKind === 'fightCard'}
         />
       )}
 

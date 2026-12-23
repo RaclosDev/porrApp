@@ -6,6 +6,7 @@ import type { Group, Match } from '../../../types/api';
 import Flag from '../../Flag';
 import { getTotalRounds } from '../../../utils/customBracket';
 import {
+  focusSoon,
   formatMatchDate,
   groupByPhase,
   isBye,
@@ -14,6 +15,9 @@ import {
 } from './customCompetition';
 import SelectMenu from '../../SelectMenu';
 import Field from '../../Field';
+
+/** Visitante de un cruce sin rival; hay que elegirlo a propósito. */
+const BYE = 'bye';
 
 /** Alta y borrado de partidos: grupos, rondas del cuadro (con descansos) o jornadas. */
 export default function CustomMatchesTab({
@@ -94,7 +98,7 @@ export default function CustomMatchesTab({
                   addCustomMatch(
                     group.id,
                     Number(homeId),
-                    awayId ? Number(awayId) : null,
+                    awayId === BYE ? null : Number(awayId),
                     date || null,
                     matchDay ? undefined : knockout ? `bracket-${round}` : 'group',
                   ),
@@ -103,7 +107,7 @@ export default function CustomMatchesTab({
                 if (!ok) return;
                 setHomeId('');
                 setAwayId('');
-                document.getElementById('custom-admin-match-home')?.focus();
+                focusSoon('custom-admin-match-home');
               });
             }}
           >
@@ -170,12 +174,13 @@ export default function CustomMatchesTab({
                 id="custom-admin-match-away"
                 className="glass-input"
                 label="Visitante"
-                required={!knockout}
+                required
                 value={awayId}
                 onChange={setAwayId}
                 items={[
-                  { value: '', label: knockout ? 'Descanso (pasa directo)' : 'Elige equipo' },
+                  { value: '', label: 'Elige equipo' },
                   ...awayOptions.map((team) => ({ value: String(team.id), label: team.name })),
+                  ...(knockout ? [{ value: BYE, label: 'Descanso (pasa directo)' }] : []),
                 ]}
               />
             </Field>
@@ -219,6 +224,7 @@ export default function CustomMatchesTab({
               {section.matches.map((match) => (
                 <li
                   key={match.id}
+                  tabIndex={-1}
                   className={`league-admin-member ${deleteTarget === match.id ? 'is-confirming' : ''}`}
                 >
                   <div className="league-admin-member-main">
@@ -252,7 +258,9 @@ export default function CustomMatchesTab({
                             () => setCustomMatchDate(group.id, match.id, editDate || null),
                             'Fecha del partido guardada',
                           ).then((ok) => {
-                            if (ok) setEditDateTarget(null);
+                            if (!ok) return;
+                            setEditDateTarget(null);
+                            focusSoon(`custom-admin-edit-date-${match.id}`);
                           });
                         }}
                       >
@@ -273,7 +281,10 @@ export default function CustomMatchesTab({
                         <button
                           type="button"
                           className="league-admin-mini-btn"
-                          onClick={() => setEditDateTarget(null)}
+                          onClick={() => {
+                            setEditDateTarget(null);
+                            focusSoon(`custom-admin-edit-date-${match.id}`);
+                          }}
                         >
                           Cancelar
                         </button>
@@ -288,7 +299,10 @@ export default function CustomMatchesTab({
                             void save(
                               () => deleteCustomMatch(group.id, match.id),
                               'Partido eliminado',
-                            ).then(() => setDeleteTarget(null))
+                            ).then((ok) => {
+                              setDeleteTarget(null);
+                              if (!ok) focusSoon(`custom-admin-delete-${match.id}`);
+                            })
                           }
                         >
                           Sí
@@ -296,7 +310,10 @@ export default function CustomMatchesTab({
                         <button
                           type="button"
                           className="league-admin-mini-btn"
-                          onClick={() => setDeleteTarget(null)}
+                          onClick={() => {
+                            setDeleteTarget(null);
+                            focusSoon(`custom-admin-delete-${match.id}`);
+                          }}
                           autoFocus
                         >
                           No
@@ -307,7 +324,8 @@ export default function CustomMatchesTab({
                         {!match.finished && !isBye(match) && (
                           <button
                             type="button"
-                            className="league-admin-icon-btn"
+                            id={`custom-admin-edit-date-${match.id}`}
+                            className="league-admin-icon-btn disabled:opacity-35"
                             aria-label={`Cambiar fecha de ${match.home} – ${match.away}`}
                             title="Cambiar fecha"
                             onClick={() => {
@@ -320,7 +338,8 @@ export default function CustomMatchesTab({
                         )}
                         <button
                           type="button"
-                          className="league-admin-icon-btn is-danger"
+                          id={`custom-admin-delete-${match.id}`}
+                          className="league-admin-icon-btn is-danger disabled:opacity-35"
                           aria-label={`Eliminar el partido ${match.home} – ${isBye(match) ? 'descanso' : match.away}`}
                           title="Eliminar partido"
                           onClick={() => setDeleteTarget(match.id)}

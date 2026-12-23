@@ -1,9 +1,9 @@
 import { appState, type AppState } from '../context/leagueDataMock';
-import { act, renderHook, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { MemoryRouter } from 'react-router-dom';
-import type { ReactNode } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useMatchdayPredictor } from '../../hooks/useMatchdayPredictor';
 import * as api from '../../services/api';
@@ -25,7 +25,7 @@ vi.mock('../../services/api', () => ({
   fetchLeaderboardMatchdays: vi.fn(),
 }));
 vi.mock('react-hot-toast', () => ({
-  default: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn() }),
+  default: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn(), dismiss: vi.fn() }),
 }));
 
 const DRAFT_KEY = 'draft_matchday_u7_g10';
@@ -171,6 +171,48 @@ describe('cola de predicciones: toda la liga', () => {
       expect(items.filter((item) => item.matchId <= 2).length).toBeLessThanOrEqual(1),
     );
     expect(signs()).toMatchObject({ 2: '2', 3: '1' });
+  });
+
+  it('superviviente: la elección de otra pestaña se sustituye y se puede devolver', async () => {
+    context.activeGroupPoolFormat = 'SURVIVOR';
+    const { result } = await open();
+    await waitFor(() => expect(result.current.settled).toBe(true));
+    act(() => onlineManager.setOnline(false));
+    const other = { homeScore: '', awayScore: '', sign: '1' };
+    localStorage.setItem(DRAFT_KEY, JSON.stringify({ 1: other, 3: other }));
+
+    act(() => result.current.handleSurvivorPick(2, '2'));
+    expect(stored()).toMatchObject({ 1: { sign: '' }, 2: { sign: '2' }, 3: { sign: '1' } });
+
+    const aviso = vi.mocked(toast.success).mock.calls[0][0] as (shown: object) => ReactElement;
+    render(aviso({ id: 'x' }));
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Deshacer' })));
+    expect(stored()).toMatchObject({ 1: { sign: '1' }, 2: { sign: '' }, 3: { sign: '1' } });
+  });
+
+  it('superviviente: un borrador con dos equipos en la jornada se arregla y se envía', async () => {
+    context.activeGroupPoolFormat = 'SURVIVOR';
+    const pick = { homeScore: '', awayScore: '', sign: '1' };
+    localStorage.setItem(DRAFT_KEY, JSON.stringify({ 1: pick, 2: pick, 3: pick, 4: pick }));
+
+    const { result } = await open();
+
+    await waitFor(() => expect(signs()).toEqual({ 2: '1', 4: '1' }));
+    expect(sentIds()).toEqual([[2, 4]]);
+    await waitFor(() => expect(stored()).toEqual({}));
+    expect(result.current.predictionFor(1).sign).toBe('');
+    expect(result.current.discardedNotice).toBeNull();
+  });
+
+  it('superviviente: el error de guardado quita el aviso de deshacer', async () => {
+    context.activeGroupPoolFormat = 'SURVIVOR';
+    vi.mocked(api.submitMatchdayPredictions).mockRejectedValue(new ApiError(500, 'caído'));
+    const { result } = await open();
+    act(() => result.current.handleSurvivorPick(1, '1'));
+    act(() => result.current.handleSurvivorPick(2, '2'));
+    await waitFor(() => expect(result.current.saveStatus).toBe('error'));
+    expect(vi.mocked(toast.success).mock.calls[0][1]).toMatchObject({ id: 'survivor-undo' });
+    expect(toast.dismiss).toHaveBeenCalledWith('survivor-undo');
   });
 });
 

@@ -119,7 +119,7 @@ describe('PokerTv', () => {
   it('se cierra con el botón y con Escape', () => {
     const onClose = renderTv();
     fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
-    fireEvent.keyDown(window, { key: 'Escape' });
+    fireEvent.keyDown(document, { key: 'Escape' });
     expect(onClose).toHaveBeenCalledTimes(2);
   });
 });

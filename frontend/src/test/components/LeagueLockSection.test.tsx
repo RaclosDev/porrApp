@@ -2,6 +2,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import LeagueLockSection from '../../components/groups/LeagueLockSection';
+import { SectionDraftContext } from '../../components/league/sectionDraft';
 import type { Group } from '../../types/api';
 import { getSelectMenu, chooseOption } from '../selectMenu';
 
@@ -112,5 +113,35 @@ describe('LeagueLockSection', () => {
         lockDate: null,
       }),
     );
+  });
+
+  it('avisa de que el margen cambiado está sin guardar hasta que se guarda', async () => {
+    const report = vi.fn();
+    api.fetchCustomLockState.mockResolvedValue({
+      ...LOCK_STATE,
+      mode: 'PER_MATCH',
+      lockDate: null,
+    });
+    render(
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <SectionDraftContext value={report}>
+          <LeagueLockSection group={group('esp.1', { poolFormat: 'MATCH_DAY' })} />
+        </SectionDraftContext>
+      </QueryClientProvider>,
+    );
+    const margin = await screen.findByLabelText(/^Margen antes/);
+    expect(report).not.toHaveBeenLastCalledWith('lock', true);
+    fireEvent.change(margin, { target: { value: '7' } });
+    expect(report).toHaveBeenLastCalledWith('lock', true);
+    api.fetchCustomLockState.mockResolvedValue({
+      ...LOCK_STATE,
+      mode: 'PER_MATCH',
+      offsetMinutes: 7 * 60,
+      lockDate: null,
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar cierre' }));
+    await waitFor(() => expect(report).toHaveBeenLastCalledWith('lock', false));
   });
 });

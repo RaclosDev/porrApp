@@ -55,20 +55,35 @@ final class PokerTournament {
             long played = duration(before.levels().get(clock.level())) - clock.remainingMs();
             long remaining = Math.max(1000L, duration(levels.get(clock.level())) - Math.max(0L, played));
             session.setBlindClock(new BlindClock(clock.level(), clock.endsAt() == null ? null : now + remaining,
-                    remaining));
+                    remaining, clock.won()));
         } else {
             session.setBlindClock(clock);
         }
+    }
+
+    /** Deja a esos jugadores en la mesa; si con ellos vuelve a haber rival, el reloj sigue. */
+    static void seat(PokerSession session, List<Entry> entries, long now) {
+        int before = remaining(session);
+        session.setEntries(entries);
+        followTable(session, before, now);
+    }
+
+    static boolean won(PokerSession session) {
+        return !session.getEliminations().isEmpty() && remaining(session) <= 1;
     }
 
     /** Saca de la mesa en juego a quien se apuntó por error, con lo que hubiera pagado. */
     static void removeEntry(PokerSession session, long playerId) {
         var entries = new ArrayList<>(session.getEntries());
         if (!entries.removeIf(entry -> entry.playerId() == playerId)) return;
-        if (entries.isEmpty()) throw BusinessException.conflict("La mesa no puede quedarse sin jugadores");
+        if (session.getEliminations().containsAll(entries.stream().map(Entry::playerId).toList())) {
+            throw BusinessException.conflict("La mesa no puede quedarse sin jugadores");
+        }
+        int before = remaining(session);
         session.setEntries(entries);
         session.setEliminations(session.getEliminations().stream().filter(id -> id != playerId).toList());
         forgetComebacks(session, playerId);
+        followTable(session, before, System.currentTimeMillis());
         // Si con el bote menor ya no caben las cantidades fijas, el reparto vuelve a los porcentajes.
         Settings settings = session.getSettings();
         List<Long> amounts = settings.prizeAmounts();
@@ -92,6 +107,7 @@ final class PokerTournament {
             throw BusinessException.conflict("El torneo todavía no ha empezado");
         }
         BlindClock clock = clockAt(session.getBlindClock(), session.getSettings().levels(), now);
+        int before = remaining(session);
         switch (command.action()) {
             case PAUSE -> {
                 if (clock.endsAt() != null) {
@@ -146,6 +162,19 @@ final class PokerTournament {
                 session.setClosedAt(now);
             }
             default -> throw new IllegalArgumentException("Acción inesperada: " + command.action());
+        }
+        if (session.getClosedAt() == null) followTable(session, before, now);
+    }
+
+    /** Con uno solo en la mesa el reloj se para; si vuelve a haber rival, sigue donde estaba. */
+    private static void followTable(PokerSession session, int before, long now) {
+        BlindClock clock = clockAt(session.getBlindClock(), session.getSettings().levels(), now);
+        if (clock == null) return;
+        int left = remaining(session);
+        if (before > 1 && left <= 1 && clock.endsAt() != null) {
+            session.setBlindClock(new BlindClock(clock.level(), null, clock.remainingMs(), true));
+        } else if (before <= 1 && left > 1 && Boolean.TRUE.equals(clock.won()) && clock.remainingMs() > 0) {
+            session.setBlindClock(new BlindClock(clock.level(), now + clock.remainingMs(), clock.remainingMs()));
         }
     }
 
@@ -231,7 +260,8 @@ final class PokerTournament {
         }
         long remaining = Math.min(Math.max(command.remainingMs(), 1000L), duration(levels.get(command.level())));
         boolean paused = clock == null || clock.endsAt() == null;
-        session.setBlindClock(new BlindClock(command.level(), paused ? null : now + remaining, remaining));
+        session.setBlindClock(new BlindClock(command.level(), paused ? null : now + remaining, remaining,
+                clock == null ? null : clock.won()));
     }
 
     /** Cambia el reparto en juego: por porcentajes o por cantidades fijas que no superen el bote. */

@@ -389,6 +389,41 @@ class PokerTournamentTest {
     }
 
     @Test
+    void theLastPlayerInPlayCannotBeRemovedFromTheTable() {
+        var session = activeSession();
+        session.setEliminations(List.of(3L, 2L));
+        assertThatThrownBy(() -> PokerTournament.removeEntry(session, 1L)).isInstanceOf(BusinessException.class);
+        PokerTournament.removeEntry(session, 2L);
+        assertThat(session.getEntries()).extracting(Entry::playerId).containsExactly(1L, 3L);
+    }
+
+    @Test
+    void theClockStopsWithTheLastEliminationAndGoesOnIfItIsUndone() {
+        var session = activeSession();
+        session.setEliminations(List.of(3L));
+        session.setBlindClock(new BlindClock(0, 601_000L, 600_000));
+        PokerTournament.apply(session, new Command(Action.ELIMINATE, 0L, 2L), 101_000);
+        assertThat(session.getBlindClock()).isEqualTo(new BlindClock(0, null, 500_000, true));
+        PokerTournament.apply(session, new Command(Action.UNDO_ELIMINATION, 0L, 2L), 900_000);
+        assertThat(session.getBlindClock()).isEqualTo(new BlindClock(0, 1_400_000L, 500_000));
+
+        // También si quien vuelve a sentarse es quien se quitó de la mesa.
+        long real = System.currentTimeMillis();
+        session.setBlindClock(new BlindClock(0, real + 500_000, 500_000));
+        var entries = session.getEntries();
+        PokerTournament.removeEntry(session, 2L);
+        assertThat(session.getBlindClock().endsAt()).isNull();
+        PokerTournament.seat(session, entries, real);
+        assertThat(session.getBlindClock().endsAt()).isNotNull();
+
+        // Si lo habían parado a mano, sigue parado.
+        PokerTournament.apply(session, new Command(Action.PAUSE, 0L, null), 900_000);
+        PokerTournament.apply(session, new Command(Action.ELIMINATE, 0L, 2L), 900_000);
+        PokerTournament.apply(session, new Command(Action.UNDO_ELIMINATION, 0L, 2L), 900_000);
+        assertThat(session.getBlindClock().endsAt()).isNull();
+    }
+
+    @Test
     void setExtrasIgnoresCutoffAndLimitButNotTheTechnicalCap() {
         var session = activeSession();
         session.setSettings(new Settings(101, 100, new Extra(100, 100, 1, 1), null,

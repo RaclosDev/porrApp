@@ -94,8 +94,9 @@ export function useGroupsDashboard() {
 
   const [joinCode, setJoinCode] = useState('');
   const [error, setError] = useState('');
-  // El código de «Unirse» falló: marca el campo con aria-invalid (sacudida de O8).
-  const [joinFailed, setJoinFailed] = useState(false);
+  // Lo que falló al unirse con código, aparte: marca el campo (sacudida de O8) y se va con otro código.
+  const [joinError, setJoinError] = useState('');
+  const clearJoinError = useCallback(() => setJoinError(''), []);
   const [visibleCodes, setVisibleCodes] = useState(new Set<GroupId>());
 
   const navigate = useNavigate();
@@ -243,11 +244,10 @@ export function useGroupsDashboard() {
   const handleJoin = async (e?: { preventDefault?: () => void }) => {
     e?.preventDefault?.();
     if (!joinCode.trim()) {
-      setJoinFailed(true);
-      setError('Escribe el código de la liga.');
+      setJoinError('Escribe el código de la liga.');
       return;
     }
-    setJoinFailed(false);
+    setJoinError('');
     try {
       const group = await joinGroup(joinCode);
 
@@ -271,8 +271,7 @@ export function useGroupsDashboard() {
       // La portada adapta automáticamente el contenido al formato de esta liga.
       navigate(fullGroup.kind === 'TOURNAMENT' ? `/torneos/${groupId}` : '/', { replace: true });
     } catch (e) {
-      setJoinFailed(true);
-      setError(errorMessage(e, 'No se pudo unir a la liga'));
+      setJoinError(errorMessage(e, 'No se pudo unir a la liga'));
     }
   };
 
@@ -384,8 +383,9 @@ export function useGroupsDashboard() {
     summariesLoading,
     groups,
     loading,
-    error,
-    joinFailed,
+    error: joinError || error,
+    joinFailed: joinError !== '',
+    clearJoinError,
     groupsError,
     retryGroups,
     joinCode,

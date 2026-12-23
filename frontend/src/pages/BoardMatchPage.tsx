@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -25,7 +25,7 @@ import {
   setMatchFields,
   type BoardMatch,
 } from '../services/endpoints/board';
-import { isApiError } from '../services/apiError';
+import { ApiError, isApiError } from '../services/apiError';
 import { boardMatchQuery } from '../services/leagueScreenQueries';
 import { queryKeys } from '../services/queryKeys';
 import { confirmAction } from '../utils/confirmAction';
@@ -74,6 +74,8 @@ interface FieldsDraft {
   sideFields: Record<number, Record<string, string>>;
 }
 
+const GONE = 'Esta partida ya no existe: la han quitado';
+
 function SheetView({
   board,
   matchId,
@@ -91,6 +93,19 @@ function SheetView({
   const fieldsDraft = useRef<FieldsDraft | null>(null);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
 
+  // La clave de un apunte y la de la revancha: repetir lo mismo tras perderse la respuesta no lo duplica.
+  const entryKey = useRef<{ content: string; id: string } | null>(null);
+  const rematchKey = useRef<string | null>(null);
+  // Otro ha quitado la partida con la hoja abierta: se dice una vez y se vuelve a la mesa.
+  const toldGone = useRef(false);
+  const gone = !!match.data && isApiError(match.error, 404);
+  useEffect(() => {
+    if (!gone) return;
+    if (!toldGone.current) toast.error(GONE);
+    toldGone.current = true;
+    navigate('/', { replace: true });
+  }, [gone, navigate]);
+
   if (match.isPending) return <PaperLoading label="Cargando la partida" />;
   if (!match.data) return <LeagueUnavailable error={match.error} onRetry={() => match.refetch()} />;
   const current: BoardMatch = match.data;
@@ -106,6 +121,12 @@ function SheetView({
         return await job();
       } catch (reason) {
         if (isApiError(reason, 409)) void match.refetch();
+        if (isApiError(reason, 404)) {
+          // Quien está escribiendo ve este aviso en vez del «no se pudo» de su apunte.
+          toldGone.current = true;
+          if (isApiError((await match.refetch()).error, 404)) throw new ApiError(404, GONE);
+          toldGone.current = false;
+        }
         throw reason;
       }
     };
@@ -117,10 +138,24 @@ function SheetView({
     const draft = fieldsDraft.current;
     if (!draft) return;
     fieldsDraft.current = null;
+    // Lo tocado, encima de lo que la partida tiene ahora: lo que ha escrito otro no se pisa.
+    const send = () => {
+      const sheet = latestSheet();
+      return setMatchFields(league.id, id, {
+        expectedVersion: sheet.version,
+        fields: { ...sheet.fields, ...draft.fields },
+        sideFields: Object.fromEntries(
+          sheet.sides
+            .filter((side) => draft.sideFields[side.id])
+            .map((side) => [side.id, { ...side.fields, ...draft.sideFields[side.id] }]),
+        ),
+      });
+    };
     try {
-      const next = await setMatchFields(league.id, id, {
-        expectedVersion: latestSheet().version,
-        ...draft,
+      const next = await send().catch(async (reason: unknown) => {
+        if (!isApiError(reason, 409)) throw reason;
+        await match.refetch();
+        return send();
       });
       queryClient.setQueryData(queryKeys.boardMatch(board.id, matchId), next);
     } catch (reason) {
@@ -134,19 +169,25 @@ function SheetView({
       () =>
         enqueue(async () => {
           await sendFields();
-          return action(latestSheet().version);
+          const next = await action(latestSheet().version);
+          entryKey.current = null;
+          return next;
         }),
       failure,
     );
 
   const actions: SheetActions = {
     busy: board.busy,
-    add: async (values) =>
-      !!(await write(
-        (expectedVersion) =>
-          addEntry(league.id, id, { clientRequestId: newRequestId(), expectedVersion, values }),
+    add: async (values) => {
+      // Con el apunte ya a la vista, repetirlo es otra mano y no un reintento.
+      const content = JSON.stringify([current.entries.length, values]);
+      if (entryKey.current?.content !== content) entryKey.current = { content, id: newRequestId() };
+      const clientRequestId = entryKey.current.id;
+      return !!(await write(
+        (expectedVersion) => addEntry(league.id, id, { clientRequestId, expectedVersion, values }),
         'No se pudo apuntar',
-      )),
+      ));
+    },
     edit: async (entryId, values) =>
       !!(await write(
         (expectedVersion) => editEntry(league.id, id, entryId, { expectedVersion, values }),
@@ -174,10 +215,12 @@ function SheetView({
         (version) => finishMatch(league.id, id, version, undefined, points),
         'No se pudo terminar',
       ),
-    reopen: () => void board.changeMatch(() => reopenMatch(league.id, id), 'No se pudo reabrir'),
+    reopen: () =>
+      void board.changeMatch(() => enqueue(() => reopenMatch(league.id, id)), 'No se pudo reabrir'),
     rematch: async () => {
+      const clientRequestId = (rematchKey.current ??= newRequestId());
       const next = await board.changeMatch(
-        () => rematch(league.id, id),
+        () => rematch(league.id, id, clientRequestId),
         'No se pudo empezar la revancha',
       );
       if (next) navigate(`/partida?m=${next.id}`);
@@ -215,11 +258,14 @@ function SheetView({
       fieldsDraft.current = { fields, sideFields };
     },
     // Sin `busy`: desactivar los botones aquí se comería el toque que ha sacado el foco del campo.
-    saveFields: () => {
-      enqueue(sendFields).catch((reason: unknown) =>
-        toast.error(errorMessage(reason, 'No se pudieron guardar')),
-      );
-    },
+    saveFields: () =>
+      enqueue(sendFields).then(
+        () => true,
+        (reason: unknown) => {
+          toast.error(errorMessage(reason, 'No se pudieron guardar'));
+          return false;
+        },
+      ),
     regroup:
       current.rules.teams === 'TEAMS' || current.rules.teams === 'FACTIONS'
         ? () => setRegrouping(true)

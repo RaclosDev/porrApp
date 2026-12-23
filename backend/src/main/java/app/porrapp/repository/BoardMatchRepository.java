@@ -26,6 +26,10 @@ public interface BoardMatchRepository extends JpaRepository<BoardMatch, Long> {
 
     long countByNightId(Long nightId);
 
+    long countByNightIdAndTournamentRoundIsNull(Long nightId);
+
+    boolean existsByNightIdAndTournamentRoundGreaterThan(Long nightId, int round);
+
     /** El número más alto de la quedada, o 0: contar no vale si se ha quitado alguna. */
     @Query("SELECT coalesce(max(m.number), 0) FROM BoardMatch m WHERE m.nightId = :nightId")
     int lastNumber(@Param("nightId") Long nightId);

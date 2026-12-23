@@ -183,7 +183,7 @@ it('recargar a mitad de «Preparar torneo» conserva lo escrito y el paso, y «V
   const second = show('/poker/mesa?nuevo=1');
   expect(await screen.findByText('Niveles de ciegas')).toBeInTheDocument();
   fireEvent.click(await button('Atrás'));
-  expect(await screen.findByLabelText('Entrada (€)')).toHaveValue(7);
+  expect(await screen.findByLabelText('Entrada (€)')).toHaveValue('7');
   fireEvent.click(await button('Volver'));
   second.unmount();
   expect(sessionStorage).toHaveLength(0);
@@ -194,7 +194,7 @@ it('recargar a mitad de «Preparar torneo» conserva lo escrito y el paso, y «V
   third.unmount();
   league = leagueWith([], { myPlayerId: 2 });
   show('/poker/mesa?nuevo=1');
-  expect(await screen.findByLabelText('Entrada (€)')).toHaveValue(0);
+  expect(await screen.findByLabelText('Entrada (€)')).toHaveValue('0');
 });
 
 it('los niveles se cuentan sin los descansos y el error dice cuál falla', () => {

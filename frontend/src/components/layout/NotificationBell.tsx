@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { Suspense, useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bell, BellOff, BellPlus } from 'lucide-react';
@@ -16,7 +16,9 @@ import { useRecheckOnReturn } from '../../hooks/useRecheckOnReturn';
 import { queryKeys } from '../../services/queryKeys';
 import { errorMessage } from '../../utils/errors';
 import { PUSH_CONFIG_QUERY_KEY } from './PushReminderPrompt';
-import InstallGuide from './InstallGuide';
+import { lazyPage } from '../../services/chunkReload';
+
+const InstallGuide = lazyPage(() => import('./InstallGuide'));
 
 const LABELS = {
   recent: 'Últimos avisos',
@@ -243,10 +245,12 @@ export default function NotificationBell({ onOpenSettings }: { onOpenSettings: (
       )}
 
       {showIosSteps && (
-        <InstallGuide
-          onClose={() => setShowIosSteps(false)}
-          reason="En iPhone y iPad los avisos solo llegan con porrApp instalada. Instálala, ábrela desde su icono y pulsa la campana para activarlos."
-        />
+        <Suspense fallback={null}>
+          <InstallGuide
+            onClose={() => setShowIosSteps(false)}
+            reason="En iPhone y iPad los avisos solo llegan con porrApp instalada. Instálala, ábrela desde su icono y pulsa la campana para activarlos."
+          />
+        </Suspense>
       )}
     </>
   );

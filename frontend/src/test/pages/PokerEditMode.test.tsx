@@ -107,6 +107,16 @@ it('abre el modo edición con el aviso y sus cuatro pestañas', async () => {
   expect(screen.getAllByRole('button', { name: 'Guardar cambios' })).toHaveLength(1);
 });
 
+it('las pestañas de edición se recorren con las flechas', async () => {
+  await openEditor();
+  const players = await screen.findByRole('tab', { name: 'Jugadores' });
+  players.focus();
+  fireEvent.keyDown(players, { key: 'ArrowRight' });
+  const clock = screen.getByRole('tab', { name: 'Reloj' });
+  expect(clock).toHaveFocus();
+  expect(clock).toHaveAttribute('aria-selected', 'true');
+});
+
 it('fija recompras y add-ons al momento, sin mirar el corte ni el límite', async () => {
   await openEditor();
   await screen.findByRole('tab', { name: 'Jugadores' });
@@ -128,7 +138,7 @@ it('fija recompras y add-ons al momento, sin mirar el corte ni el límite', asyn
 
 it('cambia a un jugador por otro de la liga o por un invitado nuevo', async () => {
   await openEditor();
-  fireEvent.click(await screen.findByRole('button', { name: 'Cambiar por… a Luis' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Cambiar a Luis por otro jugador' }));
   const dialog = await screen.findByRole('dialog');
   fireEvent.click(within(dialog).getByRole('button', { name: 'Poner a Lauri en lugar de Luis' }));
   await waitFor(() =>

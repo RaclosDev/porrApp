@@ -6,7 +6,7 @@ import { BagIcon, BulletIcon } from './PokerBadges';
 import type { CrupierAction } from './crupier/crupierCue';
 import { chips, chipsRounded, eurosRounded, levelHeading, timeLabel } from './pokerFormat';
 import { useLevelFlash } from './useLevelFlash';
-import { useBackToClose } from '../../hooks/useBackToClose';
+import { useDialogFocus } from '../../hooks/useDialogFocus';
 import PokerFreeTable from './PokerFreeTable';
 import PokerTvQueue from './PokerTvQueue';
 import { RosterAvatar } from '../RosterFaces';
@@ -117,16 +117,14 @@ export default function PokerTv({
   useEffect(() => {
     closeRef.current = onClose;
   }, [onClose]);
-  useBackToClose(onClose);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(dialogRef, { onEscape: onClose });
   const level = levels[clock.level];
   const next = levels[clock.level + 1];
   const paused = clock.endsAt === null;
   const [tv, setTv] = useState(false);
 
   useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') closeRef.current();
-    };
     // Si el usuario sale del modo pantalla completa del navegador, se cierra también esta vista.
     const onFullscreen = () => {
       if (!document.fullscreenElement) closeRef.current();
@@ -137,20 +135,25 @@ export default function PokerTv({
     const prevBodyOverflow = document.body.style.overflow;
     html.style.overflow = 'hidden';
     document.body.style.overflow = 'hidden';
-    window.addEventListener('keydown', onKey);
     document.addEventListener('fullscreenchange', onFullscreen);
     void document.documentElement.requestFullscreen?.().catch(() => undefined);
     return () => {
       html.style.overflow = prevHtmlOverflow;
       document.body.style.overflow = prevBodyOverflow;
-      window.removeEventListener('keydown', onKey);
       document.removeEventListener('fullscreenchange', onFullscreen);
       if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
     };
   }, []);
 
   return createPortal(
-    <div className="poker poker-tv" role="dialog" aria-modal="true" aria-label="Reloj del torneo">
+    <div
+      ref={dialogRef}
+      className="poker poker-tv"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Reloj del torneo"
+      tabIndex={-1}
+    >
       {leagueId !== undefined && (
         <button
           type="button"

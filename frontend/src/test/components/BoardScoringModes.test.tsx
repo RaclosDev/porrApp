@@ -345,6 +345,20 @@ describe('editor de un juego', () => {
     ]);
   });
 
+  it('más de doce apartados: dice cuántos sobran y no guarda hasta quitarlos', () => {
+    const onSubmit = open({ sheet: 'FINAL', rules: {} });
+    fireEvent.click(screen.getByRole('radio', { name: /Por categorías/ }));
+    const input = screen.getByLabelText('Apartados (separados por comas)');
+    const list = (count: number) => Array.from({ length: count }, (_, i) => `A${i + 1}`).join(', ');
+    fireEvent.change(input, { target: { value: list(14) } });
+    expect(screen.getByRole('alert')).toHaveTextContent('Máximo 12 apartados: sobran 2');
+    expect(screen.getByRole('button', { name: 'Guardar' })).toBeDisabled();
+    fireEvent.change(input, { target: { value: list(12) } });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    save();
+    expect(onSubmit.mock.calls[0][0].rules.fields).toHaveLength(12);
+  });
+
   it('al editar un juego por categorías se ven sus apartados', () => {
     open({
       sheet: 'FINAL',

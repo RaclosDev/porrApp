@@ -35,6 +35,7 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class CustomCompetitionServiceTest {
+    @Mock app.porrapp.repository.LeagueRepository leagues;
     @Mock EditionRepository editions;
     @Mock TeamRepository teams;
     @Mock app.porrapp.repository.CompetitionTeamRepository competitionTeams;
@@ -329,6 +330,20 @@ class CustomCompetitionServiceTest {
         assertEquals("https://cdn.example.com/t1.png", updated.getLogoUrl());
         verifyNoInteractions(predictions);
         assertNull(service.setTeamLogo(leagueId, 1L, "admin@example.com", " ").team().getLogoUrl());
+    }
+
+    @Test
+    void aLogoAddressWithAccentedDomainIsStoredInAscii() {
+        Team selected = Team.builder().id(3L).name("Azules").competition(competition).build();
+        when(teams.findById(3L)).thenReturn(Optional.of(selected));
+
+        service.setTeamLogo(leagueId, 3L, "admin@example.com", "https://peñasur.es:8443/escudo_ñ.png");
+        assertEquals("https://xn--peasur-xwa.es:8443/escudo_ñ.png", selected.getLogoUrl());
+        for (String bad : java.util.List.of("https://ana@peñasur.es/a.png", "http://peñasur.es/a.png", "https://peña sur.es/a.png",
+                "https://pe_ña.es/a.png")) {
+            assertThrows(BusinessException.class,
+                    () -> service.setTeamLogo(leagueId, 3L, "admin@example.com", bad), bad);
+        }
     }
 
     @Test

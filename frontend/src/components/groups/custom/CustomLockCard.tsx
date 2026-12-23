@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CalendarClock } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { setCustomLockConfig, type CustomLockMode } from '../../../services/api';
@@ -25,6 +25,7 @@ import {
 } from './lockModes';
 import SelectMenu from '../../SelectMenu';
 import Field from '../../Field';
+import { useSectionDraft } from '../../league/sectionDraft';
 
 function describe(
   mode: CustomLockMode,
@@ -79,18 +80,27 @@ export default function CustomLockCard({
   const [unit, setUnit] = useState<LockUnit>('hours');
 
   // Se rellena una sola vez: el estado se vuelve a pedir cada minuto y no debe pisar lo que se edita.
-  const loaded = useRef(false);
+  const [loaded, setLoaded] = useState(false);
   useEffect(() => {
-    if (!current || loaded.current) return;
-    loaded.current = true;
+    if (!current || loaded) return;
+    setLoaded(true);
     setMode(current.mode);
     setDate(current.mode === 'FIXED_DATE' ? (current.lockDate?.slice(0, 16) ?? '') : '');
     const offset = splitLockOffset(current.offsetMinutes);
     setAmount(offset.amount);
     setUnit(offset.amount ? offset.unit : 'hours');
-  }, [current]);
+  }, [current, loaded]);
 
   const offsetMinutes = Math.max(0, Math.round(amount)) * LOCK_UNIT_MINUTES[unit];
+  useSectionDraft(
+    'lock',
+    Boolean(current) &&
+      loaded &&
+      (mode !== current?.mode ||
+        (mode === 'FIXED_DATE'
+          ? date !== (current.lockDate?.slice(0, 16) ?? '')
+          : offsetMinutes !== current.offsetMinutes)),
+  );
   let modes = BRACKET_LOCK_MODES;
   const fightNights = group.formatType === 'EVENTS';
   if (matchday)

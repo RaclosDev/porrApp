@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { displayRoundLabel } from '../../utils/matchday';
+import { roundWord } from '../../utils/roundWord';
 import type { MatchdayPoints } from '../../types/api';
 import SelectMenu from '../SelectMenu';
 
@@ -29,8 +30,7 @@ export default function MatchdaySummary({
   onStep,
   fightCard = false,
 }: MatchdaySummaryProps) {
-  // La UFC va por veladas de peleas; la NFL (y las ligas de varias competiciones), por semanas: «Semana 9».
-  const round = fightCard ? 'Velada' : /^Semana \d/.test(matchday.label) ? 'Semana' : 'Jornada';
+  const round = roundWord(matchday.label, fightCard);
 
   return (
     <div className="lb-matchday-panel lb-matchday-nav">

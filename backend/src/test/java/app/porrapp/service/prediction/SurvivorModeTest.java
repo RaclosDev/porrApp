@@ -395,8 +395,6 @@ class SurvivorModeTest {
             when(editionRepository.findByLeagueIdAndStatus(10L, "ACTIVE")).thenReturn(Optional.of(edition));
             when(membershipRepository.findByLeagueId(10L)).thenReturn(List.of(Membership.builder()
                     .user(carla).joinedAt(Instant.now().minus(30, ChronoUnit.DAYS)).build()));
-            when(membershipRepository.findById(any())).thenReturn(Optional.of(Membership.builder()
-                    .joinedAt(Instant.now().minus(30, ChronoUnit.DAYS)).build()));
             when(matchRepository.findByCompetitionId(2L)).thenReturn(List.of(
                     played(1, "Jornada 1", MADRID, BETIS, 2, 0, Instant.now().minus(7, ChronoUnit.DAYS))));
 
@@ -404,6 +402,28 @@ class SurvivorModeTest {
 
             assertEquals("Carla", board.get(0).getName());
             assertTrue(board.get(0).isEliminated());
+        }
+
+        @Test
+        void membersAreReadOnceAndEachOneCountsSinceJoining() {
+            Edition edition = Edition.builder().poolFormat(PoolFormat.SURVIVOR).league(League.builder().id(10L).build())
+                    .competition(Competition.builder().id(2L).externalId("esp.1").build()).build();
+            Instant now = Instant.now();
+            when(membershipRepository.findByLeagueId(10L)).thenReturn(List.of(
+                    Membership.builder().user(UserAccount.builder().id(1L).build())
+                            .joinedAt(now.minus(30, ChronoUnit.DAYS)).build(),
+                    Membership.builder().user(UserAccount.builder().id(2L).build())
+                            .joinedAt(now.minus(1, ChronoUnit.DAYS)).build()));
+            when(matchRepository.findByCompetitionId(2L)).thenReturn(List.of(
+                    played(1, "Jornada 1", MADRID, BETIS, 2, 0, now.minus(7, ChronoUnit.DAYS))));
+            SurvivorStandings standings = new SurvivorStandings(matchRepository, membershipRepository);
+
+            assertTrue(standings.of(edition, 1L, null, List.of()).eliminated());
+            assertFalse(standings.of(edition, 2L, null, List.of()).eliminated());
+            // Ya no está en la liga: cuenta desde que hizo su porra.
+            assertFalse(standings.of(edition, 3L, now, List.of()).eliminated());
+            verify(membershipRepository, times(1)).findByLeagueId(10L);
+            verify(membershipRepository, never()).findById(any());
         }
     }
 }

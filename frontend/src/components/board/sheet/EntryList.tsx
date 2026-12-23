@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { BoardEntry, BoardMatch, BoardSide } from '../../../services/endpoints/board';
 import { undoToast } from '../../../utils/undoToast';
 import ShownTotal from '../ShownTotal';
@@ -14,12 +14,32 @@ type Props = Omit<SheetPartProps, 'actions'> & Partial<Pick<SheetPartProps, 'act
 export default function EntryList({ match, label, actions }: Props) {
   const [editing, setEditing] = useState<number | null>(null);
   const editingEntry = match.entries.find((entry) => entry.id === editing);
+  const editor = useRef<HTMLDivElement>(null);
+  const openers = useRef(new Map<number, HTMLButtonElement>());
+  // Al abrirse, el foco pasa al formulario (a la caja, para no sacar el teclado del móvil); al cerrarse, vuelve.
+  useEffect(() => {
+    if (editing === null) return;
+    editor.current?.focus({ preventScroll: true });
+    editor.current?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+  }, [editing]);
+  const close = () => {
+    const opener =
+      openers.current.get(editing ?? -1) ?? [...openers.current.values()][openers.current.size - 1];
+    setEditing(null);
+    opener?.focus();
+  };
   const mode = match.rules.mode ?? null;
   const categories = roundFieldsOf(match);
 
   if (mode === 'ELIMINATION') return <FallList match={match} label={label} actions={actions} />;
 
   const busts = bustsOf(match);
+  const rowName = (entry: BoardEntry) =>
+    mode === 'CATEGORIES'
+      ? 'Total'
+      : match.sheet === 'SETS'
+        ? `J${entry.set ?? ''} · M${entry.number}`
+        : String(entry.number);
   const cell = (entry: BoardEntry, side: BoardSide) => {
     const value = entry.values.find((item) => item.sideId === side.id);
     if (!value) return '';
@@ -82,11 +102,22 @@ export default function EntryList({ match, label, actions }: Props) {
                 onClick={actions ? () => setEditing(entry.id) : undefined}
               >
                 <th scope="row">
-                  {mode === 'CATEGORIES'
-                    ? 'Total'
-                    : match.sheet === 'SETS'
-                      ? `J${entry.set ?? ''} · M${entry.number}`
-                      : entry.number}
+                  {actions ? (
+                    // Con el dedo vale toda la fila; el botón es para el teclado y el lector de pantalla.
+                    <button
+                      type="button"
+                      className="board-entry-open"
+                      aria-label={`${rowName(entry)}: corregir`}
+                      ref={(element) => {
+                        if (element) openers.current.set(entry.id, element);
+                        else openers.current.delete(entry.id);
+                      }}
+                    >
+                      {rowName(entry)}
+                    </button>
+                  ) : (
+                    rowName(entry)
+                  )}
                 </th>
                 {match.sides.map((side) => (
                   <td key={side.id} className="is-num">
@@ -122,8 +153,11 @@ export default function EntryList({ match, label, actions }: Props) {
       )}
       {actions && editingEntry && (
         <div
+          ref={editor}
           className="board-edit panel-in"
-          ref={(element) => element?.scrollIntoView?.({ block: 'center', behavior: 'smooth' })}
+          role="group"
+          aria-label="Corregir el apunte"
+          tabIndex={-1}
         >
           <EntryInput
             key={editingEntry.id}
@@ -131,7 +165,7 @@ export default function EntryList({ match, label, actions }: Props) {
             label={label}
             actions={actions}
             editing={editingEntry}
-            onDone={() => setEditing(null)}
+            onDone={close}
           />
           <button
             type="button"
@@ -147,7 +181,7 @@ export default function EntryList({ match, label, actions }: Props) {
                 !removed.note;
               void actions.remove(removed.id).then((ok) => {
                 if (!ok) return;
-                setEditing(null);
+                close();
                 if (restorable) {
                   undoToast(`Apunte ${removed.number} borrado`, async () => {
                     await actions.add(removed.values);

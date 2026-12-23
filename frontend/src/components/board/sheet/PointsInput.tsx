@@ -4,7 +4,7 @@ import { confirmAction } from '../../../utils/confirmAction';
 import EntryButtons from './EntryButtons';
 import RoundCounters from './RoundCounters';
 import SideFaces from './SideFaces';
-import { parseWhole, savedValue, sendEntry, useCounters } from './entryValues';
+import { notWhole, parseWhole, savedValue, sendEntry, useCounters } from './entryValues';
 import type { EntryInputProps } from './sheetTypes';
 
 /** Puntos por lado: por ronda, por juegos, resultado final y enfrentamiento con marcador. */
@@ -33,14 +33,24 @@ export default function PointsInput(props: EntryInputProps) {
   );
 
   const parsed = (sideId: number) => parseWhole(points[sideId]);
+  // Lo escrito que no es un número entero («1,5»): se avisa al guardar y no se guarda nada.
+  const wrong = match.sides.findIndex((side) => Number.isNaN(parsed(side.id)));
+  const [warned, setWarned] = useState(false);
+  const refused = () => {
+    if (wrong < 0) return false;
+    setWarned(true);
+    inputs.current[wrong]?.focus();
+    return true;
+  };
   const anyPoints = match.sides.some((side) => parsed(side.id) !== null);
   const invertSign = (sideId: number) =>
     setPoints((current) => {
       const text = current[sideId] ?? '';
       return { ...current, [sideId]: text.startsWith('-') ? text.slice(1) : `-${text}` };
     });
-  const save = (winner?: number) =>
-    sendEntry(
+  const save = async (winner?: number) => {
+    if (refused()) return false;
+    return sendEntry(
       props,
       match.sides.map((side) => ({
         sideId: side.id,
@@ -50,18 +60,21 @@ export default function PointsInput(props: EntryInputProps) {
       })),
       () => {
         setPoints({});
+        setWarned(false);
         counters.reset();
         inputs.current[0]?.focus();
       },
     );
+  };
 
   /** El resultado final cierra la partida: si falta alguien por apuntar, se pregunta antes. */
   const saveResult = async () => {
+    if (refused()) return;
     const missing = match.sides.filter((side) => parsed(side.id) === null).map(label);
     if ((match.sheet === 'FINAL' || match.sheet === 'VERSUS') && !editing && missing.length > 0) {
       const sure = await confirmAction({
         title: 'Faltan puntos',
-        message: `Sin apuntar: ${missing.join(', ')}. Contarán como 0.`,
+        message: `Contarán como 0: ${missing.join(', ')}`,
         confirmLabel: 'Guardar igual',
       });
       if (!sure) return;
@@ -75,16 +88,23 @@ export default function PointsInput(props: EntryInputProps) {
       ? match.sides
           .map((side) => {
             const own = match.state.sides.find((item) => item.sideId === side.id);
-            return `${label(side)} ${match.sheet === 'SETS' ? (own?.total ?? 0) : shownTotal(match.rules, own?.total ?? 0)}`;
+            // Por juegos, lo que se lleva en este; los ganados van delante.
+            return `${label(side)} ${match.sheet === 'SETS' ? (own?.current ?? 0) : shownTotal(match.rules, own?.total ?? 0)}`;
           })
           .join(' · ')
       : null;
-  const balance = match.sides.reduce((total, side) => total + (parsed(side.id) ?? 0), 0);
+  const setsWon =
+    match.sheet === 'SETS' &&
+    match.sides
+      .map((side) => match.state.sides.find((item) => item.sideId === side.id)?.total ?? 0)
+      .join('–');
+  const balance = match.sides.reduce((total, side) => total + (parsed(side.id) || 0), 0);
   const unbalanced = mode === 'CHIPS' && balance !== 0;
   return (
     <section className="board-input" aria-label="Apuntar">
       {miniScore && (
         <p className="board-mini-score" aria-label="Cómo va">
+          {setsWon && `Juegos ${setsWon} · `}
           {miniScore}
         </p>
       )}
@@ -110,7 +130,7 @@ export default function PointsInput(props: EntryInputProps) {
             <li key={side.id} className={out ? 'is-out' : undefined}>
               <span className="board-points-name">
                 <SideFaces side={side} size={32} />
-                {label(side)}
+                <span>{label(side)}</span>
               </span>
               <span className="board-points-field">
                 <button
@@ -129,6 +149,7 @@ export default function PointsInput(props: EntryInputProps) {
                   inputMode="numeric"
                   enterKeyHint={index === match.sides.length - 1 ? 'done' : 'next'}
                   aria-label={`Puntos de ${label(side)}`}
+                  aria-invalid={(warned && Number.isNaN(parsed(side.id))) || undefined}
                   value={points[side.id] ?? ''}
                   placeholder={out ? 'fuera' : '0'}
                   onChange={(event) =>
@@ -173,6 +194,11 @@ export default function PointsInput(props: EntryInputProps) {
           );
         })}
       </ul>
+      {warned && wrong >= 0 && (
+        <p className="poker-note board-unbalanced" role="alert">
+          {notWhole(points[match.sides[wrong].id])}
+        </p>
+      )}
       <EntryButtons
         saveLabel={
           match.sheet === 'FINAL' || match.sheet === 'VERSUS' ? 'Guardar resultado' : 'Apuntar'

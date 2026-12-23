@@ -1,4 +1,4 @@
-import { render, screen, act, waitFor } from '@testing-library/react';
+import { render, screen, act } from '@testing-library/react';
 import { describe, it, expect, beforeEach } from 'vitest';
 import { AppProvider } from '../../context/AppContext';
 import { useAllLeagueData } from './useAllLeagueData';
@@ -40,7 +40,7 @@ describe('AppProvider', () => {
     });
   });
 
-  it('replaces a malformed JSON draft without crashing the persistence effect', async () => {
+  it('un borrador roto se ignora y el cuadro vacío no se guarda', async () => {
     localStorage.setItem('draft_bracket_u7_g42', JSON.stringify({ r32: {} }));
     useAppStore.setState({ activeGroupId: '42', userId: '7' });
     render(
@@ -48,11 +48,10 @@ describe('AppProvider', () => {
         <AppProvider>Ready</AppProvider>
       </QueryClientProvider>,
     );
-    await waitFor(() =>
-      expect(JSON.parse(localStorage.getItem('draft_bracket_u7_g42')!)).toEqual(
-        defaultBracketState,
-      ),
-    );
+    act(() => useAppStore.getState().changeGroup('43'));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 350)));
+    expect(useAppStore.getState().bracketState).toBe(defaultBracketState);
+    expect(Object.keys(localStorage).filter((key) => key.startsWith('draft_bracket'))).toEqual([]);
     expect(screen.getByText('Ready')).toBeInTheDocument();
   });
 

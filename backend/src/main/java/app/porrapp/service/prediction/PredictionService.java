@@ -97,7 +97,7 @@ public class PredictionService {
         java.util.Set<Long> frozen = reopeningGuard.frozenFor(user.getId(), edition);
         if (!frozen.isEmpty() && !progressiveCustom(edition)) {
             throw BusinessException.conflict(
-                    "Moviste la fecha de un partido con las predicciones ya cerradas: la tuya se queda como estaba.");
+                    "Moviste la fecha o quitaste el resultado de un partido con las predicciones ya cerradas: la tuya se queda como estaba.");
         }
         if (progressiveCustom(edition)) {
             CustomLockService.LockState state = customLockService.state(edition, frozen);

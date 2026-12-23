@@ -22,7 +22,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-/** Avisa a los miembros de que un partido ya cerrado de su competición se ha movido y vuelve a admitir predicciones. */
+/** Avisa a los miembros de que un partido ya cerrado de su competición vuelve a admitir predicciones. */
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -56,7 +56,7 @@ public class MatchReopenedNotifier {
                 .map(UserAccount::getId).collect(Collectors.toSet());
         if (recipients.isEmpty()) return 0;
         return delivery.deliver(recipients, new PushMessage("Un partido se ha vuelto a abrir",
-                name(match.getHomeTeam()) + " - " + name(match.getAwayTeam()) + " cambia de fecha en " + league.getName()
+                name(match.getHomeTeam()) + " - " + name(match.getAwayTeam()) + " vuelve a estar abierto en " + league.getName()
                         + ". Puedes cambiar tu predicción.",
                 "/?group=" + league.getId(), "match-reopened-" + match.getId()));
     }

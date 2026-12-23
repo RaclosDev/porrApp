@@ -205,8 +205,9 @@ public class BoardController {
 
     @PostMapping("/{leagueId}/matches/{matchId}/rematch")
     @ResponseStatus(HttpStatus.CREATED)
-    public BoardDTO.Match rematch(@PathVariable Long leagueId, @PathVariable Long matchId, Principal principal) {
-        return matches.rematch(principal.getName(), leagueId, matchId);
+    public BoardDTO.Match rematch(@PathVariable Long leagueId, @PathVariable Long matchId,
+                                  @RequestBody(required = false) BoardDTO.RematchRequest request, Principal principal) {
+        return matches.rematch(principal.getName(), leagueId, matchId, request == null ? null : request.clientRequestId());
     }
 
     // ---- Ranking e historial ----

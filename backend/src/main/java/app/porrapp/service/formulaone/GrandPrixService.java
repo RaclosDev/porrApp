@@ -177,10 +177,8 @@ public class GrandPrixService {
         Match match = grandPrixOf(edition, matchId);
         boolean revealed = isLocked(edition, match, clock.instant());
         List<GrandPrixBoardDTO.MemberPick> picks = new ArrayList<>();
-        for (MatchPrediction pick : matchPredictionRepository.findByMatchId(match.getId())) {
-            Prediction prediction = pick.getPrediction();
-            if (prediction == null || prediction.getEdition() == null
-                    || !Objects.equals(prediction.getEdition().getId(), edition.getId())) continue;
+        for (MatchPrediction pick : matchPredictionRepository
+                .findWithUserByEditionIdAndMatchIds(edition.getId(), List.of(match.getId()))) {
             GrandPrixBoardDTO.MemberPick member = memberPick(pick, email);
             if (!revealed && !member.mine()) continue;
             picks.add(member);

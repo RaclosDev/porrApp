@@ -23,23 +23,29 @@ export function useMatchVoters(
   lockedMatchIds: number[],
   reserved: number[] = [],
 ): Map<number, MatchVoters> {
-  const ids = [...new Set(lockedMatchIds)].sort((a, b) => a - b).slice(0, MAX_MATCHES);
+  const ids = [...new Set(lockedMatchIds)].sort((a, b) => a - b);
   const idsKey = ids.join(',');
   const { data, isError } = useQuery({
     queryKey: queryKeys.matchVoters(groupId ?? null, idsKey),
-    queryFn: () => fetchMatchVoters(groupId!, ids),
-    enabled: groupId != null && groupId !== '' && ids.length > 0,
+    // En tandas: una ronda grande de tenis pasa del máximo.
+    queryFn: async () =>
+      (
+        await Promise.all(
+          ids.flatMap((_, i) =>
+            i % MAX_MATCHES ? [] : fetchMatchVoters(groupId!, ids.slice(i, i + MAX_MATCHES)),
+          ),
+        )
+      ).flat(),
+    enabled: Boolean(groupId && ids.length),
     staleTime: 60_000,
   });
-  // Si falla no se guarda hueco ni se dice nada: sin respuesta no se sabe quién votó.
-  if (!data)
-    return new Map(isError ? [] : reserved.map((matchId) => [matchId, { ...NO_VOTERS, matchId }]));
-  // El servidor no manda los partidos que nadie predijo: su hueco se queda, para que no salte.
-  return new Map([
-    ...reserved.map((matchId): [number, MatchVoters] => [
+  // Si falla no se guarda hueco ni se dice nada: sin respuesta no se sabe quién votó. El servidor no manda
+  // los partidos que nadie predijo: su hueco se queda, para que no salte.
+  return new Map<number, MatchVoters>([
+    ...(data || !isError ? reserved : []).map((matchId): [number, MatchVoters] => [
       matchId,
-      { matchId, home: [], draw: [], away: [] },
+      { ...(data ? { home: [], draw: [], away: [] } : NO_VOTERS), matchId },
     ]),
-    ...data.map((voters): [number, MatchVoters] => [voters.matchId, voters]),
+    ...(data ?? []).map((voters): [number, MatchVoters] => [voters.matchId, voters]),
   ]);
 }

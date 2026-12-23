@@ -68,6 +68,8 @@ export default function PokerLive({
 }: Props) {
   const [selectedPlayerId, setSelectedPlayerId] = useState<number | null>(null);
   const [finishing, setFinishing] = useState(false);
+  /** Al finalizar se paró el reloj, que iba en marcha: si se arrepienten, sigue. */
+  const [stopped, setStopped] = useState(false);
   const [prizeDraft, setPrizeDraft] = useState<PrizeDraft | null>(null);
   /** Cierre pendiente de confirmar: con las fichas de los que siguen o con un único ganador. */
   const [closing, setClosing] = useState<'stacks' | 'chop' | 'winner' | null>(null);
@@ -202,7 +204,14 @@ export default function PokerLive({
   function startFinishing() {
     setSelectedPlayerId(null);
     setFinishing(true);
-    if (clock && clock.endsAt !== null) void onCommand('PAUSE');
+    const running = Boolean(clock && clock.endsAt !== null);
+    setStopped(running);
+    if (running) void onCommand('PAUSE');
+  }
+
+  function backToTable() {
+    setFinishing(false);
+    if (stopped) void onCommand('RESUME');
   }
 
   return (
@@ -453,7 +462,7 @@ export default function PokerLive({
           onCountChips={setCountChips}
           busy={busy}
           onReview={() => setClosing(countChips ? 'stacks' : 'chop')}
-          onBack={() => setFinishing(false)}
+          onBack={backToTable}
         />
       )}
 

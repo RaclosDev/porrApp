@@ -71,6 +71,14 @@ class LeagueFactoryTest {
     }
 
     @Test
+    @DisplayName("Un nombre hecho solo de caracteres invisibles se rechaza en cualquier clase de liga")
+    void invisibleNamesAreRejected() {
+        assertThrows(BusinessException.class,
+                () -> factory.create(owner, "\u200B\u200B\u3164", League.KIND_POKER, null));
+        verify(leagues, never()).save(any(League.class));
+    }
+
+    @Test
     @DisplayName("Un código que ya usa otra liga se descarta y se prueba con otro")
     void takenCodesAreSkipped() {
         when(leagues.findByJoinCode(anyString()))

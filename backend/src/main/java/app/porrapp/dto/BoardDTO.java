@@ -274,6 +274,10 @@ public final class BoardDTO {
                            Map<String, String> fields, UUID clientRequestId) {
     }
 
+    /** Revancha: repetirla con el mismo {@code clientRequestId} devuelve la partida ya creada. */
+    public record RematchRequest(UUID clientRequestId) {
+    }
+
     /** Rehacer los lados de una partida (parejas o bandos). */
     public record SidesRequest(@NotNull List<List<Long>> sides, List<@Size(max = 60) String> sideNames,
                                Integer expectedVersion) {

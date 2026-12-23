@@ -211,6 +211,8 @@ export const setCustomResult = (
     method: 'PUT',
     json: { homeScore, awayScore, winnerTeamId },
   });
+export const clearCustomResult = (groupId: number, matchId: number) =>
+  request<Match>(`/groups/${groupId}/competition/matches/${matchId}/result`, { method: 'DELETE' });
 export const setCustomMatchDate = (groupId: number, matchId: number, matchDate: string | null) =>
   request<Match>(`/groups/${groupId}/competition/matches/${matchId}/date`, {
     method: 'PUT',

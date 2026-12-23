@@ -314,7 +314,12 @@ public final class PokerDTO {
                              @Min(0) @Max(10000000) int ante) {
     }
 
-    public record BlindClock(int level, Long endsAt, long remainingMs) {
+    /** {@code won} solo existe si lo paró la última eliminación: al deshacerla, sigue en marcha. */
+    public record BlindClock(int level, Long endsAt, long remainingMs,
+                             @JsonInclude(JsonInclude.Include.NON_NULL) Boolean won) {
+        public BlindClock(int level, Long endsAt, long remainingMs) {
+            this(level, endsAt, remainingMs, null);
+        }
     }
 
     /**

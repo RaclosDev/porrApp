@@ -33,7 +33,8 @@ const MAX_EXTRAS = 99;
 export default function PokerLivePlayers({ league, session, busy, change, editor, edit }: Props) {
   const [swapping, setSwapping] = useState<{ playerId: number; name: string } | null>(null);
   const out = new Set(session.eliminations);
-  const last = session.entries.length <= 1;
+  // El último que sigue en juego no se puede quitar.
+  const last = session.entries.length - out.size <= 1;
 
   async function remove(playerId: number, name: string, paidCents: number, restorable: boolean) {
     // Sin recompras, add-ons ni eliminación, volver a sentarlo deja la mesa como estaba: se hace al
@@ -100,7 +101,7 @@ export default function PokerLivePlayers({ league, session, busy, change, editor
                   type="button"
                   className="glass-btn poker-edit-swap"
                   aria-haspopup="dialog"
-                  aria-label={`Cambiar por… a ${entry.name}`}
+                  aria-label={`Cambiar a ${entry.name} por otro jugador`}
                   disabled={busy}
                   onClick={() => setSwapping({ playerId: entry.playerId, name: entry.name })}
                 >
@@ -112,7 +113,7 @@ export default function PokerLivePlayers({ league, session, busy, change, editor
                 type="button"
                 className="glass-btn poker-live-remove"
                 aria-label={`Quitar a ${entry.name} de la mesa`}
-                disabled={busy || last}
+                disabled={busy || (last && !out.has(entry.playerId))}
                 onClick={() =>
                   void remove(
                     entry.playerId,

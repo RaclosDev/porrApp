@@ -51,7 +51,7 @@ class MatchReopenedNotifierTest {
         notifier.notifyMembers(reopened);
 
         verify(delivery).deliver(eq(Set.of(2L)), argThat((PushMessage message) ->
-                message.body().equals("Norte - Sur cambia de fecha en Los del barrio. Puedes cambiar tu predicción.")
+                message.body().equals("Norte - Sur vuelve a estar abierto en Los del barrio. Puedes cambiar tu predicción.")
                         && message.url().equals("/?group=5")));
     }
 

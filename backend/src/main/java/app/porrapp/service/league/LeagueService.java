@@ -23,6 +23,7 @@ import app.porrapp.model.SeasonPhase;
 import app.porrapp.model.Sport;
 import app.porrapp.scoring.ScoringRuleSet;
 import app.porrapp.util.JoinCodeGenerator;
+import app.porrapp.util.TextSanitizer;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.CacheEvict;
@@ -155,7 +156,7 @@ public class LeagueService {
         boolean changed = false;
 
         if (newName != null) {
-            if (newName.trim().isEmpty()) {
+            if (TextSanitizer.isInvisible(newName)) {
                 throw BusinessException.badRequest("El nombre no puede estar vacío");
             }
             group.setName(newName.trim());

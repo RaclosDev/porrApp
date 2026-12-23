@@ -483,8 +483,8 @@ it('actualiza el reloj, limita las compras y permite corregir movimientos antes 
   click('Cerrar torneo');
   vi.useRealTimers();
   const dialog = screen.getByRole('dialog', { name: '¿Cerrar el torneo?' });
-  expect(within(dialog).getByLabelText('Dinero para 1.º Ana')).toHaveValue(21);
-  expect(within(dialog).getByLabelText('Puntos para 2.º Luis')).toHaveValue(4);
+  expect(within(dialog).getByLabelText('Dinero para 1.º Ana')).toHaveValue('21');
+  expect(within(dialog).getByLabelText('Puntos para 2.º Luis')).toHaveValue('4');
   // Con dinero al lado, cada fila dice de quién es.
   expect(
     [...dialog.querySelectorAll('.poker-payout-player')].map((item) => item.textContent),
@@ -834,7 +834,7 @@ it('reutiliza las reglas del torneo anterior', async () => {
   expect(empty.querySelector('ol')).not.toBeInTheDocument();
   click('Preparar torneo');
   await screen.findByLabelText('Entrada (€)');
-  expect(screen.getByLabelText('Entrada (€)')).toHaveValue(10);
+  expect(screen.getByLabelText('Entrada (€)')).toHaveValue('10');
   click('Siguiente');
   click('Siguiente');
   expect(screen.getByLabelText('Puesto 1 (%)')).toHaveValue(70);
@@ -899,7 +899,7 @@ it('copia el formato de cualquier torneo jugado sin tocar la fecha ni heredar im
   ]);
   click('sáb 21');
   chooseOption(picker, '12');
-  expect(screen.getByLabelText('Entrada (€)')).toHaveValue(25);
+  expect(screen.getByLabelText('Entrada (€)')).toHaveValue('25');
   expect(screen.getByLabelText('Fichas iniciales')).toHaveValue(20000);
   click('Siguiente');
   expect(screen.getByLabelText('Activar ante')).toBeChecked();
@@ -918,6 +918,28 @@ it('copia el formato de cualquier torneo jugado sin tocar la fecha ni heredar im
       },
     }),
   );
+});
+
+it('volver a la mesa sin finalizar reanuda el reloj que se paró', () => {
+  const command = vi.fn().mockResolvedValue(true);
+  render(
+    <PokerLive
+      session={{
+        ...session,
+        startedAt: 1,
+        clock: { level: 0, endsAt: 61_000, remainingMs: 60_000 },
+      }}
+      owner
+      busy={false}
+      serverNow={1000}
+      receivedAt={Date.now()}
+      onCommand={command}
+    />,
+  );
+  click('Finalizar torneo');
+  expect(command).toHaveBeenLastCalledWith('PAUSE');
+  click('Volver a la mesa');
+  expect(command).toHaveBeenLastCalledWith('RESUME');
 });
 
 it('finaliza con las fichas de los supervivientes y deja ajustar el reparto antes de guardar', async () => {
@@ -955,11 +977,11 @@ it('finaliza con las fichas de los supervivientes y deja ajustar el reparto ante
   const status = () => within(dialog).getByRole('status');
   // Pacto entre Ana (20.000) y Luis (10.000): ICM sugiere más dinero a quien tiene más fichas y los
   // puntos, por defecto, a partes iguales.
-  expect(within(dialog).getByLabelText('Dinero para 1.º Ana')).toHaveValue(17);
-  expect(within(dialog).getByLabelText('Dinero para 2.º Luis')).toHaveValue(13);
-  expect(within(dialog).getByLabelText('Puntos para 1.º Ana')).toHaveValue(4.5);
+  expect(within(dialog).getByLabelText('Dinero para 1.º Ana')).toHaveValue('17');
+  expect(within(dialog).getByLabelText('Dinero para 2.º Luis')).toHaveValue('13');
+  expect(within(dialog).getByLabelText('Puntos para 1.º Ana')).toHaveValue('4,5');
   click('A partes iguales');
-  expect(within(dialog).getByLabelText('Dinero para 1.º Ana')).toHaveValue(15);
+  expect(within(dialog).getByLabelText('Dinero para 1.º Ana')).toHaveValue('15');
   set('Dinero para 2.º Luis', '14', within(dialog));
   expect(status()).toHaveTextContent(`Sobran${money(100)}`);
   set('Dinero para 2.º Luis', '16', within(dialog));
@@ -1008,12 +1030,12 @@ it('sin contar fichas, los que siguen comparten el primer puesto a partes iguale
   click('Revisar premios y finalizar');
   const dialog = screen.getByRole('dialog', { name: '¿Finalizar el torneo?' });
   expect(within(dialog).queryByRole('button', { name: 'Según fichas (ICM)' })).toBeNull();
-  expect(within(dialog).getByLabelText('Dinero para 1.º Ana')).toHaveValue(15);
-  expect(within(dialog).getByLabelText('Dinero para 1.º Luis')).toHaveValue(15);
+  expect(within(dialog).getByLabelText('Dinero para 1.º Ana')).toHaveValue('15');
+  expect(within(dialog).getByLabelText('Dinero para 1.º Luis')).toHaveValue('15');
   // Solo se ven los que siguen; el siguiente clasificado se añade si se acuerda darle algo.
   expect(within(dialog).queryByLabelText('Dinero para 3.º Paz')).toBeNull();
   click('Añadir siguiente clasificado');
-  expect(within(dialog).getByLabelText('Dinero para 3.º Paz')).toHaveValue(0);
+  expect(within(dialog).getByLabelText('Dinero para 3.º Paz')).toHaveValue('0');
   expect(screen.queryByRole('button', { name: 'Añadir siguiente clasificado' })).toBeNull();
   // Una casilla vacía cuenta como 0 y deja guardar.
   set('Puntos para 1.º Luis', '', within(dialog));

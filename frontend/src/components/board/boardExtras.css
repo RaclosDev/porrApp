@@ -1,4 +1,9 @@
 @layer components {
+  /* La caja recibe el foco al abrirse para que Tab siga por sus campos: es el sitio, no un control. */
+  .board-edit:focus-visible {
+    outline: none !important;
+  }
+
   /* Un botón secundario apagado se veía igual que activo: atenuado, como el principal. */
   .board .glass-btn:disabled {
     opacity: 0.5;
@@ -15,5 +20,66 @@
   /* El cromo ya deja sitio al número del puesto: sin este margen el empate no sobresale del primero. */
   .poker-podium .matchday-podium-faces {
     margin-top: 0;
+  }
+}
+
+@layer games {
+  /* Un nombre largo o una pareja, en dos líneas como mucho y dentro de su sitio. */
+  .board-sheet .board-score-side {
+    grid-template-rows: auto 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .board-sheet .board-score-name,
+  .board-sheet .board-points-name > span:last-child {
+    display: -webkit-box;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    line-height: 1.25;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  .board-sheet .board-score-name {
+    align-self: center;
+  }
+
+  /* El número de la ronda es el botón que la corrige, con el aspecto de siempre. */
+  .board-entry-open {
+    padding: 0;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-align: inherit;
+    text-transform: inherit;
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
+
+  /* Con la letra grande, el enlace baja debajo del título en vez de pisarlo. */
+  :is(.board, .board-home) .home-list-header {
+    flex-wrap: wrap;
+  }
+
+  :is(.board, .board-home) .home-list-header h2 {
+    flex: 1 1 9rem;
+  }
+
+  .board-night-points strong {
+    white-space: nowrap;
+  }
+
+  .board-team-names {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .board-team-names .glass-input {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
   }
 }

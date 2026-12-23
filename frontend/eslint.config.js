@@ -20,7 +20,7 @@ export default tseslint.config(
       // SelectMenu es el desplegable propio: su botón es el control de la etiqueta que lo envuelve.
       'jsx-a11y/label-has-associated-control': [
         'error',
-        { depth: 3, controlComponents: ['SelectMenu'] },
+        { depth: 3, controlComponents: ['SelectMenu', 'DecimalInput'] },
       ],
       // Las regiones con scroll necesitan foco para desplazarse con el teclado.
       'jsx-a11y/no-noninteractive-tabindex': ['error', { roles: ['tabpanel', 'region'] }],
