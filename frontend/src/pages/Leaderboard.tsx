@@ -298,9 +298,9 @@ function Leaderboard() {
         className={`table-container paper-panel album-sheet max-w-350 my-0 mx-auto ${showDetail ? 'show-detail' : ''}`}
       >
         <div className="matchday-ranking-heading">
-          <h2 className="poster-title">
+          <h1 className="poster-title">
             {byMatchday ? `Clasificación · ${matchdayName}` : 'Clasificación general'}
-          </h2>
+          </h1>
           {(!byMatchday || summaryMatchday?.current) && <RankingLive />}
           <button
             type="button"
