@@ -9,7 +9,7 @@ import { computeCustomGroupTables } from '../utils/customBracket';
 import { KNOCKOUT_ROUNDS } from '../utils/knockoutRounds';
 import { computeSwissStandings } from '../utils/officialTournament';
 import { groupStandings, isLolCompetition } from '../utils/standingsGroups';
-import { isNbaRegularSeason } from '../utils/nbaPlayoffs';
+import { isNbaCompetition, isNbaRegularSeason } from '../utils/nbaPlayoffs';
 import { normalizeCountryName } from '../utils/constants';
 import {
   currentRoundMatches,
@@ -20,12 +20,16 @@ import {
 } from '../utils/homeMatches';
 import { displayRoundLabel, sortFightCard } from '../utils/matchday';
 import { knockoutDrawPendingText } from '../utils/knockoutDrawPending';
+import { useCustomLock } from './useCustomLock';
 import { useSortedGroups } from './useSortedGroups';
 import { nflOverall, nflRecord } from '../utils/nflStandings';
 import type { Match } from '../types/api';
 import type { LeagueKind } from '../context/leagueKind';
 
 const MINI_TABLE_SIZE = 5;
+
+const dayAndMonth = (date: string) =>
+  new Date(date).toLocaleDateString('es-ES', { day: 'numeric', month: 'long' });
 
 /** De dónde salen los partidos y la tabla de la portada; `null`: la clase no tiene esta portada. */
 type LeagueHomeSource = 'matchday' | 'custom' | 'groupStage' | 'official' | null;
@@ -133,6 +137,8 @@ export function useLeagueHomeData(): LeagueHomeData {
   const { allGames: competitionGames } = useLeagueMatches();
   const format = HOME_SOURCE[leagueKind];
   const knockoutDraw = leagueKind === 'knockoutDraw';
+  const nbaPlayoffs = knockoutDraw && isNbaCompetition(activeCompetitionExternalId);
+  const playoffsStart = useCustomLock(nbaPlayoffs ? activeGroupId : null).state?.playoffsStart;
   const season = leagueKind === 'season';
   // En la UFC no hay tabla de equipos (los «equipos» son luchadores): su tabla es la cartelera.
   const ufc = leagueKind === 'fightCard';
@@ -344,10 +350,12 @@ export function useLeagueHomeData(): LeagueHomeData {
         to: '/bracket',
         action: 'ver resultados',
         allTo: '/bracket',
-        // Antes del sorteo no hay cruces: se explica cuándo empiezan, no que no haya partidos.
-        empty: knockoutDraw
-          ? knockoutDrawPendingText(activeCompetitionExternalId)
-          : 'Aún no hay partidos programados.',
+        // Antes del sorteo no hay cruces: se explica cuándo empiezan, no que no haya partidos. La NBA no sortea.
+        empty: playoffsStart
+          ? `Los playoffs empiezan el ${dayAndMonth(playoffsStart)}.`
+          : knockoutDraw && !nbaPlayoffs
+            ? knockoutDrawPendingText(activeCompetitionExternalId)
+            : 'Aún no hay partidos programados.',
       },
       standings,
     };
@@ -363,6 +371,8 @@ export function useLeagueHomeData(): LeagueHomeData {
     sortedGroups,
     customTeams,
     knockoutDraw,
+    nbaPlayoffs,
+    playoffsStart,
     activeGroupMultiCompetition,
     winLoss,
     lol,
