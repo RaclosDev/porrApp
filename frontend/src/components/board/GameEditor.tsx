@@ -37,6 +37,9 @@ const TYPES: { value: FieldType; label: string }[] = [
   { value: 'BOOL', label: 'Sí/no' },
 ];
 
+/** Tope del servidor para apartados y datos extra juntos. */
+const MAX_FIELDS = 12;
+
 const WEIGHTS = [
   { value: 1, label: 'Como cualquier otro' },
   { value: 2, label: 'Cuenta doble' },
@@ -107,7 +110,10 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
     sheet === 'ROUND_WINS' || (sheet === 'ROUND_POINTS' && (!mode || mode === 'BIDS'));
   const systemInfo = POINT_SYSTEMS.find((item) => item.id === system) ?? POINT_SYSTEMS[0];
   const categoryList = listOf(categories);
+  const extraCategories =
+    mode === 'CATEGORIES' ? Math.max(0, categoryList.length + fields.length - MAX_FIELDS) : 0;
   const ready =
+    extraCategories === 0 &&
     name.trim() !== '' &&
     (mode !== 'COUNTDOWN' || (rules.start ?? 0) >= 2) &&
     (mode !== 'CATEGORIES' || categoryList.length > 0);
@@ -128,7 +134,7 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
   /** Los apartados escritos, como contadores con clave propia. */
   const categoryFields = (): BoardField[] => {
     const taken = new Set(fields.map((field) => field.key));
-    return categoryList.slice(0, 12 - fields.length).map((label) => {
+    return categoryList.map((label) => {
       let key = slug(label);
       while (taken.has(key)) key = `${key}-2`;
       taken.add(key);
@@ -333,6 +339,12 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
           </Field>
         )}
       </div>
+      {extraCategories > 0 && (
+        <p className="poker-note board-unbalanced" role="alert">
+          Máximo {MAX_FIELDS} {fields.length > 0 ? 'entre apartados y datos extra' : 'apartados'}:{' '}
+          {extraCategories === 1 ? 'sobra 1' : `sobran ${extraCategories}`}
+        </p>
+      )}
       {mode === 'BIDS' && (
         <p className="poker-note">
           Acertar las bazas pedidas da 10 puntos y 5 más por cada baza; fallar resta 5 por cada baza

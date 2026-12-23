@@ -327,9 +327,27 @@ class BoardLeagueIntegrationTest {
         JsonNode knockout = ok(send("POST", otherBase + "/tournaments", owner, Map.of("format", "KNOCKOUT",
                 "gameId", foos, "playerIds", four)), 201);
         long koNight = knockout.get("nightId").asLong();
+        // Mientras no se empareje la siguiente, sí se corrige.
         playRound(otherBase, owner, koNight, true);
+        long early = knockout.get("matches").get(0).get("id").asLong();
+        assertThat(ok(send("POST", otherBase + "/matches/" + early + "/reopen", owner, null), 200)
+                .get("status").asText()).isEqualTo("PLAYING");
+        ok(send("POST", otherBase + "/matches/" + early + "/finish", owner, null), 200);
         JsonNode final_ = ok(send("POST", otherBase + "/nights/" + koNight + "/tournament/next", owner, null), 200);
         assertThat(final_.get("round").asInt()).isEqualTo(2);
+        // Con la final emparejada, una semifinal ya no se reabre, ni se le cambia el puesto ni se borra.
+        JsonNode semi = null;
+        for (JsonNode match : final_.get("matches")) if (match.get("tournamentRound").asInt() == 1) semi = match;
+        String semiPath = otherBase + "/matches/" + semi.get("id").asLong();
+        assertThat(ok(send("GET", semiPath, owner, null), 200).get("canReopen").asBoolean()).isFalse();
+        var reopened = send("POST", semiPath + "/reopen", owner, null);
+        assertThat(reopened.statusCode()).isEqualTo(409);
+        assertThat(reopened.body()).contains("La ronda siguiente ya está emparejada");
+        assertThat(send("POST", semiPath + "/finish", owner, Map.of("placements", Map.of(
+                semi.get("sides").get(0).get("id").asText(), 2, semi.get("sides").get(1).get("id").asText(), 1)))
+                .statusCode()).isEqualTo(409);
+        assertThat(send("DELETE", semiPath, owner, null).statusCode()).isEqualTo(409);
+        assertThat(ok(send("GET", semiPath, owner, null), 200).get("status").asText()).isEqualTo("FINISHED");
         playRound(otherBase, owner, koNight, true);
         JsonNode champion = ok(send("GET", otherBase + "/nights/" + koNight + "/tournament", owner, null), 200);
         assertThat(champion.get("finished").asBoolean()).isTrue();
@@ -740,6 +758,73 @@ class BoardLeagueIntegrationTest {
         List<Integer> numbers = new ArrayList<>();
         ok(send("GET", base, owner, null), 200).get("playing").forEach(row -> numbers.add(row.get("number").asInt()));
         assertThat(numbers).containsExactlyInAnyOrder(1, 2, 3, 4, 5);
+    }
+
+    @Test
+    void repeatingARematchWithTheSameKeyGivesOneMatch() throws Exception {
+        UserAccount owner = user("Anfitrión");
+        JsonNode league = ok(send("POST", "/api/board", owner, Map.of("name", "Revancha", "players", List.of("Bruno"))), 201);
+        String base = "/api/board/" + league.get("id").asLong();
+        long chess = ok(send("POST", base + "/games", owner, Map.of("templateKey", "ajedrez")), 201).get("id").asLong();
+        long first = ok(send("POST", base + "/matches", owner, Map.of("gameId", chess, "sides", List.of(
+                List.of(league.get("players").get(0).get("id").asLong()),
+                List.of(league.get("players").get(1).get("id").asLong())))), 201).get("id").asLong();
+        String path = base + "/matches/" + first + "/rematch";
+        Map<String, Object> key = Map.of("clientRequestId", UUID.randomUUID());
+
+        assertThat(new java.util.HashSet<>(atOnce(4, () -> ok(send("POST", path, owner, key), 201).get("id").asLong())))
+                .hasSize(1).doesNotContain(first);
+        // Sin clave (una aplicación de antes), cada petición es otra partida.
+        ok(send("POST", path, owner, null), 201);
+        assertThat(ok(send("GET", base, owner, null), 200).get("playing")).hasSize(3);
+    }
+
+    @Test
+    void aFifteenPlayerLeagueTournamentGoesPastTheNightLimit() throws Exception {
+        UserAccount owner = user("Organiza");
+        JsonNode league = ok(send("POST", "/api/board", owner, Map.of("name", "Liguilla larga", "players",
+                java.util.stream.IntStream.rangeClosed(1, 14).mapToObj(i -> "J" + i).toList())), 201);
+        String base = "/api/board/" + league.get("id").asLong();
+        List<Long> ids = new ArrayList<>();
+        league.get("players").forEach(p -> ids.add(p.get("id").asLong()));
+        long chess = ok(send("POST", base + "/games", owner, Map.of("templateKey", "ajedrez")), 201).get("id").asLong();
+        long nightId = ok(send("POST", base + "/tournaments", owner, Map.of("format", "LEAGUE", "gameId", chess,
+                "playerIds", ids)), 201).get("nightId").asLong();
+        for (int round = 1; round < 15; round++) {
+            matches.findByNightIdOrderByIdAsc(nightId).stream().filter(app.porrapp.model.BoardMatch::isPlaying)
+                    .forEach(match -> {
+                        match.setStatus("FINISHED");
+                        matches.save(match);
+                    });
+            ok(send("POST", base + "/nights/" + nightId + "/tournament/next", owner, null), 200);
+        }
+        assertThat(matches.findByNightIdOrderByIdAsc(nightId)).hasSize(105);
+        // Y queda sitio para una partida suelta esa misma noche.
+        ok(send("POST", base + "/matches", owner, Map.of("gameId", chess, "sides", List.of(
+                List.of(ids.get(0)), List.of(ids.get(1))))), 201);
+    }
+
+    @Test
+    void finishingWithAnEmptyLeaguePointIsRejected() throws Exception {
+        UserAccount owner = user("Anfitrión");
+        JsonNode league = ok(send("POST", "/api/board", owner, Map.of("name", "A mano", "players", List.of("Bruno"))), 201);
+        String base = "/api/board/" + league.get("id").asLong();
+        long game = ok(send("POST", base + "/games", owner, Map.of("name", "A mano", "sheet", "FINAL",
+                "rules", Map.of("leagueSystem", "MANUAL"))), 201).get("id").asLong();
+        JsonNode match = ok(send("POST", base + "/matches", owner, Map.of("gameId", game, "sides", List.of(
+                List.of(league.get("players").get(0).get("id").asLong()),
+                List.of(league.get("players").get(1).get("id").asLong())))), 201);
+        String path = base + "/matches/" + match.get("id").asLong();
+        long a = match.get("sides").get(0).get("id").asLong();
+        long b = match.get("sides").get(1).get("id").asLong();
+        ok(send("POST", path + "/entries", owner, Map.of("values", List.of(
+                Map.of("sideId", a, "points", 5), Map.of("sideId", b, "points", 3)))), 201);
+        Map<String, Object> points = new java.util.HashMap<>();
+        points.put(String.valueOf(a), 5);
+        points.put(String.valueOf(b), null);
+        assertThat(send("POST", path + "/finish", owner, Map.of("points", points)).statusCode()).isEqualTo(400);
+        points.put(String.valueOf(b), 0);
+        ok(send("POST", path + "/finish", owner, Map.of("points", points)), 200);
     }
 
     /** El día de juego de ahora: hasta las 6:00 cuenta como la noche anterior. */

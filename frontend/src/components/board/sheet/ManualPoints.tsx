@@ -2,6 +2,12 @@ import { useState } from 'react';
 import SideFaces from './SideFaces';
 import type { SheetPartProps } from './sheetTypes';
 
+/** El tope del servidor. */
+const MAX_MANUAL_POINTS = 100;
+
+const upToMax = (digits: string) =>
+  Number(digits) > MAX_MANUAL_POINTS ? String(MAX_MANUAL_POINTS) : digits;
+
 /** En los juegos que reparten los puntos de liga a mano: cuántos se lleva cada lado, y se termina. */
 export default function ManualPoints({ match, label, actions }: SheetPartProps) {
   const [given, setGiven] = useState<Record<number, string>>({});
@@ -13,7 +19,7 @@ export default function ManualPoints({ match, label, actions }: SheetPartProps) 
           <li key={side.id}>
             <span className="board-points-name">
               <SideFaces side={side} size={32} />
-              {label(side)}
+              <span>{label(side)}</span>
             </span>
             <input
               className="glass-input board-points-input"
@@ -24,7 +30,7 @@ export default function ManualPoints({ match, label, actions }: SheetPartProps) 
               onChange={(event) =>
                 setGiven((current) => ({
                   ...current,
-                  [side.id]: event.target.value.replace(/\D/g, '').slice(0, 3),
+                  [side.id]: upToMax(event.target.value.replace(/\D/g, '')),
                 }))
               }
             />

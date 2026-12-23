@@ -43,6 +43,8 @@ public class BoardTournamentService {
 
     static final int MIN_PLAYERS = 3;
     static final int MAX_PLAYERS = 32;
+    /** Intentos al emparejar un suizo sin repetir: de sobra para 32 jugadores. */
+    private static final int MAX_PAIRING_STEPS = 20_000;
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final BoardAccess access;
@@ -192,8 +194,9 @@ public class BoardTournamentService {
     }
 
     /**
-     * Suizo: se ordena por puntos y se empareja con el siguiente con quien no se haya jugado. Con número impar,
-     * descansa (y gana) el peor clasificado que no haya descansado aún.
+     * Suizo: se ordena por puntos y se empareja con el siguiente con quien no se haya jugado, volviendo atrás si
+     * así no se puede acabar la ronda. Con número impar, descansa (y gana) el peor clasificado que no haya
+     * descansado aún y con quien fuera nadie repita. Solo se repite un cruce si no hay otra forma.
      */
     static List<long[]> swiss(List<Long> players, List<Pairing> previous, int round) {
         if (round > swissRounds(players.size())) return List.of();
@@ -204,17 +207,21 @@ public class BoardTournamentService {
         List<Long> order = new ArrayList<>(players);
         if (round == 1) Collections.shuffle(order, RANDOM);
         else order.sort(Comparator.comparingInt((Long id) -> -points.getOrDefault(id, 0)));
-        if (order.size() % 2 == 1) {
+        List<List<Long>> options = new ArrayList<>();
+        if (order.size() % 2 == 0) {
+            options.add(order);
+        } else {
             for (int i = order.size() - 1; i >= 0; i--) {
-                if (!rested.contains(order.get(i))) {
-                    order.remove(i);
-                    break;
-                }
+                if (!rested.contains(order.get(i))) options.add(without(order, i));
             }
-            if (order.size() % 2 == 1) order.removeLast();
+            if (options.isEmpty()) options.add(without(order, order.size() - 1));
+        }
+        for (List<Long> option : options) {
+            List<long[]> pairs = new ArrayList<>();
+            if (pairWithoutRepeats(option, played, pairs, new int[]{MAX_PAIRING_STEPS})) return pairs;
         }
         List<long[]> pairs = new ArrayList<>();
-        List<Long> pool = new ArrayList<>(order);
+        List<Long> pool = new ArrayList<>(options.getFirst());
         while (pool.size() >= 2) {
             Long a = pool.removeFirst();
             int pick = 0;
@@ -227,6 +234,26 @@ public class BoardTournamentService {
             pairs.add(new long[]{a, pool.remove(pick)});
         }
         return pairs;
+    }
+
+    private static List<Long> without(List<Long> list, int index) {
+        List<Long> rest = new ArrayList<>(list);
+        rest.remove(index);
+        return rest;
+    }
+
+    /** Empareja al primero con el más cercano que deje emparejar al resto; {@code steps} acota la búsqueda. */
+    private static boolean pairWithoutRepeats(List<Long> pool, Set<String> played, List<long[]> pairs, int[] steps) {
+        if (pool.isEmpty()) return true;
+        Long a = pool.getFirst();
+        for (int i = 1; i < pool.size(); i++) {
+            if (played.contains(key(a, pool.get(i)))) continue;
+            if (steps[0]-- <= 0) return false;
+            pairs.add(new long[]{a, pool.get(i)});
+            if (pairWithoutRepeats(without(without(pool, i), 0), played, pairs, steps)) return true;
+            pairs.removeLast();
+        }
+        return false;
     }
 
     /**

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import './boardExtras.css';
 import type { BoardMatch, BoardSide } from '../../services/endpoints/board';
 import { celebrate } from '../../utils/celebrate';
 import { formatDay, isSingleShot, isSolo, rulesSummary, sideName } from './boardFormat';

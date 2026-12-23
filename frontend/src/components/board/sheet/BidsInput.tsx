@@ -27,7 +27,7 @@ export default function BidsInput(props: EntryInputProps) {
             <li key={side.id}>
               <span className="board-points-name">
                 <SideFaces side={side} size={32} />
-                {label(side)}
+                <span>{label(side)}</span>
               </span>
               <span className="board-bid-fields">
                 {(['bid', 'made'] as const).map((key) => (

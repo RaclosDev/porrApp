@@ -10,8 +10,8 @@ import { request } from '../../services/http';
 import { ApiError } from '../../services/apiError';
 import { queryKeys } from '../../services/queryKeys';
 import { confirmAction } from '../../utils/confirmAction';
-import { league, match } from '../boardFixtures';
-import type { BoardLeague } from '../../services/endpoints/board';
+import { finished, league, match } from '../boardFixtures';
+import type { BoardLeague, BoardMatch } from '../../services/endpoints/board';
 
 vi.mock(import('../../services/http'), async (original) => ({
   ...(await original()),
@@ -237,5 +237,97 @@ describe('quitar una partida', () => {
     await waitFor(() => expect(confirmAction).toHaveBeenCalled());
     expect(screen.getByRole('button', { name: 'Quitar partida' })).toBeInTheDocument();
     expect(deletes).toHaveLength(0);
+  });
+});
+
+describe('hoja con la red a medias o con otro móvil', () => {
+  type Sent = { method: string; path: string; json: Record<string, unknown> };
+  let sheet: BoardMatch;
+  let sent: Sent[];
+  /** Lo que contesta el servidor a cada escritura, por orden; si se acaban, la hoja de ahora. */
+  let answers: (() => BoardMatch)[];
+
+  beforeEach(() => {
+    sent = [];
+    answers = [];
+    sheet = match('ROUND_POINTS');
+    vi.mocked(request).mockImplementation(async (path, options) => {
+      const { method = 'GET', json } = (options ?? {}) as { method?: string; json?: unknown };
+      if (method === 'GET') return path.startsWith('/board/9/matches/') ? sheet : served;
+      sent.push({ method, path, json: json as Record<string, unknown> });
+      return (answers.shift() ?? (() => sheet))();
+    });
+  });
+  const fail = (status: number, message: string) => () => {
+    throw new ApiError(status, message);
+  };
+  const note = async (value: string) => {
+    fireEvent.change(await screen.findByLabelText('Puntos de Ana'), { target: { value } });
+    await tap(screen.getByRole('button', { name: 'Apuntar' }));
+  };
+
+  it('repetir un apunte tras perderse la respuesta lleva la misma clave; el siguiente, otra', async () => {
+    answers = [fail(0, 'Sin conexión')];
+    show('/partida?m=501');
+    await note('4');
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Sin conexión'));
+    await tap(screen.getByRole('button', { name: 'Apuntar' }));
+    await waitFor(() => expect(screen.getByLabelText('Puntos de Ana')).toHaveValue(''));
+    await note('4');
+    await waitFor(() => expect(sent).toHaveLength(3));
+    const keys = sent.map((call) => call.json.clientRequestId);
+    expect(keys[0]).toBeTruthy();
+    expect(keys[1]).toBe(keys[0]);
+    expect(keys[2]).not.toBe(keys[0]);
+  });
+
+  it('dos toques en Revancha llevan la misma clave', async () => {
+    sheet = finished(sheet);
+    show('/partida?m=501');
+    await doubleTap(await screen.findByRole('button', { name: 'Revancha' }));
+    const keys = sent.map((call) => call.json.clientRequestId);
+    expect(keys[0]).toBeTruthy();
+    expect(new Set(keys).size).toBe(1);
+  });
+
+  it('datos extra de dos a la vez: tras el 409 se manda lo propio encima de lo del otro', async () => {
+    sheet = match('ROUND_POINTS', {
+      fields: [{ key: 'color', label: 'Color', scope: 'PLAYER', type: 'TEXT' }],
+    });
+    show('/partida?m=501');
+    const color = (await screen.findAllByLabelText('Color'))[0];
+    fireEvent.change(color, { target: { value: 'Rojo' } });
+    answers = [fail(409, 'Alguien ha cambiado la partida a la vez')];
+    sheet = {
+      ...sheet,
+      version: 2,
+      fields: { mapa: 'Base' },
+      sides: sheet.sides.map((side, index) => ({
+        ...side,
+        fields: (index === 0 ? { mano: 'sí' } : { color: 'Azul' }) as Record<string, string>,
+      })),
+    };
+    await act(async () => void fireEvent.blur(color));
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[1].json).toEqual({
+      expectedVersion: 2,
+      fields: { mapa: 'Base' },
+      sideFields: { 701: { mano: 'sí', color: 'Rojo' } },
+    });
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it('partida quitada por otro: lo dice una vez y vuelve a la mesa', async () => {
+    show('/partida?m=501');
+    await screen.findByLabelText('Puntos de Ana');
+    vi.mocked(request).mockImplementation(async (path) => {
+      if (path.startsWith('/board/9/matches/')) throw new ApiError(404, 'Partida no encontrada');
+      return served;
+    });
+    await note('4');
+    expect(await screen.findByRole('heading', { name: 'Los viernes' })).toBeInTheDocument();
+    expect(vi.mocked(toast.error).mock.calls).toEqual([
+      ['Esta partida ya no existe: la han quitado'],
+    ]);
   });
 });

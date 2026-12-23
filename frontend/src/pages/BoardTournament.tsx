@@ -293,7 +293,7 @@ export default function BoardTournament({ leagueId }: { leagueId: string }) {
             {restingIn(round).length > 0 && (
               <p className="poker-note">
                 {restingIn(round).length > 1 ? 'Descansan' : 'Descansa'}{' '}
-                {restingIn(round).join(' y ')}.
+                {restingIn(round).join(' y ')}
               </p>
             )}
           </section>

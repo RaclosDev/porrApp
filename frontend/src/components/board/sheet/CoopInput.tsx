@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import Field from '../../Field';
 import { correctionTitle } from '../boardFormat';
-import { parseWhole, savedValue, sendEntry } from './entryValues';
+import { notWhole, parseWhole, savedValue, sendEntry } from './entryValues';
 import type { EntryInputProps } from './sheetTypes';
 
 /** Cooperativo: si el grupo ha ganado o perdido y, si se quiere, la puntuación. */
@@ -12,6 +12,9 @@ export default function CoopInput(props: EntryInputProps) {
   const [points, setPoints] = useState(
     () => savedValue(editing, side.id)?.points?.toString() ?? '',
   );
+  const [warned, setWarned] = useState(false);
+  const total = parseWhole(points);
+  const wrong = Number.isNaN(total);
   return (
     <section className="board-input" aria-label="Apuntar">
       <p className="field-label">{editing ? correctionTitle(match, editing) : '¿Cómo ha ido?'}</p>
@@ -38,23 +41,31 @@ export default function CoopInput(props: EntryInputProps) {
           className="glass-input"
           inputMode="numeric"
           value={points}
+          aria-invalid={(warned && wrong) || undefined}
           onChange={(event) => setPoints(event.target.value)}
         />
       </Field>
+      {warned && wrong && (
+        <p className="poker-note board-unbalanced" role="alert">
+          {notWhole(points)}
+        </p>
+      )}
       <button
         type="button"
         className="glass-btn primary-btn"
         disabled={actions.busy || won === null}
-        onClick={() =>
+        onClick={() => {
+          setWarned(wrong);
+          if (wrong) return;
           void sendEntry(
             props,
-            [{ sideId: side.id, points: parseWhole(points), won: won === true, extras: null }],
+            [{ sideId: side.id, points: total, won: won === true, extras: null }],
             () => {
               setWon(null);
               setPoints('');
             },
-          )
-        }
+          );
+        }}
       >
         Guardar resultado
       </button>

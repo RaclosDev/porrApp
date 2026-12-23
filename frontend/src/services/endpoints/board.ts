@@ -539,9 +539,11 @@ export const reopenMatch = (leagueId: number, matchId: number) =>
     fallbackError: 'No se pudo reabrir la partida',
   });
 
-export const rematch = (leagueId: number, matchId: number) =>
+/** Repetida con la misma clave devuelve la revancha ya creada. */
+export const rematch = (leagueId: number, matchId: number, clientRequestId: string) =>
   request<BoardMatch>(`${base(leagueId)}/matches/${matchId}/rematch`, {
     method: 'POST',
+    json: { clientRequestId },
     fallbackError: 'No se pudo empezar la revancha',
   });
 

@@ -22,13 +22,13 @@ export interface SheetActions {
   /** Copia el enlace para mirar; resuelve true si se ha copiado. */
   watchLink: () => Promise<boolean> | void;
   deleteMatch: () => void;
-  /** Anota los datos extra escritos: salen con `saveFields` o con lo siguiente que se envíe. */
+  /** Anota los datos extra tocados, y solo esos: salen con `saveFields` o con lo siguiente que se envíe. */
   draftFields: (
     fields: Record<string, string>,
     sideFields: Record<number, Record<string, string>>,
   ) => void;
-  /** Envía lo anotado, si hay algo. */
-  saveFields: () => void;
+  /** Envía lo anotado, si hay algo; resuelve true cuando la partida ya lo tiene. */
+  saveFields: () => Promise<boolean> | void;
   regroup?: () => void;
 }
 
