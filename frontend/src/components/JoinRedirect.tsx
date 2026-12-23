@@ -14,6 +14,7 @@ import { myGroupsQuery } from '../services/queries';
 import { queryKeys } from '../services/queryKeys';
 import { LeagueAvatar } from './Avatar';
 import { errorMessage } from '../utils/errors';
+import { isApiError } from '../services/apiError';
 import type { Group } from '../types/api';
 import { isMatchBasedFormat } from '../utils/poolFormat';
 import { isScoreboardLeague } from '../utils/scoreboardLeague';
@@ -21,6 +22,9 @@ import { claimBoardPlayer } from '../services/endpoints/board';
 import { fetchPokerLeague, setPokerAttendance } from '../services/endpoints/poker';
 import { safeLocal } from '../services/safeStorage';
 import { TO_PENDING } from '../utils/toPending';
+
+/** Respuestas del servidor que dicen que ese código no vale; las demás pueden ser pasajeras. */
+const REJECTED = new Set([400, 404, 410]);
 
 /** Dónde empieza la liga recién abierta: las de jornadas en sus jornadas; el resto, en el inicio. */
 const landingOf = (tableLeague: boolean, poolFormat?: string | null) =>
@@ -93,9 +97,16 @@ export default function JoinRedirect() {
   const membership = useQuery(myGroupsQuery(signedIn));
   const preview = invitation.data;
 
+  // Se guarda solo para quien aún tiene que entrar o crear su cuenta, y con la invitación ya comprobada:
+  // otras pantallas traen aquí mientras exista. Con la sesión puesta basta la dirección, y volver atrás
+  // tiene que dejar salir. Un fallo de red o del servidor no olvida la de quien no ha entrado.
+  const invitationValid = Boolean(preview);
+  const rejected = isApiError(invitation.error) && REJECTED.has(invitation.error.status);
   useEffect(() => {
-    if (normalizedCode) safeLocal.setItem('pendingJoinCode', normalizedCode);
-  }, [normalizedCode]);
+    if (!normalizedCode || joining.current) return;
+    if (rejected || (signedIn && !busy)) safeLocal.removeItem('pendingJoinCode');
+    else if (invitationValid) safeLocal.setItem('pendingJoinCode', normalizedCode);
+  }, [normalizedCode, rejected, invitationValid, signedIn, busy]);
 
   // Una liga de juegos de mesa no tiene jornadas: su inicio es el marcador.
   const scoreboard = isScoreboardLeague(preview);
