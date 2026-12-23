@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { KeyRound, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -11,6 +11,7 @@ import {
   markPasskeyPromptAnswered,
 } from '../utils/passkeyPrompt';
 import { errorMessage } from '../utils/errors';
+import { confirmAction } from '../utils/confirmAction';
 import { useFlip } from '../hooks/useFlip';
 
 const PASSKEYS_QUERY_KEY = ['passkeys'] as const;
@@ -40,6 +41,14 @@ export default function PasskeySettings() {
   const listRef = useFlip<HTMLUListElement>(
     (passkeys ?? []).map((passkey) => passkey.id).join(','),
   );
+  // Los botones se apagan mientras se borra y el foco se pierde: al terminar va a este elemento.
+  const addButton = useRef<HTMLButtonElement>(null);
+  const refocus = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (busy || !refocus.current) return;
+    refocus.current.focus();
+    refocus.current = null;
+  }, [busy, passkeys]);
   if (!supported) return null;
 
   const setPasskeys = (list: PasskeySummary[]) =>
@@ -64,10 +73,20 @@ export default function PasskeySettings() {
     }
   };
 
-  const remove = async (passkey: PasskeySummary) => {
+  const remove = async (passkey: PasskeySummary, button: HTMLButtonElement) => {
+    if (
+      !(await confirmAction({
+        title: `¿Borrar la llave «${passkey.name}»?`,
+        message: 'Ya no podrás entrar con ella.',
+        confirmLabel: 'Borrar llave',
+      }))
+    )
+      return;
     setBusy(true);
+    refocus.current = button;
     try {
       setPasskeys(await deletePasskey(passkey.id));
+      refocus.current = addButton.current;
       toast.success(`Llave «${passkey.name}» borrada.`);
     } catch (err) {
       toast.error(errorMessage(err, 'No se pudo borrar la llave de acceso'));
@@ -107,7 +126,7 @@ export default function PasskeySettings() {
                 aria-label={`Borrar la llave ${passkey.name}`}
                 title="Borrar"
                 disabled={busy}
-                onClick={() => void remove(passkey)}
+                onClick={(event) => void remove(passkey, event.currentTarget)}
               >
                 <Trash2 size={16} aria-hidden="true" />
               </button>
@@ -116,6 +135,7 @@ export default function PasskeySettings() {
         </ul>
       )}
       <button
+        ref={addButton}
         type="button"
         className="glass-btn text-[0.8125rem] self-start flex items-center gap-1.5"
         disabled={busy}

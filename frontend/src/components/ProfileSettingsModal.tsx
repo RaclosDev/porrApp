@@ -22,6 +22,7 @@ import PasskeySettings from './PasskeySettings';
 import { UserAvatar } from './Avatar';
 import { errorMessage } from '../utils/errors';
 import { useDialogFocus } from '../hooks/useDialogFocus';
+import { useSwapFocus } from '../hooks/useSwapFocus';
 import { confirmAction } from '../utils/confirmAction';
 import { leaveDialog } from '../utils/unsavedChanges';
 import { passkeysSupported } from '../utils/webauthn';
@@ -71,6 +72,9 @@ export default function ProfileSettingsModal({
   const [error, setError] = useState('');
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const cancelDelete = useRef<HTMLButtonElement>(null);
+  const askDelete = useRef<HTMLButtonElement>(null);
+  useSwapFocus(confirmingDelete, cancelDelete, askDelete);
   const [deleteError, setDeleteError] = useState('');
   const [exporting, setExporting] = useState(false);
   const navigate = useNavigate();
@@ -151,6 +155,7 @@ export default function ProfileSettingsModal({
   };
 
   const unchanged = name.trim() === (userName || '');
+  const tooShort = name.trim().length < 2;
 
   const finish = async (saveChanges: boolean) => {
     if (finishing || saving) return;
@@ -263,7 +268,7 @@ export default function ProfileSettingsModal({
                   id="profile-name-input"
                   label="Nombre público"
                   hint={onboarding ? undefined : 'El que ven tus amigos.'}
-                  error={error}
+                  error={error || (tooShort && !unchanged ? 'Mínimo 2 caracteres.' : '')}
                 >
                   {(control) => (
                     <div className="flex gap-2">
@@ -280,7 +285,7 @@ export default function ProfileSettingsModal({
                           type="button"
                           className="glass-btn primary-btn py-1.5 px-3.5 font-bold"
                           onClick={saveName}
-                          disabled={saving || finishing || unchanged || name.trim().length < 2}
+                          disabled={saving || finishing || unchanged || tooShort}
                         >
                           {saving ? 'Guardando…' : 'Guardar'}
                         </button>
@@ -343,6 +348,7 @@ export default function ProfileSettingsModal({
                   </p>
                   <div className="flex gap-2 flex-wrap">
                     <button
+                      ref={cancelDelete}
                       type="button"
                       className="glass-btn text-[0.8125rem]"
                       disabled={deleting}
@@ -365,6 +371,7 @@ export default function ProfileSettingsModal({
                 </div>
               ) : (
                 <button
+                  ref={askDelete}
                   type="button"
                   className="glass-btn text-[0.8125rem] self-start text-[var(--miss)]"
                   onClick={() => setConfirmingDelete(true)}
@@ -389,7 +396,7 @@ export default function ProfileSettingsModal({
             <button
               type="button"
               className="glass-btn primary-btn text-[0.8125rem]"
-              disabled={finishing || saving || name.trim().length < 2}
+              disabled={finishing || saving || tooShort}
               onClick={() => finish(true)}
             >
               {finishing ? 'Guardando…' : 'Guardar y continuar'}
