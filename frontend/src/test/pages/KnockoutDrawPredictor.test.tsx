@@ -278,4 +278,26 @@ describe('KnockoutDrawPredictor', () => {
 
     expect(await screen.findByText(/Se predice desde dieciseisavos/)).toBeInTheDocument();
   });
+
+  it('enseña lo guardado al volver la red aunque la predicción sea la misma', async () => {
+    const prediction = (team: string) =>
+      ({ key: '7', data: { customRounds: [[null, team]], champion: null } }) as never;
+    vi.mocked(api.fetchCustomLockState).mockResolvedValue(lockState());
+    vi.mocked(leaguePredictions.useMyLeaguePrediction).mockReturnValue(prediction('Benfica'));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const page = () => (
+      <QueryClientProvider client={client}>
+        <KnockoutDrawPredictor />
+      </QueryClientProvider>
+    );
+    const { rerender } = render(page());
+    const pressed = (name: string) => screen.getByRole('button', { name: new RegExp(name) });
+    await screen.findByRole('tab', { name: 'Playoff' });
+    expect(pressed('Benfica')).toHaveAttribute('aria-pressed', 'true');
+
+    vi.mocked(leaguePredictions.useMyLeaguePrediction).mockReturnValue(prediction('Real Madrid'));
+    rerender(page());
+    await waitFor(() => expect(pressed('Real Madrid')).toHaveAttribute('aria-pressed', 'true'));
+    expect(pressed('Benfica')).toHaveAttribute('aria-pressed', 'false');
+  });
 });

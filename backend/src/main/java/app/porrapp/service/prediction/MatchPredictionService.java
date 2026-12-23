@@ -42,7 +42,7 @@ public class MatchPredictionService {
     private final FightRepository fightRepository;
     private final ReopeningGuard reopeningGuard;
 
-    private static final String FROZEN = "Moviste la fecha con las predicciones ya cerradas: la tuya se queda como estaba";
+    private static final String FROZEN = "Moviste la fecha o quitaste el resultado con las predicciones ya cerradas: la tuya se queda como estaba";
 
     /** Valor de {@code round} que pide solo la jornada en curso: lo que enseña la portada de la liga. */
     public static final String CURRENT_ROUND = "current";

@@ -159,6 +159,32 @@ class CustomLockServiceTest {
     }
 
     @Test
+    void whatAlreadyHasAResultIsClosedBeforeTheSingleDate() {
+        Match group = match("group", "A", "A", "B", NOW.plus(1, ChronoUnit.DAYS));
+        Match other = match("group", "A", "A", "C", NOW.plus(1, ChronoUnit.DAYS));
+        Match tie = match("bracket-1", null, "A", "B", null);
+        match("bracket-1", null, "C", "D", null);
+        for (PredictionLockMode mode : List.of(PredictionLockMode.FIXED_DATE, PredictionLockMode.FIRST_MATCH)) {
+            Edition edition = edition(mode, 0);
+            edition.setLockDate(NOW.plus(5, ChronoUnit.DAYS));
+            group.setFinished(false);
+            other.setFinished(false);
+            tie.setFinished(false);
+            assertFalse(service.state(edition).anyLocked());
+
+            group.setFinished(true);
+            tie.setFinished(true);
+            var state = service.state(edition);
+            assertEquals(List.of(List.of(true, false), List.of(false)), state.picks());
+            assertEquals(List.of(), state.groups());
+            assertTrue(state.anyLocked());
+            assertFalse(state.fullyLocked());
+            other.setFinished(true);
+            assertEquals(List.of("A"), service.state(edition).groups());
+        }
+    }
+
+    @Test
     void firstMatchLockIgnoresByesAndAppliesTheMargin() {
         match("bracket-1", null, "E", null, NOW.plus(1, ChronoUnit.HOURS));
         match("bracket-1", null, "A", "B", NOW.plus(2, ChronoUnit.DAYS));

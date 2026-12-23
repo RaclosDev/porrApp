@@ -288,7 +288,7 @@
   min-height: 44px;
 }
 
-.league-admin-member-actions {
+.league-admin-member-actions:not(.custom-admin-list *) {
   flex-basis: 100%;
   justify-content: flex-start;
   padding: 4px 0 8px 48px;

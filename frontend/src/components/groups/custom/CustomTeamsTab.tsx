@@ -4,20 +4,24 @@ import { addCustomTeam, deleteCustomTeam, setCustomTeamLogo } from '../../../ser
 import type { CustomTeam } from '../../../services/api';
 import type { Group } from '../../../types/api';
 import Flag from '../../Flag';
-import type { SaveAction } from './customCompetition';
+import { focusSoon, type SaveAction } from './customCompetition';
 import Field from '../../Field';
 
 /** Alta de equipos (con grupo y escudo), cambio de escudo y borrado. */
 export default function CustomTeamsTab({
   group,
   teams,
+  predicted,
   save,
 }: {
   group: Group;
   teams: CustomTeam[];
+  /** Ya hay predicciones: los equipos no se tocan (por jornadas sí se añaden). */
+  predicted: boolean;
   save: SaveAction;
 }) {
   const withGroups = group.poolFormat === 'FULL_BRACKET';
+  const closed = predicted && group.poolFormat !== 'MATCH_DAY';
   const [name, setName] = useState('');
   const [teamGroup, setTeamGroup] = useState('');
   const [logo, setLogo] = useState('');
@@ -43,6 +47,13 @@ export default function CustomTeamsTab({
             Añadir equipo
           </h3>
         </div>
+        {predicted && (
+          <p className="league-admin-muted">
+            {closed
+              ? 'Con predicciones hechas ya no se añaden ni se quitan equipos.'
+              : 'Con predicciones hechas ya no se quitan equipos.'}
+          </p>
+        )}
         <form
           className="custom-admin-form"
           onSubmit={(event) => {
@@ -60,7 +71,7 @@ export default function CustomTeamsTab({
               if (!ok) return;
               setName('');
               setLogo('');
-              document.getElementById('custom-admin-team-name')?.focus();
+              focusSoon('custom-admin-team-name');
             });
           }}
         >
@@ -74,6 +85,7 @@ export default function CustomTeamsTab({
               id="custom-admin-team-name"
               className="glass-input"
               required
+              disabled={closed}
               maxLength={100}
               autoComplete="off"
               value={name}
@@ -91,6 +103,7 @@ export default function CustomTeamsTab({
                 id="custom-admin-team-group"
                 className="glass-input"
                 required
+                disabled={closed}
                 maxLength={50}
                 autoComplete="off"
                 value={teamGroup}
@@ -109,6 +122,7 @@ export default function CustomTeamsTab({
               id="custom-admin-team-logo"
               className="glass-input"
               type="url"
+              disabled={closed}
               pattern="https://.*"
               title="debe empezar por https://"
               maxLength={500}
@@ -117,12 +131,12 @@ export default function CustomTeamsTab({
               placeholder="https://…/escudo.png"
             />
           </Field>
-          <button type="submit" className="league-admin-btn is-primary">
+          <button type="submit" className="league-admin-btn is-primary" disabled={closed}>
             <Plus size={15} aria-hidden="true" />
             Añadir equipo
           </button>
         </form>
-        {withGroups && (
+        {withGroups && !closed && (
           <p className="field-hint mt-2.5">
             El grupo se mantiene entre altas para que añadas varios equipos seguidos.
           </p>
@@ -151,6 +165,7 @@ export default function CustomTeamsTab({
                 {section.teams.map((team) => (
                   <li
                     key={team.id}
+                    tabIndex={-1}
                     className={`league-admin-member ${deleteTarget === team.id ? 'is-confirming' : ''}`}
                   >
                     <div className="league-admin-member-main">
@@ -181,7 +196,10 @@ export default function CustomTeamsTab({
                               void save(
                                 () => deleteCustomTeam(group.id, team.id),
                                 `${team.name} eliminado`,
-                              ).then(() => setDeleteTarget(null))
+                              ).then((ok) => {
+                                setDeleteTarget(null);
+                                if (!ok) focusSoon(`custom-admin-delete-${team.id}`);
+                              })
                             }
                           >
                             Sí
@@ -189,7 +207,10 @@ export default function CustomTeamsTab({
                           <button
                             type="button"
                             className="league-admin-mini-btn"
-                            onClick={() => setDeleteTarget(null)}
+                            onClick={() => {
+                              setDeleteTarget(null);
+                              focusSoon(`custom-admin-delete-${team.id}`);
+                            }}
                             autoFocus
                           >
                             No
@@ -199,6 +220,7 @@ export default function CustomTeamsTab({
                         <>
                           <button
                             type="button"
+                            id={`custom-admin-edit-logo-${team.id}`}
                             className="league-admin-icon-btn"
                             aria-expanded={editingLogo === team.id}
                             aria-controls={`custom-admin-logo-${team.id}`}
@@ -213,6 +235,8 @@ export default function CustomTeamsTab({
                           </button>
                           <button
                             type="button"
+                            id={`custom-admin-delete-${team.id}`}
+                            disabled={predicted}
                             className="league-admin-icon-btn is-danger"
                             aria-label={`Eliminar equipo ${team.name}`}
                             title="Eliminar equipo"
@@ -232,7 +256,11 @@ export default function CustomTeamsTab({
                           void save(
                             () => setCustomTeamLogo(group.id, team.id, logoDraft.trim() || null),
                             logoDraft.trim() ? 'Escudo actualizado' : 'Escudo quitado',
-                          ).then((ok) => ok && setEditingLogo(null));
+                          ).then((ok) => {
+                            if (!ok) return;
+                            setEditingLogo(null);
+                            focusSoon(`custom-admin-edit-logo-${team.id}`);
+                          });
                         }}
                       >
                         <Field
@@ -259,7 +287,10 @@ export default function CustomTeamsTab({
                         <button
                           type="button"
                           className="league-admin-btn is-ghost"
-                          onClick={() => setEditingLogo(null)}
+                          onClick={() => {
+                            setEditingLogo(null);
+                            focusSoon(`custom-admin-edit-logo-${team.id}`);
+                          }}
                         >
                           Cancelar
                         </button>

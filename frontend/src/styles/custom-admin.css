@@ -60,6 +60,11 @@
     flex-wrap: wrap;
   }
 
+  .custom-admin-list .league-admin-icon-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
   .custom-admin-group + .custom-admin-group {
     margin-top: 14px;
   }

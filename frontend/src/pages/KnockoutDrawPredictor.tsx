@@ -59,7 +59,8 @@ function KnockoutDrawEditor() {
   const [picks, setPicks] = useState<KnockoutPicks>([]);
   const [games, setGames] = useState<SeriesGames>([]);
   const [revision, setRevision] = useState(0);
-  const [loadedKey, setLoadedKey] = useState('');
+  // Lo último cargado, no su identificador: al volver la red es la misma predicción con otro contenido.
+  const [loaded, setLoaded] = useState<{ saved: typeof saved; ties: string }>();
   const editable = !activeGroupIsLocked && !lock.fullyLocked;
   const settled = useDraftSettled('knockout', activeGroupId, user);
   const ready = settled && !savedLoad.loading && !savedLoad.failed;
@@ -68,9 +69,9 @@ function KnockoutDrawEditor() {
   // Lo que se eligió sin red y no llegó a guardarse va por encima.
   useEffect(() => {
     if (!ready || revision > 0 || rounds.length === 0) return;
-    const key = `${saved?.key ?? ''}:${rounds.map((round) => round.ties.length).join(',')}`;
-    if (key === loadedKey) return;
-    setLoadedKey(key);
+    const ties = rounds.map((round) => round.ties.length).join(',');
+    if (loaded && loaded.saved === saved && loaded.ties === ties) return;
+    setLoaded({ saved, ties });
     const draft = readJsonDraft('knockout', activeGroupId, user) as KnockoutDraft | undefined;
     if (draft) {
       const locked = (round: number, tie: number) => !editable || lock.pickLocked(round, tie);
@@ -86,7 +87,7 @@ function KnockoutDrawEditor() {
     const savedPicks = picksFromSaved(rounds, saved?.data?.customRounds);
     setPicks(savedPicks);
     setGames(gamesFromSaved(rounds, savedPicks, saved?.data?.customSeriesGames));
-  }, [ready, saved, rounds, loadedKey, revision, activeGroupId, user, editable, lock]);
+  }, [ready, saved, rounds, loaded, revision, activeGroupId, user, editable, lock]);
 
   const logos = useMemo(() => logosOf(allGames), [allGames]);
   const data = useMemo(

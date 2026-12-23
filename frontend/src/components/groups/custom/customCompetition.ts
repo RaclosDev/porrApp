@@ -6,6 +6,10 @@ export type CustomTab = 'summary' | 'teams' | 'matches' | 'results';
 /** Ejecuta un cambio contra la API, refresca los datos y avisa; devuelve si se ha guardado. */
 export type SaveAction = (action: () => Promise<unknown>, success: string) => Promise<boolean>;
 
+/** Lleva el foco a un botón o campo que vuelve a estar disponible en el siguiente repintado. */
+export const focusSoon = (id: string) =>
+  requestAnimationFrame(() => document.getElementById(id)?.focus());
+
 /** Un cruce con un solo equipo: pasa de ronda sin jugar. */
 export const isBye = (match: Match) => match.round?.startsWith('bracket-') && !match.away_team_id;
 
