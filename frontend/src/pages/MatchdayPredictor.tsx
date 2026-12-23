@@ -14,6 +14,7 @@ import StatusFilterTabs from '../components/matchday/StatusFilterTabs';
 import FixtureCard from '../components/matchday/FixtureCard';
 import FightCard from '../components/matchday/FightCard';
 import SurvivorStatusBar from '../components/matchday/SurvivorStatusBar';
+import CopyPredictions from '../components/matchday/CopyPredictions';
 import ScorerPickCard from '../components/matchday/ScorerPickCard';
 import GrandPrixPage from '../components/grandPrix/GrandPrixPage';
 import { useMatchdayPredictor } from '../hooks/useMatchdayPredictor';
@@ -92,7 +93,7 @@ function focusIn(state: unknown): { userId: number; name: string } | null {
  * empezar y muestra los puntos obtenidos.
  */
 function MatchdayLeague() {
-  const { activeGroupId, userId, isAuthenticated } = useSession();
+  const { activeGroupId, userId, userName, isAuthenticated } = useSession();
   const {
     leagueKind,
     activeGroupName,
@@ -292,6 +293,15 @@ function MatchdayLeague() {
           );
         })}
       </div>
+
+      {md.canCopy && md.activeRound && !focus && (
+        <CopyPredictions
+          key={md.activeRound}
+          groupId={activeGroupId}
+          round={md.activeRound}
+          user={userId || userName}
+        />
+      )}
 
       <MatchFriendsPredictionsModal
         groupId={activeGroupId}

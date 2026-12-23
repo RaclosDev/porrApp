@@ -286,7 +286,7 @@ class MatchSelectionIntegrationTest {
     }
 
     @Test
-    @DisplayName("Un marcador se copia como signo donde solo se pide el signo, y un signo no vale donde se pide marcador")
+    @DisplayName("Un marcador se copia como signo donde solo se predice el signo, y un signo se copia sin inventar marcador")
     void copyRespectsWhatEachLeagueAsks() {
         UserAccount admin = user();
         String email = admin.getGoogleEmail();
@@ -298,12 +298,15 @@ class MatchSelectionIntegrationTest {
         matchPredictionService.saveMatchdayPredictions(email, onlySign.getId(), List.of(
                 MatchPredictionItemDTO.builder().matchId(madridCelta.getId()).sign("X").build()));
 
-        assertThat(copyService.targets(email, onlySign.getId(), "Jornada 2")).isEmpty();
-        assertThat(copyService.copy(email, onlySign.getId(), withScore.getId(), "Jornada 2")).isZero();
+        assertThat(copyService.targets(email, onlySign.getId(), "Jornada 2")).singleElement()
+                .satisfies(target -> assertThat(target.count()).isEqualTo(1));
+        assertThat(copyService.copy(email, onlySign.getId(), withScore.getId(), "Jornada 2")).isEqualTo(1);
         assertThat(copyService.copy(email, withScore.getId(), onlySign.getId(), "Jornada 2")).isEqualTo(1);
 
         assertThat(scores(admin, onlySign)).containsExactlyInAnyOrder(madridCelta.getId() + " X",
                 celtaGetafe.getId() + " 1");
+        assertThat(scores(admin, withScore)).containsExactlyInAnyOrder(madridCelta.getId() + " X",
+                celtaGetafe.getId() + " 2-1");
     }
 
     @Test

@@ -99,12 +99,10 @@ public class PredictionCopyService {
         return picks.stream().map(pick -> toItem(pick, open.get(pick.getMatchId()))).filter(Objects::nonNull).toList();
     }
 
-    /** La predicción con las reglas del destino; null si no cabe o le faltaría el marcador que allí se pide. */
+    /** La predicción con las reglas del destino; null si allí no cabe. El marcador es opcional en todas. */
     private static MatchPredictionItemDTO toItem(MatchdayFixturePredictionDTO pick, MatchdayFixturePredictionDTO target) {
         if (target == null) return null;
         boolean hasScore = pick.getPredHomeScore() != null && pick.getPredAwayScore() != null;
-        // Los sets o las partidas de una serie son opcionales; el marcador de fútbol, no.
-        if (target.isScorePick() && !hasScore) return null;
         boolean withScore = hasScore && (target.isScorePick() || target.getSetsToWin() != null);
         return MatchPredictionItemDTO.builder()
                 .matchId(pick.getMatchId())

@@ -287,6 +287,8 @@ export function demoResponse(
     return json([...people.values()]);
   }
 
+  if (url.pathname === '/predictions/matchday/copy') return json([]);
+
   if (url.pathname === '/predictions/matchday' && !url.searchParams.get('round')) {
     return json(allFixtures(data, groupId));
   }

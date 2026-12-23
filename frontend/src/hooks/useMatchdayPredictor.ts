@@ -454,6 +454,15 @@ export function useMatchdayPredictor() {
     [roundFixtures, localPredictions, activeGroupIsLocked, survivorPicked],
   );
 
+  // La jornada está entera y guardada, con algún partido aún abierto: se puede llevar a otra liga.
+  const canCopy =
+    isAuthenticated &&
+    !isSurvivor &&
+    !provisional &&
+    counts.pending === 0 &&
+    unsent.length === 0 &&
+    roundFixtures.some((f) => !f.locked && hasPrediction(localPredictions[f.matchId]));
+
   // En una jornada ya jugada, «Por jugar» estaría vacío: se abre en los finalizados. Si se pulsa esa
   // pestaña a mano, se enseña lo que cuenta: ninguno.
   const activeFilter: StatusFilter =
@@ -497,6 +506,7 @@ export function useMatchdayPredictor() {
     statusFilter: activeFilter,
     setStatusFilter,
     counts,
+    canCopy,
     displayedFixtures,
     predictionFor,
     handleQuickSign,

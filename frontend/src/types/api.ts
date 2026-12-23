@@ -872,6 +872,13 @@ interface SurvivorPick {
 }
 
 /** Situación del usuario en una liga superviviente (`/predictions/matchday/survivor`). */
+/** Otra liga propia en la que caben las predicciones de la jornada, y cuántas le faltan. */
+export interface CopyTarget {
+  leagueId: number;
+  leagueName: string;
+  count: number;
+}
+
 export interface SurvivorStatus {
   eliminated: boolean;
   survived: number;
