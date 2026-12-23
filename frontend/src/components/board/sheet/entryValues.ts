@@ -7,13 +7,21 @@ import type {
 } from '../../../services/endpoints/board';
 import type { EntryInputProps } from './sheetTypes';
 
-/** Número entero escrito a mano; null si está vacío o no es un número. */
-export function parseWhole(text: string | undefined) {
-  const clean = (text ?? '').replace(',', '.').trim();
+/**
+ * Número entero escrito a mano, con o sin punto (o espacio) de miles: «1.250» es 1250. Vacío es null, y lo que
+ * no se entiende o lleva decimales, NaN: no se guarda nada parecido a lo escrito, se avisa.
+ */
+export function parseWhole(text: string | undefined): number | null {
+  const clean = (text ?? '').trim().replace(/^-\s+/, '-');
   if (clean === '' || clean === '-') return null;
-  const value = Number(clean);
-  return Number.isFinite(value) ? Math.round(value) : null;
+  if (/^-?\d+$/.test(clean)) return Number(clean);
+  return /^-?[1-9]\d{0,2}([.\s])\d{3}(\1\d{3})*$/.test(clean)
+    ? Number(clean.replace(/[.\s]/g, ''))
+    : NaN;
 }
+
+/** El aviso de un número que no se entiende. */
+export const notWhole = (text: string | undefined) => `«${text}» no vale: solo números enteros.`;
 
 export const roundFieldsOf = (match: BoardMatch): BoardField[] =>
   (match.rules.fields ?? []).filter((field) => field.scope === 'ROUND');
@@ -82,7 +90,7 @@ export function useCells(match: BoardMatch, editing?: BoardEntry) {
     set: (sideId: number, key: string, text: string) =>
       setCells((current) => ({
         ...current,
-        [sideId]: { ...(current[sideId] ?? {}), [key]: text.replace(/[^\d-]/g, '') },
+        [sideId]: { ...(current[sideId] ?? {}), [key]: text.replace(/[^\d-]|(?!^)-/g, '') },
       })),
     reset: () => setCells({}),
   };

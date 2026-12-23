@@ -63,6 +63,66 @@ describe('hoja de una partida', () => {
     expect(sheet.finish).toHaveBeenCalled();
   });
 
+  it('un número que no se entiende o con decimales avisa y no se guarda', async () => {
+    const sheet = actions();
+    render(<MatchSheet match={match('ROUND_POINTS')} names={names} actions={sheet} />);
+    const ana = screen.getByLabelText('Puntos de Ana');
+    fireEvent.change(ana, { target: { value: '1,5' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Apuntar' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('«1,5» no vale');
+    expect(ana).toHaveFocus();
+    expect(ana).toHaveAttribute('aria-invalid', 'true');
+    expect(sheet.add).not.toHaveBeenCalled();
+
+    fireEvent.change(ana, { target: { value: '1.250' } });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Apuntar' }));
+    await waitFor(() => expect(sheet.add).toHaveBeenCalled());
+    expect(vi.mocked(sheet.add).mock.calls[0][0][0].points).toBe(1250);
+  });
+
+  it('con el teclado: el número de la ronda la abre, el foco pasa al formulario y vuelve', async () => {
+    render(<MatchSheet match={match('ROUND_POINTS')} names={names} actions={actions()} />);
+    const open = screen.getByRole('button', { name: '1: corregir' });
+    open.focus();
+    fireEvent.click(open);
+    expect(screen.getByRole('group', { name: 'Corregir el apunte' })).toHaveFocus();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    expect(open).toHaveFocus();
+  });
+
+  it('puntos de liga a mano: el campo no pasa del tope del servidor', () => {
+    const sheet = actions();
+    render(
+      <MatchSheet
+        match={match('FINAL', { leagueSystem: 'MANUAL' })}
+        names={names}
+        actions={sheet}
+      />,
+    );
+    const ana = screen.getByLabelText('Puntos de liga de Ana');
+    fireEvent.change(ana, { target: { value: '250' } });
+    expect(ana).toHaveValue('100');
+    fireEvent.click(screen.getByRole('button', { name: /Repartir/ }));
+    expect(sheet.finish).toHaveBeenCalledWith({ 701: 100, 702: 0, 703: 0 });
+  });
+
+  it('datos extra: solo anota lo tocado y lo que llega de otro móvil se ve', () => {
+    const sheet = actions();
+    const base = match('ROUND_POINTS', {
+      fields: [{ key: 'color', label: 'Color', scope: 'PLAYER', type: 'TEXT' }],
+    });
+    const { rerender } = render(<MatchSheet match={base} names={names} actions={sheet} />);
+    fireEvent.change(screen.getAllByLabelText('Color')[0], { target: { value: 'Rojo' } });
+    expect(sheet.draftFields).toHaveBeenLastCalledWith({}, { 701: { color: 'Rojo' } });
+    const sides = base.sides.map((side, index) =>
+      index === 1 ? { ...side, fields: { color: 'Azul' } } : side,
+    );
+    rerender(<MatchSheet match={{ ...base, version: 2, sides }} names={names} actions={sheet} />);
+    expect(screen.getAllByLabelText('Color')[0]).toHaveValue('Rojo');
+    expect(screen.getAllByLabelText('Color')[1]).toHaveValue('Azul');
+  });
+
   it('tocar un apunte lo corrige o lo borra', async () => {
     const sheet = actions();
     render(<MatchSheet match={match('ROUND_POINTS')} names={names} actions={sheet} />);
@@ -137,6 +197,10 @@ describe('hoja de una partida', () => {
         actions={sheet}
       />,
     );
+    // Encima de los campos, los juegos y lo que lleva cada uno en este.
+    expect(screen.getByLabelText('Cómo va')).toHaveTextContent(
+      'Juegos 0–5–10 · Ana 0 · Bea 1 · Carlos 2',
+    );
     fireEvent.click(screen.getAllByRole('button', { name: 'Gana el juego' })[0]);
     await waitFor(() => expect(sheet.add).toHaveBeenCalled());
     // Se apunta de un toque: unos segundos para deshacer el último apunte.
@@ -180,7 +244,7 @@ describe('hoja de una partida', () => {
     render(
       <MatchSheet match={match('FINAL', {}, { entries: [] })} names={names} actions={sheet} />,
     );
-    fireEvent.change(screen.getByLabelText('Puntos de Carlos'), { target: { value: '1,4' } });
+    fireEvent.change(screen.getByLabelText('Puntos de Carlos'), { target: { value: '1' } });
     fireEvent.click(screen.getByRole('button', { name: 'Guardar resultado' }));
     await waitFor(() =>
       expect(confirmAction).toHaveBeenCalledWith(
