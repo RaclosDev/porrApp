@@ -9,6 +9,7 @@ import MatchdayPodium from '../components/MatchdayPodium';
 import PaperLoading from '../components/PaperLoading';
 import Tabs from '../components/Tabs';
 import LeaderboardSkeleton from '../components/leaderboard/LeaderboardSkeleton';
+import RankingLive from '../components/leaderboard/RankingLive';
 import LeaderboardTable from '../components/leaderboard/LeaderboardTable';
 import MatchdaySummary from '../components/leaderboard/MatchdaySummary';
 import ShareImageTemplate from '../components/leaderboard/ShareImageTemplate';
@@ -300,6 +301,7 @@ function Leaderboard() {
           <h2 className="poster-title">
             {byMatchday ? `Clasificación · ${matchdayName}` : 'Clasificación general'}
           </h2>
+          {(!byMatchday || summaryMatchday?.current) && <RankingLive />}
           <button
             type="button"
             id="btn-share-wa"

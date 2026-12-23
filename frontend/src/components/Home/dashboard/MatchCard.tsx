@@ -43,7 +43,7 @@ export default function MatchCard({
   earlyRound?: string;
 }) {
   const isLive = isLiveMatch(match);
-  const clock = isLive ? liveClock(match.displayClock) : null;
+  const clock = isLive && !match.fight ? liveClock(match.displayClock) : null;
   const home = match.home || 'Local';
   const away = match.away || 'Visitante';
   // Una pelea de la UFC no tiene marcador: cada luchador lleva su W o L y debajo va cómo acabó.
