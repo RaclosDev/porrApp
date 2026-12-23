@@ -155,4 +155,24 @@ class CustomBracketScoringServiceTest {
         assertEquals(2 * 5 + 5, groupPoints.apply(List.of("B", "A", "C")));
         assertEquals(5 + 5, groupPoints.apply(List.of("A", "C", "B")));
     }
+
+    @Test
+    void aBracketOfOneMatchScoresItsChampionAndItsRunnerUp() {
+        Competition competition = Competition.builder().id(9L).ownerLeague(League.builder().id(7L).build()).build();
+        Team a = Team.builder().name("A").competition(competition).build();
+        Team b = Team.builder().name("B").competition(competition).build();
+        when(matches.findByCompetitionId(9L)).thenReturn(List.of(Match.builder().round("bracket-1")
+                .homeTeam(a).awayTeam(b).winnerTeam(a).finished(true).build()));
+        java.util.function.Function<List<String>, Integer> total = round -> {
+            PredictionDataDTO data = new PredictionDataDTO();
+            data.setCustomRounds(java.util.Collections.singletonList(round));
+            return service.score(Prediction.builder().edition(Edition.builder().competition(competition)
+                    .scoringRulesJson(ScoringRuleSet.defaults().toJson()).poolFormat(PoolFormat.KNOCKOUTS_ONLY)
+                    .build()).bracketData(data).build()).getTotal();
+        };
+        assertEquals(50 + 30, total.apply(List.of("A")));
+        assertEquals(0, total.apply(List.of("B")));
+        // Una ronda sin rellenar no rompe el cálculo.
+        assertEquals(0, total.apply(null));
+    }
 }
