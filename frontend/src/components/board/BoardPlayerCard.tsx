@@ -121,7 +121,8 @@ function BoardPlayerCard({
         )
       }
       beforeStats={
-        inGame && (
+        inGame &&
+        inGame.played > 0 && (
           <p className="board-card-filter">
             En <strong>{inGame.name}</strong>: {inGame.played}{' '}
             {inGame.played === 1 ? 'partida' : 'partidas'}, {inGame.wins}{' '}
@@ -192,7 +193,9 @@ function BoardPlayerCard({
             ? 'Cargando sus números…'
             : profile.isError
               ? 'No se han podido cargar sus números.'
-              : 'Todavía no ha terminado ninguna partida.'}
+              : data?.games.length
+                ? 'Solo ha jugado en solitario.'
+                : 'Todavía no ha terminado ninguna partida.'}
         </p>
       }
       onClose={onClose}

@@ -329,7 +329,8 @@ public final class BoardRules {
     /**
      * Puntos de liga de cada lado. La tabla de puestos es lo normal; «SIZE» da un punto por cada lado superado
      * (ganar a cinco vale más que ganar a dos), «GAME» los puntos de la propia partida y «MANUAL» lo que reparta
-     * quien organiza. Encima van el peso del juego y, si la liga lo quiere, un punto solo por jugar.
+     * quien organiza. Encima van el peso del juego y, si la liga lo quiere, un punto solo por jugar. En solitario,
+     * sin rival (y fuera de los cooperativos), no se suma nada.
      */
     private static Map<Long, Integer> leaguePoints(String sheet, Rules rules, Calc calc, boolean draw,
                                                    Map<Long, Integer> manualPoints) {
@@ -342,6 +343,10 @@ public final class BoardRules {
         Map<Long, Integer> points = new LinkedHashMap<>();
         int sides = calc.sideIds.size();
         for (Long id : calc.sideIds) {
+            if (sides == 1 && !COOP.equals(sheet)) {
+                points.put(id, 0);
+                continue;
+            }
             int placement = calc.placement.getOrDefault(id, 1);
             int value;
             if ("MANUAL".equals(system)) {
