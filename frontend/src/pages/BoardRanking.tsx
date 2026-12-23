@@ -114,7 +114,7 @@ export default function BoardRanking({ leagueId }: { leagueId: string | null }) 
               title="Sin ranking todavía"
               action={{ to: '/partida', label: 'Nueva partida' }}
             >
-              Con la primera partida terminada verás aquí quién va ganando la temporada.
+              Con la primera partida entre dos o más verás aquí quién va ganando la temporada.
             </EmptyState>
           ) : (
             <>

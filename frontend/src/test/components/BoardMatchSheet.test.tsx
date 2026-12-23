@@ -49,6 +49,17 @@ describe('hoja de una partida', () => {
     expect(values.find((value) => value.sideId === 702)?.points).toBe(-3);
   });
 
+  it('en solitario con puntos a mano no se reparte nada, y se puede terminar', () => {
+    const sheet = actions();
+    const base = match('ROUND_POINTS', { leagueSystem: 'MANUAL' });
+    render(
+      <MatchSheet match={{ ...base, sides: [base.sides[0]] }} names={names} actions={sheet} />,
+    );
+    expect(screen.queryByRole('button', { name: /Repartir/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Terminar partida' }));
+    expect(sheet.finish).toHaveBeenCalled();
+  });
+
   it('tocar un apunte lo corrige o lo borra', async () => {
     const sheet = actions();
     render(<MatchSheet match={match('ROUND_POINTS')} names={names} actions={sheet} />);

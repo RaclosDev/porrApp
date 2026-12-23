@@ -9,7 +9,13 @@ import LeagueUnavailable from '../components/LeagueUnavailable';
 import { BoardPeople } from '../components/board/BoardPlayerCard';
 import BoardScene from '../components/board/BoardScene';
 import ShownTotal from '../components/board/ShownTotal';
-import { formatDay, pointsLabel, sideName, winnerText } from '../components/board/boardFormat';
+import {
+  formatDay,
+  isSolo,
+  pointsLabel,
+  sideName,
+  winnerText,
+} from '../components/board/boardFormat';
 import { RosterAvatar, RosterName } from '../components/RosterFaces';
 import PokerFreeTable from '../components/poker/PokerFreeTable';
 import RosterPodium from '../components/RosterPodium';
@@ -64,7 +70,11 @@ export default function BoardTable({ leagueId }: { leagueId: string | null }) {
   const podium = standings.data?.rows?.slice(0, 3) ?? [];
   // Si la clasificación ha fallado no se sabe: «Primeros pasos» en una liga con historial sería falso.
   const started =
-    podium.length > 0 || playing.length > 0 || finishedTonight.length > 0 || standings.isError;
+    podium.length > 0 ||
+    playing.length > 0 ||
+    finishedTonight.length > 0 ||
+    league.games.some((game) => game.played > 0) ||
+    standings.isError;
 
   return (
     <BoardPeople league={league}>
@@ -197,7 +207,7 @@ export default function BoardTable({ leagueId }: { leagueId: string | null }) {
                   />
                 ) : (
                   <p className="poker-note">
-                    El podio se estrenará con la primera partida terminada.
+                    El podio se estrenará con la primera partida entre dos o más.
                   </p>
                 )}
               </section>
@@ -257,6 +267,8 @@ function Tonight({
 }) {
   const points = new Map<number, number>();
   for (const match of matches) {
+    // En solitario no se suma nada; las antiguas que dieron puntos sí cuentan, como en el historial.
+    if (isSolo(match) && !match.sides[0].leaguePoints) continue;
     for (const side of match.sides) {
       for (const id of side.playerIds) {
         points.set(id, (points.get(id) ?? 0) + (side.leaguePoints ?? 0));

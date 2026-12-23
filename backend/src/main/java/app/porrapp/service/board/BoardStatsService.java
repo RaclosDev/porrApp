@@ -38,6 +38,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.BinaryOperator;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -92,6 +93,12 @@ public class BoardStatsService {
          */
         boolean solo() {
             return sides.size() == 1 && !coop() && sides.getFirst().leaguePoints() == 0;
+        }
+
+        /** De dos marcas del juego, la mejor: la más baja si gana quien menos suma. */
+        BinaryOperator<Long> best() {
+            return match.getRules().low() ? BinaryOperator.minBy(Comparator.naturalOrder())
+                    : BinaryOperator.maxBy(Comparator.naturalOrder());
         }
 
         /** Ha ganado: primero sin empate general (en cooperativo, si se superó). */
@@ -360,7 +367,7 @@ public class BoardStatsService {
             // En solitario solo cuenta para la mejor marca del juego.
             if (result.solo()) {
                 perGame.computeIfAbsent(result.gameId(), id -> new int[2]);
-                bestTotal.merge(result.gameId(), mine.total(), Math::max);
+                bestTotal.merge(result.gameId(), mine.total(), result.best());
                 continue;
             }
             boolean won = result.won(mine);
@@ -369,7 +376,7 @@ public class BoardStatsService {
             int[] game = perGame.computeIfAbsent(result.gameId(), id -> new int[2]);
             game[0]++;
             if (won) game[1]++;
-            bestTotal.merge(result.gameId(), mine.total(), Math::max);
+            bestTotal.merge(result.gameId(), mine.total(), result.best());
             for (SideResult other : result.sides()) {
                 if (other == mine) continue;
                 for (Long rivalId : other.playerIds()) {

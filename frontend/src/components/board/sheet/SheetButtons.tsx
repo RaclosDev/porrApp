@@ -1,11 +1,12 @@
 import { Check } from 'lucide-react';
 import { useCopiedFlag } from '../../../hooks/useCopiedFlag';
+import { isSolo } from '../boardFormat';
 import type { SheetPartProps } from './sheetTypes';
 
 /** Lo que se puede hacer con la partida entera: terminarla, repetirla, compartirla, reabrirla o borrarla. */
 export default function SheetButtons({ match, actions }: Omit<SheetPartProps, 'label'>) {
   const playing = match.status === 'PLAYING';
-  const manual = match.rules.leagueSystem === 'MANUAL';
+  const manual = match.rules.leagueSystem === 'MANUAL' && !isSolo(match);
   // «Enlace para mirar» dice «Copiado» 2 s tras copiar.
   const [copied, copiedFlag] = useCopiedFlag<'watch'>();
   return (

@@ -427,6 +427,18 @@ class BoardLeagueIntegrationTest {
                 .isEqualTo(rankingBefore);
         assertThat(ok(send("GET", base + "/players/" + player.get("Admin"), member, null), 200)
                 .get("played").asInt()).isEqualTo(playedBefore);
+        // Si gana quien menos suma (un puzle contra el reloj), la mejor marca es la más baja.
+        long puzzle = ok(send("POST", base + "/games", member, Map.of("name", "Puzle", "sheet", "FINAL",
+                "rules", Map.of("direction", "LOW"))), 201).get("id").asLong();
+        for (int minutes : new int[]{25, 30}) {
+            JsonNode run = ok(send("POST", base + "/matches", member, Map.of("gameId", puzzle, "sides",
+                    List.of(List.of(player.get("Admin"))))), 201);
+            ok(send("POST", base + "/matches/" + run.get("id").asLong() + "/entries", member, Map.of("values",
+                    List.of(Map.of("sideId", run.get("sides").get(0).get("id").asLong(), "points", minutes)))), 201);
+        }
+        for (JsonNode game : ok(send("GET", base + "/players/" + player.get("Admin"), member, null), 200).get("games")) {
+            if (game.get("gameId").asLong() == puzzle) assertThat(game.get("bestTotal").asLong()).isEqualTo(25);
+        }
         assertThat(send("POST", base + "/games", member, Map.of("name", "Raro", "sheet", "FINAL",
                 "rules", Map.of("mode", "INVENTADO"))).statusCode()).isEqualTo(400);
         assertThat(send("POST", base + "/games", member, Map.of("name", "Pesado", "sheet", "FINAL",
