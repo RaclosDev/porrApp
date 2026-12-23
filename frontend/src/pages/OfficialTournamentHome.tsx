@@ -80,6 +80,7 @@ export default function OfficialTournamentHome() {
         setActivePanel={setActivePanel}
         activeGroupPichichi={false}
         showGroups={hasSwiss}
+        showMatches={!allGames.length || allGames.some((match) => !match.finished)}
         groupsLabel="Fase suiza"
         label="Vista de la competición"
       />

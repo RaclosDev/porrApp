@@ -11,6 +11,8 @@ interface OfficialBracketTabsProps {
   activeGroupPichichi: boolean;
   /** Pestaña de grupos; las competiciones solo de eliminatorias no tienen. */
   showGroups?: boolean;
+  /** Queda algo por jugar; terminada la competición, «Partidos» abriría una ventana vacía. */
+  showMatches?: boolean;
   /** Nombre accesible de las pestañas. */
   label?: string;
   /** Texto de la pestaña de la fase previa al cuadro. */
@@ -25,12 +27,13 @@ export default function OfficialBracketTabs({
   setActivePanel,
   activeGroupPichichi,
   showGroups = true,
+  showMatches = true,
   label = 'Vista del cuadro oficial',
   groupsLabel = 'Grupos',
 }: OfficialBracketTabsProps) {
   const onCuadro = activeTab === 'cuadro';
   const items: TabItem<OfficialTab>[] = [
-    { id: 'live', label: 'Partidos' },
+    ...(showMatches ? [{ id: 'live' as const, label: 'Partidos' }] : []),
     { id: 'cuadro', label: 'Cuadro' },
     ...(showGroups ? [{ id: 'grupos' as const, label: groupsLabel }] : []),
     ...(activeGroupPichichi ? [{ id: 'scorers' as const, label: 'Pichichi' }] : []),
