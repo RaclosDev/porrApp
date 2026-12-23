@@ -1150,6 +1150,15 @@
     left: 14px;
   }
 
+  /* El primero pisa 8 px de cada lado: el contenido se centra en lo que queda a la vista. */
+  .poker-podium .ranking-podium-place-2 .sticker {
+    padding-right: 14px;
+  }
+
+  .poker-podium .ranking-podium-place-3 .sticker {
+    padding-left: 14px;
+  }
+
   .poker-podium-value {
     display: grid;
     font-size: min(0.875rem, 4.4vw);
@@ -3525,6 +3534,11 @@
   .poker-points-toggle > span {
     display: grid;
     gap: 0.1rem;
+  }
+
+  .poker-points-toggle > .poker-title-with-tip {
+    display: flex;
+    gap: 0.35rem;
   }
 
   .poker-points-toggle .poker-note {
