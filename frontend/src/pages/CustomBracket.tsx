@@ -7,6 +7,7 @@ import { queryKeys } from '../services/queryKeys';
 import { errorMessage } from '../utils/errors';
 import { undoToast } from '../utils/undoToast';
 import { celebrate } from '../utils/celebrate';
+import { readJsonDraft, removeDraft, writeDraft } from '../utils/drafts';
 import {
   computeCustomBracketRounds,
   customRoundMatchIndex,
@@ -17,6 +18,7 @@ import {
   bracketResults,
   completeCustomPrediction,
   firstRoundPairs,
+  missingCustomPicks,
   teamsByGroup,
 } from '../utils/customBracketPrediction';
 import { useCustomBracketData } from '../hooks/useCustomBracketData';
@@ -43,12 +45,22 @@ const toCanvasMatch = (slot: CustomBracketMatchSlot): CanvasMatch<string | null>
   away: slot.isBye ? null : slot.away,
 });
 
+/** Lo elegido y aún sin guardar. `base` es lo que había en el servidor al empezar a cambiarlo. */
+interface StoredPicks {
+  base: string;
+  groups: Record<string, string[]>;
+  picks: string[][];
+}
+
+const baseOf = (data?: { groups?: object; customRounds?: unknown } | null) =>
+  JSON.stringify([Object.entries(data?.groups ?? {}).sort(), data?.customRounds ?? []]);
+
 /**
  * Pronóstico de un cuadro propio, con el mismo cuadro que el pronóstico del Mundial: el de una
  * competición personalizada o los cruces reales de un torneo oficial (Worlds de LoL…).
  */
 export default function CustomBracket() {
-  const { activeGroupId, userName } = useSession();
+  const { activeGroupId, userId, userName } = useSession();
   const {
     activeGroupPoolFormat,
     activeGroupName,
@@ -74,6 +86,7 @@ export default function CustomBracket() {
   const [lastSaved, setLastSaved] = useState('');
   const failedRevision = useRef(-1);
   const [loadedKey, setLoadedKey] = useState('');
+  const [draftReadFor, setDraftReadFor] = useState('');
 
   const {
     matches,
@@ -88,6 +101,7 @@ export default function CustomBracket() {
     setPicks([]);
     setPredictionName('');
     setLoadedKey('');
+    setDraftReadFor('');
     setError('');
     setRevision(0);
     setSaveState('idle');
@@ -246,6 +260,26 @@ export default function CustomBracket() {
     );
   };
 
+  // Lo elegido se queda en el dispositivo hasta que se guarda: a medias, una recarga lo perdía todo.
+  const draftUser = userId || userName;
+  const savedBase = baseOf(saved?.data);
+  const ready = !savedLoad.loading && !savedLoad.failed && !loadingData && Boolean(lock.state);
+  useEffect(() => {
+    if (!ready || !activeGroupId || draftReadFor === activeGroupId) return;
+    setDraftReadFor(activeGroupId);
+    const draft = readJsonDraft('custom', activeGroupId, draftUser) as StoredPicks | undefined;
+    if (!draft) return;
+    // Con algo ya cerrado, o si se guardó desde otro sitio, manda lo del servidor.
+    if (!editable || lock.anyLocked || draft.base !== savedBase || !Array.isArray(draft.picks)) {
+      removeDraft('custom', activeGroupId, draftUser);
+      return;
+    }
+    setGroups(draft.groups ?? {});
+    // Un hueco en la lista se guarda como `null`.
+    setPicks(draft.picks.map((round) => (round ?? []).map((pick) => pick ?? '')));
+    setRevision((current) => current + 1);
+  }, [ready, activeGroupId, draftReadFor, draftUser, editable, lock.anyLocked, savedBase]);
+
   const completeData = useMemo(
     () =>
       completeCustomPrediction({
@@ -260,6 +294,27 @@ export default function CustomBracket() {
     [firstRound, groups, isFullBracket, picks, predictionName, groupTeams, userName],
   );
 
+  useEffect(() => {
+    if (!revision || draftReadFor !== activeGroupId || !editable) return;
+    if (completeData && JSON.stringify(completeData) === lastSaved) {
+      removeDraft('custom', activeGroupId, draftUser);
+      return;
+    }
+    const draft: StoredPicks = { base: savedBase, groups, picks };
+    writeDraft('custom', activeGroupId, draftUser, draft);
+  }, [
+    revision,
+    groups,
+    picks,
+    completeData,
+    lastSaved,
+    savedBase,
+    activeGroupId,
+    draftReadFor,
+    draftUser,
+    editable,
+  ]);
+
   // Incompleta no se guarda; completa, tarda un instante en llegar al servidor.
   const unsaved =
     editable &&
@@ -270,7 +325,7 @@ export default function CustomBracket() {
     unsaved,
     completeData
       ? 'Tus últimos cambios aún no se han guardado.'
-      : 'La predicción no se guarda hasta completar el cuadro: si sales, pierdes lo elegido.',
+      : 'Tu predicción no cuenta hasta completar el cuadro. Lo elegido se queda en este dispositivo.',
   );
 
   useEffect(() => {
@@ -309,6 +364,11 @@ export default function CustomBracket() {
     revision,
   ]);
 
+  const missing =
+    revision > 0 && editable && lock.configured && !completeData
+      ? missingCustomPicks({ firstRound, picks, groups, teamsByGroup: groupTeams, isFullBracket })
+      : '';
+
   if (savedLoad.failed) {
     return <LoadError message="No se pudo cargar tu porra guardada." onRetry={savedLoad.retry} />;
   }
@@ -340,6 +400,11 @@ export default function CustomBracket() {
           ) : completeData ? (
             <AutosaveStatus state="saving" />
           ) : null}
+        </p>
+      )}
+      {missing && (
+        <p className="custom-bracket-missing content-in" role="status">
+          <strong>Sin guardar:</strong> {missing}
         </p>
       )}
       {lateEntry && !lock.fullyLocked && (
