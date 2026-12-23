@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { realFonts } from './fonts';
+import { ORIGIN } from './origin';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 
@@ -67,7 +68,7 @@ async function openPanel(page: Page, width: number, section?: string) {
     if (url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com') {
       return route.continue();
     }
-    if (url.origin !== 'http://127.0.0.1:4173') return route.abort();
+    if (url.origin !== ORIGIN) return route.abort();
     if (!url.pathname.startsWith('/api/')) return route.continue();
     if (url.pathname === '/api/admin/announcements') {
       return route.fulfill({

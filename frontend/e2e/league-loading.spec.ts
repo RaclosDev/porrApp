@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { isFontRequest, realFonts } from './fonts';
 import type { Group } from '../src/types/api';
 import { withLeagueKind } from './leagueKind';
+import { ORIGIN } from './origin';
 
 const league: Group = withLeagueKind('groupStage', {
   id: 1,
@@ -52,7 +53,7 @@ for (const viewport of [
         await page.route('**/*', async (route) => {
           const url = new URL(route.request().url());
           if (isFontRequest(url)) return route.continue();
-          if (url.origin !== 'http://127.0.0.1:4173') return route.abort();
+          if (url.origin !== ORIGIN) return route.abort();
           if (!url.pathname.startsWith('/api/')) return route.continue();
           if (url.pathname === '/api/groups/1') {
             groupRequests++;
