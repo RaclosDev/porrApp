@@ -194,6 +194,24 @@ class CustomCompetitionServiceTest {
         verify(matches, never()).save(any());
     }
 
+    @Test
+    void rejectsATeamThatIsAlreadyOut() {
+        bracketEdition();
+        Team home = Team.builder().id(1L).name("Azules").competition(competition).build();
+        Team away = Team.builder().id(2L).name("Rojos").competition(competition).build();
+        Team rival = Team.builder().id(3L).name("Verdes").competition(competition).build();
+        when(teams.findById(1L)).thenReturn(Optional.of(home));
+        when(teams.findById(2L)).thenReturn(Optional.of(away));
+        when(matches.findByCompetitionId(competition.getId())).thenReturn(java.util.List.of(
+                Match.builder().round("bracket-1").homeTeam(home).awayTeam(rival).winnerTeam(rival).finished(true).build(),
+                Match.builder().round("bracket-1").homeTeam(away).build()));
+
+        BusinessException out = assertThrows(BusinessException.class, () -> service.addMatch(leagueId,
+                "admin@example.com", new CustomMatchRequest(1L, 2L, null, "bracket-2")));
+        assertEquals("Azules ya está eliminado", out.getMessage());
+        verify(matches, never()).save(any());
+    }
+
     private Edition bracketEdition() {
         Edition edition = Edition.builder().league(competition.getOwnerLeague()).competition(competition)
                 .poolFormat(app.porrapp.model.PoolFormat.KNOCKOUTS_ONLY).build();

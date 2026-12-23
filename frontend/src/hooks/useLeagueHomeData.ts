@@ -226,14 +226,14 @@ export function useLeagueHomeData(): LeagueHomeData {
         subtitle: season ? 'Temporada completa' : 'Predicciones por jornada',
         matches: {
           // «Jornada 12», «Semana del 9 nov» y «Semifinales» se explican solas; las de una fecha van como
-          // «Partidos Sáb 7 nov».
+          // «Partidos del sábado 7 nov».
           title:
             !round || !label
               ? 'Partidos'
               : tennis
                 ? tennisRoundTitle(label, activeCompetitionName)
                 : round.startsWith('Fecha ') && label !== round
-                  ? `Partidos ${label}`
+                  ? `Partidos del ${label.charAt(0).toLowerCase()}${label.slice(1)}`
                   : label,
           items: matches,
           // La velada ya va entera en el orden de su cartelera.

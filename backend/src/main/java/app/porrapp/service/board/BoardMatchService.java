@@ -122,7 +122,7 @@ public class BoardMatchService {
         if (inNight >= MAX_MATCHES_PER_NIGHT) throw BusinessException.badRequest("Demasiadas partidas en un día");
         List<List<Long>> sideList = sidesFor(game, cleanSides(leagueId, wantedSides));
         BoardMatch match = matches.save(BoardMatch.builder().leagueId(leagueId).nightId(night.getId())
-                .gameId(game.getId()).number((int) inNight + 1).sheet(game.getSheet())
+                .gameId(game.getId()).number(matches.lastNumber(night.getId()) + 1).sheet(game.getSheet())
                 .rules(game.getRules() == null ? Rules.empty() : game.getRules()).watchToken(newToken())
                 .createdByUserId(userId).startedAt(access.now()).tournamentRound(tournamentRound).build());
         for (int seat = 0; seat < sideList.size(); seat++) {
@@ -514,8 +514,9 @@ public class BoardMatchService {
         if (!match.isPlaying() && !league.isAdmin(userId)) {
             throw BusinessException.forbidden("Solo el administrador borra partidas terminadas");
         }
-        if (match.getTournamentRound() != null && !league.isAdmin(userId)) {
-            throw BusinessException.forbidden("Las partidas de un torneo las quita el administrador");
+        // Quitarla dejaría a los dos descansando, sin forma de volver a emparejarlos.
+        if (match.getTournamentRound() != null) {
+            throw BusinessException.conflict("Es de un torneo: corrige el resultado o cancela el torneo entero");
         }
         matches.delete(match);
         access.changed(league);

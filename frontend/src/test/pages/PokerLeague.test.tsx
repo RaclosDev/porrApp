@@ -485,6 +485,10 @@ it('actualiza el reloj, limita las compras y permite corregir movimientos antes 
   const dialog = screen.getByRole('dialog', { name: '¿Cerrar el torneo?' });
   expect(within(dialog).getByLabelText('Dinero para 1.º Ana')).toHaveValue(21);
   expect(within(dialog).getByLabelText('Puntos para 2.º Luis')).toHaveValue(4);
+  // Con dinero al lado, cada fila dice de quién es.
+  expect(
+    [...dialog.querySelectorAll('.poker-payout-player')].map((item) => item.textContent),
+  ).toEqual(['Ana', 'Luis']);
   expect(within(dialog).getByRole('status')).toHaveTextContent('Sobran0,00 €Puntos9');
   click('Cerrar y guardar');
   await waitFor(() =>

@@ -1,6 +1,8 @@
 package app.porrapp.service.league;
 
+import app.porrapp.service.prediction.DrawnKnockout;
 import app.porrapp.service.prediction.MatchPointsService;
+import app.porrapp.service.prediction.PredictableBracket;
 import app.porrapp.service.prediction.ScoreInvalidationService;
 import app.porrapp.exception.BusinessException;
 import app.porrapp.dto.LeagueScoringDTO;
@@ -8,6 +10,7 @@ import app.porrapp.model.Edition;
 import app.porrapp.model.League;
 import app.porrapp.repository.EditionRepository;
 import app.porrapp.repository.LeagueRepository;
+import app.porrapp.repository.MatchRepository;
 import app.porrapp.scoring.ScoringRuleSet;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -31,6 +34,7 @@ public class LeagueScoringService {
     private final LeagueService leagueService;
     private final MatchPointsService matchPointsService;
     private final ScoreInvalidationService scoreInvalidationService;
+    private final MatchRepository matchRepository;
     private final app.porrapp.service.formulaone.GrandPrixScoringService grandPrixScoringService;
 
     /**
@@ -43,7 +47,7 @@ public class LeagueScoringService {
         League league = findLeague(leagueId);
         leagueService.assertCanView(leagueId, email);
         Edition edition = activeEdition(leagueId);
-        return LeagueScoringDTO.of(edition, canEdit(league, email));
+        return LeagueScoringDTO.of(edition, canEdit(league, email), bracketRounds(edition));
     }
 
     /**
@@ -73,7 +77,19 @@ public class LeagueScoringService {
             log.info("Puntuación de la liga {} cambiada: {} pronósticos de partido repuntuados y {} porras por recalcular",
                     leagueId, rescored, invalidated);
         }
-        return LeagueScoringDTO.of(edition, true);
+        return LeagueScoringDTO.of(edition, true, bracketRounds(edition));
+    }
+
+    /** Rondas del cuadro propio que pronostica la liga; 0 si aún no tiene cruces y null si no juega uno. */
+    private Integer bracketRounds(Edition edition) {
+        if (!PredictableBracket.applies(edition) || DrawnKnockout.applies(edition)) return null;
+        var rounds = PredictableBracket.rounds(edition.getCompetition(),
+                matchRepository.findByCompetitionId(edition.getCompetition().getId()));
+        if (rounds.isEmpty()) return 0;
+        // Las rondas siguientes se crean al ir pasando los equipos, pero se pronostican y suman desde el principio.
+        int played = 1;
+        for (int ties = rounds.getFirst().size(); ties > 1; ties = (ties + 1) / 2) played++;
+        return Math.max(played, rounds.size());
     }
 
     private League findLeague(Long leagueId) {

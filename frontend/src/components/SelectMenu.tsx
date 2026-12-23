@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, type CSSProperties, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
+import { useBackToClose } from '../hooks/useBackToClose';
 
 export type SelectMenuItem =
   | { value: string; label: string; disabled?: boolean }
@@ -29,7 +30,7 @@ const isOption = (item: SelectMenuItem): item is Extract<SelectMenuItem, { value
 /**
  * Desplegable con el aspecto de la app (el `<select>` nativo no se deja maquetar): un botón con la
  * opción elegida y un menú en hoja de papel, como el de «Mis ligas». Popover nativo: Escape y clic
- * fuera lo cierran; ↑/↓, Inicio y Fin recorren las opciones.
+ * fuera lo cierran, y «Atrás» también, sin llevarse el diálogo de debajo; ↑/↓, Inicio y Fin recorren las opciones.
  */
 export default function SelectMenu({
   value,
@@ -49,6 +50,8 @@ export default function SelectMenu({
   const triggerId = id ?? fallbackId;
   const btn = useRef<HTMLButtonElement>(null);
   const pop = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  useBackToClose(() => pop.current?.hidePopover?.(), open);
   const current = items.filter(isOption).find((item) => item.value === value);
   const shown = current?.label ?? placeholder;
 
@@ -124,7 +127,7 @@ export default function SelectMenu({
         style={style}
         popoverTarget={menuId}
         aria-haspopup="menu"
-        aria-expanded="false"
+        aria-expanded={open}
         data-value={value}
         aria-label={`${label}: ${shown}`}
         aria-describedby={describedBy}
@@ -169,9 +172,9 @@ export default function SelectMenu({
           if (!(e.target as Element).closest('[role="menuitemradio"]')) e.preventDefault();
         }}
         onToggle={(e) => {
-          const open = (e as unknown as ToggleEvent).newState === 'open';
-          btn.current?.setAttribute('aria-expanded', String(open));
-          if (!open) return;
+          const opened = (e as unknown as ToggleEvent).newState === 'open';
+          setOpen(opened);
+          if (!opened) return;
           place();
           const all = options();
           const start = all.find((el) => el.getAttribute('aria-checked') === 'true') ?? all[0];

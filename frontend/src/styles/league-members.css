@@ -86,6 +86,7 @@
   /* Con la cuota, el pago y los permisos: los botones bajan de línea antes que salirse de la tarjeta. */
   .league-admin-member-actions {
     display: flex;
+    scroll-margin-block: 24px;
     flex-wrap: wrap;
     align-items: center;
     justify-content: flex-end;

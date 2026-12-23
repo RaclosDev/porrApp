@@ -72,7 +72,8 @@ function formatBlock(
   if (
     format === 'FULL_BRACKET' &&
     competition?.formatType === 'TOURNAMENT' &&
-    competition.groupStage === false
+    // Los Worlds tienen grupos, pero no se pronostican: la porra es su cuadro.
+    (competition.groupStage === false || competition.groupTournament === false)
   ) {
     return hide('Este torneo no tiene fase de grupos.');
   }

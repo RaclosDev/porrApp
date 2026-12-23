@@ -7,6 +7,7 @@ import NotificationBell from './NotificationBell';
 import SupportDialog from '../LazySupportDialog';
 import HeaderSupportButton, { BeerIcon } from './HeaderSupportButton';
 import { isAndroidApp } from '../../services/androidApp';
+import { useBackToClose } from '../../hooks/useBackToClose';
 import type { NavigateFunction } from 'react-router-dom';
 import type { SettingsSection } from '../ProfileSettingsModal';
 
@@ -51,6 +52,7 @@ export default function HeaderActions({
   userName,
 }: HeaderActionsProps) {
   const [showSupport, setShowSupport] = useState(false);
+  useBackToClose(() => setShowProfileMenu(false), showProfileMenu);
 
   return (
     <div className="header-right flex justify-end items-center gap-2.5 relative">

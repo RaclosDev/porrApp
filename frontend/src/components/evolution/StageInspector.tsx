@@ -79,7 +79,7 @@ export default function StageInspector({
                   <span
                     className={`font-bold ml-1 ${mode === 'rank' ? 'text-accent-text' : 'text-gold'}`}
                   >
-                    {mode === 'rank' ? `${rk}º` : `${pts} pts`}
+                    {mode === 'rank' ? `${rk}.º` : `${pts} pts`}
                   </span>
                 </div>
               );

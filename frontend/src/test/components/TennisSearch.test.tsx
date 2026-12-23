@@ -136,7 +136,7 @@ describe('Buscador de jugadores de tenis', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Compartir búsqueda/ }));
     const url = decodeURIComponent(String(open.mock.calls[0][0]));
-    expect(url).toContain('Alcaraz gana a Sinner (Semifinales): lo pone el 67 % de "Finales ATP"');
+    expect(url).toContain('Alcaraz gana a Sinner (Semifinales): lo pone el 67 % de «Finales ATP»');
     expect(url).toContain('/search?group=7&player=Alcaraz&match=2');
     open.mockRestore();
   });

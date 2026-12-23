@@ -1,5 +1,6 @@
 import type { SortColumn } from '../../hooks/useLeaderboard';
 import type { SeasonPhase, TournamentRounds } from '../../types/api';
+import { displayRoundLabel } from '../../utils/matchday';
 import { WORLD_CUP_2026_FORMAT, playsRound } from '../../utils/firstKnockoutRound';
 
 export interface LeaderboardColumn {
@@ -19,6 +20,19 @@ const NFL_PLAYOFF_SHORT: Record<string, string> = {
   'Super Bowl': 'SB',
 };
 
+/** Rondas eliminatorias: enteras no caben sobre una columna de puntos. */
+const KNOCKOUT_SHORT: Record<string, string> = {
+  Dieciseisavos: '1/16',
+  'Octavos de final': '1/8',
+  'Cuartos de final': '1/4',
+  Semifinales: 'Semis',
+  'Tercer puesto': '3.º',
+  'Fase de grupos': 'Grupos',
+  'Ronda previa': 'Previa',
+  'Primera ronda': 'R1',
+  'Segunda ronda': 'R2',
+};
+
 /** «Jornada 12» -> «J12»; «Semana 9» (NFL) -> «S9»; «Fecha 2026-03-14» -> «14/03»; «UFC 335: Oliveira vs. Lopes» -> «335». */
 export const compactMatchdayLabel = (label: string | null) => {
   if (!label) return '';
@@ -27,6 +41,8 @@ export const compactMatchdayLabel = (label: string | null) => {
   const semana = /^semana\s+(\d+)$/i.exec(label);
   if (semana) return `S${semana[1]}`;
   if (NFL_PLAYOFF_SHORT[label]) return NFL_PLAYOFF_SHORT[label];
+  const round = displayRoundLabel(label);
+  if (KNOCKOUT_SHORT[round]) return KNOCKOUT_SHORT[round];
   const fecha = /^fecha\s+(\d{4})-(\d{2})-(\d{2})$/i.exec(label);
   if (fecha) return `${fecha[3]}/${fecha[2]}`;
   const numbered = /^UFC (\d+)/.exec(label);

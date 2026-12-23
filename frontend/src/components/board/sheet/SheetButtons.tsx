@@ -71,7 +71,7 @@ export default function SheetButtons({ match, actions }: Omit<SheetPartProps, 'l
           {match.rules.teams === 'FACTIONS' ? 'Cambiar bandos' : 'Cambiar equipos'}
         </button>
       )}
-      {match.canDelete && (
+      {match.canDelete && !match.tournamentRound && (
         <button
           type="button"
           className="glass-btn danger-btn"

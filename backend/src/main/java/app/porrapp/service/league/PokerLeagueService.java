@@ -241,6 +241,11 @@ public class PokerLeagueService {
         if (request.attending() == attending) return view(league, userId);
         if (request.attending()) {
             requireSeat(league, session);
+            // Con uno solo en pie ya hay ganador: quien se apunta solo no vuelve a abrir la partida.
+            if (request.playerId() == null && !session.getEliminations().isEmpty()
+                    && session.getEntries().size() - session.getEliminations().size() <= 1) {
+                throw BusinessException.conflict("El torneo ya tiene ganador: solo falta cerrarlo");
+            }
             entries.add(new Entry(player.getId(), player.getName(), 0, 0));
         } else if (session.getStartedAt() != null) {
             PokerTournament.removeEntry(session, player.getId());
@@ -280,11 +285,19 @@ public class PokerLeagueService {
         }
         BlindClock previous = session.getBlindClock();
         PokerTournament.apply(session, command, System.currentTimeMillis());
-        if (EDIT_ACTIONS.contains(command.action())) record(session, userId, describe(session, command));
+        if (EDIT_ACTIONS.contains(command.action())
+                || PLAYER_MARKS.contains(command.action()) && !organizes(league, userId) && !seated(session, userId)) record(session, userId, describe(session, command));
         session.setBlindClock(PokerTournament.clockAt(session.getBlindClock(), session.getSettings().levels(),
                 System.currentTimeMillis()));
         notifyClock(league, session, previous);
         return changed(league, userId, session);
+    }
+
+    /** Si ha jugado esta mesa, aunque ya haya caído. */
+    private boolean seated(PokerSession session, Long userId) {
+        return players.findByLeagueIdAndUserId(session.getLeagueId(), userId)
+                .filter(player -> session.getEntries().stream().anyMatch(entry -> entry.playerId() == player.getId()))
+                .isPresent();
     }
 
     /** Cambia al jugador y devuelve el nombre de quien entra. */
@@ -333,6 +346,12 @@ public class PokerLeagueService {
                     ? "dejó a todos en juego"
                     : "dejó caídos, por orden: " + session.getEliminations().stream()
                             .map(id -> name(session, id)).collect(java.util.stream.Collectors.joining(", "));
+            case REBUY -> "apuntó una recompra a " + name(session, command.playerId());
+            case ADD_ON -> "apuntó un add-on a " + name(session, command.playerId());
+            case UNDO_REBUY -> "quitó una recompra a " + name(session, command.playerId());
+            case UNDO_ADD_ON -> "quitó un add-on a " + name(session, command.playerId());
+            case ELIMINATE -> "eliminó a " + name(session, command.playerId());
+            case UNDO_ELIMINATION -> "quitó la eliminación de " + name(session, command.playerId());
             default -> "corrigió el torneo";
         };
     }

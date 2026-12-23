@@ -264,6 +264,32 @@ class BoardLeagueIntegrationTest {
         int points = 0;
         for (JsonNode row : done.get("table")) points += row.get("points").asInt();
         assertThat(points).isEqualTo(18);
+
+        // Al reabrir una partida de la primera ronda, el torneo deja de estar terminado hasta que se cierre.
+        long early = done.get("matches").get(0).get("id").asLong();
+        ok(send("POST", base + "/matches/" + early + "/reopen", owner, null), 200);
+        assertThat(ok(send("GET", base + "/nights/" + nightId + "/tournament", owner, null), 200)
+                .get("finished").asBoolean()).isFalse();
+        ok(send("POST", base + "/matches/" + early + "/finish", owner, null), 200);
+        assertThat(ok(send("GET", base + "/nights/" + nightId + "/tournament", owner, null), 200)
+                .get("finished").asBoolean()).isTrue();
+
+        // Una partida suelta del torneo no se quita; el administrador cancela el torneo entero y puede hacer otro.
+        UserAccount guest = user("Invitada");
+        ok(send("POST", "/api/groups/join", guest, Map.of("joinCode", league.get("joinCode").asText())), 200);
+        assertThat(send("DELETE", base + "/matches/" + early, owner, null).statusCode()).isEqualTo(409);
+        JsonNode loose = ok(send("POST", base + "/matches", owner, Map.of("gameId", magic, "sides", List.of(
+                List.of(everyone.get(0)), List.of(everyone.get(1))))), 201);
+        String tournamentPath = base + "/nights/" + nightId + "/tournament";
+        assertThat(send("DELETE", tournamentPath, guest, null).statusCode()).isEqualTo(403);
+        assertThat(send("DELETE", tournamentPath, owner, null).statusCode()).isEqualTo(204);
+        assertThat(send("GET", tournamentPath, owner, null).statusCode()).isEqualTo(404);
+        assertThat(send("GET", base + "/matches/" + loose.get("id").asLong(), owner, null).statusCode()).isEqualTo(200);
+        assertThat(ok(send("GET", base + "/standings?season=all", owner, null), 200).get("rows")).isEmpty();
+        JsonNode again = ok(send("POST", base + "/tournaments", owner, Map.of("format", "SWISS",
+                "gameId", magic, "playerIds", everyone.subList(0, 3))), 201);
+        assertThat(again.get("table")).hasSize(3);
+        assertThat(again.get("matches").get(0).get("number").asInt()).isGreaterThan(loose.get("number").asInt());
     }
 
     @Test
@@ -309,6 +335,20 @@ class BoardLeagueIntegrationTest {
         assertThat(champion.get("finished").asBoolean()).isTrue();
         assertThat(send("POST", otherBase + "/nights/" + koNight + "/tournament/next", owner, null).statusCode())
                 .isEqualTo(409);
+
+        // Con tres, uno descansa: cuente como cuente, el que cae en la final queda por delante del que cayó antes.
+        assertThat(send("DELETE", otherBase + "/nights/" + koNight + "/tournament", owner, null).statusCode())
+                .isEqualTo(204);
+        long threeNight = ok(send("POST", otherBase + "/tournaments", owner, Map.of("format", "KNOCKOUT",
+                "gameId", foos, "playerIds", four.subList(0, 3))), 201).get("nightId").asLong();
+        playRound(otherBase, owner, threeNight, true);
+        ok(send("POST", otherBase + "/nights/" + threeNight + "/tournament/next", owner, null), 200);
+        playRound(otherBase, owner, threeNight, true);
+        JsonNode three = ok(send("GET", otherBase + "/nights/" + threeNight + "/tournament", owner, null), 200);
+        assertThat(three.get("finished").asBoolean()).isTrue();
+        assertThat(three.get("table").get(0).get("points").asInt()).isEqualTo(6);
+        assertThat(three.get("table").get(1).get("points").asInt()).isEqualTo(3);
+        assertThat(three.get("table").get(2).get("points").asInt()).isZero();
     }
 
     /** Termina las partidas en juego del torneo: gana el primero o, si se pide, empatan a puntos. */
@@ -605,6 +645,33 @@ class BoardLeagueIntegrationTest {
         assertThat(atOnce(4, () -> send("GET", base, owner, null).statusCode())).containsOnly(200);
 
         assertThat(matches.existsById(match.get("id").asLong())).isFalse();
+    }
+
+    @Test
+    void aTournamentCanContinueTheNextDay() throws Exception {
+        UserAccount owner = user("Anfitrión");
+        JsonNode league = ok(send("POST", "/api/board", owner, Map.of("name", "Dos noches", "players", List.of("Bruno", "Cris"))), 201);
+        String base = "/api/board/" + league.get("id").asLong();
+        long chess = ok(send("POST", base + "/games", owner, Map.of("templateKey", "ajedrez")), 201).get("id").asLong();
+        List<Long> players = new ArrayList<>();
+        league.get("players").forEach(player -> players.add(player.get("id").asLong()));
+        long nightId = ok(send("POST", base + "/tournaments", owner, Map.of("format", "LEAGUE", "gameId", chess,
+                "playerIds", players)), 201).get("nightId").asLong();
+        var night = nights.findById(nightId).orElseThrow();
+        night.setPlayedOn(night.getPlayedOn().minusDays(1));
+        nights.save(night);
+
+        ok(send("GET", base, owner, null), 200);
+        JsonNode next = ok(send("GET", base + "/nights/" + nightId + "/tournament", owner, null), 200);
+        assertThat(next.get("matches")).hasSize(1);
+        assertThat(next.get("roundOpen").asBoolean()).isTrue();
+
+        // Abandonado más de una semana, se cierra solo como las demás partidas.
+        night = nights.findById(nightId).orElseThrow();
+        night.setPlayedOn(night.getPlayedOn().minusDays(8));
+        nights.save(night);
+        ok(send("GET", base, owner, null), 200);
+        assertThat(matches.findByNightIdOrderByIdAsc(nightId)).isEmpty();
     }
 
     @Test

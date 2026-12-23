@@ -281,7 +281,7 @@ describe('useGroupsDashboard', () => {
         await action;
       });
       await waitFor(() => expect(ids(hook)).toEqual([2, 3]));
-      expect(toast.success).toHaveBeenCalledWith('Has abandonado la liga "A".');
+      expect(toast.success).toHaveBeenCalledWith('Has abandonado la liga «A».');
     });
 
     it('si el servidor lo rechaza, la liga vuelve a la lista, vuelve a ser la activa y avisa', async () => {

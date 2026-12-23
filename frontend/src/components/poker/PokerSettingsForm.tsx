@@ -1,4 +1,5 @@
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useBackToClose } from '../../hooks/useBackToClose';
 import { useSlideDirection } from '../../hooks/useSlideDirection';
 import type { PokerPlace, PokerSession, PokerSettings } from '../../services/endpoints/poker';
 import { FormError } from '../Field';
@@ -102,6 +103,9 @@ export default function PokerSettingsForm({
     // El paso de ciegas es largo: al cambiar, se vuelve al principio del formulario.
     stepRef.current?.closest('form')?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
   }
+
+  // «Atrás» vuelve al paso anterior en vez de salir y perder lo escrito.
+  useBackToClose(() => goTo(step - 1), step > 0);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

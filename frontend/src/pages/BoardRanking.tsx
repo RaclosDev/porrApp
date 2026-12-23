@@ -4,7 +4,7 @@ import PaperLoading from '../components/PaperLoading';
 import SelectMenu from '../components/SelectMenu';
 import LeagueUnavailable from '../components/LeagueUnavailable';
 import { BoardPeople } from '../components/board/BoardPlayerCard';
-import { pointsLabel } from '../components/board/boardFormat';
+import { pointsLabel, standingRanks } from '../components/board/boardFormat';
 import EmptyState from '../components/EmptyState';
 import { RosterAvatar, RosterName } from '../components/RosterFaces';
 import { PlaceBadge } from '../components/PlaceBadge';
@@ -59,18 +59,7 @@ export default function BoardRanking({ leagueId }: { leagueId: string | null }) 
   const game = data.games.find((item) => item.gameId === gameId);
   const matches = game ? game.played : data.games.reduce((sum, item) => sum + item.played, 0);
   const byAverage = data.mode === 'AVERAGE';
-  // Empatados a puntos (o a media), victorias y partidas comparten puesto.
-  const ranks = data.rows.map((row, index, rows) => {
-    const first = rows.findIndex(
-      (other) =>
-        (byAverage
-          ? other.average === row.average && other.qualified === row.qualified
-          : other.leaguePoints === row.leaguePoints) &&
-        other.wins === row.wins &&
-        other.played === row.played,
-    );
-    return (first >= 0 ? first : index) + 1;
-  });
+  const ranks = standingRanks(data.rows, data.mode);
   const podium = data.rows.filter((row) => row.qualified).slice(0, 3);
 
   return (

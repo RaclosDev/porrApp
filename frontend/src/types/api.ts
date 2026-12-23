@@ -1007,7 +1007,10 @@ export interface TournamentFormat {
  * Rondas eliminatorias que juega un torneo con grupos. Llega con la liga, para nombrarlas sin pedir
  * la forma entera de su cuadro.
  */
-export type TournamentRounds = Pick<TournamentFormat, 'firstRound' | 'thirdPlaceMatch'>;
+export type TournamentRounds = Pick<TournamentFormat, 'thirdPlaceMatch'> & {
+  /** `final` en un cuadro propio de un solo partido. */
+  firstRound: TournamentFormat['firstRound'] | 'final';
+};
 
 /** Resumen del panel de administración (solo lo recibe quien es administrador). */
 export interface AdminOverview {

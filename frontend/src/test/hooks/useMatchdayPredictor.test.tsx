@@ -262,6 +262,27 @@ describe('useMatchdayPredictor: jornadas y partidos', () => {
     expect(api.fetchMatchdayFixtures).not.toHaveBeenCalledWith('10', 'Jornada 13');
   });
 
+  it('desde «Predecir», si en la actual ya no se puede, abre la siguiente con algo pendiente', async () => {
+    vi.mocked(api.fetchMatchdayFixtures).mockImplementation(async (_group, round) => [
+      fixture(round === 'Jornada 14' ? 31 : 21, { round, locked: round !== 'Jornada 14' }),
+    ]);
+    const { result } = predictor({ toPending: true });
+
+    await waitFor(() => expect(result.current.settled).toBe(true));
+    expect(result.current.activeRound).toBe('Jornada 14');
+    expect(result.current.counts.pending).toBe(1);
+  });
+
+  it('desde «Predecir», sin nada pendiente por delante se queda en la actual', async () => {
+    vi.mocked(api.fetchMatchdayFixtures).mockImplementation(async (_group, round) => [
+      fixture(round === 'Jornada 14' ? 31 : 21, { round, locked: true }),
+    ]);
+    const { result } = predictor({ toPending: true });
+
+    await waitFor(() => expect(result.current.settled).toBe(true));
+    expect(result.current.activeRound).toBe('Jornada 13');
+  });
+
   it('si la jornada pedida no existe abre la actual', async () => {
     const { result } = predictor({ round: 'Jornada 40' });
 

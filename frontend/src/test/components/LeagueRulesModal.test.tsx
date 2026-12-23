@@ -55,6 +55,23 @@ describe('LeagueRulesModal', () => {
     expect(screen.getByText('Campeón')).toBeInTheDocument();
   });
 
+  it('un cuadro propio de una sola final enseña solo campeón y subcampeón, y los Worlds no enseñan grupos', async () => {
+    api.fetchLeagueScoring.mockResolvedValue(
+      leagueScoring({
+        poolFormat: 'FULL_BRACKET',
+        sport: 'LEAGUE_OF_LEGENDS',
+        tournamentRounds: { firstRound: 'final', thirdPlaceMatch: false },
+      }),
+    );
+    setup({ id: 7, name: 'Worlds' });
+
+    expect(await screen.findByText('Campeón')).toBeInTheDocument();
+    expect(screen.getByText('Subcampeón')).toBeInTheDocument();
+    for (const text of ['Pasa de grupo', 'Semifinales', 'Tercer puesto']) {
+      expect(screen.queryByText(text)).not.toBeInTheDocument();
+    }
+  });
+
   it('enseña solo las reglas de cada formato', async () => {
     api.fetchLeagueScoring.mockResolvedValue(
       leagueScoring({
@@ -69,7 +86,7 @@ describe('LeagueRulesModal', () => {
     const points = (label: string) =>
       screen.getByText(label).closest('.scoring-row')?.querySelector('.scoring-points');
     expect(points('Resultado exacto')).toHaveTextContent('8 pts');
-    expect(points('Bonus por diferencia de goles')).toHaveTextContent('1 pts');
+    expect(points('Bonus por diferencia de goles')).toHaveTextContent('1 pt');
     expect(
       screen.getByText('Signo 1X2').closest('.scoring-row')?.querySelector('.scoring-points'),
     ).toHaveTextContent('3 pts');

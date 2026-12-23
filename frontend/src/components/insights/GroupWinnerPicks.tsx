@@ -36,7 +36,7 @@ export default function GroupWinnerPicks({
             percent={percent}
             status={real ? (real === team ? 'yes' : 'no') : 'pending'}
             statusText={{ yes: 'Fue primero', no: 'No fue primero' }}
-            note={real && real !== team ? `1º: ${real}` : undefined}
+            note={real && real !== team ? `1.º: ${real}` : undefined}
             highlight={real === team}
             to={`/search?team=${encodeURIComponent(team)}&round=first`}
           />

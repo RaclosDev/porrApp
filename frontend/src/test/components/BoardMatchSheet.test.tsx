@@ -3,6 +3,9 @@ import { describe, expect, it, vi } from 'vitest';
 import MatchSheet from '../../components/board/MatchSheet';
 import type { SheetActions } from '../../components/board/sheet/sheetTypes';
 import { finished, match, names } from '../boardFixtures';
+import { confirmAction } from '../../utils/confirmAction';
+
+vi.mock('../../utils/confirmAction', () => ({ confirmAction: vi.fn(async () => false) }));
 
 function actions(overrides: Partial<SheetActions> = {}): SheetActions {
   return {
@@ -172,12 +175,24 @@ describe('hoja de una partida', () => {
     expect(values.map((value) => value.won)).toEqual([false, true, false]);
   });
 
-  it('resultado final: guarda solo lo que se rellena', async () => {
+  it('resultado final: si falta alguien por apuntar lo pregunta, y guarda solo lo que se rellena', async () => {
     const sheet = actions();
     render(
       <MatchSheet match={match('FINAL', {}, { entries: [] })} names={names} actions={sheet} />,
     );
     fireEvent.change(screen.getByLabelText('Puntos de Carlos'), { target: { value: '1,4' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar resultado' }));
+    await waitFor(() =>
+      expect(confirmAction).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: 'Faltan puntos',
+          message: expect.stringContaining('Ana'),
+        }),
+      ),
+    );
+    expect(sheet.add).not.toHaveBeenCalled();
+
+    vi.mocked(confirmAction).mockResolvedValue(true);
     fireEvent.click(screen.getByRole('button', { name: 'Guardar resultado' }));
     await waitFor(() => expect(sheet.add).toHaveBeenCalled());
     const values = vi.mocked(sheet.add).mock.calls[0][0];

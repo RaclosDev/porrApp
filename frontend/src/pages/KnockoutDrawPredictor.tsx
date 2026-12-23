@@ -158,7 +158,7 @@ export default function KnockoutDrawPredictor() {
         )}
       </div>
 
-      {editable && revision > 0 && (
+      {editable && (
         <p className="text-center text-muted text-[0.875rem] mb-[15px] min-h-[1.3em]" role="status">
           {error ? (
             <>

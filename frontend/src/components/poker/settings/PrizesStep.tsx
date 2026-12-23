@@ -66,9 +66,9 @@ export default function PrizesStep({ draft, onPatch, showPoints, onShowPoints }:
           />
         </>
       )}
-      <div className="poker-fields">
+      <div className="poker-fields poker-prize-fields">
         <NumberField
-          label="Redondear el reparto a"
+          label="Redondear a"
           unit="€"
           cents
           min={0.01}

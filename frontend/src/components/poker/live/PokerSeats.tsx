@@ -1,5 +1,6 @@
 import { createPortal } from 'react-dom';
 import type { PokerSession } from '../../../services/endpoints/poker';
+import { useBackToClose } from '../../../hooks/useBackToClose';
 import { RosterAvatar } from '../../RosterFaces';
 import { Purchases, SeatBadges } from '../PokerBadges';
 import PlayerActions from './PlayerActions';
@@ -26,6 +27,7 @@ export default function PokerSeats({
   onCommand,
 }: Props) {
   const selectedPlayer = session.entries.find((entry) => entry.playerId === selectedPlayerId);
+  useBackToClose(() => onSelect(null), Boolean(selectedPlayer));
   return (
     <>
       <ul className="poker-seats" aria-label="Jugadores en la mesa">

@@ -134,7 +134,7 @@
   .board-player-list {
     display: grid;
     gap: 8px;
-    margin: 0 0 10px;
+    margin: 10px 0;
     padding: 0;
     list-style: none;
   }
@@ -677,6 +677,15 @@
     letter-spacing: 0;
   }
 
+  /* G, E y P: columnas de una cifra, que el ancho es para el nombre. */
+  .board-ranking .board-ranking-table thead th.is-count {
+    width: 2rem;
+  }
+
+  .board-ranking-table abbr {
+    text-decoration: none;
+  }
+
   .board-ranking .board-ranking-table th,
   .board-ranking .board-ranking-table td {
     padding-inline: 0.4rem;
@@ -710,6 +719,14 @@
     overflow: hidden;
     font-size: clamp(1rem, 4.4vw, 1.6rem);
     text-overflow: ellipsis;
+  }
+
+  /* Empatados en cabeza: «Ana y Jokin» no cabe en una línea al tamaño de un solo nombre. */
+  .board-home .board-wall-leader.is-tied {
+    font-size: 1rem;
+    line-height: 1.15;
+    white-space: normal;
+    text-wrap: balance;
   }
 
   /* Marcador en directo: una cara por lado con su nombre y lo que lleva. */
@@ -1273,6 +1290,11 @@
     width: 100%;
     max-width: 100%;
     min-width: 0;
+  }
+
+  .board-tournament-form {
+    display: grid;
+    gap: 14px;
   }
 
   .board-watch-cta {

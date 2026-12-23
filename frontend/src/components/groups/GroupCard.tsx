@@ -116,9 +116,11 @@ export default function GroupCard({
               </span>
             )}
             {detail && <span className="block mt-1 text-[0.8125rem] font-bold">{detail}</span>}
-            {summary && (summary.rank != null || pending > 0) && (
+            {summary && (
               <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1 text-[0.8125rem]">
-                {nobodyHasScored(summary.rank, summary.points) && (
+                {(nobodyHasScored(summary.rank, summary.points) ||
+                  // Recién creada, sin puesto ni nada por predecir: la línea reservada no se va.
+                  (summary.rank == null && pending === 0)) && (
                   <span className="font-bold">Sin puntos</span>
                 )}
                 {summary.rank != null && !nobodyHasScored(summary.rank, summary.points) && (
@@ -145,7 +147,8 @@ export default function GroupCard({
               Terminada
             </InkStamp>
           )}
-          {isSelected && (
+          {isSelected && ended && <span className="sr-only">Activa</span>}
+          {isSelected && !ended && (
             <InkStamp tone="ink" size="sm">
               Activa
             </InkStamp>

@@ -20,8 +20,8 @@ import app.porrapp.scoring.ScoringRuleSet;
  * @param sport      deporte de la competición principal ({@code Sport}): en la NFL se acierta el ganador, sin
  *                   empate; en tenis el ganador de cada ronda y los sets
  * @param seasonPhases temporada completa: las fases que juega (cada una con sus reglas); vacío en el resto
- * @param tournamentRounds rondas eliminatorias de su torneo con grupos, para enseñar solo sus reglas; null
- *                   si la competición no lo es
+ * @param tournamentRounds rondas eliminatorias de su torneo con grupos o de su cuadro propio, para enseñar
+ *                   solo las reglas que suman; null si no juega un cuadro
  */
 public record LeagueScoringDTO(
         String poolFormat,
@@ -37,7 +37,8 @@ public record LeagueScoringDTO(
         TournamentRoundsDTO tournamentRounds,
         java.util.List<String> seasonPhases) {
 
-    public static LeagueScoringDTO of(Edition edition, boolean editable) {
+    /** @param bracketRounds rondas de su cuadro propio (0 si aún no tiene cruces), o null si no juega uno */
+    public static LeagueScoringDTO of(Edition edition, boolean editable, Integer bracketRounds) {
         boolean tennis = app.porrapp.model.Sport.isTennis(edition.getCompetition());
         return new LeagueScoringDTO(
                 edition.getPoolFormat() != null ? edition.getPoolFormat().name() : null,
@@ -52,7 +53,8 @@ public record LeagueScoringDTO(
                         && app.porrapp.service.prediction.DrawnKnockout.playsSeries(edition),
                 edition.getCompetition() != null
                         ? edition.getCompetition().rulesSport().name() : null,
-                TournamentRoundsDTO.of(edition.getCompetition()),
+                bracketRounds == null ? TournamentRoundsDTO.of(edition.getCompetition())
+                        : TournamentRoundsDTO.ofBracket(bracketRounds),
                 edition.getSeasonPhases() == null ? java.util.List.of()
                         : edition.getSeasonPhases().stream().map(Enum::name).toList());
     }

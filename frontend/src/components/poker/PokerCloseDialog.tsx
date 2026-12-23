@@ -5,6 +5,7 @@ import AnimatedNumber from '../AnimatedNumber';
 import DialogBackdrop from '../DialogBackdrop';
 import InfoTip from '../InfoTip';
 import { useDialogFocus } from '../../hooks/useDialogFocus';
+import { confirmAction } from '../../utils/confirmAction';
 import type { PactPoints, PokerPayout } from '../../services/endpoints/poker';
 import { draftPrizes, draftValid, type PrizeDraft } from './PokerPrizeShares';
 import { MONEY_NOTE, euros, eurosRounded, fullPrizes } from './pokerFormat';
@@ -185,7 +186,15 @@ export default function PokerCloseDialog({
           aria-label="Reparto de premios al cerrar"
           onSubmit={(event) => {
             event.preventDefault();
-            if (valid) onConfirm(draft, filled);
+            if (!valid) return;
+            if (leftover >= 0) return onConfirm(draft, filled);
+            void confirmAction({
+              title: '¿Repartir más que el bote?',
+              message: `Hay ${euros(pot)} y repartes ${euros(handedOut)}.`,
+              confirmLabel: 'Repartir igual',
+            }).then((sure) => {
+              if (sure) onConfirm(draft, filled);
+            });
           }}
         >
           <fieldset className="poker-payouts">

@@ -25,6 +25,10 @@ public interface BoardMatchRepository extends JpaRepository<BoardMatch, Long> {
 
     long countByNightId(Long nightId);
 
+    /** El número más alto de la quedada, o 0: contar no vale si se ha quitado alguna. */
+    @Query("SELECT coalesce(max(m.number), 0) FROM BoardMatch m WHERE m.nightId = :nightId")
+    int lastNumber(@Param("nightId") Long nightId);
+
     long countByLeagueId(Long leagueId);
 
     long countByGameId(Long gameId);
@@ -42,13 +46,15 @@ public interface BoardMatchRepository extends JpaRepository<BoardMatch, Long> {
 
     /**
      * Partidas en curso de días anteriores, con su fila bloqueada: si otro móvil las está cerrando, espera y
-     * ya no las ve.
+     * ya no las ve. Las de un torneo tienen más margen ({@code tournamentsBefore}): puede seguir otro día.
      */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT m FROM BoardMatch m WHERE m.leagueId = :leagueId AND m.status = 'PLAYING'"
-            + " AND m.nightId IN (SELECT n.id FROM BoardNight n WHERE n.leagueId = :leagueId AND n.playedOn < :today)"
+            + " AND m.nightId IN (SELECT n.id FROM BoardNight n WHERE n.leagueId = :leagueId AND n.playedOn < :today"
+            + " AND (m.tournamentRound IS NULL OR n.playedOn < :tournamentsBefore))"
             + " ORDER BY m.id")
-    List<BoardMatch> findStaleWithLock(@Param("leagueId") Long leagueId, @Param("today") LocalDate today);
+    List<BoardMatch> findStaleWithLock(@Param("leagueId") Long leagueId, @Param("today") LocalDate today,
+                                       @Param("tournamentsBefore") LocalDate tournamentsBefore);
 
     @Query("SELECT m.leagueId, count(m) FROM BoardMatch m WHERE m.leagueId IN :leagueIds GROUP BY m.leagueId")
     List<Object[]> countByLeague(@Param("leagueIds") Collection<Long> leagueIds);

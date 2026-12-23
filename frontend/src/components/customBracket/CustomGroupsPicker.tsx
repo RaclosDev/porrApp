@@ -24,7 +24,7 @@ export default function CustomGroupsPicker({
       <div className="text-center mb-7.5">
         <h2 className="poster-title text-accent-text m-0">Fase de grupos</h2>
       </div>
-      <div className="groups-grid">
+      <div className="groups-grid is-centered">
         {Object.entries(teamsByGroup).map(([group, members], groupIndex) => (
           <div
             key={group}

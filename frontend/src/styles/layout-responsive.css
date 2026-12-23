@@ -467,6 +467,18 @@
       flex: 0 0 auto !important;
     }
 
+    /* Entre la marca y las acciones, no detrás de ellas. */
+    .header-center {
+      order: 0;
+      flex: 1 1 0;
+      min-width: 0;
+      margin-top: 0;
+    }
+
+    .nav-links {
+      justify-content: safe center !important;
+    }
+
     /* Enlaces más compactos para que quepan los cinco sin scroll. */
     .nav-links {
       gap: 4px !important;

@@ -117,7 +117,15 @@ export default function PrizesForm({
 
   return (
     <form className="prizes-form" onSubmit={submit}>
-      <Field label="Cuota por persona" className="prizes-fee">
+      <Field
+        label="Cuota por persona"
+        className="prizes-fee"
+        error={
+          fee.trim() && (feeCents == null || feeCents <= 0 || feeCents > 1_000_000)
+            ? 'Entre 0,01 € y 10.000 €, con dos decimales como mucho.'
+            : undefined
+        }
+      >
         {(control) => (
           <span className="prizes-unit" data-unit="€">
             <input
@@ -151,7 +159,10 @@ export default function PrizesForm({
         </div>
       )}
       {frequency === 'block' && (
-        <Field label={`${noun[0].toUpperCase()}${noun.slice(1)}s por pago`}>
+        <Field
+          label={`${noun[0].toUpperCase()}${noun.slice(1)}s por pago`}
+          error={block && !isCount(block, 100) ? 'De 1 a 100.' : undefined}
+        >
           <input
             className="glass-input"
             inputMode="numeric"
@@ -204,7 +215,10 @@ export default function PrizesForm({
         </div>
       )}
       {splitsRounds && award === 'both' && (
-        <Field label={`Parte del bote para las ${noun}s`}>
+        <Field
+          label={`Parte del bote para las ${noun}s`}
+          error={percent && !isCount(percent, 99) ? 'Del 1 al 99 %.' : undefined}
+        >
           {(control) => (
             <span className="prizes-unit" data-unit="%">
               <input

@@ -135,7 +135,8 @@ export default function ScoringRulesPanel({
                       <span className="scoring-points">
                         {kind === 'points' ? (
                           <>
-                            {scoring.rules[key]} <span>pts</span>
+                            {scoring.rules[key]}{' '}
+                            <span>{scoring.rules[key] === 1 ? 'pt' : 'pts'}</span>
                           </>
                         ) : (
                           shown(current(key))

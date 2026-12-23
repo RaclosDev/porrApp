@@ -19,7 +19,7 @@ export default function AppToaster() {
     <Toaster
       position="bottom-center"
       gutter={8}
-      containerStyle={{ bottom: 'var(--toast-offset)', left: 12, right: 12 }}
+      containerStyle={{ bottom: 'var(--toast-offset)', left: 12, right: 12, zIndex: 100003 }}
       toastOptions={{
         className: 'app-toast',
         // ToastBar pone sus estilos en línea: solo así se sustituyen.

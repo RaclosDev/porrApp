@@ -196,8 +196,8 @@ describe('Buscador de un torneo con fase de grupos', () => {
     const rows = within(screen.getByRole('region', { name: 'España' })).getAllByRole('button');
     const labels = [
       'Pasa de grupos',
-      '1º de grupo',
-      '2º de grupo',
+      '1.º de grupo',
+      '2.º de grupo',
       'Pasa como 3º',
       'Pasa de dieciseisavos',
       'Pasa de octavos',
@@ -207,7 +207,7 @@ describe('Buscador de un torneo con fase de grupos', () => {
     ];
     expect(rows).toHaveLength(labels.length);
     labels.forEach((label, index) => expect(rows[index]).toHaveTextContent(label));
-    expect(screen.getByRole('heading', { name: 'España · 1º de grupo' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'España · 1.º de grupo' })).toBeInTheDocument();
     expect(screen.getByText(/2 de 3 predicciones \(67 %\)/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Ver el cuadro de Ana' })).toBeInTheDocument();
     expect(
@@ -217,7 +217,7 @@ describe('Buscador de un torneo con fase de grupos', () => {
 
   it.each([
     ['stage=groups', 'España · Pasa de grupos'],
-    ['stage=first', 'España · 1º de grupo'],
+    ['stage=first', 'España · 1.º de grupo'],
     ['stage=r16', 'España · Pasa de dieciseisavos'],
     ['stage=qf', 'España · Pasa de octavos'],
     ['stage=sf', 'España · Pasa de cuartos'],
@@ -254,7 +254,7 @@ describe('Buscador de un torneo con fase de grupos', () => {
     expect(
       screen.getByRole('heading', { name: 'España · Pasa de dieciseisavos' }),
     ).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /1º de grupo/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /1.º de grupo/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /Pasa de grupos/ })).toBeNull();
     // Solo los equipos del cuadro: Italia, Perú, Brasil y México no jugaron los dieciseisavos.
     expect(groupLabels('Grupo A')).toEqual(['Chile', 'España']);

@@ -1,5 +1,6 @@
 import LoadError from '../LoadError';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { Check, ChevronDown, ListOrdered, Lock, Users } from 'lucide-react';
@@ -207,11 +208,19 @@ function GrandPrixCard({
   onShowPicks: (gp: GrandPrix) => void;
   onShowClassification: (gp: GrandPrix) => void;
 }) {
-  const [open, setOpen] = useState(defaultOpen);
+  // Desde Inicio se llega con una carrera elegida: se abre esa, a la vista.
+  const wanted = (useLocation().state as { gp?: number } | null)?.gp === gp.id;
+  const [open, setOpen] = useState(defaultOpen || wanted);
+  const card = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (wanted && !defaultOpen) card.current?.scrollIntoView({ block: 'start' });
+    // Solo al llegar.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const bodyId = `gp-body-${gp.id}`;
   const place = placeLabel(gp);
   return (
-    <article className={`gp-card ${gp.status === 'CANCELLED' ? 'is-cancelled' : ''}`}>
+    <article ref={card} className={`gp-card ${gp.status === 'CANCELLED' ? 'is-cancelled' : ''}`}>
       <button
         type="button"
         className="gp-card-head"
@@ -287,7 +296,7 @@ function PickForm({
       saveGrandPrixPick(groupId as string | number, gp.id, value),
     onSuccess: (board: GrandPrixBoard) => {
       queryClient.setQueryData(queryKeys.grandPrix(groupId, userId), board);
-      toast.success(`Predicción del ${gp.name} guardada`);
+      toast.success(`Predicción del ${gp.name} guardada`, { id: `gp-${gp.id}` });
     },
     onError: (reason) => setError(errorMessage(reason, 'No se pudo guardar la predicción')),
   });
@@ -348,12 +357,12 @@ function PickForm({
                   label={slot.label}
                   value={value != null ? String(value) : ''}
                   style={teamStripe(value != null ? drivers.get(value) : undefined)}
-                  onChange={(next) =>
-                    setPick((current) => ({
-                      ...current,
-                      [slot.key]: next ? Number(next) : null,
-                    }))
-                  }
+                  onChange={(next) => {
+                    const chosen = { ...pick, [slot.key]: next ? Number(next) : null };
+                    setPick(chosen);
+                    // El aviso de lo que falta se va al completarlo, sin esperar a guardar otra vez.
+                    if (error) setError(pickError(chosen));
+                  }}
                   items={[
                     { value: '', label: slot.optional ? 'Sin elegir' : 'Elige piloto' },
                     ...options.map((driver) => ({

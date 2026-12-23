@@ -357,13 +357,15 @@ function pendingCustomMatches(matches: Match[]): Match[] {
 }
 
 /**
- * Partidos para el panel de partidos: los próximos con fecha y los jugados, del más reciente. No hay
+ * Partidos para el panel de partidos: los próximos (los que no tienen fecha, al final) y los jugados, del más reciente. No hay
  * directos: el resultado lo apunta el administrador al acabar.
  */
 export function customMatchRadar(matches: Match[], now = new Date()): MatchRadar {
   return {
     live: [],
-    next: pendingCustomMatches(matches).filter((match) => match.date && new Date(match.date) > now),
+    next: pendingCustomMatches(matches).filter(
+      (match) => !match.date || new Date(match.date) > now,
+    ),
     last: matches
       .filter((match) => match.away_team_id && match.finished)
       .sort(byDate)

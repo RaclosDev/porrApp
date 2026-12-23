@@ -70,6 +70,7 @@ export default function CustomTournamentHome() {
     round.slots.some((slot) => slot.match?.id === featuredMatch?.id),
   );
   const groupMatches = useMemo(() => matches.filter((match) => match.round === 'group'), [matches]);
+  const groupRadar = useMemo(() => customMatchRadar(groupMatches), [groupMatches]);
 
   const loading = teamsQuery.isPending || matchesQuery.isPending;
   const loadError = teamsQuery.error ?? matchesQuery.error;
@@ -93,6 +94,7 @@ export default function CustomTournamentHome() {
         setActivePanel={setActivePanel}
         activeGroupPichichi={false}
         showGroups={hasGroups}
+        showMatches={loading || Boolean(radar.next?.length)}
         label="Vista de la competición"
       />
 
@@ -105,14 +107,16 @@ export default function CustomTournamentHome() {
 
       {!loading && !loadError && activeTab === 'grupos' && hasGroups && (
         <div key="grupos" className={`w-full ${tabSlide}`}>
-          <div className="flex justify-center mb-7.5 w-full">
-            <LiveMatchesPanel
-              liveMatches={[]}
-              matchRadar={customMatchRadar(groupMatches)}
-              maxNext={1}
-              showStats={false}
-            />
-          </div>
+          {Boolean(groupRadar.next?.length) && (
+            <div className="flex justify-center mb-7.5 w-full">
+              <LiveMatchesPanel
+                liveMatches={[]}
+                matchRadar={groupRadar}
+                maxNext={1}
+                showStats={false}
+              />
+            </div>
+          )}
           <div id="home-standings-grid" className="groups-grid">
             {Object.keys(groupTables).map((group) => (
               <GroupStandingsCard

@@ -20,8 +20,14 @@ import { confirmAction } from '../../utils/confirmAction';
 import SelectMenu from '../SelectMenu';
 import { PlayerAvatar, PlayerName } from '../PlayerCard';
 import AnimatedNumber from '../AnimatedNumber';
+import { useBackToClose } from '../../hooks/useBackToClose';
 import { useFlip } from '../../hooks/useFlip';
 import Field from '../Field';
+
+/** Las opciones del último miembro se abren por debajo del borde: se acercan hasta verse enteras. */
+const revealActions = (node: HTMLDivElement | null) => {
+  node?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+};
 
 const PAYMENT_FILTERS: { id: PaymentFilter; label: string }[] = [
   { id: 'ALL', label: 'Todos' },
@@ -108,6 +114,10 @@ export default function LeagueMembersTab({
   const [transferTargetId, setTransferTargetId] = useState<number | null>(null);
   // Miembro con sus acciones a la vista: permisos, ceder la liga y expulsar.
   const [openMemberId, setOpenMemberId] = useState<number | null>(null);
+  useBackToClose(
+    () => setOpenMemberId(null),
+    visibleMembers.some((member) => member.userId === openMemberId),
+  );
   // null: se enseña lo guardado; al escribir, el borrador.
   const [feeNoteDraft, setFeeNoteDraft] = useState<string | null>(null);
   const feeNote = feeNoteDraft ?? entryFeeNote;
@@ -466,7 +476,7 @@ export default function LeagueMembersTab({
                   )}
                 </div>
                 {manageable && open && (
-                  <div className="league-admin-member-actions panel-in">
+                  <div ref={revealActions} className="league-admin-member-actions panel-in">
                     {isCreator && !member.creator && !isSelf && (
                       <SelectMenu
                         className="league-admin-btn"

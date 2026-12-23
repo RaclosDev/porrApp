@@ -68,7 +68,9 @@ export default function RoundParticipants({
   if (count === 0) return null;
   const names = participants.map((participant) => participant.name);
   const visible = width ? avatarsThatFit(width, count) : Math.min(count, DEFAULT_VISIBLE);
-  const hidden = count - visible;
+  // En una cabecera muy estrecha solo cabe una cara: «+5» saldría cortado.
+  const room = !width || width >= AVATAR_SIZE + AVATAR_BORDER * 2 + MORE_WIDTH - 8;
+  const hidden = room ? count - visible : 0;
 
   return (
     <>

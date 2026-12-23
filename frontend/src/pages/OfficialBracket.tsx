@@ -229,6 +229,7 @@ function GroupStageOfficialBracket() {
         activePanel={activePanel}
         setActivePanel={setActivePanel}
         activeGroupPichichi={pichichi}
+        showMatches={!allGames.length || allGames.some((match) => !match.finished)}
       />
 
       {activeTab === 'grupos' ? (

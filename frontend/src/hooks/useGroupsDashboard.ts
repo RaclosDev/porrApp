@@ -207,7 +207,7 @@ export function useGroupsDashboard() {
         forgetLeague(queryClient, groupId);
 
       refreshGroups();
-      toast.success(`La liga "${groupName}" ha sido eliminada.`);
+      toast.success(`La liga «${groupName}» ha sido eliminada.`);
       return true;
     } catch (e) {
       setError(errorMessage(e, 'No se pudo eliminar la liga'));
@@ -242,7 +242,11 @@ export function useGroupsDashboard() {
 
   const handleJoin = async (e?: { preventDefault?: () => void }) => {
     e?.preventDefault?.();
-    if (!joinCode.trim()) return;
+    if (!joinCode.trim()) {
+      setJoinFailed(true);
+      setError('Escribe el código de la liga.');
+      return;
+    }
     setJoinFailed(false);
     try {
       const group = await joinGroup(joinCode);
@@ -263,7 +267,7 @@ export function useGroupsDashboard() {
       setJoinCode('');
       if (fullGroup.kind !== 'TOURNAMENT') changeGroup(groupId);
       setError('');
-      toast.success(`¡Te has unido a "${fullGroup.name || group.name}"!`);
+      toast.success(`¡Te has unido a «${fullGroup.name || group.name}»!`);
       // La portada adapta automáticamente el contenido al formato de esta liga.
       navigate(fullGroup.kind === 'TOURNAMENT' ? `/torneos/${groupId}` : '/', { replace: true });
     } catch (e) {
@@ -335,7 +339,7 @@ export function useGroupsDashboard() {
       if (useAppStore.getState().activeGroupId !== id) forgetLeague(queryClient, groupId);
 
       refreshGroups();
-      toast.success(`Has abandonado la liga "${groupName}".`);
+      toast.success(`Has abandonado la liga «${groupName}».`);
     } catch (e) {
       change.rollback();
       // Si la app abrió otra liga por la salida y el usuario no ha elegido otra, vuelve a la de antes.

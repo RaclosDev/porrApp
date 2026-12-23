@@ -103,8 +103,11 @@ public final class BoardRules {
                 : sideIds.stream().filter(id -> calc.placement.getOrDefault(id, 1) == 1
                 && !(COOP.equals(sheet) && !calc.coopWon)).toList();
         List<SideState> sides = new ArrayList<>();
+        // Un enfrentamiento a una sola partida enseña el marcador apuntado (3-1), no quién ganó (1-0).
+        boolean scored = VERSUS.equals(sheet) && r.target() == null
+                && calc.current.values().stream().anyMatch(value -> nz(value) != 0);
         for (Long id : sideIds) {
-            sides.add(new SideState(id, calc.total.get(id), calc.current.get(id), calc.wins.get(id),
+            sides.add(new SideState(id, scored ? calc.current.get(id) : calc.total.get(id), calc.current.get(id), calc.wins.get(id),
                     calc.eliminated.getOrDefault(id, false), calc.toTarget.get(id),
                     calc.placement.getOrDefault(id, 1), Map.copyOf(calc.extras.get(id))));
         }

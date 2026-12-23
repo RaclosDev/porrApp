@@ -169,6 +169,32 @@ class LeagueSummaryServiceTest {
     }
 
     @Test
+    @DisplayName("La jornada en curso cuenta entera aunque se cierre dentro de más de una semana; la siguiente no")
+    void countsTheWholeCurrentRoundBeyondAWeek() {
+        League league = League.builder().id(11L).name("Copa").build();
+        Competition competition = Competition.builder().id(15L).build();
+        Edition edition = Edition.builder().league(league).competition(competition)
+                .poolFormat(PoolFormat.MATCH_DAY).status("ACTIVE").build();
+        Instant now = Instant.now();
+        Match first = match(1L, now.plus(Duration.ofDays(12)), competition);
+        first.setRound("Jornada 5");
+        Match second = match(2L, now.plus(Duration.ofDays(16)), competition);
+        second.setRound("Jornada 5");
+        Match next = match(3L, now.plus(Duration.ofDays(20)), competition);
+        next.setRound("Jornada 6");
+
+        when(leagueService.getUserLeagues(EMAIL)).thenReturn(List.of(league));
+        when(editionRepository.findByLeagueIdInAndStatus(List.of(11L), "ACTIVE")).thenReturn(List.of(edition));
+        when(predictionRepository.findByUserGoogleEmailAndLeagueIdIn(eq(EMAIL), anyCollection()))
+                .thenReturn(List.of());
+        when(leaderboardService.getLeaderboard(11L)).thenReturn(List.of());
+        when(matchRepository.findUnfinishedStartingBetweenIn(anyCollection(), any(), any()))
+                .thenReturn(List.of(first, second, next));
+
+        assertThat(service.summaries(EMAIL).get(0).pendingPredictions()).isEqualTo(2);
+    }
+
+    @Test
     @DisplayName("Temporada completa: las zonas abiertas y sin acabar cuentan como una predicción pendiente")
     void unfinishedZonesCountAsPending() {
         League league = League.builder().id(10L).name("Temporada").build();

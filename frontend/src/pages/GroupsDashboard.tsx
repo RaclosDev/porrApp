@@ -29,8 +29,10 @@ const pokerDay = new Intl.DateTimeFormat('es-ES', {
 });
 
 /** El próximo torneo de una liga de póker en su tarjeta: «En juego» o «Mar, 29 dic · 21:00». */
-function pokerDetail(next: LeagueSummary['nextPoker']) {
-  if (!next) return undefined;
+function pokerDetail(summary: LeagueSummary | undefined) {
+  if (!summary) return undefined;
+  const next = summary.nextPoker;
+  if (!next) return 'Sin torneo próximo';
   if (next.playing) return 'En juego';
   const day = pokerDay.format(new Date(`${next.date}T12:00:00`));
   const when = day.charAt(0).toUpperCase() + day.slice(1);
@@ -123,6 +125,11 @@ export default function GroupsDashboard() {
   // Quien vino de la portada vuelve a ella al cerrar, no se queda en Mis ligas.
   const [backHome, setBackHome] = useState(false);
   const navigate = useNavigate();
+  /** La portada es la entrada anterior, salvo que se abriera la dirección directamente. */
+  const leaveToPrevious = () => {
+    if ((window.history.state?.idx ?? 0) > 0) void navigate(-1);
+    else void navigate('/', { replace: true });
+  };
   useEffect(() => {
     if (!groupToAdminister) return;
     setSelectedGroupForMembers(groupToAdminister);
@@ -137,7 +144,9 @@ export default function GroupsDashboard() {
     );
   }, [groupToAdminister, searchParams, setSearchParams]);
 
-  const manageId = searchParams.get('gestionar');
+  // Al volver a la portada, la gestión se cierra antes de navegar.
+  const [leaving, setLeaving] = useState(false);
+  const manageId = leaving ? null : searchParams.get('gestionar');
   const competitionToManage =
     selectedCustomCompetition ??
     groups.find((group) => group.customCompetition && String(group.id) === manageId) ??
@@ -235,7 +244,11 @@ export default function GroupsDashboard() {
           group={competitionToManage}
           onClose={() => {
             setSelectedCustomCompetition(null);
-            if (manageId) setSearchParams({}, { replace: true });
+            if (!manageId) return;
+            if (searchParams.get('desde') === 'inicio') {
+              setLeaving(true);
+              leaveToPrevious();
+            } else setSearchParams({}, { replace: true });
           }}
         />
       )}
@@ -308,7 +321,9 @@ export default function GroupsDashboard() {
                 detail={
                   isScoreboardLeague(group)
                     ? trackerDetail(group.id)
-                    : pokerDetail(summaries.get(group.id)?.nextPoker)
+                    : group.kind === 'POKER'
+                      ? pokerDetail(summaries.get(group.id))
+                      : undefined
                 }
                 isSelected={isSelected}
                 isCreator={isCreator}
@@ -366,10 +381,7 @@ export default function GroupsDashboard() {
           currentUserId={userId}
           onClose={() => {
             setSelectedGroupForMembers(null);
-            if (!backHome) return;
-            // La portada es la entrada anterior, salvo que se abriera la dirección directamente.
-            if ((window.history.state?.idx ?? 0) > 0) void navigate(-1);
-            else void navigate('/', { replace: true });
+            if (backHome) leaveToPrevious();
           }}
           onCodeRegenerated={(newCode) => {
             setSelectedGroupForMembers((prev) =>

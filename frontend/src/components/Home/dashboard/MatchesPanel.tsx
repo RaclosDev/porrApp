@@ -2,6 +2,7 @@ import { useNavigate } from 'react-router-dom';
 import type { LeagueHomeData } from '../../../hooks/useLeagueHomeData';
 import type { Match, MatchVoter, MatchVoters } from '../../../types/api';
 import { matchDayLabel } from '../../../utils/matchday';
+import ManageCompetitionLink from '../../league/ManageCompetitionLink';
 import LoadError from '../../LoadError';
 import RoundParticipants from '../../voters/RoundParticipants';
 import MatchCard from './MatchCard';
@@ -116,7 +117,10 @@ export default function MatchesPanel({
       ) : failed ? (
         <LoadError message="No se pudieron cargar los partidos." onRetry={onRetry} />
       ) : (
-        <p className="m-0 py-6 text-center text-muted text-[0.875rem]">{matches.empty}</p>
+        <div className="py-6 text-center text-muted text-[0.875rem]">
+          <p className="m-0">{matches.empty}</p>
+          <ManageCompetitionLink className="home-status-cta" />
+        </div>
       )}
     </div>
   );

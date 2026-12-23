@@ -1,6 +1,6 @@
 import { RotateCcw } from 'lucide-react';
 import ScoringRulesPanel from '../league/ScoringRulesPanel';
-import type { LeagueScoring } from '../../types/api';
+import type { LeagueScoring, TournamentRounds } from '../../types/api';
 import { SCORING_MAX_POINTS, defaultScoringRules, toDraft } from '../../utils/scoringRules';
 import { LOCK_UNIT_ITEMS, seasonLockText, type LockUnit } from '../groups/custom/lockModes';
 import Field from '../Field';
@@ -110,6 +110,8 @@ function LockSection({ draft, update, errors, ctx }: StepProps) {
   );
 }
 
+const OWN_BRACKET_ROUNDS: TournamentRounds = { firstRound: 'r32', thirdPlaceMatch: false };
+
 function ScoringSection({ draft, update, errors, ctx }: StepProps) {
   if (!scoringEditable(draft)) return null;
   const defaults = defaultScoringRules(draft.sport);
@@ -122,7 +124,8 @@ function ScoringSection({ draft, update, errors, ctx }: StepProps) {
     nbaSeries: isNbaDraft(draft, ctx) && draft.poolFormat === 'KNOCKOUTS_ONLY',
     // En una competición propia, las reglas genéricas: no las de las series del LoL o la NFL.
     sport: rulesSport(draft),
-    tournamentRounds: selectedCompetition(draft, ctx)?.tournamentRounds,
+    // Un cuadro propio no juega el tercer puesto, y al crearlo aún no se sabe cuántas rondas tendrá.
+    tournamentRounds: selectedCompetition(draft, ctx)?.tournamentRounds ?? OWN_BRACKET_ROUNDS,
     editable: draft.customScoring,
     maxPoints: SCORING_MAX_POINTS,
     rules: defaults,

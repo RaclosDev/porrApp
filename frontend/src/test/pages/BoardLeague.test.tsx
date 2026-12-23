@@ -615,6 +615,25 @@ describe('Ranking, historial, ficha y torneo', () => {
     expect(await screen.findByText(/Cuando terminen todas las partidas/)).toBeInTheDocument();
   });
 
+  it('eliminatoria empatada: lleva a corregir el resultado en vez de dejar emparejar', async () => {
+    const tie = summary({ tournamentRound: 1, status: 'FINISHED' });
+    vi.mocked(request).mockImplementation(async (path, options) =>
+      path.endsWith('/tournament')
+        ? tournament({
+            format: 'KNOCKOUT',
+            matches: [{ ...tie, sides: tie.sides.map((side) => ({ ...side, placement: 1 })) }],
+          })
+        : fakeServer(path, options as { method?: string }),
+    );
+    show('/torneo?n=1');
+    expect(await screen.findByText(/han empatado/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Corregir resultado' })).toHaveAttribute(
+      'href',
+      `/partida?m=${tie.id}`,
+    );
+    expect(screen.queryByRole('button', { name: /Emparejar/ })).not.toBeInTheDocument();
+  });
+
   it('torneo terminado dice quién gana', async () => {
     vi.mocked(request).mockImplementation(async (path, options) =>
       path.endsWith('/tournament')

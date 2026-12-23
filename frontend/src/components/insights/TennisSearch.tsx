@@ -96,7 +96,7 @@ export default function TennisSearch({
   const share = () => {
     if (!row) return;
     const url = `${window.location.origin}/search?group=${encodeURIComponent(groupId)}&player=${encodeURIComponent(player)}&match=${row.matchId}`;
-    const text = `${player} gana a ${row.rival} (${row.round}): lo pone el ${row.percent} % de "${leagueName}". ¿Quién es quién?\n\n${url}`;
+    const text = `${player} gana a ${row.rival} (${row.round}): lo pone el ${row.percent} % de «${leagueName}». ¿Quién es quién?\n\n${url}`;
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
   };
 

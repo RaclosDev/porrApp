@@ -422,7 +422,9 @@ export function scoringSections(
         ...PODIUM,
         fields: PODIUM.fields.filter((field) => !THIRD_PLACE_FIELDS.includes(field.key)),
       };
-  const sections = format === 'KNOCKOUTS_ONLY' ? [knockouts, podium] : [GROUPS, knockouts, podium];
+  // En los Worlds del LoL solo se pronostica el cuadro: sus grupos no puntúan ni en «Cuadro completo».
+  const groups = format !== 'KNOCKOUTS_ONLY' && sport !== 'LEAGUE_OF_LEGENDS' ? [GROUPS] : [];
+  const sections = [...groups, ...(knockouts.fields.length > 0 ? [knockouts] : []), podium];
   return pichichi ? [...sections, TOP_SCORER] : sections;
 }
 

@@ -112,6 +112,27 @@ public class BoardTournamentService {
     }
 
     /**
+     * Quita el torneo de una quedada con sus partidas, para poder empezar otro bien hecho. El resto de partidas
+     * de ese día y quién va se quedan como estaban.
+     */
+    @Transactional
+    public void cancel(String email, Long leagueId, Long nightId) {
+        Long userId = access.userId(email);
+        League league = access.visible(userId, leagueId);
+        if (!league.isAdmin(userId)) throw BusinessException.forbidden("Solo el administrador cancela un torneo");
+        BoardNight night = locked(nightOf(leagueId, nightId));
+        matches.deleteAll(matches.findByNightIdOrderByIdAsc(nightId).stream()
+                .filter(match -> match.getTournamentRound() != null).toList());
+        night.setFormat(null);
+        night.setFormatGameId(null);
+        nights.save(night);
+        List<BoardNightPlayer> rows = nightPlayers.findByNightIdIn(List.of(nightId));
+        rows.forEach(row -> row.setInTournament(false));
+        nightPlayers.saveAll(rows);
+        access.changed(league);
+    }
+
+    /**
      * La quedada con su fila bloqueada y releída: dos «empezar torneo» o dos «siguiente ronda» a la vez
      * entran de una en una, y la segunda ya ve lo que dejó la primera en vez de emparejar otra vez.
      */
@@ -317,10 +338,13 @@ public class BoardTournamentService {
             Integer winnerSeat = !finished || draw || pa == null || pb == null ? null : pa < pb ? 0 : 1;
             long sa = one.sides().get(0).getFinalTotal() == null ? 0 : one.sides().get(0).getFinalTotal();
             long sb = one.sides().get(1).getFinalTotal() == null ? 0 : one.sides().get(1).getFinalTotal();
-            state.results.add(new Pairing(match.getTournamentRound(), a, b, finished, draw, winnerSeat, sa, sb));
+            // Si gana quien menos suma, la diferencia a favor es la contraria.
+            boolean low = match.getRules().low();
+            state.results.add(new Pairing(match.getTournamentRound(), a, b, finished, draw, winnerSeat,
+                    low ? -sa : sa, low ? -sb : sb));
             state.round = Math.max(state.round, match.getTournamentRound());
         }
-        state.roundOpen = state.results.stream().anyMatch(p -> p.round == state.round && !p.finished);
+        state.roundOpen = state.results.stream().anyMatch(p -> !p.finished);
         state.undecided = state.results.stream().anyMatch(p -> p.round == state.round && p.draw);
         int players = state.players.size();
         state.finished = !state.roundOpen && switch (night.getFormat()) {
@@ -338,7 +362,7 @@ public class BoardTournamentService {
         Map<Long, int[]> record = new LinkedHashMap<>(); // ganadas, empatadas, perdidas, puntos
         Map<Long, Long> diff = new HashMap<>();
         Map<Long, List<Long>> opponents = new HashMap<>();
-        Set<Long> knockedOut = new HashSet<>();
+        Map<Long, Integer> knockedOut = new HashMap<>(); // ronda en la que cayó cada uno
         state.players.forEach(id -> record.put(id, new int[4]));
         for (Pairing pairing : state.results) {
             if (!pairing.finished) continue;
@@ -359,14 +383,18 @@ public class BoardTournamentService {
                 win[0]++;
                 win[3] += 3;
                 loss[2]++;
-                if (BoardNight.FORMAT_KNOCKOUT.equals(night.getFormat())) knockedOut.add(pairing.loser());
+                if (BoardNight.FORMAT_KNOCKOUT.equals(night.getFormat())) knockedOut.put(pairing.loser(), pairing.round);
             }
         }
         if (!BoardNight.FORMAT_LEAGUE.equals(night.getFormat())) {
             List<Pairing> closed = state.results.stream().filter(p -> p.round <= state.round && !state.roundOpen
                     || p.round < state.round).toList();
-            for (Long id : byes(state.players, closed)) {
-                if (!knockedOut.contains(id)) record.get(id)[3] += 3;
+            // Quien ya ha caído no descansa: solo no juega más. El descanso de antes de caer sí le cuenta.
+            for (int round = 1; round <= state.round; round++) {
+                int number = round;
+                for (Long id : byes(state.players, closed.stream().filter(p -> p.round == number).toList())) {
+                    if (knockedOut.getOrDefault(id, Integer.MAX_VALUE) >= number) record.get(id)[3] += 3;
+                }
             }
         }
         Map<Long, Double> winRate = new HashMap<>();
@@ -381,9 +409,11 @@ public class BoardTournamentService {
             ScoreTrackerPlayer player = roster.get(id);
             table.add(new TournamentRow(id, player == null ? "?" : player.getName(), row[3], row[0] + row[1] + row[2],
                     row[0], row[1], row[2], Math.round(omw * 1000) / 10.0, diff.getOrDefault(id, 0L),
-                    knockedOut.contains(id)));
+                    knockedOut.containsKey(id)));
         });
+        // En una eliminatoria va delante quien ha caído más tarde.
         table.sort(Comparator.comparing(TournamentRow::eliminated)
+                .thenComparing(row -> -knockedOut.getOrDefault(row.playerId(), 0))
                 .thenComparing(Comparator.comparingInt(TournamentRow::points).reversed())
                 .thenComparing(Comparator.comparingDouble(TournamentRow::opponentsRate).reversed())
                 .thenComparing(Comparator.comparingLong(TournamentRow::scoreDiff).reversed()));

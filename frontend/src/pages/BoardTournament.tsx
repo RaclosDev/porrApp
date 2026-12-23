@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { Link, Navigate, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import AnimatedNumber from '../components/AnimatedNumber';
 import PaperLoading from '../components/PaperLoading';
@@ -11,9 +11,14 @@ import { PlaceBadge } from '../components/PlaceBadge';
 import RosterPodium from '../components/RosterPodium';
 import { useBoardLeague } from '../hooks/useBoardLeague';
 import { useFlip } from '../hooks/useFlip';
-import { fetchTournament, nextTournamentRound } from '../services/endpoints/board';
+import {
+  cancelTournament,
+  fetchTournament,
+  nextTournamentRound,
+} from '../services/endpoints/board';
 import { queryKeys } from '../services/queryKeys';
 import { celebrate } from '../utils/celebrate';
+import { confirmAction } from '../utils/confirmAction';
 
 const FORMATS = { SWISS: 'Suizo', LEAGUE: 'Liguilla', KNOCKOUT: 'Eliminatoria' } as const;
 
@@ -21,6 +26,7 @@ const FORMATS = { SWISS: 'Suizo', LEAGUE: 'Liguilla', KNOCKOUT: 'Eliminatoria' }
 export default function BoardTournament({ leagueId }: { leagueId: string }) {
   const board = useBoardLeague(leagueId);
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const [params] = useSearchParams();
   const nightId = params.get('n') ?? '';
   const names = useMemo(() => nameMap(board.league?.players ?? []), [board.league?.players]);
@@ -71,7 +77,50 @@ export default function BoardTournament({ leagueId }: { leagueId: string }) {
     }
   };
 
+  const cancel = async () => {
+    const played = data.matches.filter((match) => match.status === 'FINISHED').length;
+    const confirmed = await confirmAction({
+      title: '¿Cancelar el torneo?',
+      message:
+        played > 0
+          ? `Se ${played === 1 ? 'borra 1 partida jugada' : `borran ${played} partidas jugadas`} y ${played === 1 ? 'deja' : 'dejan'} de contar en el ranking. No se puede deshacer.`
+          : 'Podrás empezar otro con el formato y los jugadores que quieras.',
+      confirmLabel: 'Cancelar torneo',
+      cancelLabel: 'Volver',
+    });
+    if (!confirmed) return;
+    const done = await board.run(async () => {
+      await cancelTournament(board.league!.id, data.nightId);
+      return true;
+    }, 'No se pudo cancelar el torneo');
+    if (!done) return;
+    navigate('/', { replace: true });
+    queryClient.removeQueries({ queryKey: queryKeys.boardTournament(board.id, nightId) });
+    await board.refresh();
+  };
+
   const draws = data.table.some((row) => row.draws > 0);
+  const knockout = data.format === 'KNOCKOUT';
+  // En una eliminatoria alguien tiene que pasar: el empate se resuelve corrigiendo el resultado.
+  const tied = knockout
+    ? data.matches.find(
+        (match) =>
+          match.status === 'FINISHED' &&
+          match.tournamentRound === data.round &&
+          match.sides.filter((side) => side.placement === 1).length > 1,
+      )
+    : undefined;
+  /** Quién descansa en una ronda: sigue en el torneo y no sale en ninguna de sus partidas. */
+  const restingIn = (round: number) => {
+    const playersOf = (matches: typeof data.matches) =>
+      new Set(matches.flatMap((match) => match.sides.flatMap((side) => side.playerIds)));
+    const playing = playersOf(data.matches.filter((match) => match.tournamentRound === round));
+    const later = playersOf(data.matches.filter((match) => (match.tournamentRound ?? 0) > round));
+    return data.table
+      .filter((row) => !playing.has(row.playerId))
+      .filter((row) => !knockout || !row.eliminated || later.has(row.playerId))
+      .map((row) => row.name);
+  };
 
   return (
     <BoardPeople league={board.league}>
@@ -84,7 +133,8 @@ export default function BoardTournament({ leagueId }: { leagueId: string }) {
             </Link>
           </header>
           <p className="poker-note">
-            {FORMATS[data.format]} · {data.finished ? 'terminado' : `ronda ${data.round}`}
+            {FORMATS[data.format]} ·{' '}
+            {data.finished ? 'terminado' : data.round ? `ronda ${data.round}` : 'sin empezar'}
           </p>
           {data.finished && data.table.length > 0 && (
             <>
@@ -105,9 +155,17 @@ export default function BoardTournament({ leagueId }: { leagueId: string }) {
                 <tr>
                   <th scope="col">Jugador</th>
                   <th scope="col">Puntos</th>
-                  <th scope="col">Ganadas</th>
-                  {draws && <th scope="col">Empates</th>}
-                  <th scope="col">Perdidas</th>
+                  <th scope="col" className="is-count">
+                    <abbr title="Ganadas">G</abbr>
+                  </th>
+                  {draws && (
+                    <th scope="col" className="is-count">
+                      <abbr title="Empates">E</abbr>
+                    </th>
+                  )}
+                  <th scope="col" className="is-count">
+                    <abbr title="Perdidas">P</abbr>
+                  </th>
                 </tr>
               </thead>
               <tbody ref={tableBody}>
@@ -150,11 +208,24 @@ export default function BoardTournament({ leagueId }: { leagueId: string }) {
               </tbody>
             </table>
           </div>
-          <p className="poker-note">
-            Ganar da 3 puntos y empatar, 1. A igualdad, va delante quien ha jugado contra rivales
-            más fuertes.
-          </p>
-          {!data.finished && !data.roundOpen && (
+          {!knockout && (
+            <p className="poker-note">
+              Ganar da 3 puntos y empatar, 1. A igualdad, va delante quien ha jugado contra rivales
+              más fuertes.
+            </p>
+          )}
+          {!data.finished && !data.roundOpen && tied && (
+            <>
+              <p className="poker-note">
+                {tied.sides.map((side) => sideName(side, names)).join(' y ')} han empatado: corrige
+                el resultado para que pase uno.
+              </p>
+              <Link className="glass-btn primary-btn" to={`/partida?m=${tied.id}`}>
+                Corregir resultado
+              </Link>
+            </>
+          )}
+          {!data.finished && !data.roundOpen && !tied && (
             <button
               type="button"
               className="glass-btn primary-btn"
@@ -213,8 +284,24 @@ export default function BoardTournament({ leagueId }: { leagueId: string }) {
                   </li>
                 ))}
             </ul>
+            {restingIn(round).length > 0 && (
+              <p className="poker-note">
+                {restingIn(round).length > 1 ? 'Descansan' : 'Descansa'}{' '}
+                {restingIn(round).join(' y ')}.
+              </p>
+            )}
           </section>
         ))}
+        {board.league.admin && (
+          <button
+            type="button"
+            className="glass-btn danger-btn"
+            disabled={board.busy}
+            onClick={() => void cancel()}
+          >
+            Cancelar torneo
+          </button>
+        )}
       </section>
     </BoardPeople>
   );

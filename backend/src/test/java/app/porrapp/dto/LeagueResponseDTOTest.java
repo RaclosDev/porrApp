@@ -62,7 +62,7 @@ class LeagueResponseDTOTest {
         TournamentRoundsDTO worldCup = new TournamentRoundsDTO("r32", true);
         assertEquals(worldCup, LeagueResponseDTO.of(league, edition, true).getTournamentRounds());
         assertEquals(worldCup, LeagueResponseDTO.preview(league, edition, null).getTournamentRounds());
-        assertEquals(worldCup, LeagueScoringDTO.of(edition, false).tournamentRounds());
+        assertEquals(worldCup, LeagueScoringDTO.of(edition, false, null).tournamentRounds());
 
         Edition euroEdition = Edition.builder().id(6L).league(league).poolFormat(PoolFormat.FULL_BRACKET)
                 .status("ACTIVE")
@@ -71,7 +71,7 @@ class LeagueResponseDTOTest {
                 .build();
         TournamentRoundsDTO euro = new TournamentRoundsDTO("r16", false);
         assertEquals(euro, LeagueResponseDTO.of(league, euroEdition, true).getTournamentRounds());
-        assertEquals(euro, LeagueScoringDTO.of(euroEdition, true).tournamentRounds());
+        assertEquals(euro, LeagueScoringDTO.of(euroEdition, true, null).tournamentRounds());
         assertEquals(euro, CompetitionDTO.of(euroEdition.getCompetition(), null).tournamentRounds());
 
         // Una liga o un torneo sin grupos que predecir no tiene rondas que nombrar.
@@ -81,7 +81,7 @@ class LeagueResponseDTOTest {
                         .externalId("esp.1").build())
                 .build();
         assertNull(LeagueResponseDTO.of(league, matchdays, true).getTournamentRounds());
-        assertNull(LeagueScoringDTO.of(matchdays, false).tournamentRounds());
+        assertNull(LeagueScoringDTO.of(matchdays, false, null).tournamentRounds());
         assertNull(LeagueResponseDTO.of(league, null, true).getTournamentRounds());
     }
 

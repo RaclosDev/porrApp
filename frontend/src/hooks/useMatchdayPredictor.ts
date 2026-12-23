@@ -45,6 +45,7 @@ import {
   type MatchSign,
   type StatusFilter,
 } from '../utils/matchday';
+import { wantsPending } from '../utils/toPending';
 import { MATCH_KINDS } from '../context/leagueKind';
 import { safeLocal } from '../services/safeStorage';
 
@@ -63,6 +64,9 @@ const discardedText = (count: number) =>
   count === 1
     ? 'Una predicción no se guardó: el partido ya estaba cerrado.'
     : `${count} predicciones no se guardaron: los partidos ya estaban cerrados.`;
+
+/** Cuántas jornadas se miran por delante al llegar desde «Predecir». */
+const MAX_SEEK = 3;
 
 const EMPTY_FIXTURES: MatchdayFixture[] = [];
 
@@ -99,6 +103,12 @@ export function useMatchdayPredictor() {
   const [selectedRound, setSelectedRound] = useState<string | null>(() =>
     requestedRoundIn(location.state),
   );
+  const [seeking, setSeeking] = useState(() => wantsPending(location.state));
+  /** Elegir una jornada a mano para la búsqueda. */
+  const chooseRound = (round: string | null) => {
+    setSeeking(false);
+    setSelectedRound(round);
+  };
   const [statusFilter, setStatusFilterState] = useState<StatusFilter>('UPCOMING');
   // Jornada en la que se pulsó «Por jugar» a mano: ahí se respeta aunque esté vacía.
   const [upcomingPickedRound, setUpcomingPickedRound] = useState<string | null>(null);
@@ -481,6 +491,27 @@ export function useMatchdayPredictor() {
     unsent.length === 0 &&
     roundFixtures.some((f) => !f.locked && hasPrediction(localPredictions[f.matchId]));
 
+  const settled = synced === serverFixtures && !survivorQuery.isLoading;
+
+  // Quien llega a predecir y en la jornada actual ya no puede (su partido empezó y sigue sin resultado)
+  // pasa a la siguiente con algo pendiente. Si no la hay cerca, se queda en la actual.
+  const seekFrom = useRef<string | null>(null);
+  const seek = useEffectEvent(() => {
+    if (!settled || !activeRound || selectedRound !== activeRound) return;
+    seekFrom.current ??= activeRound;
+    const hops = roundIndex - availableRounds.indexOf(seekFrom.current);
+    const next = availableRounds[roundIndex + 1];
+    if (counts.pending > 0 || survivorPicked) setSeeking(false);
+    else if (next && hops < MAX_SEEK) setSelectedRound(next);
+    else {
+      setSeeking(false);
+      setSelectedRound(seekFrom.current);
+    }
+  });
+  useEffect(() => {
+    if (seeking) seek();
+  }, [seeking, settled, activeRound, selectedRound]);
+
   // En una jornada ya jugada, «Por jugar» estaría vacío: se abre en los finalizados. Si se pulsa esa
   // pestaña a mano, se enseña lo que cuenta: ninguno.
   const activeFilter: StatusFilter =
@@ -530,7 +561,7 @@ export function useMatchdayPredictor() {
     refetch: fixturesQuery.refetch,
     availableRounds,
     selectedRound,
-    setSelectedRound,
+    setSelectedRound: chooseRound,
     roundIndex,
     statusFilter: activeFilter,
     setStatusFilter,
@@ -543,7 +574,7 @@ export function useMatchdayPredictor() {
         : (displayedFixtures.find((f) => isPendingFixture(f, localPredictions, activeGroupIsLocked))
             ?.matchId ?? null),
     /** Los partidos y las predicciones ya son los del servidor. */
-    settled: synced === serverFixtures && !survivorQuery.isLoading,
+    settled: settled && !seeking,
     displayedFixtures,
     predictionFor,
     handleQuickSign,
