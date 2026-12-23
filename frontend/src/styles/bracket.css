@@ -105,6 +105,30 @@
     outline-offset: -2px;
   }
 
+  /* Fijo bajo la cabecera: el cuadro es largo y lo que falta puede estar fuera de la pantalla. */
+  .custom-bracket-missing {
+    position: fixed;
+    top: calc(56px + env(safe-area-inset-top, 0px) + 8px);
+    left: 50%;
+    z-index: 20;
+    width: max-content;
+    max-width: calc(100vw - 24px);
+    margin: 0;
+    padding: 8px 14px;
+    border: 1px solid var(--accent-color);
+    border-radius: 10px;
+    background: var(--panel-bg);
+    font-size: 0.875rem;
+    text-align: center;
+    translate: -50% 0;
+  }
+
+  @media (min-width: 1025px) {
+    .custom-bracket-missing {
+      top: 90px;
+    }
+  }
+
   /* Modal */
   .modal {
     position: fixed;

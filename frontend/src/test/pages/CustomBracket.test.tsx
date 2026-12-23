@@ -144,6 +144,49 @@ describe('CustomBracket', () => {
     // Recorre el cuadro entero con autoguardado: con toda la suite en paralelo supera los 5 s por defecto.
   }, 15_000);
 
+  it('a medias dice qué falta y lo elegido sigue ahí al volver a entrar', async () => {
+    localStorage.clear();
+    vi.mocked(api.fetchCustomMatches).mockResolvedValue([
+      knockout(1, 'T1', 'Gen.G'),
+      knockout(2, 'HLE', 'DK'),
+    ]);
+    vi.mocked(api.createPrediction).mockResolvedValue(undefined as never);
+    vi.mocked(api.fetchCustomLockState).mockResolvedValue({
+      mode: 'FIXED_DATE',
+      offsetMinutes: 0,
+      lockDate: '2026-11-07T00:00:00+01:00',
+      lockedGroups: [],
+      lockedPicks: [],
+      anyLocked: false,
+      fullyLocked: false,
+      nextLockAt: '2026-11-07T00:00:00+01:00',
+    });
+
+    const first = renderBracket();
+    await screen.findAllByRole('button', { name: 'Pasar a T1' });
+    expect(screen.queryByText(/Sin guardar/)).toBeNull();
+    pick('T1');
+    expect(await screen.findByText('faltan 2 cruces')).toBeInTheDocument();
+    first.unmount();
+
+    renderBracket();
+    expect(await screen.findByText('faltan 2 cruces')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Pasar a T1' })[0]).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    pick('DK');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Pasar a DK' }).at(-1)!);
+    await waitFor(() =>
+      expect(api.createPrediction).toHaveBeenCalledWith(
+        expect.objectContaining({ customRounds: [['T1', 'DK'], ['DK']] }),
+        '10',
+      ),
+    );
+    await screen.findByText('Guardado');
+    expect(Object.keys(localStorage).filter((key) => key.startsWith('draft_custom'))).toEqual([]);
+  });
+
   it('en el cierre por partidos bloquea solo los cruces que ya han empezado', async () => {
     vi.mocked(leaguePredictions.useMyLeaguePrediction).mockReturnValue({
       key: '7',

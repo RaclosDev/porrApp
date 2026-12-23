@@ -8,7 +8,7 @@
 import { hasValidGroupSelections, normalizeGroupsDraft, type GroupSelection } from './bracketDraft';
 import { safeLocal } from '../services/safeStorage';
 
-type DraftKind = 'matchday' | 'bracket' | 'groups' | 'advancing';
+type DraftKind = 'matchday' | 'bracket' | 'groups' | 'advancing' | 'custom';
 
 const DRAFT_PREFIX = 'draft_';
 const ANONYMOUS = 'anon';
