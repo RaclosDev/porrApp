@@ -41,6 +41,8 @@ export function PlayerCards({ children }: { children: ReactNode }) {
 /**
  * Foto del jugador. Con proveedor abre su cromo (tenga foto o no) y, dentro del cromo, la foto
  * se amplía; sin proveedor se amplía directamente. El clic no pasa a la fila que la contiene.
+ * Va junto a `PlayerName`, que abre lo mismo: con teclado y lector solo cuenta el nombre, salvo
+ * que la foto vaya `alone`.
  */
 export function PlayerAvatar({
   url,
@@ -49,6 +51,7 @@ export function PlayerAvatar({
   size,
   predictionId,
   action,
+  alone = false,
 }: {
   url: string | null | undefined;
   name: string;
@@ -56,6 +59,8 @@ export function PlayerAvatar({
   size?: number;
   predictionId?: number | string | null;
   action?: PlayerRef['action'];
+  /** Sin el nombre al lado como enlace: la foto es la única forma de abrir el cromo. */
+  alone?: boolean;
 }) {
   const open = usePlayerCard();
   if (!open) return <ZoomableAvatar url={url} name={name} userId={userId} size={size} />;
@@ -67,7 +72,9 @@ export function PlayerAvatar({
         event.stopPropagation();
         open({ userId, name, avatarUrl: url, predictionId, action });
       }}
-      aria-label={`Ver el cromo de ${name}`}
+      {...(alone
+        ? { 'aria-label': `Ver el cromo de ${name}` }
+        : { tabIndex: -1, 'aria-hidden': true })}
     >
       <UserAvatar url={url} userId={userId} name={name} size={size} />
     </button>

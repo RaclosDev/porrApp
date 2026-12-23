@@ -137,6 +137,9 @@ final class PokerTournament {
                 } else if (remaining(session) != 1 && command.payouts() == null) {
                     // Sin fichas solo se cierra con varios en la mesa si pactan el reparto sin contarlas.
                     throw BusinessException.conflict("Para cerrar, tiene que quedar un solo jugador");
+                } else {
+                    // Las contadas antes de reabrir no valen si esta vez se cierra sin contar.
+                    session.setEntries(session.getEntries().stream().map(entry -> entry.withFinalChips(null)).toList());
                 }
                 if (command.payouts() != null) setPayouts(session, command.payouts());
                 session.setBlindClock(new BlindClock(clock.level(), null, clock.remainingMs()));
@@ -175,13 +178,14 @@ final class PokerTournament {
     }
 
     /**
-     * Reabre un torneo cerrado: vuelve a estar en juego con el reloj parado. Las fichas finales y lo repartido
-     * se descartan, porque se vuelve a calcular al cerrar.
+     * Reabre un torneo cerrado: vuelve a estar en juego con el reloj parado. Lo repartido se descarta, porque se
+     * vuelve a calcular al cerrar; los que seguían en la mesa conservan las fichas que contaron.
      */
     static void reopen(PokerSession session) {
         session.setClosedAt(null);
         session.setEntries(session.getEntries().stream()
-                .map(entry -> new Entry(entry.playerId(), entry.name(), entry.rebuys(), entry.addOns())).toList());
+                .map(entry -> new Entry(entry.playerId(), entry.name(), entry.rebuys(), entry.addOns(),
+                        session.getEliminations().contains(entry.playerId()) ? null : entry.finalChips())).toList());
     }
 
     /** Si con el bote actual ya no caben las cantidades fijas del reparto, vuelve a los porcentajes. */
@@ -207,7 +211,7 @@ final class PokerTournament {
         }
         session.setEntries(session.getEntries().stream().map(entry -> entry.playerId() == oldId
                 ? new Entry(newId, newName, entry.rebuys(), entry.addOns(), entry.finalChips(), entry.prizeCents(),
-                        entry.points())
+                        entry.points(), entry.place())
                 : entry).toList());
         session.setEliminations(swapped(session.getEliminations(), oldId, newId));
         session.setComebacks(session.getComebacks().stream().map(back -> new Comeback(
@@ -264,9 +268,9 @@ final class PokerTournament {
     }
 
     /**
-     * Corrige un torneo cerrado. Si el orden no cambia se conservan las fichas finales (y los empates);
-     * si cambia, el orden enviado pasa a ser la clasificación y las fichas finales dejan de contar.
-     * Si se piden quitar sin cambiar el orden, los que seguían en la mesa comparten el primer puesto.
+     * Corrige un torneo cerrado. Los puestos corregidos se guardan en cada jugador; las fichas finales y quién
+     * seguía en la mesa no se tocan, así que al reabrirlo vuelve como estaba. Si se quitan las fichas sin
+     * cambiar los puestos, los que seguían en la mesa comparten el primero.
      */
     static void editResults(PokerSession session, EditResults request) {
         List<Entry> entries = session.getEntries();
@@ -289,9 +293,11 @@ final class PokerTournament {
                 throw BusinessException.badRequest("Hay más recompras o add-ons de los que permite el torneo");
             }
         }
-        List<Long> current = view(session, 0).results().stream().map(Result::playerId).toList();
-        boolean sameOrder = current.equals(ids);
-        boolean keepChips = sameOrder && !Boolean.TRUE.equals(request.clearChips());
+        List<Result> before = view(session, 0).results();
+        List<Integer> places = places(request.standings(), before);
+        boolean keepChips = !Boolean.TRUE.equals(request.clearChips());
+        // Al quitar las fichas sin puestos corregidos, el puesto vuelve a salir de quién seguía en la mesa.
+        boolean moved = !samePlaces(before, ids, places);
         session.setEntries(request.standings().stream().map(edit -> {
             Entry entry = entries.stream().filter(candidate -> candidate.playerId() == edit.playerId())
                     .findFirst().orElseThrow();
@@ -301,14 +307,48 @@ final class PokerTournament {
             return edit.prizeCents() == null || edit.points() == null ? edited
                     : edited.withPayout(edit.prizeCents(), edit.points().setScale(2, RoundingMode.DOWN));
         }).toList());
-        if (!sameOrder) {
-            var eliminations = new ArrayList<>(ids.subList(1, ids.size()));
-            java.util.Collections.reverse(eliminations);
-            session.setEliminations(List.copyOf(eliminations));
-        }
+        boolean corrected = entries.stream().anyMatch(entry -> entry.place() != null);
+        if (moved || !keepChips) placeBy(session, ids, moved || corrected ? places : null);
         session.setScheduledOn(request.date());
         boolean manual = request.standings().stream().allMatch(edit -> edit.prizeCents() != null && edit.points() != null);
         if (!manual) checkAmountsFit(session.getSettings().prizeAmounts(), pot(session));
+    }
+
+    /**
+     * Puesto de cada fila enviada: el que trae o, si no trae ninguno, el de la lista conservando los empates que
+     * sigan juntos. Los empatados comparten puesto y el siguiente salta los que ocupan (1, 1, 3…).
+     */
+    private static List<Integer> places(List<ResultEdit> standings, List<Result> before) {
+        boolean explicit = standings.stream().allMatch(edit -> edit.place() != null);
+        var old = before.stream().collect(java.util.stream.Collectors.toMap(Result::playerId, Result::place));
+        var places = new ArrayList<Integer>();
+        for (int i = 0; i < standings.size(); i++) {
+            ResultEdit edit = standings.get(i);
+            boolean tied = i > 0 && (explicit ? edit.place().equals(standings.get(i - 1).place())
+                    : old.get(edit.playerId()).equals(old.get(standings.get(i - 1).playerId())));
+            int place = tied ? places.getLast() : i + 1;
+            if (explicit && edit.place() != place) {
+                throw BusinessException.badRequest("Los puestos de la clasificación no cuadran. Revísalos");
+            }
+            places.add(place);
+        }
+        return places;
+    }
+
+    private static boolean samePlaces(List<Result> results, List<Long> ids, List<Integer> places) {
+        return results.stream().allMatch(result -> places.get(ids.indexOf(result.playerId())) == result.place());
+    }
+
+    /**
+     * Fija los puestos corregidos (null, los de la mesa) y pone a los eliminados en ese mismo orden de caída. Quien
+     * pactó sigue contando como vivo; con un solo ganador, el que quede primero es el que seguía en la mesa.
+     */
+    private static void placeBy(PokerSession session, List<Long> ids, List<Integer> places) {
+        session.setEntries(session.getEntries().stream()
+                .map(entry -> entry.withPlace(places == null ? null : places.get(ids.indexOf(entry.playerId())))).toList());
+        List<Long> out = remaining(session) == 1 ? ids.subList(1, ids.size()) : session.getEliminations();
+        session.setEliminations(out.stream()
+                .sorted(Comparator.comparingInt((Long id) -> ids.indexOf(id)).reversed()).toList());
     }
 
     private static boolean allowed(Extra extra, int count) {
@@ -680,7 +720,13 @@ final class PokerTournament {
                     int place = index < 0 ? 1 : entries.size() - index;
                     int tiedCount = 1;
                     int tiedIndex = 0;
-                    if (index < 0 && entry.finalChips() != null) {
+                    if (entry.place() != null) {
+                        place = entry.place();
+                        var tied = entries.stream().filter(other -> entry.place().equals(other.place()))
+                                .sorted(Comparator.comparingLong(Entry::playerId)).toList();
+                        tiedCount = tied.size();
+                        tiedIndex = tied.indexOf(entry);
+                    } else if (index < 0 && entry.finalChips() != null) {
                         var survivors = entries.stream().filter(other -> !order.contains(other.playerId())).toList();
                         place = 1 + (int) survivors.stream().filter(other -> other.finalChips() > entry.finalChips()).count();
                         var tied = survivors.stream().filter(other -> other.finalChips().equals(entry.finalChips()))

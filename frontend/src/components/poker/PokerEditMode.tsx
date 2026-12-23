@@ -89,25 +89,19 @@ export default function PokerEditMode({
               edit={edit}
             />
             <PokerEditOrder session={session} busy={busy} edit={edit} />
-            <div className="poker-actions">
-              <button type="button" className="glass-btn" onClick={onClose}>
-                Terminar edición
-              </button>
-            </div>
           </>
         )}
-        {tab === 'clock' && (
-          <>
-            <ClockEditor session={session} busy={busy} edit={edit} />
-            <div className="poker-actions">
-              <button type="button" className="glass-btn" onClick={onClose}>
-                Terminar edición
-              </button>
-            </div>
-          </>
-        )}
+        {tab === 'clock' && <ClockEditor session={session} busy={busy} edit={edit} />}
         {tab === 'rules' && rules}
         {tab === 'log' && <PokerEditLog edits={session.edits ?? []} />}
+        {/* Las reglas llevan sus propios botones de guardar y volver. */}
+        {tab !== 'rules' && (
+          <div className="poker-actions">
+            <button type="button" className="glass-btn" onClick={onClose}>
+              Terminar edición
+            </button>
+          </div>
+        )}
       </div>
     </section>
   );
@@ -169,6 +163,7 @@ function ClockEditor({
         // Con otro nivel o un tiempo nuevo del servidor, los campos vuelven a partir de él.
         key={`${session.revision}-${clock.level}`}
         remainingMs={clock.remainingMs}
+        maxMinutes={levels[clock.level].minutes}
         busy={busy}
         onApply={(remainingMs) =>
           edit(
@@ -203,10 +198,13 @@ function ClockEditor({
 
 function RemainingTime({
   remainingMs,
+  maxMinutes,
   busy,
   onApply,
 }: {
   remainingMs: number;
+  /** Lo que dura el nivel: el reloj no puede pasar de ahí. */
+  maxMinutes: number;
   busy: boolean;
   onApply: (remainingMs: number) => Promise<boolean>;
 }) {
@@ -214,6 +212,7 @@ function RemainingTime({
   const [seconds, setSeconds] = useState(() => timeLabel(remainingMs).split(':')[1]);
   const total = (Number(minutes) * 60 + Number(seconds)) * 1000;
   const valid = minutes !== '' && seconds !== '' && Number.isInteger(total / 1000) && total >= 1000;
+  const tooLong = valid && total > maxMinutes * 60_000;
   return (
     <div className="poker-edit-time">
       <label>
@@ -243,11 +242,16 @@ function RemainingTime({
       <button
         type="button"
         className="glass-btn primary-btn"
-        disabled={busy || !valid}
+        disabled={busy || !valid || tooLong}
         onClick={() => void onApply(total)}
       >
         Fijar tiempo
       </button>
+      {tooLong && (
+        <p className="poker-note" role="alert">
+          Este nivel dura {maxMinutes} min como máximo.
+        </p>
+      )}
     </div>
   );
 }

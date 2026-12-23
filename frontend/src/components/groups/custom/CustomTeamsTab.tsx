@@ -64,7 +64,12 @@ export default function CustomTeamsTab({
             });
           }}
         >
-          <Field id="custom-admin-team-name" label="Nombre" className="league-admin-field">
+          {/* Con el grupo, los campos parten de menos ancho para que el botón quepa en la fila. */}
+          <Field
+            id="custom-admin-team-name"
+            label="Nombre"
+            className={`league-admin-field ${withGroups ? 'sm:basis-29' : ''}`}
+          >
             <input
               id="custom-admin-team-name"
               className="glass-input"
@@ -80,7 +85,7 @@ export default function CustomTeamsTab({
             <Field
               id="custom-admin-team-group"
               label="Grupo"
-              className="league-admin-field custom-admin-field-short"
+              className="league-admin-field custom-admin-field-short sm:basis-21"
             >
               <input
                 id="custom-admin-team-group"
@@ -94,7 +99,12 @@ export default function CustomTeamsTab({
               />
             </Field>
           )}
-          <Field id="custom-admin-team-logo" label="Escudo" optional className="league-admin-field">
+          <Field
+            id="custom-admin-team-logo"
+            label="Escudo"
+            optional
+            className={`league-admin-field ${withGroups ? 'sm:basis-35' : ''}`}
+          >
             <input
               id="custom-admin-team-logo"
               className="glass-input"
@@ -113,7 +123,7 @@ export default function CustomTeamsTab({
           </button>
         </form>
         {withGroups && (
-          <p className="field-hint">
+          <p className="field-hint mt-2.5">
             El grupo se mantiene entre altas para que añadas varios equipos seguidos.
           </p>
         )}

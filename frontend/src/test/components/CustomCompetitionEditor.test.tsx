@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import CustomCompetitionEditor from '../../components/groups/CustomCompetitionEditor';
@@ -141,6 +141,26 @@ describe('CustomCompetitionEditor', () => {
       'Partidos 0',
       'Resultados 0',
     ]);
+  });
+
+  it('«Resultados» cuenta los puestos y solo va en verde con todos', async () => {
+    const done = match({ id: 10, finished: true, homeScore: 1, awayScore: 0 });
+    const open = match({ id: 11, finished: false, date: '2099-01-01T18:00:00' });
+    const tone = async (matches: Match[]) => {
+      api.fetchCustomMatches.mockResolvedValue(matches);
+      queryClient.clear();
+      setup();
+      const score = await screen.findByText(
+        `${matches.filter((m) => m.finished).length}/${matches.length}`,
+      );
+      const tab = screen.getByRole('tab', { name: /Resultados/ }).textContent;
+      const className = score.parentElement!.className;
+      cleanup();
+      return [tab, className.includes('is-paid')];
+    };
+    expect(await tone([open])).toEqual(['Resultados 0', false]);
+    expect(await tone([done, open])).toEqual(['Resultados 1', false]);
+    expect(await tone([done])).toEqual(['Resultados 1', true]);
   });
 
   it('cambia de sección con las flechas y cierra con Escape', async () => {

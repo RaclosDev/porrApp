@@ -75,7 +75,7 @@ function PokerPlayerCard({
         { label: 'Torneos', value: String(row.played) },
         { label: 'Victorias', value: String(row.wins) },
         { label: 'Podios', value: String(row.podiums) },
-        { label: 'Puesto medio', value: `${placeFormat.format(row.places / row.played)}.º` },
+        { label: 'Puesto medio', value: placeFormat.format(row.places / row.played) },
         { label: 'En premios', value: percent(row.cashes / row.played) },
         { label: 'Premios', value: euros(row.prizes) },
         {

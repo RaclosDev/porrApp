@@ -198,11 +198,12 @@ test('prepara la mesa, apunta invitados y conserva los resultados para el siguie
   await page.getByRole('button', { name: 'Siguiente' }).click();
   await page.getByRole('button', { name: 'Siguiente' }).click();
   await page.getByRole('button', { name: 'Abrir inscripciones' }).click();
-  await page.getByRole('button', { name: 'Apuntarme al torneo' }).click();
-  await expect(page.getByText('Asistencia confirmada')).toBeVisible();
-  // Los invitados se apuntan desde el panel de jugadores.
+  // En la mesa, quien organiza apunta a todos (también a sí mismo) desde el panel de jugadores.
+  await expect(page.getByRole('button', { name: 'Apuntarme al torneo' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Jugadores', exact: true }).click();
   const roster = page.getByRole('dialog', { name: 'Jugadores de la liga' });
+  await roster.getByRole('checkbox', { name: 'Ana' }).click();
+  await expect(roster.getByRole('checkbox', { name: 'Ana' })).toBeChecked();
   await roster.getByRole('button', { name: 'Añadir invitado sin cuenta' }).click();
   const guest = page.getByRole('textbox', { name: 'Nombre del jugador' });
   for (const name of ['Marta', 'Luis']) {
@@ -232,7 +233,7 @@ test('prepara la mesa, apunta invitados y conserva los resultados para el siguie
   await page.getByRole('tab', { name: 'Rachas' }).click();
   await expect(winner).toContainText('100');
   await page.getByRole('tab', { name: 'Dinero' }).click();
-  await expect(page.getByRole('row', { name: /Luis/ })).toContainText(/3\s€/);
+  await expect(page.getByRole('row', { name: /Luis/ })).toContainText(/3,00\s€/);
 
   await nav.getByRole('link', { name: 'Inicio' }).click();
   await expect(page.getByText(/Ganó Ana/)).toBeVisible();

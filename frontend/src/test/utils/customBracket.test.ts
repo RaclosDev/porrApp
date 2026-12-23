@@ -387,6 +387,39 @@ describe('siguiente ronda por crear', () => {
     ]);
     expect(nextCustomRound([...quarters, tie(5, 2, 'A', 'E', 'A')])).toBeNull();
   });
+
+  it('coloca cada cruce en su hueco aunque se dieran de alta en otro orden', () => {
+    const firstRound = Array.from({ length: 8 }, (_, i) =>
+      tie(i + 1, 1, `W${i + 1}`, `L${i + 1}`, `W${i + 1}`),
+    );
+    const quarters = [
+      tie(9, 2, 'W5', 'W6', 'W5'),
+      tie(10, 2, 'W1', 'W2', 'W1'),
+      tie(11, 2, 'W3', 'W4', 'W3'),
+      tie(12, 2, 'W7', 'W8', 'W7'),
+    ];
+    expect(nextCustomRound([...firstRound, ...quarters])?.pairs).toEqual([
+      { home: 'W1', away: 'W3' },
+      { home: 'W5', away: 'W7' },
+    ]);
+  });
+
+  it('tras cruces de fuera del cuadro no propone semifinales, pero sí la final', () => {
+    const firstRound = Array.from({ length: 8 }, (_, i) =>
+      tie(i + 1, 1, `W${i + 1}`, `L${i + 1}`, `W${i + 1}`),
+    );
+    const quarters = [
+      tie(9, 2, 'W1', 'W5', 'W1'),
+      tie(10, 2, 'W2', 'W6', 'W2'),
+      tie(11, 2, 'W3', 'W7', 'W3'),
+      tie(12, 2, 'W4', 'W8', 'W4'),
+    ];
+    expect(nextCustomRound([...firstRound, ...quarters])).toBeNull();
+    const semis = [tie(13, 3, 'W1', 'W4', 'W1'), tie(14, 3, 'W2', 'W3', 'W3')];
+    expect(nextCustomRound([...firstRound, ...quarters, ...semis])?.pairs).toEqual([
+      { home: 'W1', away: 'W3' },
+    ]);
+  });
 });
 
 describe('empates en un grupo propio', () => {

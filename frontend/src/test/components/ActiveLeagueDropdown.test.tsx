@@ -67,6 +67,18 @@ describe('ActiveLeagueDropdown Component', () => {
     useUnsavedChangesStore.setState({ pending: new Map() });
   });
 
+  it('Escape cierra el menú y devuelve el foco al botón que lo abrió', () => {
+    render(<ActiveLeagueDropdown />, { wrapper: Providers });
+    const button = screen.getByRole('button', { name: /Peña Madridista/ });
+    fireEvent.click(button);
+    screen.getByRole('button', { name: /Amigos Mundial/ }).focus();
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+
+    expect(screen.queryByRole('button', { name: /Amigos Mundial/ })).not.toBeInTheDocument();
+    expect(button).toHaveFocus();
+  });
+
   it('una liga de juegos de mesa se elige como cualquier otra', async () => {
     mockState.extraGroups = [MUS];
     render(

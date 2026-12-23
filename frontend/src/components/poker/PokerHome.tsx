@@ -227,6 +227,7 @@ export default function PokerHome({
                         name={champion.name}
                         size={champions.length > 1 ? 48 : 64}
                         zoomable
+                        named
                       />
                     ))}
                   </span>

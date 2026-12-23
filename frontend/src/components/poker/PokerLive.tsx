@@ -72,7 +72,9 @@ export default function PokerLive({
   /** Cierre pendiente de confirmar: con las fichas de los que siguen o con un único ganador. */
   const [closing, setClosing] = useState<'stacks' | 'chop' | 'winner' | null>(null);
   // En las partidas caseras casi nunca se cuentan las fichas: por defecto se reparte sin contarlas.
-  const [countChips, setCountChips] = useState(false);
+  const [countChips, setCountChips] = useState(() =>
+    session.entries.some((entry) => entry.finalChips != null),
+  );
   const [now, setNow] = useState(() => Date.now());
   const [tv, setTv] = useState(false);
   const { levels, rebuy, addOn, startingChips } = session.settings;

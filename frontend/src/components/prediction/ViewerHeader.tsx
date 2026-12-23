@@ -30,6 +30,7 @@ export default function ViewerHeader({
             userId={points.userId}
             name={part.user ?? ''}
             size={32}
+            alone
           />
         </span>
         <Title className="poster-title text-main text-[1.5rem] m-0 min-w-0 break-words">

@@ -127,6 +127,7 @@ export default function BoardHistory({ leagueId }: { leagueId: string }) {
                         name={score.name}
                         size={28}
                         zoomable
+                        named
                       />
                       <RosterName playerId={score.playerId} name={score.name} />
                       <strong>+{score.leaguePoints}</strong>

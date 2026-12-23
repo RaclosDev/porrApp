@@ -95,6 +95,24 @@ it('una liga de póker dice cuándo es el próximo torneo, o que ya se juega', a
   ).toBeInTheDocument();
 });
 
+it('Escape cierra el código y devuelve el foco al botón que lo abrió', async () => {
+  vi.mocked(fetchMyGroups).mockResolvedValue([
+    group({ id: 3, name: 'Timba', kind: 'POKER', competitionName: null }),
+  ]);
+  vi.mocked(fetchBoardLeagues).mockResolvedValue([]);
+  showMyLeagues();
+  await screen.findByRole('button', { name: 'Abrir Timba' });
+  const join = screen.getByRole('button', { name: 'Unirse con código' });
+  join.focus();
+  fireEvent.click(join);
+  expect(screen.getByLabelText('Código de invitación')).toHaveFocus();
+
+  fireEvent.keyDown(window, { key: 'Escape' });
+
+  expect(screen.queryByLabelText('Código de invitación')).not.toBeInTheDocument();
+  expect(join).toHaveFocus();
+});
+
 it('sin ligas, crear y unirse salen una sola vez y el código deja el cursor puesto', async () => {
   vi.mocked(fetchMyGroups).mockResolvedValue([]);
   vi.mocked(fetchBoardLeagues).mockResolvedValue([]);

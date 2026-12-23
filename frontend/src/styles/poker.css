@@ -250,6 +250,10 @@
     gap: 0.45rem;
   }
 
+  .poker-level-list + .poker-actions {
+    margin-block: 0.65rem;
+  }
+
   .poker-details {
     margin-top: 0.45rem;
     border-top: 1px solid var(--border-color);
@@ -451,6 +455,14 @@
     min-width: 44px;
     justify-content: center;
     padding-inline: 0.6rem;
+  }
+
+  /* Recompras o add-ons agotados: apagado siempre, no solo mientras se guarda otra marca. */
+  .poker-actions .is-spent,
+  .poker-roster-actions .is-spent {
+    opacity: 0.35;
+    filter: grayscale(1);
+    cursor: default;
   }
 
   .poker-undo-icon {
@@ -858,7 +870,7 @@
     place-items: center;
     border: 2px solid var(--place);
     border-radius: 50%;
-    color: var(--place);
+    color: var(--text-main);
     font-size: 0.8125rem;
     font-weight: 800;
   }
@@ -972,7 +984,7 @@
   }
 
   .poker-total.is-off {
-    color: #9f1239;
+    color: var(--miss);
   }
 
   /* El total va en su propia línea y los botones juntos debajo, sin partirse a medias. */
@@ -1592,6 +1604,11 @@
       display: block;
     }
 
+    /* Bajo la cifra de su columna, no a la izquierda. */
+    .poker-table.poker-results-table td > small {
+      text-align: right;
+    }
+
     .poker-results-table th,
     .poker-results-table td {
       padding-inline: 0.3rem;
@@ -1801,6 +1818,11 @@
   .poker-seat-actions .glass-btn {
     flex: 1 1 auto;
     justify-content: center;
+  }
+
+  /* La tarjeta va fuera de la mesa y sigue siendo tapete oscuro en el tema claro (app-pro.css le pone su rojo). */
+  .poker-seat-actions .poker-out-btn {
+    color: #fecaca !important;
   }
 
   .poker-felt .poker-out-btn {
@@ -2052,7 +2074,9 @@
 
   /* Selector del reparto: porcentaje del bote o cantidades fijas. */
   .poker-prize-mode {
-    display: inline-flex;
+    display: inline-grid;
+    grid-auto-columns: 1fr;
+    grid-auto-flow: column;
     gap: 2px;
     margin-bottom: 10px;
     padding: 3px;
@@ -2749,6 +2773,10 @@
     font-size: 0.9375rem;
   }
 
+  .poker-edit-clear-chips input {
+    flex: none;
+  }
+
   .poker-edit-basics legend {
     padding: 0;
     margin-bottom: 0.4rem;
@@ -2769,7 +2797,7 @@
     min-width: 0;
   }
 
-  .poker-edit-basics input {
+  .poker-edit-basics input:not([type='checkbox']) {
     width: 100%;
     min-width: 0;
     box-sizing: border-box;
@@ -4232,6 +4260,10 @@
     color: var(--felt-gold);
   }
 
+  [data-theme='light'] .poker-edit-banner svg {
+    color: inherit;
+  }
+
   .poker-edit-tabs {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -4520,6 +4552,11 @@
     font-variant-numeric: tabular-nums;
   }
 
+  .poker-edit-time .poker-note {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+
   .poker-edit-time .glass-btn {
     grid-column: 1 / -1;
     min-height: 44px;
@@ -4633,6 +4670,22 @@
     .poker-home-grid .home-dashboard-sidebar {
       grid-auto-rows: auto;
       align-items: start;
+    }
+  }
+
+  /* En tableta la mesa llena el alto de la columna de la liga y las jugadas van debajo, a todo el ancho. */
+  @media (min-width: 680px) and (max-width: 899px) {
+    .poker-home-grid > .poker-next-column {
+      grid-template-rows: 1fr auto;
+      align-self: stretch;
+      align-content: stretch;
+    }
+    .poker-home-grid > .poker-hands {
+      grid-column: 1 / -1;
+    }
+    .poker-hands-list {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: 2rem;
     }
   }
 

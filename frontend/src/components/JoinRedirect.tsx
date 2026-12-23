@@ -18,6 +18,7 @@ import type { Group } from '../types/api';
 import { isMatchBasedFormat } from '../utils/poolFormat';
 import { isScoreboardLeague } from '../utils/scoreboardLeague';
 import { claimBoardPlayer } from '../services/endpoints/board';
+import { fetchPokerLeague, setPokerAttendance } from '../services/endpoints/poker';
 import { safeLocal } from '../services/safeStorage';
 import { TO_PENDING } from '../utils/toPending';
 
@@ -43,6 +44,25 @@ async function claimInvited(
     await queryClient.invalidateQueries({ queryKey: queryKeys.tracker(groupId) });
   } catch {
     // Se sigue sin reclamar.
+  }
+}
+
+/**
+ * Quien acepta el enlace de un torneo de póker queda apuntado. Si ya se está jugando (entrar es pagar y
+ * sentarse), está lleno o ya no existe, no se le apunta: la liga se lo enseña y decide allí.
+ */
+async function attendInvited(queryClient: QueryClient, groupId: number, tournamentId: number) {
+  try {
+    const league = await fetchPokerLeague(String(groupId));
+    const session = league.upcoming?.find(({ id }) => id === tournamentId);
+    if (!session || session.startedAt !== null || league.myPlayerId === null) return false;
+    if (!session.entries.some(({ playerId }) => playerId === league.myPlayerId)) {
+      const updated = await setPokerAttendance(groupId, tournamentId, true);
+      queryClient.setQueryData(queryKeys.poker(String(groupId)), updated);
+    }
+    return true;
+  } catch {
+    return false;
   }
 }
 
@@ -132,9 +152,15 @@ export default function JoinRedirect() {
       queryClient.setQueryData(queryKeys.group(String(group.id)), group);
       safeLocal.removeItem('pendingJoinCode');
       await claimInvited(queryClient, scoreboard ? invitedPlayer : null, group.id);
+      const attending =
+        poker && invitedTournament !== null
+          ? await attendInvited(queryClient, Number(group.id), invitedTournament)
+          : false;
       if (!tournament) changeGroup(String(group.id));
       // Quien entra por un enlace no sabía si había funcionado: se le dice dónde está.
-      toast.success(`Ya estás en «${group.name}»`);
+      toast.success(
+        `Has entrado en «${group.name}»${attending ? ' y quedas apuntado al torneo' : ''}`,
+      );
       joined = true;
       // Hito: la primera vez que se entra en esta liga se celebra (una vez por liga y dispositivo).
       celebrate({ key: `join-${group.id}` });
@@ -142,7 +168,9 @@ export default function JoinRedirect() {
         tournament
           ? `/torneos/${group.id}`
           : poker && invitedTournament
-            ? pokerInvitationLanding(invitedTournament)
+            ? attending
+              ? `/?torneo=${invitedTournament}`
+              : pokerInvitationLanding(invitedTournament)
             : landingOf(scoreboard || poker, group.poolFormat || preview.poolFormat),
         { replace: true, state: TO_PENDING },
       );
@@ -183,7 +211,9 @@ export default function JoinRedirect() {
               {tournament
                 ? 'Torneo de seguimiento'
                 : poker
-                  ? 'Liga de póker'
+                  ? invitedTournament
+                    ? 'Al entrar en la liga quedas apuntado al torneo, si no ha empezado.'
+                    : 'Liga de póker'
                   : scoreboard
                     ? 'Juego de mesa'
                     : `${preview.competitionName || 'Fútbol'} · ${
@@ -218,7 +248,7 @@ export default function JoinRedirect() {
                 {tournament
                   ? 'Seguir el torneo'
                   : poker && invitedTournament
-                    ? 'Unirme y ver el torneo'
+                    ? 'Unirme y apuntarme'
                     : 'Unirme a la liga'}
               </button>
             ) : (

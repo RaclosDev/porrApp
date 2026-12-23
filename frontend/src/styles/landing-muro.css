@@ -7,6 +7,12 @@
   --muro-highlight: #ffe68c;
   --muro-accent: #0b5f74;
   --muro-hover: rgba(17, 24, 39, 0.05);
+  /* Las fichas de la app que la portada usa y cambian con su tema: aquí manda solo el del sistema. */
+  --paper: #ffffff;
+  --ink: #111827;
+  --ink-rgb: 17 18 20;
+  --porra-pick: var(--muro-accent);
+  --porra-pick-ink: #ffffff;
 }
 /* En oscuro: sombras negras y el acento en un petróleo más claro, que se lea sobre la pared. */
 html[data-landing-theme='dark'] .landing-page {
@@ -19,6 +25,8 @@ html[data-landing-theme='dark'] .landing-page .landing-poster {
   --paper: #0b0b0c;
   --sheet: #151517;
   --ink: #f5f5f7;
+  --ink-rgb: 255 255 255;
+  --porra-pick-ink: #0c0d10;
   --ink-soft: #d2d2d8;
   --rule: rgba(245, 245, 247, 0.14);
   --marker-ink: #f5f5f7;
@@ -382,7 +390,6 @@ html[data-landing-theme='dark'] .landing-page .landing-anatomy__panel .md-match 
 @media (max-width: 1023px) {
   .landing-anatomy__card {
     order: -1;
-    max-width: 440px;
   }
 }
 

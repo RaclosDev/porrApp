@@ -1,0 +1,209 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import toast from 'react-hot-toast';
+import { beforeEach, expect, it, vi } from 'vitest';
+import PokerLeague from '../../pages/PokerLeague';
+import { levelsError, structureText } from '../../components/poker/settings/settingsDraft';
+import { queryKeys } from '../../services/queryKeys';
+import { request } from '../../services/http';
+import type { PokerLeagueData, PokerSession, PokerSettings } from '../../services/endpoints/poker';
+import { setValue } from '../selectMenu';
+
+vi.mock('../../services/http', () => ({ request: vi.fn() }));
+vi.mock('react-hot-toast', () => ({
+  default: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn(), dismiss: vi.fn() }),
+}));
+vi.mock('../../utils/confirmAction', () => ({ confirmAction: vi.fn() }));
+
+const level = (small: number, big: number, minutes = 15) => ({ small, big, ante: 0, minutes });
+const settings: PokerSettings = {
+  buyInCents: 1000,
+  startingChips: 10000,
+  rebuy: { costCents: 500, chips: 5000, limit: 1, throughLevel: 1 },
+  addOn: null,
+  prizeShares: [100],
+  levels: [level(25, 50), level(50, 100)],
+};
+const ana = { playerId: 1, name: 'Ana', rebuys: 1, addOns: 0 };
+const luis = { playerId: 2, name: 'Luis', rebuys: 0, addOns: 0 };
+const live: PokerSession = {
+  id: 13,
+  revision: 7,
+  date: '2026-11-14',
+  settings,
+  startedAt: 1,
+  closedAt: null,
+  entries: [ana, luis, { ...luis, playerId: 3, name: 'Paz' }],
+  eliminations: [],
+  clock: { level: 0, endsAt: null, remainingMs: 60_000 },
+  potCents: 3500,
+  prizes: [3500],
+  results: [],
+};
+const closed: PokerSession = {
+  ...live,
+  closedAt: 5_000,
+  results: [{ ...ana, place: 1, paidCents: 1500, prizeCents: 3500 }],
+};
+const leagueWith = (
+  open: PokerSession[],
+  over: Partial<PokerLeagueData> = {},
+): PokerLeagueData => ({
+  id: 8,
+  name: 'Sábados',
+  joinCode: 'P0KER8',
+  owner: true,
+  admin: true,
+  myPlayerId: 1,
+  players: live.entries.map(({ playerId: id, name }) => ({ id, name, guest: id !== 1 })),
+  current: open[0] ?? null,
+  upcoming: open,
+  serverNow: 10_000,
+  ...over,
+});
+
+let league: PokerLeagueData;
+let history: PokerSession[];
+let client: QueryClient;
+const sent: { path: string; json: unknown }[] = [];
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  sessionStorage.clear();
+  sent.length = 0;
+  history = [];
+  window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+    matches: false,
+    media: query,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  })) as unknown as typeof window.matchMedia;
+  vi.mocked(request).mockImplementation(async (path, options) => {
+    const init = options as { method?: string; json?: unknown } | undefined;
+    if (init?.method) sent.push({ path, json: init.json });
+    return path.endsWith('/history') ? history : league;
+  });
+});
+
+function show(path = '/poker/mesa', view: 'home' | 'table' = 'table') {
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[path]}>
+        <PokerLeague leagueId="8" view={view} />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+const button = (name: string | RegExp) => screen.findByRole('button', { name });
+
+it('cada marca lleva cómo se veía a ese jugador, para que no choque con las de otros', async () => {
+  league = leagueWith([live]);
+  show();
+  const buy = await button('Recompra de Luis');
+  // Quien ya ha gastado sus recompras tiene la bala apagada y no se puede tocar.
+  const spent = await button('Recompra de Ana');
+  expect(spent).toBeDisabled();
+  expect(spent).toHaveClass('is-spent');
+  expect(buy).not.toHaveClass('is-spent');
+  await act(async () => void fireEvent.click(buy));
+  expect(sent[0].json).toMatchObject({
+    action: 'REBUY',
+    revision: 7,
+    playerId: 2,
+    seen: { rebuys: 0, addOns: 0, out: false },
+  });
+});
+
+it('al cerrarse el torneo que se mira, la mesa dice quién ganó y lleva al resultado', async () => {
+  league = leagueWith([live], { owner: false });
+  show();
+  await screen.findByRole('timer');
+  league = leagueWith([], { owner: false });
+  history = [closed];
+  await act(async () => {
+    await client.invalidateQueries({ queryKey: queryKeys.poker('8'), exact: true });
+  });
+  expect(await screen.findByText('Ganó Ana')).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Ver resultado' })).toHaveAttribute(
+    'href',
+    '/poker/historico',
+  );
+  expect(screen.queryByText('La mesa está libre')).toBeNull();
+
+  // Lo reabren: vuelve a estar en juego y ya no lo ha ganado nadie.
+  league = leagueWith([live], { owner: false });
+  await act(async () => {
+    await client.invalidateQueries({ queryKey: queryKeys.poker('8'), exact: true });
+  });
+  expect(await screen.findByRole('timer')).toBeInTheDocument();
+  expect(screen.queryByText('Ganó Ana')).toBeNull();
+});
+
+it('si queda otro torneo abierto, quien miraba el cerrado ve quién ganó encima de él', async () => {
+  const next = { ...live, id: 14, startedAt: null, clock: null };
+  league = leagueWith([live, next]);
+  show();
+  await screen.findByRole('timer');
+  league = leagueWith([next]);
+  history = [closed];
+  await act(async () => {
+    await client.invalidateQueries({ queryKey: queryKeys.poker('8'), exact: true });
+  });
+  expect(await screen.findByRole('heading', { name: 'Ganó Ana' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: /Inscripciones abiertas/ })).toBeInTheDocument();
+});
+
+it('apuntarse desde el enlace a un torneo en curso da un solo aviso', async () => {
+  const without = { ...live, entries: live.entries.slice(1) };
+  league = leagueWith([without]);
+  show('/?torneo=13&invitacion=1', 'home');
+  const dialog = await screen.findByRole('dialog', { name: 'Te invitan a un torneo' });
+  league = leagueWith([live]);
+  await act(
+    async () =>
+      void fireEvent.click(
+        within(dialog).getByRole('button', { name: 'Unirme al torneo en curso' }),
+      ),
+  );
+  await waitFor(() =>
+    expect(toast.success).toHaveBeenCalledExactlyOnceWith('Te has apuntado al torneo'),
+  );
+  expect(screen.queryByRole('dialog', { name: 'Te invitan a un torneo' })).toBeNull();
+});
+
+it('recargar a mitad de «Preparar torneo» conserva lo escrito y el paso, y «Volver» lo borra', async () => {
+  league = leagueWith([]);
+  const first = show('/poker/mesa?nuevo=1');
+  setValue(await screen.findByLabelText('Entrada (€)'), '7');
+  fireEvent.click(await button('Siguiente'));
+  first.unmount();
+
+  const second = show('/poker/mesa?nuevo=1');
+  expect(await screen.findByText('Niveles de ciegas')).toBeInTheDocument();
+  fireEvent.click(await button('Atrás'));
+  expect(await screen.findByLabelText('Entrada (€)')).toHaveValue(7);
+  fireEvent.click(await button('Volver'));
+  second.unmount();
+  expect(sessionStorage).toHaveLength(0);
+
+  // Otra cuenta en la misma pestaña no ve el borrador.
+  const third = show('/poker/mesa?nuevo=1');
+  setValue(await screen.findByLabelText('Entrada (€)'), '9');
+  third.unmount();
+  league = leagueWith([], { myPlayerId: 2 });
+  show('/poker/mesa?nuevo=1');
+  expect(await screen.findByLabelText('Entrada (€)')).toHaveValue(0);
+});
+
+it('los niveles se cuentan sin los descansos y el error dice cuál falla', () => {
+  const rest = level(0, 0, 10);
+  const levels = [level(25, 50), level(50, 100), rest, level(100, 200)];
+  expect(structureText({ ...settings, levels })).toBe('3 niveles · 0 h 55 min · con recompras');
+  expect(levelsError(levels)).toBeNull();
+  expect(levelsError([...levels.slice(0, 3), level(200, 100)])).toBe(
+    'Nivel 3: la ciega grande debe superar a la pequeña.',
+  );
+  expect(levelsError([...levels, rest])).toBe('El torneo no puede acabar con un descanso.');
+});

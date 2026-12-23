@@ -8,6 +8,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import JoinRedirect from '../../components/JoinRedirect';
 import { fetchGroupInvitationPreview, fetchMyGroups, joinGroup } from '../../services/api';
 import { claimBoardPlayer } from '../../services/endpoints/board';
+import {
+  fetchPokerLeague,
+  setPokerAttendance,
+  type PokerLeagueData,
+} from '../../services/endpoints/poker';
+import toast from 'react-hot-toast';
 
 const signIn = vi.hoisted(() => vi.fn());
 const emailSignIn = vi.hoisted(() => vi.fn());
@@ -31,6 +37,11 @@ vi.mock('@react-oauth/google', () => ({
   ),
 }));
 vi.mock('../../services/endpoints/board', () => ({ claimBoardPlayer: vi.fn() }));
+vi.mock('../../services/endpoints/poker', () => ({
+  fetchPokerLeague: vi.fn(),
+  setPokerAttendance: vi.fn(),
+}));
+vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('../../services/api', () => ({
   fetchGroupInvitationPreview: vi.fn(),
   fetchMyGroups: vi.fn(),
@@ -210,15 +221,44 @@ it('en una liga normal el parámetro de jugador no hace nada', async () => {
   expect(claimBoardPlayer).not.toHaveBeenCalled();
 });
 
-it('el enlace de un torneo de póker une a la liga y abre el torneo para preguntar', async () => {
+const pokerLeague = (startedAt: number | null) =>
+  ({
+    id: 7,
+    myPlayerId: 4,
+    upcoming: [{ id: 31, startedAt, entries: [] }],
+  }) as unknown as PokerLeagueData;
+
+it('quien acepta el enlace de un torneo entra en la liga y queda apuntado, con un solo aviso', async () => {
   const poker = group({ id: 7, name: 'Sábados', kind: 'POKER' });
+  vi.mocked(fetchGroupInvitationPreview).mockResolvedValue(poker);
+  vi.mocked(joinGroup).mockResolvedValue(poker);
+  vi.mocked(fetchPokerLeague).mockResolvedValue(pokerLeague(null));
+  vi.mocked(setPokerAttendance).mockResolvedValue(pokerLeague(null));
+  appState.mockReturnValue(appStateWith({ isAuthenticated: true, userName: 'Ana', changeGroup }));
+  showInvitation('/join/p0ker8?torneo=31');
+  const accept = await screen.findByRole('button', { name: 'Unirme y apuntarme' });
+  // Abrir el enlace no apunta a nadie.
+  expect(setPokerAttendance).not.toHaveBeenCalled();
+  fireEvent.click(accept);
+  expect(await screen.findByText('Inicio ?torneo=31')).toBeInTheDocument();
+  expect(setPokerAttendance).toHaveBeenCalledExactlyOnceWith(7, 31, true);
+  expect(toast.success).toHaveBeenCalledExactlyOnceWith(
+    'Has entrado en «Sábados» y quedas apuntado al torneo',
+  );
+});
+
+it('con el torneo ya en juego une a la liga y pregunta antes de sentarlo', async () => {
+  const poker = group({ id: 7, name: 'Sábados', kind: 'POKER' });
+  vi.mocked(fetchPokerLeague).mockResolvedValue(pokerLeague(5));
   vi.mocked(fetchGroupInvitationPreview).mockResolvedValue(poker);
   vi.mocked(joinGroup).mockResolvedValue(poker);
   appState.mockReturnValue(appStateWith({ isAuthenticated: true, userName: 'Ana', changeGroup }));
   showInvitation('/join/p0ker8?torneo=31');
-  fireEvent.click(await screen.findByRole('button', { name: 'Unirme y ver el torneo' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Unirme y apuntarme' }));
   expect(await screen.findByText('Inicio ?torneo=31&invitacion=1')).toBeInTheDocument();
   expect(joinGroup).toHaveBeenCalledExactlyOnceWith('P0KER8');
+  expect(setPokerAttendance).not.toHaveBeenCalled();
+  expect(toast.success).toHaveBeenCalledExactlyOnceWith('Has entrado en «Sábados»');
 });
 
 it('quien ya es de la liga va al torneo sin quedar apuntado', async () => {

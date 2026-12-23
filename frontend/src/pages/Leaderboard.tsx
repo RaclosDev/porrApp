@@ -378,6 +378,8 @@ function Leaderboard() {
                   userName={userName}
                   allGames={allGames}
                   tournament={activeTournamentRounds}
+                  leagueKind={leagueKind}
+                  seasonPhases={activeGroupSeasonPhases}
                 />
               </Suspense>
             ) : (

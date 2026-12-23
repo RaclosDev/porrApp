@@ -164,6 +164,7 @@ export default function BoardRanking({ leagueId }: { leagueId: string | null }) 
                               name={row.name}
                               size={28}
                               zoomable
+                              named
                             />
                             <RosterName
                               playerId={row.playerId}

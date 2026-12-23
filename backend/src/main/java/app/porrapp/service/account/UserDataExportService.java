@@ -157,7 +157,8 @@ public class UserDataExportService {
                                 BoardNight night = nights.get(match.getNightId());
                                 return new UserDataExport.BoardGameMatch(match.getId(), gameNames.get(match.getGameId()),
                                         night == null ? null : night.getPlayedOn(), match.getStatus(),
-                                        match.getStartedAt(), match.getFinishedAt(), side.getFinalTotal(),
+                                        match.getStartedAt(), match.isPlaying() ? null : match.getFinishedAt(),
+                                        side.getFinalTotal(),
                                         side.getPlacement(), side.getLeaguePoints());
                             })
                             .toList();

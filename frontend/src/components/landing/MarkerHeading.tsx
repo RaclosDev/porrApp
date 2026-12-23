@@ -26,6 +26,9 @@ const wordStyle = (index: number, fast = false) =>
     '--i': index,
   });
 
+/** Caja que recorta la subida. La misma en todo el titular: con `overflow` manda en la línea base. */
+const WORD_BOX = 'inline-block overflow-hidden pt-[0.16em] -mt-[0.16em] pb-[0.08em]';
+
 /** Titular de cartel que se escribe palabra a palabra, con una parte remarcada en color. */
 export default function MarkerHeading({
   text,
@@ -44,7 +47,7 @@ export default function MarkerHeading({
         {words.map((word, index) => (
           <Fragment key={`${word}-${index}`}>
             {index > 0 ? ' ' : null}
-            <span className="inline-block overflow-hidden pt-[0.16em] -mt-[0.16em] pb-[0.08em]">
+            <span className={WORD_BOX}>
               <span className="reveal inline-block" style={wordStyle(index, onLoad)}>
                 {word}
               </span>
@@ -54,7 +57,7 @@ export default function MarkerHeading({
         {marked ? (
           <>
             {' '}
-            <span className="inline-block max-w-full">
+            <span className={`${WORD_BOX} max-w-full`}>
               <span
                 className="reveal marker-ink inline-block max-w-full"
                 style={wordStyle(words.length, onLoad)}

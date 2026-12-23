@@ -52,6 +52,8 @@ interface PokerEntry {
   name: string;
   rebuys: number;
   addOns: number;
+  /** En la mesa, las que contó antes de reabrirse el torneo. */
+  finalChips?: number | null;
 }
 
 export interface BlindClock {
@@ -66,7 +68,6 @@ interface FinalStack {
 }
 
 interface PokerResult extends PokerEntry {
-  finalChips?: number | null;
   place: number;
   paidCents: number;
   prizeCents: number;
@@ -189,6 +190,8 @@ export const fetchPokerHistory = (id: string) => request<PokerSession[]>(`/poker
 
 interface PokerResultEdit {
   playerId: number;
+  /** Puesto en que queda; los empatados, el mismo. */
+  place: number;
   rebuys: number;
   addOns: number;
   /** Con premio y puntos se fijan a mano; sin ellos se calculan por el puesto. */
@@ -267,6 +270,28 @@ export const setPokerAttendance = (
     json: { attending, playerId },
   });
 
+/** Lo que apunta cualquiera de un jugador: vale si ese jugador sigue como se veía, cambie lo que cambie el resto. */
+const PLAYER_MARKS: ReadonlySet<PokerAction> = new Set<PokerAction>([
+  'REBUY',
+  'ADD_ON',
+  'UNDO_REBUY',
+  'UNDO_ADD_ON',
+  'ELIMINATE',
+  'UNDO_ELIMINATION',
+]);
+
+function seenOf(session: PokerSession, action: PokerAction, playerId?: number) {
+  if (!PLAYER_MARKS.has(action)) return undefined;
+  const entry = session.entries.find((candidate) => candidate.playerId === playerId);
+  return (
+    entry && {
+      rebuys: entry.rebuys,
+      addOns: entry.addOns,
+      out: session.eliminations.includes(entry.playerId),
+    }
+  );
+}
+
 export const pokerCommand = (
   id: number,
   session: PokerSession,
@@ -276,7 +301,13 @@ export const pokerCommand = (
 ) =>
   request<PokerLeagueData>(`/poker/${id}/sessions/${session.id}/commands`, {
     method: 'POST',
-    json: { action, revision: session.revision, playerId, ...extra },
+    json: {
+      action,
+      revision: session.revision,
+      playerId,
+      seen: seenOf(session, action, playerId),
+      ...extra,
+    },
   });
 
 /** Reabre el último torneo cerrado (durante las 24 horas siguientes al cierre). */

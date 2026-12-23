@@ -149,6 +149,10 @@ it('va a otro nivel y fija el tiempo restante desde la pestaña Reloj', async ()
       json: { action: 'SET_CLOCK', revision: 5, level: 0, remainingMs: 900_000 },
     }),
   );
+  // El reloj no puede pasar de lo que dura el nivel: se dice, en vez de dejarlo en 15:00 sin avisar.
+  setValue(screen.getByLabelText('Minutos'), '200');
+  expect(screen.getByRole('alert')).toHaveTextContent('Este nivel dura 15 min como máximo.');
+  expect(screen.getByRole('button', { name: 'Fijar tiempo' })).toBeDisabled();
   setValue(screen.getByLabelText('Minutos'), '4');
   setValue(screen.getByLabelText('Segundos'), '30');
   click('Fijar tiempo');
@@ -212,6 +216,8 @@ it('enseña el registro de cambios en su pestaña y a toda la liga en la mesa', 
   fireEvent.click(await screen.findByRole('tab', { name: 'Cambios' }));
   expect(screen.getByText('dejó a Ana con 2 recompras y 0 add-ons')).toBeInTheDocument();
   expect(screen.getByText('Raclos')).toBeInTheDocument();
+  click('Terminar edición');
+  expect(await screen.findByRole('timer')).toBeInTheDocument();
 });
 
 it('un miembro ve el registro en la mesa sin entrar al modo edición', async () => {

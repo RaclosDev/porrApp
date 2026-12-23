@@ -6,7 +6,7 @@ import type {
   PokerSettings,
 } from '../../../services/endpoints/poker';
 import { isoDay } from '../../../utils/format';
-import { euros, shortDate, withBreakAfterCutoff } from '../pokerFormat';
+import { euros, playLevelNumber, shortDate, withBreakAfterCutoff } from '../pokerFormat';
 
 /** Niveles que admite un torneo, descansos incluidos. */
 export const MAX_LEVELS = 30;
@@ -73,17 +73,26 @@ export function withoutLevel(settings: PokerSettings, index: number): PokerSetti
   };
 }
 
-/** Empieza y acaba en un nivel de ciegas, y en todos la grande supera a la pequeña. */
-export const levelsAreValid = (levels: BlindLevel[]) =>
-  levels[0].big > 0 &&
-  levels[levels.length - 1].big > 0 &&
-  levels.every((level) => level.big === 0 || (level.small !== 0 && level.small < level.big));
+/** Qué falla en los niveles, diciendo cuál, o null si están bien: ni empiezan ni acaban en descanso y la grande supera a la pequeña. */
+export function levelsError(levels: BlindLevel[]): string | null {
+  const isBreak = (level: BlindLevel) => level.big === 0 && level.small === 0;
+  if (isBreak(levels[0])) return 'El torneo no puede empezar con un descanso.';
+  if (isBreak(levels[levels.length - 1])) return 'El torneo no puede acabar con un descanso.';
+  const wrong = levels.findIndex(
+    (level) => !isBreak(level) && !(level.small > 0 && level.small < level.big),
+  );
+  if (wrong < 0) return null;
+  // Con la grande a cero no cuenta como nivel jugado, pero sigue siendo el siguiente al anterior.
+  const number = playLevelNumber(levels, wrong) + (levels[wrong].big === 0 ? 1 : 0);
+  return `Nivel ${number}: la ciega grande debe superar a la pequeña.`;
+}
 
-/** La estructura en una línea: «12 niveles · 3 h 0 min · con recompras». */
+/** La estructura en una línea, sin contar los descansos: «12 niveles · 3 h 0 min · con recompras». */
 export function structureText({ levels, rebuy, addOn }: PokerSettings) {
   const minutes = levels.reduce((sum, level) => sum + (level.minutes || 0), 0);
+  const played = playLevelNumber(levels, levels.length - 1);
   return [
-    `${levels.length} ${levels.length === 1 ? 'nivel' : 'niveles'}`,
+    `${played} ${played === 1 ? 'nivel' : 'niveles'}`,
     `${Math.floor(minutes / 60)} h ${minutes % 60} min`,
     rebuy ? 'con recompras' : 'sin recompras',
     ...(addOn ? ['con add-on'] : []),

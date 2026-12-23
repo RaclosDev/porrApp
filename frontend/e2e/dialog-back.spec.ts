@@ -68,6 +68,24 @@ test('con un cromo encima de una hoja, «Atrás» los cierra de uno en uno', asy
   await expect(page).toHaveURL(/:\d+\/$/);
 });
 
+test('Escape cierra los menús de la cabecera y el foco vuelve a su botón', async ({ page }) => {
+  await openHome(page);
+  for (const button of [
+    page.getByRole('button', { name: 'Menú de usuario' }),
+    page.locator('#btn-league-title'),
+  ]) {
+    await button.focus();
+    await page.keyboard.press('Enter');
+    await expect(button).toHaveAttribute('aria-expanded', 'true');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    await expect(button).not.toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(button).toHaveAttribute('aria-expanded', 'false');
+    await expect(button).toBeFocused();
+  }
+});
+
 test('ir a otra pantalla desde un diálogo y volver no pasa por entradas vacías', async ({
   page,
 }) => {

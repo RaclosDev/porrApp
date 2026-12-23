@@ -31,6 +31,7 @@ export function RosterAvatar({
   size = 36,
   zoomable = false,
   photoOnly = false,
+  named = false,
 }: {
   playerId: number;
   name: string;
@@ -39,6 +40,8 @@ export function RosterAvatar({
   zoomable?: boolean;
   /** Ya dentro del cromo: pulsarla solo amplía la foto. */
   photoOnly?: boolean;
+  /** Su `RosterName` va al lado y abre lo mismo: con teclado y lector solo cuenta el nombre. */
+  named?: boolean;
 }) {
   const face = useContext(Faces).get(playerId);
   const openProfile = useContext(RosterProfileContext);
@@ -51,7 +54,9 @@ export function RosterAvatar({
           event.stopPropagation();
           openProfile({ playerId, name });
         }}
-        aria-label={`Ver el perfil de ${name}`}
+        {...(named
+          ? { tabIndex: -1, 'aria-hidden': true }
+          : { 'aria-label': `Ver el perfil de ${name}` })}
       >
         <UserAvatar
           url={face?.avatarUrl}

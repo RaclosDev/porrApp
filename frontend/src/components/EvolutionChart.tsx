@@ -2,10 +2,14 @@ import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { leaderboardLogsQuery } from '../services/queries';
 import { customRoundNumber } from '../utils/customBracket';
+import { useCustomLock } from '../hooks/useCustomLock';
+import PaperLoading from './PaperLoading';
 import {
+  asCustomBracket,
   buildEvolution,
   buildStages,
   type ChartUser,
+  type DrawnBracket,
   type EvolutionChartProps,
   type Selection,
   type TimeScale,
@@ -18,9 +22,11 @@ import ParticipantFilter from './evolution/ParticipantFilter';
 export default function EvolutionChart({
   validResults: rows,
   userName,
-  allGames,
+  allGames: leagueGames,
   groupId,
   tournament,
+  leagueKind,
+  seasonPhases,
 }: EvolutionChartProps) {
   const [mode, setMode] = useState<'rank' | 'points'>('rank');
   const [box, setBox] = useState<HTMLDivElement | null>(null);
@@ -36,15 +42,38 @@ export default function EvolutionChart({
   }, [box]);
   const [timeScale, setTimeScale] = useState<TimeScale>('rounds');
 
+  const allGames = useMemo(
+    () => (leagueKind === 'ownBracket' ? asCustomBracket(leagueGames, rows) : leagueGames),
+    [leagueKind, leagueGames, rows],
+  );
+  const season = leagueKind === 'season';
+  const drawsKnockouts =
+    leagueKind === 'knockoutDraw' || (season && Boolean(seasonPhases?.includes('KNOCKOUTS')));
+  const lock = useCustomLock(drawsKnockouts && groupId != null ? String(groupId) : null);
+  const rounds = lock.state?.knockoutRounds;
+  const drawn = useMemo<DrawnBracket | null>(
+    () =>
+      drawsKnockouts || season
+        ? {
+            rounds: (drawsKnockouts && rounds) || [],
+            seasonPhases: season ? seasonPhases : undefined,
+          }
+        : null,
+    [drawsKnockouts, season, seasonPhases, rounds],
+  );
+
   const ownBracket = useMemo(
     () => allGames.some((game) => customRoundNumber(game) != null),
     [allGames],
   );
   // La clasificación no trae el registro de puntos: lo piden aparte la escala por partidos y los cuadros
-  // propios, que solo guardan la suma de todo el cuadro.
-  const { data: logs } = useQuery({
+  // propios o sorteados, que solo guardan la suma de todo el cuadro.
+  const { data: logs, isLoading: loadingLogs } = useQuery({
     ...leaderboardLogsQuery(groupId ?? ''),
-    enabled: (timeScale === 'matches' || ownBracket) && groupId != null && groupId !== '',
+    enabled:
+      (timeScale === 'matches' || ownBracket || drawsKnockouts) &&
+      groupId != null &&
+      groupId !== '',
   });
   const validResults = useMemo(
     () =>
@@ -108,13 +137,22 @@ export default function EvolutionChart({
   };
 
   const activeStages = useMemo(
-    () => buildStages(timeScale, validResults, allGames, tournament ?? undefined),
-    [timeScale, allGames, validResults, tournament],
+    () => buildStages(timeScale, validResults, allGames, tournament ?? undefined, drawn),
+    [timeScale, allGames, validResults, tournament, drawn],
   );
 
   const evolutionData = useMemo(
-    () => buildEvolution(validResults, userName, timeScale, activeStages, selectedUsers, allGames),
-    [allGames, validResults, userName, timeScale, activeStages, selectedUsers],
+    () =>
+      buildEvolution(
+        validResults,
+        userName,
+        timeScale,
+        activeStages,
+        selectedUsers,
+        allGames,
+        drawn,
+      ),
+    [drawn, allGames, validResults, userName, timeScale, activeStages, selectedUsers],
   );
 
   const { users, yMin, yMax, yGridLines, maxRank } = evolutionData;
@@ -147,6 +185,10 @@ export default function EvolutionChart({
 
   const currentInspectedStage = hoveredStageIdx !== null ? activeStages[hoveredStageIdx] : null;
   const inspectedIdx = hoveredStageIdx ?? 0;
+
+  // Las rondas salen de sus cruces y del registro: hasta tenerlos se diría «Eliminatorias» un instante.
+  if (drawsKnockouts && groupId != null && (loadingLogs || (!lock.state && !lock.failed)))
+    return <PaperLoading embedded label="Cargando gráfica" />;
 
   return (
     <div ref={setBox} className="w-full pt-2">

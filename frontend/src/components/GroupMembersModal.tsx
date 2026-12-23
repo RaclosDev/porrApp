@@ -270,7 +270,11 @@ export default function GroupMembersModal({
   const tabSlide = useSlideDirection(visibleTabs.findIndex((item) => item.id === currentTab));
 
   return (
-    <DialogBackdrop className="league-admin-overlay" onDismiss={requestClose}>
+    // Con pestañas se ancla arriba (alto máximo, 85dvh): centrado, saltaría al cambiar de una a otra.
+    <DialogBackdrop
+      className={`league-admin-overlay ${isAdmin ? 'sm:items-start sm:pt-[7.5dvh]' : ''}`}
+      onDismiss={requestClose}
+    >
       <div
         ref={panelRef}
         tabIndex={-1}

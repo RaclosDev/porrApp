@@ -5,11 +5,11 @@ import AnimatedNumber from '../AnimatedNumber';
 import DialogBackdrop from '../DialogBackdrop';
 import InfoTip from '../InfoTip';
 import { useDialogFocus } from '../../hooks/useDialogFocus';
-import { confirmAction } from '../../utils/confirmAction';
 import type { PactPoints, PokerPayout } from '../../services/endpoints/poker';
 import { draftPrizes, draftValid, type PrizeDraft } from './PokerPrizeShares';
 import { MONEY_NOTE, euros, eurosRounded, fullPrizes } from './pokerFormat';
 import { suggestPayouts, type MoneySplit } from './pokerPayouts';
+import { confirmOverPot } from './pokerPlaces';
 
 /** Puesto final de un jugador; `tied` son los ids que comparten ese puesto (él incluido). */
 export interface Standing {
@@ -187,12 +187,7 @@ export default function PokerCloseDialog({
           onSubmit={(event) => {
             event.preventDefault();
             if (!valid) return;
-            if (leftover >= 0) return onConfirm(draft, filled);
-            void confirmAction({
-              title: '¿Repartir más que el bote?',
-              message: `Hay ${euros(pot)} y repartes ${euros(handedOut)}.`,
-              confirmLabel: 'Repartir igual',
-            }).then((sure) => {
+            void confirmOverPot(pot, handedOut).then((sure) => {
               if (sure) onConfirm(draft, filled);
             });
           }}

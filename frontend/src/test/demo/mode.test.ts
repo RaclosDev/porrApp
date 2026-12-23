@@ -48,6 +48,14 @@ describe('modo demo', () => {
     expect(realStorage.getItem('activeGroupId')).toBeNull();
   });
 
+  it('abre con el tema guardado y cambiarlo dentro no toca el real', async () => {
+    realStorage.setItem('porrapp-theme', 'light');
+    (await loadMode('/demo')).startDemoStorage();
+    expect(window.localStorage.getItem('porrapp-theme')).toBe('light');
+    window.localStorage.setItem('porrapp-theme', 'dark');
+    expect(realStorage.getItem('porrapp-theme')).toBe('light');
+  });
+
   it('conserva lo hecho al recargar y deja cambiar de liga por enlace', async () => {
     let mode = await loadMode('/demo');
     mode.startDemoStorage();

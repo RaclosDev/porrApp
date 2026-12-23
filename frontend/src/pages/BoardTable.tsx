@@ -325,7 +325,7 @@ function Tonight({
         <ol className="board-night-points" aria-label={`Puntos de esta noche en ${league.name}`}>
           {scores.map(([id, total]) => (
             <li key={id}>
-              <RosterAvatar playerId={id} name={names.get(id) ?? '?'} size={28} zoomable />
+              <RosterAvatar playerId={id} name={names.get(id) ?? '?'} size={28} zoomable named />
               <RosterName playerId={id} name={names.get(id) ?? '?'} />
               <strong>
                 +

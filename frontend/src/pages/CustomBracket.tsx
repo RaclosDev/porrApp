@@ -408,7 +408,7 @@ export default function CustomBracket() {
         </p>
       )}
       {lateEntry && !lock.fullyLocked && (
-        <p className="paper-panel album-sheet p-4 max-w-145 mx-auto text-center" role="status">
+        <p className="paper-panel album-sheet p-4 mb-6 max-w-145 mx-auto text-center" role="status">
           La competición ya ha empezado: no se admiten predicciones nuevas.
         </p>
       )}

@@ -22,10 +22,13 @@ export default function PokerSessionTabs({
   sessions,
   selectedId,
   myPlayerId,
+  className = 'mt-2.5',
 }: {
   sessions: PokerSession[];
   selectedId: number | undefined;
   myPlayerId: number | null;
+  /** Solo los márgenes: en la mesa la tarjeta va justo debajo. */
+  className?: string;
 }) {
   const location = useLocation();
   const navigate = useNavigate();
@@ -38,7 +41,7 @@ export default function PokerSessionTabs({
   };
   return (
     <Tabs
-      className="mt-2.5"
+      className={className}
       aria-label="Torneos programados"
       items={sessions.map((session) => {
         const note =
