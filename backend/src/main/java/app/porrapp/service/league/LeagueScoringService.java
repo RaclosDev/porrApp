@@ -83,8 +83,13 @@ public class LeagueScoringService {
     /** Rondas del cuadro propio que pronostica la liga; 0 si aún no tiene cruces y null si no juega uno. */
     private Integer bracketRounds(Edition edition) {
         if (!PredictableBracket.applies(edition) || DrawnKnockout.applies(edition)) return null;
-        return PredictableBracket.rounds(edition.getCompetition(),
-                matchRepository.findByCompetitionId(edition.getCompetition().getId())).size();
+        var rounds = PredictableBracket.rounds(edition.getCompetition(),
+                matchRepository.findByCompetitionId(edition.getCompetition().getId()));
+        if (rounds.isEmpty()) return 0;
+        // Las rondas siguientes se crean al ir pasando los equipos, pero se pronostican y suman desde el principio.
+        int played = 1;
+        for (int ties = rounds.getFirst().size(); ties > 1; ties = (ties + 1) / 2) played++;
+        return Math.max(played, rounds.size());
     }
 
     private League findLeague(Long leagueId) {

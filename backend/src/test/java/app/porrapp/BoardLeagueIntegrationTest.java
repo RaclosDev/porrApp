@@ -335,6 +335,20 @@ class BoardLeagueIntegrationTest {
         assertThat(champion.get("finished").asBoolean()).isTrue();
         assertThat(send("POST", otherBase + "/nights/" + koNight + "/tournament/next", owner, null).statusCode())
                 .isEqualTo(409);
+
+        // Con tres, uno descansa: cuente como cuente, el que cae en la final queda por delante del que cayó antes.
+        assertThat(send("DELETE", otherBase + "/nights/" + koNight + "/tournament", owner, null).statusCode())
+                .isEqualTo(204);
+        long threeNight = ok(send("POST", otherBase + "/tournaments", owner, Map.of("format", "KNOCKOUT",
+                "gameId", foos, "playerIds", four.subList(0, 3))), 201).get("nightId").asLong();
+        playRound(otherBase, owner, threeNight, true);
+        ok(send("POST", otherBase + "/nights/" + threeNight + "/tournament/next", owner, null), 200);
+        playRound(otherBase, owner, threeNight, true);
+        JsonNode three = ok(send("GET", otherBase + "/nights/" + threeNight + "/tournament", owner, null), 200);
+        assertThat(three.get("finished").asBoolean()).isTrue();
+        assertThat(three.get("table").get(0).get("points").asInt()).isEqualTo(6);
+        assertThat(three.get("table").get(1).get("points").asInt()).isEqualTo(3);
+        assertThat(three.get("table").get(2).get("points").asInt()).isZero();
     }
 
     /** Termina las partidas en juego del torneo: gana el primero o, si se pide, empatan a puntos. */

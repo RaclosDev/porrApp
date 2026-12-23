@@ -215,6 +215,11 @@ class LeagueScoringServiceTest {
                 Match.builder().id(2L).round("bracket-1").build(), Match.builder().id(3L).round("bracket-2").build()));
         assertEquals(new TournamentRoundsDTO("sf", false), leagueScoringService.getScoring(10L, ADMIN).tournamentRounds());
 
+        // Con las semifinales puestas y la final sin crear, sus puntos ya cuentan.
+        when(matchRepository.findByCompetitionId(9L)).thenReturn(List.of(Match.builder().id(1L).round("bracket-1").build(),
+                Match.builder().id(2L).round("bracket-1").build()));
+        assertEquals(new TournamentRoundsDTO("sf", false), leagueScoringService.getScoring(10L, ADMIN).tournamentRounds());
+
         when(matchRepository.findByCompetitionId(9L)).thenReturn(List.of(Match.builder().id(1L).round("bracket-1").build()));
         assertEquals(new TournamentRoundsDTO("final", false), leagueScoringService.getScoring(10L, ADMIN).tournamentRounds());
     }
