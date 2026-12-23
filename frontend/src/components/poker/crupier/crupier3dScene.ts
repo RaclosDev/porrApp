@@ -66,7 +66,7 @@ export async function mountCrupier3D(host, opts) {
   const sun = new THREE.DirectionalLight(0xffffff, 1.9);
   sun.position.set(3.5, 7, 9);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(4096, 4096);
+  sun.shadow.mapSize.set(1024, 1024);
   sun.shadow.bias = -0.0005;
   sun.shadow.normalBias = 0.03;
   sun.shadow.radius = 1.5;
@@ -82,14 +82,33 @@ export async function mountCrupier3D(host, opts) {
   // Trazo por deteccion de bordes en pantalla: pase de color + pase de identificadores + filtro.
   const inkK = { value: 90 }; // radio de la cabeza en pantalla (px): el trazo va en proporcion
   const rtC = new THREE.WebGLRenderTarget(4, 4, { samples: 4, type: THREE.HalfFloatType });
+  // Dónde hay algún borde, a la octava parte: el filtro del trazo, que es lo caro, solo busca cerca de ellos.
+  const TILE = 8;
+  const rtE = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false });
   const rtI = new THREE.WebGLRenderTarget(4, 4, {
     minFilter: THREE.NearestFilter,
     magFilter: THREE.NearestFilter,
+  });
+  const edges = new THREE.ShaderMaterial({
+    uniforms: { tI: { value: rtI.texture }, res },
+    vertexShader: 'void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: `
+uniform sampler2D tI; uniform vec2 res;
+void main(){
+  ivec2 o = ivec2(gl_FragCoord.xy) * ${TILE}, top = ivec2(res) - 1; vec3 a = texelFetch(tI, min(o, top), 0).rgb; float e = 0.0;
+  for (int y = 0; y <= ${TILE}; y++) for (int x = 0; x <= ${TILE}; x++)
+    if (distance(texelFetch(tI, min(o + ivec2(x, y), top), 0).rgb, a) > 0.002) e = 1.0;
+  gl_FragColor = vec4(e);
+}`,
+    depthTest: false,
+    depthWrite: false,
+    blending: THREE.NoBlending,
   });
   const post = new THREE.ShaderMaterial({
     uniforms: {
       tC: { value: rtC.texture },
       tI: { value: rtI.texture },
+      tE: { value: rtE.texture },
       res,
       k: inkK,
       halo: { value: 1 },
@@ -98,16 +117,23 @@ export async function mountCrupier3D(host, opts) {
     vertexShader:
       'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
     fragmentShader: `
-uniform sampler2D tC, tI; uniform vec2 res; uniform float k, halo; uniform vec3 ink; varying vec2 vUv;
+uniform sampler2D tC, tI, tE; uniform vec2 res; uniform float k, halo; uniform vec3 ink; varying vec2 vUv;
 void main(){
   vec4 col = texture2D(tC, vUv); vec3 id = texture2D(tI, vUv).rgb; bool bg = dot(id, id) < 1e-6;
   float r = max(0.066 * k, 1.5), ri = max(0.039 * k, 1.0), rh = r + 0.085 * k, dOut = 1e3, dIn = 1e3;
-  for (int j = 1; j <= 12; j++) { float rr = r * float(j) / 12.0;
-    for (int i = 0; i < 24; i++) { float a = 6.2831853 * (float(i) + 0.5 * float(j)) / 24.0;
+  vec2 reach = 0.5 * vec2((halo > 0.0 ? rh : r) + ${TILE}.0) / res; float near = 0.0;
+  for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) near += texture2D(tE, vUv + vec2(x, y) * reach).r;
+  if (near == 0.0) {
+    gl_FragColor = bg ? col : vec4(col.rgb / max(col.a, 1e-4), 1.0);
+    #include <colorspace_fragment>
+    return;
+  }
+  for (int j = 1; j <= 8; j++) { float rr = r * float(j) / 8.0;
+    for (int i = 0; i < 16; i++) { float a = 6.2831853 * (float(i) + 0.5 * float(j)) / 16.0;
       vec3 q = texture2D(tI, vUv + vec2(cos(a), sin(a)) * rr / res).rgb; if (distance(q, id) > 0.002) { if (bg || dot(q, q) < 1e-6) dOut = min(dOut, rr); else dIn = min(dIn, rr); } } }
   float ai = max(1.0 - smoothstep(r * 0.8, r, dOut), 1.0 - smoothstep(ri * 0.7, ri, dIn));
   float ah = 0.0;
-  if (bg) { float hmin = 1e3;
+  if (bg && halo > 0.0) { float hmin = 1e3;
     for (int j = 1; j <= 6; j++) { float rr = r + (rh - r) * float(j) / 6.0;
       for (int i = 0; i < 20; i++) { float a = 6.2831853 * (float(i) + 0.5 * float(j)) / 20.0;
         vec3 q = texture2D(tI, vUv + vec2(cos(a), sin(a)) * rr / res).rgb; if (dot(q, q) > 1e-6) hmin = min(hmin, rr); } }
@@ -122,7 +148,8 @@ void main(){
     blending: THREE.NoBlending,
   });
   const postScene = new THREE.Scene();
-  postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), post));
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), post);
+  postScene.add(quad);
   const postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   // Piel de la cabeza: plana con media luna de sombra abajo a la izquierda EN PANTALLA (no se rompe al girar).
   const skinMat = (col) =>
@@ -256,6 +283,10 @@ void main(){
       m.material = m.userData.colMat;
     }
     confetti.mesh.visible = confetti.t < confetti.life;
+    quad.material = edges;
+    renderer.setRenderTarget(rtE);
+    renderer.render(postScene, postCam);
+    quad.material = post;
     renderer.setRenderTarget(null);
     renderer.render(postScene, postCam);
   }
@@ -270,6 +301,7 @@ void main(){
     look: new THREE.Vector2(),
     lookNow: new THREE.Vector2(),
     headBone: null,
+    busyUntil: 0,
   };
   const gltf = opts.data
     ? await new GLTFLoader().parseAsync(await opts.data(), '')
@@ -385,7 +417,10 @@ void main(){
     if (state.idle === a) return;
     a.reset().play();
     if (now) state.idle?.stop();
-    else if (state.idle) state.idle.crossFadeTo(a, 0.5, false);
+    else if (state.idle) {
+      state.idle.crossFadeTo(a, 0.5, false);
+      state.busyUntil = performance.now() + 600;
+    }
     state.idle = a;
   }
   // Encaja al crupier en una caja del lienzo (fracciones, y desde arriba): la cabeza arriba y el borde de la mesa al 73 % de su alto.
@@ -404,8 +439,25 @@ void main(){
     eLook = new THREE.Euler();
   let raf = 0;
   let paused = false;
-  function frame() {
+  let drawnAt = 0;
+  /** En reposo basta con 30 fotogramas por segundo; los gestos, los cambios de postura y la mirada, a 60. */
+  const step = () => {
+    const moving =
+      state.current ||
+      state.confettiAt != null ||
+      confetti.t < confetti.life ||
+      performance.now() < state.busyUntil ||
+      state.look.distanceTo(state.lookNow) > 0.02;
+    return 1000 / (moving ? 60 : 30);
+  };
+  function frame(now = performance.now()) {
     if (dead || paused) return;
+    // Un poco antes de su hora: la pantalla no cae justo en el múltiplo y si no se saltaría uno de más.
+    if (now - drawnAt < step() - 4) {
+      raf = requestAnimationFrame(frame);
+      return;
+    }
+    drawnAt = now;
     const dt = Math.min(clock.getDelta(), 0.05);
     if (state.mixer && !state.force) state.mixer.update(dt);
     if (state.confettiAt != null && (state.confettiAt -= dt) <= 0) {
@@ -414,7 +466,7 @@ void main(){
     }
     stepConfetti(dt);
     if (state.headBone && !state.force) {
-      state.lookNow.lerp(state.look, 0.08);
+      state.lookNow.lerp(state.look, 1 - 0.92 ** (dt * 60));
       eLook.set(-state.lookNow.y * 0.18, state.lookNow.x * 0.35, 0);
       qLook.setFromEuler(eLook);
       state.headBone.quaternion.premultiply(qLook);
@@ -430,10 +482,12 @@ void main(){
     renderer.getDrawingBufferSize(res.value);
     rtC.setSize(res.value.x, res.value.y);
     rtI.setSize(res.value.x, res.value.y);
+    rtE.setSize(Math.ceil(res.value.x / TILE), Math.ceil(res.value.y / TILE));
     camera.aspect = w / h;
     camera.fov = 25 * Math.max(1, 1.15 / camera.aspect);
     camera.updateProjectionMatrix();
     applyFit();
+    drawnAt = 0; // cambiar de tamaño borra el lienzo: el siguiente fotograma se pinta sin esperar
     inkK.value = res.value.y / 2 / Math.tan((camera.fov * Math.PI) / 360) / DIST;
   };
   const ro = new ResizeObserver(resize);
@@ -511,6 +565,7 @@ void main(){
       listen(false);
       rtC.dispose();
       rtI.dispose();
+      rtE.dispose();
       renderer.dispose();
       renderer.domElement.remove();
     },

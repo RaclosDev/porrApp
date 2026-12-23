@@ -19,6 +19,7 @@
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
     "og:render": "node scripts/og/render.mjs",
+    "crupier:aligerar": "node scripts/crupier/aligerar.mjs",
     "crupier:render": "node scripts/crupier/render.mjs"
   },
   "dependencies": {
