@@ -108,7 +108,8 @@
     border-radius: 0 10px 10px 0;
   }
 
-  .leaderboard-table tbody tr:active > td {
+  .leaderboard-table tbody tr.can-open:active > td,
+  .leaderboard-table tbody tr.is-me.can-open:active > td {
     background: rgb(var(--ink-rgb) / 0.08);
   }
 

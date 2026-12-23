@@ -37,7 +37,7 @@ describe('GroupCard', () => {
   it('mientras nadie ha puntuado no dice que vas el primero', () => {
     renderCard({ groupId: 7, rank: 1, points: 0, participants: 16, pendingPredictions: 2 });
 
-    expect(screen.getByText('Sin puntos aún')).toBeInTheDocument();
+    expect(screen.getByText('Sin puntos')).toBeInTheDocument();
     expect(screen.getByText('2 por predecir')).toBeInTheDocument();
     expect(screen.queryByText(/1\.º/)).not.toBeInTheDocument();
   });

@@ -103,6 +103,26 @@ describe('recarga por trozo obsoleto tras un despliegue', () => {
     online.mockRestore();
   });
 
+  it('si lo que faltó sin red fue la hoja de estilos, recarga al volver', async () => {
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    const load = vi
+      .fn()
+      .mockRejectedValue(new Error('Unable to preload CSS for /assets/PokerLeague.css'));
+    const Poker = lazyPage<() => null>(load);
+    render(
+      <Suspense fallback={<p>Sin red</p>}>
+        <Poker />
+      </Suspense>,
+    );
+    await waitFor(() => expect(onlineManager.isOnline()).toBe(false));
+    expect(reload).not.toHaveBeenCalled();
+    online.mockReturnValue(true);
+    act(() => onlineManager.setOnline(true));
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+    expect(load).toHaveBeenCalledTimes(1);
+    online.mockRestore();
+  });
+
   it('una dirección de la API que ya no existe recarga una vez, y no otra vez seguida', async () => {
     reloadForMissingRoute();
     await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));

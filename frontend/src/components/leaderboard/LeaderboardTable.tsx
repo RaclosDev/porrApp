@@ -184,7 +184,9 @@ export default memo(function LeaderboardTable({
               <tr
                 key={r.key}
                 data-flip-key={r.key}
-                className={isMe ? 'is-me' : undefined}
+                className={
+                  [isMe && 'is-me', open && 'can-open'].filter(Boolean).join(' ') || undefined
+                }
                 style={open ? { ...rowStyle, cursor: 'pointer' } : rowStyle}
                 onClick={open}
               >

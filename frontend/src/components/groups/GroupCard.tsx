@@ -119,7 +119,7 @@ export default function GroupCard({
             {summary && (summary.rank != null || pending > 0) && (
               <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1 text-[0.8125rem]">
                 {nobodyHasScored(summary.rank, summary.points) && (
-                  <span className="font-bold">{ended ? 'Sin puntos' : 'Sin puntos aún'}</span>
+                  <span className="font-bold">Sin puntos</span>
                 )}
                 {summary.rank != null && !nobodyHasScored(summary.rank, summary.points) && (
                   <AnimatedNumber

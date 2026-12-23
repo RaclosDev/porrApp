@@ -92,6 +92,8 @@ async function loadWhenOnline<T>(factory: () => Promise<T>): Promise<T> {
       if (!isChunkLoadError(error) || navigator.onLine !== false) throw error;
       onlineManager.setOnline(false);
       await whenOnline();
+      // Vite no vuelve a pedir una hoja de estilos que falló: sin recargar saldría sin estilo.
+      if (/CSS/.test((error as Error).message)) throw error;
     }
   }
 }

@@ -120,7 +120,11 @@ export function useLeaderboard() {
   // Se aplaza la jornada por su nombre: con un objeto que cambiara en cada pintado no acabaría nunca.
   const selectedMatchday = selectedMatchdayInfo?.label || null;
   const { column: sortColumn, direction: sortDirection } = useDeferredValue(sort);
-  const viewLabel = useDeferredValue(selectedMatchday);
+  const laterLabel = useDeferredValue(selectedMatchday);
+  // Al entrar aún no hay jornada anterior que enseñar: se pinta ya la elegida.
+  const viewLabel = matchdays.some((matchday) => matchday.label === laterLabel)
+    ? laterLabel
+    : selectedMatchday;
   const viewMatchday = useMemo(
     () => matchdays.find((matchday) => matchday.label === viewLabel) ?? null,
     [matchdays, viewLabel],

@@ -36,7 +36,7 @@ export default function StatusBar({
           <span className="home-status-label">Tu puesto</span>
           <span className="home-status-value">
             {nobodyHasScored(rank, me.total) ? (
-              <>Sin puntos aún</>
+              <>Sin puntos</>
             ) : rank ? (
               <>
                 <strong>
