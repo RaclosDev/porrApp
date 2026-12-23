@@ -163,7 +163,7 @@ function MatchVotersSheet({
         {total >= SEARCH_FROM && (
           <input
             type="search"
-            className="match-voters-search"
+            className="glass-input match-voters-search"
             placeholder="Buscar participante"
             aria-label="Buscar participante"
             value={query}

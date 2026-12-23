@@ -1,5 +1,9 @@
 import type { LeaderboardRow } from '../../hooks/useLeaderboard';
-import type { Match, TournamentRounds } from '../../types/api';
+import type { LeagueKind } from '../../context/leagueKind';
+import type { KnockoutRound, KnockoutTie } from '../../services/api';
+import type { Match, SeasonPhase, TournamentRounds } from '../../types/api';
+import { knockoutRoundTitle } from '../../utils/knockoutDraw';
+import { isSeriesRound } from '../../utils/nbaPlayoffs';
 import {
   BRACKET_ROUNDS,
   WORLD_CUP_2026_FORMAT,
@@ -31,7 +35,7 @@ export interface ChartStage {
    * tarde se salta los primeros.
    */
   mIdx?: number;
-  /** Cuadro propio: cruces cuyos puntos se suman en este punto. */
+  /** Cuadro propio o sorteado: cruces cuyos puntos se suman en este punto. */
   gameIds?: Match['id'][];
 }
 
@@ -54,6 +58,16 @@ export interface EvolutionChartProps {
   groupId?: number | string | null;
   /** Rondas del torneo con grupos de la liga; sin el dato, las del Mundial 2026. */
   tournament?: TournamentRounds | null;
+  leagueKind?: LeagueKind;
+  /** Temporada completa: las fases que juega la liga. */
+  seasonPhases?: readonly SeasonPhase[];
+}
+
+/** Eliminatorias sorteadas ronda a ronda (Champions, Copa, playoffs de la NBA), solas o en una temporada completa. */
+export interface DrawnBracket {
+  rounds: KnockoutRound[];
+  /** Fases de la temporada completa; sin ellas, la liga solo juega las eliminatorias. */
+  seasonPhases?: readonly SeasonPhase[];
 }
 
 /** Campos de ParticipantScore con los puntos de cada ronda. */
@@ -159,6 +173,131 @@ function customStages(timeScale: TimeScale, games: Match[]): ChartStage[] {
   return stages.length ? stages : [stage(1, [])];
 }
 
+const OFFICIAL_ROUNDS = [...BRACKET_ROUNDS, 'final'];
+
+/**
+ * Cuadro fijo de un torneo oficial (Worlds de LoL): puntúa como uno propio, así que sus rondas se
+ * numeran igual desde la primera que juega. Los grupos solo cuentan si dan puntos, como en la tabla.
+ */
+export function asCustomBracket(games: Match[], rows: LeaderboardRow[]): Match[] {
+  const first = OFFICIAL_ROUNDS.findIndex((round) => games.some((game) => game.round === round));
+  const scoresGroups = rows.some((row) => Number(row.points.r1) > 0);
+  return games.flatMap((game) => {
+    const round = OFFICIAL_ROUNDS.indexOf(game.round);
+    if (round >= 0) return [{ ...game, round: `bracket-${round - first + 1}` }];
+    return game.round === 'group' && scoresGroups ? [game] : [];
+  });
+}
+
+/** Cruce de una ronda sorteada al que se apuntan sus puntos: el id de su primer partido. */
+const tieId = (tie: KnockoutTie): Match['id'] => tie.matchIds[0];
+const decidedTies = (round: KnockoutRound): KnockoutTie[] =>
+  round.ties.filter((tie) => tie.winner && tie.matchIds.length > 0);
+
+/** Puntos de cada cruce sorteado. El registro nombra la ronda y el equipo; `null` si falta alguno. */
+function drawnGains(row: LeaderboardRow, rounds: KnockoutRound[]): Map<Match['id'], number> | null {
+  const gained = new Map<Match['id'], number>();
+  let known = 0;
+  for (const entry of row.points.log ?? []) {
+    if (entry.stage !== 'cuadro') continue;
+    const [, champion, title, winner, exact] =
+      /^(?:Campeón acertado: (.+)|(.+?): (?:acertado que (?:pasa|gana) (.+)|serie exacta, (.+) gana \d+-\d+))$/.exec(
+        entry.msg ?? '',
+      ) ?? [];
+    const team = champion ?? winner ?? exact;
+    const tie = rounds
+      .filter((round) =>
+        champion
+          ? round.round === 'final'
+          : knockoutRoundTitle(round.round, isSeriesRound(round)) === title,
+      )
+      .flatMap(decidedTies)
+      .find((candidate) => candidate.winner === team);
+    if (!tie) return null;
+    const amount = Number(entry.amount) || 0;
+    gained.set(tieId(tie), (gained.get(tieId(tie)) ?? 0) + amount);
+    known += amount;
+  }
+  return known === (Number(row.points.r32) || 0) ? gained : null;
+}
+
+/** Eje de unas eliminatorias sorteadas: la fase regular, si puntúa, y las rondas (o cruces) ya decididas. */
+function drawnStages(
+  timeScale: TimeScale,
+  rows: LeaderboardRow[],
+  games: Match[],
+  { rounds, seasonPhases }: DrawnBracket,
+): ChartStage[] {
+  const stage = (key: string, label: string, roundName = label): ChartStage => ({
+    key,
+    label,
+    roundName,
+    showLabel: true,
+    isRoundBoundary: true,
+    gameIds: [],
+  });
+  const stages: ChartStage[] = seasonPhases?.some((phase) => phase !== 'KNOCKOUTS')
+    ? [stage('regular', 'Fase regular')]
+    : [];
+  const ofRound = (round: KnockoutRound) =>
+    stage(
+      round.round,
+      knockoutRoundTitle(round.round, isSeriesRound(round), true),
+      knockoutRoundTitle(round.round, isSeriesRound(round)),
+    );
+  // Sin saber de qué ronda es cada punto no se nombra ninguna.
+  if (rows.some((row) => !drawnGains(row, rounds)))
+    return [...stages, stage('knockouts', 'Eliminatorias')];
+  const dates = new Map(games.map((game) => [game.id, game.date ?? '']));
+  const lastDate = (tie: KnockoutTie) =>
+    tie.matchIds.reduce((last, id) => {
+      const date = dates.get(id) ?? '';
+      return date > last ? date : last;
+    }, '');
+  for (const round of rounds) {
+    const ties = decidedTies(round).sort((a, b) => lastDate(a).localeCompare(lastDate(b)));
+    if (!ties.length) continue;
+    if (timeScale === 'rounds') stages.push({ ...ofRound(round), gameIds: ties.map(tieId) });
+    else
+      ties.forEach((tie, index) =>
+        stages.push({
+          ...ofRound(round),
+          key: `tie-${tieId(tie)}`,
+          gameIds: [tieId(tie)],
+          showLabel: index === Math.floor((ties.length - 1) / 2),
+          isRoundBoundary: index === ties.length - 1,
+          matchTitle: `${tie.home} vs ${tie.away}`,
+        }),
+      );
+  }
+  if (stages.length) return stages;
+  return [rounds[0] ? ofRound(rounds[0]) : stage('knockouts', 'Eliminatorias')];
+}
+
+/** Puntos acumulados en unas eliminatorias sorteadas, desde lo ganado en la fase regular. */
+function drawnPoints(row: LeaderboardRow, stages: ChartStage[], { rounds }: DrawnBracket) {
+  const gained = drawnGains(row, rounds) ?? new Map<Match['id'], number>();
+  const regular = (Number(row.points.standings) || 0) + (Number(row.points.matchPoints) || 0);
+  return accumulate(row, stages, regular, gained);
+}
+
+/** Suma en cada punto del eje lo ganado en sus cruces. */
+function accumulate(
+  row: LeaderboardRow,
+  stages: ChartStage[],
+  start: number,
+  gained: Map<Match['id'], number>,
+): number[] {
+  let sum = start;
+  const points = stages.map((stage) => {
+    for (const id of stage.gameIds ?? []) sum += gained.get(id) ?? 0;
+    return sum;
+  });
+  // El último punto es siempre el de la clasificación, también mientras llega el registro.
+  points[points.length - 1] = Number(row.points.total) || 0;
+  return points;
+}
+
 /**
  * Puntos acumulados en un cuadro propio. El registro no dice la ronda, pero va en orden: el segundo
  * «Ganador acertado» de un equipo es el de su segundo cruce ganado.
@@ -178,14 +317,7 @@ function customPoints(row: LeaderboardRow, stages: ChartStage[], games: Match[])
     }
     if (tie) gained.set(tie.id, (gained.get(tie.id) ?? 0) + (Number(entry.amount) || 0));
   }
-  let sum = Number(row.points.r1) || 0;
-  const points = stages.map((stage) => {
-    for (const id of stage.gameIds ?? []) sum += gained.get(id) ?? 0;
-    return sum;
-  });
-  // El último punto es siempre el de la clasificación, también mientras llega el registro.
-  points[points.length - 1] = Number(row.points.total) || 0;
-  return points;
+  return accumulate(row, stages, Number(row.points.r1) || 0, gained);
 }
 
 interface EvolutionData {
@@ -205,7 +337,9 @@ export function buildStages(
   validResults: LeaderboardRow[],
   allGames: Match[],
   tournament: TournamentRounds = WORLD_CUP_2026_FORMAT,
+  drawn?: DrawnBracket | null,
 ): ChartStage[] {
+  if (drawn) return drawnStages(timeScale, validResults, allGames, drawn);
   if (allGames?.some((game) => customRoundNumber(game) != null))
     return customStages(timeScale, allGames);
   if (timeScale === 'rounds') {
@@ -397,6 +531,7 @@ export function buildEvolution(
   activeStages: ChartStage[],
   selectedUsers: Record<string, boolean>,
   allGames: Match[] = [],
+  drawn?: DrawnBracket | null,
 ): EvolutionData {
   if (!validResults || validResults.length === 0)
     return { users: [], yMin: 0, yMax: 100, yGridLines: [0, 25, 50, 75, 100], maxRank: 1 };
@@ -417,7 +552,9 @@ export function buildEvolution(
 
   if (activeStages.some((stage) => stage.gameIds)) {
     validResults.forEach((r) => {
-      usersMap[r.key].pointsEvolution = customPoints(r, activeStages, allGames);
+      usersMap[r.key].pointsEvolution = drawn
+        ? drawnPoints(r, activeStages, drawn)
+        : customPoints(r, activeStages, allGames);
     });
   } else if (timeScale === 'rounds') {
     validResults.forEach((r) => {
