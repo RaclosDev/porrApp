@@ -385,7 +385,7 @@ describe('siguiente ronda por crear', () => {
     expect(nextCustomRound([...quarters, tie(5, 2, 'E', 'G')])?.pairs).toEqual([
       { home: 'A', away: 'C' },
     ]);
-    expect(nextCustomRound([...quarters, tie(5, 2, 'A', 'E')])).toBeNull();
+    expect(nextCustomRound([...quarters, tie(5, 2, 'A', 'E', 'A')])).toBeNull();
   });
 });
 

@@ -308,6 +308,16 @@ export function computeCustomResultRounds(matches: Match[]): CustomResultRound[]
           isBye,
         });
       }
+      // Con cruces creados fuera del cuadro no se sabe quién juega los que faltan.
+      while (slots.length < count)
+        slots.push({
+          match: null,
+          home: null,
+          away: null,
+          homePlaceholder: 'Por definir',
+          awayPlaceholder: 'Por definir',
+          isBye: false,
+        });
     }
     previousWinners = slots.map((slot) =>
       slot.match ? customMatchWinner(slot.match) : slot.isBye ? slot.home : null,
@@ -317,7 +327,7 @@ export function computeCustomResultRounds(matches: Match[]): CustomResultRound[]
   return result;
 }
 
-export interface NextCustomRound {
+interface NextCustomRound {
   /** Número de la ronda, desde 1. */
   round: number;
   title: string;
