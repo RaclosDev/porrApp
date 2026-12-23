@@ -206,8 +206,12 @@ public class MatchEventProcessor {
         Long matchId = match.getId();
         String homeName = teamName(match.getHomeTeam());
         String awayName = teamName(match.getAwayTeam());
-        batch.notifyScore(() -> webSocketService.broadcastMatchScore(matchId, homeName, awayName,
-                scores.home(), scores.away(), status == MatchStatusNormalized.LIVE ? "IN_PLAY" : status.name()));
+        Long competitionId = match.getCompetition() != null ? match.getCompetition().getId() : null;
+        batch.notifyScore(() -> {
+            webSocketService.evictMatches(competitionId);
+            webSocketService.broadcastMatchScore(matchId, homeName, awayName,
+                    scores.home(), scores.away(), status == MatchStatusNormalized.LIVE ? "IN_PLAY" : status.name());
+        });
     }
 
     /**

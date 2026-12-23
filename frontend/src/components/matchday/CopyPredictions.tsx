@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { copyMatchdayPredictions, fetchCopyTargets } from '../../services/api';
 import { myGroupsQuery } from '../../services/queries';
@@ -23,6 +23,11 @@ export default function CopyPredictions({ groupId, round, user }: Props) {
   const queryClient = useQueryClient();
   const [choosing, setChoosing] = useState(false);
   const [done, setDone] = useState('');
+  // El botón pulsado desaparece al terminar: el foco pasa a lo que se ha hecho.
+  const status = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (done) status.current?.focus();
+  }, [done]);
 
   // Con una sola liga, o si ninguna otra juega estas competiciones, no se pregunta nada al servidor.
   const { data: groups = EMPTY_GROUPS } = useQuery(myGroupsQuery(true));
@@ -41,11 +46,15 @@ export default function CopyPredictions({ groupId, round, user }: Props) {
   });
 
   const copy = useMutation({
+    // Sin red falla y se dice, en vez de quedarse esperando y enviarse más tarde por su cuenta.
+    networkMode: 'always',
     mutationFn: (target: CopyTarget) => copyMatchdayPredictions(groupId, target.leagueId, round),
     onSuccess: ({ saved }, target) => {
       setChoosing(false);
       setDone(
-        `${saved} ${saved === 1 ? 'predicción copiada' : 'predicciones copiadas'} en ${target.leagueName}`,
+        saved === 0
+          ? `No faltaba nada en ${target.leagueName}`
+          : `✓ ${saved} ${saved === 1 ? 'predicción copiada' : 'predicciones copiadas'} en ${target.leagueName}`,
       );
       queryClient.setQueryData<CopyTarget[]>(targetsKey, (previous) =>
         previous?.filter((item) => item.leagueId !== target.leagueId),
@@ -84,8 +93,13 @@ export default function CopyPredictions({ groupId, round, user }: Props) {
         </button>
       )}
       {targets.length > 1 && choosing && targets.map((target) => button(target, target.leagueName))}
-      <p role="status" className="m-0 text-center text-[13px] text-muted empty:hidden">
-        {done && !copy.isPending && !copy.isError ? `✓ ${done}` : ''}
+      <p
+        ref={status}
+        role="status"
+        tabIndex={-1}
+        className="m-0 text-center text-[13px] text-muted outline-none"
+      >
+        {copy.isPending || copy.isError ? '' : done}
       </p>
       {copy.isError && (
         <p role="alert" className="m-0 text-center text-[13px] text-red">

@@ -12,6 +12,7 @@ import app.porrapp.repository.EditionRepository;
 import app.porrapp.repository.MembershipRepository;
 import app.porrapp.repository.PredictionRepository;
 import app.porrapp.repository.UserAccountRepository;
+import app.porrapp.scoring.TennisScoring;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -103,14 +104,18 @@ public class PredictionCopyService {
     private static MatchPredictionItemDTO toItem(MatchdayFixturePredictionDTO pick, MatchdayFixturePredictionDTO target) {
         if (target == null) return null;
         boolean hasScore = pick.getPredHomeScore() != null && pick.getPredAwayScore() != null;
-        boolean withScore = hasScore && (target.isScorePick() || target.getSetsToWin() != null);
+        // Una serie o una pelea pueden cambiar de formato después de predecirlas: entonces va solo el ganador.
+        boolean withScore = hasScore && (target.isScorePick() || target.getSetsToWin() != null
+                && TennisScoring.validSets(pick.getPredHomeScore(), pick.getPredAwayScore(), target.getSetsToWin()));
+        Integer rounds = target.getFight() != null ? target.getFight().getScheduledRounds() : null;
+        boolean withRound = pick.getPredRound() != null && (rounds == null || pick.getPredRound() <= rounds);
         return MatchPredictionItemDTO.builder()
                 .matchId(pick.getMatchId())
                 .homeScore(withScore ? pick.getPredHomeScore() : null)
                 .awayScore(withScore ? pick.getPredAwayScore() : null)
                 .sign(pick.getPredSign())
                 .method(pick.getPredMethod())
-                .round(pick.getPredRound())
+                .round(withRound ? pick.getPredRound() : null)
                 .build();
     }
 

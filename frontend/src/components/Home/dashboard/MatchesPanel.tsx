@@ -10,11 +10,11 @@ import { useResultsFirst } from './useResultsFirst';
 
 const blockName = (match: Match) => (match.finished ? 'Resultados' : 'Por jugar');
 
-/** Los partidos que tocan, con quién ha votado cada signo en los ya empezados. */
 /** Sin votos (o mientras llegan) no hay lista que abrir. */
 const hasVotes = (voters: MatchVoters | undefined) =>
   Boolean(voters && (voters.home.length || voters.draw.length || voters.away.length));
 
+/** Los partidos que tocan, con quién ha votado cada signo en los ya empezados. */
 export default function MatchesPanel({
   groupId,
   matches,

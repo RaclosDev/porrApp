@@ -41,9 +41,23 @@ describe('copiar la jornada a otra liga', () => {
     });
     show([league(1), league(2)], [target(2)]);
     fireEvent.click(await screen.findByRole('button', { name: 'Copiar a Liga 2' }));
-    expect(await screen.findByText('✓ 7 predicciones copiadas en Liga 2')).toBeInTheDocument();
+    // El botón ya no está: el foco pasa al resultado, que además se anuncia.
+    const result = await screen.findByText('✓ 7 predicciones copiadas en Liga 2');
+    expect(result).toHaveAttribute('role', 'status');
+    expect(result).toHaveFocus();
     expect(api.copyMatchdayPredictions).toHaveBeenCalledWith('1', 2, 'Jornada 2');
     expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('si la otra liga se completó mientras tanto, no presume de haber copiado', async () => {
+    vi.mocked(api.copyMatchdayPredictions).mockResolvedValue({
+      success: true,
+      saved: 0,
+      message: '',
+    });
+    show([league(1), league(2)], [target(2)]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Copiar a Liga 2' }));
+    expect(await screen.findByText('No faltaba nada en Liga 2')).toBeInTheDocument();
   });
 
   it('con varias, se elige cuál', async () => {

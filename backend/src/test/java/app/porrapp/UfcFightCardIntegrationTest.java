@@ -323,6 +323,19 @@ class UfcFightCardIntegrationTest {
     }
 
     @Test
+    @DisplayName("Un dato de la pelea que llega solo cuenta como cambio: la lista guardada de partidos se vacía")
+    void lateFightDataCountsAsAnUpdate() {
+        Bout bout = new Bout("late" + key, "Rojo", "Azul", "main", 1, 5);
+        Instant ago = saturday.minus(30, ChronoUnit.DAYS);
+        java.util.function.ToIntFunction<String> pass = method -> sync("late" + key, "UFC Tarde", ago, List.of(bout),
+                Map.of(bout.id(), new String[]{"1", method, "2"}));
+        pass.applyAsInt("KO/TKO");
+        assertThat(pass.applyAsInt("KO/TKO")).isZero();
+        assertThat(pass.applyAsInt("Submission")).isEqualTo(1);
+        assertThat(pass.applyAsInt("Submission")).isZero();
+    }
+
+    @Test
     @DisplayName("La UFC solo se juega por veladas")
     void onlyMatchdayLeagues() {
         UserAccount ana = user();
@@ -336,7 +349,7 @@ class UfcFightCardIntegrationTest {
      *
      * @param results id de pelea → {esquina ganadora, método de ESPN, asalto}
      */
-    private void sync(String eventId, String eventName, Instant date, List<Bout> bouts, Map<String, String[]> results) {
+    private int sync(String eventId, String eventName, Instant date, List<Bout> bouts, Map<String, String[]> results) {
         ArrayNode card = mapper.createArrayNode();
         for (Bout bout : bouts) {
             card.addObject().put("id", "ufc-" + bout.id())
@@ -348,6 +361,7 @@ class UfcFightCardIntegrationTest {
         for (Bout bout : bouts) {
             processor.process(event(eventId, eventName, date, bout, card, results.get(bout.id())), cache, batch);
         }
+        return batch.matchesUpdated();
     }
 
     private JsonNode event(String eventId, String eventName, Instant date, Bout bout, ArrayNode card, String[] result) {

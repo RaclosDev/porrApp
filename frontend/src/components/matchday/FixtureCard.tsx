@@ -353,7 +353,13 @@ export default function FixtureCard({
             >
               {settled && (hit ? '✓ ' : '✗ ')}
               <strong>{watching.name}</strong>{' '}
-              {votersLoading(voters) ? '…' : pick ? `predijo ${pick}` : 'no predijo este partido'}
+              {!voters
+                ? 'sin datos'
+                : votersLoading(voters)
+                  ? '…'
+                  : pick
+                    ? `predijo ${pick}`
+                    : 'no predijo este partido'}
             </p>
           );
         })()}

@@ -72,7 +72,7 @@ export default function MatchdayStatsView({ groupId }: { groupId: string }) {
             match={m}
             members={data.members}
             // Por partido: una liga puede juntar fútbol y NFL.
-            twoWay={survivor || !allowsDraw(m.sport)}
+            twoWay={survivor || fight || !allowsDraw(m.sport)}
             fight={fight}
             survivor={survivor}
           />

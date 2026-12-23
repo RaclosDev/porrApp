@@ -871,7 +871,6 @@ interface SurvivorPick {
   result: 'WON' | 'LOST' | 'PENDING';
 }
 
-/** Situación del usuario en una liga superviviente (`/predictions/matchday/survivor`). */
 /** Otra liga propia en la que caben las predicciones de la jornada, y cuántas le faltan. */
 export interface CopyTarget {
   leagueId: number;
@@ -879,6 +878,7 @@ export interface CopyTarget {
   count: number;
 }
 
+/** Situación del usuario en una liga superviviente (`/predictions/matchday/survivor`). */
 export interface SurvivorStatus {
   eliminated: boolean;
   survived: number;

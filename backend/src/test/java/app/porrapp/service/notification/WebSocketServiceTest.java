@@ -200,6 +200,12 @@ class WebSocketServiceTest {
         org.mockito.Mockito.when(session.isOpen()).thenReturn(true);
         scopedService.addSession(session);
 
+        // Un gol: los partidos de su competición, al momento; la tabla, cuando acabe la sincronización.
+        scopedService.evictMatches(5L);
+        org.junit.jupiter.api.Assertions.assertNull(scoped.getCache("matches").get(5L));
+        org.junit.jupiter.api.Assertions.assertNotNull(scoped.getCache("matches").get(8L));
+        org.junit.jupiter.api.Assertions.assertNotNull(scoped.getCache("competitionStandings").get(5L));
+
         scopedService.notifyResultsChanged(java.util.List.of(5L));
         scopedService.notifyClockChanged(java.util.List.of(8L));
         scopedService.notifyResultsChanged(java.util.List.of());
