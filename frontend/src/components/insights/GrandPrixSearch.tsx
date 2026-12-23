@@ -130,7 +130,7 @@ export default function GrandPrixSearch({
 
   const share = () => {
     const url = `${window.location.origin}/search?group=${encodeURIComponent(groupId ?? '')}&driver=${selected}&slot=${filter}`;
-    const text = `${driverShortName(driver)} · ${RACE_SLOT_LABEL[filter]}: ${row?.count ?? 0} de ${total} predicciones de "${leagueName}". ¿Quién es quién?\n\n${url}`;
+    const text = `${driverShortName(driver)} · ${RACE_SLOT_LABEL[filter]}: ${row?.count ?? 0} de ${total} predicciones de «${leagueName}». ¿Quién es quién?\n\n${url}`;
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
   };
 

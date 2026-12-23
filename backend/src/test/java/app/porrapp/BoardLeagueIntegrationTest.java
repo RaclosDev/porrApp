@@ -264,6 +264,15 @@ class BoardLeagueIntegrationTest {
         int points = 0;
         for (JsonNode row : done.get("table")) points += row.get("points").asInt();
         assertThat(points).isEqualTo(18);
+
+        // Al reabrir una partida de la primera ronda, el torneo deja de estar terminado hasta que se cierre.
+        long early = done.get("matches").get(0).get("id").asLong();
+        ok(send("POST", base + "/matches/" + early + "/reopen", owner, null), 200);
+        assertThat(ok(send("GET", base + "/nights/" + nightId + "/tournament", owner, null), 200)
+                .get("finished").asBoolean()).isFalse();
+        ok(send("POST", base + "/matches/" + early + "/finish", owner, null), 200);
+        assertThat(ok(send("GET", base + "/nights/" + nightId + "/tournament", owner, null), 200)
+                .get("finished").asBoolean()).isTrue();
     }
 
     @Test

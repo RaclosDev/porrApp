@@ -15,8 +15,8 @@ const UNDOABLE: Partial<
   ADD_ON: { message: (name) => `Add-on de ${name}`, command: 'UNDO_ADD_ON' },
 };
 
-/** Aviso de la última eliminación: el siguiente lo quita para no amontonarse; el botón ↺ de la fila sigue. */
-let lastElimination: string | null = null;
+/** Aviso de la última marca: el siguiente lo quita para no amontonarse; en la fila se sigue pudiendo deshacer. */
+let lastUndo: string | null = null;
 
 const atLimit = (extra: PokerExtra, used: number) => extra.limit !== null && used >= extra.limit;
 
@@ -67,10 +67,8 @@ export default function PlayerActions({
           const undo = UNDOABLE[action];
           if (saved && undo) {
             const id = `${undo.command}-${entry.playerId}`;
-            if (action === 'ELIMINATE') {
-              if (lastElimination && lastElimination !== id) toast.dismiss(lastElimination);
-              lastElimination = id;
-            }
+            if (lastUndo && lastUndo !== id) toast.dismiss(lastUndo);
+            lastUndo = id;
             undoToast(undo.message(entry.name), () => onCommand(undo.command, entry.playerId), {
               id,
             });

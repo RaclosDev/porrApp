@@ -52,6 +52,21 @@ class BoardRulesTest {
     }
 
     @Test
+    void aSingleVersusKeepsTheScoreThatWasWritten() {
+        Outcome won = BoardRules.evaluate(BoardRules.VERSUS, Rules.empty(), TWO, List.of(points(3, 1)));
+        assertThat(won.side(1L).total()).isEqualTo(3);
+        assertThat(won.side(2L).total()).isEqualTo(1);
+        assertThat(placements(won)).containsExactly(1, 2);
+        assertThat(won.leaguePoints()).containsEntry(1L, 3).containsEntry(2L, 0);
+
+        Outcome draw = BoardRules.evaluate(BoardRules.VERSUS, Rules.empty(), TWO, List.of(points(2, 2)));
+        assertThat(draw.side(1L).total()).isEqualTo(2);
+        assertThat(placements(draw)).containsExactly(1, 1);
+        assertThat(BoardRules.evaluate(BoardRules.VERSUS, Rules.empty(), TWO, List.of(won(1L, 2))).side(1L).total())
+                .isEqualTo(1);
+    }
+
+    @Test
     void chinchonEliminatesWhoeverPassesTheTargetAndTheLastOneStandingWins() {
         Rules chinchon = rules("LOW", 100L, "OUT", null, null);
         Outcome outcome = BoardRules.evaluate(BoardRules.ROUND_POINTS, chinchon, List.of(1L, 2L, 3L), List.of(

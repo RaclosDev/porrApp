@@ -18,6 +18,12 @@
     align-items: start;
   }
 
+  /* Con uno o dos grupos, en el centro, como el resto del cuadro. */
+  .groups-grid.is-centered {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 440px));
+    justify-content: center;
+  }
+
   .group-card {
     container: group-card / inline-size;
     background: var(--panel-bg);

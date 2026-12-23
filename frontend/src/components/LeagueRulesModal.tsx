@@ -20,6 +20,13 @@ const LOCK_TEXT: Record<string, [string, string, string]> = {
     'antes del primero del día',
   ],
   PER_ROUND: ['Toda la jornada se cierra', 'con su primer partido', 'antes de su primer partido'],
+  /** `PER_ROUND` en un cuadro: no hay jornadas, sino grupos y rondas. */
+  BRACKET_ROUND: [
+    'Cada grupo y cada ronda se cierran',
+    'con su primer partido',
+    'antes de su primer partido',
+  ],
+  KNOCKOUT_ROUND: ['Cada ronda se cierra', 'con su primer partido', 'antes de su primer partido'],
   FIRST_MATCH: ['Todo se cierra', 'con el primer partido', 'antes del primer partido'],
 };
 
@@ -88,6 +95,7 @@ export default function LeagueRulesModal({
         name?: string;
         rules?: string | null;
         kind?: Group['kind'];
+        poolFormat?: Group['poolFormat'];
         lockMode?: string | null;
         lockOffsetMinutes?: number | null;
         lockDate?: string | null;
@@ -125,7 +133,14 @@ export default function LeagueRulesModal({
     queryFn: () => fetchGroup(groupId as number | string),
     enabled: groupId != null && !normsOnly && !group?.lockMode,
   });
-  const lockMode = group?.lockMode ?? detail?.lockMode;
+  const ownLockMode = group?.lockMode ?? detail?.lockMode;
+  const poolFormat = group?.poolFormat ?? detail?.poolFormat;
+  const lockMode =
+    ownLockMode === 'PER_ROUND' && poolFormat === 'FULL_BRACKET'
+      ? 'BRACKET_ROUND'
+      : ownLockMode === 'PER_ROUND' && poolFormat === 'KNOCKOUTS_ONLY'
+        ? 'KNOCKOUT_ROUND'
+        : ownLockMode;
   const lockOffset = group?.lockOffsetMinutes ?? detail?.lockOffsetMinutes;
   const lockDate = group?.lockDate ?? detail?.lockDate;
 

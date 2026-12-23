@@ -14,8 +14,8 @@ import {
 import { percent, type RealStatus } from './pickStats';
 
 const POSITION_LABEL: Record<GroupPosition, string> = {
-  first: '1º de grupo',
-  second: '2º de grupo',
+  first: '1.º de grupo',
+  second: '2.º de grupo',
   third: 'Pasa como 3º',
 };
 

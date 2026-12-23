@@ -60,6 +60,8 @@ export default function PokerHome({
   const attending = current?.entries.some((entry) => entry.playerId === league.myPlayerId);
   const eliminated = new Set(current?.eliminations);
   const seated = current?.entries.filter((entry) => !eliminated.has(entry.playerId)) ?? [];
+  // Con uno solo en pie ya hay ganador y solo falta cerrar.
+  const decided = eliminated.size > 0 && seated.length <= 1;
   const latest = sessions?.[0];
   // Si hay empate en cabeza salen todos, primero quien más neto se llevó.
   const champions = (latest?.results ?? [])
@@ -123,7 +125,7 @@ export default function PokerHome({
                 </button>
               )}
               {/* Quien llega tarde entra con la mesa ya en juego: paga la entrada y recibe las fichas iniciales. */}
-              {live && league.myPlayerId !== null && !attending && (
+              {live && !decided && league.myPlayerId !== null && !attending && (
                 <button
                   type="button"
                   className="glass-btn primary-btn"

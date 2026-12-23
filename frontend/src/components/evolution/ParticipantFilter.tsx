@@ -102,7 +102,7 @@ export default function ParticipantFilter({
               {isSel && (
                 <span className="text-[0.75rem] font-bold ml-0.5" style={{ color: u.color }}>
                   {mode === 'rank'
-                    ? `${u.rankEvolution[lastIdx]}º`
+                    ? `${u.rankEvolution[lastIdx]}.º`
                     : `${u.pointsEvolution[lastIdx]}pts`}
                 </span>
               )}

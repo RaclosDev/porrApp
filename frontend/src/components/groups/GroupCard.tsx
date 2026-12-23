@@ -147,7 +147,8 @@ export default function GroupCard({
               Terminada
             </InkStamp>
           )}
-          {isSelected && (
+          {isSelected && ended && <span className="sr-only">Activa</span>}
+          {isSelected && !ended && (
             <InkStamp tone="ink" size="sm">
               Activa
             </InkStamp>

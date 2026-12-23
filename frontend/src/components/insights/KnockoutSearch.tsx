@@ -109,7 +109,7 @@ export default function KnockoutSearch({
   const share = () => {
     if (!row) return;
     const url = `${window.location.origin}/search?group=${encodeURIComponent(groupId ?? '')}&team=${encodeURIComponent(team)}&round=${row.id}`;
-    const text = `${team} · ${row.label}: lo pone el ${row.percent} % de "${leagueName}". ¿Quién es quién?\n\n${url}`;
+    const text = `${team} · ${row.label}: lo pone el ${row.percent} % de «${leagueName}». ¿Quién es quién?\n\n${url}`;
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
   };
 

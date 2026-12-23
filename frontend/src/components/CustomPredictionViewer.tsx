@@ -176,7 +176,7 @@ export default function CustomPredictionViewer({
                       <ol className="custom-viewer-list">
                         {order.map((team, index) => (
                           <li key={`${group}-${index}`}>
-                            <span className="custom-viewer-index">{index + 1}º</span>
+                            <span className="custom-viewer-index">{index + 1}.º</span>
                             {teamName(team)}
                           </li>
                         ))}

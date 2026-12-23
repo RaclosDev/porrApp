@@ -92,6 +92,9 @@ export default function GrandPrixHome({ afterHero }: { afterHero?: ReactNode }) 
   const rankingTotals = [...new Set(ranking.map((p) => p.total || 0))];
   const topDrivers = (standings.data?.drivers ?? []).slice(0, TOP_COUNT);
 
+  /** Las predicciones, con esa carrera ya abierta. */
+  const openRace = (gp: number) => navigate('/jornadas', { state: { gp } });
+
   return (
     <section className="view-section active max-w-270 my-0 mx-auto pt-1 pb-6 px-0">
       <LeagueHero fallbackName="Carreras">
@@ -110,7 +113,7 @@ export default function GrandPrixHome({ afterHero }: { afterHero?: ReactNode }) 
       {missing.length > 0 && (
         <div className="flat-panel gp-missing">
           <strong>{missing[0].name}</strong>
-          <PredictButton pending={missing.length} onClick={() => navigate('/jornadas')} />
+          <PredictButton pending={missing.length} onClick={() => openRace(missing[0].id)} />
         </div>
       )}
 
@@ -124,7 +127,7 @@ export default function GrandPrixHome({ afterHero }: { afterHero?: ReactNode }) 
                   key={gp.id}
                   gp={gp}
                   drivers={drivers}
-                  onOpen={() => navigate('/jornadas')}
+                  onOpen={() => openRace(gp.id)}
                 />
               ))
             ) : (

@@ -320,7 +320,7 @@ public class BoardTournamentService {
             state.results.add(new Pairing(match.getTournamentRound(), a, b, finished, draw, winnerSeat, sa, sb));
             state.round = Math.max(state.round, match.getTournamentRound());
         }
-        state.roundOpen = state.results.stream().anyMatch(p -> p.round == state.round && !p.finished);
+        state.roundOpen = state.results.stream().anyMatch(p -> !p.finished);
         state.undecided = state.results.stream().anyMatch(p -> p.round == state.round && p.draw);
         int players = state.players.size();
         state.finished = !state.roundOpen && switch (night.getFormat()) {

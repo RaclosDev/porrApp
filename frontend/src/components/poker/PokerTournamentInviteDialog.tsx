@@ -28,7 +28,9 @@ export default function PokerTournamentInviteDialog({
   const live = session.startedAt !== null;
   const eliminated = new Set(session.eliminations);
   const seated = session.entries.filter((entry) => !eliminated.has(entry.playerId)).length;
-  const full = session.entries.length >= capacity;
+  // Con uno solo en pie ya hay ganador: entrar volvería a abrir la partida.
+  const decided = live && eliminated.size > 0 && seated <= 1;
+  const full = decided || session.entries.length >= capacity;
 
   return (
     <SheetDialog title="Te invitan a un torneo" onClose={onClose} className="poker-invite-sheet">
@@ -49,7 +51,13 @@ export default function PokerTournamentInviteDialog({
           ]}
         >
           <p className="marker-ink poker-state">
-            {full ? 'Torneo completo' : live ? 'Ya se está jugando' : '¿Te apuntas?'}
+            {decided
+              ? 'Ya hay ganador'
+              : full
+                ? 'Torneo completo'
+                : live
+                  ? 'Ya se está jugando'
+                  : '¿Te apuntas?'}
           </p>
           {session.place && <PokerPlaceChip place={session.place} />}
           {live && !full && (

@@ -1464,6 +1464,23 @@
     padding-inline: 0.6rem;
   }
 
+  /* En los móviles más estrechos, las recompras bajo el nombre: siempre se tiene que leer de quién es la fila. */
+  @media (max-width: 360px) {
+    .poker-roster > li {
+      gap: 0.5rem;
+    }
+
+    .poker-roster-name {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0.1rem;
+    }
+
+    .poker-roster-name > strong {
+      max-width: 100%;
+    }
+  }
+
   .poker-roster-subhead {
     margin: 0.9rem 0 0;
     padding-top: 0.6rem;
@@ -5174,6 +5191,17 @@
 
   /* En los móviles más estrechos, con «+3» al lado, el nombre va antes que la foto. */
   @media (max-width: 340px) {
+    .poker-history-payments-btn > span:first-of-type {
+      font-size: 0.75rem;
+      line-height: 1.15;
+      white-space: normal;
+    }
+
+    .poker-round-bar .md-round-select {
+      padding-inline: 0.6rem;
+      font-size: 0.875rem;
+    }
+
     .hall-title-winner:has(.hall-title-tied) > :first-child {
       /* La foto lleva su `display` en línea. */
       display: none !important;

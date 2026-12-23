@@ -76,7 +76,7 @@ export default function ChartCanvas({
                     fontWeight={rk === 1 ? 'bold' : 'normal'}
                     fill={rk === 1 ? 'var(--accent-cyan)' : 'var(--text-muted)'}
                   >
-                    {`${rk}º`}
+                    {`${rk}.º`}
                   </text>
                 </g>
               );

@@ -157,7 +157,9 @@ function GroupStageForm({
     });
 
     if (missingFirstsOrSeconds.length > 0) {
-      toast.error(`Falta seleccionar 1º o 2º en los grupos: ${missingFirstsOrSeconds.join(', ')}`);
+      toast.error(
+        `Falta seleccionar 1.º o 2.º en los grupos: ${missingFirstsOrSeconds.join(', ')}`,
+      );
       return;
     }
 
@@ -176,8 +178,8 @@ function GroupStageForm({
       <div className="text-center mb-7.5">
         <h2 className="poster-title text-accent-text mt-0 mb-2.5 mx-0">Paso 1: fase de grupos</h2>
         <p className="text-muted">
-          Selecciona 1º y 2º en cada grupo. Puedes marcar todos los 3º que quieras, y luego elegir a
-          los {bestThirds} mejores abajo.
+          Selecciona 1.º y 2.º en cada grupo. Puedes marcar todos los 3.º que quieras, y luego
+          elegir a los {bestThirds} mejores abajo.
         </p>
       </div>
 
@@ -247,7 +249,7 @@ function GroupStageForm({
                     <CustomSelect
                       value={selections[groupName]?.first || ''}
                       onChange={(val) => handleSelect(groupName, 'first', val)}
-                      label={`Grupo ${groupName}, 1º clasificado`}
+                      label={`Grupo ${groupName}, 1.º clasificado`}
                       placeholder="Elige equipo"
                       options={[
                         { value: '', label: 'Elige equipo' },
@@ -265,7 +267,7 @@ function GroupStageForm({
                     <CustomSelect
                       value={selections[groupName]?.second || ''}
                       onChange={(val) => handleSelect(groupName, 'second', val)}
-                      label={`Grupo ${groupName}, 2º clasificado`}
+                      label={`Grupo ${groupName}, 2.º clasificado`}
                       placeholder="Elige equipo"
                       options={[
                         { value: '', label: 'Elige equipo' },
@@ -281,7 +283,7 @@ function GroupStageForm({
                     <CustomSelect
                       value={selections[groupName]?.third || ''}
                       onChange={(val) => handleSelect(groupName, 'third', val)}
-                      label={`Grupo ${groupName}, 3º clasificado`}
+                      label={`Grupo ${groupName}, 3.º clasificado`}
                       placeholder="Elige equipo"
                       options={[
                         { value: '', label: 'Elige equipo' },
@@ -330,7 +332,7 @@ function GroupStageForm({
 
           {selectedThirds.length === 0 ? (
             <p className="text-center text-muted italic mt-5">
-              Aún no has seleccionado ningún 3º clasificado en los grupos de arriba.
+              Aún no has seleccionado ningún 3.º clasificado en los grupos de arriba.
             </p>
           ) : (
             <div className="flex flex-wrap gap-2.5 justify-center mt-[15px]">

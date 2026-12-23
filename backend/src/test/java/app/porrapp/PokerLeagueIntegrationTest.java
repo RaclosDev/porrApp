@@ -574,6 +574,18 @@ class PokerLeagueIntegrationTest {
         decode(send("POST", session + "/commands", member,
                 new Command(Action.ELIMINATE, paused.current().revision(), playerOf(paused, member))), 200);
         assertThat(memberDevice.next()).isEqualTo(notice);
+        // Con uno solo en pie ya hay ganador: nadie se apunta solo. Y lo que marca quien no juega queda escrito.
+        var watcher = user("Mirón");
+        assertThat(send("POST", "/api/groups/join", watcher, java.util.Map.of("joinCode", league.joinCode()))
+                .statusCode()).isEqualTo(200);
+        assertThat(send("PUT", session + "/attendance", watcher, new Attendance(null, true)).statusCode()).isEqualTo(409);
+        var now = decode(send("GET", poker, watcher, null), 200);
+        assertThat(now.current().edits()).isEmpty();
+        var undone = decode(send("POST", session + "/commands", watcher,
+                new Command(Action.UNDO_ELIMINATION, now.current().revision(), playerOf(now, member))), 200);
+        assertThat(undone.current().edits()).extracting(Edit::text)
+                .singleElement().asString().startsWith("quitó la eliminación de");
+        assertThat(memberDevice.next()).isEqualTo(notice);
         decode(send("PUT", poker + "/organizing", creator, new Organizing(true)), 200);
         assertThat(memberDevice.next()).isEqualTo(notice);
 

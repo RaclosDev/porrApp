@@ -352,6 +352,16 @@ public class CustomCompetitionService {
                         && (existing.getAwayTeam().getId().equals(home.getId())
                             || away != null && existing.getAwayTeam().getId().equals(away.getId())));
         if (repeated) throw BusinessException.conflict("Un equipo ya está en otro cruce de esta ronda");
+        if (bracket) {
+            for (Team team : away == null ? List.of(home) : List.of(home, away)) {
+                boolean out = configuredMatches.stream().anyMatch(played -> played.getRound() != null
+                        && played.getRound().startsWith("bracket-") && Boolean.TRUE.equals(played.getFinished())
+                        && played.getWinnerTeam() != null && !played.getWinnerTeam().getId().equals(team.getId())
+                        && (played.getHomeTeam() != null && played.getHomeTeam().getId().equals(team.getId())
+                            || played.getAwayTeam() != null && played.getAwayTeam().getId().equals(team.getId())));
+                if (out) throw BusinessException.conflict(team.getName() + " ya está eliminado");
+            }
+        }
         if ("bracket-1".equals(round)) {
             if (predictionRepository.existsByEditionLeagueId(leagueId)) {
                 throw BusinessException.conflict("No se pueden cambiar los cruces después de la primera predicción");
