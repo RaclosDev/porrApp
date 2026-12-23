@@ -91,6 +91,23 @@
       container: ranking / inline-size;
     }
 
+    /* Con la jornada y el pichichi a la vez, cada columna cede algo para que el nombre quepa entero. */
+    #view-leaderboard .is-tight :is(th, td):first-child {
+      width: 32px;
+      padding-inline: 2px;
+    }
+
+    #view-leaderboard .is-tight :is(th, td):nth-child(3) {
+      width: 64px;
+      padding-inline: 2px;
+    }
+
+    #view-leaderboard .leaderboard-table.is-tight .lb-matchday-cell {
+      width: 36px;
+      min-width: 0;
+      padding-inline: 0;
+    }
+
     /* Columnas de números más justas: el nombre conserva el ancho que tiene a 390 px. */
     @container ranking (max-width: 20rem) {
       #view-leaderboard .leaderboard-table th:first-child,

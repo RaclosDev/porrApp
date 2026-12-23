@@ -64,7 +64,7 @@ describe('Leaderboard Component', () => {
       'Pos',
       'Participante',
       'Total',
-      'Puntosdejornada',
+      'Jorn.',
     ]);
 
     const row = screen.getByRole('row', { name: /Carlos/ });

@@ -21,6 +21,7 @@ export const appStateWith = (fields: Partial<AppState> = {}): AppState => ({
   loading: false,
   loadingGroup: false,
   loadingLeaderboard: false,
+  loadingMatchdays: false,
   loadingMatchRadar: false,
   matchRadarError: false,
   matchesError: false,

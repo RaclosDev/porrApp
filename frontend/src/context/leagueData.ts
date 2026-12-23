@@ -431,7 +431,7 @@ export function useLeagueRanking() {
     refetch: refetchLeaderboard,
   } = useQuery({ ...leaderboardQuery(activeGroupId), enabled: wanted && hasRanking });
 
-  const { data: leaderboardMatchdays } = useQuery({
+  const { data: leaderboardMatchdays, isLoading: loadingMatchdays } = useQuery({
     queryKey: queryKeys.leaderboardMatchdays(activeGroupId),
     queryFn: () => fetchLeaderboardMatchdays(activeGroupId),
     enabled: wanted && Boolean(activeGroupId && isMatchdayPool),
@@ -444,6 +444,8 @@ export function useLeagueRanking() {
     leaderboardMatchdays: Array.isArray(leaderboardMatchdays) ? leaderboardMatchdays : EMPTY_ARRAY,
     /** Ranking aún sin datos: evita mostrar un podio a cero mientras carga. */
     loadingLeaderboard: hasRanking && leaderboardPending && !leaderboardError,
+    /** Las jornadas aún no han llegado; si fallan, el ranking sale sin ellas. */
+    loadingMatchdays,
     /** El ranking no ha podido cargarse y no hay ninguno guardado: no es una liga sin participantes. */
     leaderboardError: Boolean(hasRanking && leaderboardError) && !Array.isArray(leaderboard),
     retryLeaderboard: refetchLeaderboard,
