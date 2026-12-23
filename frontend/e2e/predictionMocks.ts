@@ -1,8 +1,7 @@
 import type { Page } from '@playwright/test';
 import { WORLD_CUP_2026_FORMAT } from '../src/utils/firstKnockoutRound';
 import { withLeagueKind } from './leagueKind';
-
-const ORIGIN = 'http://127.0.0.1:4173';
+import { ORIGIN } from './origin';
 
 const TEAMS = [
   'Alemania',

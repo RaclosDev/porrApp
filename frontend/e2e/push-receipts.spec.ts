@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { ORIGIN } from './origin';
 
 // El headless shell no implementa permisos de notificación; usamos Chromium completo en headless.
 test.use({ channel: 'chromium' });
@@ -7,7 +8,7 @@ test('the installed worker confirms delivery and recovers lost receipts without 
   page,
   context,
 }) => {
-  await context.grantPermissions(['notifications'], { origin: 'http://127.0.0.1:4173' });
+  await context.grantPermissions(['notifications'], { origin: ORIGIN });
   let acceptReceipt = false;
   const receipts: string[] = [];
   await context.route('**/api/push/receipts', async (route) => {

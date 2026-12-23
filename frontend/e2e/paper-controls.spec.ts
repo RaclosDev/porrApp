@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { isFontRequest } from './fonts';
 import { withLeagueKind } from './leagueKind';
+import { ORIGIN } from './origin';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 
@@ -29,7 +30,7 @@ for (const width of [390, 1440]) {
     await page.route('**/*', (route) => {
       const url = new URL(route.request().url());
       if (isFontRequest(url)) return route.continue();
-      if (url.origin !== 'http://127.0.0.1:4173') return route.abort();
+      if (url.origin !== ORIGIN) return route.abort();
       if (!url.pathname.startsWith('/api/')) return route.continue();
       const responses: Record<string, unknown> = {
         '/api/auth/session/refresh': { token: 'local-fixture' },
