@@ -242,6 +242,8 @@ export interface CustomResultRound {
   roundIndex: number;
   title: string;
   slots: CustomResultSlot[];
+  /** Algún cruce junta equipos que no se encontraban en el cuadro. */
+  offBracket?: boolean;
 }
 
 /** Ronda del cuadro de un partido, desde 1; null si no es un cruce de un cuadro propio. */
@@ -254,6 +256,31 @@ export function customRoundNumber(match: Match): number | null {
 export function customMatchWinner(match: Match): string | null {
   if (!match.away_team_id) return match.home;
   return match.finished ? match.winner : null;
+}
+
+/**
+ * Pone cada cruce creado en el hueco del que salen sus equipos, sin depender del orden de alta. Los
+ * que mezclan parejas del cuadro ocupan los huecos que sobren.
+ */
+function placeCreated(created: Match[], previousWinners: (string | null)[], count: number) {
+  const placed = Array.from({ length: count }, (): Match | null => null);
+  const slotOf = (team: string) => Math.floor(previousWinners.indexOf(team) / 2);
+  const loose = created.filter((match) => {
+    const teams = match.away_team_id ? [match.home, match.away] : [match.home];
+    const slots = new Set(teams.map(slotOf).filter((slot) => slot >= 0));
+    const [slot] = slots;
+    if (slots.size !== 1 || placed[slot]) return true;
+    placed[slot] = match;
+    return false;
+  });
+  const touched = new Set(loose.flatMap((match) => [slotOf(match.home), slotOf(match.away)]));
+  for (const match of loose) {
+    const own = placed.findIndex((taken, slot) => !taken && touched.has(slot));
+    const slot = own >= 0 ? own : placed.indexOf(null);
+    if (slot >= 0) placed[slot] = match;
+    else placed.push(match);
+  }
+  return { placed, offBracket: loose.length > 0 };
 }
 
 /**
@@ -278,51 +305,55 @@ export function computeCustomResultRounds(matches: Match[]): CustomResultRound[]
 
   for (let roundIndex = 0; roundIndex < totalRounds; roundIndex++) {
     const created = [...(byRound.get(roundIndex + 1) ?? [])].sort((a, b) => a.id - b.id);
-    const slots: CustomResultSlot[] = created.map((match) => ({
-      match,
-      home: match.home,
-      away: match.away_team_id ? match.away : null,
-      homePlaceholder: match.home,
-      awayPlaceholder: match.away_team_id ? match.away : BYE_LABEL,
-      isBye: !match.away_team_id,
-    }));
-    if (roundIndex > 0) {
-      // Los huecos que quedan son para las parejas que aún no están en ningún cruce de la ronda.
-      const placed = new Set(created.flatMap((match) => [match.home, match.away]));
-      const count = Math.max(1, Math.ceil(previousWinners.length / 2));
-      const free = Array.from({ length: count }, (_, slot) => slot).filter(
-        (slot) => !previousWinners.slice(slot * 2, slot * 2 + 2).some((team) => placed.has(team!)),
-      );
-      for (const slot of free.slice(0, Math.max(0, count - created.length))) {
-        const home = previousWinners[slot * 2] ?? null;
-        const away = previousWinners[slot * 2 + 1] ?? null;
-        const isBye = slot * 2 + 1 >= previousWinners.length;
-        slots.push({
-          match: null,
-          home,
-          away,
-          homePlaceholder: home ?? winnerPlaceholder(slot * 2 + 1, previousWinners.length),
-          awayPlaceholder: isBye
-            ? BYE_LABEL
-            : (away ?? winnerPlaceholder(slot * 2 + 2, previousWinners.length)),
-          isBye,
-        });
-      }
-      // Con cruces creados fuera del cuadro no se sabe quién juega los que faltan.
-      while (slots.length < count)
-        slots.push({
+    const isFirst = roundIndex === 0;
+    const count = isFirst ? created.length : Math.max(1, Math.ceil(previousWinners.length / 2));
+    const { placed, offBracket } = isFirst
+      ? { placed: created, offBracket: false }
+      : placeCreated(created, previousWinners, count);
+    const used = new Set(created.flatMap((match) => [match.home, match.away]));
+    const slots = placed.map((match, slot): CustomResultSlot => {
+      if (match)
+        return {
+          match,
+          home: match.home,
+          away: match.away_team_id ? match.away : null,
+          homePlaceholder: match.home,
+          awayPlaceholder: match.away_team_id ? match.away : BYE_LABEL,
+          isBye: !match.away_team_id,
+        };
+      const home = previousWinners[slot * 2] ?? null;
+      const away = previousWinners[slot * 2 + 1] ?? null;
+      // Con un cruce creado fuera del cuadro no se sabe quién juega el que falta.
+      if ([home, away].some((team) => team && used.has(team)))
+        return {
           match: null,
           home: null,
           away: null,
           homePlaceholder: 'Por definir',
           awayPlaceholder: 'Por definir',
           isBye: false,
-        });
-    }
+        };
+      const isBye = slot * 2 + 1 >= previousWinners.length;
+      return {
+        match: null,
+        home,
+        away,
+        homePlaceholder: home ?? winnerPlaceholder(slot * 2 + 1, previousWinners.length),
+        awayPlaceholder: isBye
+          ? BYE_LABEL
+          : (away ?? winnerPlaceholder(slot * 2 + 2, previousWinners.length)),
+        isBye,
+      };
+    });
     previousWinners = slots.map((slot) =>
       slot.match ? customMatchWinner(slot.match) : slot.isBye ? slot.home : null,
     );
-    result.push({ roundIndex, title: getCustomRoundTitle(roundIndex, totalRounds), slots });
+    result.push({
+      roundIndex,
+      title: getCustomRoundTitle(roundIndex, totalRounds),
+      slots,
+      offBracket,
+    });
   }
   return result;
 }
@@ -340,10 +371,11 @@ interface NextCustomRound {
  * decidir: el servidor coloca los cruces de una ronda por orden de alta.
  */
 export function nextCustomRound(matches: Match[]): NextCustomRound | null {
-  const round = computeCustomResultRounds(matches).find((candidate) =>
-    candidate.slots.some((slot) => !slot.match),
-  );
+  const rounds = computeCustomResultRounds(matches);
+  const round = rounds.find((candidate) => candidate.slots.some((slot) => !slot.match));
   if (!round) return null;
+  // Tras una ronda con cruces de fuera del cuadro solo es seguro el que junta a los dos que quedan.
+  if (rounds[round.roundIndex - 1]?.offBracket && round.slots.length > 1) return null;
   const pairs: NextCustomRound['pairs'] = [];
   for (const slot of round.slots) {
     if (slot.match) continue;
