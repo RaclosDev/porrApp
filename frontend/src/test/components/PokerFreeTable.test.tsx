@@ -57,7 +57,7 @@ it.each([
 ])('%s sale la imagen fija y no se pide la escena', async (_, renderer) => {
   withGpu(renderer);
   await renderTable();
-  expect(still()).toBe('/poker/crupier-normal.webp');
+  expect(still()).toContain('crupier-normal');
   expect(scene()).toBeNull();
   expect(mountCrupier3D).not.toHaveBeenCalled();
 });
@@ -65,10 +65,10 @@ it.each([
 it('cada postura tiene su imagen', async () => {
   withGpu(null);
   await renderTable({ asleep: true });
-  expect(still()).toBe('/poker/crupier-dormido.webp');
+  expect(still()).toContain('crupier-dormido');
   cleanup();
   await renderTable({ holding: true });
-  expect(still()).toBe('/poker/crupier-cartel.webp');
+  expect(still()).toContain('crupier-cartel');
 });
 
 it('si falla el modelo se queda la imagen fija', async () => {
@@ -77,13 +77,21 @@ it('si falla el modelo se queda la imagen fija', async () => {
   await renderTable();
   expect(scene()).not.toBeNull();
   await waitFor(() => expect(scene()).toBeNull());
-  expect(still()).toBe('/poker/crupier-normal.webp');
+  expect(still()).toContain('crupier-normal');
 });
 
 it('la imagen fija se ve mientras carga la escena y se quita cuando ya está pintada', async () => {
   withGpu('NVIDIA GeForce');
   await renderTable();
-  expect(still()).toBe('/poker/crupier-normal.webp');
+  expect(still()).toContain('crupier-normal');
   await waitFor(() => expect(still()).toBeUndefined());
   expect(scene()).not.toBeNull();
+});
+
+it('con «reducir movimiento» se queda la imagen fija', async () => {
+  withGpu('NVIDIA GeForce');
+  vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: true } as MediaQueryList);
+  await renderTable();
+  expect(still()).toContain('crupier-normal');
+  expect(scene()).toBeNull();
 });

@@ -14,6 +14,7 @@ const mountCrupier3D = vi.fn();
 vi.mock('../../../components/poker/crupier/crupier3dScene', () => ({ mountCrupier3D }));
 
 import { Crupier3D, canRender3d } from '../../../components/poker/crupier/Crupier3D';
+import { CRUPIER_ACTION } from '../../../components/poker/PokerTv';
 
 beforeEach(() => {
   mountCrupier3D.mockReset().mockResolvedValue(handle);
@@ -59,9 +60,9 @@ it('al salir guarda la escena y al volver la reutiliza sin cargarla otra vez', a
 it('lanza el gesto del aviso y duerme en los descansos', async () => {
   const { rerender } = render(<Crupier3D cue={{ id: 1, action: 'campana' }} />);
   await waitFor(() => expect(handle.play).toHaveBeenCalledWith('Bell'));
-  expect(handle.mode).toHaveBeenLastCalledWith('Idle');
+  expect(handle.mode).toHaveBeenLastCalledWith('Idle', true);
   rerender(<Crupier3D asleep />);
-  expect(handle.mode).toHaveBeenLastCalledWith('Sleep');
+  expect(handle.mode).toHaveBeenLastCalledWith('Sleep', false);
 });
 
 it('deja de pintar cuando sale de la pantalla y sigue al volver', async () => {
@@ -90,4 +91,16 @@ it('no se pinta mientras otra vista la tapa', async () => {
   await waitFor(() => expect(handle.pause).toHaveBeenLastCalledWith(true));
   rerender(<Crupier3D />);
   expect(handle.pause).toHaveBeenLastCalledWith(false);
+});
+
+it.each([
+  ['level', 'Bell'],
+  ['break', 'Coffee'],
+  ['warning', 'Watch'],
+  ['rebuy', 'Gun'],
+  ['addOn', 'Till'],
+  ['out', 'Out'],
+] as const)('con el aviso «%s» hace su gesto', async (kind, clip) => {
+  render(<Crupier3D cue={{ id: kind, action: CRUPIER_ACTION[kind] }} />);
+  await waitFor(() => expect(handle.play).toHaveBeenCalledWith(clip));
 });

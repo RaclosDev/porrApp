@@ -1,11 +1,10 @@
+import cartel from '../../../assets/crupier-cartel.webp';
+import dormido from '../../../assets/crupier-dormido.webp';
+import normal from '../../../assets/crupier-normal.webp';
 import './crupier.css';
 
 /** Cada postura, sacada de la escena 3D con `npm run crupier:render`. */
-const STILLS = {
-  normal: '/poker/crupier-normal.webp',
-  dormido: '/poker/crupier-dormido.webp',
-  cartel: '/poker/crupier-cartel.webp',
-} as const;
+const STILLS = { normal, dormido, cartel };
 
 /** Adelanta la imagen fija al entrar en la liga: es lo primero que se ve en la mesa. */
 export function warmCrupierStill() {

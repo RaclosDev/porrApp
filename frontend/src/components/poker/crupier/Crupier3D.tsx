@@ -30,8 +30,8 @@ const RANDOM: Clip[] = ['Deal', 'Wink', 'Deal'];
 
 interface Handle {
   play: (clip: Clip) => void;
-  /** Postura de fondo: despierto, dormido en los descansos o sujetando un cartel. */
-  mode: (base: 'Idle' | 'Sleep' | 'Hold') => void;
+  /** Postura de fondo: despierto, dormido en los descansos o sujetando un cartel; con `now`, sin transición. */
+  mode: (base: 'Idle' | 'Sleep' | 'Hold', now?: boolean) => void;
   /** Coloca al crupier en una caja del lienzo, en fracciones de su ancho y su alto. */
   fit: (box: { x: number; y: number; w: number; h: number }) => void;
   /** Saca el lienzo de su caja sin soltar la escena, y lo vuelve a poner en otra. */
@@ -94,7 +94,8 @@ export function warmCrupier3d() {
 let webgl: boolean | undefined;
 /**
  * ¿Puede este navegador pintar la escena con soltura? Se mira una sola vez. Sin WebGL2, o con un
- * WebGL emulado por programa (sin tarjeta gráfica), se queda la imagen fija: la escena iría a tirones.
+ * WebGL emulado por programa (sin tarjeta gráfica), se queda la imagen fija: la escena iría a tirones. También si se ha
+ * pedido menos movimiento.
  */
 export function canRender3d(): boolean {
   if (webgl === undefined) {
@@ -113,7 +114,7 @@ export function canRender3d(): boolean {
       webgl = false;
     }
   }
-  return webgl;
+  return webgl && !window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
 }
 
 /**
@@ -138,6 +139,7 @@ export function Crupier3D({
   const box = useRef<HTMLDivElement>(null);
   const handle = useRef<Handle | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
+  const posed = useRef(false);
   const [onScreen, setOnScreen] = useState(true);
   const onLiveRef = useRef(onLive);
   useEffect(() => {
@@ -249,7 +251,9 @@ export function Crupier3D({
 
   useEffect(() => {
     if (status !== 'ready') return;
-    handle.current?.mode(asleep ? 'Sleep' : holding ? 'Hold' : 'Idle');
+    // La primera vez entra ya en su postura, que es la de la imagen fija a la que sustituye.
+    handle.current?.mode(asleep ? 'Sleep' : holding ? 'Hold' : 'Idle', !posed.current);
+    posed.current = true;
   }, [status, asleep, holding]);
 
   useEffect(() => {

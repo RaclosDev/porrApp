@@ -100,7 +100,8 @@ async function openDemo(league, { viewport, theme }) {
     hasTouch: true,
     locale: 'es-ES',
     timezoneId: 'Europe/Madrid',
-    reducedMotion: 'reduce',
+    // Con menos movimiento el crupier se queda en su imagen fija, y aquí se quiere el 3D.
+    reducedMotion: league === 'poker' ? 'no-preference' : 'reduce',
     serviceWorkers: 'block',
   });
   const page = await context.newPage();
@@ -144,7 +145,8 @@ async function openDemo(league, { viewport, theme }) {
       await page.locator('.poker-empty-stage canvas').first().waitFor();
       await expect(page.locator('.crupier-still')).toHaveCount(0);
     }
-    await page.waitForTimeout(800);
+    // Las cifras del póker cuentan hacia arriba al entrar.
+    await page.waitForTimeout(league === 'poker' ? 2500 : 800);
   };
 
   /** Comprobaciones de la captura ya preparada: nada que delate la demo ni fotos de reserva. */

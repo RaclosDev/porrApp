@@ -60,10 +60,10 @@ describe('PokerTv', () => {
   it('sin 3D enseña la imagen fija del crupier, dormido en el descanso', () => {
     const still = () => document.querySelector('.poker-tv-scene .crupier-still img');
     renderTv(undefined, { id: 3, kind: 'rebuy', playerId: 7, name: 'Ana' });
-    expect(still()).toHaveAttribute('src', '/poker/crupier-normal.webp');
+    expect(still()).toHaveAttribute('src', expect.stringContaining('crupier-normal'));
     cleanup();
     renderTv(undefined, null, undefined, [{ minutes: 15, small: 0, big: 0, ante: 0 }]);
-    expect(still()).toHaveAttribute('src', '/poker/crupier-dormido.webp');
+    expect(still()).toHaveAttribute('src', expect.stringContaining('crupier-dormido'));
   });
 
   it('anuncia la subida de ciegas con las nuevas', () => {

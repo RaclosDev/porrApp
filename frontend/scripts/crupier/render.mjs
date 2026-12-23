@@ -1,4 +1,4 @@
-// Saca de la propia escena 3D las imágenes fijas del crupier (public/poker/crupier-*.webp): son las
+// Saca de la propia escena 3D las imágenes fijas del crupier (src/assets/crupier-*.webp): son las
 // que se ven donde el navegador no puede con el 3D. Hay que repetirlo si cambian el modelo o la escena.
 // Uso, desde frontend/ y en un equipo con tarjeta gráfica: npm run crupier:render
 import { chromium } from '@playwright/test';
@@ -6,7 +6,7 @@ import { writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
 
-const out = fileURLToPath(new URL('../../public/poker/', import.meta.url));
+const out = fileURLToPath(new URL('../../src/assets/', import.meta.url));
 
 /** El hueco del crupier en la tarjeta, en píxeles de la imagen, y el margen que la imagen le deja alrededor. */
 const SLOT = 480;

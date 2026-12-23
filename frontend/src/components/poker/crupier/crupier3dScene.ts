@@ -378,13 +378,14 @@ void main(){
     a.play();
     state.current = a;
   }
-  function setBase(name) {
+  function setBase(name, now) {
     const c = state.clips[name];
     if (!c || !state.mixer) return;
     const a = state.mixer.clipAction(c);
     if (state.idle === a) return;
     a.reset().play();
-    if (state.idle) state.idle.crossFadeTo(a, 0.5, false);
+    if (now) state.idle?.stop();
+    else if (state.idle) state.idle.crossFadeTo(a, 0.5, false);
     state.idle = a;
   }
   // Encaja al crupier en una caja del lienzo (fracciones, y desde arriba): la cabeza arriba y el borde de la mesa al 73 % de su alto.
