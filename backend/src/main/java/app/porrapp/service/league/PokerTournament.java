@@ -65,10 +65,14 @@ final class PokerTournament {
     static void removeEntry(PokerSession session, long playerId) {
         var entries = new ArrayList<>(session.getEntries());
         if (!entries.removeIf(entry -> entry.playerId() == playerId)) return;
-        if (entries.isEmpty()) throw BusinessException.conflict("La mesa no puede quedarse sin jugadores");
+        if (session.getEliminations().containsAll(entries.stream().map(Entry::playerId).toList())) {
+            throw BusinessException.conflict("La mesa no puede quedarse sin jugadores");
+        }
+        int before = remaining(session);
         session.setEntries(entries);
         session.setEliminations(session.getEliminations().stream().filter(id -> id != playerId).toList());
         forgetComebacks(session, playerId);
+        followTable(session, before, System.currentTimeMillis());
         // Si con el bote menor ya no caben las cantidades fijas, el reparto vuelve a los porcentajes.
         Settings settings = session.getSettings();
         List<Long> amounts = settings.prizeAmounts();
@@ -92,6 +96,7 @@ final class PokerTournament {
             throw BusinessException.conflict("El torneo todavía no ha empezado");
         }
         BlindClock clock = clockAt(session.getBlindClock(), session.getSettings().levels(), now);
+        int before = remaining(session);
         switch (command.action()) {
             case PAUSE -> {
                 if (clock.endsAt() != null) {
@@ -146,6 +151,19 @@ final class PokerTournament {
                 session.setClosedAt(now);
             }
             default -> throw new IllegalArgumentException("Acción inesperada: " + command.action());
+        }
+        if (session.getClosedAt() == null) followTable(session, before, now);
+    }
+
+    /** Con uno solo en la mesa el reloj se para; si vuelve a haber rival, sigue donde estaba. */
+    private static void followTable(PokerSession session, int before, long now) {
+        BlindClock clock = clockAt(session.getBlindClock(), session.getSettings().levels(), now);
+        if (clock == null) return;
+        int left = remaining(session);
+        if (before > 1 && left <= 1 && clock.endsAt() != null) {
+            session.setBlindClock(new BlindClock(clock.level(), null, clock.remainingMs(), true));
+        } else if (before <= 1 && left > 1 && Boolean.TRUE.equals(clock.won()) && clock.remainingMs() > 0) {
+            session.setBlindClock(new BlindClock(clock.level(), now + clock.remainingMs(), clock.remainingMs()));
         }
     }
 
