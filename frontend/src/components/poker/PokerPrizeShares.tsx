@@ -172,7 +172,7 @@ export default function PokerPrizeShares({
               {index + 1}
             </span>
             <span className="poker-share-name">
-              {placeLabels?.[index] ?? `${index + 1}.º premio`}
+              {placeLabels?.[index] ?? (points ? '' : `${index + 1}.º premio`)}
             </span>
             <span className="poker-input-unit" data-unit={amounts ? '€' : '%'}>
               <input

@@ -3,7 +3,14 @@ import type { LiveEntry } from './liveTypes';
 
 /** Las fichas de cada uno al finalizar; la última que falta se calcula con las que quedan. */
 export function useFinalStacks(active: LiveEntry[], chipsInPlay: number) {
-  const [stacks, setStacks] = useState<Record<number, string>>({});
+  // Tras reabrir un torneo vuelven las que se contaron al cerrarlo.
+  const [stacks, setStacks] = useState<Record<number, string>>(() =>
+    Object.fromEntries(
+      active.flatMap(({ playerId, finalChips }) =>
+        finalChips == null ? [] : [[playerId, String(finalChips)]],
+      ),
+    ),
+  );
   const emptyStacks = active.filter((entry) => !stacks[entry.playerId]?.trim());
   const enteredStacks = active
     .filter((entry) => stacks[entry.playerId]?.trim())

@@ -1,8 +1,12 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import PokerResultEditor from '../../components/poker/PokerResultEditor';
 import { defaultSettings } from '../../components/poker/pokerFormat';
 import type { PokerSession } from '../../services/endpoints/poker';
+import { confirmAction } from '../../utils/confirmAction';
+
+vi.mock('../../utils/confirmAction', () => ({ confirmAction: vi.fn() }));
+beforeEach(() => vi.mocked(confirmAction).mockReset());
 
 const session = (finalChips: number | null) =>
   ({
@@ -10,6 +14,7 @@ const session = (finalChips: number | null) =>
     revision: 0,
     date: '2026-11-25',
     settings: { ...defaultSettings, buyInCents: 1000 },
+    eliminations: [2],
     results: [
       {
         playerId: 1,
@@ -57,6 +62,98 @@ describe('PokerResultEditor', () => {
 
     expect(screen.getByLabelText<HTMLInputElement>('Recompras de Kike').max).toBe('3');
     expect(screen.getByLabelText<HTMLInputElement>('Recompras de Toto').max).toBe('2');
+  });
+
+  // Ana y Gus pactan empatados; Bea, Dani y Eva habían caído antes.
+  const names = ['Ana', 'Gus', 'Bea', 'Dani', 'Eva'];
+  const deal = {
+    ...session(null),
+    eliminations: [5, 4, 3],
+    results: names.map((name, index) => ({
+      playerId: index + 1,
+      name,
+      place: index < 2 ? 1 : index + 1,
+      paidCents: 1000,
+      prizeCents: [2250, 2250, 500, 0, 0][index],
+      rebuys: 0,
+      addOns: 0,
+      finalChips: index < 2 ? 25000 : 0,
+      points: 0,
+    })),
+  } as unknown as PokerSession;
+  const open = () => {
+    const onSave = vi.fn().mockResolvedValue(false);
+    render(<PokerResultEditor session={deal} busy={false} onSave={onSave} onClose={vi.fn()} />);
+    return onSave;
+  };
+  const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+  const list = () =>
+    screen.getAllByRole('listitem').map((row) => row.textContent!.match(/^(\d+\.º)/)![1]);
+  const sent = (onSave: ReturnType<typeof open>) =>
+    onSave.mock.calls[0][0].standings.map(
+      (row: { playerId: number; place: number; prizeCents: number }) => [
+        row.playerId,
+        row.place,
+        row.prizeCents,
+      ],
+    );
+
+  it('mover a uno conserva el empate de los demás y no pregunta si cuadra con las fichas', async () => {
+    const onSave = open();
+    expect(list()).toEqual(['1.º', '1.º', '3.º', '4.º', '5.º']);
+    press('Subir a Eva');
+    press('Guardar cambios');
+    await vi.waitFor(() => expect(onSave).toHaveBeenCalled());
+    expect(confirmAction).not.toHaveBeenCalled();
+    expect(sent(onSave)).toEqual([
+      [1, 1, 2250],
+      [2, 1, 2250],
+      [3, 3, 500],
+      [5, 4, 0],
+      [4, 5, 0],
+    ]);
+  });
+
+  it('subir por delante de un empate lo salta entero, parte sus premios y avisa de las fichas', async () => {
+    const onSave = open();
+    press('Subir a Bea');
+    expect(list()).toEqual(['1.º', '2.º', '2.º', '4.º', '5.º']);
+    vi.mocked(confirmAction).mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    press('Guardar cambios');
+    await vi.waitFor(() => expect(confirmAction).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(confirmAction).mock.calls[0][0].message).toBe(
+      'Bea (0 fichas) queda por delante de Ana (25.000).',
+    );
+    await Promise.resolve();
+    expect(onSave).not.toHaveBeenCalled();
+    press('Guardar cambios');
+    await vi.waitFor(() => expect(onSave).toHaveBeenCalled());
+    expect(sent(onSave).slice(0, 3)).toEqual([
+      [3, 1, 2250],
+      [1, 2, 1375],
+      [2, 2, 1375],
+    ]);
+  });
+
+  it('quien empata puede salir de su empate', () => {
+    open();
+    press('Bajar a Ana');
+    expect(list()).toEqual(['1.º', '2.º', '3.º', '4.º', '5.º']);
+    expect(screen.getAllByRole('listitem')[0]).toHaveTextContent('Gus');
+  });
+
+  it('pregunta antes de guardar más premios que el bote', async () => {
+    const onSave = open();
+    fireEvent.change(screen.getByLabelText('Premio de Dani'), { target: { value: '10' } });
+    vi.mocked(confirmAction).mockResolvedValueOnce(true);
+    press('Guardar cambios');
+    await vi.waitFor(() => expect(onSave).toHaveBeenCalled());
+    expect(confirmAction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: '¿Repartir más que el bote?',
+        confirmLabel: 'Repartir de todos modos',
+      }),
+    );
   });
 
   it('sin fichas no ofrece quitarlas', () => {

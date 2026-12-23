@@ -52,6 +52,8 @@ interface PokerEntry {
   name: string;
   rebuys: number;
   addOns: number;
+  /** En la mesa, las que contó antes de reabrirse el torneo. */
+  finalChips?: number | null;
 }
 
 export interface BlindClock {
@@ -66,7 +68,6 @@ interface FinalStack {
 }
 
 interface PokerResult extends PokerEntry {
-  finalChips?: number | null;
   place: number;
   paidCents: number;
   prizeCents: number;
@@ -189,6 +190,8 @@ export const fetchPokerHistory = (id: string) => request<PokerSession[]>(`/poker
 
 interface PokerResultEdit {
   playerId: number;
+  /** Puesto en que queda; los empatados, el mismo. */
+  place: number;
   rebuys: number;
   addOns: number;
   /** Con premio y puntos se fijan a mano; sin ellos se calculan por el puesto. */

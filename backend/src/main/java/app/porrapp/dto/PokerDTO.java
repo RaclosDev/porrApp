@@ -12,6 +12,7 @@ import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonInclude;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -88,12 +89,20 @@ public final class PokerDTO {
         }
     }
 
-    /** Un jugador del torneo corregido; con premio y puntos fija los suyos en vez de calcularlos por el puesto. */
+    /**
+     * Un jugador del torneo corregido; con premio y puntos fija los suyos en vez de calcularlos por el puesto.
+     * Con {@code place} dice en qué puesto queda (los empatados, el mismo); sin él lo da el orden de la lista.
+     */
     public record ResultEdit(@Min(1) long playerId, @Min(0) @Max(99) int rebuys, @Min(0) @Max(99) int addOns,
                              @Min(0) @Max(MAX_PRIZE_CENTS) Long prizeCents,
-                             @DecimalMin("0") @DecimalMax("1000") @Digits(integer = 4, fraction = 2) BigDecimal points) {
+                             @DecimalMin("0") @DecimalMax("1000") @Digits(integer = 4, fraction = 2) BigDecimal points,
+                             @Min(1) @Max(MAX_ENTRIES) Integer place) {
         public ResultEdit(long playerId, int rebuys, int addOns) {
-            this(playerId, rebuys, addOns, null, null);
+            this(playerId, rebuys, addOns, null, null, null);
+        }
+
+        public ResultEdit(long playerId, int rebuys, int addOns, Long prizeCents, BigDecimal points) {
+            this(playerId, rebuys, addOns, prizeCents, points, null);
         }
     }
 
@@ -313,29 +322,35 @@ public final class PokerDTO {
      * lo que se lleva cada uno; si no, salen del puesto.
      */
     public record Entry(long playerId, String name, int rebuys, int addOns, Long finalChips, Long prizeCents,
-                        BigDecimal points) {
+                        BigDecimal points,
+                        /** Puesto corregido a mano tras cerrar; null, el que sale de la mesa y de las fichas. */
+                        @JsonInclude(JsonInclude.Include.NON_NULL) Integer place) {
         public Entry(long playerId, String name, int rebuys, int addOns) {
             this(playerId, name, rebuys, addOns, null);
         }
 
         public Entry(long playerId, String name, int rebuys, int addOns, Long finalChips) {
-            this(playerId, name, rebuys, addOns, finalChips, null, null);
+            this(playerId, name, rebuys, addOns, finalChips, null, null, null);
         }
 
         public Entry renamed(String newName) {
-            return new Entry(playerId, newName, rebuys, addOns, finalChips, prizeCents, points);
+            return new Entry(playerId, newName, rebuys, addOns, finalChips, prizeCents, points, place);
         }
 
         public Entry withFinalChips(Long chips) {
-            return new Entry(playerId, name, rebuys, addOns, chips, prizeCents, points);
+            return new Entry(playerId, name, rebuys, addOns, chips, prizeCents, points, place);
         }
 
         public Entry withExtras(int newRebuys, int newAddOns) {
-            return new Entry(playerId, name, newRebuys, newAddOns, finalChips, prizeCents, points);
+            return new Entry(playerId, name, newRebuys, newAddOns, finalChips, prizeCents, points, place);
         }
 
         public Entry withPayout(long prize, BigDecimal newPoints) {
-            return new Entry(playerId, name, rebuys, addOns, finalChips, prize, newPoints);
+            return new Entry(playerId, name, rebuys, addOns, finalChips, prize, newPoints, place);
+        }
+
+        public Entry withPlace(Integer newPlace) {
+            return new Entry(playerId, name, rebuys, addOns, finalChips, prizeCents, points, newPlace);
         }
 
         public Entry rebuy() {

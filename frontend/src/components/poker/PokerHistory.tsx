@@ -97,7 +97,7 @@ export function PokerHistory({
     const confirmed = await confirmAction({
       title: 'Reabrir torneo',
       message:
-        'Vuelve a la mesa con el reloj parado. Se descartan las fichas finales y lo repartido, y se vuelve a calcular al cerrar.',
+        'Vuelve a la mesa con el reloj parado. Lo repartido se descarta y se vuelve a calcular al cerrar.',
       confirmLabel: 'Reabrir torneo',
     });
     if (confirmed) await onReopen?.(target);
@@ -400,9 +400,6 @@ const playerColumn: Omit<StatisticColumn, 'cell'> = {
   lowFirst: true,
 };
 
-/** «188 €» en vez de «188,00 €»: en la tabla solo salen los céntimos si los hay. */
-const wholeEuros = (amount: string) => amount.replace(/,00(?!\d)/, '');
-
 /** Una pestaña por tema, con las columnas que caben en el móvil sin desplazar la tabla. */
 const statisticTabs: {
   id: string;
@@ -435,7 +432,7 @@ const statisticTabs: {
         label: 'Puesto medio',
         value: (row) => row.places / row.played,
         lowFirst: true,
-        cell: (row) => `${formatPlace.format(row.places / row.played)}.º`,
+        cell: (row) => formatPlace.format(row.places / row.played),
       },
     ],
   },
@@ -447,14 +444,14 @@ const statisticTabs: {
       {
         label: 'Premios',
         value: (row) => row.prizes,
-        cell: (row) => wholeEuros(euros(row.prizes)),
+        cell: (row) => euros(row.prizes),
       },
       {
         label: 'Neto',
         value: (row) => row.prizes - row.paid,
         cell: (row) => (
           <span className={netClass(row.prizes - row.paid)}>
-            {wholeEuros(signedEuros(row.prizes - row.paid))}
+            {signedEuros(row.prizes - row.paid)}
           </span>
         ),
       },

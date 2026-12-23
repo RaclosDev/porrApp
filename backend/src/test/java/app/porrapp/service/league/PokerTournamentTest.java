@@ -309,7 +309,7 @@ class PokerTournamentTest {
     }
 
     @Test
-    void editingAClosedTournamentKeepsStacksUnlessTheOrderChanges() {
+    void editingAClosedTournamentKeepsTheStacksEvenIfTheOrderChanges() {
         var session = activeSession();
         PokerTournament.apply(session, new Command(Action.CLOSE, 0L, null,
                 List.of(new FinalStack(1, 200), new FinalStack(2, 100))), 1000);
@@ -325,7 +325,7 @@ class PokerTournamentTest {
         var reordered = PokerTournament.view(session, 1000);
         assertThat(reordered.results()).extracting(Result::playerId).containsExactly(3L, 1L, 2L);
         assertThat(reordered.results()).extracting(Result::place).containsExactly(1, 2, 3);
-        assertThat(reordered.results()).extracting(Result::finalChips).containsOnlyNulls();
+        assertThat(reordered.results()).extracting(Result::finalChips).containsExactly(0L, 200L, 100L);
 
         assertThatThrownBy(() -> PokerTournament.editResults(session, new EditResults(day, 0L, List.of(
                 new ResultEdit(3, 1, 0), new ResultEdit(1, 0, 0), new ResultEdit(2, 0, 0)))))
@@ -451,7 +451,7 @@ class PokerTournamentTest {
     }
 
     @Test
-    void reopeningAClosedTournamentDropsStacksAndPayoutsButKeepsExtras() {
+    void reopeningAClosedTournamentDropsPayoutsButKeepsExtrasAndTheStacksOfTheDeal() {
         var session = activeSession();
         session.setEntries(List.of(new Entry(1, "Ana", 1, 0), new Entry(2, "Luis", 0, 0), new Entry(3, "Paz", 0, 0)));
         PokerTournament.apply(session, new Command(Action.CLOSE, 0L, null, List.of(
@@ -459,9 +459,101 @@ class PokerTournamentTest {
         assertThat(session.getClosedAt()).isNotNull();
         PokerTournament.reopen(session);
         assertThat(session.getClosedAt()).isNull();
-        assertThat(session.getEntries()).extracting(Entry::finalChips).containsOnlyNulls();
+        assertThat(session.getEntries()).extracting(Entry::finalChips).containsExactly(150L, 150L, null);
+        assertThat(session.getEntries()).extracting(Entry::prizeCents).containsOnlyNulls();
         assertThat(session.getEntries().getFirst().rebuys()).isEqualTo(1);
         assertThat(session.getEliminations()).containsExactly(3L);
+
+        // Si al volver a cerrar no se cuentan, las de antes no deciden los puestos.
+        PokerTournament.apply(session, new Command(Action.CLOSE, 0L, null, null, null, null, List.of(
+                new Payout(1, 200, BigDecimal.ONE), new Payout(2, 204, BigDecimal.ONE))), 2000);
+        var closed = PokerTournament.view(session, 2000);
+        assertThat(closed.results()).extracting(Result::finalChips).containsOnlyNulls();
+        assertThat(closed.results()).extracting(Result::place).containsExactly(1, 1, 3);
+    }
+
+    /** Ana y Luis pactan empatados a fichas; Paz, Eva y Leo cayeron antes. */
+    private PokerSession tiedDeal() {
+        var session = activeSession();
+        session.setEntries(List.of(new Entry(1, "Ana", 0, 0), new Entry(2, "Luis", 0, 0), new Entry(3, "Paz", 0, 0),
+                new Entry(4, "Eva", 0, 0), new Entry(5, "Leo", 0, 0)));
+        session.setEliminations(List.of(5L, 4L, 3L));
+        PokerTournament.apply(session, new Command(Action.CLOSE, 0L, null, List.of(
+                new FinalStack(1, 250), new FinalStack(2, 250)), null, null, List.of(
+                new Payout(1, 200, BigDecimal.ONE), new Payout(2, 200, BigDecimal.ONE),
+                new Payout(3, 105, BigDecimal.ONE))), 1000);
+        return session;
+    }
+
+    private static ResultEdit placed(long player, long prize, Integer place) {
+        return new ResultEdit(player, 0, 0, prize, BigDecimal.ONE, place);
+    }
+
+    @Test
+    void movingOneClosedResultKeepsTheOthersTiesStacksAndTheDeal() {
+        var day = java.time.LocalDate.of(2026, 11, 7);
+        // Con los puestos (la web de ahora) y sin ellos (una abierta de antes): Leo pasa del 5.º al 4.º.
+        for (boolean explicit : new boolean[] {true, false}) {
+            var session = tiedDeal();
+            PokerTournament.editResults(session, new EditResults(day, 0L, List.of(
+                    placed(1, 200, explicit ? 1 : null), placed(2, 200, explicit ? 1 : null),
+                    placed(3, 105, explicit ? 3 : null), placed(5, 0, explicit ? 4 : null),
+                    placed(4, 0, explicit ? 5 : null))));
+            var view = PokerTournament.view(session, 1000);
+            assertThat(view.results()).extracting(Result::playerId).containsExactly(1L, 2L, 3L, 5L, 4L);
+            assertThat(view.results()).extracting(Result::place).containsExactly(1, 1, 3, 4, 5);
+            assertThat(view.results()).extracting(Result::finalChips).containsExactly(250L, 250L, 0L, 0L, 0L);
+            assertThat(view.results().stream().mapToLong(Result::prizeCents).sum() + view.leftoverCents())
+                    .isEqualTo(view.potCents()).isEqualTo(505);
+
+            PokerTournament.reopen(session);
+            assertThat(session.getEliminations()).containsExactly(4L, 5L, 3L);
+            assertThat(session.getEntries()).extracting(Entry::place).containsOnlyNulls();
+        }
+    }
+
+    @Test
+    void aTieCanBeBrokenByHandAndTheDealStillComesBackAlive() {
+        var session = tiedDeal();
+        var day = java.time.LocalDate.of(2026, 11, 7);
+        PokerTournament.editResults(session, new EditResults(day, 0L, List.of(placed(2, 300, 1),
+                placed(1, 100, 2), placed(3, 105, 3), placed(4, 0, 4), placed(5, 0, 5))));
+        assertThat(PokerTournament.view(session, 1000).results()).extracting(Result::place)
+                .containsExactly(1, 2, 3, 4, 5);
+        assertThatThrownBy(() -> PokerTournament.editResults(session, new EditResults(day, 0L, List.of(
+                placed(2, 300, 1), placed(1, 100, 3), placed(3, 105, 3), placed(4, 0, 4), placed(5, 0, 5)))))
+                .isInstanceOf(BusinessException.class);
+        PokerTournament.reopen(session);
+        assertThat(session.getEliminations()).containsExactly(5L, 4L, 3L);
+    }
+
+    @Test
+    void correctingTheWinnerAlsoChangesWhoIsLeftWhenReopening() {
+        var session = activeSession();
+        session.setEliminations(List.of(3L, 2L));
+        PokerTournament.apply(session, new Command(Action.CLOSE, 0L, null), 1000);
+        PokerTournament.editResults(session, new EditResults(java.time.LocalDate.of(2026, 11, 7), 0L, List.of(
+                new ResultEdit(2, 0, 0), new ResultEdit(1, 0, 0), new ResultEdit(3, 0, 0))));
+        assertThat(PokerTournament.view(session, 1000).results()).extracting(Result::prizeCents)
+                .containsExactly(213L, 90L, 0L);
+        PokerTournament.reopen(session);
+        assertThat(session.getEliminations()).containsExactly(3L, 1L);
+    }
+
+    @Test
+    void theOpenTableGivesTheRoundingRestToTheFirstPlaceAndClosedOnesStayAsTheyWere() {
+        var session = activeSession();
+        session.setSettings(new Settings(750, 100, null, null, List.of(70, 30),
+                List.of(new BlindLevel(10, 1, 2, 0)), null, null, 100, null, true));
+        session.setEntries(java.util.stream.LongStream.rangeClosed(1, 7)
+                .mapToObj(id -> new Entry(id, "J" + id, 0, 0)).toList());
+        session.setEliminations(List.of(7L, 6L, 5L, 4L, 3L, 2L));
+        var open = PokerTournament.view(session, 1000);
+        assertThat(open.prizes().stream().mapToLong(Long::longValue).sum()).isEqualTo(open.potCents()).isEqualTo(5250);
+        session.setClosedAt(1000L);
+        var closed = PokerTournament.view(session, 1000);
+        assertThat(closed.leftoverCents()).isEqualTo(50);
+        assertThat(closed.prizes().getFirst()).isEqualTo(open.prizes().getFirst() - 50);
     }
 
     private PokerSession activeSession() {

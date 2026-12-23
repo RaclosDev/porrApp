@@ -92,12 +92,12 @@ function set(label: string, value: string, scope: Pick<typeof screen, 'getByLabe
   setValue(scope.getByLabelText(label, { exact: true }), value);
 }
 
-function renderLeague() {
+function renderLeague(view: 'table' | 'history' = 'table') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
-        <PokerLeague leagueId="8" view="table" />
+        <PokerLeague leagueId="8" view={view} />
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -659,7 +659,7 @@ it('calcula porcentajes y neto por participante', () => {
   statsTab('Compras');
   expect(row().getByText(/100\s*%/)).toBeVisible();
   statsTab('Dinero');
-  expect(row().getByText(/^\+11\s€$/)).toBeVisible();
+  expect(row().getByText(/^\+11,00\s€$/)).toBeVisible();
 });
 
 it('cada pestaña enseña solo sus columnas y vuelve al orden de la clasificación', () => {
@@ -677,7 +677,6 @@ it('cada pestaña enseña solo sus columnas y vuelve al orden de la clasificaci�
   expect(headers()).toEqual(['Jugador', 'Puntos', 'Torneos', 'Victorias']);
   statsTab('Dinero');
   expect(headers()).toEqual(['Jugador', 'Premios', 'Neto', 'ROI']);
-  // Los céntimos salen solo cuando los hay.
   expect(screen.getByRole('row', { name: /Ana/ })).toHaveTextContent(/10,50\s€/);
   click('Premios');
   click('Premios');
@@ -768,8 +767,8 @@ it('abre los pagos en una hoja y deja a la administración corregir o borrar', a
       rebuyCostCents: undefined,
       addOnCostCents: undefined,
       standings: [
-        { playerId: 3, rebuys: 0, addOns: 0, prizeCents: 2000, points: 0 },
-        { playerId: 1, rebuys: 0, addOns: 0, prizeCents: 0, points: 0 },
+        { playerId: 3, place: 1, rebuys: 0, addOns: 0, prizeCents: 2000, points: 0 },
+        { playerId: 1, place: 2, rebuys: 0, addOns: 0, prizeCents: 0, points: 0 },
       ],
     }),
   );
@@ -778,6 +777,28 @@ it('abre los pagos en una hoja y deja a la administración corregir o borrar', a
   vi.mocked(confirmAction).mockResolvedValueOnce(true);
   click('Borrar');
   await waitFor(() => expect(onDelete).toHaveBeenCalledWith(closed));
+});
+
+it('dos toques en «Guardar cambios» del histórico guardan una sola vez y sin error', async () => {
+  const closed = {
+    ...session,
+    id: 22,
+    startedAt: 1,
+    closedAt: 5000,
+    eliminations: [3],
+    results: [
+      { ...entries[0], place: 1, paidCents: 1000, prizeCents: 2000 },
+      { ...entries[2], place: 2, paidCents: 1000, prizeCents: 0 },
+    ],
+  };
+  api.mockImplementation(async (path) => (path.includes('/history') ? [closed] : league));
+  renderLeague('history');
+  fireEvent.click(await screen.findByRole('button', { name: 'Editar' }));
+  const save = screen.getByRole('button', { name: 'Guardar cambios' });
+  fireEvent.click(save);
+  fireEvent.click(save);
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(api.mock.calls.filter(([, options]) => options?.method === 'PUT')).toHaveLength(1);
 });
 
 it('solo muestra el año de los torneos de otros años', () => {

@@ -185,13 +185,17 @@ export default function PokerLeague({
     },
   });
 
+  const changingHistory = useRef(false);
   async function changeHistory(request: () => Promise<PokerSession[]>) {
-    if (historyMutation.isPending) return false;
+    if (changingHistory.current) return false;
+    changingHistory.current = true;
     try {
       await historyMutation.mutateAsync(request);
       return true;
     } catch {
       return false;
+    } finally {
+      changingHistory.current = false;
     }
   }
 

@@ -14,6 +14,8 @@ import TournamentStep from './settings/TournamentStep';
 /** Pasos del formulario, para no enseñarlo todo de golpe. */
 const STEPS = ['Torneo', 'Ciegas', 'Premios'];
 
+const SHARES_ERROR = 'El reparto de premios debe sumar el 100 %.';
+
 interface Props {
   date: string;
   settings: PokerSettings;
@@ -135,7 +137,7 @@ export default function PokerSettingsForm({
     }
     if (sharesTotal(draft.prizeShares) !== 100) {
       setStep(2);
-      return setError('El reparto de premios debe sumar el 100 %.');
+      return setError(SHARES_ERROR);
     }
     setError('');
     const settingsToSave = {
@@ -221,7 +223,10 @@ export default function PokerSettingsForm({
           />
         )}
       </div>
-      {error && <FormError>{error}</FormError>}
+      {/* El del reparto se va en cuanto suma 100. */}
+      {error && (error !== SHARES_ERROR || sharesTotal(draft.prizeShares) !== 100) && (
+        <FormError>{error}</FormError>
+      )}
       <div className="poker-actions poker-form-actions">
         {step > 0 ? (
           <button type="button" className="glass-btn" onClick={() => goTo(step - 1)}>
