@@ -63,6 +63,10 @@ public interface EditionRepository extends JpaRepository<Edition, Long> {
             + " AND c.ownerLeague IS NULL AND c.archivedAt IS NULL AND c.externalId IS NOT NULL AND c.externalId <> ''")
     List<app.porrapp.model.Competition> findCompetitionsWithPichichi();
 
+    /** Ediciones de esos formatos, también las de temporadas pasadas, con su liga y su competición. */
+    @Query("SELECT e FROM Edition e JOIN FETCH e.league JOIN FETCH e.competition WHERE e.poolFormat IN :formats")
+    List<Edition> findByPoolFormatIn(@Param("formats") java.util.Collection<app.porrapp.model.PoolFormat> formats);
+
     /** Ediciones activas de un formato, con su liga y su competición. */
     @Query("SELECT e FROM Edition e JOIN FETCH e.league JOIN FETCH e.competition WHERE e.status = 'ACTIVE' AND e.poolFormat = :format")
     List<Edition> findActiveByPoolFormat(@Param("format") app.porrapp.model.PoolFormat format);
