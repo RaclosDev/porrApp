@@ -100,9 +100,20 @@ export function leaderboardColumns({
           },
         ]
       : roundPointsColumn
-        ? [{ key: 'matchPoints', label: 'Puntos de jornada', kind: 'detail' }]
+        ? [
+            {
+              key: 'matchPoints',
+              label: 'Puntos de jornada',
+              shortLabel: 'Jorn.',
+              kind: 'detail',
+            },
+          ]
         : [];
-    return [{ key: 'total', label: 'Total', kind: 'total' }, ...roundColumn, ...scorerColumn];
+    return [
+      { key: 'total', label: 'Total', kind: 'total' },
+      ...roundColumn,
+      ...scorerColumn.map((column) => ({ ...column, shortLabel: column.phaseLabel })),
+    ];
   }
   if (ownBracket) {
     return [

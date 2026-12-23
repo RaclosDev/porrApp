@@ -6,7 +6,6 @@ import {
   fetchGroup,
   fetchLeaderboardMatchdays,
   fetchMatchRadar,
-  fetchMatches,
   fetchTournamentFormat,
   fetchTournamentGroupOdds,
   fetchTournamentStandings,
@@ -14,7 +13,13 @@ import {
 } from '../services/api';
 import { isApiError } from '../services/apiError';
 import { queryKeys } from '../services/queryKeys';
-import { leaderboardQuery, leaguePredictionsQuery, myGroupsQuery } from '../services/queries';
+import {
+  leaderboardQuery,
+  leaguePredictionsQuery,
+  loadMatches,
+  matchesCopyKey,
+  myGroupsQuery,
+} from '../services/queries';
 import { useAppStore } from '../store/useAppStore';
 import type {
   Group,
@@ -261,7 +266,7 @@ export function useLeagueMatches() {
     activeGroupCustomCompetition: isCustomCompetition,
   } = useLeagueState();
 
-  const matchesCacheKey = `cached_matches_${activeCompetitionId}`;
+  const matchesCacheKey = matchesCopyKey(activeCompetitionId);
   const {
     data: matches,
     isLoading: loadingMatches,
@@ -276,9 +281,7 @@ export function useLeagueMatches() {
       if (isCustomCompetition && activeGroupId) {
         return fetchCustomMatches(Number(activeGroupId));
       }
-      const data = await fetchMatches(activeCompetitionId!);
-      localCopy.write(matchesCacheKey, data || []);
-      return data || [];
+      return loadMatches(activeCompetitionId!);
     },
     placeholderData: () => {
       if (isCustomCompetition || !competitionReady) return undefined;
@@ -428,7 +431,7 @@ export function useLeagueRanking() {
     refetch: refetchLeaderboard,
   } = useQuery({ ...leaderboardQuery(activeGroupId), enabled: wanted && hasRanking });
 
-  const { data: leaderboardMatchdays } = useQuery({
+  const { data: leaderboardMatchdays, isLoading: loadingMatchdays } = useQuery({
     queryKey: queryKeys.leaderboardMatchdays(activeGroupId),
     queryFn: () => fetchLeaderboardMatchdays(activeGroupId),
     enabled: wanted && Boolean(activeGroupId && isMatchdayPool),
@@ -441,6 +444,8 @@ export function useLeagueRanking() {
     leaderboardMatchdays: Array.isArray(leaderboardMatchdays) ? leaderboardMatchdays : EMPTY_ARRAY,
     /** Ranking aún sin datos: evita mostrar un podio a cero mientras carga. */
     loadingLeaderboard: hasRanking && leaderboardPending && !leaderboardError,
+    /** Las jornadas aún no han llegado; si fallan, el ranking sale sin ellas. */
+    loadingMatchdays,
     /** El ranking no ha podido cargarse y no hay ninguno guardado: no es una liga sin participantes. */
     leaderboardError: Boolean(hasRanking && leaderboardError) && !Array.isArray(leaderboard),
     retryLeaderboard: refetchLeaderboard,

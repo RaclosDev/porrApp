@@ -32,8 +32,9 @@ public class LeagueImageController {
 
     /** Imagen de la liga; solo la sirve quien conoce su clave aleatoria, que cambia en cada subida. */
     @GetMapping("/{key}")
-    public ResponseEntity<byte[]> getImage(@PathVariable Long id, @PathVariable String key, WebRequest request) {
-        return profileImageService.getLeagueImage(id, key)
+    public ResponseEntity<byte[]> getImage(@PathVariable Long id, @PathVariable String key,
+            @RequestParam(name = "s", required = false) Integer side, WebRequest request) {
+        return profileImageService.getLeagueImage(id, key, side)
                 .map(img -> ImageResponses.serve(img, request))
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }

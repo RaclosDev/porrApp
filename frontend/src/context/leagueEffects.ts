@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useShallow } from 'zustand/react/shallow';
 import { isApiError } from '../services/apiError';
-import { leagueHintOf, rememberLeagueHint } from '../services/leagueKindHint';
+import { leagueHintOf, rememberLeagueHint, type LeagueNeeds } from '../services/leagueKindHint';
 import {
   featuredGroupQuery,
   leaderboardQuery,
@@ -20,6 +20,7 @@ import {
   useMatchRadar,
 } from './leagueData';
 import { useLeagueDataWanted } from './leagueDataRoute';
+import { MATCH_KINDS } from './leagueKind';
 import { forgetLeague, isLeaving, pickMostRecentLeague } from './leagueFallback';
 import { safeLocal } from '../services/safeStorage';
 
@@ -67,10 +68,23 @@ export function useLeagueDataEffects() {
 
   // La clase de la liga activa se guarda como pista para el próximo arranque (`screenWarmup`): con
   // ella empieza a pedir la pantalla antes de que llegue la liga. Cada vez que llega la real, la corrige.
+  const officialCompetitionId = groupInfo?.customCompetition
+    ? null
+    : (groupInfo?.competitionId ?? null);
+  const hasRanking = hasPredictionRanking(activeGroupId, groupInfo);
   useEffect(() => {
     const hint = leagueHintOf(leagueKind);
-    if (!isDemoMode && activeGroupId && hint) rememberLeagueHint(activeGroupId, hint);
-  }, [leagueKind, activeGroupId, isDemoMode]);
+    if (isDemoMode || !activeGroupId || !hint) return;
+    const needs: LeagueNeeds | undefined =
+      hint === 'other'
+        ? {
+            competitionId: officialCompetitionId,
+            ranking: hasRanking,
+            matchdays: MATCH_KINDS[leagueKind],
+          }
+        : undefined;
+    rememberLeagueHint(activeGroupId, hint, needs);
+  }, [leagueKind, activeGroupId, isDemoMode, officialCompetitionId, hasRanking]);
 
   // La competición de la liga activa se guarda para el próximo arranque.
   useEffect(() => {

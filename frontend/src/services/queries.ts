@@ -1,10 +1,13 @@
 /** Opciones de consulta compartidas por varios componentes (misma clave, misma función). */
 import { queryOptions } from '@tanstack/react-query';
+import { localCopy } from '../context/localCopy';
 import {
   fetchFeaturedGroup,
   fetchLeaderboard,
   fetchLeaderboardLogs,
   fetchLeaderboardMatchdays,
+  fetchMatches,
+  fetchMatchRadar,
   fetchMyGroups,
   fetchMyLeagueSummaries,
   fetchMyPredictions,
@@ -44,6 +47,30 @@ export const myLeagueSummariesQuery = (isAuthenticated: boolean) =>
     queryFn: fetchMyLeagueSummaries,
     enabled: isAuthenticated,
     staleTime: 30_000,
+  });
+
+/** Copia de los partidos de una competición en el dispositivo, para pintar algo al abrir la app. */
+export const matchesCopyKey = (competitionId: number | null) => `cached_matches_${competitionId}`;
+
+/** Pide los partidos de una competición y guarda la copia. */
+export async function loadMatches(competitionId: number) {
+  const data = (await fetchMatches(competitionId)) || [];
+  localCopy.write(matchesCopyKey(competitionId), data);
+  return data;
+}
+
+/** Todos los partidos de una competición oficial. */
+export const matchesQuery = (competitionId: number) =>
+  queryOptions({
+    queryKey: queryKeys.matches(competitionId),
+    queryFn: () => loadMatches(competitionId),
+  });
+
+/** Marcador en directo, últimos resultados y próximos partidos de una competición oficial. */
+export const matchRadarQuery = (competitionId: number) =>
+  queryOptions({
+    queryKey: queryKeys.radar(competitionId),
+    queryFn: () => fetchMatchRadar(competitionId),
   });
 
 /** Clasificación de una liga. */

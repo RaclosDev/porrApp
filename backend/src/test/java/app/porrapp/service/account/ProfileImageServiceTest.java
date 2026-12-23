@@ -39,6 +39,8 @@ class ProfileImageServiceTest {
     @Mock private UserAvatarRepository userAvatarRepository;
     @Mock private app.porrapp.service.league.ScoreboardRoster scoreboardRoster;
 
+    @org.mockito.Spy private app.porrapp.util.Thumbnails thumbnails = new app.porrapp.util.Thumbnails();
+
     @InjectMocks private ProfileImageService service;
 
     private UserAccount admin;
@@ -202,5 +204,37 @@ class ProfileImageServiceTest {
         assertTrue(service.getAvatar(2L, "ffffffffffffffffffffffffffffffff").isEmpty());
         assertTrue(service.getAvatar(2L, "").isEmpty());
         verify(userAvatarRepository, times(1)).findById(2L);
+    }
+
+    @Test
+    @DisplayName("La versión pequeña también exige la clave, aunque ya esté en memoria")
+    void smallAvatarRequiresItsKeyEvenWhenCached() throws Exception {
+        String key = "0123456789abcdef0123456789abcdef";
+        other.setAvatarUpdatedAt(java.time.Instant.now());
+        other.setAvatarKey(key);
+        when(userAccountRepository.findById(2L)).thenReturn(Optional.of(other));
+        when(userAvatarRepository.findById(2L)).thenReturn(Optional.of(UserAvatar.builder()
+                .userId(2L).data(png()).contentType("image/png").build()));
+
+        assertTrue(service.getAvatar(2L, key, 144).orElseThrow().stable());
+        assertTrue(service.getAvatar(2L, "ffffffffffffffffffffffffffffffff", 144).isEmpty());
+        other.setAvatarUpdatedAt(null);
+        other.setAvatarKey(null);
+        assertTrue(service.getAvatar(2L, key, 144).isEmpty());
+    }
+
+    @Test
+    @DisplayName("Si no se puede reducir sale la original, marcada para que el navegador no la guarde")
+    void servesOriginalWhenItCannotReduce() {
+        String key = "0123456789abcdef0123456789abcdef";
+        other.setAvatarUpdatedAt(java.time.Instant.now());
+        other.setAvatarKey(key);
+        when(userAccountRepository.findById(2L)).thenReturn(Optional.of(other));
+        when(userAvatarRepository.findById(2L)).thenReturn(Optional.of(UserAvatar.builder()
+                .userId(2L).data(new byte[]{1}).contentType("image/png").build()));
+
+        ProfileImageService.StoredImage image = service.getAvatar(2L, key, 144).orElseThrow();
+        assertArrayEquals(new byte[]{1}, image.data());
+        assertFalse(image.stable());
     }
 }

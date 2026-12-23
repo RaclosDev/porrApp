@@ -60,6 +60,14 @@ describe('useLeaderboard hook', () => {
     });
   });
 
+  it('espera a las jornadas para no enseñar una tabla que luego salta', () => {
+    const state = { ...appState(), loadingLeaderboard: false };
+    mockAppContext({ ...state, loadingMatchdays: true });
+    expect(renderHook(() => useLeaderboard()).result.current.loading).toBe(true);
+    mockAppContext({ ...state, loadingMatchdays: false });
+    expect(renderHook(() => useLeaderboard()).result.current.loading).toBe(false);
+  });
+
   afterEach(() => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();

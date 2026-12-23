@@ -60,8 +60,9 @@ public class UserProfileController {
      * aleatoria, que cambia en cada subida; así no se pueden recorrer las fotos por id.
      */
     @GetMapping("/{userId}/avatar/{key}")
-    public ResponseEntity<byte[]> getAvatar(@PathVariable Long userId, @PathVariable String key, WebRequest request) {
-        return profileImageService.getAvatar(userId, key)
+    public ResponseEntity<byte[]> getAvatar(@PathVariable Long userId, @PathVariable String key,
+            @RequestParam(name = "s", required = false) Integer side, WebRequest request) {
+        return profileImageService.getAvatar(userId, key, side)
                 .map(img -> ImageResponses.serve(img, request))
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }

@@ -5,7 +5,7 @@ import { QueryClient } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import LeagueOnly from '../../components/league/LeagueOnly';
 import { ApiError } from '../../services/apiError';
-import { rememberLeagueHint } from '../../services/leagueKindHint';
+import { rememberLeagueHint, type LeagueNeeds } from '../../services/leagueKindHint';
 import { SESSION_HINT_KEY } from '../../services/sessionHint';
 import { queryKeys } from '../../services/queryKeys';
 
@@ -30,6 +30,12 @@ vi.mock('../../services/endpoints/board', async (original) => ({
   fetchMatch: vi.fn(),
   fetchStandings: vi.fn(),
   fetchHistory: vi.fn(),
+}));
+
+vi.mock('../../services/endpoints/tournament', async (original) => ({
+  ...(await original<typeof import('../../services/endpoints/tournament')>()),
+  fetchMatches: vi.fn().mockResolvedValue([]),
+  fetchMatchRadar: vi.fn().mockResolvedValue({}),
 }));
 
 const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -72,6 +78,36 @@ beforeEach(async () => {
   localStorage.setItem(SESSION_HINT_KEY, '1');
   localStorage.setItem('activeGroupId', '3');
   w = await fresh();
+});
+
+describe('liga de predicciones', () => {
+  const start = async (pathname: string, needs: LeagueNeeds) => {
+    rememberLeagueHint('3', 'other', needs);
+    const client = newClient();
+    w.warmUpScreen({ pathname, search: '' }, client);
+    await flush();
+    return client
+      .getQueryCache()
+      .getAll()
+      .map((query) => query.queryKey[0]);
+  };
+
+  it('pide a la vez su ranking, sus jornadas y los partidos de su competición', async () => {
+    const asked = await start('/ranking', { competitionId: 2, ranking: true, matchdays: true });
+    expect(asked.sort()).toEqual(['leaderboard', 'leaderboardMatchdays', 'matches', 'radar']);
+  });
+
+  it('con partidos propios no pide los de ninguna competición', async () => {
+    expect(await start('/', { competitionId: null, ranking: true, matchdays: false })).toEqual([
+      'leaderboard',
+    ]);
+  });
+
+  it('en una pantalla que no los usa no pide nada', async () => {
+    expect(
+      await start('/crear-liga', { competitionId: 2, ranking: true, matchdays: true }),
+    ).toEqual([]);
+  });
 });
 
 describe('warmUpScreen', () => {

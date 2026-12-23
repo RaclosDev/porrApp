@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { NavLink, matchPath, useLocation } from 'react-router-dom';
 import { useActiveLeague, useSession } from '../context/leagueData';
 import { leagueNavItems } from './layout/leagueNav';
+import { prefetchRoute } from './layout/prefetchRoute';
 
 /**
  * Pulsar la pestaña en la que ya se está sube al principio de la página, como en otras apps.
@@ -78,6 +79,8 @@ export default function MobileBottomNav() {
             key={item.to}
             to={item.to}
             end={item.end}
+            // Al apoyar el dedo, sin esperar a que se levante.
+            onPointerDown={() => prefetchRoute(item.to)}
             onClick={(event) => {
               // Solo en la raíz de la pestaña: desde una subpágina (una liga dentro de «Mis
               // Ligas», por ejemplo) la pestaña sigue llevando a su raíz.

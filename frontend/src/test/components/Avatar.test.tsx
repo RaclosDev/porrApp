@@ -16,9 +16,21 @@ describe('Avatar', () => {
     );
     const img = container.querySelector('img');
     expect(img).toHaveAttribute('src', '/api/users/1/avatar?v=1');
+    // Las letras ocupan el hueco hasta que la foto está lista.
+    expect(screen.getByTestId('avatar-generated')).toHaveTextContent('An');
+    fireEvent.load(img!);
     expect(screen.queryByTestId('avatar-generated')).toBeNull();
     fireEvent.error(img!);
     expect(screen.getByTestId('avatar-generated')).toHaveTextContent('An');
+  });
+
+  it('una foto ya vista vuelve a salir sin pasar por las letras', () => {
+    const photo = <UserAvatar url="/api/users/3/avatar/abc" userId={3} name="Eva" size={32} />;
+    const first = render(photo);
+    fireEvent.load(first.container.querySelector('img')!);
+    first.unmount();
+    render(photo);
+    expect(screen.queryByTestId('avatar-generated')).toBeNull();
   });
 
   it('distingue nombres con la misma inicial', () => {

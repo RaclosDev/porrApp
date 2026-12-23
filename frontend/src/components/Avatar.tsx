@@ -1,4 +1,5 @@
-import { useState, useEffect, type ReactNode } from 'react';
+import { useState, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { sizedPhoto } from '../utils/sizedPhoto';
 
 interface ImgProps {
   src: string | null | undefined;
@@ -8,9 +9,23 @@ interface ImgProps {
   label?: string;
 }
 
-function Img({ src, size, radius, fallback, label = '' }: ImgProps) {
-  const [failed, setFailed] = useState(false);
-  useEffect(() => setFailed(false), [src]);
+/** Fotos ya vistas en esta visita: al volver a salir no pasan otra vez por las letras. */
+const seen = new Set<string>();
+
+function Img({ src: original, size, radius, fallback, label = '' }: ImgProps) {
+  const src = sizedPhoto(original, size);
+  // Por dirección: al cambiar de foto, lo que se sabía de la anterior deja de contar.
+  const [failed, setFailed] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState<string | null>(null);
+  const img = useRef<HTMLImageElement>(null);
+  const ready = (url: string) => {
+    seen.add(url);
+    setLoaded(url);
+  };
+  // Antes de pintar: si el navegador ya la tiene, las letras no llegan a asomar.
+  useLayoutEffect(() => {
+    if (src && img.current?.complete && img.current.naturalWidth) ready(src);
+  }, [src]);
   const box = {
     width: size,
     height: size,
@@ -22,18 +37,24 @@ function Img({ src, size, radius, fallback, label = '' }: ImgProps) {
     justifyContent: 'center',
     flexShrink: 0,
   };
-  if (src && !failed) {
+  if (src && failed !== src) {
+    const waiting = loaded !== src && !seen.has(src);
     return (
-      <span style={box} data-testid="avatar-image">
+      <span style={{ ...box, position: 'relative' }} data-testid="avatar-image">
+        {/* Las letras ocupan el hueco mientras llega la foto y se quitan después: se verían detrás de un
+            logo transparente. */}
+        {waiting && <span className="avatar-waiting absolute inset-0">{fallback}</span>}
         <img
-          className="w-full h-full object-cover block"
+          ref={img}
+          className="relative w-full h-full object-cover block"
           src={src}
           alt={label || ''}
           width={size}
           height={size}
           loading="lazy"
           decoding="async"
-          onError={() => setFailed(true)}
+          onLoad={() => ready(src)}
+          onError={() => setFailed(src)}
         />
       </span>
     );

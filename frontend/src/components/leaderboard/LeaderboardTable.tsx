@@ -66,15 +66,15 @@ export default function LeaderboardTable({
   };
 
   const columnClass = (col: LeaderboardColumn) => {
-    if (col.kind === 'matchday') return 'lb-matchday-cell';
-    if (col.kind === 'detail' && !isMatchday) return 'leaderboard-mobile-detail';
-    return '';
+    if (col.kind === 'total') return '';
+    // Por jornadas, toda columna de puntos es estrecha: el resto del ancho es para el nombre.
+    return isMatchday ? 'lb-matchday-cell' : 'leaderboard-mobile-detail';
   };
 
   return (
     <div className="ranking-table-scroll">
       <table
-        className="leaderboard-table"
+        className={`leaderboard-table${isMatchday && columns.length > 2 ? ' is-tight' : ''}`}
         style={{ '--phases': columns.length - 1 } as CSSProperties}
       >
         <thead>

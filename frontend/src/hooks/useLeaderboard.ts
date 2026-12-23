@@ -85,12 +85,14 @@ export function useLeaderboard() {
     activeGroupAdminIds,
   } = useActiveLeague();
   const { loading: loadingData } = useLeagueMatches();
-  const { leaderboardData, leaderboardMatchdays, loadingLeaderboard } = useLeagueRanking();
+  const { leaderboardData, leaderboardMatchdays, loadingLeaderboard, loadingMatchdays } =
+    useLeagueRanking();
   const [sharing, setSharing] = useState(false);
   const [sortColumn, setSortColumn] = useState<SortColumn>('total');
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
   const [selectedMatchdayState, setSelectedMatchdayState] = useState<string | null>(null);
-  const loading = loadingData || loadingLeaderboard;
+  // Con las jornadas llegan el selector, las pestañas y otra columna: sin esperarlas, la tabla saltaría.
+  const loading = loadingData || loadingLeaderboard || loadingMatchdays;
 
   const isLeagueAdmin = Boolean(
     userId && activeGroupAdminIds?.some((id) => String(id) === String(userId)),

@@ -90,16 +90,17 @@ class ProfileImageControllersTest {
     @Test
     @DisplayName("GET de imagen de liga: 404 si no hay imagen y 200 con tipo y caché si existe")
     void getLeagueImage() throws Exception {
-        Mockito.when(profileImageService.getLeagueImage(1L, "k1")).thenReturn(Optional.empty());
+        Mockito.when(profileImageService.getLeagueImage(1L, "k1", null)).thenReturn(Optional.empty());
         mockMvc.perform(get("/api/groups/1/image/k1")).andExpect(status().isNotFound());
 
-        Mockito.when(profileImageService.getLeagueImage(2L, "k2")).thenReturn(Optional.of(
+        Mockito.when(profileImageService.getLeagueImage(2L, "k2", null)).thenReturn(Optional.of(
                 new ProfileImageService.StoredImage(new byte[]{1, 2, 3}, "image/png", Instant.now())));
         mockMvc.perform(get("/api/groups/2/image/k2"))
                 .andExpect(status().isOk())
                 .andExpect(content().contentType(MediaType.IMAGE_PNG))
                 .andExpect(header().exists("ETag"))
-                .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("max-age")));
+                .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.allOf(org.hamcrest.Matchers.containsString("private"),
+                        org.hamcrest.Matchers.containsString("immutable"))));
     }
 
     @Test
@@ -161,10 +162,10 @@ class ProfileImageControllersTest {
     @Test
     @DisplayName("GET de la foto de perfil: 404 sin foto y 200 con imagen")
     void getAvatar() throws Exception {
-        Mockito.when(profileImageService.getAvatar(5L, "k5")).thenReturn(Optional.empty());
+        Mockito.when(profileImageService.getAvatar(5L, "k5", null)).thenReturn(Optional.empty());
         mockMvc.perform(get("/api/users/5/avatar/k5")).andExpect(status().isNotFound());
 
-        Mockito.when(profileImageService.getAvatar(6L, "k6")).thenReturn(Optional.of(
+        Mockito.when(profileImageService.getAvatar(6L, "k6", null)).thenReturn(Optional.of(
                 new ProfileImageService.StoredImage(new byte[]{9}, "image/jpeg", Instant.now())));
         mockMvc.perform(get("/api/users/6/avatar/k6"))
                 .andExpect(status().isOk())

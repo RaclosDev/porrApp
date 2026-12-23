@@ -63,6 +63,26 @@ class ImageProcessorTest {
     }
 
     @Test
+    @DisplayName("Una foto en PNG sin transparencia se guarda en JPEG; con ella, sigue en PNG")
+    void opaquePhotoBecomesJpeg() throws Exception {
+        BufferedImage photo = new BufferedImage(400, 400, BufferedImage.TYPE_INT_ARGB);
+        java.util.Random random = new java.util.Random(1);
+        for (int y = 0; y < 400; y++) {
+            for (int x = 0; x < 400; x++) photo.setRGB(x, y, 0xFF000000 | random.nextInt(0x1000000));
+        }
+        assertEquals("image/jpeg", ImageProcessor.process(pngOf(photo)).contentType());
+
+        photo.setRGB(10, 10, 0x00FFFFFF);
+        assertEquals("image/png", ImageProcessor.process(pngOf(photo)).contentType());
+    }
+
+    private static byte[] pngOf(BufferedImage image) throws Exception {
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        ImageIO.write(image, "png", out);
+        return out.toByteArray();
+    }
+
+    @Test
     @DisplayName("Acepta JPEG y no amplía imágenes pequeñas")
     void keepsSmallJpeg() throws Exception {
         ImageProcessor.ProcessedImage result = ImageProcessor.process(image(300, 300, "jpg", false));
