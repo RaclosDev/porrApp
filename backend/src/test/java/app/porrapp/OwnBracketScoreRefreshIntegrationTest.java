@@ -119,7 +119,7 @@ class OwnBracketScoreRefreshIntegrationTest {
         List<Prediction> settled = predictions.findByEditionId(editions.findByLeagueId(finished.getId()).getFirst().getId());
         long version = settled.getFirst().getScoreVersion();
 
-        refresh.afterDeploy();
+        refresh.onStart();
 
         assertThat(predictions.findById(settled.getFirst().getId()).orElseThrow().getScoreVersion()).isEqualTo(version);
         assertThat(total(finished)).isEqualTo(140);

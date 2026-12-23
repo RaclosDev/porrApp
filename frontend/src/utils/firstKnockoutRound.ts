@@ -51,9 +51,11 @@ const ROUND_LABELS: Record<BracketRound, string> = {
   sf: 'Semis',
 };
 
-/** Rondas que juega el torneo, desde la primera de su cuadro. */
+/** Rondas que juega el torneo, desde la primera de su cuadro; ninguna antes de la final si solo hay final. */
 export const roundsOf = (format: Pick<TournamentRounds, 'firstRound'>): BracketRound[] =>
-  BRACKET_ROUNDS.slice(Math.max(0, BRACKET_ROUNDS.indexOf(format.firstRound)));
+  format.firstRound === 'final'
+    ? []
+    : BRACKET_ROUNDS.slice(Math.max(0, BRACKET_ROUNDS.indexOf(format.firstRound)));
 
 /** El torneo juega esa ronda: una que no es del cuadro (grupos, finales, total) la juegan todos. */
 export const playsRound = (format: Pick<TournamentRounds, 'firstRound'>, round: string): boolean =>

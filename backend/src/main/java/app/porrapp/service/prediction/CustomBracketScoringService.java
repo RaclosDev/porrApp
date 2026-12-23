@@ -43,6 +43,7 @@ public class CustomBracketScoringService {
                     .map(match -> match.getWinnerTeam().getName())
                     .collect(Collectors.toSet());
             List<String> picks = data.getCustomRounds().get(index);
+            if (picks == null) continue;
             for (String pick : picks) {
                 if (winners.contains(pick)) {
                     int distanceFromFinal = data.getCustomRounds().size() - 1 - index;

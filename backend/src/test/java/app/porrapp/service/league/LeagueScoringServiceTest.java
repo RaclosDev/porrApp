@@ -4,12 +4,16 @@ import app.porrapp.service.prediction.MatchPointsService;
 import app.porrapp.service.prediction.ScoreInvalidationService;
 import app.porrapp.exception.BusinessException;
 import app.porrapp.dto.LeagueScoringDTO;
+import app.porrapp.dto.TournamentRoundsDTO;
 import app.porrapp.model.Edition;
+import app.porrapp.model.Competition;
 import app.porrapp.model.League;
+import app.porrapp.model.Match;
 import app.porrapp.model.PoolFormat;
 import app.porrapp.model.UserAccount;
 import app.porrapp.repository.EditionRepository;
 import app.porrapp.repository.LeagueRepository;
+import app.porrapp.repository.MatchRepository;
 import app.porrapp.scoring.ScoringRuleSet;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -21,6 +25,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -44,6 +49,9 @@ class LeagueScoringServiceTest {
     private MatchPointsService matchPointsService;
     @Mock
     private ScoreInvalidationService scoreInvalidationService;
+
+    @Mock
+    private MatchRepository matchRepository;
 
     @InjectMocks
     private LeagueScoringService leagueScoringService;
@@ -193,5 +201,21 @@ class LeagueScoringServiceTest {
         // Consultarla no reescribe lo guardado.
         assertEquals(stored, edition.getScoringRulesJson());
         verify(editionRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Un cuadro propio enseña solo las rondas que juega, sin tercer puesto")
+    void ownBracketTellsOnlyTheRoundsItPlays() {
+        edition.setPoolFormat(PoolFormat.KNOCKOUTS_ONLY);
+        edition.setCompetition(Competition.builder().id(9L).ownerLeague(league).build());
+        when(matchRepository.findByCompetitionId(9L)).thenReturn(List.of());
+        assertEquals(new TournamentRoundsDTO("r32", false), leagueScoringService.getScoring(10L, ADMIN).tournamentRounds());
+
+        when(matchRepository.findByCompetitionId(9L)).thenReturn(List.of(Match.builder().id(1L).round("bracket-1").build(),
+                Match.builder().id(2L).round("bracket-1").build(), Match.builder().id(3L).round("bracket-2").build()));
+        assertEquals(new TournamentRoundsDTO("sf", false), leagueScoringService.getScoring(10L, ADMIN).tournamentRounds());
+
+        when(matchRepository.findByCompetitionId(9L)).thenReturn(List.of(Match.builder().id(1L).round("bracket-1").build()));
+        assertEquals(new TournamentRoundsDTO("final", false), leagueScoringService.getScoring(10L, ADMIN).tournamentRounds());
     }
 }
