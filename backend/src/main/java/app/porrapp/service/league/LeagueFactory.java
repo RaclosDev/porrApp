@@ -7,6 +7,7 @@ import app.porrapp.model.UserAccount;
 import app.porrapp.repository.LeagueRepository;
 import app.porrapp.repository.MembershipRepository;
 import app.porrapp.util.JoinCodeGenerator;
+import app.porrapp.util.TextSanitizer;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -48,6 +49,7 @@ public class LeagueFactory {
 
     /** Guarda la liga con un código de invitación nuevo y a su creador como miembro administrador. */
     public League create(UserAccount owner, String name, String kind, String creationKey) {
+        if (TextSanitizer.isInvisible(name)) throw BusinessException.badRequest("El nombre no puede estar vacío");
         League league = leagues.save(League.builder().name(name).joinCode(newJoinCode(kind)).adminUser(owner)
                 .kind(kind).creationKey(creationKey).build());
         memberships.save(Membership.builder().id(new Membership.MembershipId(owner.getId(), league.getId()))

@@ -7,6 +7,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import JoinRedirect from '../../components/JoinRedirect';
 import { fetchGroupInvitationPreview, fetchMyGroups, joinGroup } from '../../services/api';
+import { ApiError } from '../../services/apiError';
 import { claimBoardPlayer } from '../../services/endpoints/board';
 import {
   fetchPokerLeague,
@@ -269,4 +270,30 @@ it('quien ya es de la liga va al torneo sin quedar apuntado', async () => {
   showInvitation('/join/p0ker8?torneo=31');
   expect(await screen.findByText('Inicio ?torneo=31&invitacion=1')).toBeInTheDocument();
   expect(joinGroup).not.toHaveBeenCalled();
+});
+
+it('una invitación caducada no se guarda y olvida la que hubiera', async () => {
+  localStorage.setItem('pendingJoinCode', 'VIEJO1');
+  vi.mocked(fetchGroupInvitationPreview).mockRejectedValue(new ApiError(404, 'No válida'));
+  showInvitation();
+  await screen.findByRole('alert');
+  expect(localStorage.getItem('pendingJoinCode')).toBeNull();
+});
+
+it('un corte de red no olvida la invitación de quien aún no ha entrado', async () => {
+  localStorage.setItem('pendingJoinCode', 'ABC123');
+  vi.mocked(fetchGroupInvitationPreview).mockRejectedValue(new ApiError(0, 'Sin conexión'));
+  showInvitation();
+  await screen.findByRole('alert');
+  expect(localStorage.getItem('pendingJoinCode')).toBe('ABC123');
+});
+
+it('con la sesión puesta, la invitación que se deja a medias no se queda guardada', async () => {
+  localStorage.setItem('pendingJoinCode', 'ABC123');
+  appState.mockReturnValue(
+    appStateWith({ isAuthenticated: true, userName: 'Carlos', changeGroup }),
+  );
+  showInvitation();
+  await screen.findByRole('button', { name: 'Unirme a la liga' });
+  expect(localStorage.getItem('pendingJoinCode')).toBeNull();
 });

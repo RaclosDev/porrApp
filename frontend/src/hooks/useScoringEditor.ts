@@ -58,6 +58,7 @@ export function useScoringEditor(groupId: number | string, enabled: boolean) {
     scoring,
     isLoading: query.isLoading,
     error: query.error,
+    retry: query.refetch,
     draft,
     isDirty,
     isValid,

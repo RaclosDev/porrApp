@@ -9,9 +9,16 @@ interface JoinGroupPanelProps {
   invalid?: boolean;
 }
 
-/** Lo pegado puede traer espacios o guiones, o ser el enlace de invitación entero: queda el código. */
+/**
+ * Lo pegado puede traer espacios o guiones, ser el enlace de invitación entero o llevar delante
+ * «Código:» o «Código de la liga:»: queda el código.
+ */
 const cleanCode = (text: string) =>
-  (/\/join\/([a-z0-9]+)/i.exec(text)?.[1] ?? text)
+  (
+    /\/join\/([a-z0-9]+)/i.exec(text)?.[1] ??
+    /c[oó]digo(?:[^:]*:|\s)(.+)/is.exec(text.normalize('NFC'))?.[1] ??
+    text
+  )
     .replace(/[^a-z0-9]/gi, '')
     .toUpperCase()
     .slice(0, 10);

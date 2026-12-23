@@ -119,6 +119,8 @@
     padding-top: 0.15em;
     line-height: 1.25;
     overflow: hidden;
+    /* Las tildes de la cuarta línea suben hasta la tercera: se corta justo antes. */
+    mask: linear-gradient(#000 3.8em, #0000 0);
   }
 
   .league-title-caret,

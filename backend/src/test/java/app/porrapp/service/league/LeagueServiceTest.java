@@ -301,6 +301,8 @@ class LeagueServiceTest {
 
         assertThrows(BusinessException.class, () ->
                 leagueService.updateLeague(10L, "   ", null, null, "admin@test.com"));
+        assertThrows(BusinessException.class, () ->
+                leagueService.updateLeague(10L, "\u200B\u3164", null, null, "admin@test.com"));
     }
 
     @Test

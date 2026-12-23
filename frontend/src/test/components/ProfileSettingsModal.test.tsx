@@ -170,3 +170,36 @@ it('cierra la sesión desde la pestaña Cuenta', () => {
   expect(onClose).toHaveBeenCalled();
   expect(onLogout).toHaveBeenCalled();
 });
+
+it('cancelar el borrado de la cuenta devuelve el foco a su botón', () => {
+  render(
+    <MemoryRouter>
+      <QueryClientProvider client={new QueryClient()}>
+        <ProfileSettingsModal onClose={vi.fn()} section="account" />
+      </QueryClientProvider>
+    </MemoryRouter>,
+  );
+  const ask = screen.getByRole('button', { name: 'Borrar mi cuenta' });
+  ask.focus();
+  fireEvent.click(ask);
+  const cancel = screen.getByRole('button', { name: 'Cancelar' });
+  expect(cancel).toHaveFocus();
+  fireEvent.click(cancel);
+  expect(screen.getByRole('button', { name: 'Borrar mi cuenta' })).toHaveFocus();
+});
+
+it('un nombre de una letra dice cuál es el mínimo', () => {
+  useAppStore.setState({ userName: 'Ana', userId: '1' });
+  render(
+    <MemoryRouter>
+      <QueryClientProvider client={new QueryClient()}>
+        <ProfileSettingsModal onClose={vi.fn()} />
+      </QueryClientProvider>
+    </MemoryRouter>,
+  );
+  const input = screen.getByLabelText('Nombre público');
+  expect(screen.queryByText('Mínimo 2 caracteres.')).not.toBeInTheDocument();
+  fireEvent.change(input, { target: { value: 'A' } });
+  expect(screen.getByText('Mínimo 2 caracteres.')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Guardar' })).toBeDisabled();
+});

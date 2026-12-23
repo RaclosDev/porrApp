@@ -59,6 +59,7 @@ export default function GroupsDashboard() {
     loading,
     error,
     joinFailed,
+    clearJoinError,
     groupsError,
     retryGroups,
     joinCode,
@@ -99,6 +100,11 @@ export default function GroupsDashboard() {
   };
   // Al cambiar de liga activa o llegar actividad, las tarjetas se deslizan a su sitio (T10).
   const listRef = useFlip<HTMLUListElement>(orderedGroups.map((group) => group.id).join(','));
+
+  // Se cierra con ✕, con Escape o con el mismo botón: el error de ese código se va con el panel.
+  useEffect(() => {
+    if (!showJoinModal) clearJoinError();
+  }, [showJoinModal, clearJoinError]);
 
   // ?unirse se consume al abrir el modal, para que el selector pueda volver a abrirlo estando ya aquí.
   useEffect(() => {
@@ -229,7 +235,10 @@ export default function GroupsDashboard() {
       {showJoinModal && (
         <JoinGroupPanel
           joinCode={joinCode}
-          setJoinCode={setJoinCode}
+          setJoinCode={(code) => {
+            setJoinCode(code);
+            clearJoinError();
+          }}
           handleJoin={handleJoin}
           setShowJoinModal={setShowJoinModal}
           invalid={joinFailed}

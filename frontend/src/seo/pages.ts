@@ -199,7 +199,11 @@ export const ROUTE_META: Record<string, PageMeta> = {
   '/jornadas': { title: 'Jornada · PorrApp', description: HOME_META.description },
   '/mis-ligas': { title: 'Mis ligas · PorrApp', description: HOME_META.description },
   '/crear-liga': { title: 'Crear liga · PorrApp', description: HOME_META.description },
-  '/marcador/nuevo': { title: 'Nuevo marcador · PorrApp', description: HOME_META.description },
+  '/marcador/nuevo': {
+    title: 'Crear liga de juegos · PorrApp',
+    description: HOME_META.description,
+  },
+  '/poker/nueva': { title: 'Crear liga de póker · PorrApp', description: HOME_META.description },
   '/bracket': { title: 'Cuadro oficial · PorrApp', description: HOME_META.description },
   '/prediction': { title: 'Mi porra · PorrApp', description: HOME_META.description },
   '/stats': { title: 'Estadísticas · PorrApp', description: HOME_META.description },

@@ -7,6 +7,10 @@ it.each([
   ['X9K2-PLMQ7R', 'X9K2PLMQ7R'],
   ['https://porrapp.app/join/X9K2PLMQ7R?utm=wa', 'X9K2PLMQ7R'],
   ['x9k2pl', 'X9K2PL'],
+  ['Código: X9K2PLMQ7R', 'X9K2PLMQ7R'],
+  ['código x9k2p lmq7r', 'X9K2PLMQ7R'],
+  ['Únete con el codigo de la liga: X9K2PLMQ7R', 'X9K2PLMQ7R'],
+  ['CODIGO1234', 'CODIGO1234'],
 ])('de «%s» se queda con el código', (pasted, code) => {
   const setJoinCode = vi.fn();
   render(

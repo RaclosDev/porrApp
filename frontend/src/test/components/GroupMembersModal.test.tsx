@@ -1,5 +1,5 @@
-import { useConfirmStore } from '../../utils/confirmAction';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { answerConfirm, useConfirmStore } from '../../utils/confirmAction';
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import GroupMembersModal from '../../components/GroupMembersModal';
@@ -343,5 +343,77 @@ describe('GroupMembersModal', () => {
     fireEvent.click(confirmButton);
 
     await waitFor(() => expect(onDelete).toHaveBeenCalled());
+  });
+
+  it('pregunta antes de perder el importe de la cuota sin guardar, al cerrar y al cambiar de pestaña', async () => {
+    const onClose = vi.fn();
+    setup({ onClose, onEntryFeeChanged: vi.fn() });
+    await screen.findByText('Bruno');
+    fireEvent.change(screen.getByLabelText('Importe y cómo pagar'), {
+      target: { value: '5 € a Ana' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Cerrar administración/ }));
+    expect(screen.getByText('¿Descartar los cambios?')).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Seguir editando' }));
+
+    fireEvent.click(screen.getByRole('tab', { name: /General/ }));
+    await waitFor(() =>
+      expect(useConfirmStore.getState().request?.title).toBe('¿Salir sin guardar?'),
+    );
+    await act(async () => answerConfirm(false));
+    expect(screen.getByLabelText('Importe y cómo pagar')).toHaveValue('5 € a Ana');
+
+    fireEvent.change(screen.getByLabelText('Importe y cómo pagar'), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: /Cerrar administración/ }));
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('Escape con las opciones de un miembro abiertas solo las cierra y devuelve el foco', async () => {
+    const onClose = vi.fn();
+    setup({ onClose });
+    await screen.findByText('Bruno');
+    fireEvent.click(screen.getByRole('button', { name: 'Opciones de Bruno' }));
+    screen.getByRole('button', { name: 'Expulsar a Bruno' }).focus();
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    expect(screen.queryByRole('button', { name: 'Expulsar a Bruno' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Opciones de Bruno' })).toHaveFocus();
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('si no cargan los miembros deja reintentar y no dice que hay cero', async () => {
+    api.fetchGroupMembers.mockRejectedValueOnce(new Error('500'));
+    setup();
+    expect(await screen.findByText('No se pudieron cargar los miembros.')).toBeInTheDocument();
+    expect(screen.queryByText(/0 participantes/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+    expect(await screen.findByText('Bruno')).toBeInTheDocument();
+    expect(screen.getByText('2 participantes · Pagos y miembros')).toBeInTheDocument();
+  });
+
+  it('si no carga la puntuación deja reintentar', async () => {
+    api.fetchLeagueScoring.mockRejectedValueOnce(new Error('Demasiadas peticiones'));
+    setup({ entryFee: false });
+    expect(await screen.findByText('2 participantes · Miembros')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: /Puntuación/ }));
+    expect(await screen.findByText('Demasiadas peticiones')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+    await waitFor(() => expect(screen.queryByText('Demasiadas peticiones')).toBeNull());
+  });
+
+  it('eliminar la liga lleva el foco al campo y cancelar lo devuelve al botón', async () => {
+    setup();
+    await screen.findByText('Bruno');
+    fireEvent.click(screen.getByRole('tab', { name: /General/ }));
+    const ask = screen.getByRole('button', { name: 'Eliminar liga' });
+    ask.focus();
+    fireEvent.click(ask);
+    expect(screen.getByLabelText(/Escribe/)).toHaveFocus();
+    const cancel = screen.getByRole('button', { name: 'Cancelar' });
+    cancel.focus();
+    fireEvent.click(cancel);
+    expect(screen.getByRole('button', { name: 'Eliminar liga' })).toHaveFocus();
   });
 });

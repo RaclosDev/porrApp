@@ -2,6 +2,7 @@ package app.porrapp.util;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 /**
  * Utilidad centralizada para saneamiento de texto, corrección de mojibake (UTF-8 doble codificado)
@@ -123,7 +124,16 @@ public final class TextSanitizer {
         PARTICIPANT_CORRECTIONS.put("Pe??a", "Peña");
     }
 
+    /** Espacios, caracteres de control y de formato, marcas sueltas y los rellenos que se pintan en blanco. */
+    private static final Pattern NOTHING_VISIBLE =
+            Pattern.compile("[\\p{Z}\\p{C}\\p{M}\\s\\u115F\\u1160\\u3164\\uFFA0\\u2800&&[^\\p{Cn}]]*");
+
     private TextSanitizer() {
+    }
+
+    /** Si al pintar el texto no se vería nada: vacío, en blanco o hecho solo de caracteres invisibles. */
+    public static boolean isInvisible(String text) {
+        return text == null || NOTHING_VISIBLE.matcher(text).matches();
     }
 
     /**

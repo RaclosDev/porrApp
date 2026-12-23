@@ -20,6 +20,17 @@ class TextSanitizerTest {
     }
 
     @Test
+    @DisplayName("isInvisible: solo lo que no se ve al pintarlo; un nombre de emojis sí vale")
+    void isInvisible_OnlyWhenNothingShows() {
+        for (String blank : new String[] {null, "", "  ", "\u200B\u200D", "\u00A0\u2060", "\u3164", "\u2800", "\uFE0F\u0301"}) {
+            assertTrue(TextSanitizer.isInvisible(blank), () -> "debería ser invisible: " + blank);
+        }
+        for (String visible : new String[] {"Los jueves", "7", "🏆", "👨\u200D👩\u200D👧", "\u200Ba", "—"}) {
+            assertFalse(TextSanitizer.isInvisible(visible), visible);
+        }
+    }
+
+    @Test
     @DisplayName("fixParticipantName corrige nombres propios con mojibake o ??")
     void fixParticipantName_CorrectsCorruptedParticipants() {
         assertEquals("Anónimo", TextSanitizer.fixParticipantName("An??nimo"));
