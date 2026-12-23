@@ -1,3 +1,68 @@
+/* ── Póker ── */
+.poker-net.is-up {
+  color: var(--hit);
+}
+
+.poker-net.is-down,
+.poker .poker-out-btn {
+  color: var(--miss);
+}
+
+/* El tapete es oscuro también en el tema claro. */
+.poker .poker-felt .poker-out-btn {
+  color: #fecaca;
+}
+
+.poker .poker-out-btn {
+  border-color: transparent;
+}
+
+.poker-hands summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  list-style: none;
+}
+
+.poker-hands summary::-webkit-details-marker {
+  display: none;
+}
+
+.poker-hands summary svg {
+  color: var(--text-muted);
+  transition: transform var(--motion-base, 200ms) var(--ease-out, ease-out);
+}
+
+.poker-hands details[open] summary svg {
+  transform: rotate(180deg);
+}
+
+@media (max-width: 359px) {
+  .poker-history-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.poker-history-actions .poker-history-icon-btn {
+  padding: 0;
+}
+
+/* Letra del sistema muy grande. */
+@media (max-width: 19.99em) {
+  .poker-history-actions {
+    flex-wrap: wrap;
+  }
+
+  .poker-history-payments-btn {
+    flex: 1 0 100%;
+  }
+
+  .poker-history-payments-btn > span:first-of-type {
+    white-space: normal;
+  }
+}
+
 @layer games {
   .poker {
     min-width: 0;

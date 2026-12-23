@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { Download } from 'lucide-react';
 import { useInstallState } from '../../hooks/useInstallState';
 import { promptInstall } from '../../services/installPrompt';
 import { PREDICTION_SAVED_EVENT } from '../../services/api';
-import InstallGuide from './InstallGuide';
+import { lazyPage } from '../../services/chunkReload';
 import { safeLocal } from '../../services/safeStorage';
+
+const InstallGuide = lazyPage(() => import('./InstallGuide'));
 
 const SNOOZED_KEY = 'install_guide_snoozed_at';
 /** Tras cerrar la guía, no se vuelve a ofrecer sola hasta pasadas dos semanas. */
@@ -54,7 +56,11 @@ export default function InstallAppButton() {
       >
         <Download size={20} aria-hidden="true" />
       </button>
-      {showGuide && <InstallGuide onClose={closeGuide} />}
+      {showGuide && (
+        <Suspense fallback={null}>
+          <InstallGuide onClose={closeGuide} />
+        </Suspense>
+      )}
     </>
   );
 }

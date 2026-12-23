@@ -59,13 +59,13 @@ describe('InstallAppButton', () => {
     expect(install.promptInstall).toHaveBeenCalledTimes(1);
   });
 
-  it('on iPhone, points at Share and then Add to Home Screen', () => {
+  it('on iPhone, points at Share and then Add to Home Screen', async () => {
     vi.mocked(install.installState).mockReturnValue('ios');
     wrap(<InstallAppButton />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Instalar porrApp' }));
 
-    const dialog = screen.getByRole('dialog', { name: GUIDE });
+    const dialog = await screen.findByRole('dialog', { name: GUIDE });
     expect(dialog).toHaveTextContent('Toca Compartir en la barra de abajo.');
     expect(dialog).toHaveTextContent('Elige Añadir a pantalla de inicio y toca Añadir.');
     expect(screen.getByTestId('install-guide-arrow')).toHaveClass('self-center');
@@ -103,14 +103,14 @@ describe('InstallAppButton', () => {
     ['bottom-menu', 'abajo a la derecha y luego Compartir', 'self-end'],
     ['address-menu', 'Toca Ver más, elige Añadir a pantalla de inicio', 'self-start'],
     ['top-right', 'Compartir arriba a la derecha', 'self-end'],
-  ] as const)('adapts the first step and the arrow to %s', (place, text, arrowClass) => {
+  ] as const)('adapts the first step and the arrow to %s', async (place, text, arrowClass) => {
     vi.mocked(install.installState).mockReturnValue('ios');
     vi.mocked(install.shareButtonPlace).mockReturnValue(place);
     wrap(<InstallAppButton />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Instalar porrApp' }));
 
-    expect(screen.getByRole('dialog', { name: GUIDE })).toHaveTextContent(text);
+    expect(await screen.findByRole('dialog', { name: GUIDE })).toHaveTextContent(text);
     expect(screen.getByTestId('install-guide-arrow')).toHaveClass(arrowClass);
   });
 
@@ -121,13 +121,13 @@ describe('InstallAppButton', () => {
     wrap(<InstallAppButton />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Instalar porrApp' }));
-    const dialog = screen.getByRole('dialog', { name: 'Ábrela en Safari' });
+    const dialog = await screen.findByRole('dialog', { name: 'Ábrela en Safari' });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Copiar enlace' }));
 
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(window.location.href));
   });
 
-  it('offers the guide by itself after saving a prediction, then not again for a while', () => {
+  it('offers the guide by itself after saving a prediction, then not again for a while', async () => {
     vi.mocked(install.installState).mockReturnValue('ios');
     wrap(<InstallAppButton />);
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -135,7 +135,7 @@ describe('InstallAppButton', () => {
     act(() => {
       window.dispatchEvent(new Event('prediction-saved'));
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Entendido' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Entendido' }));
 
     act(() => {
       window.dispatchEvent(new Event('prediction-saved'));
@@ -221,7 +221,7 @@ describe('NotificationBell', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Activar avisos' }));
 
-    expect(screen.getByRole('dialog', { name: GUIDE })).toHaveTextContent(
+    expect(await screen.findByRole('dialog', { name: GUIDE })).toHaveTextContent(
       'los avisos solo llegan con porrApp instalada',
     );
     expect(push.enablePush).not.toHaveBeenCalled();
