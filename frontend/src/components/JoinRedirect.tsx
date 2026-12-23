@@ -19,6 +19,7 @@ import { isMatchBasedFormat } from '../utils/poolFormat';
 import { isScoreboardLeague } from '../utils/scoreboardLeague';
 import { claimBoardPlayer } from '../services/endpoints/board';
 import { safeLocal } from '../services/safeStorage';
+import { TO_PENDING } from '../utils/toPending';
 
 /** Dónde empieza la liga recién abierta: las de jornadas en sus jornadas; el resto, en el inicio. */
 const landingOf = (tableLeague: boolean, poolFormat?: string | null) =>
@@ -143,7 +144,7 @@ export default function JoinRedirect() {
           : poker && invitedTournament
             ? pokerInvitationLanding(invitedTournament)
             : landingOf(scoreboard || poker, group.poolFormat || preview.poolFormat),
-        { replace: true },
+        { replace: true, state: TO_PENDING },
       );
     } catch (cause) {
       setError(errorMessage(cause, 'No se ha podido entrar en la liga. Inténtalo de nuevo.'));

@@ -12,6 +12,7 @@ import { readLeagueHint, rememberLeagueHint } from '../../services/leagueKindHin
 import { LEAGUE_HINT_KEY } from '../../services/sessionHint';
 import { useAppStore } from '../../store/useAppStore';
 import * as api from '../../services/api';
+import { ApiError } from '../../services/apiError';
 import { game } from '../fixtures';
 import { group, participantScore } from './fixtures';
 
@@ -117,6 +118,19 @@ describe('datos de la liga según la pantalla', () => {
     const { result } = mount();
     await waitFor(() => expect(result.current.activeCompetitionId).toBe(3));
     expect(result.current.leagueKind).toBe('knockoutDraw');
+  });
+
+  it('un fallo del servidor al pedir la liga no la cierra si está en la lista; un 403 sí', async () => {
+    vi.mocked(api.fetchGroup).mockRejectedValue(new ApiError(500, 'caído'));
+    const down = mount();
+    await waitFor(() => expect(api.fetchGroup).toHaveBeenCalled());
+    await waitFor(() => expect(down.result.current.leagueKind).toBe('matchday'));
+    expect(down.result.current.groupError).toBeNull();
+    down.unmount();
+
+    vi.mocked(api.fetchGroup).mockRejectedValue(new ApiError(403, 'fuera'));
+    const out = mount();
+    await waitFor(() => expect(out.result.current.leagueKind).toBe('error'));
   });
 
   const mount = () =>

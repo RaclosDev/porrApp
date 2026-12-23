@@ -24,6 +24,7 @@ import { useRequestedGroup } from '../hooks/useRequestedGroup';
 import { NoLeagueState, UnsupportedLeagueState } from '../components/NoLeagueState';
 import type { LeagueKind } from '../context/leagueKind';
 import { isNbaRegularSeason } from '../utils/nbaPlayoffs';
+import { useScrollToPending } from '../hooks/useScrollToPending';
 import { matchDayLabel, type StatusFilter } from '../utils/matchday';
 
 /** Qué decir cuando la pestaña elegida no tiene partidos, en vez de dejar la lista en blanco. */
@@ -106,6 +107,7 @@ function MatchdayLeague() {
   // Los descansos solo se deducen si la liga lleva todos los partidos de la semana.
   const nflWeeks = activeCompetitionExternalId === 'nfl' && !activeGroupPicksMatches;
   const md = useMatchdayPredictor();
+  useScrollToPending(md.firstPendingId, md.settled);
   // Desde el ranking se llega mirando a una persona: su signo se marca en cada partido cerrado.
   const location = useLocation();
   const [focus, setFocus] = useState(() => focusIn(location.state));

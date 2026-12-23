@@ -154,7 +154,11 @@ export default function FixtureCard({
   }, [celebrateKey, exactHit, matchDate]);
 
   return (
-    <div ref={card} className={`md-match${locked ? ' is-locked' : ''}`}>
+    <div
+      ref={card}
+      id={`partido-${fixture.matchId}`}
+      className={`md-match${locked ? ' is-locked' : ''}`}
+    >
       {fixture.competitionName && <p className="md-match-competition">{fixture.competitionName}</p>}
       <div className="md-match-top">
         <span className="inline-flex items-center gap-1.5">

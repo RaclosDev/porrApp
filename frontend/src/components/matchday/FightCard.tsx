@@ -77,7 +77,10 @@ export default function FightCard({
     onPick(fixture.matchId, withFightPick(nextSign, nextMethod, nextRound));
 
   return (
-    <div className={`md-match md-fight${locked ? ' is-locked' : ''}`}>
+    <div
+      id={`partido-${fixture.matchId}`}
+      className={`md-match md-fight${locked ? ' is-locked' : ''}`}
+    >
       <div className="md-match-top">
         <span className="inline-flex items-center gap-1.5">
           <CalendarDays size={12} aria-hidden="true" />

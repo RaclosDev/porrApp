@@ -116,29 +116,35 @@ export function useLeagueState() {
     isError: userGroupsError,
   } = useQuery(myGroupsQuery(isAuthenticated));
 
+  // La lista trae la liga con lo que hace falta para abrirla mientras llega, o si no llega.
+  const listed = Array.isArray(userGroups)
+    ? userGroups.find((g) => g.id.toString() === activeGroupId?.toString())
+    : undefined;
+
   const {
-    data: groupInfo,
+    data: loadedGroup,
     isPending: groupPending,
     error: groupError,
   } = useQuery({
     ...activeGroupQuery(activeGroupId),
     placeholderData: () => {
       if (!activeGroupId) return { name: NO_GROUP_NAME };
-      // La lista trae la liga entera: con solo parte de sus datos se colaba un momento otra pantalla.
-      return Array.isArray(userGroups)
-        ? userGroups.find((g) => g.id.toString() === activeGroupId.toString())
-        : undefined;
+      // Entera: con solo parte de sus datos se colaba un momento otra pantalla.
+      return listed;
     },
   });
+
+  // Un corte o un fallo del servidor no cierra la liga; un 403 o un 404 sí.
+  const groupErrorIsPassing =
+    Boolean(groupError) &&
+    (!isApiError(groupError) || groupError.status === 0 || groupError.status >= 500);
+  const groupInfo = loadedGroup ?? (groupErrorIsPassing ? listed : undefined);
 
   // Sin liga no hay competición ni formato: nada se rellena con los de la liga anterior.
   const activeCompetitionId = activeGroupId ? (groupInfo?.competitionId ?? null) : null;
   const activeGroupPoolFormat = (activeGroupId && groupInfo?.poolFormat) || null;
   const loadingGroup = Boolean(activeGroupId && groupPending);
-  const visibleGroupError =
-    groupInfo && (!isApiError(groupError) || groupError.status === 0 || groupError.status >= 500)
-      ? null
-      : groupError;
+  const visibleGroupError = groupInfo && groupErrorIsPassing ? null : groupError;
   const leagueKind: LeagueKind = leagueKindOf({
     hasLeague: Boolean(activeGroupId),
     loading: loadingGroup || choosingLeague,

@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useActiveLeague, useSession } from '../context/leagueData';
 import { sortGroupsByRecent } from '../utils/groupOrder';
 import { confirmAction } from '../utils/confirmAction';
@@ -57,6 +57,7 @@ export default function ActiveLeagueDropdown({
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
+  const { pathname } = useLocation();
 
   // La liga activa primero y, después, las visitadas más recientemente.
   const sortedGroups = useMemo(
@@ -135,6 +136,7 @@ export default function ActiveLeagueDropdown({
 
   // Sin ligas va a Mis ligas, que ofrece crear y unirse; el asistente de crear liga solo crea.
   if (isAuthenticated && leagueCount === 0) {
+    if (pathname === '/mis-ligas') return null;
     return (
       <button
         type="button"

@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import type { GroupsDashboardState } from '../../hooks/useGroupsDashboard';
 interface JoinGroupPanelProps {
   joinCode: GroupsDashboardState['joinCode'];
@@ -16,6 +17,10 @@ export default function JoinGroupPanel({
   setShowJoinModal,
   invalid = false,
 }: JoinGroupPanelProps) {
+  // Se abre para escribir el código: el teclado sale ya puesto.
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => input.current?.focus(), []);
+
   return (
     <div className="max-w-120 mt-0 mb-7.5 mx-auto">
       <div className="panel-in paper-panel album-sheet p-6 flex flex-col gap-[15px]">
@@ -38,6 +43,7 @@ export default function JoinGroupPanel({
             Código de invitación
           </label>
           <input
+            ref={input}
             id="join-code"
             type="text"
             value={joinCode}

@@ -18,6 +18,7 @@ import type { Match, MatchVoters } from '../../types/api';
 import { isLiveMatch } from '../../utils/homeMatches';
 import { rankByTotal, rankedCount } from '../../utils/leaderboardRank';
 import { finishedLabel } from '../../utils/matchday';
+import { TO_PENDING } from '../../utils/toPending';
 import LeagueHero from '../league/LeagueHero';
 import LeagueParticipantsDialog from '../league/LeagueParticipantsDialog';
 import ParticipantsPill from '../league/ParticipantsPill';
@@ -131,7 +132,8 @@ export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNo
   // Superviviente: a quien ya ha caído no le queda nada que elegir.
   const pending = me?.eliminated ? 0 : soonPending || (roundPending ?? 0);
   const openRanking = () => void navigate('/ranking');
-  const openPredictions = () => void navigate(matches.pendingTo ?? matches.to);
+  const openPredictions = () =>
+    void navigate(matches.pendingTo ?? matches.to, { state: TO_PENDING });
 
   return (
     <section className="view-section active max-w-270 my-0 mx-auto pt-1 pb-6 px-0">
