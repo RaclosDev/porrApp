@@ -133,14 +133,6 @@
     cursor: pointer;
   }
 
-  .lb-own-jump-name {
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
   /* Tu fila, con el mismo relleno que en Inicio. */
   .leaderboard-table tbody tr.is-me > td {
     background: var(--fill-strong);
@@ -415,11 +407,6 @@
   .matchday-ranking-heading h2 {
     margin: 0;
     font-size: clamp(1rem, 3.8vw, 1.35rem);
-  }
-
-  .ranking-live {
-    flex: none;
-    margin-right: auto;
   }
 
   .matchday-ranking-share {

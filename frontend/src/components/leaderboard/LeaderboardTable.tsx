@@ -74,7 +74,7 @@ function OwnRowJump({ row, column }: { row: LeaderboardRow; column: SortColumn }
     >
       <span className="lb-rank">{row.rank}</span>
       <UserAvatar url={row.avatarUrl} userId={row.userId} name={row.name} size={28} />
-      <span className="lb-own-jump-name">{row.name}</span>
+      <span className="min-w-0 flex-1 truncate">{row.name}</span>
       <span className="tabular-nums">
         {points} {pointsUnit(points)}
       </span>

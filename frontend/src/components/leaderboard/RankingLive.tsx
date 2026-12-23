@@ -30,7 +30,7 @@ export default function RankingLive() {
   if (!scoresLive || !matchRadar.live.some((match) => isLiveMatch(match) && hasShownScore(match)))
     return null;
   return (
-    <InkStamp size="sm" className="ranking-live">
+    <InkStamp size="sm" className="flex-none mr-auto">
       <span className="live-dot" aria-hidden="true" />
       En directo
     </InkStamp>

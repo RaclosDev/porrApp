@@ -147,6 +147,8 @@ test('el aviso de la llave de acceso espera al contenido y no sale encima de un 
   await mockFeeLeague(page);
   await page.addInitScript(() => {
     localStorage.removeItem('passkey_prompt_answered:7');
+    // El primer día no se ofrece: se entra como quien ya vino otro día.
+    localStorage.setItem('passkey_prompt_since:7', '2026-01-01');
     if (window.PublicKeyCredential)
       PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable = () =>
         Promise.resolve(true);
