@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { withLeagueKind } from './leagueKind';
+import { ORIGIN } from './origin';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 
@@ -59,7 +60,7 @@ test('a started match on the league home opens who picked each option, with filt
     const url = new URL(route.request().url());
     if (['fonts.googleapis.com', 'fonts.gstatic.com'].includes(url.hostname))
       return route.continue();
-    if (url.origin !== 'http://127.0.0.1:4173') return route.abort();
+    if (url.origin !== ORIGIN) return route.abort();
     if (!url.pathname.startsWith('/api/')) return route.continue();
     const responses: Record<string, unknown> = {
       '/api/auth/session/refresh': { token: 'local-fixture' },
@@ -138,7 +139,7 @@ test('a cup match decided on penalties says so on the league home card', async (
   const played = new Date(Date.now() - 3 * 3_600_000).toISOString();
   await page.route('**/*', (route) => {
     const url = new URL(route.request().url());
-    if (url.origin !== 'http://127.0.0.1:4173') return route.abort();
+    if (url.origin !== ORIGIN) return route.abort();
     if (!url.pathname.startsWith('/api/')) return route.continue();
     const responses: Record<string, unknown> = {
       '/api/auth/session/refresh': { token: 'local-fixture' },

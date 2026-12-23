@@ -1,10 +1,9 @@
 import { expect, test } from '@playwright/test';
 import { isFontRequest } from './fonts';
 import { withLeagueKind } from './leagueKind';
+import { ORIGIN } from './origin';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
-
-const ORIGIN = 'http://127.0.0.1:4173';
 
 const league = (fields: Record<string, unknown>) =>
   withLeagueKind('matchday', {

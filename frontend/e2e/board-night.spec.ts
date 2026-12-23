@@ -1,8 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
+import { ORIGIN } from './origin';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
-
-const ORIGIN = 'http://127.0.0.1:4173';
 
 /** La liga de juegos tal como la manda `/api/groups/mine`. */
 const group = {

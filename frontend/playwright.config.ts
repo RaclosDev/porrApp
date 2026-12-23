@@ -1,11 +1,12 @@
 import { defineConfig, devices } from '@playwright/test';
+import { E2E_PORT, ORIGIN } from './e2e/origin';
 
 export default defineConfig({
   testDir: './e2e',
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
-  use: { baseURL: 'http://127.0.0.1:4173', trace: 'retain-on-failure' },
+  use: { baseURL: ORIGIN, trace: 'retain-on-failure' },
   projects: [
     {
       name: 'chromium',
@@ -21,8 +22,8 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: 'npm run preview -- --host 127.0.0.1 --port 4173 --strictPort',
-    url: 'http://127.0.0.1:4173',
+    command: `npm run preview -- --host 127.0.0.1 --port ${E2E_PORT} --strictPort`,
+    url: ORIGIN,
     reuseExistingServer: false,
   },
 });
