@@ -1,5 +1,5 @@
 import { appState, type AppState } from '../context/leagueDataMock';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -216,6 +216,24 @@ describe('league home', () => {
     });
     await screen.findByRole('list', { name: 'Top del ranking' });
     expect(screen.queryByRole('heading', { name: 'Invita a tu grupo' })).not.toBeInTheDocument();
+  });
+
+  it('en superviviente, a quien está eliminado no se le pide predecir', async () => {
+    vi.mocked(api.fetchMatchdayFixtures).mockResolvedValue([
+      { matchId: 1, round: 'Jornada 5', predSign: null, locked: false } as MatchdayFixture,
+    ]);
+    renderHome({
+      leagueKind: 'matchday',
+      activeGroupPoolFormat: 'SURVIVOR',
+      isAuthenticated: true,
+      userId: '2',
+      activeCompetitionId: 5,
+      allGames: [match({ round: 'Jornada 5' })],
+      leaderboardData: players.map((p) => ({ ...p, eliminated: p.userId === 2 })) as never,
+    });
+    expect(await screen.findByText('Eliminado')).toBeInTheDocument();
+    await waitFor(() => expect(api.fetchMatchdayFixtures).toHaveBeenCalled());
+    expect(screen.queryByRole('button', { name: /^Predecir \d/ })).not.toBeInTheDocument();
   });
 
   it.each([

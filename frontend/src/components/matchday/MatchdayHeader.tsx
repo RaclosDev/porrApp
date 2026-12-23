@@ -13,6 +13,8 @@ interface MatchdayHeaderProps {
   total: number;
   /** Superviviente: se elige un equipo por jornada, no se predicen todos los partidos. */
   survivor?: boolean;
+  /** Superviviente: ya ha caído. Lo dice su barra; aquí no se le pide equipo. */
+  eliminated?: boolean;
   /** Se está mirando lo que predijo otra persona: mi cuenta no viene a cuento. */
   watching?: string;
   /** Los partidos no se han podido cargar: no se cuenta nada. */
@@ -55,6 +57,7 @@ export default function MatchdayHeader({
   predicted,
   total,
   survivor = false,
+  eliminated = false,
   watching,
   unavailable = false,
   unsent,
@@ -84,7 +87,7 @@ export default function MatchdayHeader({
                 {survivor ? (
                   predicted > 0 ? (
                     'Equipo elegido'
-                  ) : (
+                  ) : eliminated ? null : (
                     'Sin equipo elegido'
                   )
                 ) : allPicked ? (

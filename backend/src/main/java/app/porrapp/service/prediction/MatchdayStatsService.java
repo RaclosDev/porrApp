@@ -75,6 +75,7 @@ public class MatchdayStatsService {
 
         Edition edition = editionRepository.findByLeagueIdAndStatus(groupId, "ACTIVE").orElse(null);
         if (edition == null || edition.getPoolFormat() != PoolFormat.MATCH_DAY
+                && edition.getPoolFormat() != PoolFormat.SURVIVOR
                 && !edition.playsPhase(app.porrapp.model.SeasonPhase.MATCHDAYS)) {
             return new MatchdayStatsDTO(0, List.of());
         }

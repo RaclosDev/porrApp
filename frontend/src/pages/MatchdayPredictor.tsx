@@ -146,6 +146,7 @@ function MatchdayLeague() {
         total={md.counts.predicted + md.counts.pending}
         watching={focus?.name}
         survivor={md.isSurvivor}
+        eliminated={md.survivor?.eliminated}
         unavailable={md.isError && md.fixtures.length === 0}
         unsent={md.unsent}
         discardedNotice={md.discardedNotice}
@@ -158,6 +159,7 @@ function MatchdayLeague() {
       {md.isSurvivor && (
         <SurvivorStatusBar
           status={md.survivor}
+          loading={md.survivorLoading}
           weeks={
             activeCompetitionExternalId === 'nfl' || isNbaRegularSeason(activeCompetitionExternalId)
           }

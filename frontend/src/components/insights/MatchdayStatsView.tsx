@@ -1,3 +1,4 @@
+import { useActiveLeague } from '../../context/leagueData';
 import LoadError from '../LoadError';
 import PaperLoading from '../PaperLoading';
 import { displayRoundLabel } from '../../utils/matchday';
@@ -17,6 +18,11 @@ import { InsightsNotice } from './InsightCard';
  */
 export default function MatchdayStatsView({ groupId }: { groupId: string }) {
   const { data, isPending, error, refetch } = useMatchdayStats(groupId);
+  const { leagueKind, activeGroupPoolFormat, activeGroupWinnerOnly } = useActiveLeague();
+  const survivor = activeGroupPoolFormat === 'SURVIVOR';
+  const fight = leagueKind === 'fightCard';
+  // Sin empate que elegir: superviviente, UFC, tenis, NFL, NBA y LoL.
+  const twoWay = survivor || fight || leagueKind === 'tennisDraw' || activeGroupWinnerOnly;
   const [params, setParams] = useSearchParams();
 
   const rounds = useMemo(() => groupByRound(data?.matches ?? []), [data]);
@@ -63,7 +69,14 @@ export default function MatchdayStatsView({ groupId }: { groupId: string }) {
         className={`grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 ${slide}`}
       >
         {selected.matches.map((m) => (
-          <MatchStatsCard key={m.matchId} match={m} members={data.members} />
+          <MatchStatsCard
+            key={m.matchId}
+            match={m}
+            members={data.members}
+            twoWay={twoWay}
+            fight={fight}
+            survivor={survivor}
+          />
         ))}
       </div>
     </div>

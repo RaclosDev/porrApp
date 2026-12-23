@@ -575,6 +575,14 @@ describe('useMatchdayPredictor: liga superviviente', () => {
     expect(result.current.displayedFixtures).toEqual([]);
   });
 
+  it('a quien ya está eliminado no le queda nada pendiente', async () => {
+    vi.mocked(api.fetchSurvivorStatus).mockResolvedValue({ ...status, eliminated: true });
+    vi.mocked(api.fetchMatchdayFixtures).mockResolvedValue([fixture(1), fixture(2)]);
+    const { result } = await loaded();
+    await waitFor(() => expect(result.current.survivor?.eliminated).toBe(true));
+    expect(result.current.counts).toMatchObject({ predicted: 0, pending: 0 });
+  });
+
   it('elegir otro equipo quita la elección abierta de la jornada y guarda solo la nueva', async () => {
     const { result } = await loaded();
     await waitFor(() => expect(result.current.predictionFor(1).sign).toBe('1'));

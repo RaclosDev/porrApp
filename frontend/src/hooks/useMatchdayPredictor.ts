@@ -433,9 +433,11 @@ export function useMatchdayPredictor() {
     [survivorQuery.data, activeRound],
   );
 
-  // Superviviente: con un equipo elegido la jornada ya no tiene nada pendiente.
+  // Superviviente: con un equipo elegido, o ya eliminado, la jornada no tiene nada pendiente.
   const survivorPicked =
-    isSurvivor && roundFixtures.some((f) => hasPrediction(localPredictions[f.matchId]));
+    isSurvivor &&
+    (Boolean(survivorQuery.data?.eliminated) ||
+      roundFixtures.some((f) => hasPrediction(localPredictions[f.matchId])));
 
   const counts = useMemo(
     () => ({
@@ -478,6 +480,7 @@ export function useMatchdayPredictor() {
     isMatchDay,
     isSurvivor,
     survivor: survivorQuery.data ?? null,
+    survivorLoading: survivorQuery.isLoading,
     usedTeams,
     handleSurvivorPick,
     fixtures,

@@ -130,6 +130,21 @@ class MatchdayStatsServiceTest {
     }
 
     @Test
+    @DisplayName("En superviviente también se ve qué equipo eligió cada cual, solo de lo ya empezado")
+    void survivorShowsStartedMatchesOnly() {
+        edition.setPoolFormat(PoolFormat.SURVIVOR);
+        Match played = match(1L, Instant.now().minus(1, ChronoUnit.DAYS), true, 2, 0);
+        Match upcoming = match(2L, Instant.now().plus(1, ChronoUnit.DAYS), false, null, null);
+        predictions(List.of(signOnly(played, "1"), signOnly(played, "2"), signOnly(upcoming, "1")));
+
+        List<MatchStats> matches = service.getStats(EMAIL, GROUP_ID).matches();
+
+        assertEquals(List.of(1L), matches.stream().map(MatchStats::matchId).toList());
+        assertEquals(1, matches.get(0).homeWins());
+        assertEquals(1, matches.get(0).awayWins());
+    }
+
+    @Test
     @DisplayName("Una liga que no es por jornadas no tiene estadísticas de partidos")
     void bracketLeagueHasNoMatchStats() {
         edition.setPoolFormat(PoolFormat.FULL_BRACKET);

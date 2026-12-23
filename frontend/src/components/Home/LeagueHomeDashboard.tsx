@@ -79,7 +79,6 @@ export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNo
       soonPending === 0 &&
       matches.items.some((match) => !match.finished),
   );
-  const pending = soonPending || (roundPending ?? 0);
   const bracketToFill = useBracketToFill();
   const unfilled = bracketToFill && !countsMatches;
   const settling = loadingOfficialData || loadingLeaderboard || loadingHomeData || loadingSummaries;
@@ -129,6 +128,8 @@ export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNo
   const me = leaderboardData.find(
     (p) => userId != null && p.userId?.toString() === userId.toString(),
   );
+  // Superviviente: a quien ya ha caído no le queda nada que elegir.
+  const pending = me?.eliminated ? 0 : soonPending || (roundPending ?? 0);
   const openRanking = () => void navigate('/ranking');
   const openPredictions = () => void navigate(matches.pendingTo ?? matches.to);
 
