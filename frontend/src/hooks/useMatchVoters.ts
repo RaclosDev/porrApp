@@ -5,6 +5,9 @@ import type { MatchVoters } from '../types/api';
 
 const NO_VOTERS: Omit<MatchVoters, 'matchId'> = { home: [], draw: [], away: [] };
 
+/** Los votantes aún no han llegado: el hueco vacío no significa que nadie haya votado. */
+export const votersLoading = (voters: MatchVoters | undefined) => voters?.home === NO_VOTERS.home;
+
 /** Máximo que acepta el servidor por petición. */
 const MAX_MATCHES = 60;
 
@@ -18,7 +21,7 @@ const MAX_MATCHES = 60;
 export function useMatchVoters(
   groupId: string | number | null | undefined,
   lockedMatchIds: number[],
-  reserved: number[] = lockedMatchIds,
+  reserved: number[] = [],
 ): Map<number, MatchVoters> {
   const ids = [...new Set(lockedMatchIds)].sort((a, b) => a - b).slice(0, MAX_MATCHES);
   const idsKey = ids.join(',');

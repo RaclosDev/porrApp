@@ -215,12 +215,12 @@ export function useMatchdayPredictor() {
   });
 
   /** El borrador local manda en los partidos abiertos y el servidor en los cerrados. */
-  const syncDraft = () => {
+  const syncDraft = (repaint = true) => {
     const merged = mergeDraftWithServer(serverFixtures, readStored(), {
       saving: inFlightRef.current,
       leagueLocked: activeGroupIsLocked,
     });
-    setLocalPredictions(merged.predictions);
+    if (repaint) setLocalPredictions(merged.predictions);
     // Con lo de la portada solo se pinta: qué se guardó y qué no lo dice la respuesta de verdad.
     if (provisional) return;
     persistDraft(merged.draft);
@@ -231,7 +231,7 @@ export function useMatchdayPredictor() {
       setSaveStatus((status) => (status === 'error' ? 'idle' : status));
     }
   };
-  const syncOnData = useEffectEvent(syncDraft);
+  const syncOnData = useEffectEvent(() => syncDraft());
   useEffect(() => {
     if (serverFixtures.length > 0) syncOnData();
   }, [serverFixtures, provisional, storageKey, activeGroupIsLocked]);
@@ -342,8 +342,8 @@ export function useMatchdayPredictor() {
     if (items.length === 0) {
       setSaveErrorMsg('');
       setSaveStatus((status) => (status === 'saved' ? status : 'idle'));
-      // Con lo de la portada, repintar quitaría lo que se acaba de guardar.
-      if (!provisional) syncDraft();
+      // Con una respuesta en camino, repintar con la anterior quitaría lo que se acaba de guardar.
+      syncDraft(!fixturesQuery.isFetching);
       return;
     }
     inFlightRef.current = true;

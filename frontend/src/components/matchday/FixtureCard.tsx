@@ -4,6 +4,7 @@ import AnimatedNumber from '../AnimatedNumber';
 import { CalendarDays, Minus, Plus, Users } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import SignVoters from '../voters/SignVoters';
+import { votersLoading } from '../../hooks/useMatchVoters';
 import type { MatchdayFixture, MatchVoters } from '../../types/api';
 import {
   allowsDraw,
@@ -352,7 +353,7 @@ export default function FixtureCard({
             >
               {settled && (hit ? '✓ ' : '✗ ')}
               <strong>{watching.name}</strong>{' '}
-              {pick ? `predijo ${pick}` : 'no predijo este partido'}
+              {votersLoading(voters) ? '…' : pick ? `predijo ${pick}` : 'no predijo este partido'}
             </p>
           );
         })()}

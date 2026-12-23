@@ -82,6 +82,7 @@ export function useLeaderboard() {
     activeGroupPoolFormat,
     activeGroupAdminIds,
     loadingGroup,
+    leagueKind,
   } = useActiveLeague();
   const { leaderboardData, leaderboardMatchdays, loadingLeaderboard, loadingMatchdays } =
     useLeagueRanking();
@@ -115,11 +116,12 @@ export function useLeaderboard() {
     ? matchdays.findIndex((matchday) => matchday.label === selectedMatchdayInfo.label)
     : -1;
 
-  // Superviviente y goleador reparten puntos fuera de las jornadas: ahí no se sabe cómo iba la general.
+  // Superviviente, temporada completa y goleador reparten puntos fuera de las jornadas: ahí no se sabe cómo iba la general.
   const moves = useMemo(() => {
     const rows = leaderboardData ?? [];
     const outside =
       activeGroupPoolFormat === 'SURVIVOR' ||
+      leagueKind === 'season' ||
       activeGroupPichichi ||
       activeGroupScorerPick ||
       rows.some((row: ParticipantScore) => (row.scorer ?? 0) > 0);
@@ -129,6 +131,7 @@ export function useLeaderboard() {
     matchdays,
     currentMatchday,
     activeGroupPoolFormat,
+    leagueKind,
     activeGroupPichichi,
     activeGroupScorerPick,
   ]);

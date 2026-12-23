@@ -95,6 +95,11 @@ describe('useLeaderboard hook', () => {
     mockAppContext({ ...state, activeGroupScorerPick: true });
     const withScorer = renderHook(() => useLeaderboard());
     expect(withScorer.result.current.results.every((r) => r.moved === undefined)).toBe(true);
+
+    // En la temporada completa el total también trae zonas y cuadro.
+    mockAppContext({ ...state, leagueKind: 'season' });
+    const season = renderHook(() => useLeaderboard());
+    expect(season.result.current.results.every((r) => r.moved === undefined)).toBe(true);
   });
 
   it('espera a saber qué liga es, pero no a los partidos de la competición', () => {

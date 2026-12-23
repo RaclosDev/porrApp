@@ -130,12 +130,10 @@ function MatchdayLeague() {
     setNavigated(true);
   }
   const roundSlide = useSlideDirection(md.roundIndex);
-  const voters = useMatchVoters(
-    activeGroupId,
-    md.fixtures
-      .filter((fixture) => fixture.locked || activeGroupIsLocked)
-      .map((fixture) => fixture.matchId),
-  );
+  const lockedIds = md.fixtures
+    .filter((fixture) => fixture.locked || activeGroupIsLocked)
+    .map((fixture) => fixture.matchId);
+  const voters = useMatchVoters(activeGroupId, lockedIds, lockedIds);
 
   return (
     <div className="md-page paper-panel album-sheet">

@@ -60,7 +60,9 @@ export default function TennisSearch({
   const row = rows.find((r) => r.matchId === requestedMatch) ?? rows[rows.length - 1];
 
   const voters = useMatchVoters(groupId, row ? [row.matchId] : []);
-  const pickers = row ? matchPickers(voters.get(row.matchId), row.side) : null;
+  // Sin respuesta aún no se sabe quién lo eligió: no se dice «Nadie».
+  const pickers =
+    row && voters.has(row.matchId) ? matchPickers(voters.get(row.matchId), row.side) : null;
 
   if (isPending) {
     return <PaperLoading label="Cargando el buscador" embedded />;
