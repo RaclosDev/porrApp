@@ -2,15 +2,14 @@ package app.porrapp.controller;
 
 import app.porrapp.dto.MatchRadarDTO;
 import app.porrapp.dto.MatchResponseDTO;
-import app.porrapp.model.Fight;
 import app.porrapp.model.Match;
 import app.porrapp.service.tournament.MatchService;
+import app.porrapp.service.tournament.SeasonMatches;
 import lombok.RequiredArgsConstructor;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-import java.util.Map;
 
 /** Partidos sincronizados de ESPN (solo lectura). */
 @RestController
@@ -19,6 +18,7 @@ import java.util.Map;
 public class MatchController {
 
     private final MatchService matchService;
+    private final SeasonMatches seasonMatches;
 
     /**
      * Partidos de una competición. Sin competición no hay respuesta: mezclar las de todas no le sirve a
@@ -26,8 +26,9 @@ public class MatchController {
      */
     @GetMapping
     public List<MatchResponseDTO> getMatches(@RequestParam Long competitionId) {
+        // Fuera de la caché: una competición propia no se enseña aunque su lista estuviera guardada.
         matchService.requirePublicCompetition(competitionId);
-        return publicDtos(matchService.getMatchesByCompetition(competitionId));
+        return seasonMatches.of(competitionId);
     }
 
     /** En juego, últimos terminados y próximos de una competición. */
@@ -51,9 +52,6 @@ public class MatchController {
     }
 
     private List<MatchResponseDTO> publicDtos(List<Match> matches) {
-        List<Match> visible = matchService.publicOnly(matches);
-        // Las peleas de la UFC llevan su resultado (ganador, método, asalto y tiempo), no un marcador.
-        Map<Long, Fight> fights = matchService.fightsOf(visible);
-        return visible.stream().map(m -> MatchResponseDTO.fromEntity(m, fights.get(m.getId()))).toList();
+        return seasonMatches.publicDtos(matches);
     }
 }

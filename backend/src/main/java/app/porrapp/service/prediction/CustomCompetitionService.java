@@ -387,7 +387,7 @@ public class CustomCompetitionService {
     }
 
     @Transactional
-    @CacheEvict(value = {"matchRadar", "competitionStandings", "matchdayStats"}, allEntries = true)
+    @CacheEvict(value = {"matches", "matchRadar", "competitionStandings", "matchdayStats"}, allEntries = true)
     public MatchResponseDTO setResult(Long leagueId, Long matchId, String email, CustomResultRequest request) {
         Competition competition = ownedCompetition(leagueId, email);
         Match match = matchRepository.findById(matchId)

@@ -292,8 +292,9 @@ public class WebSocketService {
     }
 
     /** Cachés con una entrada por competición. */
-    static final List<String> COMPETITION_RESULT_CACHES = List.of("matchRadar", "matchShowcase", "competitionStandings");
-    static final List<String> COMPETITION_CLOCK_CACHES = List.of("matchRadar", "matchShowcase");
+    static final List<String> COMPETITION_RESULT_CACHES = List.of(
+            "matches", "matchRadar", "matchShowcase", "competitionStandings");
+    static final List<String> COMPETITION_CLOCK_CACHES = List.of("matches", "matchRadar", "matchShowcase");
 
     /**
      * Han cambiado resultados o equipos solo de esas competiciones: se borran sus entradas de caché y el
