@@ -72,6 +72,14 @@ describe('startAutoRecover', () => {
     expect(status()).toBe('success');
   });
 
+  it('con el servidor vivo, una consulta que falla siempre no se repite sin fin', async () => {
+    probe.mockResolvedValue({ ok: true });
+    const load = vi.fn().mockRejectedValue(new ApiError(500, 'roto'));
+    show(load);
+    await vi.advanceTimersByTimeAsync(3_600_000);
+    expect(load).toHaveBeenCalledTimes(3);
+  });
+
   it('lo que ya no está en pantalla no se pide', async () => {
     const leave = show(vi.fn().mockRejectedValue(new ApiError(503, 'caído')));
     await vi.advanceTimersByTimeAsync(100);

@@ -75,7 +75,7 @@ it('en unas eliminatorias sorteadas se sigue ofreciendo mientras quede un cruce 
     away,
     winner,
   });
-  state.rounds = [{ round: 'r16', ties: [tie('A', 'B'), tie('C', 'D')] }];
+  state.rounds = [{ round: 'r16', drawn: true, ties: [tie('A', 'B'), tie('C', 'D')] }];
   state.prediction = { data: { customRounds: [['A', null]] } };
   expect(offered(draw)).toBe(true);
   // Ya cerrado, no hay nada que hacer.
@@ -84,9 +84,9 @@ it('en unas eliminatorias sorteadas se sigue ofreciendo mientras quede un cruce 
   state.locked = [];
   state.prediction = { data: { customRounds: [['A', 'D']] } };
   expect(offered(draw)).toBe(false);
-  // La ronda siguiente cuenta cuando se conocen sus dos equipos.
-  state.rounds.push({ round: 'qf', ties: [tie('A', null)] });
+  // La ronda siguiente cuenta cuando está sorteada entera.
+  state.rounds.push({ round: 'qf', drawn: false, ties: [tie('A', null), tie('B', 'C')] });
   expect(offered(draw)).toBe(false);
-  state.rounds[1] = { round: 'qf', ties: [tie('A', 'D')] };
+  state.rounds[1] = { round: 'qf', drawn: true, ties: [tie('A', 'D')] };
   expect(offered(draw)).toBe(true);
 });

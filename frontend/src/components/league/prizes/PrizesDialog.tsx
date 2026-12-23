@@ -76,8 +76,12 @@ export default function PrizesDialog({ league, administers, onClose }: Props) {
   const config = data?.config ?? null;
   const showForm = administers && !isPending && !error && (editing || !config);
 
+  // Solo la primera carga tapa el contenido: si el ranking se vuelve a pedir, lo escrito no se pierde.
+  const [ready, setReady] = useState(false);
+  if (!ready && !isPending && !loadingLeaderboard) setReady(true);
+
   let body;
-  if (isPending || loadingLeaderboard) {
+  if (isPending || (loadingLeaderboard && !ready)) {
     body = <PaperLoading label="Cargando premios" embedded />;
   } else if (error) {
     body = (

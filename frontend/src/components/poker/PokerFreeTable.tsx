@@ -44,9 +44,10 @@ export default function PokerFreeTable({
   // La escena 3D entera va detrás de todo el escenario y aquí queda solo el hueco del crupier, con su imagen
   // fija hasta que la escena se pinta (o para siempre, si no llega a pintarse).
   const [live, setLive] = useState(false);
+  const use3d = !scene && canRender3d();
   const figure = scene ?? (
     <div className="poker-empty-crupier poker-empty-3dspace" aria-hidden="true">
-      {!live && <CrupierStill asleep={asleep} holding={holding} />}
+      {!(use3d && live) && <CrupierStill asleep={asleep} holding={holding} />}
     </div>
   );
   return (
@@ -56,7 +57,7 @@ export default function PokerFreeTable({
       aria-label={heading ? undefined : (title ?? undefined)}
     >
       <div className="poker-empty-stage">
-        {!scene && canRender3d() && (
+        {use3d && (
           <Crupier3D
             cue={cue}
             asleep={asleep}

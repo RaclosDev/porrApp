@@ -3,6 +3,8 @@ import { isApiError } from './apiError';
 
 const BASE_DELAY_MS = 3_000;
 const MAX_DELAY_MS = 60_000;
+/** Veces que se repite una consulta que falla con el servidor vivo: su problema no es un corte. */
+const MAX_TRIES = 2;
 /** Público, sin base de datos ni cupo: solo dice si el servidor ya contesta. */
 const PROBE_URL = '/actuator/health/liveness';
 
@@ -10,7 +12,7 @@ const PROBE_URL = '/actuator/health/liveness';
 const isPassing = (error: unknown): boolean =>
   isApiError(error) && (error.status === 0 || error.status >= 500 || error.status === 429);
 
-/** Solo lo que está en pantalla y se ha quedado con error; si se está pidiendo, ya va de camino. */
+/** Lo que se ha quedado con error; si se está pidiendo, ya va de camino. */
 const isStuck = (query: Query): boolean =>
   query.state.status === 'error' &&
   query.state.fetchStatus === 'idle' &&
@@ -24,7 +26,10 @@ const delayFor = (attempt: number, limited: boolean): number =>
 
 async function serverAnswers(): Promise<boolean> {
   try {
-    const res = await fetch(PROBE_URL, { cache: 'no-store', signal: AbortSignal.timeout(10_000) });
+    const res = await fetch(PROBE_URL, {
+      cache: 'no-store',
+      signal: AbortSignal.timeout?.(10_000),
+    });
     return res.ok;
   } catch {
     return false;
@@ -42,8 +47,10 @@ export function startAutoRecover(client: QueryClient): () => void {
   let attempt = 0;
   let limitedUntil = 0;
   let checking = false;
+  let tries = new WeakMap<Query, number>();
 
-  const stuck = () => cache.findAll({ type: 'active', predicate: isStuck });
+  const canRetry = (query: Query) => isStuck(query) && (tries.get(query) ?? 0) < MAX_TRIES;
+  const stuck = () => cache.findAll({ type: 'active', predicate: canRetry });
 
   const schedule = () => {
     if (timer !== undefined || checking) return;
@@ -66,11 +73,14 @@ export function startAutoRecover(client: QueryClient): () => void {
     checking = true;
     attempt++;
     try {
-      if (stuck().length > 0 && (await serverAnswers()))
+      if (stuck().length > 0 && (await serverAnswers())) {
+        const failed = stuck();
+        failed.forEach((query) => tries.set(query, (tries.get(query) ?? 0) + 1));
         await client.refetchQueries(
-          { type: 'active', predicate: isStuck },
+          { type: 'active', predicate: (query) => failed.includes(query) },
           { cancelRefetch: false },
         );
+      }
     } finally {
       checking = false;
       schedule();
@@ -78,6 +88,7 @@ export function startAutoRecover(client: QueryClient): () => void {
   };
 
   const now = () => {
+    tries = new WeakMap();
     if (stuck().length > 0 && Date.now() >= limitedUntil) void check();
     else schedule();
   };

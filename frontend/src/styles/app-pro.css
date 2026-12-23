@@ -681,7 +681,7 @@ body:has(.offline-wait) .offline-pill {
 }
 
 /* Letra del sistema muy grande. */
-@media (max-width: 20em) {
+@media (max-width: 19.99em) {
   .home-list-header:has(.round-participants) {
     flex-wrap: wrap;
   }

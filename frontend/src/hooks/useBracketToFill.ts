@@ -30,15 +30,18 @@ export function useBracketToFill(): boolean {
     // Sorteo a sorteo se guarda cruce a cruce: hecha a medias, o con una ronda nueva, sigue por rellenar.
     const rounds = lock.state?.knockoutRounds ?? [];
     const picks = prediction?.data?.customRounds;
-    return rounds.some((round, index) =>
-      round.ties.some(
-        (tie, position) =>
-          tie.home &&
-          tie.away &&
-          !tie.winner &&
-          !isPickOf(tie, picks?.[index]?.[position]) &&
-          !lock.pickLocked(index, position),
-      ),
+    return rounds.some(
+      (round, index) =>
+        // Hasta que no está sorteada entera no deja elegir ningún cruce.
+        round.drawn &&
+        round.ties.some(
+          (tie, position) =>
+            tie.home &&
+            tie.away &&
+            !tie.winner &&
+            !isPickOf(tie, picks?.[index]?.[position]) &&
+            !lock.pickLocked(index, position),
+        ),
     );
   }
   return allGames.some(

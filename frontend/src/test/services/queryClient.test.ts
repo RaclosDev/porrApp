@@ -3,9 +3,12 @@ import { ApiError } from '../../services/apiError';
 import { queryClient, shouldRetryQuery } from '../../services/queryClient';
 
 describe('shouldRetryQuery', () => {
-  it.each([429, 400, 401, 403, 404, 409, 410, 422])('no repite un %i: no puede mejorar', (status) => {
-    expect(shouldRetryQuery(0, new ApiError(status, 'No'))).toBe(false);
-  });
+  it.each([429, 400, 401, 403, 404, 409, 410, 422])(
+    'no repite un %i: no puede mejorar',
+    (status) => {
+      expect(shouldRetryQuery(0, new ApiError(status, 'No'))).toBe(false);
+    },
+  );
 
   it.each([0, 408, 500, 502, 503, 504])('repite un %i una vez', (status) => {
     expect(shouldRetryQuery(0, new ApiError(status, 'Fallo'))).toBe(true);
