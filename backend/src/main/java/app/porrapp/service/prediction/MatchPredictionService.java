@@ -110,7 +110,7 @@ public class MatchPredictionService {
     }
 
     /** La liga predice partidos sueltos; una temporada completa, solo si juega la fase de jornadas. */
-    private static boolean takesMatchPredictions(Edition edition) {
+    static boolean takesMatchPredictions(Edition edition) {
         return PoolFormat.takesMatchPredictions(edition.getPoolFormat())
                 && (edition.getPoolFormat() != PoolFormat.SEASON || edition.playsPhase(SeasonPhase.MATCHDAYS));
     }
