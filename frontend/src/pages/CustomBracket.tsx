@@ -88,7 +88,8 @@ function CustomBracketEditor() {
   // Solo hay un pronóstico por persona: se guarda con el nombre que ya tuviera o el del participante.
   const [predictionName, setPredictionName] = useState('');
   const [revision, setRevision] = useState(0);
-  const [loadedKey, setLoadedKey] = useState('');
+  // Lo último cargado, no su identificador: al volver la red es la misma predicción con otro contenido.
+  const [loaded, setLoaded] = useState<typeof saved>();
   const [draftRead, setDraftRead] = useState(false);
 
   const {
@@ -100,13 +101,13 @@ function CustomBracketEditor() {
   } = useCustomBracketData(activeGroupId, official, allGames);
 
   useEffect(() => {
-    if (!saved || saved.key === loadedKey) return;
-    setLoadedKey(saved.key);
+    if (!saved || saved === loaded) return;
+    setLoaded(saved);
     if (revision > 0) return;
     setGroups(saved.data?.groups ?? {});
     setPicks((saved.data?.customRounds ?? []).map((round) => round.map((pick) => pick ?? '')));
     setPredictionName(saved.predictionName ?? '');
-  }, [saved, loadedKey, revision]);
+  }, [saved, loaded, revision]);
 
   const groupTeams = useMemo(() => teamsByGroup(teams), [teams]);
   const firstRound = useMemo(() => firstRoundPairs(matches, official), [matches, official]);
