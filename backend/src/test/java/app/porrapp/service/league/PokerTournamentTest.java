@@ -540,22 +540,6 @@ class PokerTournamentTest {
         assertThat(session.getEliminations()).containsExactly(3L, 1L);
     }
 
-    @Test
-    void theOpenTableGivesTheRoundingRestToTheFirstPlaceAndClosedOnesStayAsTheyWere() {
-        var session = activeSession();
-        session.setSettings(new Settings(750, 100, null, null, List.of(70, 30),
-                List.of(new BlindLevel(10, 1, 2, 0)), null, null, 100, null, true));
-        session.setEntries(java.util.stream.LongStream.rangeClosed(1, 7)
-                .mapToObj(id -> new Entry(id, "J" + id, 0, 0)).toList());
-        session.setEliminations(List.of(7L, 6L, 5L, 4L, 3L, 2L));
-        var open = PokerTournament.view(session, 1000);
-        assertThat(open.prizes().stream().mapToLong(Long::longValue).sum()).isEqualTo(open.potCents()).isEqualTo(5250);
-        session.setClosedAt(1000L);
-        var closed = PokerTournament.view(session, 1000);
-        assertThat(closed.leftoverCents()).isEqualTo(50);
-        assertThat(closed.prizes().getFirst()).isEqualTo(open.prizes().getFirst() - 50);
-    }
-
     private PokerSession activeSession() {
         var session = new PokerSession();
         session.setId(1L);

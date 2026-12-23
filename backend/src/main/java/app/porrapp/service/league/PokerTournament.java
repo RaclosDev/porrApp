@@ -594,7 +594,7 @@ final class PokerTournament {
     /**
      * Premios según entradas, cada uno al billete más cercano del paso del torneo (justo en la mitad, hacia
      * abajo) y sin que un puesto cobre más que el de arriba. Si así se pasa del bote, baja el que menos subió
-     * al redondear. Lo que no se reparte queda aparte: la mesa y el cierre se lo proponen al primero.
+     * al redondear. Lo que no se reparte no va al primero: queda como sobrante, por si la mesa lo dona.
      */
     static List<Long> prizesByEntries(long pot, int places, long step) {
         double[] exact = sharesByEntries(places);
@@ -711,9 +711,6 @@ final class PokerTournament {
         List<Long> order = session.getEliminations();
         long pot = pot(session);
         List<Long> prizes = prizes(pot, settings, entries);
-        // En la mesa, el primero se lleva también lo que no llega al redondeo; los cerrados siguen como estaban.
-        if (session.getClosedAt() == null) prizes = withRest(prizes, pot);
-        List<Long> closedPrizes = prizes;
         List<Long> points = points(settings, entries, session.getClosedAt());
         long forPlaying = settings.byEntries() ? POINTS_FOR_PLAYING : 0;
         List<Result> results = session.getClosedAt() == null ? List.of() : entries.stream()
@@ -737,7 +734,7 @@ final class PokerTournament {
                         tiedIndex = tied.indexOf(entry);
                     }
                     long prize = entry.prizeCents() != null ? entry.prizeCents()
-                            : share(closedPrizes, place, tiedCount, tiedIndex);
+                            : share(prizes, place, tiedCount, tiedIndex);
                     BigDecimal earned = entry.points() != null ? entry.points()
                             : BigDecimal.valueOf(forPlaying + share(points, place, tiedCount, tiedIndex), 2);
                     return new Result(entry.playerId(), entry.name(), place, paid(entry, settings),
@@ -749,14 +746,6 @@ final class PokerTournament {
                 session.getStartedAt(), session.getClosedAt(), settings, entries, order,
                 clockAt(session.getBlindClock(), settings.levels(), now), pot, prizes, results, leftover,
                 Place.of(session.getPlaceName(), session.getPlaceAddress()), session.getStartTime(), session.getEdits());
-    }
-
-    private static List<Long> withRest(List<Long> prizes, long pot) {
-        long rest = pot - prizes.stream().mapToLong(Long::longValue).sum();
-        if (rest <= 0) return prizes;
-        var full = new ArrayList<>(prizes);
-        full.set(0, full.getFirst() + rest);
-        return List.copyOf(full);
     }
 
     /** Guarda dónde se juega; con null se queda sin lugar. */

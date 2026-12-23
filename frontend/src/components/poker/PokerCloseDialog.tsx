@@ -95,7 +95,6 @@ export default function PokerCloseDialog({
   const [money, setMoney] = useState<MoneySplit>(counted ? 'ICM' : 'EQUAL');
   const suggest = (nextDraft: PrizeDraft, nextMoney: MoneySplit) =>
     suggestPayouts(standings, draftPrizes(nextDraft, pot), {
-      pot,
       step,
       money: nextMoney,
       points: counted ? pactPoints : 'EQUAL',

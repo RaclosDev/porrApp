@@ -43,7 +43,6 @@ describe('pokerPayouts', () => {
       { place: 4, playerId: 4, tied: [4] },
     ];
     const equal = suggestPayouts(standings, [10000, 6000, 4000], {
-      pot: 20000,
       step: 1000,
       money: 'EQUAL',
       points: 'EQUAL',
@@ -55,13 +54,12 @@ describe('pokerPayouts', () => {
       { playerId: 4, prizeCents: 0, points: 0 },
     ]);
     const byChips = suggestPayouts(standings, [10000, 6000, 4000], {
-      pot: 20000,
       step: 1000,
       money: 'ICM',
       points: 'ICM',
     });
-    // ICM redondea hacia abajo: los 1.000 que no llegan a un paso van a quien más fichas tiene.
-    expect(byChips.map((row) => row.prizeCents)).toEqual([9000, 7000, 4000, 0]);
+    // ICM redondea hacia abajo: los 1.000 que no llegan a un paso se quedan de sobrante.
+    expect(byChips.map((row) => row.prizeCents)).toEqual([8000, 7000, 4000, 0]);
     expect(byChips[0].points + byChips[1].points).toBe(8);
     expect(byChips[0].points).toBeGreaterThan(byChips[1].points);
   });
@@ -74,44 +72,13 @@ describe('pokerPayouts', () => {
         { place: 2, playerId: 3, tied: [2, 3] },
       ],
       [5000, 3000, 1000],
-      { pot: 9000, step: 100, money: 'ICM', points: 'EQUAL' },
+      { step: 100, money: 'ICM', points: 'EQUAL' },
     );
     expect(tied.map((row) => [row.prizeCents, row.points])).toEqual([
       [5000, 5],
       [2000, 2],
       [2000, 2],
     ]);
-  });
-
-  describe('lo que no llega al redondeo', () => {
-    // Siete entradas de 7,50 €: 52,50 € que no se pueden repartir en euros justos.
-    const split = (chips: (number | undefined)[], money: 'ICM' | 'EQUAL' = 'EQUAL') => {
-      const payouts = suggestPayouts(
-        chips.map((own, index) => ({
-          place: own === undefined ? index + 1 : 1 + chips.filter((o) => o! > own).length,
-          playerId: index + 1,
-          tied: own === undefined ? [index + 1] : [1, 2, 3],
-          chips: own,
-        })),
-        [2500, 1700, 1000],
-        { pot: 5250, step: 100, money, points: 'EQUAL' },
-      ).map((row) => row.prizeCents);
-      expect(payouts.reduce((sum, cents) => sum + cents, 0)).toBe(5250);
-      return payouts;
-    };
-
-    it('va al ganador', () => {
-      expect(split([undefined, undefined, undefined])).toEqual([2550, 1700, 1000]);
-    });
-    it('si pactan, a quien más fichas tiene', () => {
-      expect(split([10, 30, 20])).toEqual([1700, 1850, 1700]);
-      const byChips = split([10, 30, 20], 'ICM');
-      expect(byChips[1]).toBeGreaterThan(byChips[2]);
-    });
-    it('sin contar fichas o empatados, a partes iguales en céntimos', () => {
-      expect(split([0, 0, 0])).toEqual([1750, 1750, 1750]);
-      expect(split([10, 20, 20])).toEqual([1700, 1775, 1775]);
-    });
   });
 
   it('usa los puntos elegidos por puesto y rellena con 0 los puestos sin puntos', () => {
@@ -124,7 +91,7 @@ describe('pokerPayouts', () => {
         { place: 2, playerId: 2, tied: [2] },
       ],
       [7000, 3000],
-      { pot: 10000, step: 100, money: 'EQUAL', points: 'EQUAL', prizePoints: [12, 7] },
+      { step: 100, money: 'EQUAL', points: 'EQUAL', prizePoints: [12, 7] },
     );
     expect(payouts.map((payout) => payout.points)).toEqual([12, 7]);
   });
@@ -156,7 +123,7 @@ describe('pokerPayouts', () => {
         { place: 3, playerId: 3, tied: [3] },
       ],
       [1400, 900],
-      { pot: 2300, step: 100, money: 'EQUAL', points: 'EQUAL', prizePoints: [4, 2], forPlaying: 1 },
+      { step: 100, money: 'EQUAL', points: 'EQUAL', prizePoints: [4, 2], forPlaying: 1 },
     );
     expect(payouts.map((row) => row.points)).toEqual([5, 3, 1]);
     expect(payouts.map((row) => row.prizeCents)).toEqual([1400, 900, 0]);

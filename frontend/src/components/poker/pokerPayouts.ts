@@ -141,14 +141,13 @@ export type MoneySplit = 'ICM' | 'EQUAL';
 /**
  * Reparto sugerido al cerrar. Los eliminados cobran su puesto redondeado; si varios siguen en la mesa
  * (pacto), se reparten los premios de sus puestos por ICM o a partes iguales. Los empates sin pacto
- * comparten lo de sus puestos. El dinero se redondea hacia abajo y lo que no llega se suma al primero
- * (ver `withRest`): el bote se propone entero y solo sobra si quien cierra pone otras cantidades.
+ * comparten lo de sus puestos. El dinero siempre se redondea hacia abajo: lo que no se reparte queda
+ * como sobrante, a la vista para que la mesa decida si lo dona.
  */
 export function suggestPayouts(
   standings: PayoutStanding[],
   prizes: number[],
   options: {
-    pot: number;
     step: number;
     money: MoneySplit;
     points: PactPoints;
@@ -191,35 +190,12 @@ export function suggestPayouts(
     });
   }
 
-  return withRest(
-    standings,
-    standings.map((row) => {
-      const payout = result.get(row.playerId) ?? { prizeCents: 0, points: 0 };
-      return {
-        playerId: row.playerId,
-        prizeCents: payout.prizeCents,
-        points: payout.points / 100 + (options.forPlaying ?? 0),
-      };
-    }),
-    options.pot,
-  );
-}
-
-/**
- * Suma al primero lo que quedó del bote al redondear. Si pactan o empatan en cabeza, a quien más fichas
- * tenga; y si también empatan a fichas (o no se contaron), se lo parten en céntimos.
- */
-function withRest(standings: PayoutStanding[], payouts: PokerPayout[], pot: number) {
-  const rest = pot - payouts.reduce((sum, payout) => sum + payout.prizeCents, 0);
-  if (rest <= 0) return payouts;
-  const pact = standings.filter((row) => row.chips !== undefined);
-  const heads = pact.length > 1 ? pact : standings.filter((row) => row.place === 1);
-  const most = Math.max(...heads.map((row) => row.chips ?? 0));
-  const winners = heads.filter((row) => (row.chips ?? 0) === most).map((row) => row.playerId);
-  return payouts.map((payout) => {
-    const index = winners.indexOf(payout.playerId);
-    if (index < 0) return payout;
-    const share = Math.floor(rest / winners.length) + Number(index < rest % winners.length);
-    return { ...payout, prizeCents: payout.prizeCents + share };
+  return standings.map((row) => {
+    const payout = result.get(row.playerId) ?? { prizeCents: 0, points: 0 };
+    return {
+      playerId: row.playerId,
+      prizeCents: payout.prizeCents,
+      points: payout.points / 100 + (options.forPlaying ?? 0),
+    };
   });
 }
