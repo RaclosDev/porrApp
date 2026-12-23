@@ -2,7 +2,7 @@ import { createContext, useContext, useMemo, useState, type ReactNode } from 're
 import PersonCard from './PersonCard';
 import { UserAvatar } from './Avatar';
 import ZoomableAvatar from './ZoomableAvatar';
-import { useLeagueRanking } from '../context/leagueData';
+import { useLeagueRanking, useSession } from '../context/leagueData';
 import { displayRoundLabel } from '../utils/matchday';
 import type { MatchdayPoints, ParticipantScore } from '../types/api';
 import { rankByTotal } from '../utils/leaderboardRank';
@@ -112,10 +112,38 @@ export function PlayerName({
 /** Puntos con su unidad: «18 pts», «1 pt». */
 const pts = (value: number, text = String(value)) => `${text} ${value === 1 ? 'pt' : 'pts'}`;
 
-function matchdayStats(id: number, rows: ParticipantScore[], matchdays: MatchdayPoints[]) {
+/** Las jornadas terminadas desde la primera en que puntuó cada uno: antes quizá aún no jugaba. */
+function playedSince(ids: number[], matchdays: MatchdayPoints[]) {
+  const finished = matchdays.filter((matchday) => matchday.finished);
+  const first = ids.map((id) =>
+    finished.findIndex((matchday) => String(id) in matchday.pointsByPrediction),
+  );
+  return first.includes(-1) ? [] : finished.slice(Math.max(...first));
+}
+
+/** Jornadas que ha ganado cada uno al otro. El servidor solo manda los puntos positivos: sin dato son 0. */
+function duel(mine: number, theirs: number, matchdays: MatchdayPoints[]) {
+  let won = 0;
+  let lost = 0;
+  playedSince([mine, theirs], matchdays).forEach(({ pointsByPrediction }) => {
+    const diff =
+      (pointsByPrediction[String(mine)] ?? 0) - (pointsByPrediction[String(theirs)] ?? 0);
+    if (diff > 0) won++;
+    else if (diff < 0) lost++;
+  });
+  return won + lost > 0 ? { won, lost } : null;
+}
+
+function matchdayStats(
+  row: ParticipantScore,
+  rows: ParticipantScore[],
+  matchdays: MatchdayPoints[],
+) {
+  const { id } = row;
   const paidIds = rows.filter((row) => !row.pending).map((row) => String(row.id));
-  const played = matchdays.filter(
-    (matchday) => matchday.finished && String(id) in matchday.pointsByPrediction,
+  // Una jornada a cero también cuenta en la media; a quien ya está eliminado, no.
+  const played = playedSince([id], matchdays).filter(
+    (matchday) => !row.eliminated || String(id) in matchday.pointsByPrediction,
   );
   const entries = played.map((matchday) => {
     const points = matchday.pointsByPrediction[String(id)] ?? 0;
@@ -148,22 +176,31 @@ function matchdayStats(id: number, rows: ParticipantScore[], matchdays: Matchday
 
 function PlayerCard({ player, onClose }: { player: PlayerRef; onClose: () => void }) {
   const { leaderboardData, leaderboardMatchdays } = useLeagueRanking();
-  const { row, rank, stats } = useMemo(() => {
+  const { userId: myId } = useSession();
+  const { row, rank, stats, versus } = useMemo(() => {
     const rows = leaderboardData as ParticipantScore[];
     const byRank = rankByTotal(rows);
-    const own = rows.filter((entry) =>
-      player.predictionId != null
-        ? String(entry.id) === String(player.predictionId)
-        : player.userId != null && String(entry.userId) === String(player.userId),
-    );
     // Con varias predicciones y sin una concreta, la mejor colocada.
-    const found = [...own].sort((a, b) => b.total - a.total)[0] ?? null;
+    const best = (own: ParticipantScore[]) => [...own].sort((a, b) => b.total - a.total)[0] ?? null;
+    const bestOf = (who: number | string | null | undefined) =>
+      who ? best(rows.filter((entry) => String(entry.userId) === String(who))) : null;
+    const found =
+      player.predictionId != null
+        ? (rows.find((entry) => String(entry.id) === String(player.predictionId)) ?? null)
+        : bestOf(player.userId);
+    const mine = bestOf(myId);
+    const rivals =
+      found &&
+      mine &&
+      String(found.userId) !== String(myId) &&
+      [found, mine].every((entry) => !entry.pending && !entry.eliminated);
     return {
       row: found,
       rank: found ? (byRank.get(found) ?? null) : null,
-      stats: found ? matchdayStats(found.id, rows, leaderboardMatchdays as MatchdayPoints[]) : null,
+      stats: found ? matchdayStats(found, rows, leaderboardMatchdays as MatchdayPoints[]) : null,
+      versus: rivals ? duel(mine.id, found.id, leaderboardMatchdays as MatchdayPoints[]) : null,
     };
-  }, [leaderboardData, leaderboardMatchdays, player.predictionId, player.userId]);
+  }, [leaderboardData, leaderboardMatchdays, player.predictionId, player.userId, myId]);
 
   const name = player.name;
   const avatarUrl = player.avatarUrl ?? row?.avatarUrl ?? null;
@@ -199,6 +236,16 @@ function PlayerCard({ player, onClose }: { player: PlayerRef; onClose: () => voi
       rank={rank}
       avatar={<ZoomableAvatar url={avatarUrl} name={name} userId={userId} size={112} />}
       stats={row ? cells : undefined}
+      summary={
+        versus && (
+          <p className="player-card-summary">
+            <span aria-hidden="true">{`Jornadas: tú ${versus.won} – ${versus.lost}`}</span>
+            <span className="sr-only">
+              {`Jornadas ganadas entre los dos: tú ${versus.won}, ${name} ${versus.lost}`}
+            </span>
+          </p>
+        )
+      }
       recent={
         stats
           ? {

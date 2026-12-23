@@ -22,6 +22,15 @@ export function routeUsesLeagueData(pathname: string): boolean {
   return !WITHOUT_LEAGUE_DATA.has(path) && !path.startsWith('/ver/');
 }
 
+/** Pantallas de la liga que no enseñan los partidos de la competición: pedirlos es bajar la temporada entera. */
+const WITHOUT_MATCHES = new Set(['/ranking', '/jornadas', '/tabla', '/mis-ligas']);
+
+/** ¿Conviene pedir los partidos de la competición antes de que lo haga la pantalla? */
+export function routeUsesMatches(pathname: string): boolean {
+  const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
+  return routeUsesLeagueData(path) && !WITHOUT_MATCHES.has(path);
+}
+
 // La dirección actual la mantiene el enrutador (`trackRoutePath`); al arrancar es la del navegador.
 let currentPath = typeof window === 'undefined' ? '/' : window.location.pathname;
 const listeners = new Set<() => void>();
@@ -49,6 +58,15 @@ export function useLeagueDataWanted(): boolean {
   return useSyncExternalStore(
     subscribe,
     () => routeUsesLeagueData(currentPath),
+    () => true,
+  );
+}
+
+/** Lo mismo para los partidos de la competición, que solo usan algunas pantallas de la liga. */
+export function useMatchesWanted(): boolean {
+  return useSyncExternalStore(
+    subscribe,
+    () => routeUsesMatches(currentPath),
     () => true,
   );
 }

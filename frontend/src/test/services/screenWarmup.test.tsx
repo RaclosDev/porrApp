@@ -96,9 +96,14 @@ describe('liga de predicciones', () => {
       .map((query) => query.queryKey[0]);
   };
 
-  it('pide a la vez su ranking, sus jornadas y los partidos de su competición', async () => {
-    const asked = await start('/ranking', { competitionId: 2, ranking: true, matchdays: true });
+  it('en el inicio pide a la vez el ranking, las jornadas y los partidos de su competición', async () => {
+    const asked = await start('/', { competitionId: 2, ranking: true, matchdays: true });
     expect(asked.sort()).toEqual(['leaderboard', 'leaderboardMatchdays', 'matches', 'radar']);
+  });
+
+  it.each(['/ranking', '/jornadas'])('en %s no pide los partidos: no los enseña', async (path) => {
+    const asked = await start(path, { competitionId: 2, ranking: true, matchdays: true });
+    expect(asked.sort()).toEqual(['leaderboard', 'leaderboardMatchdays', 'radar']);
   });
 
   it('con partidos propios no pide los de ninguna competición', async () => {

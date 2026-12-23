@@ -2,6 +2,7 @@ import toast from 'react-hot-toast';
 import { useState, useMemo } from 'react';
 import { useActiveLeague, useLeagueRanking, useSession } from '../context/leagueData';
 import type { MatchdayPoints, ParticipantScore } from '../types/api';
+import { rankMovement } from '../utils/leaderboardRank';
 import { rankingMatchday } from '../utils/matchday';
 import { canvasToPngBlob, shareOrDownload } from '../utils/shareImage';
 
@@ -21,6 +22,8 @@ export interface LeaderboardRow {
   thirdPlaceWinner: string | null;
   /** Posición entre los que han pagado; '-' si no cuenta. */
   rank?: number | '-';
+  /** Puestos que ha subido (o bajado, en negativo) en la general con la última jornada. */
+  moved?: number;
 }
 
 /** Columnas numéricas por las que se puede ordenar la clasificación. */
@@ -112,6 +115,24 @@ export function useLeaderboard() {
     ? matchdays.findIndex((matchday) => matchday.label === selectedMatchdayInfo.label)
     : -1;
 
+  // Superviviente y goleador reparten puntos fuera de las jornadas: ahí no se sabe cómo iba la general.
+  const moves = useMemo(() => {
+    const rows = leaderboardData ?? [];
+    const outside =
+      activeGroupPoolFormat === 'SURVIVOR' ||
+      activeGroupPichichi ||
+      activeGroupScorerPick ||
+      rows.some((row: ParticipantScore) => (row.scorer ?? 0) > 0);
+    return rankMovement(outside ? [] : rows, matchdays, currentMatchday);
+  }, [
+    leaderboardData,
+    matchdays,
+    currentMatchday,
+    activeGroupPoolFormat,
+    activeGroupPichichi,
+    activeGroupScorerPick,
+  ]);
+
   const { results, generalResults, matchdayStats } = useMemo(() => {
     const getMatchdayPoints = (backendScore: ParticipantScore) => {
       if (!selectedMatchdayInfo || backendScore.id == null) return 0;
@@ -135,6 +156,7 @@ export function useLeaderboard() {
         paid: !backendScore.pending,
         thirdPlaceMatch: backendScore.thirdPlaceMatch,
         thirdPlaceWinner: backendScore.thirdPlaceWinner,
+        moved: sortColumn === 'total' ? moves.get(backendScore.id) : undefined,
       };
     });
 
@@ -196,7 +218,7 @@ export function useLeaderboard() {
       generalResults: general.rows,
       matchdayStats: stats,
     };
-  }, [leaderboardData, sortColumn, sortDirection, selectedMatchdayInfo, userId, userName]);
+  }, [leaderboardData, sortColumn, sortDirection, selectedMatchdayInfo, userId, userName, moves]);
 
   const handleShare = async () => {
     setSharing(true);

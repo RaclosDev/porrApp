@@ -3,7 +3,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAllLeagueData } from './useAllLeagueData';
 import { useLeagueDataEffects } from '../../context/leagueEffects';
-import { routeUsesLeagueData, trackRoutePath } from '../../context/leagueDataRoute';
+import {
+  routeUsesLeagueData,
+  routeUsesMatches,
+  trackRoutePath,
+} from '../../context/leagueDataRoute';
 import { readLeagueHint, rememberLeagueHint } from '../../services/leagueKindHint';
 import { LEAGUE_HINT_KEY } from '../../services/sessionHint';
 import { useAppStore } from '../../store/useAppStore';
@@ -57,6 +61,16 @@ describe('routeUsesLeagueData', () => {
   ])('%s sí (o no se toca)', (path) => {
     expect(routeUsesLeagueData(path)).toBe(true);
   });
+});
+
+describe('routeUsesMatches', () => {
+  it.each(['/ranking', '/ranking/', '/jornadas', '/tabla', '/mis-ligas', '/privacidad'])(
+    '%s no los enseña',
+    (path) => expect(routeUsesMatches(path)).toBe(false),
+  );
+  it.each(['/', '/radar', '/bracket', '/grupos'])('%s sí', (path) =>
+    expect(routeUsesMatches(path)).toBe(true),
+  );
 });
 
 const wrapperFor = (client: QueryClient) =>

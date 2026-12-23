@@ -133,6 +133,20 @@
     color: var(--text-muted);
   }
 
+  .lb-move {
+    display: block;
+    margin-top: -4px;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    color: var(--miss);
+  }
+
+  .lb-move.is-up {
+    color: var(--hit);
+  }
+
   .lb-rank.is-podium-1 {
     background: rgba(251, 191, 36, 0.16);
     color: var(--champion-gold);

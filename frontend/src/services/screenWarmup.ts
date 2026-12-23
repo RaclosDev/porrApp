@@ -30,7 +30,10 @@ const LOAD: Record<WarmUpPage, () => Promise<unknown>> = {
 };
 
 /** Lo que cada pantalla pide nada más abrirse, con la misma clave y función que la pantalla. */
-function prefetch({ screen, groupId, hint, needs, search }: WarmUpPlan, client: QueryClient): void {
+function prefetch(
+  { screen, groupId, hint, needs, matches, search }: WarmUpPlan,
+  client: QueryClient,
+): void {
   const params = new URLSearchParams(search);
   switch (screen) {
     // La mesa solo pide el histórico con un torneo empezado: eso lo sabe la pantalla al llegar la liga.
@@ -66,7 +69,7 @@ function prefetch({ screen, groupId, hint, needs, search }: WarmUpPlan, client: 
       if (needs?.ranking) void client.prefetchQuery(leaderboardQuery(groupId));
       if (needs?.matchdays) void client.prefetchQuery(leaderboardMatchdaysQuery(groupId));
       if (needs?.competitionId != null) {
-        void client.prefetchQuery(matchesQuery(needs.competitionId));
+        if (matches) void client.prefetchQuery(matchesQuery(needs.competitionId));
         void client.prefetchQuery(matchRadarQuery(needs.competitionId));
       }
       return;

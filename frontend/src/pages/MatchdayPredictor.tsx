@@ -1,4 +1,5 @@
 import LoadError from '../components/LoadError';
+import { Skeleton } from '../components/SkeletonBlock';
 import MatchdaySkeleton from '../components/matchday/MatchdaySkeleton';
 import LeagueLoadState from '../components/LeagueLoadState';
 import { type ReactNode } from 'react';
@@ -173,6 +174,11 @@ function MatchdayLeague() {
         />
       )}
 
+      {md.isLoading && md.availableRounds.length === 0 && (
+        <div className="md-round-bar" aria-hidden="true">
+          <Skeleton height={44} radius={10} />
+        </div>
+      )}
       {md.availableRounds.length > 0 && (
         <RoundSelector
           rounds={md.availableRounds}

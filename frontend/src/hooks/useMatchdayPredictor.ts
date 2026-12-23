@@ -170,7 +170,7 @@ export function useMatchdayPredictor() {
 
   // La portada ya pidió la jornada en curso: se enseña mientras llega la respuesta de esta pantalla.
   // Se mira una vez, al abrir: si algo la invalida después, no desaparece lo que ya se está viendo.
-  const [fromHome] = useState(() => {
+  const [fromHome, setFromHome] = useState(() => {
     const state = queryClient.getQueryState<MatchdayFixture[]>(
       queryKeys.leagueCurrentRound(activeGroupId),
     );
@@ -201,6 +201,8 @@ export function useMatchdayPredictor() {
   });
   const serverFixtures = fixturesQuery.data ?? EMPTY_FIXTURES;
   const provisional = fixturesQuery.isPlaceholderData;
+  // Con la primera respuesta de verdad, la copia de la portada ya no vuelve a salir.
+  if (fromHome && fixturesQuery.isSuccess && !provisional) setFromHome(null);
   const refreshFixtures = () =>
     queryClient.invalidateQueries({ queryKey: queryKeys.matchdayFixtures(activeGroupId) });
   const fixtures = useClosedOnTime(serverFixtures, () => void refreshFixtures());
@@ -340,7 +342,8 @@ export function useMatchdayPredictor() {
     if (items.length === 0) {
       setSaveErrorMsg('');
       setSaveStatus((status) => (status === 'saved' ? status : 'idle'));
-      syncDraft();
+      // Con lo de la portada, repintar quitaría lo que se acaba de guardar.
+      if (!provisional) syncDraft();
       return;
     }
     inFlightRef.current = true;

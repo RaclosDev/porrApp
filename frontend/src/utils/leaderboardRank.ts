@@ -1,4 +1,4 @@
-import type { ParticipantScore } from '../types/api';
+import type { MatchdayPoints, ParticipantScore } from '../types/api';
 
 /**
  * Puesto de cada fila por puntos totales, con el mismo criterio que la clasificación completa:
@@ -14,6 +14,36 @@ export function rankByTotal(
   return new Map(
     rows.map((row) => [row, row.pending ? null : totals.indexOf(row.total || 0) + 1] as const),
   );
+}
+
+/**
+ * Puestos que ha subido (positivo) o bajado (negativo) cada pronóstico en la general con `last`, la última
+ * jornada con puntos. Vacío si antes de ella nadie había puntuado: no hay clasificación con la que comparar.
+ * Quien no tenía puntos antes tampoco sale, porque puede que aún no jugara.
+ */
+export function rankMovement(
+  rows: readonly ParticipantScore[],
+  matchdays: readonly MatchdayPoints[],
+  last: MatchdayPoints | null,
+): Map<number, number> {
+  const moves = new Map<number, number>();
+  const index = last ? matchdays.indexOf(last) : -1;
+  const scoredBefore = matchdays
+    .slice(0, Math.max(index, 0))
+    .some((matchday) => Object.values(matchday.pointsByPrediction).some((points) => points > 0));
+  if (!last || !scoredBefore) return moves;
+  const before = rows.map((row) => ({
+    ...row,
+    total: (row.total || 0) - (last.pointsByPrediction[String(row.id)] ?? 0),
+  }));
+  const ranksNow = rankByTotal(rows);
+  const ranksBefore = rankByTotal(before);
+  rows.forEach((row, i) => {
+    const now = ranksNow.get(row);
+    const then = ranksBefore.get(before[i]);
+    if (now && then && before[i].total > 0 && now !== then) moves.set(row.id, then - now);
+  });
+  return moves;
 }
 
 /** Cuántos cuentan para el puesto: quien no tiene la cuota pendiente. */

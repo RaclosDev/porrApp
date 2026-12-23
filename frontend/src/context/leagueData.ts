@@ -255,8 +255,8 @@ export function useMatchRadar() {
   };
 }
 
-/** Todos los partidos de la competición activa. */
-export function useLeagueMatches() {
+/** Todos los partidos de la competición activa. Con `needed` a `false` no se piden: solo los ya guardados. */
+export function useLeagueMatches(needed = true) {
   const activeGroupId = useAppStore((s) => s.activeGroupId);
   const wanted = useLeagueDataWanted();
   const {
@@ -276,7 +276,7 @@ export function useLeagueMatches() {
     queryKey: isCustomCompetition
       ? queryKeys.customMatches(activeGroupId)
       : queryKeys.matches(activeCompetitionId),
-    enabled: wanted && (isCustomCompetition ? Boolean(activeGroupId) : competitionReady),
+    enabled: needed && wanted && (isCustomCompetition ? Boolean(activeGroupId) : competitionReady),
     queryFn: async () => {
       if (isCustomCompetition && activeGroupId) {
         return fetchCustomMatches(Number(activeGroupId));

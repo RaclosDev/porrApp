@@ -68,6 +68,35 @@ describe('useLeaderboard hook', () => {
     expect(renderHook(() => useLeaderboard()).result.current.loading).toBe(false);
   });
 
+  it('dice quién ha subido con la última jornada, solo en la general y sin puntos de fuera de ella', () => {
+    const day = (label: string, current: boolean, pointsByPrediction: Record<string, number>) => ({
+      label,
+      current,
+      finished: !current,
+      pointsByPrediction,
+    });
+    // Elena (2) iba segunda con 90 y suma 30; Carlos (1) baja.
+    const state = {
+      ...appState(),
+      activeGroupPichichi: false,
+      activeGroupPoolFormat: 'MATCH_DAY',
+      leaderboardMatchdays: [
+        day('Jornada 1', false, { '1': 100, '2': 90 }),
+        day('Jornada 2', true, { '2': 30 }),
+      ],
+    };
+    mockAppContext(state);
+    const { result } = renderHook(() => useLeaderboard());
+    const moves = () => Object.fromEntries(result.current.results.map((r) => [r.name, r.moved]));
+    expect(moves()).toEqual({ Elena: 1, Carlos: -1, Moroso: undefined });
+    act(() => result.current.handleRankingView('matchday'));
+    expect(moves()).toEqual({ Elena: undefined, Carlos: undefined, Moroso: undefined });
+
+    mockAppContext({ ...state, activeGroupScorerPick: true });
+    const withScorer = renderHook(() => useLeaderboard());
+    expect(withScorer.result.current.results.every((r) => r.moved === undefined)).toBe(true);
+  });
+
   it('espera a saber qué liga es, pero no a los partidos de la competición', () => {
     const state = { ...appState(), loadingLeaderboard: false, loadingMatchdays: false };
     mockAppContext({ ...state, loadingGroup: true });

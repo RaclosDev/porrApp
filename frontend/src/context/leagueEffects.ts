@@ -19,7 +19,7 @@ import {
   useLeagueState,
   useMatchRadar,
 } from './leagueData';
-import { useLeagueDataWanted } from './leagueDataRoute';
+import { useLeagueDataWanted, useMatchesWanted } from './leagueDataRoute';
 import { MATCH_KINDS } from './leagueKind';
 import { forgetLeague, isLeaving, pickMostRecentLeague } from './leagueFallback';
 import { safeLocal } from '../services/safeStorage';
@@ -29,7 +29,7 @@ import { safeLocal } from '../services/safeStorage';
  * esperar a que cargue la pantalla que los enseña. No pinta nada: así solo se repinta quien los usa.
  */
 export function LeagueDataLoader() {
-  useLeagueMatches();
+  useLeagueMatches(useMatchesWanted());
   useMatchRadar();
   useLeagueRanking();
   return null;

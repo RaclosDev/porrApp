@@ -62,6 +62,8 @@ export interface WarmUpPlan {
   hint: LeagueHint;
   /** Qué pide la liga, en una de predicciones. */
   needs?: LeagueNeeds;
+  /** Si la pantalla enseña los partidos de la competición. */
+  matches?: boolean;
   search: string;
   /** Descargar el trozo de la pantalla. */
   loadChunk: boolean;
@@ -130,6 +132,7 @@ export function planWarmUp(location: { pathname: string; search: string }): Warm
         groupId,
         hint: 'other',
         needs,
+        matches: location.pathname === '/',
         search: location.search,
         loadChunk: false,
         prefetch: true,

@@ -159,7 +159,6 @@ function Leaderboard() {
     activeCompetitionName,
   } = useActiveLeague();
   const { setViewerPredictionId } = usePredictionViewer();
-  const { allGames, loading: loadingGames } = useLeagueMatches();
   const { leaderboardError, retryLeaderboard } = useLeagueRanking();
 
   const navigate = useNavigate();
@@ -171,6 +170,8 @@ function Leaderboard() {
       activeGroup.adminUserIds?.some((id) => String(id) === String(userId))),
   );
   const [activeTab, setActiveTab] = useState<RankingTab>('table');
+  // Los partidos solo los usa la gráfica.
+  const { allGames, loading: loadingGames } = useLeagueMatches(activeTab === 'evolution');
   // Tabla y Gráfica entran por el lado hacia el que se cambia de pestaña (T09).
   const tabSlide = useSlideDirection(activeTab === 'table' ? 0 : 1);
   // En móvil el desglose por fase va oculto hasta que se pide.
