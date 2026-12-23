@@ -104,6 +104,11 @@ export function useMatchdayPredictor() {
     requestedRoundIn(location.state),
   );
   const [seeking, setSeeking] = useState(() => wantsPending(location.state));
+  /** Elegir una jornada a mano para la búsqueda. */
+  const chooseRound = (round: string | null) => {
+    setSeeking(false);
+    setSelectedRound(round);
+  };
   const [statusFilter, setStatusFilterState] = useState<StatusFilter>('UPCOMING');
   // Jornada en la que se pulsó «Por jugar» a mano: ahí se respeta aunque esté vacía.
   const [upcomingPickedRound, setUpcomingPickedRound] = useState<string | null>(null);
@@ -556,7 +561,7 @@ export function useMatchdayPredictor() {
     refetch: fixturesQuery.refetch,
     availableRounds,
     selectedRound,
-    setSelectedRound,
+    setSelectedRound: chooseRound,
     roundIndex,
     statusFilter: activeFilter,
     setStatusFilter,

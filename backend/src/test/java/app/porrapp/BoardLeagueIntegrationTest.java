@@ -648,6 +648,33 @@ class BoardLeagueIntegrationTest {
     }
 
     @Test
+    void aTournamentCanContinueTheNextDay() throws Exception {
+        UserAccount owner = user("Anfitrión");
+        JsonNode league = ok(send("POST", "/api/board", owner, Map.of("name", "Dos noches", "players", List.of("Bruno", "Cris"))), 201);
+        String base = "/api/board/" + league.get("id").asLong();
+        long chess = ok(send("POST", base + "/games", owner, Map.of("templateKey", "ajedrez")), 201).get("id").asLong();
+        List<Long> players = new ArrayList<>();
+        league.get("players").forEach(player -> players.add(player.get("id").asLong()));
+        long nightId = ok(send("POST", base + "/tournaments", owner, Map.of("format", "LEAGUE", "gameId", chess,
+                "playerIds", players)), 201).get("nightId").asLong();
+        var night = nights.findById(nightId).orElseThrow();
+        night.setPlayedOn(night.getPlayedOn().minusDays(1));
+        nights.save(night);
+
+        ok(send("GET", base, owner, null), 200);
+        JsonNode next = ok(send("GET", base + "/nights/" + nightId + "/tournament", owner, null), 200);
+        assertThat(next.get("matches")).hasSize(1);
+        assertThat(next.get("roundOpen").asBoolean()).isTrue();
+
+        // Abandonado más de una semana, se cierra solo como las demás partidas.
+        night = nights.findById(nightId).orElseThrow();
+        night.setPlayedOn(night.getPlayedOn().minusDays(8));
+        nights.save(night);
+        ok(send("GET", base, owner, null), 200);
+        assertThat(matches.findByNightIdOrderByIdAsc(nightId)).isEmpty();
+    }
+
+    @Test
     void repeatingTheSameNewMatchGivesOneAndTwoDifferentOnesDoNotShareNumber() throws Exception {
         UserAccount owner = user("Anfitrión");
         JsonNode league = ok(send("POST", "/api/board", owner, Map.of("name", "Doble toque", "players", List.of("Bruno"))), 201);

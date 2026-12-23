@@ -117,6 +117,12 @@ for (const width of [390, 1440]) {
     expect(box.bottom).toBeLessThanOrEqual(box.vh);
     await selector.click();
     await expect(menu).toBeHidden();
+    // Al cerrarse quita su entrada del historial; una carga entera a la vez se anularía.
+    await expect
+      .poll(() =>
+        page.evaluate(() => Boolean((history.state as { porrappDialog?: string })?.porrappDialog)),
+      )
+      .toBe(false);
 
     // En Mis ligas sale una sola vez, con la misma tarjeta que las demás ligas.
     await page.goto('/mis-ligas');

@@ -54,6 +54,8 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class BoardLeagueService {
 
+    /** Días que un torneo a medias espera antes de cerrarse solo. */
+    static final int TOURNAMENT_DAYS = 7;
     static final int MAX_LEAGUES_PER_OWNER = 30;
     static final int MAX_PLAYERS = 40;
     static final int MAX_GAMES = 60;
@@ -174,12 +176,14 @@ public class BoardLeagueService {
 
     /**
      * Las quedadas se cierran solas: una partida que sigue en curso de un día anterior se termina con lo
-     * apuntado y, si no tiene nada apuntado, se quita.
+     * apuntado y, si no tiene nada apuntado, se quita. Un torneo puede seguir otro día: el suyo no se toca hasta
+     * pasada una semana, porque sin un cruce los dos rivales pasarían de ronda.
      *
      * @return si ha cambiado algo
      */
     boolean sweep(League league) {
-        List<BoardMatch> stale = matches.findStaleWithLock(league.getId(), access.today());
+        List<BoardMatch> stale = matches.findStaleWithLock(league.getId(), access.today(),
+                access.today().minusDays(TOURNAMENT_DAYS));
         if (stale.isEmpty()) return false;
         Map<Long, BoardViews.MatchData> data = views.loadAll(stale);
         for (BoardMatch match : stale) {

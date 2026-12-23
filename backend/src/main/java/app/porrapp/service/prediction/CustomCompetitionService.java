@@ -355,7 +355,8 @@ public class CustomCompetitionService {
         if (bracket) {
             for (Team team : away == null ? List.of(home) : List.of(home, away)) {
                 boolean out = configuredMatches.stream().anyMatch(played -> played.getRound() != null
-                        && played.getRound().startsWith("bracket-") && Boolean.TRUE.equals(played.getFinished())
+                        && played.getRound().startsWith("bracket-") && roundNumber(played.getRound()) < roundNumber(round)
+                        && Boolean.TRUE.equals(played.getFinished())
                         && played.getWinnerTeam() != null && !played.getWinnerTeam().getId().equals(team.getId())
                         && (played.getHomeTeam() != null && played.getHomeTeam().getId().equals(team.getId())
                             || played.getAwayTeam() != null && played.getAwayTeam().getId().equals(team.getId())));
@@ -522,5 +523,9 @@ public class CustomCompetitionService {
             throw BusinessException.badRequest("Esta liga no tiene una competición personalizada");
         }
         return competition;
+    }
+
+    private static int roundNumber(String bracketRound) {
+        return Integer.parseInt(bracketRound.substring("bracket-".length()));
     }
 }

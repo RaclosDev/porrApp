@@ -144,7 +144,9 @@ export default function GroupsDashboard() {
     );
   }, [groupToAdminister, searchParams, setSearchParams]);
 
-  const manageId = searchParams.get('gestionar');
+  // Al volver a la portada, la gestión se cierra antes de navegar.
+  const [leaving, setLeaving] = useState(false);
+  const manageId = leaving ? null : searchParams.get('gestionar');
   const competitionToManage =
     selectedCustomCompetition ??
     groups.find((group) => group.customCompetition && String(group.id) === manageId) ??
@@ -243,8 +245,10 @@ export default function GroupsDashboard() {
           onClose={() => {
             setSelectedCustomCompetition(null);
             if (!manageId) return;
-            if (searchParams.get('desde') === 'inicio') leaveToPrevious();
-            else setSearchParams({}, { replace: true });
+            if (searchParams.get('desde') === 'inicio') {
+              setLeaving(true);
+              leaveToPrevious();
+            } else setSearchParams({}, { replace: true });
           }}
         />
       )}
