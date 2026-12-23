@@ -8,7 +8,7 @@ import { useActiveLeague, useSession } from '../context/leagueData';
  * cierra por partes, así que se vuelve a pedir cada minuto mientras quede algo abierto.
  */
 export function useCustomLock(groupId: string | null | undefined) {
-  const { data } = useQuery({
+  const { data, isError, refetch } = useQuery({
     queryKey: queryKeys.customLockState(groupId ?? undefined),
     queryFn: () => fetchCustomLockState(Number(groupId)),
     enabled: Boolean(groupId),
@@ -17,6 +17,9 @@ export function useCustomLock(groupId: string | null | undefined) {
   const progressive = data?.mode === 'PER_ROUND' || data?.mode === 'PER_MATCH';
   return {
     state: data,
+    /** No ha llegado nunca: no se sabe qué está abierto. */
+    failed: isError && data === undefined,
+    retry: refetch,
     /** Ya hay una regla de cierre: fecha fija, primer partido con fecha o cierre por partes. */
     configured: Boolean(data && (progressive || data.lockDate)),
     progressive,

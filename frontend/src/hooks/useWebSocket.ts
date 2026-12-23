@@ -57,6 +57,12 @@ const INVALIDATION_BASE_DELAY_MS = 100;
 const RECONNECT_BASE_MS = 3_000;
 const RECONNECT_MAX_MS = 60_000;
 
+const PING_MS = 10_000;
+/** Latidos seguidos sin contestar para dar el canal por muerto. */
+const MAX_UNANSWERED = 2;
+/** Al volver a la app, lo que se espera a que el canal conteste. */
+export const RESUME_CHECK_MS = 4_000;
+
 /**
  * Espera antes del intento `attempt` (desde 0): se duplica hasta un minuto, con la mitad al azar para
  * que tras un despliegue no vuelvan todos los clientes a la vez.
@@ -149,6 +155,14 @@ export function useWebSocket(queryClient: QueryClient) {
     let disconnected = false;
     let attempts = 0;
     let disposed = false;
+    let resumeTimer: ReturnType<typeof setTimeout> | null = null;
+    /** Latidos sin respuesta: cualquier mensaje del servidor los pone a cero. */
+    let unanswered = 0;
+
+    const ping = (socket: WebSocket) => {
+      unanswered++;
+      socket.send(JSON.stringify({ type: 'PING' }));
+    };
 
     const queueInvalidations = (keys: readonly (readonly unknown[])[]) => {
       keys.forEach((key) => pendingInvalidations.set(JSON.stringify(key), key));
@@ -172,6 +186,7 @@ export function useWebSocket(queryClient: QueryClient) {
       socket.onopen = () => {
         if (disposed || socket !== ws) return;
         setSocketConnected(true);
+        unanswered = 0;
         if (disconnected) {
           if (invalidationTimer !== null) clearTimeout(invalidationTimer);
           invalidationTimer = null;
@@ -185,6 +200,10 @@ export function useWebSocket(queryClient: QueryClient) {
         socket.send(JSON.stringify({ type: 'AUTH', token: sentToken }));
         wsPingInterval = setInterval(() => {
           if (socket.readyState === WebSocket.OPEN) {
+            if (unanswered >= MAX_UNANSWERED) {
+              dropDead();
+              return;
+            }
             // Abrirse no basta: si se cortase al momento, volvería a insistir sin espera.
             attempts = 0;
             const token = getAuthToken();
@@ -192,13 +211,14 @@ export function useWebSocket(queryClient: QueryClient) {
               sentToken = token;
               socket.send(JSON.stringify({ type: 'AUTH', token }));
             }
-            socket.send(JSON.stringify({ type: 'PING' }));
+            ping(socket);
           }
-        }, 10000);
+        }, PING_MS);
       };
 
       socket.onmessage = (event) => {
         if (disposed || socket !== ws) return;
+        unanswered = 0;
         try {
           const msg = JSON.parse(event.data);
           if (msg.type === 'DATA_UPDATED') {
@@ -271,6 +291,20 @@ export function useWebSocket(queryClient: QueryClient) {
       };
     };
 
+    /**
+     * Un móvil que se duerme o cambia de wifi a datos deja el canal «abierto» sin nadie al otro lado, y
+     * el navegador puede tardar minutos en cerrarlo: mientras, los marcadores no se mueven. Se suelta y se abre otro.
+     */
+    const dropDead = () => {
+      const dead = ws;
+      if (!dead || disposed) return;
+      dead.onclose?.(new CloseEvent('close'));
+      dead.onclose = null;
+      dead.onmessage = null;
+      dead.close();
+      reconnectNow();
+    };
+
     /** Vuelve a haber motivo para insistir: si se estaba esperando, se conecta ya. */
     const reconnectNow = () => {
       attempts = 0;
@@ -279,7 +313,18 @@ export function useWebSocket(queryClient: QueryClient) {
       connectWebSocket();
     };
     const onVisible = () => {
-      if (document.visibilityState === 'visible') reconnectNow();
+      if (document.visibilityState !== 'visible') return;
+      reconnectNow();
+      if (resumeTimer !== null) clearTimeout(resumeTimer);
+      resumeTimer = null;
+      if (ws?.readyState !== WebSocket.OPEN) return;
+      const checked = ws;
+      unanswered = 0;
+      ping(checked);
+      resumeTimer = setTimeout(() => {
+        resumeTimer = null;
+        if (checked === ws && unanswered > 0) dropDead();
+      }, RESUME_CHECK_MS);
     };
     document.addEventListener('visibilitychange', onVisible);
     window.addEventListener('online', reconnectNow);
@@ -292,6 +337,7 @@ export function useWebSocket(queryClient: QueryClient) {
       window.removeEventListener('online', reconnectNow);
       setSocketConnected(false);
       if (reconnectTimer) clearTimeout(reconnectTimer);
+      if (resumeTimer) clearTimeout(resumeTimer);
       if (invalidationTimer !== null) clearTimeout(invalidationTimer);
       pendingInvalidations.clear();
       if (ws) {

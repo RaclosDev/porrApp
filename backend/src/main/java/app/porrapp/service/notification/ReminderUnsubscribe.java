@@ -35,7 +35,16 @@ public class ReminderUnsubscribe {
     }
 
     String link(Long userId) {
-        return baseUrl + PATH + "?c=" + userId + "&f=" + signer.signature(PURPOSE, String.valueOf(userId));
+        return baseUrl + PATH + "?" + query(userId, "&");
+    }
+
+    /** Dirección del formulario de una cuenta ya comprobada: se escribe de nuevo, sin repetir lo recibido. */
+    public String formAction(String validAccount) {
+        return PATH + "?" + query(Long.parseLong(validAccount), "&amp;");
+    }
+
+    private String query(long userId, String separator) {
+        return "c=" + userId + separator + "f=" + signer.signature(PURPOSE, String.valueOf(userId));
     }
 
     /** Si el enlace es de los que manda el servidor. */

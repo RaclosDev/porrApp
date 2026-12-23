@@ -2,6 +2,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import LeagueHero from '../components/league/LeagueHero';
 import AnimatedNumber from '../components/AnimatedNumber';
+import LoadError from '../components/LoadError';
 import PaperLoading from '../components/PaperLoading';
 import ParticipantsPill from '../components/league/ParticipantsPill';
 import LeagueUnavailable from '../components/LeagueUnavailable';
@@ -61,7 +62,9 @@ export default function BoardTable({ leagueId }: { leagueId: string | null }) {
   const rulesOf = (match: BoardMatchSummary): BoardRules =>
     league.games.find((game) => game.id === match.gameId)?.rules ?? {};
   const podium = standings.data?.rows?.slice(0, 3) ?? [];
-  const started = podium.length > 0 || playing.length > 0 || finishedTonight.length > 0;
+  // Si la clasificación ha fallado no se sabe: «Primeros pasos» en una liga con historial sería falso.
+  const started =
+    podium.length > 0 || playing.length > 0 || finishedTonight.length > 0 || standings.isError;
 
   return (
     <BoardPeople league={league}>
@@ -186,6 +189,11 @@ export default function BoardTable({ leagueId }: { leagueId: string | null }) {
                       name: row.name,
                       value: `${pointsLabel(row.leaguePoints)} · ${row.wins} ${row.wins === 1 ? 'victoria' : 'victorias'}`,
                     }))}
+                  />
+                ) : standings.isError ? (
+                  <LoadError
+                    message="No se pudo cargar la clasificación."
+                    onRetry={standings.refetch}
                   />
                 ) : (
                   <p className="poker-note">

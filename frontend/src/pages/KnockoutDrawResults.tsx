@@ -5,6 +5,7 @@ import { logosOf } from '../utils/knockoutDraw';
 import { isNbaCompetition } from '../utils/nbaPlayoffs';
 import KnockoutDrawBoard from '../components/knockout/KnockoutDrawBoard';
 import KnockoutDrawPending from '../components/knockout/KnockoutDrawPending';
+import LoadError from '../components/LoadError';
 import PaperLoading from '../components/PaperLoading';
 
 /**
@@ -32,7 +33,12 @@ export default function KnockoutDrawResults() {
           <p className="text-muted mt-2">{activeCompetitionName}</p>
         )}
       </div>
-      {!lock.state && <PaperLoading label="Cargando cruces…" />}
+      {!lock.state &&
+        (lock.failed ? (
+          <LoadError message="No se pudieron cargar los cruces." onRetry={lock.retry} />
+        ) : (
+          <PaperLoading label="Cargando cruces…" />
+        ))}
       {lock.state &&
         rounds.length === 0 &&
         (nba ? (

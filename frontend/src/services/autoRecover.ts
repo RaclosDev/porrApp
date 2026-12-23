@@ -1,4 +1,4 @@
-import { onlineManager, type Query, type QueryClient } from '@tanstack/react-query';
+import { onlineManager, QueryClient, type Query } from '@tanstack/react-query';
 import { isApiError } from './apiError';
 
 const BASE_DELAY_MS = 3_000;
@@ -33,6 +33,33 @@ async function serverAnswers(): Promise<boolean> {
     return res.ok;
   } catch {
     return false;
+  }
+}
+
+/**
+ * Repite una consulta sin tocar la pantalla. Repetirla en la caché de la app, si nunca llegó a tener
+ * datos, la pone otra vez «cargando» y lo que ya se ve se cambia por el esqueleto: se pide aparte y
+ * solo se guarda si sale bien.
+ */
+async function retryQuietly(client: QueryClient, query: Query): Promise<void> {
+  const { queryFn } = query.options;
+  const paged = 'initialPageParam' in query.options;
+  if (query.state.data !== undefined || typeof queryFn !== 'function' || paged) {
+    await client.refetchQueries({ predicate: (other) => other === query });
+    return;
+  }
+  const aside = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  try {
+    const data = await aside.fetchQuery({ queryKey: query.queryKey, queryFn });
+    // Mientras tanto pudo cerrarse la sesión o cambiar de liga: solo si la consulta sigue ahí y con su error.
+    if (client.getQueryCache().get(query.queryHash) === query && query.state.status === 'error')
+      client.setQueryData(query.queryKey, data);
+  } catch (error) {
+    // Otro fallo distinto (ya no es de la liga, sin permiso, cupo agotado): la app tiene que enterarse.
+    if (isApiError(error) && error.status >= 400 && error.status < 500)
+      await client.refetchQueries({ predicate: (other) => other === query });
+  } finally {
+    aside.clear();
   }
 }
 
@@ -76,10 +103,7 @@ export function startAutoRecover(client: QueryClient): () => void {
       if (stuck().length > 0 && (await serverAnswers())) {
         const failed = stuck();
         failed.forEach((query) => tries.set(query, (tries.get(query) ?? 0) + 1));
-        await client.refetchQueries(
-          { type: 'active', predicate: (query) => failed.includes(query) },
-          { cancelRefetch: false },
-        );
+        await Promise.all(failed.map((query) => retryQuietly(client, query)));
       }
     } finally {
       checking = false;
@@ -103,6 +127,7 @@ export function startAutoRecover(client: QueryClient): () => void {
     if (online) now();
   });
   document.addEventListener('visibilitychange', onVisible);
+  schedule();
 
   return () => {
     clearTimeout(timer);

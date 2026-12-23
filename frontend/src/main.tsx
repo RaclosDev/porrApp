@@ -10,7 +10,6 @@ import ErrorBoundary from './components/ErrorBoundary.tsx';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from './services/queryClient';
 import { initSession } from './services/api';
-import { startAutoRecover } from './services/autoRecover';
 import { planWarmUp } from './services/warmUpPlan';
 import { installErrorReporting } from './services/errorReporting';
 import { installChunkReload } from './services/chunkReload';
@@ -59,7 +58,10 @@ const warmUp = planWarmUp(window.location);
 if (warmUp)
   void import('./services/screenWarmup').then((module) => module.runWarmUp(warmUp, queryClient));
 installErrorReporting();
-startAutoRecover(queryClient);
+// Aparte: no hace falta para pintar. Al llegar mira también lo que ya hubiera fallado.
+void import('./services/autoRecover')
+  .then((module) => module.startAutoRecover(queryClient))
+  .catch(() => undefined);
 installChunkReload();
 initInstallPrompt();
 // La demo incrustada en la portada no cuenta visitas: ya las cuenta la portada.

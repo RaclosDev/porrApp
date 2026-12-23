@@ -187,7 +187,12 @@ export default function KnockoutDrawPredictor() {
         </p>
       )}
 
-      {!lock.state && <PaperLoading label="Cargando cruces…" />}
+      {!lock.state &&
+        (lock.failed ? (
+          <LoadError message="No se pudieron cargar los cruces." onRetry={lock.retry} />
+        ) : (
+          <PaperLoading label="Cargando cruces…" />
+        ))}
       {lock.state &&
         (rounds.length === 0 || (nba && rounds.every((round) => !round.ties.length))) &&
         (nba ? (
