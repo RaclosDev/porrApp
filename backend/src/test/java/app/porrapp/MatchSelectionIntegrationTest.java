@@ -6,6 +6,7 @@ import app.porrapp.dto.MatchSelectionDTO;
 import app.porrapp.dto.MatchSelectionRequest;
 import app.porrapp.dto.MatchdayFixturePredictionDTO;
 import app.porrapp.dto.MatchdayPointsDTO;
+import app.porrapp.dto.PredictionCopyTargetDTO;
 import app.porrapp.exception.BusinessException;
 import app.porrapp.model.Competition;
 import app.porrapp.model.Edition;
@@ -32,6 +33,7 @@ import app.porrapp.service.prediction.LeaderboardService;
 import app.porrapp.service.prediction.MatchdayBreakdownService;
 import app.porrapp.service.prediction.MatchPredictionService;
 import app.porrapp.service.prediction.MatchSelectionService;
+import app.porrapp.service.prediction.PredictionCopyService;
 import app.porrapp.service.sync.SyncService;
 import app.porrapp.service.tournament.TopScorerService;
 import org.junit.jupiter.api.BeforeEach;
@@ -70,6 +72,8 @@ class MatchSelectionIntegrationTest {
     @Autowired private LeagueSetupService leagueSetupService;
     @Autowired private MatchSelectionService selectionService;
     @Autowired private MatchPredictionService matchPredictionService;
+    @Autowired private PredictionCopyService copyService;
+    @Autowired private app.porrapp.service.league.LeagueScoringService scoringService;
     @Autowired private LeaderboardService leaderboardService;
     @Autowired private MatchdayBreakdownService matchdayBreakdownService;
     @Autowired private CompetitionRepository competitions;
@@ -79,6 +83,7 @@ class MatchSelectionIntegrationTest {
     @Autowired private PredictionRepository predictions;
     @Autowired private MatchPredictionRepository matchPredictions;
     @Autowired private UserAccountRepository users;
+    @Autowired private app.porrapp.repository.LeagueRepository leagues;
 
     private final Instant now = Instant.now();
     private Competition competition;
@@ -240,6 +245,103 @@ class MatchSelectionIntegrationTest {
         assertThat(result.matches()).filteredOn(MatchSelectionDTO.Item::selected).extracting(MatchSelectionDTO.Item::id)
                 .contains(started.getId(), tomorrow.getId());
         assertThat(matchPredictions.findByPredictionId(prediction.getId())).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("Copiar a otra liga rellena solo lo que falta: ni pisa, ni entra en lo que esa liga no juega")
+    void copyFillsOnlyTheGaps() {
+        UserAccount admin = user();
+        String email = admin.getGoogleEmail();
+        League from = create(admin, null);
+        League to = create(admin, null);
+        League onlyCelta = create(admin, new MatchSelectionRequest(MatchSelectionMode.CUSTOM, null,
+                List.of(madridCelta.getId()), null));
+        League survivor = leagueSetupService.create(new NewLeague("Superviviente", email, competition.getId(),
+                PoolFormat.SURVIVOR, false, null, null), new LeagueSetup(null, null, null, null, null, null, null));
+        assertThat(copyService.targets(email, from.getId(), "Jornada 2")).isEmpty();
+        predict(admin, from, celtaGetafe);
+        predict(admin, from, madridCelta);
+        predict(admin, from, betisGetafe);
+        // En la de destino ya hay una predicción, distinta: se queda como está.
+        matchPredictionService.saveMatchdayPredictions(email, to.getId(), List.of(MatchPredictionItemDTO.builder()
+                .matchId(madridCelta.getId()).homeScore(0).awayScore(3).build()));
+
+        assertThat(copyService.targets(email, from.getId(), "Jornada 2"))
+                .extracting(PredictionCopyTargetDTO::leagueId, PredictionCopyTargetDTO::count)
+                .containsExactlyInAnyOrder(org.assertj.core.groups.Tuple.tuple(to.getId(), 1),
+                        org.assertj.core.groups.Tuple.tuple(onlyCelta.getId(), 1));
+        assertThat(copyService.copy(email, from.getId(), to.getId(), "Jornada 2")).isEqualTo(1);
+        assertThat(copyService.copy(email, from.getId(), onlyCelta.getId(), "Jornada 2")).isEqualTo(1);
+
+        assertThat(scores(admin, to)).containsExactlyInAnyOrder(celtaGetafe.getId() + " 2-1",
+                madridCelta.getId() + " 0-3");
+        assertThat(scores(admin, onlyCelta)).containsExactly(madridCelta.getId() + " 2-1");
+        // Ya no queda nada que copiar, y repetirlo no hace nada.
+        assertThat(copyService.targets(email, from.getId(), "Jornada 2")).isEmpty();
+        assertThat(copyService.copy(email, from.getId(), to.getId(), "Jornada 2")).isZero();
+        // En superviviente cada elección gasta un equipo: ni de ida ni de vuelta.
+        assertThatThrownBy(() -> copyService.copy(email, from.getId(), survivor.getId(), "Jornada 2"))
+                .isInstanceOf(BusinessException.class);
+        assertThat(copyService.targets(email, survivor.getId(), "Jornada 2")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Un marcador se copia como signo donde solo se predice el signo, y un signo se copia sin inventar marcador")
+    void copyRespectsWhatEachLeagueAsks() {
+        UserAccount admin = user();
+        String email = admin.getGoogleEmail();
+        League withScore = create(admin, null);
+        League onlySign = create(admin, null);
+        scoringService.updateScoring(onlySign.getId(),
+                app.porrapp.scoring.ScoringRuleSet.builder().scorePrediction(0).build(), email);
+        predict(admin, withScore, celtaGetafe);
+        matchPredictionService.saveMatchdayPredictions(email, onlySign.getId(), List.of(
+                MatchPredictionItemDTO.builder().matchId(madridCelta.getId()).sign("X").build()));
+
+        assertThat(copyService.targets(email, onlySign.getId(), "Jornada 2")).singleElement()
+                .satisfies(target -> assertThat(target.count()).isEqualTo(1));
+        assertThat(copyService.copy(email, onlySign.getId(), withScore.getId(), "Jornada 2")).isEqualTo(1);
+        assertThat(copyService.copy(email, withScore.getId(), onlySign.getId(), "Jornada 2")).isEqualTo(1);
+
+        assertThat(scores(admin, onlySign)).containsExactlyInAnyOrder(madridCelta.getId() + " X",
+                celtaGetafe.getId() + " 1");
+        assertThat(scores(admin, withScore)).containsExactlyInAnyOrder(madridCelta.getId() + " X",
+                celtaGetafe.getId() + " 2-1");
+    }
+
+    @Test
+    @DisplayName("Solo se copia entre ligas propias, aunque la otra sea pública, y nunca un partido cerrado")
+    void copyNeedsMembershipAndOpenMatches() {
+        UserAccount admin = user();
+        UserAccount other = user();
+        League mine = create(admin, null);
+        League foreign = create(other, null);
+        predict(admin, mine, celtaGetafe);
+        foreign.setPublicLeague(true);
+        leagues.save(foreign);
+
+        String email = admin.getGoogleEmail();
+        assertThat(copyService.targets(email, mine.getId(), "Jornada 2")).isEmpty();
+        assertThatThrownBy(() -> copyService.copy(email, mine.getId(), foreign.getId(), "Jornada 2"))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("No perteneces");
+        assertThatThrownBy(() -> copyService.copy(email, foreign.getId(), mine.getId(), "Jornada 2"))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("No perteneces");
+        assertThatThrownBy(() -> copyService.targets(email, foreign.getId(), "Jornada 2"))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("No perteneces");
+
+        League second = create(admin, null);
+        celtaGetafe.setMatchDate(now.minus(1, ChronoUnit.HOURS));
+        matches.save(celtaGetafe);
+        assertThat(copyService.targets(email, mine.getId(), "Jornada 2")).isEmpty();
+        assertThat(copyService.copy(email, mine.getId(), second.getId(), "Jornada 2")).isZero();
+    }
+
+    /** Lo guardado del usuario en la liga: «partido marcador» o, sin marcador, «partido signo». */
+    private List<String> scores(UserAccount user, League league) {
+        return matchPredictionService.getMatchdayFixtures(user.getGoogleEmail(), league.getId(), null).stream()
+                .filter(fixture -> fixture.getPredSign() != null)
+                .map(fixture -> fixture.getMatchId() + " " + (fixture.getPredHomeScore() == null ? fixture.getPredSign()
+                        : fixture.getPredHomeScore() + "-" + fixture.getPredAwayScore())).toList();
     }
 
     private void perRound(League league) {

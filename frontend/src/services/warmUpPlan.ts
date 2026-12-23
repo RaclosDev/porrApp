@@ -19,6 +19,7 @@ type WarmUpScreen =
   | 'boardHistory'
   | 'boardLeague'
   | 'boardTournament'
+  | 'boardRanking'
   | 'home'
   /** Una liga de predicciones: inicio, ranking o jornadas. */
   | 'league';
@@ -50,6 +51,7 @@ const KIND_OF_SCREEN: Record<WarmUpPage, Exclude<LeagueHint, 'other'>> = {
   boardHistory: 'scoreboard',
   boardLeague: 'scoreboard',
   boardTournament: 'scoreboard',
+  boardRanking: 'scoreboard',
 };
 
 export interface WarmUpPlan {
@@ -60,6 +62,8 @@ export interface WarmUpPlan {
   hint: LeagueHint;
   /** Qué pide la liga, en una de predicciones. */
   needs?: LeagueNeeds;
+  /** Si la pantalla enseña los partidos de la competición. */
+  matches?: boolean;
   search: string;
   /** Descargar el trozo de la pantalla. */
   loadChunk: boolean;
@@ -110,6 +114,17 @@ export function planWarmUp(location: { pathname: string; search: string }): Warm
         prefetch: true,
       };
     }
+    // El ranking es de todas las ligas: solo si es de juegos hay otro trozo que descargar.
+    if (location.pathname === '/ranking' && hint === 'scoreboard') {
+      return {
+        screen: 'boardRanking',
+        groupId,
+        hint,
+        search: location.search,
+        loadChunk: true,
+        prefetch: true,
+      };
+    }
     const needs = LEAGUE_PATHS.has(location.pathname) ? readLeagueNeeds(groupId) : null;
     if (needs) {
       return {
@@ -117,6 +132,7 @@ export function planWarmUp(location: { pathname: string; search: string }): Warm
         groupId,
         hint: 'other',
         needs,
+        matches: location.pathname === '/',
         search: location.search,
         loadChunk: false,
         prefetch: true,

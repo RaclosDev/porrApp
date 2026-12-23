@@ -1,12 +1,8 @@
 import toast from 'react-hot-toast';
 import { useState, useMemo } from 'react';
-import {
-  useActiveLeague,
-  useLeagueMatches,
-  useLeagueRanking,
-  useSession,
-} from '../context/leagueData';
+import { useActiveLeague, useLeagueRanking, useSession } from '../context/leagueData';
 import type { MatchdayPoints, ParticipantScore } from '../types/api';
+import { rankMovement } from '../utils/leaderboardRank';
 import { rankingMatchday } from '../utils/matchday';
 import { canvasToPngBlob, shareOrDownload } from '../utils/shareImage';
 
@@ -26,6 +22,8 @@ export interface LeaderboardRow {
   thirdPlaceWinner: string | null;
   /** Posición entre los que han pagado; '-' si no cuenta. */
   rank?: number | '-';
+  /** Puestos que ha subido (o bajado, en negativo) en la general con la última jornada. */
+  moved?: number;
 }
 
 /** Columnas numéricas por las que se puede ordenar la clasificación. */
@@ -83,8 +81,9 @@ export function useLeaderboard() {
     activeGroupScorerPick,
     activeGroupPoolFormat,
     activeGroupAdminIds,
+    loadingGroup,
+    leagueKind,
   } = useActiveLeague();
-  const { loading: loadingData } = useLeagueMatches();
   const { leaderboardData, leaderboardMatchdays, loadingLeaderboard, loadingMatchdays } =
     useLeagueRanking();
   const [sharing, setSharing] = useState(false);
@@ -92,7 +91,8 @@ export function useLeaderboard() {
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
   const [selectedMatchdayState, setSelectedMatchdayState] = useState<string | null>(null);
   // Con las jornadas llegan el selector, las pestañas y otra columna: sin esperarlas, la tabla saltaría.
-  const loading = loadingData || loadingLeaderboard || loadingMatchdays;
+  // Los partidos no hacen falta: solo los usa la gráfica, que los espera ella.
+  const loading = loadingGroup || loadingLeaderboard || loadingMatchdays;
 
   const isLeagueAdmin = Boolean(
     userId && activeGroupAdminIds?.some((id) => String(id) === String(userId)),
@@ -115,6 +115,26 @@ export function useLeaderboard() {
   const matchdayIndex = selectedMatchdayInfo
     ? matchdays.findIndex((matchday) => matchday.label === selectedMatchdayInfo.label)
     : -1;
+
+  // Superviviente, temporada completa y goleador reparten puntos fuera de las jornadas: ahí no se sabe cómo iba la general.
+  const moves = useMemo(() => {
+    const rows = leaderboardData ?? [];
+    const outside =
+      activeGroupPoolFormat === 'SURVIVOR' ||
+      leagueKind === 'season' ||
+      activeGroupPichichi ||
+      activeGroupScorerPick ||
+      rows.some((row: ParticipantScore) => (row.scorer ?? 0) > 0);
+    return rankMovement(outside ? [] : rows, matchdays, currentMatchday);
+  }, [
+    leaderboardData,
+    matchdays,
+    currentMatchday,
+    activeGroupPoolFormat,
+    leagueKind,
+    activeGroupPichichi,
+    activeGroupScorerPick,
+  ]);
 
   const { results, generalResults, matchdayStats } = useMemo(() => {
     const getMatchdayPoints = (backendScore: ParticipantScore) => {
@@ -139,6 +159,7 @@ export function useLeaderboard() {
         paid: !backendScore.pending,
         thirdPlaceMatch: backendScore.thirdPlaceMatch,
         thirdPlaceWinner: backendScore.thirdPlaceWinner,
+        moved: sortColumn === 'total' ? moves.get(backendScore.id) : undefined,
       };
     });
 
@@ -200,7 +221,7 @@ export function useLeaderboard() {
       generalResults: general.rows,
       matchdayStats: stats,
     };
-  }, [leaderboardData, sortColumn, sortDirection, selectedMatchdayInfo, userId, userName]);
+  }, [leaderboardData, sortColumn, sortDirection, selectedMatchdayInfo, userId, userName, moves]);
 
   const handleShare = async () => {
     setSharing(true);

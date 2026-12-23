@@ -1,3 +1,6 @@
+import { readLeagueHint } from '../../services/leagueKindHint';
+import { safeLocal } from '../../services/safeStorage';
+
 /** Si falla no pasa nada: la pantalla lo vuelve a pedir al abrirse. */
 const ignore = () => undefined;
 
@@ -6,6 +9,9 @@ export const prefetchRoute = (path: string) => {
   switch (path) {
     case '/ranking':
       import('../../pages/Leaderboard').catch(ignore);
+      if (readLeagueHint(safeLocal.getItem('activeGroupId') ?? '') === 'scoreboard') {
+        import('../../pages/BoardRanking').catch(ignore);
+      }
       break;
     case '/jornadas':
       import('../../pages/MatchdayPredictor').catch(ignore);

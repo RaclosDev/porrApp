@@ -70,6 +70,9 @@ export const queryKeys = {
   /** Cuelga de matchdayFixtures: lo que refresca los partidos de la liga refresca también esto. */
   survivorStatus: (groupId: Id, user?: Id) =>
     key('matchdayFixtures', asText(groupId), 'survivor', user),
+  /** Ligas a las que copiar la jornada. No cuelga de los partidos: con cada gol se volvería a pedir. */
+  copyTargets: (groupId: Id, user: Id, round: string) =>
+    key('copyTargets', asText(groupId), user, round),
   matchFriendPredictions: (groupId?: Id, matchId?: Id) =>
     key('matchFriendPredictions', asText(groupId), matchId),
   matchdayStats: (groupId?: Id) => key('matchdayStats', asText(groupId)),

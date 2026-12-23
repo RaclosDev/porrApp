@@ -133,6 +133,20 @@
     color: var(--text-muted);
   }
 
+  .lb-move {
+    display: block;
+    margin-top: -4px;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    color: var(--miss);
+  }
+
+  .lb-move.is-up {
+    color: var(--hit);
+  }
+
   .lb-rank.is-podium-1 {
     background: rgba(251, 191, 36, 0.16);
     color: var(--champion-gold);
@@ -441,18 +455,18 @@
   /* En el móvil las caras son más pequeñas (32 px) y se pisan menos: se ven todas. */
   @media (max-width: 480px) {
     .matchday-podium-faces {
-      padding-left: 10px;
+      padding-left: 14px;
       /* Por debajo del número del puesto, que va arriba a la izquierda del cromo. */
       margin-top: 18px;
     }
     .matchday-podium-faces > * {
-      margin-left: -10px;
+      margin-left: -14px;
       box-shadow: 0 0 0 2px var(--podium-face-ring);
     }
   }
   /* El «+N» va aparte, con un hueco, para que no lo pise ninguna cara. */
   .matchday-podium-faces > .matchday-podium-more {
-    margin-left: 4px;
+    margin-left: 3px;
     box-shadow: none;
   }
   /* «+N»: ficha neutra, legible en claro y en oscuro (antes, tinta clara sobre texto blanco). */

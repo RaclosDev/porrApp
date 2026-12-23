@@ -4,9 +4,12 @@ import app.porrapp.dto.MatchdayFixturePredictionDTO;
 import app.porrapp.dto.MatchdayFriendPredictionDTO;
 import app.porrapp.dto.MatchdaySubmissionDTO;
 import app.porrapp.dto.MatchdaySubmissionResponse;
+import app.porrapp.dto.PredictionCopyRequest;
+import app.porrapp.dto.PredictionCopyTargetDTO;
 import app.porrapp.dto.SurvivorStatusDTO;
 import app.porrapp.service.prediction.FriendPredictionsService;
 import app.porrapp.service.prediction.MatchPredictionService;
+import app.porrapp.service.prediction.PredictionCopyService;
 import app.porrapp.service.notification.WebSocketService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -26,6 +29,7 @@ public class MatchPredictionController {
 
     private final MatchPredictionService matchPredictionService;
     private final FriendPredictionsService friendPredictionsService;
+    private final PredictionCopyService predictionCopyService;
     private final WebSocketService webSocketService;
 
     /**
@@ -55,6 +59,23 @@ public class MatchPredictionController {
             webSocketService.notifyMatchPredictionsSaved(submission.getGroupId());
         }
         return MatchdaySubmissionResponse.of(saved);
+    }
+
+    /** Otras ligas del usuario con los mismos partidos en las que aún le faltan predicciones de esta jornada. */
+    @GetMapping("/copy")
+    public List<PredictionCopyTargetDTO> getCopyTargets(@RequestParam Long groupId, @RequestParam String round,
+                                                        Principal principal) {
+        return predictionCopyService.targets(CurrentUser.email(principal), groupId, round);
+    }
+
+    /** Copia las predicciones propias de una jornada a otra liga, sin pisar las que ya tenga. */
+    @PostMapping("/copy")
+    public MatchdaySubmissionResponse copyPredictions(@Valid @RequestBody PredictionCopyRequest request,
+                                                      Principal principal) {
+        int copied = predictionCopyService.copy(CurrentUser.email(principal), request.fromGroupId(),
+                request.toGroupId(), request.round());
+        if (copied > 0) webSocketService.notifyMatchPredictionsSaved(request.toGroupId());
+        return MatchdaySubmissionResponse.of(copied);
     }
 
     /**

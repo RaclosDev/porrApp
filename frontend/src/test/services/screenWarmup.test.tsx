@@ -52,6 +52,10 @@ async function fresh() {
     loaded.pages.push('BoardMatchPage');
     return { default: () => null };
   });
+  vi.doMock('../../pages/BoardRanking', () => {
+    loaded.pages.push('BoardRanking');
+    return { default: () => null };
+  });
   const poker = await import('../../services/endpoints/poker');
   const board = await import('../../services/endpoints/board');
   const warm = await import('../../services/screenWarmup');
@@ -92,9 +96,14 @@ describe('liga de predicciones', () => {
       .map((query) => query.queryKey[0]);
   };
 
-  it('pide a la vez su ranking, sus jornadas y los partidos de su competición', async () => {
-    const asked = await start('/ranking', { competitionId: 2, ranking: true, matchdays: true });
+  it('en el inicio pide a la vez el ranking, las jornadas y los partidos de su competición', async () => {
+    const asked = await start('/', { competitionId: 2, ranking: true, matchdays: true });
     expect(asked.sort()).toEqual(['leaderboard', 'leaderboardMatchdays', 'matches', 'radar']);
+  });
+
+  it.each(['/ranking', '/jornadas'])('en %s no pide los partidos: no los enseña', async (path) => {
+    const asked = await start(path, { competitionId: 2, ranking: true, matchdays: true });
+    expect(asked.sort()).toEqual(['leaderboard', 'leaderboardMatchdays', 'radar']);
   });
 
   it('con partidos propios no pide los de ninguna competición', async () => {
@@ -149,6 +158,21 @@ describe('warmUpScreen', () => {
     expect(w.fetchBoardLeague).toHaveBeenCalledWith('1');
     expect(w.fetchStandings).toHaveBeenCalledWith('1');
     expect(w.fetchPokerLeague).not.toHaveBeenCalled();
+  });
+
+  it('el ranking de una liga de juegos descarga su trozo; el de las demás, no', async () => {
+    rememberLeagueHint('3', 'scoreboard');
+    w.warmUpScreen({ pathname: '/ranking', search: '' }, newClient());
+    await flush();
+    expect(loaded.pages).toContain('BoardRanking');
+    expect(w.fetchBoardLeague).toHaveBeenCalledWith('3');
+    expect(w.fetchStandings).toHaveBeenCalledWith('3');
+
+    loaded.pages.length = 0;
+    rememberLeagueHint('3', 'other', { competitionId: 2, ranking: true, matchdays: true });
+    w.warmUpScreen({ pathname: '/ranking', search: '' }, newClient());
+    await flush();
+    expect(loaded.pages).not.toContain('BoardRanking');
   });
 
   it('sin pista descarga el código que la dirección delata, pero no pide datos', async () => {

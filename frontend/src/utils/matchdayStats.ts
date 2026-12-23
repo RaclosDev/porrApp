@@ -52,6 +52,7 @@ export function signShares(match: MatchStats): SignShare[] {
 
 /** Signo del marcador real, si el partido ha terminado. */
 export const realSign = (match: MatchStats): Sign | null => {
+  if (match.result) return match.result;
   if (!match.finished || match.homeScore == null || match.awayScore == null) return null;
   if (match.homeScore > match.awayScore) return '1';
   return match.homeScore === match.awayScore ? 'X' : '2';

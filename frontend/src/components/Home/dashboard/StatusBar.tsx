@@ -57,7 +57,12 @@ export default function StatusBar({
           Rellenar mi porra
         </button>
       ) : (
-        me && completed && <span className="home-status-ok">Todo completado</span>
+        me &&
+        (me.eliminated ? (
+          <span className="home-status-ok">Eliminado</span>
+        ) : (
+          completed && <span className="home-status-ok">Todo completado</span>
+        ))
       )}
     </div>
   );

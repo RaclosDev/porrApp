@@ -33,6 +33,23 @@ const TOTAL_CELL_STYLE: CSSProperties = {
   textAlign: 'center',
 };
 
+/** Bajo el puesto: cuántos ha subido o bajado con la última jornada. */
+function RankMove({ places }: { places: number }) {
+  const up = places > 0;
+  const count = Math.abs(places);
+  return (
+    <span className={`lb-move${up ? ' is-up' : ''}`}>
+      <span aria-hidden="true">
+        {up ? '▲' : '▼'}
+        {count}
+      </span>
+      <span className="sr-only">
+        {`${up ? 'Sube' : 'Baja'} ${count} ${count === 1 ? 'puesto' : 'puestos'}`}
+      </span>
+    </span>
+  );
+}
+
 /** Tabla de la clasificación, ordenable por columna. */
 export default function LeaderboardTable({
   rows,
@@ -137,6 +154,7 @@ export default function LeaderboardTable({
               >
                 <td className="text-center">
                   <span className="lb-rank">{r.rank ?? '-'}</span>
+                  {r.moved !== undefined && <RankMove places={r.moved} />}
                 </td>
                 <td>
                   <div className="flex justify-start items-center flex-nowrap gap-1.5">

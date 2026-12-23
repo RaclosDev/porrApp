@@ -1,6 +1,6 @@
 import { appState } from '../context/leagueDataMock';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PlayerAvatar, PlayerCards, PlayerName } from '../../components/PlayerCard';
 
 const score = (id: number, userId: number, name: string, total: number, pending = false) => ({
@@ -51,6 +51,74 @@ appState.mockImplementation(
       ],
     }) as never,
 );
+
+describe('Cromo de jugador: jornadas a cero y duelo', () => {
+  // El servidor solo manda los puntos positivos: quien no sale en una jornada hizo 0.
+  const round = (label: string, pointsByPrediction: Record<string, number>, finished = true) => ({
+    label,
+    date: null,
+    finished,
+    current: !finished,
+    matchCount: 10,
+    pointsByPrediction,
+  });
+  const league = (extra: object = {}) =>
+    ({
+      userId: '1',
+      leaderboardData: [score(10, 1, 'Ana', 30), score(11, 2, 'Luis', 30), score(12, 3, 'Paz', 0)],
+      leaderboardMatchdays: [
+        round('Jornada 1', { '10': 9 }),
+        round('Jornada 2', { '10': 6, '11': 8 }),
+        round('Jornada 3', { '11': 4 }),
+        round('Jornada 4', { '10': 9 }),
+        round('Jornada 5', { '10': 5, '11': 5 }),
+        round('Jornada 6', { '10': 50 }, false),
+      ],
+      ...extra,
+    }) as never;
+  const openCard = (name: string, userId: number, extra?: object) => {
+    appState.mockReturnValue(league(extra));
+    render(
+      <PlayerCards>
+        <PlayerAvatar url={null} name={name} userId={userId} />
+      </PlayerCards>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: `Ver el cromo de ${name}` }));
+    return within(screen.getByRole('dialog', { name: `Cromo de ${name}` }));
+  };
+  const original = appState.getMockImplementation();
+  afterEach(() => {
+    appState.mockReset();
+    appState.mockImplementation(original!);
+  });
+
+  it('una jornada a cero cuenta en la media y en las últimas', () => {
+    const card = openCard('Ana', 1);
+    // 9 + 6 + 0 + 9 + 5 en cinco jornadas.
+    expect(card.getByText('Media por jornada').nextElementSibling).toHaveTextContent('5,8 pts');
+    expect(card.getByRole('list', { name: /últimas jornadas/ })).toHaveTextContent('0 pts');
+  });
+
+  it('a otra persona le enseña el duelo desde que puntuaron los dos, sin contar empates', () => {
+    expect(
+      openCard('Luis', 2).getByText('Jornadas ganadas entre los dos: tú 1, Luis 2'),
+    ).toBeInTheDocument();
+  });
+
+  it.each([
+    ['en mi propio cromo', 'Ana', 1, {}],
+    ['con quien aún no ha puntuado', 'Paz', 3, {}],
+    ['sin saber quién soy', 'Luis', 2, { userId: null }],
+    [
+      'con quien no ha pagado',
+      'Luis',
+      2,
+      { leaderboardData: [score(10, 1, 'Ana', 30), score(11, 2, 'Luis', 30, true)] },
+    ],
+  ])('no hay duelo %s', (_when, name, userId, extra) => {
+    expect(openCard(name, userId, extra).queryByText(/entre los dos/)).toBeNull();
+  });
+});
 
 describe('Cromo de jugador', () => {
   it('la foto abre el cromo con sus números y, dentro, la foto se amplía', () => {

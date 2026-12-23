@@ -26,10 +26,14 @@ const LOAD: Record<WarmUpPage, () => Promise<unknown>> = {
   boardHistory: () => import('../pages/BoardHistory'),
   boardLeague: () => import('../pages/BoardLeaguePage'),
   boardTournament: () => import('../pages/BoardTournament'),
+  boardRanking: () => import('../pages/BoardRanking'),
 };
 
 /** Lo que cada pantalla pide nada más abrirse, con la misma clave y función que la pantalla. */
-function prefetch({ screen, groupId, hint, needs, search }: WarmUpPlan, client: QueryClient): void {
+function prefetch(
+  { screen, groupId, hint, needs, matches, search }: WarmUpPlan,
+  client: QueryClient,
+): void {
   const params = new URLSearchParams(search);
   switch (screen) {
     // La mesa solo pide el histórico con un torneo empezado: eso lo sabe la pantalla al llegar la liga.
@@ -56,12 +60,16 @@ function prefetch({ screen, groupId, hint, needs, search }: WarmUpPlan, client: 
     case 'boardTournament':
       void client.prefetchQuery(boardLeagueQuery(groupId));
       return;
+    case 'boardRanking':
+      void client.prefetchQuery(boardLeagueQuery(groupId));
+      void client.prefetchQuery(boardSeasonStandingsQuery(groupId));
+      return;
     case 'league':
       // Lo mismo que `LeagueDataLoader` pide al saber qué liga es, a la vez que ella y no después.
       if (needs?.ranking) void client.prefetchQuery(leaderboardQuery(groupId));
       if (needs?.matchdays) void client.prefetchQuery(leaderboardMatchdaysQuery(groupId));
       if (needs?.competitionId != null) {
-        void client.prefetchQuery(matchesQuery(needs.competitionId));
+        if (matches) void client.prefetchQuery(matchesQuery(needs.competitionId));
         void client.prefetchQuery(matchRadarQuery(needs.competitionId));
       }
       return;

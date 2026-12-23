@@ -292,8 +292,9 @@ public class WebSocketService {
     }
 
     /** Cachés con una entrada por competición. */
-    static final List<String> COMPETITION_RESULT_CACHES = List.of("matchRadar", "matchShowcase", "competitionStandings");
-    static final List<String> COMPETITION_CLOCK_CACHES = List.of("matchRadar", "matchShowcase");
+    static final List<String> COMPETITION_RESULT_CACHES = List.of(
+            "matches", "matchRadar", "matchShowcase", "competitionStandings");
+    static final List<String> COMPETITION_CLOCK_CACHES = List.of("matches", "matchRadar", "matchShowcase");
 
     /**
      * Han cambiado resultados o equipos solo de esas competiciones: se borran sus entradas de caché y el
@@ -311,6 +312,11 @@ public class WebSocketService {
         if (competitionIds == null || competitionIds.isEmpty()) return;
         evictKeys(COMPETITION_CLOCK_CACHES, competitionIds);
         broadcastJson(Map.of("type", "CLOCK_UPDATED", "competitionIds", List.copyOf(competitionIds)));
+    }
+
+    /** Un marcador recién guardado se ve ya, sin esperar a que acabe la sincronización de todas las competiciones. */
+    public void evictMatches(Long competitionId) {
+        if (competitionId != null) evictKeys(COMPETITION_CLOCK_CACHES, List.of(competitionId));
     }
 
     private void evictKeys(List<String> cacheNames, Collection<Long> keys) {

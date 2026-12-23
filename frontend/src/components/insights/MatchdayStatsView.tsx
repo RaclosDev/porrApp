@@ -1,6 +1,7 @@
+import { useActiveLeague } from '../../context/leagueData';
 import LoadError from '../LoadError';
 import PaperLoading from '../PaperLoading';
-import { displayRoundLabel } from '../../utils/matchday';
+import { allowsDraw, displayRoundLabel } from '../../utils/matchday';
 import { useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMatchdayStats } from '../../hooks/useMatchdayStats';
@@ -17,6 +18,9 @@ import { InsightsNotice } from './InsightCard';
  */
 export default function MatchdayStatsView({ groupId }: { groupId: string }) {
   const { data, isPending, error, refetch } = useMatchdayStats(groupId);
+  const { leagueKind, activeGroupPoolFormat } = useActiveLeague();
+  const survivor = activeGroupPoolFormat === 'SURVIVOR';
+  const fight = leagueKind === 'fightCard';
   const [params, setParams] = useSearchParams();
 
   const rounds = useMemo(() => groupByRound(data?.matches ?? []), [data]);
@@ -63,7 +67,15 @@ export default function MatchdayStatsView({ groupId }: { groupId: string }) {
         className={`grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 ${slide}`}
       >
         {selected.matches.map((m) => (
-          <MatchStatsCard key={m.matchId} match={m} members={data.members} />
+          <MatchStatsCard
+            key={m.matchId}
+            match={m}
+            members={data.members}
+            // Por partido: una liga puede juntar fútbol y NFL.
+            twoWay={survivor || fight || !allowsDraw(m.sport)}
+            fight={fight}
+            survivor={survivor}
+          />
         ))}
       </div>
     </div>

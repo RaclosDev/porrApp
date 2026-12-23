@@ -871,6 +871,13 @@ interface SurvivorPick {
   result: 'WON' | 'LOST' | 'PENDING';
 }
 
+/** Otra liga propia en la que caben las predicciones de la jornada, y cuántas le faltan. */
+export interface CopyTarget {
+  leagueId: number;
+  leagueName: string;
+  count: number;
+}
+
 /** Situación del usuario en una liga superviviente (`/predictions/matchday/survivor`). */
 export interface SurvivorStatus {
   eliminated: boolean;
@@ -945,6 +952,10 @@ export interface MatchStats {
   signHits: number | null;
   /** UFC: cuántos eligieron cada método, del más elegido al menos; vacío en el resto. */
   methods?: MethodCount[];
+  /** Deporte de sus reglas: dice si se podía elegir el empate. */
+  sport?: string | null;
+  /** Resultado al terminar; en el tenis, también si acaba por retirada. */
+  result?: '1' | 'X' | '2' | null;
 }
 
 /** Un método de victoria pronosticado en una pelea de la UFC y cuántos lo eligieron. */

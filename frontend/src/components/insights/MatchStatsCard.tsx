@@ -43,9 +43,28 @@ function Team({
   );
 }
 
-/** Cómo ha pronosticado la liga un partido: reparto 1X2, marcadores más repetidos y aciertos. */
-export default function MatchStatsCard({ match, members }: { match: MatchStats; members: number }) {
-  const shares = signShares(match);
+/**
+ * Cómo ha pronosticado la liga un partido: reparto 1X2, marcadores más repetidos y aciertos. Con `twoWay`
+ * se elige quién gana, sin empate: dos columnas con el nombre de cada uno.
+ */
+export default function MatchStatsCard({
+  match,
+  members,
+  twoWay = false,
+  fight = false,
+  survivor = false,
+}: {
+  match: MatchStats;
+  members: number;
+  twoWay?: boolean;
+  /** Una pelea no tiene marcador. */
+  fight?: boolean;
+  /** En superviviente un empate puede valer: los aciertos no son los signos. */
+  survivor?: boolean;
+}) {
+  const shares = signShares(match).filter((s) => !twoWay || s.sign !== 'X');
+  const labelOf = (sign: Sign) =>
+    twoWay ? (sign === '1' ? match.homeTeam : match.awayTeam) : SIGN_STYLE[sign].label;
   const real = realSign(match);
   const hasScore = match.homeScore != null && match.awayScore != null;
   const status = match.finished ? 'Final' : match.live ? 'En juego' : 'Empezado';
@@ -59,7 +78,7 @@ export default function MatchStatsCard({ match, members }: { match: MatchStats; 
       <div className="flex items-center gap-2">
         <Team name={match.homeTeam} logo={match.homeTeamLogo} align="left" />
         <span className="shrink-0 rounded-[8px] bg-[rgb(var(--ink-rgb)/0.06)] px-2.5 py-1 text-[1rem] font-extrabold tabular-nums text-main">
-          {hasScore ? `${match.homeScore} - ${match.awayScore}` : 'vs'}
+          {hasScore && !fight ? `${match.homeScore} - ${match.awayScore}` : 'vs'}
         </span>
         <Team name={match.awayTeam} logo={match.awayTeamLogo} align="right" />
       </div>
@@ -85,7 +104,9 @@ export default function MatchStatsCard({ match, members }: { match: MatchStats; 
           ) : null,
         )}
       </div>
-      <ul className="m-0 mt-2 grid list-none grid-cols-3 gap-1.5 p-0 text-center">
+      <ul
+        className={`m-0 mt-2 grid list-none gap-1.5 p-0 text-center ${twoWay ? 'grid-cols-2' : 'grid-cols-3'}`}
+      >
         {shares.map((s) => {
           const isReal = real === s.sign;
           return (
@@ -96,17 +117,18 @@ export default function MatchStatsCard({ match, members }: { match: MatchStats; 
               <span className="block text-[0.9375rem] font-extrabold tabular-nums text-main">
                 <AnimatedNumber
                   value={s.percent}
-                  format={(n) => `${s.sign} · ${Math.round(n)} %`}
+                  format={(n) => `${twoWay ? '' : `${s.sign} · `}${Math.round(n)} %`}
                 />
               </span>
               <span
                 className={`block text-[0.75rem] ${isReal ? 'text-[var(--hit)]' : 'text-muted'}`}
               >
-                {SIGN_STYLE[s.sign].label}
+                {labelOf(s.sign)}
                 {isReal && '\u00a0✓'}
               </span>
               <span className="sr-only">
-                {s.count} predicciones{isReal ? ', es el resultado' : ''}
+                {s.count} {s.count === 1 ? 'predicción' : 'predicciones'}
+                {isReal ? ', es el resultado' : ''}
               </span>
             </li>
           );
@@ -137,10 +159,14 @@ export default function MatchStatsCard({ match, members }: { match: MatchStats; 
         </div>
       )}
 
-      {match.exactHits != null && match.signHits != null && (
+      {!survivor && match.exactHits != null && match.signHits != null && (
         <p className="mt-3 mb-0 border-t border-line pt-2.5 text-[0.875rem] text-muted">
-          Exacto <strong className="text-main">{match.exactHits}</strong> · Signo{' '}
-          <strong className="text-main">{match.signHits}</strong>
+          {(!twoWay || match.topScores.length > 0) && (
+            <>
+              Exacto <strong className="text-main">{match.exactHits}</strong> ·{' '}
+            </>
+          )}
+          {twoWay ? 'Aciertan' : 'Signo'} <strong className="text-main">{match.signHits}</strong>
         </p>
       )}
     </article>

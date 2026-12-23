@@ -25,6 +25,15 @@ describe('modo demo', () => {
     expect((await loadMode('/ranking')).DEMO).toBe(true);
   });
 
+  it.each(['/join/ABC123', '/login', '/registro', '/ver/abc', '/t/abc', '/marcador/unirse/ABC'])(
+    'abrir %s en la misma pestaña sale de la demo, y ya no vuelve sola',
+    async (path) => {
+      expect((await loadMode('/demo')).DEMO).toBe(true);
+      expect((await loadMode(path)).DEMO).toBe(false);
+      expect((await loadMode('/')).DEMO).toBe(false);
+    },
+  );
+
   it('prepara una sesión ficticia sin tocar el almacenamiento real', async () => {
     realStorage.setItem('my_user_id', '99');
     realStorage.setItem('porrapp:analytics-consent', 'rejected');

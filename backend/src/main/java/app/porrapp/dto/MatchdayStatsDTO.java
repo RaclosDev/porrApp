@@ -47,7 +47,11 @@ public record MatchdayStatsDTO(long members, List<MatchStats> matches) {
             List<ScoreCount> topScores,
             Integer exactHits,
             Integer signHits,
-            List<MethodCount> methods) {
+            List<MethodCount> methods,
+            /* Deporte de sus reglas: dice si se podía elegir el empate. */
+            String sport,
+            /* «1», «X» o «2» al terminar; en el tenis, también si acaba por retirada y sin sets. */
+            String result) {
     }
 
     /** Un marcador pronosticado y cuántos lo han puesto. */

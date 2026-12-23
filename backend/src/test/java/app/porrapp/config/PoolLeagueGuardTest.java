@@ -90,6 +90,8 @@ class PoolLeagueGuardTest {
     private MatchPredictionService matchPredictionService;
 
     @MockitoBean
+    private app.porrapp.service.prediction.PredictionCopyService predictionCopyService;
+    @MockitoBean
     private FriendPredictionsService friendPredictionsService;
     @MockitoBean
     private GrandPrixService grandPrixService;

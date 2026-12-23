@@ -191,7 +191,7 @@ class WebSocketServiceTest {
                 new org.springframework.cache.concurrent.ConcurrentMapCacheManager();
         WebSocketService scopedService = new WebSocketService(scoped, new ObjectMapper(),
                 id -> WebSocketService.Audience.EVERYONE);
-        for (String cache : java.util.List.of("matchRadar", "competitionStandings", "leaderboard")) {
+        for (String cache : java.util.List.of("matches", "matchRadar", "competitionStandings", "leaderboard")) {
             scoped.getCache(cache).put(5L, "cambia");
             scoped.getCache(cache).put(8L, "no cambia");
         }
@@ -200,10 +200,18 @@ class WebSocketServiceTest {
         org.mockito.Mockito.when(session.isOpen()).thenReturn(true);
         scopedService.addSession(session);
 
+        // Un gol: los partidos de su competición, al momento; la tabla, cuando acabe la sincronización.
+        scopedService.evictMatches(5L);
+        org.junit.jupiter.api.Assertions.assertNull(scoped.getCache("matches").get(5L));
+        org.junit.jupiter.api.Assertions.assertNotNull(scoped.getCache("matches").get(8L));
+        org.junit.jupiter.api.Assertions.assertNotNull(scoped.getCache("competitionStandings").get(5L));
+
         scopedService.notifyResultsChanged(java.util.List.of(5L));
         scopedService.notifyClockChanged(java.util.List.of(8L));
         scopedService.notifyResultsChanged(java.util.List.of());
 
+        org.junit.jupiter.api.Assertions.assertNull(scoped.getCache("matches").get(5L));
+        org.junit.jupiter.api.Assertions.assertNull(scoped.getCache("matches").get(8L));
         org.junit.jupiter.api.Assertions.assertNull(scoped.getCache("matchRadar").get(5L));
         org.junit.jupiter.api.Assertions.assertNull(scoped.getCache("competitionStandings").get(5L));
         org.junit.jupiter.api.Assertions.assertNull(scoped.getCache("matchRadar").get(8L));

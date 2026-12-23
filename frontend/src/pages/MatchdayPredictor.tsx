@@ -1,4 +1,5 @@
 import LoadError from '../components/LoadError';
+import { Skeleton } from '../components/SkeletonBlock';
 import MatchdaySkeleton from '../components/matchday/MatchdaySkeleton';
 import LeagueLoadState from '../components/LeagueLoadState';
 import { type ReactNode } from 'react';
@@ -13,6 +14,7 @@ import StatusFilterTabs from '../components/matchday/StatusFilterTabs';
 import FixtureCard from '../components/matchday/FixtureCard';
 import FightCard from '../components/matchday/FightCard';
 import SurvivorStatusBar from '../components/matchday/SurvivorStatusBar';
+import CopyPredictions from '../components/matchday/CopyPredictions';
 import ScorerPickCard from '../components/matchday/ScorerPickCard';
 import GrandPrixPage from '../components/grandPrix/GrandPrixPage';
 import { useMatchdayPredictor } from '../hooks/useMatchdayPredictor';
@@ -91,7 +93,7 @@ function focusIn(state: unknown): { userId: number; name: string } | null {
  * empezar y muestra los puntos obtenidos.
  */
 function MatchdayLeague() {
-  const { activeGroupId, userId, isAuthenticated } = useSession();
+  const { activeGroupId, userId, userName, isAuthenticated } = useSession();
   const {
     leagueKind,
     activeGroupName,
@@ -129,12 +131,10 @@ function MatchdayLeague() {
     setNavigated(true);
   }
   const roundSlide = useSlideDirection(md.roundIndex);
-  const voters = useMatchVoters(
-    activeGroupId,
-    md.fixtures
-      .filter((fixture) => fixture.locked || activeGroupIsLocked)
-      .map((fixture) => fixture.matchId),
-  );
+  const lockedIds = md.fixtures
+    .filter((fixture) => fixture.locked || activeGroupIsLocked)
+    .map((fixture) => fixture.matchId);
+  const voters = useMatchVoters(activeGroupId, lockedIds, lockedIds);
 
   return (
     <div className="md-page paper-panel album-sheet">
@@ -147,6 +147,7 @@ function MatchdayLeague() {
         total={md.counts.predicted + md.counts.pending}
         watching={focus?.name}
         survivor={md.isSurvivor}
+        eliminated={md.survivor?.eliminated}
         unavailable={md.isError && md.fixtures.length === 0}
         unsent={md.unsent}
         discardedNotice={md.discardedNotice}
@@ -159,6 +160,7 @@ function MatchdayLeague() {
       {md.isSurvivor && (
         <SurvivorStatusBar
           status={md.survivor}
+          loading={md.survivorLoading}
           weeks={
             activeCompetitionExternalId === 'nfl' || isNbaRegularSeason(activeCompetitionExternalId)
           }
@@ -173,6 +175,11 @@ function MatchdayLeague() {
         />
       )}
 
+      {md.isLoading && md.availableRounds.length === 0 && (
+        <div className="md-round-bar" aria-hidden="true">
+          <Skeleton height={44} radius={10} />
+        </div>
+      )}
       {md.availableRounds.length > 0 && (
         <RoundSelector
           rounds={md.availableRounds}
@@ -286,6 +293,15 @@ function MatchdayLeague() {
           );
         })}
       </div>
+
+      {md.canCopy && md.activeRound && !focus && (
+        <CopyPredictions
+          key={md.activeRound}
+          groupId={activeGroupId}
+          round={md.activeRound}
+          user={userId || userName}
+        />
+      )}
 
       <MatchFriendsPredictionsModal
         groupId={activeGroupId}

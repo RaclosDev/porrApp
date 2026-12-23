@@ -1,5 +1,6 @@
 /** Pronósticos de cuadro completo y por jornada, y sus estadísticas. */
 import type {
+  CopyTarget,
   FriendPrediction,
   FormulaOneStandings,
   GrandPrixBoard,
@@ -68,6 +69,21 @@ export const submitMatchdayPredictions = (
     json: { groupId: Number(groupId), predictions },
     fallbackError: 'No se ha podido guardar',
   }).then(announceSaved);
+
+/** Otras ligas propias con los mismos partidos en las que aún falta algo de esa jornada. */
+export const fetchCopyTargets = (groupId: number | string, round: string) =>
+  request<CopyTarget[]>(`/predictions/matchday/copy${query({ groupId, round })}`);
+
+export const copyMatchdayPredictions = (
+  fromGroupId: number | string,
+  toGroupId: number,
+  round: string,
+) =>
+  request<MatchdaySubmissionResult>('/predictions/matchday/copy', {
+    method: 'POST',
+    json: { fromGroupId: Number(fromGroupId), toGroupId, round },
+    fallbackError: 'No se pudieron copiar',
+  });
 
 /** Situación del usuario en una liga superviviente: si sigue vivo y qué equipos ha usado. */
 export const fetchSurvivorStatus = (groupId: number | string) =>

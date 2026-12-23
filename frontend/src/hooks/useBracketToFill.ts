@@ -11,7 +11,8 @@ import { useMyLeaguePrediction, useMyPredictionLoad } from './useLeaguePredictio
 export function useBracketToFill(): boolean {
   const { isAuthenticated } = useSession();
   const { leagueKind, activeGroupIsLocked } = useActiveLeague();
-  const { allGames, loading } = useLeagueMatches();
+  // La cabecera está en todas las pantallas: en una liga sin cuadro no hay que pedir los partidos.
+  const { allGames, loading } = useLeagueMatches(BRACKET_KINDS[leagueKind]);
   const prediction = useMyLeaguePrediction();
   const load = useMyPredictionLoad();
   const lateEntryClosed = useLateEntryClosed();

@@ -77,13 +77,18 @@ public class FightCardService {
         changed |= set(f.getResultDetail(), text(ufc, "methodDetail"), f::setResultDetail);
         changed |= set(f.getResultClock(), text(ufc, "clock"), f::setResultClock);
         changed |= set(f.getJudgesScores(), text(ufc, "judgesScores"), f::setJudgesScores);
-        if (changed) fightRepository.save(f);
+        if (changed) {
+            fightRepository.save(f);
+            // Los datos de la pelea van con el partido: sin contarlo, se seguiría viendo la copia guardada.
+            batch.matchesUpdated++;
+        }
         if (created) includeInSingleEventLeagues(f);
 
         List<FightCardChangedEvent.Notice> notices = new ArrayList<>();
         if (previousHome != null && previousAway != null) checkCorners(match, previousHome, previousAway, notices);
         if (batch.firstTime("ufc-card:" + eventId) && reconcileCard(eventId, ufc.path("card"), notices) > 0) {
             batch.markResultsChanged();
+            batch.matchesUpdated++;
         }
         if (!notices.isEmpty()) events.publishEvent(new FightCardChangedEvent(List.copyOf(notices)));
         return resultChanged;

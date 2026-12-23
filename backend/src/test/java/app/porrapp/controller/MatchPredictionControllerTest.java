@@ -50,6 +50,9 @@ class MatchPredictionControllerTest {
     private FriendPredictionsService friendPredictionsService;
 
     @MockitoBean
+    private app.porrapp.service.prediction.PredictionCopyService predictionCopyService;
+
+    @MockitoBean
     private WebSocketService webSocketService;
 
     @MockitoBean
@@ -119,6 +122,33 @@ class MatchPredictionControllerTest {
                         .content(objectMapper.writeValueAsString(dto)))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error").value("El partido ya ha comenzado y está bloqueado."));
+    }
+
+    @Test
+    @DisplayName("Copiar a otra liga avisa a la de destino, y solo si se copió algo")
+    void copyNotifiesTheTargetLeague() throws Exception {
+        Mockito.when(predictionCopyService.targets("user@test.com", 10L, "Jornada 2"))
+                .thenReturn(List.of(new app.porrapp.dto.PredictionCopyTargetDTO(11L, "Otra", 7)));
+        mockMvc.perform(get("/api/predictions/matchday/copy").param("groupId", "10").param("round", "Jornada 2")
+                        .principal(USER))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].leagueId").value(11))
+                .andExpect(jsonPath("$[0].leagueName").value("Otra"))
+                .andExpect(jsonPath("$[0].count").value(7));
+
+        String body = "{\"fromGroupId\":10,\"toGroupId\":11,\"round\":\"Jornada 2\"}";
+        Mockito.when(predictionCopyService.copy("user@test.com", 10L, 11L, "Jornada 2")).thenReturn(7, 0);
+        for (int saved : new int[] {7, 0}) {
+            mockMvc.perform(post("/api/predictions/matchday/copy").principal(USER)
+                            .contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.saved").value(saved));
+        }
+        Mockito.verify(webSocketService, Mockito.times(1)).notifyMatchPredictionsSaved(11L);
+
+        mockMvc.perform(post("/api/predictions/matchday/copy").principal(USER)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"fromGroupId\":10,\"toGroupId\":11}"))
+                .andExpect(status().isBadRequest());
     }
 
     @Test

@@ -162,8 +162,14 @@ describe('MatchdayHeader', () => {
       expect(screen.queryByText('+3 pts')).not.toBeInTheDocument();
     });
 
-    it('dice que no predijo aunque el servidor no mande votantes de ese partido', () => {
+    it('si no se sabe quién votó, no dice que no predijo', () => {
       watch();
+
+      expect(screen.getByTestId('focus-pick')).toHaveTextContent('Dani sin datos');
+    });
+
+    it('dice que no predijo si nadie votó ese partido', () => {
+      watch({ home: [], draw: [], away: [] });
 
       expect(screen.getByTestId('focus-pick')).toHaveTextContent('Dani no predijo este partido');
       // Nada en verde: parecería que eligió el resultado.

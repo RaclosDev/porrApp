@@ -10,6 +10,10 @@ import { useResultsFirst } from './useResultsFirst';
 
 const blockName = (match: Match) => (match.finished ? 'Resultados' : 'Por jugar');
 
+/** Sin votos (o mientras llegan) no hay lista que abrir. */
+const hasVotes = (voters: MatchVoters | undefined) =>
+  Boolean(voters && (voters.home.length || voters.draw.length || voters.away.length));
+
 /** Los partidos que tocan, con quién ha votado cada signo en los ya empezados. */
 export default function MatchesPanel({
   groupId,
@@ -91,9 +95,11 @@ export default function MatchesPanel({
               match={match}
               // Empezado el partido, la tarjeta enseña quién eligió cada opción; antes, lleva a
               // hacer tu predicción (las de los demás siguen ocultas hasta el pitido inicial).
-              action={voters.has(match.id) ? 'ver quién ha elegido cada opción' : matches.action}
+              action={
+                hasVotes(voters.get(match.id)) ? 'ver quién ha elegido cada opción' : matches.action
+              }
               onOpen={() => {
-                if (voters.has(match.id)) return onShowVoters(match);
+                if (hasVotes(voters.get(match.id))) return onShowVoters(match);
                 // Un adelantado o un aplazado de otra jornada abre la suya, no la actual.
                 const round =
                   matches.earlyRounds?.get(match.id) ?? matches.lateRounds?.get(match.id);

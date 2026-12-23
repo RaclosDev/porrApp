@@ -66,6 +66,9 @@ const discardedText = (count: number) =>
 
 const EMPTY_FIXTURES: MatchdayFixture[] = [];
 
+/** Lo que pidió la portada hace más de esto no se enseña ni un momento. */
+const HOME_FIXTURES_MAX_AGE = 5 * 60_000;
+
 /** Jornada que pide el enlace que trae a la pantalla: `navigate('/jornadas', { state: { round } })`. */
 const requestedRoundIn = (state: unknown): string | null =>
   state && typeof state === 'object' && 'round' in state && typeof state.round === 'string'
@@ -165,15 +168,42 @@ export function useMatchdayPredictor() {
     matchdaysQuery.isError || (matchdaysQuery.isSuccess && !matchdaysQuery.data.length);
   const requestedRound = summaryRounds ? resolveRound(selectedRound, summaryRounds) : null;
 
+  // La portada ya pidió la jornada en curso: se enseña mientras llega la respuesta de esta pantalla.
+  // Se mira una vez, al abrir: si algo la invalida después, no desaparece lo que ya se está viendo.
+  const [fromHome, setFromHome] = useState(() => {
+    const state = queryClient.getQueryState<MatchdayFixture[]>(
+      queryKeys.leagueCurrentRound(activeGroupId),
+    );
+    // Tras guardar una predicción o cambiar un resultado, lo de la portada ya no vale.
+    if (!state?.data || state.isInvalidated) return null;
+    if (Date.now() - state.dataUpdatedAt > HOME_FIXTURES_MAX_AGE) return null;
+    return { groupId: activeGroupId, fixtures: state.data };
+  });
+  const homeFixtures = useMemo(() => {
+    const current = matchdaysQuery.data?.find((matchday) => matchday.current)?.label;
+    if (fromHome?.groupId !== activeGroupId || !requestedRound || requestedRound !== current)
+      return undefined;
+    // Trae también partidos de otras jornadas que se juegan estos días.
+    const own = fromHome.fixtures.filter(
+      (f) => !f.otherRound && roundLabelFor(f) === requestedRound,
+    );
+    return own.length > 0 ? own : undefined;
+  }, [fromHome, activeGroupId, matchdaysQuery.data, requestedRound]);
+
+  const fixturesKey = queryKeys.matchdayFixtures(activeGroupId, draftUser, requestedRound ?? '');
   const fixturesQuery = useQuery({
-    queryKey: queryKeys.matchdayFixtures(activeGroupId, draftUser, requestedRound ?? ''),
+    queryKey: fixturesKey,
     queryFn: () => fetchMatchdayFixtures(activeGroupId, requestedRound ?? ''),
+    placeholderData: homeFixtures,
     enabled: enabled && (requestedRound !== null || wholeSeason),
     // El WebSocket ya invalida al cambiar un resultado; el sondeo solo cubre los partidos en
     // juego (reloj y marcador en directo) por si se pierde un mensaje.
     refetchInterval: (query) => (hasLiveMatch(query.state.data) ? 30_000 : false),
   });
   const serverFixtures = fixturesQuery.data ?? EMPTY_FIXTURES;
+  const provisional = fixturesQuery.isPlaceholderData;
+  // Con la primera respuesta de verdad, la copia de la portada ya no vuelve a salir.
+  if (fromHome && fixturesQuery.isSuccess && !provisional) setFromHome(null);
   const refreshFixtures = () =>
     queryClient.invalidateQueries({ queryKey: queryKeys.matchdayFixtures(activeGroupId) });
   const fixtures = useClosedOnTime(serverFixtures, () => void refreshFixtures());
@@ -186,12 +216,14 @@ export function useMatchdayPredictor() {
   });
 
   /** El borrador local manda en los partidos abiertos y el servidor en los cerrados. */
-  const syncDraft = () => {
+  const syncDraft = (repaint = true) => {
     const merged = mergeDraftWithServer(serverFixtures, readStored(), {
       saving: inFlightRef.current,
       leagueLocked: activeGroupIsLocked,
     });
-    setLocalPredictions(merged.predictions);
+    if (repaint) setLocalPredictions(merged.predictions);
+    // Con lo de la portada solo se pinta: qué se guardó y qué no lo dice la respuesta de verdad.
+    if (provisional) return;
     persistDraft(merged.draft);
     reportDiscarded(merged.discarded);
     // Se perdió la respuesta, pero el servidor ya lo tiene: el aviso de error sobra.
@@ -200,10 +232,10 @@ export function useMatchdayPredictor() {
       setSaveStatus((status) => (status === 'error' ? 'idle' : status));
     }
   };
-  const syncOnData = useEffectEvent(syncDraft);
+  const syncOnData = useEffectEvent(() => syncDraft());
   useEffect(() => {
     if (serverFixtures.length > 0) syncOnData();
-  }, [serverFixtures, storageKey, activeGroupIsLocked]);
+  }, [serverFixtures, provisional, storageKey, activeGroupIsLocked]);
 
   const roundList = useMemo(
     () => summaryRounds ?? roundsFromFixtures(fixtures),
@@ -220,12 +252,14 @@ export function useMatchdayPredictor() {
 
   const saveMutation = useMutation<MatchdaySubmissionResult, Error, SaveVariables>({
     mutationFn: ({ groupId, items }) => submitMatchdayPredictions(groupId, items),
-    onSuccess: (_data, { groupId, items }) => {
+    onSuccess: async (_data, { groupId, items }) => {
       const rest = withoutSaved(readStored(), items);
       // Superviviente: los huecos que dejó cambiar de partido ya están en el servidor.
       persistDraft(isSurvivor && unsentCount(rest) === 0 ? {} : rest);
       setSaveErrorMsg('');
       setSaveStatus('saved');
+      // Una petición de antes de guardar llegaría sin esta predicción: se corta y se pide otra.
+      await queryClient.cancelQueries({ queryKey: queryKeys.matchdayFixtures(groupId) });
       queryClient.invalidateQueries({ queryKey: queryKeys.matchdayFixtures(groupId) });
       queryClient.invalidateQueries({ queryKey: queryKeys.leaderboard(groupId) });
     },
@@ -309,7 +343,8 @@ export function useMatchdayPredictor() {
     if (items.length === 0) {
       setSaveErrorMsg('');
       setSaveStatus((status) => (status === 'saved' ? status : 'idle'));
-      syncDraft();
+      // Con una respuesta en camino, repintar con la anterior quitaría lo que se acaba de guardar.
+      syncDraft(queryClient.isFetching({ queryKey: fixturesKey, exact: true }) === 0);
       return;
     }
     inFlightRef.current = true;
@@ -323,8 +358,8 @@ export function useMatchdayPredictor() {
     if (unsentCount(readStored()) > 0) saveDraft();
   });
   useEffect(() => {
-    if (online && serverFixtures.length > 0) resumeSave();
-  }, [serverFixtures, online]);
+    if (online && !provisional && serverFixtures.length > 0) resumeSave();
+  }, [serverFixtures, provisional, online]);
 
   /** Tenis (ganador y sets) o marcador de fútbol: se guarda al momento, como un signo. */
   const handleScorePick = (matchId: number, prediction: DraftPrediction) => {
@@ -399,9 +434,11 @@ export function useMatchdayPredictor() {
     [survivorQuery.data, activeRound],
   );
 
-  // Superviviente: con un equipo elegido la jornada ya no tiene nada pendiente.
+  // Superviviente: con un equipo elegido, o ya eliminado, la jornada no tiene nada pendiente.
   const survivorPicked =
-    isSurvivor && roundFixtures.some((f) => hasPrediction(localPredictions[f.matchId]));
+    isSurvivor &&
+    (Boolean(survivorQuery.data?.eliminated) ||
+      roundFixtures.some((f) => hasPrediction(localPredictions[f.matchId])));
 
   const counts = useMemo(
     () => ({
@@ -416,6 +453,15 @@ export function useMatchdayPredictor() {
     }),
     [roundFixtures, localPredictions, activeGroupIsLocked, survivorPicked],
   );
+
+  // La jornada está entera y guardada, con algún partido aún abierto: se puede llevar a otra liga.
+  const canCopy =
+    isAuthenticated &&
+    !isSurvivor &&
+    !provisional &&
+    counts.pending === 0 &&
+    unsent.length === 0 &&
+    roundFixtures.some((f) => !f.locked && hasPrediction(localPredictions[f.matchId]));
 
   // En una jornada ya jugada, «Por jugar» estaría vacío: se abre en los finalizados. Si se pulsa esa
   // pestaña a mano, se enseña lo que cuenta: ninguno.
@@ -444,6 +490,7 @@ export function useMatchdayPredictor() {
     isMatchDay,
     isSurvivor,
     survivor: survivorQuery.data ?? null,
+    survivorLoading: survivorQuery.isLoading,
     usedTeams,
     handleSurvivorPick,
     fixtures,
@@ -459,6 +506,7 @@ export function useMatchdayPredictor() {
     statusFilter: activeFilter,
     setStatusFilter,
     counts,
+    canCopy,
     displayedFixtures,
     predictionFor,
     handleQuickSign,

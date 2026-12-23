@@ -14,6 +14,7 @@ import app.porrapp.model.MatchPrediction;
 import app.porrapp.model.Membership;
 import app.porrapp.model.PoolFormat;
 import app.porrapp.model.Prediction;
+import app.porrapp.model.Sport;
 import app.porrapp.model.Team;
 import app.porrapp.model.UserAccount;
 import app.porrapp.repository.EditionRepository;
@@ -22,6 +23,7 @@ import app.porrapp.repository.MatchRepository;
 import app.porrapp.repository.PickTally;
 import app.porrapp.repository.MembershipRepository;
 import app.porrapp.repository.PredictionRepository;
+import app.porrapp.scoring.TennisScoring;
 import app.porrapp.util.MatchRound;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -75,6 +77,7 @@ public class MatchdayStatsService {
 
         Edition edition = editionRepository.findByLeagueIdAndStatus(groupId, "ACTIVE").orElse(null);
         if (edition == null || edition.getPoolFormat() != PoolFormat.MATCH_DAY
+                && edition.getPoolFormat() != PoolFormat.SURVIVOR
                 && !edition.playsPhase(app.porrapp.model.SeasonPhase.MATCHDAYS)) {
             return new MatchdayStatsDTO(0, List.of());
         }
@@ -314,9 +317,9 @@ public class MatchdayStatsService {
     }
 
     private static MatchStats aggregate(Edition edition, Match match, List<PickTally> tallies) {
-        boolean finished = Boolean.TRUE.equals(match.getFinished())
-                && match.getHomeScore() != null && match.getAwayScore() != null;
-        String realSign = finished ? sign(match.getHomeScore(), match.getAwayScore()) : null;
+        Sport sport = match.getCompetition() != null ? match.getCompetition().rulesSport() : null;
+        String realSign = result(match, sport);
+        boolean finished = realSign != null;
 
         int predictions = 0;
         int homeWins = 0;
@@ -379,7 +382,16 @@ public class MatchdayStatsService {
                         .map(entry -> new MethodCount(entry.getKey(), entry.getValue()))
                         .sorted(Comparator.comparingInt(MethodCount::count).reversed()
                                 .thenComparing(count -> FIGHT_METHODS.indexOf(count.method())))
-                        .toList());
+                        .toList(),
+                sport != null ? sport.name() : null,
+                realSign);
+    }
+
+    /** El signo de un partido terminado; null si no ha acabado o no se sabe quién ganó. */
+    private static String result(Match match, Sport sport) {
+        if (sport == Sport.TENNIS) return TennisScoring.winnerSign(match);
+        return Boolean.TRUE.equals(match.getFinished()) && match.getHomeScore() != null && match.getAwayScore() != null
+                ? sign(match.getHomeScore(), match.getAwayScore()) : null;
     }
 
     private static String sign(int home, int away) {

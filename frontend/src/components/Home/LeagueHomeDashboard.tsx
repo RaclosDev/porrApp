@@ -79,7 +79,6 @@ export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNo
       soonPending === 0 &&
       matches.items.some((match) => !match.finished),
   );
-  const pending = soonPending || (roundPending ?? 0);
   const bracketToFill = useBracketToFill();
   const unfilled = bracketToFill && !countsMatches;
   const settling = loadingOfficialData || loadingLeaderboard || loadingHomeData || loadingSummaries;
@@ -98,7 +97,11 @@ export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNo
   const matchIds = matches.items.map((match) => match.id).filter(Boolean);
   // El servidor solo devuelve los partidos ya cerrados: los abiertos siguen ocultos. En las ligas de
   // cuadro cada uno aparece bajo el equipo que pasa en su pronóstico, sin empate.
-  const voters = useMatchVoters(activeGroupId, matchIds);
+  const voters = useMatchVoters(
+    activeGroupId,
+    matchIds,
+    matches.items.filter((m) => m.finished || isLiveMatch(m)).map((m) => m.id),
+  );
   // Quién ya ha hecho su predicción en la jornada: solo las ligas por jornadas y solo el quién.
   const participants = useRoundParticipants(
     activeGroupId,
@@ -125,6 +128,8 @@ export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNo
   const me = leaderboardData.find(
     (p) => userId != null && p.userId?.toString() === userId.toString(),
   );
+  // Superviviente: a quien ya ha caído no le queda nada que elegir.
+  const pending = me?.eliminated ? 0 : soonPending || (roundPending ?? 0);
   const openRanking = () => void navigate('/ranking');
   const openPredictions = () => void navigate(matches.pendingTo ?? matches.to);
 
