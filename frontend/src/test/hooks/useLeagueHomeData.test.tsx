@@ -15,6 +15,7 @@ vi.mock('../../context/leagueData', async () => ({
 vi.mock('../../services/api', () => ({
   CURRENT_ROUND: 'current',
   fetchCompetitionStandings: vi.fn(),
+  fetchCustomLockState: vi.fn(),
   fetchCustomStandings: vi.fn(),
   fetchCustomTeams: vi.fn(),
   fetchMatchdayFixtures: vi.fn(),
@@ -224,6 +225,26 @@ describe('useLeagueHomeData', () => {
     expect(result.current.matches.items).toEqual([]);
     expect(result.current.matches.title).toBe('Próximos partidos');
     expect(result.current.matches.empty).toMatch(/se sortean al acabar la fase de liga/);
+  });
+
+  it('los playoffs de la NBA no se sortean: dice qué día empiezan', async () => {
+    vi.mocked(api.fetchCustomLockState).mockResolvedValue({
+      playoffsStart: '2027-04-12T09:00:00+02:00',
+    } as never);
+    appState.mockReturnValue(
+      appStateWith({
+        activeGroupId: '69',
+        activeCompetitionExternalId: 'nba',
+        activeGroupPoolFormat: 'KNOCKOUTS_ONLY',
+        leagueKind: 'knockoutDraw',
+      }),
+    );
+
+    const { result } = renderHook(() => useLeagueHomeData(), { wrapper });
+
+    await waitFor(() =>
+      expect(result.current.matches.empty).toBe('Los playoffs empiezan el 12 de abril.'),
+    );
   });
 
   it('en el tenis la ronda de la portada lleva el torneo delante', () => {

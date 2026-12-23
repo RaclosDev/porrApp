@@ -2,6 +2,7 @@ import { useActiveLeague } from '../../context/leagueData';
 import LoadError from '../LoadError';
 import PaperLoading from '../PaperLoading';
 import { allowsDraw, displayRoundLabel } from '../../utils/matchday';
+import { roundWord } from '../../utils/roundWord';
 import { useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMatchdayStats } from '../../hooks/useMatchdayStats';
@@ -57,7 +58,7 @@ export default function MatchdayStatsView({ groupId }: { groupId: string }) {
   return (
     <div className="flex flex-col gap-4">
       <StepSelect
-        label="Jornada"
+        label={roundWord(selected.label, fight)}
         options={rounds.map((r) => ({ value: r.label, label: displayRoundLabel(r.label) }))}
         value={selected.label}
         onChange={select}

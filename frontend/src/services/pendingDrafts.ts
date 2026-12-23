@@ -27,7 +27,13 @@ import {
   withoutSaved,
   type Draft,
 } from '../utils/matchday';
-import { discardedText, OVERRIDDEN_TEXT, withoutClosed, withSent } from '../utils/unsentMatchday';
+import {
+  discardedText,
+  onePickPerRound,
+  OVERRIDDEN_TEXT,
+  withoutClosed,
+  withSent,
+} from '../utils/unsentMatchday';
 import {
   createPrediction,
   fetchCustomLockState,
@@ -259,12 +265,14 @@ async function sendMatchday({ groupId, user, check }: Sending) {
     else writeDraft('matchday', groupId, user, draft);
   };
   let lost = 0;
+  let survivor = false;
   const send = async () => {
     if (unsentCount(readMatchday(groupId, user)) === 0) return;
     const season = await fetchMatchdayFixtures(groupId, '');
     check();
     if (season.length === 0) return;
-    const open = withoutClosed(season, readMatchday(groupId, user));
+    const all = withoutClosed(season, readMatchday(groupId, user));
+    const open = survivor ? onePickPerRound(season, all) : all;
     write(open.draft);
     lost += open.discarded;
     if (open.overridden > 0) toast(OVERRIDDEN_TEXT, { id: 'overridden' });
@@ -281,10 +289,14 @@ async function sendMatchday({ groupId, user, check }: Sending) {
     try {
       await send();
     } catch (error) {
-      if (!isApiError(error, 409)) throw error;
-      // O se cerró un partido justo entonces (sin él, el resto se puede enviar) o la liga entera.
+      const twoPicks = isApiError(error, 400);
+      if (!twoPicks && !isApiError(error, 409)) throw error;
+      // O se cerró un partido justo entonces (sin él, el resto se puede enviar) o la liga entera. En
+      // superviviente, el borrador puede traer dos elecciones de una jornada.
       const league = await fetchGroup(groupId);
       check();
+      survivor = league.poolFormat === 'SURVIVOR';
+      if (twoPicks && !survivor) throw error;
       if (league.isLocked) {
         lost += unsentCount(readMatchday(groupId, user));
         removeDraft('matchday', groupId, user);

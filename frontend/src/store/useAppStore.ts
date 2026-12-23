@@ -3,7 +3,13 @@ import { endSession, updateUserPreferences } from '../services/api';
 import { hasStoredSession, LEAGUE_HINT_KEY } from '../services/sessionHint';
 import { queryClient } from '../services/queryClient';
 import { unsubscribeThisDevice } from '../services/push';
-import { clearAllDrafts, clearDraftsExceptOf, readJsonDraft, writeDraft } from '../utils/drafts';
+import {
+  clearAllDrafts,
+  clearDraftsExceptOf,
+  readJsonDraft,
+  removeDraft,
+  writeDraft,
+} from '../utils/drafts';
 import { isBracketState } from '../utils/bracketValidation';
 import { orderR32, topologyVersion, type TopologyVersion } from '../utils/bracketTopology';
 import {
@@ -421,7 +427,9 @@ export const useAppStore = create<AppState>((set, get) => ({
     const current = get();
     if (current.activeGroupId === nextGroupId) return;
     if (current.activeGroupId) {
-      writeDraft('bracket', current.activeGroupId, current.userId, current.bracketState);
+      // El cuadro vacío no se guarda: lo tienen también las ligas sin cuadro.
+      const save = current.bracketState === defaultBracketState ? removeDraft : writeDraft;
+      save('bracket', current.activeGroupId, current.userId, current.bracketState);
     }
     safeLocal.removeItem('activeCompetitionId');
     if (groupId) {

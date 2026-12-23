@@ -59,6 +59,7 @@ const renderHome = (fields: Partial<AppState>) => {
 describe('league home', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(api.fetchMatchVoters).mockResolvedValue([]);
     id = 1;
   });
 

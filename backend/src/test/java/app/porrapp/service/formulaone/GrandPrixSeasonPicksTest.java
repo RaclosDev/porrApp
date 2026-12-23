@@ -32,6 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
@@ -127,6 +128,20 @@ class GrandPrixSeasonPicksTest {
         assertEquals(11L, mine.pick().first());
         assertEquals(11L, mine.pick().pole());
         assertEquals(1, races.get(1).picks().size());
+    }
+
+    @Test
+    @DisplayName("Las de un Gran Premio se piden solo de la liga; abierto, solo sale la propia")
+    void memberPicksOfTheLeagueOnly() {
+        Match open = grandPrix(3, now.plus(6, ChronoUnit.DAYS), false);
+        when(matchRepository.findById(3L)).thenReturn(Optional.of(open));
+        when(matchPredictionRepository.findWithUserByEditionIdAndMatchIds(100L, List.of(3L))).thenReturn(List.of(
+                pick(open, 1, "Ana", EMAIL, 11, null),
+                pick(open, 2, "Berto", "berto@test.com", 14, null)));
+
+        assertEquals(List.of("Ana"), service.memberPicks(EMAIL, GROUP_ID, 3L).stream()
+                .map(GrandPrixBoardDTO.MemberPick::name).toList());
+        verify(matchPredictionRepository, never()).findByMatchId(any());
     }
 
     @Test

@@ -32,6 +32,7 @@ const renderHome = () =>
 describe('CustomTournamentHome', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(api.fetchMatchVoters).mockResolvedValue([]);
     appState.mockReturnValue(
       appStateWith({
         activeGroupId: '10',

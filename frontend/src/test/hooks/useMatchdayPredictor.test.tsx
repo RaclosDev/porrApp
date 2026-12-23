@@ -28,7 +28,7 @@ vi.mock('../../services/api', () => ({
   fetchLeaderboardMatchdays: vi.fn(),
 }));
 vi.mock('react-hot-toast', () => ({
-  default: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn() }),
+  default: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn(), dismiss: vi.fn() }),
 }));
 vi.mock(import('react-router-dom'), async (original) => ({
   ...(await original()),
