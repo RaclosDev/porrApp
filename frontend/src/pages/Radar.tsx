@@ -5,7 +5,7 @@ import { finishedLabel } from '../utils/matchday';
 import { isLiveMatch } from '../utils/homeMatches';
 import { useState } from 'react';
 import { useSlideDirection } from '../hooks/useSlideDirection';
-import { useLeagueMatches, useMatchRadar } from '../context/leagueData';
+import { useActiveLeague, useLeagueMatches, useMatchRadar } from '../context/leagueData';
 import { openStats } from '../utils/navigation';
 import Flag from '../components/Flag';
 import type { Match, MatchRadar } from '../types/api';
@@ -116,15 +116,23 @@ function MatchDays({ matches, kind }: { matches: Match[]; kind: Kind }) {
 /** Partidos en directo, próximos y últimos resultados de la competición. */
 function Radar() {
   const { loading } = useLeagueMatches();
+  const { activeGroupCustomCompetition } = useActiveLeague();
   const { matchRadar, loadingMatchRadar, matchRadarError, retryMatchRadar } = useMatchRadar();
   if (loading || loadingMatchRadar) return <PaperLoading label="Cargando partidos" />;
   // Sin respuesta no se sabe si hay partidos: se dice que ha fallado, no que no hay ninguno.
   if (matchRadarError)
     return <LoadError message="No se pudieron cargar los partidos." onRetry={retryMatchRadar} />;
-  return <RadarView matchRadar={matchRadar} />;
+  return <RadarView matchRadar={matchRadar} hasStats={!activeGroupCustomCompetition} />;
 }
 
-export function RadarView({ matchRadar }: { matchRadar: MatchRadar | null | undefined }) {
+export function RadarView({
+  matchRadar,
+  hasStats = true,
+}: {
+  matchRadar: MatchRadar | null | undefined;
+  /** Una competición propia no está en Sofascore. */
+  hasStats?: boolean;
+}) {
   // Con la competición acabada, «Próximos» estaría vacío: se abre en lo que sí hay.
   const [activeTab, setActiveTab] = useState<Tab>(() =>
     !matchRadar?.next?.length && matchRadar?.last?.length ? 'last' : 'next',
@@ -136,6 +144,8 @@ export function RadarView({ matchRadar }: { matchRadar: MatchRadar | null | unde
   const lastMatches = (matchRadar?.last || []).slice(0, 10);
   const nextMatches = (matchRadar?.next || []).slice(0, 10);
   const isActuallyLive = liveMatches.some(isLiveMatch);
+  // Ya es su hora y aún no hay marcador: cada fila dice «En juego», el rótulo también.
+  const hasStarted = liveMatches.some((match) => new Date(match.date ?? '') <= new Date());
 
   const columns: { tab: Tab; title: string; matches: Match[]; empty: string }[] = [
     {
@@ -161,7 +171,7 @@ export function RadarView({ matchRadar }: { matchRadar: MatchRadar | null | unde
           <div className="radar-block radar-live">
             <h2 className="radar-block-title">
               {isActuallyLive && <span className="radar-live-dot" aria-hidden="true" />}
-              {isActuallyLive ? 'En directo' : 'A punto de comenzar'}
+              {isActuallyLive ? 'En directo' : hasStarted ? 'En juego' : 'A punto de comenzar'}
             </h2>
             <ul className="radar-day-list">
               {liveMatches.map((match) => (
@@ -201,19 +211,21 @@ export function RadarView({ matchRadar }: { matchRadar: MatchRadar | null | unde
           ))}
         </div>
 
-        <button type="button" className="radar-stats-link" onClick={() => openStats()}>
-          Estadísticas en Sofascore
-          <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
-            <path
-              d="M7 17L17 7M9 7h8v8"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-        </button>
+        {hasStats && (
+          <button type="button" className="radar-stats-link" onClick={() => openStats()}>
+            Estadísticas en Sofascore
+            <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+              <path
+                d="M7 17L17 7M9 7h8v8"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </button>
+        )}
       </div>
     </section>
   );

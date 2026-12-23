@@ -8,6 +8,7 @@ import type {
   BoardSheet,
   BoardSide,
   BoardSideSummary,
+  BoardStandings,
 } from '../../services/endpoints/board';
 
 /** Las siete hojas, con el nombre y la explicación que ve el usuario. */
@@ -280,7 +281,36 @@ export function winnerText(
   if (match.sheet === 'COOP') return sides[0]?.placement === 1 ? 'Ganaron todos' : 'Ganó el juego';
   const first = sides.filter((side) => side.placement === 1);
   if (first.length === sides.length && sides.length > 1) return 'Empate';
-  return `Gana ${first.map((side) => sideName(side, names)).join(' y ')}`;
+  const winners = first.map((side) => sideName(side, names)).join(' y ');
+  // Una pareja sin nombre propio sale como «Ana y Jokin»: también son varios.
+  const several = first.some(
+    (side) => side.playerIds.length > 1 && sideName(side, names) !== side.name,
+  );
+  return `${first.length > 1 || several ? 'Ganan' : 'Gana'} ${winners}`;
+}
+
+/** Puesto de cada fila: empatados a puntos (o a media), victorias y partidas lo comparten. */
+export function standingRanks(
+  rows: BoardStandings['rows'],
+  mode: BoardStandings['mode'],
+): number[] {
+  return rows.map(
+    (row) =>
+      rows.findIndex(
+        (other) =>
+          (mode === 'AVERAGE'
+            ? other.average === row.average && other.qualified === row.qualified
+            : other.leaguePoints === row.leaguePoints) &&
+          other.wins === row.wins &&
+          other.played === row.played,
+      ) + 1,
+  );
+}
+
+/** Quién va en cabeza, con los empatados: «Ana», «Ana y Jokin» o «Ana y 2 más». */
+export function leadersText(names: string[]): string | undefined {
+  if (names.length <= 2) return names.join(' y ') || undefined;
+  return `${names[0]} y ${names.length - 1} más`;
 }
 
 /** Mapa id → nombre de los jugadores de la liga. */

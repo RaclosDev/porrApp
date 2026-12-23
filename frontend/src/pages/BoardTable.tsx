@@ -9,7 +9,14 @@ import LeagueUnavailable from '../components/LeagueUnavailable';
 import { BoardPeople } from '../components/board/BoardPlayerCard';
 import BoardScene from '../components/board/BoardScene';
 import ShownTotal from '../components/board/ShownTotal';
-import { formatDay, pointsLabel, sideName, winnerText } from '../components/board/boardFormat';
+import {
+  formatDay,
+  leadersText,
+  pointsLabel,
+  sideName,
+  standingRanks,
+  winnerText,
+} from '../components/board/boardFormat';
 import { RosterAvatar, RosterName } from '../components/RosterFaces';
 import PokerFreeTable from '../components/poker/PokerFreeTable';
 import RosterPodium from '../components/RosterPodium';
@@ -61,7 +68,10 @@ export default function BoardTable({ leagueId }: { leagueId: string | null }) {
   // El resumen de una partida no trae sus reglas: se miran en su juego.
   const rulesOf = (match: BoardMatchSummary): BoardRules =>
     league.games.find((game) => game.id === match.gameId)?.rules ?? {};
-  const podium = standings.data?.rows?.slice(0, 3) ?? [];
+  const rows = standings.data?.rows ?? [];
+  const podium = rows.slice(0, 3);
+  const ranks = standingRanks(rows, standings.data?.mode ?? 'TOTAL');
+  const leaders = rows.filter((_, index) => ranks[index] === 1);
   // Si la clasificación ha fallado no se sabe: «Primeros pasos» en una liga con historial sería falso.
   const started =
     podium.length > 0 || playing.length > 0 || finishedTonight.length > 0 || standings.isError;
@@ -93,7 +103,9 @@ export default function BoardTable({ leagueId }: { leagueId: string | null }) {
                 </dl>,
                 <dl key="leader" className="poker-wall-metric">
                   <dt>Lidera la liga</dt>
-                  <dd className="board-wall-leader">{league.leader?.name ?? '–'}</dd>
+                  <dd className={`board-wall-leader${leaders.length > 1 ? ' is-tied' : ''}`}>
+                    {leadersText(leaders.map((row) => row.name)) ?? league.leader?.name ?? '–'}
+                  </dd>
                 </dl>,
               ]}
             >
@@ -184,8 +196,9 @@ export default function BoardTable({ leagueId }: { leagueId: string | null }) {
                 {podium.length > 0 ? (
                   <RosterPodium
                     label="Podio de la liga por puntos"
-                    places={podium.map((row) => ({
+                    places={podium.map((row, index) => ({
                       playerId: row.playerId,
+                      place: ranks[index],
                       name: row.name,
                       value: `${pointsLabel(row.leaguePoints)} · ${row.wins} ${row.wins === 1 ? 'victoria' : 'victorias'}`,
                     }))}

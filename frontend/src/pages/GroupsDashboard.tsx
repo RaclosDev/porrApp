@@ -123,6 +123,11 @@ export default function GroupsDashboard() {
   // Quien vino de la portada vuelve a ella al cerrar, no se queda en Mis ligas.
   const [backHome, setBackHome] = useState(false);
   const navigate = useNavigate();
+  /** La portada es la entrada anterior, salvo que se abriera la dirección directamente. */
+  const leaveToPrevious = () => {
+    if ((window.history.state?.idx ?? 0) > 0) void navigate(-1);
+    else void navigate('/', { replace: true });
+  };
   useEffect(() => {
     if (!groupToAdminister) return;
     setSelectedGroupForMembers(groupToAdminister);
@@ -235,7 +240,9 @@ export default function GroupsDashboard() {
           group={competitionToManage}
           onClose={() => {
             setSelectedCustomCompetition(null);
-            if (manageId) setSearchParams({}, { replace: true });
+            if (!manageId) return;
+            if (searchParams.get('desde') === 'inicio') leaveToPrevious();
+            else setSearchParams({}, { replace: true });
           }}
         />
       )}
@@ -366,10 +373,7 @@ export default function GroupsDashboard() {
           currentUserId={userId}
           onClose={() => {
             setSelectedGroupForMembers(null);
-            if (!backHome) return;
-            // La portada es la entrada anterior, salvo que se abriera la dirección directamente.
-            if ((window.history.state?.idx ?? 0) > 0) void navigate(-1);
-            else void navigate('/', { replace: true });
+            if (backHome) leaveToPrevious();
           }}
           onCodeRegenerated={(newCode) => {
             setSelectedGroupForMembers((prev) =>

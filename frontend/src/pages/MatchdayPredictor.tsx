@@ -1,6 +1,7 @@
 import LoadError from '../components/LoadError';
 import { Skeleton } from '../components/SkeletonBlock';
 import MatchdaySkeleton from '../components/matchday/MatchdaySkeleton';
+import ManageCompetitionLink from '../components/league/ManageCompetitionLink';
 import LeagueLoadState from '../components/LeagueLoadState';
 import { type ReactNode } from 'react';
 import { Fragment, useEffect, useRef, useState } from 'react';
@@ -238,6 +239,9 @@ function MatchdayLeague() {
             : leagueKind === 'fightCard'
               ? 'No hay veladas programadas.'
               : 'No hay partidos programados.'}
+          <div>
+            <ManageCompetitionLink />
+          </div>
         </div>
       )}
 

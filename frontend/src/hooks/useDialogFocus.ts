@@ -15,6 +15,16 @@ interface DialogFocusOptions {
   backCloses?: boolean;
 }
 
+/** Un menú (popover) abierto encima del diálogo: Escape es suyo, y el navegador ya lo cierra. */
+function menuOpen(): boolean {
+  try {
+    return document.querySelector(':popover-open') !== null;
+  } catch {
+    // Navegador sin popover: no hay menú que cerrar.
+    return false;
+  }
+}
+
 /** Diálogos abiertos, del más antiguo al más reciente: solo el último atiende el teclado. */
 const openDialogs: symbol[] = [];
 
@@ -44,6 +54,7 @@ export function useDialogFocus(
       if (openDialogs[openDialogs.length - 1] !== id) return;
 
       if (event.key === 'Escape') {
+        if (menuOpen()) return;
         const { onEscape: escape } = optionsRef.current;
         if (escape) {
           event.preventDefault();

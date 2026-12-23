@@ -348,12 +348,12 @@ function PickForm({
                   label={slot.label}
                   value={value != null ? String(value) : ''}
                   style={teamStripe(value != null ? drivers.get(value) : undefined)}
-                  onChange={(next) =>
-                    setPick((current) => ({
-                      ...current,
-                      [slot.key]: next ? Number(next) : null,
-                    }))
-                  }
+                  onChange={(next) => {
+                    const chosen = { ...pick, [slot.key]: next ? Number(next) : null };
+                    setPick(chosen);
+                    // El aviso de lo que falta se va al completarlo, sin esperar a guardar otra vez.
+                    if (error) setError(pickError(chosen));
+                  }}
                   items={[
                     { value: '', label: slot.optional ? 'Sin elegir' : 'Elige piloto' },
                     ...options.map((driver) => ({

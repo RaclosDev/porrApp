@@ -9,6 +9,13 @@ interface JoinGroupPanelProps {
   invalid?: boolean;
 }
 
+/** Lo pegado puede traer espacios o guiones, o ser el enlace de invitación entero: queda el código. */
+const cleanCode = (text: string) =>
+  (/\/join\/([a-z0-9]+)/i.exec(text)?.[1] ?? text)
+    .replace(/[^a-z0-9]/gi, '')
+    .toUpperCase()
+    .slice(0, 10);
+
 /** Formulario para unirse a una liga con su código. */
 export default function JoinGroupPanel({
   joinCode,
@@ -47,10 +54,9 @@ export default function JoinGroupPanel({
             id="join-code"
             type="text"
             value={joinCode}
-            onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
+            onChange={(e) => setJoinCode(cleanCode(e.target.value))}
             placeholder="X9K2PLMQ7R"
             autoComplete="off"
-            maxLength={10}
             aria-invalid={invalid ? true : undefined}
             className="glass-input flex-1 min-w-0 uppercase tracking-[2px] font-bold"
           />

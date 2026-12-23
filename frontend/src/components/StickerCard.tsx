@@ -169,7 +169,7 @@ export default function StickerCard({
         title={leader.name}
         className={
           nameClassName ??
-          `poster-title max-w-full ${compact ? 'text-center break-words text-base' : `truncate ${featured ? 'text-3xl' : 'text-xl'}`}`
+          `poster-title max-w-full ${compact ? 'text-center break-words text-base' : `text-center text-balance break-words ${featured ? 'text-3xl' : 'text-xl'}`}`
         }
       >
         {leader.name}

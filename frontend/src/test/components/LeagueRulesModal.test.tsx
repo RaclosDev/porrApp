@@ -69,7 +69,7 @@ describe('LeagueRulesModal', () => {
     const points = (label: string) =>
       screen.getByText(label).closest('.scoring-row')?.querySelector('.scoring-points');
     expect(points('Resultado exacto')).toHaveTextContent('8 pts');
-    expect(points('Bonus por diferencia de goles')).toHaveTextContent('1 pts');
+    expect(points('Bonus por diferencia de goles')).toHaveTextContent('1 pt');
     expect(
       screen.getByText('Signo 1X2').closest('.scoring-row')?.querySelector('.scoring-points'),
     ).toHaveTextContent('3 pts');

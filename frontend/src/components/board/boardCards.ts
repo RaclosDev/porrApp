@@ -1,5 +1,5 @@
 import type { BoardMatch, NightHistory } from '../../services/endpoints/board';
-import { formatDay, shownTotal, sideName, winnerText } from './boardFormat';
+import { formatDay, leadersText, shownTotal, sideName, winnerText } from './boardFormat';
 import type { ResultCard } from './shareCard';
 
 /** Tarjeta de una partida terminada: ganador, puesto y puntos de cada lado. */
@@ -26,10 +26,14 @@ export function matchCard(match: BoardMatch, names: Map<number, string>): Result
 export function nightCard(league: string, night: NightHistory): ResultCard {
   const first = night.scores[0];
   const games = night.matches.length;
+  const winners = night.scores.filter((score) => score.leaguePoints === first?.leaguePoints);
   return {
     title: league,
     subtitle: `${night.title ?? 'Quedada'} · ${formatDay(night.playedOn)} · ${games} ${games === 1 ? 'partida' : 'partidas'}`,
-    headline: first && first.leaguePoints > 0 ? `Gana la noche ${first.name}` : 'Noche de juegos',
+    headline:
+      first && first.leaguePoints > 0
+        ? `${winners.length > 1 ? 'Ganan' : 'Gana'} la noche ${leadersText(winners.map((score) => score.name))}`
+        : 'Noche de juegos',
     rows: night.scores
       .map((score, index) => ({
         rank:

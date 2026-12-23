@@ -1,0 +1,55 @@
+import { expect, it } from 'vitest';
+import {
+  leadersText,
+  nameMap,
+  standingRanks,
+  winnerText,
+} from '../../components/board/boardFormat';
+import type { BoardMatchSummary, BoardStandings } from '../../services/endpoints/board';
+
+const row = (playerId: number, leaguePoints: number, wins: number) =>
+  ({
+    playerId,
+    leaguePoints,
+    wins,
+    played: 4,
+    average: leaguePoints / 4,
+    qualified: true,
+  }) as BoardStandings['rows'][number];
+
+it('los empatados comparten puesto y el siguiente salta', () => {
+  expect(standingRanks([row(1, 6, 2), row(2, 6, 2), row(3, 1, 0)], 'TOTAL')).toEqual([1, 1, 3]);
+  expect(standingRanks([row(1, 6, 3), row(2, 6, 2)], 'TOTAL')).toEqual([1, 2]);
+});
+
+it('en cabeza salen los empatados', () => {
+  expect(leadersText([])).toBeUndefined();
+  expect(leadersText(['Ana'])).toBe('Ana');
+  expect(leadersText(['Ana', 'Jokin'])).toBe('Ana y Jokin');
+  expect(leadersText(['Ana', 'Jokin', 'Bea'])).toBe('Ana y 2 más');
+});
+
+const names = nameMap([
+  { id: 1, name: 'Ana' },
+  { id: 2, name: 'Jokin' },
+  { id: 3, name: 'Bea' },
+]);
+const match = (...sides: { name?: string; playerIds: number[]; placement: number }[]) =>
+  ({ status: 'FINISHED', sheet: 'FINAL', sides }) as unknown as BoardMatchSummary;
+
+it('el verbo va con cuántos ganan', () => {
+  const loser = { playerIds: [3], placement: 2 };
+  expect(winnerText(match({ playerIds: [1], placement: 1 }, loser), names)).toBe('Gana Ana');
+  expect(winnerText(match({ playerIds: [1, 2], placement: 1 }, loser), names)).toBe(
+    'Ganan Ana y Jokin',
+  );
+  expect(
+    winnerText(match({ name: 'Los Pinos', playerIds: [1, 2], placement: 1 }, loser), names),
+  ).toBe('Gana Los Pinos');
+  expect(
+    winnerText(
+      match({ playerIds: [1], placement: 1 }, { playerIds: [2], placement: 1 }, loser),
+      names,
+    ),
+  ).toBe('Ganan Ana y Jokin');
+});
