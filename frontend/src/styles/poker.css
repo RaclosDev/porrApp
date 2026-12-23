@@ -3136,12 +3136,9 @@
     font-size: 1rem;
   }
 
-  /* Dos líneas: con una, «Invitado de Ana» e «Invitado de Jon» se cortaban iguales. */
+  /* Con dinero al lado, el nombre sale siempre entero, en las líneas que haga falta. */
   .poker-payout-player {
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
+    min-width: 0;
     line-height: 1.2;
     overflow-wrap: anywhere;
     white-space: normal;
