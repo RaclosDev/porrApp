@@ -27,7 +27,9 @@ export default function CoopInput(props: EntryInputProps) {
   if (draft.hidden) return null;
   return (
     <section className="board-input" aria-label="Apuntar">
-      <p className="field-label">{editing ? correctionTitle(match, editing) : '¿Cómo ha ido?'}</p>
+      <p className="field-label">
+        {editing && (!closed || onDone) ? correctionTitle(match, editing) : '¿Cómo ha ido?'}
+      </p>
       <div className="board-winner-grid">
         <button
           type="button"

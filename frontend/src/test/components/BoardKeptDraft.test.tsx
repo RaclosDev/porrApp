@@ -58,6 +58,7 @@ describe('lo escrito cuando otro cierra la partida', () => {
     expect(screen.getByLabelText(label)).toHaveValue('7');
     expect(screen.getByText(lost)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Guardar/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Corregir/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Borrar lo escrito' }));
     expect(screen.queryByLabelText(label)).not.toBeInTheDocument();
     unmount();

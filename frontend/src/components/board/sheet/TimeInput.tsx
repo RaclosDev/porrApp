@@ -54,7 +54,7 @@ export default function TimeInput(props: EntryInputProps) {
   return (
     <section className="board-input" aria-label="Apuntar">
       <p className="field-label">
-        {editing ? correctionTitle(match, editing) : 'Tiempo de cada uno'}
+        {editing && (!closed || onDone) ? correctionTitle(match, editing) : 'Tiempo de cada uno'}
       </p>
       <ul className="board-points-list">
         {match.sides.map((side) => (

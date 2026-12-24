@@ -127,7 +127,7 @@ export default function PointsInput(props: EntryInputProps) {
         </p>
       )}
       <p className="field-label">
-        {editing
+        {editing && (!closed || onDone)
           ? correctionTitle(match, editing)
           : mode === 'CHIPS'
             ? 'Lo que gana o pierde cada uno'

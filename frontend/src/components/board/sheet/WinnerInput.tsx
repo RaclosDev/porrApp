@@ -34,7 +34,7 @@ export default function WinnerInput(props: EntryInputProps) {
   return (
     <section className="board-input" aria-label="Apuntar">
       <p className="field-label">
-        {editing
+        {editing && (!closed || onDone)
           ? correctionTitle(match, editing)
           : match.sheet === 'WINNER'
             ? '¿Quién ha ganado?'
