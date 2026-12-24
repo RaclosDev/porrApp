@@ -10,15 +10,13 @@ type PrizeMode = 'percent' | 'amount' | 'entries';
 export interface PrizeDraft {
   mode: PrizeMode;
   values: number[];
-  /** Torneo según entradas con el dinero cambiado a mano: lo que sobra queda aparte, no va al 1.º. */
-  apart?: boolean;
 }
 
 export function sharesTotal(shares: number[]) {
   return shares.reduce((sum, share) => sum + share, 0) || 0;
 }
 
-/** Mismo cálculo que el servidor: los céntimos que sobran van al primer puesto. */
+/** Mismo cálculo que el servidor: los céntimos del redondeo van al primer puesto. */
 function splitPot(pot: number, shares: number[]) {
   const prizes = shares.map((share) => Math.floor((pot * share) / 100));
   if (prizes.length > 0) prizes[0] += pot - prizes.reduce((sum, prize) => sum + prize, 0);
@@ -30,19 +28,18 @@ function splitPot(pot: number, shares: number[]) {
  * cerrar se usan tal cual y, para cambiarlo a mano, `editable` los pasa a cantidades fijas.
  */
 export function draftFromSettings(
-  { prizeAmounts, prizeShares, prizesByEntries, pointsByEntries }: PokerSettings,
+  { prizeAmounts, prizeShares, prizesByEntries }: PokerSettings,
   prizes: number[] = [],
   editable = false,
 ): PrizeDraft {
   if (prizesByEntries) {
     return editable
-      ? { mode: 'amount', values: prizes.map((prize) => Math.max(1, prize)), apart: true }
+      ? { mode: 'amount', values: prizes.map((prize) => Math.max(1, prize)) }
       : { mode: 'entries', values: [...prizes] };
   }
-  const apart = pointsByEntries ? { apart: true } : {};
   return prizeAmounts
-    ? { mode: 'amount', values: [...prizeAmounts], ...apart }
-    : { mode: 'percent', values: [...prizeShares], ...apart };
+    ? { mode: 'amount', values: [...prizeAmounts] }
+    : { mode: 'percent', values: [...prizeShares] };
 }
 
 /** Si el reparto se puede guardar: porcentajes que suman 100 o cantidades que caben en el bote. */
@@ -58,16 +55,10 @@ export function draftValid({ mode, values }: PrizeDraft, pot: number) {
 
 /**
  * Premio de cada puesto, como lo calcula el servidor. Con cantidades fijas, lo que sobra del bote
- * se suma al primer puesto (igual que los céntimos de los porcentajes): el bote se reparte entero.
- * En un torneo según entradas queda aparte.
+ * queda aparte, a la vista por si la mesa lo dona.
  */
 export function draftPrizes(draft: PrizeDraft, pot: number) {
-  if (draft.mode === 'entries') return [...draft.values];
-  if (draft.mode === 'percent') return splitPot(pot, draft.values);
-  const prizes = [...draft.values];
-  const rest = pot - sharesTotal(prizes);
-  if (!draft.apart && prizes.length > 0 && rest > 0) prizes[0] += rest;
-  return prizes;
+  return draft.mode === 'percent' ? splitPot(pot, draft.values) : [...draft.values];
 }
 
 export function prizeCommand(draft: PrizeDraft): PokerCommandExtra {
@@ -75,7 +66,7 @@ export function prizeCommand(draft: PrizeDraft): PokerCommandExtra {
   return draft.mode === 'percent' ? { prizeShares: draft.values } : { prizeAmounts: draft.values };
 }
 
-/** Pasa el reparto al otro modo conservando, en lo posible, lo que recibe cada puesto. */
+/** Pasa el reparto al otro modo conservando lo que recibe cada puesto o, a porcentajes, su proporción. */
 function switchMode(draft: PrizeDraft, mode: PrizeMode, pot: number): PrizeDraft {
   if (draft.mode === mode) return draft;
   if (mode === 'amount') {
@@ -85,8 +76,7 @@ function switchMode(draft: PrizeDraft, mode: PrizeMode, pot: number): PrizeDraft
         : draft.values.map((share) => Math.floor((pot * (share || 0)) / 100));
     return { ...draft, mode, values: values.map((value) => Math.max(1, value)) };
   }
-  // Si las cantidades superan el bote, se conserva al menos la proporción entre puestos.
-  const base = Math.max(pot, sharesTotal(draft.values));
+  const base = sharesTotal(draft.values);
   const values = draft.values.map((value) =>
     base > 0 ? Math.max(1, Math.round(((value || 0) * 100) / base)) : 1,
   );
@@ -135,8 +125,7 @@ export default function PokerPrizeShares({
     off = !(rest >= 0);
     summary = `Reparto total ${euros(total)} de ${euros(pot ?? 0)}`;
     if (rest < 0) summary += ` · supera el bote en ${euros(-rest)}`;
-    else if (rest > 0)
-      summary += ` · sobran ${euros(rest)}${draft.apart ? '' : ', que se suman al 1.º puesto'}`;
+    else if (rest > 0) summary += ` · sobran ${euros(rest)}`;
   } else {
     off = total !== 100;
     summary = `Reparto total ${total} %`;

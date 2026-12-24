@@ -1084,15 +1084,60 @@ it('reparte en cantidades fijas durante el juego y avisa del resto', async () =>
   );
   set('Puesto 1 (€)', '15');
   expect(screen.getByText(/Reparto total/)).toHaveTextContent(
-    `sobran ${money(600)}, que se suman al 1.º puesto`,
+    `Reparto total ${money(2400)} de ${money(3000)} · sobran ${money(600)}`,
   );
-  expect(screen.getByText(/Quedaría/)).toHaveTextContent(`1.º ${money(2100)} · 2.º ${money(900)}`);
+  expect(screen.queryByText(/se suman al 1/)).toBeNull();
+  expect(screen.getByText(/Quedaría/)).toHaveTextContent(`1.º ${money(1500)} · 2.º ${money(900)}`);
   set('Puesto 2 (€)', '20');
   expect(screen.getByRole('button', { name: 'Guardar reparto' })).toBeDisabled();
   set('Puesto 2 (€)', '9.5');
   click('Guardar reparto');
   await waitFor(() =>
     expect(command).toHaveBeenCalledWith('SET_PRIZES', undefined, { prizeAmounts: [1500, 950] }),
+  );
+});
+
+it('lo que sobra de las cantidades fijas se ve en la mesa y al cerrar, sin dárselo al 1.º', async () => {
+  const command = vi.fn().mockResolvedValue(true);
+  render(
+    <PokerLive
+      session={{
+        ...session,
+        startedAt: 1,
+        clock: { level: 0, endsAt: null, remainingMs: 1000 },
+        eliminations: [3, 2],
+        settings: { ...settings, prizeAmounts: [1500, 900] },
+        prizes: [1500, 900],
+      }}
+      owner
+      busy={false}
+      serverNow={1000}
+      receivedAt={Date.now()}
+      onCommand={command}
+    />,
+  );
+  expect(screen.getByText('Sobran').closest('p')).toHaveTextContent(`Sobran ${money(600)}`);
+  // Al pasar a porcentajes se guarda la proporción: 15 y 9 de 24 son 62 y 38 %.
+  click('Cambiar reparto');
+  click('Porcentaje (%)');
+  expect(screen.getByLabelText('Puesto 1 (%)')).toHaveValue(62);
+  expect(screen.getByLabelText('Puesto 2 (%)')).toHaveValue(38);
+  click('Cancelar');
+  click('Cerrar torneo');
+  const dialog = within(screen.getByRole('dialog'));
+  expect(dialog.getByLabelText('Dinero para 1.º Ana')).toHaveValue('15');
+  expect(dialog.getByLabelText('Dinero para 2.º Luis')).toHaveValue('9');
+  expect(dialog.getByRole('status')).toHaveTextContent(`Sobran${money(600)}`);
+  fireEvent.click(dialog.getByRole('button', { name: 'Cerrar y guardar' }));
+  await waitFor(() =>
+    expect(command).toHaveBeenLastCalledWith('CLOSE', undefined, {
+      prizeAmounts: [1500, 900],
+      payouts: [
+        expect.objectContaining({ playerId: 1, prizeCents: 1500 }),
+        expect.objectContaining({ playerId: 2, prizeCents: 900 }),
+        expect.objectContaining({ playerId: 3, prizeCents: 0 }),
+      ],
+    }),
   );
 });
 

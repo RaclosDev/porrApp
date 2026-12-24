@@ -9,6 +9,7 @@ import PokerPrizeShares, {
   draftPrizes,
   draftValid,
   prizeCommand,
+  sharesTotal,
   type PrizeDraft,
 } from '../PokerPrizeShares';
 import { chips, cutoffText, euros, eurosRounded } from '../pokerFormat';
@@ -40,6 +41,8 @@ export default function PokerLivePrizes({
   const percents = session.settings.prizesByEntries
     ? prizePercents(session.prizes, session.potCents)
     : session.settings.prizeShares;
+
+  const leftover = session.potCents - sharesTotal(session.prizes);
 
   /** El reparto del que parte lo que se está cambiando. */
   const now = JSON.stringify([session.settings.prizeShares, prizeAmounts]);
@@ -100,6 +103,11 @@ export default function PokerLivePrizes({
           );
         })}
       </ol>
+      {leftover > 0 && (
+        <p className="poker-history-leftover">
+          <span>Sobran</span> <strong>{euros(leftover)}</strong>
+        </p>
+      )}
       {(rebuy || addOn) && (
         <ul className="poker-extra-rules">
           {rebuy && (

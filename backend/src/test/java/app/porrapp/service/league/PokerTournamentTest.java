@@ -213,12 +213,12 @@ class PokerTournamentTest {
     }
 
     @Test
-    void fixedAmountsGiveTheRemainderToTheWinnerAndNeverExceedThePot() {
+    void fixedAmountsKeepTheRemainderApartAndNeverExceedThePot() {
         var session = activeSession();
         PokerTournament.apply(session, new Command(Action.SET_PRIZES, 0L, null, null, null, List.of(150L, 100L)), 1000);
         assertThat(session.getSettings().prizeAmounts()).containsExactly(150L, 100L);
         assertThat(session.getSettings().prizeShares()).containsExactly(70, 30);
-        assertThat(PokerTournament.view(session, 1000).prizes()).containsExactly(203L, 100L);
+        assertThat(PokerTournament.view(session, 1000).prizes()).containsExactly(150L, 100L);
         for (var amounts : List.of(List.of(300L, 4L), List.of(1L, 1L, 1L, 1L))) {
             assertThatThrownBy(() -> PokerTournament.apply(session,
                     new Command(Action.SET_PRIZES, 0L, null, null, null, amounts), 1000))
@@ -823,5 +823,53 @@ class PokerTournamentTest {
         assertThat(view.results()).extracting(Result::prizeCents).containsExactly(4000L, 2000L, 0L, 0L);
         assertThat(view.results()).extracting(Result::points).containsExactly(new BigDecimal("5.00"),
                 new BigDecimal("4.00"), new BigDecimal("0.00"), new BigDecimal("0.00"));
+    }
+
+    /** Bote de 60 € con 30 € y 20 € fijos: sobran 10 €. */
+    private static PokerSession fixedTable(long closedAt) {
+        var session = tenEuroTable(null);
+        PokerTournament.apply(session, new Command(Action.SET_PRIZES, 0L, null, null, null, List.of(3000L, 2000L)), 1000);
+        session.setEliminations(List.of(4L, 3L, 2L));
+        PokerTournament.apply(session, new Command(Action.CLOSE, 0L, null), closedAt);
+        return session;
+    }
+
+    @Test
+    void theLeftoverOfFixedPrizesStaysApartFromTheTableToTheHistory() {
+        var live = tenEuroTable(null);
+        PokerTournament.apply(live, new Command(Action.SET_PRIZES, 0L, null, null, null, List.of(3000L, 2000L)), 1000);
+        assertThat(PokerTournament.view(live, 1000).prizes()).containsExactly(3000L, 2000L);
+
+        var closed = PokerTournament.view(fixedTable(PokerTournament.LEFTOVER_APART_SINCE), 1000);
+        assertThat(closed.results()).extracting(Result::prizeCents).containsExactly(3000L, 2000L, 0L, 0L);
+        assertThat(closed.leftoverCents()).isEqualTo(1000);
+    }
+
+    @Test
+    void tournamentsClosedBeforeTheRuleKeepEveryCent() {
+        var session = fixedTable(PokerTournament.LEFTOVER_APART_SINCE - 1);
+        var before = PokerTournament.view(session, 1000);
+        assertThat(before.results()).extracting(Result::prizeCents).containsExactly(4000L, 2000L, 0L, 0L);
+        assertThat(before.leftoverCents()).isZero();
+
+        // Corregir solo la fecha tampoco mueve el dinero.
+        PokerTournament.editResults(session, new EditResults(java.time.LocalDate.of(2026, 12, 1), 0L,
+                List.of(new ResultEdit(1, 1, 0), new ResultEdit(2, 0, 1), new ResultEdit(3, 0, 0),
+                        new ResultEdit(4, 0, 0))));
+        assertThat(PokerTournament.view(session, 1000).results()).extracting(Result::prizeCents)
+                .containsExactly(4000L, 2000L, 0L, 0L);
+    }
+
+    @Test
+    void aRebuyNotedAndUndoneLeavesFixedPrizesAlone() {
+        var session = tenEuroTable(null);
+        PokerTournament.apply(session, new Command(Action.SET_PRIZES, 0L, null, null, null, List.of(4000L, 2000L)), 1000);
+        PokerTournament.apply(session, new Command(Action.REBUY, 0L, 3L), 1000);
+        var more = PokerTournament.view(session, 1000);
+        assertThat(more.potCents()).isEqualTo(7000);
+        assertThat(more.prizes()).containsExactly(4000L, 2000L);
+        PokerTournament.apply(session, new Command(Action.UNDO_REBUY, 0L, 3L), 1000);
+        assertThat(PokerTournament.view(session, 1000).prizes()).containsExactly(4000L, 2000L);
+        assertThat(session.getSettings().prizeAmounts()).containsExactly(4000L, 2000L);
     }
 }
