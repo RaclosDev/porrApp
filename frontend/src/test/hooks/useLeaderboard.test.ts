@@ -60,6 +60,37 @@ describe('useLeaderboard hook', () => {
     });
   });
 
+  it('al volver atrás conserva la jornada elegida, y en otra liga o tras pasar a la general, no', () => {
+    const day = (label: string, current: boolean) => ({
+      label,
+      current,
+      finished: !current,
+      pointsByPrediction: { 1: 1 },
+    });
+    const state = {
+      ...appState(),
+      leaderboardMatchdays: [day('Jornada 1', false), day('Jornada 2', true)],
+    };
+    mockAppContext(state);
+    const open = () => renderHook(() => useLeaderboard());
+    const first = open();
+    act(() => first.result.current.handleSelectMatchday('Jornada 1'));
+    first.unmount();
+
+    const back = open();
+    expect(back.result.current.selectedMatchday).toBe('Jornada 1');
+    expect(back.result.current.sortColumn).toBe('matchday');
+    back.unmount();
+    mockAppContext({ ...state, activeGroupId: 11 });
+    expect(open().result.current.selectedMatchday).toBe('Jornada 2');
+
+    mockAppContext(state);
+    const again = open();
+    act(() => again.result.current.handleRankingView('general'));
+    again.unmount();
+    expect(open().result.current.selectedMatchday).toBe('Jornada 2');
+  });
+
   it('espera a las jornadas para no enseñar una tabla que luego salta', () => {
     const state = { ...appState(), loadingLeaderboard: false };
     mockAppContext({ ...state, loadingMatchdays: true });
