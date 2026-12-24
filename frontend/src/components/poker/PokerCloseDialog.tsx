@@ -101,6 +101,7 @@ export default function PokerCloseDialog({
     money,
     points: counted ? pactPoints : 'EQUAL',
     prizePoints,
+    fixed: initial.mode === 'amount',
     forPlaying,
   });
   // Lo que no se ha tocado a mano sigue al bote; al tocar una casilla, su columna se queda como está.
