@@ -12,7 +12,17 @@ vi.mock('../../services/api', async (original) => ({
   fetchPrediction: vi.fn(),
 }));
 appState.mockImplementation(
-  () => ({ activeGroupId: null, activeGroupSeasonPhases: [], allGames: [] }) as never,
+  () =>
+    ({
+      activeGroupId: null,
+      userId: '7',
+      activeGroupSeasonPhases: [],
+      allGames: [],
+      leaderboardData: [
+        { id: 4, userId: 8, name: 'Luis' },
+        { id: 5, userId: 7, name: 'Ana' },
+      ],
+    }) as never,
 );
 
 const show = (error: Error) => {
@@ -27,10 +37,24 @@ const show = (error: Error) => {
 it('antes del cierre dice cuándo se verá, sin «Reintentar»', async () => {
   show(new ApiError(403, 'Ocultas'));
   expect(await screen.findByText('Se verán cuando se cierre')).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Porra de Luis' })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Reintentar' })).not.toBeInTheDocument();
 });
 
 it('con cualquier otro fallo se puede reintentar', async () => {
   show(new ApiError(500, 'Error'));
   expect(await screen.findByRole('button', { name: 'Reintentar' })).toBeInTheDocument();
+});
+
+it.each([
+  [4, 'Aún oculto'],
+  [5, 'Sin elegir'],
+])('lo que falta en la porra %i se dice «%s»: en la propia nada está oculto', async (id, text) => {
+  vi.mocked(fetchPrediction).mockResolvedValue({ customRounds: [[null]] } as never);
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <CustomPredictionViewer predictionId={id} onClose={vi.fn()} />
+    </QueryClientProvider>,
+  );
+  expect(await screen.findByText(text)).toBeInTheDocument();
 });

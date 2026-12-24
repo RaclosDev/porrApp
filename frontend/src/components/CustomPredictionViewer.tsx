@@ -2,7 +2,12 @@ import LoadError from './LoadError';
 import { useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Trophy, X } from 'lucide-react';
-import { useActiveLeague, useLeagueMatches, useSession } from '../context/leagueData';
+import {
+  useActiveLeague,
+  useLeagueMatches,
+  useLeagueRanking,
+  useSession,
+} from '../context/leagueData';
 import { fetchCustomTeams, fetchPrediction } from '../services/api';
 import { seasonStandingsQuery } from '../services/queries';
 import { queryKeys } from '../services/queryKeys';
@@ -24,9 +29,10 @@ export default function CustomPredictionViewer({
   predictionId: string | number;
   onClose: () => void;
 }) {
-  const { activeGroupId } = useSession();
+  const { activeGroupId, userId } = useSession();
   const { activeGroupCustomCompetition, activeGroupSeasonPhases, leagueKind } = useActiveLeague();
   const { allGames } = useLeagueMatches();
+  const { leaderboardData } = useLeagueRanking();
   // Temporada completa: sus eliminatorias son también sorteadas, y sus zonas van aparte.
   const knockoutDraw =
     leagueKind === 'knockoutDraw' ||
@@ -49,6 +55,11 @@ export default function CustomPredictionViewer({
     retry: false,
     gcTime: 0,
   });
+  // El nombre se sabe por la clasificación aunque la porra no haya llegado o siga oculta.
+  const owner = leaderboardData.find((row) => String(row.id) === String(predictionId));
+  const name = prediction?.user || owner?.name;
+  // En la propia no hay nada oculto: lo que falta es que no se ha elegido.
+  const mine = owner?.userId != null && String(owner.userId) === String(userId);
   const { data: teams = [] } = useQuery({
     queryKey: queryKeys.customTeams(activeGroupId),
     queryFn: () => fetchCustomTeams(Number(activeGroupId)),
@@ -69,7 +80,10 @@ export default function CustomPredictionViewer({
   const groups = Object.entries(prediction?.groups ?? {});
   const rounds = prediction?.customRounds ?? [];
 
-  const teamName = (name: string | null | undefined, hidden = 'Aún oculto') =>
+  const teamName = (
+    name: string | null | undefined,
+    hidden = mine ? 'Sin elegir' : 'Aún oculto',
+  ) =>
     name ? (
       <span className="custom-viewer-team">
         <Flag team={name} logo={logos[name]} />
@@ -84,9 +98,7 @@ export default function CustomPredictionViewer({
       <div className="custom-viewer-header">
         <div className="custom-viewer-heading">
           <span className="custom-viewer-eyebrow">Predicción</span>
-          <h2 className="poster-title">
-            {prediction?.user ? `Porra de ${prediction.user}` : 'Porra'}
-          </h2>
+          <h2 className="poster-title">{name ? `Porra de ${name}` : 'Porra'}</h2>
         </div>
         <button type="button" className="custom-viewer-close" onClick={onClose} aria-label="Cerrar">
           <X size={20} aria-hidden="true" />
@@ -221,7 +233,7 @@ export default function CustomPredictionViewer({
                               <span className="custom-viewer-tie-label">
                                 {tie.home ?? '?'} – {tie.away ?? '?'}
                               </span>
-                              {teamName(winner, 'Sin elegir u oculto')}
+                              {teamName(winner, mine ? 'Sin elegir' : 'Sin elegir u oculto')}
                               {winner && games != null && bestOf > 1 && (
                                 <span className="custom-viewer-series">
                                   {seriesScore(games, bestOf)}

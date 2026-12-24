@@ -519,7 +519,9 @@ function MemberPicksSheet({
     <SheetDialog title={gp.name} subtitle="Predicciones de la liga" onClose={onClose}>
       <div className="sheet-dialog-body gp-member-list">
         {picks.isPending && <PaperLoading label="Cargando predicciones" embedded />}
-        {picks.isError && <p role="alert">No se pudieron cargar las predicciones.</p>}
+        {picks.isError && !picks.data && (
+          <LoadError message="No se pudieron cargar las predicciones." onRetry={picks.refetch} />
+        )}
         {picks.data?.length === 0 && (
           <p className="gp-note">Nadie hizo predicción en este Gran Premio.</p>
         )}
