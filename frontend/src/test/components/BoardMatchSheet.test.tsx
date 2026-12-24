@@ -81,6 +81,17 @@ describe('hoja de una partida', () => {
     expect(vi.mocked(sheet.add).mock.calls[0][0][0].points).toBe(1250);
   });
 
+  it('por puntos: «1:30» o «5x» no se convierten en 130 ni en 5', async () => {
+    const sheet = actions();
+    render(<MatchSheet match={match('ROUND_POINTS')} names={names} actions={sheet} />);
+    for (const text of ['1:30', '5x']) {
+      fireEvent.change(screen.getByLabelText('Puntos de Ana'), { target: { value: text } });
+      fireEvent.click(screen.getByRole('button', { name: 'Apuntar' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent(`«${text}» no vale`);
+    }
+    expect(sheet.add).not.toHaveBeenCalled();
+  });
+
   it('con el teclado: el número de la ronda la abre, el foco pasa al formulario y vuelve', async () => {
     render(<MatchSheet match={match('ROUND_POINTS')} names={names} actions={actions()} />);
     const open = screen.getByRole('button', { name: '1: corregir' });
@@ -91,7 +102,7 @@ describe('hoja de una partida', () => {
     expect(open).toHaveFocus();
   });
 
-  it('puntos de liga a mano: el campo no pasa del tope del servidor', () => {
+  it('puntos de liga a mano: lo que no vale se queda escrito, avisa y no deja repartir', () => {
     const sheet = actions();
     render(
       <MatchSheet
@@ -101,8 +112,15 @@ describe('hoja de una partida', () => {
       />,
     );
     const ana = screen.getByLabelText('Puntos de liga de Ana');
-    fireEvent.change(ana, { target: { value: '250' } });
-    expect(ana).toHaveValue('100');
+    for (const text of ['2,5', '-3', '150']) {
+      fireEvent.change(ana, { target: { value: text } });
+      expect(ana).toHaveValue(text);
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        `«${text}» no vale: un número entero de 0`,
+      );
+      expect(screen.getByRole('button', { name: /Repartir/ })).toBeDisabled();
+    }
+    fireEvent.change(ana, { target: { value: '100' } });
     fireEvent.click(screen.getByRole('button', { name: /Repartir/ }));
     expect(sheet.finish).toHaveBeenCalledWith({ 701: 100, 702: 0, 703: 0 });
   });

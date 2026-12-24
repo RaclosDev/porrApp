@@ -4,14 +4,14 @@ import EntryButtons from './EntryButtons';
 import KeptDraft from './KeptDraft';
 import SideFaces from './SideFaces';
 import WrongCell from './WrongCell';
-import { sendEntry, useCells } from './entryValues';
+import { FROM_ZERO, parseUpTo, sendEntry, useCells } from './entryValues';
 import { takenText, useLateRound } from './lateRound';
 import type { EntryInputProps } from './sheetTypes';
 
 /** Bazas pedidas: lo que pide y lo que hace cada uno; los puntos salen solos. */
 export default function BidsInput(props: EntryInputProps) {
   const { match, label, actions, editing, onDone } = props;
-  const cells = useCells(match, editing);
+  const cells = useCells(match, editing, parseUpTo);
   const late = useLateRound(props, cells.any);
   const round = (side: BoardSide) => {
     const bid = cells.value(side.id, 'bid');
@@ -43,9 +43,7 @@ export default function BidsInput(props: EntryInputProps) {
                       inputMode="numeric"
                       aria-label={`Bazas que ${key === 'bid' ? 'pide' : 'hace'} ${label(side)}`}
                       value={cells.text(side.id, key)}
-                      onChange={(event) =>
-                        cells.set(side.id, key, event.target.value.replace('-', ''))
-                      }
+                      onChange={(event) => cells.set(side.id, key, event.target.value)}
                     />
                   </label>
                 ))}
@@ -59,7 +57,7 @@ export default function BidsInput(props: EntryInputProps) {
           );
         })}
       </ul>
-      <WrongCell text={cells.wrong} />
+      <WrongCell text={cells.wrong} allowed={FROM_ZERO} />
       {late.late && <KeptDraft text={`${takenText(match)}.`} onClear={cells.reset} />}
       <EntryButtons
         saveLabel="Apuntar ronda"

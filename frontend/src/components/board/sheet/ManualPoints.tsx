@@ -1,16 +1,17 @@
 import { useState } from 'react';
 import SideFaces from './SideFaces';
+import WrongCell from './WrongCell';
+import { parseUpTo } from './entryValues';
 import type { SheetPartProps } from './sheetTypes';
 
 /** El tope del servidor. */
 const MAX_MANUAL_POINTS = 100;
 
-const upToMax = (digits: string) =>
-  Number(digits) > MAX_MANUAL_POINTS ? String(MAX_MANUAL_POINTS) : digits;
-
 /** En los juegos que reparten los puntos de liga a mano: cuántos se lleva cada lado, y se termina. */
 export default function ManualPoints({ match, label, actions }: SheetPartProps) {
   const [given, setGiven] = useState<Record<number, string>>({});
+  const parsed = (sideId: number) => parseUpTo(given[sideId], MAX_MANUAL_POINTS);
+  const wrong = match.sides.find((side) => Number.isNaN(parsed(side.id)));
   return (
     <section className="board-input board-manual" aria-label="Puntos de liga">
       <p className="field-label">Puntos de liga de esta partida</p>
@@ -30,20 +31,24 @@ export default function ManualPoints({ match, label, actions }: SheetPartProps) 
               onChange={(event) =>
                 setGiven((current) => ({
                   ...current,
-                  [side.id]: upToMax(event.target.value.replace(/\D/g, '')),
+                  [side.id]: event.target.value,
                 }))
               }
             />
           </li>
         ))}
       </ul>
+      <WrongCell
+        text={wrong && given[wrong.id]}
+        allowed={`un número entero de 0 a ${MAX_MANUAL_POINTS}`}
+      />
       <button
         type="button"
         className="glass-btn primary-btn"
-        disabled={actions.busy}
+        disabled={actions.busy || !!wrong}
         onClick={() =>
           actions.finish(
-            Object.fromEntries(match.sides.map((side) => [side.id, Number(given[side.id] || 0)])),
+            Object.fromEntries(match.sides.map((side) => [side.id, parsed(side.id) ?? 0])),
           )
         }
       >

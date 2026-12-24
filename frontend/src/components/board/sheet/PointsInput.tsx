@@ -62,7 +62,7 @@ export default function PointsInput(props: EntryInputProps) {
   };
   const invertSign = (sideId: number) =>
     setPoints((current) => {
-      const text = current[sideId] ?? '';
+      const text = (current[sideId] ?? '').trim();
       return { ...current, [sideId]: text.startsWith('-') ? text.slice(1) : `-${text}` };
     });
   const save = async (winner?: number) => {
@@ -169,7 +169,7 @@ export default function PointsInput(props: EntryInputProps) {
                   onChange={(event) =>
                     setPoints((current) => ({
                       ...current,
-                      [side.id]: event.target.value.replace(/[^\d,.-]/g, ''),
+                      [side.id]: event.target.value,
                     }))
                   }
                   onKeyDown={(event) => {
