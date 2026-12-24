@@ -45,7 +45,7 @@ public class PokerLeagueService {
     public LeagueView create(String email, CreateLeague request) {
         UserAccount owner = account(email);
         String key = request.creationKey().toString();
-        League existing = leagueFactory.alreadyCreated(owner, key, League.KIND_POKER).orElse(null);
+        League existing = leagueFactory.repeated(owner, key, request.name(), League.KIND_POKER).orElse(null);
         if (existing != null) return view(existing, owner.getId());
         if (leagues.findByAdminUserId(owner.getId()).stream().filter(League::isPoker).count() >= 20) {
             throw BusinessException.badRequest("Has llegado al máximo de ligas de póker");

@@ -1,18 +1,173 @@
 /** Lo que solo hace falta al enviar predicciones pendientes: fuera de `matchday`, que va en el arranque. */
-import type { MatchdayFixture, MatchdayPredictionInput } from '../types/api';
+import type { FightMethod, MatchdayFixture, MatchdayPredictionInput } from '../types/api';
+import { chosenLater, chosenNow, chosenTime, lateChoice } from './chosenAt';
 import {
-  editDraft,
   EMPTY_PREDICTION,
-  mergeDraftWithServer,
+  hasPrediction,
+  isSendable,
+  pickKey,
   roundLabelFor,
+  savedPrediction,
   unsentCount,
   unsentIds,
   type Draft,
-  type MergedDraft,
 } from './matchday';
 
-/** Lo elegido sin red no se envía si después se cambió desde otro dispositivo. */
-export const OVERRIDDEN_TEXT = 'Se ha quedado lo que guardaste después en otro dispositivo.';
+/** Lo elegido sin red no se envía si en otro dispositivo se eligió más tarde, o si no se sabe cuál fue antes. */
+export const OVERRIDDEN_TEXT = 'Se ha quedado lo que guardaste en otro dispositivo.';
+
+/** El servidor no admite más predicciones en un envío; el resto sale en el siguiente. */
+export const MAX_PER_REQUEST = 200;
+
+/** El borrador con los cambios, que recuerdan lo guardado antes y lo que ya se pudo enviar de ese partido. */
+export function editDraft(draft: Draft, fixtures: MatchdayFixture[], changes: Draft): Draft {
+  const next = { ...draft };
+  for (const [id, pick] of Object.entries(changes)) {
+    const before = draft[id];
+    const fixture = fixtures.find((f) => String(f.matchId) === id);
+    const known = before
+      ? before.known && [...new Set([...before.known, pickKey(before)])]
+      : fixture && [pickKey(savedPrediction(fixture))];
+    next[id] = { ...pick, known, ...chosenNow() };
+  }
+  return next;
+}
+
+export interface MergedDraft {
+  /** Lo que muestran los inputs de cada partido recibido. */
+  predictions: Draft;
+  /** Borrador que se conserva: lo de partidos abiertos sin guardar y lo de los que no han llegado. */
+  draft: Draft;
+  /** Predicciones que se pierden: su partido se cerró sin que llegaran a guardarse. */
+  discarded: number;
+  /** De ellas, las de partidos que han quitado de la liga. */
+  removed?: number;
+  /** Las que no se envían porque después se cambiaron en otro dispositivo. */
+  overridden: number;
+}
+
+/**
+ * Sin nada guardado en un partido en el que lo había, en superviviente es que se eligió otro de la jornada:
+ * cuenta cuándo.
+ */
+const chosenInRound = (fixtures: MatchdayFixture[], fixture: MatchdayFixture): number | null =>
+  Math.max(
+    0,
+    ...fixtures
+      .filter((f) => roundLabelFor(f) === roundLabelFor(fixture))
+      .map((f) => f.predChosenAt ?? 0),
+  ) || null;
+
+/**
+ * Combina los partidos del servidor con el borrador local.
+ *
+ * En un partido abierto manda el borrador; en uno bloqueado (o con la liga cerrada), lo guardado en el
+ * servidor, y su borrador se descarta. Lo que ya está guardado igual sale del borrador, y también lo que
+ * se eligió más tarde en otro dispositivo: manda lo del servidor. El de los
+ * partidos que no vienen en `fixtures` (otras jornadas) se conserva tal cual.
+ *
+ * Con un guardado en camino (`saving`) no se quita nada: aún no se sabe qué ha aceptado el servidor.
+ */
+export function mergeDraftWithServer(
+  fixtures: MatchdayFixture[],
+  draft: Draft,
+  { saving = false, leagueLocked = false } = {},
+): MergedDraft {
+  const kept: Draft = { ...draft };
+  const closedRounds = new Set<string>();
+  let discarded = 0;
+  let overridden = 0;
+  if (!saving) {
+    fixtures.forEach((f) => {
+      const d = draft[f.matchId];
+      if (!d) return;
+      const saved = pickKey(savedPrediction(f));
+      const same = pickKey(d) === saved;
+      const changed =
+        !same &&
+        d.known &&
+        !d.known.includes(saved) &&
+        !chosenLater(d, f.predChosenAt ?? chosenInRound(fixtures, f));
+      if (!same && !changed && !f.locked && !leagueLocked) return;
+      delete kept[f.matchId];
+      if (same || !hasPrediction(d)) return;
+      if (changed) {
+        overridden++;
+        return;
+      }
+      discarded++;
+      closedRounds.add(roundLabelFor(f));
+    });
+    // Superviviente: si el cambio de equipo no llegó a tiempo, sigue valiendo el elegido antes.
+    closedRounds.forEach((round) => {
+      const inRound = fixtures.filter((f) => kept[f.matchId] && roundLabelFor(f) === round);
+      if (inRound.some((f) => hasPrediction(kept[f.matchId]))) return;
+      inRound.forEach((f) => delete kept[f.matchId]);
+    });
+  }
+  const predictions: Draft = {};
+  fixtures.forEach((f) => {
+    const d = kept[f.matchId];
+    if (!d) {
+      predictions[f.matchId] = savedPrediction(f);
+      return;
+    }
+    predictions[f.matchId] = {
+      homeScore: d.homeScore ?? '',
+      awayScore: d.awayScore ?? '',
+      sign: d.sign || '',
+      ...(f.fight ? { method: d.method || '', round: d.round || '' } : {}),
+    };
+  });
+  return { predictions, draft: kept, discarded, overridden };
+}
+
+/**
+ * Lo que se envía: todo el borrador de la liga, también el de otras jornadas, menos los partidos que ya
+ * se sabe que están cerrados y los marcadores a medias.
+ */
+export function buildSubmission(
+  fixtures: MatchdayFixture[],
+  draft: Draft,
+): MatchdayPredictionInput[] {
+  const closed = new Set(fixtures.filter((f) => f.locked).map((f) => String(f.matchId)));
+  return Object.entries(draft)
+    .filter(([matchId, pred]) => !closed.has(matchId) && isSendable(pred))
+    .map(([matchId, pred]) => ({
+      matchId: Number(matchId),
+      homeScore: pred.homeScore !== '' ? parseInt(pred.homeScore, 10) : null,
+      awayScore: pred.awayScore !== '' ? parseInt(pred.awayScore, 10) : null,
+      sign: pred.sign || null,
+      // Solo las peleas llevan método, aunque sea vacío.
+      ...(pred.method !== undefined
+        ? {
+            method: (pred.method || null) as FightMethod | null,
+            round: pred.round ? parseInt(pred.round, 10) : null,
+          }
+        : {}),
+      ...lateChoice(pred),
+    }));
+}
+
+/**
+ * Borrador sin lo que ya se ha guardado. Un partido que se ha vuelto a cambiar mientras se
+ * guardaba conserva el cambio nuevo, para enviarlo en el siguiente guardado.
+ */
+export function withoutSaved(draft: Draft, saved: MatchdayPredictionInput[]): Draft {
+  const rest = { ...draft };
+  saved.forEach((item) => {
+    const current = rest[item.matchId];
+    if (!current) return;
+    const same =
+      (current.sign || null) === item.sign &&
+      (current.homeScore === '' ? null : parseInt(current.homeScore, 10)) === item.homeScore &&
+      (current.awayScore === '' ? null : parseInt(current.awayScore, 10)) === item.awayScore &&
+      (current.method || null) === (item.method ?? null) &&
+      (current.round ? parseInt(current.round, 10) : null) === (item.round ?? null);
+    if (same) delete rest[item.matchId];
+  });
+  return rest;
+}
 
 /**
  * Los partidos con lo que se acaba de guardar, sin esperar a pedirlos otra vez: si se corta la red justo
@@ -50,6 +205,22 @@ export const discardedText = (count: number, removed = 0) => {
   return `${count} predicciones no se guardaron: ${reason}.`;
 };
 
+/** Jornadas del borrador con otro partido elegido más tarde desde otro dispositivo. */
+export function newerInRound(fixtures: MatchdayFixture[], draft: Draft): Set<string> {
+  const rounds = new Set<string>();
+  for (const id of unsentIds(draft)) {
+    const mine = fixtures.find((f) => String(f.matchId) === id);
+    const at = chosenTime(draft[id]);
+    if (!mine || !at) continue;
+    const round = roundLabelFor(mine);
+    const other = fixtures.some(
+      (f) => !draft[f.matchId] && roundLabelFor(f) === round && (f.predChosenAt ?? 0) >= at,
+    );
+    if (other) rounds.add(round);
+  }
+  return rounds;
+}
+
 /**
  * Superviviente: una sola elección por jornada, porque con dos el servidor rechaza el envío entero. Si el
  * borrador trae más (sin red, desde dos pestañas), se queda una y las demás se vacían.
@@ -58,6 +229,26 @@ export function onePickPerRound(fixtures: MatchdayFixture[], merged: MergedDraft
   const unsent = new Set(unsentIds(merged.draft));
   const kept = new Map<string, MatchdayFixture>();
   const cleared: Draft = {};
+  const newer = newerInRound(fixtures, merged.draft);
+  if (newer.size > 0) {
+    const inNewer = new Set(
+      fixtures.filter((f) => newer.has(roundLabelFor(f))).map((f) => String(f.matchId)),
+    );
+    const draft = Object.fromEntries(
+      Object.entries(merged.draft).filter(([id]) => !inNewer.has(id)),
+    );
+    const saved = Object.fromEntries(
+      fixtures
+        .filter((f) => inNewer.has(String(f.matchId)))
+        .map((f) => [f.matchId, savedPrediction(f)]),
+    );
+    return onePickPerRound(fixtures, {
+      ...merged,
+      draft,
+      predictions: { ...merged.predictions, ...saved },
+      overridden: merged.overridden + newer.size,
+    });
+  }
   for (const fixture of fixtures) {
     if (!unsent.has(String(fixture.matchId))) continue;
     const round = roundLabelFor(fixture);

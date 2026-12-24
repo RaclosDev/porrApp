@@ -2,10 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { MatchdayFixture, MatchdayPoints } from '../../types/api';
 import {
   formatMatchDate,
-  buildSubmission,
   filterFixtures,
-  editDraft,
-  mergeDraftWithServer,
   parseDraft,
   rankingMatchday,
   resolveRound,
@@ -22,9 +19,14 @@ import {
   scoringDetailsText,
   survivorUsedTeams,
   withSign,
-  withoutSaved,
   type Draft,
 } from '../../utils/matchday';
+import {
+  buildSubmission,
+  editDraft,
+  mergeDraftWithServer,
+  withoutSaved,
+} from '../../utils/unsentMatchday';
 
 const fixture = (matchId: number, extra: Partial<MatchdayFixture> = {}): MatchdayFixture => ({
   matchId,

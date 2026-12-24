@@ -8,7 +8,7 @@ import {
   useDraftSettled,
   useReconnections,
 } from '../hooks/useBracketAutosave';
-import { baseOf, isOwnBase, type BracketDraft } from '../services/pendingDrafts';
+import { baseOf, isOwnBase, savedAt, type BracketDraft } from '../services/pendingDrafts';
 import { OVERRIDDEN_TEXT } from '../utils/unsentMatchday';
 import { errorMessage } from '../utils/errors';
 import { undoToast } from '../utils/undoToast';
@@ -284,7 +284,7 @@ function CustomBracketEditor() {
     const discard = () => removeDraft('custom', activeGroupId, draftUser);
     // Si se guardó desde otro sitio, manda lo del servidor.
     const server = baseOf('custom', saved?.data);
-    if (!Array.isArray(draft.picks) || !isOwnBase(draft, server)) {
+    if (!Array.isArray(draft.picks) || !isOwnBase(draft, server, savedAt(saved))) {
       if (draft.picks) toast(OVERRIDDEN_TEXT, { id: 'overridden' });
       discard();
       return;

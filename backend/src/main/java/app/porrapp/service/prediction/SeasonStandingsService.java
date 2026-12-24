@@ -6,6 +6,7 @@ import app.porrapp.dto.SeasonStandingsPickerDTO;
 import app.porrapp.exception.BusinessException;
 import app.porrapp.model.Competition;
 import app.porrapp.model.Edition;
+import app.porrapp.model.Match;
 import app.porrapp.model.SeasonFormat;
 import app.porrapp.model.SeasonPhase;
 import app.porrapp.model.SeasonStanding;
@@ -57,8 +58,15 @@ public class SeasonStandingsService {
     /** {@link #lockAt(Edition)} con el repositorio de partidos de quien llama. */
     public static Instant lockAt(Edition edition, MatchRepository matches) {
         if (!edition.playsPhase(SeasonPhase.STANDINGS) || edition.getCompetition() == null) return null;
-        Instant first = matches.findFirstRegularPhaseDate(edition.getCompetition().getId());
-        return first == null ? null : first.minus(Duration.ofMinutes(Math.max(0, edition.getLockOffsetMinutes())));
+        Long competitionId = edition.getCompetition().getId();
+        Duration offset = Duration.ofMinutes(Math.max(0, edition.getLockOffsetMinutes()));
+        if (matches.existsByCompetitionIdAndPastDatesIsNotNull(competitionId)) {
+            return LockHistory.lock(matches.findRegularPhase(competitionId), edition.getCreatedAt(),
+                    view -> view.stream().map(Match::getMatchDate).filter(java.util.Objects::nonNull)
+                            .min(java.util.Comparator.naturalOrder()).map(date -> date.minus(offset)).orElse(null));
+        }
+        Instant first = matches.findFirstRegularPhaseDate(competitionId);
+        return first == null ? null : first.minus(offset);
     }
 
     /** La predicción de zonas ya está cerrada. */

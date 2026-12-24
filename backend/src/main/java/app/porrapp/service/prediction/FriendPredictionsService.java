@@ -89,7 +89,7 @@ public class FriendPredictionsService {
     private Instant lockAt(Edition edition, Match match) {
         if (edition == null || !PoolFormat.takesMatchPredictions(edition.getPoolFormat())
                 || !MatchSelectionService.seasonMatchday(edition, match)) {
-            return match.getMatchDate();
+            return LockHistory.ownLock(match, edition, 0);
         }
         List<Match> calendar = MatchdayLock.needsWholeCalendar(edition) && match.getCompetition() != null
                 ? MatchSelectionService.leagueCalendar(matchSelectionService, edition, matchRepository::findByCompetitionId)

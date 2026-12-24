@@ -52,6 +52,75 @@ public final class MatchdayLock {
      *                 los mismos {@code matches}
      */
     public static Map<Long, Instant> lockTimes(Edition edition, List<Match> matches, List<Match> calendar) {
+        List<Match> group = needsWholeCalendar(edition) ? calendar : List.of();
+        if (!LockHistory.anyMoved(matches) && !LockHistory.anyMoved(group)) return currentLockTimes(edition, matches, calendar);
+        // Lo que ya se cerró con una fecha anterior sigue cerrado: se repasan los cambios de los partidos con los que
+        // ha compartido jornada o día cada uno, no los de toda la temporada.
+        java.util.Set<Long> wanted = matches.stream().map(Match::getId).collect(java.util.stream.Collectors.toSet());
+        java.util.Set<Long> ids = group.stream().map(Match::getId).collect(java.util.stream.Collectors.toSet());
+        List<Match> others = matches.stream().filter(match -> match.getId() == null || !ids.contains(match.getId())).toList();
+        Map<Long, Instant> result = new HashMap<>();
+        for (List<Match> related : related(edition, group, others)) {
+            if (related.stream().noneMatch(match -> wanted.contains(match.getId()))) continue;
+            int inCalendar = (int) related.stream().filter(match -> ids.contains(match.getId())).count();
+            replay(edition, related, inCalendar).forEach((id, lock) -> {
+                if (wanted.contains(id)) result.put(id, lock);
+            });
+        }
+        return result;
+    }
+
+    /** Cierres con los cambios de fecha repasados sobre {@code all}; los primeros {@code inCalendar} son del calendario. */
+    static Map<Long, Instant> replay(Edition edition, List<Match> all, int inCalendar) {
+        List<Instant> locks = LockHistory.locks(all, edition == null ? null : edition.getCreatedAt(), view -> {
+            Map<Long, Instant> current = currentLockTimes(edition, view, view.subList(0, inCalendar));
+            return view.stream().map(match -> current.get(match.getId())).toList();
+        });
+        Map<Long, Instant> result = new HashMap<>();
+        for (int i = 0; i < all.size(); i++) {
+            if (all.get(i).getId() != null && locks.get(i) != null) result.put(all.get(i).getId(), locks.get(i));
+        }
+        return result;
+    }
+
+    /** Partidos que se cierran, o se han cerrado con alguna de sus fechas, juntos. Los del calendario, delante. */
+    private static java.util.Collection<List<Match>> related(Edition edition, List<Match> calendar, List<Match> others) {
+        Function<Match, Object> key = groupKey(edition);
+        List<Match> all = new ArrayList<>(calendar);
+        all.addAll(others);
+        Map<Object, List<Match>> byKey = new HashMap<>();
+        Map<Object, Object> joined = new HashMap<>();
+        List<Object> own = new ArrayList<>();
+        for (Match match : all) {
+            Object first = null;
+            for (Instant date : dates(match)) {
+                Object next = root(joined, key.apply(date.equals(match.getMatchDate()) ? match
+                        : match.toBuilder().matchDate(date).build()));
+                if (first == null) first = next;
+                else if (!next.equals(first)) joined.put(next, first);
+            }
+            own.add(first);
+        }
+        for (int i = 0; i < all.size(); i++) {
+            if (own.get(i) != null) byKey.computeIfAbsent(root(joined, own.get(i)), group -> new ArrayList<>()).add(all.get(i));
+        }
+        return byKey.values();
+    }
+
+    private static Object root(Map<Object, Object> joined, Object key) {
+        while (joined.containsKey(key)) key = joined.get(key);
+        return key;
+    }
+
+    private static List<Instant> dates(Match match) {
+        List<Instant> dates = new ArrayList<>();
+        if (match.getMatchDate() != null) dates.add(match.getMatchDate());
+        match.dateChanges().forEach(change -> dates.add(change.date()));
+        return dates;
+    }
+
+    /** {@link #lockTimes} solo con las fechas que tienen ahora los partidos. */
+    private static Map<Long, Instant> currentLockTimes(Edition edition, List<Match> matches, List<Match> calendar) {
         PredictionLockMode mode = mode(edition);
         int offset = edition == null ? 0 : Math.max(0, edition.getLockOffsetMinutes());
         Function<Match, Object> key = groupKey(edition);

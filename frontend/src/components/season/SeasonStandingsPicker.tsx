@@ -10,7 +10,7 @@ import {
   useDraftSettled,
   useReconnections,
 } from '../../hooks/useBracketAutosave';
-import { baseOf, isOwnBase, type BracketDraft } from '../../services/pendingDrafts';
+import { baseOf, isOwnBase, savedAt, type BracketDraft } from '../../services/pendingDrafts';
 import { myPredictionsQuery, seasonStandingsQuery } from '../../services/queries';
 import { readJsonDraft, removeDraft } from '../../utils/drafts';
 import { formatMatchDate } from '../../utils/matchday';
@@ -26,6 +26,7 @@ import {
 } from '../../utils/seasonStandings';
 import type {
   PredictionData,
+  PredictionSummary,
   SeasonStandingsPicker as SeasonStandingsPickerData,
   SeasonStandingsTable,
   SeasonStandingsZone,
@@ -79,12 +80,12 @@ function unsentZones(
   groupId: string,
   user: string,
   locked: boolean,
-  saved: PredictionData | null | undefined,
+  saved: PredictionSummary | null | undefined,
 ): ZonePicks | null {
   const draft = readJsonDraft('zones', groupId, user) as
     (BracketDraft & { zones?: ZonePicks }) | undefined;
-  const server = baseOf('zones', saved);
-  if (!draft?.zones || locked || !isOwnBase(draft, server)) return null;
+  const server = baseOf('zones', saved?.data);
+  if (!draft?.zones || locked || !isOwnBase(draft, server, savedAt(saved))) return null;
   return draft.zones;
 }
 
@@ -92,7 +93,7 @@ function ZonesPicker({ data, user }: { data: SeasonStandingsPickerData; user: st
   const { activeGroupId, userName } = useSession();
   const saved = useMyLeaguePrediction();
   const { tables } = data;
-  const [unsent] = useState(() => unsentZones(activeGroupId, user, data.locked, saved?.data));
+  const [unsent] = useState(() => unsentZones(activeGroupId, user, data.locked, saved));
   const [picks, setPicks] = useState<ZonePicks>(() =>
     cleanZonePicks(unsent ?? saved?.data?.standings ?? {}, tables),
   );

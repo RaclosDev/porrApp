@@ -302,6 +302,10 @@ export interface PredictionData {
    * sigan abiertas.
    */
   standings?: Record<string, Record<string, number[]>> | null;
+  /** Solo al enviar: cuándo se eligió, si fue antes, y lo que se creía guardado, para no pisar otros cruces. */
+  chosenAt?: number;
+  knownRounds?: (string | null)[][];
+  knownSeriesGames?: (number | null)[][];
 }
 
 export interface PredictionSummary {
@@ -313,6 +317,8 @@ export interface PredictionSummary {
   predictionName: string | null;
   groupId: number | null;
   data: PredictionData | null;
+  /** Cuándo se eligió el cuadro, en milisegundos; null si es de antes de guardarse la fecha. */
+  chosenAt?: number | null;
 }
 
 export interface PredictionSaved {
@@ -647,6 +653,8 @@ export interface GrandPrix {
   gridIds: number[];
   result: GrandPrixPicks | null;
   pick: GrandPrixPicks | null;
+  /** Cuándo se eligió `pick`, en milisegundos. */
+  pickChosenAt?: number | null;
   points: number | null;
   details: string | null;
 }
@@ -821,6 +829,8 @@ export interface MatchdayFixture {
   /** Pelea de la UFC: método (KO_TKO, SUBMISSION, DECISION) y asalto elegidos. */
   predMethod?: string | null;
   predRound?: number | null;
+  /** Cuándo se eligió, en milisegundos. */
+  predChosenAt?: number | null;
   /** Datos de pelea; solo en las ligas de la UFC. */
   fight?: FightInfo | null;
   locked: boolean;
@@ -843,6 +853,8 @@ export interface MatchdayPredictionInput {
   /** Pelea de la UFC: método y asalto, opcionales. */
   method?: FightMethod | null;
   round?: number | null;
+  /** Cuándo se eligió (milisegundos, hora del servidor), si se envía más tarde. */
+  chosenAt?: number;
 }
 
 /** Métodos que se pueden predecir en una pelea. */

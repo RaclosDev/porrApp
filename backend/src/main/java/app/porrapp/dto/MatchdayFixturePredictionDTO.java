@@ -60,6 +60,8 @@ public class MatchdayFixturePredictionDTO {
     /** Pelea de la UFC: método y asalto elegidos. */
     private String predMethod;
     private Integer predRound;
+    /** Cuándo se eligió, en milisegundos. */
+    private Long predChosenAt;
 
     /** Datos de pelea si el partido es de la UFC; null en el resto. */
     private FightInfoDTO fight;

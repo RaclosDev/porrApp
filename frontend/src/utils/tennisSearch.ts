@@ -88,7 +88,11 @@ export function playerMatches(matches: MatchStats[], player: string): PlayerMatc
     const total = match.homeWins + match.awayWins;
     const own = home ? match.homeScore : match.awayScore;
     const other = home ? match.awayScore : match.homeScore;
-    const decided = match.finished && own != null && other != null && own !== other;
+    // Manda el resultado del servidor: con una retirada o un W.O. los sets faltan o dicen lo contrario.
+    const byScore = own != null && other != null && own !== other ? own > other : null;
+    const won =
+      match.result === '1' || match.result === '2' ? (match.result === '1') === home : byScore;
+    const decided = match.finished && won != null;
     const { tournament, round } = splitRound(match.round ?? '');
     return [
       {
@@ -100,8 +104,9 @@ export function playerMatches(matches: MatchStats[], player: string): PlayerMatc
         count,
         total,
         percent: percent(count, total),
-        status: decided ? (own > other ? 'yes' : 'no') : 'pending',
-        score: own != null && other != null ? `${own}-${other}` : null,
+        status: decided ? (won ? 'yes' : 'no') : 'pending',
+        score:
+          own != null && other != null && !(decided && byScore !== won) ? `${own}-${other}` : null,
       } satisfies PlayerMatch,
     ];
   });

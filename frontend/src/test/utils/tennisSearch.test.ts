@@ -199,3 +199,15 @@ describe('quién pone a un jugador en un partido', () => {
     expect(matchPickers(undefined, 'home')).toEqual({ yes: [], no: [] });
   });
 });
+
+describe('retiradas y W.O.', () => {
+  it.each([
+    ['se retira quien iba ganando', { homeScore: 1, awayScore: 0, result: '2' as const }],
+    ['no llega a jugarse', { homeScore: null, awayScore: null, result: '2' as const }],
+  ])('%s: pasa quien dice el servidor, sin un marcador que diga lo contrario', (_, over) => {
+    const retired = [match({ matchId: 9, finished: true, ...over })];
+    expect(playerMatches(retired, 'Alcaraz')[0]).toMatchObject({ status: 'no', score: null });
+    expect(playerMatches(retired, 'Sinner')[0]).toMatchObject({ status: 'yes', score: null });
+    expect(playerSituation(playerMatches(retired, 'Alcaraz'))).toBe('Cayó en semifinales');
+  });
+});

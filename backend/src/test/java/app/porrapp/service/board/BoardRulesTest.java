@@ -346,6 +346,22 @@ class BoardRulesTest {
         assertThat(outcome.side(4L).placement()).isEqualTo(4);
     }
 
+    @Test
+    void betweenTwoWithTheSameManualPointsTheScoreDecides() {
+        for (int given : new int[]{0, 2}) {
+            Outcome won = BoardRules.evaluate(BoardRules.VERSUS, league("MANUAL", false, 1), List.of(1L, 2L),
+                    List.of(points(5, 3)), java.util.Map.of(), java.util.Map.of(1L, given, 2L, given));
+            assertThat(won.state().draw()).isFalse();
+            assertThat(won.side(1L).placement()).isEqualTo(1);
+            assertThat(won.side(2L).placement()).isEqualTo(2);
+            assertThat(won.leaguePoints()).containsEntry(1L, given).containsEntry(2L, given);
+
+            Outcome level = BoardRules.evaluate(BoardRules.VERSUS, league("MANUAL", false, 1), List.of(1L, 2L),
+                    List.of(points(1, 1)), java.util.Map.of(), java.util.Map.of(1L, given, 2L, given));
+            assertThat(level.state().draw()).isTrue();
+        }
+    }
+
     /** Partidas de puntos al azar, rehechas aparte: total, puesto compartido en los empates y puntos de cada reparto. */
     @Test
     void randomScoresGiveTheExpectedPlacementsAndLeaguePoints() {
@@ -377,11 +393,16 @@ class BoardRulesTest {
                     .isEqualTo(outcome.leaguePoints());
 
             for (int side = 0; side < sides; side++) {
-                long mine = "MANUAL".equals(system) ? given.get(side + 1L) : low ? -totals[side] : totals[side];
+                // A mano mandan los puntos dados; entre dos con los mismos, el marcador.
+                java.util.function.IntToLongFunction rank = index -> {
+                    long score = low ? -totals[index] : totals[index];
+                    return "MANUAL".equals(system) ? given.get(index + 1L) * 1_000L + (sides == 2 ? score : 0) : score;
+                };
+                long mine = rank.applyAsLong(side);
                 int ahead = 0;
                 int behind = 0;
                 for (int other = 0; other < sides; other++) {
-                    long theirs = "MANUAL".equals(system) ? given.get(other + 1L) : low ? -totals[other] : totals[other];
+                    long theirs = rank.applyAsLong(other);
                     if (theirs > mine) ahead++;
                     if (theirs < mine) behind++;
                 }
@@ -389,7 +410,7 @@ class BoardRulesTest {
                 int base = switch (system) {
                     case "SIZE" -> behind;
                     case "GAME" -> low ? byTable(table, ahead, sides, draw) : (int) Math.max(0, totals[side]);
-                    case "MANUAL" -> (int) mine;
+                    case "MANUAL" -> given.get(side + 1L);
                     default -> byTable(table, ahead, sides, draw);
                 };
                 int expected = sides == 1 ? 0 : "MANUAL".equals(system) ? base : base * weight + (attendance ? 1 : 0);

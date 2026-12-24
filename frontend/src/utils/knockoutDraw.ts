@@ -1,3 +1,4 @@
+import { chosenLater, chosenNow, type Choice } from './chosenAt';
 import type { KnockoutRound, KnockoutTie } from '../services/api';
 import type { Match, PredictionData } from '../types/api';
 import { seriesLengths, seriesRoundTitle } from './nbaPlayoffs';
@@ -54,17 +55,41 @@ export interface KnockoutDraft {
   sent?: string[];
   picks: KnockoutPicks;
   games: SeriesGames;
+  /** Cuándo se tocó cada cruce («ronda.cruce»). */
+  times?: Record<string, Choice>;
+}
+
+/** Cuándo se tocó cada cruce: lo que no cambia respecto al borrador anterior (o a lo guardado) conserva su hora. */
+export function pickTimes(
+  previous: { picks: KnockoutPicks; games: SeriesGames; times?: KnockoutDraft['times'] },
+  picks: KnockoutPicks,
+  games: SeriesGames,
+): Record<string, Choice> {
+  const times: Record<string, Choice> = {};
+  picks.forEach((row, i) =>
+    row.forEach((pick, j) => {
+      const key = `${i}.${j}`;
+      const same =
+        (pick ?? null) === (previous.picks[i]?.[j] ?? null) &&
+        (games[i]?.[j] ?? null) === (previous.games[i]?.[j] ?? null);
+      const time = same ? previous.times?.[key] : chosenNow();
+      if (time) times[key] = time;
+    }),
+  );
+  return times;
 }
 
 /**
  * Mezcla cruce a cruce lo elegido sin red con lo guardado: manda lo elegido, salvo donde la ronda ya se ha
- * cerrado (`discarded`) o donde se cambió después desde otro dispositivo (`overridden`).
+ * cerrado (`discarded`) o donde se eligió más tarde desde otro dispositivo (`overridden`).
+ * `savedAt`: cuándo se eligió lo guardado.
  */
 export function mergeKnockoutDraft(
   rounds: KnockoutRound[],
   isLocked: (round: number, tie: number) => boolean,
   draft: KnockoutDraft,
   saved: Pick<PredictionData, 'customRounds' | 'customSeriesGames'> | null | undefined,
+  savedAt?: number | null,
 ) {
   const aligned = (savedPicks?: KnockoutPicks, savedGames?: SeriesGames) => {
     const picks = picksFromSaved(rounds, savedPicks);
@@ -85,7 +110,10 @@ export function mergeKnockoutDraft(
       const same = (a: typeof mine, b: typeof mine) =>
         a.picks[i][j] === b.picks[i][j] && a.games[i][j] === b.games[i][j];
       if (same(mine, server)) return;
-      if (!known.some((one) => same(server, one))) {
+      if (
+        !known.some((one) => same(server, one)) &&
+        (same(mine, base) || !chosenLater(draft.times?.[`${i}.${j}`], savedAt))
+      ) {
         if (!same(mine, base)) overridden++;
         return;
       }
@@ -112,6 +140,8 @@ export function knockoutPrediction(
   userName: string,
   predictionName: string,
   games: SeriesGames = [],
+  /** Había algo guardado: quitarlo todo también se envía. */
+  hadPicks = false,
 ): PredictionData | null {
   const customRounds = rounds.map((round, index) => {
     const row = round.ties.map((_, position) => picks[index]?.[position] ?? null);
@@ -120,7 +150,7 @@ export function knockoutPrediction(
   while (customRounds.length > 0 && customRounds[customRounds.length - 1].length === 0) {
     customRounds.pop();
   }
-  if (customRounds.length === 0) return null;
+  if (customRounds.length === 0 && !hadPicks) return null;
   const last = rounds[rounds.length - 1];
   const champion =
     last?.round === 'final' && customRounds.length === rounds.length

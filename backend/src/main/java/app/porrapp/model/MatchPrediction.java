@@ -76,6 +76,21 @@ public class MatchPrediction {
     @Builder.Default
     private Instant updatedAt = Instant.now();
 
+    /** Cuándo se eligió, según el dispositivo (sin conexión llega más tarde); null en lo anterior a V92. */
+    @Column(name = "chosen_at")
+    private Instant chosenAt;
+
+    /** Apunta cuándo se eligió lo que se guarda; nunca antes que lo que ya había. */
+    public void chosenAt(Instant at) {
+        chosenAt = chosenAt != null && chosenAt.isAfter(at) ? chosenAt : at;
+    }
+
+    /** Cuándo se eligió, en milisegundos, para saber qué dispositivo la cambió el último. */
+    public Long chosenAtMillis() {
+        Instant at = chosenAt != null ? chosenAt : updatedAt;
+        return at == null ? null : at.toEpochMilli();
+    }
+
     @PreUpdate
     public void onUpdate() {
         this.updatedAt = Instant.now();

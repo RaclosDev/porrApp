@@ -20,6 +20,7 @@ import {
   seriesScore,
   seriesWins,
 } from '../../utils/nbaPlayoffs';
+import { resultNote } from '../../utils/matchday';
 
 const SPAIN = 'Europe/Madrid';
 const DATE = new Intl.DateTimeFormat('es-ES', {
@@ -64,6 +65,7 @@ function roundStatus(
   roundLocked: boolean,
   firstDate: string | null,
   editable: boolean,
+  underway: boolean,
 ): string {
   const series = isSeriesRound(round);
   if (series && round.ties.length === 0) {
@@ -81,9 +83,10 @@ function roundStatus(
     const missing = pending > 0 ? ` Faltan ${pending} por decidir.` : '';
     return editable
       ? `Cada ${round.bestOf === 1 ? 'partido' : 'serie'} se cierra al empezar.${missing}`
-      : `Empieza el ${formatDate(firstDate)}.${missing}`;
+      : `${underway ? 'En juego' : `Empieza el ${formatDate(firstDate)}`}.${missing}`;
   }
-  return editable ? `Cierra ${formatDate(firstDate)}` : `Empieza ${formatDate(firstDate)}`;
+  if (editable) return `Cierra ${formatDate(firstDate)}`;
+  return underway ? 'En juego.' : `Empieza ${formatDate(firstDate)}`;
 }
 
 /**
@@ -120,7 +123,10 @@ export default function KnockoutDrawBoard({
         (left.date ?? '￿').localeCompare(right.date ?? '￿'),
     );
   const roundLocked = round.drawn && round.ties.every((_, index) => isLocked(active, index));
-  const status = roundStatus(round, roundLocked, order[0]?.date ?? null, Boolean(onPick));
+  const underway = round.ties.some((tie) =>
+    tie.matchIds.some((id) => byId.get(id)?.finished || byId.get(id)?.homeScore != null),
+  );
+  const status = roundStatus(round, roundLocked, order[0]?.date ?? null, Boolean(onPick), underway);
 
   const renderTeam = (tie: KnockoutTie, index: number, side: 'home' | 'away') => {
     const name = tie[side];
@@ -240,9 +246,18 @@ export default function KnockoutDrawBoard({
     } else {
       when = legs[0] && <span>{formatDate(legs[0].date)}</span>;
     }
+    // Un 1-1 con un equipo clasificado no se entiende sin decir cómo se decidió.
+    // La vuelta se juega en casa del otro: los penaltis, con los de quien pasa primero.
+    const note =
+      !series && tie.winner
+        ? resultNote(legs.at(-1)?.displayClock)?.replace(/^(\d+)-(\d+)/, (_, one, two) =>
+            [Number(one), Number(two)].sort((left, right) => right - left).join('-'),
+          )
+        : null;
     return (
       <p className="knockout-tie-legs">
         {when}
+        {note && <span>{note}</span>}
         {round.drawn && isLocked(active, index) && !tie.winner && (
           <span className="knockout-tie-closed">Cerrado</span>
         )}

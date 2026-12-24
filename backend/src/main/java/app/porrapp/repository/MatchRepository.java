@@ -70,6 +70,14 @@ public interface MatchRepository extends JpaRepository<Match, Long> {
             + " AND (m.round IS NULL OR m.round = 'group' OR m.round LIKE 'Jornada %')")
     java.time.Instant findFirstRegularPhaseDate(@Param("competitionId") Long competitionId);
 
+    /** Partidos de la fase regular, los mismos que {@link #findFirstRegularPhaseDate}. */
+    @Query("SELECT m FROM Match m WHERE m.competition.id = :competitionId"
+            + " AND (m.round IS NULL OR m.round = 'group' OR m.round LIKE 'Jornada %')")
+    List<Match> findRegularPhase(@Param("competitionId") Long competitionId);
+
+    /** El proveedor ha cambiado la fecha de algún partido de la competición. */
+    boolean existsByCompetitionIdAndPastDatesIsNotNull(Long competitionId);
+
     @Modifying
     @Transactional
     @Query("UPDATE Match m SET m.scoringPending = :pending WHERE m.id = :id")

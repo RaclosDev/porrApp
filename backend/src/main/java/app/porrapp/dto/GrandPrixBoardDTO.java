@@ -19,10 +19,11 @@ public record GrandPrixBoardDTO(List<GrandPrix> grandsPrix, List<Driver> drivers
      * @param result   podio, pole y vuelta rápida; null hasta que hay algo
      * @param pick     predicción del usuario; null si no ha predicho
      * @param points   puntos del usuario; null mientras no se ha puntuado
+     * @param pickChosenAt cuándo eligió su predicción, en milisegundos
      */
     public record GrandPrix(Long id, String name, String circuit, String city, String country, boolean sprint,
                             Instant lockAt, Instant raceAt, String status, boolean locked, List<Long> gridIds,
-                            Picks result, Picks pick, Integer points, String details) {}
+                            Picks result, Picks pick, Integer points, String details, Long pickChosenAt) {}
 
     /** Podio, pole y vuelta rápida (ids de piloto); cualquiera puede faltar. */
     public record Picks(Long first, Long second, Long third, Long pole, Long fastestLap) {}

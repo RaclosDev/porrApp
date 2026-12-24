@@ -145,4 +145,18 @@ describe('LeagueMatchesSection', () => {
     await waitFor(() => expect(confirmAction).toHaveBeenCalled());
     expect(api.saveMatchSelection).not.toHaveBeenCalled();
   });
+
+  it('cuenta las predicciones hechas después de abrir el editor', async () => {
+    vi.mocked(confirmAction).mockResolvedValue(false);
+    const before = VIEW.matches.map((item) => ({ ...item, predictions: 0 }));
+    api.fetchMatchSelection.mockResolvedValueOnce({ ...VIEW, matches: before });
+    renderSection();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Elegir partidos' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /Local 2/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar partidos' }));
+
+    await waitFor(() => expect(confirmAction).toHaveBeenCalled());
+    expect(api.saveMatchSelection).not.toHaveBeenCalled();
+  });
 });

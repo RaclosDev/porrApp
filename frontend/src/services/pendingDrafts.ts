@@ -6,8 +6,9 @@
 import { onlineManager } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { useAppStore } from '../store/useAppStore';
-import type { GrandPrixPicks, PredictionData } from '../types/api';
+import type { GrandPrixPicks, PredictionData, PredictionSummary } from '../types/api';
 import { samePick } from '../components/grandPrix/grandPrix';
+import { chosenLater, chosenNow, lateChoice, type Choice } from '../utils/chosenAt';
 import { knockoutPrediction, mergeKnockoutDraft, type KnockoutDraft } from '../utils/knockoutDraw';
 import {
   draftKey,
@@ -19,19 +20,16 @@ import {
   type UnsentDraftKind,
 } from '../utils/drafts';
 import { errorMessage } from '../utils/errors';
+import { hasPrediction, parseDraft, unsentCount, type Draft } from '../utils/matchday';
 import {
   buildSubmission,
-  hasPrediction,
-  parseDraft,
-  unsentCount,
-  withoutSaved,
-  type Draft,
-} from '../utils/matchday';
-import {
   discardedText,
+  MAX_PER_REQUEST,
+  newerInRound,
   onePickPerRound,
   OVERRIDDEN_TEXT,
   withoutClosed,
+  withoutSaved,
   withSent,
 } from '../utils/unsentMatchday';
 import {
@@ -54,8 +52,11 @@ import { SESSION_REVISION_KEY } from './sessionHint';
 /** Los cuadros que se guardan solos y enteros: el propio, el sorteado ronda a ronda y las zonas. */
 export type BracketDraftKind = Exclude<UnsentDraftKind, 'matchday' | 'race'>;
 
-/** Borrador de un cuadro. `base` es lo que había en el servidor al empezar a cambiarlo. */
-export interface BracketDraft {
+/**
+ * Borrador de un cuadro. `base` es lo que había en el servidor al empezar a cambiarlo; la hora, la del último
+ * cambio.
+ */
+export interface BracketDraft extends Choice {
   base: string;
   /** Lo que se intentó enviar sin confirmar: si se perdió la respuesta, puede estar ya en el servidor. */
   sent?: string[];
@@ -64,16 +65,23 @@ export interface BracketDraft {
 }
 
 /** Predicción de un Gran Premio que ya se pidió guardar. */
-interface RaceDraft {
+interface RaceDraft extends Choice {
   base: GrandPrixPicks | null;
   sent?: GrandPrixPicks[];
   pick: GrandPrixPicks;
 }
 export type RaceDrafts = Record<string, RaceDraft>;
 
-/** Si lo que hay en el servidor es de aquí: lo de antes de empezar a cambiar o algo que se envió. */
-export const isOwnBase = (draft: BracketDraft, server: string): boolean =>
-  server === draft.base || Boolean(draft.sent?.includes(server));
+/** Cuándo se eligió lo guardado. Sin fecha, es de antes de apuntarse: anterior a cualquier borrador con hora. */
+export const savedAt = (saved: PredictionSummary | null | undefined): number | undefined =>
+  saved && saved.chosenAt !== undefined ? (saved.chosenAt ?? 0) : undefined;
+
+/**
+ * Si el borrador vale sobre lo que hay en el servidor: es de aquí (lo de antes de empezar a cambiar o algo que se
+ * envió) o se eligió antes que el borrador.
+ */
+export const isOwnBase = (draft: BracketDraft, server: string, at?: number): boolean =>
+  server === draft.base || Boolean(draft.sent?.includes(server)) || chosenLater(draft, at);
 
 const sorted = (value: object | null | undefined) =>
   Object.entries(value ?? {}).sort(([a], [b]) => a.localeCompare(b));
@@ -165,9 +173,19 @@ export function submitBracket(
       sent: [...new Set([...(draft.sent ?? []), baseOf(kind, data)])],
     });
   const sentDraft = safeLocal.getItem(key);
+  // Con el mismo cuadro a la vista en otro dispositivo, el servidor respeta los cruces que aquí no se han tocado.
+  // Si un envío distinto se quedó sin confirmar, no se sabe qué hay guardado: volver a lo de antes también es tocarlo.
+  const certain = draft?.sent?.every((one) => one === draft.base || one === baseOf(kind, data));
+  const [knownRounds, knownSeriesGames] =
+    kind === 'knockout' && draft && certain !== false ? (JSON.parse(draft.base) as [[], []]) : [];
+  const body = {
+    ...data,
+    ...lateChoice(draft),
+    ...(knownRounds && { knownRounds, knownSeriesGames }),
+  };
   return trackDraft(
     key,
-    createPrediction(data, groupId).then(
+    createPrediction(body, groupId).then(
       async () => {
         const current = read();
         if (safeLocal.getItem(key) === sentDraft) removeDraft(kind, groupId, user);
@@ -215,10 +233,11 @@ export async function savedElsewhere(kind: BracketDraftKind, groupId: string): P
 
 async function sendBracket(kind: BracketDraftKind, { groupId, user, check }: Sending) {
   const draft = readJsonDraft(kind, groupId, user) as BracketDraft | undefined;
-  // A medias no se puede guardar: se queda para cuando se termine.
-  if (!draft?.data) return;
-  let { data } = draft;
+  // A medias no se puede guardar: se queda para cuando se termine. Las eliminatorias se arman aquí mismo.
+  if (!draft || (!draft.data && kind !== 'knockout')) return;
+  let data = draft.data;
   const saved = await savedPrediction(groupId);
+  check();
   if (kind === 'knockout') {
     const state = await fetchCustomLockState(Number(groupId));
     const rounds = state.knockoutRounds ?? [];
@@ -228,6 +247,7 @@ async function sendBracket(kind: BracketDraftKind, { groupId, user, check }: Sen
       (round, tie) => state.fullyLocked || Boolean(state.lockedPicks[round]?.[tie]),
       draft as KnockoutDraft,
       saved?.data,
+      savedAt(saved),
     );
     const next = merged.changed
       ? knockoutPrediction(
@@ -236,6 +256,7 @@ async function sendBracket(kind: BracketDraftKind, { groupId, user, check }: Sen
           useAppStore.getState().userName,
           saved?.predictionName ?? '',
           merged.games,
+          Boolean(saved?.data?.customRounds?.length),
         )
       : null;
     check();
@@ -243,17 +264,24 @@ async function sendBracket(kind: BracketDraftKind, { groupId, user, check }: Sen
     if (merged.overridden > 0) toast(OVERRIDDEN_TEXT, { id: 'overridden' });
     if (!next) return removeDraft(kind, groupId, user);
     data = next;
+    // Lo ya mezclado y avisado no se repite si este envío falla.
+    writeDraft(kind, groupId, user, {
+      ...draft,
+      base: baseOf(kind, saved?.data),
+      picks: merged.picks,
+      games: merged.games,
+      data,
+    });
   } else {
     const now = baseOf(kind, saved?.data);
-    // Ya está guardado, o se cambió después desde otro dispositivo: manda lo del servidor.
+    // Ya está guardado, o se eligió más tarde desde otro dispositivo: manda lo del servidor.
     const same = now === baseOf(kind, data);
-    if (same || !isOwnBase(draft, now)) {
+    if (same || !isOwnBase(draft, now, savedAt(saved))) {
       if (!same) toast(OVERRIDDEN_TEXT, { id: 'overridden' });
       return removeDraft(kind, groupId, user);
     }
-    check();
   }
-  await submitBracket(kind, groupId, user, data);
+  if (data) await submitBracket(kind, groupId, user, data);
 }
 
 const readMatchday = (groupId: string, user: string): Draft => {
@@ -281,6 +309,12 @@ async function sendMatchday({ groupId, user, check }: Sending) {
     const season = await fetchMatchdayFixtures(groupId, '');
     check();
     if (season.length === 0) return;
+    const stored = readMatchday(groupId, user);
+    // Otro partido de la jornada elegido más tarde solo importa si vale uno por jornada.
+    if (!survivor && newerInRound(season, stored).size > 0) {
+      survivor = (await fetchGroup(groupId)).poolFormat === 'SURVIVOR';
+      check();
+    }
     const all = withoutClosed(season, readMatchday(groupId, user));
     const open = survivor ? onePickPerRound(season, all) : all;
     write(open.draft);
@@ -289,9 +323,13 @@ async function sendMatchday({ groupId, user, check }: Sending) {
     if (open.overridden > 0) toast(OVERRIDDEN_TEXT, { id: 'overridden' });
     const items = buildSubmission(season, open.draft);
     if (items.length === 0) return;
-    await submitMatchdayPredictions(groupId, items);
-    write(withoutSaved(readMatchday(groupId, user), items));
-    queryClient.setQueriesData({ queryKey: queryKeys.matchdayFixtures(groupId) }, withSent(items));
+    for (let from = 0; from < items.length; from += MAX_PER_REQUEST) {
+      const part = items.slice(from, from + MAX_PER_REQUEST);
+      await submitMatchdayPredictions(groupId, part);
+      check();
+      write(withoutSaved(readMatchday(groupId, user), part));
+      queryClient.setQueriesData({ queryKey: queryKeys.matchdayFixtures(groupId) }, withSent(part));
+    }
     void queryClient.invalidateQueries({ queryKey: queryKeys.matchdayFixtures(groupId) });
     void queryClient.invalidateQueries({ queryKey: queryKeys.leaderboard(groupId) });
     void queryClient.invalidateQueries({ queryKey: queryKeys.myLeagueSummaries() });
@@ -349,7 +387,7 @@ export function writeRaceDraft(
   saved: GrandPrixPicks | null,
 ) {
   const { base = saved, sent } = raceDraftOf(groupId, user, gpId) ?? {};
-  putRaceDraft(groupId, user, gpId, { base, sent, pick });
+  putRaceDraft(groupId, user, gpId, { base, sent, pick, ...chosenNow() });
 }
 
 /** Guarda la predicción pendiente de un Gran Premio; si el servidor no la admite, se descarta. */
@@ -362,13 +400,14 @@ export async function submitRace(
   const draft = raceDraftOf(groupId, user, gpId);
   if (draft) putRaceDraft(groupId, user, gpId, { ...draft, sent: [...(draft.sent ?? []), pick] });
   try {
-    const board = await saveGrandPrixPick(groupId, gpId, pick);
+    const board = await saveGrandPrixPick(groupId, gpId, { ...pick, ...lateChoice(draft) });
     queryClient.setQueryData(queryKeys.grandPrix(groupId, user), board);
     void queryClient.invalidateQueries({ queryKey: queryKeys.myLeagueSummaries() });
     // Mientras se guardaba se pudo pedir guardar otra: esa sigue pendiente.
     const current = raceDraftOf(groupId, user, gpId);
     if (current && samePick(current.pick, pick)) putRaceDraft(groupId, user, gpId, undefined);
-    else if (current) putRaceDraft(groupId, user, gpId, { base: pick, pick: current.pick });
+    else if (current)
+      putRaceDraft(groupId, user, gpId, { ...current, base: pick, sent: undefined });
   } catch (error) {
     if (isApiError(error, 400) || isApiError(error, 409))
       putRaceDraft(groupId, user, gpId, undefined);
@@ -378,13 +417,16 @@ export async function submitRace(
 
 async function sendRaces({ groupId, user, check }: Sending) {
   const board = await fetchGrandPrixBoard(groupId);
+  check();
   for (const id of Object.keys(readRaceDrafts(readDraft('race', groupId, user))).map(Number)) {
     const draft = raceDraftOf(groupId, user, id);
     const gp = board.grandsPrix.find((item) => item.id === id);
     if (!draft) continue;
     const saved = gp?.pick ?? null;
-    const known = [draft.base, ...(draft.sent ?? [])].some((pick) => samePick(saved, pick));
-    // Ya está guardada, o se cambió después desde otro dispositivo: manda la del servidor.
+    const known =
+      [draft.base, ...(draft.sent ?? [])].some((pick) => samePick(saved, pick)) ||
+      chosenLater(draft, gp?.pickChosenAt);
+    // Ya está guardada, o se eligió más tarde desde otro dispositivo: manda la del servidor.
     if (!gp || samePick(saved, draft.pick) || !known) {
       if (!gp) toast.error('Una predicción no se guardó: esa carrera ya no está en la liga.');
       else if (!known) toast(OVERRIDDEN_TEXT, { id: 'overridden' });
@@ -459,22 +501,44 @@ export function resendBracket(kind: BracketDraftKind, groupId: string, user: str
  * El servidor no encuentra la liga o no deja entrar. Solo si de verdad ya no es suya se da por perdido, y se
  * dice; un 404 suelto (un despliegue, una versión vieja) no borra nada.
  */
-async function dropIfLeft(key: string, groupId: string) {
+async function dropIfLeft(key: string, groupId: string, check: () => void) {
   const mine = await queryClient.fetchQuery({ ...myGroupsQuery(true), staleTime: 0 });
   if (mine.some((league) => String(league.id) === groupId)) return;
+  check();
   safeLocal.removeItem(key);
   toast.error('Lo que faltaba por enviar no se guardó: ya no estás en esa liga.', { id: 'left' });
 }
 
 const RETRY_MS = 60_000;
+const MAX_RETRY_MS = 30 * 60_000;
 let retry: ReturnType<typeof setTimeout> | undefined;
+/** Vueltas seguidas sin respuesta del servidor. */
+let failures = 0;
+let failed = false;
 
 /** El servidor no contesta o pide esperar: se vuelve a probar solo, sin tener que abrir otra vez la app. */
 function retryLater(error: unknown) {
-  if (!isApiError(error) || (error.status !== 0 && error.status !== 429 && error.status < 500))
-    return;
+  if (isApiError(error) && (error.status === 0 || error.status === 429 || error.status >= 500))
+    failed = true;
+}
+
+/** Cada vez se espera el doble. Con la app oculta no se prueba: al volver a ella se envía al momento. */
+function scheduleRetry() {
   clearTimeout(retry);
-  retry = setTimeout(() => void sendPendingDrafts(), RETRY_MS);
+  if (!failed) {
+    failures = 0;
+    return;
+  }
+  const wait = Math.min(RETRY_MS * 2 ** failures++, MAX_RETRY_MS);
+  retry = setTimeout(() => {
+    if (!document.hidden) void sendPendingDrafts();
+  }, wait);
+}
+
+/** Ha vuelto la red o la pantalla: se prueba ya y la espera empieza de cero. */
+function sendNow() {
+  failures = 0;
+  void sendPendingDrafts();
 }
 
 let running: Promise<void> | null = null;
@@ -499,7 +563,7 @@ async function sendAll(): Promise<void> {
     } catch (error) {
       // Sin red no hay más que intentar; con otro fallo, el borrador espera a la próxima vez.
       if (wentOffline(error)) return;
-      if (isApiError(error, 403) || isApiError(error, 404)) await dropIfLeft(key, groupId);
+      if (isApiError(error, 403) || isApiError(error, 404)) await dropIfLeft(key, groupId, check);
       else retryLater(error);
     }
   }
@@ -512,20 +576,22 @@ export function sendPendingDrafts(): Promise<void> {
     try {
       do {
         again = false;
+        failed = false;
         await sendAll();
       } while (again);
     } catch (error) {
       if (!wentOffline(error)) retryLater(error);
     } finally {
       running = null;
+      scheduleRetry();
     }
   })();
   return running;
 }
 
 onlineManager.subscribe((online) => {
-  if (online) void sendPendingDrafts();
+  if (online) sendNow();
 });
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) void sendPendingDrafts();
+  if (!document.hidden) sendNow();
 });

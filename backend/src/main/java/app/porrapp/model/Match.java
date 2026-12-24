@@ -4,12 +4,15 @@ import jakarta.persistence.*;
 import lombok.*;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.List;
+import java.util.Objects;
 
 /** Partido real; se sincroniza con el proveedor deportivo para tener los resultados en directo. */
 @Entity
 @Table(name = "matches")
-@Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
+@Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder(toBuilder = true)
 public class Match {
 
     /**
@@ -56,6 +59,10 @@ public class Match {
     /** Fecha y hora del partido ajustada al horario configurado en el servidor. */
     private Instant matchDate; 
 
+    /** Fechas anteriores que puso el proveedor («fecha@cambio;», en milisegundos); las lee {@link #dateChanges}. */
+    @Column(name = "past_dates", columnDefinition = "TEXT")
+    private String pastDates;
+
     /** ¿Ya ha pitado el árbitro el final del partido (Full Time / FT)? */
     @Builder.Default
     private Boolean finished = false;
@@ -95,4 +102,38 @@ public class Match {
     @Column(name = "away_fair_play")
     @Builder.Default
     private Integer awayFairPlay = 0;
+
+    /** Con cuánto tiempo se empieza a apuntar: el margen de cierre y la semana de una jornada quedan de sobra dentro. */
+    private static final java.time.Duration DATES_KEPT_FROM = java.time.Duration.ofDays(15);
+    private static final int MAX_PAST_DATES = 40;
+
+    /** Una fecha que tuvo el partido y cuándo dejó de tenerla. */
+    public record DateChange(Instant date, Instant changedAt) {}
+
+    /** El proveedor cambia la fecha: se apunta la que tenía, por si el partido ya se había cerrado con ella. */
+    public void moveByProvider(Instant date, Instant now) {
+        if (Objects.equals(matchDate, date)) return;
+        if (id != null && matchDate != null && matchDate.isBefore(now.plus(DATES_KEPT_FROM))) {
+            List<DateChange> changes = new ArrayList<>(dateChanges());
+            changes.add(new DateChange(matchDate, now));
+            StringBuilder text = new StringBuilder();
+            for (DateChange change : changes.subList(Math.max(0, changes.size() - MAX_PAST_DATES), changes.size())) {
+                text.append(change.date().toEpochMilli()).append('@').append(change.changedAt().toEpochMilli()).append(';');
+            }
+            pastDates = text.toString();
+        }
+        matchDate = date;
+    }
+
+    /** Fechas anteriores del partido, de la más antigua a la última. */
+    public List<DateChange> dateChanges() {
+        if (pastDates == null || pastDates.isEmpty()) return List.of();
+        List<DateChange> changes = new ArrayList<>();
+        for (String change : pastDates.split(";")) {
+            int at = change.indexOf('@');
+            changes.add(new DateChange(Instant.ofEpochMilli(Long.parseLong(change.substring(0, at))),
+                    Instant.ofEpochMilli(Long.parseLong(change.substring(at + 1)))));
+        }
+        return changes;
+    }
 }

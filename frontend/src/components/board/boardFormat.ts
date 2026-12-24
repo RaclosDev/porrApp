@@ -257,10 +257,12 @@ export function leaguePointsSummary(rules: BoardRules, sheet: BoardSheet): strin
   return parts.join(' · ');
 }
 
-/** «viernes, 5 de diciembre» a partir de «2026-12-05». */
+/** «viernes, 5 de diciembre» a partir de «2026-12-05»; con su año si es de uno anterior. */
 export function formatDay(day: string | null | undefined): string {
   if (!day) return '';
-  return longDay(parseIsoDay(day));
+  const date = parseIsoDay(day);
+  const year = date.getFullYear();
+  return year < new Date().getFullYear() ? `${longDay(date)} de ${year}` : longDay(date);
 }
 
 type AnySide = BoardSide | BoardSideSummary;
