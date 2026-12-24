@@ -2,10 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { MatchdayFixture, MatchdayPoints } from '../../types/api';
 import {
   formatMatchDate,
-  buildSubmission,
   filterFixtures,
-  editDraft,
-  mergeDraftWithServer,
   parseDraft,
   rankingMatchday,
   resolveRound,
@@ -15,15 +12,21 @@ import {
   roundsFromMatchdays,
   sortNumberedRounds,
   allowsDraw,
+  closePastDeadline,
   finishedLabel,
   resultNote,
   liveLabel,
   scoringDetailsText,
   survivorUsedTeams,
   withSign,
-  withoutSaved,
   type Draft,
 } from '../../utils/matchday';
+import {
+  buildSubmission,
+  editDraft,
+  mergeDraftWithServer,
+  withoutSaved,
+} from '../../utils/unsentMatchday';
 
 const fixture = (matchId: number, extra: Partial<MatchdayFixture> = {}): MatchdayFixture => ({
   matchId,
@@ -449,5 +452,23 @@ describe('rankingMatchday', () => {
     const days = [md('GP Brasil', { finished: true }), md('GP Las Vegas')];
     expect(rankingMatchday(days)?.label).toBe('GP Brasil');
     expect(rankingMatchday([])).toBeNull();
+  });
+});
+
+describe('closePastDeadline: la web cierra en el mismo segundo que el servidor', () => {
+  // La misma hora con el desfase de Madrid antes y después del cambio de octubre.
+  it.each([
+    ['2026-10-24T21:00:00+02:00', '2026-10-24T19:00:00Z'],
+    ['2026-10-25T21:00:00+01:00', '2026-10-25T20:00:00Z'],
+    ['2026-10-25T02:30:00+02:00', '2026-10-25T00:30:00Z'],
+    ['2026-10-25T02:30:00+01:00', '2026-10-25T01:30:00Z'],
+  ])('%s', (lockAt, utc) => {
+    const at = Date.parse(utc);
+    const locked = (now: number | null, extra: Partial<MatchdayFixture> = {}) =>
+      closePastDeadline([fixture(1, { lockAt, ...extra })], now)[0].locked;
+    expect([at - 1000, at, at + 1000].map((now) => locked(now))).toEqual([false, true, true]);
+    expect(locked(null)).toBe(false);
+    expect(locked(at + 1000, { lockAt: null })).toBe(false);
+    expect(locked(at - 1000, { locked: true })).toBe(true);
   });
 });

@@ -1,5 +1,6 @@
 package app.porrapp.service.formulaone;
 
+import app.porrapp.service.prediction.LockHistory;
 import app.porrapp.dto.GrandPrixBoardDTO;
 import app.porrapp.dto.GrandPrixPickRequest;
 import app.porrapp.dto.RaceClassificationDTO;
@@ -110,7 +111,7 @@ public class GrandPrixService {
                     match.getStatus() == null ? MatchStatusNormalized.SCHEDULED.name() : match.getStatus().name(),
                     isLocked(edition, match, now), grid, result, picked,
                     pick == null ? null : pick.getPointsAwarded(),
-                    pick == null ? null : pick.getScoringDetails()));
+                    pick == null ? null : pick.getScoringDetails(), pick == null ? null : pick.chosenAtMillis()));
         }
 
         ScoringRuleSet rules = ScoringRuleSet.forEdition(edition);
@@ -164,6 +165,7 @@ public class GrandPrixService {
         pick.setRaceThirdDriverId(request.third());
         pick.setRacePoleDriverId(request.pole());
         pick.setRaceFastestLapDriverId(request.fastestLap());
+        pick.chosenAt(AppTime.chosenAt(request.chosenAt(), Instant.now()));
         pick.setPointsAwarded(null);
         pick.setScoringDetails(null);
         matchPredictionRepository.save(pick);
@@ -279,7 +281,7 @@ public class GrandPrixService {
         if (edition.isLocked()) return true;
         if (match.getStatus() != null && !match.getStatus().isOpenForPrediction()) return true;
         if (Boolean.TRUE.equals(match.getFinished())) return true;
-        return match.getMatchDate() == null || !now.isBefore(match.getMatchDate());
+        return match.getMatchDate() == null || !now.isBefore(LockHistory.ownLock(match, edition, 0));
     }
 
     private List<Long> gridFor(Match match) {

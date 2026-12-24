@@ -98,7 +98,8 @@ public class BoardTournamentService {
     List<BoardNight> open(Long leagueId) {
         return nights.findByLeagueIdAndFormatIsNotNullAndPlayedOnBetweenOrderByPlayedOnDesc(leagueId,
                         access.today().minusDays(BoardLeagueService.TOURNAMENT_DAYS), access.today()).stream()
-                .filter(night -> !state(night).finished).toList();
+                // Sin su juego (borrado) no hay nada que seguir.
+                .filter(night -> night.getFormatGameId() != null && !state(night).finished).toList();
     }
 
     /** Empareja la ronda siguiente cuando todas las partidas de la actual están terminadas. */
@@ -129,7 +130,17 @@ public class BoardTournamentService {
         Long userId = access.userId(email);
         League league = access.visible(userId, leagueId);
         if (!league.isAdmin(userId)) throw BusinessException.forbidden("Solo el administrador cancela un torneo");
-        BoardNight night = locked(nightOf(leagueId, nightId));
+        remove(locked(nightOf(leagueId, nightId)));
+        access.changed(league);
+    }
+
+    /** Los torneos ya acabados de un juego que se borra se van con él: sin partidas, volverían a salir como sin acabar. */
+    void removeOf(BoardGame game) {
+        nights.findByLeagueIdAndFormatGameId(game.getLeagueId(), game.getId()).forEach(this::remove);
+    }
+
+    private void remove(BoardNight night) {
+        Long nightId = night.getId();
         matches.deleteAll(matches.findByNightIdOrderByIdAsc(nightId).stream()
                 .filter(match -> match.getTournamentRound() != null).toList());
         night.setFormat(null);
@@ -138,7 +149,6 @@ public class BoardTournamentService {
         List<BoardNightPlayer> rows = nightPlayers.findByNightIdIn(List.of(nightId));
         rows.forEach(row -> row.setInTournament(false));
         nightPlayers.saveAll(rows);
-        access.changed(league);
     }
 
     /**
@@ -388,8 +398,8 @@ public class BoardTournamentService {
             Integer winnerSeat = !finished || draw || pa == null || pb == null ? null : pa < pb ? 0 : 1;
             long sa = one.sides().get(0).getFinalTotal() == null ? 0 : one.sides().get(0).getFinalTotal();
             long sb = one.sides().get(1).getFinalTotal() == null ? 0 : one.sides().get(1).getFinalTotal();
-            // Si gana quien menos suma, la diferencia a favor es la contraria.
-            boolean low = match.getRules().low();
+            // Si gana quien menos suma, la diferencia a favor es la contraria; en juegos o rondas ganadas, no.
+            boolean low = match.getRules().low() && (winnerSeat == null || (winnerSeat == 0 ? sa < sb : sb < sa));
             state.results.add(new Pairing(match.getTournamentRound(), a, b, finished, draw, winnerSeat,
                     low ? -sa : sa, low ? -sb : sb));
             state.round = Math.max(state.round, match.getTournamentRound());

@@ -127,7 +127,7 @@ public class BoardLeagueService {
         Long userId = owner.getId();
         // Una aplicación abierta desde antes de este cambio aún no manda la clave: crea como siempre.
         String key = request.creationKey() == null ? null : request.creationKey().toString();
-        League existing = leagueFactory.alreadyCreated(owner, key, League.KIND_SCOREBOARD).orElse(null);
+        League existing = leagueFactory.repeated(owner, key, request.name(), League.KIND_SCOREBOARD).orElse(null);
         if (existing != null) return overview(existing, userId);
         long owned = leagues.findByAdminUserId(userId).stream().filter(League::isScoreboard).count();
         if (owned >= MAX_LEAGUES_PER_OWNER) throw BusinessException.badRequest("Has llegado al máximo de ligas de juegos");
@@ -515,6 +515,7 @@ public class BoardLeagueService {
         League league = access.administered(userId, leagueId);
         BoardGame game = gameOf(leagueId, gameId);
         requireNoTournament(game);
+        tournaments.removeOf(game);
         games.delete(game);
         games.flush();
         return changed(league, userId);

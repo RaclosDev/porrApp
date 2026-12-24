@@ -692,7 +692,7 @@
   }
 
   /* Sin sitio para todo, manda el nombre: las partidas jugadas se quedan fuera. */
-  @media (max-width: 22.5rem) {
+  @media (max-width: 25.6rem) {
     .board-ranking .board-ranking-table {
       min-width: 0;
     }

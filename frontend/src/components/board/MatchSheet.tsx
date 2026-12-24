@@ -20,6 +20,8 @@ interface Props {
   match: BoardMatch;
   names: Map<number, string>;
   actions?: SheetActions;
+  /** Si hay algo escrito sin guardar en la hoja. */
+  onUnsaved?: (unsaved: boolean) => void;
 }
 
 /**
@@ -27,13 +29,13 @@ interface Props {
  * y lo que le falta a cada uno, cómo apuntar lo siguiente, los apuntes hechos (tocar uno lo corrige) y,
  * al acabar, el podio. Todos los cálculos vienen del servidor.
  */
-export default function MatchSheet({ match, names, actions: doing }: Props) {
+export default function MatchSheet({ match, names, actions: doing, onUnsaved }: Props) {
   const playing = match.status === 'PLAYING';
   const editable = !!doing && match.canEdit && playing;
   const label = (side: BoardSide) => sideName(side, (id) => names.get(id) ?? '?');
   const single = isSingleShot(match.sheet, match.rules);
   // «Gana el juego» apunta de un toque: unos segundos para deshacerlo si fue sin querer.
-  const [undoWin, setUndoWin] = useState<string | null>(null);
+  const [undoWin, setUndoWin] = useState<{ name: string; entries: number } | null>(null);
   useEffect(() => {
     if (!undoWin) return;
     const timer = window.setTimeout(() => setUndoWin(null), 8000);
@@ -64,6 +66,7 @@ export default function MatchSheet({ match, names, actions: doing }: Props) {
   const { pending, on } = useDrafts();
   const inputKey = useFormKey(pending.entry, entryKey(reopened));
   const unsaved = !!pending.entry || !!pending.edit;
+  useEffect(() => onUnsaved?.(unsaved), [unsaved, onUnsaved]);
   // «Terminar sin ella»: al cerrarse la partida, lo escrito se va en vez de quedarse con su aviso.
   const [dropped, setDropped] = useState(false);
   if (dropped && !unsaved) setDropped(false);
@@ -138,16 +141,17 @@ export default function MatchSheet({ match, names, actions: doing }: Props) {
           label={label}
           actions={actions}
           editing={reopened}
-          onInstantWin={setUndoWin}
+          onInstantWin={(name) => setUndoWin({ name, entries: match.entries.length + 1 })}
           onDraft={on.entry}
           closed={!canNote}
         />
       )}
 
-      {actions && editable && undoWin && match.entries.length > 0 && (
+      {/* Solo mientras sea la última mano: si otro apunta detrás, se borraría la suya. */}
+      {actions && editable && undoWin && match.entries.length === undoWin.entries && (
         <p className="board-undo panel-in" role="status">
           <span>
-            Juego para <strong>{undoWin}</strong>.
+            Juego para <strong>{undoWin.name}</strong>.
           </span>
           <button
             type="button"

@@ -158,7 +158,7 @@ public class CustomLockService {
         for (String group : groupNames) {
             List<Match> fixtures = all.stream()
                     .filter(match -> "group".equals(match.getRound()) && group.equals(match.getGroupName())).toList();
-            groupLocks.put(group, anyStarted(fixtures, offset, now, upcoming) || anyFrozen(fixtures, frozen));
+            groupLocks.put(group, anyStarted(edition, fixtures, offset, now, upcoming) || anyFrozen(fixtures, frozen));
         }
         List<String> lockedGroups = groupLocks.entrySet().stream().filter(Map.Entry::getValue)
                 .map(Map.Entry::getKey).sorted().toList();
@@ -170,7 +170,7 @@ public class CustomLockService {
             boolean groupsFirst = groupsFirst(edition);
             List<Match> ties = groupsFirst ? bracket.stream().flatMap(List::stream).toList() : List.of();
             boolean locked = edition.isLocked(clock) || (groupsFirst
-                    ? anyFrozen(ties, frozen) || anyStarted(ties, 0, now, upcoming) : !frozen.isEmpty());
+                    ? anyFrozen(ties, frozen) || anyStarted(edition, ties, 0, now, upcoming) : !frozen.isEmpty());
             Instant lockDate = edition.getLockDate();
             Instant next = groupsFirst && lockDate != null ? java.util.stream.Stream.concat(upcoming.stream(),
                     java.util.stream.Stream.of(lockDate)).min(Comparator.naturalOrder()).orElse(null) : lockDate;
@@ -191,13 +191,17 @@ public class CustomLockService {
             List<List<Match>> slots = round == 0 ? firstRound.stream().map(List::of).toList()
                     : placed(firstRound, created, round, count);
             boolean roundLocked = mode == PredictionLockMode.PER_ROUND
-                    && (anyStarted(created, offset, now, upcoming) || anyFrozen(created, frozen));
+                    && (anyStarted(edition, created, offset, now, upcoming) || anyFrozen(created, frozen));
+            // Si se aplaza el cruce que cerró la ronda, los demás siguen cerrados: ya se vieron.
+            List<Match> closedWithRound = mode == PredictionLockMode.PER_ROUND && !roundLocked && LockHistory.anyMoved(created)
+                    ? closed(created, edition, now) : List.of();
             List<Boolean> row = new ArrayList<>();
             for (int index = 0; index < count; index++) {
                 // Quien pasa por descanso no se elige: no cuenta para el cierre.
                 boolean forced = round == 0 ? firstRound.get(index).getAwayTeam() == null : index * 2 + 1 >= previous;
                 boolean locked = !forced && (roundLocked || anyFrozen(slots.get(index), frozen)
-                        || anyStarted(slots.get(index), offset, now,
+                        || slots.get(index).stream().anyMatch(closedWithRound::contains)
+                        || anyStarted(edition, slots.get(index), offset, now,
                                 mode == PredictionLockMode.PER_MATCH ? upcoming : new ArrayList<>()));
                 row.add(locked);
                 allPicks &= forced || locked;
@@ -229,11 +233,13 @@ public class CustomLockService {
             List<Match> firstLegs = round.ties().stream().map(tie -> tie.legs().get(0)).toList();
             boolean drawn = round.drawn();
             boolean roundLocked = drawn && mode == PredictionLockMode.PER_ROUND
-                    && anyStarted(firstLegs, offset, now, upcoming);
+                    && anyStarted(edition, firstLegs, offset, now, upcoming);
+            List<Match> closedWithRound = drawn && mode == PredictionLockMode.PER_ROUND && !roundLocked
+                    && LockHistory.anyMoved(firstLegs) ? closed(firstLegs, edition, now) : List.of();
             List<Boolean> row = new ArrayList<>();
             for (Match firstLeg : firstLegs) {
-                boolean locked = drawn && (roundLocked || mode == PredictionLockMode.PER_MATCH
-                        && anyStarted(List.of(firstLeg), offset, now, upcoming));
+                boolean locked = drawn && (roundLocked || closedWithRound.contains(firstLeg) || mode == PredictionLockMode.PER_MATCH
+                        && anyStarted(edition, List.of(firstLeg), offset, now, upcoming));
                 row.add(locked);
                 anyLocked |= locked;
             }
@@ -399,7 +405,8 @@ public class CustomLockService {
 
     /**
      * Tras sincronizar un calendario oficial, el cierre en el primer partido de sus ligas lo sigue.
-     * Solo se mueve mientras sigue en el futuro: nunca vuelve a abrir pronósticos ya cerrados.
+     * Solo se mueve mientras sigue en el futuro: nunca vuelve a abrir pronósticos ya cerrados. Una fecha fija de un
+     * cuadro oficial solo baja, si se adelanta el primer cruce: después se predeciría con él jugado.
      */
     @Transactional
     public void refreshFirstMatchLocks(Long competitionId) {
@@ -409,9 +416,12 @@ public class CustomLockService {
         Instant now = clock.instant();
         List<Match> all = matches.findByCompetitionId(competitionId);
         for (Edition edition : active) {
-            if (edition.getLockMode() != PredictionLockMode.FIRST_MATCH) continue;
+            boolean fixed = edition.getLockMode() == PredictionLockMode.FIXED_DATE && edition.getLockDate() != null;
+            if (!fixed && edition.getLockMode() != PredictionLockMode.FIRST_MATCH) continue;
             if (edition.getLockDate() != null && !edition.getLockDate().isAfter(now)) continue;
-            Instant lock = firstMatchLock(edition, all);
+            Instant lock = fixed ? PredictableBracket.predictionsCloseAt(edition.getCompetition(), edition.getPoolFormat(), all)
+                    : firstMatchLock(edition, all);
+            if (fixed && lock != null && lock.isAfter(edition.getLockDate())) continue;
             if (lock != null && !lock.equals(edition.getLockDate())) {
                 edition.setLockDate(lock);
                 editions.save(edition);
@@ -453,14 +463,25 @@ public class CustomLockService {
         return !frozen.isEmpty() && fixtures.stream().anyMatch(match -> match != null && frozen.contains(match.getId()));
     }
 
-    private static boolean anyStarted(List<Match> fixtures, int offset, Instant now, List<Instant> upcoming) {
+    /** Cruces de una ronda cerrados con su primer partido, aunque ese se haya aplazado después. */
+    private static List<Match> closed(List<Match> round, Edition edition, Instant now) {
+        List<Match> ties = round.stream().filter(match -> match != null && match.getAwayTeam() != null).toList();
+        List<Instant> locks = LockHistory.roundLocks(ties, edition, true);
+        List<Match> closed = new ArrayList<>();
+        for (int i = 0; i < ties.size(); i++) {
+            if (locks.get(i) != null && !locks.get(i).isAfter(now)) closed.add(ties.get(i));
+        }
+        return closed;
+    }
+
+    private static boolean anyStarted(Edition edition, List<Match> fixtures, int offset, Instant now, List<Instant> upcoming) {
         boolean locked = false;
         Instant first = null;
         for (Match match : fixtures) {
             if (match == null || match.getAwayTeam() == null) continue;
-            locked |= started(match, offset, now);
+            locked |= started(edition, match, offset, now);
             if (match.getMatchDate() != null) {
-                Instant lock = match.getMatchDate().minus(offset, ChronoUnit.MINUTES);
+                Instant lock = LockHistory.ownLock(match, edition, offset);
                 if (first == null || lock.isBefore(first)) first = lock;
             }
         }
@@ -469,13 +490,13 @@ public class CustomLockService {
     }
 
     /** Un cruce con descanso no se juega; el resto se cierra al empezar, al jugarse o al llegar su hora. */
-    private static boolean started(Match match, int offset, Instant now) {
+    private static boolean started(Edition edition, Match match, int offset, Instant now) {
         if (match.getAwayTeam() == null) return false;
         if (Boolean.TRUE.equals(match.getFinished())
                 || match.getStatus() != null && !match.getStatus().isOpenForPrediction()) {
             return true;
         }
         if (match.getMatchDate() == null) return false;
-        return !now.isBefore(match.getMatchDate().minus(offset, ChronoUnit.MINUTES));
+        return !now.isBefore(LockHistory.ownLock(match, edition, offset));
     }
 }

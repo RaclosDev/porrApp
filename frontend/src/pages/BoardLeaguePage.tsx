@@ -109,7 +109,7 @@ function Players({ board, league }: { board: Board; league: BoardLeague }) {
       </ul>
 
       {editingPlayer && (league.admin || editingPlayer.me) && (
-        <div className="board-edit panel-in">
+        <div key={editingPlayer.id} ref={showEditor} className="board-edit panel-in scroll-mt-20">
           <form
             className="board-inline-form"
             onSubmit={(event) => {
@@ -236,6 +236,11 @@ function Players({ board, league }: { board: Board; league: BoardLeague }) {
   );
 }
 
+/** El editor se abre bajo la lista: con muchas filas quedaba fuera de la pantalla y parecía que no pasaba nada. */
+function showEditor(node: HTMLElement | null) {
+  node?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+}
+
 function Games({ board, league }: { board: Board; league: BoardLeague }) {
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<number | null>(null);
@@ -278,7 +283,7 @@ function Games({ board, league }: { board: Board; league: BoardLeague }) {
         ))}
       </ul>
       {game && (
-        <div className="board-edit panel-in">
+        <div key={game.id} ref={showEditor} className="board-edit panel-in scroll-mt-20">
           <p className="poker-note">
             Puntos de liga: {leaguePointsSummary(game.rules, game.sheet)}
           </p>

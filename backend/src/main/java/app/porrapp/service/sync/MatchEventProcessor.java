@@ -157,7 +157,8 @@ public class MatchEventProcessor {
         updated |= setIfChanged(match.getAwayScore(), scores.away(), match::setAwayScore);
         // Sin fecha, el partido se quedaría sin cierre: se conserva la que había.
         if (event.date() != null) {
-            updated |= setIfChanged(match.getMatchDate(), event.date(), match::setMatchDate);
+            updated |= setIfChanged(match.getMatchDate(), event.date(),
+                    date -> match.moveByProvider(date, Instant.now()));
         } else if (match.getMatchDate() != null && batch.firstTime("sin-fecha")) {
             log.error("{}: el partido {} llega sin fecha o con una ilegible; se conserva {}", batch.competitionName(),
                     event.eventId(), match.getMatchDate());

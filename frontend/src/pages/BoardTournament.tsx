@@ -5,7 +5,7 @@ import AnimatedNumber from '../components/AnimatedNumber';
 import PaperLoading from '../components/PaperLoading';
 import LeagueUnavailable from '../components/LeagueUnavailable';
 import { BoardPeople } from '../components/board/BoardPlayerCard';
-import { nameMap, pointsLabel, sideName } from '../components/board/boardFormat';
+import { leadersText, nameMap, pointsLabel, sideName } from '../components/board/boardFormat';
 import { RosterAvatar, RosterName } from '../components/RosterFaces';
 import { PlaceBadge } from '../components/PlaceBadge';
 import RosterPodium from '../components/RosterPodium';
@@ -106,6 +106,18 @@ export default function BoardTournament({ leagueId }: { leagueId: string }) {
 
   const draws = data.table.some((row) => row.draws > 0);
   const knockout = data.format === 'KNOCKOUT';
+  // Empatados en todo (puntos y desempates), comparten puesto: nadie gana por ir antes en la lista.
+  const ranks = data.table.map((row, index) =>
+    knockout
+      ? index + 1
+      : data.table.findIndex(
+          (other) =>
+            other.points === row.points &&
+            other.opponentsRate === row.opponentsRate &&
+            other.scoreDiff === row.scoreDiff,
+        ) + 1,
+  );
+  const winners = data.table.filter((_, index) => ranks[index] === 1).map((row) => row.name);
   // En una eliminatoria alguien tiene que pasar: el empate se resuelve corrigiendo el resultado.
   const tied = knockout
     ? data.matches.find(
@@ -147,11 +159,14 @@ export default function BoardTournament({ leagueId }: { leagueId: string }) {
           </p>
           {data.finished && data.table.length > 0 && (
             <>
-              <p className="marker-ink board-result-headline">Gana {data.table[0].name}</p>
+              <p className="marker-ink board-result-headline">
+                {winners.length > 1 ? 'Ganan' : 'Gana'} {leadersText(winners)}
+              </p>
               <RosterPodium
                 label="Podio del torneo"
-                places={data.table.slice(0, 3).map((row) => ({
+                places={data.table.slice(0, 3).map((row, index) => ({
                   playerId: row.playerId,
+                  place: ranks[index],
                   name: row.name,
                   value: `${pointsLabel(row.points)} · ${row.wins} ${row.wins === 1 ? 'victoria' : 'victorias'}`,
                 }))}
@@ -186,7 +201,7 @@ export default function BoardTournament({ leagueId }: { leagueId: string }) {
                   >
                     <th scope="row">
                       <span className="poker-player">
-                        <PlaceBadge place={index + 1} />
+                        <PlaceBadge place={ranks[index]} />
                         <RosterAvatar
                           playerId={row.playerId}
                           name={row.name}

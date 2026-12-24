@@ -56,6 +56,9 @@ class MatchPredictionServiceTest {
     private ScoreInvalidationService scoreInvalidationService;
 
     @Mock
+    private MatchSelectionService matchSelectionService;
+
+    @Mock
     private ReopeningGuard reopeningGuard;
 
     @Mock
@@ -366,6 +369,28 @@ class MatchPredictionServiceTest {
                 matchPredictionService.saveMatchdayPredictions("player@test.com", 10L, List.of(item)));
         assertTrue(error.getMessage().contains("no pertenece"));
         verify(matchPredictionRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Temporada completa: un cruce se predice en el cuadro, no como partido suelto que sumaría puntos aparte")
+    void seasonRejectsKnockoutMatchesAsMatchdayPicks() {
+        edition.setPoolFormat(PoolFormat.SEASON);
+        edition.setSeasonPhases(java.util.EnumSet.of(SeasonPhase.MATCHDAYS, SeasonPhase.KNOCKOUTS));
+        when(editionRepository.findByLeagueIdAndStatus(10L, "ACTIVE")).thenReturn(Optional.of(edition));
+        when(predictionRepository.findByUserGoogleEmailAndEditionLeagueId("player@test.com", 10L))
+                .thenReturn(Optional.of(Prediction.builder().id(50L).edition(edition).build()));
+        when(matchSelectionService.of(edition)).thenReturn(MatchSelection.ALL);
+        when(matchRepository.findAllById(List.of(101L))).thenReturn(List.of(futureMatch));
+        var items = List.of(MatchPredictionItemDTO.builder().matchId(101L).sign("1").build());
+
+        futureMatch.setRound("r16");
+        var error = assertThrows(BusinessException.class, () ->
+                matchPredictionService.saveMatchdayPredictions("player@test.com", 10L, items));
+        assertTrue(error.getMessage().contains("no entra en esta liga"));
+        verify(matchPredictionRepository, never()).insertAll(any());
+
+        futureMatch.setRound("Jornada 1");
+        assertEquals(1, matchPredictionService.saveMatchdayPredictions("player@test.com", 10L, items));
     }
 
     @Test

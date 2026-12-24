@@ -118,6 +118,49 @@ class BoardCatalogAndPairingTest {
         }
     }
 
+    /** Torneos enteros al azar de 3 a 12: sin cruces repetidos ni quien descanse dos veces, con empates y sin ellos. */
+    @Test
+    void wholeTournamentsNeitherRepeatAPairingNorRestAnyoneTwice() {
+        java.util.Random random = new java.util.Random(24);
+        for (int size = 3; size <= 12; size++) {
+            List<Long> players = java.util.stream.LongStream.rangeClosed(1, size).boxed().toList();
+            for (int attempt = 0; attempt < 60; attempt++) {
+                for (String format : List.of("SWISS", "LEAGUE", "KNOCKOUT")) {
+                    List<BoardTournamentService.Pairing> previous = new java.util.ArrayList<>();
+                    java.util.Map<Long, Integer> rests = new java.util.HashMap<>();
+                    Set<Long> alive = new java.util.HashSet<>(players);
+                    int round = 0;
+                    while (true) {
+                        List<long[]> pairs = switch (format) {
+                            case "SWISS" -> BoardTournamentService.swiss(players, previous, round + 1);
+                            case "LEAGUE" -> BoardTournamentService.roundRobin(
+                                    BoardTournamentService.leagueOrder(players, previous), round + 1);
+                            default -> BoardTournamentService.knockout(players, previous, round + 1);
+                        };
+                        if (pairs.isEmpty()) break;
+                        round++;
+                        String when = format + " de " + size + ", ronda " + round;
+                        assertThat(pairs).as(when).hasSize(alive.size() / 2).noneMatch(pair -> played(previous, pair));
+                        Set<Long> resting = new java.util.HashSet<>(alive);
+                        for (long[] pair : pairs) {
+                            assertThat(resting.remove(pair[0]) && resting.remove(pair[1])).as(when).isTrue();
+                            boolean draw = !"KNOCKOUT".equals(format) && random.nextInt(4) == 0;
+                            int seat = random.nextInt(2);
+                            previous.add(new BoardTournamentService.Pairing(round, pair[0], pair[1], true, draw,
+                                    draw ? null : seat, 0, 0));
+                            if ("KNOCKOUT".equals(format)) alive.remove(pair[1 - seat]);
+                        }
+                        resting.forEach(id -> rests.merge(id, 1, Integer::sum));
+                        assertThat(rests.values()).as(when).allMatch(times -> times == 1);
+                    }
+                    if ("LEAGUE".equals(format)) assertThat(previous).hasSize(size * (size - 1) / 2);
+                    if ("KNOCKOUT".equals(format)) assertThat(alive).hasSize(1);
+                    if ("SWISS".equals(format)) assertThat(round).isEqualTo(BoardTournamentService.swissRounds(size));
+                }
+            }
+        }
+    }
+
     private static BoardTournamentService.Pairing draw(int round, long a, long b) {
         return new BoardTournamentService.Pairing(round, a, b, true, true, null, 1, 1);
     }

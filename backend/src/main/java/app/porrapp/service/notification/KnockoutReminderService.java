@@ -17,6 +17,7 @@ import app.porrapp.repository.MatchReminderSentRepository;
 import app.porrapp.repository.MatchRepository;
 import app.porrapp.repository.MembershipRepository;
 import app.porrapp.repository.PredictionRepository;
+import app.porrapp.service.prediction.LockHistory;
 import app.porrapp.service.prediction.DrawnKnockout;
 import app.porrapp.util.AppTime;
 import lombok.RequiredArgsConstructor;
@@ -191,11 +192,15 @@ public class KnockoutReminderService {
             DrawnKnockout.Round item = rounds.get(round);
             if (!item.drawn()) continue;
             Instant roundStart = roundStart(item);
+            List<Match> firstLegs = item.ties().stream().map(tie -> tie.legs().get(0)).toList();
+            List<Instant> locks = LockHistory.roundLocks(firstLegs, edition, perRound);
             for (int index = 0; index < item.ties().size(); index++) {
                 DrawnKnockout.Tie tie = item.ties().get(index);
                 Instant start = perRound ? roundStart : tie.start();
                 if (!tie.drawn() || tie.winner() != null || start == null) continue;
                 Instant lockAt = start.minus(offset);
+                // Cerrado con su hora anterior: un retraso no lo abre, no hay nada que recordar.
+                if (locks.get(index) != null && !locks.get(index).isAfter(now)) continue;
                 if (lockAt.isAfter(now) && !lockAt.isAfter(horizon)) due.add(new Due(round, index, tie, lockAt));
             }
         }

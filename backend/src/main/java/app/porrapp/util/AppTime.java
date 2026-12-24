@@ -18,6 +18,16 @@ public final class AppTime {
     private AppTime() {
     }
 
+    /** Más atrás no hay nada que comparar: lo que llegue de antes es un reloj mal puesto. */
+    private static final java.time.Duration OLDEST_CHOICE = java.time.Duration.ofDays(60);
+
+    /** Cuándo se eligió algo según el dispositivo: nunca en el futuro, y ahora si no lo dice o es imposible. */
+    public static Instant chosenAt(Long millis, Instant now) {
+        if (millis == null || millis > now.toEpochMilli()
+                || millis < now.minus(OLDEST_CHOICE).toEpochMilli()) return now;
+        return Instant.ofEpochMilli(millis);
+    }
+
     /** Hora peninsular sin desfase (la de un formulario) a instante. */
     public static Instant fromLocal(LocalDateTime local) {
         return local == null ? null : local.atZone(ZONE).toInstant();

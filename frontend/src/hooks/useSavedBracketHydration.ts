@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { fetchMyPredictions, getAuthToken } from '../services/api';
-import { readGroupsDraft, readThirdsDraft, writeDraft } from '../utils/drafts';
+import { readGroupsDraft, readJsonDraft, readThirdsDraft, writeDraft } from '../utils/drafts';
 import {
   extractGroupsFromR32,
   hasValidGroupSelections,
@@ -34,8 +34,20 @@ interface HydrationInput {
 }
 
 /**
+ * Lo que hay ahora en el editor y su borrador. Se apunta al guardar y al volcar lo del servidor: si después
+ * sigue igual, en este dispositivo no hay nada sin guardar.
+ */
+export const bracketContent = (bracket: BracketState, groupId: string, userId: string) =>
+  JSON.stringify([
+    bracket,
+    readGroupsDraft(groupId, userId),
+    readThirdsDraft(groupId, userId) ?? null,
+  ]);
+
+/**
  * Vuelca al editor la porra ya guardada de la liga, una sola vez por liga y usuario: volver a
- * hidratar pisaría lo que el usuario lleva editado. Un borrador local sin guardar manda.
+ * hidratar pisaría lo que el usuario lleva editado. Un borrador local sin guardar manda; una copia de lo que
+ * ya se guardó, no: pudo cambiarse después desde otro dispositivo.
  */
 export function useSavedBracketHydration(input: HydrationInput) {
   const { isAuthenticated, activeGroupId, userId, setBracketState, setTopScorer, setUserName } =
@@ -109,20 +121,25 @@ export function useSavedBracketHydration(input: HydrationInput) {
         }
 
         // Un borrador local sin guardar manda sobre lo que hay en el servidor.
-        if (
-          hasValidGroupSelections(norm) &&
-          !hasValidGroupSelections(readGroupsDraft(groupId, userId))
-        ) {
+        const hasGroups = hasValidGroupSelections(readGroupsDraft(groupId, userId));
+        const hasThirds = readThirdsDraft(groupId, userId) !== undefined;
+        const replace =
+          (isEmptyBracket(latest.bracketState) && !hasGroups && !hasThirds) ||
+          readJsonDraft('bracketsaved', groupId, userId) ===
+            bracketContent(latest.bracketState, groupId, userId);
+        if (hasValidGroupSelections(norm) && (replace || !hasGroups)) {
           latest.setSavedGroupsDraft(norm);
           writeDraft('groups', groupId, userId, norm);
         }
-        if (normThirds.length > 0 && readThirdsDraft(groupId, userId) === undefined) {
+        if (normThirds.length > 0 && (replace || !hasThirds)) {
           latest.setSavedThirdsDraft(normThirds);
           writeDraft('advancing', groupId, userId, normThirds);
         }
         const hydrated = reconstructBracketState(currentData, format);
-        if (hydrated && isEmptyBracket(latest.bracketState)) {
+        if (hydrated && (replace || isEmptyBracket(latest.bracketState))) {
           setBracketState(hydrated);
+          if (replace)
+            writeDraft('bracketsaved', groupId, userId, bracketContent(hydrated, groupId, userId));
         }
       })
       .catch((err) => {

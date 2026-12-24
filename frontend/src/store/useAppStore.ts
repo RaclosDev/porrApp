@@ -248,11 +248,7 @@ export const forgetGroupVisit = (groupId: string) => {
   const visits = readGroupVisits();
   if (!(groupId in visits)) return;
   delete visits[groupId];
-  try {
-    safeLocal.setItem('group_last_visited', JSON.stringify(visits));
-  } catch {
-    /* ignore */
-  }
+  safeLocal.setItem('group_last_visited', JSON.stringify(visits));
 };
 
 /** Claves de localStorage que pertenecen a la sesión del usuario. */
@@ -271,9 +267,8 @@ if (typeof window !== 'undefined' && !hasStoredSession()) {
   ['my_prediction_name', 'my_user_id', 'my_avatar_url'].forEach((k) => safeLocal.removeItem(k));
 }
 
-const initialGroupId =
-  typeof window !== 'undefined' ? safeLocal.getItem('activeGroupId') || '' : '';
-const initialUserId = typeof window !== 'undefined' ? safeLocal.getItem('my_user_id') || '' : '';
+const initialGroupId = safeLocal.getItem('activeGroupId') || '';
+const initialUserId = safeLocal.getItem('my_user_id') || '';
 
 export const useAppStore = create<AppState>((set, get) => ({
   profileSetupCompleted: null,
@@ -331,10 +326,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({ activeGroupId: activeGroupId || '' });
   },
 
-  activeCompetitionId:
-    typeof window !== 'undefined' && safeLocal.getItem('activeCompetitionId')
-      ? Number(safeLocal.getItem('activeCompetitionId'))
-      : null,
+  activeCompetitionId: Number(safeLocal.getItem('activeCompetitionId')) || null,
   setActiveCompetitionId: (activeCompetitionId) => {
     if (activeCompetitionId != null) {
       safeLocal.setItem('activeCompetitionId', activeCompetitionId.toString());
@@ -433,29 +425,19 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
     safeLocal.removeItem('activeCompetitionId');
     if (groupId) {
-      safeLocal.setItem('activeGroupId', groupId.toString());
-      try {
-        const visits = readGroupVisits();
-        visits[groupId.toString()] = Date.now();
-        safeLocal.setItem('group_last_visited', JSON.stringify(visits));
-      } catch {
-        /* ignore */
-      }
-      try {
-        const num = Number(groupId);
-        if (!isNaN(num) && num > 0) {
-          updateUserPreferences({ lastSelectedGroupId: num }).catch(() => {});
-        }
-      } catch {
-        /* ignore */
-      }
+      safeLocal.setItem('activeGroupId', nextGroupId);
+      const visits = readGroupVisits();
+      visits[nextGroupId] = Date.now();
+      safeLocal.setItem('group_last_visited', JSON.stringify(visits));
+      const num = Number(groupId);
+      if (num > 0) updateUserPreferences({ lastSelectedGroupId: num }).catch(() => {});
     } else {
       safeLocal.removeItem('activeGroupId');
     }
 
     const parsedBracket = getInitialBracketState(nextGroupId, current.userId);
     set({
-      activeGroupId: groupId ? groupId.toString() : '',
+      activeGroupId: nextGroupId,
       activeCompetitionId: null,
       bracketState: parsedBracket,
       topScorer: '',

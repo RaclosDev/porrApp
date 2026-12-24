@@ -90,7 +90,7 @@ public class LeagueMembershipService {
         if (user != null) {
             prizesService.rememberLeaver(groupId, user.getId());
             predictionRepository.deleteByUserIdAndLeagueId(user.getId(), groupId);
-            if (group.isScoreboard()) scoreboardRoster.memberLeft(groupId, user.getId());
+            scoreboardRoster.memberLeft(group, user.getId());
 
             Membership.MembershipId memId = new Membership.MembershipId(user.getId(), groupId);
             if (membershipRepository.existsById(memId)) {
@@ -196,7 +196,7 @@ public class LeagueMembershipService {
         }
         prizesService.rememberLeaver(groupId, targetUserId);
         predictionRepository.deleteByUserIdAndLeagueId(targetUserId, groupId);
-        if (group.isScoreboard()) scoreboardRoster.memberLeft(groupId, targetUserId);
+        scoreboardRoster.memberLeft(group, targetUserId);
 
         Membership.MembershipId memId = new Membership.MembershipId(targetUserId, groupId);
         membershipRepository.deleteById(memId);

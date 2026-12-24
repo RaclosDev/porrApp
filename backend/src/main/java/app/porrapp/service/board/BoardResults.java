@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * Guarda el resultado de una partida al terminarla (total, puesto y puntos de liga de cada lado) para que el
@@ -34,11 +35,15 @@ public class BoardResults {
         finish(data, manual, Map.of(), at);
     }
 
-    /** {@code points}: puntos de liga repartidos a mano, para los juegos que no los calculan solos. */
+    /**
+     * {@code points}: puntos de liga repartidos a mano, para los juegos que no los calculan solos. Sin ellos valen los
+     * que ya se repartieron: una partida reabierta que se cierra sola no los pierde.
+     */
     public void finish(BoardViews.MatchData data, Map<Long, Integer> manual, Map<Long, Integer> points, Instant at) {
         BoardMatch match = data.match();
+        Map<Long, Integer> given = points == null || points.isEmpty() ? alreadyGiven(data) : points;
         BoardRules.Outcome outcome = BoardRules.evaluate(match.getSheet(), match.getRules(), data.sideIds(),
-                data.inputs(), manual == null ? Map.of() : manual, points == null ? Map.of() : points);
+                data.inputs(), manual == null ? Map.of() : manual, given);
         for (BoardMatchSide side : data.sides()) {
             SideState state = outcome.side(side.getId());
             side.setFinalTotal(state.total());
@@ -49,6 +54,11 @@ public class BoardResults {
         if (match.isPlaying() || match.getFinishedAt() == null) match.setFinishedAt(at);
         match.setStatus(BoardMatch.FINISHED);
         matches.save(match);
+    }
+
+    private static Map<Long, Integer> alreadyGiven(BoardViews.MatchData data) {
+        return data.sides().stream().filter(side -> side.getLeaguePoints() != null)
+                .collect(Collectors.toMap(BoardMatchSide::getId, BoardMatchSide::getLeaguePoints));
     }
 
     /**

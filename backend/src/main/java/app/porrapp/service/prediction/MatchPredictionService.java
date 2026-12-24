@@ -15,6 +15,7 @@ import app.porrapp.scoring.MatchScoringCalculator;
 import app.porrapp.scoring.ScoringRuleSet;
 import app.porrapp.scoring.LolSeriesScoring;
 import app.porrapp.scoring.TennisScoring;
+import app.porrapp.util.AppTime;
 import app.porrapp.util.MatchRound;
 import app.porrapp.sports.NflSchedule;
 import lombok.RequiredArgsConstructor;
@@ -232,6 +233,7 @@ public class MatchPredictionService {
                     .predSign(prediction.getPredictionSign())
                     .predMethod(prediction.getPredictedMethod())
                     .predRound(prediction.getPredictedRound())
+                    .predChosenAt(prediction.chosenAtMillis())
                     .pointsAwarded(points != null ? Integer.valueOf(points.totalPoints()) : prediction.getPointsAwarded())
                     .isExactScore(points != null ? Boolean.valueOf(points.exactScore()) : prediction.getIsExactScore())
                     .isCorrectSign(points != null ? Boolean.valueOf(points.correctSign()) : prediction.getIsCorrectSign())
@@ -397,7 +399,8 @@ public class MatchPredictionService {
             }
             if (selection != null && !selection.contains(match) || !EventSeries.includes(series, match.getRound())
                     || !CardSegment.includes(segments, fightSegments.get(match.getId()))
-                    || !MatchSelectionService.inTennisWindow(edition, match)) {
+                    || !MatchSelectionService.inTennisWindow(edition, match)
+                    || !MatchSelectionService.seasonMatchday(edition, match)) {
                 throw BusinessException.badRequest("Ese partido no entra en esta liga.");
             }
 
@@ -422,6 +425,7 @@ public class MatchPredictionService {
                     .build());
             if (mma) PickRules.applyFight(pick, item, fights.get(match.getId()));
             else PickRules.applyResult(pick, item, sign);
+            pick.chosenAt(AppTime.chosenAt(item.getChosenAt(), now));
             if (pick.getId() == null) created.add(pick);
             // La siguiente elección del mismo envío también cuenta con esta.
             if (survivor && !survivorPicks.contains(pick)) survivorPicks.add(pick);

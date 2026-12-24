@@ -6,14 +6,17 @@ import {
   draftInFlight,
   ownDraft,
   resendBracket,
+  savedElsewhere,
   submitBracket,
   wentOffline,
   type BracketDraft,
   type BracketDraftKind,
 } from '../services/pendingDrafts';
 import type { PredictionData } from '../types/api';
+import { chosenNow } from '../utils/chosenAt';
 import { draftKey, readJsonDraft, removeDraft, writeDraft } from '../utils/drafts';
 import { errorMessage } from '../utils/errors';
+import { pickTimes, type KnockoutDraft } from '../utils/knockoutDraw';
 
 const SAVE_DELAY_MS = 600;
 
@@ -59,20 +62,38 @@ export function useDraftSettled(kind: BracketDraftKind, groupId: string, user: s
 }
 
 /**
- * Sube cuando vuelve la red con algo sin enviar. El borrador se envía después de mirar qué hay en el
- * servidor y la pantalla, con este número en su `key`, se abre otra vez con el resultado.
+ * Sube cuando vuelve la red con algo sin enviar: el borrador se envía después de mirar qué hay en el
+ * servidor y la pantalla, con este número en su `key`, se abre otra vez con el resultado. También al abrirla
+ * o volver a ella si se guardó desde otro dispositivo: sin eso, el siguiente toque pisaría lo de allí.
  */
 export function useReconnections(kind: BracketDraftKind, groupId: string, user: string): number {
   const [count, setCount] = useState(0);
-  useEffect(
-    () =>
-      onlineManager.subscribe((online) => {
-        if (!online || !readJsonDraft(kind, groupId, user)) return;
-        resendBracket(kind, groupId, user);
-        setCount((value) => value + 1);
-      }),
-    [kind, groupId, user],
-  );
+  useEffect(() => {
+    let active = true;
+    const unsent = () => Boolean(readJsonDraft(kind, groupId, user));
+    const again = () => setCount((value) => value + 1);
+    const look = () => {
+      if (document.hidden || unsent() || !onlineManager.isOnline()) return;
+      savedElsewhere(kind, groupId).then(
+        (changed) => {
+          if (active && changed && !unsent()) again();
+        },
+        () => undefined,
+      );
+    };
+    look();
+    document.addEventListener('visibilitychange', look);
+    const stop = onlineManager.subscribe((online) => {
+      if (!online || !unsent()) return;
+      resendBracket(kind, groupId, user);
+      again();
+    });
+    return () => {
+      active = false;
+      document.removeEventListener('visibilitychange', look);
+      stop();
+    };
+  }, [kind, groupId, user]);
   return count;
 }
 
@@ -117,11 +138,31 @@ export function useBracketAutosave({
     }
     // La base es la de cuando se empezó a cambiar: si luego llega algo de otro dispositivo, se nota.
     const draft = readJsonDraft(kind, groupId, user) as BracketDraft | undefined;
+    const next = JSON.parse(content) as object;
+    const nextData = fingerprint && (JSON.parse(fingerprint) as PredictionData);
+    // Reabrir la pantalla con el mismo borrador no es volver a elegir: conserva su hora.
+    const same = draft?.data && nextData && baseOf(kind, draft.data) === baseOf(kind, nextData);
+    const known = draft?.base ?? base;
+    let times = {};
+    if (kind === 'knockout') {
+      const [picksBefore, gamesBefore] = JSON.parse(known) as [
+        KnockoutDraft['picks'],
+        KnockoutDraft['games'],
+      ];
+      const before = (draft as KnockoutDraft | undefined) ?? {
+        picks: picksBefore,
+        games: gamesBefore,
+      };
+      const { picks, games } = next as KnockoutDraft;
+      times = { times: pickTimes(before, picks, games) };
+    }
     writeDraft(kind, groupId, user, {
-      base: draft?.base ?? base,
+      base: known,
       sent: draft?.sent,
-      ...JSON.parse(content),
-      data: fingerprint && JSON.parse(fingerprint),
+      ...(same ? { at: draft.at, device: draft.device } : chosenNow()),
+      ...next,
+      ...times,
+      data: nextData,
     });
   }, [kind, groupId, user, revision, enabled, dirty, base, content, fingerprint]);
 

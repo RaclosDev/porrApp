@@ -3,6 +3,7 @@ package app.porrapp.service.account;
 import app.porrapp.service.league.LeagueService;
 import app.porrapp.service.league.LeagueMembershipService;
 import app.porrapp.service.league.LeaguePrizesService;
+import app.porrapp.service.league.ScoreboardRoster;
 import app.porrapp.exception.BusinessException;
 import app.porrapp.model.League;
 import app.porrapp.model.Membership;
@@ -44,6 +45,7 @@ public class AccountDeletionService {
     private final LeagueService leagueService;
     private final LeagueMembershipService membershipService;
     private final LeaguePrizesService prizesService;
+    private final ScoreboardRoster scoreboardRoster;
 
     @Transactional
     @CacheEvict(value = {"userGroups", "groupById", "groupByCode", "leaderboard"}, allEntries = true)
@@ -97,7 +99,12 @@ public class AccountDeletionService {
                 .forEach(m -> prizesService.rememberLeaver(m.getLeague().getId(), user.getId()));
         predictionRepository.clearPaymentMarkedBy(user.getId());
         predictionRepository.deleteAll(predictionRepository.findByUserId(user.getId()));
-        membershipRepository.deleteAll(membershipRepository.findByUserId(user.getId()));
+        List<Membership> memberships = membershipRepository.findByUserId(user.getId());
+        // En orden, para que dos bajas a la vez no se esperen la una a la otra.
+        memberships.stream().map(Membership::getLeague).filter(java.util.Objects::nonNull)
+                .sorted(Comparator.comparing(League::getId))
+                .forEach(league -> scoreboardRoster.memberLeft(league, user.getId()));
+        membershipRepository.deleteAll(memberships);
         predictionRepository.flush();
         membershipRepository.flush();
         prizesService.forgetUser(user.getId());

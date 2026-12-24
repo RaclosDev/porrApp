@@ -85,7 +85,7 @@ public class LeagueService {
                 .orElseThrow(() -> BusinessException.notFound("Usuario no encontrado"));
 
         // Repetición de la misma creación (doble clic o reintento): se devuelve la liga ya creada.
-        Optional<League> existing = leagueFactory.alreadyCreated(adminUser, request.creationKey());
+        Optional<League> existing = leagueFactory.repeated(adminUser, request.creationKey(), request.name());
         if (existing.isPresent()) {
             log.info("Creación de liga repetida por el usuario {}: se reutiliza la liga {}", adminUser.getId(), existing.get().getId());
             return withAdminLoaded(existing.get());

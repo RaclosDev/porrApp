@@ -1,5 +1,6 @@
 package app.porrapp.service.league;
 
+import app.porrapp.service.prediction.LockHistory;
 import app.porrapp.dto.PredictionDataDTO;
 import app.porrapp.dto.ScorerCandidateDTO;
 import app.porrapp.dto.ScorerPickDTO;
@@ -345,11 +346,24 @@ public class ScorerPickService {
         if (edition.pichichiInBracket()) return edition.getLockDate();
         Long competitionId = edition.getCompetition().getId();
         Instant created = edition.getCreatedAt() != null ? edition.getCreatedAt() : Instant.EPOCH;
+        if (matchRepository.existsByCompetitionIdAndPastDatesIsNotNull(competitionId)) {
+            return LockHistory.lock(matchRepository.findByCompetitionId(competitionId), created, view -> lockAt(view, created));
+        }
         boolean started = matchRepository.existsByCompetitionIdAndMatchDateBefore(competitionId, created);
         if (!started) return firstMatchFrom(competitionId, created).orElse(null);
         return firstMatchFrom(competitionId, created.plus(LATE_START_WINDOW))
                 .or(() -> firstMatchFrom(competitionId, created))
                 .orElse(created);
+    }
+
+    /** La misma cuenta con los partidos ya leídos. */
+    private static Instant lockAt(List<Match> matches, Instant created) {
+        List<Instant> dates = matches.stream().map(Match::getMatchDate).filter(java.util.Objects::nonNull).sorted().toList();
+        List<Instant> after = dates.stream().filter(date -> !date.isBefore(created)).toList();
+        Instant next = after.isEmpty() ? null : after.get(0);
+        if (after.size() == dates.size()) return next;
+        Instant late = created.plus(LATE_START_WINDOW);
+        return after.stream().filter(date -> !date.isBefore(late)).findFirst().orElse(next != null ? next : created);
     }
 
     private Optional<Instant> firstMatchFrom(Long competitionId, Instant from) {

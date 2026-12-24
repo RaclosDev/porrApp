@@ -345,4 +345,87 @@ class BoardRulesTest {
         assertThat(outcome.side(3L).placement()).isEqualTo(2);
         assertThat(outcome.side(4L).placement()).isEqualTo(4);
     }
+
+    @Test
+    void betweenTwoWithTheSameManualPointsTheScoreDecides() {
+        for (int given : new int[]{0, 2}) {
+            Outcome won = BoardRules.evaluate(BoardRules.VERSUS, league("MANUAL", false, 1), List.of(1L, 2L),
+                    List.of(points(5, 3)), java.util.Map.of(), java.util.Map.of(1L, given, 2L, given));
+            assertThat(won.state().draw()).isFalse();
+            assertThat(won.side(1L).placement()).isEqualTo(1);
+            assertThat(won.side(2L).placement()).isEqualTo(2);
+            assertThat(won.leaguePoints()).containsEntry(1L, given).containsEntry(2L, given);
+
+            Outcome level = BoardRules.evaluate(BoardRules.VERSUS, league("MANUAL", false, 1), List.of(1L, 2L),
+                    List.of(points(1, 1)), java.util.Map.of(), java.util.Map.of(1L, given, 2L, given));
+            assertThat(level.state().draw()).isTrue();
+        }
+    }
+
+    /** Partidas de puntos al azar, rehechas aparte: total, puesto compartido en los empates y puntos de cada reparto. */
+    @Test
+    void randomScoresGiveTheExpectedPlacementsAndLeaguePoints() {
+        java.util.Random random = new java.util.Random(24);
+        for (int attempt = 0; attempt < 2_000; attempt++) {
+            int sides = random.nextInt(1, 7);
+            List<Long> ids = java.util.stream.LongStream.rangeClosed(1, sides).boxed().toList();
+            boolean last = random.nextBoolean();
+            boolean low = random.nextBoolean();
+            String system = List.of("TABLE", "SIZE", "GAME", "MANUAL").get(random.nextInt(4));
+            boolean attendance = random.nextBoolean();
+            int weight = random.nextInt(1, 4);
+            List<Integer> table = List.of(5, 3, 1);
+            Rules rules = new Rules(low ? "LOW" : "HIGH", null, null, null, null, null, table, 2, null, system,
+                    attendance, weight, null, null);
+            List<EntryInput> entries = new ArrayList<>();
+            long[] totals = new long[sides];
+            for (int entry = last ? 1 : random.nextInt(1, 5); entry > 0; entry--) {
+                long[] round = random.longs(sides, -3, 6).toArray();
+                for (int side = 0; side < sides; side++) totals[side] += round[side];
+                entries.add(points(round));
+            }
+            Map<Long, Integer> given = new java.util.HashMap<>();
+            if ("MANUAL".equals(system)) ids.forEach(id -> given.put(id, random.nextInt(0, 6)));
+            String sheet = last ? BoardRules.FINAL : BoardRules.ROUND_POINTS;
+            Outcome outcome = BoardRules.evaluate(sheet, rules, ids, entries, Map.of(), given);
+            // En el mismo orden o en otro, las rondas suman lo mismo: corregir una no depende de cuándo se apuntó.
+            assertThat(BoardRules.evaluate(sheet, rules, ids, entries.reversed(), Map.of(), given).leaguePoints())
+                    .isEqualTo(outcome.leaguePoints());
+
+            for (int side = 0; side < sides; side++) {
+                // A mano mandan los puntos dados; entre dos con los mismos, el marcador.
+                java.util.function.IntToLongFunction rank = index -> {
+                    long score = low ? -totals[index] : totals[index];
+                    return "MANUAL".equals(system) ? given.get(index + 1L) * 1_000L + (sides == 2 ? score : 0) : score;
+                };
+                long mine = rank.applyAsLong(side);
+                int ahead = 0;
+                int behind = 0;
+                for (int other = 0; other < sides; other++) {
+                    long theirs = rank.applyAsLong(other);
+                    if (theirs > mine) ahead++;
+                    if (theirs < mine) behind++;
+                }
+                boolean draw = java.util.Arrays.stream(totals).distinct().count() == 1;
+                int base = switch (system) {
+                    case "SIZE" -> behind;
+                    case "GAME" -> low ? byTable(table, ahead, sides, draw) : (int) Math.max(0, totals[side]);
+                    case "MANUAL" -> given.get(side + 1L);
+                    default -> byTable(table, ahead, sides, draw);
+                };
+                int expected = sides == 1 ? 0 : "MANUAL".equals(system) ? base : base * weight + (attendance ? 1 : 0);
+                String when = sheet + " " + system + " " + java.util.Arrays.toString(totals) + (low ? " menos" : " más");
+                assertThat(outcome.side(side + 1L).total()).as(when).isEqualTo(totals[side]);
+                assertThat(outcome.side(side + 1L).placement()).as(when).isEqualTo(ahead + 1);
+                assertThat(outcome.leaguePoints().get(side + 1L)).as(when).isEqualTo(expected);
+            }
+        }
+    }
+
+    /** Empate general, 2; entre dos solo suma quien gana; si no, la tabla. */
+    private static int byTable(List<Integer> table, int ahead, int sides, boolean draw) {
+        if (draw) return 2;
+        if (sides == 2) return ahead == 0 ? table.getFirst() : 0;
+        return ahead < table.size() ? table.get(ahead) : 0;
+    }
 }

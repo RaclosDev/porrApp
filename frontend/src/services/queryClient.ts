@@ -29,5 +29,7 @@ export const queryClient = new QueryClient({
       refetchOnReconnect: true,
       behavior: waitForNetwork,
     },
+    // Sin red, una acción falla y se dice. En pausa se quedaba «Guardando…» y salía sola más tarde, o nunca.
+    mutations: { networkMode: 'always' },
   },
 });

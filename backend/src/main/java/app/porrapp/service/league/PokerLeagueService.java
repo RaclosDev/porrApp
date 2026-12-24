@@ -45,7 +45,7 @@ public class PokerLeagueService {
     public LeagueView create(String email, CreateLeague request) {
         UserAccount owner = account(email);
         String key = request.creationKey().toString();
-        League existing = leagueFactory.alreadyCreated(owner, key, League.KIND_POKER).orElse(null);
+        League existing = leagueFactory.repeated(owner, key, request.name(), League.KIND_POKER).orElse(null);
         if (existing != null) return view(existing, owner.getId());
         if (leagues.findByAdminUserId(owner.getId()).stream().filter(League::isPoker).count() >= 20) {
             throw BusinessException.badRequest("Has llegado al máximo de ligas de póker");
@@ -311,15 +311,23 @@ public class PokerLeagueService {
         Long userId = account(email).getId();
         League league = owned(leagueId, userId);
         PokerTournament.validate(request.settings());
+        String key = request.creationKey() == null ? null : request.creationKey().toString();
+        PokerSession repeated = key == null ? null : sessions.findByLeagueIdAndCreationKey(leagueId, key).orElse(null);
+        if (repeated != null) {
+            // Se perdió la respuesta: vale lo último que se mandó, si nadie lo ha tocado todavía.
+            if (repeated.getRevision() == 0) {
+                fill(repeated, request);
+                live.changed(league);
+            }
+            return view(league, userId);
+        }
         if (sessions.countByLeagueIdAndClosedAtIsNull(leagueId) >= MAX_OPEN_SESSIONS) {
             throw BusinessException.conflict("Ya hay " + MAX_OPEN_SESSIONS + " torneos programados en la liga");
         }
         var session = new PokerSession();
         session.setLeagueId(leagueId);
-        session.setScheduledOn(request.date());
-        session.setStartTime(request.time());
-        session.setSettings(request.settings());
-        PokerTournament.place(session, request.place());
+        session.setCreationKey(key);
+        fill(session, request);
         sessions.save(session);
         var recipients = memberships.findByLeagueId(leagueId).stream()
                 .map(member -> member.getUser().getId()).filter(id -> !id.equals(userId))
@@ -334,6 +342,13 @@ public class PokerLeagueService {
                 System.currentTimeMillis() + 24 * 60 * 60 * 1000L));
         live.changed(league);
         return view(league, userId);
+    }
+
+    private static void fill(PokerSession session, CreateSession request) {
+        session.setScheduledOn(request.date());
+        session.setStartTime(request.time());
+        session.setSettings(request.settings());
+        PokerTournament.place(session, request.place());
     }
 
     @Transactional

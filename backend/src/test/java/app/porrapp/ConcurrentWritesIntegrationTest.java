@@ -73,6 +73,7 @@ class ConcurrentWritesIntegrationTest {
     @Autowired private LeaderboardService leaderboard;
     @Autowired private MatchPointsService matchPoints;
     @Autowired private MatchPredictionService matchPredictionService;
+    @Autowired private app.porrapp.service.prediction.FriendPredictionsService friendPredictions;
     @Autowired private LeaguePaymentService payments;
     @Autowired private LeagueMembershipService membershipService;
     @Autowired private LeagueFactory leagueFactory;
@@ -212,6 +213,100 @@ class ConcurrentWritesIntegrationTest {
         Team celta = teams.save(Team.builder().name("Celta " + UUID.randomUUID()).build());
         Match other = match("Jornada 1", soon, celta, teams.save(Team.builder().name("Getafe " + UUID.randomUUID()).build()));
         assertThat(predict(edition, admin, pick(other, "1"), pick(second, "1"))).isEqualTo("ok");
+    }
+
+    @Test
+    @DisplayName("Repetir un envío cuya respuesta se perdió no lo duplica, y uno con un partido ya empezado no guarda nada")
+    void lostResponsesAreHarmlessAndLateBatchesAreRejectedWhole() {
+        Edition edition = league(PoolFormat.MATCH_DAY);
+        Match open = match("Jornada 1", soon);
+        Match started = match("Jornada 1", Instant.now().minusSeconds(1));
+
+        assertThat(predict(edition, admin, pick(open, "1"))).isEqualTo("ok");
+        assertThat(predict(edition, admin, pick(open, "1"))).isEqualTo("ok");
+        assertThat(matchPredictions.findByPredictionId(prediction(edition, admin).getId())).hasSize(1);
+
+        assertThat(predict(edition, admin, pick(open, "2"), pick(started, "1"))).contains("está bloqueada");
+        assertThat(matchPredictions.findByPredictionId(prediction(edition, admin).getId()))
+                .singleElement().satisfies(kept -> assertThat(kept.getPredictionSign()).isEqualTo("1"));
+    }
+
+    @Test
+    @DisplayName("Un partido oficial cerrado que el proveedor retrasa sigue cerrado y a la vista; aplazado, se abre y se oculta")
+    void aDelayedOfficialMatchStaysClosed() {
+        for (PoolFormat format : List.of(PoolFormat.MATCH_DAY, PoolFormat.SURVIVOR)) {
+            Edition edition = league(format);
+            edition.setCreatedAt(Instant.now().minus(1, ChronoUnit.DAYS));
+            editions.save(edition);
+            UserAccount friend = user();
+            membershipService.join(leagueId(edition), friend.getGoogleEmail());
+            Match match = match("Jornada 1", soon);
+            predict(edition, admin, pick(match, "1"));
+            predict(edition, friend, pick(match, "2"));
+            Instant kickOff = Instant.now().minus(1, ChronoUnit.MINUTES);
+            match.setMatchDate(kickOff);
+            match = matches.save(match);
+
+            match.moveByProvider(kickOff.plus(30, ChronoUnit.MINUTES), Instant.now());
+            match = matches.save(match);
+            assertThat(predict(edition, admin, pick(match, "2"))).contains("está bloqueada");
+            assertThat(friendSign(edition, match, friend)).isEqualTo("2");
+
+            match.moveByProvider(kickOff.plus(2, ChronoUnit.DAYS), Instant.now());
+            match = matches.save(match);
+            assertThat(friendSign(edition, match, friend)).isNull();
+            assertThat(predict(edition, admin, pick(match, "2"))).isEqualTo("ok");
+        }
+        assertThat(matches.existsByCompetitionIdAndPastDatesIsNotNull(competition.getId())).isTrue();
+        assertThat(matches.findRegularPhase(competition.getId())).hasSize(2);
+    }
+
+    @Test
+    @DisplayName("Se guarda cuándo se eligió: nunca en el futuro ni antes que lo que ya había")
+    void theTimeOfTheChoiceIsKept() {
+        Edition edition = league(PoolFormat.MATCH_DAY);
+        Match match = match("Jornada 1", soon);
+        long anHourAgo = Instant.now().minus(1, ChronoUnit.HOURS).toEpochMilli();
+
+        MatchPredictionItemDTO late = pick(match, "1");
+        late.setChosenAt(anHourAgo);
+        predict(edition, admin, late);
+        assertThat(chosenAt(edition, match)).isEqualTo(anHourAgo);
+
+        MatchPredictionItemDTO future = pick(match, "2");
+        future.setChosenAt(Instant.now().plus(1, ChronoUnit.DAYS).toEpochMilli());
+        predict(edition, admin, future);
+        long saved = chosenAt(edition, match);
+        assertThat(saved).isBetween(anHourAgo + 1, System.currentTimeMillis());
+
+        late.setSign("X");
+        predict(edition, admin, late);
+        assertThat(chosenAt(edition, match)).isEqualTo(saved);
+        // La web de ayer no manda la hora.
+        assertThat(predict(edition, admin, pick(match, "1"))).isEqualTo("ok");
+        assertThat(chosenAt(edition, match)).isGreaterThanOrEqualTo(saved);
+    }
+
+    private long chosenAt(Edition edition, Match match) {
+        return matchPredictionService.getMatchdayFixtures(admin.getGoogleEmail(), leagueId(edition), "").stream()
+                .filter(fixture -> match.getId().equals(fixture.getMatchId())).findFirst().orElseThrow().getPredChosenAt();
+    }
+
+    @Test
+    @DisplayName("Repetir la creación con otro nombre deja una sola liga, con el nombre nuevo")
+    void aRepeatedCreationKeepsTheNewName() {
+        String key = UUID.randomUUID().toString();
+        League first = leagueFactory.create(admin, "Nombre viejo", League.KIND_POOL, key);
+
+        assertThat(leagueFactory.repeated(admin, key, "Nombre nuevo")).get().extracting(League::getId).isEqualTo(first.getId());
+
+        assertThat(leagues.findById(first.getId()).orElseThrow().getName()).isEqualTo("Nombre nuevo");
+        assertThat(leagues.findByAdminUserId(admin.getId())).hasSize(1);
+    }
+
+    private String friendSign(Edition edition, Match match, UserAccount friend) {
+        return friendPredictions.getFriendPredictionsForMatch(admin.getGoogleEmail(), leagueId(edition), match.getId())
+                .stream().filter(row -> friend.getId().equals(row.getUserId())).findFirst().orElseThrow().getSign();
     }
 
     private void waitForABlockedUpdate() {

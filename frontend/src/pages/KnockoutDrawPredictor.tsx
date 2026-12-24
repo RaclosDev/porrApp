@@ -15,6 +15,7 @@ import {
   type KnockoutPicks,
   type SeriesGames,
 } from '../utils/knockoutDraw';
+import { savedAt } from '../services/pendingDrafts';
 import { discardedText, OVERRIDDEN_TEXT } from '../utils/unsentMatchday';
 import { isNbaCompetition } from '../utils/nbaPlayoffs';
 import KnockoutDrawBoard from '../components/knockout/KnockoutDrawBoard';
@@ -75,7 +76,7 @@ function KnockoutDrawEditor() {
     const draft = readJsonDraft('knockout', activeGroupId, user) as KnockoutDraft | undefined;
     if (draft) {
       const locked = (round: number, tie: number) => !editable || lock.pickLocked(round, tie);
-      const merged = mergeKnockoutDraft(rounds, locked, draft, saved?.data);
+      const merged = mergeKnockoutDraft(rounds, locked, draft, saved?.data, savedAt(saved));
       setPicks(merged.picks);
       setGames(merged.games);
       if (merged.discarded > 0) toast.error(discardedText(merged.discarded));
@@ -89,10 +90,11 @@ function KnockoutDrawEditor() {
     setGames(gamesFromSaved(rounds, savedPicks, saved?.data?.customSeriesGames));
   }, [ready, saved, rounds, loaded, revision, activeGroupId, user, editable, lock]);
 
+  const hadPicks = Boolean(saved?.data?.customRounds?.length);
   const logos = useMemo(() => logosOf(allGames), [allGames]);
   const data = useMemo(
-    () => knockoutPrediction(rounds, picks, userName, saved?.predictionName ?? '', games),
-    [rounds, picks, userName, saved?.predictionName, games],
+    () => knockoutPrediction(rounds, picks, userName, saved?.predictionName ?? '', games, hadPicks),
+    [rounds, picks, userName, saved?.predictionName, games, hadPicks],
   );
 
   const choose = (round: number, tie: number, team: string | null) => {

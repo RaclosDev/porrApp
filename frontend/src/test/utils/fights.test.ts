@@ -12,13 +12,8 @@ import {
   methodRoundText,
   weightClassLabel,
 } from '../../utils/fights';
-import {
-  buildSubmission,
-  mergeDraftWithServer,
-  sortFightCard,
-  withFightPick,
-  withoutSaved,
-} from '../../utils/matchday';
+import { sortFightCard, withFightPick } from '../../utils/matchday';
+import { buildSubmission, mergeDraftWithServer, withoutSaved } from '../../utils/unsentMatchday';
 
 const fight = (overrides: Partial<FightInfo> = {}): FightInfo => ({
   eventId: '1',

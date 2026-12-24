@@ -33,7 +33,7 @@ public class OrganizedTournamentService {
         UserAccount user = users.findByGoogleEmail(email).orElseThrow(() -> BusinessException.forbidden("Inicia sesión para crear un torneo."));
         entityManager.lock(user, LockModeType.PESSIMISTIC_WRITE);
         String key = request.creationKey().toString();
-        Optional<League> previous = leagueFactory.alreadyCreated(user, key);
+        Optional<League> previous = leagueFactory.repeated(user, key, request.name());
         if (previous.isPresent()) return view(owned(email, previous.get().getId(), false));
         if (leagues.findByAdminUserId(user.getId()).stream().filter(League::isTournament).count() >= 30) {
             throw BusinessException.badRequest("Puedes administrar hasta 30 torneos.");

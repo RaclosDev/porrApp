@@ -112,7 +112,7 @@ class LeagueFactoryTest {
     @DisplayName("Sin clave de idempotencia no se busca ninguna creación anterior")
     void withoutKeyThereIsNoRepeat() {
         assertTrue(factory.alreadyCreated(owner, null).isEmpty());
-        assertTrue(factory.alreadyCreated(owner, null, League.KIND_SCOREBOARD).isEmpty());
+        assertTrue(factory.repeated(owner, null, "Los viernes", League.KIND_SCOREBOARD).isEmpty());
         verify(leagues, never()).findByAdminUserIdAndCreationKey(any(), any());
     }
 
@@ -122,9 +122,9 @@ class LeagueFactoryTest {
         League poker = League.builder().id(4L).kind(League.KIND_POKER).build();
         when(leagues.findByAdminUserIdAndCreationKey(7L, "clave-1")).thenReturn(Optional.of(poker));
 
-        assertSame(poker, factory.alreadyCreated(owner, "clave-1", League.KIND_POKER).orElseThrow());
+        assertSame(poker, factory.repeated(owner, "clave-1", "Los viernes", League.KIND_POKER).orElseThrow());
         assertSame(poker, factory.alreadyCreated(owner, "clave-1").orElseThrow());
-        assertTrue(factory.alreadyCreated(owner, "otra-clave", League.KIND_POKER).isEmpty());
+        assertTrue(factory.repeated(owner, "otra-clave", "Los viernes", League.KIND_POKER).isEmpty());
     }
 
     @Test
@@ -134,7 +134,7 @@ class LeagueFactoryTest {
         when(leagues.findByAdminUserIdAndCreationKey(7L, "clave-1")).thenReturn(Optional.of(pool));
 
         BusinessException error = assertThrows(BusinessException.class,
-                () -> factory.alreadyCreated(owner, "clave-1", League.KIND_SCOREBOARD));
+                () -> factory.repeated(owner, "clave-1", "Otra", League.KIND_SCOREBOARD));
 
         assertEquals(409, error.getStatus().value());
         assertEquals("La solicitud ya se ha usado", error.getMessage());

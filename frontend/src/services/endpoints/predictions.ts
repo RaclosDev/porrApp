@@ -124,7 +124,7 @@ export const fetchGrandPrixBoard = (groupId: number | string) =>
 export const saveGrandPrixPick = (
   groupId: number | string,
   matchId: number,
-  pick: GrandPrixPicks,
+  pick: GrandPrixPicks & { chosenAt?: number },
 ) =>
   request<GrandPrixBoard>(`/grand-prix/${matchId}${query({ groupId })}`, {
     method: 'PUT',
