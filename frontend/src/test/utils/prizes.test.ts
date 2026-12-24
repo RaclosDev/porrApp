@@ -638,6 +638,28 @@ describe('un cuadro ya terminado', () => {
       1000,
       'u1',
     ],
+    [
+      'un toque de más después de la final, sin haber pagado nunca: no cuenta',
+      { paidSince: '2026-12-15T10:00:00Z', unpaidSince: '2026-12-15T10:01:00Z' },
+      1000,
+      'u1',
+    ],
+    [
+      'lo mismo, sin pagar desde antes de la final: no cuenta',
+      {
+        unpaidBefore: '2026-12-05T10:00:00Z',
+        paidSince: '2026-12-15T10:00:00Z',
+        unpaidSince: '2026-12-15T10:01:00Z',
+      },
+      1000,
+      'u1',
+    ],
+    [
+      'pagó la víspera y se le quitó al día siguiente: cuenta',
+      { paidSince: '2026-12-09T22:00:00Z', unpaidSince: '2026-12-11T10:00:00Z' },
+      1500,
+      'u3',
+    ],
     ['entró después pero tiene puntos: cuenta', { joinedAt: '2026-12-15T10:00:00Z' }, 1500, 'u3'],
   ])('%s', (_name, changed, pot, winner) => {
     expect(pay(changed, [final])).toEqual([pot, winner]);

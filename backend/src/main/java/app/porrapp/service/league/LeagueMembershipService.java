@@ -142,6 +142,8 @@ public class LeagueMembershipService {
                     .paymentStatus(paymentStatus)
                     .joinedAt(m.getJoinedAt())
                     .unpaidSince(paymentStatus == null ? null : m.getUnpaidSince())
+                    .paidSince(paymentStatus == null || m.getUnpaidSince() == null ? null : m.getPaidSince())
+                    .unpaidBefore(paymentStatus == null || m.getUnpaidSince() == null ? null : m.getUnpaidBefore())
                     .admin(isAdmin)
                     .avatarUrl(u.getAvatarUrl())
                     .build());

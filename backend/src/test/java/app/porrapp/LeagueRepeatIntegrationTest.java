@@ -121,9 +121,10 @@ class LeagueRepeatIntegrationTest {
         membershipService.setPayment(league.getId(), ana.getId(), boss, "PENDING");
         assertThat(unpaidSince(league)).isNull();
         membershipService.setPayment(league.getId(), ana.getId(), boss, "PAID");
-        // Un toque de más: sigue sin haber pagado nunca.
+        // Un toque de más: queda cuándo se puso, y que antes no había pagado nunca.
         membershipService.setPayment(league.getId(), ana.getId(), boss, "PENDING");
-        assertThat(unpaidSince(league)).isNull();
+        assertThat(membership(league).getPaidSince()).isNotNull();
+        assertThat(membership(league).getUnpaidBefore()).isNull();
         membershipService.setPayment(league.getId(), ana.getId(), boss, "PAID");
         Membership paid = membership(league);
         paid.setPaidSince(now.minus(3, ChronoUnit.DAYS));

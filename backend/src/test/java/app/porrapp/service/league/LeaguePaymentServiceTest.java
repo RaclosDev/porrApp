@@ -39,11 +39,11 @@ class LeaguePaymentServiceTest {
         verify(predictions).markPayment(2L, 3L, "PENDING", admin);
     }
 
-    /** Cómo estaba, hace cuántas horas se marcó pagado, y si al quitarlo vuelve a lo de antes o cuenta desde ahora. */
+    /** Cómo estaba, hace cuántas horas se marcó pagado, y si al quitarlo se guarda que duró poco y lo de antes. */
     @ParameterizedTest
-    @CsvSource({"never,0,before", "never,23,before", "never,25,now", "december,0,before", "december,23,before",
-            "december,25,now", "never,,now"})
-    void undoingAPaymentMarkedByMistakeLeavesItAsItWas(String start, Integer hoursPaid, String expected) {
+    @CsvSource({"never,0,true", "never,23,true", "never,25,false", "december,0,true", "december,23,true",
+            "december,25,false", "never,,false"})
+    void undoingAPaymentMarkedByMistakeLeavesItAsItWas(String start, Integer hoursPaid, boolean brief) {
         var memberships = mock(MembershipRepository.class);
         Instant before = "never".equals(start) ? null : Instant.parse("2026-12-05T10:00:00Z");
         var member = Membership.builder().paymentStatus("PENDING").unpaidSince(before).build();
@@ -60,9 +60,14 @@ class LeaguePaymentServiceTest {
         service.setPayment(3L, 2L, "PENDING", null);
         service.setPayment(3L, 2L, "PENDING", null);
 
-        if ("before".equals(expected)) assertThat(member.getUnpaidSince()).isEqualTo(before);
-        else assertThat(member.getUnpaidSince()).isBetween(undone, Instant.now());
-        assertThat(member.getPaidSince()).isNull();
+        assertThat(member.getUnpaidSince()).isBetween(undone, Instant.now());
+        assertThat(member.getPaidSince() != null).isEqualTo(brief);
+        assertThat(member.getUnpaidBefore()).isEqualTo(brief ? before : null);
+        if (!brief) return;
+        // Repetir el toque de más no convierte lo de antes en la fecha del primero.
+        service.setPayment(3L, 2L, "PAID", null);
+        service.setPayment(3L, 2L, "PENDING", null);
+        assertThat(member.getUnpaidBefore()).isEqualTo(before);
     }
 
     @Test

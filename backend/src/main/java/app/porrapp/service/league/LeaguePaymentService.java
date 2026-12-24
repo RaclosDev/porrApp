@@ -16,7 +16,7 @@ import java.time.Instant;
 @Service
 @RequiredArgsConstructor
 public class LeaguePaymentService {
-    /** Quitar un pago marcado hace menos es corregir un toque de más, no dejar de estar pagado. */
+    /** Un pago quitado antes puede ser un toque de más: solo cuenta mientras estuvo puesto. */
     static final Duration MISTAKE_WINDOW = Duration.ofHours(24);
 
     private final MembershipRepository membershipRepository;
@@ -34,17 +34,19 @@ public class LeaguePaymentService {
         predictionRepository.markPayment(userId, leagueId, normalized, markedBy);
     }
 
-    /** Apunta desde cuándo está pagado o sin pagar; deshacer un pago recién marcado lo deja como estaba. */
+    /**
+     * Apunta desde cuándo está pagado o sin pagar. De un pago que duró poco se guarda también cuándo empezó y lo que
+     * había antes: así no vale para lo que ya había acabado, pero sí para lo que acabó mientras estuvo puesto.
+     */
     private static void noteChange(Membership membership, boolean wasPaid, Instant now) {
         if (!wasPaid) {
-            membership.setUnpaidBefore(membership.getUnpaidSince());
+            if (membership.getPaidSince() == null) membership.setUnpaidBefore(membership.getUnpaidSince());
             membership.setUnpaidSince(null);
             membership.setPaidSince(now);
             return;
         }
-        boolean mistake = membership.getPaidSince() != null
-                && membership.getPaidSince().isAfter(now.minus(MISTAKE_WINDOW));
-        membership.setUnpaidSince(mistake ? membership.getUnpaidBefore() : now);
+        membership.setUnpaidSince(now);
+        if (membership.getPaidSince() != null && membership.getPaidSince().isAfter(now.minus(MISTAKE_WINDOW))) return;
         membership.setPaidSince(null);
         membership.setUnpaidBefore(null);
     }

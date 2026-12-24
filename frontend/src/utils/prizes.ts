@@ -23,6 +23,9 @@ export interface PrizePlayer {
   joinedAt?: string | null;
   /** Tiene la cuota pendiente desde entonces: solo juega los pagos que ya habían acabado. */
   unpaidSince?: string | null;
+  /** De un último pago que duró poco: cuándo se marcó y desde cuándo estaba sin pagar antes. */
+  paidSince?: string | null;
+  unpaidBefore?: string | null;
 }
 
 /** `done`: ya no cambia; `live`: se está jugando y el premio es provisional; `upcoming`: sin empezar. */
@@ -139,7 +142,10 @@ export function prizeRounds(
 
 export function prizePlayers(
   rows: ParticipantScore[],
-  members: Pick<GroupMember, 'userId' | 'joinedAt' | 'unpaidSince'>[] = [],
+  members: Pick<
+    GroupMember,
+    'userId' | 'joinedAt' | 'unpaidSince' | 'paidSince' | 'unpaidBefore'
+  >[] = [],
 ): PrizePlayer[] {
   const byUser = new Map(members.map((member) => [member.userId, member]));
   const memberOf = (row: ParticipantScore) =>
@@ -154,7 +160,11 @@ export function prizePlayers(
       predictionId: row.id ?? null,
       total: row.total || 0,
       joinedAt: memberOf(row)?.joinedAt,
-      unpaidSince: row.pending ? memberOf(row)?.unpaidSince : null,
+      ...(row.pending && {
+        unpaidSince: memberOf(row)?.unpaidSince,
+        paidSince: memberOf(row)?.paidSince,
+        unpaidBefore: memberOf(row)?.unpaidBefore,
+      }),
     }));
 }
 
@@ -217,13 +227,19 @@ function excludedAt(config: PrizesConfig, rounds: MatchdayPoints[], key: string)
 const lastMatch = (days: MatchdayPoints[]) =>
   days.length ? Math.max(...days.map((round) => Date.parse(round.endDate ?? ''))) : NaN;
 
+/** Si estaba pagado en `end`. Un último pago que duró poco no vale para lo anterior: pudo ser un toque de más. */
+function paidAt({ unpaidSince, paidSince, unpaidBefore }: PrizePlayer, end: number): boolean {
+  if (Date.parse(unpaidSince ?? '') <= end) return false;
+  if (!paidSince || end >= Date.parse(paidSince)) return true;
+  return Boolean(unpaidBefore) && !(Date.parse(unpaidBefore ?? '') <= end);
+}
+
 /**
  * Con el pago ya acabado (`end`, su último partido) solo lo juega quien estaba entonces: ni quien entró después
  * sin sumar nada, ni quien ya tenía la cuota pendiente. Sin saber las fechas, cuenta.
  */
 const playedThen = (player: PrizePlayer, end: number, points: number) =>
-  !(Date.parse(player.joinedAt ?? '') > end && points === 0) &&
-  !(Date.parse(player.unpaidSince ?? '') <= end);
+  !(Date.parse(player.joinedAt ?? '') > end && points === 0) && paidAt(player, end);
 
 /** Los pagos de la liga, en orden, con lo que gana cada uno en cada premio. */
 export function prizePeriods({
