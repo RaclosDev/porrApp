@@ -22,7 +22,7 @@ export interface EditOutcome {
 }
 
 /** Lo mismo se dice al guardar los ajustes y al corregir un torneo cerrado. */
-export const CLASH = 'Otra persona ha cambiado el torneo. Revisa y guarda de nuevo.';
+const CLASH = 'Otra persona ha cambiado el torneo. Revisa y guarda de nuevo.';
 
 interface Edit {
   /** Cómo estaba al abrir el formulario. */
