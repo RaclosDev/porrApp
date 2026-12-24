@@ -56,6 +56,15 @@ public final class BoardRules {
                 || (VERSUS.equals(sheet) && rules.target() == null);
     }
 
+    /**
+     * Los puntos del juego valen como puntos de liga, salvo en las hojas que suman puntos y gana quien menos
+     * hace (o el más rápido): ahí el último se llevaría más que el primero.
+     */
+    static boolean gamePointsRankWell(String sheet, Rules rules) {
+        boolean totals = ROUND_POINTS.equals(sheet) || FINAL.equals(sheet);
+        return !totals || !rules.low() || "ELIMINATION".equals(rules.mode());
+    }
+
     public static Outcome evaluate(String sheet, Rules rules, List<Long> sideIds, List<EntryInput> entries) {
         return evaluate(sheet, rules, sideIds, entries, Map.of());
     }
@@ -331,7 +340,7 @@ public final class BoardRules {
 
     /**
      * Puntos de liga de cada lado. La tabla de puestos es lo normal; «SIZE» da un punto por cada lado superado
-     * (ganar a cinco vale más que ganar a dos), «GAME» los puntos de la propia partida y «MANUAL» lo que reparta
+     * (ganar a cinco vale más que ganar a dos), «GAME» los puntos de la propia partida (si gana quien más) y «MANUAL» lo que reparta
      * quien organiza. Encima van el peso del juego y, si la liga lo quiere, un punto solo por jugar. En solitario,
      * sin rival (y fuera de los cooperativos), no se suma nada.
      */
@@ -358,7 +367,7 @@ public final class BoardRules {
             }
             if (COOP.equals(sheet)) {
                 value = !calc.coopWon ? 0 : "TABLE".equals(system) ? table.getFirst() : 1;
-            } else if ("GAME".equals(system)) {
+            } else if ("GAME".equals(system) && gamePointsRankWell(sheet, rules)) {
                 value = (int) Math.max(0, Math.min(MAX_GAME_POINTS, nz(calc.total.get(id))));
             } else if ("SIZE".equals(system)) {
                 value = (int) calc.sideIds.stream()

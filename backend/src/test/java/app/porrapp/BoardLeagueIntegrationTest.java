@@ -497,6 +497,10 @@ class BoardLeagueIntegrationTest {
         for (JsonNode game : ok(send("GET", base + "/players/" + player.get("Admin"), member, null), 200).get("games")) {
             if (game.get("gameId").asLong() == puzzle) assertThat(game.get("bestTotal").asLong()).isEqualTo(25);
         }
+        // Si gana quien menos suma, sus puntos no pueden ser los de liga: se guarda con el reparto por defecto.
+        JsonNode fewest = ok(send("POST", base + "/games", member, Map.of("name", "Quien menos", "sheet", "FINAL",
+                "rules", Map.of("direction", "LOW", "leagueSystem", "GAME"))), 201);
+        assertThat(fewest.get("rules").get("leagueSystem").isNull()).isTrue();
         assertThat(send("POST", base + "/games", member, Map.of("name", "Raro", "sheet", "FINAL",
                 "rules", Map.of("mode", "INVENTADO"))).statusCode()).isEqualTo(400);
         assertThat(send("POST", base + "/games", member, Map.of("name", "Pesado", "sheet", "FINAL",
@@ -512,6 +516,12 @@ class BoardLeagueIntegrationTest {
         assertThat(send("PUT", base + "/nights/" + nightId + "/answer", member, Map.of("playerId",
                 player.get("Admin"), "answer", "YES")).statusCode()).isEqualTo(403);
         assertThat(send("POST", base + "/nights", member, Map.of("playedOn", "2000-01-01")).statusCode()).isEqualTo(400);
+        // Otra persona no le pisa el nombre; quien la programó sí puede cambiarlo.
+        HttpResponse<String> taken = send("POST", base + "/nights", admin, Map.of("playedOn", nextWeek, "title", "Otra"));
+        assertThat(taken.statusCode()).isEqualTo(409);
+        assertThat(taken.body()).contains("Ese día ya hay una quedada: Catán del viernes");
+        assertThat(ok(send("POST", base + "/nights", member, Map.of("playedOn", nextWeek, "title", "Catán a las ocho")),
+                201).get("upcoming").get(0).get("title").asText()).isEqualTo("Catán a las ocho");
         ok(send("DELETE", base + "/nights/" + nightId, member, null), 200);
 
         // Juntar jugadores, borrar juego y salir.
@@ -684,12 +694,28 @@ class BoardLeagueIntegrationTest {
         assertThat(next.get("matches")).hasSize(1);
         assertThat(next.get("roundOpen").asBoolean()).isTrue();
 
+        // Mientras siga sin acabar, la portada lo enseña y ni su juego ni sus jugadores se tocan.
+        JsonNode open = ok(send("GET", base, owner, null), 200).get("openTournaments");
+        assertThat(open).hasSize(1);
+        assertThat(open.get(0).get("nightId").asLong()).isEqualTo(nightId);
+        assertThat(open.get(0).get("gameName").asText()).isEqualTo("Ajedrez");
+        assertThat(send("DELETE", base + "/games/" + chess, owner, null).statusCode()).isEqualTo(409);
+        assertThat(send("PUT", base + "/games/" + chess, owner, Map.of("sheet", "COOP")).statusCode()).isEqualTo(409);
+        ok(send("PUT", base + "/games/" + chess, owner, Map.of("name", "Ajedrez rápido")), 200);
+        for (long[] pair : new long[][]{{0, 1}, {0, 2}, {1, 2}}) {
+            HttpResponse<String> merge = send("POST", base + "/players/" + players.get((int) pair[0]) + "/merge", owner,
+                    Map.of("intoPlayerId", players.get((int) pair[1])));
+            assertThat(merge.statusCode()).as(merge.body()).isEqualTo(409);
+        }
+
         // Abandonado más de una semana, se cierra solo como las demás partidas.
         night = nights.findById(nightId).orElseThrow();
         night.setPlayedOn(night.getPlayedOn().minusDays(8));
         nights.save(night);
         ok(send("GET", base, owner, null), 200);
         assertThat(matches.findByNightIdOrderByIdAsc(nightId)).isEmpty();
+        assertThat(ok(send("GET", base, owner, null), 200).get("openTournaments")).isEmpty();
+        ok(send("DELETE", base + "/games/" + chess, owner, null), 200);
     }
 
     @Test

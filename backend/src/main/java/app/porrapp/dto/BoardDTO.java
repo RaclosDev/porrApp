@@ -95,7 +95,12 @@ public final class BoardDTO {
 
     public record League(Long id, String name, String joinCode, boolean admin, Long myPlayerId,
                          List<Player> players, List<Game> games, List<MatchSummary> playing,
-                         NightView tonight, List<NightView> upcoming, Leader leader, String season) {
+                         NightView tonight, List<NightView> upcoming, Leader leader, String season,
+                         List<OpenTournament> openTournaments) {
+    }
+
+    /** Torneo de un día anterior que sigue sin acabar. */
+    public record OpenTournament(Long nightId, LocalDate playedOn, String gameName) {
     }
 
     /** @param avatarUrl foto de quien tiene cuenta; los invitados salen con sus letras */

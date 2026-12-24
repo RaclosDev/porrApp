@@ -268,6 +268,25 @@ class BoardRulesTest {
     }
 
     @Test
+    void gamePointsAreNotLeaguePointsWhenTheLowestWins() {
+        Rules fewest = new Rules("LOW", null, null, null, null, null, null, null, null, "GAME", null, null, null, null);
+        Rules time = new Rules("LOW", null, null, null, null, null, null, null, null, "GAME", null, 2, "TIME", null);
+        Rules most = new Rules("HIGH", null, null, null, null, null, null, null, null, "GAME", null, null, null, null);
+
+        for (String sheet : List.of(BoardRules.FINAL, BoardRules.ROUND_POINTS)) {
+            assertThat(BoardRules.evaluate(sheet, fewest, FOUR, List.of(points(10, 20, 30, 40))).leaguePoints())
+                    .isEqualTo(Map.of(1L, 3, 2L, 1, 3L, 0, 4L, 0));
+        }
+        assertThat(BoardRules.evaluate(BoardRules.FINAL, time, TWO, List.of(points(300, 65))).leaguePoints())
+                .isEqualTo(Map.of(1L, 0, 2L, 6));
+        assertThat(BoardRules.evaluate(BoardRules.FINAL, most, FOUR, List.of(points(10, 20, 30, 40))).leaguePoints())
+                .isEqualTo(Map.of(1L, 10, 2L, 20, 3L, 30, 4L, 40));
+        // En un enfrentamiento cuentan las partidas ganadas, no los puntos: ahí sigue valiendo.
+        assertThat(BoardRules.evaluate(BoardRules.VERSUS, fewest, TWO, List.of(points(3, 8))).leaguePoints())
+                .isEqualTo(Map.of(1L, 1, 2L, 0));
+    }
+
+    @Test
     void manualSystemTakesThePointsGivenAtTheEnd() {
         Outcome outcome = BoardRules.evaluate(BoardRules.FINAL, league("MANUAL", true, 3), FOUR,
                 List.of(points(4, 3, 2, 1)), java.util.Map.of(), java.util.Map.of(1L, 5, 3L, 2));
