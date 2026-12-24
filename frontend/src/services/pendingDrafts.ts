@@ -45,7 +45,7 @@ import {
   submitMatchdayPredictions,
 } from './api';
 import { isApiError } from './apiError';
-import { myPredictionsQuery } from './queries';
+import { myGroupsQuery, myPredictionsQuery } from './queries';
 import { queryClient } from './queryClient';
 import { queryKeys } from './queryKeys';
 import { safeLocal } from './safeStorage';
@@ -202,6 +202,15 @@ interface Sending {
 async function savedPrediction(groupId: string) {
   const mine = await queryClient.fetchQuery({ ...myPredictionsQuery(true), staleTime: 0 });
   return mine.find((prediction) => String(prediction.groupId) === groupId);
+}
+
+/** Vuelve a mirar lo guardado y dice si ya no es lo que se tenía: se cambió desde otro dispositivo. */
+export async function savedElsewhere(kind: BracketDraftKind, groupId: string): Promise<boolean> {
+  const before = queryClient.getQueryData(myPredictionsQuery(true).queryKey);
+  if (!before) return false;
+  const known = before.find((prediction) => String(prediction.groupId) === groupId);
+  const now = await savedPrediction(groupId);
+  return baseOf(kind, known?.data) !== baseOf(kind, now?.data);
 }
 
 async function sendBracket(kind: BracketDraftKind, { groupId, user, check }: Sending) {
@@ -377,7 +386,8 @@ async function sendRaces({ groupId, user, check }: Sending) {
     const known = [draft.base, ...(draft.sent ?? [])].some((pick) => samePick(saved, pick));
     // Ya está guardada, o se cambió después desde otro dispositivo: manda la del servidor.
     if (!gp || samePick(saved, draft.pick) || !known) {
-      if (gp && !known) toast(OVERRIDDEN_TEXT, { id: 'overridden' });
+      if (!gp) toast.error('Una predicción no se guardó: esa carrera ya no está en la liga.');
+      else if (!known) toast(OVERRIDDEN_TEXT, { id: 'overridden' });
       putRaceDraft(groupId, user, id, undefined);
       continue;
     }
@@ -445,6 +455,28 @@ export function resendBracket(kind: BracketDraftKind, groupId: string, user: str
   ).catch(wentOffline);
 }
 
+/**
+ * El servidor no encuentra la liga o no deja entrar. Solo si de verdad ya no es suya se da por perdido, y se
+ * dice; un 404 suelto (un despliegue, una versión vieja) no borra nada.
+ */
+async function dropIfLeft(key: string, groupId: string) {
+  const mine = await queryClient.fetchQuery({ ...myGroupsQuery(true), staleTime: 0 });
+  if (mine.some((league) => String(league.id) === groupId)) return;
+  safeLocal.removeItem(key);
+  toast.error('Lo que faltaba por enviar no se guardó: ya no estás en esa liga.', { id: 'left' });
+}
+
+const RETRY_MS = 60_000;
+let retry: ReturnType<typeof setTimeout> | undefined;
+
+/** El servidor no contesta o pide esperar: se vuelve a probar solo, sin tener que abrir otra vez la app. */
+function retryLater(error: unknown) {
+  if (!isApiError(error) || (error.status !== 0 && error.status !== 429 && error.status < 500))
+    return;
+  clearTimeout(retry);
+  retry = setTimeout(() => void sendPendingDrafts(), RETRY_MS);
+}
+
 let running: Promise<void> | null = null;
 let again = false;
 
@@ -457,6 +489,8 @@ async function sendAll(): Promise<void> {
   const me = await fetchMe();
   if (String(me.userId) !== userId) return;
   for (const { key, kind, groupId } of draftsOf(userId)) {
+    // Lo cambiado mientras la pantalla guardaba sale en cuanto acabe ese envío.
+    if (!owned.has(key)) await draftInFlight(key)?.catch(() => undefined);
     if (owned.has(key) || sending.has(key)) continue;
     check();
     try {
@@ -465,8 +499,8 @@ async function sendAll(): Promise<void> {
     } catch (error) {
       // Sin red no hay más que intentar; con otro fallo, el borrador espera a la próxima vez.
       if (wentOffline(error)) return;
-      // Ya no está en la liga, o la liga ya no existe: no habrá próxima vez.
-      if (isApiError(error, 403) || isApiError(error, 404)) safeLocal.removeItem(key);
+      if (isApiError(error, 403) || isApiError(error, 404)) await dropIfLeft(key, groupId);
+      else retryLater(error);
     }
   }
 }
@@ -481,7 +515,7 @@ export function sendPendingDrafts(): Promise<void> {
         await sendAll();
       } while (again);
     } catch (error) {
-      wentOffline(error);
+      if (!wentOffline(error)) retryLater(error);
     } finally {
       running = null;
     }
@@ -491,4 +525,7 @@ export function sendPendingDrafts(): Promise<void> {
 
 onlineManager.subscribe((online) => {
   if (online) void sendPendingDrafts();
+});
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) void sendPendingDrafts();
 });

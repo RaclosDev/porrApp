@@ -33,7 +33,7 @@ import {
   hasPlaceholderSlots,
   officialGroupStatus,
 } from '../utils/bracketEditor';
-import { useSavedBracketHydration } from './useSavedBracketHydration';
+import { bracketContent, useSavedBracketHydration } from './useSavedBracketHydration';
 
 type Side = 'left' | 'right';
 
@@ -209,8 +209,10 @@ export function useBracket() {
     }
     if (saving) return;
     setSaving(true);
+    const sent = bracketContent(bracketState, activeGroupId, userId);
     try {
       await createPrediction(predictionData, activeGroupId);
+      writeDraft('bracketsaved', activeGroupId, userId, sent);
       toast.success('Porra guardada.');
       setHasUnsavedChanges(false);
       fetchData();

@@ -3,7 +3,15 @@ import toast from 'react-hot-toast';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as api from '../../services/api';
 import { ApiError } from '../../services/apiError';
-import { baseOf, ownDraft, resendBracket, sendPendingDrafts } from '../../services/pendingDrafts';
+import {
+  baseOf,
+  ownDraft,
+  resendBracket,
+  savedElsewhere,
+  sendPendingDrafts,
+  trackDraft,
+} from '../../services/pendingDrafts';
+import { myPredictionsQuery } from '../../services/queries';
 import { queryClient } from '../../services/queryClient';
 import { useAppStore } from '../../store/useAppStore';
 
@@ -62,6 +70,7 @@ beforeEach(() => {
   useAppStore.setState({ userId: '2', userName: 'Ana', isAuthenticated: true, isDemoMode: false });
   vi.mocked(api.fetchMe).mockResolvedValue({ userId: 2 } as never);
   vi.mocked(api.fetchMyPredictions).mockResolvedValue([]);
+  vi.mocked(api.fetchMyGroups).mockResolvedValue([]);
   vi.mocked(api.createPrediction).mockResolvedValue({} as never);
   vi.mocked(api.submitMatchdayPredictions).mockResolvedValue({} as never);
   vi.mocked(api.fetchCustomLockState).mockResolvedValue(lockState());
@@ -180,6 +189,69 @@ describe('envío de lo pendiente al abrir la app', () => {
   });
 });
 
+describe('lo que no sale a la primera', () => {
+  it('lo cambiado mientras la pantalla guardaba sale al cerrarla, cuando acaba ese envío', async () => {
+    const key = 'draft_matchday_u2_g60';
+    put(key, { 1: sign('1'), 2: sign('2') });
+    vi.mocked(api.fetchMatchdayFixtures).mockResolvedValue([
+      fixture(1, { predSign: '1' }),
+      fixture(2),
+    ]);
+    const leave = ownDraft(key);
+    let finish = () => {};
+    void trackDraft(key, new Promise<void>((resolve) => (finish = resolve)));
+    leave();
+    await vi.waitFor(() => expect(api.fetchMe).toHaveBeenCalled());
+    expect(api.submitMatchdayPredictions).not.toHaveBeenCalled();
+
+    finish();
+    await vi.waitFor(() => expect(get(key)).toBeNull());
+    expect(vi.mocked(api.submitMatchdayPredictions).mock.calls).toEqual([
+      ['60', [{ matchId: 2, homeScore: null, awayScore: null, sign: '2' }]],
+    ]);
+  });
+
+  it.each([0, 429, 500, 503])('tras un %i se vuelve a probar solo', async (status) => {
+    vi.useFakeTimers();
+    try {
+      put('draft_matchday_u2_g60', { 1: sign('1') });
+      vi.mocked(api.fetchMatchdayFixtures).mockResolvedValue([fixture(1)]);
+      vi.mocked(api.submitMatchdayPredictions)
+        .mockReset()
+        .mockRejectedValueOnce(new ApiError(status, 'caído'))
+        .mockResolvedValue({} as never);
+      await sendPendingDrafts();
+      expect(get('draft_matchday_u2_g60')).not.toBeNull();
+      await vi.advanceTimersByTimeAsync(61_000);
+      expect(get('draft_matchday_u2_g60')).toBeNull();
+      expect(api.submitMatchdayPredictions).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('al volver a la app se prueba otra vez', async () => {
+    put('draft_matchday_u2_g60', { 1: sign('1') });
+    vi.mocked(api.fetchMatchdayFixtures).mockResolvedValue([fixture(1)]);
+    vi.mocked(api.submitMatchdayPredictions)
+      .mockReset()
+      .mockResolvedValue({} as never);
+    document.dispatchEvent(new Event('visibilitychange'));
+    await vi.waitFor(() => expect(get('draft_matchday_u2_g60')).toBeNull());
+  });
+
+  it('un borrador de otra versión no rompe el envío de los demás', async () => {
+    localStorage.setItem('draft_matchday_u2_g59', '{roto');
+    put('draft_knockout_u2_g7', { data: { customRounds: [] }, picks: [] });
+    put('draft_race_u2_g64', []);
+    put('draft_matchday_u2_g60', { 1: sign('1') });
+    vi.mocked(api.fetchGrandPrixBoard).mockResolvedValue({ grandsPrix: [], drivers: [] } as never);
+    vi.mocked(api.fetchMatchdayFixtures).mockResolvedValue([fixture(1)]);
+    await sendPendingDrafts();
+    expect(get('draft_matchday_u2_g60')).toBeNull();
+  });
+});
+
 describe('cuadros', () => {
   it('no pisa el cruce que se cambió después desde otro dispositivo', async () => {
     put('draft_knockout_u2_g7', cup(['Rayo', 'Athletic'], [['Betis', null]]));
@@ -250,11 +322,31 @@ describe('cuadros', () => {
     leave();
   });
 
-  it('lo de una liga en la que ya no está se borra', async () => {
-    put('draft_matchday_u2_g60', { 1: sign('1') });
-    vi.mocked(api.fetchMatchdayFixtures).mockRejectedValue(new ApiError(403, 'No es tu liga'));
-    await sendPendingDrafts();
-    expect(get('draft_matchday_u2_g60')).toBeNull();
+  it.each([403, 404])(
+    'un %i borra lo pendiente solo si ya no está en la liga, y lo dice',
+    async (status) => {
+      put('draft_matchday_u2_g60', { 1: sign('1') });
+      vi.mocked(api.fetchMatchdayFixtures).mockRejectedValue(new ApiError(status, 'No'));
+      vi.mocked(api.fetchMyGroups).mockResolvedValue([{ id: 60 }] as never);
+      await sendPendingDrafts();
+      expect(get('draft_matchday_u2_g60')).not.toBeNull();
+      expect(toast.error).not.toHaveBeenCalled();
+
+      vi.mocked(api.fetchMyGroups).mockResolvedValue([]);
+      await sendPendingDrafts();
+      expect(get('draft_matchday_u2_g60')).toBeNull();
+      expect(toast.error).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('sabe si se guardó desde otro dispositivo', async () => {
+    expect(await savedElsewhere('knockout', '7')).toBe(false);
+    saved([['Rayo', null]]);
+    await queryClient.fetchQuery(myPredictionsQuery(true));
+    expect(await savedElsewhere('knockout', '7')).toBe(false);
+    saved([['Rayo', 'Dépor']]);
+    expect(await savedElsewhere('knockout', '7')).toBe(true);
+    expect(await savedElsewhere('knockout', '7')).toBe(false);
   });
 
   it('un cruce ya cerrado se descarta avisando', async () => {
@@ -297,6 +389,23 @@ describe('Fórmula 1', () => {
     board(null);
     await sendPendingDrafts();
     expect(api.saveGrandPrixPick).toHaveBeenCalledWith('64', 5, pick);
+    expect(get('draft_race_u2_g64')).toBeNull();
+  });
+
+  it.each([400, 409])('cerrada o no admitida (%i): se dice y no se repite', async (status) => {
+    put('draft_race_u2_g64', { 5: { base: null, pick } });
+    board(null);
+    vi.mocked(api.saveGrandPrixPick).mockRejectedValueOnce(new ApiError(status, 'Cerrada'));
+    await sendPendingDrafts();
+    expect(toast.error).toHaveBeenCalledWith('Cerrada');
+    expect(get('draft_race_u2_g64')).toBeNull();
+  });
+
+  it('si han quitado la carrera, se dice', async () => {
+    put('draft_race_u2_g64', { 6: { base: null, pick } });
+    board(null);
+    await sendPendingDrafts();
+    expect(toast.error).toHaveBeenCalledTimes(1);
     expect(get('draft_race_u2_g64')).toBeNull();
   });
 

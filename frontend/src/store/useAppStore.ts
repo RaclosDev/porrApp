@@ -248,11 +248,7 @@ export const forgetGroupVisit = (groupId: string) => {
   const visits = readGroupVisits();
   if (!(groupId in visits)) return;
   delete visits[groupId];
-  try {
-    safeLocal.setItem('group_last_visited', JSON.stringify(visits));
-  } catch {
-    /* ignore */
-  }
+  safeLocal.setItem('group_last_visited', JSON.stringify(visits));
 };
 
 /** Claves de localStorage que pertenecen a la sesión del usuario. */
@@ -433,29 +429,19 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
     safeLocal.removeItem('activeCompetitionId');
     if (groupId) {
-      safeLocal.setItem('activeGroupId', groupId.toString());
-      try {
-        const visits = readGroupVisits();
-        visits[groupId.toString()] = Date.now();
-        safeLocal.setItem('group_last_visited', JSON.stringify(visits));
-      } catch {
-        /* ignore */
-      }
-      try {
-        const num = Number(groupId);
-        if (!isNaN(num) && num > 0) {
-          updateUserPreferences({ lastSelectedGroupId: num }).catch(() => {});
-        }
-      } catch {
-        /* ignore */
-      }
+      safeLocal.setItem('activeGroupId', nextGroupId);
+      const visits = readGroupVisits();
+      visits[nextGroupId] = Date.now();
+      safeLocal.setItem('group_last_visited', JSON.stringify(visits));
+      const num = Number(groupId);
+      if (num > 0) updateUserPreferences({ lastSelectedGroupId: num }).catch(() => {});
     } else {
       safeLocal.removeItem('activeGroupId');
     }
 
     const parsedBracket = getInitialBracketState(nextGroupId, current.userId);
     set({
-      activeGroupId: groupId ? groupId.toString() : '',
+      activeGroupId: nextGroupId,
       activeCompetitionId: null,
       bracketState: parsedBracket,
       topScorer: '',
