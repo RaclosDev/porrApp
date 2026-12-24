@@ -241,4 +241,19 @@ describe('casos 41 a 43', () => {
       knownSeriesGames: [],
     });
   });
+
+  it('deshacer un cambio cuya respuesta se perdió no se toma por un cruce sin tocar', async () => {
+    const send = (name: string) => {
+      const data = { user: 'Ana', prediction: 'Ana', r16: [], customRounds: [[name, null]] };
+      put(KNOCKOUT, { ...get(KNOCKOUT), base: '[[["Rayo",null]],[]]', data });
+      return submitBracket('knockout', '7', '2', data);
+    };
+    vi.mocked(api.createPrediction).mockRejectedValueOnce(new ApiError(502, 'Sin respuesta'));
+    await expect(send('Betis')).rejects.toThrow();
+    await send('Rayo');
+    const [first, second] = vi.mocked(api.createPrediction).mock.calls.map(([body]) => body);
+    expect(first.knownRounds).toEqual([['Rayo', null]]);
+    expect(second.customRounds).toEqual([['Rayo', null]]);
+    expect(second.knownRounds).toBeUndefined();
+  });
 });

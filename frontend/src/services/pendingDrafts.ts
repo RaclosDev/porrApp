@@ -174,8 +174,10 @@ export function submitBracket(
     });
   const sentDraft = safeLocal.getItem(key);
   // Con el mismo cuadro a la vista en otro dispositivo, el servidor respeta los cruces que aquí no se han tocado.
+  // Si un envío distinto se quedó sin confirmar, no se sabe qué hay guardado: volver a lo de antes también es tocarlo.
+  const certain = draft?.sent?.every((one) => one === draft.base || one === baseOf(kind, data));
   const [knownRounds, knownSeriesGames] =
-    kind === 'knockout' && draft ? (JSON.parse(draft.base) as [[], []]) : [];
+    kind === 'knockout' && draft && certain !== false ? (JSON.parse(draft.base) as [[], []]) : [];
   const body = {
     ...data,
     ...lateChoice(draft),

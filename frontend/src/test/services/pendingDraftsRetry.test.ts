@@ -27,10 +27,6 @@ const fixture = (matchId: number, fields = {}) =>
   }) as never;
 const MATCHDAY = 'draft_matchday_u2_g60';
 const KNOCKOUT = 'draft_knockout_u2_g7';
-const signs = () =>
-  vi
-    .mocked(api.submitMatchdayPredictions)
-    .mock.calls.map(([, items]) => items.map(({ matchId, sign }) => [matchId, sign]));
 const visible = (hidden: boolean) =>
   Object.defineProperty(document, 'hidden', { configurable: true, value: hidden });
 

@@ -70,6 +70,31 @@ class LockHistoryTest {
     }
 
     @Test
+    @DisplayName("Repasar solo los partidos relacionados da lo mismo que repasar toda la temporada")
+    void replayingRelatedMatchesEqualsReplayingAll() {
+        Random random = new Random(7);
+        for (int round = 0; round < 600; round++) {
+            PredictionLockMode mode = List.of(PredictionLockMode.PER_MATCH, PredictionLockMode.PER_DAY,
+                    PredictionLockMode.PER_ROUND).get(round % 3);
+            Edition edition = edition(mode, random.nextInt(3) * 60);
+            List<Match> calendar = new ArrayList<>();
+            for (int i = 0; i < 12; i++) {
+                calendar.add(match(i + 1, "Jornada " + (i / 4 + 1), KICKOFF.plus(Duration.ofHours(random.nextInt(24 * 9)))));
+            }
+            Instant now = KICKOFF.minus(DAY);
+            for (int change = 0; change < 10; change++) {
+                now = now.plus(Duration.ofHours(random.nextInt(30)));
+                Match moved = calendar.get(random.nextInt(calendar.size()));
+                moved.moveByProvider(moved.getMatchDate().plus(Duration.ofHours(random.nextInt(60) - 20)), now);
+            }
+            Map<Long, Instant> whole = MatchdayLock.replay(edition, calendar, calendar.size());
+            assertEquals(whole, MatchdayLock.lockTimes(edition, calendar, calendar), mode + " " + round);
+            Match one = calendar.get(random.nextInt(calendar.size()));
+            assertEquals(whole.get(one.getId()), MatchdayLock.lockTimes(edition, List.of(one), calendar).get(one.getId()));
+        }
+    }
+
+    @Test
     @DisplayName("Cambiar la hora antes del cierre lo mueve, como siempre, y cuenta el margen de cada liga")
     void theMarginOfEachLeagueDecides() {
         Match match = match(1, "Jornada 1", KICKOFF);
