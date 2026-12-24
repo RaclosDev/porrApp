@@ -188,7 +188,7 @@ class LeagueAccessMatrixIntegrationTest {
 
         assertThat(send(request(path).DELETE(), admin).statusCode()).isEqualTo(200);
         assertThat(send(request(path).DELETE(), admin).statusCode()).isEqualTo(200);
-        assertThat(send(request(path).GET(), memberToken).body()).isEqualTo("{\"config\":null}");
+        assertThat(send(request(path).GET(), memberToken).body()).isEqualTo("{\"config\":null,\"version\":0}");
     }
 
     @Test
