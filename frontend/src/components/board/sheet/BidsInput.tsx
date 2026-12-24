@@ -1,15 +1,18 @@
 import type { BoardSide } from '../../../services/endpoints/board';
 import { bidPoints, correctionTitle, signed } from '../boardFormat';
 import EntryButtons from './EntryButtons';
+import KeptDraft from './KeptDraft';
 import SideFaces from './SideFaces';
 import WrongCell from './WrongCell';
 import { sendEntry, useCells } from './entryValues';
+import { takenText, useLateRound } from './lateRound';
 import type { EntryInputProps } from './sheetTypes';
 
 /** Bazas pedidas: lo que pide y lo que hace cada uno; los puntos salen solos. */
 export default function BidsInput(props: EntryInputProps) {
   const { match, label, actions, editing, onDone } = props;
   const cells = useCells(match, editing);
+  const late = useLateRound(props, cells.any);
   const round = (side: BoardSide) => {
     const bid = cells.value(side.id, 'bid');
     const made = cells.value(side.id, 'made');
@@ -57,12 +60,14 @@ export default function BidsInput(props: EntryInputProps) {
         })}
       </ul>
       <WrongCell text={cells.wrong} />
+      {late.late && <KeptDraft text={`${takenText(match)}.`} onClear={cells.reset} />}
       <EntryButtons
         saveLabel="Apuntar ronda"
         editing={!!editing}
         disabled={actions.busy || !complete}
-        onSave={() =>
-          void sendEntry(
+        onSave={async () => {
+          if (late.doubtful() && !(await late.confirm())) return;
+          await sendEntry(
             props,
             match.sides.map((side) => {
               const result = round(side);
@@ -74,8 +79,8 @@ export default function BidsInput(props: EntryInputProps) {
               };
             }),
             cells.reset,
-          )
-        }
+          );
+        }}
         onCancel={onDone}
       />
     </section>

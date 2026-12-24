@@ -8,7 +8,8 @@ import type {
 /** Acciones de la hoja; sin ellas, la hoja es de solo lectura (quien mira sin cuenta). */
 export interface SheetActions {
   busy: boolean;
-  add: (values: BoardValue[]) => Promise<boolean>;
+  /** `seen`: los apuntes que tenía delante quien escribe; si ya hay más, no se guarda. */
+  add: (values: BoardValue[], seen?: number) => Promise<boolean>;
   edit: (entryId: number, values: BoardValue[]) => Promise<boolean>;
   remove: (entryId: number) => Promise<boolean>;
   /** Con los puntos de liga a mano, los que se lleva cada lado. */
@@ -41,6 +42,10 @@ export interface EntryInputProps extends SheetPartProps {
   /** Si se corrige un apunte, sus valores; si no, se apunta uno nuevo. */
   editing?: BoardEntry;
   onDone?: () => void;
+  /** Hay algo escrito sin guardar: la hoja lo conserva aunque otro cierre la partida. */
+  onDraft?: (pending: boolean) => void;
+  /** Otro ya ha guardado el resultado: lo escrito se ve, pero no se puede guardar. */
+  closed?: boolean;
   /** «Gana el juego» apuntado de un toque: quién se lo lleva, para ofrecer deshacerlo. */
   onInstantWin?: (name: string) => void;
 }

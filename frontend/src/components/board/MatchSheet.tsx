@@ -52,6 +52,15 @@ export default function MatchSheet({ match, names, actions }: Props) {
   const manual = match.rules.leagueSystem === 'MANUAL' && !isSolo(match);
   // Una partida de un solo apunte, reabierta: ese resultado sale ya puesto para corregirlo.
   const reopened = single ? match.entries[0] : undefined;
+  const canNote =
+    editable &&
+    !(single && manual && match.entries.length > 0) &&
+    // Con la partida ya decidida solo queda terminarla (o corregir un apunte de la lista).
+    !(match.state.finished && !single);
+  // Con algo escrito sin guardar, el formulario sigue siendo el mismo aunque otro cierre la partida o la reabra.
+  const [draft, setDraft] = useState(false);
+  const [inputKey, setInputKey] = useState(reopened?.id);
+  if (!draft && inputKey !== reopened?.id) setInputKey(reopened?.id);
 
   return (
     <div className="board-sheet">
@@ -81,19 +90,18 @@ export default function MatchSheet({ match, names, actions }: Props) {
         </div>
       )}
 
-      {editable &&
-        !(single && manual && match.entries.length > 0) &&
-        // Con la partida ya decidida solo queda terminarla (o corregir un apunte de la lista).
-        !(match.state.finished && !single) && (
-          <EntryInput
-            key={reopened?.id}
-            match={match}
-            label={label}
-            actions={actions}
-            editing={reopened}
-            onInstantWin={setUndoWin}
-          />
-        )}
+      {actions && (canNote || draft) && (
+        <EntryInput
+          key={inputKey}
+          match={match}
+          label={label}
+          actions={actions}
+          editing={reopened}
+          onInstantWin={setUndoWin}
+          onDraft={setDraft}
+          closed={!canNote}
+        />
+      )}
 
       {editable && undoWin && match.entries.length > 0 && (
         <p className="board-undo panel-in" role="status">

@@ -1,10 +1,18 @@
 import { useRef, useState } from 'react';
 import { correctionTitle, shownTotal } from '../boardFormat';
-import { confirmAction } from '../../../utils/confirmAction';
 import EntryButtons from './EntryButtons';
+import KeptDraft from './KeptDraft';
 import RoundCounters from './RoundCounters';
 import SideFaces from './SideFaces';
-import { notWhole, parseWhole, savedValue, sendEntry, useCounters } from './entryValues';
+import {
+  confirmMissing,
+  notWhole,
+  parseWhole,
+  savedValue,
+  sendEntry,
+  useCounters,
+} from './entryValues';
+import { takenText, useLateRound } from './lateRound';
 import type { EntryInputProps } from './sheetTypes';
 
 /** Puntos por lado: por ronda, por juegos, resultado final y enfrentamiento con marcador. */
@@ -43,6 +51,15 @@ export default function PointsInput(props: EntryInputProps) {
     return true;
   };
   const anyPoints = match.sides.some((side) => parsed(side.id) !== null);
+  const late = useLateRound(
+    props,
+    Object.values(points).some((text) => text.trim() !== '') || counters.any,
+  );
+  const clear = () => {
+    setPoints({});
+    setWarned(false);
+    counters.reset();
+  };
   const invertSign = (sideId: number) =>
     setPoints((current) => {
       const text = current[sideId] ?? '';
@@ -50,34 +67,31 @@ export default function PointsInput(props: EntryInputProps) {
     });
   const save = async (winner?: number) => {
     if (refused()) return false;
-    return sendEntry(
-      props,
-      match.sides.map((side) => ({
-        sideId: side.id,
-        points: parsed(side.id) ?? (match.sheet === 'FINAL' || match.sheet === 'VERSUS' ? null : 0),
-        won: side.id === winner,
-        extras: counters.of(side.id),
-      })),
-      () => {
-        setPoints({});
-        setWarned(false);
-        counters.reset();
-        inputs.current[0]?.focus();
-      },
+    // «Gana el juego» es de un toque: como quien gana, pregunta si la mano del otro acaba de llegar.
+    if (late.doubtful(winner !== undefined) && !(await late.confirm())) return false;
+    return late.track(() =>
+      sendEntry(
+        props,
+        match.sides.map((side) => ({
+          sideId: side.id,
+          points:
+            parsed(side.id) ?? (match.sheet === 'FINAL' || match.sheet === 'VERSUS' ? null : 0),
+          won: side.id === winner,
+          extras: counters.of(side.id),
+        })),
+        () => {
+          clear();
+          inputs.current[0]?.focus();
+        },
+      ),
     );
   };
 
-  /** El resultado final cierra la partida: si falta alguien por apuntar, se pregunta antes. */
   const saveResult = async () => {
     if (refused()) return;
-    const missing = match.sides.filter((side) => parsed(side.id) === null).map(label);
-    if ((match.sheet === 'FINAL' || match.sheet === 'VERSUS') && !editing && missing.length > 0) {
-      const sure = await confirmAction({
-        title: 'Faltan puntos',
-        message: `Contarán como 0: ${missing.join(', ')}`,
-        confirmLabel: 'Guardar igual',
-      });
-      if (!sure) return;
+    if ((match.sheet === 'FINAL' || match.sheet === 'VERSUS') && !editing) {
+      const missing = match.sides.filter((side) => parsed(side.id) === null).map(label);
+      if (!(await confirmMissing(missing))) return;
     }
     await save(setWinner ?? undefined);
   };
@@ -199,6 +213,7 @@ export default function PointsInput(props: EntryInputProps) {
           {notWhole(points[match.sides[wrong].id])}
         </p>
       )}
+      {late.late && <KeptDraft text={`${takenText(match)}.`} onClear={clear} />}
       <EntryButtons
         saveLabel={
           match.sheet === 'FINAL' || match.sheet === 'VERSUS' ? 'Guardar resultado' : 'Apuntar'

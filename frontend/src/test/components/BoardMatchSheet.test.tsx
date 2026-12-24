@@ -182,9 +182,10 @@ describe('hoja de una partida', () => {
     });
     fireEvent.click(save);
     await waitFor(() =>
-      expect(sheet.add).toHaveBeenCalledWith([
-        { sideId: 701, points: 12, won: true, extras: null },
-      ]),
+      expect(sheet.add).toHaveBeenCalledWith(
+        [{ sideId: 701, points: 12, won: true, extras: null }],
+        0,
+      ),
     );
   });
 

@@ -128,7 +128,7 @@ function MatchVotersSheet({
           (a, b) =>
             Number(isMe(b)) - Number(isMe(a)) ||
             Number(!scoreOf(a)) - Number(!scoreOf(b)) ||
-            scoreOf(a).localeCompare(scoreOf(b)),
+            scoreOf(a).localeCompare(scoreOf(b), 'es', { numeric: true }),
         ),
     }))
     // Al buscar se ocultan las opciones sin nadie con ese nombre.

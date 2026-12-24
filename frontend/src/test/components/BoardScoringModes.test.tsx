@@ -199,6 +199,7 @@ describe('maneras nuevas de apuntar una partida', () => {
     fireEvent.change(screen.getByLabelText('Militar de Ana'), { target: { value: '12' } });
     fireEvent.change(screen.getByLabelText('Ciencia de Ana'), { target: { value: '7' } });
     fireEvent.change(screen.getByLabelText('Militar de Bea'), { target: { value: '-2' } });
+    fireEvent.change(screen.getByLabelText('Ciencia de Carlos'), { target: { value: '0' } });
     const totals = within(screen.getByRole('table')).getAllByRole('row').at(-1)!;
     expect(totals).toHaveTextContent('Total19-20');
     fireEvent.click(screen.getByRole('button', { name: 'Guardar resultado' }));
@@ -282,6 +283,25 @@ describe('maneras nuevas de apuntar una partida', () => {
     fireEvent.click(save);
     await waitFor(() => expect(sheet.add).toHaveBeenCalled());
     expect(sentValues(sheet).map((value) => value.points)).toEqual([125, 59, 3660]);
+  });
+
+  it('tiempo: «1,5» o «1:30» no se convierten en otro número, se avisa', () => {
+    render(
+      <MatchSheet match={fresh('FINAL', { mode: 'TIME' })} names={names} actions={actions()} />,
+    );
+    for (const name of ['Bea', 'Carlos']) {
+      fireEvent.change(screen.getByLabelText(`Minutos de ${name}`), { target: { value: '2' } });
+    }
+    const ana = screen.getByLabelText('Minutos de Ana');
+    for (const text of ['1,5', '1:30', '-5']) {
+      fireEvent.change(ana, { target: { value: text } });
+      expect(ana).toHaveValue(text);
+      expect(screen.getByRole('alert')).toHaveTextContent(`«${text}» no vale`);
+      expect(screen.getByRole('button', { name: 'Guardar resultado' })).toBeDisabled();
+    }
+    fireEvent.change(ana, { target: { value: '1' } });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Guardar resultado' })).toBeEnabled();
   });
 
   it('tiempo terminado: el podio y el apunte enseñan el tiempo', () => {

@@ -2,8 +2,12 @@ import { useState } from 'react';
 import { correctionTitle } from '../boardFormat';
 import EntryButtons from './EntryButtons';
 import SideFaces from './SideFaces';
+import WrongCell from './WrongCell';
 import { savedValue, sendEntry } from './entryValues';
 import type { EntryInputProps } from './sheetTypes';
+
+/** Minutos o segundos escritos a mano: vacío es cero y lo que no son solo cifras («1,5», «1:30»), NaN. */
+const amount = (text: string) => (/^\d*$/.test(text.trim()) ? Number(text) : NaN);
 
 /** Tiempo: minutos y segundos de cada uno, que se guardan en segundos; gana el más rápido. */
 export default function TimeInput(props: EntryInputProps) {
@@ -24,14 +28,17 @@ export default function TimeInput(props: EntryInputProps) {
   const seconds = (sideId: number) => {
     const own = times[sideId] ?? { m: '', s: '' };
     if (own.m.trim() === '' && own.s.trim() === '') return null;
-    const value = Number(own.m || 0) * 60 + Number(own.s || 0);
-    return Number.isFinite(value) ? Math.round(value) : null;
+    return amount(own.m) * 60 + amount(own.s);
   };
+  // Lo que no se entiende se avisa y no se guarda nada parecido a lo escrito.
+  const wrong = Object.values(times)
+    .flatMap((own) => [own.m, own.s])
+    .find((text) => Number.isNaN(amount(text)));
   const complete = match.sides.every((side) => (seconds(side.id) ?? 0) > 0);
   const setTime = (sideId: number, part: 'm' | 's', text: string) =>
     setTimes((current) => ({
       ...current,
-      [sideId]: { ...(current[sideId] ?? { m: '', s: '' }), [part]: text.replace(/\D/g, '') },
+      [sideId]: { ...(current[sideId] ?? { m: '', s: '' }), [part]: text },
     }));
   return (
     <section className="board-input" aria-label="Apuntar">
@@ -63,6 +70,7 @@ export default function TimeInput(props: EntryInputProps) {
           </li>
         ))}
       </ul>
+      <WrongCell text={wrong} />
       <EntryButtons
         saveLabel="Guardar resultado"
         editing={!!editing}
