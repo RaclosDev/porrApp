@@ -859,6 +859,7 @@ it('reutiliza las reglas del torneo anterior', async () => {
         settings: { ...settings, prizeAmounts: null },
         place: null,
         time: null,
+        creationKey: expect.any(String),
       },
     }),
   );
@@ -927,6 +928,7 @@ it('copia el formato de cualquier torneo jugado sin tocar la fecha ni heredar im
         settings: { ...older, prizeAmounts: null },
         place: null,
         time: null,
+        creationKey: expect.any(String),
       },
     }),
   );
