@@ -110,7 +110,9 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
   const [chosenSystem, setSystem] = useState<PointSystemId>(() =>
     pointSystemOf(initial.rules ?? {}),
   );
-  const [customTable, setCustomTable] = useState((initial.rules?.leaguePoints ?? []).join(', '));
+  const [customTable, setCustomTable] = useState(
+    (initial.rules?.leaguePoints ?? [3, 1]).join(', '),
+  );
   const [categories, setCategories] = useState(() =>
     initial.rules?.mode === 'CATEGORIES'
       ? (initial.rules.fields ?? [])
@@ -150,10 +152,28 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
   const system = systems.some((item) => item.id === chosenSystem) ? chosenSystem : 'PODIUM';
   const systemInfo = POINT_SYSTEMS.find((item) => item.id === system) ?? POINT_SYSTEMS[0];
   const categoryList = listOf(categories);
+  const table =
+    system === 'CUSTOM'
+      ? customTable.split(/[,;\s]+/).filter(Boolean)
+      : (systemInfo.table ?? []).map(String);
+  const wrongTable =
+    system === 'CUSTOM' &&
+    (!table.length ||
+      table.length > 20 ||
+      table.some((item) => !/^\d+$/.test(item) || +item > 100));
+  /** El dato extra que está escrito, aunque no se haya pulsado «Añadir dato». */
+  const draftType: FieldType = scope === 'ROUND' ? 'NUMBER' : fieldType;
+  const draftOptions = draftType === 'CHOICE' ? listOf(fieldOptions) : null;
+  const draftLabel = fieldLabel.trim();
+  const noOptions = draftLabel !== '' && draftOptions?.length === 0;
   const extraCategories =
-    mode === 'CATEGORIES' ? Math.max(0, categoryList.length + fields.length - MAX_FIELDS) : 0;
+    mode === 'CATEGORIES'
+      ? Math.max(0, categoryList.length + fields.length + (draftLabel ? 1 : 0) - MAX_FIELDS)
+      : 0;
   const ready =
     extraCategories === 0 &&
+    !wrongTable &&
+    !noOptions &&
     name.trim() !== '' &&
     !(usesTarget && Number.isNaN(number('target'))) &&
     !(usesRounds && Number.isNaN(number('rounds'))) &&
@@ -161,22 +181,22 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
     (mode !== 'COUNTDOWN' || (number('start') ?? 0) >= 2) &&
     (mode !== 'CATEGORIES' || categoryList.length > 0);
 
-  const addField = () => {
-    const label = fieldLabel.trim();
-    if (!label) return;
-    let key = slug(label);
+  const withDraft = (list: BoardField[]): BoardField[] => {
+    if (!draftLabel) return list;
+    let key = slug(draftLabel);
     while (allFields.some((field) => field.key === key)) key = `${key}-2`;
-    const type: FieldType = scope === 'ROUND' ? 'NUMBER' : fieldType;
-    const options = type === 'CHOICE' ? listOf(fieldOptions) : null;
-    const field: BoardField = { key, label, scope, type, options };
-    set({ fields: [...allFields, field] });
+    return [...list, { key, label: draftLabel, scope, type: draftType, options: draftOptions }];
+  };
+  const addField = () => {
+    if (noOptions) return;
+    set({ fields: withDraft(allFields) });
     setFieldLabel('');
     setFieldOptions('');
   };
 
   /** Los apartados escritos, como contadores con clave propia. */
-  const categoryFields = (): BoardField[] => {
-    const taken = new Set(fields.map((field) => field.key));
+  const categoryFields = (extra: BoardField[]): BoardField[] => {
+    const taken = new Set(extra.map((field) => field.key));
     return categoryList.map((label) => {
       let key = slug(label);
       while (taken.has(key)) key = `${key}-2`;
@@ -186,26 +206,18 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
   };
 
   const submit = () => {
-    const table =
-      system === 'CUSTOM'
-        ? customTable
-            .split(/[,\s]+/)
-            .filter(Boolean)
-            .map(Number)
-            .filter((value) => Number.isFinite(value) && value >= 0)
-            .map(Math.round)
-        : (systemInfo.table ?? []);
+    const extra = withDraft(fields);
     const next: BoardRules = {
       ...rules,
       mode,
-      fields,
+      fields: extra,
       direction,
       target: number('target') || null,
       rounds: number('rounds') || null,
       setPoints: number('setPoints') || null,
       start: null,
       leagueSystem: system === 'SIZE' || system === 'GAME' || system === 'MANUAL' ? system : null,
-      leaguePoints: table.length ? table : null,
+      leaguePoints: table.length ? table.map(Number) : null,
       weight: system !== 'MANUAL' && (rules.weight ?? 1) > 1 ? rules.weight : null,
       attendancePoint: system !== 'MANUAL' && rules.attendancePoint ? true : null,
     };
@@ -220,8 +232,8 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
         target: out ? start - 1 : start,
       });
     }
-    if (mode === 'BIDS') next.fields = [...fields, ...BID_FIELDS];
-    if (mode === 'CATEGORIES') next.fields = [...fields, ...categoryFields()];
+    if (mode === 'BIDS') next.fields = [...extra, ...BID_FIELDS];
+    if (mode === 'CATEGORIES') next.fields = [...extra, ...categoryFields(extra)];
     onSubmit({ name: name.trim(), sheet, rules: next });
   };
 
@@ -395,7 +407,10 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
             />
           </Field>
           {system === 'CUSTOM' && (
-            <Field label="Puntos por puesto">
+            <Field
+              label="Puntos por puesto"
+              error={wrongTable && 'Números enteros del 0 al 100, separados por comas'}
+            >
               <input
                 className="glass-input"
                 value={customTable}
@@ -491,7 +506,10 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
             </Field>
           )}
           {scope !== 'ROUND' && fieldType === 'CHOICE' && (
-            <Field label="Opciones (separadas por comas)">
+            <Field
+              label="Opciones (separadas por comas)"
+              error={noOptions && 'Escribe al menos una opción'}
+            >
               <input
                 className="glass-input"
                 value={fieldOptions}

@@ -68,18 +68,22 @@ function Players({ board, league }: { board: Board; league: BoardLeague }) {
         {league.players.map((player) => (
           <li key={player.id}>
             <RosterAvatar playerId={player.id} name={player.name} size={36} zoomable />
-            <button
-              type="button"
-              className="create-league-link"
-              onClick={() => {
-                setEditing(player.id === editing ? null : player.id);
-                setRename(player.name);
-                setMergeInto('');
-              }}
-            >
-              {player.name}
-              <Pencil size={13} aria-hidden="true" />
-            </button>
+            {league.admin || player.me ? (
+              <button
+                type="button"
+                className="create-league-link"
+                onClick={() => {
+                  setEditing(player.id === editing ? null : player.id);
+                  setRename(player.name);
+                  setMergeInto('');
+                }}
+              >
+                {player.name}
+                <Pencil size={13} aria-hidden="true" />
+              </button>
+            ) : (
+              <strong className="text-sm">{player.name}</strong>
+            )}
             <span className="board-chip-sub">
               {player.me ? 'tú' : player.linked ? 'con cuenta' : 'sin cuenta'} · {player.matches}{' '}
               {player.matches === 1 ? 'partida' : 'partidas'}
@@ -297,7 +301,12 @@ function Games({ board, league }: { board: Board; league: BoardLeague }) {
               onClick={async () => {
                 const confirmed = await confirmAction({
                   title: `¿Borrar ${game.name}?`,
-                  message: `Se borran también sus ${game.played} partidas y dejan de contar en el ranking.`,
+                  message:
+                    game.played === 1
+                      ? 'Se borra también su partida y deja de contar en el ranking.'
+                      : game.played > 0
+                        ? `Se borran también sus ${game.played} partidas y dejan de contar en el ranking.`
+                        : 'No tiene partidas.',
                   confirmLabel: 'Borrar juego',
                 });
                 if (confirmed && !removeSent.current) {
@@ -408,42 +417,44 @@ function Nights({ board, league }: { board: Board; league: BoardLeague }) {
                 {night.title ? `${night.title} · ` : ''}
                 {formatDay(night.playedOn)}
               </span>
-              <button
-                type="button"
-                className="glass-btn create-league-small-btn"
-                disabled={board.busy}
-                onClick={async () => {
-                  const label = night.title || formatDay(night.playedOn);
-                  // Sin respuestas ni partidas, programarla otra vez la deja igual: se deshace.
-                  // Si ya hay respuestas se perderían, así que se confirma antes.
-                  const restorable =
-                    night.attendance.length === 0 && night.matches.length === 0 && !night.format;
-                  if (!restorable) {
-                    const confirmed = await confirmAction({
-                      title: '¿Quitar la quedada?',
-                      message: 'Se pierden las respuestas de quien ya ha contestado.',
-                      confirmLabel: 'Quitar',
-                    });
-                    if (!confirmed) return;
-                  }
-                  // Sale de la lista al momento; si el servidor lo rechaza, vuelve y se avisa.
-                  const next = await board.changeOptimistic(
-                    () => deleteNight(league.id, night.id),
-                    'No se pudo quitar',
-                    (current) => withoutNight(current, night.id),
-                  );
-                  if (next && restorable) {
-                    undoToast(`Quedada «${label}» quitada`, async () => {
-                      await board.change(
-                        () => scheduleNight(league.id, night.playedOn, night.title ?? ''),
-                        'No se pudo deshacer',
-                      );
-                    });
-                  }
-                }}
-              >
-                Quitar
-              </button>
+              {night.canDelete !== false && (
+                <button
+                  type="button"
+                  className="glass-btn create-league-small-btn"
+                  disabled={board.busy}
+                  onClick={async () => {
+                    const label = night.title || formatDay(night.playedOn);
+                    // Sin respuestas ni partidas, programarla otra vez la deja igual: se deshace.
+                    // Si ya hay respuestas se perderían, así que se confirma antes.
+                    const restorable =
+                      night.attendance.length === 0 && night.matches.length === 0 && !night.format;
+                    if (!restorable) {
+                      const confirmed = await confirmAction({
+                        title: '¿Quitar la quedada?',
+                        message: 'Se pierden las respuestas de quien ya ha contestado.',
+                        confirmLabel: 'Quitar',
+                      });
+                      if (!confirmed) return;
+                    }
+                    // Sale de la lista al momento; si el servidor lo rechaza, vuelve y se avisa.
+                    const next = await board.changeOptimistic(
+                      () => deleteNight(league.id, night.id),
+                      'No se pudo quitar',
+                      (current) => withoutNight(current, night.id),
+                    );
+                    if (next && restorable) {
+                      undoToast(`Quedada «${label}» quitada`, async () => {
+                        await board.change(
+                          () => scheduleNight(league.id, night.playedOn, night.title ?? ''),
+                          'No se pudo deshacer',
+                        );
+                      });
+                    }
+                  }}
+                >
+                  Quitar
+                </button>
+              )}
             </li>
           ))}
         </ul>
@@ -469,7 +480,6 @@ function Tournament({ board, league }: { board: Board; league: BoardLeague }) {
   const [gameId, setGameId] = useState<number | ''>('');
   const [players, setPlayers] = useState<number[]>([]);
   const games = league.games.filter((game) => game.sheet !== 'COOP');
-  if (league.tonight?.format) return null;
 
   return (
     <section
@@ -477,7 +487,9 @@ function Tournament({ board, league }: { board: Board; league: BoardLeague }) {
       aria-labelledby="board-tournament-title"
     >
       <h2 id="board-tournament-title">Torneo</h2>
-      {!open ? (
+      {league.tonight?.format ? (
+        <p className="poker-note">Solo cabe uno al día y hoy ya hay uno.</p>
+      ) : !open ? (
         <>
           <button
             type="button"

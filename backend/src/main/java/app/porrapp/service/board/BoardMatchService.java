@@ -19,6 +19,7 @@ import app.porrapp.repository.BoardEntryValueRepository;
 import app.porrapp.repository.BoardGameRepository;
 import app.porrapp.repository.BoardMatchRepository;
 import app.porrapp.repository.BoardMatchSideRepository;
+import app.porrapp.repository.BoardNightPlayerRepository;
 import app.porrapp.repository.BoardNightRepository;
 import app.porrapp.repository.BoardSidePlayerRepository;
 import app.porrapp.repository.LeagueRepository;
@@ -69,6 +70,7 @@ public class BoardMatchService {
     private final LeagueRepository leagues;
     private final BoardGameRepository games;
     private final BoardNightRepository nights;
+    private final BoardNightPlayerRepository nightPlayers;
     private final BoardMatchRepository matches;
     private final BoardMatchSideRepository sides;
     private final BoardSidePlayerRepository sidePlayers;
@@ -203,6 +205,19 @@ public class BoardMatchService {
                 && matches.existsByNightIdAndTournamentRoundGreaterThan(night.getId(), match.getTournamentRound());
     }
 
+    /**
+     * Una eliminatoria empatada no deja seguir el torneo: aunque ya sea otro día, la corrige cualquiera de
+     * quienes lo juegan mientras el torneo siga abierto.
+     */
+    private boolean tiedInMyTournament(BoardMatch match, BoardNight night, BoardViews.MatchData data, Long userId) {
+        if (match.getTournamentRound() == null || night == null || !BoardNight.FORMAT_KNOCKOUT.equals(night.getFormat())
+                || night.getPlayedOn().isBefore(access.today().minusDays(BoardLeagueService.TOURNAMENT_DAYS))
+                || data.sides().stream().map(BoardMatchSide::getPlacement).distinct().count() != 1) return false;
+        Map<Long, ScoreTrackerPlayer> roster = views.players(match.getLeagueId());
+        return nightPlayers.findByNightIdIn(List.of(night.getId())).stream().anyMatch(row -> row.isInTournament()
+                && roster.containsKey(row.getPlayerId()) && userId.equals(roster.get(row.getPlayerId()).getUserId()));
+    }
+
     /** Con la quedada bloqueada: emparejar la ronda siguiente y cambiar un resultado no pueden cruzarse. */
     private void requireUndecided(BoardMatch match) {
         if (match.getTournamentRound() == null) return;
@@ -219,7 +234,8 @@ public class BoardMatchService {
         boolean admin = league.isAdmin(userId);
         boolean sameNight = day != null && !day.isBefore(access.today());
         return views.full(data, game, league.getName(), day, views.players(league.getId()), match.isPlaying(),
-                !match.isPlaying() && (admin || sameNight) && !decided(match, night), match.isPlaying() || admin, true);
+                !match.isPlaying() && (admin || sameNight || tiedInMyTournament(match, night, data, userId))
+                        && !decided(match, night), match.isPlaying() || admin, true);
     }
 
     /** Hoja de solo lectura para quien mira sin cuenta: vale mientras se juega y hasta medio día después. */
@@ -497,8 +513,10 @@ public class BoardMatchService {
         League league = access.visible(userId, leagueId);
         BoardMatch match = locked(leagueId, matchId);
         if (match.isPlaying()) return view(league, match, userId);
-        LocalDate day = nights.findById(match.getNightId()).map(BoardNight::getPlayedOn).orElse(null);
-        if (!league.isAdmin(userId) && (day == null || day.isBefore(access.today()))) {
+        BoardNight night = nights.findById(match.getNightId()).orElse(null);
+        LocalDate day = night == null ? null : night.getPlayedOn();
+        if (!league.isAdmin(userId) && (day == null || day.isBefore(access.today()))
+                && !tiedInMyTournament(match, night, views.load(match), userId)) {
             throw BusinessException.forbidden("Solo el administrador reabre partidas de otros días");
         }
         requireUndecided(match);

@@ -60,7 +60,8 @@ export default function NewMatch({ board, league }: Props) {
   const [teamOf, setTeamOf] = useState<Record<number, number>>({});
   const [teamCount, setTeamCount] = useState(2);
   const [newName, setNewName] = useState('');
-  const [fields, setFields] = useState<Record<string, string>>({});
+  // Por juego: al cambiar de uno a otro no se cuelan los datos del anterior.
+  const [fields, setFields] = useState<Record<number, Record<string, string>>>({});
   const requestRef = useRef<{ content: string; id: string } | null>(null);
   const game: BoardGame | undefined = league.games.find((item) => item.id === gameId);
   const teams =
@@ -138,7 +139,7 @@ export default function NewMatch({ board, league }: Props) {
               (group, index) => teamNames[group.index]?.trim() || `Equipo ${index + 1}`,
             )
           : undefined,
-      fields,
+      fields: fields[game.id] ?? {},
     };
     // Si se pierde la respuesta y se vuelve a pulsar, la misma partida lleva la misma clave y no se duplica.
     const content = JSON.stringify(draft);
@@ -335,8 +336,13 @@ export default function NewMatch({ board, league }: Props) {
                 <FieldInput
                   key={field.key}
                   field={field}
-                  value={fields[field.key] ?? ''}
-                  onChange={(value) => setFields((current) => ({ ...current, [field.key]: value }))}
+                  value={fields[game.id]?.[field.key] ?? ''}
+                  onChange={(value) =>
+                    setFields((current) => ({
+                      ...current,
+                      [game.id]: { ...current[game.id], [field.key]: value },
+                    }))
+                  }
                 />
               ))}
             </div>

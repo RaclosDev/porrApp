@@ -16,7 +16,7 @@ export default function SheetResult({ match, names, label }: Props) {
   const ranked = [...match.sides].sort((a, b) => (a.placement ?? 99) - (b.placement ?? 99));
   // En el cromo del podio: lo que hizo en la partida y los puntos de liga que se lleva.
   const resultValue = (side: BoardSide) => {
-    const points = `+${pointsLabel(side.leaguePoints ?? 0)}`;
+    const points = `${(side.leaguePoints ?? 0) > 0 ? '+' : ''}${pointsLabel(side.leaguePoints ?? 0)}`;
     if (match.sheet === 'WINNER') return side.leaguePoints ? points : '';
     if (match.sheet === 'COOP') return side.placement === 1 ? `Ganado · ${points}` : 'Perdido';
     if (mode === 'ELIMINATION') return side.leaguePoints ? points : '';

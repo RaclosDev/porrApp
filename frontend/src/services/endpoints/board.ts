@@ -105,6 +105,8 @@ export interface BoardNight {
   formatGameId: number | null;
   attendance: BoardAttendance[];
   matches: BoardMatchSummary[];
+  /** Si puedo quitarla; un servidor antiguo no lo manda. */
+  canDelete?: boolean;
 }
 
 export interface BoardLeague {

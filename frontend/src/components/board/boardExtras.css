@@ -43,6 +43,27 @@
     -webkit-line-clamp: 2;
   }
 
+  /* Bazas y tiempo: el nombre entero en su propia línea cuando no cabe junto a las casillas. */
+  .board-points-list li:has(> .board-bid-fields) {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .board-sheet .board-points-list li:has(> .board-bid-fields) > .board-points-name {
+    flex: 1 1 auto;
+    max-width: 100%;
+  }
+
+  .board-bid-fields {
+    flex-wrap: wrap;
+    margin-left: auto;
+  }
+
+  /* Con un aviso bajo una casilla, las de su fila no bajan con él. */
+  .board-grid-2:has(.field-error) {
+    align-items: start;
+  }
+
   .board-sheet .board-score-name {
     align-self: center;
   }

@@ -247,6 +247,27 @@ describe('maneras nuevas de apuntar una partida', () => {
     expect(sentValues(sheet).map((value) => value.points)).toEqual([30, -50, 20]);
   });
 
+  it('fichas con los puntos del juego: perder resta y se ve con su signo', () => {
+    const base = finished(match('FINAL', { mode: 'CHIPS', leagueSystem: 'GAME' }));
+    const [first, second] = base.sides;
+    render(
+      <MatchSheet
+        match={{
+          ...base,
+          sides: [
+            { ...first, placement: 1, leaguePoints: 30 },
+            { ...second, placement: 2, leaguePoints: -30 },
+          ],
+        }}
+        names={names}
+      />,
+    );
+    const result = screen.getByRole('region', { name: 'Resultado' });
+    expect(result).toHaveTextContent('+30 puntos');
+    expect(result).toHaveTextContent('-30 puntos');
+    expect(result).not.toHaveTextContent('+-30');
+  });
+
   it('tiempo: minutos y segundos de cada uno, guardados en segundos', async () => {
     const sheet = actions();
     render(<MatchSheet match={fresh('FINAL', { mode: 'TIME' })} names={names} actions={sheet} />);
@@ -466,6 +487,38 @@ describe('editor de un juego', () => {
     fireEvent.change(target, { target: { value: '1.000' } });
     save();
     expect(onSubmit.mock.calls[0][0].rules.target).toBe(1000);
+  });
+
+  it('otra tabla: lo que no son puntos por puesto se avisa en la casilla y no se guarda', () => {
+    const onSubmit = open({ sheet: 'FINAL', rules: {} });
+    chooseOption(getSelectMenu('Cómo se reparten'), 'CUSTOM');
+    const table = screen.getByLabelText('Puntos por puesto');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    for (const value of ['', 'diez', '3.5, 1', '150, 100', '-1, 2']) {
+      fireEvent.change(table, { target: { value } });
+      expect(screen.getByRole('alert')).toHaveTextContent('Números enteros del 0 al 100');
+      expect(screen.getByRole('button', { name: 'Guardar' })).toBeDisabled();
+    }
+    fireEvent.change(table, { target: { value: '4; 2; 1' } });
+    save();
+    expect(onSubmit.mock.calls[0][0].rules.leaguePoints).toEqual([4, 2, 1]);
+  });
+
+  it('el dato extra escrito se guarda sin pulsar «Añadir dato»; una lista pide sus opciones', () => {
+    const onSubmit = open({ sheet: 'FINAL', rules: {} });
+    fireEvent.change(screen.getByLabelText('Nombre del dato'), { target: { value: 'Color' } });
+    chooseOption(getSelectMenu('Tipo'), 'CHOICE');
+    expect(screen.getByRole('alert')).toHaveTextContent('Escribe al menos una opción');
+    expect(screen.getByRole('button', { name: 'Guardar' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Añadir dato' }));
+    expect(screen.queryByRole('button', { name: 'Quitar Color' })).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Opciones (separadas por comas)'), {
+      target: { value: 'Rojo, Azul' },
+    });
+    save();
+    expect(onSubmit.mock.calls[0][0].rules.fields).toEqual([
+      { key: 'color', label: 'Color', scope: 'PLAYER', type: 'CHOICE', options: ['Rojo', 'Azul'] },
+    ]);
   });
 
   it('puntos de liga: se elige el sistema de una lista, con su peso y el punto por venir', () => {

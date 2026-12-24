@@ -368,7 +368,9 @@ public final class BoardRules {
             if (COOP.equals(sheet)) {
                 value = !calc.coopWon ? 0 : "TABLE".equals(system) ? table.getFirst() : 1;
             } else if ("GAME".equals(system) && gamePointsRankWell(sheet, rules)) {
-                value = (int) Math.max(0, Math.min(MAX_GAME_POINTS, nz(calc.total.get(id))));
+                // Con fichas, lo que uno gana lo pierde otro: perder resta.
+                int floor = "CHIPS".equals(rules.mode()) ? -MAX_GAME_POINTS : 0;
+                value = (int) Math.max(floor, Math.min(MAX_GAME_POINTS, nz(calc.total.get(id))));
             } else if ("SIZE".equals(system)) {
                 value = (int) calc.sideIds.stream()
                         .filter(other -> calc.placement.getOrDefault(other, 1) > placement).count();

@@ -43,6 +43,38 @@ it('repetir «empezar» tras perder la respuesta lleva la misma clave; otra part
   expect(keys()[2]).not.toBe(keys()[0]);
 });
 
+it('al cambiar de juego no se mandan los datos extra del anterior', async () => {
+  const field = (key: string, label: string) => ({
+    key,
+    label,
+    scope: 'MATCH' as const,
+    type: 'TEXT' as const,
+    options: null,
+  });
+  const base = league();
+  const games = base.games.map((game, index) => ({
+    ...game,
+    sheet: 'FINAL' as const,
+    rules: { fields: [index === 0 ? field('mapa', 'Mapa') : field('mazo', 'Mazo')] },
+  }));
+  const board = {
+    busy: false,
+    changeMatch: (action: () => Promise<unknown>) => action().catch(() => undefined),
+  };
+  render(
+    <MemoryRouter>
+      <NewMatch board={board as never} league={{ ...base, games }} />
+    </MemoryRouter>,
+  );
+  fireEvent.change(screen.getByLabelText('Mapa'), { target: { value: 'Europa' } });
+  fireEvent.click(screen.getByRole('radio', { name: games[1].name }));
+  fireEvent.change(screen.getByLabelText('Mazo'), { target: { value: 'Rojo' } });
+  await act(async () => void fireEvent.click(screen.getByRole('button', { name: /Empezar/ })));
+  expect(vi.mocked(createMatch).mock.calls[0][1].fields).toEqual({ mazo: 'Rojo' });
+  fireEvent.click(screen.getByRole('radio', { name: games[0].name }));
+  expect(screen.getByLabelText('Mapa')).toHaveValue('Europa');
+});
+
 it('en la primera partida de la quedada salen marcados quienes dijeron que vienen', () => {
   const base = league();
   const [a, b, c] = base.players.map((player) => player.id);

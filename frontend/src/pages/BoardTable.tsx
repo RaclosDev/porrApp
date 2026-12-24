@@ -1,3 +1,4 @@
+import type { KeyboardEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import LeagueHero from '../components/league/LeagueHero';
@@ -16,6 +17,7 @@ import {
   podiumSteps,
   pointsLabel,
   sideName,
+  signed,
   standingRanks,
   winnerText,
 } from '../components/board/boardFormat';
@@ -336,8 +338,7 @@ function Tonight({
               <RosterAvatar playerId={id} name={names.get(id) ?? '?'} size={28} zoomable named />
               <RosterName playerId={id} name={names.get(id) ?? '?'} />
               <strong>
-                +
-                <AnimatedNumber value={total} format={(n) => String(Math.round(n * 100) / 100)} />
+                <AnimatedNumber value={total} format={(n) => signed(Math.round(n * 100) / 100)} />
               </strong>
             </li>
           ))}
@@ -345,6 +346,19 @@ function Tonight({
       )}
     </section>
   );
+}
+
+/** Las flechas pasan de una respuesta a otra; Espacio o Intro la manda. */
+function moveFocus(event: KeyboardEvent<HTMLButtonElement>) {
+  const next = /^Arrow(Right|Down)$/.test(event.key);
+  if (!next && !/^Arrow(Left|Up)$/.test(event.key)) return;
+  event.preventDefault();
+  const { currentTarget: button } = event;
+  const row = button.parentElement!;
+  const target = next
+    ? (button.nextElementSibling ?? row.firstElementChild)
+    : (button.previousElementSibling ?? row.lastElementChild);
+  (target as HTMLElement).focus();
 }
 
 /** Quedada programada: cada uno dice si viene, como en el póker. */
@@ -419,12 +433,14 @@ function NightCard({
       )}
       {league.myPlayerId && (
         <div className="board-answers" role="radiogroup" aria-label="¿Vienes?">
-          {ANSWERS.map((item) => (
+          {ANSWERS.map((item, index) => (
             <button
               key={item.value}
               type="button"
               role="radio"
               aria-checked={mine === item.value}
+              tabIndex={mine === item.value || (!mine && index === 0) ? 0 : -1}
+              onKeyDown={moveFocus}
               className={mine === item.value ? 'glass-btn primary-btn' : 'glass-btn'}
               disabled={board.busy}
               onClick={() => answer(item.value)}

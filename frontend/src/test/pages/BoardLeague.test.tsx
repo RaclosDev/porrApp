@@ -305,6 +305,20 @@ describe('Mesa de la liga de juegos', () => {
     await waitFor(() => expect(sent('PUT', '/nights/1/answer')).toBeDefined());
   });
 
+  it('«¿Vienes?» se recorre con las flechas sin mandar nada hasta elegir', async () => {
+    show('/');
+    const group = (await screen.findAllByRole('radiogroup', { name: '¿Vienes?' }))[0];
+    const options = within(group).getAllByRole('radio');
+    expect(options.filter((option) => option.tabIndex === 0)).toHaveLength(1);
+    options[0].focus();
+    fireEvent.keyDown(options[0], { key: 'ArrowRight' });
+    expect(options[1]).toHaveFocus();
+    fireEvent.keyDown(options[1], { key: 'ArrowLeft' });
+    fireEvent.keyDown(options[0], { key: 'ArrowLeft' });
+    expect(options[2]).toHaveFocus();
+    expect(sent('PUT', '/answer')).toBeUndefined();
+  });
+
   it('liga vacía: la mesa libre explica que no hace falta preparar nada', async () => {
     state.league = league({ games: [], playing: [], tonight: null, upcoming: [], leader: null });
     vi.mocked(request).mockImplementation(async (path, options) =>
@@ -615,6 +629,20 @@ describe('Ranking, historial, ficha y torneo', () => {
     expect(await screen.findByRole('dialog', { name: 'Perfil de Bea' })).toBeInTheDocument();
   });
 
+  it('el cromo de quien va empatado dice el mismo puesto que el ranking', async () => {
+    const [ana, , bea] = standings.rows;
+    vi.mocked(request).mockImplementation(async (path, options) =>
+      path.includes('/standings')
+        ? { ...standings, rows: [ana, { ...ana, playerId: bea.playerId, name: 'Bea' }] }
+        : fakeServer(path, options as { method?: string }),
+    );
+    show('/ranking');
+    const table = await screen.findByRole('table');
+    fireEvent.click(within(table).getAllByRole('button', { name: 'Ver el perfil de Bea' })[0]);
+    const card = await screen.findByRole('dialog', { name: 'Perfil de Bea' });
+    expect(await within(card).findByText(/1\.º de la liga/)).toBeInTheDocument();
+  });
+
   it('ranking vacío', async () => {
     vi.mocked(request).mockImplementation(async (path, options) =>
       path.includes('/standings')
@@ -663,6 +691,22 @@ describe('Ranking, historial, ficha y torneo', () => {
       `/partida?m=${tie.id}`,
     );
     expect(screen.queryByRole('button', { name: /Emparejar/ })).not.toBeInTheDocument();
+  });
+
+  it('eliminatoria empatada de otro día: quien ni la juega ni organiza no ve corregir', async () => {
+    const tie = summary({ tournamentRound: 1, status: 'FINISHED' });
+    state.league = league({ admin: false, myPlayerId: 99, tonight: null });
+    vi.mocked(request).mockImplementation(async (path, options) =>
+      path.endsWith('/tournament')
+        ? tournament({
+            format: 'KNOCKOUT',
+            matches: [{ ...tie, sides: tie.sides.map((side) => ({ ...side, placement: 1 })) }],
+          })
+        : fakeServer(path, options as { method?: string }),
+    );
+    show('/torneo?n=1');
+    expect(await screen.findByText(/han empatado/)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Corregir resultado' })).not.toBeInTheDocument();
   });
 
   it('torneo terminado dice quién gana', async () => {
@@ -749,6 +793,26 @@ describe('Ajustes de la liga', () => {
     await waitFor(() => expect(sent('POST', '/board/9/nights')).toBeDefined());
     fireEvent.click(screen.getByRole('button', { name: 'Quitar' }));
     await waitFor(() => expect(sent('DELETE', '/nights/2')).toBeDefined());
+  });
+
+  it('un miembro no ve quitar la quedada de otro ni un lápiz en jugadores ajenos', async () => {
+    const base = league();
+    state.league = league({
+      admin: false,
+      upcoming: base.upcoming.map((item) => ({ ...item, canDelete: false })),
+    });
+    show('/liga-juegos');
+    expect(await screen.findByRole('button', { name: 'Ana' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Bea' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Quitar' })).not.toBeInTheDocument();
+  });
+
+  it('con torneo hoy, dice que solo cabe uno al día', async () => {
+    const base = league();
+    state.league = league({ tonight: { ...base.tonight!, format: 'SWISS' } });
+    show('/liga-juegos');
+    expect(await screen.findByText(/Solo cabe uno al día/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Empezar un torneo/ })).not.toBeInTheDocument();
   });
 
   it('torneo: formato, juego y jugadores', async () => {
