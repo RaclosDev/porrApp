@@ -10,6 +10,7 @@ import app.porrapp.model.MatchSelectionMode;
 import app.porrapp.model.Membership;
 import app.porrapp.model.PoolFormat;
 import app.porrapp.model.PredictionLockMode;
+import app.porrapp.model.SeasonPhase;
 import app.porrapp.model.UserAccount;
 import app.porrapp.repository.EditionFollowedTeamRepository;
 import app.porrapp.repository.EditionRepository;
@@ -48,6 +49,7 @@ public class LeagueRepeatService {
     private final EditionFollowedTeamRepository followedTeamRepository;
     private final LeagueSeasons leagueSeasons;
     private final LeagueSetupService leagueSetupService;
+    private final LeaguePrizesService leaguePrizesService;
     private final ProfileImageService profileImageService;
     private final ApplicationEventPublisher eventPublisher;
 
@@ -90,7 +92,12 @@ public class LeagueRepeatService {
                 edition.getPoolFormat(), edition.isPichichi(), null, null)
                 .withSeasonPhases(edition.getSeasonPhases()), setup(old, edition, next));
         created.setPreviousLeagueId(old.getId());
+        if (old.isEntryFee()) created.setEntryFeeNote(old.getEntryFeeNote());
         created = leagueRepository.save(created);
+        if (!old.isPublicLeague()) {
+            leaguePrizesService.copyTerms(old.getId(), created.getId(),
+                    edition.getPoolFormat() == PoolFormat.MATCH_DAY || edition.playsPhase(SeasonPhase.MATCHDAYS));
+        }
         int members = copyMembers(old, created, admin);
         profileImageService.copyLeagueImage(old, created);
 

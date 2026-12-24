@@ -1,6 +1,7 @@
 package app.porrapp;
 
 import app.porrapp.config.DataInitializer;
+import app.porrapp.dto.LeaguePrizesConfig;
 import app.porrapp.dto.LeagueResponseDTO;
 import app.porrapp.dto.MatchSelectionRequest;
 import app.porrapp.exception.BusinessException;
@@ -27,6 +28,7 @@ import app.porrapp.repository.TeamRepository;
 import app.porrapp.repository.UserAccountRepository;
 import app.porrapp.scoring.ScoringRuleSet;
 import app.porrapp.service.league.LeagueMembershipService;
+import app.porrapp.service.league.LeaguePrizesService;
 import app.porrapp.service.league.LeagueRepeatService;
 import app.porrapp.service.league.LeagueService;
 import app.porrapp.service.league.LeagueSetup;
@@ -48,6 +50,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -70,6 +73,7 @@ class LeagueRepeatIntegrationTest {
     @Autowired private LeagueSetupService leagueSetupService;
     @Autowired private LeagueRepeatService leagueRepeatService;
     @Autowired private LeagueService leagueService;
+    @Autowired private LeaguePrizesService prizesService;
     @Autowired private LeagueMembershipService membershipService;
     @Autowired private CompetitionRepository competitions;
     @Autowired private MatchRepository matches;
@@ -176,6 +180,42 @@ class LeagueRepeatIntegrationTest {
                 .filteredOn(dto -> dto.getId().equals(old.getId()))
                 .singleElement()
                 .satisfies(dto -> assertThat(dto.getNextLeagueId()).isEqualTo(repeated.getId()));
+    }
+
+    @Test
+    @DisplayName("Se lleva el texto de la cuota y cómo se reparte el bote, no las jornadas ni quién no pagaba")
+    void repeatsTheFeeNoteAndThePrizeTerms() {
+        League old = leagueSetupService.create(official("Con bote"),
+                new LeagueSetup(null, true, null, null, null, null));
+        leagueService.updateLeague(old.getId(), null, null, null, "5 € por Bizum", admin.getGoogleEmail());
+        LeaguePrizesConfig prizes = new LeaguePrizesConfig(500, 5, "Jornada 3", "Jornada 30", 40, List.of(70, 30),
+                Map.of("Jornada 3", List.of("u" + ana.getId())),
+                List.of(new LeaguePrizesConfig.PaidTerms("Jornada 7", 300, 5, 100, List.of(100))));
+        prizesService.save(old.getId(), prizes, null, admin.getGoogleEmail());
+        newSeason();
+
+        League repeated = leagueRepeatService.repeat(old.getId(), admin.getGoogleEmail());
+
+        assertThat(leagues.findById(repeated.getId()).orElseThrow().getEntryFeeNote()).isEqualTo("5 € por Bizum");
+        assertThat(prizesService.get(repeated.getId(), admin.getGoogleEmail()).config())
+                .isEqualTo(new LeaguePrizesConfig(500, 5, null, null, 40, List.of(70, 30), null, null));
+        // Los de la liga terminada no cambian.
+        assertThat(prizesService.get(old.getId(), admin.getGoogleEmail()).config()).isEqualTo(prizes);
+    }
+
+    @Test
+    @DisplayName("Sin premios por jornadas, el bote repetido se paga una vez y al final")
+    void repeatsThePrizesOfALeagueWithoutRounds() {
+        League old = leagueSetupService.create(new NewLeague("Superviviente", admin.getGoogleEmail(), played.getId(),
+                PoolFormat.SURVIVOR, false, null, null), LeagueSetup.NONE);
+        prizesService.save(old.getId(), new LeaguePrizesConfig(500, 5, null, null, 40, List.of(100), null, null),
+                null, admin.getGoogleEmail());
+        newSeason();
+
+        League repeated = leagueRepeatService.repeat(old.getId(), admin.getGoogleEmail());
+
+        assertThat(prizesService.get(repeated.getId(), admin.getGoogleEmail()).config())
+                .isEqualTo(new LeaguePrizesConfig(500, null, null, null, 0, List.of(100), null, null));
     }
 
     @Test

@@ -58,6 +58,21 @@ public class LeaguePrizesService {
         return new LeaguePrizesResponse(next, versionOf(prizes));
     }
 
+    /**
+     * Lleva a una liga repetida cómo se juega el bote. Las jornadas, quién no pagaba y los pagos ya hechos eran
+     * de la temporada pasada y no se llevan.
+     *
+     * @param byRounds si la liga nueva puntúa por jornadas; si no, se paga una vez y el bote se reparte al acabar
+     */
+    @Transactional
+    public void copyTerms(Long fromLeagueId, Long toLeagueId, boolean byRounds) {
+        prizesRepository.findById(fromLeagueId).map(this::configOf).ifPresent(old -> {
+            LeaguePrizesConfig terms = new LeaguePrizesConfig(old.feeCents(), byRounds ? old.roundsPerPayment() : null,
+                    null, null, byRounds ? old.roundPercent() : 0, old.shares(), null, null);
+            prizesRepository.save(new LeaguePrizes(toLeagueId, objectMapper.writeValueAsString(terms), nextUpdate(null)));
+        });
+    }
+
     private LeaguePrizesConfig configOf(LeaguePrizes prizes) {
         return objectMapper.readValue(prizes.getConfigJson(), LeaguePrizesConfig.class);
     }
