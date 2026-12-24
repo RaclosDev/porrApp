@@ -1,6 +1,7 @@
 package app.porrapp.service.formulaone;
 
 import app.porrapp.dto.GrandPrixBoardDTO;
+import app.porrapp.dto.GrandPrixPickRequest;
 import app.porrapp.exception.BusinessException;
 import app.porrapp.model.Competition;
 import app.porrapp.model.Edition;
@@ -14,6 +15,8 @@ import app.porrapp.model.UserAccount;
 import app.porrapp.repository.EditionRepository;
 import app.porrapp.repository.MatchPredictionRepository;
 import app.porrapp.repository.MatchRepository;
+import app.porrapp.repository.MembershipRepository;
+import app.porrapp.repository.UserAccountRepository;
 import app.porrapp.service.league.LeagueService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -52,6 +55,10 @@ class GrandPrixSeasonPicksTest {
     private MatchRepository matchRepository;
     @Mock
     private MatchPredictionRepository matchPredictionRepository;
+    @Mock
+    private UserAccountRepository userAccountRepository;
+    @Mock
+    private MembershipRepository membershipRepository;
     @Mock
     private LeagueService leagueService;
 
@@ -165,6 +172,24 @@ class GrandPrixSeasonPicksTest {
 
         assertTrue(service.seasonPicks(EMAIL, GROUP_ID).isEmpty());
         verify(matchPredictionRepository, never()).findWithMatchAndUserByEditionId(100L);
+    }
+
+    @Test
+    @DisplayName("Con el calendario del año siguiente ya cargado, la liga sigue en su temporada")
+    void theNextCalendarIsNotTheirs() {
+        competition.setSeason("2026");
+        Match last = grandPrix(1, Instant.parse("2026-12-05T14:00:00Z"), true);
+        Match nextYear = grandPrix(2, Instant.parse("2027-03-13T14:00:00Z"), false);
+        when(matchRepository.findById(2L)).thenReturn(Optional.of(nextYear));
+        when(userAccountRepository.findByGoogleEmail(EMAIL))
+                .thenReturn(Optional.of(UserAccount.builder().id(1L).googleEmail(EMAIL).build()));
+        when(membershipRepository.existsById(any())).thenReturn(true);
+
+        assertEquals(List.of(last), GrandPrixService.season(competition, List.of(last, nextYear), now));
+        BusinessException error = assertThrows(BusinessException.class, () -> service.savePick(EMAIL, GROUP_ID, 2L,
+                new GrandPrixPickRequest(1L, 2L, 3L, 1L, null)));
+        assertTrue(error.getMessage().contains("próxima temporada"));
+        verify(matchPredictionRepository, never()).save(any());
     }
 
     @Test
