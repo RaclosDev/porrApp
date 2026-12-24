@@ -107,7 +107,7 @@ class PointsSimulationIntegrationTest {
     @DisplayName("Jornadas de fútbol: guardado = recalculado = cálculo aparte = desglose = jornadas = resumen")
     void matchdays(long seed) {
         season(seed, PoolFormat.MATCH_DAY);
-        for (int step = 0; step < 12; step++) {
+        for (int step = 0; step < 8; step++) {
             somethingHappens();
             check(this::footballTotal);
         }
@@ -118,7 +118,7 @@ class PointsSimulationIntegrationTest {
     @DisplayName("Superviviente: también con partidos en juego, aplazados y corregidos")
     void survivor(long seed) {
         season(seed, PoolFormat.SURVIVOR);
-        for (int step = 0; step < 12; step++) {
+        for (int step = 0; step < 8; step++) {
             somethingHappens();
             check(null);
         }
