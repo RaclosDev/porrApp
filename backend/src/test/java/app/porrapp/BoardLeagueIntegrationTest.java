@@ -627,6 +627,55 @@ class BoardLeagueIntegrationTest {
     }
 
     @Test
+    void factionsCanChangeAfterReopeningAndThePointsFollowThePeople() throws Exception {
+        UserAccount ana = user("Ana");
+        JsonNode league = ok(send("POST", "/api/board", ana, Map.of("creationKey", UUID.randomUUID(),
+                "name", "Los lobos", "players", List.of("Bea", "Carlos", "Dani"))), 201);
+        String base = "/api/board/" + league.get("id").asLong();
+        Map<String, Long> player = new java.util.HashMap<>();
+        ok(send("GET", base, ana, null), 200).get("players")
+                .forEach(p -> player.put(p.get("name").asText(), p.get("id").asLong()));
+        long wolves = ok(send("POST", base + "/games", ana, Map.of("templateKey", "hombres-lobo")), 201).get("id").asLong();
+        JsonNode match = ok(send("POST", base + "/matches", ana, Map.of("gameId", wolves, "sides", List.of(
+                List.of(player.get("Ana"), player.get("Bea")), List.of(player.get("Carlos"), player.get("Dani"))))), 201);
+        String sheet = base + "/matches/" + match.get("id").asLong();
+        long first = match.get("sides").get(0).get("id").asLong();
+        long second = match.get("sides").get(1).get("id").asLong();
+        ok(send("PUT", sheet + "/fields", ana, Map.of("sideFields", Map.of(String.valueOf(first), Map.of("rol", "Lobos")))), 200);
+        List<Map<String, Object>> firstWins = List.of(Map.of("sideId", first, "won", true), Map.of("sideId", second, "won", false));
+        assertThat(ok(send("POST", sheet + "/entries", ana, Map.of("values", firstWins)), 201).get("status").asText())
+                .isEqualTo("FINISHED");
+        List<List<Long>> real = List.of(List.of(player.get("Carlos")),
+                List.of(player.get("Ana"), player.get("Bea"), player.get("Dani")));
+        assertThat(send("PUT", sheet + "/sides", ana, Map.of("sides", real)).statusCode()).isEqualTo(409);
+
+        ok(send("POST", sheet + "/reopen", ana, null), 200);
+        // Con el resultado puesto, los bandos son los mismos: ninguno se queda vacío ni aparece otro.
+        assertThat(send("PUT", sheet + "/sides", ana, Map.of("sides", List.of(List.of(),
+                List.of(player.get("Ana"), player.get("Carlos"))))).statusCode()).isEqualTo(400);
+        JsonNode changed = ok(send("PUT", sheet + "/sides", ana, Map.of("sides", real)), 200);
+        assertThat(changed.get("entries")).hasSize(1);
+        assertThat(changed.get("sides").get(0).get("id").asLong()).isEqualTo(first);
+        assertThat(changed.get("sides").get(0).get("fields").get("rol").asText()).isEqualTo("Lobos");
+        assertThat(changed.get("sides").get(0).get("playerIds")).hasSize(1);
+        JsonNode done = ok(send("PUT", sheet + "/entries/" + changed.get("entries").get(0).get("id").asLong(), ana,
+                Map.of("expectedVersion", changed.get("version").asInt(), "values", firstWins)), 200);
+        assertThat(done.get("status").asText()).isEqualTo("FINISHED");
+
+        JsonNode rows = ok(send("GET", base + "/standings?season=all", ana, null), 200).get("rows");
+        Map<String, Integer> wins = new java.util.HashMap<>();
+        rows.forEach(row -> wins.put(row.get("name").asText(), row.get("wins").asInt()));
+        assertThat(wins).containsEntry("Carlos", 1).containsEntry("Ana", 0).containsEntry("Bea", 0).containsEntry("Dani", 0);
+        int winner = 0;
+        int best = 0;
+        for (JsonNode row : rows) {
+            if (row.get("name").asText().equals("Carlos")) winner = row.get("leaguePoints").asInt();
+            else best = Math.max(best, row.get("leaguePoints").asInt());
+        }
+        assertThat(winner).isGreaterThan(best);
+    }
+
+    @Test
     void aLeagueTournamentPlaysEveryPairOnceWithOnlyTheChosenPlayers() throws Exception {
         UserAccount owner = user("Organiza");
         JsonNode league = ok(send("POST", "/api/board", owner, Map.of("creationKey", UUID.randomUUID(), "name", "Liguilla",

@@ -470,7 +470,10 @@ public class BoardMatchService {
         return result;
     }
 
-    /** Rehace los lados (parejas o bandos) mientras no haya nada apuntado; en bandos, también justo antes del ganador. */
+    /**
+     * Rehace los lados (parejas o bandos) mientras no haya nada apuntado. Los bandos de un juego de un solo
+     * resultado se saben al acabar: con la partida reabierta se cambian las personas y el resultado se queda.
+     */
     @Transactional
     public BoardDTO.Match regroup(String email, Long leagueId, Long matchId, BoardDTO.SidesRequest request) {
         Long userId = access.userId(email);
@@ -478,16 +481,30 @@ public class BoardMatchService {
         BoardMatch match = locked(leagueId, matchId);
         requirePlaying(match);
         requireVersion(match, request.expectedVersion());
-        if (entries.countByMatchId(matchId) > 0) throw BusinessException.conflict("Ya hay algo apuntado: quítalo antes de cambiar los equipos");
+        boolean noted = entries.countByMatchId(matchId) > 0;
+        if (noted && (!"FACTIONS".equals(match.getRules().teams()) || match.getTournamentRound() != null
+                || !BoardRules.singleShot(match.getSheet(), match.getRules()))) {
+            throw BusinessException.conflict("Ya hay algo apuntado: quítalo antes de cambiar los equipos");
+        }
         BoardGame game = games.findById(match.getGameId()).orElseThrow(() -> BusinessException.badRequest("Juego no válido"));
         List<List<Long>> sideList = sidesFor(game, cleanSides(leagueId, request.sides()));
-        sides.deleteAll(sides.findByMatchIdOrderBySeatAsc(matchId));
-        sides.flush();
+        List<BoardMatchSide> before = sides.findByMatchIdOrderBySeatAsc(matchId);
+        if (noted) {
+            // Lo apuntado va por bando: cada uno sigue siendo el mismo, en su orden, y solo cambia quién está en él.
+            if (sideList.size() != before.size()) throw BusinessException.badRequest("Cada bando tiene que tener a alguien");
+            sidePlayers.deleteAll(sidePlayers.findBySideIdIn(before.stream().map(BoardMatchSide::getId).toList()));
+            sidePlayers.flush();
+        } else {
+            sides.deleteAll(before);
+            sides.flush();
+        }
         for (int seat = 0; seat < sideList.size(); seat++) {
             String name = request.sideNames() != null && seat < request.sideNames().size()
                     ? BoardAccess.clean(request.sideNames().get(seat)) : "";
-            BoardMatchSide side = sides.save(BoardMatchSide.builder().matchId(matchId).seat(seat)
-                    .name(name.isEmpty() ? null : name).build());
+            BoardMatchSide side = noted ? before.get(seat)
+                    : BoardMatchSide.builder().matchId(matchId).seat(seat).build();
+            if (!noted || request.sideNames() != null) side.setName(name.isEmpty() ? null : name);
+            side = sides.save(side);
             for (Long playerId : sideList.get(seat)) sidePlayers.save(new BoardSidePlayer(side.getId(), playerId, leagueId));
         }
         sides.flush();

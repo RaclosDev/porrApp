@@ -1,12 +1,18 @@
 import { Check } from 'lucide-react';
 import { useCopiedFlag } from '../../../hooks/useCopiedFlag';
-import { isSolo } from '../boardFormat';
+import { isSingleShot, isSolo } from '../boardFormat';
 import type { SheetPartProps } from './sheetTypes';
 
 /** Lo que se puede hacer con la partida entera: terminarla, repetirla, compartirla, reabrirla o borrarla. */
 export default function SheetButtons({ match, actions }: Omit<SheetPartProps, 'label'>) {
   const playing = match.status === 'PLAYING';
   const manual = match.rules.leagueSystem === 'MANUAL' && !isSolo(match);
+  // Los bandos secretos se saben al acabar: con el resultado ya puesto (reabierta), aún se cambian.
+  const canRegroup =
+    match.entries.length === 0 ||
+    (match.rules.teams === 'FACTIONS' &&
+      isSingleShot(match.sheet, match.rules) &&
+      !match.tournamentRound);
   // «Enlace para mirar» dice «Copiado» 2 s tras copiar.
   const [copied, copiedFlag] = useCopiedFlag<'watch'>();
   return (
@@ -66,7 +72,7 @@ export default function SheetButtons({ match, actions }: Omit<SheetPartProps, 'l
           )}
         </button>
       )}
-      {playing && actions.regroup && match.entries.length === 0 && match.sides.length > 1 && (
+      {playing && actions.regroup && canRegroup && match.sides.length > 1 && (
         <button type="button" className="glass-btn" onClick={actions.regroup}>
           {match.rules.teams === 'FACTIONS' ? 'Cambiar bandos' : 'Cambiar equipos'}
         </button>

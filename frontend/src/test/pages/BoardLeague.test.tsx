@@ -521,6 +521,32 @@ describe('Hoja de la partida', () => {
     });
   });
 
+  it('por bandos: reabierta, se cambian los bandos sin perder el resultado; en torneo, no', async () => {
+    state.match = match('WINNER', { teams: 'FACTIONS' });
+    const { unmount } = show('/partida?m=501');
+    fireEvent.click(await screen.findByRole('button', { name: 'Cambiar bandos' }));
+    const move = (name: string, side: string) =>
+      fireEvent.click(
+        within(screen.getByRole('radiogroup', { name: `Lado de ${name}` })).getByRole('radio', {
+          name: side,
+        }),
+      );
+    // Con el resultado puesto, un bando vacío movería los puntos de sitio.
+    move('Carlos', '2');
+    expect(screen.getByRole('button', { name: 'Guardar' })).toBeDisabled();
+    move('Ana', '3');
+    move('Bea', '1');
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(sent('PUT', '/matches/501/sides')).toBeDefined());
+    expect(sent('PUT', '/matches/501/sides')?.json).toMatchObject({ sides: [[12], [13], [11]] });
+    unmount();
+
+    state.match = match('WINNER', { teams: 'FACTIONS' }, { tournamentRound: 1 });
+    show('/partida?m=501');
+    await screen.findByRole('region', { name: 'Apuntar' });
+    expect(screen.queryByRole('button', { name: 'Cambiar bandos' })).not.toBeInTheDocument();
+  });
+
   it('apuntar, corregir, borrar y terminar llevan la versión de la hoja que se tiene delante', async () => {
     state.match = { ...match('ROUND_POINTS'), version: 7 };
     show('/partida?m=501');

@@ -328,7 +328,7 @@ function SheetView({
   );
 }
 
-/** Rehacer parejas o bandos antes de apuntar nada (en Hombres lobo, al acabar). */
+/** Rehacer parejas antes de apuntar nada, o bandos también con el resultado puesto (en Hombres lobo, al acabar). */
 function Regroup({
   match,
   names,
@@ -386,7 +386,8 @@ function Regroup({
         <button
           type="button"
           className="glass-btn primary-btn"
-          disabled={busy || teams.length < 2}
+          // Con el resultado puesto, cada bando conserva el suyo: ninguno puede quedarse vacío.
+          disabled={busy || teams.length < (match.entries.length > 0 ? count : 2)}
           onClick={() =>
             onSave(
               teams.map((team) => team.ids),
