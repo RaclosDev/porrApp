@@ -17,6 +17,7 @@ import {
   nextTournamentRound,
 } from '../services/endpoints/board';
 import { queryKeys } from '../services/queryKeys';
+import { LIVE_OFFLINE_POLL_MS, useLivePollInterval } from '../services/socketStatus';
 import { celebrate } from '../utils/celebrate';
 import { confirmAction } from '../utils/confirmAction';
 
@@ -30,11 +31,15 @@ export default function BoardTournament({ leagueId }: { leagueId: string }) {
   const [params] = useSearchParams();
   const nightId = params.get('n') ?? '';
   const names = useMemo(() => nameMap(board.league?.players ?? []), [board.league?.players]);
+  const poll = useLivePollInterval();
   const tournament = useQuery({
     queryKey: queryKeys.boardTournament(board.id, nightId),
     queryFn: () => fetchTournament(board.id, nightId),
     enabled: nightId !== '',
     retry: false,
+    // Con el canal abierto los avisos llegan solos; sin él, un torneo sin acabar se vuelve a pedir.
+    refetchInterval: ({ state }) =>
+      poll === LIVE_OFFLINE_POLL_MS && state.data?.finished === false && poll,
   });
 
   // Al terminar una ronda, la clasificación reordena sus filas con un deslizamiento.

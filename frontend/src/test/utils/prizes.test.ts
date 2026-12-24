@@ -222,6 +222,86 @@ describe('cambiar la cuota, el reparto o el tamaño del pago a mitad', () => {
     expect(pots).toEqual([2000, 2000, 2000, 4000, 4000, 4000]);
   });
 
+  it('un partido adelantado del pago siguiente no salta el que está en curso', () => {
+    const rounds = Array.from({ length: 10 }, (_, i) => ({
+      ...round(i + 1, { 1: 9 }, i === 2 || i === 8 ? 'live' : i < 2 ? 'done' : 'upcoming'),
+      current: i === 2,
+    }));
+    const at = { ...input(config(), 0), rounds };
+    expect(currentPeriodIndex(prizePeriods(at))).toBe(0);
+    const next = withPaidKept(at, { ...config(), feeCents: 1000 });
+    expect(prizePeriods({ ...at, config: next }).map((p) => p.potCents)).toEqual([4000, 4000]);
+  });
+
+  describe('con una jornada aplazada', () => {
+    /** Doce jornadas jugadas de veinte, con la 7 pendiente: el pago actual es el de la 11 a la 15. */
+    const rounds = Array.from({ length: 20 }, (_, i) =>
+      round(i + 1, { 1: 9, 2: 6 }, i === 6 ? 'live' : i < 12 ? 'done' : 'upcoming'),
+    );
+    const at = (saved: PrizesConfig) => ({ ...input(saved, 0), rounds });
+    const keep = (saved: PrizesConfig, over: Partial<PrizesConfig>) =>
+      withPaidKept(at(saved), { ...saved, ...over });
+    const paid = (saved: PrizesConfig) =>
+      prizePeriods(at(saved)).map((p) => [p.labels[0], p.labels.length, p.potCents]);
+    const before = paid(config());
+
+    it('la cuota nueva vale desde el pago actual y el que espera se queda como estaba', () => {
+      const next = keep(config(), { feeCents: 1000 });
+      expect(paid(next)).toEqual([
+        ['Jornada 1', 5, 2000],
+        ['Jornada 6', 5, 2000],
+        ['Jornada 11', 5, 4000],
+        ['Jornada 16', 5, 4000],
+      ]);
+      // Al jugarse el aplazado, tampoco cambia.
+      const played = rounds.map((item, i) => (i === 6 ? { ...item, finished: true } : item));
+      expect(prizePeriods({ ...at(next), rounds: played })[1]).toEqual(
+        prizePeriods({ ...at(config()), rounds: played })[1],
+      );
+    });
+
+    it('el tamaño nuevo no parte el pago que espera', () => {
+      expect(paid(keep(config(), { roundsPerPayment: 2 })).slice(0, 4)).toEqual([
+        ['Jornada 1', 5, 2000],
+        ['Jornada 6', 5, 2000],
+        ['Jornada 11', 2, 2000],
+        ['Jornada 13', 2, 2000],
+      ]);
+    });
+
+    it('«Hasta» no lo recorta y «Desde» no se mueve', () => {
+      expect(paid(keep(config(), { toRound: 'Jornada 8' }))).toEqual(before.slice(0, 2));
+      expect(paid(keep(config(), { toRound: 'Jornada 13' }))).toEqual([
+        ...before.slice(0, 2),
+        ['Jornada 11', 3, 2000],
+      ]);
+      expect(paid(keep(config(), { fromRound: 'Jornada 3' }))).toEqual(before);
+    });
+
+    it('dos cambios seguidos: el del medio no deja rastro', () => {
+      const typo = keep(config(), { feeCents: 10_000 });
+      const next = keep(typo, { feeCents: 1000 });
+      expect(paid(next).map(([, , pot]) => pot)).toEqual([2000, 2000, 4000, 4000]);
+    });
+
+    it('un cambio de un pago anterior se conserva', () => {
+      const first = withPaidKept(input(config(), 6), { ...config(), feeCents: 700 });
+      const next = keep(first, { feeCents: 1000 });
+      expect(paid(next).map(([, , pot]) => pot)).toEqual([2000, 2800, 4000, 4000]);
+    });
+
+    it('si el aplazado es del primer pago, tampoco se rehace', () => {
+      const first = season(6).map((item, i) => (i === 2 ? { ...item, finished: false } : item));
+      const saved = { ...input(config(), 6), rounds: first };
+      const next = withPaidKept(saved, { ...config(), feeCents: 1000, fromRound: 'Jornada 2' });
+      expect(prizePeriods({ ...saved, config: next }).map((p) => [p.key, p.potCents])).toEqual([
+        ['Jornada 1', 2000],
+        ['Jornada 6', 4000],
+        ['Jornada 11', 4000],
+      ]);
+    });
+  });
+
   it('con todo terminado no cambia nada, vaya o no por jornadas', () => {
     expect(paysOf(change(config(), { feeCents: 1000 }, 12, true), 12)[0]).toEqual([
       'Jornada 1',

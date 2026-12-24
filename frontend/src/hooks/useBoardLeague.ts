@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { hashKey, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { type BoardLeague, type BoardMatch } from '../services/endpoints/board';
 import { boardLeagueQuery } from '../services/leagueScreenQueries';
@@ -93,7 +93,14 @@ export function useBoardLeague(leagueId: string | null) {
   const changeMatch = async (action: () => Promise<BoardMatch>, failure: string) => {
     const next = await run(action, failure);
     if (next) {
-      queryClient.setQueryData(queryKeys.boardMatch(id, next.id), next);
+      const sheet = queryKeys.boardMatch(id, next.id);
+      queryClient.setQueryData(sheet, next);
+      // El torneo, el ranking y el historial quedan viejos: se piden al volver a ellos, no ahora.
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.tracker(id),
+        predicate: (cached) => hashKey(cached.queryKey) !== hashKey(sheet),
+        refetchType: 'none',
+      });
       void queryClient.invalidateQueries({ queryKey: queryKeys.tracker(id), exact: true });
     }
     return next;

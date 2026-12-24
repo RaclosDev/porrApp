@@ -75,6 +75,8 @@ export interface LeagueHomeData {
      * empezar o acabada, cuadros) sigue «Ver todo».
      */
     flipped?: Match[];
+    /** Jornada que enseña la portada, si cada partido se abre en Jornadas. */
+    round?: string | null;
     /** Aplazados de otra jornada que se juegan con esta, con la jornada a la que pertenecen. */
     lateRounds?: Map<Match['id'], string>;
     /** Adelantados de una jornada posterior que se juegan con la actual, con su jornada. */
@@ -249,6 +251,7 @@ export function useLeagueHomeData(): LeagueHomeData {
           flipped: ufc ? [] : current.flipped,
           lateRounds: current.lateRounds,
           earlyRounds: current.earlyRounds,
+          round: season ? null : round,
           to: season ? seasonTo : '/jornadas',
           pendingTo: season ? '/prediction' : undefined,
           action: 'hacer tu predicción',

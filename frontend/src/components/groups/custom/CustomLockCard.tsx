@@ -58,6 +58,7 @@ function closingText({
   ties,
   groups,
   standings,
+  reversible,
 }: Awaited<ReturnType<typeof fetchLockClosing>>): string {
   const some = (count: number, one: string, many: string) =>
     count > 0 ? [`${count} ${count === 1 ? one : many}`] : [];
@@ -69,7 +70,7 @@ function closingText({
   ];
   if (parts.length === 0) return '';
   const verb = matches + ties + groups + Number(standings) === 1 ? 'cierra' : 'cierran';
-  return `Se ${verb} ya ${parts.join(', ')} y no se puede deshacer.`;
+  return `Se ${verb} ya ${parts.join(', ')}${reversible ? '' : ' y no se puede deshacer'}.`;
 }
 
 /**

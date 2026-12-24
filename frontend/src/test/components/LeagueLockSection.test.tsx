@@ -146,6 +146,23 @@ describe('LeagueLockSection', () => {
     expect(api.setCustomLockConfig).toHaveBeenCalledOnce();
   });
 
+  it('si nada de lo que cierra tiene predicciones, no dice que no se pueda deshacer', async () => {
+    api.fetchLockClosing.mockResolvedValue({
+      matches: 1,
+      ties: 0,
+      groups: 0,
+      standings: false,
+      reversible: true,
+    });
+    setup('lol.worlds');
+    fireEvent.click(await screen.findByRole('radio', { name: 'Por partidos' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar cierre' }));
+    await waitFor(() =>
+      expect(useConfirmStore.getState().request?.message).toBe('Se cierra ya 1 partido.'),
+    );
+    await act(async () => answerConfirm(false));
+  });
+
   it('si no se puede saber qué cerraría, no guarda y lo dice', async () => {
     api.fetchLockClosing.mockRejectedValue(new Error('Sin conexión'));
     setup('lol.worlds');

@@ -2,7 +2,7 @@ import { appState } from '../context/leagueDataMock';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import toast from 'react-hot-toast';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import PrizesDialog from '../../components/league/prizes/PrizesDialog';
 import { ApiError } from '../../services/apiError';
 import type { Group } from '../../types/api';
@@ -242,4 +242,47 @@ it('cambiar la cuota a mitad apunta la de los pagos terminados y enseña la suya
   ]);
   fireEvent.click(screen.getByRole('button', { name: 'Pago siguiente' }));
   expect(screen.getByRole('button', { name: /^2 × 7\s€/ })).toBeInTheDocument();
+});
+
+describe('el resumen de los ajustes', () => {
+  /** Cinco jornadas, acabadas las dos primeras, y tres personas. */
+  const openForm = async (over: object) => {
+    const state = defaultState();
+    appState.mockImplementation(() => ({
+      ...state,
+      leaderboardData: [row(1, 'Ana'), row(2, 'Luis'), row(3, 'Sara')] as never,
+      leaderboardMatchdays: [1, 2, 3, 4, 5].map((n) => day(n, n < 3, n < 3 ? { 1: 9 } : {})),
+    }));
+    api.fetchLeaguePrizes.mockResolvedValue({ config: { ...config, ...over }, version: 1 });
+    setup(true);
+    fireEvent.click(await screen.findByRole('button', { name: 'Configurar los premios' }));
+  };
+  const summary = () => screen.getByText(/^Bote \d/).textContent?.replace(/\s/g, ' ');
+  afterEach(() => {
+    appState.mockImplementation(defaultState);
+  });
+
+  it('cuenta a quien juega el pago que viene, no a toda la liga', async () => {
+    await openForm({ excluded: { 'Jornada 3': ['u3'] } });
+    expect(summary()).toBe('Bote 10 € · 5 € por jornada');
+    fireEvent.change(screen.getByLabelText('Cuota por persona'), { target: { value: '8' } });
+    expect(summary()).toBe('Bote 16 € · 8 € por jornada');
+  });
+
+  it('reparte entre las jornadas que quedan, sin las de los pagos anteriores', async () => {
+    await openForm({});
+    fireEvent.click(screen.getByRole('tab', { name: 'Una vez' }));
+    // Quedan la 3, la 4 y la 5.
+    expect(summary()).toBe('Bote 15 € · 5 € por jornada');
+    fireEvent.click(screen.getByRole('tab', { name: 'Las dos' }));
+    expect(summary()).toBe('Bote 15 € · 2,50 € por jornada · 7,50 € al final');
+  });
+
+  it('con un número de jornadas sin sentido no calcula nada', async () => {
+    await openForm({});
+    fireEvent.change(screen.getByRole('textbox', { name: 'Jornadas por pago' }), {
+      target: { value: '-3' },
+    });
+    expect(screen.queryByText(/^Bote \d/)).not.toBeInTheDocument();
+  });
 });

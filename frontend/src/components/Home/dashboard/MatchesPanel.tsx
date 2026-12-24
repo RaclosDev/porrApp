@@ -105,8 +105,12 @@ export default function MatchesPanel({
                 if (hasVotes(voters.get(match.id))) return onShowVoters(match);
                 // Un adelantado o un aplazado de otra jornada abre la suya, no la actual.
                 const round =
-                  matches.earlyRounds?.get(match.id) ?? matches.lateRounds?.get(match.id);
-                void navigate(matches.to, round ? { state: { round } } : undefined);
+                  matches.earlyRounds?.get(match.id) ??
+                  matches.lateRounds?.get(match.id) ??
+                  matches.round;
+                // Por jugar, Jornadas se coloca en ese partido.
+                const at = match.finished ? { round } : { round, match: match.id };
+                void navigate(matches.to, round ? { state: at } : undefined);
               }}
               voters={voters.get(match.id)}
               onShowVoters={onShowVoters}

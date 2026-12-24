@@ -47,6 +47,8 @@ export interface PrizePeriod {
   status: PrizeStatus;
   /** Terminado y sin más jornadas que se le puedan sumar: cambiar los ajustes ya no lo toca. */
   closed: boolean;
+  /** Lleva la jornada en curso según el servidor, que no cuenta adelantados ni aplazados. */
+  current: boolean;
   /** Lo que ha puesto cada uno en él. */
   feeCents: number;
   /** Jornadas que cubre; vacío si la liga no va por jornadas. */
@@ -219,13 +221,13 @@ export function prizePeriods({
   const indexOf = (label: string | null) => rounds.findIndex((round) => round.label === label);
   const from = Math.max(0, indexOf(config.fromRound));
   const previous = config.previous ?? [];
-  // «Hasta» no recorta un pago ya terminado.
+  // «Hasta» no recorta un pago anterior al cambio.
   const chosen = indexOf(config.toRound);
   const to = chosen < 0 ? -1 : Math.max(chosen, ...previous.map(({ through }) => indexOf(through)));
   const end = to >= from ? to : rounds.length - 1;
   const chunks: { chunk: MatchdayPoints[]; terms: Terms; full: boolean }[] = [];
   for (let start = from; start <= end;) {
-    // Los pagos que ya habían terminado cuando se cambiaron los ajustes van con lo que valía entonces.
+    // Los pagos anteriores al que estaba en curso cuando se cambiaron los ajustes van con lo que valía entonces.
     const paid = previous.find((terms) => indexOf(terms.through) >= start);
     const terms = paid ?? config;
     const last = paid ? Math.min(end, indexOf(paid.through)) : end;
@@ -272,6 +274,7 @@ export function prizePeriods({
       key,
       status,
       closed: status === 'done' && (ended || full),
+      current: chunk.some((round) => round.current),
       feeCents: terms.feeCents,
       labels: chunk.map((round) => round.label),
       players: inPlay,
@@ -350,25 +353,53 @@ const TERMS: (keyof PrizesConfig)[] = [
 ];
 
 /**
- * Los ajustes nuevos, apuntando lo que valía hasta ahora para los pagos ya terminados: la cuota, el reparto,
- * el tamaño y «Hasta» nuevos valen desde el pago en curso, y «Desde» ya no se mueve. Con ninguno terminado,
- * valen para todo.
+ * El último pago que unos ajustes nuevos ya no tocan: el anterior al que lleva la jornada en curso, aunque
+ * espere un partido aplazado, o uno posterior si ya ha terminado.
+ */
+export function lastKeptPeriod(periods: PrizePeriod[]): PrizePeriod | undefined {
+  const inCourse = periods.findIndex((period) => period.current);
+  const before = (inCourse < 0 ? currentPeriodIndex(periods) : inCourse) - 1;
+  return periods.filter((period, index) => period.closed || index === before).at(-1);
+}
+
+/**
+ * Los ajustes nuevos, apuntando lo que valía hasta ahora para los pagos anteriores: la cuota, el reparto, el
+ * tamaño y «Hasta» nuevos valen desde el pago en curso, y «Desde» ya no se mueve. Sin pagos anteriores, valen
+ * para todo.
  */
 export function withPaidKept(saved: PrizeInput, changed: PrizesConfig): PrizesConfig {
-  const paid = prizePeriods(saved)
-    .filter((period) => period.closed)
-    .at(-1);
+  const paid = lastKeptPeriod(prizePeriods(saved));
   if (!paid) return changed;
   const next = { ...changed, fromRound: saved.config.fromRound };
   if (sameFields(saved.config, next, TERMS)) return next;
   const indexOf = (label: string) => saved.rounds.findIndex((round) => round.label === label);
   const through = paid.labels.at(-1) ?? '';
   const previous = saved.config.previous ?? [];
-  // Ya se cambiaron durante este mismo pago: lo de en medio no ha llegado a valer en ninguno terminado.
+  // Ya se cambiaron durante este mismo pago: lo de en medio no ha llegado a valer en ninguno anterior.
   if (previous.some((terms) => indexOf(terms.through) >= indexOf(through))) return next;
   const { feeCents, roundsPerPayment, roundPercent, shares } = saved.config;
   const terms = { through, feeCents, roundsPerPayment, roundPercent, shares };
   return { ...next, previous: [...previous, terms] };
+}
+
+/**
+ * El pago que enseñará la hoja si se guardan los ajustes `mine`; si es uno que ya no tocan, el siguiente.
+ * Los ajustes tienen que ser válidos.
+ */
+export function previewPeriod(
+  input: Omit<PrizeInput, 'config'>,
+  saved: PrizesConfig | null,
+  mine: PrizesConfig,
+): PrizePeriod {
+  const { config } = mergePrizes(saved, mine, saved);
+  const before = saved && { ...input, config: saved };
+  const periods = prizePeriods({
+    ...input,
+    config: before ? withPaidKept(before, config) : config,
+  });
+  const index = currentPeriodIndex(periods);
+  const kept = before && lastKeptPeriod(prizePeriods(before));
+  return (periods[index].key === kept?.key && periods[index + 1]) || periods[index];
 }
 
 /**
@@ -390,11 +421,14 @@ export function togglePrizePlayers(
 
 /**
  * El pago que interesa abrir: el último que ha empezado. Uno viejo con un partido aplazado no lo retiene, y
- * uno recién acabado sigue a la vista hasta que empieza el siguiente.
+ * uno recién acabado sigue a la vista hasta que empieza el siguiente. Uno que solo ha empezado por un
+ * partido adelantado no quita el sitio al que está en curso.
  */
 export function currentPeriodIndex(periods: PrizePeriod[]): number {
-  const started = periods.filter((period) => period.status !== 'upcoming');
-  return started.length ? periods.indexOf(started[started.length - 1]) : 0;
+  const last = periods.map((period) => period.status !== 'upcoming').lastIndexOf(true);
+  const inCourse = periods.findIndex((period) => period.current);
+  if (last < 0) return 0;
+  return periods[last].status === 'live' && inCourse >= 0 ? Math.min(inCourse, last) : last;
 }
 
 /** Lo que lleva cada uno en los pagos dados, de quien más gana a quien menos. */

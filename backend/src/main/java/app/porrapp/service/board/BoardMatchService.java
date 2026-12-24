@@ -11,6 +11,7 @@ import app.porrapp.model.BoardGame;
 import app.porrapp.model.BoardMatch;
 import app.porrapp.model.BoardMatchSide;
 import app.porrapp.model.BoardNight;
+import app.porrapp.model.BoardNightPlayer;
 import app.porrapp.model.BoardSidePlayer;
 import app.porrapp.model.League;
 import app.porrapp.model.ScoreTrackerPlayer;
@@ -206,16 +207,30 @@ public class BoardMatchService {
     }
 
     /**
-     * Una eliminatoria empatada no deja seguir el torneo: aunque ya sea otro día, la corrige cualquiera de
-     * quienes lo juegan mientras el torneo siga abierto.
+     * Un torneo puede seguir otro día: hasta emparejar la ronda siguiente, un resultado mal puesto o una
+     * eliminatoria empatada los corrige cualquiera de quienes lo juegan, mientras el torneo siga abierto.
      */
-    private boolean tiedInMyTournament(BoardMatch match, BoardNight night, BoardViews.MatchData data, Long userId) {
-        if (match.getTournamentRound() == null || night == null || !BoardNight.FORMAT_KNOCKOUT.equals(night.getFormat())
+    private boolean fixableInMyTournament(BoardMatch match, BoardNight night, BoardViews.MatchData data, Long userId) {
+        if (match.getTournamentRound() == null || night == null || night.getFormat() == null
                 || night.getPlayedOn().isBefore(access.today().minusDays(BoardLeagueService.TOURNAMENT_DAYS))
-                || data.sides().stream().map(BoardMatchSide::getPlacement).distinct().count() != 1) return false;
+                || matches.existsByNightIdAndTournamentRoundGreaterThan(night.getId(), match.getTournamentRound())) return false;
+        List<Long> playing = nightPlayers.findByNightIdIn(List.of(night.getId())).stream()
+                .filter(BoardNightPlayer::isInTournament).map(BoardNightPlayer::getPlayerId).toList();
         Map<Long, ScoreTrackerPlayer> roster = views.players(match.getLeagueId());
-        return nightPlayers.findByNightIdIn(List.of(night.getId())).stream().anyMatch(row -> row.isInTournament()
-                && roster.containsKey(row.getPlayerId()) && userId.equals(roster.get(row.getPlayerId()).getUserId()));
+        return playing.stream().anyMatch(id -> roster.containsKey(id) && userId.equals(roster.get(id).getUserId()))
+                && !finishedWith(match, night, data, playing.size());
+    }
+
+    /** Si el torneo ha acabado, siendo esta partida de la última ronda emparejada. */
+    private boolean finishedWith(BoardMatch match, BoardNight night, BoardViews.MatchData data, int players) {
+        int rounds = BoardNight.FORMAT_LEAGUE.equals(night.getFormat())
+                ? BoardTournamentService.roundRobinRounds(players) : BoardTournamentService.swissRounds(players);
+        if (match.getTournamentRound() < rounds) return false;
+        // La última ronda de una eliminatoria es la final: empatada, aún no la ha ganado nadie.
+        if (BoardNight.FORMAT_KNOCKOUT.equals(night.getFormat())
+                && data.sides().stream().map(BoardMatchSide::getPlacement).distinct().count() == 1) return false;
+        return matches.findByNightIdOrderByIdAsc(night.getId()).stream()
+                .noneMatch(other -> other.getTournamentRound() != null && other.isPlaying());
     }
 
     /** Con la quedada bloqueada: emparejar la ronda siguiente y cambiar un resultado no pueden cruzarse. */
@@ -234,7 +249,7 @@ public class BoardMatchService {
         boolean admin = league.isAdmin(userId);
         boolean sameNight = day != null && !day.isBefore(access.today());
         return views.full(data, game, league.getName(), day, views.players(league.getId()), match.isPlaying(),
-                !match.isPlaying() && (admin || sameNight || tiedInMyTournament(match, night, data, userId))
+                !match.isPlaying() && (admin || sameNight || fixableInMyTournament(match, night, data, userId))
                         && !decided(match, night), match.isPlaying() || admin, true);
     }
 
@@ -513,10 +528,12 @@ public class BoardMatchService {
         League league = access.visible(userId, leagueId);
         BoardMatch match = locked(leagueId, matchId);
         if (match.isPlaying()) return view(league, match, userId);
-        BoardNight night = nights.findById(match.getNightId()).orElse(null);
+        // Con la quedada bloqueada: nadie empareja la ronda siguiente mientras se mira si se puede.
+        BoardNight night = (match.getTournamentRound() == null ? nights.findById(match.getNightId())
+                : nights.findWithLockById(match.getNightId())).orElse(null);
         LocalDate day = night == null ? null : night.getPlayedOn();
         if (!league.isAdmin(userId) && (day == null || day.isBefore(access.today()))
-                && !tiedInMyTournament(match, night, views.load(match), userId)) {
+                && !fixableInMyTournament(match, night, views.load(match), userId)) {
             throw BusinessException.forbidden("Solo el administrador reabre partidas de otros días");
         }
         requireUndecided(match);

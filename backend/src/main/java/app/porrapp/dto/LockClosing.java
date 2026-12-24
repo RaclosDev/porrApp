@@ -7,6 +7,7 @@ package app.porrapp.dto;
  * @param ties      cruces del cuadro
  * @param groups    grupos de un cuadro completo
  * @param standings la clasificación de una temporada completa
+ * @param reversible nada de ello tiene predicciones, así que se puede volver a abrir
  */
-public record LockClosing(int matches, int ties, int groups, boolean standings) {
+public record LockClosing(int matches, int ties, int groups, boolean standings, boolean reversible) {
 }

@@ -363,6 +363,19 @@ class LeagueServiceTest {
     }
 
     @Test
+    @DisplayName("deleteLeague devuelve los miembros que tenía, sin quien la borra")
+    void deleteLeagueReturnsTheOtherMembers() {
+        when(leagueRepository.findById(10L)).thenReturn(Optional.of(league));
+        when(membershipRepository.findUserIdsByLeagueId(10L)).thenReturn(List.of(1L, 2L, 3L));
+
+        assertEquals(java.util.Set.of(2L, 3L), leagueService.deleteLeague(10L, "admin@test.com"));
+
+        var order = inOrder(membershipRepository);
+        order.verify(membershipRepository).findUserIdsByLeagueId(10L);
+        order.verify(membershipRepository).deleteByLeagueId(10L);
+    }
+
+    @Test
     void assertCanView_PublicLeagueIsOpen() {
         when(leagueRepository.findById(50L)).thenReturn(Optional.of(
                 League.builder().id(50L).name("Abierta").joinCode("ABIERTA").publicLeague(true).build()));

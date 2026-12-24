@@ -49,10 +49,10 @@ public class ReopeningGuard {
 
     /** Todo lo cerrado de una liga, tenga o no predicciones; {@code bracket} es null si no tiene cuadro. */
     record Closed(Set<Long> matches, CustomLockService.LockState bracket) {
-        /** Lo que en {@code before} seguía abierto. */
-        LockClosing since(Closed before) {
+        /** Lo que en {@code before} seguía abierto; {@code reversible} si se podría volver a abrir. */
+        LockClosing since(Closed before, boolean reversible) {
             int newMatches = (int) matches.stream().filter(id -> !before.matches().contains(id)).count();
-            if (bracket == null || before.bracket() == null) return new LockClosing(newMatches, 0, 0, false);
+            if (bracket == null || before.bracket() == null) return new LockClosing(newMatches, 0, 0, false, reversible);
             int ties = 0;
             for (int round = 0; round < bracket.picks().size(); round++) {
                 for (int index = 0; index < bracket.picks().get(round).size(); index++) {
@@ -61,7 +61,7 @@ public class ReopeningGuard {
             }
             int groups = (int) bracket.groups().stream().filter(group -> !before.bracket().groupLocked(group)).count();
             return new LockClosing(newMatches, ties, groups,
-                    bracket.standingsLocked() && !before.bracket().standingsLocked());
+                    bracket.standingsLocked() && !before.bracket().standingsLocked(), reversible);
         }
     }
 
@@ -99,11 +99,15 @@ public class ReopeningGuard {
         return new Snapshot(closed, open, PoolFormat.isMatchBased(edition.getPoolFormat()) ? null : lockService.state(edition));
     }
 
+    /** Pasar de {@code before} a {@code after} abre algo ya cerrado con predicciones. */
+    static boolean reopens(Snapshot before, Snapshot after) {
+        return before.closed().stream().anyMatch(after.open()::contains) || reopened(before.bracket(), after.bracket());
+    }
+
     /** Falla si el cambio hecho desde {@code before} reabre algo ya cerrado. */
     void requireNothingReopened(Snapshot before, Edition edition) {
         if (before == Snapshot.NOTHING) return;
-        Snapshot after = snapshot(edition);
-        if (before.closed().stream().anyMatch(after.open()::contains) || reopened(before.bracket(), after.bracket())) {
+        if (reopens(before, snapshot(edition))) {
             throw BusinessException.conflict(
                     "Con ese cambio se volverían a abrir predicciones ya cerradas, que ya se ven. Inténtalo cuando se jueguen");
         }
@@ -112,8 +116,10 @@ public class ReopeningGuard {
     /**
      * Tras mover la fecha de {@code match}: anota a quien la ha movido en los partidos que se han cerrado o reabierto
      * con ello y, si algo se ha reabierto, avisa a los demás.
+     *
+     * @param tiesFilled alguien ha rellenado el cuadro; si no, al cerrarse un cruce no se ha visto nada de nadie
      */
-    void dateMoved(Snapshot before, Edition edition, Match match, Long userId) {
+    void dateMoved(Snapshot before, Edition edition, Match match, Long userId, boolean tiesFilled) {
         if (before == Snapshot.NOTHING) return;
         Snapshot after = snapshot(edition);
         Set<Long> reopened = new HashSet<>(before.closed());
@@ -121,10 +127,12 @@ public class ReopeningGuard {
         Set<Long> frozen = new HashSet<>(before.open());
         frozen.retainAll(after.closed());
         frozen.addAll(reopened);
-        boolean bracketReopened = reopened(before.bracket(), after.bracket());
-        if (bracketReopened || reopened(after.bracket(), before.bracket())) frozen.add(match.getId());
-        Instant now = Instant.now();
-        frozen.forEach(id -> dateChanges.save(new MatchDateChange(id, userId, now)));
+        CustomLockService.LockState was = tiesFilled ? before.bracket() : onlyGroups(before.bracket());
+        CustomLockService.LockState now = tiesFilled ? after.bracket() : onlyGroups(after.bracket());
+        boolean bracketReopened = reopened(was, now);
+        if (bracketReopened || reopened(now, was)) frozen.add(match.getId());
+        Instant changedAt = Instant.now();
+        frozen.forEach(id -> dateChanges.save(new MatchDateChange(id, userId, changedAt)));
         if (bracketReopened || !reopened.isEmpty()) {
             events.publishEvent(new MatchReopenedEvent(edition.getLeague().getId(), match.getId(), userId));
         }
@@ -143,6 +151,12 @@ public class ReopeningGuard {
      */
     boolean seenWhileOpen(Match match, CustomLockService.LockState bracket) {
         return !bracket.fullyLocked() && dateChanges.existsByMatchId(match.getId());
+    }
+
+    /** El cierre sin los cruces: con el cuadro sin rellenar, lo único que se ha podido ver son los grupos. */
+    static CustomLockService.LockState onlyGroups(CustomLockService.LockState state) {
+        return state == null ? null : new CustomLockService.LockState(state.mode(), state.offsetMinutes(),
+                state.lockDate(), state.groups(), List.of(), !state.groups().isEmpty(), false, state.nextLockAt());
     }
 
     /** Alguna parte del cuadro cerrada en {@code before} está abierta en {@code after}. */

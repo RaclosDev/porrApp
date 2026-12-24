@@ -361,25 +361,15 @@ public class BoardLeagueService {
                 .anyMatch(targetMatches::contains)) {
             throw BusinessException.conflict("Los dos jugaron la misma partida: no son la misma persona");
         }
-        List<BoardNightPlayer> answers = nightPlayers.findByPlayerId(playerId);
-        Map<Long, BoardNightPlayer> targetNights = nightPlayers.findByPlayerId(intoPlayerId).stream()
-                .collect(Collectors.toMap(BoardNightPlayer::getNightId, Function.identity()));
         // Aunque aún no se hayan cruzado: con uno menos, los emparejamientos del torneo dejarían de cuadrar.
-        if (answers.stream().anyMatch(row -> row.isInTournament() && targetNights.containsKey(row.getNightId())
-                && targetNights.get(row.getNightId()).isInTournament())) {
+        Set<Long> targetTournaments = tournamentNights(intoPlayerId);
+        if (tournamentNights(playerId).stream().anyMatch(targetTournaments::contains)) {
             throw BusinessException.conflict("Los dos juegan el mismo torneo: no son la misma persona");
         }
         sidePlayers.deleteAll(moved);
         sidePlayers.flush();
         moved.forEach(row -> sidePlayers.save(new BoardSidePlayer(row.getSideId(), intoPlayerId, leagueId)));
-        nightPlayers.deleteAll(answers);
-        nightPlayers.flush();
-        // Si uno de los dos jugaba el torneo de esa quedada, el que queda ocupa su sitio.
-        answers.stream().filter(row -> row.isInTournament() && targetNights.containsKey(row.getNightId()))
-                .forEach(row -> targetNights.get(row.getNightId()).setInTournament(true));
-        answers.stream().filter(row -> !targetNights.containsKey(row.getNightId()))
-                .forEach(row -> nightPlayers.save(new BoardNightPlayer(row.getNightId(), intoPlayerId, row.getAnswer(),
-                        row.isInTournament())));
+        moveNights(playerId, intoPlayerId);
         Long account = source.getUserId();
         players.delete(source);
         players.flush();
@@ -390,6 +380,25 @@ public class BoardLeagueService {
         return changed(league, userId);
     }
 
+    private Set<Long> tournamentNights(Long playerId) {
+        return nightPlayers.findByPlayerId(playerId).stream().filter(BoardNightPlayer::isInTournament)
+                .map(BoardNightPlayer::getNightId).collect(Collectors.toSet());
+    }
+
+    /** Pasa a otro jugador las quedadas de uno: si jugaba el torneo de alguna, el que queda ocupa su sitio. */
+    private void moveNights(Long playerId, Long intoPlayerId) {
+        List<BoardNightPlayer> answers = nightPlayers.findByPlayerId(playerId);
+        Map<Long, BoardNightPlayer> targetNights = nightPlayers.findByPlayerId(intoPlayerId).stream()
+                .collect(Collectors.toMap(BoardNightPlayer::getNightId, Function.identity()));
+        nightPlayers.deleteAll(answers);
+        nightPlayers.flush();
+        answers.stream().filter(row -> row.isInTournament() && targetNights.containsKey(row.getNightId()))
+                .forEach(row -> targetNights.get(row.getNightId()).setInTournament(true));
+        answers.stream().filter(row -> !targetNights.containsKey(row.getNightId()))
+                .forEach(row -> nightPlayers.save(new BoardNightPlayer(row.getNightId(), intoPlayerId, row.getAnswer(),
+                        row.isInTournament())));
+    }
+
     private Set<Long> matchesOfSides(Set<Long> sideIds) {
         if (sideIds.isEmpty()) return Set.of();
         return sides.findAllById(sideIds).stream().map(BoardMatchSide::getMatchId).collect(Collectors.toSet());
@@ -397,7 +406,7 @@ public class BoardLeagueService {
 
     /**
      * El usuario dice cuál de los jugadores es él. Solo uno por liga y nadie le quita el suyo a otro; el que se
-     * creó al entrar y nunca ha jugado sobra y se quita.
+     * creó al entrar y nunca ha jugado sobra y se quita, pero su plaza en las quedadas y torneos pasa al nuevo.
      */
     @Transactional
     public BoardDTO.League claimPlayer(String email, Long leagueId, Long playerId) {
@@ -414,6 +423,13 @@ public class BoardLeagueService {
             previous.setUserId(null);
             players.saveAndFlush(previous);
             if (!sidePlayers.existsByPlayerId(previous.getId())) {
+                // Sin partidas también se puede estar en un torneo: es quien descansa en la primera ronda.
+                Set<Long> taken = tournamentNights(playerId);
+                taken.retainAll(tournamentNights(previous.getId()));
+                if (!taken.isEmpty() && tournaments.open(leagueId).stream().map(BoardNight::getId).anyMatch(taken::contains)) {
+                    throw BusinessException.conflict("Ese jugador y el tuyo juegan el mismo torneo: no son la misma persona");
+                }
+                moveNights(previous.getId(), playerId);
                 players.delete(previous);
                 players.flush();
             }

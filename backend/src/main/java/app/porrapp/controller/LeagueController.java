@@ -29,6 +29,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.security.Principal;
 import java.util.List;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
@@ -114,7 +115,8 @@ public class LeagueController {
     /** Elimina la liga con todos sus pronósticos. Solo el administrador. */
     @DeleteMapping("/{id}")
     public StatusResponse deleteLeague(@PathVariable Long id, Principal principal) {
-        leagueService.deleteLeague(id, principal.getName());
+        Set<Long> others = leagueService.deleteLeague(id, principal.getName());
+        webSocketService.notifyRemovedFromLeague(id, others);
         return StatusResponse.success();
     }
 
@@ -180,7 +182,7 @@ public class LeagueController {
         membershipService.kick(id, userId, principal.getName());
         webSocketService.notifyLeagueChanged(id);
         // Ya no es miembro y el aviso de la liga no le llega: solo se le dice que ha dejado de estar.
-        webSocketService.notifyRemovedFromLeague(id, userId);
+        webSocketService.notifyRemovedFromLeague(id, Set.of(userId));
         return StatusResponse.success("Miembro expulsado");
     }
 

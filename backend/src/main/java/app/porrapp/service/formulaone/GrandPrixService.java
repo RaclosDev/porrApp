@@ -311,7 +311,7 @@ public class GrandPrixService {
      * Grandes Premios de la temporada de la liga. Desde noviembre la competición guarda también los del año
      * siguiente, que esa liga no juega: al cambiar de temporada pasan a otra competición, sin sus predicciones.
      */
-    static List<Match> season(Competition competition, List<Match> all, Instant now) {
+    public static List<Match> season(Competition competition, List<Match> all, Instant now) {
         if (competition.seasonStartYear() == null) return currentSeason(all, now);
         return all.stream().filter(match -> match.getMatchDate() != null && !isOfAnotherSeason(competition, match)).toList();
     }

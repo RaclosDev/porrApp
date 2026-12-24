@@ -4,6 +4,7 @@ import app.porrapp.dto.BoardDTO.Template;
 import app.porrapp.model.BoardNightPlayer;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -58,6 +59,34 @@ class BoardCatalogAndPairingTest {
         assertThat(first).hasSize(3);
         assertThat(BoardTournamentService.swissRounds(players.size())).isEqualTo(3);
         assertThat(BoardTournamentService.swiss(players, List.of(), 4)).isEmpty();
+    }
+
+    /** La plaza de cualquiera pasa a otro en cualquier ronda: los cruces que faltan siguen siendo los que tocan. */
+    @Test
+    void aSeatHandedOverMidLeagueNeitherRepeatsNorSkipsAPairing() {
+        for (int size = 3; size <= 8; size++) {
+            int rounds = BoardTournamentService.roundRobinRounds(size);
+            for (long leaving = 1; leaving <= size; leaving++) {
+                for (int after = 1; after < rounds; after++) {
+                    long gone = leaving;
+                    List<Long> players = new ArrayList<>(java.util.stream.LongStream.rangeClosed(1, size).boxed().toList());
+                    List<BoardTournamentService.Pairing> played = new ArrayList<>();
+                    for (int round = 1; round <= rounds; round++) {
+                        for (long[] pair : BoardTournamentService.roundRobin(
+                                BoardTournamentService.leagueOrder(players, played), round)) {
+                            played.add(new BoardTournamentService.Pairing(round, pair[0], pair[1], true, false, 0, 1, 0));
+                        }
+                        if (round != after) continue;
+                        players.replaceAll(id -> id == gone ? 99 : id);
+                        java.util.Collections.sort(players);
+                        played.replaceAll(one -> new BoardTournamentService.Pairing(one.round(), one.a() == gone ? 99 : one.a(),
+                                one.b() == gone ? 99 : one.b(), true, false, 0, 1, 0));
+                    }
+                    assertThat(played.stream().map(one -> Set.of(one.a(), one.b())).distinct())
+                            .hasSize(size * (size - 1) / 2).hasSameSizeAs(played);
+                }
+            }
+        }
     }
 
     @Test

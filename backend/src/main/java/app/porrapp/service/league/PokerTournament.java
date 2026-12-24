@@ -560,16 +560,21 @@ final class PokerTournament {
         return List.copyOf(prizes);
     }
 
+    /** Desde cuándo lo que sobra de las cantidades fijas queda aparte: los torneos cerrados antes no cambian. */
+    static final long LEFTOVER_APART_SINCE = java.time.Instant.parse("2026-12-25T00:00:00Z").toEpochMilli();
+
     /**
-     * Premios por puesto. Con cantidades fijas, lo que sobra del bote se suma al primer puesto, igual que
-     * los céntimos del reparto por porcentajes; así el bote siempre se reparte entero. En un torneo según
-     * entradas al que se le cambió el dinero, lo que sobra queda aparte, igual que antes de cambiarlo.
+     * Premios por puesto. Con cantidades fijas, lo que sobra del bote queda aparte, por si la mesa lo dona.
+     * Antes se sumaba al primero, salvo en los torneos según entradas con el dinero cambiado a mano.
      */
-    static List<Long> prizes(long pot, Settings settings) {
+    private static List<Long> prizes(long pot, Settings settings, Long closedAt) {
         if (settings.prizeAmounts() == null) return prizes(pot, settings.prizeShares());
+        if (closedAt == null || closedAt >= LEFTOVER_APART_SINCE || settings.pointsFollowEntries()) {
+            return List.copyOf(settings.prizeAmounts());
+        }
         var prizes = new ArrayList<>(settings.prizeAmounts());
         long remainder = pot - prizes.stream().mapToLong(Long::longValue).sum();
-        if (remainder > 0 && !settings.pointsFollowEntries()) prizes.set(0, prizes.getFirst() + remainder);
+        if (remainder > 0) prizes.set(0, prizes.getFirst() + remainder);
         return List.copyOf(prizes);
     }
 
@@ -681,8 +686,8 @@ final class PokerTournament {
     static final long POINTS_FOR_PLAYING = 100;
 
     /** Premios por puesto del torneo, sea cual sea el modo del reparto. */
-    static List<Long> prizes(long pot, Settings settings, List<Entry> entries) {
-        if (!settings.byEntries()) return prizes(pot, settings);
+    static List<Long> prizes(long pot, Settings settings, List<Entry> entries, Long closedAt) {
+        if (!settings.byEntries()) return prizes(pot, settings, closedAt);
         long step = settings.roundingCents() == null ? 100 : settings.roundingCents();
         return prizesByEntries(pot, placesByEntries(entries.size(), pot, settings.buyInCents()), step);
     }
@@ -740,7 +745,7 @@ final class PokerTournament {
         List<Entry> entries = session.getEntries();
         List<Long> order = session.getEliminations();
         long pot = pot(session);
-        List<Long> prizes = prizes(pot, settings, entries);
+        List<Long> prizes = prizes(pot, settings, entries, session.getClosedAt());
         List<Long> points = points(settings, entries, session.getClosedAt());
         long forPlaying = settings.pointsFollowEntries() ? POINTS_FOR_PLAYING : 0;
         List<Result> results = session.getClosedAt() == null ? List.of() : entries.stream()

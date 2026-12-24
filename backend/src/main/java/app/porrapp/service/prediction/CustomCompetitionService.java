@@ -88,7 +88,9 @@ public class CustomCompetitionService {
         ReopeningGuard.Closed closed = reopeningGuard.closed(edition);
         applyLockConfig(edition, mode, offsetMinutes, lockDate);
         reopeningGuard.requireNothingReopened(before, edition);
-        return reopeningGuard.closed(edition).since(closed);
+        // Deshacerlo sería el cambio contrario: se mira con la misma regla que lo rechazaría.
+        boolean reversible = !ReopeningGuard.reopens(reopeningGuard.snapshot(edition), before);
+        return reopeningGuard.closed(edition).since(closed, reversible);
     }
 
     private void applyLockConfig(Edition edition, PredictionLockMode mode, Integer offsetMinutes, Instant lockDate) {
@@ -517,7 +519,7 @@ public class CustomCompetitionService {
         match.setWinnerTeam(null);
         if (revealed) {
             reopeningGuard.dateMoved(before, edition, match, userAccountRepository.findByGoogleEmail(email)
-                    .map(UserAccount::getId).orElse(null));
+                    .map(UserAccount::getId).orElse(null), bracketPredicted(edition, leagueId));
         }
         matchPointsService.clearMatchPoints(match);
         scoreInvalidationService.invalidateCompetition(competition.getId());
@@ -578,7 +580,7 @@ public class CustomCompetitionService {
         match.setMatchDate(date);
         refreshFirstMatchLock(leagueId);
         reopeningGuard.dateMoved(before, edition, match, userAccountRepository.findByGoogleEmail(email)
-                .map(UserAccount::getId).orElse(null));
+                .map(UserAccount::getId).orElse(null), bracketPredicted(edition, leagueId));
         scoreInvalidationService.invalidateCompetition(competition.getId());
         return MatchResponseDTO.fromEntity(match);
     }
@@ -593,18 +595,17 @@ public class CustomCompetitionService {
                 .orElseThrow(() -> BusinessException.notFound("Partido no encontrado"));
         Edition edition = editionRepository.findByLeagueIdAndStatus(leagueId, "ACTIVE")
                 .orElseThrow(() -> BusinessException.notFound("Liga no encontrada"));
-        boolean toComplete = "bracket-1".equals(match.getRound()) && bracketPredicted(edition, leagueId);
+        boolean tiesFilled = bracketPredicted(edition, leagueId);
+        boolean toComplete = "bracket-1".equals(match.getRound()) && tiesFilled;
         if (toComplete) requireBracketOpen(edition, null);
         if (predictionRepository.existsByEditionLeagueId(leagueId)) {
             PredictionLockMode mode = edition.getLockMode();
             if (mode != null && mode.progressive() || CustomLockService.groupsFirst(edition)) {
                 CustomLockService.LockState before = lockService.state(edition);
-                // Sin cuadros rellenos, quitar un cruce abierto de la primera ronda no reabre nada: solo corre las
-                // casillas de los demás, y compararlas por posición lo daría por reabierto.
-                boolean openFirstTie = "bracket-1".equals(match.getRound()) && !toComplete && !before.pickLocked(0,
-                        firstRound(matchRepository.findByCompetitionId(competition.getId())).stream()
-                                .map(Match::getId).toList().indexOf(matchId));
-                if (!openFirstTie && ReopeningGuard.reopened(before, lockService.stateWithoutMatch(edition, matchId))) {
+                CustomLockService.LockState after = lockService.stateWithoutMatch(edition, matchId);
+                // Sin cuadros rellenos no se ha visto ninguna elección de cruces: solo cuentan los grupos.
+                if (tiesFilled ? ReopeningGuard.reopened(before, after)
+                        : ReopeningGuard.reopened(ReopeningGuard.onlyGroups(before), ReopeningGuard.onlyGroups(after))) {
                     throw BusinessException.conflict("Ese partido mantiene cerradas predicciones que ya no se pueden reabrir");
                 }
             } else if (mode == PredictionLockMode.FIRST_MATCH && edition.isLocked()) {

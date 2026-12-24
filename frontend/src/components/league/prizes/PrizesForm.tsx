@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import type { MatchdayPoints } from '../../../types/api';
 import type { PrizesConfig } from '../../../services/endpoints/prizes';
 import { displayRoundLabel } from '../../../utils/matchday';
-import { parseEuros } from '../../../utils/prizes';
+import { parseEuros, type PrizePeriod } from '../../../utils/prizes';
 import { MONEY_NOTE } from '../../poker/pokerFormat';
 import Field from '../../Field';
 import SelectMenu from '../../SelectMenu';
@@ -22,9 +22,10 @@ interface Props {
   config: PrizesConfig | null;
   rounds: MatchdayPoints[];
   noun: string;
-  playerCount: number;
+  /** El pago que quedaría en curso con esos ajustes. */
+  preview: (config: PrizesConfig) => PrizePeriod;
   saving: boolean;
-  /** Ya hay pagos terminados, que se quedan con lo que valía entonces. */
+  /** Ya hay pagos anteriores al actual, que se quedan con lo que valía entonces. */
   hasPaid: boolean;
   onSave: (config: PrizesConfig) => void;
   onCancel?: () => void;
@@ -36,7 +37,7 @@ export default function PrizesForm({
   config,
   rounds,
   noun,
-  playerCount,
+  preview,
   saving,
   hasPaid,
   onSave,
@@ -71,9 +72,6 @@ export default function PrizesForm({
   const labels = rounds.map((round) => round.label);
   const start = Math.max(0, labels.indexOf(from));
   const end = to ? labels.indexOf(to) : -1;
-  const left = (end >= start ? end + 1 : labels.length) - start;
-  const covered =
-    frequency === 'round' ? 1 : frequency === 'block' ? Math.min(Number(block) || 1, left) : left;
   // Pagando cada jornada, el premio es siempre el de esa jornada.
   const splitsRounds = byRounds && frequency !== 'round';
   const roundPercent = !byRounds
@@ -93,23 +91,29 @@ export default function PrizesForm({
     shares.every((share) => isCount(share, 100)) &&
     sharesTotal === 100;
 
+  const next: PrizesConfig | null = valid
+    ? {
+        feeCents,
+        roundsPerPayment: frequency === 'whole' ? null : frequency === 'round' ? 1 : Number(block),
+        fromRound: byRounds && from ? from : null,
+        toRound: byRounds && to && end >= start ? to : null,
+        roundPercent,
+        shares: shares.map(Number),
+        excluded: {},
+      }
+    : null;
+
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!valid || feeCents == null) return;
-    onSave({
-      feeCents,
-      roundsPerPayment: frequency === 'whole' ? null : frequency === 'round' ? 1 : Number(block),
-      fromRound: byRounds && from ? from : null,
-      toRound: byRounds && to && end >= start ? to : null,
-      roundPercent,
-      shares: shares.map(Number),
-      excluded: {},
-    });
+    if (next) onSave(next);
   };
 
-  const pot = (feeCents ?? 0) * playerCount;
-  const perRound = Math.floor((pot * roundPercent) / 100 / covered);
-  const final = pot - Math.floor((pot * roundPercent) / 100);
+  // Sin ajustes válidos no hay cuentas que hacer.
+  const period = next && preview(next);
+  const pot = period?.potCents ?? 0;
+  // Los céntimos sueltos van a las primeras jornadas: la última tiene lo que cobran todas como poco.
+  const perRound = period?.rounds.at(-1)?.cents ?? 0;
+  const final = period?.final?.cents ?? 0;
   const summary = [
     `Bote ${money(pot)}`,
     splitsRounds && perRound > 0 && `${money(perRound)} por ${noun}`,
@@ -181,7 +185,7 @@ export default function PrizesForm({
             <SelectMenu
               className="glass-input"
               label="Desde"
-              // Moverlo cambiaría los pagos ya terminados.
+              // Moverlo cambiaría los pagos anteriores.
               disabled={hasPaid}
               value={from}
               onChange={(value) => {
@@ -288,7 +292,7 @@ export default function PrizesForm({
         </p>
       )}
 
-      {hasPaid && <p className="field-hint">Los pagos terminados no cambian.</p>}
+      {hasPaid && <p className="field-hint">Los pagos anteriores no cambian.</p>}
 
       <div className="prizes-actions">
         {onCancel && (

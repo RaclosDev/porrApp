@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { chooseOption, getSelectMenu } from '../selectMenu';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -12,6 +12,7 @@ import BoardTournament from '../../pages/BoardTournament';
 import BoardWatch from '../../pages/BoardWatch';
 import { request } from '../../services/http';
 import { ApiError } from '../../services/apiError';
+import { LIVE_OFFLINE_POLL_MS, setSocketConnected } from '../../services/socketStatus';
 import { confirmAction } from '../../utils/confirmAction';
 import { shareResult } from '../../components/board/shareCard';
 import { finished, league, match, summary } from '../boardFixtures';
@@ -707,6 +708,28 @@ describe('Ranking, historial, ficha y torneo', () => {
     show('/torneo?n=1');
     expect(await screen.findByText(/han empatado/)).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Corregir resultado' })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['sin canal, el torneo abierto se vuelve a pedir solo', false, false, 2],
+    ['con el canal abierto no se pide de más', true, false, 1],
+    ['terminado, ya no se pide', false, true, 1],
+  ])('%s', async (_, connected, over, times) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    setSocketConnected(connected);
+    try {
+      vi.mocked(request).mockImplementation(async (path, options) => {
+        const answer = fakeServer(path, options as { method?: string });
+        return path.endsWith('/tournament') ? tournament({ finished: over }) : answer;
+      });
+      show('/torneo?n=1');
+      await screen.findByRole('heading', { name: 'Torneo de Magic' });
+      await act(() => vi.advanceTimersByTimeAsync(LIVE_OFFLINE_POLL_MS + 1000));
+      expect(calls.filter((call) => call.path.endsWith('/tournament'))).toHaveLength(times);
+    } finally {
+      setSocketConnected(false);
+      vi.useRealTimers();
+    }
   });
 
   it('torneo terminado dice quién gana', async () => {

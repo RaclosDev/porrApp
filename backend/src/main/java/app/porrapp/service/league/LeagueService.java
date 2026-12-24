@@ -195,14 +195,17 @@ public class LeagueService {
         return withAdminLoaded(leagueRepository.save(group));
     }
 
+    /** Borra la liga y devuelve quiénes más estaban en ella, para avisarles cuando el borrado ya esté confirmado. */
     @Transactional
     @CacheEvict(value = {"userGroups", "groupById", "groupByCode", "leaderboard"}, allEntries = true)
-    public void deleteLeague(Long groupId, String email) {
+    public Set<Long> deleteLeague(Long groupId, String email) {
         League group = LeagueAdmins.require(leagueRepository, groupId, email);
         if (!group.isCreator(email)) {
             throw BusinessException.forbidden("Solo el creador puede borrar la liga.");
         }
-        
+        Set<Long> others = membershipRepository.findUserIdsByLeagueId(groupId).stream()
+                .filter(userId -> !userId.equals(group.getAdminUserId())).collect(Collectors.toSet());
+
         predictionRepository.deleteByLeagueId(groupId);
         
         List<Edition> editions = editionRepository.findByLeagueId(groupId);
@@ -223,6 +226,7 @@ public class LeagueService {
         membershipRepository.deleteByLeagueId(groupId);
         
         leagueRepository.deleteById(groupId);
+        return others;
     }
 
     // Solo se cachean los aciertos: un código inexistente no debe quedarse en memoria

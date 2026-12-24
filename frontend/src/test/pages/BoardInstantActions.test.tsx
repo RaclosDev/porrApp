@@ -317,6 +317,35 @@ describe('hoja con la red a medias o con otro móvil', () => {
     expect(toast.error).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['reabrir', 'Reabrir'],
+    ['terminar', 'Terminar partida'],
+  ])(
+    'al %s, torneo, ranking e historial se marcan viejos sin pedir nada de más',
+    async (_, name) => {
+      if (name === 'Reabrir') sheet = finished(sheet);
+      show('/partida?m=501');
+      const button = await screen.findByRole('button', { name });
+      const others = [
+        queryKeys.boardTournament('9', '1'),
+        queryKeys.boardStandings('9'),
+        queryKeys.boardHistory('9'),
+        queryKeys.boardPlayer('9', 11),
+      ];
+      others.forEach((key) => client.setQueryData(key, {}));
+      vi.mocked(request).mockClear();
+      await tap(button);
+      await waitFor(() => expect(sent).toHaveLength(1));
+      others.forEach((key) => expect(client.getQueryState(key)?.isInvalidated).toBe(true));
+      // La hoja ya es la respuesta: solo se vuelve a pedir la liga.
+      expect(client.getQueryState(queryKeys.boardMatch('9', '501'))?.isInvalidated).toBe(false);
+      const reads = vi
+        .mocked(request)
+        .mock.calls.filter(([, options]) => !(options as { method?: string } | undefined)?.method);
+      expect(reads.map(([path]) => path)).toEqual(['/board/9']);
+    },
+  );
+
   it('partida quitada por otro: lo dice una vez y vuelve a la mesa', async () => {
     show('/partida?m=501');
     await screen.findByLabelText('Puntos de Ana');

@@ -1,7 +1,7 @@
 /** Calculadora de premios de una porra. Los importes, en céntimos. */
 import { request } from '../http';
 
-/** Cuota, tamaño de pago y reparto de los pagos terminados hasta `through`, su última jornada. */
+/** Cuota, tamaño de pago y reparto de los pagos anteriores al cambio, hasta `through`, su última jornada. */
 export interface PaidTerms extends Pick<
   PrizesConfig,
   'feeCents' | 'roundsPerPayment' | 'roundPercent' | 'shares'
@@ -25,7 +25,7 @@ export interface PrizesConfig {
   shares: number[];
   /** Quién no pone dinero, por la primera jornada del pago desde el que deja de hacerlo. */
   excluded?: Record<string, string[]>;
-  /** Lo que valía en los pagos ya terminados cuando se cambió, del más antiguo al más nuevo. */
+  /** Lo que valía en los pagos anteriores al que estaba en curso cuando se cambió, del más antiguo al más nuevo. */
   previous?: PaidTerms[] | null;
 }
 

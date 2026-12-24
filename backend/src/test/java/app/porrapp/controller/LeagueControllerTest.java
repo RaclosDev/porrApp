@@ -268,6 +268,18 @@ class LeagueControllerTest {
                 .andExpect(status().isOk());
 
         Mockito.verify(webSocketService).notifyLeagueChanged(10L);
-        Mockito.verify(webSocketService).notifyRemovedFromLeague(10L, 2L);
+        Mockito.verify(webSocketService).notifyRemovedFromLeague(10L, java.util.Set.of(2L));
+    }
+
+    @Test
+    @DisplayName("Al borrar la liga se avisa a los demás miembros de que ya no están")
+    void deletingTellsTheOtherMembers() throws Exception {
+        Mockito.when(leagueService.deleteLeague(10L, "admin@test.com")).thenReturn(java.util.Set.of(2L, 3L));
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .delete("/api/groups/10").principal(userPrincipal("admin@test.com")))
+                .andExpect(status().isOk());
+
+        Mockito.verify(webSocketService).notifyRemovedFromLeague(10L, java.util.Set.of(2L, 3L));
     }
 }

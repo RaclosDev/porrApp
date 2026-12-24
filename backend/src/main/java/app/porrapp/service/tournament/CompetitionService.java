@@ -6,6 +6,7 @@ import app.porrapp.dto.LeagueStandingDTO;
 import app.porrapp.model.Competition;
 import app.porrapp.model.Sport;
 import app.porrapp.model.Match;
+import app.porrapp.model.MatchStatusNormalized;
 import app.porrapp.model.PoolFormat;
 import app.porrapp.model.SeasonFormat;
 import app.porrapp.model.Team;
@@ -14,6 +15,7 @@ import app.porrapp.repository.TeamRepository;
 import app.porrapp.service.sync.EventRounds;
 import app.porrapp.repository.CompetitionRepository;
 import app.porrapp.repository.MatchRepository;
+import app.porrapp.service.formulaone.GrandPrixService;
 import app.porrapp.service.prediction.PredictableBracket;
 import app.porrapp.sports.EspnNbaDataProvider;
 import app.porrapp.sports.EspnSportsDataProvider;
@@ -74,10 +76,22 @@ public class CompetitionService {
                 .collect(java.util.stream.Collectors.toConcurrentMap(Competition::getId,
                         c -> java.util.Optional.ofNullable(tennisDates(c))));
         return syncable.stream()
-                .map(c -> CompetitionDTO.of(c, stats.get(c.getId()),
+                .map(c -> CompetitionDTO.of(c, calendarStats(c, stats.get(c.getId()), now),
                         tennis.getOrDefault(c.getId(), java.util.Optional.empty()).orElse(null), now,
                         bracketClosesAt(c), seasonPool(c)))
                 .toList();
+    }
+
+    /**
+     * En Fórmula 1 la competición guarda también las carreras del año siguiente: cuentan solo las de su temporada,
+     * que son las que jugaría una liga nueva.
+     */
+    private CompetitionDTO.CalendarStats calendarStats(Competition competition, CompetitionDTO.CalendarStats all, Instant now) {
+        if (!competition.isFormulaOne() || competition.seasonStartYear() == null) return all;
+        List<Match> season = GrandPrixService.season(competition, matchRepository.findByCompetitionId(competition.getId()), now);
+        long unfinished = season.stream().filter(race -> !Boolean.TRUE.equals(race.getFinished())
+                && race.getStatus() != MatchStatusNormalized.CANCELLED).count();
+        return new CompetitionDTO.CalendarStats(season.size(), unfinished, 0);
     }
 
     /** Temporada completa de la competición, si su formato la admite, con el inicio de su fase regular. */

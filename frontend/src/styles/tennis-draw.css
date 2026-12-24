@@ -4,6 +4,8 @@
  */
 .tennis-draw-page {
   display: grid;
+  /* Sin el mínimo a 0, la página se ensancha con el cuadro en vez de deslizarse él solo. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
 }
 
@@ -27,7 +29,6 @@
   overscroll-behavior-x: contain;
   scroll-snap-type: x proximity;
   padding-bottom: 8px;
-  -webkit-overflow-scrolling: touch;
 }
 
 .tennis-draw-scroll:focus-visible {
