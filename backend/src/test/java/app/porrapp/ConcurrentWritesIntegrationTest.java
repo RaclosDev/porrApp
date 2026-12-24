@@ -261,6 +261,37 @@ class ConcurrentWritesIntegrationTest {
         assertThat(matches.findRegularPhase(competition.getId())).hasSize(2);
     }
 
+    @Test
+    @DisplayName("Se guarda cuándo se eligió: nunca en el futuro ni antes que lo que ya había")
+    void theTimeOfTheChoiceIsKept() {
+        Edition edition = league(PoolFormat.MATCH_DAY);
+        Match match = match("Jornada 1", soon);
+        long anHourAgo = Instant.now().minus(1, ChronoUnit.HOURS).toEpochMilli();
+
+        MatchPredictionItemDTO late = pick(match, "1");
+        late.setChosenAt(anHourAgo);
+        predict(edition, admin, late);
+        assertThat(chosenAt(edition, match)).isEqualTo(anHourAgo);
+
+        MatchPredictionItemDTO future = pick(match, "2");
+        future.setChosenAt(Instant.now().plus(1, ChronoUnit.DAYS).toEpochMilli());
+        predict(edition, admin, future);
+        long saved = chosenAt(edition, match);
+        assertThat(saved).isBetween(anHourAgo + 1, System.currentTimeMillis());
+
+        late.setSign("X");
+        predict(edition, admin, late);
+        assertThat(chosenAt(edition, match)).isEqualTo(saved);
+        // La web de ayer no manda la hora.
+        assertThat(predict(edition, admin, pick(match, "1"))).isEqualTo("ok");
+        assertThat(chosenAt(edition, match)).isGreaterThanOrEqualTo(saved);
+    }
+
+    private long chosenAt(Edition edition, Match match) {
+        return matchPredictionService.getMatchdayFixtures(admin.getGoogleEmail(), leagueId(edition), "").stream()
+                .filter(fixture -> match.getId().equals(fixture.getMatchId())).findFirst().orElseThrow().getPredChosenAt();
+    }
+
     private String friendSign(Edition edition, Match match, UserAccount friend) {
         return friendPredictions.getFriendPredictionsForMatch(admin.getGoogleEmail(), leagueId(edition), match.getId())
                 .stream().filter(row -> friend.getId().equals(row.getUserId())).findFirst().orElseThrow().getSign();

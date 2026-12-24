@@ -11,7 +11,7 @@ import java.util.List;
 
 class MatchPredictionInsertsImpl implements MatchPredictionInserts {
 
-    /** Filas por sentencia: 18 parámetros cada una, muy por debajo del límite de 32.767 del driver. */
+    /** Filas por sentencia: 19 parámetros cada una, muy por debajo del límite de 32.767 del driver. */
     private static final int ROWS_PER_STATEMENT = 200;
 
     static final String[][] COLUMNS = {
@@ -21,7 +21,8 @@ class MatchPredictionInsertsImpl implements MatchPredictionInserts {
             {"race_second_driver_id", "bigint"}, {"race_third_driver_id", "bigint"},
             {"race_pole_driver_id", "bigint"}, {"race_fastest_lap_driver_id", "bigint"},
             {"is_exact_score", "boolean"}, {"is_correct_sign", "boolean"}, {"scoring_details", "varchar"},
-            {"created_at", "timestamptz"}, {"updated_at", "timestamptz"}};
+            {"created_at", "timestamptz"}, {"updated_at", "timestamptz"},
+            {"chosen_at", "timestamptz"}};
 
     @PersistenceContext
     private EntityManager entityManager;
@@ -66,6 +67,6 @@ class MatchPredictionInsertsImpl implements MatchPredictionInserts {
                 p.getPredictionSign(), p.getPredictedMethod(), p.getPredictedRound(), p.getPointsAwarded(),
                 p.getRaceFirstDriverId(), p.getRaceSecondDriverId(), p.getRaceThirdDriverId(),
                 p.getRacePoleDriverId(), p.getRaceFastestLapDriverId(), p.getIsExactScore(), p.getIsCorrectSign(),
-                p.getScoringDetails(), p.getCreatedAt(), p.getUpdatedAt()};
+                p.getScoringDetails(), p.getCreatedAt(), p.getUpdatedAt(), p.getChosenAt()};
     }
 }

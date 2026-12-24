@@ -66,6 +66,19 @@ public class PredictionDataDTO {
     private List<String> thirdPlaceMatch;
     private String scorer;
 
+    /** Cuándo se eligió (milisegundos, hora del servidor), si se envía más tarde. Solo de entrada: no se guarda aquí. */
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+    private Long chosenAt;
+
+    /**
+     * Eliminatorias sorteadas: los {@link #customRounds} que el dispositivo creía guardados al enviar. El cruce que
+     * no ha tocado y que otro dispositivo cambió mientras tanto se queda como está. Solo de entrada.
+     */
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+    private List<List<String>> knownRounds;
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+    private List<List<Integer>> knownSeriesGames;
+
     /** Id en el proveedor del pichichi, si se eligió de la lista de jugadores; null si se escribió a mano. */
     private String scorerPlayerId;
 

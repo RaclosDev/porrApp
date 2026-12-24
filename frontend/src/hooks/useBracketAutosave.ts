@@ -13,8 +13,10 @@ import {
   type BracketDraftKind,
 } from '../services/pendingDrafts';
 import type { PredictionData } from '../types/api';
+import { chosenNow } from '../utils/chosenAt';
 import { draftKey, readJsonDraft, removeDraft, writeDraft } from '../utils/drafts';
 import { errorMessage } from '../utils/errors';
+import { pickTimes, type KnockoutDraft } from '../utils/knockoutDraw';
 
 const SAVE_DELAY_MS = 600;
 
@@ -136,11 +138,31 @@ export function useBracketAutosave({
     }
     // La base es la de cuando se empezó a cambiar: si luego llega algo de otro dispositivo, se nota.
     const draft = readJsonDraft(kind, groupId, user) as BracketDraft | undefined;
+    const next = JSON.parse(content) as object;
+    const nextData = fingerprint && (JSON.parse(fingerprint) as PredictionData);
+    // Reabrir la pantalla con el mismo borrador no es volver a elegir: conserva su hora.
+    const same = draft?.data && nextData && baseOf(kind, draft.data) === baseOf(kind, nextData);
+    const known = draft?.base ?? base;
+    let times = {};
+    if (kind === 'knockout') {
+      const [picksBefore, gamesBefore] = JSON.parse(known) as [
+        KnockoutDraft['picks'],
+        KnockoutDraft['games'],
+      ];
+      const before = (draft as KnockoutDraft | undefined) ?? {
+        picks: picksBefore,
+        games: gamesBefore,
+      };
+      const { picks, games } = next as KnockoutDraft;
+      times = { times: pickTimes(before, picks, games) };
+    }
     writeDraft(kind, groupId, user, {
-      base: draft?.base ?? base,
+      base: known,
       sent: draft?.sent,
-      ...JSON.parse(content),
-      data: fingerprint && JSON.parse(fingerprint),
+      ...(same ? { at: draft.at, device: draft.device } : chosenNow()),
+      ...next,
+      ...times,
+      data: nextData,
     });
   }, [kind, groupId, user, revision, enabled, dirty, base, content, fingerprint]);
 

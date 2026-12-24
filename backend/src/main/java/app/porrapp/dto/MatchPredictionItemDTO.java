@@ -36,4 +36,7 @@ public class MatchPredictionItemDTO {
     @Min(value = 1, message = "El asalto va del 1 al 5")
     @Max(value = 5, message = "El asalto va del 1 al 5")
     private Integer round;
+
+    /** Cuándo se eligió (milisegundos, hora del servidor), si se envía más tarde; null si es de ahora. */
+    private Long chosenAt;
 }

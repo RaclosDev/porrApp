@@ -26,14 +26,10 @@ import { draftKey, readDraft } from '../utils/drafts';
 import {
   EMPTY_PREDICTION,
   survivorUsedTeams,
-  buildSubmission,
-  editDraft,
   filterFixtures,
   hasLiveMatch,
   hasPrediction,
   isPendingFixture,
-  mergeDraftWithServer,
-  type MergedDraft,
   parseDraft,
   resolveRound,
   roundLabelFor,
@@ -43,17 +39,22 @@ import {
   withSign,
   unsentCount,
   unsentIds,
-  withoutSaved,
   type Draft,
   type DraftPrediction,
   type MatchSign,
   type StatusFilter,
 } from '../utils/matchday';
 import {
+  buildSubmission,
   discardedText,
+  editDraft,
+  MAX_PER_REQUEST,
+  mergeDraftWithServer,
+  type MergedDraft,
   onePickPerRound,
   OVERRIDDEN_TEXT,
   withoutClosed,
+  withoutSaved,
   withSent,
 } from '../utils/unsentMatchday';
 import { wantsPending } from '../utils/toPending';
@@ -315,6 +316,8 @@ export function useMatchdayPredictor() {
       persistDraft(isSurvivor && unsentCount(rest) === 0 ? {} : rest);
       setSaveErrorMsg('');
       setSaveStatus('saved');
+      // Más de las que caben en un envío: el resto sale al acabar este.
+      if (items.length === MAX_PER_REQUEST && unsentCount(rest) > 0) queuedRef.current = true;
       // Una petición de antes de guardar llegaría sin esta predicción: se corta y se pide otra.
       await queryClient.cancelQueries({ queryKey: queryKeys.matchdayFixtures(groupId) });
       queryClient.setQueriesData(
@@ -458,7 +461,7 @@ export function useMatchdayPredictor() {
       flight.then(next, next);
       return;
     }
-    const items = buildSubmission(fixtures, readStored());
+    const items = buildSubmission(fixtures, readStored()).slice(0, MAX_PER_REQUEST);
     if (items.length === 0) {
       setSaveErrorMsg('');
       setSaveStatus((status) => (status === 'saved' ? status : 'idle'));

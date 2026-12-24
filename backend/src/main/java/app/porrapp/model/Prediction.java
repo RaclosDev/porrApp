@@ -58,6 +58,10 @@ public class Prediction {
     @Column(name = "bracket_data", columnDefinition = "TEXT")
     private PredictionDataDTO bracketData;
 
+    /** Cuándo se eligió el cuadro, según el dispositivo; null si no hay o es anterior a V92. */
+    @Column(name = "bracket_chosen_at")
+    private Instant bracketChosenAt;
+
     // Puntos guardados: la clasificación no recalcula en cada GET /api/leaderboard.
 
     @Column(name = "total_points")

@@ -98,6 +98,11 @@ public class PredictionService {
         java.util.Set<Long> frozen = reopeningGuard.frozenFor(user.getId(), edition);
         boolean progressive = progressiveCustom(edition);
         CustomLockService.LockState state = progressive || ownBracket ? customLockService.state(edition, frozen) : null;
+        if (predictionData != null && predictionData.getKnownRounds() != null && DrawnKnockout.applies(edition)) {
+            List<DrawnKnockout.Round> rounds = state.knockoutRounds();
+            int last = rounds == null ? -1 : rounds.stream().map(DrawnKnockout.Round::key).toList().indexOf("final");
+            existing.map(Prediction::getBracketData).ifPresent(saved -> KnockoutMerge.keepOthers(saved, predictionData, last));
+        }
         java.util.Set<String> missed = new java.util.HashSet<>(state == null ? List.of() : state.groups());
         existing.map(Prediction::getBracketData).map(PredictionDataDTO::getGroups)
                 .ifPresent(groups -> missed.removeAll(groups.keySet()));
@@ -121,11 +126,15 @@ public class PredictionService {
             customLockService.requireLockedPartsUnchanged(state,
                     existing.map(Prediction::getBracketData).orElse(null), predictionData);
         }
+        Instant chosenAt = app.porrapp.util.AppTime.chosenAt(
+                predictionData == null ? null : predictionData.getChosenAt(), Instant.now());
         if (existing.isPresent()) {
             Prediction prediction = existing.get();
             requireSameTopology(prediction.getBracketData(), predictionData);
             prediction.setName(predictionName);
             prediction.setBracketData(predictionData);
+            Instant last = prediction.getBracketChosenAt();
+            prediction.setBracketChosenAt(last != null && last.isAfter(chosenAt) ? last : chosenAt);
             Prediction saved = predictionRepository.save(prediction);
             scoreInvalidationService.invalidatePredictions(List.of(prediction));
             return saved;
@@ -145,6 +154,7 @@ public class PredictionService {
                 .edition(edition)
                 .name(predictionName)
                 .bracketData(predictionData)
+                .bracketChosenAt(chosenAt)
                 .paymentStatus(paymentStatus)
                 .createdAt(Instant.now())
                 .build();
@@ -167,6 +177,12 @@ public class PredictionService {
     private void validateBracket(Edition edition, PredictionDataDTO data, boolean first, java.util.Set<String> missed) {
         if (edition.getPoolFormat() == app.porrapp.model.PoolFormat.SEASON) {
             validateSeason(edition, data, first);
+            return;
+        }
+        // Eliminatorias sorteadas: quitar la única elección es deshacer lo elegido.
+        if (!first && DrawnKnockout.applies(edition) && data != null && data.getCustomRounds() != null
+                && data.getCustomRounds().isEmpty() && data.getChampion() == null
+                && (data.getGroups() == null || data.getGroups().isEmpty())) {
             return;
         }
         if (edition.getCompetition() != null && edition.getCompetition().hasOwnBracket()
@@ -256,6 +272,7 @@ public class PredictionService {
                     .predictionName(pred.getPredictionName())
                     .groupId(effectiveGroupId)
                     .data(dataDto)
+                    .chosenAt(isOwner && pred.getBracketChosenAt() != null ? pred.getBracketChosenAt().toEpochMilli() : null)
                     .build();
         }).collect(Collectors.toList());
     }

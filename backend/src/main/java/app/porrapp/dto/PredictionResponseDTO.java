@@ -18,4 +18,6 @@ public class PredictionResponseDTO {
     private String predictionName;
     private Long groupId;
     private PredictionDataDTO data;
+    /** Cuándo se eligió el cuadro, en milisegundos; solo en lo propio y si se sabe. */
+    private Long chosenAt;
 }
