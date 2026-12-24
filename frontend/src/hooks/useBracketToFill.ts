@@ -20,24 +20,25 @@ export function useBracketToFill(): boolean {
   const load = useMyPredictionLoad();
   const lateEntryClosed = useLateEntryClosed();
   const drawn = leagueKind === 'knockoutDraw';
-  // Cuadro propio con grupos: se guardaron antes de que hubiera cruces y falta el cuadro.
-  const groupsOnly =
+  // Cuadro propio con grupos: se guardó antes de que estuvieran todos los cruces y falta completarlo.
+  const savedRounds = prediction?.data?.customRounds;
+  const unfinished =
     leagueKind === 'customBracket' &&
     activeGroupPoolFormat === 'FULL_BRACKET' &&
     Boolean(prediction?.data) &&
-    !prediction?.data?.customRounds?.length;
-  const lock = useCustomLock((drawn || groupsOnly) && prediction?.data ? activeGroupId : null);
+    (!savedRounds?.length || savedRounds.some((round) => round.some((pick) => !pick)));
+  const lock = useCustomLock((drawn || unfinished) && prediction?.data ? activeGroupId : null);
   if (
     !isAuthenticated ||
     !BRACKET_KINDS[leagueKind] ||
     activeGroupIsLocked ||
-    (lateEntryClosed && !groupsOnly)
+    (lateEntryClosed && !unfinished)
   )
     return false;
   if (loading || load.loading || load.failed) return false;
   // En la temporada completa la porra también son sus jornadas, que no van en el cuadro.
   if (leagueKind === 'season' ? prediction : prediction?.data) {
-    if (groupsOnly)
+    if (unfinished)
       return (
         Boolean(lock.state) &&
         !lock.state?.lockedPicks.some((round) => round.some(Boolean)) &&

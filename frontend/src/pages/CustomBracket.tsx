@@ -137,14 +137,27 @@ function CustomBracketEditor() {
   // Quien no tiene pronóstico no puede entrar cuando la competición ya ha empezado a cerrarse.
   const lateEntry = lock.anyLocked && !saved;
   const editable = !activeGroupIsLocked && !lock.fullyLocked && !lateEntry;
-  // Los grupos se guardaron antes de que hubiera cruces: falta el cuadro, y solo hasta que empiece.
-  const groupsOnly =
+  // Se guardó antes de que estuvieran todos los cruces: falta el cuadro, y solo hasta que empiece.
+  const unfinished =
     hasGroups &&
     Boolean(saved?.data) &&
-    !saved?.data?.customRounds?.length &&
-    firstRound.length > 0;
+    missingCustomPicks({
+      firstRound,
+      picks: (saved?.data?.customRounds ?? []).map((round) => round.map((pick) => pick ?? '')),
+      groups: {},
+      teamsByGroup: {},
+      isFullBracket: false,
+    }) !== '';
+  // Un grupo que empezó antes de que esta persona lo predijera se queda vacío.
+  const missed = Object.keys(groupTeams)
+    .filter((group) => lock.groupLocked(group) && !saved?.data?.groups?.[group])
+    .join('\n');
+  const openTeams = useMemo(() => {
+    const closed = new Set(missed.split('\n'));
+    return Object.fromEntries(Object.entries(groupTeams).filter(([group]) => !closed.has(group)));
+  }, [groupTeams, missed]);
   const bracketMissed =
-    groupsOnly && Boolean(lock.state?.lockedPicks.some((round) => round.some(Boolean)));
+    unfinished && Boolean(lock.state?.lockedPicks.some((round) => round.some(Boolean)));
   const finalRoundIndex = displayRounds.length - 1;
   const finalPick = picks[finalRoundIndex]?.[0];
   const champion =
@@ -310,12 +323,12 @@ function CustomBracketEditor() {
             firstRound,
             picks,
             groups,
-            teamsByGroup: groupTeams,
+            teamsByGroup: openTeams,
             isFullBracket,
             userName,
             predictionName,
           }),
-    [loadError, firstRound, groups, isFullBracket, picks, predictionName, groupTeams, userName],
+    [loadError, firstRound, groups, isFullBracket, picks, predictionName, openTeams, userName],
   );
 
   const autosave = useBracketAutosave({
@@ -335,13 +348,13 @@ function CustomBracketEditor() {
   );
 
   const missing =
-    (revision > 0 || groupsOnly) &&
+    (revision > 0 || unfinished) &&
     editable &&
     !bracketMissed &&
     !loadError &&
     lock.configured &&
     !completeData
-      ? missingCustomPicks({ firstRound, picks, groups, teamsByGroup: groupTeams, isFullBracket })
+      ? missingCustomPicks({ firstRound, picks, groups, teamsByGroup: openTeams, isFullBracket })
       : '';
 
   if (savedLoad.failed) {
@@ -368,7 +381,7 @@ function CustomBracketEditor() {
       )}
       {bracketMissed && editable && (
         <p className="paper-panel album-sheet p-4 mb-6 max-w-145 mx-auto text-center" role="status">
-          El cuadro ya ha empezado: te cuentan los grupos.
+          El cuadro ya ha empezado: cuenta lo que tenías.
         </p>
       )}
       {(activeGroupIsLocked || lock.fullyLocked) && (
@@ -400,7 +413,7 @@ function CustomBracketEditor() {
             {editable &&
               !bracketMissed &&
               firstRound.length > 0 &&
-              (!saved || groupsOnly) &&
+              (!saved || unfinished) &&
               revision === 0 && (
                 <p className="text-muted mt-2 text-[0.9375rem]">
                   Pulsa un equipo para pasarlo a la siguiente ronda
@@ -425,7 +438,7 @@ function CustomBracketEditor() {
             <p className="paper-panel album-sheet p-5 text-center max-w-145 mx-auto">
               {official
                 ? 'Aún no hay cruces del cuadro: podrás hacer tu predicción cuando termine la fase previa.'
-                : hasGroups && editable && lock.progressive
+                : hasGroups && editable && lock.state?.mode !== 'FIRST_MATCH'
                   ? 'El cuadro se rellena cuando se creen los cruces.'
                   : 'Aún no hay cruces.'}
             </p>

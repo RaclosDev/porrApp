@@ -393,7 +393,11 @@ class CustomLockServiceTest {
         var state = service.state(edition);
 
         assertEquals(List.of("A"), state.groups());
-        assertTrue(state.anyLocked());
+        assertFalse(state.anyLocked(), "hasta la fecha fija se puede entrar");
         assertFalse(state.fullyLocked());
+        match("bracket-1", null, "A", "C", NOW.plus(1, ChronoUnit.DAYS));
+        assertEquals(NOW.plus(1, ChronoUnit.HOURS), service.state(edition).nextLockAt());
+        match("bracket-1", null, "B", "D", NOW.minus(1, ChronoUnit.MINUTES));
+        assertTrue(service.state(edition).fullyLocked(), "empezado el primer cruce ya no hay nada que predecir");
     }
 }

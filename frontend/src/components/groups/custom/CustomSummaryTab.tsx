@@ -210,7 +210,7 @@ export default function CustomSummaryTab({
         {matchDay
           ? 'Tras la primera predicción ya no se pueden cambiar los equipos. Los escudos y los resultados sí.'
           : group.poolFormat === 'FULL_BRACKET'
-            ? 'Tras la primera predicción ya no se pueden cambiar los equipos ni, con algún cuadro hecho, los cruces de la primera ronda. Los escudos y los resultados sí.'
+            ? 'Tras la primera predicción ya no se pueden cambiar los equipos ni, empezado el cuadro, los cruces de la primera ronda. Los escudos y los resultados sí.'
             : 'Tras la primera predicción ya no se pueden cambiar los equipos ni los cruces de la primera ronda. Los escudos y los resultados sí.'}
       </p>
     </>

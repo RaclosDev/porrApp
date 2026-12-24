@@ -91,13 +91,16 @@ public class PredictionService {
             existing.map(Prediction::getBracketData).ifPresent(saved -> keepSeasonParts(saved, predictionData));
         }
 
-        validateBracket(edition, predictionData, existing.isEmpty());
-        scorerPickService.prepareBracketScorer(edition, predictionData);
-
         java.util.Set<Long> frozen = reopeningGuard.frozenFor(user.getId(), edition);
         boolean progressive = progressiveCustom(edition);
         boolean ownBracket = PredictableBracket.applies(edition) && edition.getCompetition().getOwnerLeague() != null;
         CustomLockService.LockState state = progressive || ownBracket ? customLockService.state(edition, frozen) : null;
+        java.util.Set<String> missed = new java.util.HashSet<>(state == null ? List.of() : state.groups());
+        existing.map(Prediction::getBracketData).map(PredictionDataDTO::getGroups)
+                .ifPresent(groups -> missed.removeAll(groups.keySet()));
+        validateBracket(edition, predictionData, existing.isEmpty(), missed);
+        scorerPickService.prepareBracketScorer(edition, predictionData);
+
         if (!frozen.isEmpty() && !progressive && (state == null || state.fullyLocked())) {
             throw BusinessException.conflict(
                     "Moviste la fecha o quitaste el resultado de un partido con las predicciones ya cerradas: la tuya se queda como estaba.");
@@ -153,7 +156,7 @@ public class PredictionService {
                 || edition.getLockMode() != null && edition.getLockMode().progressive());
     }
 
-    private void validateBracket(Edition edition, PredictionDataDTO data, boolean first) {
+    private void validateBracket(Edition edition, PredictionDataDTO data, boolean first, java.util.Set<String> missed) {
         if (edition.getPoolFormat() == app.porrapp.model.PoolFormat.SEASON) {
             validateSeason(edition, data, first);
             return;
@@ -168,7 +171,7 @@ public class PredictionService {
                         ? "El cierre llegará con el primer partido: el administrador debe ponerle fecha"
                         : "El administrador debe fijar el cierre de predicciones");
             }
-            customBracketValidator.validate(edition, data);
+            customBracketValidator.validate(edition, data, missed);
         } else {
             bracketValidator.validate(edition, data);
         }

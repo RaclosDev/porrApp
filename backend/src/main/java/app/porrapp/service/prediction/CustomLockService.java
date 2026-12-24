@@ -153,19 +153,22 @@ public class CustomLockService {
 
         if (!mode.progressive()) {
             // Con una fecha fija posterior a los grupos (el cuadro se rellena cuando ya se sabe quién pasa), cada
-            // grupo propio se cierra igualmente al empezar.
+            // grupo propio se cierra igualmente al empezar y todo, con el primer cruce. Con solo grupos cerrados aún
+            // se puede entrar.
             boolean groupsFirst = mode == PredictionLockMode.FIXED_DATE && edition.getPoolFormat() == PoolFormat.FULL_BRACKET
                     && competition != null && competition.getOwnerLeague() != null;
+            List<Match> ties = groupsFirst ? bracket.stream().flatMap(List::stream).toList() : List.of();
             boolean locked = edition.isLocked(clock) || (groupsFirst
-                    ? all.stream().anyMatch(match -> !"group".equals(match.getRound()) && frozen.contains(match.getId()))
-                    : !frozen.isEmpty());
+                    ? anyFrozen(ties, frozen) || anyStarted(ties, 0, now, upcoming) : !frozen.isEmpty());
+            Instant lockDate = edition.getLockDate();
+            Instant next = groupsFirst && lockDate != null ? java.util.stream.Stream.concat(upcoming.stream(),
+                    java.util.stream.Stream.of(lockDate)).min(Comparator.naturalOrder()).orElse(null) : lockDate;
             List<List<Boolean>> picks = new ArrayList<>();
             for (int round = 0, count = firstRound.size(); round < totalRounds; round++, count = (count + 1) / 2) {
                 picks.add(new ArrayList<>(java.util.Collections.nCopies(count, locked)));
             }
             List<String> closed = locked ? List.copyOf(groupNames) : groupsFirst ? lockedGroups : List.of();
-            return new LockState(mode, offset, edition.getLockDate(), closed,
-                    picks, locked || !closed.isEmpty(), locked, locked ? null : edition.getLockDate());
+            return new LockState(mode, offset, lockDate, closed, picks, locked, locked, locked ? null : next);
         }
 
         List<List<Boolean>> picks = new ArrayList<>();

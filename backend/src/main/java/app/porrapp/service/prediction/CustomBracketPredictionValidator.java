@@ -28,6 +28,11 @@ public class CustomBracketPredictionValidator {
     private final MatchRepository matches;
 
     public void validate(Edition edition, PredictionDataDTO data) {
+        validate(edition, data, Set.of());
+    }
+
+    /** @param closed grupos ya cerrados que esa persona no llegó a predecir: pueden faltar */
+    public void validate(Edition edition, PredictionDataDTO data, Set<String> closed) {
         Competition competition = edition.getCompetition();
         if (!PredictableBracket.applies(edition) || data == null) {
             throw invalid("Esta edición no admite ese cuadro");
@@ -48,10 +53,12 @@ public class CustomBracketPredictionValidator {
         Map<String, List<String>> selections = data.getGroups() == null ? Map.of() : data.getGroups();
         boolean custom = competition.getOwnerLeague() != null;
         if (custom && edition.getPoolFormat() == PoolFormat.FULL_BRACKET) {
-            if (byGroup.isEmpty() || !selections.keySet().equals(byGroup.keySet())) {
+            if (byGroup.isEmpty() || !byGroup.keySet().containsAll(selections.keySet())
+                    || byGroup.keySet().stream().anyMatch(group -> !selections.containsKey(group) && !closed.contains(group))) {
                 throw invalid("Faltan grupos por completar");
             }
             for (var entry : byGroup.entrySet()) {
+                if (!selections.containsKey(entry.getKey())) continue;
                 List<String> ordered = selections.get(entry.getKey());
                 if (ordered == null || ordered.size() != entry.getValue().size()
                         || !new HashSet<>(ordered).equals(entry.getValue())) {
@@ -66,7 +73,7 @@ public class CustomBracketPredictionValidator {
         List<Match> firstRound = bracket.isEmpty() ? List.of() : bracket.get(0);
         if (firstRound.isEmpty()) {
             // Cuadro completo cuyos cruces salen de los grupos: los grupos se guardan solos y el cuadro, después.
-            if (custom && edition.getPoolFormat() == PoolFormat.FULL_BRACKET && data.getCustomRounds() != null
+            if (custom && !selections.isEmpty() && data.getCustomRounds() != null
                     && data.getCustomRounds().isEmpty() && (data.getChampion() == null || data.getChampion().isBlank())) {
                 return;
             }

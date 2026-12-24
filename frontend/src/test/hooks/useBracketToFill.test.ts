@@ -55,6 +55,9 @@ it('con solo los grupos guardados se ofrece al crearse los cruces y hasta que em
   const ties = { ...full, allGames: [{ round: 'bracket-1', finished: false }] };
   expect(offered({ ...full, allGames: [{ round: 'group', finished: false }] })).toBe(false);
   expect(offered(ties)).toBe(true);
+  // Hecho cuando solo había un cruce: al añadir los demás vuelve a faltar.
+  state.prediction = { data: { customRounds: [['X', null], [null]] } };
+  expect(offered(ties)).toBe(true);
   state.locked = ['0-0'];
   expect(offered(ties)).toBe(false);
 });

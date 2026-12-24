@@ -53,9 +53,10 @@ export default function CustomResultsTab({
   const pending = playable.filter((match) => !match.finished).length;
   const next = pending ? null : nextCustomRound(matches);
   // Con una sola fecha de cierre, quien prediga después del primer cruce jugado ya lo sabría. Los grupos
-  // se cierran solos al empezar.
+  // se cierran solos al empezar y, con fecha fija, el cuadro que va con ellos también.
   const stillOpen =
     !lockMode?.startsWith('PER_') &&
+    !(group.poolFormat === 'FULL_BRACKET' && lockMode === 'FIXED_DATE') &&
     lockDate !== null &&
     new Date(lockDate) > new Date() &&
     !matches.some((match) => isKnockout(match) && match.finished);
