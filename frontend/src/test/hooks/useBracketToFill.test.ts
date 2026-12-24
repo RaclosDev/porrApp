@@ -62,6 +62,19 @@ it('con solo los grupos guardados se ofrece al crearse los cruces y hasta que em
   expect(offered(ties)).toBe(false);
 });
 
+it('solo eliminatorias: al añadir cruces a una porra hecha, se ofrece completarla', () => {
+  const league = {
+    activeGroupPoolFormat: 'KNOCKOUTS_ONLY',
+    allGames: [{ round: 'bracket-1', finished: false, away_team_id: 2 }],
+  };
+  state.prediction = { data: { customRounds: [['X']] } };
+  expect(offered(league)).toBe(false);
+  state.prediction = { data: { customRounds: [['X', null], [null]] } };
+  expect(offered(league)).toBe(true);
+  state.locked = ['0-0'];
+  expect(offered(league)).toBe(false);
+});
+
 it('no se ofrece si ya está hecha, si está cerrada o si no hay cruces por jugar', () => {
   expect(offered({ activeGroupIsLocked: true })).toBe(false);
   expect(offered({ allGames: [] })).toBe(false);

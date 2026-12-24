@@ -139,7 +139,7 @@ function CustomBracketEditor() {
   const editable = !activeGroupIsLocked && !lock.fullyLocked && !lateEntry;
   // Se guardó antes de que estuvieran todos los cruces: falta el cuadro, y solo hasta que empiece.
   const unfinished =
-    hasGroups &&
+    !official &&
     Boolean(saved?.data) &&
     missingCustomPicks({
       firstRound,

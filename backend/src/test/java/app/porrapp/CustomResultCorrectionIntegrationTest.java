@@ -393,6 +393,111 @@ class CustomResultCorrectionIntegrationTest {
     }
 
     @Test
+    @DisplayName("Solo eliminatorias: con predicciones se añaden cruces mientras no haya empezado nada")
+    void tiesCanStillBeAddedInAKnockoutOnlyLeague() {
+        for (PredictionLockMode mode : List.of(PredictionLockMode.PER_ROUND, PredictionLockMode.PER_MATCH,
+                PredictionLockMode.FIXED_DATE, PredictionLockMode.FIRST_MATCH)) {
+            league(PoolFormat.KNOCKOUTS_ONLY);
+            custom.setLockConfig(league.getId(), admin.getGoogleEmail(), mode, 0,
+                    mode == PredictionLockMode.FIXED_DATE ? inDays(20) : null);
+            Long first = match(uno, dos, "bracket-1");
+            predict(member, null, List.of(List.of("Uno")));
+
+            // Elegido en la final de un cuadro de un cruce: pasa su cruce, pero no es el campeón del grande.
+            Long other = match(tres, cuatro, "bracket-1");
+            assertThat(rounds(member)).as(mode.name()).containsExactly(java.util.Arrays.asList("Uno", null),
+                    java.util.Collections.singletonList(null));
+            assertThat(saved(member).getChampion()).isNull();
+            // Con el cuadro de antes ya no se guarda; completo, sí.
+            assertThatThrownBy(() -> predict(member, null, List.of(List.of("Dos"))))
+                    .isInstanceOf(BusinessException.class);
+            predict(member, null, List.of(List.of("Uno", "Tres"), List.of("Tres")));
+
+            // Y quitar uno, hasta dejarlo vacío y volver a empezar.
+            custom.deleteMatch(league.getId(), first, admin.getGoogleEmail());
+            assertThat(rounds(member)).containsExactly(List.of("Tres"));
+            custom.deleteMatch(league.getId(), other, admin.getGoogleEmail());
+            assertThat(rounds(member)).isEmpty();
+            assertThat(points(member)).isZero();
+        }
+    }
+
+    @Test
+    @DisplayName("Solo eliminatorias: lo elegido antes de añadir cruces no da los puntos de campeón ni de subcampeón")
+    void aPartialBracketDoesNotScoreAsChampion() {
+        league(PoolFormat.KNOCKOUTS_ONLY);
+        custom.setLockConfig(league.getId(), admin.getGoogleEmail(), PredictionLockMode.FIXED_DATE, 0, inDays(20));
+        Long first = match(uno, dos, "bracket-1");
+        predict(member, null, List.of(List.of("Uno")));
+        Long other = match(tres, cuatro, "bracket-1");
+        predict(admin, null, List.of(List.of("Uno", "Tres"), List.of("Uno")));
+
+        result(first, 1, 0, null);
+        int tie = points(member);
+        assertThat(tie).isPositive().isEqualTo(points(admin));
+        result(other, 1, 0, null);
+        result(match(uno, tres, "bracket-2"), 1, 0, null);
+        assertThat(points(member)).isEqualTo(tie).isLessThan(points(admin));
+    }
+
+    @Test
+    @DisplayName("Solo eliminatorias: con un cruce jugado, empezado o cerrado, la primera ronda no cambia")
+    void aStartedKnockoutKeepsItsTies() {
+        for (PredictionLockMode mode : List.of(PredictionLockMode.PER_MATCH, PredictionLockMode.FIXED_DATE)) {
+            for (boolean played : List.of(true, false)) {
+                league(PoolFormat.KNOCKOUTS_ONLY);
+                custom.setLockConfig(league.getId(), admin.getGoogleEmail(), mode, 0,
+                        mode == PredictionLockMode.FIXED_DATE ? inDays(20) : null);
+                Long first = match(uno, dos, "bracket-1");
+                predict(member, null, List.of(List.of("Uno")));
+                assertThatThrownBy(() -> custom.addMatch(league.getId(), admin.getGoogleEmail(),
+                        new CustomMatchRequest(tres, cuatro, LocalDateTime.now().minusHours(1), "bracket-1")))
+                        .isInstanceOf(BusinessException.class);
+                if (played) result(first, 1, 0, null);
+                else date(first, LocalDateTime.now().minusHours(1));
+
+                assertThatThrownBy(() -> match(tres, cuatro, "bracket-1")).as(mode + " " + played)
+                        .isInstanceOf(BusinessException.class);
+                assertThatThrownBy(() -> custom.deleteMatch(league.getId(), first, admin.getGoogleEmail()))
+                        .isInstanceOf(BusinessException.class);
+                assertThat(rounds(member)).containsExactly(List.of("Uno"));
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("Quien guarda mientras se añade un cruce no deja su cuadro con la forma de antes")
+    void savingWhileATieIsAdded() throws Exception {
+        league(PoolFormat.KNOCKOUTS_ONLY);
+        custom.setLockConfig(league.getId(), admin.getGoogleEmail(), PredictionLockMode.PER_ROUND, 0, null);
+        match(uno, dos, "bracket-1");
+
+        CountDownLatch saved = new CountDownLatch(1);
+        CountDownLatch commit = new CountDownLatch(1);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            Future<?> saving = pool.submit(() -> new TransactionTemplate(transactions).executeWithoutResult(status -> {
+                predict(member, null, List.of(List.of("Uno")));
+                saved.countDown();
+                try {
+                    commit.await(20, TimeUnit.SECONDS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }));
+            assertThat(saved.await(20, TimeUnit.SECONDS)).isTrue();
+            Future<Long> adding = pool.submit(() -> match(tres, cuatro, "bracket-1"));
+            // Tiempo de sobra para que, sin esperar al otro, el cruce ya se hubiera creado.
+            Thread.sleep(700);
+            commit.countDown();
+            saving.get(30, TimeUnit.SECONDS);
+            adding.get(30, TimeUnit.SECONDS);
+        }
+        assertThat(rounds(member)).containsExactly(java.util.Arrays.asList("Uno", null),
+                java.util.Collections.singletonList(null));
+        assertThat(saved(member).getChampion()).isNull();
+    }
+
+    @Test
     @DisplayName("Con fecha fija, los demás ven cada grupo cerrado y nada de lo que sigue abierto")
     void aFixedDateShowsOthersOnlyWhatIsClosed() {
         Long group = groupsLeague(PredictionLockMode.FIXED_DATE, inDays(20));
