@@ -8,6 +8,7 @@ import AnimatedNumber from '../AnimatedNumber';
 const toCanvasMatch = (slot: CustomResultSlot): CanvasMatch<string | null> => ({
   home: slot.home,
   away: slot.away,
+  isBye: slot.isBye,
 });
 
 interface ResultBracketProps {

@@ -93,6 +93,26 @@ describe('CustomTournamentHome', () => {
     expect(dialog.queryByRole('button', { name: /Sofascore/ })).toBeNull();
   });
 
+  it('en móvil se abre por la ronda en juego aunque la primera tuviera un descanso', async () => {
+    vi.mocked(api.fetchCustomTeams).mockResolvedValue([]);
+    const done = (id: number, home: string, away: string) =>
+      knockout({ id, home, away, winner: home, finished: true, homeScore: 1, awayScore: 0 });
+    const matches = [
+      done(1, 'A', 'B'),
+      done(2, 'C', 'D'),
+      done(3, 'E', 'F'),
+      knockout({ id: 4, home: 'G', away: '', away_team_id: null }),
+      knockout({ id: 5, home: 'A', away: 'C', round: 'bracket-2' }),
+      knockout({ id: 6, home: 'E', away: 'G', round: 'bracket-2' }),
+    ];
+    vi.mocked(api.fetchCustomMatches).mockResolvedValue(matches);
+    renderHome();
+    expect(await screen.findByRole('tab', { name: 'Semis y final' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+  });
+
   it('muestra los descansos y la clasificación de los grupos', async () => {
     vi.mocked(api.fetchCustomTeams).mockResolvedValue([
       { id: 1, name: 'Rayo', groupName: 'A', logoUrl: null },
