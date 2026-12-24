@@ -7,6 +7,9 @@ import WrongCell from './WrongCell';
 import { confirmMissing, roundFieldsOf, sendEntry, useCells } from './entryValues';
 import type { EntryInputProps } from './sheetTypes';
 
+/** El tope de cada apartado en el servidor. */
+const MAX_CELL = 1000;
+
 /** Por categorías: los puntos de cada apartado; la suma es el resultado. */
 export default function CategoriesInput(props: EntryInputProps) {
   const { match, label, actions, editing, onDone, onDraft, closed } = props;
@@ -17,6 +20,9 @@ export default function CategoriesInput(props: EntryInputProps) {
   const blank = match.sides.filter((side) =>
     roundFields.every((field) => cells.value(side.id, field.key) === null),
   );
+  const outOfRange = match.sides
+    .flatMap((side) => roundFields.map((field) => ({ side, field })))
+    .find(({ side, field }) => Math.abs(cells.value(side.id, field.key) ?? 0) > MAX_CELL);
   const clear = () => {
     cells.reset();
     onDraft?.(false);
@@ -75,6 +81,11 @@ export default function CategoriesInput(props: EntryInputProps) {
         </table>
       </div>
       <WrongCell text={cells.wrong} />
+      {outOfRange && (
+        <p className="poker-note board-unbalanced" role="alert">
+          {outOfRange.field.label} de {label(outOfRange.side)}: entre -{MAX_CELL} y {MAX_CELL}
+        </p>
+      )}
       {closed ? (
         !actions.busy && (
           <KeptDraft
@@ -86,7 +97,9 @@ export default function CategoriesInput(props: EntryInputProps) {
         <EntryButtons
           saveLabel="Guardar resultado"
           editing={!!editing}
-          disabled={actions.busy || blank.length === match.sides.length || !!cells.wrong}
+          disabled={
+            actions.busy || blank.length === match.sides.length || !!cells.wrong || !!outOfRange
+          }
           onSave={async () => {
             if (!(await confirmMissing(blank.map(label)))) return;
             await sendEntry(

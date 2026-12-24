@@ -63,6 +63,14 @@ describe('puntos por apartados', () => {
     expect(screen.queryByLabelText('Militar de Ana')).not.toBeInTheDocument();
   });
 
+  it('un apartado fuera de rango dice de quién es', () => {
+    render(sheet(open));
+    type('Militar de Ana', '7');
+    type('Ciencia de Bea', '1200');
+    expect(screen.getByRole('alert')).toHaveTextContent('Ciencia de Bea: entre -1000 y 1000');
+    expect(screen.getByRole('button', { name: 'Guardar resultado' })).toBeDisabled();
+  });
+
   it('con gente en blanco pregunta antes de cerrar la partida', async () => {
     render(sheet(open));
     type('Militar de Ana', '7');
