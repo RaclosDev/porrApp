@@ -98,11 +98,13 @@ public final class BoardRules {
                 if (placement != null && placement > 0) calc.placement.put(id, placement);
             }
         }
-        // Con los puntos de liga repartidos a mano, el puesto lo dan esos puntos.
+        // Con los puntos de liga repartidos a mano, el puesto lo dan esos puntos. Entre dos, si reciben los mismos
+        // (o ninguno), manda el marcador: un 5-3 no es un empate y una eliminatoria tiene que poder seguir.
         if ("MANUAL".equals(r.system()) && manualPoints != null && !manualPoints.isEmpty()
                 && (manualPlacements == null || manualPlacements.isEmpty())) {
             Map<Long, Integer> given = manualPoints;
-            calc.rankBy(id -> (long) given.getOrDefault(id, 0), false);
+            Map<Long, Integer> scored = sideIds.size() == 2 ? new HashMap<>(calc.placement) : Map.of();
+            calc.rankBy(id -> given.getOrDefault(id, 0) * 10L - scored.getOrDefault(id, 1), false);
         }
         boolean draw = sideIds.size() > 1 && !entries.isEmpty()
                 && sideIds.stream().allMatch(id -> calc.placement.getOrDefault(id, 1) == 1);
