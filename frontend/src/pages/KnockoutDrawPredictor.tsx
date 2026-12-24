@@ -192,6 +192,7 @@ function KnockoutDrawEditor() {
           games={games}
           onGames={editable ? setSeriesGames : undefined}
           isLocked={lock.pickLocked}
+          nextLockAt={lock.state?.nextLockAt}
         />
       )}
     </section>

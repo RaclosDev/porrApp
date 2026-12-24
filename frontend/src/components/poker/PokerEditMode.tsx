@@ -1,4 +1,5 @@
 import { Activity, useState, type ReactNode } from 'react';
+import { useBackToClose } from '../../hooks/useBackToClose';
 import { ChevronLeft, ChevronRight, Pause, PencilLine, Play } from 'lucide-react';
 import {
   type PokerAction,
@@ -56,6 +57,8 @@ export default function PokerEditMode({
   rules,
 }: Props) {
   const [tab, setTab] = useState<Tab>('players');
+  // «Atrás» termina la edición en vez de salir de la mesa; en las reglas lo atiende su formulario.
+  useBackToClose(onClose, tab !== 'rules');
   return (
     <section className="paper-panel album-sheet poker-panel poker-edit">
       <p className="poker-edit-banner" role="status">

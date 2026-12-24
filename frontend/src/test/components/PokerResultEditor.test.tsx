@@ -42,6 +42,31 @@ const session = (finalChips: number | null) =>
   }) as unknown as PokerSession;
 
 describe('PokerResultEditor', () => {
+  it('con algo corregido sin guardar, pregunta antes de cerrar; sin tocar nada, no', async () => {
+    const onClose = vi.fn();
+    const editor = (
+      <PokerResultEditor session={session(null)} busy={false} onSave={vi.fn()} onClose={onClose} />
+    );
+    const first = render(editor);
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(confirmAction).not.toHaveBeenCalled();
+    first.unmount();
+
+    render(editor);
+    fireEvent.click(screen.getByRole('button', { name: 'Bajar a Kike' }));
+    vi.mocked(confirmAction).mockResolvedValueOnce(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
+    await vi.waitFor(() => expect(confirmAction).toHaveBeenCalledTimes(1));
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    vi.mocked(confirmAction).mockResolvedValueOnce(true);
+    await vi.waitFor(() => {
+      fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
+      expect(onClose).toHaveBeenCalledTimes(2);
+    });
+  });
+
   it('quita las fichas si no se contaron', async () => {
     const onSave = vi.fn().mockResolvedValue(true);
     render(

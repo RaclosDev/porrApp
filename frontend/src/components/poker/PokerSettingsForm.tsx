@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useBackToClose } from '../../hooks/useBackToClose';
 import { useSlideDirection } from '../../hooks/useSlideDirection';
+import { confirmAction } from '../../utils/confirmAction';
+import { leaveDialog, useUnsavedChanges } from '../../utils/unsavedChanges';
 import type { PokerPlace, PokerSession, PokerSettings } from '../../services/endpoints/poker';
 import { FormError } from '../Field';
 import { sharesTotal } from './PokerPrizeShares';
@@ -55,6 +57,8 @@ interface Props {
     opened?: TournamentFormat,
   ) => Promise<boolean | TournamentFormat>;
 }
+
+const UNSAVED = 'Los cambios del torneo no se han guardado.';
 
 export default function PokerSettingsForm({
   date,
@@ -134,8 +138,28 @@ export default function PokerSettingsForm({
     stepRef.current?.closest('form')?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
   }
 
-  // «Atrás» vuelve al paso anterior en vez de salir y perder lo escrito.
-  useBackToClose(() => goTo(step - 1), step > 0);
+  const dirty =
+    editing &&
+    JSON.stringify([schedule, draft, anteEnabled, showPoints]) !==
+      JSON.stringify([
+        scheduleOf(opened),
+        opened.settings,
+        hasAnte(opened.settings),
+        Boolean(opened.settings.prizePoints),
+      ]);
+  useUnsavedChanges(dirty, UNSAVED);
+  const asking = useRef(false);
+  /** Sale del formulario; al editar, con cambios sin guardar, pregunta antes. */
+  async function leave() {
+    if (asking.current) return;
+    asking.current = dirty;
+    const go = !dirty || (await confirmAction(leaveDialog(UNSAVED)));
+    asking.current = false;
+    if (go) onCancel();
+  }
+
+  // «Atrás» vuelve al paso anterior o, al editar, cierra el formulario, en vez de salir de la pantalla.
+  useBackToClose(() => (step > 0 ? goTo(step - 1) : void leave()), step > 0 || editing);
 
   /** Suma a lo escrito lo que otra persona guardó mientras tanto. */
   function takeIn(theirs: TournamentFormat) {
@@ -258,7 +282,7 @@ export default function PokerSettingsForm({
             className="glass-btn"
             onClick={() => {
               clearDraft(draftKey);
-              onCancel();
+              void leave();
             }}
             disabled={busy}
           >

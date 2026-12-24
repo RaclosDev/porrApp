@@ -1,9 +1,10 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import PokerPlaceChip from '../../components/poker/PokerPlaceChip';
 import PokerSettingsForm from '../../components/poker/PokerSettingsForm';
 import { placeFrom, savedPlaces } from '../../components/poker/pokerPlace';
 import { upcomingTournamentWhen } from '../../components/poker/pokerFormat';
+import { answerConfirm, useConfirmStore } from '../../utils/confirmAction';
 import type { PokerSession, PokerSettings } from '../../services/endpoints/poker';
 
 const settings: PokerSettings = {
@@ -123,4 +124,30 @@ it('guarda la hora del torneo y la enseña junto a la fecha', async () => {
   expect(upcomingTournamentWhen({ date: '2026-12-09', time: null })).toBe(
     'miércoles, 9 de diciembre',
   );
+});
+
+it('al editar con cambios sin guardar, «Volver» pregunta; sin cambios sale directamente', async () => {
+  const onCancel = vi.fn();
+  render(
+    <PokerSettingsForm
+      date="2099-01-10"
+      settings={settings}
+      editing
+      busy={false}
+      onCancel={onCancel}
+      onSave={vi.fn()}
+    />,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Volver' }));
+  expect(onCancel).toHaveBeenCalledTimes(1);
+
+  fireEvent.change(screen.getByLabelText('Lugar (opcional)'), { target: { value: 'El bar' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Volver' }));
+  expect(useConfirmStore.getState().request?.title).toBe('¿Salir sin guardar?');
+  await act(async () => answerConfirm(false));
+  expect(onCancel).toHaveBeenCalledTimes(1);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Volver' }));
+  await act(async () => answerConfirm(true));
+  expect(onCancel).toHaveBeenCalledTimes(2);
 });

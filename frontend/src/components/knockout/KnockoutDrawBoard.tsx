@@ -55,6 +55,8 @@ interface Props {
   /** Si se pasa, en cada serie abierta con ganador elegido se puede elegir en cuántos partidos. */
   onGames?: (round: number, tie: number, games: number | null) => void;
   isLocked?: (round: number, tie: number) => boolean;
+  /** Próximo cierre de la liga, según el servidor. */
+  nextLockAt?: string | null;
   /** Quién elige: «tu predicción» o la de otra persona. */
   ownPicks?: boolean;
 }
@@ -66,6 +68,7 @@ function roundStatus(
   firstDate: string | null,
   editable: boolean,
   underway: boolean,
+  nextLock: string | null,
 ): string {
   const series = isSeriesRound(round);
   if (series && round.ties.length === 0) {
@@ -85,7 +88,8 @@ function roundStatus(
       ? `Cada ${round.bestOf === 1 ? 'partido' : 'serie'} se cierra al empezar.${missing}`
       : `${underway ? 'En juego' : `Empieza el ${formatDate(firstDate)}`}.${missing}`;
   }
-  if (editable) return `Cierra ${formatDate(firstDate)}`;
+  // Con el margen de la liga ya descontado, y con cruces empezados, el siguiente que cierra.
+  if (editable) return `${underway ? 'Próximo cierre' : 'Cierra'} ${formatDate(nextLock)}`;
   return underway ? 'En juego.' : `Empieza ${formatDate(firstDate)}`;
 }
 
@@ -103,6 +107,7 @@ export default function KnockoutDrawBoard({
   games,
   onGames,
   isLocked = () => false,
+  nextLockAt = null,
   ownPicks = true,
 }: Props) {
   const [selected, setSelected] = useState<number | null>(null);
@@ -123,10 +128,26 @@ export default function KnockoutDrawBoard({
         (left.date ?? '￿').localeCompare(right.date ?? '￿'),
     );
   const roundLocked = round.drawn && round.ties.every((_, index) => isLocked(active, index));
-  const underway = round.ties.some((tie) =>
-    tie.matchIds.some((id) => byId.get(id)?.finished || byId.get(id)?.homeScore != null),
+  const underway = round.ties.some(
+    (tie, index) =>
+      isLocked(active, index) ||
+      tie.matchIds.some((id) => byId.get(id)?.finished || byId.get(id)?.homeScore != null),
   );
-  const status = roundStatus(round, roundLocked, order[0]?.date ?? null, Boolean(onPick), underway);
+  const isOpen = (item: KnockoutRound, at: number) =>
+    item.drawn && item.ties.some((_, index) => !isLocked(at, index));
+  // El próximo cierre de la liga es el de la primera ronda abierta; en otra, el de su primer cruce abierto.
+  const nextLock =
+    nextLockAt && rounds.findIndex(isOpen) === active
+      ? nextLockAt
+      : (order.find(({ index }) => !isLocked(active, index))?.date ?? null);
+  const status = roundStatus(
+    round,
+    roundLocked,
+    order[0]?.date ?? null,
+    Boolean(onPick),
+    underway,
+    nextLock,
+  );
 
   const renderTeam = (tie: KnockoutTie, index: number, side: 'home' | 'away') => {
     const name = tie[side];
