@@ -88,7 +88,9 @@ public class CustomCompetitionService {
         ReopeningGuard.Closed closed = reopeningGuard.closed(edition);
         applyLockConfig(edition, mode, offsetMinutes, lockDate);
         reopeningGuard.requireNothingReopened(before, edition);
-        return reopeningGuard.closed(edition).since(closed);
+        // Deshacerlo sería el cambio contrario: se mira con la misma regla que lo rechazaría.
+        boolean reversible = !ReopeningGuard.reopens(reopeningGuard.snapshot(edition), before);
+        return reopeningGuard.closed(edition).since(closed, reversible);
     }
 
     private void applyLockConfig(Edition edition, PredictionLockMode mode, Integer offsetMinutes, Instant lockDate) {

@@ -182,10 +182,14 @@ interface LockConfig {
 }
 /** Lo que está abierto y ese cierre cerraría en el momento; no guarda nada. */
 export const fetchLockClosing = (groupId: number, config: LockConfig) =>
-  request<{ matches: number; ties: number; groups: number; standings: boolean }>(
-    `/groups/${groupId}/competition/lock/closing`,
-    { method: 'POST', json: config },
-  );
+  request<{
+    matches: number;
+    ties: number;
+    groups: number;
+    standings: boolean;
+    /** Nada de ello tiene predicciones: se puede volver a abrir. */
+    reversible?: boolean;
+  }>(`/groups/${groupId}/competition/lock/closing`, { method: 'POST', json: config });
 export const setCustomLockConfig = (groupId: number, config: LockConfig) =>
   request<CustomLockState>(`/groups/${groupId}/competition/lock`, {
     method: 'PUT',

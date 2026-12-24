@@ -49,10 +49,10 @@ public class ReopeningGuard {
 
     /** Todo lo cerrado de una liga, tenga o no predicciones; {@code bracket} es null si no tiene cuadro. */
     record Closed(Set<Long> matches, CustomLockService.LockState bracket) {
-        /** Lo que en {@code before} seguía abierto. */
-        LockClosing since(Closed before) {
+        /** Lo que en {@code before} seguía abierto; {@code reversible} si se podría volver a abrir. */
+        LockClosing since(Closed before, boolean reversible) {
             int newMatches = (int) matches.stream().filter(id -> !before.matches().contains(id)).count();
-            if (bracket == null || before.bracket() == null) return new LockClosing(newMatches, 0, 0, false);
+            if (bracket == null || before.bracket() == null) return new LockClosing(newMatches, 0, 0, false, reversible);
             int ties = 0;
             for (int round = 0; round < bracket.picks().size(); round++) {
                 for (int index = 0; index < bracket.picks().get(round).size(); index++) {
@@ -61,7 +61,7 @@ public class ReopeningGuard {
             }
             int groups = (int) bracket.groups().stream().filter(group -> !before.bracket().groupLocked(group)).count();
             return new LockClosing(newMatches, ties, groups,
-                    bracket.standingsLocked() && !before.bracket().standingsLocked());
+                    bracket.standingsLocked() && !before.bracket().standingsLocked(), reversible);
         }
     }
 
@@ -99,11 +99,15 @@ public class ReopeningGuard {
         return new Snapshot(closed, open, PoolFormat.isMatchBased(edition.getPoolFormat()) ? null : lockService.state(edition));
     }
 
+    /** Pasar de {@code before} a {@code after} abre algo ya cerrado con predicciones. */
+    static boolean reopens(Snapshot before, Snapshot after) {
+        return before.closed().stream().anyMatch(after.open()::contains) || reopened(before.bracket(), after.bracket());
+    }
+
     /** Falla si el cambio hecho desde {@code before} reabre algo ya cerrado. */
     void requireNothingReopened(Snapshot before, Edition edition) {
         if (before == Snapshot.NOTHING) return;
-        Snapshot after = snapshot(edition);
-        if (before.closed().stream().anyMatch(after.open()::contains) || reopened(before.bracket(), after.bracket())) {
+        if (reopens(before, snapshot(edition))) {
             throw BusinessException.conflict(
                     "Con ese cambio se volverían a abrir predicciones ya cerradas, que ya se ven. Inténtalo cuando se jueguen");
         }

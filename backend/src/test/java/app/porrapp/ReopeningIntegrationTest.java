@@ -205,14 +205,35 @@ class ReopeningIntegrationTest {
                 PoolFormat.MATCH_DAY, false, null, null));
         membershipService.join(league.getId(), member.getGoogleEmail());
 
-        assertThat(closing(league, PredictionLockMode.PER_MATCH, 6 * 1440)).isEqualTo(new LockClosing(1, 0, 0, false));
-        assertThat(closing(league, PredictionLockMode.PER_ROUND, 6 * 1440)).isEqualTo(new LockClosing(2, 0, 0, false));
-        assertThat(closing(league, PredictionLockMode.PER_MATCH, 60)).isEqualTo(new LockClosing(0, 0, 0, false));
+        assertThat(closing(league, PredictionLockMode.PER_MATCH, 6 * 1440)).isEqualTo(new LockClosing(1, 0, 0, false, true));
+        assertThat(closing(league, PredictionLockMode.PER_ROUND, 6 * 1440)).isEqualTo(new LockClosing(2, 0, 0, false, true));
+        assertThat(closing(league, PredictionLockMode.PER_MATCH, 60)).isEqualTo(new LockClosing(0, 0, 0, false, true));
         Edition saved = editions.findByLeagueIdAndStatus(league.getId(), "ACTIVE").orElseThrow();
         assertThat(saved.getLockOffsetMinutes()).isZero();
 
         assertThatThrownBy(() -> custom.lockClosing(league.getId(), member.getGoogleEmail(),
                 PredictionLockMode.PER_MATCH, 60, null)).isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    @DisplayName("El cierre solo es definitivo si cierra algo con predicciones")
+    void closingIsOnlyFinalWithPredictions() {
+        League league = customLeague(PoolFormat.MATCH_DAY);
+        Long first = customMatch(league, "Uno", "Dos", "Jornada 1");
+        Long later = customMatch(league, "Tres", "Cuatro", "Jornada 2");
+        custom.setMatchDate(league.getId(), later, admin.getGoogleEmail(), Instant.now().plus(20, ChronoUnit.DAYS));
+        predict(member, league, later, "1");
+        assertThat(closing(league, PredictionLockMode.PER_MATCH, 2 * 1440)).isEqualTo(new LockClosing(1, 0, 0, false, true));
+
+        predict(member, league, first, "1");
+        assertThat(closing(league, PredictionLockMode.PER_MATCH, 2 * 1440)).isEqualTo(new LockClosing(1, 0, 0, false, false));
+
+        League bracket = customLeague(PoolFormat.KNOCKOUTS_ONLY);
+        custom.setLockConfig(bracket.getId(), admin.getGoogleEmail(), PredictionLockMode.PER_MATCH, 0, null);
+        customMatch(bracket, "Uno", "Dos", "bracket-1");
+        customMatch(bracket, "Tres", "Cuatro", "bracket-1");
+        bracket(member, bracket, "Uno", "Tres");
+        assertThat(closing(bracket, PredictionLockMode.PER_MATCH, 2 * 1440)).isEqualTo(new LockClosing(0, 2, 0, false, false));
     }
 
     @Test
@@ -223,7 +244,7 @@ class ReopeningIntegrationTest {
         customMatch(league, "Uno", "Dos", "bracket-1");
         customMatch(league, "Tres", "Cuatro", "bracket-1");
 
-        assertThat(closing(league, PredictionLockMode.PER_MATCH, 2 * 1440)).isEqualTo(new LockClosing(0, 2, 0, false));
+        assertThat(closing(league, PredictionLockMode.PER_MATCH, 2 * 1440)).isEqualTo(new LockClosing(0, 2, 0, false, true));
         assertThat(custom.lockState(league.getId(), admin.getGoogleEmail()).anyLocked()).isFalse();
     }
 
