@@ -56,6 +56,9 @@ class LeagueMembershipServiceTest {
     @Mock
     private ScoreboardRoster scoreboardRoster;
 
+    @Mock
+    private LeaguePrizesService prizesService;
+
     @InjectMocks
     private LeagueMembershipService membershipService;
 
