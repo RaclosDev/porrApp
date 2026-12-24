@@ -554,6 +554,16 @@ describe('CustomCompetitionEditor', () => {
     expect(api.linkOfficialCompetition).not.toHaveBeenCalled();
   });
 
+  it('con solo un descanso siguen faltando los cruces', async () => {
+    api.fetchCustomMatches.mockResolvedValue([
+      match({ id: 1, round: 'bracket-1', away: '', away_team_id: null, date: null }),
+    ]);
+    api.fetchCustomLockState.mockResolvedValue({ ...LOCK_STATE, mode: 'PER_ROUND' });
+    setup('KNOCKOUTS_ONLY');
+    expect(await screen.findByText('Falta 1 paso')).toBeInTheDocument();
+    expect(screen.queryByText('Lista para jugar')).toBeNull();
+  });
+
   describe('fecha de los cruces', () => {
     const semis = [
       match({ id: 1, round: 'bracket-1', finished: true, winner: 'Leones' }),

@@ -71,7 +71,7 @@ public class CustomBracketPredictionValidator {
 
         List<List<Match>> bracket = PredictableBracket.rounds(competition, matches.findByCompetitionId(competition.getId()));
         List<Match> firstRound = bracket.isEmpty() ? List.of() : bracket.get(0);
-        if (firstRound.isEmpty()) {
+        if (firstRound.isEmpty() || PredictableBracket.onlyBye(firstRound)) {
             // Cuadro completo cuyos cruces salen de los grupos: los grupos se guardan solos y el cuadro, después.
             if (custom && !selections.isEmpty() && data.getCustomRounds() != null
                     && data.getCustomRounds().isEmpty() && (data.getChampion() == null || data.getChampion().isBlank())) {

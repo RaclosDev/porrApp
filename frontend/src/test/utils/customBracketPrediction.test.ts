@@ -35,6 +35,8 @@ describe('customBracketPrediction', () => {
       ['A', null],
       ['C', 'D'],
     ]);
+    // Con solo un descanso aún no hay cuadro.
+    expect(firstRoundPairs([bye], false)).toEqual([]);
   });
 
   it('reads winners, eliminations and decided rounds from the real bracket', () => {

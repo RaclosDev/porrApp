@@ -22,12 +22,16 @@ export function teamsByGroup(teams: NamedTeam[]): Record<string, string[]> {
   );
 }
 
-/** Cruces de la primera ronda. Los oficiales ya llegan en el orden en que se pintan. */
+/**
+ * Cruces de la primera ronda. Los oficiales ya llegan en el orden en que se pintan. Con solo un descanso aún
+ * no hay cuadro que rellenar.
+ */
 export function firstRoundPairs(matches: Match[], official: boolean): CustomPair[] {
-  return matches
+  const pairs = matches
     .filter((match) => match.round === 'bracket-1')
     .sort((left, right) => (official ? 0 : left.id - right.id))
-    .map((match) => [match.home, match.away_team_id ? match.away : null]);
+    .map((match): CustomPair => [match.home, match.away_team_id ? match.away : null]);
+  return pairs.length === 1 && pairs[0][1] === null ? [] : pairs;
 }
 
 export interface BracketResults {

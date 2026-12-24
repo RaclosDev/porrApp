@@ -52,7 +52,7 @@ it('con solo los grupos guardados se ofrece al crearse los cruces y hasta que em
   state.prediction = { data: { groups: { A: ['X', 'Y'] }, customRounds: [] } };
   state.late = true;
   const full = { activeGroupPoolFormat: 'FULL_BRACKET' };
-  const ties = { ...full, allGames: [{ round: 'bracket-1', finished: false }] };
+  const ties = { ...full, allGames: [{ round: 'bracket-1', finished: false, away_team_id: 2 }] };
   expect(offered({ ...full, allGames: [{ round: 'group', finished: false }] })).toBe(false);
   expect(offered(ties)).toBe(true);
   // Hecho cuando solo había un cruce: al añadir los demás vuelve a faltar.
@@ -78,6 +78,8 @@ it('solo eliminatorias: al añadir cruces a una porra hecha, se ofrece completar
 it('no se ofrece si ya está hecha, si está cerrada o si no hay cruces por jugar', () => {
   expect(offered({ activeGroupIsLocked: true })).toBe(false);
   expect(offered({ allGames: [] })).toBe(false);
+  const bye = { round: 'bracket-1', finished: false, away_team_id: null };
+  expect(offered({ allGames: [bye] })).toBe(false);
   expect(offered({ allGames: [{ round: 'final', finished: true }] })).toBe(false);
   expect(offered({ leagueKind: 'matchday' })).toBe(false);
   state.late = true;

@@ -41,7 +41,7 @@ export function useBracketToFill(): boolean {
       return (
         Boolean(lock.state) &&
         !lock.state?.lockedPicks.some((round) => round.some(Boolean)) &&
-        allGames.some((match) => match.round === 'bracket-1')
+        allGames.some((match) => match.round === 'bracket-1' && match.away_team_id)
       );
     if (!drawn) return false;
     // Sorteo a sorteo se guarda cruce a cruce: hecha a medias, o con una ronda nueva, sigue por rellenar.
@@ -64,6 +64,8 @@ export function useBracketToFill(): boolean {
   return allGames.some(
     (match) =>
       !match.finished &&
+      // Un descanso no se elige.
+      (match.round !== 'bracket-1' || match.away_team_id) &&
       // En unas eliminatorias la fase de liga no se pronostica: antes del sorteo no hay nada que elegir.
       (leagueKind !== 'knockoutDraw' ||
         match.round === 'playin' ||

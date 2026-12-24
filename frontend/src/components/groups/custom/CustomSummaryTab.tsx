@@ -83,7 +83,7 @@ export default function CustomSummaryTab({
     });
   } else {
     steps.push({
-      done: matches.some((match) => match.round === 'bracket-1'),
+      done: played.some((match) => match.round === 'bracket-1'),
       label: 'Crea los cruces de la primera ronda',
       hint:
         group.poolFormat !== 'FULL_BRACKET'

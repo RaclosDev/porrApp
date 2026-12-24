@@ -147,6 +147,17 @@ class CustomLockServiceTest {
     }
 
     @Test
+    void aLoneByeDoesNotCloseTheBracket() {
+        match("bracket-1", null, "A", null, null);
+        for (PredictionLockMode mode : List.of(PredictionLockMode.PER_ROUND, PredictionLockMode.PER_MATCH)) {
+            var state = service.state(edition(mode, 0));
+
+            assertFalse(state.fullyLocked());
+            assertFalse(state.anyLocked());
+        }
+    }
+
+    @Test
     void aFinishedOrLiveMatchLocksEvenWithoutADate() {
         match("bracket-1", null, "A", "B", null).setStatus(MatchStatusNormalized.LIVE);
         match("bracket-1", null, "C", "D", null).setFinished(true);
