@@ -233,6 +233,28 @@ describe('cambiar la cuota, el reparto o el tamaño del pago a mitad', () => {
     expect(prizePeriods({ ...at, config: next }).map((p) => p.potCents)).toEqual([4000, 4000]);
   });
 
+  it('una jornada adelantada entera se queda como estaba, y la cuota nueva vale desde la que está en curso', () => {
+    const at = (current: number, saved: PrizesConfig) => ({
+      ...input(saved, 0),
+      rounds: Array.from({ length: 14 }, (_, i) => ({
+        ...round(i + 1, { 1: 9 }, i < current || i === 11 ? 'done' : 'upcoming'),
+        current: i === current,
+      })),
+    });
+    const each = config({ roundsPerPayment: 1 });
+    expect(currentPeriodIndex(prizePeriods(at(6, each)))).toBe(6);
+    const next = withPaidKept(at(6, each), { ...each, feeCents: 1000 });
+    const pots = (now: number, saved: PrizesConfig) =>
+      prizePeriods(at(now, saved)).map((period) => period.potCents / 400);
+    expect(pots(6, next)).toEqual([5, 5, 5, 5, 5, 5, 10, 10, 10, 10, 10, 5, 10, 10]);
+    // Un segundo cambio dos jornadas después no toca ni la adelantada ni las del medio ya jugadas.
+    const again = withPaidKept(at(8, next), { ...next, feeCents: 2000 });
+    expect(pots(8, again)).toEqual([5, 5, 5, 5, 5, 5, 10, 10, 20, 20, 20, 5, 20, 20]);
+    // Y ya pasada la adelantada, tampoco.
+    const late = withPaidKept(at(12, again), { ...again, feeCents: 3000 });
+    expect(pots(12, late)).toEqual([5, 5, 5, 5, 5, 5, 10, 10, 20, 20, 20, 5, 30, 30]);
+  });
+
   describe('con una jornada aplazada', () => {
     /** Doce jornadas jugadas de veinte, con la 7 pendiente: el pago actual es el de la 11 a la 15. */
     const rounds = Array.from({ length: 20 }, (_, i) =>

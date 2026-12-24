@@ -176,7 +176,7 @@ function award(
   };
 }
 
-type Terms = Omit<PaidTerms, 'through'>;
+type Terms = Omit<PaidTerms, 'from' | 'through'>;
 
 interface PrizeInput {
   config: PrizesConfig;
@@ -228,12 +228,21 @@ export function prizePeriods({
   const chunks: { chunk: MatchdayPoints[]; terms: Terms; full: boolean }[] = [];
   for (let start = from; start <= end;) {
     // Los pagos anteriores al que estaba en curso cuando se cambiaron los ajustes van con lo que valía entonces.
-    const paid = previous.find((terms) => indexOf(terms.through) >= start);
+    const paid =
+      previous.find(
+        (terms) => terms.from && indexOf(terms.from) <= start && indexOf(terms.through) >= start,
+      ) ?? previous.find((terms) => !terms.from && indexOf(terms.through) >= start);
     const terms = paid ?? config;
-    const last = paid ? Math.min(end, indexOf(paid.through)) : end;
+    // Un pago adelantado ya jugado se queda entero: el de antes acaba donde empieza.
+    const ahead = previous
+      .map(({ from: first }) => indexOf(first ?? null))
+      .filter((i) => i > start);
+    const until = Math.min(end, ...ahead.map((index) => index - 1));
+    const last = paid ? Math.min(until, indexOf(paid.through)) : until;
     const size = terms.roundsPerPayment || last - start + 1;
     const chunk = rounds.slice(start, Math.min(start + size, last + 1));
-    const full = Boolean(paid) || to >= from || chunk.length === terms.roundsPerPayment;
+    const full =
+      Boolean(paid) || to >= from || last < end || chunk.length === terms.roundsPerPayment;
     chunks.push({ chunk, terms, full });
     start += chunk.length;
   }
@@ -353,13 +362,20 @@ const TERMS: (keyof PrizesConfig)[] = [
 ];
 
 /**
- * El último pago que unos ajustes nuevos ya no tocan: el anterior al que lleva la jornada en curso, aunque
- * espere un partido aplazado, o uno posterior si ya ha terminado.
+ * Los pagos que unos ajustes nuevos ya no tocan: los anteriores al que lleva la jornada en curso, aunque
+ * esperen un partido aplazado, y los posteriores ya terminados. `last` es el último de los seguidos, y `ahead`
+ * los que se adelantaron enteros, con alguno por empezar en medio.
  */
-export function lastKeptPeriod(periods: PrizePeriod[]): PrizePeriod | undefined {
+export function keptPeriods(periods: PrizePeriod[]) {
   const inCourse = periods.findIndex((period) => period.current);
-  const before = (inCourse < 0 ? currentPeriodIndex(periods) : inCourse) - 1;
-  return periods.filter((period, index) => period.closed || index === before).at(-1);
+  const base = inCourse < 0 ? currentPeriodIndex(periods) : inCourse;
+  const gap = periods.findIndex((period, index) => index >= base && period.status === 'upcoming');
+  const reach = gap < 0 ? periods.length : gap;
+  const last = periods
+    .slice(0, reach)
+    .filter((period, index) => index === base - 1 || (index >= base && period.closed))
+    .at(-1);
+  return { last, ahead: periods.slice(reach).filter((period) => period.closed) };
 }
 
 /**
@@ -368,18 +384,23 @@ export function lastKeptPeriod(periods: PrizePeriod[]): PrizePeriod | undefined 
  * para todo.
  */
 export function withPaidKept(saved: PrizeInput, changed: PrizesConfig): PrizesConfig {
-  const paid = lastKeptPeriod(prizePeriods(saved));
-  if (!paid) return changed;
+  const { last, ahead } = keptPeriods(prizePeriods(saved));
+  if (!last && !ahead.length) return changed;
   const next = { ...changed, fromRound: saved.config.fromRound };
   if (sameFields(saved.config, next, TERMS)) return next;
   const indexOf = (label: string) => saved.rounds.findIndex((round) => round.label === label);
-  const through = paid.labels.at(-1) ?? '';
   const previous = saved.config.previous ?? [];
-  // Ya se cambiaron durante este mismo pago: lo de en medio no ha llegado a valer en ninguno anterior.
-  if (previous.some((terms) => indexOf(terms.through) >= indexOf(through))) return next;
   const { feeCents, roundsPerPayment, roundPercent, shares } = saved.config;
-  const terms = { through, feeCents, roundsPerPayment, roundPercent, shares };
-  return { ...next, previous: [...previous, terms] };
+  const terms = { feeCents, roundsPerPayment, roundPercent, shares };
+  const added: PaidTerms[] = [];
+  const through = last?.labels.at(-1) ?? '';
+  // Si ya se cambiaron durante este mismo pago, lo de en medio no ha llegado a valer en ninguno anterior.
+  if (last && !previous.some((old) => !old.from && indexOf(old.through) >= indexOf(through)))
+    added.push({ through, ...terms });
+  for (const { labels } of ahead)
+    if (!previous.some((old) => old.from === labels[0]))
+      added.push({ from: labels[0], through: labels.at(-1) ?? '', ...terms });
+  return added.length ? { ...next, previous: [...previous, ...added] } : next;
 }
 
 /**
@@ -398,8 +419,9 @@ export function previewPeriod(
     config: before ? withPaidKept(before, config) : config,
   });
   const index = currentPeriodIndex(periods);
-  const kept = before && lastKeptPeriod(prizePeriods(before));
-  return (periods[index].key === kept?.key && periods[index + 1]) || periods[index];
+  const kept = before && keptPeriods(prizePeriods(before)).last;
+  const following = periods.slice(index + 1).find((period) => !period.closed);
+  return (periods[index].key === kept?.key && following) || periods[index];
 }
 
 /**
@@ -421,14 +443,16 @@ export function togglePrizePlayers(
 
 /**
  * El pago que interesa abrir: el último que ha empezado. Uno viejo con un partido aplazado no lo retiene, y
- * uno recién acabado sigue a la vista hasta que empieza el siguiente. Uno que solo ha empezado por un
- * partido adelantado no quita el sitio al que está en curso.
+ * uno recién acabado sigue a la vista hasta que empieza el siguiente. Uno adelantado no quita el sitio al que está en curso.
  */
 export function currentPeriodIndex(periods: PrizePeriod[]): number {
   const last = periods.map((period) => period.status !== 'upcoming').lastIndexOf(true);
   const inCourse = periods.findIndex((period) => period.current);
   if (last < 0) return 0;
-  return periods[last].status === 'live' && inCourse >= 0 ? Math.min(inCourse, last) : last;
+  const ahead =
+    periods[last].status === 'live' ||
+    periods.slice(Math.max(inCourse, 0), last).some((period) => period.status === 'upcoming');
+  return ahead && inCourse >= 0 ? Math.min(inCourse, last) : last;
 }
 
 /** Lo que lleva cada uno en los pagos dados, de quien más gana a quien menos. */

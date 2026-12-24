@@ -6,6 +6,8 @@ export interface PaidTerms extends Pick<
   PrizesConfig,
   'feeCents' | 'roundsPerPayment' | 'roundPercent' | 'shares'
 > {
+  /** Solo en un pago adelantado que ya se jugó: su primera jornada. Sin ella, valen desde los anteriores. */
+  from?: string | null;
   /** Vacía si la liga no va por jornadas. */
   through: string;
 }

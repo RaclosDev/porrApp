@@ -10,9 +10,9 @@ import { myLeagueSummariesQuery } from '../../../services/queries';
 import { confirmAction } from '../../../utils/confirmAction';
 import { errorMessage } from '../../../utils/errors';
 import {
-  lastKeptPeriod,
   mergePrizes,
   previewPeriod,
+  keptPeriods,
   prizePeriods,
   prizePlayers,
   prizeRounds,
@@ -133,7 +133,10 @@ export default function PrizesDialog({ league, administers, onClose }: Props) {
         preview={(mine) => previewPeriod({ rounds, players, ended }, form.saved, mine)}
         saving={save.isPending || remove.isPending}
         hasPaid={Boolean(
-          config && lastKeptPeriod(prizePeriods({ config, rounds, players, ended })),
+          config &&
+          Object.values(keptPeriods(prizePeriods({ config, rounds, players, ended })))
+            .flat()
+            .some(Boolean),
         )}
         onSave={(next) => saveForm(next, form.saved)}
         onCancel={config ? () => setForm(null) : undefined}

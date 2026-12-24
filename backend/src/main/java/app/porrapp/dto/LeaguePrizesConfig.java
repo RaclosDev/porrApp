@@ -54,9 +54,11 @@ public record LeaguePrizesConfig(
     /**
      * Cuota, tamaño de pago y reparto que valían hasta una jornada.
      *
+     * @param from    primera jornada, si solo valen para un pago adelantado que ya se jugó; null, desde la anterior
      * @param through última jornada del último pago terminado con ellos; vacía si la liga no va por jornadas
      */
     public record PaidTerms(
+            @Size(max = 120) String from,
             @NotNull @Size(max = 120) String through,
             @NotNull @Min(1) @Max(1_000_000) Integer feeCents,
             @Min(1) @Max(100) Integer roundsPerPayment,
