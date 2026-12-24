@@ -16,6 +16,8 @@ public interface PokerSessionRepository extends JpaRepository<PokerSession, Long
 
     Optional<PokerSession> findByIdAndLeagueId(Long id, Long leagueId);
 
+    Optional<PokerSession> findByLeagueIdAndCreationKey(Long leagueId, String creationKey);
+
     List<PokerSession> findByLeagueId(Long leagueId);
 
     /** Los torneos en juego o ya cerrados que ha jugado quien ocupa ese sitio ({@code [{"playerId": 7}]}). */

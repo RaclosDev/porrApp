@@ -88,7 +88,7 @@ public class LeagueMembershipService {
         UserAccount user = userAccountRepository.findByGoogleEmail(email).orElse(null);
         if (user != null) {
             predictionRepository.deleteByUserIdAndLeagueId(user.getId(), groupId);
-            if (group.isScoreboard()) scoreboardRoster.memberLeft(groupId, user.getId());
+            scoreboardRoster.memberLeft(group, user.getId());
 
             Membership.MembershipId memId = new Membership.MembershipId(user.getId(), groupId);
             if (membershipRepository.existsById(memId)) {
@@ -193,7 +193,7 @@ public class LeagueMembershipService {
             throw BusinessException.forbidden("Solo el creador puede expulsar a un administrador u organizador.");
         }
         predictionRepository.deleteByUserIdAndLeagueId(targetUserId, groupId);
-        if (group.isScoreboard()) scoreboardRoster.memberLeft(groupId, targetUserId);
+        scoreboardRoster.memberLeft(group, targetUserId);
 
         Membership.MembershipId memId = new Membership.MembershipId(targetUserId, groupId);
         membershipRepository.deleteById(memId);

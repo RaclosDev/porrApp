@@ -31,15 +31,22 @@ public final class PokerDTO {
     public record CreateLeague(@NotBlank @Size(max = 60) String name, @NotNull UUID creationKey) {
     }
 
-    /** {@code time}: hora de empezar («21:00»); null si no se ha dicho. */
+    /**
+     * {@code time}: hora de empezar («21:00»); null si no se ha dicho. {@code creationKey}: la misma al repetir el
+     * envío; null desde una web antigua.
+     */
     public record CreateSession(@NotNull LocalDate date, @NotNull @Valid Settings settings, @Valid Place place,
-                                @JsonFormat(pattern = "HH:mm") LocalTime time) {
+                                @JsonFormat(pattern = "HH:mm") LocalTime time, UUID creationKey) {
         public CreateSession(LocalDate date, Settings settings) {
-            this(date, settings, null, null);
+            this(date, settings, null, null, null);
         }
 
         public CreateSession(LocalDate date, Settings settings, Place place) {
-            this(date, settings, place, null);
+            this(date, settings, place, null, null);
+        }
+
+        public CreateSession(LocalDate date, Settings settings, Place place, LocalTime time) {
+            this(date, settings, place, time, null);
         }
     }
 

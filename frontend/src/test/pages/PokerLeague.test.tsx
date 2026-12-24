@@ -1905,3 +1905,40 @@ it('con el dinero cambiado a mano en un torneo según entradas, el cierre propon
       .map((input) => (input as HTMLInputElement).value),
   ).toEqual(['4', '3', '1']);
 });
+
+it('si se pierde la respuesta al abrir inscripciones, el reintento es el mismo torneo', async () => {
+  const opened = { ...session, id: 14, entries: [] };
+  const posts: { creationKey?: string }[] = [];
+  let league14 = league;
+  api.mockImplementation((url: string, options?: { method?: string; json?: unknown }) => {
+    if (options?.method === 'POST') {
+      posts.push(options.json as { creationKey?: string });
+      league14 = { ...league, upcoming: [session, opened] };
+      if (posts.length === 1) return Promise.reject(new Error('Sin conexión'));
+    }
+    return Promise.resolve(url.endsWith('/history') ? [] : league14);
+  });
+  const Address = () => <output>{useLocation().search}</output>;
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={['/poker/mesa?nuevo=1']}>
+        <PokerLeague leagueId="8" view="table" />
+        <Address />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  await screen.findByRole('heading', { name: 'Preparar torneo' });
+  click('Siguiente');
+  click('Siguiente');
+  click('Abrir inscripciones');
+  await waitFor(() => expect(posts).toHaveLength(1));
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Abrir inscripciones' })).toBeEnabled(),
+  );
+  click('Abrir inscripciones');
+
+  expect(await screen.findByText('?torneo=14')).toBeInTheDocument();
+  expect(posts[0].creationKey).toEqual(expect.any(String));
+  expect(posts[1].creationKey).toBe(posts[0].creationKey);
+});

@@ -51,6 +51,7 @@ class PokerLeagueIntegrationTest {
     @Autowired LeagueRepository leagues;
     @Autowired LeagueMembershipService memberships;
     @Autowired PokerLeagueService service;
+    @Autowired app.porrapp.service.account.AccountDeletionService deletion;
     @Autowired app.porrapp.repository.ScoreTrackerPlayerRepository roster;
     @Autowired JwtUtil jwt;
     @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
@@ -925,6 +926,107 @@ class PokerLeagueIntegrationTest {
         assertThat(codes).containsExactlyInAnyOrder(200, 409);
         // Quien llega tarde conserva el suyo.
         assertThat(decode(send("GET", path, creator, null), 200).players()).hasSize(3).noneMatch(Player::guest);
+    }
+
+    @Test
+    void repeatingTheOpeningAfterLosingTheAnswerKeepsOneTournament() throws Exception {
+        var creator = user("Repite");
+        var league = decode(send("POST", "/api/poker", creator, new CreateLeague("Reintento", UUID.randomUUID())), 201);
+        String path = "/api/poker/" + league.id();
+        var settings = new Settings(1000, 10000, null, null, List.of(100), List.of(new BlindLevel(15, 25, 50, 0)));
+        var key = UUID.randomUUID();
+        var first = new CreateSession(LocalDate.of(2026, 12, 18), settings, null, null, key);
+        // Dos envíos a la vez, y otro después con la fecha corregida: un torneo, con lo último que se mandó.
+        var other = new java.util.concurrent.FutureTask<>(() -> send("POST", path + "/sessions", creator, first).statusCode());
+        Thread.ofVirtual().start(other);
+        var opened = decode(send("POST", path + "/sessions", creator, first), 201).upcoming();
+        assertThat(other.get()).isEqualTo(201);
+        var corrected = new CreateSession(LocalDate.of(2026, 12, 19), settings, null, null, key);
+        var repeated = decode(send("POST", path + "/sessions", creator, corrected), 201).upcoming();
+        assertThat(repeated).singleElement().satisfies(session -> {
+            assertThat(session.id()).isEqualTo(opened.getFirst().id());
+            assertThat(session.date()).isEqualTo(corrected.date());
+        });
+        // Con alguien ya apuntado, un reintento tardío no cambia nada.
+        decode(send("PUT", path + "/sessions/" + repeated.getFirst().id() + "/attendance", creator, new Attendance(null, true)), 200);
+        var late = decode(send("POST", path + "/sessions", creator, first), 201).upcoming();
+        assertThat(late).singleElement().satisfies(session -> {
+            assertThat(session.date()).isEqualTo(corrected.date());
+            assertThat(session.entries()).hasSize(1);
+        });
+        // Otra clave, o ninguna (web antigua), sí es otro torneo.
+        decode(send("POST", path + "/sessions", creator, new CreateSession(corrected.date(), settings, null, null, UUID.randomUUID())), 201);
+        assertThat(decode(send("POST", path + "/sessions", creator, new CreateSession(corrected.date(), settings)), 201)
+                .upcoming()).hasSize(3);
+    }
+
+    @Test
+    void twoClosingAtOnceCloseItOnlyOnce() throws Exception {
+        var organizer = user("Cierra");
+        var admin = user("También");
+        var league = decode(send("POST", "/api/poker", organizer, new CreateLeague("Dos cierres", UUID.randomUUID())), 201);
+        memberships.join(league.id(), admin.getGoogleEmail());
+        memberships.setRole(league.id(), admin.getId(), organizer.getGoogleEmail(), "ADMIN");
+        String path = "/api/poker/" + league.id();
+        String tournament = newTournament(path, organizer);
+        for (var player : List.of(organizer, admin)) {
+            decode(send("PUT", tournament + "/attendance", player, new Attendance(null, true)), 200);
+        }
+        var playing = command(tournament, organizer, decode(send("GET", path, organizer, null), 200).current(), Action.START, null);
+        var ready = command(tournament, organizer, playing, Action.ELIMINATE, playing.entries().getFirst().playerId());
+        var close = new Command(Action.CLOSE, ready.revision(), null);
+
+        assertThat(atOnce(tournament, organizer, close, admin, close)).containsExactlyInAnyOrder(200, 409);
+
+        assertThat(history(send("GET", path + "/history", admin, null))).singleElement().satisfies(closed -> {
+            assertThat(closed.results().stream().mapToLong(Result::prizeCents).sum()).isEqualTo(2000);
+            assertThat(closed.revision()).isEqualTo(ready.revision() + 1);
+        });
+    }
+
+    @Test
+    void whoLeavesIsExpelledOrDeletesTheirAccountOnlyLosesTheirSeatInUnstartedTournaments() throws Exception {
+        var creator = user("Queda");
+        var leaver = user("Sale");
+        var expelled = user("Expulsada");
+        var erased = user("Borrada");
+        var league = decode(send("POST", "/api/poker", creator, new CreateLeague("Bajas", UUID.randomUUID())), 201);
+        String path = "/api/poker/" + league.id();
+        var all = List.of(creator, leaver, expelled, erased);
+        for (var member : all.subList(1, 4)) memberships.join(league.id(), member.getGoogleEmail());
+        String closed = newTournament(path, creator);
+        for (var player : all) decode(send("PUT", closed + "/attendance", player, new Attendance(null, true)), 200);
+        long erasedPlayer = playerOf(decode(send("GET", path, creator, null), 200), erased);
+        var session = command(closed, creator, decode(send("GET", path, creator, null), 200).current(), Action.START, null);
+        for (var entry : session.entries()) {
+            if (entry.playerId() != erasedPlayer) session = command(closed, creator, session, Action.ELIMINATE, entry.playerId());
+        }
+        command(closed, creator, session, Action.CLOSE, null);
+        var before = money(history(send("GET", path + "/history", creator, null)).getFirst());
+        String playing = newTournament(path, creator);
+        for (var player : all) decode(send("PUT", playing + "/attendance", player, new Attendance(null, true)), 200);
+        command(playing, creator, decode(send("GET", path, creator, null), 200).current(), Action.START, null);
+        String next = newTournament(path, creator);
+        for (var player : all) decode(send("PUT", next + "/attendance", player, new Attendance(null, true)), 200);
+        long nextId = Long.parseLong(next.substring(next.lastIndexOf('/') + 1));
+        long playingId = Long.parseLong(playing.substring(playing.lastIndexOf('/') + 1));
+
+        assertThat(send("DELETE", "/api/groups/" + league.id() + "/leave", leaver, null).statusCode()).isEqualTo(200);
+        assertThat(names(path, creator).get(nextId)).containsExactlyInAnyOrder("Queda", "Expulsada", "Borrada");
+        assertThat(send("DELETE", "/api/groups/" + league.id() + "/members/" + expelled.getId(), creator, null).statusCode()).isEqualTo(200);
+        assertThat(names(path, creator).get(nextId)).containsExactlyInAnyOrder("Queda", "Borrada");
+        deletion.deleteAccount(erased.getGoogleEmail());
+
+        assertThat(names(path, creator).get(nextId)).containsExactly("Queda");
+        // Lo que ya se juega o se jugó no se toca: mismo bote, mismos premios y mismos nombres.
+        assertThat(names(path, creator).get(playingId)).containsExactlyInAnyOrder("Queda", "Sale", "Expulsada", "Borrada");
+        assertThat(money(history(send("GET", path + "/history", creator, null)).getFirst())).isEqualTo(before);
+        assertThat(decode(send("GET", path, creator, null), 200).players()).filteredOn(player -> player.id() == erasedPlayer)
+                .singleElement().satisfies(player -> {
+                    assertThat(player.name()).isEqualTo("Borrada");
+                    assertThat(player.guest()).isTrue();
+                });
+        assertThat(users.findByGoogleEmail(erased.getGoogleEmail())).isEmpty();
     }
 
     private String newTournament(String path, UserAccount creator) throws Exception {
