@@ -26,10 +26,13 @@ public class LeagueAccess {
      * @param notFound lo que se responde (404) en cualquier otro caso
      */
     public League member(Long userId, Long leagueId, String kind, boolean lock, String notFound) {
-        // Con bloqueo se mira después de esperar: a quien acaban de expulsar ya no le vale lo que tenía a medias.
+        var membership = new Membership.MembershipId(userId, leagueId);
+        // Quien no es de la liga ni la lee ni la bloquea.
+        if (!memberships.existsById(membership)) throw BusinessException.notFound(notFound);
         return (lock ? leagues.findWithLockById(leagueId) : leagues.findById(leagueId))
                 .filter(league -> kind.equals(league.getKind()))
-                .filter(league -> memberships.existsById(new Membership.MembershipId(userId, leagueId)))
+                // Se repite tras esperar el bloqueo: a quien acaban de expulsar no le vale lo que tenía a medias.
+                .filter(league -> !lock || memberships.existsById(membership))
                 .orElseThrow(() -> BusinessException.notFound(notFound));
     }
 }
