@@ -81,7 +81,8 @@ export default function PokerSettingsForm({
   );
   const [opened, setOpened] = useState<TournamentFormat>({ date, settings, place, time });
   const [draft, setDraft] = useState(
-    () => saved?.draft ?? draftFrom(editing ? settings : newFormat(settings)),
+    // Al editar, los niveles son los que hay: un descanso de más cambiaría de nivel al reloj en marcha.
+    () => saved?.draft ?? (editing ? settings : draftFrom(newFormat(settings))),
   );
   const [anteEnabled, setAnteEnabled] = useState(() => saved?.anteEnabled ?? hasAnte(settings));
   /** El torneo del que salen los ajustes con los que se abre el formulario. */
@@ -139,7 +140,7 @@ export default function PokerSettingsForm({
   /** Suma a lo escrito lo que otra persona guardó mientras tanto. */
   function takeIn(theirs: TournamentFormat) {
     setSchedule((mine) => mergeChanges(scheduleOf(opened), mine, scheduleOf(theirs)));
-    setDraft((mine) => mergeChanges(draftFrom(opened.settings), mine, draftFrom(theirs.settings)));
+    setDraft((mine) => mergeChanges(opened.settings, mine, theirs.settings));
     if (anteEnabled === hasAnte(opened.settings)) setAnteEnabled(hasAnte(theirs.settings));
     if (showPoints === Boolean(opened.settings.prizePoints))
       setShowPoints(Boolean(theirs.settings.prizePoints));

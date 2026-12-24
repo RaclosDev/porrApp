@@ -198,6 +198,24 @@ it('va a otro nivel y fija el tiempo restante desde la pestaña Reloj', async ()
   );
 });
 
+it('guardar las reglas en juego no mete descansos: el reloj sigue en su nivel', async () => {
+  // Recompras hasta el nivel 1, sin descanso detrás, y la mesa en el 2.
+  await openEditor();
+  fireEvent.click(await screen.findByRole('tab', { name: 'Reglas' }));
+  click('Guardar cambios');
+  await waitFor(() =>
+    expect(api).toHaveBeenCalledWith(
+      '/poker/8/sessions/13',
+      expect.objectContaining({
+        method: 'PUT',
+        json: expect.objectContaining({
+          settings: expect.objectContaining({ levels: settings.levels }),
+        }),
+      }),
+    ),
+  );
+});
+
 it('quien no es editor no ve el modo edición', async () => {
   await openEditor({ ...league, editor: false, admin: false });
   expect(
