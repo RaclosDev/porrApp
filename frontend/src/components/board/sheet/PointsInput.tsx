@@ -2,9 +2,11 @@ import { useRef, useState } from 'react';
 import { correctionTitle, shownTotal } from '../boardFormat';
 import { confirmAction } from '../../../utils/confirmAction';
 import EntryButtons from './EntryButtons';
+import LateRoundNotice from './LateRoundNotice';
 import RoundCounters from './RoundCounters';
 import SideFaces from './SideFaces';
 import { notWhole, parseWhole, savedValue, sendEntry, useCounters } from './entryValues';
+import { useLateRound } from './lateRound';
 import type { EntryInputProps } from './sheetTypes';
 
 /** Puntos por lado: por ronda, por juegos, resultado final y enfrentamiento con marcador. */
@@ -43,6 +45,15 @@ export default function PointsInput(props: EntryInputProps) {
     return true;
   };
   const anyPoints = match.sides.some((side) => parsed(side.id) !== null);
+  const late = useLateRound(
+    props,
+    Object.values(points).some((text) => text.trim() !== '') || counters.any,
+  );
+  const clear = () => {
+    setPoints({});
+    setWarned(false);
+    counters.reset();
+  };
   const invertSign = (sideId: number) =>
     setPoints((current) => {
       const text = current[sideId] ?? '';
@@ -50,6 +61,7 @@ export default function PointsInput(props: EntryInputProps) {
     });
   const save = async (winner?: number) => {
     if (refused()) return false;
+    if (late.doubtful() && !(await late.confirm())) return false;
     return sendEntry(
       props,
       match.sides.map((side) => ({
@@ -59,9 +71,7 @@ export default function PointsInput(props: EntryInputProps) {
         extras: counters.of(side.id),
       })),
       () => {
-        setPoints({});
-        setWarned(false);
-        counters.reset();
+        clear();
         inputs.current[0]?.focus();
       },
     );
@@ -199,6 +209,7 @@ export default function PointsInput(props: EntryInputProps) {
           {notWhole(points[match.sides[wrong].id])}
         </p>
       )}
+      {late.late && <LateRoundNotice match={match} onClear={clear} />}
       <EntryButtons
         saveLabel={
           match.sheet === 'FINAL' || match.sheet === 'VERSUS' ? 'Guardar resultado' : 'Apuntar'

@@ -32,11 +32,13 @@ export const savedValue = (editing: BoardEntry | undefined, sideId: number) =>
 
 /** Guarda el apunte (nuevo o corregido); si va bien, cierra la corrección o deja la hoja en blanco. */
 export async function sendEntry(
-  { actions, editing, onDone }: Pick<EntryInputProps, 'actions' | 'editing' | 'onDone'>,
+  { match, actions, editing, onDone }: EntryInputProps,
   values: BoardValue[],
   reset?: () => void,
 ) {
-  const ok = editing ? await actions.edit(editing.id, values) : await actions.add(values);
+  const ok = editing
+    ? await actions.edit(editing.id, values)
+    : await actions.add(values, match.entries.length);
   if (ok) {
     if (onDone) onDone();
     else reset?.();
@@ -86,6 +88,7 @@ export function useCells(match: BoardMatch, editing?: BoardEntry) {
     ),
   );
   return {
+    any: Object.values(cells).some((own) => Object.values(own).some((text) => text.trim() !== '')),
     text: (sideId: number, key: string) => cells[sideId]?.[key] ?? '',
     value: (sideId: number, key: string) => parseWhole(cells[sideId]?.[key]),
     /** Lo primero escrito que no es un número entero («1,5»): con ello no se puede guardar. */

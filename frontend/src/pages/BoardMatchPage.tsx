@@ -106,6 +106,7 @@ function SheetView({
 
   // La clave de un apunte y la de la revancha: repetir lo mismo tras perderse la respuesta no lo duplica.
   const entryKey = useRef<{ content: string; id: string } | null>(null);
+  const savedKey = useRef<string | null>(null);
   const rematchKey = useRef<string | null>(null);
   // Otro ha quitado la partida con la hoja abierta: se dice una vez y se vuelve a la mesa.
   const toldGone = useRef(false);
@@ -189,15 +190,24 @@ function SheetView({
 
   const actions: SheetActions = {
     busy: board.busy,
-    add: async (values) => {
+    add: async (values, seen) => {
       // Con el apunte ya a la vista, repetirlo es otra mano y no un reintento.
       const content = JSON.stringify([current.entries.length, values]);
       if (entryKey.current?.content !== content) entryKey.current = { content, id: newRequestId() };
       const clientRequestId = entryKey.current.id;
-      const added = await write(
-        (expectedVersion) => addEntry(league.id, id, { clientRequestId, expectedVersion, values }),
-        'No se pudo apuntar',
-      );
+      const added = await write(async (expectedVersion) => {
+        // La ronda de otro puede haber llegado ya a esta hoja: con su versión, se sumaría dos veces.
+        if (
+          seen !== undefined &&
+          latestSheet().entries.length > seen &&
+          savedKey.current !== clientRequestId
+        ) {
+          throw new ApiError(409, 'Alguien ha apuntado a la vez: revisa la hoja');
+        }
+        const next = await addEntry(league.id, id, { clientRequestId, expectedVersion, values });
+        savedKey.current = clientRequestId;
+        return next;
+      }, 'No se pudo apuntar');
       if (added) setScoring(true);
       return !!added;
     },

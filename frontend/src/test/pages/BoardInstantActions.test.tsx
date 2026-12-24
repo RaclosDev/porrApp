@@ -281,6 +281,25 @@ describe('hoja con la red a medias o con otro móvil', () => {
     expect(keys[2]).not.toBe(keys[0]);
   });
 
+  it('la ronda del otro que llega al enviar los datos extra no deja apuntar la misma dos veces', async () => {
+    sheet = match('ROUND_POINTS', {
+      fields: [{ key: 'color', label: 'Color', scope: 'PLAYER', type: 'TEXT' }],
+    });
+    show('/partida?m=501');
+    fireEvent.change((await screen.findAllByLabelText('Color'))[0], { target: { value: 'Rojo' } });
+    answers = [fail(409, 'Alguien ha cambiado la partida a la vez')];
+    sheet = {
+      ...sheet,
+      version: 2,
+      entries: [...sheet.entries, { ...sheet.entries[0], id: 902, number: 2 }],
+    };
+    await note('4');
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    expect(sent.filter((call) => call.path.endsWith('/entries'))).toHaveLength(0);
+    expect(screen.getByLabelText('Puntos de Ana')).toHaveValue('4');
+    expect(await screen.findByText('La ronda 2 ya está apuntada.')).toBeInTheDocument();
+  });
+
   it('dos toques en Revancha llevan la misma clave', async () => {
     sheet = finished(sheet);
     show('/partida?m=501');
