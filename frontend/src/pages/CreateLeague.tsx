@@ -201,10 +201,14 @@ export default function CreateLeague() {
     setSubmitting(true);
     setSubmitError('');
     // La clave se guarda con el borrador: si se pierde la respuesta, reintentar no duplica la liga.
-    const key = draft.creationKey ?? newCreationKey();
-    if (!draft.creationKey) update({ creationKey: key });
+    // Si ha cambiado algo más que el nombre es otra liga: con la misma clave solo se renombraría la anterior.
+    const request = buildCreateRequest(draft, ctx);
+    const sentRequest = JSON.stringify({ ...request, name: '' });
+    const same = draft.sentRequest === null || draft.sentRequest === sentRequest;
+    const key = (same && draft.creationKey) || newCreationKey();
+    update({ creationKey: key, sentRequest });
     try {
-      const group = await createGroup(buildCreateRequest(draft, ctx), key);
+      const group = await createGroup(request, key);
       let imageFailed = false;
       if (draft.image) {
         try {

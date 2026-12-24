@@ -51,6 +51,7 @@ const VALID: Record<Exclude<keyof LeagueDraft, 'scoring' | 'matches'>, Check> = 
   rules: isString,
   image: (value) => typeof value === 'string' && value.startsWith('data:image/'),
   creationKey: isString,
+  sentRequest: isString,
 };
 
 function storedMatches(value: unknown): SelectionValue {

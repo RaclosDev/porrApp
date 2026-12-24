@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import CreateLeague from '../../pages/CreateLeague';
 import { createGroup, fetchCompetitions, uploadGroupImage } from '../../services/api';
 import { emptyDraft } from '../../components/createLeague/draft/leagueDraft';
-import { storeDraft } from '../../components/createLeague/draft/storage';
+import { readStoredDraft, storeDraft } from '../../components/createLeague/draft/storage';
 import { appStateWith, group } from '../context/fixtures';
 
 vi.mock('../../context/leagueData', () => import('../context/leagueDataMock'));
@@ -301,6 +301,36 @@ it('enseña el error del servidor y conserva el borrador para reintentar con la 
     competitionId: null,
     customCompetitionName: 'Torneo',
   });
+});
+
+it('tras un corte, cambiar solo el nombre repite la clave; cambiar otra cosa crea otra liga', async () => {
+  const draft = {
+    ...emptyDraft(),
+    sport: 'OTHER' as const,
+    custom: true,
+    customName: 'Torneo',
+    poolFormat: 'KNOCKOUTS_ONLY' as const,
+    lockMode: 'FIRST_MATCH' as const,
+    name: 'Barrio',
+  };
+  const send = async (times: number) => {
+    vi.mocked(createGroup).mockRejectedValueOnce(new Error('Sin conexión'));
+    const view = renderAt('/crear-liga?paso=6');
+    fireEvent.click(await screen.findByRole('button', { name: 'Crear liga' }));
+    await waitFor(() => expect(createGroup).toHaveBeenCalledTimes(times));
+    await screen.findByRole('alert');
+    view.unmount();
+  };
+  storeDraft(draft);
+  await send(1);
+  storeDraft({ ...readStoredDraft(), name: 'Los del barrio' });
+  await send(2);
+  storeDraft({ ...readStoredDraft(), rules: 'Paga quien pierde' });
+  await send(3);
+
+  const keys = vi.mocked(createGroup).mock.calls.map(([, key]) => key);
+  expect(keys[1]).toBe(keys[0]);
+  expect(keys[2]).not.toBe(keys[0]);
 });
 
 it('una competición propia de LoL enseña sus reglas, no las series oficiales ni el 1X2', async () => {
