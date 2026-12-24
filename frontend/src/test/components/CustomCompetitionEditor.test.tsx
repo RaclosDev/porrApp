@@ -215,6 +215,9 @@ describe('CustomCompetitionEditor', () => {
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['leaderboard', '7'] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['leaderboardMatchdays', '7'] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['predictionScore'] });
+    // Jornadas, Partidos y la tabla de equipos leen los mismos partidos y resultados.
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['matchdayFixtures', '7'] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['competitionStandings', 99] });
   });
 
   it('cierra por partidos con un margen en horas', async () => {

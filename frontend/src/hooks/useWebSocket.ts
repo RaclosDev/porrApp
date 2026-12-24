@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import type { QueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import type { Group, Match } from '../types/api';
-import { tournamentKey } from '../services/endpoints/organizedTournaments';
+import { leagueKeys } from '../services/leagueKeys';
 import { queryKeys } from '../services/queryKeys';
 import { getAuthToken } from '../services/api';
 import { onAuthToken } from '../services/http';
@@ -74,37 +74,6 @@ export const reconnectDelay = (attempt: number): number => {
   const ceiling = Math.min(RECONNECT_MAX_MS, RECONNECT_BASE_MS * 2 ** attempt);
   return ceiling / 2 + Math.random() * (ceiling / 2);
 };
-
-/** Consultas de una liga concreta: solo se vuelven a pedir si están en pantalla. */
-const leagueKeys = (leagueId: string | number, isMine: boolean) => [
-  queryKeys.group(leagueId),
-  queryKeys.groupMembers(leagueId),
-  queryKeys.poker(leagueId),
-  tournamentKey(String(leagueId), false),
-  queryKeys.leagueScoring(leagueId),
-  queryKeys.leaguePrizes(leagueId),
-  queryKeys.predictions(leagueId),
-  queryKeys.leaderboard(leagueId),
-  queryKeys.leaderboardMatchdays(leagueId),
-  queryKeys.matchdayFixtures(leagueId),
-  queryKeys.matchFriendPredictions(leagueId),
-  queryKeys.matchdayStats(leagueId),
-  queryKeys.scorerPick(leagueId),
-  queryKeys.customLockState(leagueId),
-  queryKeys.customMatches(leagueId),
-  queryKeys.seasonStandings(leagueId),
-  // Están en pantalla en casi todas las vistas: solo se piden si la liga es mía, para que
-  // el aviso de una liga pública no haga recargar a todos los conectados.
-  ...(isMine
-    ? [
-        // El aviso no dice de quién es el cambio: puede ser la porra propia (o su borrado).
-        queryKeys.myPredictions(),
-        queryKeys.predictionScore(),
-        // Las tarjetas de "Mis ligas" muestran miembros e imagen.
-        queryKeys.myGroups(),
-      ]
-    : []),
-];
 
 const myLeague = (queryClient: QueryClient, leagueId: string | number) =>
   queryClient
@@ -254,9 +223,7 @@ export function useWebSocket(queryClient: QueryClient) {
             );
           } else if (msg.type === 'LEAGUE_UPDATED') {
             if (msg.leagueId != null) {
-              queueInvalidations(
-                leagueKeys(msg.leagueId, Boolean(myLeague(queryClient, msg.leagueId))),
-              );
+              queueInvalidations(leagueKeys(msg.leagueId, myLeague(queryClient, msg.leagueId)));
             }
           } else if (msg.type === 'LEAGUE_REMOVED') {
             // Sin ella en «Mis ligas», `useLeagueDataEffects` abre otra y olvida sus datos.

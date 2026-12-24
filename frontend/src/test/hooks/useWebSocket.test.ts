@@ -214,6 +214,19 @@ describe('useWebSocket', () => {
     expect(invalidated).not.toContainEqual(['tournamentOfficialBracket']);
   });
 
+  it('LEAGUE_UPDATED de una competición propia refresca también sus equipos y su tabla', () => {
+    client.setQueryData(
+      ['myGroups', true],
+      [{ id: 10, competitionId: 99, customCompetition: true }],
+    );
+    renderHook(() => useWebSocket(client));
+    send({ type: 'LEAGUE_UPDATED', leagueId: 10 });
+    act(() => vi.advanceTimersByTime(FLUSH_MS));
+
+    expect(invalidated).toContainEqual(['customTeams', '10']);
+    expect(invalidated).toContainEqual(['competitionStandings', 99]);
+  });
+
   it('LEAGUE_UPDATED de una liga ajena no recarga Mis ligas ni mis predicciones', () => {
     client.setQueryData(['myGroups', true], [{ id: 10 }]);
     renderHook(() => useWebSocket(client));

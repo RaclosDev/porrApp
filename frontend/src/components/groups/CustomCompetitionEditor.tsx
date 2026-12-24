@@ -14,6 +14,7 @@ import {
 import { fetchCustomMatches, fetchCustomTeams } from '../../services/api';
 import type { Group } from '../../types/api';
 import { errorMessage } from '../../utils/errors';
+import { leagueKeys } from '../../services/leagueKeys';
 import { queryKeys } from '../../services/queryKeys';
 import { leaguePredictionsQuery } from '../../services/queries';
 import { useDialogFocus } from '../../hooks/useDialogFocus';
@@ -103,16 +104,9 @@ export default function CustomCompetitionEditor({
     try {
       await action();
       // Inicio, Resultados y Mi porra leen estas mismas consultas.
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: queryKeys.customTeams(groupKey) }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.customMatches(groupKey) }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.customLockState(groupKey) }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.group(groupKey) }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.myGroups() }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.leaderboard(groupKey) }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.leaderboardMatchdays(groupKey) }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.predictionScore() }),
-      ]);
+      await Promise.all(
+        leagueKeys(groupKey, group).map((queryKey) => queryClient.invalidateQueries({ queryKey })),
+      );
       toast.success(success);
       return true;
     } catch (reason) {
