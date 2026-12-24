@@ -106,13 +106,11 @@ const leagueKeys = (leagueId: string | number, isMine: boolean) => [
     : []),
 ];
 
-const isMyLeague = (queryClient: QueryClient, leagueId: string | number) =>
+const myLeague = (queryClient: QueryClient, leagueId: string | number) =>
   queryClient
     .getQueriesData<Group[]>({ queryKey: queryKeys.myGroups() })
-    .some(
-      ([, groups]) =>
-        Array.isArray(groups) && groups.some((group) => String(group?.id) === String(leagueId)),
-    );
+    .flatMap(([, groups]) => (Array.isArray(groups) ? groups : []))
+    .find((group) => String(group?.id) === String(leagueId));
 
 /** Competiciones de las ligas que este cliente tiene cargadas: las suyas y la que esté viendo. */
 const followedCompetitionIds = (queryClient: QueryClient) => {
@@ -256,12 +254,17 @@ export function useWebSocket(queryClient: QueryClient) {
             );
           } else if (msg.type === 'LEAGUE_UPDATED') {
             if (msg.leagueId != null) {
-              queueInvalidations(leagueKeys(msg.leagueId, isMyLeague(queryClient, msg.leagueId)));
+              queueInvalidations(
+                leagueKeys(msg.leagueId, Boolean(myLeague(queryClient, msg.leagueId))),
+              );
             }
           } else if (msg.type === 'LEAGUE_REMOVED') {
             // Sin ella en «Mis ligas», `useLeagueDataEffects` abre otra y olvida sus datos.
-            if (String(msg.leagueId) === useAppStore.getState().activeGroupId)
-              toast('Ya no estás en esta liga', { id: 'league-removed' });
+            if (String(msg.leagueId) === useAppStore.getState().activeGroupId) {
+              // Con su nombre: cuando se lee, ya se ve otra liga.
+              const name = myLeague(queryClient, msg.leagueId)?.name;
+              toast(`Ya no estás en ${name ?? 'esta liga'}`, { id: 'league-removed' });
+            }
             invalidateAll(queryClient, [queryKeys.myGroups()]);
           } else if (msg.type === 'TRACKER_UPDATED') {
             // En directo: sin el retraso aleatorio de los demás avisos, que reparte la carga de

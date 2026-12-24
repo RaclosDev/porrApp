@@ -227,13 +227,14 @@ describe('useWebSocket', () => {
 
   it('LEAGUE_REMOVED dice que ya no estás solo si es la liga que se mira, y repasa las ligas', () => {
     useAppStore.setState({ activeGroupId: '10' });
+    client.setQueryData(['myGroups', true], [{ id: 10, name: 'Los del bar' }]);
     renderHook(() => useWebSocket(client));
     send({ type: 'LEAGUE_REMOVED', leagueId: 11 });
     expect(toast).not.toHaveBeenCalled();
     expect(invalidated).toEqual([['myGroups']]);
 
     send({ type: 'LEAGUE_REMOVED', leagueId: 10 });
-    expect(toast).toHaveBeenCalledWith('Ya no estás en esta liga', expect.anything());
+    expect(toast).toHaveBeenCalledWith('Ya no estás en Los del bar', expect.anything());
     expect(invalidated).toEqual([['myGroups'], ['myGroups']]);
   });
 
