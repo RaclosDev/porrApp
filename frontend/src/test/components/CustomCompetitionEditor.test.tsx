@@ -25,6 +25,7 @@ const api = vi.hoisted(() => ({
   fetchLockClosing: vi.fn(),
   fetchCompetitions: vi.fn(),
   linkOfficialCompetition: vi.fn(),
+  fetchLinkOfficialClosing: vi.fn(),
 }));
 
 const LOCK_STATE = {
@@ -517,7 +518,8 @@ describe('CustomCompetitionEditor', () => {
   });
 
   it('pasa la liga a una competición oficial tras confirmarlo', async () => {
-    const confirm = vi.mocked(confirmAction).mockResolvedValue(true);
+    const confirm = vi.mocked(confirmAction).mockReset().mockResolvedValue(true);
+    api.fetchLinkOfficialClosing.mockResolvedValue({ all: false, ties: 0 });
     const { invalidate } = setup('KNOCKOUTS_ONLY');
 
     fireEvent.click(
@@ -527,6 +529,29 @@ describe('CustomCompetitionEditor', () => {
     await waitFor(() => expect(api.linkOfficialCompetition).toHaveBeenCalledWith(7, 19));
     expect(confirm).toHaveBeenCalled();
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith());
+    expect(confirm.mock.calls[0][0].message).toBe(
+      'Usará los cruces y resultados reales. No se puede deshacer.',
+    );
+  });
+
+  it.each([
+    [{ all: true, ties: 4 }, 'Se cierran ya las predicciones.'],
+    [{ all: false, ties: 1 }, 'Se cierra ya 1 cruce.'],
+    [{ all: false, ties: 2 }, 'Se cierran ya 2 cruces.'],
+  ])('al pasar a una oficial empezada dice lo que se cierra: %o', async (closing, text) => {
+    const confirm = vi.mocked(confirmAction).mockReset().mockResolvedValue(false);
+    api.fetchLinkOfficialClosing.mockResolvedValue(closing);
+    setup('KNOCKOUTS_ONLY');
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Pasar a Worlds de League of Legends' }),
+    );
+
+    await waitFor(() => expect(confirm).toHaveBeenCalled());
+    expect(confirm.mock.calls[0][0].message).toBe(
+      `Usará los cruces y resultados reales. ${text} No se puede deshacer.`,
+    );
+    expect(api.linkOfficialCompetition).not.toHaveBeenCalled();
   });
 
   const done = (fields: Partial<Match> = {}) =>

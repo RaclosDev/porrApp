@@ -49,6 +49,14 @@ public class CustomCompetitionController {
         webSocketService.notifyLeagueChanged(leagueId);
     }
 
+    /** Lo que se cerraría en el momento al pasarla, sin guardarlo: para confirmarlo antes. */
+    @GetMapping("/link-official/closing")
+    public OfficialCompetitionLinkService.Closing linkOfficialClosing(@PathVariable Long leagueId,
+                                                                      @RequestParam Long competitionId,
+                                                                      Principal principal) {
+        return linkService.closing(leagueId, principal.getName(), competitionId);
+    }
+
     public record TeamItem(Long id, String name, String groupName, String logoUrl) {
         static TeamItem of(CustomCompetitionService.GroupedTeam grouped) {
             Team team = grouped.team();

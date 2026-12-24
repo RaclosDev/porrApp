@@ -32,6 +32,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class OfficialCompetitionLinkServiceTest {
@@ -167,6 +169,50 @@ class OfficialCompetitionLinkServiceTest {
         when(predictions.findByEditionLeagueId(7L)).thenReturn(List.of());
         when(locks.state(any())).thenReturn(state(true, true), state(false, false));
         linkedLock(null);
+    }
+
+    private static CustomLockService.LockState picks(boolean fullyLocked, List<List<Boolean>> picks) {
+        return new CustomLockService.LockState(PredictionLockMode.PER_MATCH, 0, null, List.of(), picks,
+                fullyLocked, fullyLocked, null);
+    }
+
+    /** Lo que se cierra al pasar un cuadro de T1-KC y BLG-DK a la oficial, que los lleva en el orden contrario. */
+    private OfficialCompetitionLinkService.Closing closing(CustomLockService.LockState before,
+                                                           CustomLockService.LockState after) {
+        when(matches.findByCompetitionId(30L)).thenReturn(List.of(
+                match(1, custom, "bracket-1", "T1", "KC", 0), match(2, custom, "bracket-1", "BLG", "DK", 3)));
+        when(matches.findByCompetitionId(19L)).thenReturn(List.of(
+                match(767, worlds, "sf", "BLG", "DK", 0), match(768, worlds, "sf", "T1", "KC", 3)));
+        Edition edition = Edition.builder().id(5L).league(league).competition(custom)
+                .poolFormat(PoolFormat.KNOCKOUTS_ONLY).lockMode(PredictionLockMode.PER_MATCH).build();
+        when(editions.findByLeagueIdAndStatus(7L, "ACTIVE")).thenReturn(Optional.of(edition));
+        when(competitions.findById(19L)).thenReturn(Optional.of(worlds));
+        when(locks.state(any())).thenReturn(before, after);
+        return service.closing(7L, "admin@test.dev", 19L);
+    }
+
+    @Test
+    void saysWhatTheOfficialOneClosesWithoutSavingIt() {
+        PredictionDataDTO data = new PredictionDataDTO();
+        data.setCustomRounds(List.of(List.of("T1", "BLG"), List.of("T1")));
+        Prediction prediction = Prediction.builder().bracketData(data).build();
+        when(predictions.findByEditionLeagueId(7L)).thenReturn(List.of(prediction));
+        List<List<Boolean>> open = List.of(List.of(false, false), List.of(false));
+        List<List<Boolean>> closed = List.of(List.of(true, true), List.of(true));
+
+        assertEquals(new OfficialCompetitionLinkService.Closing(true, 3), closing(picks(false, open), picks(true, closed)));
+        assertEquals(new OfficialCompetitionLinkService.Closing(false, 1),
+                closing(picks(false, open), picks(false, List.of(List.of(true, false), List.of(false)))));
+        // T1-KC ya estaba cerrado y en la oficial es el segundo: no se cierra nada nuevo.
+        assertEquals(new OfficialCompetitionLinkService.Closing(false, 0),
+                closing(picks(false, List.of(List.of(true, false), List.of(false))),
+                        picks(false, List.of(List.of(false, true), List.of(false)))));
+        assertEquals(new OfficialCompetitionLinkService.Closing(false, 0), closing(picks(true, closed), picks(true, closed)));
+        assertThrows(BusinessException.class, () -> service.closing(7L, "other@test.dev", 19L));
+
+        assertEquals(List.of(List.of("T1", "BLG"), List.of("T1")), prediction.getBracketData().getCustomRounds());
+        verify(editions, never()).save(any());
+        verify(predictions, never()).flush();
     }
 
     /** Pasa a la oficial un cuadro relleno de dos cruces; allí van en el orden contrario. */

@@ -1,7 +1,11 @@
 import { useState } from 'react';
 import { Trophy } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { fetchCompetitions, linkOfficialCompetition } from '../../../services/api';
+import {
+  fetchCompetitions,
+  fetchLinkOfficialClosing,
+  linkOfficialCompetition,
+} from '../../../services/api';
 import { queryKeys } from '../../../services/queryKeys';
 import type { Group } from '../../../types/api';
 import type { SaveAction } from './customCompetition';
@@ -9,6 +13,13 @@ import { confirmAction } from '../../../utils/confirmAction';
 import { isGroupTournament } from '../../../context/leagueKind';
 import SelectMenu from '../../SelectMenu';
 import Field from '../../Field';
+
+/** Lo que se cierra por ir ya empezada la oficial, o vacío si nada. */
+function closingText({ all, ties }: Awaited<ReturnType<typeof fetchLinkOfficialClosing>>): string {
+  if (all) return ' Se cierran ya las predicciones.';
+  if (!ties) return '';
+  return ties === 1 ? ' Se cierra ya 1 cruce.' : ` Se cierran ya ${ties} cruces.`;
+}
 
 /**
  * Pasa una liga de cuadro personalizado a una competición oficial con cuadro propio (Worlds de LoL…):
@@ -51,9 +62,16 @@ export default function LinkOfficialCard({ group, save }: { group: Group; save: 
         className="custom-admin-form"
         onSubmit={async (event) => {
           event.preventDefault();
+          let closing: string;
+          try {
+            closing = closingText(await fetchLinkOfficialClosing(group.id, competitionId));
+          } catch (reason) {
+            void save(() => Promise.reject(reason), '');
+            return;
+          }
           const confirmed = await confirmAction({
             title: `¿Pasar la liga a ${name}?`,
-            message: `Usará los cruces y resultados reales.${lost} No se puede deshacer.`,
+            message: `Usará los cruces y resultados reales.${lost}${closing} No se puede deshacer.`,
             confirmLabel: 'Pasar a la competición oficial',
           });
           if (!confirmed) return;
