@@ -27,6 +27,7 @@ import app.porrapp.repository.EditionFollowedTeamRepository;
 import app.porrapp.repository.EditionMatchChoiceRepository;
 import app.porrapp.repository.EditionRepository;
 import app.porrapp.repository.FightRepository;
+import app.porrapp.repository.LeaguePrizesRepository;
 import app.porrapp.repository.MatchPredictionRepository;
 import app.porrapp.repository.MatchRepository;
 import app.porrapp.sports.TennisTournaments;
@@ -82,6 +83,7 @@ public class MatchSelectionService {
     private final EditionCompetitionRepository editionCompetitionRepository;
     private final ScoreInvalidationService scoreInvalidationService;
     private final FightRepository fightRepository;
+    private final LeaguePrizesRepository prizesRepository;
 
     /** Si la liga elige sus partidos; si no, entran todos y no hace falta consultar nada. */
     public static boolean selects(Edition edition) {
@@ -364,7 +366,16 @@ public class MatchSelectionService {
     public MatchSelectionDTO update(Long leagueId, String email, MatchSelectionRequest request) {
         Edition edition = adminEdition(leagueId, email);
         if (edition.isLocked()) throw BusinessException.conflict("La liga ya está cerrada");
-        return apply(edition, request);
+        boolean weeks = edition.isMultiCompetition();
+        MatchSelectionDTO result = apply(edition, request);
+        // Los premios van por el nombre de cada jornada: al pasar a semanas, o al revés, cambiarían hasta los pagos ya
+        // terminados. Al rechazarlo se deshace todo lo de arriba.
+        if (weeks != edition.isMultiCompetition() && prizesRepository.existsById(leagueId)) {
+            throw BusinessException.conflict(weeks
+                    ? "Los premios de la liga van por semanas: quítalos antes de dejar una sola competición"
+                    : "Los premios de la liga van por jornadas: quítalos antes de juntar otra competición");
+        }
+        return result;
     }
 
     /**

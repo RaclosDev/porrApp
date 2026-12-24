@@ -89,6 +89,7 @@ class MultiCompetitionLeagueIntegrationTest {
     @Autowired private MatchPredictionRepository matchPredictions;
     @Autowired private UserAccountRepository users;
     @Autowired private LeagueRepository leagues;
+    @Autowired private app.porrapp.repository.LeaguePrizesRepository prizes;
 
     private Competition laliga;
     private Competition champions;
@@ -128,6 +129,28 @@ class MultiCompetitionLeagueIntegrationTest {
         derby = match(premier, arsenal, tottenham, "Jornada 12", at(week2.plusDays(6), 17));
         laligaNextWeek = match(laliga, barcelona, madrid, "Jornada 13", at(week2.plusDays(5), 18));
         laligaOther = match(laliga, barcelona, team("Getafe " + key), "Jornada 12", at(week1.plusDays(6), 14));
+    }
+
+    @Test
+    @DisplayName("Con premios puestos no se pasa de jornadas a semanas ni al revés: cambiarían los pagos terminados")
+    void prizesKeepTheKindOfRounds() {
+        UserAccount admin = user();
+        var one = pick(List.of(laliga), clasico, laligaNextWeek);
+        var two = pick(List.of(laliga, champions), clasico, championsTuesday);
+        League league = create(admin, one);
+        prizes.save(new app.porrapp.model.LeaguePrizes(league.getId(), "{}", Instant.now()));
+
+        assertThatThrownBy(() -> selectionService.update(league.getId(), admin.getGoogleEmail(), two))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("Los premios de la liga van por jornadas");
+        assertThat(edition(league).isMultiCompetition()).isFalse();
+        selectionService.update(league.getId(), admin.getGoogleEmail(), pick(List.of(laliga), clasico, laligaOther));
+
+        prizes.deleteById(league.getId());
+        selectionService.update(league.getId(), admin.getGoogleEmail(), two);
+        assertThat(edition(league).isMultiCompetition()).isTrue();
+        prizes.save(new app.porrapp.model.LeaguePrizes(league.getId(), "{}", Instant.now()));
+        assertThatThrownBy(() -> selectionService.update(league.getId(), admin.getGoogleEmail(), one))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("Los premios de la liga van por semanas");
     }
 
     @Test
