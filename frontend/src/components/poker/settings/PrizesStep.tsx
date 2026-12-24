@@ -40,19 +40,24 @@ export default function PrizesStep({ draft, onPatch, showPoints, onShowPoints }:
       </div>
       {!draft.prizesByEntries && (
         <>
-          <label className="poker-points-toggle">
-            <span>
-              Puntos de liga
-              <span className="poker-note">Elige cuántos suma cada puesto en la clasificación</span>
-            </span>
-            <input
-              type="checkbox"
-              role="switch"
-              className="poker-switch"
-              checked={showPoints}
-              onChange={(event) => onShowPoints(event.currentTarget.checked)}
-            />
-          </label>
+          {/* Con el dinero cambiado a mano, los puntos siguen yendo según las entradas: aquí no se eligen. */}
+          {!draft.pointsByEntries && (
+            <label className="poker-points-toggle">
+              <span>
+                Puntos de liga
+                <span className="poker-note">
+                  Elige cuántos suma cada puesto en la clasificación
+                </span>
+              </span>
+              <input
+                type="checkbox"
+                role="switch"
+                className="poker-switch"
+                checked={showPoints}
+                onChange={(event) => onShowPoints(event.currentTarget.checked)}
+              />
+            </label>
+          )}
           <PokerPrizeShares
             draft={{ mode: 'percent', values: draft.prizeShares }}
             onChange={({ values }) =>
@@ -62,7 +67,9 @@ export default function PrizesStep({ draft, onPatch, showPoints, onShowPoints }:
               })
             }
             points={
-              showPoints ? placePoints(draft.prizeShares.length, draft.prizePoints) : undefined
+              showPoints && !draft.pointsByEntries
+                ? placePoints(draft.prizeShares.length, draft.prizePoints)
+                : undefined
             }
             onPointsChange={(prizePoints) => onPatch({ prizePoints })}
           />
