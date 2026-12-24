@@ -1304,6 +1304,93 @@ class BoardLeagueIntegrationTest {
         rankingAddsUp(base, owner, games, played);
     }
 
+    /**
+     * Dos móviles guardan a la vez el mismo juego: queda entero lo de uno de los dos, nunca la mezcla, y lo jugado
+     * no cambia. Vale el último, sin aviso.
+     */
+    @Test
+    void twoPhonesEditingTheSameGameLeaveOneOfTheTwoVersionsWhole() throws Exception {
+        UserAccount ana = user("Ana");
+        UserAccount bea = user("Bea");
+        JsonNode league = ok(send("POST", "/api/board", ana, Map.of("name", "Mismo juego")), 201);
+        String base = "/api/board/" + league.get("id").asLong();
+        ok(send("POST", "/api/groups/join", bea, Map.of("joinCode", league.get("joinCode").asText())), 200);
+        List<Long> players = new ArrayList<>();
+        ok(send("GET", base, ana, null), 200).get("players").forEach(player -> players.add(player.get("id").asLong()));
+        long game = ok(send("POST", base + "/games", ana, Map.of("name", "Original", "sheet", "FINAL")), 201).get("id").asLong();
+        playFinal(base, ana, game, players, 30, 12);
+        String before = ok(send("GET", base + "/standings", ana, null), 200).get("rows").toString();
+        Map<String, Object> hers = Map.of("name", "De Ana", "sheet", "FINAL", "rules", Map.of("direction", "LOW", "weight", 2));
+        Map<String, Object> other = Map.of("name", "De Bea", "sheet", "ROUND_POINTS", "rules", Map.of("target", 50, "weight", 3));
+        for (int round = 0; round < 5; round++) {
+            var second = new java.util.concurrent.FutureTask<>(() -> send("PUT", base + "/games/" + game, bea, other).statusCode());
+            Thread.ofVirtual().start(second);
+            assertThat(send("PUT", base + "/games/" + game, ana, hers).statusCode()).isEqualTo(200);
+            assertThat(second.get()).isEqualTo(200);
+            JsonNode saved = ok(send("GET", base, ana, null), 200).get("games").get(0);
+            boolean isHers = "De Ana".equals(saved.get("name").asText());
+            assertThat(saved.get("sheet").asText()).isEqualTo(isHers ? "FINAL" : "ROUND_POINTS");
+            assertThat(saved.get("rules").get("weight").asInt()).isEqualTo(isHers ? 2 : 3);
+        }
+        // Una detrás de otra: la última.
+        ok(send("PUT", base + "/games/" + game, ana, hers), 200);
+        assertThat(ok(send("PUT", base + "/games/" + game, bea, other), 200).get("games").get(0).get("name").asText())
+                .isEqualTo("De Bea");
+        assertThat(ok(send("GET", base + "/standings", ana, null), 200).get("rows").toString()).isEqualTo(before);
+    }
+
+    /** La mejor marca de un juego, también después de pasar de «quien más» a «quien menos». */
+    @Test
+    void theBestMarkOfAGameFollowsTheRulesOfEachMatch() throws Exception {
+        UserAccount ana = user("Ana");
+        JsonNode league = ok(send("POST", "/api/board", ana, Map.of("name", "Marcas", "players", List.of("Bruno"))), 201);
+        String base = "/api/board/" + league.get("id").asLong();
+        List<Long> players = new ArrayList<>();
+        league.get("players").forEach(player -> players.add(player.get("id").asLong()));
+        long high = ok(send("POST", base + "/games", ana, Map.of("name", "Más", "sheet", "FINAL")), 201).get("id").asLong();
+        long low = ok(send("POST", base + "/games", ana, Map.of("name", "Menos", "sheet", "FINAL", "rules",
+                Map.of("direction", "LOW"))), 201).get("id").asLong();
+        for (int[] result : new int[][]{{30, 12}, {18, 40}}) {
+            playFinal(base, ana, high, players, result);
+            playFinal(base, ana, low, players, result);
+        }
+        assertThat(bestMark(base, ana, players.get(0), high)).isEqualTo(30);
+        assertThat(bestMark(base, ana, players.get(0), low)).isEqualTo(18);
+
+        // Con las reglas cambiadas, lo jugado cuenta con las suyas y las partidas nuevas, con las nuevas.
+        ok(send("PUT", base + "/games/" + high, ana, Map.of("sheet", "FINAL", "rules", Map.of("direction", "LOW"))), 200);
+        assertThat(bestMark(base, ana, players.get(0), high)).isEqualTo(30);
+        playFinal(base, ana, high, players, 7, 9);
+        assertThat(bestMark(base, ana, players.get(0), high)).isEqualTo(7);
+        JsonNode record = gameRecord(base, ana, players.get(0), high);
+        assertThat(record.get("played").asInt()).isEqualTo(3);
+        assertThat(record.get("wins").asInt()).isEqualTo(2);
+        assertThat(bestMark(base, ana, players.get(0), low)).isEqualTo(18);
+    }
+
+    private void playFinal(String base, UserAccount who, long game, List<Long> players, int... points) throws Exception {
+        JsonNode match = ok(send("POST", base + "/matches", who, Map.of("gameId", game, "sides",
+                players.stream().map(List::of).toList())), 201);
+        String path = base + "/matches/" + match.get("id").asLong();
+        List<Map<String, Object>> values = new ArrayList<>();
+        for (int side = 0; side < points.length; side++) {
+            values.add(Map.of("sideId", match.get("sides").get(side).get("id").asLong(), "points", points[side]));
+        }
+        ok(send("POST", path + "/entries", who, Map.of("values", values)), 201);
+        ok(send("POST", path + "/finish", who, null), 200);
+    }
+
+    private JsonNode gameRecord(String base, UserAccount who, long player, long game) throws Exception {
+        for (JsonNode record : ok(send("GET", base + "/players/" + player, who, null), 200).get("games")) {
+            if (record.get("gameId").asLong() == game) return record;
+        }
+        throw new AssertionError("Sin partidas de ese juego");
+    }
+
+    private int bestMark(String base, UserAccount who, long player, long game) throws Exception {
+        return gameRecord(base, who, player, game).get("bestTotal").asInt();
+    }
+
     /** Juntar a quien estaba apuntado dos veces: sus puntos y partidas se suman, y los demás se quedan como estaban. */
     @Test
     void mergingAPlayerAddsUpTheMatchesOfBoth() throws Exception {
