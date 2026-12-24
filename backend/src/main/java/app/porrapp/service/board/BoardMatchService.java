@@ -509,6 +509,8 @@ public class BoardMatchService {
         }
         sides.flush();
         bump(match);
+        // Con el resultado ya puesto, guardar los bandos vuelve a cerrar la partida: si no, no contaría para nadie.
+        if (noted) autoFinish(match);
         access.changed(league);
         return view(league, match, userId);
     }

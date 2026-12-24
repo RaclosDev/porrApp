@@ -7,26 +7,30 @@ import type { SheetPartProps } from './sheetTypes';
 export default function SheetButtons({ match, actions }: Omit<SheetPartProps, 'label'>) {
   const playing = match.status === 'PLAYING';
   const manual = match.rules.leagueSystem === 'MANUAL' && !isSolo(match);
+  const single = isSingleShot(match.sheet, match.rules);
   // Los bandos secretos se saben al acabar: con el resultado ya puesto (reabierta), aún se cambian.
   const canRegroup =
     match.entries.length === 0 ||
-    (match.rules.teams === 'FACTIONS' &&
-      isSingleShot(match.sheet, match.rules) &&
-      !match.tournamentRound);
+    (match.rules.teams === 'FACTIONS' && single && !match.tournamentRound);
   // «Enlace para mirar» dice «Copiado» 2 s tras copiar.
   const [copied, copiedFlag] = useCopiedFlag<'watch'>();
+  // Una de un solo resultado, reabierta sin querer, se vuelve a cerrar tal como estaba.
   return (
     <div className="tracker-actions board-sheet-actions">
-      {playing && match.canEdit && match.entries.length > 0 && !match.state.finished && !manual && (
-        <button
-          type="button"
-          className="glass-btn"
-          disabled={actions.busy}
-          onClick={() => actions.finish()}
-        >
-          Terminar partida
-        </button>
-      )}
+      {playing &&
+        match.canEdit &&
+        match.entries.length > 0 &&
+        (!match.state.finished || single) &&
+        !manual && (
+          <button
+            type="button"
+            className="glass-btn"
+            disabled={actions.busy}
+            onClick={() => actions.finish()}
+          >
+            Terminar partida
+          </button>
+        )}
       {!playing && (
         <>
           <button

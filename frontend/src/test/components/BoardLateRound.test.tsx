@@ -89,6 +89,24 @@ describe('dos móviles apuntan la misma ronda', () => {
     expect(add).not.toHaveBeenCalled();
   });
 
+  it('«Gana el juego»: pregunta si la mano del otro acaba de llegar, no entre las propias', async () => {
+    const { rerender } = render(sheet(withRounds('SETS', {}, 0)));
+    const ana = () =>
+      fireEvent.click(screen.getAllByRole('button', { name: 'Gana el juego' })[0] as HTMLElement);
+    ana();
+    await waitFor(() => expect(add).toHaveBeenCalledTimes(1));
+    rerender(sheet(withRounds('SETS', {}, 1)));
+    ana();
+    await waitFor(() => expect(add).toHaveBeenCalledTimes(2));
+    rerender(sheet(withRounds('SETS', {}, 2)));
+    expect(confirmAction).not.toHaveBeenCalled();
+
+    rerender(sheet(withRounds('SETS', {}, 3)));
+    ana();
+    await waitFor(() => expect(confirmAction).toHaveBeenCalledTimes(1));
+    expect(add).toHaveBeenCalledTimes(2);
+  });
+
   it('de un toque: pregunta si la del otro acaba de llegar, no entre rondas propias', async () => {
     const { rerender } = render(sheet(withRounds('ROUND_WINS', {}, 0)));
     const ana = () => document.querySelector('.board-winner-btn') as HTMLElement;

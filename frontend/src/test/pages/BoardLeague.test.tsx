@@ -524,7 +524,9 @@ describe('Hoja de la partida', () => {
   it('por bandos: reabierta, se cambian los bandos sin perder el resultado; en torneo, no', async () => {
     state.match = match('WINNER', { teams: 'FACTIONS' });
     const { unmount } = show('/partida?m=501');
-    fireEvent.click(await screen.findByRole('button', { name: 'Cambiar bandos' }));
+    // Reabierta sin querer, se vuelve a cerrar tal como estaba.
+    expect(await screen.findByRole('button', { name: 'Terminar partida' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Cambiar bandos' }));
     const move = (name: string, side: string) =>
       fireEvent.click(
         within(screen.getByRole('radiogroup', { name: `Lado de ${name}` })).getByRole('radio', {

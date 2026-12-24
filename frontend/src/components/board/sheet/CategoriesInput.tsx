@@ -1,10 +1,11 @@
+import { useEffect, useState } from 'react';
 import type { BoardSide } from '../../../services/endpoints/board';
 import { correctionTitle } from '../boardFormat';
 import EntryButtons from './EntryButtons';
 import KeptDraft from './KeptDraft';
 import SideFaces from './SideFaces';
 import WrongCell from './WrongCell';
-import { confirmMissing, roundFieldsOf, sendEntry, useCells } from './entryValues';
+import { confirmMissing, roundFieldsOf, savedValue, sendEntry, useCells } from './entryValues';
 import type { EntryInputProps } from './sheetTypes';
 
 /** El tope de cada apartado en el servidor. */
@@ -27,6 +28,25 @@ export default function CategoriesInput(props: EntryInputProps) {
     cells.reset();
     onDraft?.(false);
   };
+  // El resultado que ya hay en la partida: si es lo mismo que lo escrito (la respuesta propia se perdió), no falta nada.
+  const saved = match.entries[0];
+  const same =
+    !!saved &&
+    match.sides.every((side) =>
+      roundFields.every(
+        (field) =>
+          (cells.value(side.id, field.key) ?? 0) ===
+          (savedValue(saved, side.id)?.extras?.[field.key] ?? 0),
+      ),
+    );
+  const alreadySaved = !!closed && same;
+  useEffect(() => {
+    if (alreadySaved) onDraft?.(false);
+  }, [alreadySaved, onDraft]);
+  // Otro guardó mientras se escribía y se ha reabierto: lo que se ve no es lo guardado.
+  const [startedWith] = useState(editing?.id);
+  const theirs = !closed && !!editing && editing.id !== startedWith && !same;
+  if (alreadySaved) return null;
   return (
     <section className="board-input" aria-label="Apuntar">
       <p className="field-label">
@@ -85,6 +105,9 @@ export default function CategoriesInput(props: EntryInputProps) {
         <p className="poker-note board-unbalanced" role="alert">
           {outOfRange.field.label} de {label(outOfRange.side)}: entre -{MAX_CELL} y {MAX_CELL}
         </p>
+      )}
+      {theirs && (
+        <KeptDraft text="Hay otro resultado guardado: esto es lo que escribiste." onClear={clear} />
       )}
       {closed ? (
         !actions.busy && (

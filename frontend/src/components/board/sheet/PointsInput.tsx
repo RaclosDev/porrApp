@@ -67,19 +67,23 @@ export default function PointsInput(props: EntryInputProps) {
     });
   const save = async (winner?: number) => {
     if (refused()) return false;
-    if (late.doubtful() && !(await late.confirm())) return false;
-    return sendEntry(
-      props,
-      match.sides.map((side) => ({
-        sideId: side.id,
-        points: parsed(side.id) ?? (match.sheet === 'FINAL' || match.sheet === 'VERSUS' ? null : 0),
-        won: side.id === winner,
-        extras: counters.of(side.id),
-      })),
-      () => {
-        clear();
-        inputs.current[0]?.focus();
-      },
+    // «Gana el juego» es de un toque: como quien gana, pregunta si la mano del otro acaba de llegar.
+    if (late.doubtful(winner !== undefined) && !(await late.confirm())) return false;
+    return late.track(() =>
+      sendEntry(
+        props,
+        match.sides.map((side) => ({
+          sideId: side.id,
+          points:
+            parsed(side.id) ?? (match.sheet === 'FINAL' || match.sheet === 'VERSUS' ? null : 0),
+          won: side.id === winner,
+          extras: counters.of(side.id),
+        })),
+        () => {
+          clear();
+          inputs.current[0]?.focus();
+        },
+      ),
     );
   };
 

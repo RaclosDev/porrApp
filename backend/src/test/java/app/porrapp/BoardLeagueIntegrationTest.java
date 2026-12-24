@@ -658,9 +658,8 @@ class BoardLeagueIntegrationTest {
         assertThat(changed.get("sides").get(0).get("id").asLong()).isEqualTo(first);
         assertThat(changed.get("sides").get(0).get("fields").get("rol").asText()).isEqualTo("Lobos");
         assertThat(changed.get("sides").get(0).get("playerIds")).hasSize(1);
-        JsonNode done = ok(send("PUT", sheet + "/entries/" + changed.get("entries").get(0).get("id").asLong(), ana,
-                Map.of("expectedVersion", changed.get("version").asInt(), "values", firstWins)), 200);
-        assertThat(done.get("status").asText()).isEqualTo("FINISHED");
+        // Guardar los bandos vuelve a cerrar la partida: reabierta y sin cerrar no contaría para nadie.
+        assertThat(changed.get("status").asText()).isEqualTo("FINISHED");
 
         JsonNode rows = ok(send("GET", base + "/standings?season=all", ana, null), 200).get("rows");
         Map<String, Integer> wins = new java.util.HashMap<>();
