@@ -86,8 +86,8 @@ public class MatchdayBreakdownService {
     }
 
     /**
-     * Pronósticos con puntos de la liga. En superviviente solo cuentan los hechos antes de caer, y para saber
-     * cuándo cayó cada porra hacen falta todos, también los que no puntúan.
+     * Pronósticos con puntos de la liga. En superviviente, como en la general, solo los de partidos acabados y
+     * hechos antes de caer; para saber cuándo cayó cada porra hacen falta todos, también los que no puntúan.
      */
     private List<ScoredPick> scoredPicks(Edition edition, Long groupId) {
         List<ScoredPick> scored = matchPredictionRepository.findScoredByLeagueId(groupId);
@@ -95,6 +95,7 @@ public class MatchdayBreakdownService {
         Map<Long, Instant> eliminatedAt = survivorEliminations(edition,
                 matchPredictionRepository.findByPredictionEditionLeagueId(groupId));
         return scored.stream()
+                .filter(pick -> Boolean.TRUE.equals(pick.match().getFinished()))
                 .filter(pick -> !afterElimination(pick.match(), eliminatedAt.get(pick.predictionId())))
                 .toList();
     }
