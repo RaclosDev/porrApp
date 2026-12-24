@@ -22,7 +22,7 @@ import { driverShortName, formatWhen, placeLabel, splitGrandsPrix } from './gran
 type Drivers = Map<number, RaceDriver>;
 
 /** Puntos ganados con su «+» dentro del número animado. */
-const signed = (value: number) => `+${Math.round(value)}`;
+const signed = (value: number) => (value > 0 ? `+${Math.round(value)}` : '0');
 
 /** Próximas carreras en el inicio: la que está en juego y las dos siguientes. */
 const NEXT_COUNT = 2;
@@ -361,7 +361,7 @@ function DoneRaceRow({
         </span>
       )}
       {gp.points != null && (
-        <span className="gp-points">
+        <span className={`gp-points${gp.points ? '' : ' text-muted'}`}>
           <AnimatedNumber value={gp.points} format={signed} />
         </span>
       )}

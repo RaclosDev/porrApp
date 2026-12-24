@@ -44,7 +44,7 @@ import { PlayerAvatar, PlayerName } from '../PlayerCard';
 type Drivers = Map<number, RaceDriver>;
 
 /** Puntos ganados con su «+» dentro del número animado. */
-const signed = (value: number) => `+${Math.round(value)}`;
+const signed = (value: number) => (value > 0 ? `+${Math.round(value)}` : '0');
 
 /**
  * Liga de Fórmula 1: el próximo Gran Premio con su predicción (podio, pole y vuelta rápida), los
@@ -253,7 +253,7 @@ function GrandPrixCard({
         </span>
         <span className="gp-card-side">
           {gp.points != null ? (
-            <span className="gp-points">
+            <span className={`gp-points${gp.points ? '' : ' text-muted'}`}>
               <AnimatedNumber value={gp.points} format={signed} />
             </span>
           ) : unsent ? (
@@ -547,7 +547,7 @@ function MemberPicksSheet({
               </span>
             </div>
             {member.points != null && (
-              <span className="gp-points">
+              <span className={`gp-points${member.points ? '' : ' text-muted'}`}>
                 <AnimatedNumber value={member.points} format={signed} />
               </span>
             )}

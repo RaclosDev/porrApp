@@ -56,7 +56,7 @@ export default function MatchStatsCard({
     twoWay ? (sign === '1' ? match.homeTeam : match.awayTeam) : SIGN_STYLE[sign].label;
   const real = realSign(match);
   const hasScore = match.homeScore != null && match.awayScore != null;
-  const status = match.finished ? 'Final' : match.live ? 'En juego' : 'Empezado';
+  const status = match.finished ? 'Terminado' : match.live ? 'En juego' : 'Empezado';
   const when = kickoff(match.matchDate);
 
   return (
