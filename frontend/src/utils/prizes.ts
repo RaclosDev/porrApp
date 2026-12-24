@@ -94,6 +94,9 @@ function placePrizes(cents: number, shares: number[], players: number): number[]
   return prizes;
 }
 
+/** «u9» antes que «u10». */
+const byKey = (a: string, b: string) => a.length - b.length || (a < b ? -1 : 1);
+
 /** Quién cobra: los empatados se reparten a partes iguales los premios de los puestos que ocupan. */
 export function winnersOf(
   players: PrizePlayer[],
@@ -105,10 +108,7 @@ export function winnersOf(
   const sorted = players
     .map((player) => ({ player, points: pointsOf(player) }))
     // Entre empatados, siempre el mismo orden: el céntimo suelto no puede cambiar de dueño con el ranking.
-    .sort(
-      (a, b) =>
-        b.points - a.points || a.player.key.localeCompare(b.player.key, 'es', { numeric: true }),
-    );
+    .sort((a, b) => b.points - a.points || byKey(a.player.key, b.player.key));
   const winners: Winner[] = [];
   for (let start = 0, place = 1; start < prizes.length; place += 1) {
     const tied = sorted.filter((row) => row.points === sorted[start].points);
