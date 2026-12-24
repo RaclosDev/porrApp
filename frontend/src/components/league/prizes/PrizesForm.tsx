@@ -24,7 +24,7 @@ interface Props {
   noun: string;
   playerCount: number;
   saving: boolean;
-  /** Ya hay pagos terminados, que se quedan con lo que valía entonces. */
+  /** Ya hay pagos anteriores al actual, que se quedan con lo que valía entonces. */
   hasPaid: boolean;
   onSave: (config: PrizesConfig) => void;
   onCancel?: () => void;
@@ -181,7 +181,7 @@ export default function PrizesForm({
             <SelectMenu
               className="glass-input"
               label="Desde"
-              // Moverlo cambiaría los pagos ya terminados.
+              // Moverlo cambiaría los pagos anteriores.
               disabled={hasPaid}
               value={from}
               onChange={(value) => {
@@ -288,7 +288,7 @@ export default function PrizesForm({
         </p>
       )}
 
-      {hasPaid && <p className="field-hint">Los pagos terminados no cambian.</p>}
+      {hasPaid && <p className="field-hint">Los pagos anteriores no cambian.</p>}
 
       <div className="prizes-actions">
         {onCancel && (
