@@ -124,7 +124,12 @@ function MatchVotersSheet({
       visible: group.list
         .filter(matches)
         // Tú, el primero, como en las caras de la tarjeta; después, los marcadores iguales juntos.
-        .sort((a, b) => Number(isMe(b)) - Number(isMe(a)) || scoreOf(a).localeCompare(scoreOf(b))),
+        .sort(
+          (a, b) =>
+            Number(isMe(b)) - Number(isMe(a)) ||
+            Number(!scoreOf(a)) - Number(!scoreOf(b)) ||
+            scoreOf(a).localeCompare(scoreOf(b)),
+        ),
     }))
     // Al buscar se ocultan las opciones sin nadie con ese nombre.
     .filter((group) => !needle || group.visible.length > 0);

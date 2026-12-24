@@ -54,7 +54,7 @@ it('con marcador, cada uno lleva el suyo; sin esa regla o sin haberlo dado, nada
         .join(''),
     );
   const { rerender } = render(sheet(true));
-  expect(rows()).toEqual(['ZoeTú2-1', 'Bea', 'Leo1-0', 'Ana3-0']);
+  expect(rows()).toEqual(['ZoeTú2-1', 'Leo1-0', 'Ana3-0', 'Bea']);
   rerender(sheet(false));
   expect(rows()).toEqual(['ZoeTú', 'Ana', 'Bea', 'Leo']);
 });
