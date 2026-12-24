@@ -57,6 +57,7 @@ import {
   withoutSaved,
   withSent,
 } from '../utils/unsentMatchday';
+import { keepRound, keptRound } from '../utils/keptRound';
 import { wantsPending } from '../utils/toPending';
 import { MATCH_KINDS } from '../context/leagueKind';
 import { safeLocal } from '../services/safeStorage';
@@ -111,16 +112,18 @@ export function useMatchdayPredictor() {
 
   // Se abre en la jornada que pide quien enlaza (la portada, con un adelantado de la 23 que se juega en
   // la 15, abre la 23); si no, en la actual.
-  const [selectedRound, setSelectedRound] = useState<string | null>(() =>
-    requestedRoundIn(location.state),
+  const [kept] = useState(() => keptRound(activeGroupId));
+  const [selectedRound, setSelectedRound] = useState<string | null>(
+    () => kept ?? requestedRoundIn(location.state),
   );
   // Al entrar desde el menú (sin jornada ni persona que mirar) también se busca, pero solo si en la actual no hay nada que ver tuyo.
   const [toPending] = useState(() => wantsPending(location.state));
-  const [seeking, setSeeking] = useState(() => toPending || location.state == null);
+  const [seeking, setSeeking] = useState(() => !kept && (toPending || location.state == null));
   /** Elegir una jornada a mano para la búsqueda. */
   const chooseRound = (round: string | null) => {
     setSeeking(false);
     setSelectedRound(round);
+    keepRound(activeGroupId, round);
   };
   const [statusFilter, setStatusFilterState] = useState<StatusFilter>('UPCOMING');
   // Jornada en la que se pulsó «Por jugar» a mano: ahí se respeta aunque esté vacía.

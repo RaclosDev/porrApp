@@ -4,6 +4,8 @@ import React from 'react';
 import { afterEach, vi } from 'vitest';
 
 afterEach(() => {
+  // Lo que una pantalla guarda en el historial (la jornada elegida) no pasa a la prueba siguiente.
+  window.history.replaceState(null, '');
   cleanup();
 });
 
