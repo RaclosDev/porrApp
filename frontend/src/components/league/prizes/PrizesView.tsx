@@ -1,7 +1,6 @@
 import { pointsUnit } from '../../../utils/points';
 import { useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, Settings } from 'lucide-react';
-import type { MatchdayPoints } from '../../../types/api';
 import type { PrizesConfig } from '../../../services/endpoints/prizes';
 import {
   currentPeriodIndex,
@@ -9,7 +8,7 @@ import {
   prizePeriods,
   togglePrizePlayers,
   type PrizePeriod,
-  type PrizePlayer,
+  type PrizeInput,
   type PrizeRound,
 } from '../../../utils/prizes';
 import { listNames } from './prizeText';
@@ -90,9 +89,8 @@ function Balances({ periods, all }: { periods: PrizePeriod[]; all: boolean }) {
 
 interface Props {
   config: PrizesConfig;
-  rounds: MatchdayPoints[];
-  players: PrizePlayer[];
-  ended: boolean;
+  /** Lo que se ha jugado y quién participa. */
+  season: Omit<PrizeInput, 'config'>;
   noun: string;
   saving: boolean;
   /** Solo para quien administra. */
@@ -101,20 +99,8 @@ interface Props {
 }
 
 /** Quién va ganando los premios: el bote del pago elegido, lo que cobra cada uno y premio a premio. */
-export default function PrizesView({
-  config,
-  rounds,
-  players,
-  ended,
-  noun,
-  saving,
-  onEdit,
-  onSave,
-}: Props) {
-  const periods = useMemo(
-    () => prizePeriods({ config, rounds, players, ended }),
-    [config, rounds, players, ended],
-  );
+export default function PrizesView({ config, season, noun, saving, onEdit, onSave }: Props) {
+  const periods = useMemo(() => prizePeriods({ config, ...season }), [config, season]);
   const [chosen, setChosen] = useState<number | null>(null);
   const [scope, setScope] = useState<'period' | 'all'>('period');
   /** El pago cuya lista se está cambiando, tal como estaba al abrirla. */
@@ -138,12 +124,7 @@ export default function PrizesView({
         onSave={(toggled) =>
           void onSave((saved) => {
             const next =
-              saved &&
-              togglePrizePlayers(
-                { config: saved, rounds, players, ended },
-                editingPlayers,
-                toggled,
-              );
+              saved && togglePrizePlayers({ config: saved, ...season }, editingPlayers, toggled);
             if (!next) throw new PrizesClash();
             return next;
           }).then(

@@ -13,6 +13,7 @@ const api = vi.hoisted(() => ({
   removeLeaguePrizes: vi.fn(),
   fetchMyLeagueSummaries: vi.fn(),
   fetchGroupMembers: vi.fn(),
+  fetchLeaderboardMatchdays: vi.fn(),
 }));
 const row = (id: number, name: string) => ({ id, userId: id, name, total: 0, pending: false });
 const day = (number: number, finished: boolean, pointsByPrediction: Record<string, number>) => ({
@@ -31,7 +32,6 @@ appState.mockImplementation(
   () =>
     ({
       leaderboardData: [row(1, 'Ana'), row(2, 'Luis')],
-      leaderboardMatchdays: [day(1, true, { 1: 9 }), day(2, false, {})],
       loadingLeaderboard: false,
       leagueKind: 'matchday',
       isAuthenticated: false,
@@ -62,6 +62,7 @@ const setup = (administers: boolean) =>
 beforeEach(() => {
   vi.clearAllMocks();
   api.fetchGroupMembers.mockResolvedValue([]);
+  api.fetchLeaderboardMatchdays.mockResolvedValue([day(1, true, { 1: 9 }), day(2, false, {})]);
   api.saveLeaguePrizes.mockImplementation((_id, saved) => Promise.resolve({ config: saved }));
 });
 
@@ -119,8 +120,8 @@ it('un empate que no se puede partir igual enseña lo que cobra cada uno, sin «
   appState.mockImplementation(() => ({
     ...state,
     leaderboardData: [row(1, 'Ana'), row(2, 'Luis'), row(3, 'Sara')] as never,
-    leaderboardMatchdays: [day(1, true, { 1: 9, 2: 9 })],
   }));
+  api.fetchLeaderboardMatchdays.mockResolvedValue([day(1, true, { 1: 9, 2: 9 })]);
   api.fetchLeaguePrizes.mockResolvedValue({ config: { ...config, feeCents: 101 } });
   setup(false);
   const prizes = await screen.findByRole('list', { name: 'Premios' });
@@ -251,8 +252,10 @@ describe('el resumen de los ajustes', () => {
     appState.mockImplementation(() => ({
       ...state,
       leaderboardData: [row(1, 'Ana'), row(2, 'Luis'), row(3, 'Sara')] as never,
-      leaderboardMatchdays: [1, 2, 3, 4, 5].map((n) => day(n, n < 3, n < 3 ? { 1: 9 } : {})),
     }));
+    api.fetchLeaderboardMatchdays.mockResolvedValue(
+      [1, 2, 3, 4, 5].map((n) => day(n, n < 3, n < 3 ? { 1: 9 } : {})),
+    );
     api.fetchLeaguePrizes.mockResolvedValue({ config: { ...config, ...over }, version: 1 });
     setup(true);
     fireEvent.click(await screen.findByRole('button', { name: 'Configurar los premios' }));
@@ -286,3 +289,17 @@ describe('el resumen de los ajustes', () => {
     expect(screen.queryByText(/^Bote \d/)).not.toBeInTheDocument();
   });
 });
+
+it.each(['fetchLeaguePrizes', 'fetchGroupMembers', 'fetchLeaderboardMatchdays'] as const)(
+  'si falla %s no enseña cuentas a medias: avisa y se puede reintentar',
+  async (call) => {
+    api.fetchLeaguePrizes.mockResolvedValue({ config, version: 1 });
+    api[call].mockRejectedValueOnce(new ApiError(500, 'Error'));
+    setup(true);
+    const retry = await screen.findByRole('button', { name: 'Reintentar' });
+    expect(screen.queryByText('Bote')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Guardar' })).not.toBeInTheDocument();
+    fireEvent.click(retry);
+    expect(await screen.findByText('Bote')).toBeInTheDocument();
+  },
+);
