@@ -906,6 +906,27 @@ describe('Ajustes de la liga', () => {
     expect(await screen.findByRole('heading', { name: 'Torneo de Magic' })).toBeInTheDocument();
   });
 
+  it('torneo: si otro lo empieza a la vez, lleva al suyo en vez de dejar un error', async () => {
+    show('/liga-juegos');
+    fireEvent.click(await screen.findByRole('button', { name: 'Empezar un torneo hoy' }));
+    chooseOption(getSelectMenu('Juego'), '301');
+    for (const name of ['Ana', 'Bea', 'Carlos'])
+      fireEvent.click(
+        within(screen.getByRole('group', { name: 'Jugadores del torneo' })).getByRole('button', {
+          name,
+        }),
+      );
+    vi.mocked(request).mockImplementation(async (path, options) => {
+      if (path === '/board/9/tournaments') {
+        state.league = league({ tonight: { ...league().tonight!, format: 'SWISS' } });
+        throw new ApiError(409, 'Hoy ya hay un torneo: solo cabe uno al día');
+      }
+      return fakeServer(path, options as { method?: string; json?: unknown });
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Emparejar la primera ronda' }));
+    expect(await screen.findByRole('heading', { name: 'Torneo de Magic' })).toBeInTheDocument();
+  });
+
   it('sin juegos, el torneo dice qué falta', async () => {
     state.league = league({ games: [], tonight: null });
     show('/liga-juegos');

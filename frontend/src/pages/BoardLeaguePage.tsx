@@ -1,6 +1,6 @@
 import SelectMenu from '../components/SelectMenu';
 import { useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import PaperLoading from '../components/PaperLoading';
 import { Pencil } from 'lucide-react';
 import LeagueUnavailable from '../components/LeagueUnavailable';
@@ -26,6 +26,7 @@ import {
   type BoardLeague,
   type TournamentFormat,
 } from '../services/endpoints/board';
+import { isApiError } from '../services/apiError';
 import { confirmAction } from '../utils/confirmAction';
 import { undoToast } from '../utils/undoToast';
 import Field from '../components/Field';
@@ -488,7 +489,12 @@ function Tournament({ board, league }: { board: Board; league: BoardLeague }) {
     >
       <h2 id="board-tournament-title">Torneo</h2>
       {league.tonight?.format ? (
-        <p className="poker-note">Solo cabe uno al día y hoy ya hay uno.</p>
+        <>
+          <p className="poker-note">Solo cabe uno al día y hoy ya hay uno.</p>
+          <Link className="glass-btn create-league-small-btn" to={`/torneo?n=${league.tonight.id}`}>
+            Ver el torneo
+          </Link>
+        </>
       ) : !open ? (
         <>
           <button
@@ -568,6 +574,12 @@ function Tournament({ board, league }: { board: Board; league: BoardLeague }) {
                       format,
                       gameId: Number(gameId),
                       playerIds: players,
+                    }).catch(async (reason: unknown) => {
+                      if (!isApiError(reason, 409)) throw reason;
+                      // Otro lo ha empezado a la vez: se va al suyo.
+                      const tonight = (await board.query.refetch()).data?.tonight;
+                      if (!tonight?.format) throw reason;
+                      return { nightId: tonight.id };
                     }),
                   'No se pudo empezar el torneo',
                 );
