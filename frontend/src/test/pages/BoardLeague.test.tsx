@@ -533,11 +533,17 @@ describe('Hoja de la partida', () => {
           name: side,
         }),
       );
+    const row = (name: string) =>
+      screen.getByRole('radiogroup', { name: `Lado de ${name}` }).closest('li');
+    expect(row('Ana')).toHaveTextContent('Ana · ganador');
+    expect(screen.getAllByText(/ganador/)).toHaveLength(1);
     // Con el resultado puesto, un bando vacío movería los puntos de sitio.
     move('Carlos', '2');
     expect(screen.getByRole('button', { name: 'Guardar' })).toBeDisabled();
     move('Ana', '3');
     move('Bea', '1');
+    expect(row('Bea')).toHaveTextContent('Bea · ganador');
+    expect(row('Ana')).not.toHaveTextContent('ganador');
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
     await waitFor(() => expect(sent('PUT', '/matches/501/sides')).toBeDefined());
     expect(sent('PUT', '/matches/501/sides')?.json).toMatchObject({ sides: [[12], [13], [11]] });
