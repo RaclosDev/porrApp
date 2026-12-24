@@ -64,7 +64,7 @@ class PokerClockNotificationsTest {
         assertThat(event.getValue().recipients()).containsExactly(2L);
         assertThat(event.getValue().message().title()).isEqualTo("Ha empezado el torneo");
         assertThat(event.getValue().message().body()).contains("Sábados", "Ciegas 25 / 50");
-        assertThat(event.getValue().message().url()).isEqualTo("/poker/mesa?group=1");
+        assertThat(event.getValue().message().url()).isEqualTo("/poker/mesa?group=1&torneo=3");
         // Empezar y pausar cambian la mesa: cada uno avisa en directo a la liga.
         verify(live, times(2)).changed(league);
     }
