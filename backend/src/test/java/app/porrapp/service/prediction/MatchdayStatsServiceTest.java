@@ -302,6 +302,7 @@ class MatchdayStatsServiceTest {
                 by(bea, score(started, 2, 0)), by(ana, signOnly(started, "1")), by(gone, score(started, 0, 1)),
                 by(ana, score(future, 1, 1))));
 
+        edition.setScoringRulesJson("{\"scorePrediction\": 1}");
         List<MatchVotersDTO> voters = service.getVoters(EMAIL, GROUP_ID, List.of(1L, 2L));
 
         assertEquals(1, voters.size());
@@ -318,7 +319,7 @@ class MatchdayStatsServiceTest {
         edition.setScoringRulesJson("{\"scorePrediction\": 0}");
         assertFalse(service.getVoters(EMAIL, GROUP_ID, List.of(1L)).get(0).scorePick());
         // En la UFC solo se elige quién gana, aunque la elección se guarde como un 1-0.
-        edition.setScoringRulesJson(null);
+        edition.setScoringRulesJson("{\"scorePrediction\": 1}");
         started.setCompetition(Competition.builder().id(11L).externalId("mma.ufc").build());
         MatchVotersDTO fight = service.getVoters(EMAIL, GROUP_ID, List.of(1L)).get(0);
         assertTrue(fight.twoWay());
