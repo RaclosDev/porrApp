@@ -193,9 +193,14 @@ export default function CustomCompetitionEditor({
           />
         </div>
 
-        <div className="league-admin-body">
-          {error && <FormError onDismiss={() => setError('')}>{error}</FormError>}
+        {/* Fuera de lo que se desliza: se ve aunque el botón esté al final de la lista. */}
+        {error && (
+          <div className="shrink-0 px-4 pt-3.5 sm:px-5.5">
+            <FormError onDismiss={() => setError('')}>{error}</FormError>
+          </div>
+        )}
 
+        <div className="league-admin-body">
           {loading ? (
             <div className="league-admin-member-list" aria-busy="true">
               {[0, 1, 2].map((row) => (

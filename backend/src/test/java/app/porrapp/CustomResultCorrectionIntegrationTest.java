@@ -444,7 +444,7 @@ class CustomResultCorrectionIntegrationTest {
     }
 
     @Test
-    @DisplayName("Sin cuadros rellenos, un cruce abierto se borra aunque el siguiente haya empezado; el empezado no")
+    @DisplayName("Sin cuadros rellenos, un cruce abierto se borra aunque el siguiente haya empezado, y ese sigue cerrado")
     void anOpenTieBeforeAStartedOneCanBeDeleted() {
         groupsLeague(PredictionLockMode.PER_MATCH, null);
         predict(member, groupsBoth(), List.of());
@@ -452,13 +452,30 @@ class CustomResultCorrectionIntegrationTest {
         Long started = match(tres, dos, "bracket-1");
         date(started, LocalDateTime.now().minusHours(1));
 
-        assertThatThrownBy(() -> custom.deleteMatch(league.getId(), started, admin.getGoogleEmail()))
-                .isInstanceOf(BusinessException.class).hasMessageContaining("mantiene cerradas");
         custom.deleteMatch(league.getId(), open, admin.getGoogleEmail());
 
         assertThat(custom.lockState(league.getId(), member.getGoogleEmail()).picks()).containsExactly(List.of(true));
         assertThatThrownBy(() -> predict(member, groupsBoth(), List.of(List.of("Tres"))))
                 .isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    @DisplayName("Un cruce creado con la fecha mal se mueve o se borra mientras nadie haya rellenado el cuadro")
+    void aTieWithAWrongDateIsFixedWhileNobodyFilledTheBracket() {
+        for (PredictionLockMode mode : List.of(PredictionLockMode.PER_ROUND, PredictionLockMode.PER_MATCH,
+                PredictionLockMode.FIXED_DATE)) {
+            Long group = groupsLeague(mode, mode == PredictionLockMode.FIXED_DATE ? inDays(20) : null);
+            predict(member, groupsBoth(), List.of());
+            for (Long match : List.of(group, second)) date(match, LocalDateTime.now().minusDays(2));
+            Long wrong = custom.addMatch(league.getId(), admin.getGoogleEmail(),
+                    new CustomMatchRequest(uno, cuatro, LocalDateTime.now().minusDays(3), "bracket-1")).id();
+
+            date(wrong, LocalDateTime.now().plusDays(3));
+            assertThat(custom.lockState(league.getId(), admin.getGoogleEmail()).picks()).as(mode.name())
+                    .containsExactly(List.of(false));
+            date(wrong, LocalDateTime.now().minusDays(3));
+            custom.deleteMatch(league.getId(), wrong, admin.getGoogleEmail());
+        }
     }
 
     @Test

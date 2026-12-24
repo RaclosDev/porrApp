@@ -1,5 +1,6 @@
 package app.porrapp.service.tournament;
 
+import app.porrapp.service.prediction.CustomLockService;
 import app.porrapp.service.prediction.ScoreInvalidationService;
 import app.porrapp.dto.PredictionDataDTO;
 import app.porrapp.exception.BusinessException;
@@ -37,8 +38,18 @@ class OfficialCompetitionLinkServiceTest {
     private final CompetitionRepository competitions = mock(CompetitionRepository.class);
     private final MatchRepository matches = mock(MatchRepository.class);
     private final PredictionRepository predictions = mock(PredictionRepository.class);
+    private final CustomLockService locks = mock(CustomLockService.class);
     private final OfficialCompetitionLinkService service = new OfficialCompetitionLinkService(
-            editions, competitions, matches, predictions, mock(ScoreInvalidationService.class));
+            editions, competitions, matches, predictions, mock(ScoreInvalidationService.class), locks);
+
+    {
+        when(locks.state(any())).thenReturn(state(false, false));
+    }
+
+    private static CustomLockService.LockState state(boolean firstTie, boolean fullyLocked) {
+        return new CustomLockService.LockState(PredictionLockMode.PER_MATCH, 0, null, List.of(),
+                List.of(List.of(firstTie)), firstTie, fullyLocked, null);
+    }
 
     private final League league = League.builder().id(7L)
             .adminUser(UserAccount.builder().googleEmail("admin@test.dev").build()).build();
@@ -136,6 +147,24 @@ class OfficialCompetitionLinkServiceTest {
 
         assertNull(prediction.getBracketData().getGroups());
         assertEquals(List.of(), prediction.getBracketData().getCustomRounds());
+    }
+
+    @Test
+    void aBracketAlreadySeenDoesNotReopenWithTheOfficialDates() {
+        PredictionDataDTO data = new PredictionDataDTO();
+        data.setCustomRounds(List.of(List.of("T1")));
+        when(predictions.findByEditionLeagueId(7L)).thenReturn(List.of(Prediction.builder().bracketData(data).build()));
+        for (CustomLockService.LockState closed : List.of(state(true, true), state(true, false))) {
+            when(locks.state(any())).thenReturn(closed, state(false, false));
+            assertThrows(BusinessException.class, () -> linkedLock(null));
+        }
+
+        // Cerrado antes y después, o sin cuadros rellenos, sí se pasa.
+        when(locks.state(any())).thenReturn(state(true, true));
+        linkedLock(null);
+        when(predictions.findByEditionLeagueId(7L)).thenReturn(List.of());
+        when(locks.state(any())).thenReturn(state(true, true), state(false, false));
+        linkedLock(null);
     }
 
     @Test

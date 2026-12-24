@@ -2,6 +2,7 @@ package app.porrapp.service.tournament;
 
 import app.porrapp.service.league.LeagueAdmins;
 import app.porrapp.service.prediction.PredictableBracket;
+import app.porrapp.service.prediction.CustomLockService;
 import app.porrapp.service.prediction.ScoreInvalidationService;
 import app.porrapp.dto.PredictionDataDTO;
 import app.porrapp.exception.BusinessException;
@@ -46,6 +47,7 @@ public class OfficialCompetitionLinkService {
     private final MatchRepository matchRepository;
     private final PredictionRepository predictionRepository;
     private final ScoreInvalidationService scoreInvalidationService;
+    private final CustomLockService customLockService;
     private static final PredictionDataConverter JSON = new PredictionDataConverter();
 
     @Transactional
@@ -73,9 +75,12 @@ public class OfficialCompetitionLinkService {
         }
         Map<String, String> names = mapTeams(customFirst, officialFirst);
 
+        CustomLockService.LockState before = customLockService.state(edition);
+        boolean filled = false;
         for (Prediction prediction : predictionRepository.findByEditionLeagueId(leagueId)) {
             PredictionDataDTO data = prediction.getBracketData();
             if (data == null || data.getCustomRounds() == null) continue;
+            filled |= !data.getCustomRounds().isEmpty();
             PredictionDataDTO copy = JSON.convertToEntityAttribute(JSON.convertToDatabaseColumn(data));
             // Con solo los grupos predichos no hay cuadro que pasar, y la oficial no los puntúa.
             if (data.getCustomRounds().isEmpty()) copy.setGroups(null);
@@ -101,9 +106,19 @@ public class OfficialCompetitionLinkService {
         edition.setLockMode(mode);
         edition.setLockOffsetMinutes(offset);
         edition.setLockDate(lockDate);
+        // Lo cerrado ya enseña lo de todos: con las fechas oficiales no puede volver a abrirse.
+        CustomLockService.LockState after = customLockService.state(edition);
+        if (filled && (before.fullyLocked() && !after.fullyLocked() || closedTies(after) < closedTies(before))) {
+            throw BusinessException.conflict(
+                    "Con ese cambio se volverían a abrir predicciones ya cerradas, que ya se ven. Inténtalo cuando se jueguen");
+        }
         Edition saved = editionRepository.save(edition);
         scoreInvalidationService.invalidateEdition(saved.getId());
         return saved;
+    }
+
+    private static long closedTies(CustomLockService.LockState state) {
+        return state.picks().stream().flatMap(List::stream).filter(Boolean::booleanValue).count();
     }
 
     private List<Match> firstRound(Competition competition) {

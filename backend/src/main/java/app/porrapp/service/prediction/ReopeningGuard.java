@@ -112,8 +112,10 @@ public class ReopeningGuard {
     /**
      * Tras mover la fecha de {@code match}: anota a quien la ha movido en los partidos que se han cerrado o reabierto
      * con ello y, si algo se ha reabierto, avisa a los demás.
+     *
+     * @param tiesFilled alguien ha rellenado el cuadro; si no, al cerrarse un cruce no se ha visto nada de nadie
      */
-    void dateMoved(Snapshot before, Edition edition, Match match, Long userId) {
+    void dateMoved(Snapshot before, Edition edition, Match match, Long userId, boolean tiesFilled) {
         if (before == Snapshot.NOTHING) return;
         Snapshot after = snapshot(edition);
         Set<Long> reopened = new HashSet<>(before.closed());
@@ -121,10 +123,12 @@ public class ReopeningGuard {
         Set<Long> frozen = new HashSet<>(before.open());
         frozen.retainAll(after.closed());
         frozen.addAll(reopened);
-        boolean bracketReopened = reopened(before.bracket(), after.bracket());
-        if (bracketReopened || reopened(after.bracket(), before.bracket())) frozen.add(match.getId());
-        Instant now = Instant.now();
-        frozen.forEach(id -> dateChanges.save(new MatchDateChange(id, userId, now)));
+        CustomLockService.LockState was = tiesFilled ? before.bracket() : onlyGroups(before.bracket());
+        CustomLockService.LockState now = tiesFilled ? after.bracket() : onlyGroups(after.bracket());
+        boolean bracketReopened = reopened(was, now);
+        if (bracketReopened || reopened(now, was)) frozen.add(match.getId());
+        Instant changedAt = Instant.now();
+        frozen.forEach(id -> dateChanges.save(new MatchDateChange(id, userId, changedAt)));
         if (bracketReopened || !reopened.isEmpty()) {
             events.publishEvent(new MatchReopenedEvent(edition.getLeague().getId(), match.getId(), userId));
         }
@@ -143,6 +147,12 @@ public class ReopeningGuard {
      */
     boolean seenWhileOpen(Match match, CustomLockService.LockState bracket) {
         return !bracket.fullyLocked() && dateChanges.existsByMatchId(match.getId());
+    }
+
+    /** El cierre sin los cruces: con el cuadro sin rellenar, lo único que se ha podido ver son los grupos. */
+    static CustomLockService.LockState onlyGroups(CustomLockService.LockState state) {
+        return state == null ? null : new CustomLockService.LockState(state.mode(), state.offsetMinutes(),
+                state.lockDate(), state.groups(), List.of(), !state.groups().isEmpty(), false, state.nextLockAt());
     }
 
     /** Alguna parte del cuadro cerrada en {@code before} está abierta en {@code after}. */
