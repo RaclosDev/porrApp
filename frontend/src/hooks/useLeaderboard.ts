@@ -3,6 +3,7 @@ import { useCallback, useDeferredValue, useMemo, useState } from 'react';
 import { useActiveLeague, useLeagueRanking, useSession } from '../context/leagueData';
 import type { MatchdayPoints, ParticipantScore } from '../types/api';
 import { rankMovement } from '../utils/leaderboardRank';
+import { keepRound, keptRound } from '../utils/keptRound';
 import { rankingMatchday } from '../utils/matchday';
 import { canvasToPngBlob, shareOrDownload } from '../utils/shareImage';
 
@@ -93,8 +94,13 @@ export function useLeaderboard() {
   const { leaderboardData, leaderboardMatchdays, loadingLeaderboard, loadingMatchdays } =
     useLeagueRanking();
   const [sharing, setSharing] = useState(false);
-  const [sort, setSort] = useState<Sort>({ column: 'total', direction: 'desc' });
-  const [selectedMatchdayState, setSelectedMatchdayState] = useState<string | null>(null);
+  const [sort, setSort] = useState<Sort>(() => ({
+    column: keptRound(activeGroupId) ? 'matchday' : 'total',
+    direction: 'desc',
+  }));
+  const [selectedMatchdayState, setSelectedMatchdayState] = useState<string | null>(() =>
+    keptRound(activeGroupId),
+  );
   // Con las jornadas llegan el selector, las pestañas y otra columna: sin esperarlas, la tabla saltaría.
   // Los partidos no hacen falta: solo los usa la gráfica, que los espera ella.
   const loading = loadingGroup || loadingLeaderboard || loadingMatchdays;
@@ -271,30 +277,36 @@ export function useLeaderboard() {
   }, []);
 
   /** Ordena la clasificación por el total («general») o por los puntos de la jornada elegida. */
-  const handleRankingView = useCallback((view: 'general' | 'matchday') => {
-    const column = view === 'matchday' ? 'matchday' : 'total';
-    // Pedir lo que ya se ve no repinta nada.
-    setSort((current) =>
-      current.column === column && current.direction === 'desc'
-        ? current
-        : { column, direction: 'desc' },
-    );
-  }, []);
+  const handleRankingView = useCallback(
+    (view: 'general' | 'matchday') => {
+      const column = view === 'matchday' ? 'matchday' : 'total';
+      if (view === 'general') keepRound(activeGroupId, null);
+      // Pedir lo que ya se ve no repinta nada.
+      setSort((current) =>
+        current.column === column && current.direction === 'desc'
+          ? current
+          : { column, direction: 'desc' },
+      );
+    },
+    [activeGroupId],
+  );
 
   // Al moverse entre jornadas, la clasificación y el podio pasan a contar esa jornada.
   const handleSelectMatchday = useCallback(
     (label: string) => {
       if (!label) return;
       setSelectedMatchdayState(label);
+      keepRound(activeGroupId, label);
       handleRankingView('matchday');
     },
-    [handleRankingView],
+    [handleRankingView, activeGroupId],
   );
 
   const handleStepMatchday = (direction: 1 | -1) => {
     const nextIndex = matchdayIndex + direction;
     if (nextIndex >= 0 && nextIndex < matchdays.length) {
       setSelectedMatchdayState(matchdays[nextIndex].label);
+      keepRound(activeGroupId, matchdays[nextIndex].label);
       handleRankingView('matchday');
     }
   };
