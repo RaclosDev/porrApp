@@ -315,6 +315,45 @@ class SurvivorModeTest {
         }
 
         @Test
+        void anotherMembersStatusHidesPicksOfOpenMatches() {
+            existing(pick(prediction, played(401, "Jornada 4", BETIS, MADRID, 0, 2,
+                    Instant.now().minus(5, ChronoUnit.DAYS)), "2"), pick(prediction, round5, "2"));
+            when(predictionRepository.findByUserIdAndEditionLeagueId(9L, 10L)).thenReturn(Optional.of(prediction));
+
+            SurvivorStatusDTO status = service.getMemberSurvivorStatus("p@test.com", 10L, 9L);
+
+            assertEquals(1, status.survived());
+            assertEquals(List.of(401L), status.picks().stream().map(SurvivorStatusDTO.Pick::matchId).toList());
+        }
+
+        @Test
+        void anotherMembersStatusNeedsToBelongToTheLeague() {
+            when(membershipRepository.existsById(new Membership.MembershipId(1L, 10L))).thenReturn(false);
+
+            assertThrows(BusinessException.class, () -> service.getMemberSurvivorStatus("p@test.com", 10L, 9L));
+        }
+
+        @Test
+        void aWinAfterBeingEliminatedDoesNotSaySurvived() {
+            Instant now = Instant.now();
+            Match lost = played(401, "Jornada 4", BETIS, MADRID, 0, 2, now.minus(9, ChronoUnit.DAYS));
+            Match late = played(402, "Jornada 5", BARCA, SEVILLA, 2, 0, now.minus(2, ChronoUnit.DAYS));
+            MatchPrediction lostPick = pick(prediction, lost, "1");
+            MatchPrediction latePick = pick(prediction, late, "1");
+            existing(lostPick, latePick);
+            when(matchRepository.findByCompetitionId(2L)).thenReturn(List.of(lost, late));
+            when(matchRepository.findByCompetitionIdOrderByMatchDateAsc(2L)).thenReturn(List.of(lost, late));
+            when(matchPredictionRepository.findByPredictionIdAndMatchIdIn(eq(50L), any()))
+                    .thenReturn(List.of(lostPick, latePick));
+
+            var fixtures = service.getMatchdayFixtures("p@test.com", 10L, null);
+
+            assertEquals("Betis no gana: eliminado", fixtures.get(0).getScoringDetails());
+            assertEquals("Ya estabas eliminado", fixtures.get(1).getScoringDetails());
+            assertEquals(0, fixtures.get(1).getPointsAwarded());
+        }
+
+        @Test
         void skippingAClosedRoundEliminatesAndBlocksNewPicks() {
             Match missed = match(401, "Jornada 4", BETIS, MADRID, Instant.now().minus(5, ChronoUnit.DAYS));
             when(matchRepository.findByCompetitionId(2L)).thenReturn(List.of(missed, round5, otherRound5));

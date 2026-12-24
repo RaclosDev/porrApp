@@ -51,7 +51,10 @@ function PrizeRow({ prize, title }: { prize: PrizeRound; title: string }) {
           {(winners.length > 1 || places.length > 1) && (
             <span className="prizes-winner-cents">
               {money(winners[0].cents)}
-              {winners.length > 1 && ' c/u'}
+              {/* Los céntimos que no se pueden partir van al primero: entonces no cobran todos igual. */}
+              {winners[0].cents !== winners[winners.length - 1].cents
+                ? ` / ${money(winners[winners.length - 1].cents)}`
+                : winners.length > 1 && ' c/u'}
             </span>
           )}
         </div>
@@ -133,7 +136,7 @@ export default function PrizesView({
   if (editingPlayers && onSave) {
     return (
       <PrizePlayersEditor
-        players={players}
+        players={period.eligible}
         playing={period.players}
         title={periodTitle(period.labels)}
         saving={saving}
@@ -141,7 +144,7 @@ export default function PrizesView({
         onSave={(excluded) =>
           void onSave({
             ...config,
-            excluded: { ...config.excluded, [period.key]: excluded },
+            excluded: { ...config.excluded, [period.key]: [...excluded, ...period.lateOut] },
           }).then(
             () => setEditingPlayers(false),
             // El aviso del fallo ya lo enseña la hoja; la lista sigue abierta para reintentar.

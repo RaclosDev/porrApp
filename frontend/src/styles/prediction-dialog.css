@@ -269,10 +269,6 @@
     text-align: center;
   }
 
-  .friends-predictions-message.is-error {
-    color: var(--miss);
-  }
-
   .friends-predictions-skeletons {
     display: flex;
     flex-direction: column;

@@ -154,7 +154,7 @@ public class MatchdayStatsService {
             if (sign == null) continue;
             byMatch.computeIfAbsent(match.getId(), id -> new HashMap<>())
                     .computeIfAbsent(sign, s -> new LinkedHashMap<>())
-                    .putIfAbsent(user.getId(), voter(user));
+                    .putIfAbsent(user.getId(), voter(user, mp));
         }
 
         List<MatchVotersDTO> result = new ArrayList<>();
@@ -300,6 +300,13 @@ public class MatchdayStatsService {
     private static Voter voter(UserAccount user) {
         return new Voter(user.getId(),
                 user.getParticipantName() != null ? user.getParticipantName() : "Anónimo", user.getAvatarUrl());
+    }
+
+    /** Con el detalle de su pronóstico: solo para partidos cuyos pronósticos ya se ven. */
+    private static Voter voter(UserAccount user, MatchPrediction pick) {
+        Voter voter = voter(user);
+        return new Voter(voter.userId(), voter.name(), voter.avatarUrl(), pick.getHomeScore(), pick.getAwayScore(),
+                pick.getPredictedMethod(), pick.getPredictedRound());
     }
 
     private static List<Voter> voters(Map<String, Map<Long, Voter>> signs, String sign) {

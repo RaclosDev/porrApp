@@ -8,6 +8,8 @@ interface SurvivorStatusBarProps {
   loading?: boolean;
   /** NFL: se juega por semanas («Semana 9»), no por jornadas. */
   weeks?: boolean;
+  /** Persona a la que se está mirando; sin ella es la situación propia. */
+  name?: string;
 }
 
 /**
@@ -18,6 +20,7 @@ export default function SurvivorStatusBar({
   status,
   loading = false,
   weeks = false,
+  name,
 }: SurvivorStatusBarProps) {
   if (loading)
     return (
@@ -27,7 +30,12 @@ export default function SurvivorStatusBar({
       </div>
     );
   // Sin respuesta no se dice «Sigues vivo»: puede que no lo esté.
-  if (!status) return null;
+  if (!status)
+    return name ? (
+      <div className="md-survivor-status">
+        <span className="text-muted">{name}: sin datos</span>
+      </div>
+    ) : null;
   const unit = weeks ? 'semana' : 'jornada';
   const survived = status.survived;
   const used = status.picks.map((pick) => pick.teamName).filter(Boolean);
@@ -47,7 +55,7 @@ export default function SurvivorStatusBar({
           {status.missed ? ' por no elegir equipo' : ''}
         </strong>
       ) : (
-        <strong>Sigues vivo</strong>
+        <strong>{name ? 'Sigue vivo' : 'Sigues vivo'}</strong>
       )}
       <span>
         <AnimatedNumber
@@ -62,7 +70,9 @@ export default function SurvivorStatusBar({
           <AnimatedNumber value={livesLeft} format={(n) => `${Math.round(n)} de ${lives} vidas`} />
         </span>
       )}
-      <span className="text-muted">{used.length > 0 ? `Usados: ${used.join(', ')}` : howTo}</span>
+      {(used.length > 0 || !name) && (
+        <span className="text-muted">{used.length > 0 ? `Usados: ${used.join(', ')}` : howTo}</span>
+      )}
     </div>
   );
 }

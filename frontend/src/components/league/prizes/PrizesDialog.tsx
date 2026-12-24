@@ -3,7 +3,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import type { Group } from '../../../types/api';
 import { useActiveLeague, useLeagueRanking, useSession } from '../../../context/leagueData';
-import { fetchLeaguePrizes, removeLeaguePrizes, saveLeaguePrizes } from '../../../services/api';
+import {
+  fetchGroupMembers,
+  fetchLeaguePrizes,
+  removeLeaguePrizes,
+  saveLeaguePrizes,
+} from '../../../services/api';
 import type { PrizesConfig } from '../../../services/endpoints/prizes';
 import { queryKeys } from '../../../services/queryKeys';
 import { myLeagueSummariesQuery } from '../../../services/queries';
@@ -44,7 +49,12 @@ export default function PrizesDialog({ league, administers, onClose }: Props) {
     () => prizeRounds(leaderboardMatchdays, league.poolFormat, league.seasonPhases),
     [leaderboardMatchdays, league.poolFormat, league.seasonPhases],
   );
-  const players = useMemo(() => prizePlayers(leaderboardData), [leaderboardData]);
+  // De los miembros solo se usa cuándo entraron; si fallan, cuentan todos como si estuvieran desde el principio.
+  const { data: members, isPending: loadingMembers } = useQuery({
+    queryKey: queryKeys.groupMembers(league.id),
+    queryFn: () => fetchGroupMembers(league.id),
+  });
+  const players = useMemo(() => prizePlayers(leaderboardData, members), [leaderboardData, members]);
   const noun = roundNoun(rounds, leagueKind === 'fightCard');
 
   const save = useMutation({
@@ -78,10 +88,10 @@ export default function PrizesDialog({ league, administers, onClose }: Props) {
 
   // Solo la primera carga tapa el contenido: si el ranking se vuelve a pedir, lo escrito no se pierde.
   const [ready, setReady] = useState(false);
-  if (!ready && !isPending && !loadingLeaderboard) setReady(true);
+  if (!ready && !isPending && !loadingLeaderboard && !loadingMembers) setReady(true);
 
   let body;
-  if (isPending || (loadingLeaderboard && !ready)) {
+  if (isPending || ((loadingLeaderboard || loadingMembers) && !ready)) {
     body = <PaperLoading label="Cargando premios" embedded />;
   } else if (error) {
     body = (

@@ -19,6 +19,8 @@ public class MatchdayPointsDTO {
     /** Fecha del primer partido de la jornada. */
     @JsonSerialize(using = MadridDateTimeSerializer.class)
     private Instant date;
+    /** Cuándo empieza su último partido. */
+    private Instant endDate;
     /** Indica si ya no queda ningún partido jugable pendiente. */
     private boolean finished;
     /** Marca la primera jornada con partidos pendientes o, si todo terminó, la última. */

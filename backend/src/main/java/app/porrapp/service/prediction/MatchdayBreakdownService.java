@@ -146,6 +146,7 @@ public class MatchdayBreakdownService {
         private final Map<Long, Integer> points = new HashMap<>();
         private final List<Match> matches = new ArrayList<>();
         private Instant date;
+        private Instant endDate;
         private boolean finished = true;
 
         private Matchday(String label) {
@@ -156,6 +157,7 @@ public class MatchdayBreakdownService {
             matches.add(match);
             startsWith(match);
             if (LateMatches.isStillToPlay(match)) finished = false;
+            if (endDate == null || match.getMatchDate().isAfter(endDate)) endDate = match.getMatchDate();
         }
 
         private void addPoints(ScoredPick pick) {
@@ -174,6 +176,7 @@ public class MatchdayBreakdownService {
             return MatchdayPointsDTO.builder()
                     .label(label)
                     .date(date)
+                    .endDate(endDate)
                     .finished(finished)
                     .current(current)
                     .matchCount(matches.size())

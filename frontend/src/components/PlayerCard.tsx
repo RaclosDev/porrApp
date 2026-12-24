@@ -212,21 +212,24 @@ function PlayerCard({ player, onClose }: { player: PlayerRef; onClose: () => voi
   const name = player.name;
   const avatarUrl = player.avatarUrl ?? row?.avatarUrl ?? null;
   const userId = player.userId ?? row?.userId ?? null;
+  const weeks = /^semana/i.test(displayRoundLabel(leaderboardMatchdays[0]?.label ?? ''));
+  const unit = weeks ? 'semana' : 'jornada';
+  const Units = weeks ? 'Semanas' : 'Jornadas';
   const cells = row
     ? [
         { label: 'Puntos', value: pts(row.total) },
         { label: 'Puesto', value: rank ? `${rank}.º` : 'Sin pagar' },
         ...(stats && stats.count > 0
           ? [
-              { label: 'Jornadas ganadas', value: String(stats.wins) },
+              { label: `${Units} ganadas`, value: String(stats.wins) },
               {
-                label: 'Media por jornada',
+                label: `Media por ${unit}`,
                 value: pts(stats.mean, average.format(stats.mean)),
               },
               ...(stats.best
                 ? [
                     {
-                      label: 'Mejor jornada',
+                      label: `Mejor ${unit}`,
                       value: `${pts(stats.best.points)} · ${stats.best.label}`,
                     },
                   ]
@@ -246,9 +249,9 @@ function PlayerCard({ player, onClose }: { player: PlayerRef; onClose: () => voi
       summary={
         versus && (
           <p className="player-card-summary">
-            <span aria-hidden="true">{`Jornadas: tú ${versus.won} – ${versus.lost}`}</span>
+            <span aria-hidden="true">{`${Units}: tú ${versus.won} – ${versus.lost}`}</span>
             <span className="sr-only">
-              {`Jornadas ganadas entre los dos: tú ${versus.won}, ${name} ${versus.lost}`}
+              {`${Units} ganadas entre los dos: tú ${versus.won}, ${name} ${versus.lost}`}
             </span>
           </p>
         )
@@ -256,8 +259,8 @@ function PlayerCard({ player, onClose }: { player: PlayerRef; onClose: () => voi
       recent={
         stats
           ? {
-              title: 'Últimas jornadas',
-              label: 'Puesto y puntos en las últimas jornadas, de la más reciente a la más antigua',
+              title: `Últimas ${unit}s`,
+              label: `Puesto y puntos en las últimas ${unit}s, de la más reciente a la más antigua`,
               items: stats.recent.map((entry) => ({
                 key: entry.label,
                 place: entry.place,

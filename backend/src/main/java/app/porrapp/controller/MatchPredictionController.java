@@ -49,6 +49,13 @@ public class MatchPredictionController {
         return matchPredictionService.getSurvivorStatus(CurrentUser.email(principal), groupId);
     }
 
+    /** Situación de otro miembro en una liga superviviente: de sus elecciones, solo las de partidos ya cerrados. */
+    @GetMapping("/survivor/{userId}")
+    public SurvivorStatusDTO getMemberSurvivorStatus(@PathVariable Long userId, @RequestParam Long groupId,
+                                                     Principal principal) {
+        return matchPredictionService.getMemberSurvivorStatus(CurrentUser.email(principal), groupId, userId);
+    }
+
     /** Guarda los pronósticos de varios partidos respetando el cierre de cada uno. */
     @PostMapping
     public MatchdaySubmissionResponse submitMatchdayPredictions(@Valid @RequestBody MatchdaySubmissionDTO submission,

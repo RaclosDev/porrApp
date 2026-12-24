@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import MarkPaidButton from '../../components/leaderboard/MarkPaidButton';
 import { toggleGroupMemberPayment } from '../../services/api';
@@ -23,4 +23,22 @@ it('quien administra marca el pago desde el ranking sin abrir la fila', async ()
 
   await waitFor(() => expect(toggleGroupMemberPayment).toHaveBeenCalledWith(4, 7, 'PAID'));
   expect(openRow).not.toHaveBeenCalled();
+});
+
+it('un doble toque solo apunta el pago una vez', async () => {
+  vi.mocked(toggleGroupMemberPayment).mockClear();
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MarkPaidButton groupId={4} userId={7} name="Dani" />
+    </QueryClientProvider>,
+  );
+  const button = screen.getByRole('button', { name: 'Marcar a Dani como pagado' });
+  // Los dos toques antes de que se repinte el botón.
+  act(() => {
+    button.click();
+    button.click();
+  });
+
+  await waitFor(() => expect(toggleGroupMemberPayment).toHaveBeenCalled());
+  expect(toggleGroupMemberPayment).toHaveBeenCalledTimes(1);
 });

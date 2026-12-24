@@ -74,6 +74,7 @@ export function useScorerPick(groupId: number | string | null, enabled: boolean)
     error: stateQuery.error,
     picks: picksQuery.data ?? EMPTY_PICKS,
     picksLoading: picksQuery.isLoading,
+    picksError: picksQuery.isError,
     save,
     assign,
   };

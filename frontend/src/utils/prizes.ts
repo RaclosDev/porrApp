@@ -2,7 +2,13 @@
  * Calculadora de premios de una porra: reparte el bote con la configuración de la liga y los puntos de su
  * clasificación. Todo en céntimos enteros, y lo repartido suma siempre el bote. Sin React ni red.
  */
-import type { MatchdayPoints, ParticipantScore, PoolFormat, SeasonPhase } from '../types/api';
+import type {
+  GroupMember,
+  MatchdayPoints,
+  ParticipantScore,
+  PoolFormat,
+  SeasonPhase,
+} from '../types/api';
 import type { PrizesConfig } from '../services/endpoints/prizes';
 
 export interface PrizePlayer {
@@ -13,6 +19,8 @@ export interface PrizePlayer {
   avatarUrl: string | null;
   predictionId: number | null;
   total: number;
+  /** Cuándo entró en la liga; sin él, no se sabe. */
+  joinedAt?: string | null;
 }
 
 /** `done`: ya no cambia; `live`: se está jugando y el premio es provisional; `upcoming`: sin empezar. */
@@ -40,6 +48,10 @@ export interface PrizePeriod {
   /** Jornadas que cubre; vacío si la liga no va por jornadas. */
   labels: string[];
   players: PrizePlayer[];
+  /** Quién puede jugarlo: todos menos quien entró en la liga con el pago ya acabado. */
+  eligible: PrizePlayer[];
+  /** De los que entraron tarde, los que además se han quitado a mano: cuenta para los pagos siguientes. */
+  lateOut: string[];
   potCents: number;
   /** Premio de cada jornada; vacío si todo se reparte al acabar. */
   rounds: PrizeRound[];
@@ -113,7 +125,11 @@ export function prizeRounds(
   return [];
 }
 
-export function prizePlayers(rows: ParticipantScore[]): PrizePlayer[] {
+export function prizePlayers(
+  rows: ParticipantScore[],
+  members: Pick<GroupMember, 'userId' | 'joinedAt'>[] = [],
+): PrizePlayer[] {
+  const joined = new Map(members.map((member) => [member.userId, member.joinedAt]));
   return rows
     .filter((row) => !row.pending)
     .map((row) => ({
@@ -123,6 +139,7 @@ export function prizePlayers(rows: ParticipantScore[]): PrizePlayer[] {
       avatarUrl: row.avatarUrl,
       predictionId: row.id ?? null,
       total: row.total || 0,
+      joinedAt: row.userId != null ? joined.get(row.userId) : null,
     }));
 }
 
@@ -177,6 +194,16 @@ function excludedAt(config: PrizesConfig, rounds: MatchdayPoints[], key: string)
   return new Set();
 }
 
+/** Entró en la liga después del último partido de esas jornadas y no sumó nada en ellas. */
+function joinedLate(player: PrizePlayer, chunk: MatchdayPoints[]): boolean {
+  const ends = chunk.map((round) => Date.parse(round.endDate ?? ''));
+  // Sin las fechas (o la de alta) no se sabe: cuenta como siempre. `Math.max` con un NaN da NaN.
+  return (
+    Date.parse(player.joinedAt ?? '') > Math.max(...ends) &&
+    chunk.every((round) => roundPoints(round, player) === 0)
+  );
+}
+
 /** Los pagos de la liga, en orden, con lo que gana cada uno en cada premio. */
 export function prizePeriods({
   config,
@@ -201,7 +228,9 @@ export function prizePeriods({
   return chunks.map((chunk) => {
     const key = chunk[0]?.label ?? '';
     const out = excludedAt(config, rounds, key);
-    const inPlay = players.filter((player) => !out.has(player.key));
+    const over = chunk.length > 0 && (whole ? ended : chunk.every((round) => round.finished));
+    const eligible = over ? players.filter((player) => !joinedLate(player, chunk)) : players;
+    const inPlay = eligible.filter((player) => !out.has(player.key));
     const potCents = inPlay.length * config.feeCents;
     const roundsCents = chunk.length ? Math.floor((potCents * config.roundPercent) / 100) : 0;
     const finalCents = potCents - roundsCents;
@@ -224,6 +253,10 @@ export function prizePeriods({
       status,
       labels: chunk.map((round) => round.label),
       players: inPlay,
+      eligible,
+      lateOut: players
+        .filter((player) => out.has(player.key) && !eligible.includes(player))
+        .map((player) => player.key),
       potCents,
       rounds: roundsCents
         ? chunk.map((round, index) =>

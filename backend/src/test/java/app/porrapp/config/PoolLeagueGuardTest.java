@@ -121,6 +121,7 @@ class PoolLeagueGuardTest {
             "GET, /api/predictions/matchday?groupId=7&round=1",
             "POST, /api/predictions/matchday?groupId=7",
             "GET, /api/predictions/matchday/survivor?groupId=7",
+            "GET, /api/predictions/matchday/survivor/3?groupId=7",
             "GET, /api/predictions/matchday/matches/5/predictions?groupId=7",
             "GET, /api/predictions/matchday/stats?groupId=7",
             "GET, /api/predictions/matchday/stats/voters?groupId=7&matchIds=1",

@@ -86,12 +86,18 @@ public class MatchPredictionService {
         Instant now = Instant.now();
         Map<Long, Instant> lockTimes = MatchdayLock.lockTimes(edition, matches,
                 MatchdayLock.needsWholeCalendar(edition) ? leagueCalendar(edition) : matches);
+        Instant eliminatedAt = eliminatedAt(edition, email, groupId, predictions.values());
         List<MatchdayFixturePredictionDTO> result = new ArrayList<>();
         for (Match match : matches) {
             MatchPrediction prediction = predictions.get(match.getId());
             Fight fight = fights.get(match.getId());
             boolean otherRound = current != null && current.isFromOtherRound(edition, match);
-            result.add(toFixture(edition, match, fight, prediction, currentPoints(prediction, match, fight, rules),
+            MatchScoreResult points = currentPoints(prediction, match, fight, rules);
+            if (points != null && eliminatedAt != null && match.getMatchDate() != null
+                    && match.getMatchDate().isAfter(eliminatedAt)) {
+                points = MatchScoreResult.zero("Ya estabas eliminado");
+            }
+            result.add(toFixture(edition, match, fight, prediction, points,
                     picksScore(edition, match, rules), otherRound, lockTimes.get(match.getId()), frozen.contains(match.getId()), now));
         }
         return result;
@@ -260,12 +266,37 @@ public class MatchPredictionService {
         UserAccount user = userAccountRepository.findByGoogleEmail(email).orElse(null);
         if (user == null) return SurvivorStatusDTO.empty();
         Prediction prediction = predictionRepository.findByUserGoogleEmailAndEditionLeagueId(email, groupId).orElse(null);
+        return survivorStatus(edition, user.getId(), prediction, false);
+    }
 
+    /**
+     * Situación de otro miembro en una liga superviviente. Lo ve quien puede ver la liga, y lo elegido en un
+     * partido aún abierto no sale.
+     */
+    @Transactional(readOnly = true)
+    public SurvivorStatusDTO getMemberSurvivorStatus(String email, Long groupId, Long userId) {
+        Edition edition = editionRepository.findByLeagueIdAndStatus(groupId, "ACTIVE").orElse(null);
+        requireVisible(edition, groupId, email);
+        if (edition == null || edition.getPoolFormat() != PoolFormat.SURVIVOR
+                || !membershipRepository.existsById(new Membership.MembershipId(userId, groupId))) {
+            throw BusinessException.notFound("Participante no encontrado");
+        }
+        Prediction prediction = predictionRepository.findByUserIdAndEditionLeagueId(userId, groupId).orElse(null);
+        return survivorStatus(edition, userId, prediction, true);
+    }
+
+    private SurvivorStatusDTO survivorStatus(Edition edition, Long userId, Prediction prediction, boolean closedOnly) {
         List<MatchPrediction> picks = prediction != null ? survivorPicks(prediction) : List.of();
         SurvivorRules.Settings settings = SurvivorRules.Settings.of(edition);
-        SurvivorRules.Standing standing = survivorStanding(edition, user.getId(), prediction, picks);
+        SurvivorRules.Standing standing = survivorStanding(edition, userId, prediction, picks);
+        List<Match> matches = picks.stream().map(MatchPrediction::getMatch).filter(Objects::nonNull).toList();
+        Map<Long, Instant> lockTimes = !closedOnly || matches.isEmpty() ? Map.of() : MatchdayLock.lockTimes(edition, matches,
+                MatchdayLock.needsWholeCalendar(edition) ? leagueCalendar(edition) : matches);
+        Instant now = Instant.now();
         List<SurvivorStatusDTO.Pick> items = picks.stream()
                 .filter(pick -> pick.getMatch() != null)
+                .filter(pick -> !closedOnly || MatchdayLock.closure(edition, pick.getMatch(),
+                        lockTimes.get(pick.getMatch().getId()), now).isClosed())
                 .sorted(Comparator.comparing(pick -> pick.getMatch().getMatchDate(),
                         Comparator.nullsLast(Comparator.naturalOrder())))
                 .map(pick -> {
@@ -452,6 +483,18 @@ public class MatchPredictionService {
                         .map(Membership::getJoinedAt)
                         .orElse(prediction != null ? prediction.getCreatedAt() : null);
         return SurvivorRules.standing(picks, calendar, startAt, Instant.now(), SurvivorRules.Settings.of(edition));
+    }
+
+    /** Superviviente: cuándo cayó quien pregunta, o null si sigue vivo o no hay ningún resultado suyo que explicar. */
+    private Instant eliminatedAt(Edition edition, String email, Long groupId, Collection<MatchPrediction> shown) {
+        if (edition.getPoolFormat() != PoolFormat.SURVIVOR
+                || shown.stream().noneMatch(pick -> PickScoring.hasResult(pick.getMatch()))) {
+            return null;
+        }
+        return predictionRepository.findByUserGoogleEmailAndEditionLeagueId(email, groupId)
+                .map(own -> survivorStanding(edition, own.getUser() != null ? own.getUser().getId() : null, own,
+                        survivorPicks(own)).eliminatedAt())
+                .orElse(null);
     }
 
     /** Elecciones ya guardadas de una porra superviviente, con su partido. */

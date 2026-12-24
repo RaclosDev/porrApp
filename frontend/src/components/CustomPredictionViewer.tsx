@@ -6,6 +6,7 @@ import { useActiveLeague, useLeagueMatches, useSession } from '../context/league
 import { fetchCustomTeams, fetchPrediction } from '../services/api';
 import { seasonStandingsQuery } from '../services/queries';
 import { queryKeys } from '../services/queryKeys';
+import { isApiError } from '../services/apiError';
 import { errorMessage } from '../utils/errors';
 import { getCustomRoundTitle } from '../utils/customBracket';
 import { useDialogFocus } from '../hooks/useDialogFocus';
@@ -94,7 +95,10 @@ export default function CustomPredictionViewer({
 
       <div className="custom-viewer-body">
         {isPending && <p role="status">Cargando predicción…</p>}
-        {error && (
+        {error && isApiError(error, 403) && (
+          <p className="custom-viewer-hidden">Se verán cuando se cierre</p>
+        )}
+        {error && !isApiError(error, 403) && (
           <LoadError
             message={errorMessage(error, 'No se pudo cargar la predicción.')}
             onRetry={refetch}

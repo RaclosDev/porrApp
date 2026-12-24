@@ -212,3 +212,24 @@ describe('Cromo de jugador', () => {
     expect(screen.getByRole('button', { name: 'Ver la foto de Ana' })).toBeTruthy();
   });
 });
+
+it('en una liga por semanas habla de semanas, no de jornadas', () => {
+  const state = appState();
+  appState.mockReturnValueOnce({
+    ...state,
+    leaderboardMatchdays: state.leaderboardMatchdays.map((matchday) => ({
+      ...matchday,
+      label: matchday.label.replace('Jornada', 'Semana'),
+    })),
+  });
+  render(
+    <PlayerCards>
+      <PlayerName name="Ana" userId={1} />
+    </PlayerCards>,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Ver el cromo de Ana' }));
+
+  expect(screen.getByText('Semanas ganadas')).toBeInTheDocument();
+  expect(screen.getByText('Últimas semanas')).toBeInTheDocument();
+  expect(screen.queryByText(/jornada/i)).not.toBeInTheDocument();
+});

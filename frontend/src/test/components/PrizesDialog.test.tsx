@@ -10,6 +10,7 @@ const api = vi.hoisted(() => ({
   saveLeaguePrizes: vi.fn(),
   removeLeaguePrizes: vi.fn(),
   fetchMyLeagueSummaries: vi.fn(),
+  fetchGroupMembers: vi.fn(),
 }));
 const row = (id: number, name: string) => ({ id, userId: id, name, total: 0, pending: false });
 const day = (number: number, finished: boolean, pointsByPrediction: Record<string, number>) => ({
@@ -34,6 +35,8 @@ appState.mockImplementation(
     }) as never,
 );
 
+const defaultState = appState.getMockImplementation()!;
+
 const league = { id: 9, name: 'Porra', poolFormat: 'MATCH_DAY' } as Group;
 const config = {
   feeCents: 500,
@@ -55,6 +58,7 @@ const setup = (administers: boolean) =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  api.fetchGroupMembers.mockResolvedValue([]);
   api.saveLeaguePrizes.mockImplementation((_id, saved) => Promise.resolve({ config: saved }));
 });
 
@@ -105,4 +109,18 @@ it('sin premios puestos, un miembro lo ve dicho', async () => {
   api.fetchLeaguePrizes.mockResolvedValue({ config: null });
   setup(false);
   expect(await screen.findByText(/todavía no ha puesto premios/)).toBeInTheDocument();
+});
+
+it('un empate que no se puede partir igual enseña lo que cobra cada uno, sin «c/u»', async () => {
+  const state = defaultState();
+  appState.mockImplementation(() => ({
+    ...state,
+    leaderboardData: [row(1, 'Ana'), row(2, 'Luis'), row(3, 'Sara')] as never,
+    leaderboardMatchdays: [day(1, true, { 1: 9, 2: 9 })],
+  }));
+  api.fetchLeaguePrizes.mockResolvedValue({ config: { ...config, feeCents: 101 } });
+  setup(false);
+  const prizes = await screen.findByRole('list', { name: 'Premios' });
+  expect(within(prizes).getByText(/^1,52\s€ \/ 1,51\s€$/)).toBeInTheDocument();
+  appState.mockImplementation(defaultState);
 });

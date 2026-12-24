@@ -308,6 +308,7 @@ class MatchdayStatsServiceTest {
         assertEquals(1L, voters.get(0).matchId());
         assertEquals(List.of("Ana", "bea"), voters.get(0).home().stream().map(MatchVotersDTO.Voter::name).toList());
         assertEquals("/api/users/1/avatar/k1", voters.get(0).home().get(0).avatarUrl());
+        assertEquals(List.of(2, 0), List.of(voters.get(0).home().get(1).homeScore(), voters.get(0).home().get(1).awayScore()));
         assertTrue(voters.get(0).draw().isEmpty());
         assertTrue(voters.get(0).away().isEmpty());
     }
