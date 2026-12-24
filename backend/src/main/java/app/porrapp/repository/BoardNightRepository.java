@@ -42,5 +42,7 @@ public interface BoardNightRepository extends JpaRepository<BoardNight, Long> {
     int createIfMissing(@Param("leagueId") Long leagueId, @Param("playedOn") LocalDate playedOn,
                         @Param("userId") Long userId);
 
+    List<BoardNight> findByLeagueIdAndFormatGameId(Long leagueId, Long formatGameId);
+
     List<BoardNight> findByIdIn(Collection<Long> ids);
 }

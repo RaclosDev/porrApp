@@ -137,7 +137,7 @@ public class MatchPointsService {
     }
 
     /**
-     * Vuelve a puntuar los pronósticos de los partidos ya terminados de una edición con sus reglas actuales.
+     * Vuelve a puntuar los pronósticos de los partidos terminados o en juego de una edición con sus reglas actuales.
      * Se usa al cambiar la puntuación de la liga; los partidos por jugar siguen sin puntos.
      *
      * @return número de pronósticos puntuados de nuevo
@@ -152,7 +152,7 @@ public class MatchPointsService {
                 ? fightsOf(fightRepository, all.stream().map(MatchPrediction::getMatch).filter(Objects::nonNull).toList()) : Map.of();
         for (MatchPrediction mp : all) {
             Match match = mp.getMatch();
-            if (match == null || !Boolean.TRUE.equals(match.getFinished())
+            if (match == null || !PickScoring.isUnderway(match)
                     || !PickScoring.hasResult(match)) {
                 continue;
             }

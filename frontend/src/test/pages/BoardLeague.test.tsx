@@ -785,6 +785,25 @@ describe('Ranking, historial, ficha y torneo', () => {
     show('/torneo?n=1');
     expect(await screen.findByText('Gana Ana')).toBeInTheDocument();
   });
+
+  it('liguilla empatada en todo: ganan todos y comparten puesto', async () => {
+    const [row] = tournament().table;
+    vi.mocked(request).mockImplementation(async (path, options) =>
+      path.endsWith('/tournament')
+        ? tournament({
+            finished: true,
+            format: 'LEAGUE',
+            table: [
+              row,
+              { ...row, playerId: 12, name: 'Bea' },
+              { ...row, playerId: 13, scoreDiff: -9 },
+            ],
+          })
+        : fakeServer(path, options as { method?: string }),
+    );
+    show('/torneo?n=1');
+    expect(await screen.findByText('Ganan Ana y Bea')).toBeInTheDocument();
+  });
 });
 
 describe('Ajustes de la liga', () => {

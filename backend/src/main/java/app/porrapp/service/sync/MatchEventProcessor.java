@@ -133,7 +133,7 @@ public class MatchEventProcessor {
         if (status.finished() || status.live()) {
             // El cambio de estado (empieza el partido) también cuenta: en superviviente puede cerrar
             // una jornada y eliminar a quien no eligió equipo.
-            evaluateScoredMatch(match, changes.score() || changes.finished() || changes.status() || fightResultChanged,
+            evaluateScoredMatch(match, changes.score() || changes.winner() || changes.finished() || changes.status() || fightResultChanged,
                     batch.atomic);
         }
     }

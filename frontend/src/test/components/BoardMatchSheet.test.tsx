@@ -238,24 +238,40 @@ describe('hoja de una partida', () => {
 
   it('juegos: se apunta por mano o se gana el juego de golpe', async () => {
     const sheet = actions();
-    render(
-      <MatchSheet
-        match={match('SETS', { setPoints: 40, target: 3, teams: 'TEAMS' })}
-        names={names}
-        actions={sheet}
-      />,
-    );
+    const before = match('SETS', { setPoints: 40, target: 3, teams: 'TEAMS' });
+    const { rerender } = render(<MatchSheet match={before} names={names} actions={sheet} />);
+    const withHands = (hands: number) =>
+      rerender(
+        <MatchSheet
+          match={{
+            ...before,
+            entries: [
+              ...before.entries,
+              ...Array.from({ length: hands }, (_, index) => ({
+                ...before.entries[0],
+                id: 900 + index,
+              })),
+            ],
+          }}
+          names={names}
+          actions={sheet}
+        />,
+      );
     // Encima de los campos, los juegos y lo que lleva cada uno en este.
     expect(screen.getByLabelText('Cómo va')).toHaveTextContent(
       'Juegos 0–5–10 · Ana 0 · Bea 1 · Carlos 2',
     );
     fireEvent.click(screen.getAllByRole('button', { name: 'Gana el juego' })[0]);
     await waitFor(() => expect(sheet.add).toHaveBeenCalled());
+    // Si otro apunta detrás, deshacer borraría lo suyo: no se ofrece.
+    withHands(2);
+    expect(screen.queryByRole('button', { name: 'Deshacer' })).not.toBeInTheDocument();
+    withHands(1);
     // Se apunta de un toque: unos segundos para deshacer el último apunte.
     const undo = await screen.findByRole('button', { name: 'Deshacer' });
     expect(screen.getByRole('status')).toHaveTextContent(/Juego para /);
     fireEvent.click(undo);
-    expect(sheet.remove).toHaveBeenCalledTimes(1);
+    expect(sheet.remove).toHaveBeenCalledExactlyOnceWith(900);
     expect(screen.queryByRole('button', { name: 'Deshacer' })).not.toBeInTheDocument();
   });
 

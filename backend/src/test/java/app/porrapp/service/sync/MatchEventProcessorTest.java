@@ -389,6 +389,21 @@ class MatchEventProcessorTest {
     }
 
     @Test
+    @DisplayName("Si se corrige solo el ganador (una retirada en tenis), también se vuelven a puntuar")
+    void reevaluatesWhenOnlyTheWinnerIsCorrected() throws Exception {
+        Match stored = storedFinishedMatch("1", "1");
+        stored.setWinnerTeam(spain);
+        JsonNode corrected = event("post", true, "Group H", "1", "1", "Spain", "164", "Uruguay", "212", "[]");
+        ((tools.jackson.databind.node.ObjectNode) corrected.path("competitions").get(0).path("competitors").get(1))
+                .put("winner", true);
+
+        processor.process(corrected, cache, new SyncBatch(worldCup));
+
+        assertSame(uruguay, stored.getWinnerTeam());
+        verify(matchPointsService).evaluatePredictionsForMatch(stored);
+    }
+
+    @Test
     @DisplayName("Un resultado retenido por la guarda mantiene el marcador guardado y no repuntúa")
     void keepsTheStoredResultWhileTheGuardHoldsIt() throws Exception {
         Match stored = storedFinishedMatch("2", "1");
