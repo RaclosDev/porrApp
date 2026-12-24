@@ -6,6 +6,7 @@ import {
   type PokerLeagueData,
   type PokerSession,
 } from '../../services/endpoints/poker';
+import { useCloseWhen } from '../../hooks/useCloseWhen';
 import { confirmAction } from '../../utils/confirmAction';
 import { undoToast } from '../../utils/undoToast';
 import PokerLateEntry from './PokerLateEntry';
@@ -69,6 +70,11 @@ export default function PokerLivePlayers({ league, session, busy, change, editor
 
   const seated = new Set(session.entries.map((entry) => entry.playerId));
   const waiting = league.players.filter((player) => !seated.has(player.id));
+  useCloseWhen(
+    swapping !== null && !seated.has(swapping.playerId),
+    `${swapping?.name} ya no está en la mesa`,
+    () => setSwapping(null),
+  );
   const swap = (extra: { newPlayerId?: number; guestName?: string }) =>
     swapping
       ? change(() =>

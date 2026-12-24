@@ -10,6 +10,7 @@ import PokerDatePicker from './PokerDatePicker';
 import DecimalInput from './settings/DecimalInput';
 import { RosterAvatar } from '../RosterFaces';
 import { eurosRounded } from './pokerFormat';
+import { mergeChanges } from './settings/settingsDraft';
 import {
   chipsConflict,
   confirmOverPot,
@@ -23,7 +24,8 @@ import {
 interface Props {
   session: PokerSession;
   busy: boolean;
-  onSave: (changes: PokerResultsEdit) => Promise<boolean>;
+  /** `opened`, el torneo del que parte lo escrito; si otra persona lo cambió, devuelve cómo ha quedado. */
+  onSave: (changes: PokerResultsEdit, opened: PokerSession) => Promise<boolean | PokerSession>;
   onClose: () => void;
 }
 
@@ -37,40 +39,50 @@ const asText = (value: number) => (Number.isNaN(value) ? '' : String(value));
 const pointsValue = (text: string) =>
   Math.max(0, Math.round((Number(text.replace(',', '.')) || 0) * 100) / 100);
 
+const basicsOf = ({ date, settings }: PokerSession) => ({
+  date,
+  buyIn: eurosInput(settings.buyInCents),
+  rebuyCost: eurosInput(settings.rebuy?.costCents ?? 0),
+  addOnCost: eurosInput(settings.addOn?.costCents ?? 0),
+});
+
+const rowsOf = ({ results }: PokerSession) =>
+  results.map((result) => ({
+    playerId: result.playerId,
+    name: result.name,
+    place: result.place,
+    chips: result.finalChips ?? null,
+    rebuys: result.rebuys,
+    addOns: result.addOns,
+    // Lo ya apuntado a mano por encima del límite se puede dejar como está.
+    notedRebuys: result.rebuys,
+    notedAddOns: result.addOns,
+  }));
+
+const slotsOf = ({ results }: PokerSession): PlaceSlot[] =>
+  results.map((result) => ({
+    prize: eurosInput(result.prizeCents),
+    points: String(result.points ?? 0),
+  }));
+
 /**
  * Corrige todo un torneo cerrado: fecha, precios, orden final, recompras y add-ons, y el premio y los
  * puntos de cada puesto. El bote y lo que sobra se recalculan mientras se escribe. Mover a uno no toca las
  * fichas ni los empates de los demás.
  */
 export default function PokerResultEditor({ session, busy, onSave, onClose }: Props) {
-  const { rebuy, addOn } = session.settings;
-  const [date, setDate] = useState(session.date);
-  const [buyIn, setBuyIn] = useState(eurosInput(session.settings.buyInCents));
-  const [rebuyCost, setRebuyCost] = useState(eurosInput(rebuy?.costCents ?? 0));
-  const [addOnCost, setAddOnCost] = useState(eurosInput(addOn?.costCents ?? 0));
-  const hasChips = session.results.some((result) => result.finalChips != null);
+  const [opened, setOpened] = useState(session);
+  const { rebuy, addOn } = opened.settings;
+  const [basics, setBasics] = useState(() => basicsOf(session));
+  const { date, buyIn, rebuyCost, addOnCost } = basics;
+  const setBasic = (key: keyof typeof basics) => (value: string) =>
+    setBasics((current) => ({ ...current, [key]: value }));
+  const hasChips = opened.results.some((result) => result.finalChips != null);
   const [clearChips, setClearChips] = useState(false);
-  const [initialRows] = useState(() =>
-    session.results.map((result) => ({
-      playerId: result.playerId,
-      name: result.name,
-      place: result.place,
-      chips: result.finalChips ?? null,
-      rebuys: result.rebuys,
-      addOns: result.addOns,
-      // Lo ya apuntado a mano por encima del límite se puede dejar como está.
-      notedRebuys: result.rebuys,
-      notedAddOns: result.addOns,
-    })),
-  );
+  const initialRows = rowsOf(opened);
   const [rows, setRows] = useState(initialRows);
   // El premio y los puntos van con el puesto, no con el jugador: al reordenar se quedan en su sitio.
-  const [slots, setSlots] = useState<PlaceSlot[]>(() =>
-    session.results.map((result) => ({
-      prize: eurosInput(result.prizeCents),
-      points: String(result.points ?? 0),
-    })),
-  );
+  const [slots, setSlots] = useState(() => slotsOf(session));
   /** Empates cuyos premios se quedan como están escritos; los que nacen al mover se reparten a medias. */
   const [settled, setSettled] = useState(() => tieKeys(initialRows));
   const places = evenSlots(slots, rows, settled);
@@ -78,6 +90,32 @@ export default function PokerResultEditor({ session, busy, onSave, onClose }: Pr
     (row, index) =>
       row.playerId !== initialRows[index].playerId || row.place !== initialRows[index].place,
   );
+
+  /** Suma a lo escrito lo que otra persona guardó mientras tanto. */
+  function takeIn(theirs: PokerSession) {
+    const saved = rowsOf(theirs);
+    const samePlayers = saved.every((row) =>
+      rows.some(({ playerId }) => playerId === row.playerId),
+    );
+    // El orden es de quien lo ha movido; las compras se juntan jugador a jugador.
+    const order = moved && samePlayers ? rows : saved;
+    const base = slotsOf(opened);
+    setBasics(mergeChanges(basicsOf(opened), basics, basicsOf(theirs)));
+    setRows(
+      order.map(({ playerId, place }) => {
+        const byId = (row: { playerId: number }) => row.playerId === playerId;
+        const [was, mine, now] = [initialRows.find(byId), rows.find(byId), saved.find(byId)!];
+        return { ...(was && mine ? mergeChanges(was, mine, now) : now), place };
+      }),
+    );
+    setSlots(
+      slotsOf(theirs).map((slot, index) =>
+        base[index] ? mergeChanges(base[index], slots[index], slot) : slot,
+      ),
+    );
+    setSettled((current) => [...current, ...tieKeys(saved)]);
+    setOpened(theirs);
+  }
 
   // ↑/↓: las filas se deslizan a su nuevo puesto en vez de saltar.
   const listRef = useFlip<HTMLOListElement>(rows.map((row) => row.playerId).join(','));
@@ -96,7 +134,7 @@ export default function PokerResultEditor({ session, busy, onSave, onClose }: Pr
    */
   function toggleChips(clear: boolean) {
     setClearChips(clear);
-    const isOut = (row: { playerId: number }) => session.eliminations.includes(row.playerId);
+    const isOut = (row: { playerId: number }) => opened.eliminations.includes(row.playerId);
     const dealt = initialRows.filter((row) => !isOut(row)).length;
     const mixed = initialRows.slice(0, dealt).some(isOut);
     const shared = initialRows.map((row, index) =>
@@ -155,12 +193,12 @@ export default function PokerResultEditor({ session, busy, onSave, onClose }: Pr
     )
       return;
     if (!(await confirmOverPot(pot, shared))) return;
-    const saved = await onSave({
+    const changes = {
       date,
       buyInCents: cents(buyIn),
       rebuyCostCents: rebuy ? cents(rebuyCost) : undefined,
       addOnCostCents: addOn ? cents(addOnCost) : undefined,
-      clearChips: clearChips || undefined,
+      clearChips: (clearChips && hasChips) || undefined,
       standings: rows.map(({ playerId, place, rebuys, addOns }, index) => ({
         playerId,
         place,
@@ -169,8 +207,10 @@ export default function PokerResultEditor({ session, busy, onSave, onClose }: Pr
         prizeCents: cents(places[index].prize),
         points: pointsValue(places[index].points),
       })),
-    });
-    if (saved) onClose();
+    };
+    const saved = await onSave(changes, opened);
+    if (typeof saved === 'object') takeIn(saved);
+    else if (saved) onClose();
   }
 
   const counter = (
@@ -221,11 +261,11 @@ export default function PokerResultEditor({ session, busy, onSave, onClose }: Pr
         <fieldset className="poker-edit-basics">
           <legend>Torneo</legend>
           <div className="poker-edit-date">
-            <PokerDatePicker label="Fecha" value={date} onChange={setDate} past />
+            <PokerDatePicker label="Fecha" value={date} onChange={setBasic('date')} past />
           </div>
-          {money('Entrada (€)', buyIn, setBuyIn)}
-          {rebuy && money('Recompra (€)', rebuyCost, setRebuyCost)}
-          {addOn && money('Add-on (€)', addOnCost, setAddOnCost)}
+          {money('Entrada (€)', buyIn, setBasic('buyIn'))}
+          {rebuy && money('Recompra (€)', rebuyCost, setBasic('rebuyCost'))}
+          {addOn && money('Add-on (€)', addOnCost, setBasic('addOnCost'))}
           {hasChips && (
             <label className="poker-edit-clear-chips">
               <input

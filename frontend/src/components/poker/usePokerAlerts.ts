@@ -92,8 +92,9 @@ export function usePokerAlerts({
 
   useEffect(() => {
     const unlock = () => unlockAudio();
-    window.addEventListener('pointerdown', unlock, { once: true });
-    return () => window.removeEventListener('pointerdown', unlock);
+    // En cada toque, no solo en el primero: una llamada lo vuelve a cortar. En táctil, el permiso llega al soltar.
+    window.addEventListener('pointerup', unlock);
+    return () => window.removeEventListener('pointerup', unlock);
   }, []);
 
   useWakeLock(running);

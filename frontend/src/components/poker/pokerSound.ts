@@ -95,7 +95,8 @@ function audioContext(): AudioContext | null {
 /** Los navegadores solo permiten sonar tras un gesto del usuario: se llama desde un clic o toque. */
 export function unlockAudio() {
   const ctx = audioContext();
-  if (ctx && ctx.state === 'suspended') void ctx.resume();
+  // El iPhone lo deja «interrupted» tras una llamada o al bloquearse, no «suspended».
+  if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {});
   if (ctx && typeof fetch !== 'undefined') {
     Object.values(POKER_SOUND_FILES).forEach((file) => void loadBuffer(ctx, file.src));
   }
@@ -236,14 +237,17 @@ function coins(ctx: AudioContext, start: number) {
 
 const buffers = new Map<string, Promise<AudioBuffer | null>>();
 
-/** Descarga y decodifica un efecto una sola vez; `null` si falta o no se puede leer. */
+/** Descarga y decodifica un efecto una sola vez; `null` si no se puede, y a la próxima se reintenta. */
 function loadBuffer(ctx: AudioContext, src: string) {
   let buffer = buffers.get(src);
   if (!buffer) {
     buffer = fetch(src)
       .then((response) => (response.ok ? response.arrayBuffer() : Promise.reject(new Error(src))))
       .then((data) => ctx.decodeAudioData(data))
-      .catch(() => null);
+      .catch(() => {
+        buffers.delete(src);
+        return null;
+      });
     buffers.set(src, buffer);
   }
   return buffer;

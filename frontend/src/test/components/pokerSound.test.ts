@@ -74,4 +74,31 @@ describe('playPokerSound', () => {
     await vi.waitFor(() => expect(started).toContain('synth'));
     expect(started).not.toContain('file');
   });
+
+  it('retries a sound file that failed to load', async () => {
+    const { sound } = await load(false);
+    sound.playPokerSound('level');
+    await vi.waitFor(() => expect(started).toContain('synth'));
+    vi.mocked(fetch).mockResolvedValue({
+      ok: true,
+      arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)),
+    } as Response);
+    sound.playPokerSound('level');
+    await vi.waitFor(() => expect(started).toContain('file'));
+  });
+
+  it('resumes the audio that the phone interrupted', async () => {
+    const { sound } = await load(true);
+    const resume = vi.fn(() => Promise.resolve());
+    vi.stubGlobal(
+      'AudioContext',
+      class extends FakeContext {
+        state = 'interrupted';
+        resume = resume;
+      },
+    );
+    sound.unlockAudio();
+    sound.unlockAudio();
+    expect(resume).toHaveBeenCalledTimes(2);
+  });
 });

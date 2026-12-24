@@ -26,7 +26,8 @@ export default function PokerLateEntry({ league, session, busy, change }: Props)
   const waiting = league.players.filter((player) => !seated.has(player.id));
   // Con ganador, solo quien organiza puede volver a abrir la mesa.
   const won = session.eliminations.length > 0 && seated.size - session.eliminations.length <= 1;
-  if (full || (!league.owner && (!meOut || won))) return null;
+  // Con la hoja abierta no se quita de golpe: si ya no cabe nadie, lo dice el servidor.
+  if ((full && !open) || (!league.owner && (!meOut || won))) return null;
 
   const join = (playerId?: number) =>
     change(() => setPokerAttendance(league.id, session.id, true, playerId));

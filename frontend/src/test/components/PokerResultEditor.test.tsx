@@ -50,7 +50,10 @@ describe('PokerResultEditor', () => {
     fireEvent.click(screen.getByLabelText(/las fichas no se contaron/i));
     fireEvent.click(screen.getByRole('button', { name: /guardar/i }));
     await vi.waitFor(() =>
-      expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ clearChips: true })),
+      expect(onSave).toHaveBeenCalledWith(
+        expect.objectContaining({ clearChips: true }),
+        expect.anything(),
+      ),
     );
   });
 

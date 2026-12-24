@@ -96,25 +96,30 @@ export default function PokerCloseDialog({
   const over = draftValid(initial, pot) ? 0 : sharesTotal(placePrizes) - pot;
   const pact = counted && standings.filter((row) => row.chips !== undefined).length > 1;
   const [money, setMoney] = useState<MoneySplit>(counted ? 'ICM' : 'EQUAL');
-  const suggest = (nextDraft: PrizeDraft, nextMoney: MoneySplit) =>
-    suggestPayouts(standings, draftPrizes(nextDraft, pot), {
-      step,
-      money: nextMoney,
-      points: counted ? pactPoints : 'EQUAL',
-      prizePoints,
-      forPlaying,
-    });
-  const [payouts, setPayouts] = useState(() => suggest(initial, money));
+  const suggested = suggestPayouts(standings, placePrizes, {
+    step,
+    money,
+    points: counted ? pactPoints : 'EQUAL',
+    prizePoints,
+    forPlaying,
+  });
+  // Lo que no se ha tocado a mano sigue al bote; al tocar una casilla, su columna se queda como está.
+  const [typed, setTyped] = useState<{ prizeCents?: number[]; points?: number[] }>({});
+  const payouts = suggested.map((row, index) => ({
+    ...row,
+    prizeCents: typed.prizeCents?.[index] ?? row.prizeCents,
+    points: typed.points?.[index] ?? row.points,
+  }));
   // Se ven los que siguen en la mesa y los que cobran algo; los demás, uno a uno si se acuerda darles algo.
-  const [shown, setShown] = useState(() =>
-    payouts.reduce(
-      (last, row, index) =>
-        row.prizeCents > 0 || row.points > 0 || standings[index]?.chips !== undefined
-          ? index + 1
-          : last,
-      1,
-    ),
+  const needed = suggested.reduce(
+    (last, row, index) =>
+      row.prizeCents > 0 || row.points > 0 || standings[index]?.chips !== undefined
+        ? index + 1
+        : last,
+    1,
   );
+  const [added, setAdded] = useState(needed);
+  const shown = Math.max(added, needed);
   // Una casilla vacía cuenta como 0.
   const filled = payouts.map((row) => ({
     ...row,
@@ -145,13 +150,14 @@ export default function PokerCloseDialog({
 
   function changeMoney(next: MoneySplit) {
     setMoney(next);
-    setPayouts(suggest(draft, next));
+    setTyped({});
   }
 
-  function editPayout(playerId: number, change: Partial<PokerPayout>) {
-    setPayouts((rows) =>
-      rows.map((row) => (row.playerId === playerId ? { ...row, ...change } : row)),
-    );
+  function editPayout(playerId: number, field: 'prizeCents' | 'points', value: number) {
+    setTyped((current) => ({
+      ...current,
+      [field]: payouts.map((row) => (row.playerId === playerId ? value : row[field])),
+    }));
   }
 
   return createPortal(
@@ -174,7 +180,7 @@ export default function PokerCloseDialog({
               type="button"
               className="glass-btn poker-payout-more"
               disabled={busy}
-              onClick={() => setShown(shown + 1)}
+              onClick={() => setAdded(shown + 1)}
             >
               <Plus size={16} aria-hidden="true" />
               Añadir siguiente clasificado
@@ -262,7 +268,7 @@ export default function PokerCloseDialog({
                       disabled={busy}
                       value={row.prizeCents / 100}
                       onChange={(euros) =>
-                        editPayout(row.playerId, { prizeCents: Math.round(euros * 100) })
+                        editPayout(row.playerId, 'prizeCents', Math.round(euros * 100))
                       }
                     />
                   </label>
@@ -274,7 +280,7 @@ export default function PokerCloseDialog({
                       aria-label={`Puntos para ${who}`}
                       disabled={busy}
                       value={row.points}
-                      onChange={(points) => editPayout(row.playerId, { points })}
+                      onChange={(points) => editPayout(row.playerId, 'points', points)}
                     />
                   </label>
                 </div>

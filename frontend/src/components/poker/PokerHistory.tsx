@@ -11,6 +11,7 @@ import { useState, type ReactNode } from 'react';
 import type { PokerResultsEdit, PokerSession } from '../../services/endpoints/poker';
 import { confirmAction } from '../../utils/confirmAction';
 import SheetDialog from '../SheetDialog';
+import { useCloseWhen } from '../../hooks/useCloseWhen';
 import { useFlip } from '../../hooks/useFlip';
 import { useSlideDirection } from '../../hooks/useSlideDirection';
 import { Purchases } from './PokerBadges';
@@ -55,7 +56,8 @@ interface HistoryProps {
   /** Con `admin`, botones para corregir o borrar el torneo que se ve. */
   admin?: boolean;
   busy?: boolean;
-  onEdit?: (session: PokerSession, changes: PokerResultsEdit) => Promise<boolean>;
+  /** Si otra persona lo cambió mientras tanto, no guarda y devuelve cómo ha quedado. */
+  onEdit?: (session: PokerSession, changes: PokerResultsEdit) => Promise<boolean | PokerSession>;
   onDelete?: (session: PokerSession) => Promise<boolean>;
   /** Torneo que se puede reabrir (el último cerrado, en sus primeras 24 h) y cómo hacerlo. */
   reopenId?: number | null;
@@ -78,6 +80,13 @@ export function PokerHistory({
   const found = ordered.findIndex((session) => session.id === selectedId);
   const index = found === -1 ? ordered.length - 1 : found;
   const session = ordered[index];
+  // Una hoja abierta es del torneo con el que se abrió: si desaparece, no pasa a otro.
+  const gone = sheet !== null && found === -1;
+  useCloseWhen(gone, 'Ese torneo ya no está en el histórico', () => setSheet(null));
+  function open(next: 'payments' | 'edit') {
+    setSelectedId(session.id);
+    setSheet(next);
+  }
   // ‹ ›: el torneo entra por el lado hacia el que se avanza.
   const slide = useSlideDirection(index);
   // Solo los torneos finalizados por fichas tienen esa columna; en móvil va bajo el nombre.
@@ -180,7 +189,7 @@ export function PokerHistory({
                   className="glass-btn poker-history-payments-btn"
                   aria-haspopup="dialog"
                   aria-label={`Quién paga a quién · ${payments.length} ${payments.length === 1 ? 'pago' : 'pagos'}`}
-                  onClick={() => setSheet('payments')}
+                  onClick={() => open('payments')}
                 >
                   <HandCoins size={20} aria-hidden="true" />
                   <span>Quién paga a quién</span>
@@ -195,7 +204,7 @@ export function PokerHistory({
                   aria-label="Editar"
                   title="Editar el torneo"
                   disabled={busy}
-                  onClick={() => setSheet('edit')}
+                  onClick={() => open('edit')}
                 >
                   <Pencil size={18} aria-hidden="true" />
                 </button>
@@ -225,7 +234,7 @@ export function PokerHistory({
               <span>Reabrir torneo</span>
             </button>
           )}
-          {sheet === 'payments' && (
+          {sheet === 'payments' && !gone && (
             <SheetDialog
               title="Quién paga a quién"
               subtitle={tournamentDate(session.date)}
@@ -283,12 +292,12 @@ export function PokerHistory({
               </div>
             </SheetDialog>
           )}
-          {sheet === 'edit' && onEdit && (
+          {sheet === 'edit' && !gone && onEdit && (
             <PokerResultEditor
               key={session.id}
               session={session}
               busy={busy}
-              onSave={(changes) => onEdit(session, changes)}
+              onSave={(changes, opened) => onEdit(opened, changes)}
               onClose={() => setSheet(null)}
             />
           )}
