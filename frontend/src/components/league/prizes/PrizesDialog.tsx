@@ -12,6 +12,7 @@ import { errorMessage } from '../../../utils/errors';
 import {
   lastKeptPeriod,
   mergePrizes,
+  previewPeriod,
   prizePeriods,
   prizePlayers,
   prizeRounds,
@@ -129,7 +130,7 @@ export default function PrizesDialog({ league, administers, onClose }: Props) {
         config={form.draft}
         rounds={rounds}
         noun={noun}
-        playerCount={players.length}
+        preview={(mine) => previewPeriod({ rounds, players, ended }, form.saved, mine)}
         saving={save.isPending || remove.isPending}
         hasPaid={Boolean(
           config && lastKeptPeriod(prizePeriods({ config, rounds, players, ended })),

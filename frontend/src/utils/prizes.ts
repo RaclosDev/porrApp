@@ -379,6 +379,26 @@ export function withPaidKept(saved: PrizeInput, changed: PrizesConfig): PrizesCo
 }
 
 /**
+ * El pago que enseñará la hoja si se guardan los ajustes `mine`; si es uno que ya no tocan, el siguiente.
+ * Los ajustes tienen que ser válidos.
+ */
+export function previewPeriod(
+  input: Omit<PrizeInput, 'config'>,
+  saved: PrizesConfig | null,
+  mine: PrizesConfig,
+): PrizePeriod {
+  const { config } = mergePrizes(saved, mine, saved);
+  const before = saved && { ...input, config: saved };
+  const periods = prizePeriods({
+    ...input,
+    config: before ? withPaidKept(before, config) : config,
+  });
+  const index = currentPeriodIndex(periods);
+  const kept = before && lastKeptPeriod(prizePeriods(before));
+  return (periods[index].key === kept?.key && periods[index + 1]) || periods[index];
+}
+
+/**
  * Pone o quita del pago `period` a quien esté en `toggled`; los demás se quedan como estén guardados. Null si
  * lo guardado ya no tiene ese pago o si no quedaría nadie en él.
  */
