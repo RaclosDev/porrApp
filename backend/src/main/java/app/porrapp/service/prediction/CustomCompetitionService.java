@@ -609,6 +609,12 @@ public class CustomCompetitionService {
                 }
             }
         }
+        if (isBracket(match)) {
+            java.util.stream.Stream.of(match.getHomeTeam(), match.getAwayTeam()).filter(java.util.Objects::nonNull)
+                    .flatMap(team -> laterMatches(match, team).stream()).findFirst().ifPresent(next -> {
+                        throw BusinessException.conflict("Elimina antes el cruce " + fixture(next));
+                    });
+        }
         // Por jornadas o por días, el partido quitado puede ser el que mantiene cerrados a los demás.
         boolean byMatches = app.porrapp.model.PoolFormat.isMatchBased(edition.getPoolFormat());
         ReopeningGuard.Snapshot before = byMatches ? reopeningGuard.snapshot(edition) : null;
