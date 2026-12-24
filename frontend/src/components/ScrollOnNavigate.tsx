@@ -154,6 +154,8 @@ export default function ScrollOnNavigate() {
     }
 
     if (pathnameChanged) scrollToTop(smooth);
+    // La misma página con otra entrada (un enlace que gasta su marca) sigue donde estaba.
+    else positions.set(location.key, window.scrollY);
     return undefined;
   }, [location.key, location.pathname, location.hash, navigationType, smooth, overlay]);
 

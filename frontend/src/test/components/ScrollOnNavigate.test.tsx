@@ -23,6 +23,7 @@ function Controls() {
       <button onClick={() => navigate('/ranking?jornada=3')}>jornada</button>
       <button onClick={() => navigate('/faq#premios')}>ancla</button>
       <button onClick={() => navigate('/#premios', { state: SMOOTH_SCROLL_STATE })}>sección</button>
+      <button onClick={() => navigate('/jornadas', { replace: true, state: null })}>gastar</button>
       <button onClick={() => navigate(-1)}>atrás</button>
       <section id="premios" />
     </>
@@ -85,6 +86,16 @@ describe('Scroll al navegar', () => {
     click('jornada');
     expect(scrollTo).not.toHaveBeenCalled();
     expect(window.scrollY).toBe(400);
+  });
+
+  it('gastar la marca del enlace no olvida dónde estaba la página', () => {
+    renderAt('/jornadas');
+    userScrollsTo(1246);
+    click('gastar');
+    click('ranking');
+    expect(window.scrollY).toBe(0);
+    click('atrás');
+    expect(window.scrollY).toBe(1246);
   });
 
   it('un #ancla lleva a su elemento en vez de arriba', () => {
