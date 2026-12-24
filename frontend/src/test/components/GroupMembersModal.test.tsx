@@ -19,6 +19,11 @@ const api = vi.hoisted(() => ({
 }));
 
 vi.mock('../../services/api', () => api);
+const poker = vi.hoisted(() => ({ fetchPokerLeague: vi.fn(), separatePokerPlayer: vi.fn() }));
+vi.mock('../../services/endpoints/poker', async (original) => ({
+  ...(await original<object>()),
+  ...poker,
+}));
 
 const MEMBERS = [
   {
@@ -332,16 +337,26 @@ describe('GroupMembersModal', () => {
   });
 
   it.each([
-    ['POKER', true],
-    ['MATCHDAY', false],
-  ])('en %s, separar a un miembro de su jugador: %s', async (leagueKind, offered) => {
-    setup({ leagueKind });
-    fireEvent.click(await screen.findByRole('button', { name: 'Opciones de Bruno' }));
-    const button = screen.queryByRole('button', { name: 'Separar a Bruno de su jugador' });
-    expect(Boolean(button)).toBe(offered);
-    // Quien creó la liga no se separa de su jugador.
-    expect(screen.queryByRole('button', { name: 'Opciones de Ana' })).toBeNull();
-  });
+    ['POKER', true, true],
+    ['POKER', false, false],
+    ['MATCHDAY', true, false],
+  ])(
+    'en %s, si ya eligió (%s), separarlo se ofrece: %s',
+    async (leagueKind, separable, offered) => {
+      poker.fetchPokerLeague.mockResolvedValue({
+        players: [{ id: 5, name: 'Bruno', guest: false, userId: 2, separable }],
+      });
+      setup({ leagueKind });
+      fireEvent.click(await screen.findByRole('button', { name: 'Opciones de Bruno' }));
+      if (leagueKind === 'POKER')
+        await waitFor(() => expect(poker.fetchPokerLeague).toHaveBeenCalled());
+      const name = 'Separar a Bruno de su jugador';
+      if (offered) expect(await screen.findByRole('button', { name })).toBeInTheDocument();
+      else expect(screen.queryByRole('button', { name })).toBeNull();
+      // Quien creó la liga no se separa de su jugador.
+      expect(screen.queryByRole('button', { name: 'Opciones de Ana' })).toBeNull();
+    },
+  );
 
   it('un administrador secundario no puede cambiar permisos ni borrar la liga', async () => {
     vi.mocked(api.fetchGroupMembers).mockResolvedValue(

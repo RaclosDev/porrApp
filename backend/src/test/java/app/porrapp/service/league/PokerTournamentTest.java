@@ -812,6 +812,22 @@ class PokerTournamentTest {
     }
 
     @Test
+    void goingBackToTheSplitByEntriesForgetsTheFixedPrizes() {
+        var session = tenEuroTable(true);
+        var byEntries = PokerTournament.view(session, 1000).prizes();
+        PokerTournament.apply(session, new Command(Action.SET_PRIZES, 0L, null, null, null, List.of(4000L, 2000L)), 1000);
+        // El formulario de reglas reenvía las cantidades con el interruptor ya puesto.
+        PokerTournament.editLive(session, session.getSettings().withPrizesByEntries(), 1000);
+        assertThat(session.getSettings().prizeAmounts()).isNull();
+        assertThat(PokerTournament.view(session, 1000).prizes()).isEqualTo(byEntries);
+
+        // Si ya se guardó con las dos cosas, quitar una recompra tampoco lo pasa a porcentajes.
+        session.setSettings(session.getSettings().withPrizes(List.of(100), List.of(4000L, 2000L)).withPrizesByEntries());
+        PokerTournament.apply(session, new Command(Action.UNDO_REBUY, 0L, 1L), 1000);
+        assertThat(session.getSettings().byEntries()).isTrue();
+    }
+
+    @Test
     void tournamentsAlreadyChangedByHandKeepTheirPointsAndMoney() {
         // Guardado antes de recordar que venía según entradas: ni la escala ni el sobrante cambian.
         var session = tenEuroTable(null);

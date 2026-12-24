@@ -36,8 +36,10 @@ final class PokerTournament {
      * las recompras y extras hechos (salvo los que ya pasaban del límite por una corrección a mano) y las
      * cantidades fijas del reparto. Si cambia la duración del nivel en curso, se conserva lo ya jugado de él.
      */
-    static void editLive(PokerSession session, Settings settings, long now) {
-        validate(settings);
+    static void editLive(PokerSession session, Settings requested, long now) {
+        validate(requested);
+        // Quien vuelve al reparto según entradas deja atrás las cantidades que fijó antes.
+        Settings settings = requested.byEntries() ? requested.withoutAmounts() : requested;
         BlindClock clock = clockAt(session.getBlindClock(), session.getSettings().levels(), now);
         var levels = settings.levels();
         if (clock != null && clock.level() >= levels.size()) {

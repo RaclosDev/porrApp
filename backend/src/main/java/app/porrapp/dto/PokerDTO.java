@@ -304,7 +304,7 @@ public final class PokerDTO {
 
         /** El mismo torneo sin las cantidades fijas: vuelve al reparto que tenía al prepararlo. */
         public Settings withoutAmounts() {
-            return Boolean.TRUE.equals(pointsByEntries)
+            return pointsFollowEntries()
                     ? new Settings(buyInCents, startingChips, rebuy, addOn, prizeShares, levels, null, pactPoints,
                             roundingCents, prizePoints, true)
                     : withPrizes(prizeShares, null);
@@ -400,7 +400,8 @@ public final class PokerDTO {
         }
     }
 
-    public record Player(long id, String name, boolean guest, Long userId, String avatarUrl) {
+    /** {@code separable}: su cuenta ya dijo quién es y la administración puede corregirlo. */
+    public record Player(long id, String name, boolean guest, Long userId, String avatarUrl, boolean separable) {
     }
 
     public record Result(long playerId, String name, int place, long paidCents, long prizeCents,

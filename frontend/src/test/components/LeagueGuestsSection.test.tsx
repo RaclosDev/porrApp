@@ -26,6 +26,7 @@ const player = (id: number, name: string, guest: boolean) => ({
   name,
   guest,
   userId: guest ? null : id,
+  separable: !guest,
   avatarUrl: null,
 });
 const poker = (players: ReturnType<typeof player>[]) => ({ id: 7, players });

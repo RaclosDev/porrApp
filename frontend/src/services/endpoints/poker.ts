@@ -121,6 +121,8 @@ export interface PokerPlayer {
   guest: boolean;
   userId?: number | null;
   avatarUrl?: string | null;
+  /** Su cuenta ya dijo quién es y la administración puede corregirlo. */
+  separable?: boolean;
 }
 
 export type PokerPlanCode = 'FREE' | 'LIGA' | 'CLUB' | 'CUSTOM';
@@ -262,7 +264,7 @@ export const removePokerGuest = (id: number, playerId: number) =>
 export const claimPokerPlayer = (id: number, playerId: number) =>
   request<PokerLeagueData>(`/poker/${id}/me`, { method: 'PUT', json: { playerId } });
 
-/** Separa a un jugador de su cuenta: vuelve a ser un invitado, con sus torneos. */
+/** Separa a un jugador de su cuenta: el invitado recupera sus torneos y la cuenta, los suyos. */
 export const separatePokerPlayer = (id: number, playerId: number) =>
   request<PokerLeagueData>(`/poker/${id}/players/${playerId}/account`, { method: 'DELETE' });
 

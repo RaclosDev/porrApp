@@ -29,4 +29,16 @@ public class ScoreTrackerPlayer {
     /** Lo creó la app al entrar esa cuenta, y aún puede decir que es otro de los apuntados a mano. */
     @Column(name = "created_for_account", nullable = false)
     private boolean createdForAccount;
+
+    /** Póker: cómo era este invitado antes de que su cuenta dijera ser él; null si no lo ha reclamado nadie. */
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.JSON)
+    @Column(name = "guest_before", columnDefinition = "jsonb")
+    private GuestBefore guestBefore;
+
+    /**
+     * @param sessions torneos en los que ya estaba el invitado
+     * @param shared   de esos, los que no habían empezado y en los que la cuenta también estaba confirmada
+     */
+    public record GuestBefore(String name, java.util.List<Long> sessions, java.util.List<Long> shared) {
+    }
 }

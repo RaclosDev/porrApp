@@ -105,7 +105,7 @@ export default function GroupMembersModal({
   const isCreator =
     currentUserId != null &&
     (currentMember?.creator ?? String(creatorUserId) === String(currentUserId));
-  const { separate } = useSeparatePlayer(groupId);
+  const { separate, separable } = useSeparatePlayer(groupId, leagueKind === 'POKER');
   const invite = useInviteCode({
     groupId,
     currentJoinCode,
@@ -394,11 +394,8 @@ export default function GroupMembersModal({
                   entryFeeNote={entryFeeNote}
                   entryFeeNoteSaving={entryFeeNoteMutation.isPending}
                   onSaveEntryFeeNote={(value) => entryFeeNoteMutation.mutateAsync(value)}
-                  onSeparate={
-                    leagueKind === 'POKER'
-                      ? (userId, name) => void separate(userId, name)
-                      : undefined
-                  }
+                  onSeparate={(userId, name) => void separate(userId, name)}
+                  separableIds={separable.map((player) => player.userId)}
                 />
               )}
               {currentTab === 'members' && (
