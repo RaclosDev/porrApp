@@ -1167,6 +1167,35 @@ class BoardLeagueIntegrationTest {
         ok(send("DELETE", base + "/players/" + players.get(2), owner, null), 200);
     }
 
+    @Test
+    void theScoreDifferenceFavoursWhoWinsAlsoWhereTheLowestTotalWins() throws Exception {
+        UserAccount owner = user("Organiza");
+        JsonNode league = ok(send("POST", "/api/board", owner, Map.of("name", "Diferencias", "players", List.of("Bruno", "Cris"))), 201);
+        String base = "/api/board/" + league.get("id").asLong();
+        List<Long> players = new ArrayList<>();
+        league.get("players").forEach(player -> players.add(player.get("id").asLong()));
+        int daysBack = 0;
+        for (String sheet : List.of("ROUND_WINS", "SETS", "WINNER", "VERSUS", "FINAL", "ROUND_POINTS")) {
+            boolean byWins = List.of("ROUND_WINS", "SETS", "WINNER").contains(sheet);
+            long game = ok(send("POST", base + "/games", owner, Map.of("name", sheet, "sheet", sheet,
+                    "rules", Map.of("direction", "LOW"))), 201).get("id").asLong();
+            JsonNode tournament = ok(send("POST", base + "/tournaments", owner, Map.of("format", "SWISS", "gameId", game,
+                    "playerIds", players)), 201);
+            JsonNode sides = tournament.get("matches").get(0).get("sides");
+            String path = base + "/matches/" + tournament.get("matches").get(0).get("id").asLong();
+            Map<String, Object> win = Map.of("sideId", sides.get(0).get("id").asLong(), "won", byWins, "points", byWins ? 0 : 2);
+            Map<String, Object> loss = Map.of("sideId", sides.get(1).get("id").asLong(), "won", false, "points", byWins ? 0 : 9);
+            ok(send("POST", path + "/entries", owner, Map.of("values", List.of(win, loss))), 201);
+            ok(send("POST", path + "/finish", owner, null), 200);
+            long nightId = tournament.get("nightId").asLong();
+            long winner = sides.get(0).get("playerIds").get(0).asLong();
+            ok(send("GET", base + "/nights/" + nightId + "/tournament", owner, null), 200).get("table").forEach(row -> {
+                if (row.get("playerId").asLong() == winner) assertThat(row.get("scoreDiff").asLong()).as(sheet).isPositive();
+            });
+            moveNight(nightId, 20 + daysBack++);
+        }
+    }
+
     /**
      * Partidas al azar de todas las hojas y repartos, con reintentos, reaperturas y borrados, en varias noches y dos
      * temporadas: el ranking es siempre la suma de lo que dice cada partida terminada.

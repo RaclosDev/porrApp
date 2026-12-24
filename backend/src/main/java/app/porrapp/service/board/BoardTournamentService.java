@@ -398,8 +398,8 @@ public class BoardTournamentService {
             Integer winnerSeat = !finished || draw || pa == null || pb == null ? null : pa < pb ? 0 : 1;
             long sa = one.sides().get(0).getFinalTotal() == null ? 0 : one.sides().get(0).getFinalTotal();
             long sb = one.sides().get(1).getFinalTotal() == null ? 0 : one.sides().get(1).getFinalTotal();
-            // Si gana quien menos suma, la diferencia a favor es la contraria.
-            boolean low = match.getRules().low();
+            // Si gana quien menos suma, la diferencia a favor es la contraria; en juegos o rondas ganadas, no.
+            boolean low = match.getRules().low() && (winnerSeat == null || (winnerSeat == 0 ? sa < sb : sb < sa));
             state.results.add(new Pairing(match.getTournamentRound(), a, b, finished, draw, winnerSeat,
                     low ? -sa : sa, low ? -sb : sb));
             state.round = Math.max(state.round, match.getTournamentRound());
