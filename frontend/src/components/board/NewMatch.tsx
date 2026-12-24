@@ -44,6 +44,52 @@ function initialPlayers(league: BoardLeague): { players: number[]; from: string 
   return { players: [...mine, ...coming], from: 'Los que vienen' };
 }
 
+interface Teams {
+  of: Record<number, number>;
+  names: Record<number, string>;
+  count: number;
+}
+
+const NO_TEAMS: Teams = { of: {}, names: {}, count: 2 };
+const MAX_TEAMS = 4;
+
+/** Los equipos de la última partida de hoy, si fue por equipos: en la siguiente siguen las parejas. */
+function lastTeams(league: BoardLeague): Teams {
+  const last = [...(league.tonight?.matches ?? [])].pop();
+  const rules = league.games.find((item) => item.id === last?.gameId)?.rules;
+  if (!last || last.sheet === 'COOP' || rules?.teams !== 'TEAMS') return NO_TEAMS;
+  const { sides } = last;
+  if (sides.length < 2 || sides.length > MAX_TEAMS) return NO_TEAMS;
+  return {
+    of: Object.fromEntries(
+      sides.flatMap(({ playerIds }, index) => playerIds.map((id) => [id, index])),
+    ),
+    // «Equipo 1» lo pone la app: no es un nombre elegido.
+    names: Object.fromEntries(
+      sides.flatMap(({ name }, index) =>
+        name && !/^Equipo \d+$/.test(name) ? [[index, name]] : [],
+      ),
+    ),
+    count: sides.length,
+  };
+}
+
+/** Cada uno en el equipo elegido; quien no lo tiene, o tenía uno que ya no está, va al que menos gente tiene. */
+function assignTeams(players: number[], chosen: Record<number, number>, count: number) {
+  const teams = new Map(players.filter((id) => chosen[id] < count).map((id) => [id, chosen[id]]));
+  const sizes = Array.from(
+    { length: count },
+    (_, index) => [...teams.values()].filter((team) => team === index).length,
+  );
+  for (const id of players) {
+    if (teams.has(id)) continue;
+    const smallest = sizes.indexOf(Math.min(...sizes));
+    teams.set(id, smallest);
+    sizes[smallest] += 1;
+  }
+  return teams;
+}
+
 /**
  * Nueva partida en una sola pantalla: juego, quién juega (y en qué equipo) y empezar. Sin días de
  * juego ni segundas confirmaciones: la quedada de hoy se crea sola.
@@ -56,9 +102,8 @@ export default function NewMatch({ board, league }: Props) {
   const [selected, setSelected] = useState<number[]>(initial.players);
   // Vienen marcados: se dice quiénes son, y se pueden quitar de golpe.
   const [prefilled, setPrefilled] = useState(initial.from !== null);
-  const [teamNames, setTeamNames] = useState<Record<number, string>>({});
-  const [teamOf, setTeamOf] = useState<Record<number, number>>({});
-  const [teamCount, setTeamCount] = useState(2);
+  // Aparte los bandos, que pueden ser secretos: ahí no pasa nada de los equipos.
+  const [teamsBy, setTeamsBy] = useState(() => ({ TEAMS: lastTeams(league), FACTIONS: NO_TEAMS }));
   const [newName, setNewName] = useState('');
   // Por juego: al cambiar de uno a otro no se cuelan los datos del anterior.
   const [fields, setFields] = useState<Record<number, Record<string, string>>>({});
@@ -68,6 +113,10 @@ export default function NewMatch({ board, league }: Props) {
     game &&
     (game.rules.teams === 'TEAMS' || game.rules.teams === 'FACTIONS') &&
     game.sheet !== 'COOP';
+  const kind = game?.rules.teams === 'FACTIONS' ? 'FACTIONS' : 'TEAMS';
+  const { of: teamOf, names: teamNames, count: teamCount } = teamsBy[kind];
+  const editTeams = (change: Partial<Teams>) =>
+    setTeamsBy((current) => ({ ...current, [kind]: { ...current[kind], ...change } }));
   const matchFields = (game?.rules.fields ?? []).filter((field) => field.scope === 'MATCH');
   const names = useMemo(
     () => new Map(league.players.map((player) => [player.id, player.name])),
@@ -82,11 +131,12 @@ export default function NewMatch({ board, league }: Props) {
   };
 
   const teamListRef = useFlip<HTMLUListElement>(selected.join(','));
-  const team = (id: number) => teamOf[id] ?? selected.indexOf(id) % teamCount;
+  const assigned = assignTeams(selected, teamOf, teamCount);
+  const team = (id: number) => assigned.get(id) ?? 0;
 
   const shuffleTeams = () => {
     const order = [...selected].sort(() => Math.random() - 0.5);
-    setTeamOf(Object.fromEntries(order.map((id, index) => [id, index % teamCount])));
+    editTeams({ of: Object.fromEntries(order.map((id, index) => [id, index % teamCount])) });
     // Las filas se agrupan por equipo y se deslizan a su sitio (useFlip); el orden de los
     // lados en la partida sigue siendo cosa de quien apunta.
     setSelected(
@@ -227,6 +277,7 @@ export default function NewMatch({ board, league }: Props) {
                 type="button"
                 onClick={() => {
                   setSelected([]);
+                  setTeamsBy({ TEAMS: NO_TEAMS, FACTIONS: NO_TEAMS });
                   setPrefilled(false);
                 }}
               >
@@ -268,7 +319,7 @@ export default function NewMatch({ board, league }: Props) {
                   className="glass-input board-inline"
                   label="Cuántos equipos"
                   value={String(teamCount)}
-                  onChange={(value) => setTeamCount(Number(value))}
+                  onChange={(value) => editTeams({ count: Number(value) })}
                   items={[2, 3, 4].map((count) => ({ value: String(count), label: String(count) }))}
                 />
                 <button
@@ -301,7 +352,9 @@ export default function NewMatch({ board, league }: Props) {
                           role="radio"
                           aria-checked={team(id) === index}
                           className={`board-team-btn team-${index}${team(id) === index ? ' is-on' : ''}`}
-                          onClick={() => setTeamOf((current) => ({ ...current, [id]: index }))}
+                          onClick={() =>
+                            editTeams({ of: { ...Object.fromEntries(assigned), [id]: index } })
+                          }
                         >
                           {index + 1}
                         </button>
@@ -321,7 +374,7 @@ export default function NewMatch({ board, league }: Props) {
                       placeholder={`Nombre del equipo ${index + 1} `}
                       aria-label={`Nombre del equipo ${index + 1}`}
                       onChange={(event) =>
-                        setTeamNames((current) => ({ ...current, [index]: event.target.value }))
+                        editTeams({ names: { ...teamNames, [index]: event.target.value } })
                       }
                     />
                   ))}

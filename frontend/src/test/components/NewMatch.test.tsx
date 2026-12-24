@@ -1,9 +1,10 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, expect, it, vi } from 'vitest';
 import NewMatch from '../../components/board/NewMatch';
 import { createMatch } from '../../services/endpoints/board';
 import { league } from '../boardFixtures';
+import { chooseOption } from '../selectMenu';
 
 vi.mock(import('../../services/endpoints/board'), async (original) => ({
   ...(await original()),
@@ -113,4 +114,102 @@ it('en la primera partida de la quedada salen marcados quienes dijeron que viene
 
   show([{ playerId: b, answer: 'NO' }]);
   expect(marked()).toEqual([a]);
+});
+
+const chosenTeam = (name: string) =>
+  within(screen.getByRole('radiogroup', { name: `Equipo de ${name}` }))
+    .getByRole('radio', { checked: true })
+    .textContent?.trim();
+
+const NAMES = ['Uno', 'Dos', 'Tres', 'Cuatro', 'Cinco'];
+
+/** Mus (por equipos) y Bandos, con la última partida de hoy que se dé. */
+function showTeams(lastSides?: { name: string | null; playerIds: number[] }[]) {
+  const base = league();
+  const players = NAMES.map((name, index) => ({ ...base.players[0], id: 101 + index, name }));
+  const game = (id: number, name: string, teams: 'TEAMS' | 'FACTIONS') => ({
+    ...base.games[0],
+    id,
+    name,
+    sheet: 'FINAL' as const,
+    rules: { teams },
+  });
+  const matches = lastSides ? [{ gameId: 1, sheet: 'FINAL', sides: lastSides }] : [];
+  const board = {
+    busy: false,
+    changeMatch: (action: () => Promise<unknown>) => action().catch(() => undefined),
+  };
+  render(
+    <MemoryRouter>
+      <NewMatch
+        board={board as never}
+        league={
+          {
+            ...base,
+            players,
+            games: [game(1, 'Mus', 'TEAMS'), game(2, 'Bandos', 'FACTIONS')],
+            myPlayerId: 101,
+            tonight: { ...base.tonight, attendance: [], matches },
+          } as never
+        }
+      />
+    </MemoryRouter>,
+  );
+}
+
+const face = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+
+it('al quitar un equipo o añadir a alguien, todos quedan en un equipo que existe y sin descompensar', () => {
+  showTeams();
+  const count = (value: string) =>
+    chooseOption(screen.getByRole('button', { name: /Cuántos equipos/ }), value);
+  const put = (name: string, value: string) =>
+    fireEvent.click(
+      within(screen.getByRole('radiogroup', { name: `Equipo de ${name}` })).getByRole('radio', {
+        name: value,
+      }),
+    );
+  const teams = () => NAMES.slice(0, 3).map(chosenTeam);
+
+  face('Dos');
+  face('Tres');
+  count('3');
+  put('Tres', '3');
+  count('2');
+  expect(teams()).toEqual(['1', '2', '1']);
+  put('Tres', '2');
+  expect(teams()).toEqual(['1', '2', '2']);
+  face('Cuatro');
+  expect(chosenTeam('Cuatro')).toBe('1');
+});
+
+it('en otro juego por equipos siguen las parejas; en uno de bandos, no', () => {
+  showTeams([
+    { name: 'Los de casa', playerIds: [101, 102] },
+    { name: 'Equipo 2', playerIds: [103, 104] },
+  ]);
+  const teams = () => NAMES.slice(0, 4).map(chosenTeam);
+  expect(teams()).toEqual(['1', '1', '2', '2']);
+  expect(screen.getByLabelText('Nombre del equipo 1')).toHaveValue('Los de casa');
+  expect(screen.getByLabelText('Nombre del equipo 2')).toHaveValue('');
+
+  // Cambiar a Dos por Cinco: entra en su sitio y los demás no se mueven.
+  face('Dos');
+  face('Cinco');
+  expect(['Uno', 'Tres', 'Cuatro', 'Cinco'].map(chosenTeam)).toEqual(['1', '2', '2', '1']);
+
+  fireEvent.click(screen.getByRole('radio', { name: 'Bandos' }));
+  expect(['Uno', 'Tres', 'Cuatro', 'Cinco'].map(chosenTeam)).toEqual(['1', '2', '1', '2']);
+});
+
+it('«Vaciar» olvida también las parejas', () => {
+  showTeams([
+    { name: 'Los de casa', playerIds: [101, 102] },
+    { name: null, playerIds: [103, 104] },
+  ]);
+  fireEvent.click(screen.getByRole('button', { name: 'Vaciar' }));
+  face('Uno');
+  face('Dos');
+  expect(['Uno', 'Dos'].map(chosenTeam)).toEqual(['1', '2']);
+  expect(screen.getByLabelText('Nombre del equipo 1')).toHaveValue('');
 });
