@@ -766,6 +766,52 @@ class BoardLeagueIntegrationTest {
     }
 
     @Test
+    void claimingAnotherPlayerKeepsTheSeatInAnOpenTournament() throws Exception {
+        UserAccount owner = user("Descansa");
+        JsonNode league = ok(send("POST", "/api/board", owner, Map.of("name", "Soy otro", "players", List.of("Bruno", "Cris"))), 201);
+        String base = "/api/board/" + league.get("id").asLong();
+        long chess = ok(send("POST", base + "/games", owner, Map.of("templateKey", "ajedrez")), 201).get("id").asLong();
+        List<Long> players = new ArrayList<>();
+        league.get("players").forEach(player -> players.add(player.get("id").asLong()));
+        long mine = league.get("myPlayerId").asLong();
+        JsonNode started = ok(send("POST", base + "/tournaments", owner, Map.of("format", "LEAGUE", "gameId", chess,
+                "playerIds", players)), 201);
+        String tournament = base + "/nights/" + started.get("nightId").asLong() + "/tournament";
+        started.get("matches").get(0).get("sides").forEach(side ->
+                assertThat(side.get("playerIds").get(0).asLong()).isNotEqualTo(mine));
+
+        // Quien ya juega el torneo no puede ser también el que descansa.
+        long rival = players.stream().filter(one -> one != mine).findFirst().orElseThrow();
+        assertThat(send("PUT", base + "/me", owner, Map.of("playerId", rival)).statusCode()).isEqualTo(409);
+        assertThat(ok(send("GET", base, owner, null), 200).get("myPlayerId").asLong()).isEqualTo(mine);
+
+        long other = 0;
+        for (JsonNode one : ok(send("POST", base + "/players", owner, Map.of("name", "Dana")), 201).get("players")) {
+            if ("Dana".equals(one.get("name").asText())) other = one.get("id").asLong();
+        }
+        ok(send("PUT", base + "/me", owner, Map.of("playerId", other)), 200);
+        java.util.Set<Long> seats = new java.util.HashSet<>();
+        ok(send("GET", tournament, owner, null), 200).get("table").forEach(row -> seats.add(row.get("playerId").asLong()));
+        java.util.Set<Long> expected = new java.util.HashSet<>(players);
+        expected.remove(mine);
+        expected.add(other);
+        assertThat(seats).isEqualTo(expected);
+
+        // Y con el jugador nuevo en su sitio, cada pareja se cruza una sola vez.
+        for (int round = 1; round <= 3; round++) {
+            playRound(base, owner, started.get("nightId").asLong(), true);
+            if (round < 3) ok(send("POST", tournament + "/next", owner, null), 200);
+        }
+        JsonNode done = ok(send("GET", tournament, owner, null), 200);
+        assertThat(done.get("finished").asBoolean()).isTrue();
+        java.util.Set<java.util.Set<Long>> pairs = new java.util.HashSet<>();
+        done.get("matches").forEach(match -> pairs.add(java.util.Set.of(
+                match.get("sides").get(0).get("playerIds").get(0).asLong(),
+                match.get("sides").get(1).get("playerIds").get(0).asLong())));
+        assertThat(pairs).hasSize(3);
+    }
+
+    @Test
     void aReopenedOldMatchHasSomeHoursToBeCorrected() throws Exception {
         UserAccount owner = user("Organiza");
         JsonNode league = ok(send("POST", "/api/board", owner, Map.of("name", "Corregir", "players", List.of("Bruno", "Cris"))), 201);

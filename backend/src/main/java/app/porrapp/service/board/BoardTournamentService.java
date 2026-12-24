@@ -162,7 +162,7 @@ public class BoardTournamentService {
     private void createRound(League league, BoardNight night, BoardGame game, List<Long> players,
                              List<Pairing> previous, int round, Long userId) {
         List<long[]> pairs = switch (night.getFormat()) {
-            case BoardNight.FORMAT_LEAGUE -> roundRobin(players, round);
+            case BoardNight.FORMAT_LEAGUE -> roundRobin(leagueOrder(players, previous), round);
             case BoardNight.FORMAT_KNOCKOUT -> knockout(players, previous, round);
             default -> swiss(players, previous, round);
         };
@@ -190,6 +190,22 @@ public class BoardTournamentService {
             if (a != null && b != null) pairs.add(new long[]{a, b});
         }
         return pairs;
+    }
+
+    /**
+     * El orden con el que se emparejó la liguilla. Es el de los jugadores, salvo que la plaza de uno haya pasado a
+     * otro a mitad de torneo: entonces se rehace con la primera ronda, para que ningún cruce se repita ni falte.
+     */
+    static List<Long> leagueOrder(List<Long> players, List<Pairing> previous) {
+        Map<Integer, Set<String>> played = previous.stream().collect(Collectors.groupingBy(Pairing::round,
+                Collectors.mapping(pairing -> key(pairing.a, pairing.b), Collectors.toSet())));
+        if (played.entrySet().stream().allMatch(entry -> roundRobin(players, entry.getKey()).stream()
+                .map(pair -> key(pair[0], pair[1])).collect(Collectors.toSet()).equals(entry.getValue()))) return players;
+        List<Pairing> first = previous.stream().filter(pairing -> pairing.round == 1).toList();
+        List<Long> order = new ArrayList<>(byes(players, first));
+        first.forEach(pairing -> order.add(pairing.a));
+        first.reversed().forEach(pairing -> order.add(pairing.b));
+        return order.size() == players.size() && order.containsAll(players) ? order : players;
     }
 
     static int roundRobinRounds(int players) {
