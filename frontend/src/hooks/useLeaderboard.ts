@@ -82,6 +82,7 @@ export function useLeaderboard() {
   const { activeGroupId, userId, userName } = useSession();
   const {
     activeGroupName,
+    activeCompetitionName,
     activeGroupPichichi,
     activeGroupScorerPick,
     activeGroupPoolFormat,
@@ -244,15 +245,13 @@ export function useLeaderboard() {
   const handleShare = async () => {
     setSharing(true);
     try {
-      const html2canvasModule = await import('html2canvas');
-      const html2canvas = html2canvasModule.default;
-      const template = document.getElementById('share-image-template');
-      if (!template) throw new Error('Falta la plantilla de la imagen');
-      const canvas = await html2canvas(template, {
-        backgroundColor: '#f3ecdc',
-        scale: 2,
-        logging: false,
-        useCORS: true,
+      const { drawRanking } = await import('../components/leaderboard/rankingImage');
+      const canvas = await drawRanking({
+        rows: generalValidResults,
+        competitionName: activeCompetitionName,
+        leagueName: activeGroupName,
+        userId,
+        userName,
       });
       const blob = await canvasToPngBlob(canvas);
       await shareOrDownload(blob, 'Clasificacion_Porra.png');

@@ -2,9 +2,9 @@ import { appState, type AppState } from '../context/leagueDataMock';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { useLeaderboard } from '../../hooks/useLeaderboard';
-import html2canvas from 'html2canvas';
+import { drawRanking } from '../../components/leaderboard/rankingImage';
 
-vi.mock('html2canvas', () => ({ default: vi.fn() }));
+vi.mock('../../components/leaderboard/rankingImage', () => ({ drawRanking: vi.fn() }));
 
 vi.mock('../../context/leagueData', () => import('../context/leagueDataMock'));
 
@@ -277,15 +277,11 @@ describe('useLeaderboard hook', () => {
   });
 
   it('comparte la clasificación como archivo PNG sin convertirla a Base64', async () => {
-    const template = document.createElement('div');
-    template.id = 'share-image-template';
-    document.body.append(template);
-
     const blob = new Blob(['png'], { type: 'image/png' });
     const canvas = document.createElement('canvas');
     const toBlob = vi.fn((callback: BlobCallback) => callback(blob));
     Object.defineProperty(canvas, 'toBlob', { configurable: true, value: toBlob });
-    vi.mocked(html2canvas).mockResolvedValue(canvas);
+    vi.mocked(drawRanking).mockResolvedValue(canvas);
 
     const canShare = vi.fn(() => true);
     const share = vi.fn().mockResolvedValue(undefined);
@@ -295,6 +291,10 @@ describe('useLeaderboard hook', () => {
     const { result } = renderHook(() => useLeaderboard());
     await act(async () => result.current.handleShare());
 
+    // Quien no ha pagado no sale en la imagen.
+    const [{ rows, leagueName }] = vi.mocked(drawRanking).mock.lastCall!;
+    expect(leagueName).toBe('Liga Amigos');
+    expect(rows.map((row) => row.name)).toEqual(['Elena', 'Carlos']);
     expect(toBlob).toHaveBeenCalledWith(expect.any(Function), 'image/png');
     expect(share).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -304,17 +304,13 @@ describe('useLeaderboard hook', () => {
   });
 
   it('descarga la imagen si el navegador no permite compartir archivos', async () => {
-    const template = document.createElement('div');
-    template.id = 'share-image-template';
-    document.body.append(template);
-
     const blob = new Blob(['png'], { type: 'image/png' });
     const canvas = document.createElement('canvas');
     Object.defineProperty(canvas, 'toBlob', {
       configurable: true,
       value: vi.fn((callback: BlobCallback) => callback(blob)),
     });
-    vi.mocked(html2canvas).mockResolvedValue(canvas);
+    vi.mocked(drawRanking).mockResolvedValue(canvas);
 
     Object.defineProperty(navigator, 'canShare', { configurable: true, value: vi.fn(() => false) });
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
@@ -329,17 +325,13 @@ describe('useLeaderboard hook', () => {
   });
 
   it('descarga la imagen si falla la hoja nativa de compartir', async () => {
-    const template = document.createElement('div');
-    template.id = 'share-image-template';
-    document.body.append(template);
-
     const blob = new Blob(['png'], { type: 'image/png' });
     const canvas = document.createElement('canvas');
     Object.defineProperty(canvas, 'toBlob', {
       configurable: true,
       value: vi.fn((callback: BlobCallback) => callback(blob)),
     });
-    vi.mocked(html2canvas).mockResolvedValue(canvas);
+    vi.mocked(drawRanking).mockResolvedValue(canvas);
 
     Object.defineProperty(navigator, 'canShare', { configurable: true, value: vi.fn(() => true) });
     Object.defineProperty(navigator, 'share', {

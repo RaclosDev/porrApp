@@ -25,7 +25,6 @@ export default defineConfig({
           if (id.includes('@tanstack')) return 'data-vendor';
           if (id.includes('@react-oauth')) return 'auth-vendor';
           if (id.includes('react-hot-toast')) return 'toast-vendor';
-          if (id.includes('html2canvas')) return 'html2canvas';
           if (id.includes('zustand')) return 'store-vendor';
 
           if (
@@ -93,25 +92,9 @@ export default defineConfig({
         // debe devolver la app.
         navigateFallbackDenylist: [/^\/api(?:\/|$)/, /^\/plantillas\//, /^\/baja-avisos/],
         globPatterns: ['**/*.{js,css,html,ico,svg}'],
-        // html2canvas solo se carga con import() al compartir la clasificación: se baja al usarlo.
         // Las banderas y logos (≈650 KB) se guardan al verlos, no todos en la primera visita.
-        globIgnores: [
-          '**/updates/**',
-          '**/og-portada.jpg',
-          '**/assets/html2canvas-*.js',
-          '**/flags/**',
-          '**/logos/**',
-        ],
+        globIgnores: ['**/updates/**', '**/og-portada.jpg', '**/flags/**', '**/logos/**'],
         runtimeCaching: [
-          {
-            urlPattern: ({ url }) => /^\/assets\/html2canvas-[\w-]+\.js$/.test(url.pathname),
-            handler: 'CacheFirst',
-            options: {
-              cacheName: 'lazy-chunks-cache',
-              expiration: { maxEntries: 2 },
-              cacheableResponse: { statuses: [200] },
-            },
-          },
           {
             // Solo la API propia: sin sameOrigin también atrapaba fotos externas como randomuser.me/api/…,
             // y el fetch() del service worker las bloqueaba (connect-src) y salían las iniciales.

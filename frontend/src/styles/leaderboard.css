@@ -172,24 +172,6 @@
     color: var(--hit);
   }
 
-  .lb-rank.is-podium-1 {
-    background: rgba(251, 191, 36, 0.16);
-    color: var(--champion-gold);
-    box-shadow: inset 0 0 0 1px rgba(251, 191, 36, 0.35);
-  }
-
-  .lb-rank.is-podium-2 {
-    background: rgb(var(--ink-rgb) / 0.1);
-    color: var(--text-main);
-    box-shadow: inset 0 0 0 1px rgb(var(--ink-rgb) / 0.3);
-  }
-
-  .lb-rank.is-podium-3 {
-    background: rgba(217, 119, 6, 0.16);
-    color: var(--champion-gold);
-    box-shadow: inset 0 0 0 1px rgba(217, 119, 6, 0.35);
-  }
-
   /* Leaderboard matchday panel */
   .lb-matchday-panel {
     display: flex;
@@ -515,63 +497,6 @@
     white-space: nowrap;
     text-transform: uppercase;
     color: var(--text-muted);
-  }
-
-  .share-image-podium.ranking-podium {
-    width: 100%;
-    max-width: 660px;
-    gap: 12px;
-    padding: 16px 10px 20px;
-    margin: 0 auto 20px;
-  }
-
-  .share-image-podium .ranking-podium-place {
-    flex: 0 1 180px;
-  }
-
-  .share-image-podium .ranking-podium-place-1 {
-    flex-basis: 220px;
-    translate: none;
-    transform: translateY(-8px);
-  }
-
-  .share-image-podium.ranking-podium .sticker {
-    width: 100%;
-    min-height: 200px;
-    gap: 8px;
-    padding: 22px 12px 16px;
-    border-width: 5px;
-    border-radius: 8px;
-  }
-
-  .share-image-podium.ranking-podium .sticker-featured {
-    min-height: 220px;
-    padding: 28px 14px 18px;
-  }
-
-  .share-image-podium.ranking-podium .poster-title {
-    font-size: 1rem;
-    line-height: 1.2;
-  }
-
-  .share-image-podium.ranking-podium .sticker-featured .poster-title {
-    font-size: 1.125rem;
-  }
-
-  .share-image-podium.ranking-podium .marker-ink {
-    font-size: 0.9375rem;
-  }
-
-  .share-image-podium-tie {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 4px;
-    width: 100%;
-    font-size: 0.6875rem;
-    line-height: 1.2;
-    overflow-wrap: anywhere;
-    text-align: center;
   }
 
   @media (max-width: 400px) {

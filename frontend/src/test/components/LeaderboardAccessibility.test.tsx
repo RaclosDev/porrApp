@@ -17,7 +17,7 @@ describe('Leaderboard accessibility', () => {
         leaderboardData: [participantScore({ name: 'Carlos', total: 25 })],
       }),
     );
-    const { container } = render(
+    render(
       <MemoryRouter>
         <Leaderboard />
       </MemoryRouter>,
@@ -32,6 +32,5 @@ describe('Leaderboard accessibility', () => {
     fireEvent.click(matchday);
     expect(matchday.closest('th')).toHaveAttribute('aria-sort', 'descending');
     expect(total.closest('th')).toHaveAttribute('aria-sort', 'none');
-    expect(container.querySelector('#share-image-template')).toHaveAttribute('aria-hidden', 'true');
   });
 });

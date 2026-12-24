@@ -12,7 +12,6 @@ import LeaderboardSkeleton from '../components/leaderboard/LeaderboardSkeleton';
 import RankingLive from '../components/leaderboard/RankingLive';
 import LeaderboardTable from '../components/leaderboard/LeaderboardTable';
 import MatchdaySummary from '../components/leaderboard/MatchdaySummary';
-import ShareImageTemplate from '../components/leaderboard/ShareImageTemplate';
 import { leaderboardColumns } from '../components/leaderboard/leaderboardColumns';
 import { useLeaderboard, type LeaderboardRow } from '../hooks/useLeaderboard';
 import {
@@ -127,7 +126,6 @@ function Leaderboard() {
   const {
     results,
     loading,
-    activeGroupName,
     activeGroupId,
     activeGroupPichichi,
     activeGroupScorerPick,
@@ -136,7 +134,6 @@ function Leaderboard() {
     sharing,
     handleShare,
     validResults,
-    generalValidResults,
     sortColumn,
     view,
     handleSort,
@@ -151,14 +148,8 @@ function Leaderboard() {
     handleRankingView,
     handleStepMatchday,
   } = useLeaderboard();
-  const {
-    userGroups,
-    leagueKind,
-    groupError,
-    activeTournamentRounds,
-    activeGroupSeasonPhases,
-    activeCompetitionName,
-  } = useActiveLeague();
+  const { userGroups, leagueKind, groupError, activeTournamentRounds, activeGroupSeasonPhases } =
+    useActiveLeague();
   const { setViewerPredictionId } = usePredictionViewer();
   const { leaderboardError, retryLeaderboard } = useLeagueRanking();
 
@@ -426,14 +417,6 @@ function Leaderboard() {
           </div>
         </div>
       </div>
-
-      <ShareImageTemplate
-        rows={generalValidResults}
-        competitionName={activeCompetitionName}
-        leagueName={activeGroupName}
-        userId={userId}
-        userName={userName}
-      />
     </section>
   );
 }
