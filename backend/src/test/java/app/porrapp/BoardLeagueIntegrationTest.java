@@ -1107,6 +1107,203 @@ class BoardLeagueIntegrationTest {
         assertThat(ok(send("GET", path, owner, null), 200).get("sides").get(1).get("leaguePoints").asInt()).isEqualTo(7);
     }
 
+    @Test
+    void pointsGivenByHandSurviveAReopenedMatchThatClosesByItself() throws Exception {
+        UserAccount owner = user("Organiza");
+        JsonNode league = ok(send("POST", "/api/board", owner, Map.of("name", "A mano y sola", "players", List.of("Bruno"))), 201);
+        String base = "/api/board/" + league.get("id").asLong();
+        long game = ok(send("POST", base + "/games", owner, Map.of("name", "A mano", "sheet", "FINAL",
+                "rules", Map.of("leagueSystem", "MANUAL"))), 201).get("id").asLong();
+        JsonNode match = ok(send("POST", base + "/matches", owner, Map.of("gameId", game, "sides", List.of(
+                List.of(league.get("players").get(0).get("id").asLong()),
+                List.of(league.get("players").get(1).get("id").asLong())))), 201);
+        String path = base + "/matches/" + match.get("id").asLong();
+        long a = match.get("sides").get(0).get("id").asLong();
+        long b = match.get("sides").get(1).get("id").asLong();
+        ok(send("POST", path + "/entries", owner, Map.of("values", List.of(
+                Map.of("sideId", a, "points", 5), Map.of("sideId", b, "points", 3)))), 201);
+        ok(send("POST", path + "/finish", owner, Map.of("points", Map.of(a, 7, b, 2))), 200);
+
+        // Fijar los puestos a mano no borra el reparto.
+        JsonNode placed = ok(send("POST", path + "/finish", owner, Map.of("placements", Map.of(a, 2, b, 1))), 200);
+        assertThat(placed.get("sides").get(0).get("leaguePoints").asInt()).isEqualTo(7);
+
+        // Reabierta otro día y olvidada, se cierra sola con el reparto que ya tenía.
+        moveNight(match.get("nightId").asLong(), 3);
+        ok(send("POST", path + "/reopen", owner, null), 200);
+        var forgotten = matches.findById(match.get("id").asLong()).orElseThrow();
+        forgotten.setFinishedAt(forgotten.getFinishedAt().minus(java.time.Duration.ofHours(7)));
+        matches.save(forgotten);
+        ok(send("GET", base, owner, null), 200);
+        JsonNode closed = ok(send("GET", path, owner, null), 200);
+        assertThat(closed.get("status").asText()).isEqualTo("FINISHED");
+        assertThat(closed.get("sides").get(0).get("leaguePoints").asInt()).isEqualTo(7);
+        assertThat(closed.get("sides").get(1).get("leaguePoints").asInt()).isEqualTo(2);
+    }
+
+    /**
+     * Partidas al azar de todas las hojas y repartos, con reintentos, reaperturas y borrados, en varias noches y dos
+     * temporadas: el ranking es siempre la suma de lo que dice cada partida terminada.
+     */
+    @Test
+    void theRankingIsTheSumOfItsFinishedMatches() throws Exception {
+        java.util.Random random = new java.util.Random(20261224);
+        UserAccount owner = user("Organiza");
+        JsonNode league = ok(send("POST", "/api/board", owner, Map.of("name", "Al azar", "players",
+                List.of("Bruno", "Cris", "Dani", "Eva"))), 201);
+        String base = "/api/board/" + league.get("id").asLong();
+        List<Long> players = new ArrayList<>();
+        league.get("players").forEach(player -> players.add(player.get("id").asLong()));
+        List<Map<String, Object>> kinds = List.of(
+                Map.of("sheet", "WINNER", "rules", Map.of("teams", "FACTIONS")),
+                Map.of("sheet", "ROUND_WINS", "rules", Map.of("target", 3, "leaguePoints", List.of(5, 3, 2, 1))),
+                Map.of("sheet", "ROUND_POINTS", "rules", Map.of("direction", "LOW", "target", 25, "atTarget", "OUT")),
+                Map.of("sheet", "ROUND_POINTS", "rules", Map.of("mode", "ELIMINATION", "leagueSystem", "SIZE")),
+                Map.of("sheet", "ROUND_POINTS", "rules", Map.of("mode", "COUNTDOWN", "start", 20, "target", 20, "atTarget", "WIN")),
+                Map.of("sheet", "SETS", "rules", Map.of("target", 2, "setPoints", 12, "teams", "TEAMS")),
+                Map.of("sheet", "FINAL", "rules", Map.of("leagueSystem", "GAME", "weight", 2)),
+                Map.of("sheet", "FINAL", "rules", Map.of("mode", "CHIPS", "leagueSystem", "GAME")),
+                Map.of("sheet", "FINAL", "rules", Map.of("mode", "TIME", "direction", "LOW", "attendancePoint", true)),
+                Map.of("sheet", "VERSUS", "rules", Map.of("drawPoints", 2)),
+                Map.of("sheet", "VERSUS", "rules", Map.of("target", 2)),
+                Map.of("sheet", "COOP", "rules", Map.of()),
+                Map.of("sheet", "ROUND_POINTS", "rules", Map.of("leagueSystem", "MANUAL")));
+        List<Long> games = new ArrayList<>();
+        for (Map<String, Object> kind : kinds) {
+            Map<String, Object> request = new java.util.HashMap<>(kind);
+            request.put("name", "Juego " + games.size());
+            games.add(ok(send("POST", base + "/games", owner, request), 201).get("id").asLong());
+        }
+        List<RandomMatch> played = new ArrayList<>();
+        for (int night = 0; night < 7; night++) {
+            long nightId = 0;
+            java.time.LocalDate day = nightDay().minusDays(1 + night * 60L);
+            for (int number = 0; number < 5; number++) {
+                int kind = (night * 5 + number) % kinds.size();
+                String sheet = (String) kinds.get(kind).get("sheet");
+                List<Long> shuffled = new ArrayList<>(players);
+                java.util.Collections.shuffle(shuffled, random);
+                boolean two = "VERSUS".equals(sheet) || "SETS".equals(sheet) || "WINNER".equals(sheet);
+                List<List<Long>> sides = two ? List.of(shuffled.subList(0, 2), shuffled.subList(2, 4))
+                        : shuffled.subList(0, 1 + random.nextInt(5)).stream().map(List::of).toList();
+                if (!two && sides.size() == 1 && !List.of("FINAL", "ROUND_POINTS", "COOP").contains(sheet)) {
+                    sides = List.of(List.of(shuffled.get(0)), List.of(shuffled.get(1)));
+                }
+                Map<String, Object> request = Map.of("gameId", games.get(kind), "sides", sides, "clientRequestId", UUID.randomUUID());
+                JsonNode match = ok(send("POST", base + "/matches", owner, request), 201);
+                assertThat(ok(send("POST", base + "/matches", owner, request), 201).get("id")).isEqualTo(match.get("id"));
+                nightId = match.get("nightId").asLong();
+                String path = base + "/matches/" + match.get("id").asLong();
+                boolean single = List.of("WINNER", "FINAL", "COOP").contains(sheet) || kind == 9;
+                for (int entry = single ? 1 : 1 + random.nextInt(4); entry > 0; entry--) {
+                    int winner = random.nextInt(match.get("sides").size());
+                    List<Map<String, Object>> values = new ArrayList<>();
+                    long rest = 0;
+                    for (int side = 0; side < match.get("sides").size(); side++) {
+                        long points = random.nextInt(1, 13);
+                        if (kind == 7) {
+                            points = side == match.get("sides").size() - 1 ? -rest : random.nextInt(-9, 10);
+                            rest += points;
+                        }
+                        if (kind == 3) points = side == winner ? 0 : 1;
+                        values.add(Map.of("sideId", match.get("sides").get(side).get("id").asLong(), "points", points,
+                                "won", side == winner && !"FINAL".equals(sheet) && kind != 9));
+                    }
+                    Map<String, Object> note = Map.of("clientRequestId", UUID.randomUUID(), "values", values);
+                    int size = ok(send("POST", path + "/entries", owner, note), 201).get("entries").size();
+                    // La respuesta se perdió y se repite: no se apunta otra vez.
+                    assertThat(ok(send("POST", path + "/entries", owner, note), 201).get("entries")).hasSize(size);
+                }
+                Map<String, Object> given = new java.util.HashMap<>();
+                match.get("sides").forEach(side -> given.put(side.get("id").asString(), random.nextInt(0, 8)));
+                Object finish = kind == 12 ? Map.of("points", given) : null;
+                ok(send("POST", path + "/finish", owner, finish), 200);
+                JsonNode done = ok(send("POST", path + "/finish", owner, finish), 200);
+                assertThat(done.get("status").asText()).isEqualTo("FINISHED");
+                played.add(new RandomMatch(path, games.get(kind), day, sheet, done.get("sides")));
+            }
+            moveNight(nightId, 1 + night * 60);
+        }
+        rankingAddsUp(base, owner, games, played);
+
+        for (int step = 0; step < 9; step++) {
+            RandomMatch one = played.get(random.nextInt(played.size()));
+            ok(send("POST", one.path() + "/reopen", owner, null), 200);
+            if (step == 0) rankingAddsUp(base, owner, games, played.stream().filter(match -> match != one).toList());
+            if (step % 3 == 0) {
+                // Borrarla es como si no se hubiera jugado.
+                assertThat(send("DELETE", one.path(), owner, null).statusCode()).isEqualTo(200);
+                played.remove(one);
+            } else {
+                // Reabrir y cerrar sin tocar nada la deja igual.
+                assertThat(ok(send("POST", one.path() + "/finish", owner, null), 200).get("sides")).isEqualTo(one.sides());
+            }
+            rankingAddsUp(base, owner, games, played);
+        }
+
+        // Cambiar las reglas de un juego no toca lo ya jugado.
+        for (long game : games.subList(0, 3)) {
+            ok(send("PUT", base + "/games/" + game, owner, Map.of("sheet", "FINAL", "rules", Map.of("weight", 3,
+                    "leaguePoints", List.of(9, 7)))), 200);
+        }
+        rankingAddsUp(base, owner, games, played);
+    }
+
+    /** Juntar a quien estaba apuntado dos veces: sus puntos y partidas se suman, y los demás se quedan como estaban. */
+    @Test
+    void mergingAPlayerAddsUpTheMatchesOfBoth() throws Exception {
+        UserAccount owner = user("Organiza");
+        JsonNode league = ok(send("POST", "/api/board", owner, Map.of("name", "Repetidos", "players", List.of("Marta", "Marta G."))), 201);
+        String base = "/api/board/" + league.get("id").asLong();
+        List<Long> ids = new ArrayList<>();
+        league.get("players").forEach(player -> ids.add(player.get("id").asLong()));
+        long game = ok(send("POST", base + "/games", owner, Map.of("name", "Catán", "sheet", "WINNER")), 201).get("id").asLong();
+        for (long rival : List.of(ids.get(1), ids.get(2), ids.get(2))) {
+            JsonNode match = ok(send("POST", base + "/matches", owner, Map.of("gameId", game, "sides",
+                    List.of(List.of(ids.get(0)), List.of(rival)))), 201);
+            ok(send("POST", base + "/matches/" + match.get("id").asLong() + "/entries", owner, Map.of("values", List.of(
+                    Map.of("sideId", match.get("sides").get(1).get("id").asLong(), "won", true)))), 201);
+        }
+        ok(send("POST", base + "/players/" + ids.get(1) + "/merge", owner, Map.of("intoPlayerId", ids.get(2))), 200);
+        JsonNode rows = ok(send("GET", base + "/standings", owner, null), 200).get("rows");
+        assertThat(rows).hasSize(2);
+        assertThat(rows.get(0).get("playerId").asLong()).isEqualTo(ids.get(2));
+        assertThat(rows.get(0).get("leaguePoints").asInt()).isEqualTo(9);
+        assertThat(rows.get(0).get("played").asInt()).isEqualTo(3);
+        assertThat(rows.get(1).get("played").asInt()).isEqualTo(3);
+        assertThat(rows.get(1).get("leaguePoints").asInt()).isZero();
+    }
+
+    private record RandomMatch(String path, long gameId, java.time.LocalDate day, String sheet, JsonNode sides) {
+    }
+
+    /** Ranking total, por juego, por temporada y «mejores noches», rehechos aparte con lo que dice cada partida. */
+    private void rankingAddsUp(String base, UserAccount owner, List<Long> games, List<RandomMatch> played) throws Exception {
+        String thisYear = String.valueOf(nightDay().getYear());
+        List<String> queries = new ArrayList<>(List.of("season=all", "season=" + thisYear,
+                "season=" + (nightDay().getYear() - 1), "season=all&mode=BEST"));
+        queries.add("season=all&game=" + games.get(played.size() % games.size()));
+        for (String query : queries) {
+            Map<Long, Map<java.time.LocalDate, Integer>> expected = new java.util.TreeMap<>();
+            for (RandomMatch match : played) {
+                if (match.sides().size() == 1 && !"COOP".equals(match.sheet())) continue;
+                if (query.contains("game=") && !query.endsWith("game=" + match.gameId())) continue;
+                if (!query.contains("season=all") && !query.contains("season=" + match.day().getYear())) continue;
+                match.sides().forEach(side -> side.get("playerIds").forEach(player -> expected
+                        .computeIfAbsent(player.asLong(), id -> new java.util.HashMap<>())
+                        .merge(match.day(), side.get("leaguePoints").asInt(), Integer::sum)));
+            }
+            Map<Long, Integer> sums = new java.util.TreeMap<>();
+            expected.forEach((player, nights) -> sums.put(player, nights.values().stream()
+                    .sorted(java.util.Comparator.reverseOrder()).limit(query.contains("BEST") ? 5 : 99)
+                    .mapToInt(Integer::intValue).sum()));
+            Map<Long, Integer> shown = new java.util.TreeMap<>();
+            ok(send("GET", base + "/standings?" + query, owner, null), 200).get("rows").forEach(row ->
+                    shown.put(row.get("playerId").asLong(), row.get("leaguePoints").asInt()));
+            assertThat(shown).as(query).isEqualTo(sums);
+        }
+    }
+
     /** El día de juego de ahora: hasta las 6:00 cuenta como la noche anterior. */
     private static java.time.LocalDate nightDay() {
         return java.time.ZonedDateTime.now(java.time.ZoneId.of("Europe/Madrid")).minusHours(6).toLocalDate();
