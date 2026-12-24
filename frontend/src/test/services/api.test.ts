@@ -4,6 +4,7 @@ import {
   setAuthToken,
   fetchTournamentStandings,
   fetchMatches,
+  joinGroup,
   PREDICTION_SAVED_EVENT,
   submitMatchdayPredictions,
 } from '../../services/api';
@@ -104,6 +105,16 @@ describe('api.ts service', () => {
     vi.stubGlobal('fetch', mockFetch);
 
     await expect(fetchTournamentStandings(2)).rejects.toThrow('Error del servidor (404)');
+  });
+
+  it.each([
+    [404, 'Grupo no encontrado o código inválido'],
+    [500, 'El servidor no responde ahora mismo. Inténtalo de nuevo en un momento.'],
+    [429, 'Demasiados intentos seguidos. Espera un momento y vuelve a probar.'],
+  ])('al unirse, un %i solo culpa al código si el servidor lo rechaza', async (status, message) => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status }));
+
+    await expect(joinGroup('ABC123')).rejects.toThrow(message);
   });
 
   it('explica un fallo del servidor sin cuerpo con palabras, no con el código', async () => {

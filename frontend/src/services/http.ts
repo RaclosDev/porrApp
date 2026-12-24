@@ -274,8 +274,8 @@ interface RequestOptions {
   signal?: AbortSignal;
   /** Tiempo máximo de espera; por defecto {@link DEFAULT_TIMEOUT_MS}. */
   timeoutMs?: number;
-  /** Mensaje si el servidor no explica el error. */
-  fallbackError?: string;
+  /** Mensaje si el servidor no explica el error; puede depender del código HTTP. */
+  fallbackError?: string | ((status: number) => string | false);
   /** Cabeceras adicionales (p. ej. `Idempotency-Key`). */
   headers?: Record<string, string>;
 }
@@ -372,11 +372,15 @@ export async function request<T>(
   if (!res.ok) {
     const body = await res.json?.().catch(() => ({}));
     ensureCurrentSession();
+    const { fallbackError } = options;
     // Una dirección que el servidor ya no tiene: esta pestaña es de antes del último despliegue.
     if (res.status === 404 && body?.error === MISSING_ROUTE_MESSAGE) reloadForMissingRoute();
     throw new ApiError(
       res.status,
-      body?.error || body?.message || options.fallbackError || defaultErrorMessage(res.status),
+      body?.error ||
+        body?.message ||
+        (typeof fallbackError === 'function' ? fallbackError(res.status) : fallbackError) ||
+        defaultErrorMessage(res.status),
     );
   }
   const body = await readBody(res);

@@ -1,4 +1,5 @@
 /** Ligas: creación, competición personalizada, ajustes, puntuación y miembros. */
+import { isCodeRejection } from '../apiError';
 import type {
   Group,
   LeagueSummary,
@@ -280,7 +281,7 @@ export const joinGroup = (joinCode: string) =>
   request<Group>('/groups/join', {
     method: 'POST',
     json: { joinCode },
-    fallbackError: 'Grupo no encontrado o código inválido',
+    fallbackError: (status) => isCodeRejection(status) && 'Grupo no encontrado o código inválido',
   }).then((group) => {
     trackEvent('unirse_liga');
     return group;
