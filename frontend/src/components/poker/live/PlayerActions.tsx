@@ -71,9 +71,17 @@ export default function PlayerActions({
             const id = `${undo.command}-${entry.playerId}`;
             if (lastUndo && lastUndo !== id) toast.dismiss(lastUndo);
             lastUndo = id;
-            undoToast(undo.message(entry.name), () => onCommand(undo.command, entry.playerId), {
-              id,
-            });
+            // Cómo quedó con la marca: si alguien lo ha cambiado desde entonces, ya no hay qué deshacer.
+            const seen = {
+              rebuys: entry.rebuys + Number(action === 'REBUY'),
+              addOns: entry.addOns + Number(action === 'ADD_ON'),
+              out: action === 'ELIMINATE',
+            };
+            undoToast(
+              undo.message(entry.name),
+              () => onCommand(undo.command, entry.playerId, { seen }),
+              { id },
+            );
           }
           // Deshecho desde su botón: el aviso que lo ofrecía ya no pinta nada.
           if (saved && !undo) toast.dismiss(`${action}-${entry.playerId}`);

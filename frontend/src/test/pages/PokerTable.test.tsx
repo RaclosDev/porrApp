@@ -207,3 +207,30 @@ it('los niveles se cuentan sin los descansos y el error dice cuál falla', () =>
   );
   expect(levelsError([...levels, rest])).toBe('El torneo no puede acabar con un descanso.');
 });
+
+it('«Deshacer» lleva cómo quedó el jugador tras la marca, no cómo está al pulsarlo', async () => {
+  const table = { ...live, settings: { ...settings, rebuy: { ...settings.rebuy!, limit: null } } };
+  const withLuis = (rebuys: number, over: Partial<PokerSession> = {}) =>
+    leagueWith([{ ...table, entries: [ana, { ...luis, rebuys }], ...over }]);
+  league = withLuis(0);
+  show();
+  const buy = await button('Recompra de Luis');
+  league = withLuis(1);
+  await act(async () => void fireEvent.click(buy));
+  await waitFor(() => expect(toast.success).toHaveBeenCalledOnce());
+  // Otra persona quita esa recompra y apunta dos buenas antes de que se pulse «Deshacer».
+  league = withLuis(2, { revision: 10 });
+  await act(async () => {
+    await client.invalidateQueries({ queryKey: queryKeys.poker('8'), exact: true });
+  });
+  const message = vi.mocked(toast.success).mock.calls[0][0] as (shown: {
+    id: string;
+  }) => React.ReactElement;
+  render(message({ id: 'aviso' }));
+  await act(async () => void fireEvent.click(await button('Deshacer')));
+  expect(sent.at(-1)?.json).toMatchObject({
+    action: 'UNDO_REBUY',
+    playerId: 2,
+    seen: { rebuys: 1, addOns: 0, out: false },
+  });
+});

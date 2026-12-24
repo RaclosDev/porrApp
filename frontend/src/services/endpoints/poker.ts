@@ -169,8 +169,17 @@ export type PokerAction =
   | 'CLOSE'
   | 'CANCEL';
 
+/** Cómo se veía a un jugador al marcarlo: si ya no está así, el servidor rechaza la marca. */
+interface PokerSeen {
+  rebuys: number;
+  addOns: number;
+  out: boolean;
+}
+
 /** Datos opcionales de una orden: fichas al cerrar o el nuevo reparto de premios. */
 export interface PokerCommandExtra {
+  /** Al deshacer una marca: cómo quedó el jugador con ella. Sin él, como esté en `session`. */
+  seen?: PokerSeen;
   finalStacks?: FinalStack[];
   prizeShares?: number[];
   prizeAmounts?: number[];
@@ -284,7 +293,11 @@ const PLAYER_MARKS: ReadonlySet<PokerAction> = new Set<PokerAction>([
   'UNDO_ELIMINATION',
 ]);
 
-function seenOf(session: PokerSession, action: PokerAction, playerId?: number) {
+function seenOf(
+  session: PokerSession,
+  action: PokerAction,
+  playerId?: number,
+): PokerSeen | undefined {
   if (!PLAYER_MARKS.has(action)) return undefined;
   const entry = session.entries.find((candidate) => candidate.playerId === playerId);
   return (
