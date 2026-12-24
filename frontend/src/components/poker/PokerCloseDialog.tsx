@@ -204,7 +204,7 @@ export default function PokerCloseDialog({
               )}
             </legend>
             {over > 0 && leftover < 0 && (
-              <p className="poker-note is-warning" role="alert">
+              <p className="poker-note" role="alert">
                 Los premios fijos pasan del bote en {euros(over)}.
               </p>
             )}
