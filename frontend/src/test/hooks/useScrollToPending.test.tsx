@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react';
+import { fireEvent, render } from '@testing-library/react';
 import { MemoryRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { useScrollToPending } from '../../hooks/useScrollToPending';
@@ -16,17 +16,19 @@ const card = (id: number, top: number) => (
   </section>
 );
 
-function Matchdays({ pending, tops }: { pending: number; tops: Record<number, number> }) {
-  useScrollToPending(pending, true);
+type Tops = Record<number, number>;
+
+function Matchdays({ pending, tops, ready }: { pending: number; tops: Tops; ready: boolean }) {
+  useScrollToPending(pending, ready);
   return <>{Object.entries(tops).map(([id, top]) => card(Number(id), top))}</>;
 }
 
 /** Entra en Jornadas desde otra pantalla con ese estado en el enlace. */
-const arriving = (state: unknown, pending: number, tops: Record<number, number>) => (
+const arriving = (state: unknown, pending: number, tops: Tops, ready = true) => (
   <MemoryRouter>
     <Routes>
       <Route path="/" element={<Navigate to="/jornadas" state={state} />} />
-      <Route path="/jornadas" element={<Matchdays pending={pending} tops={tops} />} />
+      <Route path="/jornadas" element={<Matchdays pending={pending} tops={tops} ready={ready} />} />
     </Routes>
   </MemoryRouter>
 );
@@ -64,5 +66,24 @@ it('no la mueve quien entra a mirar, ni si la persona ya ha bajado', () => {
   render(arriving(undefined, 9, { 9: 1500 })).unmount();
   vi.stubGlobal('scrollY', 120);
   render(arriving(TO_PENDING, 9, { 9: 1500 }));
+  expect(scrollTo).not.toHaveBeenCalled();
+});
+
+const TAPPED = { round: 'Jornada 15', match: 12 };
+
+it('el partido tocado en la portada manda sobre el que falta, aunque el servidor aún no conteste', () => {
+  render(arriving(TAPPED, 9, { 9: 900, 12: 1500 }, false));
+  expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 1384, left: 0, behavior: 'instant' });
+});
+
+it('si el partido tocado ya no está en la lista, no salta a otro', () => {
+  render(arriving(TAPPED, 9, { 9: 1500 }));
+  expect(scrollTo).not.toHaveBeenCalled();
+});
+
+it('si la persona toca la página antes de que llegue el partido, no se la mueve', () => {
+  const { rerender } = render(arriving(TAPPED, 9, {}, false));
+  fireEvent.pointerDown(document.body);
+  rerender(arriving(TAPPED, 9, { 12: 1500 }));
   expect(scrollTo).not.toHaveBeenCalled();
 });
