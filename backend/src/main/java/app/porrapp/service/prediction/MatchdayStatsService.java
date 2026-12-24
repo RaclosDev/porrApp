@@ -23,6 +23,8 @@ import app.porrapp.repository.MatchRepository;
 import app.porrapp.repository.PickTally;
 import app.porrapp.repository.MembershipRepository;
 import app.porrapp.repository.PredictionRepository;
+import app.porrapp.scoring.LolSeriesScoring;
+import app.porrapp.scoring.ScoringRuleSet;
 import app.porrapp.scoring.TennisScoring;
 import app.porrapp.util.MatchRound;
 import lombok.RequiredArgsConstructor;
@@ -39,6 +41,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Estadísticas de las ligas por jornadas: cómo ha pronosticado la liga cada partido.
@@ -157,11 +160,17 @@ public class MatchdayStatsService {
                     .putIfAbsent(user.getId(), voter(user, mp));
         }
 
+        ScoringRuleSet rules = ScoringRuleSet.forEdition(edition);
+        Map<Long, Match> byId = matches.stream().collect(Collectors.toMap(Match::getId, match -> match));
         List<MatchVotersDTO> result = new ArrayList<>();
         for (Long matchId : new LinkedHashSet<>(matchIds)) {
             Map<String, Map<Long, Voter>> signs = byMatch.get(matchId);
             if (signs == null) continue;
-            result.add(new MatchVotersDTO(matchId, voters(signs, "1"), voters(signs, "X"), voters(signs, "2")));
+            Match match = byId.get(matchId);
+            boolean scorePick = MatchPredictionService.picksScore(edition, match, rules)
+                    || TennisScoring.applies(match) || LolSeriesScoring.applies(match);
+            result.add(new MatchVotersDTO(matchId, voters(signs, "1"), voters(signs, "X"), voters(signs, "2"),
+                    !Sport.allowsDraws(match), scorePick));
         }
         return result;
     }
@@ -271,7 +280,8 @@ public class MatchdayStatsService {
                 sides.computeIfAbsent(side, s -> new LinkedHashMap<>()).putIfAbsent(user.getId(), voter(user));
             }
             if (!sides.isEmpty()) {
-                result.add(new MatchVotersDTO(match.getId(), voters(sides, "1"), List.of(), voters(sides, "2")));
+                result.add(new MatchVotersDTO(match.getId(), voters(sides, "1"), List.of(), voters(sides, "2"),
+                        true, false));
             }
         }
         return result;

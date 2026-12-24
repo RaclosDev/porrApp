@@ -190,7 +190,7 @@ class LeagueRepeatIntegrationTest {
         leagueService.updateLeague(old.getId(), null, null, null, "5 € por Bizum", admin.getGoogleEmail());
         LeaguePrizesConfig prizes = new LeaguePrizesConfig(500, 5, "Jornada 3", "Jornada 30", 40, List.of(70, 30),
                 Map.of("Jornada 3", List.of("u" + ana.getId())),
-                List.of(new LeaguePrizesConfig.PaidTerms("Jornada 7", 300, 5, 100, List.of(100))));
+                List.of(new LeaguePrizesConfig.PaidTerms(null, "Jornada 7", 300, 5, 100, List.of(100))));
         prizesService.save(old.getId(), prizes, null, admin.getGoogleEmail());
         newSeason();
 

@@ -243,8 +243,9 @@ function VotersModal({
       awayTeam={match?.away || 'Visitante'}
       homeLogo={match?.homeLogo || match?.homeTeamLogo}
       awayLogo={match?.awayLogo || match?.awayTeamLogo}
-      homeScore={match?.home_score}
-      awayScore={match?.away_score}
+      // El «marcador» de una pelea de la UFC solo dice quién ganó.
+      homeScore={match?.fight ? null : match?.home_score}
+      awayScore={match?.fight ? null : match?.away_score}
       live={live}
       status={status}
       twoWay={twoWay}

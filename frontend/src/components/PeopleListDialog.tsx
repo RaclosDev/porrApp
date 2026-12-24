@@ -11,6 +11,8 @@ export interface PersonItem {
   avatarUrl: string | null;
   /** Etiqueta corta junto al nombre, como «Admin» o «Invitado». */
   badge?: string;
+  /** Dato corto en columna, pegado al borde: el marcador que predijo. */
+  value?: string;
   /** Foto y nombre propios de una liga que abre otra ficha en lugar del cromo (el póker, p. ej.). */
   avatar?: ReactNode;
   label?: ReactNode;
@@ -42,6 +44,7 @@ export function PeopleList({ people }: { people: PersonItem[] }) {
             />
           )}
           {person.badge && <span className="sheet-person-badge">{person.badge}</span>}
+          {person.value && <b className="sheet-person-value">{person.value}</b>}
         </li>
       ))}
     </ul>

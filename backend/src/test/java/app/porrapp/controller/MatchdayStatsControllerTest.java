@@ -83,7 +83,7 @@ class MatchdayStatsControllerTest {
     void returnsVoters() throws Exception {
         Mockito.when(matchdayStatsService.getVoters("user@test.com", 10L, List.of(7L, 8L)))
                 .thenReturn(List.of(new MatchVotersDTO(7L,
-                        List.of(new MatchVotersDTO.Voter(2L, "Ana", "ana.png")), List.of(), List.of())));
+                        List.of(new MatchVotersDTO.Voter(2L, "Ana", "ana.png")), List.of(), List.of(), false, true)));
 
         mockMvc.perform(get("/api/predictions/matchday/stats/voters?groupId=10&matchIds=7,8").principal(USER))
                 .andExpect(status().isOk())

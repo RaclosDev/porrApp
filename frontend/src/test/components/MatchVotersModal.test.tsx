@@ -23,3 +23,51 @@ it('en la hoja de votos salgo el primero y con «Tú»', () => {
   expect(rows[0]).toHaveTextContent('ZoeTú');
   expect(rows[1]).not.toHaveTextContent('Tú');
 });
+
+it('con marcador, cada uno lleva el suyo; sin esa regla o sin haberlo dado, nada', () => {
+  const voter = (userId: number, name: string, homeScore?: number, awayScore?: number) => ({
+    userId,
+    name,
+    avatarUrl: null,
+    homeScore,
+    awayScore,
+  });
+  const home = [
+    voter(1, 'Ana', 3, 0),
+    voter(2, 'Bea'),
+    voter(3, 'Zoe', 2, 1),
+    voter(4, 'Leo', 1, 0),
+  ];
+  const sheet = (scorePick: boolean) => (
+    <MatchVotersModal
+      voters={{ matchId: 1, home, draw: [], away: [], scorePick }}
+      homeTeam="Alfa"
+      awayTeam="Beta"
+      onClose={vi.fn()}
+    />
+  );
+  const rows = () =>
+    screen.getAllByRole('listitem').map((row) =>
+      [...row.children]
+        .slice(1)
+        .map((part) => part.textContent)
+        .join(''),
+    );
+  const { rerender } = render(sheet(true));
+  expect(rows()).toEqual(['ZoeTú2-1', 'Bea', 'Leo1-0', 'Ana3-0']);
+  rerender(sheet(false));
+  expect(rows()).toEqual(['ZoeTú', 'Ana', 'Bea', 'Leo']);
+});
+
+it('en un deporte sin empate no sale «Empate», aunque la liga sea por jornadas', () => {
+  const ana = { userId: 1, name: 'Ana', avatarUrl: null };
+  render(
+    <MatchVotersModal
+      voters={{ matchId: 1, home: [ana], draw: [], away: [], twoWay: true }}
+      homeTeam="Topuria"
+      awayTeam="Makhachev"
+      onClose={vi.fn()}
+    />,
+  );
+  expect(screen.queryByText('Empate')).not.toBeInTheDocument();
+});

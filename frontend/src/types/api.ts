@@ -991,6 +991,10 @@ export interface MatchVoters {
   home: MatchVoter[];
   draw: MatchVoter[];
   away: MatchVoter[];
+  /** El deporte no tiene empate (UFC, tenis…); un servidor antiguo no lo manda. */
+  twoWay?: boolean;
+  /** Se predice el marcador (o los sets, o las partidas): se enseña el de cada uno. */
+  scorePick?: boolean;
 }
 
 /** Estadísticas de una liga por jornadas (`/api/predictions/matchday/stats`). */
