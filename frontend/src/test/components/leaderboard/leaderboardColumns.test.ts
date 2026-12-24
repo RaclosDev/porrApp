@@ -93,6 +93,7 @@ describe('leaderboard helpers', () => {
     expect(compactMatchdayLabel('UFC Fight Night: Allen vs. Costa')).toBe('Vel.');
     expect(compactMatchdayLabel('Octavos')).toBe('Octavos');
     expect(compactMatchdayLabel('Semana 9')).toBe('S9');
+    expect(compactMatchdayLabel('Semana 2026-12-14')).toBe('14/12');
     expect(compactMatchdayLabel('Super Bowl')).toBe('SB');
     expect(compactMatchdayLabel('Ronda de comodines')).toBe('WC');
     expect(compactMatchdayLabel(null)).toBe('');

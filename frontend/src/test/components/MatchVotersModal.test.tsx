@@ -33,7 +33,7 @@ it('con marcador, cada uno lleva el suyo; sin esa regla o sin haberlo dado, nada
     awayScore,
   });
   const home = [
-    voter(1, 'Ana', 3, 0),
+    voter(1, 'Ana', 10, 0),
     voter(2, 'Bea'),
     voter(3, 'Zoe', 2, 1),
     voter(4, 'Leo', 1, 0),
@@ -54,7 +54,7 @@ it('con marcador, cada uno lleva el suyo; sin esa regla o sin haberlo dado, nada
         .join(''),
     );
   const { rerender } = render(sheet(true));
-  expect(rows()).toEqual(['ZoeTú2-1', 'Leo1-0', 'Ana3-0', 'Bea']);
+  expect(rows()).toEqual(['ZoeTú2-1', 'Leo1-0', 'Ana10-0', 'Bea']);
   rerender(sheet(false));
   expect(rows()).toEqual(['ZoeTú', 'Ana', 'Bea', 'Leo']);
 });
