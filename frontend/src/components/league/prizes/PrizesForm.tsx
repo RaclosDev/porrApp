@@ -100,7 +100,7 @@ export default function PrizesForm({
       toRound: byRounds && to && end >= start ? to : null,
       roundPercent,
       shares: shares.map(Number),
-      excluded: config?.excluded ?? {},
+      excluded: {},
     });
   };
 

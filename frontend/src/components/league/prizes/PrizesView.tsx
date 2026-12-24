@@ -7,6 +7,7 @@ import {
   currentPeriodIndex,
   prizeBalances,
   prizePeriods,
+  togglePrizePlayers,
   type PrizePeriod,
   type PrizePlayer,
   type PrizeRound,
@@ -17,6 +18,7 @@ import { UserAvatar } from '../../Avatar';
 import Tabs from '../../Tabs';
 import PrizePlayersEditor from './PrizePlayersEditor';
 import { money, periodTitle } from './prizeText';
+import { PrizesClash, type PrizesChange } from './savePrizes';
 
 /** Con más premios que estos se enseñan los últimos jugados y el siguiente. */
 const MAX_ROUNDS = 8;
@@ -103,7 +105,7 @@ interface Props {
   saving: boolean;
   /** Solo para quien administra. */
   onEdit?: () => void;
-  onSave?: (config: PrizesConfig) => Promise<unknown>;
+  onSave?: (change: PrizesChange) => Promise<unknown>;
 }
 
 /** Quién va ganando los premios: el bote del pago elegido, lo que cobra cada uno y premio a premio. */
@@ -123,32 +125,42 @@ export default function PrizesView({
   );
   const [chosen, setChosen] = useState<number | null>(null);
   const [scope, setScope] = useState<'period' | 'all'>('period');
-  const [editingPlayers, setEditingPlayers] = useState(false);
+  /** El pago cuya lista se está cambiando, tal como estaba al abrirla. */
+  const [editingPlayers, setEditingPlayers] = useState<PrizePeriod | null>(null);
   const [allRounds, setAllRounds] = useState(false);
 
   const index = Math.min(chosen ?? currentPeriodIndex(periods), periods.length - 1);
   const period = periods[index];
   const step = (delta: number) => {
     setChosen(index + delta);
-    setEditingPlayers(false);
   };
 
   if (editingPlayers && onSave) {
     return (
       <PrizePlayersEditor
-        players={period.eligible}
-        playing={period.players}
-        title={periodTitle(period.labels)}
+        players={editingPlayers.eligible}
+        playing={editingPlayers.players}
+        title={periodTitle(editingPlayers.labels)}
         saving={saving}
-        onCancel={() => setEditingPlayers(false)}
-        onSave={(excluded) =>
-          void onSave({
-            ...config,
-            excluded: { ...config.excluded, [period.key]: [...excluded, ...period.lateOut] },
+        onCancel={() => setEditingPlayers(null)}
+        onSave={(toggled) =>
+          void onSave((saved) => {
+            const next =
+              saved &&
+              togglePrizePlayers(
+                { config: saved, rounds, players, ended },
+                editingPlayers,
+                toggled,
+              );
+            if (!next) throw new PrizesClash();
+            return next;
           }).then(
-            () => setEditingPlayers(false),
-            // El aviso del fallo ya lo enseña la hoja; la lista sigue abierta para reintentar.
-            () => undefined,
+            () => setEditingPlayers(null),
+            // El aviso del fallo ya lo enseña la hoja; la lista sigue abierta para reintentar, salvo que
+            // otra persona haya cambiado ese pago: entonces se enseña cómo ha quedado.
+            (failure) => {
+              if (failure instanceof PrizesClash) setEditingPlayers(null);
+            },
           )
         }
       />
@@ -209,7 +221,7 @@ export default function PrizesView({
           <button
             type="button"
             className="prizes-pot-players"
-            onClick={() => setEditingPlayers(true)}
+            onClick={() => setEditingPlayers(period)}
             aria-label={`${playersText}: elegir quién juega`}
           >
             {playersText}

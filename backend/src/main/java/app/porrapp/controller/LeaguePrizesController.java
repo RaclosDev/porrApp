@@ -27,8 +27,9 @@ public class LeaguePrizesController {
 
     @PutMapping
     public LeaguePrizesResponse savePrizes(@PathVariable Long id, @Valid @RequestBody LeaguePrizesConfig config,
+                                           @RequestParam(required = false) Long version,
                                            Principal principal) {
-        LeaguePrizesResponse saved = leaguePrizesService.save(id, config, principal.getName());
+        LeaguePrizesResponse saved = leaguePrizesService.save(id, config, version, principal.getName());
         webSocketService.notifyLeagueChanged(id);
         return saved;
     }

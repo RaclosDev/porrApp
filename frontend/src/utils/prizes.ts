@@ -50,8 +50,6 @@ export interface PrizePeriod {
   players: PrizePlayer[];
   /** Quién puede jugarlo: todos menos quien entró en la liga con el pago ya acabado. */
   eligible: PrizePlayer[];
-  /** De los que entraron tarde, los que además se han quitado a mano: cuenta para los pagos siguientes. */
-  lateOut: string[];
   potCents: number;
   /** Premio de cada jornada; vacío si todo se reparte al acabar. */
   rounds: PrizeRound[];
@@ -254,9 +252,6 @@ export function prizePeriods({
       labels: chunk.map((round) => round.label),
       players: inPlay,
       eligible,
-      lateOut: players
-        .filter((player) => out.has(player.key) && !eligible.includes(player))
-        .map((player) => player.key),
       potCents,
       rounds: roundsCents
         ? chunk.map((round, index) =>
@@ -285,6 +280,58 @@ export function prizePeriods({
         : null,
     };
   });
+}
+
+/** Lo que se elige en los ajustes. «Desde» y «Hasta» van juntos: por separado podrían quedar al revés. */
+const FIELDS: (keyof PrizesConfig)[][] = [
+  ['feeCents'],
+  ['roundsPerPayment'],
+  ['roundPercent'],
+  ['shares'],
+  ['fromRound', 'toRound'],
+];
+
+const sameFields = (a: PrizesConfig, b: PrizesConfig, fields: (keyof PrizesConfig)[]) =>
+  fields.every((field) => JSON.stringify(a[field]) === JSON.stringify(b[field]));
+
+/**
+ * Junta mis ajustes con lo que otra persona guardó desde que los abrí (`base`). Si hemos cambiado lo mismo,
+ * queda lo suyo y `clash` lo dice. Quién juega no se elige en los ajustes: siempre es lo guardado.
+ */
+export function mergePrizes(
+  base: PrizesConfig | null,
+  mine: PrizesConfig,
+  theirs: PrizesConfig | null,
+): { config: PrizesConfig; clash: boolean } {
+  if (!theirs) return { config: mine, clash: base != null };
+  const config = { ...theirs };
+  let clash = false;
+  for (const fields of FIELDS) {
+    if (sameFields(mine, theirs, fields) || (base && sameFields(mine, base, fields))) continue;
+    if (base && sameFields(theirs, base, fields)) {
+      for (const field of fields) Object.assign(config, { [field]: mine[field] });
+    } else clash = true;
+  }
+  // Pagando cada jornada, el premio es siempre el de esa jornada.
+  if (config.roundsPerPayment === 1) config.roundPercent = 100;
+  return { config, clash };
+}
+
+/**
+ * Pone o quita del pago `period` a quien esté en `toggled`; los demás se quedan como estén guardados. Null si
+ * lo guardado ya no tiene ese pago o si no quedaría nadie en él.
+ */
+export function togglePrizePlayers(
+  input: PrizeInput,
+  period: PrizePeriod,
+  toggled: string[],
+): PrizesConfig | null {
+  const current = prizePeriods(input).find((item) => item.key === period.key);
+  if (current?.labels.join('\n') !== period.labels.join('\n')) return null;
+  const out = excludedAt(input.config, input.rounds, period.key);
+  for (const key of toggled) if (!out.delete(key)) out.add(key);
+  if (current.eligible.every((player) => out.has(player.key))) return null;
+  return { ...input.config, excluded: { ...input.config.excluded, [period.key]: [...out] } };
 }
 
 /**

@@ -8,6 +8,7 @@ import {
   prizePeriods,
   prizePlayers,
   prizeRounds,
+  togglePrizePlayers,
   winnersOf,
   type PrizePlayer,
 } from '../../utils/prizes';
@@ -217,7 +218,18 @@ describe('quien entra con un pago ya acabado', () => {
   });
 
   it('si además se quitó a mano, sigue quitado en los pagos siguientes', () => {
-    const [first] = pay([...four, late()], [ended(1, {})], { excluded: { 'Jornada 1': ['u5'] } });
-    expect(first.lateOut).toEqual(['u5']);
+    const input = {
+      config: config({ roundsPerPayment: 1, excluded: { 'Jornada 1': ['u5'] } }),
+      rounds: [ended(1, {})],
+      players: [...four, late()],
+      ended: false,
+      now: NOW,
+    };
+    const [first] = prizePeriods(input);
+    expect(togglePrizePlayers(input, first, ['u2'])?.excluded).toEqual({
+      'Jornada 1': ['u5', 'u2'],
+    });
+    // Entre dos administradores no pueden dejar el pago sin nadie.
+    expect(togglePrizePlayers(input, first, ['u1', 'u2', 'u3', 'u4'])).toBeNull();
   });
 });

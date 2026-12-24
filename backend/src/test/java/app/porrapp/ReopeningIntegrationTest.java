@@ -38,6 +38,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.http.HttpStatus;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.event.ApplicationEvents;
@@ -243,12 +244,40 @@ class ReopeningIntegrationTest {
         String gone = "u" + member.getId();
         String longer = gone + "7";
         prizes.save(league.getId(), new LeaguePrizesConfig(500, 5, null, null, 0, List.of(100),
-                Map.of("Jornada 1", List.of(gone, longer), "Jornada 6", List.of(gone))), admin.getGoogleEmail());
+                Map.of("Jornada 1", List.of(gone, longer), "Jornada 6", List.of(gone))), null, admin.getGoogleEmail());
 
         prizes.forgetUser(member.getId());
 
         assertThat(prizes.get(league.getId(), admin.getGoogleEmail()).config().excluded())
                 .isEqualTo(Map.of("Jornada 1", List.of(longer), "Jornada 6", List.of()));
+    }
+
+    @Test
+    @DisplayName("Unos premios que otra persona ha cambiado no se pisan; sin versión (la web de antes) se guardan")
+    void prizesChangedByAnotherAdminAreNotOverwritten() {
+        League league = customLeague(PoolFormat.MATCH_DAY);
+        String email = admin.getGoogleEmail();
+        long opened = prizes.get(league.getId(), email).version();
+        long first = prizes.save(league.getId(), prizesOf(500), opened, email).version();
+        assertThat(prizes.get(league.getId(), email).version()).isEqualTo(first);
+
+        // Dos que los ponen a la vez, y uno que guarda sobre lo que ya ha cambiado otro.
+        assertThatThrownBy(() -> prizes.save(league.getId(), prizesOf(700), opened, email)).satisfies(this::isConflict);
+        long second = prizes.save(league.getId(), prizesOf(1000), first, email).version();
+        assertThatThrownBy(() -> prizes.save(league.getId(), prizesOf(700), first, email)).satisfies(this::isConflict);
+        assertThat(prizes.get(league.getId(), email).config().feeCents()).isEqualTo(1000);
+
+        assertThat(prizes.save(league.getId(), prizesOf(800), null, email).version()).isGreaterThan(second);
+        assertThat(prizes.get(league.getId(), email).config().feeCents()).isEqualTo(800);
+    }
+
+    private LeaguePrizesConfig prizesOf(int feeCents) {
+        return new LeaguePrizesConfig(feeCents, 5, null, null, 0, List.of(100), Map.of());
+    }
+
+    private void isConflict(Throwable failure) {
+        assertThat(failure).isInstanceOfSatisfying(BusinessException.class,
+                conflict -> assertThat(conflict.getStatus()).isEqualTo(HttpStatus.CONFLICT));
     }
 
     private void lock(League league, PredictionLockMode mode, int minutes) {

@@ -21,14 +21,17 @@ export interface PrizesConfig {
 /** `config` es null mientras quien administra no haya puesto los premios. */
 export interface LeaguePrizes {
   config: PrizesConfig | null;
+  /** Cambia con cada guardado; al guardar dice sobre qué se ha escrito. */
+  version: number;
 }
 
 const path = (groupId: number | string) => `/groups/${groupId}/prizes`;
 
 export const fetchLeaguePrizes = (groupId: number | string) => request<LeaguePrizes>(path(groupId));
 
-export const saveLeaguePrizes = (groupId: number | string, config: PrizesConfig) =>
-  request<LeaguePrizes>(path(groupId), {
+/** Falla con un 409 si otra persona ha guardado después de `version`. */
+export const saveLeaguePrizes = (groupId: number | string, config: PrizesConfig, version: number) =>
+  request<LeaguePrizes>(`${path(groupId)}?version=${version}`, {
     method: 'PUT',
     json: config,
     fallbackError: 'No se pudieron guardar los premios',
