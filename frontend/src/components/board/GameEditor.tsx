@@ -135,7 +135,7 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
   const set = (patch: Partial<BoardRules>) => setRules((current) => ({ ...current, ...patch }));
   const usesPoints =
     (!mode || mode === 'CATEGORIES') &&
-    (sheet === 'ROUND_POINTS' || sheet === 'FINAL' || sheet === 'VERSUS' || sheet === 'SETS');
+    (sheet === 'ROUND_POINTS' || sheet === 'FINAL' || sheet === 'VERSUS');
   const usesTarget = !mode && sheet !== 'WINNER' && sheet !== 'FINAL' && sheet !== 'COOP';
   const usesRounds =
     sheet === 'ROUND_WINS' || (sheet === 'ROUND_POINTS' && (!mode || mode === 'BIDS'));
@@ -145,7 +145,10 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
       ? 'LOW'
       : mode && mode !== 'CATEGORIES'
         ? 'HIGH'
-        : rules.direction;
+        : // Por juegos o rondas gana quien más se lleva: lo elegido para otra manera de apuntar no vale aquí.
+          usesPoints
+          ? rules.direction
+          : null;
   const systems = POINT_SYSTEMS.filter(
     (item) => item.id !== 'GAME' || gamePointsFit(sheet, { mode, direction }),
   );

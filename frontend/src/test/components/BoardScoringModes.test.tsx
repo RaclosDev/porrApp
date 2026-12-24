@@ -509,6 +509,14 @@ describe('editor de un juego', () => {
     expect(onSubmit.mock.calls[0][0].rules.leagueSystem).toBeNull();
   });
 
+  it('por juegos no se ofrece «quien menos», y lo elegido en otra hoja no se cuela', () => {
+    const onSubmit = open({ sheet: 'FINAL', rules: { direction: 'LOW' } });
+    fireEvent.click(screen.getByRole('radio', { name: /Por juegos/ }));
+    expect(screen.queryByRole('button', { name: /^Gana(:|$)/ })).not.toBeInTheDocument();
+    save();
+    expect(onSubmit.mock.calls[0][0].rules.direction).toBeNull();
+  });
+
   it('un objetivo con decimales se queda escrito, avisa y no deja guardar', () => {
     const onSubmit = open({ sheet: 'ROUND_POINTS', rules: {} });
     const target = screen.getByLabelText('Objetivo de puntos');
