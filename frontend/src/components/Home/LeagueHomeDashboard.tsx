@@ -76,10 +76,11 @@ export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNo
 
   const participantCount = leaderboardData.length;
   const activeGroup = userGroups.find((g) => g.id.toString() === activeGroupId?.toString());
-  // Con cuota, el resumen cuenta solo a quien ha pagado: «estás tú solo» saldría con la liga llena.
-  const alone = summary?.participants === 1 && !(activeGroup?.entryFee && participantCount > 1);
+  // Con cuota, el resumen cuenta solo a quien ha pagado; el ranking trae a todos los miembros.
+  const alone = (activeGroup?.entryFee ? participantCount : summary?.participants) === 1;
   // El código solo lo tiene quien la creó: el inicio le invita al grupo antes que nada, salvo ya terminada.
-  const inviteCode = !isDemoMode && alone && !summary.finished ? activeGroup?.joinCode : null;
+  const inviteCode =
+    !isDemoMode && alone && summary && !summary.finished ? activeGroup?.joinCode : null;
 
   const matchIds = matches.items.map((match) => match.id).filter(Boolean);
   // El servidor solo devuelve los partidos ya cerrados: los abiertos siguen ocultos. En las ligas de
