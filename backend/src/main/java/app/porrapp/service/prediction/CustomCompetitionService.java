@@ -599,7 +599,12 @@ public class CustomCompetitionService {
             PredictionLockMode mode = edition.getLockMode();
             if (mode != null && mode.progressive() || CustomLockService.groupsFirst(edition)) {
                 CustomLockService.LockState before = lockService.state(edition);
-                if (ReopeningGuard.reopened(before, lockService.stateWithoutMatch(edition, matchId))) {
+                // Sin cuadros rellenos, quitar un cruce abierto de la primera ronda no reabre nada: solo corre las
+                // casillas de los demás, y compararlas por posición lo daría por reabierto.
+                boolean openFirstTie = "bracket-1".equals(match.getRound()) && !toComplete && !before.pickLocked(0,
+                        firstRound(matchRepository.findByCompetitionId(competition.getId())).stream()
+                                .map(Match::getId).toList().indexOf(matchId));
+                if (!openFirstTie && ReopeningGuard.reopened(before, lockService.stateWithoutMatch(edition, matchId))) {
                     throw BusinessException.conflict("Ese partido mantiene cerradas predicciones que ya no se pueden reabrir");
                 }
             } else if (mode == PredictionLockMode.FIRST_MATCH && edition.isLocked()) {
