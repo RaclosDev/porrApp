@@ -125,6 +125,23 @@ describe('cruces oficiales para pronosticar', () => {
   });
 });
 
+it('un cruce aplazado conserva su sitio en el cuadro', () => {
+  const moved = match({
+    home: 'A',
+    away: 'B',
+    round: 'qf',
+    date: '2026-11-02T10:00:00Z',
+    bracketDate: '2026-10-30T10:00:00Z',
+  });
+  const next = match({ home: 'C', away: 'D', round: 'qf', date: '2026-10-31T10:00:00Z' });
+
+  expect(officialBracketMatches([next, moved]).map((item) => item.home)).toEqual(['A', 'C']);
+  expect(computeOfficialResultRounds([next, moved])[0].slots.map((slot) => slot?.home)).toEqual([
+    'A',
+    'C',
+  ]);
+});
+
 describe('swissMatchesByDay', () => {
   it('agrupa las series suizas por día de España en orden cronológico', () => {
     const late = match({ home: 'C', away: 'D', date: '2026-10-20T22:30:00Z' });

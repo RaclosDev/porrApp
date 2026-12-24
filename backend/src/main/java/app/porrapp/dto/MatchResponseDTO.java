@@ -30,6 +30,8 @@ public record MatchResponseDTO(
         Integer home_score,
         Integer away_score,
         String date,
+        /** Fecha que ordena el cruce en el cuadro, si luego se ha movido. */
+        @JsonInclude(JsonInclude.Include.NON_NULL) String bracketDate,
         Boolean finished,
         String round,
         String groupName,
@@ -79,6 +81,7 @@ public record MatchResponseDTO(
                 m.getHomeScore(), // Duplicado para retrocompatibilidad
                 m.getAwayScore(), // Duplicado para retrocompatibilidad
                 MadridDateTimeSerializer.format(m.getMatchDate()),
+                m.getBracketDate() == null ? null : MadridDateTimeSerializer.format(m.getBracketDate()),
                 m.getFinished(),
                 m.getRound(),
                 m.getGroupName(),
