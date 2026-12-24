@@ -222,6 +222,17 @@ describe('cambiar la cuota, el reparto o el tamaño del pago a mitad', () => {
     expect(pots).toEqual([2000, 2000, 2000, 4000, 4000, 4000]);
   });
 
+  it('un partido adelantado del pago siguiente no salta el que está en curso', () => {
+    const rounds = Array.from({ length: 10 }, (_, i) => ({
+      ...round(i + 1, { 1: 9 }, i === 2 || i === 8 ? 'live' : i < 2 ? 'done' : 'upcoming'),
+      current: i === 2,
+    }));
+    const at = { ...input(config(), 0), rounds };
+    expect(currentPeriodIndex(prizePeriods(at))).toBe(0);
+    const next = withPaidKept(at, { ...config(), feeCents: 1000 });
+    expect(prizePeriods({ ...at, config: next }).map((p) => p.potCents)).toEqual([4000, 4000]);
+  });
+
   describe('con una jornada aplazada', () => {
     /** Doce jornadas jugadas de veinte, con la 7 pendiente: el pago actual es el de la 11 a la 15. */
     const rounds = Array.from({ length: 20 }, (_, i) =>

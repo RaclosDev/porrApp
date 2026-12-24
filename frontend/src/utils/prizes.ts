@@ -47,6 +47,8 @@ export interface PrizePeriod {
   status: PrizeStatus;
   /** Terminado y sin más jornadas que se le puedan sumar: cambiar los ajustes ya no lo toca. */
   closed: boolean;
+  /** Lleva la jornada en curso según el servidor, que no cuenta adelantados ni aplazados. */
+  current: boolean;
   /** Lo que ha puesto cada uno en él. */
   feeCents: number;
   /** Jornadas que cubre; vacío si la liga no va por jornadas. */
@@ -272,6 +274,7 @@ export function prizePeriods({
       key,
       status,
       closed: status === 'done' && (ended || full),
+      current: chunk.some((round) => round.current),
       feeCents: terms.feeCents,
       labels: chunk.map((round) => round.label),
       players: inPlay,
@@ -350,12 +353,13 @@ const TERMS: (keyof PrizesConfig)[] = [
 ];
 
 /**
- * El último pago que unos ajustes nuevos ya no tocan: el actual si ha terminado y, si no, el anterior, aunque
- * espere un partido aplazado.
+ * El último pago que unos ajustes nuevos ya no tocan: el anterior al que lleva la jornada en curso, aunque
+ * espere un partido aplazado, o uno posterior si ya ha terminado.
  */
 export function lastKeptPeriod(periods: PrizePeriod[]): PrizePeriod | undefined {
-  const index = currentPeriodIndex(periods);
-  return periods[index].closed ? periods[index] : periods[index - 1];
+  const inCourse = periods.findIndex((period) => period.current);
+  const before = (inCourse < 0 ? currentPeriodIndex(periods) : inCourse) - 1;
+  return periods.filter((period, index) => period.closed || index === before).at(-1);
 }
 
 /**
@@ -417,11 +421,14 @@ export function togglePrizePlayers(
 
 /**
  * El pago que interesa abrir: el último que ha empezado. Uno viejo con un partido aplazado no lo retiene, y
- * uno recién acabado sigue a la vista hasta que empieza el siguiente.
+ * uno recién acabado sigue a la vista hasta que empieza el siguiente. Uno que solo ha empezado por un
+ * partido adelantado no quita el sitio al que está en curso.
  */
 export function currentPeriodIndex(periods: PrizePeriod[]): number {
-  const started = periods.filter((period) => period.status !== 'upcoming');
-  return started.length ? periods.indexOf(started[started.length - 1]) : 0;
+  const last = periods.map((period) => period.status !== 'upcoming').lastIndexOf(true);
+  const inCourse = periods.findIndex((period) => period.current);
+  if (last < 0) return 0;
+  return periods[last].status === 'live' && inCourse >= 0 ? Math.min(inCourse, last) : last;
 }
 
 /** Lo que lleva cada uno en los pagos dados, de quien más gana a quien menos. */

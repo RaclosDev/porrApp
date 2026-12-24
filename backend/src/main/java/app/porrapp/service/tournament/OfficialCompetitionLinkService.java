@@ -15,6 +15,7 @@ import app.porrapp.model.PredictionDataConverter;
 import app.porrapp.model.PredictionLockMode;
 import app.porrapp.repository.CompetitionRepository;
 import app.porrapp.repository.EditionRepository;
+import app.porrapp.repository.MatchDateChangeRepository;
 import app.porrapp.repository.MatchRepository;
 import app.porrapp.repository.PredictionRepository;
 import lombok.RequiredArgsConstructor;
@@ -32,6 +33,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.IntStream;
 
 /**
  * Pasa una liga con cuadro personalizado a una competición oficial con cuadro propio (Worlds de LoL…):
@@ -48,6 +50,7 @@ public class OfficialCompetitionLinkService {
     private final PredictionRepository predictionRepository;
     private final ScoreInvalidationService scoreInvalidationService;
     private final CustomLockService customLockService;
+    private final MatchDateChangeRepository dateChanges;
     private static final PredictionDataConverter JSON = new PredictionDataConverter();
 
     @Transactional
@@ -68,7 +71,9 @@ public class OfficialCompetitionLinkService {
                 .filter(competition -> competition.hasOwnBracket() && !competition.drawsKnockoutRounds())
                 .orElseThrow(() -> BusinessException.badRequest("Esa competición no tiene un cuadro propio"));
 
-        List<Match> customFirst = firstRound(custom);
+        List<List<Match>> customRounds =
+                PredictableBracket.rounds(custom, matchRepository.findByCompetitionId(custom.getId()));
+        List<Match> customFirst = customRounds.isEmpty() ? List.of() : customRounds.get(0);
         List<Match> officialFirst = firstRound(official);
         if (officialFirst.isEmpty()) {
             throw BusinessException.badRequest("La competición oficial aún no tiene cruces");
@@ -108,7 +113,10 @@ public class OfficialCompetitionLinkService {
         edition.setLockDate(lockDate);
         // Lo cerrado ya enseña lo de todos: con las fechas oficiales no puede volver a abrirse.
         CustomLockService.LockState after = customLockService.state(edition);
-        if (filled && (before.fullyLocked() && !after.fullyLocked() || closedTies(after) < closedTies(before))) {
+        if (filled && !after.fullyLocked() && (before.fullyLocked()
+                || reopens(before, after, customFirst, officialTies(customFirst, officialFirst, names))
+                // Los cruces siguientes no tienen un equivalente seguro: vale con que uno se haya visto.
+                || customRounds.stream().skip(1).flatMap(List::stream).anyMatch(this::seenByMovingItsDate))) {
             throw BusinessException.conflict(
                     "Con ese cambio se volverían a abrir predicciones ya cerradas, que ya se ven. Inténtalo cuando se jueguen");
         }
@@ -117,8 +125,35 @@ public class OfficialCompetitionLinkService {
         return saved;
     }
 
-    private static long closedTies(CustomLockService.LockState state) {
-        return state.picks().stream().flatMap(List::stream).filter(Boolean::booleanValue).count();
+    /** Algún cruce que ya se ha visto (cerrado, o vuelto a abrir cambiándole la fecha) quedaría abierto en el oficial. */
+    private boolean reopens(CustomLockService.LockState before, CustomLockService.LockState after,
+                            List<Match> customFirst, int[] officialTie) {
+        for (int tie = 0; tie < customFirst.size(); tie++) {
+            if (seenByMovingItsDate(customFirst.get(tie)) && !after.pickLocked(0, officialTie[tie])) return true;
+            // Con otros emparejamientos, el cruce de cada ronda es aquel al que llegan los mismos equipos.
+            for (int round = 0; round < before.picks().size(); round++) {
+                if (before.pickLocked(round, tie >> round) && !after.pickLocked(round, officialTie[tie] >> round)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Quien lo movió tenía bloqueada su predicción, y en la competición oficial dejaría de estarlo. */
+    private boolean seenByMovingItsDate(Match tie) {
+        return dateChanges.existsByMatchId(tie.getId());
+    }
+
+    /** Posición en el cuadro oficial de cada cruce de la primera ronda personalizada. */
+    private static int[] officialTies(List<Match> custom, List<Match> official, Map<String, String> names) {
+        return custom.stream().mapToInt(tie -> {
+            String home = names.get(name(tie.getHomeTeam()));
+            return IntStream.range(0, official.size())
+                    .filter(index -> Objects.equals(home, name(official.get(index).getHomeTeam()))
+                            || Objects.equals(home, name(official.get(index).getAwayTeam())))
+                    .findFirst().orElseThrow();
+        }).toArray();
     }
 
     private List<Match> firstRound(Competition competition) {

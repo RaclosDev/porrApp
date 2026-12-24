@@ -15,6 +15,7 @@ import app.porrapp.model.Team;
 import app.porrapp.model.UserAccount;
 import app.porrapp.repository.CompetitionRepository;
 import app.porrapp.repository.EditionRepository;
+import app.porrapp.repository.MatchDateChangeRepository;
 import app.porrapp.repository.MatchRepository;
 import app.porrapp.repository.PredictionRepository;
 import app.porrapp.util.AppTime;
@@ -39,8 +40,9 @@ class OfficialCompetitionLinkServiceTest {
     private final MatchRepository matches = mock(MatchRepository.class);
     private final PredictionRepository predictions = mock(PredictionRepository.class);
     private final CustomLockService locks = mock(CustomLockService.class);
+    private final MatchDateChangeRepository dateChanges = mock(MatchDateChangeRepository.class);
     private final OfficialCompetitionLinkService service = new OfficialCompetitionLinkService(
-            editions, competitions, matches, predictions, mock(ScoreInvalidationService.class), locks);
+            editions, competitions, matches, predictions, mock(ScoreInvalidationService.class), locks, dateChanges);
 
     {
         when(locks.state(any())).thenReturn(state(false, false));
@@ -165,6 +167,43 @@ class OfficialCompetitionLinkServiceTest {
         when(predictions.findByEditionLeagueId(7L)).thenReturn(List.of());
         when(locks.state(any())).thenReturn(state(true, true), state(false, false));
         linkedLock(null);
+    }
+
+    /** Pasa a la oficial un cuadro relleno de dos cruces; allí van en el orden contrario. */
+    private void linkTwoTies(List<Boolean> closedBefore, List<Boolean> closedAfter) {
+        PredictionDataDTO data = new PredictionDataDTO();
+        data.setCustomRounds(List.of(List.of("T1", "BLG"), List.of("T1")));
+        when(predictions.findByEditionLeagueId(7L)).thenReturn(List.of(Prediction.builder().bracketData(data).build()));
+        when(matches.findByCompetitionId(30L)).thenReturn(List.of(
+                match(1, custom, "bracket-1", "T1", "KC", 0), match(2, custom, "bracket-1", "BLG", "DK", 3)));
+        when(matches.findByCompetitionId(19L)).thenReturn(List.of(
+                match(767, worlds, "sf", "BLG", "DK", 0), match(768, worlds, "sf", "T1", "KC", 3)));
+        Edition edition = Edition.builder().id(5L).league(league).competition(custom)
+                .poolFormat(PoolFormat.KNOCKOUTS_ONLY).lockMode(PredictionLockMode.PER_MATCH).build();
+        when(editions.findByLeagueIdAndStatus(7L, "ACTIVE")).thenReturn(Optional.of(edition));
+        when(editions.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(competitions.findById(19L)).thenReturn(Optional.of(worlds));
+        when(locks.state(any())).thenReturn(ties(closedBefore), ties(closedAfter));
+        service.link(7L, "admin@test.dev", 19L);
+    }
+
+    private static CustomLockService.LockState ties(List<Boolean> closed) {
+        return new CustomLockService.LockState(PredictionLockMode.PER_MATCH, 0, null, List.of(),
+                List.of(closed, List.of(false)), closed.contains(true), false, null);
+    }
+
+    @Test
+    void theTieAlreadySeenIsTheOneThatMustStayClosed() {
+        // T1-KC, cerrado; en la oficial el cerrado es el otro, aunque también haya uno.
+        assertThrows(BusinessException.class, () -> linkTwoTies(List.of(true, false), List.of(true, false)));
+        linkTwoTies(List.of(true, false), List.of(false, true));
+    }
+
+    @Test
+    void aTieSeenByMovingItsDateDoesNotComeBackOpen() {
+        when(dateChanges.existsByMatchId(1L)).thenReturn(true);
+        assertThrows(BusinessException.class, () -> linkTwoTies(List.of(false, false), List.of(true, false)));
+        linkTwoTies(List.of(false, false), List.of(false, true));
     }
 
     @Test
