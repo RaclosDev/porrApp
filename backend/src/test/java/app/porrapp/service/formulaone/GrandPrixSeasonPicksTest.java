@@ -32,6 +32,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -106,6 +107,20 @@ class GrandPrixSeasonPicksTest {
                 .racePoleDriverId(winner)
                 .pointsAwarded(points)
                 .build();
+    }
+
+    @Test
+    @DisplayName("Cierra en el segundo en que empieza la clasificación, o antes si se anula, y sin fecha no se abre")
+    void locksWithTheQualifying() {
+        Match open = grandPrix(1, now, false);
+        assertFalse(GrandPrixService.isLocked(edition, open, now.minusSeconds(1)));
+        assertTrue(GrandPrixService.isLocked(edition, open, now));
+        assertTrue(GrandPrixService.isLocked(edition, open, now.plusSeconds(1)));
+        assertTrue(GrandPrixService.isLocked(edition, grandPrix(2, null, false), now));
+        for (MatchStatusNormalized status : MatchStatusNormalized.values()) {
+            open.setStatus(status);
+            assertEquals(!status.isOpenForPrediction(), GrandPrixService.isLocked(edition, open, now.minusSeconds(1)));
+        }
     }
 
     @Test
