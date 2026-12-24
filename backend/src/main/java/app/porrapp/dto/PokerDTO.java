@@ -400,7 +400,8 @@ public final class PokerDTO {
         }
     }
 
-    public record Player(long id, String name, boolean guest, Long userId, String avatarUrl) {
+    /** {@code separable}: su cuenta ya dijo quién es y la administración puede corregirlo. */
+    public record Player(long id, String name, boolean guest, Long userId, String avatarUrl, boolean separable) {
     }
 
     public record Result(long playerId, String name, int place, long paidCents, long prizeCents,

@@ -80,12 +80,8 @@ export default function LeagueGuestsSection({
 
 /** Póker: quien se fue o fue expulsado y conserva su jugador; separarlo lo devuelve a los invitados. */
 function FormerPlayers({ leagueId, memberIds }: { leagueId: number; memberIds: number[] }) {
-  const { key, fetch } = pokerSource(leagueId);
-  const { data } = useQuery({ queryKey: key, queryFn: fetch });
-  const { separate, separating } = useSeparatePlayer(leagueId);
-  const former = (data?.players ?? []).filter(
-    ({ userId }) => userId != null && !memberIds.includes(userId),
-  );
+  const { separate, separating, separable } = useSeparatePlayer(leagueId);
+  const former = separable.filter(({ userId }) => userId != null && !memberIds.includes(userId));
   if (former.length === 0) return null;
   return (
     <section className="league-admin-card" aria-labelledby="league-former-title">
