@@ -84,13 +84,14 @@ export default function PokerLivePlayers({ league, session, busy, change, editor
     <fieldset className="poker-live-players">
       <legend>Jugadores · {session.entries.length}</legend>
       <ul className="poker-late-list">
-        {session.entries.map((entry) => {
+        {session.entries.map((entry, seat) => {
           const paid =
             buyInCents +
             (rebuy?.costCents ?? 0) * entry.rebuys +
             (addOn?.costCents ?? 0) * entry.addOns;
           return (
-            <li key={entry.playerId} className={editor ? 'is-editing' : undefined}>
+            // Por sitio: al cambiar a un jugador por otro, el foco vuelve a su botón.
+            <li key={seat} className={editor ? 'is-editing' : undefined}>
               <RosterAvatar playerId={entry.playerId} name={entry.name} size={36} />
               <span>
                 <span className="poker-late-name">{entry.name}</span>

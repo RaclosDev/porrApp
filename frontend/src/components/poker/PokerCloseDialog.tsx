@@ -6,7 +6,7 @@ import DialogBackdrop from '../DialogBackdrop';
 import InfoTip from '../InfoTip';
 import { useDialogFocus } from '../../hooks/useDialogFocus';
 import type { PactPoints, PokerPayout } from '../../services/endpoints/poker';
-import { draftPrizes, draftValid, type PrizeDraft } from './PokerPrizeShares';
+import { draftPrizes, draftValid, sharesTotal, type PrizeDraft } from './PokerPrizeShares';
 import DecimalInput from './settings/DecimalInput';
 import { MONEY_NOTE, euros, eurosRounded, fullPrizes } from './pokerFormat';
 import { suggestPayouts, type MoneySplit } from './pokerPayouts';
@@ -91,7 +91,9 @@ export default function PokerCloseDialog({
   const dialogRef = useRef<HTMLDivElement>(null);
   // El reparto por puesto se cambia en juego; aquí solo sirve de base para sugerir.
   const draft = initial;
-  const placePrizes = draftValid(initial, pot) ? draftPrizes(initial, pot) : [];
+  const placePrizes = draftPrizes(initial, pot);
+  /** Cuánto pasan del bote los premios fijos, p. ej. porque se quitó una recompra. */
+  const over = draftValid(initial, pot) ? 0 : sharesTotal(placePrizes) - pot;
   const pact = counted && standings.filter((row) => row.chips !== undefined).length > 1;
   const [money, setMoney] = useState<MoneySplit>(counted ? 'ICM' : 'EQUAL');
   const suggest = (nextDraft: PrizeDraft, nextMoney: MoneySplit) =>
@@ -102,9 +104,7 @@ export default function PokerCloseDialog({
       prizePoints,
       forPlaying,
     });
-  const [payouts, setPayouts] = useState(() =>
-    draftValid(initial, pot) ? suggest(initial, money) : [],
-  );
+  const [payouts, setPayouts] = useState(() => suggest(initial, money));
   // Se ven los que siguen en la mesa y los que cobran algo; los demás, uno a uno si se acuerda darles algo.
   const [shown, setShown] = useState(() =>
     payouts.reduce(
@@ -122,7 +122,6 @@ export default function PokerCloseDialog({
     points: Number.isNaN(row.points) ? 0 : row.points,
   }));
   const valid =
-    draftValid(draft, pot) &&
     filled.length === standings.length &&
     filled.every(
       (row) =>
@@ -146,7 +145,7 @@ export default function PokerCloseDialog({
 
   function changeMoney(next: MoneySplit) {
     setMoney(next);
-    if (draftValid(draft, pot)) setPayouts(suggest(draft, next));
+    setPayouts(suggest(draft, next));
   }
 
   function editPayout(playerId: number, change: Partial<PokerPayout>) {
@@ -204,6 +203,11 @@ export default function PokerCloseDialog({
                 </InfoTip>
               )}
             </legend>
+            {over > 0 && leftover < 0 && (
+              <p className="poker-note is-warning" role="alert">
+                Los premios fijos pasan del bote en {euros(over)}.
+              </p>
+            )}
             {pact && (
               <div
                 className="poker-prize-mode"

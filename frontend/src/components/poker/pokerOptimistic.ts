@@ -1,5 +1,9 @@
 import type { PokerLeagueData, PokerSession } from '../../services/endpoints/poker';
 
+/** Torneos abiertos; si el servidor aún no envía la lista, al menos el actual. */
+export const openSessions = (data: PokerLeagueData | undefined) =>
+  data?.upcoming ?? (data?.current ? [data.current] : []);
+
 /** Cómo queda la liga con lo que el cambio va a dejar, pintado antes de que conteste el servidor. */
 export type PokerPreview = (league: PokerLeagueData) => PokerLeagueData;
 

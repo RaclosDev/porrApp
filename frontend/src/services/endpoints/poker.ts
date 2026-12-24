@@ -36,6 +36,8 @@ export interface PokerSettings {
    * los puntos son uno por jugador más uno por entrada para los que cobran. Manda sobre el resto.
    */
   prizesByEntries?: boolean | null;
+  /** El dinero se cambió a mano en un torneo según entradas: los puntos siguen yendo según entradas. */
+  pointsByEntries?: boolean | null;
 }
 
 export type PactPoints = 'EQUAL' | 'ICM';
@@ -104,6 +106,8 @@ export interface PokerSession {
   clock: BlindClock | null;
   potCents: number;
   prizes: number[];
+  /** Puntos de liga de cada puesto, sin el de presentarse. */
+  placePoints?: number[];
   results: PokerResult[];
   /** Bote menos lo repartido al cerrar; negativo si se repartió de más. */
   leftoverCents?: number;

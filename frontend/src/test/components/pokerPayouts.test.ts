@@ -27,6 +27,9 @@ describe('pokerPayouts', () => {
     expect(three.reduce((sum, value) => sum + value, 0)).toBeCloseTo(19000);
     expect(three[0]).toBeGreaterThan(three[1]);
     expect(icm([0, 0], [100, 50])).toEqual([75, 75]);
+    // Más de 31 jugadores, a partes iguales.
+    icm(new Array<number>(33).fill(100), [3300]).forEach((value) => expect(value).toBeCloseTo(100));
+    expect(icm([...new Array<number>(32).fill(0), 100], [500, 0])[32]).toBeCloseTo(500);
   });
 
   it('redondea sin pasarse del total y deja el resto de las partes iguales como sobrante', () => {

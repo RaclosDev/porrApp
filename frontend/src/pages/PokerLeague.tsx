@@ -32,6 +32,10 @@ import { pokerRoutes, type PokerSection } from '../components/poker/pokerRoutes'
 import PokerFreeTable from '../components/poker/PokerFreeTable';
 import PokerLastResult from '../components/poker/live/PokerLastResult';
 import { draftKeyOf } from '../components/poker/settings/draftStorage';
+import {
+  saveOpenedSession,
+  type EditOutcome,
+} from '../components/poker/settings/saveOpenedSession';
 import { warmCrupier3d } from '../components/poker/crupier/Crupier3D';
 import PokerLivePlayers from '../components/poker/PokerLivePlayers';
 import PokerEditLog from '../components/poker/PokerEditLog';
@@ -49,14 +53,14 @@ import {
 import { pokerHistoryQuery, pokerLeagueQuery } from '../services/leagueScreenQueries';
 import { queryKeys } from '../services/queryKeys';
 import { applyOptimistic, type OptimisticChange } from '../services/optimistic';
-import { withAttendance, type PokerPreview } from '../components/poker/pokerOptimistic';
+import {
+  openSessions,
+  withAttendance,
+  type PokerPreview,
+} from '../components/poker/pokerOptimistic';
 import { useLivePollInterval } from '../services/socketStatus';
 import { errorMessage } from '../utils/errors';
 import '../styles/poker.css';
-
-/** Torneos abiertos; si el servidor aún no envía la lista, al menos el actual. */
-const openSessions = (data: PokerLeagueData | undefined) =>
-  data?.upcoming ?? (data?.current ? [data.current] : []);
 
 /** El último torneo cerrado, si sigue dentro de las 24 horas en que se puede reabrir. */
 const REOPEN_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -89,9 +93,11 @@ export default function PokerLeague({
   // Quien llega con el enlace de un torneo: se le pregunta si se apunta antes de hacerlo.
   const invitedTo = searchParams.get('invitacion') === '1' ? requestedSession : null;
   // Desde Inicio, «Programar otro torneo» llega a la mesa con el formulario ya abierto.
-  const [form, setForm] = useState<'new' | 'edit' | null>(() =>
+  // Al editar se guarda qué torneo era y cómo estaba: si desaparece o empieza, no se pasa a otro.
+  const [form, setForm] = useState<'new' | PokerSession | null>(() =>
     searchParams.get('nuevo') === '1' ? 'new' : null,
   );
+  const editingId = form !== null && form !== 'new' ? form.id : null;
   /**
    * Tras cerrar un torneo, ventana de propina para el crupier (apoyar el proyecto). Llega en el
    * estado de la navegación porque el historial monta la página de nuevo.
@@ -131,6 +137,15 @@ export default function PokerLeague({
     const shown = open.find(({ id }) => String(id) === requestedSession) ?? open[0];
     watching.current = shown?.startedAt != null ? shown.id : null;
   }, [view, query.data, requestedSession, client, leagueId]);
+  const editedGone =
+    editingId !== null &&
+    query.data !== undefined &&
+    !openSessions(query.data).some(({ id }) => id === editingId);
+  useEffect(() => {
+    if (!editedGone) return;
+    setForm(null);
+    toast.error('Ese torneo ya no está abierto');
+  }, [editedGone]);
   const history = useQuery({
     ...pokerHistoryQuery(leagueId),
     // Fuera de la mesa, o con el formulario nuevo abierto, no depende de la liga: se pide a la vez.
@@ -393,7 +408,7 @@ export default function PokerLeague({
               {form === null && current && finished && (
                 <PokerLastResult session={finished} free={false} />
               )}
-              {league.owner && (form === 'new' || (form === 'edit' && current)) ? (
+              {league.owner && form !== null ? (
                 form === 'new' && history.isPending ? (
                   <PaperLoading label="Cargando la configuración" />
                 ) : form === 'new' && history.isError ? (
@@ -405,53 +420,59 @@ export default function PokerLeague({
                   </section>
                 ) : (
                   (() => {
-                    const inPlay = form === 'edit' && current?.startedAt != null;
+                    const edited =
+                      form === 'new' ? null : (upcoming.find(({ id }) => id === form.id) ?? form);
+                    // Si empieza mientras se edita, el formulario sigue como se abrió, con lo escrito.
+                    const inPlay = form !== 'new' && form.startedAt !== null;
                     const editMode = inPlay && league.editor === true;
                     const settingsForm = (
                       <PokerSettingsForm
-                        key={form}
-                        editing={form === 'edit'}
+                        key={edited?.id}
+                        editing={edited !== null}
                         draftKey={
                           form === 'new' ? draftKeyOf(league.id, league.myPlayerId) : undefined
                         }
                         inPlay={editMode}
                         live={
-                          inPlay && !editMode ? (
+                          inPlay && edited && !editMode ? (
                             <PokerLivePlayers
                               league={league}
-                              session={current}
+                              session={edited}
                               busy={busy}
                               change={change}
                             />
                           ) : undefined
                         }
-                        date={(form === 'edit' && current?.date) || todayIso()}
-                        place={form === 'edit' ? current?.place : undefined}
-                        time={form === 'edit' ? current?.time : undefined}
+                        date={edited?.date ?? todayIso()}
+                        place={edited?.place}
+                        time={edited?.time}
                         places={savedPlaces([...upcoming, ...(history.data ?? [])])}
                         templates={form === 'new' ? history.data : undefined}
-                        settings={
-                          (form === 'edit' ? current?.settings : undefined) ??
-                          lastPlayed?.settings ??
-                          defaultSettings
-                        }
+                        settings={edited?.settings ?? lastPlayed?.settings ?? defaultSettings}
                         busy={busy}
                         onCancel={() => {
                           setForm(null);
                           if (searchParams.has('nuevo'))
                             navigate(location.pathname, { replace: true });
                         }}
-                        onSave={async (date, settings, place, time) => {
+                        onSave={async (date, settings, place, time, opened) => {
+                          if (edited && opened) {
+                            const outcome: EditOutcome = {};
+                            const saved = await change(() =>
+                              saveOpenedSession(client, league.id, edited.id, outcome, {
+                                opened,
+                                date,
+                                settings,
+                                place,
+                                time,
+                              }),
+                            );
+                            if (saved && !outcome.gone) setForm(null);
+                            return outcome.clash ?? saved;
+                          }
                           const before = new Set(upcoming.map((session) => session.id));
                           const saved = await change(() =>
-                            savePokerSession(
-                              league.id,
-                              date,
-                              settings,
-                              form === 'edit' ? (current ?? undefined) : undefined,
-                              place,
-                              time,
-                            ),
+                            savePokerSession(league.id, date, settings, undefined, place, time),
                           );
                           if (saved) {
                             setForm(null);
@@ -459,27 +480,26 @@ export default function PokerLeague({
                             const created = client
                               .getQueryData<PokerLeagueData>(key)
                               ?.upcoming?.find((session) => !before.has(session.id));
-                            if (form === 'new')
-                              navigate(
-                                created
-                                  ? `${location.pathname}?torneo=${created.id}`
-                                  : location.pathname,
-                                { replace: true },
-                              );
+                            navigate(
+                              created
+                                ? `${location.pathname}?torneo=${created.id}`
+                                : location.pathname,
+                              { replace: true },
+                            );
                           }
                           return saved;
                         }}
                       />
                     );
-                    return editMode && current ? (
+                    return editMode && edited ? (
                       <PokerEditMode
                         league={league}
-                        session={current}
+                        session={edited}
                         busy={busy}
                         change={change}
                         edit={(action, playerId, extra, preview) =>
                           change(
-                            () => pokerCommand(league.id, current, action, playerId, extra),
+                            () => pokerCommand(league.id, edited, action, playerId, extra),
                             preview,
                           )
                         }
@@ -494,11 +514,13 @@ export default function PokerLeague({
               ) : current ? (
                 current.startedAt === null ? (
                   <PokerRegistration
+                    // Si este torneo desaparece, la lista abierta de jugadores no pasa a apuntar en otro.
+                    key={current.id}
                     league={league}
                     session={current}
                     busy={busy}
                     change={change}
-                    onEdit={() => setForm('edit')}
+                    onEdit={() => setForm(current)}
                   />
                 ) : (
                   <>
@@ -512,7 +534,7 @@ export default function PokerLeague({
                       serverNow={league.serverNow}
                       receivedAt={query.dataUpdatedAt}
                       lastWinnerIds={lastWinnerIds(history.data)}
-                      onEdit={() => setForm('edit')}
+                      onEdit={() => setForm(current)}
                       onCommand={async (action, playerId, extra) => {
                         // «Deshacer» sale segundos después: con la revisión de ahora, no la de entonces.
                         const saved = await change(() => {

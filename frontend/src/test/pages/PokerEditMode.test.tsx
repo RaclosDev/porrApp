@@ -149,6 +149,30 @@ it('cambia a un jugador por otro de la liga o por un invitado nuevo', async () =
   );
 });
 
+it('tras cambiar a un jugador, el foco vuelve a su sitio con quien ha entrado', async () => {
+  let data = league;
+  api.mockImplementation(async (path: string, options?: { method?: string }) => {
+    if (path.endsWith('/history')) return [];
+    if (options?.method === 'POST') {
+      const swapped = {
+        ...session,
+        revision: 6,
+        entries: [session.entries[0], { ...session.entries[1], playerId: 3, name: 'Lauri' }],
+      };
+      data = { ...league, current: swapped };
+    }
+    return data;
+  });
+  renderLeague();
+  fireEvent.click(await screen.findByRole('button', { name: 'Editar el torneo' }));
+  const opener = await screen.findByRole('button', { name: 'Cambiar a Luis por otro jugador' });
+  opener.focus();
+  fireEvent.click(opener);
+  fireEvent.click(await screen.findByRole('button', { name: 'Poner a Lauri en lugar de Luis' }));
+  const next = await screen.findByRole('button', { name: 'Cambiar a Lauri por otro jugador' });
+  await waitFor(() => expect(next).toHaveFocus());
+});
+
 it('va a otro nivel y fija el tiempo restante desde la pestaña Reloj', async () => {
   await openEditor();
   fireEvent.click(await screen.findByRole('tab', { name: 'Reloj' }));

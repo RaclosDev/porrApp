@@ -8,7 +8,16 @@ import { placeFrom } from './pokerPlace';
 import BlindsStep from './settings/BlindsStep';
 import PrizesStep from './settings/PrizesStep';
 import { clearDraft, loadDraft, saveDraft } from './settings/draftStorage';
-import { draftFrom, hasAnte, levelsError, type Schedule } from './settings/settingsDraft';
+import {
+  draftFrom,
+  hasAnte,
+  levelsError,
+  mergeChanges,
+  newFormat,
+  scheduleOf,
+  type Schedule,
+  type TournamentFormat,
+} from './settings/settingsDraft';
 import TournamentStep from './settings/TournamentStep';
 
 /** Pasos del formulario, para no enseñarlo todo de golpe. */
@@ -36,12 +45,15 @@ interface Props {
   inPlay?: boolean;
   busy: boolean;
   onCancel: () => void;
+  /** Si otra persona lo cambió mientras tanto, no guarda y devuelve cómo ha quedado. */
   onSave: (
     date: string,
     settings: PokerSettings,
     place: PokerPlace | null,
     time: string | null,
-  ) => Promise<boolean>;
+    /** Al editar, cómo estaba el torneo al abrir el formulario. */
+    opened?: TournamentFormat,
+  ) => Promise<boolean | TournamentFormat>;
 }
 
 export default function PokerSettingsForm({
@@ -65,14 +77,12 @@ export default function PokerSettingsForm({
     saved
       ? // Un borrador de otro día no deja puesta una fecha ya pasada.
         { ...saved.schedule, day: saved.schedule.day < date ? date : saved.schedule.day }
-      : {
-          day: date,
-          hour: time ?? '',
-          placeName: place?.name ?? '',
-          placeAddress: place?.address ?? '',
-        },
+      : scheduleOf({ date, settings, place, time }),
   );
-  const [draft, setDraft] = useState(() => saved?.draft ?? draftFrom(settings));
+  const [opened, setOpened] = useState<TournamentFormat>({ date, settings, place, time });
+  const [draft, setDraft] = useState(
+    () => saved?.draft ?? draftFrom(editing ? settings : newFormat(settings)),
+  );
   const [anteEnabled, setAnteEnabled] = useState(() => saved?.anteEnabled ?? hasAnte(settings));
   /** El torneo del que salen los ajustes con los que se abre el formulario. */
   const [templateId, setTemplateId] = useState(() =>
@@ -98,7 +108,7 @@ export default function PokerSettingsForm({
   /** Sustituye todos los ajustes por los de un torneo jugado; la fecha elegida se queda. */
   function copyFormat(source: PokerSession) {
     setTemplateId(source.id);
-    setDraft(draftFrom(source.settings));
+    setDraft(draftFrom(newFormat(source.settings)));
     setAnteEnabled(hasAnte(source.settings));
     setShowPoints(Boolean(source.settings.prizePoints));
     setError('');
@@ -126,6 +136,16 @@ export default function PokerSettingsForm({
   // «Atrás» vuelve al paso anterior en vez de salir y perder lo escrito.
   useBackToClose(() => goTo(step - 1), step > 0);
 
+  /** Suma a lo escrito lo que otra persona guardó mientras tanto. */
+  function takeIn(theirs: TournamentFormat) {
+    setSchedule((mine) => mergeChanges(scheduleOf(opened), mine, scheduleOf(theirs)));
+    setDraft((mine) => mergeChanges(draftFrom(opened.settings), mine, draftFrom(theirs.settings)));
+    if (anteEnabled === hasAnte(opened.settings)) setAnteEnabled(hasAnte(theirs.settings));
+    if (showPoints === Boolean(opened.settings.prizePoints))
+      setShowPoints(Boolean(theirs.settings.prizePoints));
+    setOpened(theirs);
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
@@ -151,13 +171,12 @@ export default function PokerSettingsForm({
       })),
     };
     const { day, hour, placeName, placeAddress } = schedule;
-    const done = await onSave(
-      day,
-      settingsToSave,
-      placeFrom(placeName, placeAddress),
-      hour || null,
-    );
-    if (done) clearDraft(draftKey);
+    const where = placeFrom(placeName, placeAddress);
+    const done = await (editing
+      ? onSave(day, settingsToSave, where, hour || null, opened)
+      : onSave(day, settingsToSave, where, hour || null));
+    if (typeof done === 'object') takeIn(done);
+    else if (done) clearDraft(draftKey);
   }
 
   return (
