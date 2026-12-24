@@ -281,7 +281,7 @@ class WebSocketServiceTest {
         service.authenticate(removed, 8L);
 
         service.notifyLeagueChanged(10L);
-        service.notifyRemovedFromLeague(10L, 8L);
+        service.notifyRemovedFromLeague(10L, java.util.Set.of(8L));
 
         verify(member, times(1)).sendMessage(any());
         var sent = org.mockito.ArgumentCaptor.forClass(org.springframework.web.socket.TextMessage.class);
