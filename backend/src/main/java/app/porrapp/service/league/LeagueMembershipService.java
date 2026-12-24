@@ -141,6 +141,7 @@ public class LeagueMembershipService {
                     .creator(u.getId().equals(group.getAdminUserId()))
                     .paymentStatus(paymentStatus)
                     .joinedAt(m.getJoinedAt())
+                    .unpaidSince(paymentStatus == null ? null : m.getUnpaidSince())
                     .admin(isAdmin)
                     .avatarUrl(u.getAvatarUrl())
                     .build());

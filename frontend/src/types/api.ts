@@ -757,6 +757,8 @@ export interface GroupMember {
   /** null en las ligas públicas, que no tienen pagos. */
   paymentStatus: PaymentStatus | null;
   joinedAt: string | null;
+  /** Cuándo dejó de estar pagado quien ya lo estaba. */
+  unpaidSince?: string | null;
   isAdmin: boolean;
   avatarUrl: string | null;
 }

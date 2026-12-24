@@ -112,6 +112,29 @@ class LeagueRepeatIntegrationTest {
     }
 
     @Test
+    @DisplayName("Quien deja de estar pagado guarda desde cuándo; quien no ha pagado nunca, no")
+    void remembersSinceWhenAPaidMemberIsUnpaid() {
+        League league = leagueSetupService.create(official("Con cuota"), new LeagueSetup("Bizum a Ana", true,
+                ScoringRuleSet.builder().correctSignPoints(4).build(), PredictionLockMode.PER_MATCH, 30, null, null));
+        membershipService.join(league.getId(), ana.getGoogleEmail());
+        String boss = admin.getGoogleEmail();
+        membershipService.setPayment(league.getId(), ana.getId(), boss, "PENDING");
+        assertThat(unpaidSince(league)).isNull();
+        membershipService.setPayment(league.getId(), ana.getId(), boss, "PAID");
+        membershipService.setPayment(league.getId(), ana.getId(), boss, "PENDING");
+        Instant since = unpaidSince(league);
+        assertThat(since).isNotNull();
+        membershipService.setPayment(league.getId(), ana.getId(), boss, "PENDING");
+        assertThat(unpaidSince(league)).isEqualTo(since);
+        membershipService.setPayment(league.getId(), ana.getId(), boss, "PAID");
+        assertThat(unpaidSince(league)).isNull();
+    }
+
+    private Instant unpaidSince(League league) {
+        return memberships.findById(new Membership.MembershipId(ana.getId(), league.getId())).orElseThrow().getUnpaidSince();
+    }
+
+    @Test
     @DisplayName("La liga nueva nace con los mismos miembros y ajustes en la temporada nueva; la vieja no cambia")
     void repeatsWithTheSameMembersAndSettings() {
         League old = leagueSetupService.create(official("Los del barrio"), new LeagueSetup("Bizum a Ana", true,

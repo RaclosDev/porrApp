@@ -507,6 +507,39 @@ it('lee cantidades en euros con coma o punto', () => {
   ]);
 });
 
+it('marcar a alguien sin pagar no toca los pagos ya acabados, y sale del que está en juego', () => {
+  const people = prizePlayers(
+    [
+      { id: 1, userId: 1, name: 'Ana', total: 9, pending: true },
+      { id: 2, userId: 2, name: 'Luis', total: 3, pending: false },
+      { id: 3, userId: 3, name: 'Eva', total: 5, pending: true },
+    ] as ParticipantScore[],
+    [
+      { userId: 1, joinedAt: null, unpaidSince: '2026-12-05T10:00:00Z' },
+      { userId: 3, joinedAt: null, unpaidSince: null },
+    ],
+  );
+  const done = (number: number, endDate: string) => ({ ...round(number, { 1: 9, 2: 3 }), endDate });
+  const pay = prizePeriods({
+    config: config({ roundsPerPayment: 1 }),
+    rounds: [
+      done(1, '2026-12-03T20:00:00Z'),
+      done(2, '2026-12-07T20:00:00Z'),
+      round(3, { 1: 9, 2: 3 }, 'live'),
+    ],
+    players: people,
+    ended: false,
+    now: NOW,
+  });
+  // Ana estaba pagada al acabar el primero; Eva no ha pagado nunca.
+  expect(pay.map((period) => period.players.map((p) => p.name))).toEqual([
+    ['Ana', 'Luis'],
+    ['Luis'],
+    ['Luis'],
+  ]);
+  expect(pay[0].rounds[0].winners[0].player.name).toBe('Ana');
+});
+
 describe('quien entra con un pago ya acabado', () => {
   const ended = (number: number, points: Record<string, number>): MatchdayPoints => ({
     ...round(number, points),

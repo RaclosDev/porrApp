@@ -21,6 +21,8 @@ export interface PrizePlayer {
   total: number;
   /** Cuándo entró en la liga; sin él, no se sabe. */
   joinedAt?: string | null;
+  /** Tiene la cuota pendiente desde entonces: solo juega los pagos que ya habían acabado. */
+  unpaidSince?: string | null;
 }
 
 /** `done`: ya no cambia; `live`: se está jugando y el premio es provisional; `upcoming`: sin empezar. */
@@ -133,11 +135,13 @@ export function prizeRounds(
 
 export function prizePlayers(
   rows: ParticipantScore[],
-  members: Pick<GroupMember, 'userId' | 'joinedAt'>[] = [],
+  members: Pick<GroupMember, 'userId' | 'joinedAt' | 'unpaidSince'>[] = [],
 ): PrizePlayer[] {
-  const joined = new Map(members.map((member) => [member.userId, member.joinedAt]));
+  const byUser = new Map(members.map((member) => [member.userId, member]));
+  const memberOf = (row: ParticipantScore) =>
+    row.userId != null ? byUser.get(row.userId) : undefined;
   return rows
-    .filter((row) => !row.pending)
+    .filter((row) => !row.pending || memberOf(row)?.unpaidSince)
     .map((row) => ({
       key: row.userId != null ? `u${row.userId}` : `p${row.id}`,
       name: row.name || 'Anónimo',
@@ -145,7 +149,8 @@ export function prizePlayers(
       avatarUrl: row.avatarUrl,
       predictionId: row.id ?? null,
       total: row.total || 0,
-      joinedAt: row.userId != null ? joined.get(row.userId) : null,
+      joinedAt: memberOf(row)?.joinedAt,
+      unpaidSince: row.pending ? memberOf(row)?.unpaidSince : null,
     }));
 }
 
@@ -202,15 +207,22 @@ function excludedAt(config: PrizesConfig, rounds: MatchdayPoints[], key: string)
   return new Set();
 }
 
+/** El último partido de esas jornadas; sin las fechas no se sabe, y `Math.max` con un NaN da NaN. */
+const lastMatch = (chunk: MatchdayPoints[]) =>
+  Math.max(...chunk.map((round) => Date.parse(round.endDate ?? '')));
+
 /** Entró en la liga después del último partido de esas jornadas y no sumó nada en ellas. */
 function joinedLate(player: PrizePlayer, chunk: MatchdayPoints[]): boolean {
-  const ends = chunk.map((round) => Date.parse(round.endDate ?? ''));
-  // Sin las fechas (o la de alta) no se sabe: cuenta como siempre. `Math.max` con un NaN da NaN.
+  // Sin las fechas (o la de alta) cuenta como siempre.
   return (
-    Date.parse(player.joinedAt ?? '') > Math.max(...ends) &&
+    Date.parse(player.joinedAt ?? '') > lastMatch(chunk) &&
     chunk.every((round) => roundPoints(round, player) === 0)
   );
 }
+
+/** Con la cuota pendiente solo juega los pagos que acabaron estando pagado. */
+const paidThen = (player: PrizePlayer, chunk: MatchdayPoints[], over: boolean) =>
+  !player.unpaidSince || (over && Date.parse(player.unpaidSince) > lastMatch(chunk));
 
 /** Los pagos de la liga, en orden, con lo que gana cada uno en cada premio. */
 export function prizePeriods({
@@ -273,7 +285,9 @@ export function prizePeriods({
     const key = chunk[0]?.label ?? '';
     const out = excludedAt(config, rounds, key);
     const over = chunk.length > 0 && (whole ? ended : chunk.every((round) => round.finished));
-    const eligible = over ? players.filter((player) => !joinedLate(player, chunk)) : players;
+    const eligible = players.filter(
+      (player) => paidThen(player, chunk, over) && !(over && joinedLate(player, chunk)),
+    );
     const inPlay = eligible.filter((player) => !out.has(player.key));
     const potCents = inPlay.length * terms.feeCents;
     const roundsCents = chunk.length ? Math.floor((potCents * terms.roundPercent) / 100) : 0;
