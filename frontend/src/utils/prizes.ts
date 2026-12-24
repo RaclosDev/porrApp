@@ -9,7 +9,7 @@ import type {
   PoolFormat,
   SeasonPhase,
 } from '../types/api';
-import type { PrizesConfig } from '../services/endpoints/prizes';
+import type { PaidTerms, PrizesConfig } from '../services/endpoints/prizes';
 
 export interface PrizePlayer {
   /** `u` + id de usuario o, sin cuenta, `p` + id de su predicción. */
@@ -45,6 +45,10 @@ export interface PrizePeriod {
   /** Primera jornada que cubre el pago; vacío si la liga no va por jornadas. */
   key: string;
   status: PrizeStatus;
+  /** Terminado y sin más jornadas que se le puedan sumar: cambiar los ajustes ya no lo toca. */
+  closed: boolean;
+  /** Lo que ha puesto cada uno en él. */
+  feeCents: number;
   /** Jornadas que cubre; vacío si la liga no va por jornadas. */
   labels: string[];
   players: PrizePlayer[];
@@ -170,6 +174,8 @@ function award(
   };
 }
 
+type Terms = Omit<PaidTerms, 'through'>;
+
 interface PrizeInput {
   config: PrizesConfig;
   /** Las de `prizeRounds`; vacío si la liga no va por jornadas. */
@@ -213,24 +219,38 @@ export function prizePeriods({
   const indexOf = (label: string | null) => rounds.findIndex((round) => round.label === label);
   const from = Math.max(0, indexOf(config.fromRound));
   const to = indexOf(config.toRound);
-  const played = rounds.slice(from, to >= from ? to + 1 : undefined);
-  // Toda la competición: el premio final va por la clasificación general, con pichichi y demás extras.
-  const whole = !config.roundsPerPayment && !config.fromRound && !config.toRound;
-  const size = config.roundsPerPayment || played.length || 1;
-  const chunks: MatchdayPoints[][] = [];
-  for (let start = 0; start < played.length; start += size) {
-    chunks.push(played.slice(start, start + size));
+  const end = to >= from ? to : rounds.length - 1;
+  const previous = config.previous ?? [];
+  const chunks: { chunk: MatchdayPoints[]; terms: Terms; full: boolean }[] = [];
+  for (let start = from; start <= end;) {
+    // Los pagos que ya habían terminado cuando se cambiaron los ajustes van con lo que valía entonces.
+    const paid = previous.find((terms) => indexOf(terms.through) >= start);
+    const terms = paid ?? config;
+    const last = paid ? Math.min(end, indexOf(paid.through)) : end;
+    const size = terms.roundsPerPayment || last - start + 1;
+    const chunk = rounds.slice(start, Math.min(start + size, last + 1));
+    const full = Boolean(paid) || to >= from || chunk.length === terms.roundsPerPayment;
+    chunks.push({ chunk, terms, full });
+    start += chunk.length;
   }
-  if (!chunks.length) chunks.push([]);
+  if (!chunks.length) {
+    chunks.push({ chunk: [], terms: (ended && previous[0]) || config, full: false });
+  }
 
-  return chunks.map((chunk) => {
+  return chunks.map(({ chunk, terms, full }) => {
+    // Toda la competición: el premio final va por la clasificación general, con pichichi y demás extras.
+    const whole =
+      !terms.roundsPerPayment &&
+      !config.fromRound &&
+      !config.toRound &&
+      chunk.length === rounds.length;
     const key = chunk[0]?.label ?? '';
     const out = excludedAt(config, rounds, key);
     const over = chunk.length > 0 && (whole ? ended : chunk.every((round) => round.finished));
     const eligible = over ? players.filter((player) => !joinedLate(player, chunk)) : players;
     const inPlay = eligible.filter((player) => !out.has(player.key));
-    const potCents = inPlay.length * config.feeCents;
-    const roundsCents = chunk.length ? Math.floor((potCents * config.roundPercent) / 100) : 0;
+    const potCents = inPlay.length * terms.feeCents;
+    const roundsCents = chunk.length ? Math.floor((potCents * terms.roundPercent) / 100) : 0;
     const finalCents = potCents - roundsCents;
     const each = chunk.length ? splitEven(roundsCents, chunk.length) : [];
 
@@ -249,6 +269,8 @@ export function prizePeriods({
     return {
       key,
       status,
+      closed: status === 'done' && (ended || full),
+      feeCents: terms.feeCents,
       labels: chunk.map((round) => round.label),
       players: inPlay,
       eligible,
@@ -261,7 +283,7 @@ export function prizePeriods({
               each[index],
               inPlay,
               (player) => roundPoints(round, player),
-              config.shares,
+              terms.shares,
             ),
           )
         : [],
@@ -275,7 +297,7 @@ export function prizePeriods({
               whole || !chunk.length
                 ? player.total
                 : chunk.reduce((sum, round) => sum + roundPoints(round, player), 0),
-            config.shares,
+            terms.shares,
           )
         : null,
     };
@@ -317,6 +339,27 @@ export function mergePrizes(
   return { config, clash };
 }
 
+const TERMS: (keyof Terms)[] = ['feeCents', 'roundsPerPayment', 'roundPercent', 'shares'];
+
+/**
+ * Los ajustes nuevos, apuntando lo que valía hasta ahora para los pagos ya terminados: la cuota, el reparto y
+ * el tamaño nuevos valen desde el pago en curso. Con ninguno terminado, valen para todo.
+ */
+export function withPaidKept(saved: PrizeInput, next: PrizesConfig): PrizesConfig {
+  const paid = prizePeriods(saved)
+    .filter((period) => period.closed)
+    .at(-1);
+  if (!paid || sameFields(saved.config, next, TERMS)) return next;
+  const indexOf = (label: string) => saved.rounds.findIndex((round) => round.label === label);
+  const through = paid.labels.at(-1) ?? '';
+  const previous = saved.config.previous ?? [];
+  // Ya se cambiaron durante este mismo pago: lo de en medio no ha llegado a valer en ninguno terminado.
+  if (previous.some((terms) => indexOf(terms.through) >= indexOf(through))) return next;
+  const { feeCents, roundsPerPayment, roundPercent, shares } = saved.config;
+  const terms = { through, feeCents, roundsPerPayment, roundPercent, shares };
+  return { ...next, previous: [...previous, terms] };
+}
+
 /**
  * Pone o quita del pago `period` a quien esté en `toggled`; los demás se quedan como estén guardados. Null si
  * lo guardado ya no tiene ese pago o si no quedaría nadie en él.
@@ -344,7 +387,7 @@ export function currentPeriodIndex(periods: PrizePeriod[]): number {
 }
 
 /** Lo que lleva cada uno en los pagos dados, de quien más gana a quien menos. */
-export function prizeBalances(periods: PrizePeriod[], feeCents: number): PrizeBalance[] {
+export function prizeBalances(periods: PrizePeriod[]): PrizeBalance[] {
   const balances = new Map<string, PrizeBalance>();
   for (const period of periods) {
     if (period.status === 'upcoming') continue;
@@ -355,7 +398,7 @@ export function prizeBalances(periods: PrizePeriod[], feeCents: number): PrizeBa
         wonCents: 0,
         liveCents: 0,
       };
-      balance.paidCents += feeCents;
+      balance.paidCents += period.feeCents;
       balances.set(player.key, balance);
     }
     for (const prize of [...period.rounds, ...(period.final ? [period.final] : [])]) {

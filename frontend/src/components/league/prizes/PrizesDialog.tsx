@@ -9,7 +9,13 @@ import { queryKeys } from '../../../services/queryKeys';
 import { myLeagueSummariesQuery } from '../../../services/queries';
 import { confirmAction } from '../../../utils/confirmAction';
 import { errorMessage } from '../../../utils/errors';
-import { mergePrizes, prizePlayers, prizeRounds } from '../../../utils/prizes';
+import {
+  mergePrizes,
+  prizePeriods,
+  prizePlayers,
+  prizeRounds,
+  withPaidKept,
+} from '../../../utils/prizes';
 import PaperLoading from '../../PaperLoading';
 import SheetDialog from '../../SheetDialog';
 import PrizesForm from './PrizesForm';
@@ -85,7 +91,7 @@ export default function PrizesDialog({ league, administers, onClose }: Props) {
         setForm({ saved: theirs, draft: next });
         throw new PrizesClash();
       }
-      return next;
+      return theirs ? withPaidKept({ config: theirs, rounds, players, ended }, next) : next;
     });
 
   const askRemove = async () => {
@@ -124,6 +130,9 @@ export default function PrizesDialog({ league, administers, onClose }: Props) {
         noun={noun}
         playerCount={players.length}
         saving={save.isPending || remove.isPending}
+        hasPaid={Boolean(
+          config && prizePeriods({ config, rounds, players, ended }).some(({ closed }) => closed),
+        )}
         onSave={(next) => saveForm(next, form.saved)}
         onCancel={config ? () => setForm(null) : undefined}
         onRemove={config ? () => void askRemove() : undefined}

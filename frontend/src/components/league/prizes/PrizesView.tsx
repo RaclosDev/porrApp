@@ -65,16 +65,8 @@ function PrizeRow({ prize, title }: { prize: PrizeRound; title: string }) {
   );
 }
 
-function Balances({
-  periods,
-  feeCents,
-  all,
-}: {
-  periods: PrizePeriod[];
-  feeCents: number;
-  all: boolean;
-}) {
-  const rows = prizeBalances(periods, feeCents).filter((row) => row.wonCents + row.liveCents > 0);
+function Balances({ periods, all }: { periods: PrizePeriod[]; all: boolean }) {
+  const rows = prizeBalances(periods).filter((row) => row.wonCents + row.liveCents > 0);
   return (
     <ul className="prizes-balances">
       {rows.map(({ player, paidCents, wonCents, liveCents }) => (
@@ -180,7 +172,7 @@ export default function PrizesView({
   const shownRounds = collapsed
     ? period.rounds.slice(Math.max(0, played - MAX_ROUNDS + 1), Math.max(played + 1, MAX_ROUNDS))
     : period.rounds;
-  const playersText = `${period.players.length} × ${money(config.feeCents)}`;
+  const playersText = `${period.players.length} × ${money(period.feeCents)}`;
 
   return (
     <>
@@ -256,7 +248,7 @@ export default function PrizesView({
       )}
       {hasWinners && (
         <section aria-label="Quién va ganando">
-          <Balances periods={shownPeriods} feeCents={config.feeCents} all={all} />
+          <Balances periods={shownPeriods} all={all} />
         </section>
       )}
 

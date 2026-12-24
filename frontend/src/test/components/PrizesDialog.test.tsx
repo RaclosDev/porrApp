@@ -226,3 +226,20 @@ describe('con dos administradores a la vez', () => {
     expect(api.saveLeaguePrizes).toHaveBeenCalledTimes(1);
   });
 });
+
+it('cambiar la cuota a mitad apunta la de los pagos terminados y enseña la suya en cada uno', async () => {
+  api.fetchLeaguePrizes.mockResolvedValue({
+    config: { ...config, roundsPerPayment: 1 },
+    version: 1,
+  });
+  setup(true);
+  fireEvent.click(await screen.findByRole('button', { name: 'Configurar los premios' }));
+  fireEvent.change(screen.getByLabelText('Cuota por persona'), { target: { value: '7' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+  expect(await screen.findByRole('button', { name: /^2 × 5\s€/ })).toBeInTheDocument();
+  expect(api.saveLeaguePrizes.mock.lastCall?.[1].previous).toEqual([
+    { through: 'Jornada 1', feeCents: 500, roundsPerPayment: 1, roundPercent: 100, shares: [100] },
+  ]);
+  fireEvent.click(screen.getByRole('button', { name: 'Pago siguiente' }));
+  expect(screen.getByRole('button', { name: /^2 × 7\s€/ })).toBeInTheDocument();
+});

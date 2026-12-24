@@ -244,7 +244,7 @@ class ReopeningIntegrationTest {
         String gone = "u" + member.getId();
         String longer = gone + "7";
         prizes.save(league.getId(), new LeaguePrizesConfig(500, 5, null, null, 0, List.of(100),
-                Map.of("Jornada 1", List.of(gone, longer), "Jornada 6", List.of(gone))), null, admin.getGoogleEmail());
+                Map.of("Jornada 1", List.of(gone, longer), "Jornada 6", List.of(gone)), null), null, admin.getGoogleEmail());
 
         prizes.forgetUser(member.getId());
 
@@ -271,8 +271,24 @@ class ReopeningIntegrationTest {
         assertThat(prizes.get(league.getId(), email).config().feeCents()).isEqualTo(800);
     }
 
+    @Test
+    @DisplayName("Lo que valía en los pagos terminados se guarda, y la web de antes, que no lo manda, no lo borra")
+    void paidPrizesKeepTheirTerms() {
+        League league = customLeague(PoolFormat.MATCH_DAY);
+        String email = admin.getGoogleEmail();
+        var paid = List.of(new LeaguePrizesConfig.PaidTerms("Jornada 5", 500, 5, 100, List.of(70, 30)));
+        prizes.save(league.getId(), new LeaguePrizesConfig(1000, 3, null, null, 0, List.of(100),
+                Map.of("Jornada 1", List.of("u" + member.getId())), paid), 0L, email);
+
+        prizes.save(league.getId(), prizesOf(800), null, email);
+        prizes.forgetUser(member.getId());
+
+        assertThat(prizes.get(league.getId(), email).config().previous()).isEqualTo(paid);
+        assertThat(prizes.get(league.getId(), email).config().feeCents()).isEqualTo(800);
+    }
+
     private LeaguePrizesConfig prizesOf(int feeCents) {
-        return new LeaguePrizesConfig(feeCents, 5, null, null, 0, List.of(100), Map.of());
+        return new LeaguePrizesConfig(feeCents, 5, null, null, 0, List.of(100), Map.of(), null);
     }
 
     private void isConflict(Throwable failure) {

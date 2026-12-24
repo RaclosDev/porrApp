@@ -24,6 +24,8 @@ interface Props {
   noun: string;
   playerCount: number;
   saving: boolean;
+  /** Ya hay pagos terminados, que se quedan con lo que valía entonces. */
+  hasPaid: boolean;
   onSave: (config: PrizesConfig) => void;
   onCancel?: () => void;
   onRemove?: () => void;
@@ -36,6 +38,7 @@ export default function PrizesForm({
   noun,
   playerCount,
   saving,
+  hasPaid,
   onSave,
   onCancel,
   onRemove,
@@ -282,6 +285,8 @@ export default function PrizesForm({
           {summary.join(' · ')}
         </p>
       )}
+
+      {hasPaid && <p className="field-hint">Los pagos terminados no cambian.</p>}
 
       <div className="prizes-actions">
         {onCancel && (

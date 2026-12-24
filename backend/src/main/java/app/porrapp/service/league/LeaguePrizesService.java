@@ -31,8 +31,7 @@ public class LeaguePrizesService {
     public LeaguePrizesResponse get(Long leagueId, String email) {
         leagueService.assertCanView(leagueId, email);
         return prizesRepository.findById(leagueId)
-                .map(prizes -> new LeaguePrizesResponse(
-                        objectMapper.readValue(prizes.getConfigJson(), LeaguePrizesConfig.class), versionOf(prizes)))
+                .map(prizes -> new LeaguePrizesResponse(configOf(prizes), versionOf(prizes)))
                 .orElseGet(() -> new LeaguePrizesResponse(null, 0));
     }
 
@@ -50,9 +49,17 @@ public class LeaguePrizesService {
         if (version != null && version != versionOf(saved)) {
             throw BusinessException.conflict("Otra persona ha cambiado los premios. Revisa y guarda de nuevo.");
         }
+        // La web de antes no manda lo que valía en los pagos terminados: se conserva lo que hay.
+        LeaguePrizesConfig next = config.previous() == null && saved != null
+                ? config.withPrevious(configOf(saved).previous())
+                : config;
         LeaguePrizes prizes = prizesRepository.save(
-                new LeaguePrizes(leagueId, objectMapper.writeValueAsString(config), nextUpdate(saved)));
-        return new LeaguePrizesResponse(config, versionOf(prizes));
+                new LeaguePrizes(leagueId, objectMapper.writeValueAsString(next), nextUpdate(saved)));
+        return new LeaguePrizesResponse(next, versionOf(prizes));
+    }
+
+    private LeaguePrizesConfig configOf(LeaguePrizes prizes) {
+        return objectMapper.readValue(prizes.getConfigJson(), LeaguePrizesConfig.class);
     }
 
     private static long versionOf(LeaguePrizes prizes) {
@@ -72,13 +79,13 @@ public class LeaguePrizesService {
     public void forgetUser(Long userId) {
         String key = "u" + userId;
         for (LeaguePrizes prizes : prizesRepository.findByConfigJsonContaining('"' + key + '"')) {
-            LeaguePrizesConfig config = objectMapper.readValue(prizes.getConfigJson(), LeaguePrizesConfig.class);
+            LeaguePrizesConfig config = configOf(prizes);
             Map<String, List<String>> excluded = new LinkedHashMap<>();
             config.excluded().forEach((round, keys) -> excluded.put(round,
                     keys.stream().filter(other -> !other.equals(key)).toList()));
             prizes.setConfigJson(objectMapper.writeValueAsString(new LeaguePrizesConfig(config.feeCents(),
                     config.roundsPerPayment(), config.fromRound(), config.toRound(), config.roundPercent(),
-                    config.shares(), excluded)));
+                    config.shares(), excluded, config.previous())));
             prizes.setUpdatedAt(nextUpdate(prizes));
             prizesRepository.save(prizes);
         }
