@@ -455,6 +455,7 @@ public class BoardLeagueService {
             }
         });
         target.setUserId(userId);
+        target.setCreatedForAccount(false);
         players.save(target);
         return changed(league, userId);
     }

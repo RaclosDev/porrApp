@@ -200,9 +200,47 @@ public class PokerLeagueService {
             players.flush();
         }
         target.setUserId(userId);
+        target.setCreatedForAccount(false);
         roster.takeAccountName(target, account, players.findByLeagueIdOrderByPositionAsc(leagueId).stream()
                 .filter(other -> !other.getId().equals(playerId)).toList());
         players.flush();
+        live.changed(league);
+        return view(league, userId);
+    }
+
+    /**
+     * Corrige a quien dijo ser quien no era: el jugador vuelve a ser un invitado, con todos sus torneos y el nombre que
+     * tenía en el primero, y a la cuenta, si sigue en la liga, se le crea otro y se le vuelve a preguntar quién es.
+     */
+    @Transactional
+    public LeagueView separatePlayer(String email, Long leagueId, Long playerId) {
+        Long userId = account(email).getId();
+        League league = LeagueAdmins.require(visible(leagueId, userId, true), userId,
+                "Solo la administración de la liga puede separar a un jugador de su cuenta");
+        ScoreTrackerPlayer player = players.findWithLockById(playerId)
+                .filter(found -> found.getLeagueId().equals(leagueId))
+                .orElseThrow(() -> BusinessException.notFound("Jugador no encontrado"));
+        // Repetir el mismo toque no cambia nada.
+        if (player.getUserId() == null) return view(league, userId);
+        UserAccount owner = account(player.getUserId());
+        if (owner.getId().equals(league.getAdminUserId())) {
+            throw BusinessException.conflict("Quien creó la liga no se puede separar de su jugador");
+        }
+        boolean member = memberships.findByLeagueId(leagueId).stream()
+                .anyMatch(membership -> membership.getUser().getId().equals(owner.getId()));
+        if (member && player.isCreatedForAccount()) {
+            throw BusinessException.conflict("Aún no ha dicho quién es: puede elegirlo en Inicio");
+        }
+        player.setUserId(null);
+        player.setCreatedForAccount(false);
+        sessions.findByLeagueId(leagueId).stream()
+                .filter(session -> session.getClosedAt() != null && hasSeat(session, playerId))
+                .min(java.util.Comparator.comparing(PokerSession::getScheduledOn).thenComparing(PokerSession::getId))
+                .ifPresent(first -> roster.rename(player, name(first, playerId),
+                        players.findByLeagueIdOrderByPositionAsc(leagueId).stream()
+                                .filter(other -> !other.getId().equals(playerId)).toList()));
+        players.flush();
+        if (member) roster.memberJoined(league, owner);
         live.changed(league);
         return view(league, userId);
     }
@@ -224,11 +262,19 @@ public class PokerLeagueService {
         return session.getEntries().stream().anyMatch(entry -> entry.playerId() == playerId);
     }
 
-    /** A quien creó la liga no se le pregunta: nunca fue un invitado. Tampoco a quien ya ha jugado con su cuenta. */
+    /**
+     * Se pregunta mientras quede algún invitado que pueda ser: no lo es nadie con quien ya haya compartido mesa. A quien
+     * creó la liga no se le pregunta, porque nunca fue un invitado.
+     */
     private boolean canSayWho(League league, Long userId, ScoreTrackerPlayer mine, List<ScoreTrackerPlayer> all) {
-        if (all.stream().allMatch(player -> player.getUserId() != null)) return false;
-        return mine == null || mine.isCreatedForAccount() && !userId.equals(league.getAdminUserId())
-                && !sessions.hasPlayed(league.getId(), "[{\"playerId\": " + mine.getId() + "}]");
+        if (mine != null && (!mine.isCreatedForAccount() || userId.equals(league.getAdminUserId()))) return false;
+        var guests = all.stream().filter(player -> player.getUserId() == null).map(ScoreTrackerPlayer::getId)
+                .collect(java.util.stream.Collectors.toSet());
+        if (mine != null && !guests.isEmpty()) {
+            sessions.findPlayed(league.getId(), "[{\"playerId\": " + mine.getId() + "}]")
+                    .forEach(session -> session.getEntries().forEach(entry -> guests.remove(entry.playerId())));
+        }
+        return !guests.isEmpty();
     }
 
     @Transactional

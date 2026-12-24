@@ -9,6 +9,7 @@ import { queryKeys } from '../../services/queryKeys';
 import { request } from '../../services/http';
 import type { PokerLeagueData, PokerSession, PokerSettings } from '../../services/endpoints/poker';
 import { setValue } from '../selectMenu';
+import { confirmAction } from '../../utils/confirmAction';
 
 vi.mock('../../services/http', () => ({ request: vi.fn() }));
 vi.mock('react-hot-toast', () => ({
@@ -243,6 +244,7 @@ it('tras cambiar de apodo, Datos, el podio y la ficha dicen el nombre de ahora',
   history = [closed];
   const home = show('/', 'home');
   expect(await screen.findByRole('list', { name: /Podio de la liga/ })).toHaveTextContent('Anita');
+  expect(screen.getByText('Anita', { selector: '.poker-champion strong' })).toBeInTheDocument();
   home.unmount();
   const data = show('/poker/estadisticas', 'statistics');
   expect(await screen.findByRole('table')).toHaveTextContent('Anita');
@@ -254,14 +256,28 @@ it('tras cambiar de apodo, Datos, el podio y la ficha dicen el nombre de ahora',
 });
 
 it('quien acaba de entrar dice qué invitado era, o que es nuevo, y no se le vuelve a preguntar', async () => {
-  history = [closed];
+  const bea = { ...luis, playerId: 4, name: 'Bea' };
+  history = [{ ...closed, entries: [ana, bea] }];
   league = leagueWith([], { canSayWho: true, owner: false, admin: false });
+  league.players.push({ id: 4, name: 'Bea', guest: true });
   show('/', 'home');
   expect(await screen.findByRole('heading', { name: '¿Quién eres?' })).toBeInTheDocument();
-  // Solo se ofrecen los que no tienen cuenta.
+  // Solo se ofrecen los que no tienen cuenta y con quienes no ha jugado.
   expect(screen.queryByRole('button', { name: 'Soy Ana' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Soy Bea' })).toBeNull();
   await act(async () => void fireEvent.click(await button('Soy nuevo')));
   expect(sent.at(-1)).toEqual({ path: '/poker/8/me', json: { playerId: 1 } });
+  // Con el nombre de otro no basta un toque: antes dice qué torneos se lleva.
+  history = [{ ...closed, entries: [luis], results: [{ ...closed.results[0], ...luis }] }];
+  await act(async () => void (await client.invalidateQueries()));
+  vi.mocked(confirmAction).mockResolvedValueOnce(false);
+  await act(async () => void fireEvent.click(await button('Soy Luis')));
+  expect(vi.mocked(confirmAction).mock.lastCall?.[0]).toMatchObject({
+    title: '¿Eres Luis?',
+    message: 'Te quedas con sus torneos (1): el último, 14 nov.',
+  });
+  expect(sent).toHaveLength(1);
+  vi.mocked(confirmAction).mockResolvedValueOnce(true);
   league = { ...league, myPlayerId: 2, canSayWho: false };
   await act(async () => void fireEvent.click(await button('Soy Luis')));
   expect(sent.at(-1)).toEqual({ path: '/poker/8/me', json: { playerId: 2 } });

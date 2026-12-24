@@ -445,7 +445,7 @@ public final class PokerDTO {
                              /** Música en la TV: solo en las ligas que la tienen activada. */
                              boolean music, Long myPlayerId,
                              List<Player> players, Session current, List<Session> upcoming, long serverNow,
-                             /** Aún puedo decir qué invitado soy: mi jugador lo creó la app al entrar y no ha jugado. */
+                             /** Aún puedo decir qué invitado soy: mi jugador lo creó la app al entrar y queda alguno que pueda ser. */
                              boolean canSayWho) {
     }
 

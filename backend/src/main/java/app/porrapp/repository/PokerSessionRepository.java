@@ -18,11 +18,11 @@ public interface PokerSessionRepository extends JpaRepository<PokerSession, Long
 
     List<PokerSession> findByLeagueId(Long leagueId);
 
-    /** Si alguien con ese sitio ({@code [{"playerId": 7}]}) ha jugado en la liga: un torneo en juego o ya cerrado. */
+    /** Los torneos en juego o ya cerrados que ha jugado quien ocupa ese sitio ({@code [{"playerId": 7}]}). */
     @org.springframework.data.jpa.repository.Query(nativeQuery = true, value = """
-            select exists(select 1 from poker_sessions where league_id = :leagueId and started_at is not null
-            and entries @> cast(:seat as jsonb))""")
-    boolean hasPlayed(Long leagueId, String seat);
+            select * from poker_sessions where league_id = :leagueId and started_at is not null
+            and entries @> cast(:seat as jsonb)""")
+    List<PokerSession> findPlayed(Long leagueId, String seat);
 
     long countByLeagueIdAndClosedAtIsNull(Long leagueId);
 

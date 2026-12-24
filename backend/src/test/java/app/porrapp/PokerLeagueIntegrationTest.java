@@ -739,6 +739,69 @@ class PokerLeagueIntegrationTest {
     }
 
     @Test
+    void aWrongChoiceIsUndoneByTheAdministrationAndTheGuestKeepsTheirHistory() throws Exception {
+        var creator = user("Creador");
+        var luis = user("Luis");
+        var league = decode(send("POST", "/api/poker", creator, new CreateLeague("Equivocado", UUID.randomUUID())), 201);
+        String path = "/api/poker/" + league.id();
+        long dani = playAndClose(path, creator, "Dani");
+        long real = playAndClose(path, creator, "Luisito");
+        var before = history(send("GET", path + "/history", creator, null)).stream().map(Session::results).toList();
+        String open = newTournament(path, creator);
+        decode(send("PUT", open + "/attendance", creator, new Attendance(dani, true)), 200);
+        memberships.join(league.id(), luis.getGoogleEmail());
+        // Aún no ha elegido: no hay nada que separar.
+        long fresh = decode(send("GET", path, luis, null), 200).myPlayerId();
+        assertThat(send("DELETE", path + "/players/" + fresh + "/account", creator, null).statusCode()).isEqualTo(409);
+
+        decode(send("PUT", path + "/me", luis, new Claim(dani)), 200);
+        String separate = path + "/players/" + dani + "/account";
+        assertThat(send("DELETE", separate, luis, null).statusCode()).isEqualTo(403);
+        assertThat(send("DELETE", separate, null, null).statusCode()).isIn(401, 403);
+        long owner = playerOf(decode(send("GET", path, creator, null), 200), creator);
+        assertThat(send("DELETE", path + "/players/" + owner + "/account", creator, null).statusCode()).isEqualTo(409);
+
+        // Dos veces seguidas es lo mismo que una.
+        for (int i = 0; i < 2; i++) {
+            var view = decode(send("DELETE", separate, creator, null), 200);
+            assertThat(view.players()).extracting(Player::name)
+                    .containsExactlyInAnyOrder("Creador", "Dani", "Luisito", "Luis");
+            assertThat(view.current().entries()).singleElement().extracting(Entry::name).isEqualTo("Dani");
+        }
+        assertThat(history(send("GET", path + "/history", creator, null)).stream().map(Session::results).toList())
+                .isEqualTo(before);
+
+        // Se le vuelve a preguntar y ahora acierta. Tras expulsarlo, el jugador también se puede separar.
+        assertThat(decode(send("GET", path, luis, null), 200).canSayWho()).isTrue();
+        assertThat(decode(send("PUT", path + "/me", luis, new Claim(real)), 200).myPlayerId()).isEqualTo(real);
+        memberships.kick(league.id(), luis.getId(), creator.getGoogleEmail());
+        var after = decode(send("DELETE", path + "/players/" + real + "/account", creator, null), 200);
+        assertThat(after.players()).hasSize(3).filteredOn(Player::guest).extracting(Player::name)
+                .containsExactlyInAnyOrder("Dani", "Luisito");
+    }
+
+    @Test
+    void whoPlaysBeforeAnsweringIsStillAskedAndBringsThatTournamentAlong() throws Exception {
+        var creator = user("Creador");
+        var dani = user("Dani");
+        var league = decode(send("POST", "/api/poker", creator, new CreateLeague("Sin contestar", UUID.randomUUID())), 201);
+        String path = "/api/poker/" + league.id();
+        long guest = playAndClose(path, creator, "Dani");
+        memberships.join(league.id(), dani.getGoogleEmail());
+        String tournament = newTournament(path, creator);
+        decode(send("PUT", tournament + "/attendance", creator, new Attendance(null, true)), 200);
+        var ready = decode(send("PUT", tournament + "/attendance", dani, new Attendance(null, true)), 200).current();
+        var playing = command(tournament, creator, ready, Action.START, null);
+        var fallen = command(tournament, creator, playing, Action.ELIMINATE, playing.entries().getFirst().playerId());
+        command(tournament, creator, fallen, Action.CLOSE, null);
+
+        assertThat(decode(send("GET", path, dani, null), 200).canSayWho()).isTrue();
+        assertThat(decode(send("PUT", path + "/me", dani, new Claim(guest)), 200).canSayWho()).isFalse();
+        assertThat(history(send("GET", path + "/history", dani, null))).hasSize(2)
+                .allSatisfy(session -> assertThat(session.results().getFirst().playerId()).isEqualTo(guest));
+    }
+
+    @Test
     void onlyOneOfTwoAccountsTakesTheSameGuest() throws Exception {
         var creator = user("Creador");
         var league = decode(send("POST", "/api/poker", creator, new CreateLeague("A la vez", UUID.randomUUID())), 201);

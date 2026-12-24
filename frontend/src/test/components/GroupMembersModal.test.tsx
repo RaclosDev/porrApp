@@ -331,6 +331,18 @@ describe('GroupMembersModal', () => {
     }
   });
 
+  it.each([
+    ['POKER', true],
+    ['MATCHDAY', false],
+  ])('en %s, separar a un miembro de su jugador: %s', async (leagueKind, offered) => {
+    setup({ leagueKind });
+    fireEvent.click(await screen.findByRole('button', { name: 'Opciones de Bruno' }));
+    const button = screen.queryByRole('button', { name: 'Separar a Bruno de su jugador' });
+    expect(Boolean(button)).toBe(offered);
+    // Quien creó la liga no se separa de su jugador.
+    expect(screen.queryByRole('button', { name: 'Opciones de Ana' })).toBeNull();
+  });
+
   it('un administrador secundario no puede cambiar permisos ni borrar la liga', async () => {
     vi.mocked(api.fetchGroupMembers).mockResolvedValue(
       MEMBERS.map((member) => (member.userId === 2 ? { ...member, role: 'ADMIN' } : member)),

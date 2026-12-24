@@ -2,13 +2,20 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import LeagueGuestsSection from '../../components/league/LeagueGuestsSection';
-import { fetchPokerLeague, removePokerGuest } from '../../services/endpoints/poker';
+import {
+  fetchPokerLeague,
+  removePokerGuest,
+  separatePokerPlayer,
+} from '../../services/endpoints/poker';
+import { confirmAction } from '../../utils/confirmAction';
 import { deleteBoardPlayer, fetchBoardLeague } from '../../services/endpoints/board';
 
 vi.mock('../../services/endpoints/poker', () => ({
   fetchPokerLeague: vi.fn(),
   removePokerGuest: vi.fn(),
+  separatePokerPlayer: vi.fn(),
 }));
+vi.mock('../../utils/confirmAction', () => ({ confirmAction: vi.fn() }));
 vi.mock('../../services/endpoints/board', () => ({
   fetchBoardLeague: vi.fn(),
   deleteBoardPlayer: vi.fn(),
@@ -29,12 +36,17 @@ const tracker = (players: { id: number; name: string }[], claimedPlayerIds: numb
   upcoming: [],
 });
 
-const renderSection = (leagueKind: string | undefined, isAdmin = true) =>
+const renderSection = (leagueKind: string | undefined, isAdmin = true, memberIds?: number[]) =>
   render(
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
-      <LeagueGuestsSection leagueId={7} leagueKind={leagueKind} isAdmin={isAdmin} />
+      <LeagueGuestsSection
+        leagueId={7}
+        leagueKind={leagueKind}
+        isAdmin={isAdmin}
+        memberIds={memberIds}
+      />
     </QueryClientProvider>,
   );
 
@@ -60,6 +72,27 @@ it('póker: quien no administra ve a los invitados sin poder quitarlos', async (
   renderSection('POKER', false);
   expect(await screen.findByText('Pepe')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Quitar a Pepe' })).not.toBeInTheDocument();
+});
+
+it('póker: a quien ya no está en la liga se le separa de su jugador tras confirmarlo', async () => {
+  vi.mocked(fetchPokerLeague).mockResolvedValue(
+    poker([player(1, 'Marta', false), player(3, 'Luis', false)]) as never,
+  );
+  vi.mocked(separatePokerPlayer).mockResolvedValue(
+    poker([player(1, 'Marta', false), player(3, 'Dani', true)]) as never,
+  );
+  vi.mocked(confirmAction).mockResolvedValueOnce(false).mockResolvedValue(true);
+  renderSection('POKER', true, [1]);
+  const separate = await screen.findByRole('button', { name: 'Separar a Luis de su jugador' });
+  expect(screen.queryByRole('button', { name: /Separar a Marta/ })).toBeNull();
+  fireEvent.click(separate);
+  await waitFor(() => expect(confirmAction).toHaveBeenCalledOnce());
+  expect(separatePokerPlayer).not.toHaveBeenCalled();
+  fireEvent.click(separate);
+  await waitFor(() => expect(separatePokerPlayer).toHaveBeenCalledWith(7, 3));
+  // Vuelve a la lista de invitados y ya no hay a quién separar.
+  expect(await screen.findByText('Dani')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /Separar a/ })).toBeNull();
 });
 
 it('juegos de mesa: los jugadores sin reclamar son invitados y se quitan igual', async () => {
