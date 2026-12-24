@@ -252,3 +252,18 @@ it('tras cambiar de apodo, Datos, el podio y la ficha dicen el nombre de ahora',
   fireEvent.click((await screen.findAllByRole('button', { name: 'Ver el perfil de Ana' }))[0]);
   expect(await screen.findByRole('dialog', { name: 'Perfil de Anita' })).toBeInTheDocument();
 });
+
+it('quien acaba de entrar dice qué invitado era, o que es nuevo, y no se le vuelve a preguntar', async () => {
+  history = [closed];
+  league = leagueWith([], { canSayWho: true, owner: false, admin: false });
+  show('/', 'home');
+  expect(await screen.findByRole('heading', { name: '¿Quién eres?' })).toBeInTheDocument();
+  // Solo se ofrecen los que no tienen cuenta.
+  expect(screen.queryByRole('button', { name: 'Soy Ana' })).toBeNull();
+  await act(async () => void fireEvent.click(await button('Soy nuevo')));
+  expect(sent.at(-1)).toEqual({ path: '/poker/8/me', json: { playerId: 1 } });
+  league = { ...league, myPlayerId: 2, canSayWho: false };
+  await act(async () => void fireEvent.click(await button('Soy Luis')));
+  expect(sent.at(-1)).toEqual({ path: '/poker/8/me', json: { playerId: 2 } });
+  await waitFor(() => expect(screen.queryByText('¿Quién eres?')).toBeNull());
+});

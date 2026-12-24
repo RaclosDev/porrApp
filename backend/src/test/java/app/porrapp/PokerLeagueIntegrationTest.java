@@ -664,6 +664,122 @@ class PokerLeagueIntegrationTest {
         assertThat(anonymousDevice.quiet()).isTrue();
     }
 
+    @Test
+    void whoJoinsTakesTheHistoryOfTheGuestTheyWere() throws Exception {
+        var creator = user("Creador");
+        var dani = user("Dani");
+        var fresh = user("Nueva");
+        var league = decode(send("POST", "/api/poker", creator, new CreateLeague("Con invitados", UUID.randomUUID())), 201);
+        String path = "/api/poker/" + league.id();
+        long guest = playAndClose(path, creator, "Dani");
+        var before = history(send("GET", path + "/history", creator, null)).getFirst();
+        // Otros dos torneos sin empezar: en uno está apuntado el invitado; en el otro, solo se apuntará la cuenta.
+        String both = newTournament(path, creator);
+        decode(send("PUT", both + "/attendance", creator, new Attendance(guest, true)), 200);
+        String mineOnly = newTournament(path, creator);
+        assertThat(decode(send("GET", path, creator, null), 200).canSayWho()).isFalse();
+
+        for (var one : List.of(dani, fresh)) {
+            memberships.join(league.id(), one.getGoogleEmail());
+            assertThat(decode(send("GET", path, one, null), 200).canSayWho()).isTrue();
+        }
+        decode(send("PUT", both + "/attendance", dani, new Attendance(null, true)), 200);
+        decode(send("PUT", mineOnly + "/attendance", dani, new Attendance(null, true)), 200);
+
+        var claimed = decode(send("PUT", path + "/me", dani, new Claim(guest)), 200);
+        assertThat(claimed.myPlayerId()).isEqualTo(guest);
+        assertThat(claimed.canSayWho()).isFalse();
+        // El que se creó al entrar era «Dani (2)»: sobra, y el invitado se llama ya como su cuenta.
+        assertThat(claimed.players()).extracting(Player::name).containsExactlyInAnyOrder("Creador", "Dani", "Nueva");
+        assertThat(claimed.upcoming()).allSatisfy(session -> assertThat(session.entries())
+                .singleElement().extracting(Entry::playerId).isEqualTo(guest));
+        // El torneo cerrado sigue igual: mismos puestos, premios y puntos, y ya es de su cuenta.
+        assertThat(history(send("GET", path + "/history", dani, null)).getFirst().results()).isEqualTo(before.results());
+        // Repetir el mismo toque no cambia nada, y ya no se puede ser otro.
+        assertThat(decode(send("PUT", path + "/me", dani, new Claim(guest)), 200).players()).hasSize(3);
+        var spare = decode(send("POST", both + "/guests", creator, new Guest("Otro")), 201).players().getLast();
+        assertThat(send("PUT", path + "/me", dani, new Claim(spare.id())).statusCode()).isEqualTo(409);
+
+        // «Soy nuevo» es elegir el propio; ni el de otra cuenta ni el de otra liga se pueden elegir.
+        assertThat(send("PUT", path + "/me", fresh, new Claim(guest)).statusCode()).isEqualTo(409);
+        var other = decode(send("POST", "/api/poker", creator, new CreateLeague("Otra", UUID.randomUUID())), 201);
+        long stranger = playAndClose("/api/poker/" + other.id(), creator, "Ajeno");
+        assertThat(send("PUT", path + "/me", fresh, new Claim(stranger)).statusCode()).isEqualTo(404);
+        assertThat(send("PUT", "/api/poker/" + other.id() + "/me", fresh, new Claim(stranger)).statusCode()).isEqualTo(404);
+        assertThat(send("PUT", path + "/me", null, new Claim(guest)).statusCode()).isIn(401, 403);
+        long mine = decode(send("GET", path, fresh, null), 200).myPlayerId();
+        var stays = decode(send("PUT", path + "/me", fresh, new Claim(mine)), 200);
+        assertThat(stays.canSayWho()).isFalse();
+        assertThat(stays.myPlayerId()).isEqualTo(mine);
+        assertThat(send("PUT", path + "/me", fresh, new Claim(spare.id())).statusCode()).isEqualTo(409);
+    }
+
+    @Test
+    void nobodyIsTheGuestTheyHavePlayedWith() throws Exception {
+        var creator = user("Creador");
+        var member = user("Marta");
+        var league = decode(send("POST", "/api/poker", creator, new CreateLeague("Rivales", UUID.randomUUID())), 201);
+        String path = "/api/poker/" + league.id();
+        memberships.join(league.id(), member.getGoogleEmail());
+        String tournament = newTournament(path, creator);
+        decode(send("PUT", tournament + "/attendance", member, new Attendance(null, true)), 200);
+        var ready = decode(send("POST", tournament + "/guests", creator, new Guest("Bea")), 201);
+        long guest = ready.players().stream().filter(Player::guest).findFirst().orElseThrow().id();
+        assertThat(decode(send("GET", path, member, null), 200).canSayWho()).isTrue();
+        command(tournament, creator, ready.current(), Action.START, null);
+
+        // Ya ha jugado con su cuenta: no se le pregunta, y con quien comparte mesa no puede ser.
+        var playing = decode(send("GET", path, member, null), 200);
+        assertThat(playing.canSayWho()).isFalse();
+        assertThat(send("PUT", path + "/me", member, new Claim(guest)).statusCode()).isEqualTo(409);
+        var after = decode(send("GET", path, member, null), 200);
+        assertThat(after.myPlayerId()).isEqualTo(playing.myPlayerId());
+        assertThat(after.current().entries()).isEqualTo(playing.current().entries());
+        assertThat(after.players()).hasSize(3);
+    }
+
+    @Test
+    void onlyOneOfTwoAccountsTakesTheSameGuest() throws Exception {
+        var creator = user("Creador");
+        var league = decode(send("POST", "/api/poker", creator, new CreateLeague("A la vez", UUID.randomUUID())), 201);
+        String path = "/api/poker/" + league.id();
+        long guest = playAndClose(path, creator, "Dani");
+        var rivals = List.of(user("Uno"), user("Dos"));
+        for (var one : rivals) memberships.join(league.id(), one.getGoogleEmail());
+        var gate = new java.util.concurrent.CountDownLatch(1);
+        var codes = new java.util.ArrayList<Integer>();
+        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+            var calls = rivals.stream().map(one -> pool.submit(() -> {
+                gate.await();
+                return send("PUT", path + "/me", one, new Claim(guest)).statusCode();
+            })).toList();
+            gate.countDown();
+            for (var call : calls) codes.add(call.get());
+        }
+        assertThat(codes).containsExactlyInAnyOrder(200, 409);
+        // Quien llega tarde conserva el suyo.
+        assertThat(decode(send("GET", path, creator, null), 200).players()).hasSize(3).noneMatch(Player::guest);
+    }
+
+    private String newTournament(String path, UserAccount creator) throws Exception {
+        var settings = new Settings(1000, 10000, null, null, List.of(100), List.of(new BlindLevel(15, 25, 50, 0)));
+        var known = decode(send("GET", path, creator, null), 200).upcoming().stream().map(Session::id).toList();
+        return path + "/sessions/" + decode(send("POST", path + "/sessions", creator,
+                new CreateSession(LocalDate.of(2026, 12, 18), settings)), 201).upcoming().stream().map(Session::id)
+                .filter(id -> !known.contains(id)).findFirst().orElseThrow();
+    }
+
+    /** Un torneo cerrado que gana un invitado nuevo a quien organiza; devuelve el jugador del invitado. */
+    private long playAndClose(String path, UserAccount creator, String guestName) throws Exception {
+        String tournament = newTournament(path, creator);
+        decode(send("PUT", tournament + "/attendance", creator, new Attendance(null, true)), 200);
+        var ready = decode(send("POST", tournament + "/guests", creator, new Guest(guestName)), 201).current();
+        var playing = command(tournament, creator, ready, Action.START, null);
+        var fallen = command(tournament, creator, playing, Action.ELIMINATE, playing.entries().getFirst().playerId());
+        command(tournament, creator, fallen, Action.CLOSE, null);
+        return playing.entries().getLast().playerId();
+    }
+
     private static long playerOf(LeagueView view, UserAccount user) {
         return view.players().stream().filter(player -> user.getId().equals(player.userId())).findFirst().orElseThrow().id();
     }

@@ -148,6 +148,8 @@ export interface PokerLeagueData {
   /** Todos los torneos abiertos: primero el que está en juego y después por fecha. */
   upcoming?: PokerSession[];
   serverNow: number;
+  /** Aún puedo decir qué invitado soy: mi jugador se creó al entrar y no ha jugado. */
+  canSayWho?: boolean;
 }
 
 export type PokerAction =
@@ -255,6 +257,10 @@ export const addPokerGuest = (id: number, sessionId: number, name: string) =>
 /** Quita a un invitado sin cuenta; el histórico conserva su nombre. */
 export const removePokerGuest = (id: number, playerId: number) =>
   request<PokerLeagueData>(`/poker/${id}/players/${playerId}`, { method: 'DELETE' });
+
+/** Digo qué invitado era yo; con mi propio jugador, que soy nuevo. */
+export const claimPokerPlayer = (id: number, playerId: number) =>
+  request<PokerLeagueData>(`/poker/${id}/me`, { method: 'PUT', json: { playerId } });
 
 export const savePokerSession = (
   id: number,

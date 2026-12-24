@@ -112,6 +112,10 @@ public final class PokerDTO {
     public record Reopen(@NotNull @Min(0) Long revision) {
     }
 
+    /** Quién soy: un invitado sin cuenta o, si soy nuevo, mi propio jugador. */
+    public record Claim(@NotNull @Min(1) Long playerId) {
+    }
+
     public record Attendance(@Min(1) Long playerId, @NotNull Boolean attending) {
     }
 
@@ -440,7 +444,9 @@ public final class PokerDTO {
                              String plan, int maxEntries,
                              /** Música en la TV: solo en las ligas que la tienen activada. */
                              boolean music, Long myPlayerId,
-                             List<Player> players, Session current, List<Session> upcoming, long serverNow) {
+                             List<Player> players, Session current, List<Session> upcoming, long serverNow,
+                             /** Aún puedo decir qué invitado soy: mi jugador lo creó la app al entrar y no ha jugado. */
+                             boolean canSayWho) {
     }
 
     public record Track(String videoId, String title, String channel) {

@@ -6,6 +6,7 @@ import AnimatedNumber from '../components/AnimatedNumber';
 import LoadError from '../components/LoadError';
 import PaperLoading from '../components/PaperLoading';
 import ParticipantsPill from '../components/league/ParticipantsPill';
+import WhoAmI from '../components/league/WhoAmI';
 import LeagueUnavailable from '../components/LeagueUnavailable';
 import { BoardPeople } from '../components/board/BoardPlayerCard';
 import BoardScene from '../components/board/BoardScene';
@@ -158,7 +159,20 @@ export default function BoardTable({ leagueId }: { leagueId: string | null }) {
           </div>
 
           <div className="poker-home-side">
-            {league.canSayWho && <WhoAmI league={league} board={board} />}
+            {league.canSayWho && (
+              <WhoAmI
+                free={league.players.filter((player) => !player.linked)}
+                mine={league.myPlayerId}
+                busy={board.busy}
+                note="Elige tu jugador para verte en el ranking."
+                onChoose={(playerId) =>
+                  void board.change(
+                    () => claimBoardPlayer(league.id, playerId),
+                    playerId === league.myPlayerId ? 'No se pudo guardar' : 'No se pudo elegir',
+                  )
+                }
+              />
+            )}
 
             {nights.map((night) => (
               <NightCard key={night.id} night={night} league={league} board={board} />
@@ -450,51 +464,6 @@ function NightCard({
           ))}
         </div>
       )}
-    </section>
-  );
-}
-
-/** Quien entra con su cuenta dice cuál de los jugadores es, para verse en el ranking. */
-function WhoAmI({ league, board }: { league: BoardLeague; board: Board }) {
-  const free = league.players.filter((player) => !player.linked);
-  const mine = league.myPlayerId;
-  if (free.length === 0) return null;
-  return (
-    <section className="paper-panel album-sheet poker-panel" aria-labelledby="board-who-title">
-      <header className="home-list-header">
-        <h2 id="board-who-title">¿Quién eres?</h2>
-        {mine && (
-          <button
-            type="button"
-            className="glass-btn create-league-small-btn"
-            disabled={board.busy}
-            onClick={() =>
-              void board.change(() => claimBoardPlayer(league.id, mine), 'No se pudo guardar')
-            }
-          >
-            Soy nuevo
-          </button>
-        )}
-      </header>
-      <p className="poker-note">Elige tu jugador para verte en el ranking.</p>
-      <ul className="poker-faces board-going">
-        {free.map((player) => (
-          <li key={player.id}>
-            <button
-              type="button"
-              className="board-face-btn"
-              disabled={board.busy}
-              aria-label={`Soy ${player.name}`}
-              onClick={() =>
-                void board.change(() => claimBoardPlayer(league.id, player.id), 'No se pudo elegir')
-              }
-            >
-              <RosterAvatar playerId={player.id} name={player.name} size={44} />
-              <span>{player.name}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
     </section>
   );
 }

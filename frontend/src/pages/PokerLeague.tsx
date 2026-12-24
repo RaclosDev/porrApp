@@ -42,6 +42,7 @@ import PokerLivePlayers from '../components/poker/PokerLivePlayers';
 import PokerEditLog from '../components/poker/PokerEditLog';
 import PokerEditMode from '../components/poker/PokerEditMode';
 import {
+  claimPokerPlayer,
   deletePokerResult,
   pokerCommand,
   reopenPokerSession,
@@ -387,6 +388,12 @@ export default function PokerLeague({
                       ? undefined
                       : withAttendance(session.id, league.myPlayerId, attending),
                   )
+                }
+                onClaim={(playerId) =>
+                  void change(() => claimPokerPlayer(league.id, playerId)).then((saved) => {
+                    // El histórico puede traer ya otro jugador en su sitio.
+                    if (saved) void client.invalidateQueries({ queryKey: historyKey });
+                  })
                 }
                 onRetry={() => void history.refetch()}
                 onInvite={() => setInvite(true)}

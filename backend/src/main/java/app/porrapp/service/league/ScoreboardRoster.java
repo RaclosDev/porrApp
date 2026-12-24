@@ -65,15 +65,18 @@ public class ScoreboardRoster {
             leagues.findWithLockById(leagueId);
             List<ScoreTrackerPlayer> others = players.findByLeagueIdOrderByPositionAsc(leagueId).stream()
                     .filter(other -> !other.getId().equals(player.getId())).toList();
-            String newName = freeName(displayName(account), others);
-            player.setName(newName);
-            sessions.findByLeagueIdAndClosedAtIsNullOrderByScheduledOnAscIdAsc(leagueId).forEach(session -> session.setEntries(
-                    session.getEntries().stream()
-                            .map(entry -> entry.playerId() == player.getId()
-                                    ? entry.renamed(newName)
-                                    : entry)
-                            .toList()));
+            takeAccountName(player, account, others);
         }
+    }
+
+    /** El jugador pasa a llamarse como su cuenta, también en los torneos abiertos; en los cerrados queda el de entonces. */
+    void takeAccountName(ScoreTrackerPlayer player, UserAccount account, List<ScoreTrackerPlayer> others) {
+        String newName = freeName(displayName(account), others);
+        player.setName(newName);
+        sessions.findByLeagueIdAndClosedAtIsNullOrderByScheduledOnAscIdAsc(player.getLeagueId()).forEach(session ->
+                session.setEntries(session.getEntries().stream()
+                        .map(entry -> entry.playerId() == player.getId() ? entry.renamed(newName) : entry)
+                        .toList()));
     }
 
     /** La pertenencia controla el acceso; el vínculo histórico se conserva si el usuario vuelve. */
