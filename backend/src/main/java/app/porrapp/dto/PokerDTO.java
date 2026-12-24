@@ -304,7 +304,7 @@ public final class PokerDTO {
 
         /** El mismo torneo sin las cantidades fijas: vuelve al reparto que tenía al prepararlo. */
         public Settings withoutAmounts() {
-            return Boolean.TRUE.equals(pointsByEntries)
+            return pointsFollowEntries()
                     ? new Settings(buyInCents, startingChips, rebuy, addOn, prizeShares, levels, null, pactPoints,
                             roundingCents, prizePoints, true)
                     : withPrizes(prizeShares, null);
