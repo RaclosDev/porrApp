@@ -181,6 +181,8 @@ export default function PrizesForm({
             <SelectMenu
               className="glass-input"
               label="Desde"
+              // Moverlo cambiaría los pagos ya terminados.
+              disabled={hasPaid}
               value={from}
               onChange={(value) => {
                 setFrom(value);

@@ -224,11 +224,16 @@ public class MatchdayStatsService {
             }
         } else {
             List<List<Match>> rounds = PredictableBracket.rounds(edition.getCompetition(), all);
-            for (int round = 0; round < rounds.size(); round++) {
-                for (int index = 0; index < rounds.get(round).size(); index++) {
-                    Match match = rounds.get(round).get(index);
-                    positions.put(match.getId(), new int[]{round, index});
-                    byId.put(match.getId(), match);
+            List<Match> first = rounds.isEmpty() ? List.of() : rounds.get(0);
+            for (int round = 0, count = first.size(); round < rounds.size(); round++, count = (count + 1) / 2) {
+                // La casilla de un cruce sale de dónde vienen sus equipos, como en el cierre, no de cuándo se creó.
+                List<List<Match>> slots = round == 0 ? first.stream().map(List::of).toList()
+                        : CustomLockService.placed(first, rounds.get(round), round, count);
+                for (int index = 0; index < slots.size(); index++) {
+                    for (Match match : slots.get(index)) {
+                        positions.putIfAbsent(match.getId(), new int[]{round, index});
+                        byId.put(match.getId(), match);
+                    }
                 }
             }
         }

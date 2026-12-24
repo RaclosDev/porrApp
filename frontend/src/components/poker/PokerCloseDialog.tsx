@@ -113,7 +113,12 @@ export default function PokerCloseDialog({
   // Se ven los que siguen en la mesa y los que cobran algo; los demás, uno a uno si se acuerda darles algo.
   const needed = suggested.reduce(
     (last, row, index) =>
-      row.prizeCents > 0 || row.points > 0 || standings[index]?.chips !== undefined
+      row.prizeCents > 0 ||
+      row.points > 0 ||
+      // Lo puesto a mano se ve siempre, aunque ese puesto ya no cobre.
+      payouts[index].prizeCents > 0 ||
+      payouts[index].points > 0 ||
+      standings[index]?.chips !== undefined
         ? index + 1
         : last,
     1,

@@ -137,6 +137,14 @@ public class ReopeningGuard {
         return dateChanges.findMatchIds(userId, competition.getId());
     }
 
+    /**
+     * Las predicciones de ese cruce o grupo ya se vieron y siguen abiertas: quien lo movió se queda con la suya,
+     * y borrarlo para crearlo de nuevo se saltaría ese bloqueo.
+     */
+    boolean seenWhileOpen(Match match, CustomLockService.LockState bracket) {
+        return !bracket.fullyLocked() && dateChanges.existsByMatchId(match.getId());
+    }
+
     /** Alguna parte del cuadro cerrada en {@code before} está abierta en {@code after}. */
     static boolean reopened(CustomLockService.LockState before, CustomLockService.LockState after) {
         if (before == null || after == null) return false;

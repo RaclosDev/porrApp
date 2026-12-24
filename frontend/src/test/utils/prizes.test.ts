@@ -237,8 +237,23 @@ describe('cambiar la cuota, el reparto o el tamaño del pago a mitad', () => {
     expect(prizePeriods({ ...live, config: fixed })[0].potCents).toBe(4000);
   });
 
-  it('si solo cambian las jornadas que cubre, no se apunta nada', () => {
-    expect(change(config(), { toRound: 'Jornada 10' }, 6).previous).toBeUndefined();
+  it('mover «Desde» o «Hasta» tampoco toca los pagos terminados', () => {
+    const saved = config({ toRound: 'Jornada 8' });
+    const before = paysOf(saved, 9);
+    expect(before.map(([key, count]) => [key, count])).toEqual([
+      ['Jornada 1', 5],
+      ['Jornada 6', 3],
+    ]);
+    // Alargar: lo pagado se queda y sigue un pago nuevo.
+    expect(paysOf(change(saved, { toRound: null }, 9), 9)).toEqual([
+      ...before,
+      ['Jornada 9', 4, 2000],
+    ]);
+    // Acortar por dentro de un pago terminado, o mover el principio: nada cambia.
+    expect(paysOf(change(saved, { toRound: 'Jornada 4' }, 9), 9)).toEqual(before);
+    expect(paysOf(change(saved, { fromRound: 'Jornada 3' }, 9), 9)).toEqual(before);
+    // Sin pagos terminados, sí se mueven.
+    expect(change(saved, { fromRound: 'Jornada 3' }, 2).fromRound).toBe('Jornada 3');
   });
 
   it('una configuración de antes, sin ese dato, da los mismos pagos', () => {

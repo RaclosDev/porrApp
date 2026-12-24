@@ -423,7 +423,7 @@ public class CustomLockService {
      * cruces de la primera ronda de ese hueco, se hayan creado en el orden que se hayan creado. Un cruce que junta
      * equipos de dos huecos cierra los dos: en ambos se podría elegir a quien ya está jugando.
      */
-    private static List<List<Match>> placed(List<Match> firstRound, List<Match> created, int round, int count) {
+    static List<List<Match>> placed(List<Match> firstRound, List<Match> created, int round, int count) {
         Map<String, Integer> origin = new HashMap<>();
         for (int index = 0; index < firstRound.size(); index++) {
             Match match = firstRound.get(index);

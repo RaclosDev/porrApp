@@ -218,9 +218,11 @@ export function prizePeriods({
 }: PrizeInput): PrizePeriod[] {
   const indexOf = (label: string | null) => rounds.findIndex((round) => round.label === label);
   const from = Math.max(0, indexOf(config.fromRound));
-  const to = indexOf(config.toRound);
-  const end = to >= from ? to : rounds.length - 1;
   const previous = config.previous ?? [];
+  // «Hasta» no recorta un pago ya terminado.
+  const chosen = indexOf(config.toRound);
+  const to = chosen < 0 ? -1 : Math.max(chosen, ...previous.map(({ through }) => indexOf(through)));
+  const end = to >= from ? to : rounds.length - 1;
   const chunks: { chunk: MatchdayPoints[]; terms: Terms; full: boolean }[] = [];
   for (let start = from; start <= end;) {
     // Los pagos que ya habían terminado cuando se cambiaron los ajustes van con lo que valía entonces.
@@ -339,17 +341,26 @@ export function mergePrizes(
   return { config, clash };
 }
 
-const TERMS: (keyof Terms)[] = ['feeCents', 'roundsPerPayment', 'roundPercent', 'shares'];
+const TERMS: (keyof PrizesConfig)[] = [
+  'feeCents',
+  'roundsPerPayment',
+  'roundPercent',
+  'shares',
+  'toRound',
+];
 
 /**
- * Los ajustes nuevos, apuntando lo que valía hasta ahora para los pagos ya terminados: la cuota, el reparto y
- * el tamaño nuevos valen desde el pago en curso. Con ninguno terminado, valen para todo.
+ * Los ajustes nuevos, apuntando lo que valía hasta ahora para los pagos ya terminados: la cuota, el reparto,
+ * el tamaño y «Hasta» nuevos valen desde el pago en curso, y «Desde» ya no se mueve. Con ninguno terminado,
+ * valen para todo.
  */
-export function withPaidKept(saved: PrizeInput, next: PrizesConfig): PrizesConfig {
+export function withPaidKept(saved: PrizeInput, changed: PrizesConfig): PrizesConfig {
   const paid = prizePeriods(saved)
     .filter((period) => period.closed)
     .at(-1);
-  if (!paid || sameFields(saved.config, next, TERMS)) return next;
+  if (!paid) return changed;
+  const next = { ...changed, fromRound: saved.config.fromRound };
+  if (sameFields(saved.config, next, TERMS)) return next;
   const indexOf = (label: string) => saved.rounds.findIndex((round) => round.label === label);
   const through = paid.labels.at(-1) ?? '';
   const previous = saved.config.previous ?? [];

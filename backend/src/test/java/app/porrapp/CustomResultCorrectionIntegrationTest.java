@@ -461,6 +461,44 @@ class CustomResultCorrectionIntegrationTest {
                 .isInstanceOf(BusinessException.class);
     }
 
+    @Test
+    @DisplayName("Los votos son los de la casilla de cada cruce, aunque las semifinales se creen al revés")
+    void votersFollowTheSlotNotTheCreationOrder() {
+        String email = admin.getGoogleEmail();
+        league(PoolFormat.KNOCKOUTS_ONLY);
+        Long cinco = team("Cinco"), seis = team("Seis"), siete = team("Siete"), ocho = team("Ocho");
+        custom.setLockConfig(league.getId(), email, PredictionLockMode.PER_MATCH, 0, null);
+        List<Long> first = List.of(match(uno, dos, "bracket-1"), match(tres, cuatro, "bracket-1"),
+                match(cinco, seis, "bracket-1"), match(siete, ocho, "bracket-1"));
+        predict(member, null, List.of(List.of("Uno", "Tres", "Cinco", "Siete"), List.of("Uno", "Cinco"), List.of("Uno")));
+        first.forEach(tie -> result(tie, 1, 0, null));
+        Long below = match(cinco, siete, "bracket-2");
+        Long above = match(uno, tres, "bracket-2");
+        date(below, LocalDateTime.now().minusHours(1));
+
+        assertThat(stats.getVoters(email, league.getId(), List.of(below, above)))
+                .singleElement().satisfies(voters -> {
+                    assertThat(voters.matchId()).isEqualTo(below);
+                    assertThat(voters.home()).hasSize(1);
+                });
+    }
+
+    @Test
+    @DisplayName("Un cruce que ya enseñó las predicciones no se borra para crearlo de nuevo")
+    void aTieAlreadySeenCannotBeRecreated() {
+        league(PoolFormat.KNOCKOUTS_ONLY);
+        custom.setLockConfig(league.getId(), admin.getGoogleEmail(), PredictionLockMode.PER_MATCH, 0, null);
+        List<Long> semis = List.of(match(uno, dos, "bracket-1"), match(tres, cuatro, "bracket-1"));
+        predictBracket(member, "Uno", "Tres", "Uno");
+        semis.forEach(tie -> result(tie, 1, 0, null));
+        Long last = match(uno, tres, "bracket-2");
+        date(last, LocalDateTime.now().minusHours(1));
+        date(last, LocalDateTime.now().plusDays(1));
+
+        assertThatThrownBy(() -> custom.deleteMatch(league.getId(), last, admin.getGoogleEmail()))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("no se puede borrar");
+    }
+
     private PredictionDataDTO listed(UserAccount viewer) {
         return new TransactionTemplate(transactions).execute(status -> predictionService
                 .toPredictionDtoList(predictionService.getPredictionsByGroupId(league.getId()), viewer.getGoogleEmail())

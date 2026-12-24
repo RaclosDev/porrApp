@@ -613,6 +613,10 @@ public class CustomCompetitionService {
                     throw BusinessException.conflict("Ese partido mantiene cerrado el plazo de predicciones");
                 }
             }
+            if (!app.porrapp.model.PoolFormat.isMatchBased(edition.getPoolFormat())
+                    && reopeningGuard.seenWhileOpen(match, lockService.state(edition))) {
+                throw BusinessException.conflict("Ese partido ya enseñó las predicciones de todos: no se puede borrar");
+            }
         }
         if (isBracket(match)) {
             java.util.stream.Stream.of(match.getHomeTeam(), match.getAwayTeam()).filter(java.util.Objects::nonNull)
