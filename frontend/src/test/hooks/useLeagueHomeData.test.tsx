@@ -58,6 +58,29 @@ describe('useLeagueHomeData', () => {
     vi.mocked(api.fetchCompetitionStandings).mockResolvedValue(STANDINGS as never);
   });
 
+  it('la tabla de un grupo propio lleva a sus grupos, no al cuadro', async () => {
+    appState.mockReturnValue(
+      appStateWith({
+        activeGroupId: '5',
+        activeGroupCustomCompetition: true,
+        activeGroupPoolFormat: 'FULL_BRACKET',
+        leagueKind: 'customBracket',
+        allGames: [
+          { ...competitionMatch(1, 'group', '2099-11-08T21:00:00+01:00'), groupName: 'A' },
+        ],
+      }),
+    );
+    vi.mocked(api.fetchCustomTeams).mockResolvedValue([
+      { id: 1, name: 'Local 1', groupName: 'A', logoUrl: null },
+      { id: 2, name: 'Visitante 1', groupName: 'A', logoUrl: null },
+    ]);
+
+    const { result } = renderHook(() => useLeagueHomeData(), { wrapper });
+
+    await waitFor(() => expect(result.current.standings?.title).toBe('Grupo A'));
+    expect(result.current.standings?.to).toBe('/bracket?vista=grupos');
+  });
+
   it('una fase final se titula por su nombre', async () => {
     appState.mockReturnValue(
       appStateWith({
