@@ -347,7 +347,11 @@ class CustomLockServiceTest {
 
         assertEquals(NOW.plus(2, ChronoUnit.DAYS).minus(30, ChronoUnit.MINUTES), open.getLockDate());
         assertEquals(NOW.minus(1, ChronoUnit.HOURS), closed.getLockDate());
-        assertEquals(NOW.plus(5, ChronoUnit.DAYS), fixed.getLockDate());
+        // Una fecha fija posterior al primer cruce dejaría predecir con él jugado: baja hasta él. Si es anterior, manda.
+        assertEquals(NOW.plus(2, ChronoUnit.DAYS), fixed.getLockDate());
+        fixed.setLockDate(NOW.plus(1, ChronoUnit.DAYS));
+        service.refreshFirstMatchLocks(19L);
+        assertEquals(NOW.plus(1, ChronoUnit.DAYS), fixed.getLockDate());
     }
 
     /** Cruces 0..n-1 de la primera ronda, ya jugados: H0-A0, H1-A1… */
