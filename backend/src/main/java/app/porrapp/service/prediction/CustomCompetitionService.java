@@ -508,7 +508,7 @@ public class CustomCompetitionService {
                 .orElseThrow(() -> BusinessException.notFound("Liga no encontrada"));
         // Donde el resultado cierra las predicciones, quien lo quita se queda con la suya, como al mover una fecha.
         boolean revealed = app.porrapp.model.PoolFormat.isMatchBased(edition.getPoolFormat())
-                || edition.getLockMode() != null && edition.getLockMode().progressive() || groupsFirst(edition);
+                || edition.getLockMode() != null && edition.getLockMode().progressive() || CustomLockService.groupsFirst(edition);
         ReopeningGuard.Snapshot before = revealed ? reopeningGuard.snapshot(edition) : null;
         match.setHomeScore(null);
         match.setAwayScore(null);
@@ -597,7 +597,7 @@ public class CustomCompetitionService {
         if (toComplete) requireBracketOpen(edition, null);
         if (predictionRepository.existsByEditionLeagueId(leagueId)) {
             PredictionLockMode mode = edition.getLockMode();
-            if (mode != null && mode.progressive() || groupsFirst(edition)) {
+            if (mode != null && mode.progressive() || CustomLockService.groupsFirst(edition)) {
                 CustomLockService.LockState before = lockService.state(edition);
                 if (ReopeningGuard.reopened(before, lockService.stateWithoutMatch(edition, matchId))) {
                     throw BusinessException.conflict("Ese partido mantiene cerradas predicciones que ya no se pueden reabrir");
@@ -633,12 +633,6 @@ public class CustomCompetitionService {
         return predictionRepository.findByEditionLeagueId(leagueId).stream()
                 .map(app.porrapp.model.Prediction::getBracketData)
                 .anyMatch(data -> data != null && data.getCustomRounds() != null && !data.getCustomRounds().isEmpty());
-    }
-
-    /** Cuadro completo con fecha fija: cada grupo se cierra al empezar, antes que esa fecha. */
-    private static boolean groupsFirst(Edition edition) {
-        return edition.getPoolFormat() == app.porrapp.model.PoolFormat.FULL_BRACKET
-                && (edition.getLockMode() == null || edition.getLockMode() == PredictionLockMode.FIXED_DATE);
     }
 
     /**

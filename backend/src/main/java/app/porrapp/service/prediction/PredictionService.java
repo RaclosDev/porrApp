@@ -156,6 +156,11 @@ public class PredictionService {
                 || edition.getLockMode() != null && edition.getLockMode().progressive());
     }
 
+    /** Lo de los demás se enseña por partes, según se cierra. */
+    private static boolean shownByParts(Edition edition) {
+        return edition != null && (progressiveCustom(edition) || CustomLockService.groupsFirst(edition));
+    }
+
     private void validateBracket(Edition edition, PredictionDataDTO data, boolean first, java.util.Set<String> missed) {
         if (edition.getPoolFormat() == app.porrapp.model.PoolFormat.SEASON) {
             validateSeason(edition, data, first);
@@ -216,11 +221,11 @@ public class PredictionService {
         Map<Long, Map<Long, String>> memberPayments = new java.util.HashMap<>();
         return predictions.stream().map(pred -> {
             boolean isOwner = requesterEmail != null && pred.getUser() != null && requesterEmail.equalsIgnoreCase(pred.getUser().getGoogleEmail());
-            CustomLockService.LockState partial = !isOwner && progressiveCustom(pred.getEdition())
+            CustomLockService.LockState partial = !isOwner && shownByParts(pred.getEdition())
                     ? lockStates.computeIfAbsent(pred.getEdition().getId(), id -> customLockService.state(pred.getEdition()))
                     : null;
             boolean isLocked = pred.getEdition() != null && pred.getEdition().isLocked()
-                    || partial != null && partial.anyLocked();
+                    || partial != null && partial.anythingClosed();
             boolean canViewDetails = isLocked || isOwner;
 
             PredictionDataDTO dataDto = null;
@@ -279,10 +284,10 @@ public class PredictionService {
         }
 
         boolean isLocked = pred.getEdition() != null && pred.getEdition().isLocked();
-        CustomLockService.LockState partial = !isOwner && progressiveCustom(pred.getEdition())
+        CustomLockService.LockState partial = !isOwner && shownByParts(pred.getEdition())
                 ? customLockService.state(pred.getEdition()) : null;
 
-        if (!isLocked && !isOwner && (partial == null || !partial.anyLocked())) {
+        if (!isLocked && !isOwner && (partial == null || !partial.anythingClosed())) {
             throw BusinessException.forbidden("Las predicciones de otros participantes estarán ocultas hasta que finalice el plazo de inscripción.");
         }
 
