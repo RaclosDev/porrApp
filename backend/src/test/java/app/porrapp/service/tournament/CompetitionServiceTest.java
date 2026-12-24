@@ -93,6 +93,32 @@ class CompetitionServiceTest {
     }
 
     @Test
+    void formulaOneIsFinishedWithItsSeasonEvenWithNextYearsRacesImported() {
+        Competition f1 = Competition.builder().id(15L).name("Fórmula 1").externalId("f1").season("2026").build();
+        when(competitions.findAll()).thenReturn(List.of(f1));
+        when(matches.calendarStatsByCompetition()).thenReturn(List.<Object[]>of(new Object[]{15L, 4L, 1L, 0L}));
+        Match last = race("2026-12-06T13:00:00Z", true, null);
+        Match cancelled = race("2026-04-12T13:00:00Z", false, app.porrapp.model.MatchStatusNormalized.CANCELLED);
+        Match nextYear = race("2027-03-07T04:00:00Z", false, app.porrapp.model.MatchStatusNormalized.SCHEDULED);
+        when(matches.findByCompetitionId(15L)).thenReturn(List.of(last, cancelled, nextYear));
+
+        assertThat(service.findSyncableCompetitions()).extracting(CompetitionDTO::finished).containsExactly(true);
+
+        // En plena temporada queda alguna de su año.
+        last.setFinished(false);
+        assertThat(service.findSyncableCompetitions()).extracting(CompetitionDTO::finished).containsExactly(false);
+
+        // Ya en la temporada nueva, sus carreras son las que cuentan.
+        last.setFinished(true);
+        f1.setSeason("2027");
+        assertThat(service.findSyncableCompetitions()).extracting(CompetitionDTO::finished).containsExactly(false);
+    }
+
+    private static Match race(String date, boolean finished, app.porrapp.model.MatchStatusNormalized status) {
+        return Match.builder().matchDate(java.time.Instant.parse(date)).finished(finished).status(status).build();
+    }
+
+    @Test
     void seasonPoolCompetitionsSayWhenTheirRegularPhaseStarts() {
         java.time.Instant start = java.time.Instant.parse("2027-09-14T16:45:00Z");
         when(competitions.findAll()).thenReturn(List.of(
