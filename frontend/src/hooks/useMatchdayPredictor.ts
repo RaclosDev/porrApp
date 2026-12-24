@@ -551,8 +551,8 @@ export function useMatchdayPredictor() {
   };
 
   const usedTeams = useMemo(
-    () => survivorUsedTeams(survivorQuery.data, activeRound),
-    [survivorQuery.data, activeRound],
+    () => survivorUsedTeams(survivorQuery.data, activeRound, fixtures, localPredictions),
+    [survivorQuery.data, activeRound, fixtures, localPredictions],
   );
 
   // Superviviente: con un equipo elegido, o ya eliminado, la jornada no tiene nada pendiente.

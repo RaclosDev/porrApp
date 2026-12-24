@@ -347,6 +347,26 @@ describe('survivorUsedTeams', () => {
     expect([...used.entries()]).toEqual([[7, 'Jornada 1']]);
   });
 
+  it('cuenta también lo elegido sin red, que manda sobre lo guardado', () => {
+    const status = {
+      eliminated: false,
+      survived: 0,
+      eliminatedRound: null,
+      missed: false,
+      picks: [pick('Jornada 1', 7)],
+    };
+    const first = { matchId: 7, round: 'Jornada 1', homeTeamId: 7, awayTeamId: 9, locked: false };
+    const used = (sign: '' | '1' | '2', locked = false) => [
+      ...survivorUsedTeams(status, 'Jornada 2', [{ ...first, locked } as MatchdayFixture], {
+        7: { homeScore: '', awayScore: '', sign },
+      }).entries(),
+    ];
+
+    expect(used('2')).toEqual([[9, 'Jornada 1']]);
+    expect(used('')).toEqual([]);
+    expect(used('2', true)).toEqual([[7, 'Jornada 1']]);
+  });
+
   it('sin estado no hay equipos usados', () => {
     expect(survivorUsedTeams(null, 'Jornada 1').size).toBe(0);
   });
