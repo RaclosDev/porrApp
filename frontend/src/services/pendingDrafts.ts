@@ -243,6 +243,14 @@ async function sendBracket(kind: BracketDraftKind, { groupId, user, check }: Sen
     if (merged.overridden > 0) toast(OVERRIDDEN_TEXT, { id: 'overridden' });
     if (!next) return removeDraft(kind, groupId, user);
     data = next;
+    // Lo ya mezclado y avisado no se repite si este envío falla.
+    writeDraft(kind, groupId, user, {
+      ...draft,
+      base: baseOf(kind, saved?.data),
+      picks: merged.picks,
+      games: merged.games,
+      data,
+    });
   } else {
     const now = baseOf(kind, saved?.data);
     // Ya está guardado, o se cambió después desde otro dispositivo: manda lo del servidor.
@@ -467,14 +475,35 @@ async function dropIfLeft(key: string, groupId: string) {
 }
 
 const RETRY_MS = 60_000;
+const MAX_RETRY_MS = 30 * 60_000;
 let retry: ReturnType<typeof setTimeout> | undefined;
+/** Vueltas seguidas sin respuesta del servidor. */
+let failures = 0;
+let failed = false;
 
 /** El servidor no contesta o pide esperar: se vuelve a probar solo, sin tener que abrir otra vez la app. */
 function retryLater(error: unknown) {
-  if (!isApiError(error) || (error.status !== 0 && error.status !== 429 && error.status < 500))
-    return;
+  if (isApiError(error) && (error.status === 0 || error.status === 429 || error.status >= 500))
+    failed = true;
+}
+
+/** Cada vez se espera el doble. Con la app oculta no se prueba: al volver a ella se envía al momento. */
+function scheduleRetry() {
   clearTimeout(retry);
-  retry = setTimeout(() => void sendPendingDrafts(), RETRY_MS);
+  if (!failed) {
+    failures = 0;
+    return;
+  }
+  const wait = Math.min(RETRY_MS * 2 ** failures++, MAX_RETRY_MS);
+  retry = setTimeout(() => {
+    if (!document.hidden) void sendPendingDrafts();
+  }, wait);
+}
+
+/** Ha vuelto la red o la pantalla: se prueba ya y la espera empieza de cero. */
+function sendNow() {
+  failures = 0;
+  void sendPendingDrafts();
 }
 
 let running: Promise<void> | null = null;
@@ -512,20 +541,22 @@ export function sendPendingDrafts(): Promise<void> {
     try {
       do {
         again = false;
+        failed = false;
         await sendAll();
       } while (again);
     } catch (error) {
       if (!wentOffline(error)) retryLater(error);
     } finally {
       running = null;
+      scheduleRetry();
     }
   })();
   return running;
 }
 
 onlineManager.subscribe((online) => {
-  if (online) void sendPendingDrafts();
+  if (online) sendNow();
 });
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) void sendPendingDrafts();
+  if (!document.hidden) sendNow();
 });
