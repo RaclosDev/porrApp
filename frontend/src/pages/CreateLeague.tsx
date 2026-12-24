@@ -117,6 +117,7 @@ export default function CreateLeague() {
   // Se acaba de tocar una ficha: un instante sin más toques, que un doble no elija en el paso siguiente.
   const [settling, setSettling] = useState<{ step: number } | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const createdRef = useRef<HTMLHeadingElement>(null);
 
   // No se puede saltar a un paso con otro anterior pendiente.
   const reachable = ctx ? firstIncompleteStep(draft, ctx) : 0;
@@ -255,14 +256,22 @@ export default function CreateLeague() {
   // Hito: la liga recién creada se celebra una vez.
   const createdId = created?.group.id;
   useEffect(() => {
-    if (createdId !== undefined) celebrate({ key: `created-${createdId}` });
+    if (createdId === undefined) return;
+    createdRef.current?.focus();
+    celebrate({ key: `created-${createdId}` });
   }, [createdId]);
 
   if (created) {
     return (
       <section className="view-section active create-league">
         <div className="paper-panel album-sheet create-league-sheet">
-          <h1 className="poster-title create-league-title">Liga creada</h1>
+          <h1
+            ref={createdRef}
+            tabIndex={-1}
+            className="poster-title create-league-title outline-none"
+          >
+            Liga creada
+          </h1>
           <LeagueCreated group={created.group} imageFailed={created.imageFailed} />
         </div>
       </section>

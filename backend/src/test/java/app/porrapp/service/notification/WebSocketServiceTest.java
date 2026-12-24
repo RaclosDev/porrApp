@@ -269,6 +269,30 @@ class WebSocketServiceTest {
     }
 
     @Test
+    @DisplayName("A quien quitan de una liga solo le llega que ya no está, y a nadie más")
+    void removedMemberOnlyLearnsTheyAreOut() throws Exception {
+        service = newService(new ConcurrentMapCacheManager(),
+                id -> new WebSocketService.Audience(false, java.util.Set.of(7L)));
+        WebSocketSession member = openSession("member");
+        WebSocketSession removed = openSession("removed");
+        service.addSession(member);
+        service.addSession(removed);
+        service.authenticate(member, 7L);
+        service.authenticate(removed, 8L);
+
+        service.notifyLeagueChanged(10L);
+        service.notifyRemovedFromLeague(10L, 8L);
+
+        verify(member, times(1)).sendMessage(any());
+        var sent = org.mockito.ArgumentCaptor.forClass(org.springframework.web.socket.TextMessage.class);
+        verify(removed, times(1)).sendMessage(sent.capture());
+        var payload = new tools.jackson.databind.json.JsonMapper().readTree(sent.getValue().getPayload());
+        assertEquals(2, payload.size());
+        assertEquals("LEAGUE_REMOVED", payload.get("type").asString());
+        assertEquals(10L, payload.get("leagueId").asLong());
+    }
+
+    @Test
     @DisplayName("El aviso de una liga privada solo llega a sus miembros identificados")
     void privateLeagueNoticeOnlyReachesMembers() throws Exception {
         service = newService(new ConcurrentMapCacheManager(),

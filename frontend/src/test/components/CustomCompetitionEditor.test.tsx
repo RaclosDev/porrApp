@@ -22,6 +22,7 @@ const api = vi.hoisted(() => ({
   deleteCustomMatch: vi.fn(),
   fetchCustomLockState: vi.fn(),
   setCustomLockConfig: vi.fn(),
+  fetchLockClosing: vi.fn(),
   fetchCompetitions: vi.fn(),
   linkOfficialCompetition: vi.fn(),
 }));
@@ -115,6 +116,7 @@ describe('CustomCompetitionEditor', () => {
         formatType: 'TOURNAMENT',
       },
     ]);
+    api.fetchLockClosing.mockResolvedValue({ matches: 0, ties: 0, groups: 0, standings: false });
     api.setCustomLockConfig.mockImplementation((_id: number, config: object) => {
       const state = { ...LOCK_STATE, ...config };
       api.fetchCustomLockState.mockResolvedValue(state);

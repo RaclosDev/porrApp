@@ -2,6 +2,7 @@ package app.porrapp.controller;
 
 import app.porrapp.dto.MatchSelectionDTO;
 import app.porrapp.dto.MatchSelectionRequest;
+import app.porrapp.service.notification.WebSocketService;
 import app.porrapp.service.prediction.MatchSelectionService;
 import app.porrapp.service.sync.OnDemandCompetitionImport;
 import jakarta.validation.Valid;
@@ -22,6 +23,7 @@ import java.util.List;
 public class MatchSelectionController {
     private final MatchSelectionService service;
     private final OnDemandCompetitionImport onDemandImport;
+    private final WebSocketService webSocketService;
 
     /** Selección actual con todo el calendario de la competición (solo el administrador). */
     @GetMapping("/api/groups/{leagueId}/competition/match-selection")
@@ -32,7 +34,10 @@ public class MatchSelectionController {
     @PutMapping("/api/groups/{leagueId}/competition/match-selection")
     public MatchSelectionDTO update(@PathVariable Long leagueId, @Valid @RequestBody MatchSelectionRequest request,
                                    Principal principal) {
-        return service.update(leagueId, principal.getName(), request);
+        MatchSelectionDTO selection = service.update(leagueId, principal.getName(), request);
+        // Quien tenga la jornada abierta ve entrar y salir los partidos sin recargar.
+        webSocketService.notifyLeagueChanged(leagueId);
+        return selection;
     }
 
     /**

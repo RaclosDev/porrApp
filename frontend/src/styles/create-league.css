@@ -303,7 +303,8 @@
   /* Paso del deporte: dos por fila, con la ilustración pequeña delante del nombre. */
   .create-league-sports {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    /* Dos columnas; con la letra muy grande no caben los nombres y queda una. */
+    grid-template-columns: repeat(auto-fill, minmax(max(50% - 4px, min(100%, 7.5rem)), 1fr));
     gap: 8px;
   }
 

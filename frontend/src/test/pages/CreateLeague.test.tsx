@@ -108,6 +108,7 @@ it('crea una liga por jornadas paso a paso y deja el código para invitar', asyn
   fireEvent.click(screen.getByRole('button', { name: 'Crear liga' }));
 
   expect(await screen.findByRole('heading', { name: 'Liga creada' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Liga creada' })).toHaveFocus();
   // Invitar abre la misma hoja que la portada de la liga, con su código.
   fireEvent.click(screen.getByRole('button', { name: 'Invitar' }));
   expect(
@@ -231,6 +232,17 @@ describe('crear con pocos toques', () => {
       screen.getByRole('heading', { level: 2, name: 'Ajusta las reglas' }),
     ).toBeInTheDocument();
   });
+});
+
+it('en un deporte con una sola competición y sin propia, ya sale elegida', async () => {
+  vi.mocked(fetchCompetitions).mockResolvedValue([
+    { id: 1, name: 'LaLiga', externalId: 'esp.1', formatType: 'LEAGUE' },
+    { id: 9, name: 'Mundial de F1', externalId: 'f1', formatType: 'RACE', sport: 'FORMULA_1' },
+  ]);
+  renderAt();
+  fireEvent.click(await screen.findByRole('radio', { name: 'Fórmula 1' }));
+  next();
+  expect(await screen.findByRole('radio', { name: 'Mundial de F1' })).toBeChecked();
 });
 
 it('no avanza sin elegir deporte y lleva el foco al campo', async () => {

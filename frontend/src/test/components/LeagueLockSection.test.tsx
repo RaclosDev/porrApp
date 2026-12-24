@@ -1,13 +1,15 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import LeagueLockSection from '../../components/groups/LeagueLockSection';
 import { SectionDraftContext } from '../../components/league/sectionDraft';
+import { answerConfirm, useConfirmStore } from '../../utils/confirmAction';
 import type { Group } from '../../types/api';
 import { getSelectMenu, chooseOption } from '../selectMenu';
 
 const api = vi.hoisted(() => ({
   fetchCustomLockState: vi.fn(),
+  fetchLockClosing: vi.fn(),
   setCustomLockConfig: vi.fn(),
 }));
 
@@ -48,6 +50,9 @@ const group = (externalId: string, overrides: Partial<Group> = {}): Group => ({
 describe('LeagueLockSection', () => {
   beforeEach(() => {
     api.fetchCustomLockState.mockReset().mockResolvedValue(LOCK_STATE);
+    api.fetchLockClosing
+      .mockReset()
+      .mockResolvedValue({ matches: 0, ties: 0, groups: 0, standings: false });
     api.setCustomLockConfig
       .mockReset()
       .mockImplementation((_id: number, config: object) =>
@@ -113,6 +118,41 @@ describe('LeagueLockSection', () => {
         lockDate: null,
       }),
     );
+  });
+
+  it('si el cierre nuevo cierra ya partidos abiertos, lo pregunta antes de guardar', async () => {
+    api.fetchCustomLockState.mockResolvedValue({
+      ...LOCK_STATE,
+      mode: 'PER_MATCH',
+      lockDate: null,
+    });
+    api.fetchLockClosing.mockResolvedValue({ matches: 3, ties: 0, groups: 0, standings: false });
+    setup('esp.1', { formatType: 'LEAGUE', poolFormat: 'MATCH_DAY', lockDate: null });
+    fireEvent.click(await screen.findByRole('radio', { name: 'Por días' }));
+    const guardar = screen.getByRole('button', { name: 'Guardar cierre' });
+
+    fireEvent.click(guardar);
+    await waitFor(() =>
+      expect(useConfirmStore.getState().request?.message).toBe(
+        'Se cierran ya 3 partidos y no se puede deshacer.',
+      ),
+    );
+    await act(async () => answerConfirm(false));
+    expect(api.setCustomLockConfig).not.toHaveBeenCalled();
+
+    fireEvent.click(guardar);
+    await waitFor(() => expect(useConfirmStore.getState().request).not.toBeNull());
+    await act(async () => answerConfirm(true));
+    expect(api.setCustomLockConfig).toHaveBeenCalledOnce();
+  });
+
+  it('si no se puede saber qué cerraría, no guarda y lo dice', async () => {
+    api.fetchLockClosing.mockRejectedValue(new Error('Sin conexión'));
+    setup('lol.worlds');
+    fireEvent.click(await screen.findByRole('radio', { name: 'Por partidos' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar cierre' }));
+    expect(await screen.findByText('Sin conexión')).toBeInTheDocument();
+    expect(api.setCustomLockConfig).not.toHaveBeenCalled();
   });
 
   it('avisa de que el margen cambiado está sin guardar hasta que se guarda', async () => {

@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import type { QueryClient } from '@tanstack/react-query';
+import toast from 'react-hot-toast';
 import type { Group, Match } from '../types/api';
 import { tournamentKey } from '../services/endpoints/organizedTournaments';
 import { queryKeys } from '../services/queryKeys';
@@ -7,6 +8,7 @@ import { getAuthToken } from '../services/api';
 import { onAuthToken } from '../services/http';
 import { DEMO } from '../demo/mode';
 import { setSocketConnected } from '../services/socketStatus';
+import { useAppStore } from '../store/useAppStore';
 
 /** Consultas que cambian cuando cambia un resultado. */
 const SCORE_DEPENDENT_KEYS = [
@@ -88,6 +90,9 @@ const leagueKeys = (leagueId: string | number, isMine: boolean) => [
   queryKeys.matchFriendPredictions(leagueId),
   queryKeys.matchdayStats(leagueId),
   queryKeys.scorerPick(leagueId),
+  queryKeys.customLockState(leagueId),
+  queryKeys.customMatches(leagueId),
+  queryKeys.seasonStandings(leagueId),
   // Están en pantalla en casi todas las vistas: solo se piden si la liga es mía, para que
   // el aviso de una liga pública no haga recargar a todos los conectados.
   ...(isMine
@@ -253,6 +258,11 @@ export function useWebSocket(queryClient: QueryClient) {
             if (msg.leagueId != null) {
               queueInvalidations(leagueKeys(msg.leagueId, isMyLeague(queryClient, msg.leagueId)));
             }
+          } else if (msg.type === 'LEAGUE_REMOVED') {
+            // Sin ella en «Mis ligas», `useLeagueDataEffects` abre otra y olvida sus datos.
+            if (String(msg.leagueId) === useAppStore.getState().activeGroupId)
+              toast('Ya no estás en esta liga', { id: 'league-removed' });
+            invalidateAll(queryClient, [queryKeys.myGroups()]);
           } else if (msg.type === 'TRACKER_UPDATED') {
             // En directo: sin el retraso aleatorio de los demás avisos, que reparte la carga de
             // miles de clientes; aquí avisa a un grupo pequeño y solo se recarga lo que esté en pantalla.

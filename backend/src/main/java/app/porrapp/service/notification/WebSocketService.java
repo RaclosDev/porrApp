@@ -241,6 +241,11 @@ public class WebSocketService {
         notifyUsers("POKER_UPDATED", "leagueId", leagueId, userIds);
     }
 
+    /** A quien acaban de quitar de una liga: solo su id, para que la app abierta salga de ella. */
+    public void notifyRemovedFromLeague(Long leagueId, Long userId) {
+        notifyUsers("LEAGUE_REMOVED", "leagueId", leagueId, userId == null ? Set.of() : Set.of(userId));
+    }
+
     /** Aviso en directo, sin agrupar, a las sesiones identificadas de esos usuarios y a nadie más. */
     private void notifyUsers(String type, String idField, Long id, Set<Long> userIds) {
         if (id == null || userIds == null || userIds.isEmpty()) return;

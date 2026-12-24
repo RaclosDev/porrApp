@@ -37,11 +37,18 @@ export const withSent =
         })
       : fixtures;
 
-/** Aviso de lo que no llegó a tiempo. */
-export const discardedText = (count: number) =>
-  count === 1
-    ? 'Una predicción no se guardó: el partido ya estaba cerrado.'
-    : `${count} predicciones no se guardaron: los partidos ya estaban cerrados.`;
+/** Aviso de lo que no llegó a guardarse; `removed`, las de partidos que han quitado de la liga. */
+export const discardedText = (count: number, removed = 0) => {
+  if (count === 1)
+    return `Una predicción no se guardó: ${removed ? 'ese partido ya no está en la liga' : 'el partido ya estaba cerrado'}.`;
+  const reason =
+    removed === 0
+      ? 'los partidos ya estaban cerrados'
+      : removed === count
+        ? 'esos partidos ya no están en la liga'
+        : 'los partidos ya estaban cerrados o ya no están en la liga';
+  return `${count} predicciones no se guardaron: ${reason}.`;
+};
 
 /**
  * Superviviente: una sola elección por jornada, porque con dos el servidor rechaza el envío entero. Si el
@@ -74,9 +81,6 @@ export function withoutClosed(season: MatchdayFixture[], draft: Draft): MergedDr
   const merged = mergeDraftWithServer(season, draft);
   const inLeague = new Set(season.map((fixture) => String(fixture.matchId)));
   const rest = Object.fromEntries(Object.entries(merged.draft).filter(([id]) => inLeague.has(id)));
-  return {
-    ...merged,
-    draft: rest,
-    discarded: merged.discarded + unsentCount(merged.draft) - unsentCount(rest),
-  };
+  const removed = unsentCount(merged.draft) - unsentCount(rest);
+  return { ...merged, draft: rest, discarded: merged.discarded + removed, removed };
 }

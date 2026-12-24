@@ -3,6 +3,7 @@ package app.porrapp;
 import app.porrapp.config.DataInitializer;
 import app.porrapp.dto.CustomMatchRequest;
 import app.porrapp.dto.LeaguePrizesConfig;
+import app.porrapp.dto.LockClosing;
 import app.porrapp.dto.MatchPredictionItemDTO;
 import app.porrapp.dto.MatchdayFixturePredictionDTO;
 import app.porrapp.dto.PredictionDataDTO;
@@ -191,6 +192,41 @@ class ReopeningIntegrationTest {
     }
 
     @Test
+    @DisplayName("Antes de guardar un cierre se dice cuántos partidos cerraría, sin guardarlo")
+    void closingIsToldWithoutSaving() {
+        String key = UUID.randomUUID().toString().substring(0, 8);
+        Competition competition = competitions.save(Competition.builder().name("Liga " + key).externalId("cie." + key).build());
+        officialMatch(competition, "Jornada 1", Instant.now().minus(1, ChronoUnit.DAYS));
+        officialMatch(competition, "Jornada 2", Instant.now().plus(5, ChronoUnit.DAYS));
+        officialMatch(competition, "Jornada 2", Instant.now().plus(8, ChronoUnit.DAYS));
+        officialMatch(competition, "Jornada 3", Instant.now().plus(40, ChronoUnit.DAYS));
+        League league = leagueService.createLeague(new NewLeague("Oficial", admin.getGoogleEmail(), competition.getId(),
+                PoolFormat.MATCH_DAY, false, null, null));
+        membershipService.join(league.getId(), member.getGoogleEmail());
+
+        assertThat(closing(league, PredictionLockMode.PER_MATCH, 6 * 1440)).isEqualTo(new LockClosing(1, 0, 0, false));
+        assertThat(closing(league, PredictionLockMode.PER_ROUND, 6 * 1440)).isEqualTo(new LockClosing(2, 0, 0, false));
+        assertThat(closing(league, PredictionLockMode.PER_MATCH, 60)).isEqualTo(new LockClosing(0, 0, 0, false));
+        Edition saved = editions.findByLeagueIdAndStatus(league.getId(), "ACTIVE").orElseThrow();
+        assertThat(saved.getLockOffsetMinutes()).isZero();
+
+        assertThatThrownBy(() -> custom.lockClosing(league.getId(), member.getGoogleEmail(),
+                PredictionLockMode.PER_MATCH, 60, null)).isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    @DisplayName("En un cuadro propio, el aviso cuenta los cruces que se cerrarían")
+    void closingCountsBracketTies() {
+        League league = customLeague(PoolFormat.KNOCKOUTS_ONLY);
+        custom.setLockConfig(league.getId(), admin.getGoogleEmail(), PredictionLockMode.PER_MATCH, 0, null);
+        customMatch(league, "Uno", "Dos", "bracket-1");
+        customMatch(league, "Tres", "Cuatro", "bracket-1");
+
+        assertThat(closing(league, PredictionLockMode.PER_MATCH, 2 * 1440)).isEqualTo(new LockClosing(0, 2, 0, false));
+        assertThat(custom.lockState(league.getId(), admin.getGoogleEmail()).anyLocked()).isFalse();
+    }
+
+    @Test
     @DisplayName("Sin predicciones, el margen se puede corregir libremente")
     void withoutPredictionsTheMarginCanBeCorrected() {
         League league = customLeague(PoolFormat.MATCH_DAY);
@@ -217,6 +253,10 @@ class ReopeningIntegrationTest {
 
     private void lock(League league, PredictionLockMode mode, int minutes) {
         custom.setLockConfig(league.getId(), admin.getGoogleEmail(), mode, minutes, null);
+    }
+
+    private LockClosing closing(League league, PredictionLockMode mode, int minutes) {
+        return custom.lockClosing(league.getId(), admin.getGoogleEmail(), mode, minutes, null);
     }
 
     private League customLeague(PoolFormat format) {

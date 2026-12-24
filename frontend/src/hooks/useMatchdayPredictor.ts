@@ -33,6 +33,7 @@ import {
   hasPrediction,
   isPendingFixture,
   mergeDraftWithServer,
+  type MergedDraft,
   parseDraft,
   resolveRound,
   roundLabelFor,
@@ -73,6 +74,7 @@ const REJECTED = new Set([400, 404, 409]);
 /** Cuántas jornadas se miran por delante al llegar desde «Predecir». */
 const MAX_SEEK = 3;
 
+const NOTHING_LOST = { count: 0, removed: 0 };
 const EMPTY_FIXTURES: MatchdayFixture[] = [];
 
 /** Aviso de deshacer un cambio de equipo: tapa el sitio donde sale el error de guardado. */
@@ -138,7 +140,7 @@ export function useMatchdayPredictor() {
   // Predicciones del borrador, de cualquier jornada, que el servidor aún no ha confirmado.
   const [unsent, setUnsent] = useState<string[]>([]);
   // Predicciones que no llegaron a tiempo: su partido se cerró antes de guardarse.
-  const [discarded, setDiscarded] = useState(0);
+  const [discarded, setDiscarded] = useState(NOTHING_LOST);
   // Un solo guardado a la vez: lo que se elija mientras tanto sale en cuanto termine.
   const inFlightRef = useRef(false);
   const queuedRef = useRef(false);
@@ -180,10 +182,14 @@ export function useMatchdayPredictor() {
   };
 
   /** La cola sigue aunque se cambie de pantalla: entonces lo perdido se dice con un aviso flotante. */
-  const reportDiscarded = (count: number) => {
+  const reportDiscarded = ({ discarded: count, removed = 0 }: MergedDraft) => {
     if (count === 0) return;
-    if (mountedRef.current) setDiscarded((previous) => previous + count);
-    else toast.error(discardedText(count));
+    if (mountedRef.current)
+      setDiscarded((previous) => ({
+        count: previous.count + count,
+        removed: previous.removed + removed,
+      }));
+    else toast.error(discardedText(count, removed));
   };
   const reportOverridden = (count: number) => {
     if (count > 0) toast(OVERRIDDEN_TEXT, { id: 'overridden' });
@@ -267,7 +273,7 @@ export function useMatchdayPredictor() {
     if (provisional) return;
     setSynced(serverFixtures);
     persistDraft(merged.draft);
-    reportDiscarded(merged.discarded);
+    reportDiscarded(merged);
     reportOverridden(merged.overridden);
     // Se perdió la respuesta, pero el servidor ya lo tiene: el aviso de error sobra.
     if (unsentCount(merged.draft) === 0) {
@@ -364,7 +370,7 @@ export function useMatchdayPredictor() {
       return false;
     persistDraft(merged.draft);
     setLocalPredictions((previous) => ({ ...previous, ...merged.predictions }));
-    reportDiscarded(merged.discarded);
+    reportDiscarded(merged);
     reportOverridden(merged.overridden);
     void refreshFixtures();
     return true;
@@ -706,8 +712,8 @@ export function useMatchdayPredictor() {
     /** Y no por ir de camino: no hay red, el guardado ha fallado o tarda demasiado. */
     notSent: (matchId: number) =>
       (!online || slow || saveStatus === 'error') && unsent.includes(String(matchId)),
-    discardedNotice: discarded > 0 ? discardedText(discarded) : null,
-    dismissDiscarded: () => setDiscarded(0),
+    discardedNotice: discarded.count > 0 ? discardedText(discarded.count, discarded.removed) : null,
+    dismissDiscarded: () => setDiscarded(NOTHING_LOST),
     selectedMatchForFriends,
     setSelectedMatchForFriends,
   };

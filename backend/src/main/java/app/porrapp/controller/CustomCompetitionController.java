@@ -5,8 +5,10 @@ import app.porrapp.dto.CustomResultRequest;
 import app.porrapp.dto.CustomTeamRequest;
 import app.porrapp.dto.MatchResponseDTO;
 import app.porrapp.dto.LeagueStandingDTO;
+import app.porrapp.dto.LockClosing;
 import app.porrapp.dto.MadridDateTimeSerializer;
 import app.porrapp.model.PredictionLockMode;
+import app.porrapp.service.notification.WebSocketService;
 import app.porrapp.service.prediction.CustomLockService;
 import app.porrapp.model.Team;
 import app.porrapp.service.prediction.CustomCompetitionService;
@@ -29,6 +31,13 @@ public class CustomCompetitionController {
     private final CustomCompetitionService service;
     private final OfficialCompetitionLinkService linkService;
     private final EspnNbaDataProvider nbaProvider;
+    private final WebSocketService webSocketService;
+
+    /** Los miembros que estén viendo la liga vuelven a pedirla. */
+    private <T> T notified(Long leagueId, T result) {
+        webSocketService.notifyLeagueChanged(leagueId);
+        return result;
+    }
 
     public record LinkOfficialRequest(@jakarta.validation.constraints.NotNull Long competitionId) {}
 
@@ -37,6 +46,7 @@ public class CustomCompetitionController {
     public void linkOfficial(@PathVariable Long leagueId, @Valid @RequestBody LinkOfficialRequest request,
                              Principal principal) {
         linkService.link(leagueId, principal.getName(), request.competitionId());
+        webSocketService.notifyLeagueChanged(leagueId);
     }
 
     public record TeamItem(Long id, String name, String groupName, String logoUrl) {
@@ -63,8 +73,8 @@ public class CustomCompetitionController {
 
     @PostMapping("/teams")
     public TeamItem addTeam(@PathVariable Long leagueId, @Valid @RequestBody CustomTeamRequest request, Principal principal) {
-        return TeamItem.of(service.addTeam(leagueId, principal.getName(), request.name(), request.groupName(),
-                request.logoUrl()));
+        return notified(leagueId, TeamItem.of(service.addTeam(leagueId, principal.getName(), request.name(),
+                request.groupName(), request.logoUrl())));
     }
 
     public record TeamLogoRequest(@Size(max = 500) String logoUrl) {}
@@ -72,13 +82,15 @@ public class CustomCompetitionController {
     @PutMapping("/teams/{teamId}/logo")
     public TeamItem setTeamLogo(@PathVariable Long leagueId, @PathVariable Long teamId,
                                 @Valid @RequestBody TeamLogoRequest request, Principal principal) {
-        return TeamItem.of(service.setTeamLogo(leagueId, teamId, principal.getName(), request.logoUrl()));
+        return notified(leagueId, TeamItem.of(
+                service.setTeamLogo(leagueId, teamId, principal.getName(), request.logoUrl())));
     }
 
     @DeleteMapping("/teams/{teamId}")
     public void deleteTeam(@PathVariable Long leagueId, @PathVariable Long teamId,
                            Principal principal) {
         service.deleteTeam(leagueId, teamId, principal.getName());
+        webSocketService.notifyLeagueChanged(leagueId);
     }
 
     public record LockConfigRequest(PredictionLockMode mode, Integer offsetMinutes, LocalDateTime lockDate) {}
@@ -146,7 +158,15 @@ public class CustomCompetitionController {
                                            Principal principal) {
         service.setLockConfig(leagueId, principal.getName(), request.mode(), request.offsetMinutes(),
                 AppTime.fromLocal(request.lockDate()));
-        return LockStateResponse.of(service.lockState(leagueId, principal.getName()));
+        return notified(leagueId, LockStateResponse.of(service.lockState(leagueId, principal.getName())));
+    }
+
+    /** Lo que se cerraría en el momento con ese cierre, sin guardarlo: para confirmarlo antes. */
+    @PostMapping("/lock/closing")
+    public LockClosing lockClosing(@PathVariable Long leagueId, @RequestBody LockConfigRequest request,
+                                   Principal principal) {
+        return service.lockClosing(leagueId, principal.getName(), request.mode(), request.offsetMinutes(),
+                AppTime.fromLocal(request.lockDate()));
     }
 
     /** Temporada completa: tablas y zonas de la predicción de la clasificación, con su cierre. */
@@ -168,18 +188,18 @@ public class CustomCompetitionController {
 
     @PostMapping("/matches")
     public MatchResponseDTO addMatch(@PathVariable Long leagueId, @Valid @RequestBody CustomMatchRequest request, Principal principal) {
-        return service.addMatch(leagueId, principal.getName(), request);
+        return notified(leagueId, service.addMatch(leagueId, principal.getName(), request));
     }
 
     @PutMapping("/matches/{matchId}/result")
     public MatchResponseDTO setResult(@PathVariable Long leagueId, @PathVariable Long matchId,
                                       @Valid @RequestBody CustomResultRequest request, Principal principal) {
-        return service.setResult(leagueId, matchId, principal.getName(), request);
+        return notified(leagueId, service.setResult(leagueId, matchId, principal.getName(), request));
     }
 
     @DeleteMapping("/matches/{matchId}/result")
     public MatchResponseDTO clearResult(@PathVariable Long leagueId, @PathVariable Long matchId, Principal principal) {
-        return service.clearResult(leagueId, matchId, principal.getName());
+        return notified(leagueId, service.clearResult(leagueId, matchId, principal.getName()));
     }
 
     public record MatchDateRequest(LocalDateTime matchDate) {}
@@ -187,12 +207,14 @@ public class CustomCompetitionController {
     @PutMapping("/matches/{matchId}/date")
     public MatchResponseDTO setMatchDate(@PathVariable Long leagueId, @PathVariable Long matchId,
                                          @RequestBody MatchDateRequest request, Principal principal) {
-        return service.setMatchDate(leagueId, matchId, principal.getName(), AppTime.fromLocal(request.matchDate()));
+        return notified(leagueId, service.setMatchDate(leagueId, matchId, principal.getName(),
+                AppTime.fromLocal(request.matchDate())));
     }
 
     @DeleteMapping("/matches/{matchId}")
     public void deleteMatch(@PathVariable Long leagueId, @PathVariable Long matchId,
                             Principal principal) {
         service.deleteMatch(leagueId, matchId, principal.getName());
+        webSocketService.notifyLeagueChanged(leagueId);
     }
 }

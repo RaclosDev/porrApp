@@ -74,6 +74,23 @@ public class CustomCompetitionService {
         return edition;
     }
 
+    /**
+     * Lo que ese cierre cerraría en el momento, sin guardar nada: la transacción es de solo lectura, así que lo
+     * que se le cambia a la edición para calcularlo no llega a la base de datos. Falla igual que al guardarlo.
+     */
+    @Transactional(readOnly = true)
+    public app.porrapp.dto.LockClosing lockClosing(Long leagueId, String email, PredictionLockMode mode,
+                                                   Integer offsetMinutes, Instant lockDate) {
+        Edition edition = editionRepository.findByLeagueIdAndStatus(leagueId, "ACTIVE")
+                .orElseThrow(() -> BusinessException.notFound("Liga no encontrada"));
+        LeagueAdmins.require(edition.getLeague(), email, "Solo el administrador puede cambiar el cierre");
+        ReopeningGuard.Snapshot before = reopeningGuard.snapshot(edition);
+        ReopeningGuard.Closed closed = reopeningGuard.closed(edition);
+        applyLockConfig(edition, mode, offsetMinutes, lockDate);
+        reopeningGuard.requireNothingReopened(before, edition);
+        return reopeningGuard.closed(edition).since(closed);
+    }
+
     private void applyLockConfig(Edition edition, PredictionLockMode mode, Integer offsetMinutes, Instant lockDate) {
         if (mode == null) throw BusinessException.badRequest("Elige cómo se cierran las predicciones");
         if (app.porrapp.model.PoolFormat.isRaceBased(edition.getPoolFormat())) {
