@@ -124,6 +124,26 @@ for (const close of ['«Atrás»', 'su botón']) {
   });
 }
 
+test('el aviso de instalar espera a que se cierre la ventana abierta', async ({ page }) => {
+  await openHome(page);
+  await openParticipants(page);
+  await expect(dialogs(page)).toHaveCount(1);
+  await page.evaluate(async () => {
+    const event = Object.assign(new Event('beforeinstallprompt', { cancelable: true }), {
+      prompt: () => Promise.resolve(),
+      userChoice: Promise.resolve({ outcome: 'dismissed' }),
+    });
+    window.dispatchEvent(event);
+    await new Promise((done) => setTimeout(done, 300));
+  });
+  const install = page.getByRole('button', { name: 'Instalar', exact: true });
+  await expect(install).toHaveCount(0);
+
+  await dialogs(page).press('Escape');
+  await expect(dialogs(page)).toHaveCount(0);
+  await expect(install).toBeVisible();
+});
+
 test('recargar con un diálogo abierto no deja su entrada en el historial', async ({ page }) => {
   await openHome(page);
   await openParticipants(page);

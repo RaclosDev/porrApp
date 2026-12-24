@@ -299,7 +299,7 @@ function Layout({ children }: { children: React.ReactNode }) {
         <AndroidUpdatePrompt />
       )}
 
-      {showInstallBanner && !pushPromptVisible && (
+      {showInstallBanner && !pushPromptVisible && !dialogOpen && (
         <InstallBanner
           handleDismissBanner={handleDismissBanner}
           handleInstallClick={handleInstallClick}
