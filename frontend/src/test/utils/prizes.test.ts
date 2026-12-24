@@ -346,6 +346,19 @@ describe('cambiar la cuota, el reparto o el tamaño del pago a mitad', () => {
     expect(pays(6, change(6, old, { feeCents: 300 }))[5]).toEqual(['10', 100]);
   });
 
+  it('un tramo adelantado con otro dentro no repite jornadas', () => {
+    const terms = { feeCents: 100, roundsPerPayment: 3, roundPercent: 100, shares: [100] };
+    const saved = config({
+      feeCents: 900,
+      previous: [
+        { from: 'Jornada 3', through: 'Jornada 7', ...terms },
+        { from: 'Jornada 4', through: 'Jornada 6', ...terms },
+      ],
+    });
+    const labels = prizePeriods(input(saved, 2)).flatMap((period) => period.labels);
+    expect(new Set(labels).size).toBe(labels.length);
+  });
+
   describe('con una jornada aplazada', () => {
     /** Doce jornadas jugadas de veinte, con la 7 pendiente: el pago actual es el de la 11 a la 15. */
     const rounds = Array.from({ length: 20 }, (_, i) =>

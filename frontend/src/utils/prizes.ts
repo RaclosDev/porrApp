@@ -230,15 +230,20 @@ export function prizePeriods({
   const chosen = indexOf(config.toRound);
   const to = chosen < 0 ? -1 : Math.max(chosen, ...earlier.map(({ through }) => indexOf(through)));
   const end = to >= from ? to : rounds.length - 1;
-  const chunks: { chunk: MatchdayPoints[]; terms: Terms; full: boolean; apart?: boolean }[] = ahead
-    .map((terms) => ({
-      chunk: rounds.slice(Math.max(0, indexOf(terms.from ?? null)), indexOf(terms.through) + 1),
-      terms,
-      full: true,
-      apart: true,
-    }))
-    .filter(({ chunk }) => chunk.length > 0);
-  const played = new Set(chunks.flatMap(({ chunk }) => chunk));
+  const chunks: { chunk: MatchdayPoints[]; terms: Terms; full: boolean; apart?: boolean }[] = [];
+  const played = new Set<MatchdayPoints>();
+  // Un tramo guardado puede llevar otro dentro: del más corto al más largo, cada jornada va en uno solo.
+  const spans = ahead
+    .map((terms) => {
+      const first = Math.max(0, indexOf(terms.from ?? null));
+      return { terms, span: rounds.slice(first, indexOf(terms.through) + 1) };
+    })
+    .sort((a, b) => a.span.length - b.span.length);
+  for (const { terms, span } of spans) {
+    const chunk = span.filter((round) => !played.has(round));
+    chunk.forEach((round) => played.add(round));
+    if (chunk.length) chunks.push({ chunk, terms, full: true, apart: true });
+  }
   let rest = rounds.slice(from, end + 1).filter((round) => !played.has(round));
   while (rest.length) {
     const start = rounds.indexOf(rest[0]);
