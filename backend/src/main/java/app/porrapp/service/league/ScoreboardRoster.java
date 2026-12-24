@@ -71,7 +71,11 @@ public class ScoreboardRoster {
 
     /** El jugador pasa a llamarse como su cuenta, también en los torneos abiertos; en los cerrados queda el de entonces. */
     void takeAccountName(ScoreTrackerPlayer player, UserAccount account, List<ScoreTrackerPlayer> others) {
-        String newName = freeName(displayName(account), others);
+        rename(player, displayName(account), others);
+    }
+
+    void rename(ScoreTrackerPlayer player, String wanted, List<ScoreTrackerPlayer> others) {
+        String newName = freeName(wanted, others);
         player.setName(newName);
         sessions.findByLeagueIdAndClosedAtIsNullOrderByScheduledOnAscIdAsc(player.getLeagueId()).forEach(session ->
                 session.setEntries(session.getEntries().stream()

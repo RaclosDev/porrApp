@@ -1,6 +1,7 @@
 import LoadError from '../LoadError';
 import { UserPlus } from 'lucide-react';
 import { useMemo } from 'react';
+import { confirmAction } from '../../utils/confirmAction';
 import AnimatedNumber from '../AnimatedNumber';
 import { useSlideDirection } from '../../hooks/useSlideDirection';
 import { Link } from 'react-router-dom';
@@ -17,6 +18,7 @@ import {
   euros,
   eurosRounded,
   maxEntries,
+  shortDate,
   pokerStandings,
   standingLabel,
   tournamentDate,
@@ -71,6 +73,35 @@ export default function PokerHome({
   const champions = (latest?.results ?? [])
     .filter((result) => result.place === 1)
     .sort((a, b) => b.prizeCents - b.paidCents - (a.prizeCents - a.paidCents));
+  /** El de ahora en la liga, como en el podio; quien ya no está, el de aquel torneo. */
+  const nameNow = ({ playerId, name }: { playerId: number; name: string }) =>
+    league.players.find(({ id }) => id === playerId)?.name ?? name;
+  // Con quien ya se ha compartido mesa no se puede ser.
+  const rivals = new Set(
+    [...(sessions ?? []), ...upcoming]
+      .filter((session) => session.startedAt !== null)
+      .map((session) => session.entries.map((entry) => entry.playerId))
+      .filter((ids) => league.myPlayerId !== null && ids.includes(league.myPlayerId))
+      .flat(),
+  );
+  async function claim(playerId: number) {
+    const guest = league.players.find(({ id }) => id === playerId);
+    if (playerId !== league.myPlayerId && guest) {
+      const played = (sessions ?? []).filter(({ results }) =>
+        results.some((result) => result.playerId === playerId),
+      );
+      const sure = await confirmAction({
+        title: `¿Eres ${guest.name}?`,
+        message: played.length
+          ? `Te quedas con sus torneos (${played.length}): el último, ${shortDate(played[0].date)}.`
+          : 'Aún no tiene torneos cerrados.',
+        confirmLabel: `Soy ${guest.name}`,
+        tone: 'neutral',
+      });
+      if (!sure) return;
+    }
+    onClaim?.(playerId);
+  }
   const podium = pokerStandings(sessions ?? [], league.players).slice(0, 3);
   const crowned = lastWinnerIds(sessions);
   // Un adelanto del Hall of Fame: cuatro títulos con quien los lleva.
@@ -106,7 +137,7 @@ export default function PokerHome({
                     <RosterAvatar
                       key={champion.playerId}
                       playerId={champion.playerId}
-                      name={champion.name}
+                      name={nameNow(champion)}
                       size={champions.length > 1 ? 48 : 64}
                       zoomable
                       named
@@ -121,8 +152,8 @@ export default function PokerHome({
                     {champions.map((champion, index) => (
                       <span key={champion.playerId}>
                         {index > 0 && (index === champions.length - 1 ? ' y ' : ', ')}
-                        <RosterName playerId={champion.playerId} name={champion.name}>
-                          <strong>{champion.name}</strong>
+                        <RosterName playerId={champion.playerId} name={nameNow(champion)}>
+                          <strong>{nameNow(champion)}</strong>
                         </RosterName>
                       </span>
                     ))}
@@ -325,11 +356,11 @@ export default function PokerHome({
       {league.canSayWho && onClaim ? (
         <div className="poker-home-side">
           <WhoAmI
-            free={league.players.filter((player) => player.guest)}
+            free={league.players.filter((player) => player.guest && !rivals.has(player.id))}
             mine={league.myPlayerId}
             busy={busy}
             note="Elige tu jugador para seguir con sus torneos."
-            onChoose={onClaim}
+            onChoose={(playerId) => void claim(playerId)}
           />
           {results}
         </div>

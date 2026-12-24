@@ -3,6 +3,7 @@ import { Loader2, UserMinus, UserRound } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { UserAvatar } from '../Avatar';
+import { useSeparatePlayer } from './useSeparatePlayer';
 import { fetchPokerLeague, removePokerGuest } from '../../services/endpoints/poker';
 import { deleteBoardPlayer, fetchBoardLeague } from '../../services/endpoints/board';
 import { queryKeys } from '../../services/queryKeys';
@@ -55,16 +56,72 @@ export default function LeagueGuestsSection({
   leagueId,
   leagueKind,
   isAdmin,
+  memberIds,
 }: {
   leagueId: number;
   leagueKind?: string;
   isAdmin: boolean;
+  /** Cuentas que siguen en la liga; sin ellas no se sabe quién se ha ido. */
+  memberIds?: number[];
 }) {
-  if (leagueKind === 'POKER') return <GuestList source={pokerSource(leagueId)} isAdmin={isAdmin} />;
+  if (leagueKind === 'POKER') {
+    return (
+      <>
+        <GuestList source={pokerSource(leagueId)} isAdmin={isAdmin} />
+        {isAdmin && memberIds && <FormerPlayers leagueId={leagueId} memberIds={memberIds} />}
+      </>
+    );
+  }
   if (leagueKind === 'SCOREBOARD') {
     return <GuestList source={trackerSource(leagueId)} isAdmin={isAdmin} />;
   }
   return null;
+}
+
+/** Póker: quien se fue o fue expulsado y conserva su jugador; separarlo lo devuelve a los invitados. */
+function FormerPlayers({ leagueId, memberIds }: { leagueId: number; memberIds: number[] }) {
+  const { key, fetch } = pokerSource(leagueId);
+  const { data } = useQuery({ queryKey: key, queryFn: fetch });
+  const { separate, separating } = useSeparatePlayer(leagueId);
+  const former = (data?.players ?? []).filter(
+    ({ userId }) => userId != null && !memberIds.includes(userId),
+  );
+  if (former.length === 0) return null;
+  return (
+    <section className="league-admin-card" aria-labelledby="league-former-title">
+      <div className="league-admin-card-head">
+        <h3 id="league-former-title">
+          <UserRound size={14} aria-hidden="true" />
+          Ya no están en la liga ({former.length})
+        </h3>
+      </div>
+      <div className="league-admin-member-list">
+        {former.map(({ id, name, userId, avatarUrl }) => (
+          <article key={id} className="league-admin-member">
+            <div className="league-admin-member-main">
+              <UserAvatar url={avatarUrl ?? null} userId={userId} name={name} size={38} />
+              <div className="league-admin-member-info">
+                <div className="league-admin-member-name">
+                  <span>{name}</span>
+                </div>
+              </div>
+            </div>
+            <div className="league-admin-member-actions">
+              <button
+                type="button"
+                className="league-admin-mini-btn"
+                disabled={separating}
+                aria-label={`Separar a ${name} de su jugador`}
+                onClick={() => void separate(userId!, name)}
+              >
+                No es ese jugador
+              </button>
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
+  );
 }
 
 function GuestList<T>({ source, isAdmin }: { source: GuestSource<T>; isAdmin: boolean }) {
