@@ -267,9 +267,8 @@ if (typeof window !== 'undefined' && !hasStoredSession()) {
   ['my_prediction_name', 'my_user_id', 'my_avatar_url'].forEach((k) => safeLocal.removeItem(k));
 }
 
-const initialGroupId =
-  typeof window !== 'undefined' ? safeLocal.getItem('activeGroupId') || '' : '';
-const initialUserId = typeof window !== 'undefined' ? safeLocal.getItem('my_user_id') || '' : '';
+const initialGroupId = safeLocal.getItem('activeGroupId') || '';
+const initialUserId = safeLocal.getItem('my_user_id') || '';
 
 export const useAppStore = create<AppState>((set, get) => ({
   profileSetupCompleted: null,
@@ -327,10 +326,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({ activeGroupId: activeGroupId || '' });
   },
 
-  activeCompetitionId:
-    typeof window !== 'undefined' && safeLocal.getItem('activeCompetitionId')
-      ? Number(safeLocal.getItem('activeCompetitionId'))
-      : null,
+  activeCompetitionId: Number(safeLocal.getItem('activeCompetitionId')) || null,
   setActiveCompetitionId: (activeCompetitionId) => {
     if (activeCompetitionId != null) {
       safeLocal.setItem('activeCompetitionId', activeCompetitionId.toString());

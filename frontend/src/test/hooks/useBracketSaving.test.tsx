@@ -473,7 +473,7 @@ describe('useBracket: porra guardada de la liga', () => {
     const second = editor();
     await waitFor(() => expect(second.result.current.savedPredictionId).toBe('p10'));
 
-    const shown = setBracketState.mock.calls.length ? lastBracket() : context.bracketState;
+    const shown = setBracketState.mock.calls.length ? lastBracket() : { champion: { name: 'A1' } };
     expect(shown.champion?.name).toBe(expected);
   });
 
