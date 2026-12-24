@@ -33,6 +33,8 @@ import { reportAndroidAppVersion } from '../services/androidApp';
 import { recordAndroidAppVersion } from '../services/endpoints/users';
 import { usePageFade } from '../hooks/usePageFade';
 import { safeLocal } from '../services/safeStorage';
+import { hasUnsentDrafts } from '../utils/drafts';
+import { confirmAction } from '../utils/confirmAction';
 import { useContentReady } from '../hooks/useContentReady';
 import { useDialogOpen } from '../hooks/useDialogOpen';
 
@@ -71,7 +73,16 @@ function Layout({ children }: { children: React.ReactNode }) {
   const [profileSettings, setProfileSettings] = useState<SettingsSection | null>(null);
   const [pushPromptVisible, setPushPromptVisible] = useState(false);
   const showProfileSettings = profileSettings != null;
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    if (
+      hasUnsentDrafts(userId) &&
+      !(await confirmAction({
+        title: '¿Cerrar sesión?',
+        message: 'Se borrarán tus predicciones sin enviar.',
+        confirmLabel: 'Cerrar sesión',
+      }))
+    )
+      return;
     logout();
     navigate('/', { replace: true });
   };

@@ -447,6 +447,36 @@ describe('useBracket: porra guardada de la liga', () => {
     expect(lastBracket().r32.left[0].home?.name).toBe('E1');
   });
 
+  it.each([
+    ['lo ya guardado aquí se cambia por lo que se guardó después en otro dispositivo', false, 'B1'],
+    ['lo cambiado aquí sin guardar manda', true, 'A1'],
+  ])('%s', async (_, edited, expected) => {
+    const groups = Object.fromEntries(groupNames.map((g) => [g, [`${g}1`, `${g}2`, `${g}3`]]));
+    const thirds = groupNames.slice(0, 8).map((g) => `${g}3`);
+    const r32 = buildR32FromGroups(groups, thirds, 2) as string[][];
+    context.bracketState = defaultBracketState;
+    tournament = { groupOdds: odds, groupStandings: {} };
+    vi.mocked(api.fetchMyPredictions).mockResolvedValue([
+      saved({ data: { topologyVersion: 2, r32, r16: [['A1', 'B1']] } }),
+    ]);
+    const first = editor();
+    await waitFor(() => expect(setBracketState).toHaveBeenCalled());
+    const mine = lastBracket();
+    first.unmount();
+    setBracketState.mockClear();
+
+    // La copia del dispositivo, igual que se volcó o con un cambio hecho después.
+    context.bracketState = edited ? { ...mine, champion: { name: 'A1' } } : mine;
+    vi.mocked(api.fetchMyPredictions).mockResolvedValue([
+      saved({ data: { topologyVersion: 2, r32, champion: 'B1' } }),
+    ]);
+    const second = editor();
+    await waitFor(() => expect(second.result.current.savedPredictionId).toBe('p10'));
+
+    const shown = setBracketState.mock.calls.length ? lastBracket() : { champion: { name: 'A1' } };
+    expect(shown.champion?.name).toBe(expected);
+  });
+
   it('una porra aún sin cuadro solo recupera su nombre', async () => {
     context.bracketState = defaultBracketState;
     context.userName = '';

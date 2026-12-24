@@ -399,7 +399,8 @@ public class CustomLockService {
 
     /**
      * Tras sincronizar un calendario oficial, el cierre en el primer partido de sus ligas lo sigue.
-     * Solo se mueve mientras sigue en el futuro: nunca vuelve a abrir pronósticos ya cerrados.
+     * Solo se mueve mientras sigue en el futuro: nunca vuelve a abrir pronósticos ya cerrados. Una fecha fija de un
+     * cuadro oficial solo baja, si se adelanta el primer cruce: después se predeciría con él jugado.
      */
     @Transactional
     public void refreshFirstMatchLocks(Long competitionId) {
@@ -409,9 +410,12 @@ public class CustomLockService {
         Instant now = clock.instant();
         List<Match> all = matches.findByCompetitionId(competitionId);
         for (Edition edition : active) {
-            if (edition.getLockMode() != PredictionLockMode.FIRST_MATCH) continue;
+            boolean fixed = edition.getLockMode() == PredictionLockMode.FIXED_DATE && edition.getLockDate() != null;
+            if (!fixed && edition.getLockMode() != PredictionLockMode.FIRST_MATCH) continue;
             if (edition.getLockDate() != null && !edition.getLockDate().isAfter(now)) continue;
-            Instant lock = firstMatchLock(edition, all);
+            Instant lock = fixed ? PredictableBracket.predictionsCloseAt(edition.getCompetition(), edition.getPoolFormat(), all)
+                    : firstMatchLock(edition, all);
+            if (fixed && lock != null && lock.isAfter(edition.getLockDate())) continue;
             if (lock != null && !lock.equals(edition.getLockDate())) {
                 edition.setLockDate(lock);
                 editions.save(edition);

@@ -340,10 +340,6 @@ export async function request<T>(
   waitForSession = true,
 ): Promise<T> {
   const epoch = sessionEpoch;
-  const ensureCurrentSession = () => {
-    if (!currentSession(epoch))
-      throw new ApiError(401, 'La sesión ha cambiado. Vuelve a intentarlo.');
-  };
   if (waitForSession && sessionRestore) {
     const restored = await sessionRestore;
     // Se arrancó sin red y la sesión sigue por recuperar: sin ella, una liga privada contesta 404.
@@ -351,10 +347,10 @@ export async function request<T>(
       await tokenAfter401(null, epoch);
     }
   }
-  ensureCurrentSession();
+  ensureSession(epoch);
   const sentToken = getAuthToken();
   let res = await send(path, options, sentToken);
-  ensureCurrentSession();
+  ensureSession(epoch);
 
   // Access token caducado: se renueva una vez y se repite la petición. En el login y en las rutas
   // de la cookie no, porque ahí un 401 (p. ej. una credencial de Google inválida) no es del token.
@@ -367,11 +363,11 @@ export async function request<T>(
     const token = await tokenAfter401(sentToken, epoch);
     if (token && currentSession(epoch)) res = await send(path, options, token);
   }
-  ensureCurrentSession();
+  ensureSession(epoch);
 
   if (!res.ok) {
     const body = await res.json?.().catch(() => ({}));
-    ensureCurrentSession();
+    ensureSession(epoch);
     const { fallbackError } = options;
     // Una dirección que el servidor ya no tiene: esta pestaña es de antes del último despliegue.
     if (res.status === 404 && body?.error === MISSING_ROUTE_MESSAGE) reloadForMissingRoute();
@@ -384,7 +380,7 @@ export async function request<T>(
     );
   }
   const body = await readBody(res);
-  ensureCurrentSession();
+  ensureSession(epoch);
   return body as T;
 }
 

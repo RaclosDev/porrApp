@@ -214,6 +214,22 @@ class ConcurrentWritesIntegrationTest {
         assertThat(predict(edition, admin, pick(other, "1"), pick(second, "1"))).isEqualTo("ok");
     }
 
+    @Test
+    @DisplayName("Repetir un envío cuya respuesta se perdió no lo duplica, y uno con un partido ya empezado no guarda nada")
+    void lostResponsesAreHarmlessAndLateBatchesAreRejectedWhole() {
+        Edition edition = league(PoolFormat.MATCH_DAY);
+        Match open = match("Jornada 1", soon);
+        Match started = match("Jornada 1", Instant.now().minusSeconds(1));
+
+        assertThat(predict(edition, admin, pick(open, "1"))).isEqualTo("ok");
+        assertThat(predict(edition, admin, pick(open, "1"))).isEqualTo("ok");
+        assertThat(matchPredictions.findByPredictionId(prediction(edition, admin).getId())).hasSize(1);
+
+        assertThat(predict(edition, admin, pick(open, "2"), pick(started, "1"))).contains("está bloqueada");
+        assertThat(matchPredictions.findByPredictionId(prediction(edition, admin).getId()))
+                .singleElement().satisfies(kept -> assertThat(kept.getPredictionSign()).isEqualTo("1"));
+    }
+
     private void waitForABlockedUpdate() {
         for (int i = 0; i < 200; i++) {
             // Dentro de una transacción la lista de sesiones se queda congelada si no se pide otra.
