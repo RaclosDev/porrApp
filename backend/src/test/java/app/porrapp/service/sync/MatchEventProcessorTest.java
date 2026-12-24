@@ -91,6 +91,26 @@ class MatchEventProcessorTest {
     }
 
     @Test
+    @DisplayName("Si se mueve un cruce con los dos rivales conocidos, conserva su sitio en el cuadro; antes, no")
+    void movingADrawnTieKeepsItsPlaceInTheBracket() throws Exception {
+        java.time.Instant before = java.time.Instant.parse("2026-06-12T19:00:00Z");
+        Match drawn = Match.builder().id(7L).externalId("401").competition(worldCup).homeTeam(spain).awayTeam(uruguay)
+                .matchDate(before).build();
+        Match undrawn = Match.builder().id(8L).externalId("401").competition(worldCup).homeTeam(spain)
+                .matchDate(before).build();
+        when(matchRepository.findByExternalId("401")).thenReturn(Optional.of(drawn), Optional.of(undrawn));
+        var event = event("pre", false, "Group H", "0", "0", "Spain", "164", "Uruguay", "212", "[]");
+
+        processor.process(event, cache, new SyncBatch(worldCup));
+        processor.process(event, cache, new SyncBatch(worldCup));
+
+        assertEquals(before, drawn.getBracketDate());
+        assertNotEquals(before, drawn.getMatchDate());
+        assertNull(undrawn.getBracketDate());
+        assertNotEquals(before, undrawn.getMatchDate());
+    }
+
+    @Test
     @DisplayName("Una roja directa resta lo que diga el reglamento del torneo: 4 en el Mundial y 3 en la Eurocopa")
     void aDirectRedCardCostsWhatTheTournamentRulesSay() throws Exception {
         when(matchRepository.findByExternalId("401")).thenReturn(Optional.empty());

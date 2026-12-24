@@ -11,6 +11,12 @@ import { KNOCKOUT_ROUNDS, TREE_ROUNDS } from './knockoutRounds';
 const byDate = (left: Match, right: Match) =>
   (left.date ?? '￿').localeCompare(right.date ?? '￿') || left.id - right.id;
 
+/** Orden de los cruces en el cuadro, el mismo del servidor: las elecciones van por posición y aplazar no los mueve. */
+const inBracket = (left: Match, right: Match) => {
+  const place = (match: Match) => match.bracketDate ?? match.date ?? '￿';
+  return place(left).localeCompare(place(right)) || left.id - right.id;
+};
+
 /** Ganador de una serie terminada: el que indica el proveedor o el del marcador. */
 export function officialMatchWinner(match: Match | null | undefined): string | null {
   if (!match?.finished) return null;
@@ -50,7 +56,7 @@ export function computeOfficialResultRounds(matches: Match[]): CustomResultRound
   const rounds = TREE_ROUNDS.slice(first);
   const total = rounds.length;
 
-  let previous = [...(byRound.get(rounds[0]) ?? [])].sort(byDate).map(matchSlot);
+  let previous = [...(byRound.get(rounds[0]) ?? [])].sort(inBracket).map(matchSlot);
   const result: CustomResultRound[] = [
     { roundIndex: 0, title: getCustomRoundTitle(0, total), slots: previous },
   ];
@@ -59,7 +65,7 @@ export function computeOfficialResultRounds(matches: Match[]): CustomResultRound
     const expected = Math.max(1, Math.ceil(previous.length / 2));
     const placed: (CustomResultSlot | null)[] = Array.from({ length: expected }, () => null);
     const unplaced: Match[] = [];
-    for (const match of [...(byRound.get(rounds[roundIndex]) ?? [])].sort(byDate)) {
+    for (const match of [...(byRound.get(rounds[roundIndex]) ?? [])].sort(inBracket)) {
       const feeder = previous.findIndex(
         (slot) =>
           slot.match &&
@@ -204,7 +210,7 @@ export function officialBracketMatches(matches: Match[]): Match[] {
   return TREE_ROUNDS.slice(first).flatMap((round, index) =>
     matches
       .filter((match) => match.round === round)
-      .sort(byDate)
+      .sort(inBracket)
       .map((match) => ({
         ...match,
         round: `bracket-${index + 1}`,

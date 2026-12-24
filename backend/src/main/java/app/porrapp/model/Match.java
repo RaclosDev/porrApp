@@ -23,6 +23,12 @@ public class Match {
             .comparing(Match::getMatchDate, Comparator.nullsLast(Comparator.<Instant>naturalOrder()))
             .thenComparing(Match::getId, Comparator.nullsLast(Comparator.<Long>naturalOrder()));
 
+    /** Orden de los cruces de un cuadro oficial, que no cambia si se aplaza uno. */
+    public static final Comparator<Match> BY_BRACKET = Comparator
+            .comparing((Match match) -> match.getBracketDate() != null ? match.getBracketDate() : match.getMatchDate(),
+                    Comparator.nullsLast(Comparator.<Instant>naturalOrder()))
+            .thenComparing(Match::getId, Comparator.nullsLast(Comparator.<Long>naturalOrder()));
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -62,6 +68,13 @@ public class Match {
     /** Fechas anteriores que puso el proveedor («fecha@cambio;», en milisegundos); las lee {@link #dateChanges}. */
     @Column(name = "past_dates", columnDefinition = "TEXT")
     private String pastDates;
+
+    /**
+     * Fecha que le da su sitio en el cuadro: la que tenía al conocerse los dos equipos. Null si no ha cambiado desde
+     * entonces. Las elecciones se guardan por posición: un aplazamiento no puede moverlo.
+     */
+    @Column(name = "bracket_date")
+    private Instant bracketDate;
 
     /** ¿Ya ha pitado el árbitro el final del partido (Full Time / FT)? */
     @Builder.Default

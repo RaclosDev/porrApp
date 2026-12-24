@@ -54,6 +54,16 @@ class PredictableBracketTest {
         assertThat(rounds).containsExactly(List.of(early, late), List.of(), List.of(), List.of(finalMatch));
     }
 
+    @Test
+    void aPostponedTieKeepsItsPlaceInTheBracket() {
+        Match first = match(1L, "qf", Instant.parse("2026-10-29T08:00:00Z"));
+        Match second = match(2L, "qf", Instant.parse("2026-10-30T08:00:00Z"));
+        first.setBracketDate(first.getMatchDate());
+        first.setMatchDate(Instant.parse("2026-11-02T08:00:00Z"));
+
+        assertThat(PredictableBracket.rounds(WORLDS, List.of(second, first)).getFirst()).containsExactly(first, second);
+    }
+
     private static final Competition WORLDS = Competition.builder().id(4L)
             .externalId("lol.worlds").formatType("TOURNAMENT").build();
 

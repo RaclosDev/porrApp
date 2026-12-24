@@ -15,7 +15,7 @@ import java.util.stream.Collectors;
 /**
  * Rondas del cuadro que se pronostica ronda a ronda (ganador de cada cruce). En una competición
  * personalizada son las rondas "bracket-N"; en un torneo oficial con cuadro propio, sus rondas
- * eliminatorias reales desde la primera que tenga cruces, con la primera ordenada por fecha.
+ * eliminatorias reales desde la primera que tenga cruces, ordenadas por la fecha que tenían al conocerse los equipos.
  */
 public final class PredictableBracket {
     private static final List<String> KNOCKOUT_ROUNDS = List.of("r32", "r16", "qf", "sf", "final");
@@ -84,7 +84,7 @@ public final class PredictableBracket {
         int first = 0;
         while (first < KNOCKOUT_ROUNDS.size() && !byRound.containsKey(KNOCKOUT_ROUNDS.get(first))) first++;
         for (int index = first; index < KNOCKOUT_ROUNDS.size(); index++) {
-            result.add(byRound.getOrDefault(KNOCKOUT_ROUNDS.get(index), List.of()).stream().sorted(Match.BY_DATE).toList());
+            result.add(byRound.getOrDefault(KNOCKOUT_ROUNDS.get(index), List.of()).stream().sorted(Match.BY_BRACKET).toList());
         }
         return result;
     }
