@@ -1095,6 +1095,16 @@ class BoardLeagueIntegrationTest {
         assertThat(send("POST", path + "/finish", owner, Map.of("points", points)).statusCode()).isEqualTo(400);
         points.put(String.valueOf(b), 0);
         ok(send("POST", path + "/finish", owner, Map.of("points", points)), 200);
+
+        // Al reabrir, el reparto anterior sigue a la vista para corregirlo, pero no cuenta hasta repartir otra vez.
+        JsonNode reopened = ok(send("POST", path + "/reopen", owner, null), 200);
+        assertThat(reopened.get("status").asText()).isEqualTo("PLAYING");
+        assertThat(reopened.get("sides").get(0).get("leaguePoints").asInt(-1)).isEqualTo(5);
+        assertThat(reopened.get("sides").get(1).get("leaguePoints").asInt(-1)).isZero();
+        assertThat(ok(send("GET", base + "/standings", owner, null), 200).get("rows")).allSatisfy(row ->
+                assertThat(row.get("leaguePoints").asInt()).isZero());
+        ok(send("POST", path + "/finish", owner, Map.of("points", Map.of(a, 2, b, 7))), 200);
+        assertThat(ok(send("GET", path, owner, null), 200).get("sides").get(1).get("leaguePoints").asInt()).isEqualTo(7);
     }
 
     /** El día de juego de ahora: hasta las 6:00 cuenta como la noche anterior. */

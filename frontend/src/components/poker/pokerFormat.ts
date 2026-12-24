@@ -267,7 +267,20 @@ export function fullPrizes({
   return prizes;
 }
 
-export function pokerStandings(history: PokerSession[]) {
+/** Lo que hace falta de la plantilla para llamar a cada uno por su nombre de ahora. */
+export type PokerNames = readonly { id: number; name: string }[];
+
+/** Cómo se llama cada uno: su nombre de ahora en la liga o, si ya no está, el de su torneo más reciente. */
+function pokerNames(history: PokerSession[], players: PokerNames): PokerNames {
+  const names = new Map(players.map(({ id, name }) => [id, name]));
+  for (const { playerId, name } of history.flatMap(({ results }) => results)) {
+    if (!names.has(playerId)) names.set(playerId, name);
+  }
+  return [...names].map(([id, name]) => ({ id, name }));
+}
+
+export function pokerStandings(history: PokerSession[], roster: PokerNames = []) {
+  const names = new Map(pokerNames(history, roster).map(({ id, name }) => [id, name]));
   const players = new Map<
     number,
     {
@@ -299,7 +312,7 @@ export function pokerStandings(history: PokerSession[]) {
     for (const result of results) {
       const row = players.get(result.playerId) ?? {
         playerId: result.playerId,
-        name: result.name,
+        name: names.get(result.playerId) ?? result.name,
         hundredths: 0,
         played: 0,
         rebuys: 0,
@@ -522,7 +535,7 @@ const HALL_TITLES: HallDefinition[] = [
  */
 export function pokerHallOfFame(
   history: PokerSession[],
-  { season = null }: { season?: number | null } = {},
+  { season = null, players: roster = [] }: { season?: number | null; players?: PokerNames } = {},
 ): HallTitle[] {
   const sessions =
     season === null
@@ -582,7 +595,7 @@ export function pokerHallOfFame(
       extras.set(result.playerId, extra);
     }
   });
-  const players: HallPlayer[] = pokerStandings(sessions).map((row) => {
+  const players: HallPlayer[] = pokerStandings(sessions, pokerNames(history, roster)).map((row) => {
     const net = row.prizes - row.paid;
     const extra = extras.get(row.playerId);
     return {

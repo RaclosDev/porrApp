@@ -9,6 +9,7 @@ import {
   pokerHallOfFame,
   pokerStandings,
   pokerTitlesOf,
+  type PokerNames,
   shortDate,
   signedEuros,
 } from './pokerFormat';
@@ -22,9 +23,11 @@ const RECENT = 6;
  */
 export function PokerProfiles({
   sessions,
+  players,
   children,
 }: {
   sessions: PokerSession[] | undefined;
+  players?: PokerNames;
   children: ReactNode;
 }) {
   const [player, setPlayer] = useState<{ playerId: number; name: string } | null>(null);
@@ -36,6 +39,7 @@ export function PokerProfiles({
           playerId={player.playerId}
           name={player.name}
           sessions={sessions}
+          players={players}
           onClose={() => setPlayer(null)}
         />
       )}
@@ -45,17 +49,20 @@ export function PokerProfiles({
 
 function PokerPlayerCard({
   playerId,
-  name,
+  name: calledAs,
   sessions,
+  players,
   onClose,
 }: {
   playerId: number;
+  /** El de la lista donde se ha pulsado; en un torneo antiguo puede ser un apodo anterior. */
   name: string;
   sessions: PokerSession[] | undefined;
+  players?: PokerNames;
   onClose: () => void;
 }) {
   const { row, rank, recent, titles } = useMemo(() => {
-    const standings = pokerStandings(sessions ?? []);
+    const standings = pokerStandings(sessions ?? [], players);
     const index = standings.findIndex((standing) => standing.playerId === playerId);
     const played = (sessions ?? []).flatMap((session) => {
       const result = session.results.find((entry) => entry.playerId === playerId);
@@ -67,7 +74,8 @@ function PokerPlayerCard({
       recent: played.slice(0, RECENT),
       titles: pokerTitlesOf(pokerHallOfFame(sessions ?? []), playerId),
     };
-  }, [sessions, playerId]);
+  }, [sessions, players, playerId]);
+  const name = row?.name ?? players?.find(({ id }) => id === playerId)?.name ?? calledAs;
 
   const net = row ? row.prizes - row.paid : 0;
   const stats = row

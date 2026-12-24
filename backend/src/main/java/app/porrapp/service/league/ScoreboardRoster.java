@@ -41,15 +41,19 @@ public class ScoreboardRoster {
         Long userId = account.getId();
         if (players.findByLeagueIdAndUserId(leagueId, userId).isPresent()) return;
         List<ScoreTrackerPlayer> all = players.findByLeagueIdOrderByPositionAsc(leagueId);
-        String wanted = displayName(account);
         if (league.isPoker() && all.size() >= MAX_POKER_ROSTER) {
             throw BusinessException.conflict("La liga ha alcanzado el máximo de jugadores");
         }
         if (!league.isPoker() && all.size() >= MAX_BOARD_ROSTER) {
             throw BusinessException.conflict("La liga está completa: admite " + MAX_BOARD_ROSTER + " jugadores");
         }
-        players.save(ScoreTrackerPlayer.builder().leagueId(leagueId)
-                .name(freeName(wanted, all)).userId(userId).position(all.size()).createdForAccount(true).build());
+        create(leagueId, account, all);
+    }
+
+    /** El jugador de una cuenta que aún no ha dicho quién es, sin mirar si la liga está completa. */
+    ScoreTrackerPlayer create(Long leagueId, UserAccount account, List<ScoreTrackerPlayer> all) {
+        return players.save(ScoreTrackerPlayer.builder().leagueId(leagueId).name(freeName(displayName(account), all))
+                .userId(account.getId()).position(all.size()).createdForAccount(true).build());
     }
 
     /**
@@ -65,15 +69,18 @@ public class ScoreboardRoster {
             leagues.findWithLockById(leagueId);
             List<ScoreTrackerPlayer> others = players.findByLeagueIdOrderByPositionAsc(leagueId).stream()
                     .filter(other -> !other.getId().equals(player.getId())).toList();
-            String newName = freeName(displayName(account), others);
-            player.setName(newName);
-            sessions.findByLeagueIdAndClosedAtIsNullOrderByScheduledOnAscIdAsc(leagueId).forEach(session -> session.setEntries(
-                    session.getEntries().stream()
-                            .map(entry -> entry.playerId() == player.getId()
-                                    ? entry.renamed(newName)
-                                    : entry)
-                            .toList()));
+            takeAccountName(player, account, others);
         }
+    }
+
+    /** El jugador pasa a llamarse como su cuenta, también en los torneos abiertos; en los cerrados queda el de entonces. */
+    void takeAccountName(ScoreTrackerPlayer player, UserAccount account, List<ScoreTrackerPlayer> others) {
+        String newName = freeName(displayName(account), others);
+        player.setName(newName);
+        sessions.findByLeagueIdAndClosedAtIsNullOrderByScheduledOnAscIdAsc(player.getLeagueId()).forEach(session ->
+                session.setEntries(session.getEntries().stream()
+                        .map(entry -> entry.playerId() == player.getId() ? entry.renamed(newName) : entry)
+                        .toList()));
     }
 
     /** La pertenencia controla el acceso; el vínculo histórico se conserva si el usuario vuelve. */

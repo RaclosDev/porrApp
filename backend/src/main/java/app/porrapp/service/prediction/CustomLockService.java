@@ -183,7 +183,8 @@ public class CustomLockService {
         }
 
         List<List<Boolean>> picks = new ArrayList<>();
-        boolean allPicks = totalRounds > 0;
+        // Con solo un descanso no hay nada que elegir ni que cerrar: el cuadro está por hacer.
+        boolean allPicks = totalRounds > 0 && !PredictableBracket.onlyBye(firstRound);
         int previous = 0;
         for (int round = 0, count = firstRound.size(); round < totalRounds; round++, previous = count, count = (count + 1) / 2) {
             List<Match> created = round < bracket.size() ? bracket.get(round) : List.of();

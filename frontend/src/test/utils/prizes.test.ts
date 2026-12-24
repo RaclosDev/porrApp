@@ -507,6 +507,39 @@ it('lee cantidades en euros con coma o punto', () => {
   ]);
 });
 
+it('marcar a alguien sin pagar no toca los pagos ya acabados, y sale del que está en juego', () => {
+  const people = prizePlayers(
+    [
+      { id: 1, userId: 1, name: 'Ana', total: 9, pending: true },
+      { id: 2, userId: 2, name: 'Luis', total: 3, pending: false },
+      { id: 3, userId: 3, name: 'Eva', total: 5, pending: true },
+    ] as ParticipantScore[],
+    [
+      { userId: 1, joinedAt: null, unpaidSince: '2026-12-05T10:00:00Z' },
+      { userId: 3, joinedAt: null, unpaidSince: null },
+    ],
+  );
+  const done = (number: number, endDate: string) => ({ ...round(number, { 1: 9, 2: 3 }), endDate });
+  const pay = prizePeriods({
+    config: config({ roundsPerPayment: 1 }),
+    rounds: [
+      done(1, '2026-12-03T20:00:00Z'),
+      done(2, '2026-12-07T20:00:00Z'),
+      round(3, { 1: 9, 2: 3 }, 'live'),
+    ],
+    players: people,
+    ended: false,
+    now: NOW,
+  });
+  // Ana estaba pagada al acabar el primero; Eva no ha pagado nunca.
+  expect(pay.map((period) => period.players.map((p) => p.name))).toEqual([
+    ['Ana', 'Luis'],
+    ['Luis'],
+    ['Luis'],
+  ]);
+  expect(pay[0].rounds[0].winners[0].player.name).toBe('Ana');
+});
+
 describe('quien entra con un pago ya acabado', () => {
   const ended = (number: number, points: Record<string, number>): MatchdayPoints => ({
     ...round(number, points),
@@ -552,4 +585,172 @@ describe('quien entra con un pago ya acabado', () => {
     // Entre dos administradores no pueden dejar el pago sin nadie.
     expect(togglePrizePlayers(input, first, ['u1', 'u2', 'u3', 'u4'])).toBeNull();
   });
+});
+
+it('el céntimo suelto de un empate no cambia de dueño cuando se mueve la clasificación', () => {
+  const rounds = [round(1, { 1: 9, 2: 9, 3: 9 })];
+  const winners = (players: PrizePlayer[]) =>
+    prizePeriods({
+      config: config({ feeCents: 200 }),
+      rounds,
+      players,
+      ended: false,
+      now: NOW,
+    })[0].rounds[0].winners.map((winner) => [winner.player.key, winner.cents]);
+  expect(winners([...four].reverse())).toEqual(winners(four));
+  expect(winners(four)).toEqual([
+    ['u1', 267],
+    ['u2', 267],
+    ['u3', 266],
+  ]);
+});
+
+describe('un cuadro ya terminado', () => {
+  const final = { ...round(1), label: 'Final', endDate: '2026-12-10T20:00:00Z' };
+  const pay = (changed: Partial<PrizePlayer>, calendar?: MatchdayPoints[]) => {
+    const [period] = prizePeriods({
+      config: config({ roundsPerPayment: null, roundPercent: 0 }),
+      rounds: [],
+      players: [player(1, 30), player(2, 20), { ...player(3, 40), ...changed }],
+      ended: true,
+      calendar,
+      now: NOW,
+    });
+    return [period.potCents, period.final?.winners[0].player.key];
+  };
+
+  it.each([
+    [
+      'sin pagar después de la final: sigue contando',
+      { unpaidSince: '2026-12-15T10:00:00Z' },
+      1500,
+      'u3',
+    ],
+    [
+      'sin pagar desde antes de la final: no cuenta',
+      { unpaidSince: '2026-12-05T10:00:00Z' },
+      1000,
+      'u1',
+    ],
+    [
+      'entra después sin puntos: no cambia el bote',
+      { joinedAt: '2026-12-15T10:00:00Z', total: 0 },
+      1000,
+      'u1',
+    ],
+    [
+      'un toque de más después de la final, sin haber pagado nunca: no cuenta',
+      { paidSince: '2026-12-15T10:00:00Z', unpaidSince: '2026-12-15T10:01:00Z' },
+      1000,
+      'u1',
+    ],
+    [
+      'lo mismo, sin pagar desde antes de la final: no cuenta',
+      {
+        unpaidBefore: '2026-12-05T10:00:00Z',
+        paidSince: '2026-12-15T10:00:00Z',
+        unpaidSince: '2026-12-15T10:01:00Z',
+      },
+      1000,
+      'u1',
+    ],
+    [
+      'pagó la víspera y se le quitó al día siguiente: cuenta',
+      { paidSince: '2026-12-09T22:00:00Z', unpaidSince: '2026-12-11T10:00:00Z' },
+      1500,
+      'u3',
+    ],
+    ['entró después pero tiene puntos: cuenta', { joinedAt: '2026-12-15T10:00:00Z' }, 1500, 'u3'],
+  ])('%s', (_name, changed, pot, winner) => {
+    expect(pay(changed, [final])).toEqual([pot, winner]);
+  });
+
+  it('sin saber cuándo acabó, quien ganó se queda', () => {
+    expect(pay({ unpaidSince: '2026-12-15T10:00:00Z' })).toEqual([1500, 'u3']);
+    expect(pay({ unpaidSince: '2026-12-15T10:00:00Z' }, [round(1)])).toEqual([1500, 'u3']);
+  });
+});
+
+it('quitar a alguien del pago en curso no toca uno adelantado ya cerrado, y sí los que van detrás', () => {
+  const rounds = [1, 2, 3, 4, 5, 6].map((number) => ({
+    ...round(number, { 1: 9 }, number === 1 || number === 4 ? 'done' : 'upcoming'),
+    current: number === 2,
+  }));
+  const input = {
+    config: config({ roundsPerPayment: 1 }),
+    rounds,
+    players: four,
+    ended: false,
+    now: NOW,
+  };
+  const next = togglePrizePlayers(input, prizePeriods(input)[1], ['u4'])!;
+  const count = (saved: PrizesConfig) =>
+    prizePeriods({ ...input, config: saved }).map((period) => period.players.length);
+  expect(count(next)).toEqual([4, 3, 3, 4, 3, 3]);
+  // Corregir a mano uno ya cerrado sí vale para los de después, como hasta ahora.
+  expect(count(togglePrizePlayers(input, prizePeriods(input)[0], ['u4'])!)).toEqual([
+    3, 3, 3, 3, 3, 3,
+  ]);
+});
+
+it('adelantar «Desde» no devuelve al bote a quien no jugaba', () => {
+  const rounds = [1, 2, 3, 4].map((number) => round(number, {}, 'upcoming'));
+  const saved = config({ fromRound: 'Jornada 3', excluded: { 'Jornada 3': ['u4'] } });
+  const input = { config: saved, rounds, players: four, ended: false, now: NOW };
+  const next = withPaidKept(input, { ...saved, fromRound: null });
+  expect(prizePeriods({ ...input, config: next }).map((p) => p.potCents)).toEqual([1500]);
+});
+
+it('terminada una liga de un solo pago, cambiar «Hasta» no lo pasa de la general a los puntos por jornada', () => {
+  const rounds = [round(1, { 1: 9 }), round(2, { 1: 9 })];
+  const input = {
+    config: config({ roundsPerPayment: null, roundPercent: 0 }),
+    rounds,
+    // El 2 gana la general por el pichichi.
+    players: [player(1, 18), player(2, 25)],
+    ended: true,
+    now: NOW,
+  };
+  for (const toRound of ['Jornada 1', 'Jornada 2']) {
+    const next = withPaidKept(input, { ...input.config, toRound, feeCents: 900 });
+    const [period, ...others] = prizePeriods({ ...input, config: next });
+    expect(others).toEqual([]);
+    expect(period.potCents).toBe(1000);
+    expect(period.final?.winners[0].player.key).toBe('u2');
+  }
+});
+
+it.each([
+  ['0', 0],
+  ['0,01', 1],
+  ['10000', 1_000_000],
+  ['0,29', 29],
+  [' 5 ', 500],
+  ['-5', null],
+  ['5,', null],
+  [',5', null],
+  ['1.000,50', null],
+  ['5 €', null],
+  ['1e3', null],
+  ['123456', null],
+])('la cuota «%s» se lee como %s céntimos', (text, cents) => {
+  expect(parseEuros(text)).toBe(cents);
+});
+
+it('sin nadie, con una persona o con el bote mínimo no se pierde ni se inventa dinero', () => {
+  const rounds = [round(1, { 1: 3 })];
+  const pay = (players: PrizePlayer[], shares: number[]) =>
+    prizePeriods({
+      config: config({ feeCents: 1, roundsPerPayment: 1, shares }),
+      rounds,
+      players,
+      ended: false,
+      now: NOW,
+    })[0];
+  expect(pay([], [100])).toMatchObject({ potCents: 0, rounds: [], final: null });
+  for (const count of [1, 2, 3, 4])
+    for (const shares of [[100], [70, 30], [1, 99], [60, 30, 10]]) {
+      const period = pay(four.slice(0, count), shares);
+      expect(period.rounds[0].winners.reduce((sum, winner) => sum + winner.cents, 0)).toBe(count);
+    }
 });

@@ -6,10 +6,11 @@ interface Props {
   sideId: number;
   sideName: string;
   counters: ReturnType<typeof useCounters>;
+  disabled?: boolean;
 }
 
 /** Los contadores de un lado en esta ronda, con − y +. */
-export default function RoundCounters({ match, sideId, sideName, counters }: Props) {
+export default function RoundCounters({ match, sideId, sideName, counters, disabled }: Props) {
   const fields = roundFieldsOf(match);
   if (fields.length === 0) return null;
   return (
@@ -20,6 +21,7 @@ export default function RoundCounters({ match, sideId, sideName, counters }: Pro
           <span key={field.key} className="board-counter">
             <button
               type="button"
+              disabled={disabled}
               aria-label={`Quitar ${field.label} a ${sideName}`}
               onClick={() => counters.add(sideId, field.key, -1)}
             >
@@ -30,6 +32,7 @@ export default function RoundCounters({ match, sideId, sideName, counters }: Pro
             </span>
             <button
               type="button"
+              disabled={disabled}
               aria-label={`Sumar ${field.label} a ${sideName}`}
               onClick={() => counters.add(sideId, field.key, 1)}
             >

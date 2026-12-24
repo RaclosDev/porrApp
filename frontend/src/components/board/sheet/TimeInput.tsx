@@ -1,17 +1,16 @@
 import { useState } from 'react';
 import { correctionTitle } from '../boardFormat';
+import KeptDraft from './KeptDraft';
 import EntryButtons from './EntryButtons';
 import SideFaces from './SideFaces';
 import WrongCell from './WrongCell';
-import { savedValue, sendEntry } from './entryValues';
+import { useEntryDraft } from './draft';
+import { FROM_ZERO, parseUpTo, savedValue, sendEntry } from './entryValues';
 import type { EntryInputProps } from './sheetTypes';
-
-/** Minutos o segundos escritos a mano: vacío es cero y lo que no son solo cifras («1,5», «1:30»), NaN. */
-const amount = (text: string) => (/^\d*$/.test(text.trim()) ? Number(text) : NaN);
 
 /** Tiempo: minutos y segundos de cada uno, que se guardan en segundos; gana el más rápido. */
 export default function TimeInput(props: EntryInputProps) {
-  const { match, label, actions, editing, onDone } = props;
+  const { match, label, actions, editing, onDone, closed } = props;
   const [times, setTimes] = useState<Record<number, { m: string; s: string }>>(() =>
     Object.fromEntries(
       match.sides.map((side) => {
@@ -28,22 +27,34 @@ export default function TimeInput(props: EntryInputProps) {
   const seconds = (sideId: number) => {
     const own = times[sideId] ?? { m: '', s: '' };
     if (own.m.trim() === '' && own.s.trim() === '') return null;
-    return amount(own.m) * 60 + amount(own.s);
+    return (parseUpTo(own.m) ?? 0) * 60 + (parseUpTo(own.s) ?? 0);
   };
   // Lo que no se entiende se avisa y no se guarda nada parecido a lo escrito.
   const wrong = Object.values(times)
     .flatMap((own) => [own.m, own.s])
-    .find((text) => Number.isNaN(amount(text)));
+    .find((text) => Number.isNaN(parseUpTo(text)));
   const complete = match.sides.every((side) => (seconds(side.id) ?? 0) > 0);
+  const values = match.sides.map((side) => ({
+    sideId: side.id,
+    points: seconds(side.id),
+    won: false,
+    extras: null,
+  }));
+  const draft = useEntryDraft(props, times, values);
+  const clear = () => {
+    setTimes({});
+    draft.done();
+  };
   const setTime = (sideId: number, part: 'm' | 's', text: string) =>
     setTimes((current) => ({
       ...current,
       [sideId]: { ...(current[sideId] ?? { m: '', s: '' }), [part]: text },
     }));
+  if (draft.hidden) return null;
   return (
     <section className="board-input" aria-label="Apuntar">
       <p className="field-label">
-        {editing ? correctionTitle(match, editing) : 'Tiempo de cada uno'}
+        {editing && (!closed || onDone) ? correctionTitle(match, editing) : 'Tiempo de cada uno'}
       </p>
       <ul className="board-points-list">
         {match.sides.map((side) => (
@@ -61,6 +72,7 @@ export default function TimeInput(props: EntryInputProps) {
                     aria-label={`${part === 'm' ? 'Minutos' : 'Segundos'} de ${label(side)}`}
                     value={times[side.id]?.[part] ?? ''}
                     placeholder="0"
+                    readOnly={closed}
                     onChange={(event) => setTime(side.id, part, event.target.value)}
                   />
                   <span>{part === 'm' ? 'min' : 's'}</span>
@@ -70,25 +82,17 @@ export default function TimeInput(props: EntryInputProps) {
           </li>
         ))}
       </ul>
-      <WrongCell text={wrong} />
-      <EntryButtons
-        saveLabel="Guardar resultado"
-        editing={!!editing}
-        disabled={actions.busy || !complete}
-        onSave={() =>
-          void sendEntry(
-            props,
-            match.sides.map((side) => ({
-              sideId: side.id,
-              points: seconds(side.id),
-              won: false,
-              extras: null,
-            })),
-            () => setTimes({}),
-          )
-        }
-        onCancel={onDone}
-      />
+      <WrongCell text={wrong} allowed={FROM_ZERO} />
+      {draft.notice && <KeptDraft text={draft.notice} onClear={onDone ?? clear} />}
+      {!closed && (
+        <EntryButtons
+          saveLabel="Guardar resultado"
+          editing={!!editing}
+          disabled={actions.busy || !complete}
+          onSave={() => void sendEntry(props, values, clear)}
+          onCancel={onDone}
+        />
+      )}
     </section>
   );
 }

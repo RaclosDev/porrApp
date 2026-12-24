@@ -169,6 +169,143 @@ public class PokerLeagueService {
         return view(league, userId);
     }
 
+    /**
+     * Quien acaba de entrar dice qué invitado era: el invitado pasa a ser de su cuenta con todo lo suyo, y el jugador
+     * que se le creó al entrar sobra; lo que tuviera pasa al invitado. Elegir el propio es decir que es nuevo. Se dice
+     * una sola vez, y nadie es quien ha jugado un torneo con él.
+     */
+    @Transactional
+    public LeagueView claimPlayer(String email, Long leagueId, Long playerId) {
+        UserAccount account = account(email);
+        Long userId = account.getId();
+        League league = visible(leagueId, userId, true);
+        ScoreTrackerPlayer target = players.findWithLockById(playerId)
+                .filter(player -> player.getLeagueId().equals(leagueId))
+                .orElseThrow(() -> BusinessException.notFound("Jugador no encontrado"));
+        if (userId.equals(target.getUserId())) {
+            target.setCreatedForAccount(false);
+            return view(league, userId);
+        }
+        if (target.getUserId() != null) throw BusinessException.conflict("Ese jugador ya es de otra persona");
+        ScoreTrackerPlayer previous = players.findByLeagueIdAndUserId(leagueId, userId).orElse(null);
+        List<PokerSession> all = sessions.findByLeagueId(leagueId);
+        List<PokerSession> guests = all.stream().filter(session -> hasSeat(session, playerId)).toList();
+        var before = new ScoreTrackerPlayer.GuestBefore(target.getName(), guests.stream().map(PokerSession::getId).toList(),
+                guests.stream().filter(session -> previous != null && hasSeat(session, previous.getId()))
+                        .map(PokerSession::getId).toList());
+        if (previous != null) {
+            if (!previous.isCreatedForAccount() || userId.equals(league.getAdminUserId())) {
+                throw BusinessException.conflict("Ya tienes tu jugador en esta liga");
+            }
+            for (PokerSession session : all) {
+                handOver(session, previous.getId(), target);
+            }
+            // Primero se va el suyo: solo puede haber un jugador por cuenta en la liga.
+            players.delete(previous);
+            players.flush();
+        }
+        target.setUserId(userId);
+        target.setGuestBefore(before);
+        target.setCreatedForAccount(false);
+        roster.takeAccountName(target, account, players.findByLeagueIdOrderByPositionAsc(leagueId).stream()
+                .filter(other -> !other.getId().equals(playerId)).toList());
+        players.flush();
+        live.changed(league);
+        return view(league, userId);
+    }
+
+    /**
+     * Corrige a quien dijo ser quien no era: el invitado recupera su nombre y los torneos que tenía, y la cuenta se queda
+     * los suyos, de antes y de después, en un jugador propio. A quien dijo que era nuevo, solo se le vuelve a preguntar.
+     */
+    @Transactional
+    public LeagueView separatePlayer(String email, Long leagueId, Long playerId) {
+        Long userId = account(email).getId();
+        League league = LeagueAdmins.require(visible(leagueId, userId, true), userId,
+                "Solo la administración de la liga puede separar a un jugador de su cuenta");
+        ScoreTrackerPlayer guest = players.findWithLockById(playerId)
+                .filter(found -> found.getLeagueId().equals(leagueId))
+                .orElseThrow(() -> BusinessException.notFound("Jugador no encontrado"));
+        // Repetir el mismo toque no cambia nada.
+        if (guest.getUserId() == null || guest.isCreatedForAccount() && !guest.getUserId().equals(league.getAdminUserId())) {
+            return view(league, userId);
+        }
+        if (guest.getUserId().equals(league.getAdminUserId())) {
+            throw BusinessException.conflict("Quien creó la liga no se puede separar de su jugador");
+        }
+        var before = guest.getGuestBefore();
+        if (before == null) {
+            guest.setCreatedForAccount(true);
+        } else {
+            split(league, guest, before);
+        }
+        players.flush();
+        live.changed(league);
+        return view(league, userId);
+    }
+
+    private void split(League league, ScoreTrackerPlayer guest, ScoreTrackerPlayer.GuestBefore before) {
+        UserAccount owner = account(guest.getUserId());
+        List<PokerSession> played = sessions.findByLeagueId(league.getId()).stream()
+                .filter(session -> hasSeat(session, guest.getId())).toList();
+        guest.setUserId(null);
+        guest.setGuestBefore(null);
+        players.flush();
+        List<ScoreTrackerPlayer> others = players.findByLeagueIdOrderByPositionAsc(league.getId()).stream()
+                .filter(other -> !other.getId().equals(guest.getId())).toList();
+        guest.setName(ScoreboardRoster.freeName(before.name(), others));
+        java.util.function.Predicate<PokerSession> ofAccount = session -> !before.sessions().contains(session.getId())
+                || before.shared().contains(session.getId()) && session.getStartedAt() != null;
+        // Quien ya no está en la liga solo conserva un jugador si tiene torneos suyos.
+        boolean member = memberships.findByLeagueId(league.getId()).stream()
+                .anyMatch(membership -> membership.getUser().getId().equals(owner.getId()));
+        ScoreTrackerPlayer own = member || played.stream().anyMatch(ofAccount)
+                ? roster.create(league.getId(), owner, players.findByLeagueIdOrderByPositionAsc(league.getId())) : null;
+        for (PokerSession session : played) {
+            if (ofAccount.test(session)) {
+                PokerTournament.swapPlayer(session, guest.getId(), own.getId(), own.getName());
+            } else {
+                List<Entry> entries = new ArrayList<>(session.getEntries().stream()
+                        .map(entry -> entry.playerId() == guest.getId() ? entry.renamed(guest.getName()) : entry).toList());
+                if (member && before.shared().contains(session.getId()) && entries.size() < maxEntries(league)) entries.add(new Entry(own.getId(), own.getName(), 0, 0));
+                session.setEntries(entries);
+            }
+            session.setRevision(session.getRevision() + 1);
+        }
+    }
+
+    /** El sitio de un jugador en un torneo pasa a otro; si los dos estaban confirmados y no ha empezado, queda uno. */
+    private static void handOver(PokerSession session, Long fromId, ScoreTrackerPlayer to) {
+        if (!hasSeat(session, fromId)) return;
+        if (!hasSeat(session, to.getId())) {
+            PokerTournament.swapPlayer(session, fromId, to.getId(), to.getName());
+        } else if (session.getStartedAt() != null) {
+            throw BusinessException.conflict("Los dos habéis jugado el mismo torneo: no sois la misma persona");
+        } else {
+            session.setEntries(session.getEntries().stream().filter(entry -> entry.playerId() != fromId).toList());
+        }
+        session.setRevision(session.getRevision() + 1);
+    }
+
+    private static boolean hasSeat(PokerSession session, Long playerId) {
+        return session.getEntries().stream().anyMatch(entry -> entry.playerId() == playerId);
+    }
+
+    /**
+     * Se pregunta mientras quede algún invitado que pueda ser: no lo es nadie con quien ya haya compartido mesa. A quien
+     * creó la liga no se le pregunta, porque nunca fue un invitado.
+     */
+    private boolean canSayWho(League league, Long userId, ScoreTrackerPlayer mine, List<ScoreTrackerPlayer> all) {
+        if (mine != null && (!mine.isCreatedForAccount() || userId.equals(league.getAdminUserId()))) return false;
+        var guests = all.stream().filter(player -> player.getUserId() == null).map(ScoreTrackerPlayer::getId)
+                .collect(java.util.stream.Collectors.toSet());
+        if (mine != null && !guests.isEmpty()) {
+            sessions.findPlayed(league.getId(), "[{\"playerId\": " + mine.getId() + "}]")
+                    .forEach(session -> session.getEntries().forEach(entry -> guests.remove(entry.playerId())));
+        }
+        return !guests.isEmpty();
+    }
+
     @Transactional
     public LeagueView schedule(String email, Long leagueId, CreateSession request) {
         Long userId = account(email).getId();
@@ -510,9 +647,13 @@ public class PokerLeagueService {
         if (session.getStartedAt() != null) throw BusinessException.conflict("El torneo ya ha empezado");
     }
 
+    private static int maxEntries(League league) {
+        return Math.min(league.getPlan().maxPokerEntries(), PokerTournament.MAX_ENTRIES);
+    }
+
     private static void requireSeat(League league, PokerSession session) {
         LeaguePlan plan = league.getPlan();
-        int max = Math.min(plan.maxPokerEntries(), PokerTournament.MAX_ENTRIES);
+        int max = maxEntries(league);
         if (session.getEntries().size() >= max) {
             throw BusinessException.conflict("El plan " + plan.label() + " admite hasta " + max
                     + " jugadores por torneo");
@@ -544,8 +685,9 @@ public class PokerLeagueService {
         long now = System.currentTimeMillis();
         Long id = league.getId();
         var rosterEntries = players.findByLeagueIdOrderByPositionAsc(id);
-        Long myPlayerId = rosterEntries.stream().filter(player -> userId.equals(player.getUserId()))
-                .findFirst().map(ScoreTrackerPlayer::getId).orElse(null);
+        ScoreTrackerPlayer mine = rosterEntries.stream().filter(player -> userId.equals(player.getUserId()))
+                .findFirst().orElse(null);
+        Long myPlayerId = mine == null ? null : mine.getId();
         // Primero los que están en juego; después los programados, del más próximo al más lejano.
         List<Session> upcoming = sessions.findByLeagueIdAndClosedAtIsNullOrderByScheduledOnAscIdAsc(id).stream()
                 .sorted(java.util.Comparator.comparing(session -> session.getStartedAt() == null))
@@ -559,7 +701,9 @@ public class PokerLeagueService {
                 league.getPlan().name(), league.getPlan().maxPokerEntries(), league.isPokerMusic(),
                 myPlayerId, rosterEntries.stream()
                 .map(player -> new Player(player.getId(), player.getName(), player.getUserId() == null,
-                        player.getUserId(), avatars.get(player.getUserId()))).toList(),
-                current, upcoming, now);
+                        player.getUserId(), avatars.get(player.getUserId()),
+                        player.getUserId() != null && !player.isCreatedForAccount()
+                                && !player.getUserId().equals(league.getAdminUserId()))).toList(),
+                current, upcoming, now, canSayWho(league, userId, mine, rosterEntries));
     }
 }

@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'react';
 import type { BoardSide } from '../../../services/endpoints/board';
 import { correctionTitle } from '../boardFormat';
 import EntryButtons from './EntryButtons';
 import KeptDraft from './KeptDraft';
 import SideFaces from './SideFaces';
 import WrongCell from './WrongCell';
-import { confirmMissing, roundFieldsOf, savedValue, sendEntry, useCells } from './entryValues';
+import { useEntryDraft } from './draft';
+import { confirmMissing, roundFieldsOf, sendEntry, useCells } from './entryValues';
 import type { EntryInputProps } from './sheetTypes';
 
 /** El tope de cada apartado en el servidor. */
@@ -13,7 +13,7 @@ const MAX_CELL = 1000;
 
 /** Por categorías: los puntos de cada apartado; la suma es el resultado. */
 export default function CategoriesInput(props: EntryInputProps) {
-  const { match, label, actions, editing, onDone, onDraft, closed } = props;
+  const { match, label, actions, editing, onDone, closed } = props;
   const cells = useCells(match, editing);
   const roundFields = roundFieldsOf(match);
   const sum = (side: BoardSide) =>
@@ -24,29 +24,25 @@ export default function CategoriesInput(props: EntryInputProps) {
   const outOfRange = match.sides
     .flatMap((side) => roundFields.map((field) => ({ side, field })))
     .find(({ side, field }) => Math.abs(cells.value(side.id, field.key) ?? 0) > MAX_CELL);
+  const values = match.sides.map((side) => ({
+    sideId: side.id,
+    points: sum(side),
+    won: false,
+    extras: Object.fromEntries(
+      roundFields.map((field) => [field.key, cells.value(side.id, field.key) ?? 0]),
+    ),
+  }));
+  // El desglose basta para saber si es lo mismo: el total sale de él.
+  const draft = useEntryDraft(
+    props,
+    cells.all,
+    values.map(({ sideId, extras }) => ({ sideId, extras })),
+  );
   const clear = () => {
     cells.reset();
-    onDraft?.(false);
+    draft.done();
   };
-  // El resultado que ya hay en la partida: si es lo mismo que lo escrito (la respuesta propia se perdió), no falta nada.
-  const saved = match.entries[0];
-  const same =
-    !!saved &&
-    match.sides.every((side) =>
-      roundFields.every(
-        (field) =>
-          (cells.value(side.id, field.key) ?? 0) ===
-          (savedValue(saved, side.id)?.extras?.[field.key] ?? 0),
-      ),
-    );
-  const alreadySaved = !!closed && same;
-  useEffect(() => {
-    if (alreadySaved) onDraft?.(false);
-  }, [alreadySaved, onDraft]);
-  // Otro guardó mientras se escribía y se ha reabierto: lo que se ve no es lo guardado.
-  const [startedWith] = useState(editing?.id);
-  const theirs = !closed && !!editing && editing.id !== startedWith && !same;
-  if (alreadySaved) return null;
+  if (draft.hidden) return null;
   return (
     <section className="board-input" aria-label="Apuntar">
       <p className="field-label">
@@ -78,10 +74,7 @@ export default function CategoriesInput(props: EntryInputProps) {
                       value={cells.text(side.id, field.key)}
                       placeholder="0"
                       readOnly={closed}
-                      onChange={(event) => {
-                        cells.set(side.id, field.key, event.target.value);
-                        onDraft?.(true);
-                      }}
+                      onChange={(event) => cells.set(side.id, field.key, event.target.value)}
                     />
                   </td>
                 ))}
@@ -106,17 +99,8 @@ export default function CategoriesInput(props: EntryInputProps) {
           {outOfRange.field.label} de {label(outOfRange.side)}: entre -{MAX_CELL} y {MAX_CELL}
         </p>
       )}
-      {theirs && (
-        <KeptDraft text="Hay otro resultado guardado: esto es lo que escribiste." onClear={clear} />
-      )}
-      {closed ? (
-        !actions.busy && (
-          <KeptDraft
-            text="Otro ya ha guardado el resultado: esto no está guardado."
-            onClear={clear}
-          />
-        )
-      ) : (
+      {draft.notice && <KeptDraft text={draft.notice} onClear={onDone ?? clear} />}
+      {!closed && (
         <EntryButtons
           saveLabel="Guardar resultado"
           editing={!!editing}
@@ -125,18 +109,7 @@ export default function CategoriesInput(props: EntryInputProps) {
           }
           onSave={async () => {
             if (!(await confirmMissing(blank.map(label)))) return;
-            await sendEntry(
-              props,
-              match.sides.map((side) => ({
-                sideId: side.id,
-                points: sum(side),
-                won: false,
-                extras: Object.fromEntries(
-                  roundFields.map((field) => [field.key, cells.value(side.id, field.key) ?? 0]),
-                ),
-              })),
-              clear,
-            );
+            await sendEntry(props, values, clear);
           }}
           onCancel={onDone}
         />

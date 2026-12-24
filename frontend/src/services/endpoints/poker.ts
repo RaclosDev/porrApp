@@ -121,6 +121,8 @@ export interface PokerPlayer {
   guest: boolean;
   userId?: number | null;
   avatarUrl?: string | null;
+  /** Su cuenta ya dijo quién es y la administración puede corregirlo. */
+  separable?: boolean;
 }
 
 export type PokerPlanCode = 'FREE' | 'LIGA' | 'CLUB' | 'CUSTOM';
@@ -148,6 +150,8 @@ export interface PokerLeagueData {
   /** Todos los torneos abiertos: primero el que está en juego y después por fecha. */
   upcoming?: PokerSession[];
   serverNow: number;
+  /** Aún puedo decir qué invitado soy: mi jugador se creó al entrar y queda alguno que pueda ser. */
+  canSayWho?: boolean;
 }
 
 export type PokerAction =
@@ -169,8 +173,17 @@ export type PokerAction =
   | 'CLOSE'
   | 'CANCEL';
 
+/** Cómo se veía a un jugador al marcarlo: si ya no está así, el servidor rechaza la marca. */
+interface PokerSeen {
+  rebuys: number;
+  addOns: number;
+  out: boolean;
+}
+
 /** Datos opcionales de una orden: fichas al cerrar o el nuevo reparto de premios. */
 export interface PokerCommandExtra {
+  /** Al deshacer una marca: cómo quedó el jugador con ella. Sin él, como esté en `session`. */
+  seen?: PokerSeen;
   finalStacks?: FinalStack[];
   prizeShares?: number[];
   prizeAmounts?: number[];
@@ -247,6 +260,14 @@ export const addPokerGuest = (id: number, sessionId: number, name: string) =>
 export const removePokerGuest = (id: number, playerId: number) =>
   request<PokerLeagueData>(`/poker/${id}/players/${playerId}`, { method: 'DELETE' });
 
+/** Digo qué invitado era yo; con mi propio jugador, que soy nuevo. */
+export const claimPokerPlayer = (id: number, playerId: number) =>
+  request<PokerLeagueData>(`/poker/${id}/me`, { method: 'PUT', json: { playerId } });
+
+/** Separa a un jugador de su cuenta: el invitado recupera sus torneos y la cuenta, los suyos. */
+export const separatePokerPlayer = (id: number, playerId: number) =>
+  request<PokerLeagueData>(`/poker/${id}/players/${playerId}/account`, { method: 'DELETE' });
+
 export const savePokerSession = (
   id: number,
   date: string,
@@ -284,7 +305,11 @@ const PLAYER_MARKS: ReadonlySet<PokerAction> = new Set<PokerAction>([
   'UNDO_ELIMINATION',
 ]);
 
-function seenOf(session: PokerSession, action: PokerAction, playerId?: number) {
+function seenOf(
+  session: PokerSession,
+  action: PokerAction,
+  playerId?: number,
+): PokerSeen | undefined {
   if (!PLAYER_MARKS.has(action)) return undefined;
   const entry = session.entries.find((candidate) => candidate.playerId === playerId);
   return (

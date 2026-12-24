@@ -60,6 +60,11 @@ public final class PredictableBracket {
                 .map(Match::getMatchDate).min(Comparator.naturalOrder()).orElse(null);
     }
 
+    /** Una primera ronda que solo tiene un descanso: aún no hay ningún cruce que elegir. */
+    static boolean onlyBye(List<Match> firstRound) {
+        return firstRound.size() == 1 && firstRound.get(0).getAwayTeam() == null;
+    }
+
     /** Partidos de cada ronda, de la primera a la última; la primera en el orden en que se pinta. */
     public static List<List<Match>> rounds(Competition competition, List<Match> all) {
         List<List<Match>> result = new ArrayList<>();

@@ -139,6 +139,18 @@ describe('maneras nuevas de apuntar una partida', () => {
     ]);
   });
 
+  it('bazas pedidas: «-3» no se convierte en 3', () => {
+    render(
+      <MatchSheet
+        match={match('ROUND_POINTS', { mode: 'BIDS' })}
+        names={names}
+        actions={actions()}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText('Bazas que pide Ana'), { target: { value: '-3' } });
+    expect(screen.getByRole('alert')).toHaveTextContent('«-3» no vale');
+  });
+
   it('bazas pedidas: cada ronda apuntada dice lo pedido, lo hecho y los puntos', () => {
     const rules: BoardRules = {
       mode: 'BIDS',
@@ -329,7 +341,7 @@ describe('maneras nuevas de apuntar una partida', () => {
     expect(screen.queryByRole('button', { name: 'Terminar partida' })).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Puntos de liga de Ana'), { target: { value: '4' } });
     fireEvent.change(screen.getByLabelText('Puntos de liga de Carlos'), {
-      target: { value: '1x' },
+      target: { value: '1' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Repartir y terminar' }));
     expect(sheet.finish).toHaveBeenCalledWith({ 701: 4, 702: 0, 703: 1 });

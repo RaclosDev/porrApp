@@ -34,6 +34,18 @@ public class Membership {
     @Builder.Default
     private String paymentStatus = "PENDING";
 
+    /** Cuándo dejó de estar pagado quien ya lo estaba; null si está pagado o no ha pagado nunca. */
+    @Column(name = "unpaid_since")
+    private Instant unpaidSince;
+
+    /** Cuándo se marcó como pagado; null si no lo está o si se marcó antes de guardarlo. */
+    @Column(name = "paid_since")
+    private Instant paidSince;
+
+    /** Lo que decía {@link #unpaidSince} antes de marcar el pago, por si se marcó por error. */
+    @Column(name = "unpaid_before")
+    private Instant unpaidBefore;
+
     /** Fecha en la que el usuario se unió al grupo mediante el código. */
     @Builder.Default
     private Instant joinedAt = Instant.now();

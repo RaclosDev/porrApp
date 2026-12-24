@@ -44,6 +44,7 @@ public class PredictionService {
     private final SeasonStandingsService seasonStandingsService;
     private final ScoreInvalidationService scoreInvalidationService;
     private final ReopeningGuard reopeningGuard;
+    private final app.porrapp.repository.LeagueRepository leagueRepository;
 
     @Transactional(readOnly = true)
     public List<Prediction> getPredictionsByGroupId(Long groupId) {
@@ -83,6 +84,9 @@ public class PredictionService {
             }
         }
 
+        boolean ownBracket = PredictableBracket.applies(edition) && edition.getCompetition().getOwnerLeague() != null;
+        // El administrador puede estar añadiendo un cruce: o espera a este guardado y lo adapta, o se valida con él.
+        if (ownBracket) leagueRepository.findWithLockById(groupId);
         predictionRepository.lockForSaving(user.getId(), edition.getId());
         Optional<Prediction> existing = predictionRepository.findByUserGoogleEmailAndEditionLeagueId(email, groupId);
         // Temporada completa: las zonas y los cruces se guardan desde pantallas distintas; lo que no llega se
@@ -93,7 +97,6 @@ public class PredictionService {
 
         java.util.Set<Long> frozen = reopeningGuard.frozenFor(user.getId(), edition);
         boolean progressive = progressiveCustom(edition);
-        boolean ownBracket = PredictableBracket.applies(edition) && edition.getCompetition().getOwnerLeague() != null;
         CustomLockService.LockState state = progressive || ownBracket ? customLockService.state(edition, frozen) : null;
         java.util.Set<String> missed = new java.util.HashSet<>(state == null ? List.of() : state.groups());
         existing.map(Prediction::getBracketData).map(PredictionDataDTO::getGroups)

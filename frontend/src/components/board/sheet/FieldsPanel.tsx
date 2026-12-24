@@ -1,9 +1,13 @@
 import { useState } from 'react';
 import type { BoardField } from '../../../services/endpoints/board';
 import FieldInput from '../FieldInput';
-import type { SheetPartProps } from './sheetTypes';
+import KeptDraft from './KeptDraft';
+import { useDraft } from './draft';
+import type { EntryInputProps, SheetPartProps } from './sheetTypes';
 
-type Props = Omit<SheetPartProps, 'actions'> & Partial<Pick<SheetPartProps, 'actions'>>;
+type Props = Omit<SheetPartProps, 'actions'> &
+  Partial<Pick<SheetPartProps, 'actions'>> &
+  Pick<EntryInputProps, 'onDraft'>;
 
 type Values = Record<string, string>;
 interface Edits {
@@ -17,7 +21,7 @@ const without = (now: Values, sent: Values = {}): Values =>
   Object.fromEntries(Object.entries(now).filter(([key, value]) => sent[key] !== value));
 
 /** Los datos extra de la partida y de cada lado, si el juego los pide. */
-export default function FieldsPanel({ match, label, actions }: Props) {
+export default function FieldsPanel({ match, label, actions, onDraft }: Props) {
   const fields = match.rules.fields ?? [];
   const matchFields = fields.filter((field) => field.scope === 'MATCH');
   const playerFields = fields.filter((field) => field.scope === 'PLAYER');
@@ -31,10 +35,28 @@ export default function FieldsPanel({ match, label, actions }: Props) {
   const inputs = matchFields.length + playerFields.length * match.sides.length;
   // Solo decide cómo se abre: al guardar el primer dato no debe cerrarse en las manos.
   const [open] = useState(canEdit && !filled && match.status === 'PLAYING' && inputs <= 2);
+  // Lo escrito que la partida todavía no tiene (vaciar un dato también cuenta).
+  const unsaved = [
+    ...Object.entries(edits.fields).filter(([key, value]) => value !== (match.fields?.[key] ?? '')),
+    ...match.sides.flatMap((side) =>
+      Object.entries(edits.sides[side.id] ?? {}).filter(
+        ([key, value]) => value !== (side.fields[key] ?? ''),
+      ),
+    ),
+  ].map(([key, value]) => `${key}=${value}`);
+  const draft = useDraft({
+    content: unsaved,
+    same: unsaved.length === 0,
+    closed: !canEdit,
+    busy: !!actions?.busy,
+    closedText: 'La partida ya ha acabado: esto no está guardado.',
+    onDraft,
+  });
   if (matchFields.length === 0 && playerFields.length === 0) return null;
-  if (!canEdit && !filled) return null;
+  if (!canEdit && !filled && !draft.written) return null;
 
   const save = async (sent: Edits) => {
+    if (!canEdit) return;
     if (!(await actions?.saveFields())) return;
     // Tras pintarse la partida recién guardada: si no, se vería un instante el valor de antes.
     window.setTimeout(() =>
@@ -57,6 +79,15 @@ export default function FieldsPanel({ match, label, actions }: Props) {
     // Se guarda al salir de cada campo; terminar la partida también envía lo que quede.
     <details className="board-fields" open={open} onBlur={() => void save(edits)}>
       <summary>Datos extra</summary>
+      {draft.notice && (
+        <KeptDraft
+          text={draft.notice}
+          onClear={() => {
+            setEdits(NO_EDITS);
+            actions?.draftFields({}, {});
+          }}
+        />
+      )}
       {matchFields.length > 0 && (
         <div className="board-grid-2">
           {matchFields.map((field) => (

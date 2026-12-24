@@ -13,6 +13,7 @@ import ScorerPicksReview from './league/ScorerPicksReview';
 import LeaveConfirmDialog from './league/LeaveConfirmDialog';
 import { SectionDraftContext } from './league/sectionDraft';
 import PokerOrganizingSwitch from './poker/PokerOrganizingSwitch';
+import { useSeparatePlayer } from './league/useSeparatePlayer';
 import { useInviteCode } from './league/useInviteCode';
 import { useLeagueMembersAdmin } from './league/useLeagueMembersAdmin';
 import { errorMessage } from '../utils/errors';
@@ -104,6 +105,7 @@ export default function GroupMembersModal({
   const isCreator =
     currentUserId != null &&
     (currentMember?.creator ?? String(creatorUserId) === String(currentUserId));
+  const { separate, separable } = useSeparatePlayer(groupId, leagueKind === 'POKER');
   const invite = useInviteCode({
     groupId,
     currentJoinCode,
@@ -392,10 +394,17 @@ export default function GroupMembersModal({
                   entryFeeNote={entryFeeNote}
                   entryFeeNoteSaving={entryFeeNoteMutation.isPending}
                   onSaveEntryFeeNote={(value) => entryFeeNoteMutation.mutateAsync(value)}
+                  onSeparate={(userId, name) => void separate(userId, name)}
+                  separableIds={separable.map((player) => player.userId)}
                 />
               )}
               {currentTab === 'members' && (
-                <LeagueGuestsSection leagueId={groupId} leagueKind={leagueKind} isAdmin={isAdmin} />
+                <LeagueGuestsSection
+                  leagueId={groupId}
+                  leagueKind={leagueKind}
+                  isAdmin={isAdmin}
+                  memberIds={membersKnown ? members.map((member) => member.userId) : undefined}
+                />
               )}
 
               {currentTab !== 'members' && (

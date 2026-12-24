@@ -4,6 +4,7 @@ import EntryButtons from './EntryButtons';
 import KeptDraft from './KeptDraft';
 import RoundCounters from './RoundCounters';
 import SideFaces from './SideFaces';
+import { useEntryDraft } from './draft';
 import {
   confirmMissing,
   notWhole,
@@ -17,7 +18,7 @@ import type { EntryInputProps } from './sheetTypes';
 
 /** Puntos por lado: por ronda, por juegos, resultado final y enfrentamiento con marcador. */
 export default function PointsInput(props: EntryInputProps) {
-  const { match, label, actions, editing, onDone, onInstantWin } = props;
+  const { match, label, actions, editing, onDone, onInstantWin, closed } = props;
   const mode = match.rules.mode ?? null;
   // Un juego ganado de golpe se guarda como «ganó» con la mano a cero: al corregirlo, eso es lo que se ve.
   const instantWinner =
@@ -51,18 +52,30 @@ export default function PointsInput(props: EntryInputProps) {
     return true;
   };
   const anyPoints = match.sides.some((side) => parsed(side.id) !== null);
-  const late = useLateRound(
+  const valuesFor = (winner: number | null) =>
+    match.sides.map((side) => ({
+      sideId: side.id,
+      points: parsed(side.id) ?? (match.sheet === 'FINAL' || match.sheet === 'VERSUS' ? null : 0),
+      won: side.id === winner,
+      extras: counters.of(side.id),
+    }));
+  const draft = useEntryDraft(
     props,
-    Object.values(points).some((text) => text.trim() !== '') || counters.any,
+    { points, setWinner, counters: counters.all },
+    valuesFor(setWinner),
   );
+  const late = useLateRound(props, draft.written);
+  const notice = draft.notice ?? (late.late ? `${takenText(match)}.` : null);
   const clear = () => {
     setPoints({});
+    setSetWinner(null);
     setWarned(false);
     counters.reset();
+    draft.done();
   };
   const invertSign = (sideId: number) =>
     setPoints((current) => {
-      const text = current[sideId] ?? '';
+      const text = (current[sideId] ?? '').trim();
       return { ...current, [sideId]: text.startsWith('-') ? text.slice(1) : `-${text}` };
     });
   const save = async (winner?: number) => {
@@ -70,20 +83,10 @@ export default function PointsInput(props: EntryInputProps) {
     // «Gana el juego» es de un toque: como quien gana, pregunta si la mano del otro acaba de llegar.
     if (late.doubtful(winner !== undefined) && !(await late.confirm())) return false;
     return late.track(() =>
-      sendEntry(
-        props,
-        match.sides.map((side) => ({
-          sideId: side.id,
-          points:
-            parsed(side.id) ?? (match.sheet === 'FINAL' || match.sheet === 'VERSUS' ? null : 0),
-          won: side.id === winner,
-          extras: counters.of(side.id),
-        })),
-        () => {
-          clear();
-          inputs.current[0]?.focus();
-        },
-      ),
+      sendEntry(props, valuesFor(winner ?? null), () => {
+        clear();
+        inputs.current[0]?.focus();
+      }),
     );
   };
 
@@ -114,6 +117,7 @@ export default function PointsInput(props: EntryInputProps) {
       .join('–');
   const balance = match.sides.reduce((total, side) => total + (parsed(side.id) || 0), 0);
   const unbalanced = mode === 'CHIPS' && balance !== 0;
+  if (draft.hidden) return null;
   return (
     <section className="board-input" aria-label="Apuntar">
       {miniScore && (
@@ -123,7 +127,7 @@ export default function PointsInput(props: EntryInputProps) {
         </p>
       )}
       <p className="field-label">
-        {editing
+        {editing && (!closed || onDone)
           ? correctionTitle(match, editing)
           : mode === 'CHIPS'
             ? 'Lo que gana o pierde cada uno'
@@ -149,6 +153,7 @@ export default function PointsInput(props: EntryInputProps) {
               <span className="board-points-field">
                 <button
                   type="button"
+                  disabled={closed}
                   className={`board-sign${(points[side.id] ?? '').trim().startsWith('-') ? ' is-negative' : ''}`}
                   aria-label={`Cambiar el signo de ${label(side)}`}
                   onClick={() => invertSign(side.id)}
@@ -165,15 +170,16 @@ export default function PointsInput(props: EntryInputProps) {
                   aria-label={`Puntos de ${label(side)}`}
                   aria-invalid={(warned && Number.isNaN(parsed(side.id))) || undefined}
                   value={points[side.id] ?? ''}
+                  readOnly={closed}
                   placeholder={out ? 'fuera' : '0'}
                   onChange={(event) =>
                     setPoints((current) => ({
                       ...current,
-                      [side.id]: event.target.value.replace(/[^\d,.-]/g, ''),
+                      [side.id]: event.target.value,
                     }))
                   }
                   onKeyDown={(event) => {
-                    if (event.key !== 'Enter') return;
+                    if (event.key !== 'Enter' || closed) return;
                     event.preventDefault();
                     const next = inputs.current[index + 1];
                     if (next) next.focus();
@@ -185,7 +191,7 @@ export default function PointsInput(props: EntryInputProps) {
                 <button
                   type="button"
                   className={`glass-btn create-league-small-btn${setWinner === side.id ? ' is-on' : ''}`}
-                  disabled={actions.busy}
+                  disabled={actions.busy || closed}
                   aria-pressed={editing ? setWinner === side.id : undefined}
                   onClick={() =>
                     editing
@@ -203,6 +209,7 @@ export default function PointsInput(props: EntryInputProps) {
                 sideId={side.id}
                 sideName={label(side)}
                 counters={counters}
+                disabled={closed}
               />
             </li>
           );
@@ -213,16 +220,20 @@ export default function PointsInput(props: EntryInputProps) {
           {notWhole(points[match.sides[wrong].id])}
         </p>
       )}
-      {late.late && <KeptDraft text={`${takenText(match)}.`} onClear={clear} />}
-      <EntryButtons
-        saveLabel={
-          match.sheet === 'FINAL' || match.sheet === 'VERSUS' ? 'Guardar resultado' : 'Apuntar'
-        }
-        editing={!!editing}
-        disabled={actions.busy || unbalanced || (!anyPoints && setWinner === null && !counters.any)}
-        onSave={() => void saveResult()}
-        onCancel={onDone}
-      />
+      {notice && <KeptDraft text={notice} onClear={onDone ?? clear} />}
+      {!closed && (
+        <EntryButtons
+          saveLabel={
+            match.sheet === 'FINAL' || match.sheet === 'VERSUS' ? 'Guardar resultado' : 'Apuntar'
+          }
+          editing={!!editing}
+          disabled={
+            actions.busy || unbalanced || (!anyPoints && setWinner === null && !counters.any)
+          }
+          onSave={() => void saveResult()}
+          onCancel={onDone}
+        />
+      )}
       {mode === 'COUNTDOWN' && match.rules.atTarget !== 'OUT' && (
         <p className="poker-note">
           {match.sides.some((side) => {

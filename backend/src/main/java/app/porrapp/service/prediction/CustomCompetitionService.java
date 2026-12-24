@@ -652,16 +652,18 @@ public class CustomCompetitionService {
     }
 
     /**
-     * Con cuadros ya rellenos, los cruces de la primera ronda solo cambian en el cuadro completo (se crean al acabar
-     * los grupos, con gente dentro) y mientras todos puedan completar el suyo.
+     * Con cuadros ya rellenos, los cruces de la primera ronda solo cambian mientras todos puedan completar el suyo:
+     * nada cerrado y ningún cruce empezado ni jugado, aunque la fecha fija de cierre sea posterior.
      */
     private void requireBracketOpen(Edition edition, Instant newTie) {
-        if (edition.getPoolFormat() != app.porrapp.model.PoolFormat.FULL_BRACKET) {
-            throw BusinessException.conflict("No se pueden cambiar los cruces después de la primera predicción");
-        }
         CustomLockService.LockState state = lockService.state(edition);
-        if (state.fullyLocked() || state.picks().stream().flatMap(List::stream).anyMatch(Boolean::booleanValue)
-                || newTie != null && !newTie.minus(state.offsetMinutes(), ChronoUnit.MINUTES).isAfter(Instant.now())) {
+        Instant now = Instant.now();
+        boolean started = matchRepository.findByCompetitionId(edition.getCompetition().getId()).stream()
+                .filter(tie -> isBracket(tie) && tie.getAwayTeam() != null)
+                .anyMatch(tie -> Boolean.TRUE.equals(tie.getFinished())
+                        || tie.getMatchDate() != null && !tie.getMatchDate().isAfter(now));
+        if (started || state.fullyLocked() || state.picks().stream().flatMap(List::stream).anyMatch(Boolean::booleanValue)
+                || newTie != null && !newTie.minus(state.offsetMinutes(), ChronoUnit.MINUTES).isAfter(now)) {
             throw BusinessException.conflict("No se pueden cambiar los cruces con el cuadro ya empezado");
         }
     }

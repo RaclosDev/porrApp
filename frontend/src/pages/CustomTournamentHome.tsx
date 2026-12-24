@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { useSearchParams } from 'react-router-dom';
 import { useActiveLeague, useSession } from '../context/leagueData';
 import { fetchCustomTeams, fetchCustomMatches } from '../services/api';
 import { queryKeys } from '../services/queryKeys';
@@ -30,12 +31,12 @@ export default function CustomTournamentHome() {
   const { activeGroupId } = useSession();
   const { activeGroupName, activeCompetitionName } = useActiveLeague();
   const groupId = activeGroupId ? Number(activeGroupId) : null;
-  const [activeTab, setActiveTab] = useState<'cuadro' | 'grupos'>('cuadro');
+  const [params] = useSearchParams();
+  const [chosenTab, setActiveTab] = useState<'cuadro' | 'grupos' | null>(
+    params.get('vista') === 'grupos' ? 'grupos' : null,
+  );
   const [activePanel, setActivePanel] = useState<'live' | 'scorers' | null>(null);
   const [selectedGroup, setSelectedGroup] = useState<SelectedGroup | null>(null);
-  // Cuadro / Grupos: la vista entra por el lado hacia el que se cambia.
-  const tabSlide = useSlideDirection(activeTab === 'cuadro' ? 0 : 1);
-
   const teamsQuery = useQuery({
     queryKey: queryKeys.customTeams(activeGroupId),
     queryFn: () => fetchCustomTeams(groupId!),
@@ -75,6 +76,10 @@ export default function CustomTournamentHome() {
   const loading = teamsQuery.isPending || matchesQuery.isPending;
   const loadError = teamsQuery.error ?? matchesQuery.error;
   const hasGroups = Object.keys(groupTables).length > 0;
+  // Mientras se juegan los grupos y no hay cruces, lo que hay que ver son los grupos.
+  const activeTab = chosenTab ?? (hasGroups && !layout.final ? 'grupos' : 'cuadro');
+  // Cuadro / Grupos: la vista entra por el lado hacia el que se cambia.
+  const tabSlide = useSlideDirection(activeTab === 'cuadro' ? 0 : 1);
   const groupRows = (group: string) =>
     (groupTables[group] ?? []).map((row) => ({
       name: row.team,

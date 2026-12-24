@@ -147,7 +147,9 @@ public class UserDataExportService {
                 .map(p -> {
                     List<BoardMatchSide> own = sidesByPlayer.getOrDefault(p.getId(), List.of()).stream()
                             .map(sides::get).filter(Objects::nonNull).toList();
+                    // Reabierta, lo repartido a mano se guarda pero aún no cuenta.
                     int points = own.stream()
+                            .filter(side -> matches.containsKey(side.getMatchId()) && !matches.get(side.getMatchId()).isPlaying())
                             .mapToInt(side -> side.getLeaguePoints() == null ? 0 : side.getLeaguePoints()).sum();
                     var played = own.stream()
                             .filter(side -> matches.containsKey(side.getMatchId()))
@@ -159,7 +161,7 @@ public class UserDataExportService {
                                         night == null ? null : night.getPlayedOn(), match.getStatus(),
                                         match.getStartedAt(), match.isPlaying() ? null : match.getFinishedAt(),
                                         side.getFinalTotal(),
-                                        side.getPlacement(), side.getLeaguePoints());
+                                        side.getPlacement(), match.isPlaying() ? null : side.getLeaguePoints());
                             })
                             .toList();
                     var answers = answersByPlayer.getOrDefault(p.getId(), List.of()).stream()

@@ -82,6 +82,18 @@ public class PokerLeagueController {
         return service.reopen(principal.getName(), id, sessionId, request.revision());
     }
 
+    /** Quien acaba de entrar dice qué invitado era, o que es nuevo. */
+    @PutMapping("/{id}/me")
+    public LeagueView claim(Principal principal, @PathVariable Long id, @Valid @RequestBody Claim request) {
+        return service.claimPlayer(principal.getName(), id, request.playerId());
+    }
+
+    /** Separa a un jugador de la cuenta que dijo ser él: vuelve a ser un invitado, con sus torneos. */
+    @DeleteMapping("/{id}/players/{playerId}/account")
+    public LeagueView separate(Principal principal, @PathVariable Long id, @PathVariable Long playerId) {
+        return service.separatePlayer(principal.getName(), id, playerId);
+    }
+
     /** Quita de la liga a un invitado sin cuenta; el histórico conserva su nombre. */
     @DeleteMapping("/{id}/players/{playerId}")
     public LeagueView removeGuest(Principal principal, @PathVariable Long id, @PathVariable Long playerId) {

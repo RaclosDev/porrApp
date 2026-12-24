@@ -221,11 +221,11 @@ function SheetView({
         (version) => deleteEntry(league.id, id, entryId, version),
         'No se pudo borrar',
       )),
-    finish: (points) =>
-      void write(
+    finish: async (points) =>
+      !!(await write(
         (version) => finishMatch(league.id, id, version, undefined, points),
         'No se pudo terminar',
-      ),
+      )),
     reopen: () =>
       void board.changeMatch(() => enqueue(() => reopenMatch(league.id, id)), 'No se pudo reabrir'),
     rematch: async () => {
@@ -305,7 +305,7 @@ function SheetView({
           </Link>
         </div>
       </header>
-      {regrouping ? (
+      {regrouping && (
         <Regroup
           match={current}
           names={names}
@@ -319,11 +319,16 @@ function SheetView({
             if (next) setRegrouping(false);
           }}
         />
-      ) : (
-        <section className="paper-panel album-sheet poker-panel">
-          <MatchSheet match={current} names={names} actions={actions} />
-        </section>
       )}
+      {/* Detrás de «Cambiar equipos» sigue montada: cancelar no pierde lo escrito. Con lados nuevos, empieza otra. */}
+      <section className="paper-panel album-sheet poker-panel" hidden={regrouping}>
+        <MatchSheet
+          key={current.sides.map((side) => side.id).join()}
+          match={current}
+          names={names}
+          actions={actions}
+        />
+      </section>
     </>
   );
 }
@@ -349,6 +354,10 @@ function Regroup({
       match.sides.flatMap((side, index) => side.playerIds.map((id) => [id, index])),
     ),
   );
+  // Con el resultado puesto, quién se lo lleva según el bando que se le va dando a cada uno.
+  const winners = match.entries.length > 0 ? match.state.leaderSideIds : [];
+  const wins = (id: number) =>
+    winners.length === 1 && match.sides[teamOf[id] ?? 0]?.id === winners[0];
   const teams = Array.from({ length: count }, (_, index) => ({
     name: match.sides[index]?.name ?? '',
     ids: players.filter((id) => (teamOf[id] ?? 0) === index),
@@ -360,7 +369,10 @@ function Regroup({
       <ul className="board-team-list">
         {players.map((id) => (
           <li key={id}>
-            <span>{names.get(id)}</span>
+            <span>
+              {names.get(id)}
+              {wins(id) && <span className="poker-note"> · ganador</span>}
+            </span>
             <div
               className="board-team-buttons"
               role="radiogroup"

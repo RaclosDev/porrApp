@@ -64,6 +64,19 @@ class CustomBracketPredictionValidatorTest {
     }
 
     @Test
+    void aLoneByeCountsAsNoTiesYet() {
+        Team a = team("A", "Norte");
+        Team b = team("B", "Norte");
+        when(teams.findByCompetitionIdOrderByNameAsc(9L)).thenReturn(List.of(a, b));
+        when(matches.findByCompetitionId(9L)).thenReturn(List.of(fixture(1L, a, null)));
+        Edition edition = Edition.builder().competition(competition).poolFormat(PoolFormat.FULL_BRACKET).build();
+        PredictionDataDTO data = new PredictionDataDTO();
+        data.setGroups(Map.of("Norte", List.of("B", "A")));
+        data.setCustomRounds(List.of());
+        assertDoesNotThrow(() -> validator.validate(edition, data));
+    }
+
+    @Test
     void groupFormatChecksEveryGroupSelection() {
         Team a = team("A", "Norte");
         Team b = team("B", "Norte");

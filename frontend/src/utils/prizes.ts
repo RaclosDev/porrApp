@@ -21,6 +21,11 @@ export interface PrizePlayer {
   total: number;
   /** Cuándo entró en la liga; sin él, no se sabe. */
   joinedAt?: string | null;
+  /** Tiene la cuota pendiente desde entonces: solo juega los pagos que ya habían acabado. */
+  unpaidSince?: string | null;
+  /** De un último pago que duró poco: cuándo se marcó y desde cuándo estaba sin pagar antes. */
+  paidSince?: string | null;
+  unpaidBefore?: string | null;
 }
 
 /** `done`: ya no cambia; `live`: se está jugando y el premio es provisional; `upcoming`: sin empezar. */
@@ -92,6 +97,9 @@ function placePrizes(cents: number, shares: number[], players: number): number[]
   return prizes;
 }
 
+/** «u9» antes que «u10». */
+const byKey = (a: string, b: string) => a.length - b.length || (a < b ? -1 : 1);
+
 /** Quién cobra: los empatados se reparten a partes iguales los premios de los puestos que ocupan. */
 export function winnersOf(
   players: PrizePlayer[],
@@ -102,7 +110,8 @@ export function winnersOf(
   const prizes = placePrizes(cents, shares, players.length);
   const sorted = players
     .map((player) => ({ player, points: pointsOf(player) }))
-    .sort((a, b) => b.points - a.points);
+    // Entre empatados, siempre el mismo orden: el céntimo suelto no puede cambiar de dueño con el ranking.
+    .sort((a, b) => b.points - a.points || byKey(a.player.key, b.player.key));
   const winners: Winner[] = [];
   for (let start = 0, place = 1; start < prizes.length; place += 1) {
     const tied = sorted.filter((row) => row.points === sorted[start].points);
@@ -133,11 +142,16 @@ export function prizeRounds(
 
 export function prizePlayers(
   rows: ParticipantScore[],
-  members: Pick<GroupMember, 'userId' | 'joinedAt'>[] = [],
+  members: Pick<
+    GroupMember,
+    'userId' | 'joinedAt' | 'unpaidSince' | 'paidSince' | 'unpaidBefore'
+  >[] = [],
 ): PrizePlayer[] {
-  const joined = new Map(members.map((member) => [member.userId, member.joinedAt]));
+  const byUser = new Map(members.map((member) => [member.userId, member]));
+  const memberOf = (row: ParticipantScore) =>
+    row.userId != null ? byUser.get(row.userId) : undefined;
   return rows
-    .filter((row) => !row.pending)
+    .filter((row) => !row.pending || memberOf(row)?.unpaidSince)
     .map((row) => ({
       key: row.userId != null ? `u${row.userId}` : `p${row.id}`,
       name: row.name || 'Anónimo',
@@ -145,7 +159,12 @@ export function prizePlayers(
       avatarUrl: row.avatarUrl,
       predictionId: row.id ?? null,
       total: row.total || 0,
-      joinedAt: row.userId != null ? joined.get(row.userId) : null,
+      joinedAt: memberOf(row)?.joinedAt,
+      ...(row.pending && {
+        unpaidSince: memberOf(row)?.unpaidSince,
+        paidSince: memberOf(row)?.paidSince,
+        unpaidBefore: memberOf(row)?.unpaidBefore,
+      }),
     }));
 }
 
@@ -180,13 +199,15 @@ function award(
 
 type Terms = Omit<PaidTerms, 'from' | 'through'>;
 
-interface PrizeInput {
+export interface PrizeInput {
   config: PrizesConfig;
   /** Las de `prizeRounds`; vacío si la liga no va por jornadas. */
   rounds: MatchdayPoints[];
   players: PrizePlayer[];
   /** La liga ha terminado. */
   ended: boolean;
+  /** Todas las jornadas de la competición, también las que no llevan premio; sin ellas no se sabe cuándo acabó. */
+  calendar?: MatchdayPoints[];
   now?: number;
 }
 
@@ -202,15 +223,23 @@ function excludedAt(config: PrizesConfig, rounds: MatchdayPoints[], key: string)
   return new Set();
 }
 
-/** Entró en la liga después del último partido de esas jornadas y no sumó nada en ellas. */
-function joinedLate(player: PrizePlayer, chunk: MatchdayPoints[]): boolean {
-  const ends = chunk.map((round) => Date.parse(round.endDate ?? ''));
-  // Sin las fechas (o la de alta) no se sabe: cuenta como siempre. `Math.max` con un NaN da NaN.
-  return (
-    Date.parse(player.joinedAt ?? '') > Math.max(...ends) &&
-    chunk.every((round) => roundPoints(round, player) === 0)
-  );
+/** El último partido de esas jornadas, o NaN si no se sabe: `Math.max` con un NaN da NaN. */
+const lastMatch = (days: MatchdayPoints[]) =>
+  days.length ? Math.max(...days.map((round) => Date.parse(round.endDate ?? ''))) : NaN;
+
+/** Si estaba pagado en `end`. Un último pago que duró poco no vale para lo anterior: pudo ser un toque de más. */
+function paidAt({ unpaidSince, paidSince, unpaidBefore }: PrizePlayer, end: number): boolean {
+  if (Date.parse(unpaidSince ?? '') <= end) return false;
+  if (!paidSince || end >= Date.parse(paidSince)) return true;
+  return Boolean(unpaidBefore) && !(Date.parse(unpaidBefore ?? '') <= end);
 }
+
+/**
+ * Con el pago ya acabado (`end`, su último partido) solo lo juega quien estaba entonces: ni quien entró después
+ * sin sumar nada, ni quien ya tenía la cuota pendiente. Sin saber las fechas, cuenta.
+ */
+const playedThen = (player: PrizePlayer, end: number, points: number) =>
+  !(Date.parse(player.joinedAt ?? '') > end && points === 0) && paidAt(player, end);
 
 /** Los pagos de la liga, en orden, con lo que gana cada uno en cada premio. */
 export function prizePeriods({
@@ -218,6 +247,7 @@ export function prizePeriods({
   rounds,
   players,
   ended,
+  calendar = rounds,
   now = Date.now(),
 }: PrizeInput): PrizePeriod[] {
   const indexOf = (label: string | null) => rounds.findIndex((round) => round.label === label);
@@ -272,8 +302,15 @@ export function prizePeriods({
       chunk.length === rounds.length;
     const key = chunk[0]?.label ?? '';
     const out = excludedAt(config, rounds, key);
-    const over = chunk.length > 0 && (whole ? ended : chunk.every((round) => round.finished));
-    const eligible = over ? players.filter((player) => !joinedLate(player, chunk)) : players;
+    // Sin jornadas, o con todas, lo que cuenta es la clasificación general.
+    const overall = whole || !chunk.length;
+    const pointsOf = (player: PrizePlayer) =>
+      overall ? player.total : chunk.reduce((sum, round) => sum + roundPoints(round, player), 0);
+    const over = overall ? ended : chunk.every((round) => round.finished);
+    const end = lastMatch(overall ? calendar : chunk);
+    const eligible = players.filter((player) =>
+      over ? playedThen(player, end, pointsOf(player)) : !player.unpaidSince,
+    );
     const inPlay = eligible.filter((player) => !out.has(player.key));
     const potCents = inPlay.length * terms.feeCents;
     const roundsCents = chunk.length ? Math.floor((potCents * terms.roundPercent) / 100) : 0;
@@ -281,7 +318,7 @@ export function prizePeriods({
     const each = chunk.length ? splitEven(roundsCents, chunk.length) : [];
 
     let status: PrizeStatus;
-    if (!chunk.length || whole) {
+    if (overall) {
       const started = chunk.length
         ? chunk.some((round) => roundStatus(round, now) !== 'upcoming')
         : inPlay.some((player) => player.total > 0);
@@ -315,19 +352,7 @@ export function prizePeriods({
             ),
           )
         : [],
-      final: finalCents
-        ? award(
-            '',
-            status,
-            finalCents,
-            inPlay,
-            (player) =>
-              whole || !chunk.length
-                ? player.total
-                : chunk.reduce((sum, round) => sum + roundPoints(round, player), 0),
-            terms.shares,
-          )
-        : null,
+      final: finalCents ? award('', status, finalCents, inPlay, pointsOf, terms.shares) : null,
     };
   });
 }
@@ -401,10 +426,22 @@ export function keptPeriods(all: PrizePeriod[]) {
  */
 export function withPaidKept(saved: PrizeInput, changed: PrizesConfig): PrizesConfig {
   const { last, ahead } = keptPeriods(prizePeriods(saved));
-  if (!last && !ahead.length) return changed;
+  const indexOf = (label: string | null) =>
+    saved.rounds.findIndex((round) => round.label === label);
+  if (!last && !ahead.length) {
+    // Al adelantar «Desde», quien no jugaba el primer pago tampoco juega el nuevo primero.
+    const [start, oldStart] = [changed.fromRound, saved.config.fromRound].map(
+      (label) => saved.rounds[Math.max(0, indexOf(label))]?.label ?? '',
+    );
+    const out = [...excludedAt(saved.config, saved.rounds, oldStart)];
+    return indexOf(start) < indexOf(oldStart) && out.length
+      ? { ...changed, excluded: { ...changed.excluded, [start]: out } }
+      : changed;
+  }
   const next = { ...changed, fromRound: saved.config.fromRound };
+  // Un pago con todas las jornadas va por la clasificación general; con otro «Hasta» dejaría de ir.
+  if (last?.labels.length === saved.rounds.length) next.toRound = saved.config.toRound;
   if (sameFields(saved.config, next, TERMS)) return next;
-  const indexOf = (label: string) => saved.rounds.findIndex((round) => round.label === label);
   const previous = saved.config.previous ?? [];
   const { feeCents, roundsPerPayment, roundPercent, shares } = saved.config;
   const terms = { feeCents, roundsPerPayment, roundPercent, shares };
@@ -449,12 +486,28 @@ export function togglePrizePlayers(
   period: PrizePeriod,
   toggled: string[],
 ): PrizesConfig | null {
-  const current = prizePeriods(input).find((item) => item.key === period.key);
+  const periods = prizePeriods(input);
+  const current = periods.find((item) => item.key === period.key);
   if (current?.labels.join('\n') !== period.labels.join('\n')) return null;
   const out = excludedAt(input.config, input.rounds, period.key);
   for (const key of toggled) if (!out.delete(key)) out.add(key);
   if (current.eligible.every((player) => out.has(player.key))) return null;
-  return { ...input.config, excluded: { ...input.config.excluded, [period.key]: [...out] } };
+  const excluded: Record<string, string[]> = {
+    ...input.config.excluded,
+    [period.key]: [...out],
+  };
+  // El cambio vale para los siguientes, pero no para uno adelantado que ya se cerró: ese guarda su lista, y la
+  // nueva sigue en la jornada que va detrás.
+  const start = input.rounds.findIndex((round) => round.label === period.key);
+  input.rounds.forEach(({ label }, index) => {
+    if (current.closed || index <= start) return;
+    if (!periods.some((item) => item.closed && item.key === label)) return;
+    const now = [...excludedAt({ ...input.config, excluded }, input.rounds, label)];
+    excluded[label] = [...excludedAt(input.config, input.rounds, label)];
+    const after = input.rounds[index + 1]?.label;
+    if (after) excluded[after] ??= now;
+  });
+  return { ...input.config, excluded };
 }
 
 /**

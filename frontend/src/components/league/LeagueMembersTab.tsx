@@ -78,6 +78,10 @@ interface LeagueMembersTabProps {
   entryFeeNote?: string;
   entryFeeNoteSaving?: boolean;
   onSaveEntryFeeNote?: (value: string) => Promise<unknown>;
+  /** Póker: separa a un miembro del jugador que dijo ser por error. */
+  onSeparate?: (userId: number, name: string) => void;
+  /** Los que ya dijeron quiénes son. */
+  separableIds?: readonly (number | null | undefined)[];
 }
 
 /** Miembros de la liga, invitación y control de pagos. */
@@ -119,6 +123,8 @@ export default function LeagueMembersTab({
   entryFeeNote = '',
   entryFeeNoteSaving = false,
   onSaveEntryFeeNote,
+  onSeparate,
+  separableIds = [],
 }: LeagueMembersTabProps) {
   const [transferTargetId, setTransferTargetId] = useState<number | null>(null);
   useBackToClose(
@@ -434,7 +440,8 @@ export default function LeagueMembersTab({
             const canManage =
               isAdmin && !member.creator && !isSelf && (isCreator || member.role === 'MEMBER');
 
-            const manageable = canManage || (isCreator && !member.creator && !isSelf);
+            const separable = isAdmin && separableIds.includes(member.userId);
+            const manageable = canManage || separable || (isCreator && !member.creator && !isSelf);
             const open = openMemberId === member.userId;
 
             return (
@@ -602,6 +609,17 @@ export default function LeagueMembersTab({
                           Ceder liga
                         </button>
                       ))}
+
+                    {separable && !confirmingKick && transferTargetId !== member.userId && (
+                      <button
+                        type="button"
+                        className="league-admin-mini-btn"
+                        onClick={() => onSeparate?.(member.userId, member.participantName)}
+                        aria-label={`Separar a ${member.participantName} de su jugador`}
+                      >
+                        No es ese jugador
+                      </button>
+                    )}
 
                     {canManage &&
                       transferTargetId !== member.userId &&

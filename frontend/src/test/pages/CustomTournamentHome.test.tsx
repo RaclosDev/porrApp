@@ -18,12 +18,12 @@ vi.mock('../../hooks/useLeaguePredictions', () => ({
 const knockout = (fields: Partial<Match>) =>
   ({ away_team_id: 2, home_team_id: 1, finished: false, round: 'bracket-1', ...fields }) as Match;
 
-const renderHome = () =>
+const renderHome = (route = '/bracket') =>
   render(
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[route]}>
         <CustomTournamentHome />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -111,6 +111,34 @@ describe('CustomTournamentHome', () => {
       'aria-selected',
       'true',
     );
+  });
+
+  it('sin cruces abre en Grupos; con ellos, en Cuadro salvo desde «Ver todo» del grupo', async () => {
+    vi.mocked(api.fetchCustomTeams).mockResolvedValue([
+      { id: 1, name: 'Rayo', groupName: 'A', logoUrl: null },
+      { id: 2, name: 'Barrio', groupName: 'A', logoUrl: null },
+    ]);
+    const group = knockout({ id: 1, round: 'group', groupName: 'A', home: 'Rayo', away: 'Barrio' });
+    vi.mocked(api.fetchCustomMatches).mockResolvedValue([group]);
+    const selected = async () =>
+      (await screen.findByRole('tab', { name: 'Grupos' })).getAttribute('aria-selected');
+
+    const { unmount } = renderHome();
+    expect(await selected()).toBe('true');
+    expect(screen.queryByText('Aún no hay cruces.')).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: 'Cuadro' }));
+    expect(screen.getByText('Aún no hay cruces.')).toBeInTheDocument();
+    unmount();
+
+    vi.mocked(api.fetchCustomMatches).mockResolvedValue([
+      group,
+      knockout({ id: 2, home: 'Rayo', away: 'Barrio' }),
+    ]);
+    const withTies = renderHome();
+    expect(await selected()).toBe('false');
+    withTies.unmount();
+    renderHome('/bracket?vista=grupos');
+    expect(await selected()).toBe('true');
   });
 
   it('muestra los descansos y la clasificación de los grupos', async () => {

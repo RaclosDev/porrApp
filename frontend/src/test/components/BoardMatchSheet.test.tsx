@@ -81,6 +81,45 @@ describe('hoja de una partida', () => {
     expect(vi.mocked(sheet.add).mock.calls[0][0][0].points).toBe(1250);
   });
 
+  it('puntos de liga a mano: reabierta trae el reparto anterior, y todo en blanco se pregunta', async () => {
+    const sheet = actions();
+    const base = match('FINAL', { leagueSystem: 'MANUAL' });
+    const reopened = {
+      ...base,
+      sides: base.sides.map((side, index) => ({ ...side, leaguePoints: [4, 0, 2][index] })),
+    };
+    const { unmount } = render(<MatchSheet match={reopened} names={names} actions={sheet} />);
+    expect(screen.getByLabelText('Puntos de liga de Ana')).toHaveValue('4');
+    fireEvent.click(screen.getByRole('button', { name: /Repartir/ }));
+    expect(sheet.finish).toHaveBeenCalledWith({ 701: 4, 702: 0, 703: 2 });
+    unmount();
+
+    vi.mocked(sheet.finish).mockClear();
+    vi.mocked(confirmAction).mockClear();
+    render(<MatchSheet match={base} names={names} actions={sheet} />);
+    fireEvent.click(screen.getByRole('button', { name: /Repartir/ }));
+    await waitFor(() =>
+      expect(confirmAction).toHaveBeenCalledWith(
+        expect.objectContaining({ message: 'Contarán como 0: Ana, Bea, Carlos' }),
+      ),
+    );
+    expect(sheet.finish).not.toHaveBeenCalled();
+    vi.mocked(confirmAction).mockResolvedValueOnce(true);
+    fireEvent.click(screen.getByRole('button', { name: /Repartir/ }));
+    await waitFor(() => expect(sheet.finish).toHaveBeenCalledWith({ 701: 0, 702: 0, 703: 0 }));
+  });
+
+  it('por puntos: «1:30» o «5x» no se convierten en 130 ni en 5', async () => {
+    const sheet = actions();
+    render(<MatchSheet match={match('ROUND_POINTS')} names={names} actions={sheet} />);
+    for (const text of ['1:30', '5x']) {
+      fireEvent.change(screen.getByLabelText('Puntos de Ana'), { target: { value: text } });
+      fireEvent.click(screen.getByRole('button', { name: 'Apuntar' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent(`«${text}» no vale`);
+    }
+    expect(sheet.add).not.toHaveBeenCalled();
+  });
+
   it('con el teclado: el número de la ronda la abre, el foco pasa al formulario y vuelve', async () => {
     render(<MatchSheet match={match('ROUND_POINTS')} names={names} actions={actions()} />);
     const open = screen.getByRole('button', { name: '1: corregir' });
@@ -91,7 +130,7 @@ describe('hoja de una partida', () => {
     expect(open).toHaveFocus();
   });
 
-  it('puntos de liga a mano: el campo no pasa del tope del servidor', () => {
+  it('puntos de liga a mano: lo que no vale se queda escrito, avisa y no deja repartir', () => {
     const sheet = actions();
     render(
       <MatchSheet
@@ -101,8 +140,15 @@ describe('hoja de una partida', () => {
       />,
     );
     const ana = screen.getByLabelText('Puntos de liga de Ana');
-    fireEvent.change(ana, { target: { value: '250' } });
-    expect(ana).toHaveValue('100');
+    for (const text of ['2,5', '-3', '150']) {
+      fireEvent.change(ana, { target: { value: text } });
+      expect(ana).toHaveValue(text);
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        `«${text}» no vale: un número entero de 0`,
+      );
+      expect(screen.getByRole('button', { name: /Repartir/ })).toBeDisabled();
+    }
+    fireEvent.change(ana, { target: { value: '100' } });
     fireEvent.click(screen.getByRole('button', { name: /Repartir/ }));
     expect(sheet.finish).toHaveBeenCalledWith({ 701: 100, 702: 0, 703: 0 });
   });
@@ -132,6 +178,7 @@ describe('hoja de una partida', () => {
     fireEvent.change(screen.getAllByLabelText('Puntos de Ana')[1], { target: { value: '2' } });
     fireEvent.click(screen.getByRole('button', { name: 'Guardar corrección' }));
     await waitFor(() => expect(sheet.edit).toHaveBeenCalledWith(901, expect.any(Array)));
+    await waitFor(() => expect(screen.queryByText('Corregir ronda 1')).not.toBeInTheDocument());
 
     fireEvent.click(within(table).getAllByRole('row')[1]);
     fireEvent.click(screen.getByRole('button', { name: 'Borrar este apunte' }));

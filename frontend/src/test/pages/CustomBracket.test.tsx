@@ -382,6 +382,47 @@ describe('CustomBracket', () => {
     });
   });
 
+  it('solo eliminatorias: si se añaden cruces a una porra hecha, pide los que faltan y la guarda', async () => {
+    localStorage.clear();
+    appState.mockReturnValue(
+      appStateWith({
+        activeGroupId: '10',
+        activeGroupCustomCompetition: true,
+        activeGroupPoolFormat: 'KNOCKOUTS_ONLY',
+        activeGroupIsLocked: false,
+        userName: 'Tester',
+      }),
+    );
+    vi.mocked(api.createPrediction).mockResolvedValue(undefined as never);
+    vi.mocked(api.fetchCustomLockState).mockResolvedValue({
+      mode: 'PER_ROUND',
+      offsetMinutes: 0,
+      lockDate: null,
+      lockedGroups: [],
+      lockedPicks: [[false, false], [false]],
+      anyLocked: false,
+      fullyLocked: false,
+      nextLockAt: null,
+    });
+    vi.mocked(leaguePredictions.useMyLeaguePrediction).mockReturnValue({
+      predictionName: 'Tester',
+      data: { customRounds: [['Rojos', null], [null]] },
+    } as never);
+    vi.mocked(api.fetchCustomMatches).mockResolvedValue([
+      knockout(1, 'Rojos', 'Azules'),
+      knockout(2, 'Verdes', 'Lilas'),
+    ]);
+    renderBracket();
+    expect(await screen.findByText(/faltan 2 cruces/)).toBeInTheDocument();
+    pick('Verdes');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Pasar a Rojos' }).at(-1)!);
+    await waitFor(() => expect(api.createPrediction).toHaveBeenCalled(), { timeout: 3000 });
+    expect(vi.mocked(api.createPrediction).mock.calls[0][0]).toMatchObject({
+      customRounds: [['Rojos', 'Verdes'], ['Rojos']],
+      champion: 'Rojos',
+    });
+  });
+
   it('no deja entrar a quien no tiene pronóstico cuando ya se ha cerrado algo', async () => {
     vi.mocked(api.fetchCustomLockState).mockResolvedValue({
       mode: 'PER_ROUND',

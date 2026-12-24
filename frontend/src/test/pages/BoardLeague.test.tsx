@@ -521,6 +521,15 @@ describe('Hoja de la partida', () => {
     });
   });
 
+  it('cancelar «Cambiar equipos» deja la ronda escrita como estaba', async () => {
+    state.match = match('ROUND_POINTS', { teams: 'TEAMS' }, { entries: [] });
+    show('/partida?m=501');
+    fireEvent.change(await screen.findByLabelText('Puntos de Ana'), { target: { value: '4' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Cambiar equipos' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    expect(screen.getByLabelText('Puntos de Ana')).toHaveValue('4');
+  });
+
   it('por bandos: reabierta, se cambian los bandos sin perder el resultado; en torneo, no', async () => {
     state.match = match('WINNER', { teams: 'FACTIONS' });
     const { unmount } = show('/partida?m=501');
@@ -533,11 +542,17 @@ describe('Hoja de la partida', () => {
           name: side,
         }),
       );
+    const row = (name: string) =>
+      screen.getByRole('radiogroup', { name: `Lado de ${name}` }).closest('li');
+    expect(row('Ana')).toHaveTextContent('Ana · ganador');
+    expect(screen.getAllByText(/ganador/)).toHaveLength(1);
     // Con el resultado puesto, un bando vacío movería los puntos de sitio.
     move('Carlos', '2');
     expect(screen.getByRole('button', { name: 'Guardar' })).toBeDisabled();
     move('Ana', '3');
     move('Bea', '1');
+    expect(row('Bea')).toHaveTextContent('Bea · ganador');
+    expect(row('Ana')).not.toHaveTextContent('ganador');
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
     await waitFor(() => expect(sent('PUT', '/matches/501/sides')).toBeDefined());
     expect(sent('PUT', '/matches/501/sides')?.json).toMatchObject({ sides: [[12], [13], [11]] });
@@ -897,6 +912,27 @@ describe('Ajustes de la liga', () => {
     fireEvent.click(within(group).getByRole('button', { name: 'Carlos' }));
     fireEvent.click(screen.getByRole('button', { name: 'Emparejar la primera ronda' }));
     await waitFor(() => expect(sent('POST', '/board/9/tournaments')).toBeDefined());
+    expect(await screen.findByRole('heading', { name: 'Torneo de Magic' })).toBeInTheDocument();
+  });
+
+  it('torneo: si otro lo empieza a la vez, lleva al suyo en vez de dejar un error', async () => {
+    show('/liga-juegos');
+    fireEvent.click(await screen.findByRole('button', { name: 'Empezar un torneo hoy' }));
+    chooseOption(getSelectMenu('Juego'), '301');
+    for (const name of ['Ana', 'Bea', 'Carlos'])
+      fireEvent.click(
+        within(screen.getByRole('group', { name: 'Jugadores del torneo' })).getByRole('button', {
+          name,
+        }),
+      );
+    vi.mocked(request).mockImplementation(async (path, options) => {
+      if (path === '/board/9/tournaments') {
+        state.league = league({ tonight: { ...league().tonight!, format: 'SWISS' } });
+        throw new ApiError(409, 'Hoy ya hay un torneo: solo cabe uno al día');
+      }
+      return fakeServer(path, options as { method?: string; json?: unknown });
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Emparejar la primera ronda' }));
     expect(await screen.findByRole('heading', { name: 'Torneo de Magic' })).toBeInTheDocument();
   });
 

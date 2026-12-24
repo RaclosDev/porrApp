@@ -13,18 +13,17 @@ const isPickOf = (tie: { home: string | null; away: string | null }, pick?: stri
  */
 export function useBracketToFill(): boolean {
   const { isAuthenticated, activeGroupId } = useSession();
-  const { leagueKind, activeGroupIsLocked, activeGroupPoolFormat } = useActiveLeague();
+  const { leagueKind, activeGroupIsLocked } = useActiveLeague();
   // La cabecera está en todas las pantallas: en una liga sin cuadro no hay que pedir los partidos.
   const { allGames, loading } = useLeagueMatches(BRACKET_KINDS[leagueKind]);
   const prediction = useMyLeaguePrediction();
   const load = useMyPredictionLoad();
   const lateEntryClosed = useLateEntryClosed();
   const drawn = leagueKind === 'knockoutDraw';
-  // Cuadro propio con grupos: se guardó antes de que estuvieran todos los cruces y falta completarlo.
+  // Cuadro propio: se guardó antes de que estuvieran todos los cruces y falta completarlo.
   const savedRounds = prediction?.data?.customRounds;
   const unfinished =
     leagueKind === 'customBracket' &&
-    activeGroupPoolFormat === 'FULL_BRACKET' &&
     Boolean(prediction?.data) &&
     (!savedRounds?.length || savedRounds.some((round) => round.some((pick) => !pick)));
   const lock = useCustomLock((drawn || unfinished) && prediction?.data ? activeGroupId : null);
@@ -42,7 +41,7 @@ export function useBracketToFill(): boolean {
       return (
         Boolean(lock.state) &&
         !lock.state?.lockedPicks.some((round) => round.some(Boolean)) &&
-        allGames.some((match) => match.round === 'bracket-1')
+        allGames.some((match) => match.round === 'bracket-1' && match.away_team_id)
       );
     if (!drawn) return false;
     // Sorteo a sorteo se guarda cruce a cruce: hecha a medias, o con una ronda nueva, sigue por rellenar.
@@ -65,6 +64,8 @@ export function useBracketToFill(): boolean {
   return allGames.some(
     (match) =>
       !match.finished &&
+      // Un descanso no se elige.
+      (match.round !== 'bracket-1' || match.away_team_id) &&
       // En unas eliminatorias la fase de liga no se pronostica: antes del sorteo no hay nada que elegir.
       (leagueKind !== 'knockoutDraw' ||
         match.round === 'playin' ||

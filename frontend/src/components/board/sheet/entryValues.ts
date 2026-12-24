@@ -21,8 +21,19 @@ export function parseWhole(text: string | undefined): number | null {
     : NaN;
 }
 
+/** Lo mismo donde solo caben de cero a `max` (minutos, bazas, puntos de liga): lo de fuera tampoco vale. */
+export function parseUpTo(text: string | undefined, max = Infinity): number | null {
+  const value = parseWhole(text);
+  if (value === null) return (text ?? '').trim() === '' ? null : NaN;
+  return value < 0 || value > max ? NaN : value;
+}
+
 /** El aviso de un número que no se entiende. */
-export const notWhole = (text: string | undefined) => `«${text}» no vale: solo números enteros.`;
+export const notWhole = (text: string | undefined, allowed = 'solo números enteros') =>
+  `«${text}» no vale: ${allowed}.`;
+
+/** Lo que cabe donde un número no puede ser negativo. */
+export const FROM_ZERO = 'solo números enteros desde 0';
 
 export const roundFieldsOf = (match: BoardMatch): BoardField[] =>
   (match.rules.fields ?? []).filter((field) => field.scope === 'ROUND');
@@ -64,6 +75,7 @@ export function useCounters(match: BoardMatch, editing?: BoardEntry) {
     ),
   );
   return {
+    all: extras,
     any: Object.values(extras).some((own) => Object.keys(own).length > 0),
     of: (sideId: number) => {
       const own = extras[sideId] ?? {};
@@ -81,8 +93,8 @@ export function useCounters(match: BoardMatch, editing?: BoardEntry) {
   };
 }
 
-/** Bazas y categorías: una casilla con un número por lado y dato. */
-export function useCells(match: BoardMatch, editing?: BoardEntry) {
+/** Bazas y categorías: una casilla con un número por lado y dato, que se lee con `parse`. */
+export function useCells(match: BoardMatch, editing?: BoardEntry, parse = parseWhole) {
   const [cells, setCells] = useState<Record<number, Record<string, string>>>(() =>
     Object.fromEntries(
       match.sides.map((side) => [
@@ -98,13 +110,13 @@ export function useCells(match: BoardMatch, editing?: BoardEntry) {
     ),
   );
   return {
-    any: Object.values(cells).some((own) => Object.values(own).some((text) => text.trim() !== '')),
+    all: cells,
     text: (sideId: number, key: string) => cells[sideId]?.[key] ?? '',
-    value: (sideId: number, key: string) => parseWhole(cells[sideId]?.[key]),
+    value: (sideId: number, key: string) => parse(cells[sideId]?.[key]),
     /** Lo primero escrito que no es un número entero («1,5»): con ello no se puede guardar. */
     wrong: Object.values(cells)
       .flatMap((own) => Object.values(own))
-      .find((text) => Number.isNaN(parseWhole(text))),
+      .find((text) => Number.isNaN(parse(text))),
     set: (sideId: number, key: string, text: string) =>
       setCells((current) => ({
         ...current,

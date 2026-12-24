@@ -25,6 +25,8 @@ import app.porrapp.scoring.DefaultScoringStrategy;
 import app.porrapp.util.AppTime;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.Spy;
@@ -425,6 +427,28 @@ class LeaderboardServiceTest {
         assertFalse(breakdown.get(0).isFinished());
         assertFalse(breakdown.get(0).isCurrent());
         assertTrue(breakdown.get(1).isCurrent());
+    }
+
+    @ParameterizedTest
+    @DisplayName("getMatchdayBreakdown: un partido que ya no se jugará no deja abierta su jornada; uno por jugar, sí")
+    @CsvSource({"CANCELLED,true", "ABANDONED,true", "POSTPONED,true", "SUSPENDED,true", "SCHEDULED,false", "LIVE,false"})
+    void getMatchdayBreakdown_FinishedOnlyWaitsForMatchesToPlay(MatchStatusNormalized status, boolean finished) {
+        Instant start = AppTime.fromLocal(LocalDateTime.of(2026, 10, 18, 18, 0));
+        Match played = Match.builder().round("Jornada 8").matchDate(start)
+                .finished(true).status(MatchStatusNormalized.FINISHED).build();
+        Match other = Match.builder().round("Jornada 8").matchDate(start.plusSeconds(7200))
+                .finished(false).status(status).build();
+        when(editionRepository.findByLeagueIdAndStatus(10L, "ACTIVE")).thenReturn(Optional.of(Edition.builder()
+                .competition(Competition.builder().id(4L).build()).build()));
+        when(matchRepository.findByCompetitionId(4L)).thenReturn(List.of(played, other));
+        when(matchPredictionRepository.findScoredByLeagueId(10L)).thenReturn(List.of());
+
+        MatchdayPointsDTO day = matchdayBreakdownService.getMatchdayBreakdown(10L).getFirst();
+
+        assertEquals(finished, day.isFinished());
+        assertEquals(start, day.getDate());
+        assertEquals(start.plusSeconds(7200), day.getEndDate());
+        assertTrue(day.isCurrent());
     }
 
     @Test

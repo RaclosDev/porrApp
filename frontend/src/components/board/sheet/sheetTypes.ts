@@ -12,8 +12,8 @@ export interface SheetActions {
   add: (values: BoardValue[], seen?: number) => Promise<boolean>;
   edit: (entryId: number, values: BoardValue[]) => Promise<boolean>;
   remove: (entryId: number) => Promise<boolean>;
-  /** Con los puntos de liga a mano, los que se lleva cada lado. */
-  finish: (points?: Record<number, number>) => void;
+  /** Con los puntos de liga a mano, los que se lleva cada lado; resuelve false si no se ha podido terminar. */
+  finish: (points?: Record<number, number>) => Promise<boolean> | void;
   reopen: () => void;
   rematch: () => void;
   newGame: () => void;
@@ -42,7 +42,7 @@ export interface EntryInputProps extends SheetPartProps {
   /** Si se corrige un apunte, sus valores; si no, se apunta uno nuevo. */
   editing?: BoardEntry;
   onDone?: () => void;
-  /** Hay algo escrito sin guardar: la hoja lo conserva aunque otro cierre la partida. */
+  /** Hay algo escrito sin guardar: la hoja lo conserva aunque otro cierre la partida y pregunta antes de cerrarla. */
   onDraft?: (pending: boolean) => void;
   /** Otro ya ha guardado el resultado: lo escrito se ve, pero no se puede guardar. */
   closed?: boolean;

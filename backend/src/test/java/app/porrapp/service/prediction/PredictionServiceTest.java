@@ -62,6 +62,9 @@ class PredictionServiceTest {
     @Mock
     private ReopeningGuard reopeningGuard;
 
+    @Mock
+    private app.porrapp.repository.LeagueRepository leagueRepository;
+
     @InjectMocks
     private PredictionService predictionService;
 

@@ -317,7 +317,7 @@ export function useLeagueHomeData(): LeagueHomeData {
       if (table.length > 0)
         standings = {
           title: `Grupo ${groupName}`,
-          to: '/bracket',
+          to: '/bracket?vista=grupos',
           rows: table.map((row) => ({
             team: row.team,
             rank: row.rank,

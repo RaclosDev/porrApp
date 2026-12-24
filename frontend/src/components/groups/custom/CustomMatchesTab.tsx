@@ -80,7 +80,7 @@ export default function CustomMatchesTab({
             ? 'Cada partido necesita fecha y hora; se agrupan por jornadas según la fecha.'
             : !knockout
               ? 'Cada partido de grupos enfrenta a dos equipos del mismo grupo y necesita fecha y hora.'
-              : 'Crea los cruces del cuadro en el orden en que deben aparecer. Elige «Descanso» como visitante si un equipo pasa directo. La primera ronda no se puede tocar tras la primera predicción; sus fechas sí.'}
+              : 'Crea los cruces del cuadro en el orden en que deben aparecer. Elige «Descanso» como visitante si un equipo pasa directo. Con predicciones hechas, la primera ronda no se puede tocar una vez empezado el cuadro.'}
         </p>
         {teams.length < 2 ? (
           <div className="league-admin-empty">
