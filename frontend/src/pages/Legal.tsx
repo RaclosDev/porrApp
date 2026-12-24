@@ -181,7 +181,8 @@ function PrivacyContent() {
         foto, tus predicciones, tus ligas sin más miembros, tus avisos y tus sesiones. En las ligas
         de póker y los juegos de mesa de otras personas se conserva el nombre de jugador con tus
         partidas, para no descuadrar su histórico, pero deja de estar vinculado a ti; si quieres que
-        lo cambien, pídeselo a quien administra esa liga.
+        lo cambien, pídeselo a quien administra esa liga. En las ligas con premios se conservan, sin
+        tu nombre ni vínculo contigo, los puntos con los que contaste en los pagos ya acabados.
       </p>
 
       <h2>Tus derechos</h2>
