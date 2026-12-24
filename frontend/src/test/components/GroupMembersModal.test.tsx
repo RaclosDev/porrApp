@@ -4,7 +4,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import GroupMembersModal from '../../components/GroupMembersModal';
 import { DEFAULT_SCORING, leagueScoring } from '../fixtures';
-import { chooseOption } from '../selectMenu';
+import { chooseOption, getSelectMenu } from '../selectMenu';
 
 const api = vi.hoisted(() => ({
   fetchGroupMembers: vi.fn(),
@@ -15,6 +15,7 @@ const api = vi.hoisted(() => ({
   fetchLeagueScoring: vi.fn(),
   updateLeagueScoring: vi.fn(),
   updateGroupEntryFee: vi.fn(),
+  updateGroupEntryFeeNote: vi.fn(),
 }));
 
 vi.mock('../../services/api', () => api);
@@ -384,6 +385,31 @@ describe('GroupMembersModal', () => {
     fireEvent.change(screen.getByLabelText('Importe y cómo pagar'), { target: { value: '' } });
     fireEvent.click(screen.getByRole('button', { name: /Cerrar administración/ }));
     expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('si el importe no se guarda, lo escrito sigue ahí para reintentar', async () => {
+    api.updateGroupEntryFeeNote.mockReset().mockRejectedValueOnce(new Error('Sin conexión'));
+    setup({ onEntryFeeChanged: vi.fn() });
+    await screen.findByText('Bruno');
+    const importe = screen.getByLabelText('Importe y cómo pagar');
+    fireEvent.change(importe, { target: { value: '5 € a Ana' } });
+    fireEvent.submit(importe.closest('form')!);
+    expect(await screen.findByText('Sin conexión')).toBeInTheDocument();
+    expect(importe).toHaveValue('5 € a Ana');
+  });
+
+  it('al cambiar los permisos, el foco vuelve al menú', async () => {
+    let finish = () => {};
+    api.setGroupMemberRole.mockReturnValue(
+      new Promise((resolve) => (finish = () => resolve({ status: 'success' }))),
+    );
+    setup();
+    fireEvent.click(await screen.findByRole('button', { name: 'Opciones de Bruno' }));
+    chooseOption(getSelectMenu('Permisos de Bruno'), 'ADMIN');
+    await waitFor(() => expect(getSelectMenu('Permisos de Bruno')).toBeDisabled());
+    (document.activeElement as HTMLElement).blur();
+    await act(async () => finish());
+    await waitFor(() => expect(getSelectMenu('Permisos de Bruno')).toHaveFocus());
   });
 
   it('Escape con las opciones de un miembro abiertas solo las cierra y devuelve el foco', async () => {

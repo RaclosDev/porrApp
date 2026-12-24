@@ -265,6 +265,7 @@ async function sendMatchday({ groupId, user, check }: Sending) {
     else writeDraft('matchday', groupId, user, draft);
   };
   let lost = 0;
+  let removed = 0;
   let survivor = false;
   const send = async () => {
     if (unsentCount(readMatchday(groupId, user)) === 0) return;
@@ -275,6 +276,7 @@ async function sendMatchday({ groupId, user, check }: Sending) {
     const open = survivor ? onePickPerRound(season, all) : all;
     write(open.draft);
     lost += open.discarded;
+    removed += open.removed ?? 0;
     if (open.overridden > 0) toast(OVERRIDDEN_TEXT, { id: 'overridden' });
     const items = buildSubmission(season, open.draft);
     if (items.length === 0) return;
@@ -303,7 +305,7 @@ async function sendMatchday({ groupId, user, check }: Sending) {
       } else await send();
     }
   } finally {
-    if (lost > 0) toast.error(discardedText(lost));
+    if (lost > 0) toast.error(discardedText(lost, removed));
   }
 }
 

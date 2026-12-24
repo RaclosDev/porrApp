@@ -255,9 +255,9 @@ public class BoardLeagueService {
                         row -> new BoardDTO.Attendance(row.getPlayerId(), row.getAnswer()), Collectors.toList())));
         BoardDTO.NightView tonightView = tonight == null ? null : nightView(tonight, attendance,
                 tonightMatches.stream().map(match -> views.summary(data.get(match.getId()),
-                        BoardStatsService.gameName(gameById, match.getGameId()), today)).toList());
+                        BoardStatsService.gameName(gameById, match.getGameId()), today)).toList(), league, userId);
         List<BoardDTO.NightView> upcomingViews = upcoming.stream()
-                .map(night -> nightView(night, attendance, List.of())).toList();
+                .map(night -> nightView(night, attendance, List.of(), league, userId)).toList();
         return new BoardDTO.League(leagueId, league.getName(), league.getJoinCode(), league.isAdmin(userId), me,
                 playerViews, gameViews, playingViews, tonightView, upcomingViews, stats.leader(league),
                 BoardStatsService.season(today), tournaments.open(leagueId).stream()
@@ -267,10 +267,10 @@ public class BoardLeagueService {
     }
 
     private static BoardDTO.NightView nightView(BoardNight night, Map<Long, List<BoardDTO.Attendance>> attendance,
-                                                List<BoardDTO.MatchSummary> nightMatches) {
+                                                List<BoardDTO.MatchSummary> nightMatches, League league, Long userId) {
         return new BoardDTO.NightView(night.getId(), night.getPlayedOn(), night.getTitle(), night.isScheduled(),
                 night.getFormat(), night.getFormatGameId(), attendance.getOrDefault(night.getId(), List.of()),
-                nightMatches);
+                nightMatches, mayDelete(league, night, userId));
     }
 
     // ---- Jugadores ----
@@ -330,6 +330,12 @@ public class BoardLeagueService {
         }
         if (sidePlayers.existsByPlayerId(playerId)) {
             throw BusinessException.conflict("Ese jugador ya ha jugado: júntalo con otro en vez de quitarlo");
+        }
+        // Quien descansa aún no tiene partidas, pero sin él los emparejamientos dejarían de cuadrar.
+        Set<Long> openNights = tournaments.open(leagueId).stream().map(BoardNight::getId).collect(Collectors.toSet());
+        if (nightPlayers.findByPlayerId(playerId).stream()
+                .anyMatch(row -> row.isInTournament() && openNights.contains(row.getNightId()))) {
+            throw BusinessException.conflict("Ese jugador está en un torneo sin acabar: no se puede quitar");
         }
         players.delete(player);
         players.flush();
@@ -597,12 +603,16 @@ public class BoardLeagueService {
         League league = access.visible(userId, leagueId);
         BoardNight night = nights.findById(nightId).filter(found -> found.getLeagueId().equals(leagueId))
                 .orElseThrow(() -> BusinessException.notFound("Quedada no encontrada"));
-        if (!league.isAdmin(userId) && !userId.equals(night.getCreatedByUserId())) {
+        if (!mayDelete(league, night, userId)) {
             throw BusinessException.forbidden("Solo quien la programó o el administrador pueden quitarla");
         }
         if (matches.countByNightId(nightId) > 0) throw BusinessException.conflict("La quedada ya tiene partidas");
         nights.delete(night);
         return changed(league, userId);
+    }
+
+    private static boolean mayDelete(League league, BoardNight night, Long userId) {
+        return league.isAdmin(userId) || userId.equals(night.getCreatedByUserId());
     }
 
     private BoardDTO.League changed(League league, Long userId) {

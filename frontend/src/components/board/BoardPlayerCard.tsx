@@ -8,7 +8,7 @@ import {
   type BoardLeague,
 } from '../../services/endpoints/board';
 import { queryKeys } from '../../services/queryKeys';
-import { pointsLabel } from './boardFormat';
+import { pointsLabel, standingRanks } from './boardFormat';
 import '../../styles/poker.css';
 import './boardExtras.css';
 
@@ -77,7 +77,10 @@ function BoardPlayerCard({
   });
   const data = profile.data;
   const index = standings.data?.rows?.findIndex((row) => row.playerId === playerId) ?? -1;
-  const rank = index >= 0 ? index + 1 : null;
+  const rank =
+    standings.data && index >= 0
+      ? standingRanks(standings.data.rows, standings.data.mode)[index]
+      : null;
   const best = data?.games.find((game) => game.wins > 0);
   const inGame = gameId === null ? null : data?.games.find((game) => game.gameId === gameId);
   const nemesis = [...(data?.rivals ?? [])]

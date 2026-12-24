@@ -71,6 +71,7 @@ class CustomResultCorrectionIntegrationTest {
     @Autowired private CustomBracketScoringService scoring;
     @Autowired private MatchPredictionService matchPredictionService;
     @Autowired private PredictionService predictionService;
+    @Autowired private app.porrapp.service.prediction.MatchdayStatsService stats;
     @Autowired private MatchRepository matches;
     @Autowired private PredictionRepository predictions;
     @Autowired private MatchPredictionRepository matchPredictions;
@@ -389,6 +390,119 @@ class CustomResultCorrectionIntegrationTest {
                 new CustomMatchRequest(tres, dos, LocalDateTime.now().minusHours(1), "bracket-1")))
                 .isInstanceOf(BusinessException.class);
         assertThat(rounds(member)).containsExactly(List.of("Uno"));
+    }
+
+    @Test
+    @DisplayName("Con fecha fija, los demás ven cada grupo cerrado y nada de lo que sigue abierto")
+    void aFixedDateShowsOthersOnlyWhatIsClosed() {
+        Long group = groupsLeague(PredictionLockMode.FIXED_DATE, inDays(20));
+        predict(member, groupsBoth(), List.of());
+        Long id = predictions.findByUserGoogleEmailAndEditionLeagueId(member.getGoogleEmail(), league.getId())
+                .orElseThrow().getId();
+
+        // Nada cerrado: ni una por una ni en la lista.
+        assertThatThrownBy(() -> predictionService.getPredictionData(id, admin.getGoogleEmail()))
+                .isInstanceOf(BusinessException.class);
+        assertThat(listed(admin)).isNull();
+
+        date(group, LocalDateTime.now().minusHours(2));
+        Long first = match(uno, cuatro, "bracket-1");
+        match(tres, dos, "bracket-1");
+        predict(member, groupsBoth(), List.of(List.of("Uno", "Tres"), List.of("Tres")));
+        for (PredictionDataDTO seen : List.of(predictionService.getPredictionData(id, admin.getGoogleEmail()), listed(admin))) {
+            assertThat(seen.getGroups()).isEqualTo(java.util.Map.of("A", List.of("Uno", "Dos")));
+            assertThat(seen.getCustomRounds()).allSatisfy(round -> assertThat(round).containsOnlyNulls());
+            assertThat(seen.getChampion()).isNull();
+        }
+        assertThat(stats.getVoters(admin.getGoogleEmail(), league.getId(), List.of(first))).isEmpty();
+        assertThat(listed(member).getGroups()).isEqualTo(groupsBoth());
+
+        // Empezado el primer cruce se cierra y se ve todo.
+        date(first, LocalDateTime.now().minusMinutes(5));
+        for (PredictionDataDTO seen : List.of(predictionService.getPredictionData(id, admin.getGoogleEmail()), listed(admin))) {
+            assertThat(seen.getGroups()).isEqualTo(groupsBoth());
+            assertThat(seen.getCustomRounds()).containsExactly(List.of("Uno", "Tres"), List.of("Tres"));
+            assertThat(seen.getChampion()).isEqualTo("Tres");
+        }
+        assertThat(stats.getVoters(admin.getGoogleEmail(), league.getId(), List.of(first))).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("Un cruce no se borra mientras uno de sus equipos esté en una ronda posterior")
+    void aTieIsNotDeletedBeforeTheLaterOnes() {
+        List<Long> semis = bracketLeague();
+        result(semis.get(0), 1, 0, null);
+        Long last = match(uno, tres, "bracket-2");
+
+        for (Long semi : semis) {
+            assertThatThrownBy(() -> custom.deleteMatch(league.getId(), semi, admin.getGoogleEmail()))
+                    .isInstanceOf(BusinessException.class).hasMessage("Elimina antes el cruce Uno – Tres");
+        }
+        custom.deleteMatch(league.getId(), last, admin.getGoogleEmail());
+        custom.deleteMatch(league.getId(), semis.get(0), admin.getGoogleEmail());
+        assertThat(custom.matches(league.getId(), admin.getGoogleEmail())).extracting("id").containsExactly(semis.get(1));
+    }
+
+    @Test
+    @DisplayName("Sin cuadros rellenos, un cruce abierto se borra aunque el siguiente haya empezado; el empezado no")
+    void anOpenTieBeforeAStartedOneCanBeDeleted() {
+        groupsLeague(PredictionLockMode.PER_MATCH, null);
+        predict(member, groupsBoth(), List.of());
+        Long open = match(uno, cuatro, "bracket-1");
+        Long started = match(tres, dos, "bracket-1");
+        date(started, LocalDateTime.now().minusHours(1));
+
+        assertThatThrownBy(() -> custom.deleteMatch(league.getId(), started, admin.getGoogleEmail()))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("mantiene cerradas");
+        custom.deleteMatch(league.getId(), open, admin.getGoogleEmail());
+
+        assertThat(custom.lockState(league.getId(), member.getGoogleEmail()).picks()).containsExactly(List.of(true));
+        assertThatThrownBy(() -> predict(member, groupsBoth(), List.of(List.of("Tres"))))
+                .isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    @DisplayName("Los votos son los de la casilla de cada cruce, aunque las semifinales se creen al revés")
+    void votersFollowTheSlotNotTheCreationOrder() {
+        String email = admin.getGoogleEmail();
+        league(PoolFormat.KNOCKOUTS_ONLY);
+        Long cinco = team("Cinco"), seis = team("Seis"), siete = team("Siete"), ocho = team("Ocho");
+        custom.setLockConfig(league.getId(), email, PredictionLockMode.PER_MATCH, 0, null);
+        List<Long> first = List.of(match(uno, dos, "bracket-1"), match(tres, cuatro, "bracket-1"),
+                match(cinco, seis, "bracket-1"), match(siete, ocho, "bracket-1"));
+        predict(member, null, List.of(List.of("Uno", "Tres", "Cinco", "Siete"), List.of("Uno", "Cinco"), List.of("Uno")));
+        first.forEach(tie -> result(tie, 1, 0, null));
+        Long below = match(cinco, siete, "bracket-2");
+        Long above = match(uno, tres, "bracket-2");
+        date(below, LocalDateTime.now().minusHours(1));
+
+        assertThat(stats.getVoters(email, league.getId(), List.of(below, above)))
+                .singleElement().satisfies(voters -> {
+                    assertThat(voters.matchId()).isEqualTo(below);
+                    assertThat(voters.home()).hasSize(1);
+                });
+    }
+
+    @Test
+    @DisplayName("Un cruce que ya enseñó las predicciones no se borra para crearlo de nuevo")
+    void aTieAlreadySeenCannotBeRecreated() {
+        league(PoolFormat.KNOCKOUTS_ONLY);
+        custom.setLockConfig(league.getId(), admin.getGoogleEmail(), PredictionLockMode.PER_MATCH, 0, null);
+        List<Long> semis = List.of(match(uno, dos, "bracket-1"), match(tres, cuatro, "bracket-1"));
+        predictBracket(member, "Uno", "Tres", "Uno");
+        semis.forEach(tie -> result(tie, 1, 0, null));
+        Long last = match(uno, tres, "bracket-2");
+        date(last, LocalDateTime.now().minusHours(1));
+        date(last, LocalDateTime.now().plusDays(1));
+
+        assertThatThrownBy(() -> custom.deleteMatch(league.getId(), last, admin.getGoogleEmail()))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("no se puede borrar");
+    }
+
+    private PredictionDataDTO listed(UserAccount viewer) {
+        return new TransactionTemplate(transactions).execute(status -> predictionService
+                .toPredictionDtoList(predictionService.getPredictionsByGroupId(league.getId()), viewer.getGoogleEmail())
+                .stream().filter(one -> member.getId().equals(one.getUserId())).findFirst().orElseThrow().getData());
     }
 
     private static java.time.Instant inDays(int days) {

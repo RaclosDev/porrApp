@@ -74,6 +74,23 @@ public class CustomCompetitionService {
         return edition;
     }
 
+    /**
+     * Lo que ese cierre cerraría en el momento, sin guardar nada: la transacción es de solo lectura, así que lo
+     * que se le cambia a la edición para calcularlo no llega a la base de datos. Falla igual que al guardarlo.
+     */
+    @Transactional(readOnly = true)
+    public app.porrapp.dto.LockClosing lockClosing(Long leagueId, String email, PredictionLockMode mode,
+                                                   Integer offsetMinutes, Instant lockDate) {
+        Edition edition = editionRepository.findByLeagueIdAndStatus(leagueId, "ACTIVE")
+                .orElseThrow(() -> BusinessException.notFound("Liga no encontrada"));
+        LeagueAdmins.require(edition.getLeague(), email, "Solo el administrador puede cambiar el cierre");
+        ReopeningGuard.Snapshot before = reopeningGuard.snapshot(edition);
+        ReopeningGuard.Closed closed = reopeningGuard.closed(edition);
+        applyLockConfig(edition, mode, offsetMinutes, lockDate);
+        reopeningGuard.requireNothingReopened(before, edition);
+        return reopeningGuard.closed(edition).since(closed);
+    }
+
     private void applyLockConfig(Edition edition, PredictionLockMode mode, Integer offsetMinutes, Instant lockDate) {
         if (mode == null) throw BusinessException.badRequest("Elige cómo se cierran las predicciones");
         if (app.porrapp.model.PoolFormat.isRaceBased(edition.getPoolFormat())) {
@@ -491,7 +508,7 @@ public class CustomCompetitionService {
                 .orElseThrow(() -> BusinessException.notFound("Liga no encontrada"));
         // Donde el resultado cierra las predicciones, quien lo quita se queda con la suya, como al mover una fecha.
         boolean revealed = app.porrapp.model.PoolFormat.isMatchBased(edition.getPoolFormat())
-                || edition.getLockMode() != null && edition.getLockMode().progressive() || groupsFirst(edition);
+                || edition.getLockMode() != null && edition.getLockMode().progressive() || CustomLockService.groupsFirst(edition);
         ReopeningGuard.Snapshot before = revealed ? reopeningGuard.snapshot(edition) : null;
         match.setHomeScore(null);
         match.setAwayScore(null);
@@ -580,9 +597,14 @@ public class CustomCompetitionService {
         if (toComplete) requireBracketOpen(edition, null);
         if (predictionRepository.existsByEditionLeagueId(leagueId)) {
             PredictionLockMode mode = edition.getLockMode();
-            if (mode != null && mode.progressive() || groupsFirst(edition)) {
+            if (mode != null && mode.progressive() || CustomLockService.groupsFirst(edition)) {
                 CustomLockService.LockState before = lockService.state(edition);
-                if (ReopeningGuard.reopened(before, lockService.stateWithoutMatch(edition, matchId))) {
+                // Sin cuadros rellenos, quitar un cruce abierto de la primera ronda no reabre nada: solo corre las
+                // casillas de los demás, y compararlas por posición lo daría por reabierto.
+                boolean openFirstTie = "bracket-1".equals(match.getRound()) && !toComplete && !before.pickLocked(0,
+                        firstRound(matchRepository.findByCompetitionId(competition.getId())).stream()
+                                .map(Match::getId).toList().indexOf(matchId));
+                if (!openFirstTie && ReopeningGuard.reopened(before, lockService.stateWithoutMatch(edition, matchId))) {
                     throw BusinessException.conflict("Ese partido mantiene cerradas predicciones que ya no se pueden reabrir");
                 }
             } else if (mode == PredictionLockMode.FIRST_MATCH && edition.isLocked()) {
@@ -591,6 +613,16 @@ public class CustomCompetitionService {
                     throw BusinessException.conflict("Ese partido mantiene cerrado el plazo de predicciones");
                 }
             }
+            if (!app.porrapp.model.PoolFormat.isMatchBased(edition.getPoolFormat())
+                    && reopeningGuard.seenWhileOpen(match, lockService.state(edition))) {
+                throw BusinessException.conflict("Ese partido ya enseñó las predicciones de todos: no se puede borrar");
+            }
+        }
+        if (isBracket(match)) {
+            java.util.stream.Stream.of(match.getHomeTeam(), match.getAwayTeam()).filter(java.util.Objects::nonNull)
+                    .flatMap(team -> laterMatches(match, team).stream()).findFirst().ifPresent(next -> {
+                        throw BusinessException.conflict("Elimina antes el cruce " + fixture(next));
+                    });
         }
         // Por jornadas o por días, el partido quitado puede ser el que mantiene cerrados a los demás.
         boolean byMatches = app.porrapp.model.PoolFormat.isMatchBased(edition.getPoolFormat());
@@ -616,12 +648,6 @@ public class CustomCompetitionService {
         return predictionRepository.findByEditionLeagueId(leagueId).stream()
                 .map(app.porrapp.model.Prediction::getBracketData)
                 .anyMatch(data -> data != null && data.getCustomRounds() != null && !data.getCustomRounds().isEmpty());
-    }
-
-    /** Cuadro completo con fecha fija: cada grupo se cierra al empezar, antes que esa fecha. */
-    private static boolean groupsFirst(Edition edition) {
-        return edition.getPoolFormat() == app.porrapp.model.PoolFormat.FULL_BRACKET
-                && (edition.getLockMode() == null || edition.getLockMode() == PredictionLockMode.FIXED_DATE);
     }
 
     /**

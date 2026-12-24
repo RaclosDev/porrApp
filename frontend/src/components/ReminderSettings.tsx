@@ -13,6 +13,7 @@ import { openAppNotificationSettings } from '../services/nativePush';
 import { useRecheckOnReturn } from '../hooks/useRecheckOnReturn';
 import { PUSH_CONFIG_QUERY_KEY } from './layout/PushReminderPrompt';
 import { errorMessage } from '../utils/errors';
+import LoadError from './LoadError';
 
 /**
  * Preferencias de avisos: recordatorio una hora antes del cierre de cada partido sin predicción,
@@ -35,7 +36,11 @@ const PREFERENCES: { key: keyof PushPreferences; label: string }[] = [
 
 export default function ReminderSettings({ sectionRef }: { sectionRef?: Ref<HTMLElement> }) {
   const queryClient = useQueryClient();
-  const { data: config, isPending } = useQuery({
+  const {
+    data: config,
+    isPending,
+    refetch,
+  } = useQuery({
     queryKey: PUSH_CONFIG_QUERY_KEY,
     queryFn: fetchPushConfig,
     staleTime: 60_000,
@@ -59,7 +64,10 @@ export default function ReminderSettings({ sectionRef }: { sectionRef?: Ref<HTML
     </section>
   );
   if (isPending) return frame(null);
-  if (!config?.publicKey) {
+  if (!config) {
+    return frame(<LoadError message="No se pudieron cargar los avisos." onRetry={refetch} />);
+  }
+  if (!config.publicKey) {
     return frame(
       <span className="text-[0.75rem] text-muted">
         Los avisos no están disponibles ahora mismo.

@@ -1,5 +1,13 @@
 import type { BoardMatch, NightHistory } from '../../services/endpoints/board';
-import { formatDay, isSolo, leadersText, shownTotal, sideName, winnerText } from './boardFormat';
+import {
+  formatDay,
+  isSolo,
+  leadersText,
+  shownTotal,
+  sideName,
+  signed,
+  winnerText,
+} from './boardFormat';
 import type { ResultCard } from './shareCard';
 
 /** Tarjeta de una partida terminada: ganador, puesto y puntos de cada lado. */
@@ -16,9 +24,9 @@ export function matchCard(match: BoardMatch, names: Map<number, string>): Result
         name: sideName(side, names),
         value:
           match.sheet === 'WINNER' || match.sheet === 'COOP' || match.rules.mode === 'ELIMINATION'
-            ? `+${side.leaguePoints ?? 0} puntos`
+            ? `${signed(side.leaguePoints ?? 0)} puntos`
             : shownTotal(match.rules, state.get(side.id)?.total ?? 0) +
-              (isSolo(match) && !side.leaguePoints ? '' : ` · +${side.leaguePoints ?? 0}`),
+              (isSolo(match) && !side.leaguePoints ? '' : ` · ${signed(side.leaguePoints ?? 0)}`),
       })),
   };
 }
@@ -40,7 +48,7 @@ export function nightCard(league: string, night: NightHistory): ResultCard {
         rank:
           index > 0 && night.scores[index - 1].leaguePoints === score.leaguePoints ? 0 : index + 1,
         name: score.name,
-        value: `+${score.leaguePoints} · ${score.wins} de ${score.played}`,
+        value: `${signed(score.leaguePoints)} · ${score.wins} de ${score.played}`,
       }))
       .map((row, index, rows) => ({
         ...row,

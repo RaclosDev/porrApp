@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { CalendarClock } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { setCustomLockConfig, type CustomLockMode } from '../../../services/api';
+import { fetchLockClosing, setCustomLockConfig, type CustomLockMode } from '../../../services/api';
+import { confirmAction } from '../../../utils/confirmAction';
 import { queryKeys } from '../../../services/queryKeys';
 import { useCustomLock } from '../../../hooks/useCustomLock';
 import type { Group } from '../../../types/api';
@@ -49,6 +50,26 @@ function describe(
         ? DRAWN_KNOCKOUT_LOCK_MODES
         : BRACKET_LOCK_MODES;
   return `${modes.find((item) => item.value === mode)?.label ?? mode}${margin}`;
+}
+
+/** Lo que el cierre nuevo cierra en el momento, o vacío si nada. */
+function closingText({
+  matches,
+  ties,
+  groups,
+  standings,
+}: Awaited<ReturnType<typeof fetchLockClosing>>): string {
+  const some = (count: number, one: string, many: string) =>
+    count > 0 ? [`${count} ${count === 1 ? one : many}`] : [];
+  const parts = [
+    ...some(matches, 'partido', 'partidos'),
+    ...some(ties, 'cruce', 'cruces'),
+    ...some(groups, 'grupo', 'grupos'),
+    ...(standings ? ['la clasificación'] : []),
+  ];
+  if (parts.length === 0) return '';
+  const verb = matches + ties + groups + Number(standings) === 1 ? 'cierra' : 'cierran';
+  return `Se ${verb} ya ${parts.join(', ')} y no se puede deshacer.`;
 }
 
 /**
@@ -166,14 +187,30 @@ export default function CustomLockCard({
       {current && (
         <form
           className="custom-admin-form"
-          onSubmit={(event) => {
+          onSubmit={async (event) => {
             event.preventDefault();
+            const config = {
+              mode,
+              offsetMinutes: mode === 'FIXED_DATE' ? 0 : offsetMinutes,
+              lockDate: mode === 'FIXED_DATE' ? date : null,
+            };
+            let message: string;
+            try {
+              message = closingText(await fetchLockClosing(group.id, config));
+            } catch (reason) {
+              void save(() => Promise.reject(reason), '');
+              return;
+            }
+            const confirmed =
+              !message ||
+              (await confirmAction({
+                title: '¿Guardar el cierre?',
+                message,
+                confirmLabel: 'Guardar cierre',
+              }));
+            if (!confirmed) return;
             void save(async () => {
-              const state = await setCustomLockConfig(group.id, {
-                mode,
-                offsetMinutes: mode === 'FIXED_DATE' ? 0 : offsetMinutes,
-                lockDate: mode === 'FIXED_DATE' ? date : null,
-              });
+              const state = await setCustomLockConfig(group.id, config);
               queryClient.setQueryData(queryKeys.customLockState(group.id.toString()), state);
               await queryClient.invalidateQueries({
                 queryKey: queryKeys.group(group.id.toString()),

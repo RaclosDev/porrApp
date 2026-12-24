@@ -45,6 +45,8 @@ export default function CopyPredictions({ groupId, round, user }: Props) {
     retry: false,
   });
 
+  // `isPending` tarda un repintado y el segundo toque puede llegar antes.
+  const sent = useRef(false);
   const copy = useMutation({
     // Sin red falla y se dice, en vez de quedarse esperando y enviarse más tarde por su cuenta.
     networkMode: 'always',
@@ -63,6 +65,9 @@ export default function CopyPredictions({ groupId, round, user }: Props) {
       queryClient.invalidateQueries({ queryKey: queryKeys.leaderboard(target.leagueId) });
       queryClient.invalidateQueries({ queryKey: queryKeys.myLeagueSummaries() });
     },
+    onSettled: () => {
+      sent.current = false;
+    },
   });
 
   const button = (target: CopyTarget, label: string) => (
@@ -71,7 +76,11 @@ export default function CopyPredictions({ groupId, round, user }: Props) {
       type="button"
       className="glass-btn w-full min-h-[44px]"
       disabled={copy.isPending}
-      onClick={() => copy.mutate(target)}
+      onClick={() => {
+        if (sent.current) return;
+        sent.current = true;
+        copy.mutate(target);
+      }}
     >
       <span className="truncate">
         {copy.isPending && copy.variables.leagueId === target.leagueId ? 'Copiando…' : label}

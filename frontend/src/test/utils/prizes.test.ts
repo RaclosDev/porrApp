@@ -8,7 +8,9 @@ import {
   prizePeriods,
   prizePlayers,
   prizeRounds,
+  togglePrizePlayers,
   winnersOf,
+  withPaidKept,
   type PrizePlayer,
 } from '../../utils/prizes';
 
@@ -147,13 +149,126 @@ describe('prizePeriods', () => {
   });
 });
 
+describe('cambiar la cuota, el reparto o el tamaño del pago a mitad', () => {
+  /** Doce jornadas; acabadas las `done` primeras y en juego la siguiente. */
+  const season = (done: number) =>
+    Array.from({ length: 12 }, (_, i) =>
+      round(i + 1, { 1: 9, 2: 6 }, i < done ? 'done' : i === done ? 'live' : 'upcoming'),
+    );
+  const input = (saved: PrizesConfig, done: number, ended = false) => ({
+    config: saved,
+    rounds: season(done),
+    players: four,
+    ended,
+    now: NOW,
+  });
+  const change = (saved: PrizesConfig, over: Partial<PrizesConfig>, done: number, ended = false) =>
+    withPaidKept(input(saved, done, ended), { ...saved, ...over });
+  const paysOf = (saved: PrizesConfig, done: number) =>
+    prizePeriods(input(saved, done)).map((p) => [p.labels[0], p.labels.length, p.potCents]);
+
+  it('vale desde el pago en curso: los terminados se quedan igual', () => {
+    const before = prizePeriods(input(config(), 6));
+    const next = change(config(), { feeCents: 1000, roundsPerPayment: 3, shares: [70, 30] }, 6);
+    const after = prizePeriods(input(next, 6));
+    expect(after[0]).toEqual(before[0]);
+    expect(paysOf(next, 6)).toEqual([
+      ['Jornada 1', 5, 2000],
+      ['Jornada 6', 3, 4000],
+      ['Jornada 9', 3, 4000],
+      ['Jornada 12', 1, 4000],
+    ]);
+    // Ana ha puesto 5 € en el primero y 10 € en el que se juega.
+    expect(prizeBalances(after)[0]).toMatchObject({
+      paidCents: 1500,
+      wonCents: 2934,
+      liveCents: 934,
+    });
+  });
+
+  it('antes de que termine el primer pago, corrige todo', () => {
+    const next = change(config(), { feeCents: 1000 }, 4);
+    expect(next.previous ?? []).toEqual([]);
+    expect(paysOf(next, 4).map(([, , pot]) => pot)).toEqual([4000, 4000, 4000]);
+  });
+
+  it('dos cambios seguidos en el mismo pago: el del medio no deja rastro', () => {
+    const typo = change(config(), { feeCents: 10_000 }, 6);
+    const next = change(typo, { feeCents: 1000 }, 6);
+    expect(paysOf(next, 6).map(([, , pot]) => pot)).toEqual([2000, 4000, 4000]);
+  });
+
+  it('dos cambios en pagos distintos: cada pago con lo que valía entonces', () => {
+    const first = change(config(), { feeCents: 1000 }, 6);
+    const next = change(first, { feeCents: 1500 }, 10);
+    expect(paysOf(next, 10).map(([, , pot]) => pot)).toEqual([2000, 4000, 6000]);
+  });
+
+  it('pasar a «Una vez» deja un solo pago con lo que falta, por los puntos de esas jornadas', () => {
+    const next = change(config(), { roundsPerPayment: null, roundPercent: 0 }, 6);
+    const periods = prizePeriods(input(next, 6));
+    expect(paysOf(next, 6)).toEqual([
+      ['Jornada 1', 5, 2000],
+      ['Jornada 6', 7, 2000],
+    ]);
+    expect(periods[1].final?.winners[0].points).toBe(63);
+  });
+
+  it('un pago aplazado no deja tocar los que ya han terminado después', () => {
+    const rounds = season(6).map((item, i) => (i === 0 ? { ...item, finished: false } : item));
+    const saved = config({ roundsPerPayment: 2 });
+    const next = withPaidKept({ ...input(saved, 6), rounds }, { ...saved, feeCents: 1000 });
+    const pots = prizePeriods({ ...input(next, 6), rounds }).map((p) => p.potCents);
+    expect(pots).toEqual([2000, 2000, 2000, 4000, 4000, 4000]);
+  });
+
+  it('con todo terminado no cambia nada, vaya o no por jornadas', () => {
+    expect(paysOf(change(config(), { feeCents: 1000 }, 12, true), 12)[0]).toEqual([
+      'Jornada 1',
+      5,
+      2000,
+    ]);
+    const bracket = { ...input(config({ roundsPerPayment: null }), 0, true), rounds: [] };
+    const next = withPaidKept(bracket, { ...bracket.config, feeCents: 1000 });
+    expect(prizePeriods({ ...bracket, config: next })[0].potCents).toBe(2000);
+    // Con el cuadro en juego, el único pago sigue en curso.
+    const live = { ...bracket, ended: false };
+    const fixed = withPaidKept(live, { ...bracket.config, feeCents: 1000 });
+    expect(prizePeriods({ ...live, config: fixed })[0].potCents).toBe(4000);
+  });
+
+  it('mover «Desde» o «Hasta» tampoco toca los pagos terminados', () => {
+    const saved = config({ toRound: 'Jornada 8' });
+    const before = paysOf(saved, 9);
+    expect(before.map(([key, count]) => [key, count])).toEqual([
+      ['Jornada 1', 5],
+      ['Jornada 6', 3],
+    ]);
+    // Alargar: lo pagado se queda y sigue un pago nuevo.
+    expect(paysOf(change(saved, { toRound: null }, 9), 9)).toEqual([
+      ...before,
+      ['Jornada 9', 4, 2000],
+    ]);
+    // Acortar por dentro de un pago terminado, o mover el principio: nada cambia.
+    expect(paysOf(change(saved, { toRound: 'Jornada 4' }, 9), 9)).toEqual(before);
+    expect(paysOf(change(saved, { fromRound: 'Jornada 3' }, 9), 9)).toEqual(before);
+    // Sin pagos terminados, sí se mueven.
+    expect(change(saved, { fromRound: 'Jornada 3' }, 2).fromRound).toBe('Jornada 3');
+  });
+
+  it('una configuración de antes, sin ese dato, da los mismos pagos', () => {
+    expect(paysOf(config(), 6)).toEqual(paysOf(config({ previous: null }), 6));
+    expect(paysOf(config(), 6).map(([, , pot]) => pot)).toEqual([2000, 2000, 2000]);
+  });
+});
+
 it('el saldo separa lo ganado de lo que está en juego y cuenta los pagos empezados', () => {
   const periods = periodsOf({ roundsPerPayment: 1 }, [
     round(1, { 1: 9 }),
     round(2, { 1: 9 }, 'live'),
     round(3, {}, 'upcoming'),
   ]);
-  const [first, second] = prizeBalances(periods, 500);
+  const [first, second] = prizeBalances(periods);
   expect(first).toMatchObject({ paidCents: 1000, wonCents: 2000, liveCents: 2000 });
   expect(second).toMatchObject({ paidCents: 1000, wonCents: 0, liveCents: 0 });
 });
@@ -217,7 +332,18 @@ describe('quien entra con un pago ya acabado', () => {
   });
 
   it('si además se quitó a mano, sigue quitado en los pagos siguientes', () => {
-    const [first] = pay([...four, late()], [ended(1, {})], { excluded: { 'Jornada 1': ['u5'] } });
-    expect(first.lateOut).toEqual(['u5']);
+    const input = {
+      config: config({ roundsPerPayment: 1, excluded: { 'Jornada 1': ['u5'] } }),
+      rounds: [ended(1, {})],
+      players: [...four, late()],
+      ended: false,
+      now: NOW,
+    };
+    const [first] = prizePeriods(input);
+    expect(togglePrizePlayers(input, first, ['u2'])?.excluded).toEqual({
+      'Jornada 1': ['u5', 'u2'],
+    });
+    // Entre dos administradores no pueden dejar el pago sin nadie.
+    expect(togglePrizePlayers(input, first, ['u1', 'u2', 'u3', 'u4'])).toBeNull();
   });
 });

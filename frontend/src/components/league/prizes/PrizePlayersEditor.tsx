@@ -8,8 +8,8 @@ interface Props {
   title: string;
   saving: boolean;
   onCancel: () => void;
-  /** Claves de quienes no ponen dinero, desde este pago en adelante. */
-  onSave: (excluded: string[]) => void;
+  /** Claves de quienes se ponen o se quitan, desde este pago en adelante. */
+  onSave: (toggled: string[]) => void;
 }
 
 /** Quién pone dinero en un pago. Los siguientes empiezan con la misma lista. */
@@ -21,7 +21,8 @@ export default function PrizePlayersEditor({
   onCancel,
   onSave,
 }: Props) {
-  const [selected, setSelected] = useState(() => new Set(playing.map((player) => player.key)));
+  const [opened] = useState(() => new Set(playing.map((player) => player.key)));
+  const [selected, setSelected] = useState(opened);
   const toggle = (key: string) =>
     setSelected((old) => {
       const next = new Set(old);
@@ -64,7 +65,9 @@ export default function PrizePlayersEditor({
           disabled={saving || selected.size === 0}
           onClick={() =>
             onSave(
-              players.filter((player) => !selected.has(player.key)).map((player) => player.key),
+              players
+                .map((player) => player.key)
+                .filter((key) => selected.has(key) !== opened.has(key)),
             )
           }
         >

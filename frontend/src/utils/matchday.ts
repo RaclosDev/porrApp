@@ -302,6 +302,8 @@ export interface MergedDraft {
   draft: Draft;
   /** Predicciones que se pierden: su partido se cerró sin que llegaran a guardarse. */
   discarded: number;
+  /** De ellas, las de partidos que han quitado de la liga. */
+  removed?: number;
   /** Las que no se envían porque después se cambiaron en otro dispositivo. */
   overridden: number;
 }

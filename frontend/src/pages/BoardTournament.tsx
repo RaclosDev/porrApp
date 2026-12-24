@@ -110,6 +110,10 @@ export default function BoardTournament({ leagueId }: { leagueId: string }) {
           match.sides.filter((side) => side.placement === 1).length > 1,
       )
     : undefined;
+  // De otro día solo reabre quien organiza o quien juega el torneo.
+  const { admin, myPlayerId, tonight } = board.league;
+  const canFix =
+    admin || tonight?.id === data.nightId || data.table.some((row) => row.playerId === myPlayerId);
   /** Quién descansa en una ronda: sigue en el torneo y no sale en ninguna de sus partidas. */
   const restingIn = (round: number) => {
     const playersOf = (matches: typeof data.matches) =>
@@ -226,9 +230,11 @@ export default function BoardTournament({ leagueId }: { leagueId: string }) {
                 {tied.sides.map((side) => sideName(side, names)).join(' y ')} han empatado: corrige
                 el resultado para que pase uno.
               </p>
-              <Link className="glass-btn primary-btn" to={`/partida?m=${tied.id}`}>
-                Corregir resultado
-              </Link>
+              {canFix && (
+                <Link className="glass-btn primary-btn" to={`/partida?m=${tied.id}`}>
+                  Corregir resultado
+                </Link>
+              )}
             </>
           )}
           {!data.finished && !data.roundOpen && !tied && (

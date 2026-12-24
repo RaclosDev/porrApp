@@ -1,6 +1,15 @@
 /** Calculadora de premios de una porra. Los importes, en céntimos. */
 import { request } from '../http';
 
+/** Cuota, tamaño de pago y reparto de los pagos terminados hasta `through`, su última jornada. */
+export interface PaidTerms extends Pick<
+  PrizesConfig,
+  'feeCents' | 'roundsPerPayment' | 'roundPercent' | 'shares'
+> {
+  /** Vacía si la liga no va por jornadas. */
+  through: string;
+}
+
 export interface PrizesConfig {
   /** Lo que pone cada persona en cada pago. */
   feeCents: number;
@@ -16,19 +25,24 @@ export interface PrizesConfig {
   shares: number[];
   /** Quién no pone dinero, por la primera jornada del pago desde el que deja de hacerlo. */
   excluded?: Record<string, string[]>;
+  /** Lo que valía en los pagos ya terminados cuando se cambió, del más antiguo al más nuevo. */
+  previous?: PaidTerms[] | null;
 }
 
 /** `config` es null mientras quien administra no haya puesto los premios. */
 export interface LeaguePrizes {
   config: PrizesConfig | null;
+  /** Cambia con cada guardado; al guardar dice sobre qué se ha escrito. */
+  version: number;
 }
 
 const path = (groupId: number | string) => `/groups/${groupId}/prizes`;
 
 export const fetchLeaguePrizes = (groupId: number | string) => request<LeaguePrizes>(path(groupId));
 
-export const saveLeaguePrizes = (groupId: number | string, config: PrizesConfig) =>
-  request<LeaguePrizes>(path(groupId), {
+/** Falla con un 409 si otra persona ha guardado después de `version`. */
+export const saveLeaguePrizes = (groupId: number | string, config: PrizesConfig, version: number) =>
+  request<LeaguePrizes>(`${path(groupId)}?version=${version}`, {
     method: 'PUT',
     json: config,
     fallbackError: 'No se pudieron guardar los premios',

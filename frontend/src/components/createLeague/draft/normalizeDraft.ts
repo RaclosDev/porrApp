@@ -1,7 +1,12 @@
 import { CARD_SEGMENTS } from '../../../utils/fights';
 import { defaultScoringRules, toDraft } from '../../../utils/scoringRules';
 import { ALL_MATCHES } from '../../matchSelection/matchSelection';
-import { allowsCustomCompetition, competitionSport, type DraftContext } from './competitions';
+import {
+  allowsCustomCompetition,
+  competitionsOfSport,
+  competitionSport,
+  type DraftContext,
+} from './competitions';
 import { formatsOffered, formatUnavailableReason } from './formats';
 import {
   cardSelectionApplies,
@@ -66,7 +71,12 @@ function normalizeCompetition(next: LeagueDraft, ctx: DraftContext) {
   if (chosen && (competitionSport(chosen) !== next.sport || (chosen.finished && !next.tennisScope)))
     next.competitionId = null;
   if (next.sport !== 'TENNIS') next.tennisScope = null;
-  if (!allowsCustomCompetition(next.sport)) next.custom = false;
+  if (!allowsCustomCompetition(next.sport)) {
+    next.custom = false;
+    // Una sola competición y ninguna propia (la F1): no hay nada que elegir.
+    const only = competitionsOfSport(ctx, next.sport);
+    if (next.sport && only.length === 1) next.competitionId = only[0].id;
+  }
   if (next.custom) next.competitionId = null;
   if (next.sport === 'TENNIS') normalizeTennis(next, ctx);
 }

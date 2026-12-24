@@ -259,6 +259,16 @@ class BoardRulesTest {
     }
 
     @Test
+    void losingChipsSubtractsWhenTheGamePointsAreTheLeaguePoints() {
+        Rules chips = new Rules("HIGH", null, null, null, null, null, null, null, null, "GAME", null, 2, "CHIPS", null);
+        assertThat(BoardRules.evaluate(BoardRules.FINAL, chips, TWO, List.of(points(30, -30))).leaguePoints())
+                .isEqualTo(Map.of(1L, 60, 2L, -60));
+        // Fuera de las fichas, un total negativo sigue sin restar.
+        assertThat(BoardRules.evaluate(BoardRules.FINAL, league("GAME", null, null), TWO, List.of(points(30, -30)))
+                .leaguePoints()).isEqualTo(Map.of(1L, 30, 2L, 0));
+    }
+
+    @Test
     void weightMultipliesAndAttendanceAddsOnePoint() {
         Outcome outcome = BoardRules.evaluate(BoardRules.FINAL, league(null, true, 2), FOUR,
                 List.of(points(4, 3, 2, 1)));

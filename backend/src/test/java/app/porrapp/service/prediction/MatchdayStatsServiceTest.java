@@ -376,8 +376,9 @@ class MatchdayStatsServiceTest {
         Match first = match(1L, Instant.now().plus(1, ChronoUnit.HOURS), false, null, null);
         first.setRound("bracket-1");
         Match second = Match.builder().id(2L).homeTeam(t3).awayTeam(t4).round("bracket-1")
-                .matchDate(Instant.now().plus(1, ChronoUnit.HOURS)).finished(false)
-                .status(MatchStatusNormalized.SCHEDULED).build();
+                .matchDate(Instant.now().minus(1, ChronoUnit.HOURS)).finished(false)
+                // Ya se juega, pero el cierre de la liga es posterior y aún se puede cambiar: sigue oculto.
+                .status(MatchStatusNormalized.LIVE).build();
         when(matchRepository.findByCompetitionId(7L)).thenReturn(List.of(second, first));
         when(customLockService.state(edition)).thenReturn(new CustomLockService.LockState(null, 0, null,
                 List.of(), List.of(List.of(true, false)), true, false, null));

@@ -391,7 +391,7 @@ export default function GroupMembersModal({
                   onToggleEntryFee={(value) => entryFeeMutation.mutate(value)}
                   entryFeeNote={entryFeeNote}
                   entryFeeNoteSaving={entryFeeNoteMutation.isPending}
-                  onSaveEntryFeeNote={(value) => entryFeeNoteMutation.mutate(value)}
+                  onSaveEntryFeeNote={(value) => entryFeeNoteMutation.mutateAsync(value)}
                 />
               )}
               {currentTab === 'members' && (

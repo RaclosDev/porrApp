@@ -107,6 +107,7 @@ public class LeagueController {
     public LeagueResponseDTO updateLeague(@PathVariable Long id, @Valid @RequestBody LeagueUpdateDTO payload, Principal principal) {
         League group = leagueService.updateLeague(id, payload.getName(), payload.getRules(), payload.getEntryFee(),
                 payload.getEntryFeeNote(), principal.getName());
+        webSocketService.notifyLeagueChanged(id);
         return leagueService.toResponse(group, true);
     }
 
@@ -178,6 +179,8 @@ public class LeagueController {
     public StatusResponse kickMember(@PathVariable Long id, @PathVariable Long userId, Principal principal) {
         membershipService.kick(id, userId, principal.getName());
         webSocketService.notifyLeagueChanged(id);
+        // Ya no es miembro y el aviso de la liga no le llega: solo se le dice que ha dejado de estar.
+        webSocketService.notifyRemovedFromLeague(id, userId);
         return StatusResponse.success("Miembro expulsado");
     }
 
@@ -216,6 +219,8 @@ public class LeagueController {
     /** Genera un código de invitación nuevo e invalida el anterior. Solo el administrador. */
     @PostMapping("/{id}/regenerate-code")
     public JoinCodeResponse regenerateCode(@PathVariable Long id, Principal principal) {
-        return new JoinCodeResponse(leagueService.regenerateJoinCode(id, principal.getName()));
+        String code = leagueService.regenerateJoinCode(id, principal.getName());
+        webSocketService.notifyLeagueChanged(id);
+        return new JoinCodeResponse(code);
     }
 }

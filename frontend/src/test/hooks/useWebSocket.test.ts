@@ -1,5 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
+import toast from 'react-hot-toast';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   INVALIDATION_JITTER_MS,
@@ -13,6 +14,9 @@ import {
   useLivePollInterval,
 } from '../../services/socketStatus';
 import { setAuthToken } from '../../services/http';
+import { useAppStore } from '../../store/useAppStore';
+
+vi.mock('react-hot-toast', () => ({ default: vi.fn() }));
 
 /** Tiempo tras el que se ha aplicado seguro cualquier invalidación diferida. */
 const FLUSH_MS = 100 + INVALIDATION_JITTER_MS;
@@ -196,6 +200,10 @@ describe('useWebSocket', () => {
 
     expect(invalidated).toContainEqual(['leaderboard', '10']);
     expect(invalidated).toContainEqual(['groupMembers', '10']);
+    // Lo que ve un miembro en Jornadas o en el cuadro: partidos, cierres y contador.
+    expect(invalidated).toContainEqual(['matchdayFixtures', '10']);
+    expect(invalidated).toContainEqual(['leaderboardMatchdays', '10']);
+    expect(invalidated).toContainEqual(['customLockState', '10']);
     expect(invalidated).toContainEqual(['predictions', '10']);
     expect(invalidated).toContainEqual(['myPredictions']);
     expect(invalidated).toContainEqual(['myGroups']);
@@ -204,6 +212,19 @@ describe('useWebSocket', () => {
     expect(invalidated).not.toContainEqual(['matches']);
     expect(invalidated).not.toContainEqual(['tournamentStandings']);
     expect(invalidated).not.toContainEqual(['tournamentOfficialBracket']);
+  });
+
+  it('LEAGUE_UPDATED de una competición propia refresca también sus equipos y su tabla', () => {
+    client.setQueryData(
+      ['myGroups', true],
+      [{ id: 10, competitionId: 99, customCompetition: true }],
+    );
+    renderHook(() => useWebSocket(client));
+    send({ type: 'LEAGUE_UPDATED', leagueId: 10 });
+    act(() => vi.advanceTimersByTime(FLUSH_MS));
+
+    expect(invalidated).toContainEqual(['customTeams', '10']);
+    expect(invalidated).toContainEqual(['competitionStandings', 99]);
   });
 
   it('LEAGUE_UPDATED de una liga ajena no recarga Mis ligas ni mis predicciones', () => {
@@ -215,6 +236,19 @@ describe('useWebSocket', () => {
     expect(invalidated).toContainEqual(['leaderboard', '99']);
     expect(invalidated).not.toContainEqual(['myGroups']);
     expect(invalidated).not.toContainEqual(['myPredictions']);
+  });
+
+  it('LEAGUE_REMOVED dice que ya no estás solo si es la liga que se mira, y repasa las ligas', () => {
+    useAppStore.setState({ activeGroupId: '10' });
+    client.setQueryData(['myGroups', true], [{ id: 10, name: 'Los del bar' }]);
+    renderHook(() => useWebSocket(client));
+    send({ type: 'LEAGUE_REMOVED', leagueId: 11 });
+    expect(toast).not.toHaveBeenCalled();
+    expect(invalidated).toEqual([['myGroups']]);
+
+    send({ type: 'LEAGUE_REMOVED', leagueId: 10 });
+    expect(toast).toHaveBeenCalledWith('Ya no estás en Los del bar', expect.anything());
+    expect(invalidated).toEqual([['myGroups'], ['myGroups']]);
   });
 
   it('TRACKER_UPDATED recarga los marcadores al instante, sin el retraso aleatorio', () => {

@@ -3,23 +3,25 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import type { Group } from '../../../types/api';
 import { useActiveLeague, useLeagueRanking, useSession } from '../../../context/leagueData';
-import {
-  fetchGroupMembers,
-  fetchLeaguePrizes,
-  removeLeaguePrizes,
-  saveLeaguePrizes,
-} from '../../../services/api';
+import { fetchGroupMembers, fetchLeaguePrizes, removeLeaguePrizes } from '../../../services/api';
 import type { PrizesConfig } from '../../../services/endpoints/prizes';
 import { queryKeys } from '../../../services/queryKeys';
 import { myLeagueSummariesQuery } from '../../../services/queries';
 import { confirmAction } from '../../../utils/confirmAction';
 import { errorMessage } from '../../../utils/errors';
-import { prizePlayers, prizeRounds } from '../../../utils/prizes';
+import {
+  mergePrizes,
+  prizePeriods,
+  prizePlayers,
+  prizeRounds,
+  withPaidKept,
+} from '../../../utils/prizes';
 import PaperLoading from '../../PaperLoading';
 import SheetDialog from '../../SheetDialog';
 import PrizesForm from './PrizesForm';
 import PrizesView from './PrizesView';
 import { roundNoun } from './prizeText';
+import { PrizesClash, savePrizes, type PrizesChange } from './savePrizes';
 import '../../../styles/prizes.css';
 
 interface Props {
@@ -28,13 +30,21 @@ interface Props {
   onClose: () => void;
 }
 
+/** Los ajustes abiertos. */
+interface OpenForm {
+  /** Lo guardado al abrirlos: lo que ha cambiado desde entonces es de otra persona. */
+  saved: PrizesConfig | null;
+  /** Con lo que se rellenan; tras un choque, lo suyo más lo mío que no choca. */
+  draft: PrizesConfig | null;
+}
+
 /** Calculadora de premios de una porra: quién va ganando el bote y, para quien administra, sus ajustes. */
 export default function PrizesDialog({ league, administers, onClose }: Props) {
   const queryClient = useQueryClient();
   const { isAuthenticated } = useSession();
   const { leagueKind } = useActiveLeague();
   const { leaderboardData, leaderboardMatchdays, loadingLeaderboard } = useLeagueRanking();
-  const [editing, setEditing] = useState(false);
+  const [form, setForm] = useState<OpenForm | null>(null);
   const queryKey = queryKeys.leaguePrizes(league.id);
   const { data, isPending, error } = useQuery({
     queryKey,
@@ -58,21 +68,31 @@ export default function PrizesDialog({ league, administers, onClose }: Props) {
   const noun = roundNoun(rounds, leagueKind === 'fightCard');
 
   const save = useMutation({
-    mutationFn: (config: PrizesConfig) => saveLeaguePrizes(league.id, config),
+    mutationFn: (change: PrizesChange) => savePrizes(queryClient, league.id, change),
     onSuccess: (saved) => {
       queryClient.setQueryData(queryKey, saved);
-      setEditing(false);
+      setForm(null);
     },
     onError: (failure) => toast.error(errorMessage(failure, 'No se pudieron guardar los premios')),
   });
   const remove = useMutation({
     mutationFn: () => removeLeaguePrizes(league.id),
     onSuccess: () => {
-      queryClient.setQueryData(queryKey, { config: null });
+      queryClient.setQueryData(queryKey, { config: null, version: 0 });
       onClose();
     },
     onError: (failure) => toast.error(errorMessage(failure, 'No se pudieron quitar los premios')),
   });
+
+  const saveForm = (mine: PrizesConfig, saved: PrizesConfig | null) =>
+    save.mutate((theirs) => {
+      const { config: next, clash } = mergePrizes(saved, mine, theirs);
+      if (clash) {
+        setForm({ saved: theirs, draft: next });
+        throw new PrizesClash();
+      }
+      return theirs ? withPaidKept({ config: theirs, rounds, players, ended }, next) : next;
+    });
 
   const askRemove = async () => {
     const confirmed = await confirmAction({
@@ -84,31 +104,37 @@ export default function PrizesDialog({ league, administers, onClose }: Props) {
   };
 
   const config = data?.config ?? null;
-  const showForm = administers && !isPending && !error && (editing || !config);
 
   // Solo la primera carga tapa el contenido: si el ranking se vuelve a pedir, lo escrito no se pierde.
   const [ready, setReady] = useState(false);
   if (!ready && !isPending && !loadingLeaderboard && !loadingMembers) setReady(true);
+  // Sin premios, a quien administra se le abren los ajustes.
+  if (administers && ready && data && !config && !form) setForm({ saved: null, draft: null });
 
   let body;
   if (isPending || ((loadingLeaderboard || loadingMembers) && !ready)) {
     body = <PaperLoading label="Cargando premios" embedded />;
-  } else if (error) {
+  } else if (error && !data) {
     body = (
       <p className="sheet-dialog-status" role="alert">
         {errorMessage(error, 'No se pudieron cargar los premios.')}
       </p>
     );
-  } else if (showForm) {
+  } else if (administers && form) {
     body = (
       <PrizesForm
-        config={config}
+        // Tras un choque se rellena de nuevo.
+        key={JSON.stringify(form.draft)}
+        config={form.draft}
         rounds={rounds}
         noun={noun}
         playerCount={players.length}
         saving={save.isPending || remove.isPending}
-        onSave={(next) => save.mutate(next)}
-        onCancel={config ? () => setEditing(false) : undefined}
+        hasPaid={Boolean(
+          config && prizePeriods({ config, rounds, players, ended }).some(({ closed }) => closed),
+        )}
+        onSave={(next) => saveForm(next, form.saved)}
+        onCancel={config ? () => setForm(null) : undefined}
         onRemove={config ? () => void askRemove() : undefined}
       />
     );
@@ -121,8 +147,8 @@ export default function PrizesDialog({ league, administers, onClose }: Props) {
         ended={ended}
         noun={noun}
         saving={save.isPending}
-        onEdit={administers ? () => setEditing(true) : undefined}
-        onSave={administers ? (next) => save.mutateAsync(next) : undefined}
+        onEdit={administers ? () => setForm({ saved: config, draft: config }) : undefined}
+        onSave={administers ? save.mutateAsync : undefined}
       />
     );
   } else {
@@ -137,10 +163,10 @@ export default function PrizesDialog({ league, administers, onClose }: Props) {
       subtitle={league.name}
       onClose={onClose}
       // Con pestañas, siempre del mismo alto: si no, se mueven al cambiar de una a otra.
-      className={config || showForm ? 'h-[85dvh]' : undefined}
+      className={config || form ? 'h-[85dvh]' : undefined}
     >
       {/* Otra clave al cambiar de pantalla: cada una empieza arriba, no donde se quedó la anterior. */}
-      <div key={showForm ? 'form' : 'view'} className="sheet-dialog-body prizes">
+      <div key={form ? 'form' : 'view'} className="sheet-dialog-body prizes">
         {body}
       </div>
     </SheetDialog>

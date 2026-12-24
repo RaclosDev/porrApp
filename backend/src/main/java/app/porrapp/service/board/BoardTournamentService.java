@@ -74,7 +74,7 @@ public class BoardTournamentService {
         }
         if (!views.players(leagueId).keySet().containsAll(players)) throw BusinessException.badRequest("Jugador no válido");
         BoardNight night = locked(matchService.tonight(leagueId, userId));
-        if (night.getFormat() != null) throw BusinessException.conflict("Hoy ya hay un torneo en marcha");
+        if (night.getFormat() != null) throw BusinessException.conflict("Hoy ya hay un torneo: solo cabe uno al día");
         night.setFormat(format);
         night.setFormatGameId(game.getId());
         String title = BoardAccess.clean(request.title());

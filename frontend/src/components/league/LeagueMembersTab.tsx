@@ -77,7 +77,7 @@ interface LeagueMembersTabProps {
   onToggleEntryFee?: (value: boolean) => void;
   entryFeeNote?: string;
   entryFeeNoteSaving?: boolean;
-  onSaveEntryFeeNote?: (value: string) => void;
+  onSaveEntryFeeNote?: (value: string) => Promise<unknown>;
 }
 
 /** Miembros de la liga, invitación y control de pagos. */
@@ -160,6 +160,18 @@ export default function LeagueMembersTab({
     if (target) memberList.current?.querySelector<HTMLElement>(target)?.focus();
   }, [asking, kickTargetId, memberList]);
 
+  // El menú de permisos se desactiva mientras se guarda y suelta el foco: al acabar, vuelve a él.
+  const savingRole = roleMutation.isPending;
+  const wasSavingRole = useRef(savingRole);
+  useEffect(() => {
+    const done = wasSavingRole.current && !savingRole;
+    wasSavingRole.current = savingRole;
+    if (done && document.activeElement === document.body)
+      memberList.current
+        ?.querySelector<HTMLElement>('.league-admin-member-actions .select-menu-trigger')
+        ?.focus();
+  }, [savingRole, memberList]);
+
   // La fila expulsada, o los permisos de quien cede la liga, desaparecen con el foco dentro.
   const wasLeaving = useRef(leavingId);
   const wasCreator = useRef(isCreator);
@@ -212,8 +224,11 @@ export default function LeagueMembersTab({
               className="league-admin-fee-note"
               onSubmit={(event) => {
                 event.preventDefault();
-                onSaveEntryFeeNote(feeNote);
-                setFeeNoteDraft(null);
+                // Si falla, lo escrito se queda para reintentar.
+                onSaveEntryFeeNote(feeNote).then(
+                  () => setFeeNoteDraft((draft) => (draft === feeNote ? null : draft)),
+                  () => {},
+                );
               }}
             >
               <Field

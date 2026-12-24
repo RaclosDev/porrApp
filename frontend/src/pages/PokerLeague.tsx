@@ -33,6 +33,7 @@ import PokerFreeTable from '../components/poker/PokerFreeTable';
 import PokerLastResult from '../components/poker/live/PokerLastResult';
 import { draftKeyOf } from '../components/poker/settings/draftStorage';
 import {
+  saveOpenedResult,
   saveOpenedSession,
   type EditOutcome,
 } from '../components/poker/settings/saveOpenedSession';
@@ -42,7 +43,6 @@ import PokerEditLog from '../components/poker/PokerEditLog';
 import PokerEditMode from '../components/poker/PokerEditMode';
 import {
   deletePokerResult,
-  editPokerResult,
   pokerCommand,
   reopenPokerSession,
   savePokerSession,
@@ -58,6 +58,7 @@ import {
   withAttendance,
   type PokerPreview,
 } from '../components/poker/pokerOptimistic';
+import { useCloseWhen } from '../hooks/useCloseWhen';
 import { useLivePollInterval } from '../services/socketStatus';
 import { errorMessage } from '../utils/errors';
 import '../styles/poker.css';
@@ -103,9 +104,9 @@ export default function PokerLeague({
    * estado de la navegación porque el historial monta la página de nuevo.
    */
   const [showTip, setShowTip] = useState(
-    () => (location.state as { pokerTip?: boolean } | null)?.pokerTip === true,
+    () => (location.state as { pokerTip?: number } | null)?.pokerTip,
   );
-  const closeTip = () => setShowTip(false);
+  const closeTip = () => setShowTip(undefined);
   // La propina se ofrece una vez: sin esto, recargar la página la volvería a abrir.
   useEffect(() => {
     if (showTip) navigate(location.pathname, { replace: true, state: null });
@@ -141,11 +142,7 @@ export default function PokerLeague({
     editingId !== null &&
     query.data !== undefined &&
     !openSessions(query.data).some(({ id }) => id === editingId);
-  useEffect(() => {
-    if (!editedGone) return;
-    setForm(null);
-    toast.error('Ese torneo ya no está abierto');
-  }, [editedGone]);
+  useCloseWhen(editedGone, 'Ese torneo ya no está abierto', () => setForm(null));
   const history = useQuery({
     ...pokerHistoryQuery(leagueId),
     // Fuera de la mesa, o con el formulario nuevo abierto, no depende de la liga: se pide a la vez.
@@ -302,9 +299,9 @@ export default function PokerLeague({
       <PokerProfiles sessions={history.data}>
         <SupportDialog
           variant="tip"
-          open={showTip}
+          open={showTip !== undefined}
           onClose={closeTip}
-          leftoverCents={history.data?.[0]?.leftoverCents}
+          leftoverCents={history.data?.find(({ id }) => id === showTip)?.leftoverCents}
         />
         <section className="poker">
           {view === 'home' ? (
@@ -369,7 +366,11 @@ export default function PokerLeague({
               {invite && (
                 <PokerInviteDialog
                   league={league}
-                  tournament={typeof invite === 'object' ? invite : undefined}
+                  tournament={
+                    typeof invite === 'object'
+                      ? (upcoming.find(({ id }) => id === invite.id) ?? invite)
+                      : undefined
+                  }
                   onClose={() => setInvite(false)}
                 />
               )}
@@ -539,11 +540,14 @@ export default function PokerLeague({
                         // «Deshacer» sale segundos después: con la revisión de ahora, no la de entonces.
                         const saved = await change(() => {
                           const latest = openSessions(client.getQueryData<PokerLeagueData>(key));
-                          const session = latest.find(({ id }) => id === current.id) ?? current;
+                          // El cierre lleva el reparto que se ha visto: si la mesa es otra, que no entre.
+                          const session =
+                            (action !== 'CLOSE' && latest.find(({ id }) => id === current.id)) ||
+                            current;
                           return pokerCommand(league.id, session, action, playerId, extra);
                         });
                         if (saved && action === 'CLOSE') {
-                          navigate(pokerRoutes.history.to, { state: { pokerTip: true } });
+                          navigate(pokerRoutes.history.to, { state: { pokerTip: current.id } });
                         }
                         return saved;
                       }}
@@ -593,9 +597,14 @@ export default function PokerLeague({
                 sessions={history.data ?? []}
                 admin={league.admin}
                 busy={historyMutation.isPending}
-                onEdit={(session, changes) =>
-                  changeHistory(() => editPokerResult(league.id, session, changes))
-                }
+                onEdit={async (session, changes) => {
+                  const outcome: EditOutcome = {};
+                  const saved = await changeHistory(() =>
+                    saveOpenedResult(league.id, session, outcome, changes),
+                  );
+                  // Si ya no está, la hoja la cierra el histórico, que lo dice.
+                  return outcome.clash ?? (saved && !outcome.gone);
+                }}
                 onDelete={(session) =>
                   changeHistory(() => deletePokerResult(league.id, session.id))
                 }

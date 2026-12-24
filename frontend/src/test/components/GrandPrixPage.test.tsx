@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import GrandPrixPage from '../../components/grandPrix/GrandPrixPage';
 import * as api from '../../services/api';
+import { ApiError } from '../../services/apiError';
 import { queryClient } from '../../services/queryClient';
 import { useAppStore } from '../../store/useAppStore';
 import { unsavedChangesMessage, useUnsavedChangesStore } from '../../utils/unsavedChanges';
@@ -107,4 +108,46 @@ describe('GrandPrixPage sin conexión', () => {
     expect(draft()).toBeNull();
     expect(api.saveGrandPrixPick).not.toHaveBeenCalled();
   });
+});
+
+it('si no llegan las predicciones de la liga, se pueden volver a pedir', async () => {
+  queryClient.clear();
+  appState.mockReturnValue(
+    appStateWith({
+      activeGroupId: '64',
+      userId: '3',
+      isAuthenticated: true,
+      leagueKind: 'grandPrix',
+    }),
+  );
+  vi.mocked(api.fetchGrandPrixBoard).mockResolvedValue({
+    drivers,
+    grandsPrix: [
+      {
+        id: 5,
+        name: 'GP de Baréin',
+        status: 'FINISHED',
+        locked: true,
+        lockAt: '2020-03-13T16:00:00Z',
+        raceAt: '2020-03-14T16:00:00Z',
+        gridIds: [1, 2, 3, 4],
+        pick,
+        result: pick,
+      },
+    ],
+  } as never);
+  vi.mocked(api.fetchGrandPrixMemberPicks).mockRejectedValue(new ApiError(400, 'Error'));
+  render(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter>
+        <GrandPrixPage />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  fireEvent.click(await screen.findByRole('button', { name: /GP de Baréin/ }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Predicciones de la liga' }));
+  const retry = await screen.findByRole('button', { name: 'Reintentar' });
+  vi.mocked(api.fetchGrandPrixMemberPicks).mockResolvedValue([]);
+  fireEvent.click(retry);
+  expect(await screen.findByText(/Nadie hizo predicción/)).toBeInTheDocument();
 });

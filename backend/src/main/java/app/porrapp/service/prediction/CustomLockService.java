@@ -79,6 +79,11 @@ public class CustomLockService {
                     null, false);
         }
 
+        /** Ya hay algo cerrado que enseñar. Con fecha fija puede ser solo un grupo, sin contar en {@code anyLocked}. */
+        public boolean anythingClosed() {
+            return anyLocked || !groups.isEmpty();
+        }
+
         public boolean groupLocked(String group) {
             return groups.contains(group);
         }
@@ -86,6 +91,13 @@ public class CustomLockService {
         public boolean pickLocked(int round, int index) {
             return round < picks.size() && index < picks.get(round).size() && picks.get(round).get(index);
         }
+    }
+
+    /** Cuadro completo propio con fecha fija: cada grupo se cierra al empezar y todo, con el primer cruce. */
+    static boolean groupsFirst(Edition edition) {
+        return edition.getPoolFormat() == PoolFormat.FULL_BRACKET
+                && (edition.getLockMode() == null || edition.getLockMode() == PredictionLockMode.FIXED_DATE)
+                && edition.getCompetition() != null && edition.getCompetition().getOwnerLeague() != null;
     }
 
     public LockState state(Edition edition) {
@@ -155,8 +167,7 @@ public class CustomLockService {
             // Con una fecha fija posterior a los grupos (el cuadro se rellena cuando ya se sabe quién pasa), cada
             // grupo propio se cierra igualmente al empezar y todo, con el primer cruce. Con solo grupos cerrados aún
             // se puede entrar.
-            boolean groupsFirst = mode == PredictionLockMode.FIXED_DATE && edition.getPoolFormat() == PoolFormat.FULL_BRACKET
-                    && competition != null && competition.getOwnerLeague() != null;
+            boolean groupsFirst = groupsFirst(edition);
             List<Match> ties = groupsFirst ? bracket.stream().flatMap(List::stream).toList() : List.of();
             boolean locked = edition.isLocked(clock) || (groupsFirst
                     ? anyFrozen(ties, frozen) || anyStarted(ties, 0, now, upcoming) : !frozen.isEmpty());
@@ -412,7 +423,7 @@ public class CustomLockService {
      * cruces de la primera ronda de ese hueco, se hayan creado en el orden que se hayan creado. Un cruce que junta
      * equipos de dos huecos cierra los dos: en ambos se podría elegir a quien ya está jugando.
      */
-    private static List<List<Match>> placed(List<Match> firstRound, List<Match> created, int round, int count) {
+    static List<List<Match>> placed(List<Match> firstRound, List<Match> created, int round, int count) {
         Map<String, Integer> origin = new HashMap<>();
         for (int index = 0; index < firstRound.size(); index++) {
             Match match = firstRound.get(index);

@@ -1,12 +1,14 @@
 import { useEffect } from 'react';
 import type { QueryClient } from '@tanstack/react-query';
+import toast from 'react-hot-toast';
 import type { Group, Match } from '../types/api';
-import { tournamentKey } from '../services/endpoints/organizedTournaments';
+import { leagueKeys } from '../services/leagueKeys';
 import { queryKeys } from '../services/queryKeys';
 import { getAuthToken } from '../services/api';
 import { onAuthToken } from '../services/http';
 import { DEMO } from '../demo/mode';
 import { setSocketConnected } from '../services/socketStatus';
+import { useAppStore } from '../store/useAppStore';
 
 /** Consultas que cambian cuando cambia un resultado. */
 const SCORE_DEPENDENT_KEYS = [
@@ -73,41 +75,11 @@ export const reconnectDelay = (attempt: number): number => {
   return ceiling / 2 + Math.random() * (ceiling / 2);
 };
 
-/** Consultas de una liga concreta: solo se vuelven a pedir si están en pantalla. */
-const leagueKeys = (leagueId: string | number, isMine: boolean) => [
-  queryKeys.group(leagueId),
-  queryKeys.groupMembers(leagueId),
-  queryKeys.poker(leagueId),
-  tournamentKey(String(leagueId), false),
-  queryKeys.leagueScoring(leagueId),
-  queryKeys.leaguePrizes(leagueId),
-  queryKeys.predictions(leagueId),
-  queryKeys.leaderboard(leagueId),
-  queryKeys.leaderboardMatchdays(leagueId),
-  queryKeys.matchdayFixtures(leagueId),
-  queryKeys.matchFriendPredictions(leagueId),
-  queryKeys.matchdayStats(leagueId),
-  queryKeys.scorerPick(leagueId),
-  // Están en pantalla en casi todas las vistas: solo se piden si la liga es mía, para que
-  // el aviso de una liga pública no haga recargar a todos los conectados.
-  ...(isMine
-    ? [
-        // El aviso no dice de quién es el cambio: puede ser la porra propia (o su borrado).
-        queryKeys.myPredictions(),
-        queryKeys.predictionScore(),
-        // Las tarjetas de "Mis ligas" muestran miembros e imagen.
-        queryKeys.myGroups(),
-      ]
-    : []),
-];
-
-const isMyLeague = (queryClient: QueryClient, leagueId: string | number) =>
+const myLeague = (queryClient: QueryClient, leagueId: string | number) =>
   queryClient
     .getQueriesData<Group[]>({ queryKey: queryKeys.myGroups() })
-    .some(
-      ([, groups]) =>
-        Array.isArray(groups) && groups.some((group) => String(group?.id) === String(leagueId)),
-    );
+    .flatMap(([, groups]) => (Array.isArray(groups) ? groups : []))
+    .find((group) => String(group?.id) === String(leagueId));
 
 /** Competiciones de las ligas que este cliente tiene cargadas: las suyas y la que esté viendo. */
 const followedCompetitionIds = (queryClient: QueryClient) => {
@@ -251,8 +223,16 @@ export function useWebSocket(queryClient: QueryClient) {
             );
           } else if (msg.type === 'LEAGUE_UPDATED') {
             if (msg.leagueId != null) {
-              queueInvalidations(leagueKeys(msg.leagueId, isMyLeague(queryClient, msg.leagueId)));
+              queueInvalidations(leagueKeys(msg.leagueId, myLeague(queryClient, msg.leagueId)));
             }
+          } else if (msg.type === 'LEAGUE_REMOVED') {
+            // Sin ella en «Mis ligas», `useLeagueDataEffects` abre otra y olvida sus datos.
+            if (String(msg.leagueId) === useAppStore.getState().activeGroupId) {
+              // Con su nombre: cuando se lee, ya se ve otra liga.
+              const name = myLeague(queryClient, msg.leagueId)?.name;
+              toast(`Ya no estás en ${name ?? 'esta liga'}`, { id: 'league-removed' });
+            }
+            invalidateAll(queryClient, [queryKeys.myGroups()]);
           } else if (msg.type === 'TRACKER_UPDATED') {
             // En directo: sin el retraso aleatorio de los demás avisos, que reparte la carga de
             // miles de clientes; aquí avisa a un grupo pequeño y solo se recarga lo que esté en pantalla.

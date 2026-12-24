@@ -133,7 +133,6 @@ export function UserAvatar({
           aria-hidden="true"
           data-testid="avatar-generated"
         >
-          {/* Aro en el color de la tinta; sin color-mix(), que html2canvas no sabe leer. */}
           <span className="absolute inset-0 rounded-full border-[1.5px] border-current opacity-35" />
           {letters}
         </span>

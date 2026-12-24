@@ -294,6 +294,23 @@ describe('cola de predicciones: partidos cerrados', () => {
     await waitFor(() => expect(result.current.discardedNotice).not.toBeNull());
   });
 
+  it('si han quitado el partido de la liga, se dice eso y no que estaba cerrado', async () => {
+    const { result } = await open();
+    server = server.filter((f) => f.matchId !== 1);
+    vi.mocked(api.submitMatchdayPredictions).mockRejectedValueOnce(
+      new ApiError(400, 'Partido no válido para esta liga'),
+    );
+    act(() => result.current.handleQuickSign(1, '1'));
+
+    await waitFor(() =>
+      expect(result.current.discardedNotice).toBe(
+        'Una predicción no se guardó: ese partido ya no está en la liga.',
+      ),
+    );
+    expect(stored()).toEqual({});
+    await waitFor(() => expect(result.current.roundFixtures.map((f) => f.matchId)).toEqual([2]));
+  });
+
   it('un rechazo que no es por un partido cerrado se enseña, sin repetir el envío sin fin', async () => {
     vi.mocked(api.submitMatchdayPredictions).mockRejectedValue(
       new ApiError(409, 'Ya estás eliminado'),

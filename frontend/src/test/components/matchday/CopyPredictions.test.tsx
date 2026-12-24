@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import CopyPredictions from '../../../components/matchday/CopyPredictions';
@@ -49,6 +49,23 @@ describe('copiar la jornada a otra liga', () => {
     expect(screen.queryByRole('button')).toBeNull();
   });
 
+  it('un doble toque copia una sola vez', async () => {
+    vi.mocked(api.copyMatchdayPredictions).mockResolvedValue({
+      success: true,
+      saved: 7,
+      message: '',
+    });
+    show([league(1), league(2)], [target(2)]);
+    const button = await screen.findByRole('button', { name: 'Copiar a Liga 2' });
+    // Los dos toques antes de que se repinte el botón.
+    act(() => {
+      button.click();
+      button.click();
+    });
+    await screen.findByText('✓ 7 predicciones copiadas en Liga 2');
+    expect(api.copyMatchdayPredictions).toHaveBeenCalledTimes(1);
+  });
+
   it('si la otra liga se completó mientras tanto, no presume de haber copiado', async () => {
     vi.mocked(api.copyMatchdayPredictions).mockResolvedValue({
       success: true,
@@ -75,7 +92,8 @@ describe('copiar la jornada a otra liga', () => {
     show([league(1), league(2)], [target(2)]);
     fireEvent.click(await screen.findByRole('button', { name: 'Copiar a Liga 2' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Sin conexión');
-    expect(screen.getByRole('button', { name: 'Copiar a Liga 2' })).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Copiar a Liga 2' }));
+    await waitFor(() => expect(api.copyMatchdayPredictions).toHaveBeenCalledTimes(2));
   });
 
   it('no pregunta al servidor si ninguna otra liga comparte partidos', async () => {

@@ -175,10 +175,18 @@ export const fetchSeasonStandings = (groupId: number) =>
   request<SeasonStandingsPicker>(`/groups/${groupId}/competition/season-standings`);
 export const fetchCustomLockState = (groupId: number) =>
   request<CustomLockState>(`/groups/${groupId}/competition/lock-state`);
-export const setCustomLockConfig = (
-  groupId: number,
-  config: { mode: CustomLockMode; offsetMinutes: number; lockDate: string | null },
-) =>
+interface LockConfig {
+  mode: CustomLockMode;
+  offsetMinutes: number;
+  lockDate: string | null;
+}
+/** Lo que está abierto y ese cierre cerraría en el momento; no guarda nada. */
+export const fetchLockClosing = (groupId: number, config: LockConfig) =>
+  request<{ matches: number; ties: number; groups: number; standings: boolean }>(
+    `/groups/${groupId}/competition/lock/closing`,
+    { method: 'POST', json: config },
+  );
+export const setCustomLockConfig = (groupId: number, config: LockConfig) =>
   request<CustomLockState>(`/groups/${groupId}/competition/lock`, {
     method: 'PUT',
     json: config,

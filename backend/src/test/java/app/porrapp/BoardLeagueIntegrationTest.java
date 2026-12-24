@@ -522,12 +522,20 @@ class BoardLeagueIntegrationTest {
         assertThat(taken.body()).contains("Ese día ya hay una quedada: Catán del viernes");
         assertThat(ok(send("POST", base + "/nights", member, Map.of("playedOn", nextWeek, "title", "Catán a las ocho")),
                 201).get("upcoming").get(0).get("title").asText()).isEqualTo("Catán a las ocho");
+        // Quien la programó y el administrador la pueden quitar; los demás ven que no.
+        UserAccount other = user("Tercero");
+        ok(send("POST", "/api/groups/join", other, Map.of("joinCode", league.get("joinCode").asText())), 200);
+        assertThat(ok(send("GET", base, member, null), 200).get("upcoming").get(0).get("canDelete").asBoolean()).isTrue();
+        assertThat(ok(send("GET", base, admin, null), 200).get("upcoming").get(0).get("canDelete").asBoolean()).isTrue();
+        assertThat(ok(send("GET", base, other, null), 200).get("upcoming").get(0).get("canDelete").asBoolean()).isFalse();
+        assertThat(send("DELETE", base + "/nights/" + nightId, other, null).statusCode()).isEqualTo(403);
+        ok(send("DELETE", "/api/board/" + id + "/membership", other, null), 200);
         ok(send("DELETE", base + "/nights/" + nightId, member, null), 200);
 
         // Juntar jugadores, borrar juego y salir.
         ok(send("PUT", base + "/games/" + catan, member, Map.of("name", "Catán con amigos")), 200);
         long spare = ok(send("POST", base + "/players", admin, Map.of("name", "Sobra")), 201).get("players")
-                .get(3).get("id").asLong();
+                .get(4).get("id").asLong();
         ok(send("DELETE", base + "/players/" + spare, admin, null), 200);
         assertThat(send("POST", base + "/players/" + player.get("Repetido") + "/merge", admin,
                 Map.of("intoPlayerId", player.get("Invitado"))).statusCode()).isEqualTo(409);
@@ -707,6 +715,15 @@ class BoardLeagueIntegrationTest {
                     Map.of("intoPlayerId", players.get((int) pair[1])));
             assertThat(merge.statusCode()).as(merge.body()).isEqualTo(409);
         }
+        // Tampoco se quita a quien descansa esta ronda, aunque no tenga partidas.
+        java.util.Set<Long> playing = new java.util.HashSet<>();
+        next.get("matches").get(0).get("sides").forEach(side -> playing.add(side.get("playerIds").get(0).asLong()));
+        List<Long> guests = new ArrayList<>(players.subList(1, 3));
+        for (long guest : guests) {
+            HttpResponse<String> removed = send("DELETE", base + "/players/" + guest, owner, null);
+            assertThat(removed.statusCode()).isEqualTo(409);
+            if (!playing.contains(guest)) assertThat(removed.body()).contains("torneo sin acabar");
+        }
 
         // Abandonado más de una semana, se cierra solo como las demás partidas.
         night = nights.findById(nightId).orElseThrow();
@@ -716,6 +733,36 @@ class BoardLeagueIntegrationTest {
         assertThat(matches.findByNightIdOrderByIdAsc(nightId)).isEmpty();
         assertThat(ok(send("GET", base, owner, null), 200).get("openTournaments")).isEmpty();
         ok(send("DELETE", base + "/games/" + chess, owner, null), 200);
+    }
+
+    @Test
+    void aTiedKnockoutFromAnotherDayIsReopenedByWhoPlaysIt() throws Exception {
+        UserAccount owner = user("Organizadora");
+        UserAccount player = user("Juega");
+        UserAccount watcher = user("Mira");
+        JsonNode league = ok(send("POST", "/api/board", owner, Map.of("name", "Final empatada", "players", List.of("Bruno"))), 201);
+        String base = "/api/board/" + league.get("id").asLong();
+        for (UserAccount member : List.of(player, watcher)) {
+            ok(send("POST", "/api/groups/join", member, Map.of("joinCode", league.get("joinCode").asText())), 200);
+        }
+        long chess = ok(send("POST", base + "/games", owner, Map.of("templateKey", "ajedrez")), 201).get("id").asLong();
+        long away = ok(send("GET", base, watcher, null), 200).get("myPlayerId").asLong();
+        List<Long> players = new ArrayList<>();
+        ok(send("GET", base, owner, null), 200).get("players").forEach(one -> players.add(one.get("id").asLong()));
+        players.remove(away);
+        long nightId = ok(send("POST", base + "/tournaments", owner, Map.of("format", "KNOCKOUT", "gameId", chess,
+                "playerIds", players)), 201).get("nightId").asLong();
+        playRound(base, owner, nightId, false);
+        var night = nights.findById(nightId).orElseThrow();
+        night.setPlayedOn(night.getPlayedOn().minusDays(1));
+        nights.save(night);
+
+        String match = base + "/matches/" + ok(send("GET", base + "/nights/" + nightId + "/tournament", owner, null), 200)
+                .get("matches").get(0).get("id").asLong();
+        assertThat(ok(send("GET", match, watcher, null), 200).get("canReopen").asBoolean()).isFalse();
+        assertThat(send("POST", match + "/reopen", watcher, null).statusCode()).isEqualTo(403);
+        assertThat(ok(send("GET", match, player, null), 200).get("canReopen").asBoolean()).isTrue();
+        assertThat(ok(send("POST", match + "/reopen", player, null), 200).get("status").asText()).isEqualTo("PLAYING");
     }
 
     @Test

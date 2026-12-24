@@ -30,20 +30,45 @@ public class LeaguePrizesService {
     @Transactional(readOnly = true)
     public LeaguePrizesResponse get(Long leagueId, String email) {
         leagueService.assertCanView(leagueId, email);
-        return new LeaguePrizesResponse(prizesRepository.findById(leagueId)
-                .map(prizes -> objectMapper.readValue(prizes.getConfigJson(), LeaguePrizesConfig.class))
-                .orElse(null));
+        return prizesRepository.findById(leagueId)
+                .map(prizes -> new LeaguePrizesResponse(configOf(prizes), versionOf(prizes)))
+                .orElseGet(() -> new LeaguePrizesResponse(null, 0));
     }
 
+    /** @param version la que tenían los premios al abrirlos; null si no se sabe, y entonces no se comprueba */
     @Transactional
-    public LeaguePrizesResponse save(Long leagueId, LeaguePrizesConfig config, String email) {
+    public LeaguePrizesResponse save(Long leagueId, LeaguePrizesConfig config, Long version, String email) {
         League league = LeagueAdmins.require(leagueRepository, leagueId, email,
                 "Solo quien administra la liga puede cambiar los premios.");
         if (league.isPublicLeague()) {
             throw BusinessException.badRequest("Una liga pública no puede tener premios");
         }
-        prizesRepository.save(new LeaguePrizes(leagueId, objectMapper.writeValueAsString(config), Instant.now()));
-        return new LeaguePrizesResponse(config);
+        // La liga se bloquea para que dos guardados a la vez vayan uno detrás de otro, también el primero.
+        leagueRepository.findWithLockById(leagueId);
+        LeaguePrizes saved = prizesRepository.findById(leagueId).orElse(null);
+        if (version != null && version != versionOf(saved)) {
+            throw BusinessException.conflict("Otra persona ha cambiado los premios. Revisa y guarda de nuevo.");
+        }
+        // La web de antes no manda lo que valía en los pagos terminados: se conserva lo que hay.
+        LeaguePrizesConfig next = config.previous() == null && saved != null
+                ? config.withPrevious(configOf(saved).previous())
+                : config;
+        LeaguePrizes prizes = prizesRepository.save(
+                new LeaguePrizes(leagueId, objectMapper.writeValueAsString(next), nextUpdate(saved)));
+        return new LeaguePrizesResponse(next, versionOf(prizes));
+    }
+
+    private LeaguePrizesConfig configOf(LeaguePrizes prizes) {
+        return objectMapper.readValue(prizes.getConfigJson(), LeaguePrizesConfig.class);
+    }
+
+    private static long versionOf(LeaguePrizes prizes) {
+        return prizes == null ? 0 : prizes.getUpdatedAt().toEpochMilli();
+    }
+
+    /** Ahora, y siempre al menos un milisegundo después del último cambio: es la versión de los premios. */
+    private static Instant nextUpdate(LeaguePrizes saved) {
+        return Instant.ofEpochMilli(Math.max(System.currentTimeMillis(), versionOf(saved) + 1));
     }
 
     /**
@@ -54,13 +79,14 @@ public class LeaguePrizesService {
     public void forgetUser(Long userId) {
         String key = "u" + userId;
         for (LeaguePrizes prizes : prizesRepository.findByConfigJsonContaining('"' + key + '"')) {
-            LeaguePrizesConfig config = objectMapper.readValue(prizes.getConfigJson(), LeaguePrizesConfig.class);
+            LeaguePrizesConfig config = configOf(prizes);
             Map<String, List<String>> excluded = new LinkedHashMap<>();
             config.excluded().forEach((round, keys) -> excluded.put(round,
                     keys.stream().filter(other -> !other.equals(key)).toList()));
             prizes.setConfigJson(objectMapper.writeValueAsString(new LeaguePrizesConfig(config.feeCents(),
                     config.roundsPerPayment(), config.fromRound(), config.toRound(), config.roundPercent(),
-                    config.shares(), excluded)));
+                    config.shares(), excluded, config.previous())));
+            prizes.setUpdatedAt(nextUpdate(prizes));
             prizesRepository.save(prizes);
         }
     }

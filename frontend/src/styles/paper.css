@@ -517,7 +517,7 @@
 
   /* En oscuro el cromo blanco deslumbraba: toma la superficie de las demás tarjetas. La imagen
      que se comparte sigue siendo el cromo blanco. */
-  [data-theme='dark'] .ranking-podium:not(.share-image-podium) .sticker {
+  [data-theme='dark'] .ranking-podium .sticker {
     --ink: #f4f4f5;
     --text-main: #f4f4f5;
     --text-muted: #a1a1aa;
@@ -528,12 +528,12 @@
     outline-color: rgb(255 255 255 / 0.14);
   }
 
-  [data-theme='dark'] .ranking-podium:not(.share-image-podium) .sticker-featured {
+  [data-theme='dark'] .ranking-podium .sticker-featured {
     border-color: var(--champion-gold);
     outline-color: #b45309;
   }
 
-  [data-theme='dark'] .ranking-podium:not(.share-image-podium) .sticker-rank {
+  [data-theme='dark'] .ranking-podium .sticker-rank {
     color: #a1a1aa;
   }
 

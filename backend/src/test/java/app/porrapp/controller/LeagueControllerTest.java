@@ -247,4 +247,27 @@ class LeagueControllerTest {
                         .content("{\"status\": \"MAYBE\"}"))
                 .andExpect(status().isBadRequest());
     }
+
+    @Test
+    @DisplayName("Cambiar los datos de la liga avisa a quien la está viendo")
+    void updatingTheLeagueNotifiesItsMembers() throws Exception {
+        mockMvc.perform(put("/api/groups/10")
+                        .principal(userPrincipal("admin@test.com"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"entryFeeNote\": \"5 €\"}"))
+                .andExpect(status().isOk());
+
+        Mockito.verify(webSocketService).notifyLeagueChanged(10L);
+    }
+
+    @Test
+    @DisplayName("Al expulsar se avisa a la liga y, aparte, a la persona expulsada")
+    void kickingTellsTheRemovedMember() throws Exception {
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .delete("/api/groups/10/members/2").principal(userPrincipal("admin@test.com")))
+                .andExpect(status().isOk());
+
+        Mockito.verify(webSocketService).notifyLeagueChanged(10L);
+        Mockito.verify(webSocketService).notifyRemovedFromLeague(10L, 2L);
+    }
 }

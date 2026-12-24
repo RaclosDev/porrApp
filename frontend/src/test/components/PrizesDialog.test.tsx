@@ -1,8 +1,10 @@
 import { appState } from '../context/leagueDataMock';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { beforeEach, expect, it, vi } from 'vitest';
+import toast from 'react-hot-toast';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import PrizesDialog from '../../components/league/prizes/PrizesDialog';
+import { ApiError } from '../../services/apiError';
 import type { Group } from '../../types/api';
 
 const api = vi.hoisted(() => ({
@@ -23,6 +25,7 @@ const day = (number: number, finished: boolean, pointsByPrediction: Record<strin
 });
 
 vi.mock('../../services/api', async (original) => ({ ...(await original<object>()), ...api }));
+vi.mock('react-hot-toast', () => ({ default: { error: vi.fn(), success: vi.fn() } }));
 vi.mock('../../context/leagueData', () => import('../context/leagueDataMock'));
 appState.mockImplementation(
   () =>
@@ -63,7 +66,7 @@ beforeEach(() => {
 });
 
 it('quien administra pone los premios y ve quién va ganando', async () => {
-  api.fetchLeaguePrizes.mockResolvedValue({ config: null });
+  api.fetchLeaguePrizes.mockResolvedValue({ config: null, version: 0 });
   setup(true);
   const save = await screen.findByRole('button', { name: 'Guardar' });
   expect(save).toBeDisabled();
@@ -71,18 +74,17 @@ it('quien administra pone los premios y ve quién va ganando', async () => {
   fireEvent.click(screen.getByRole('tab', { name: 'Cada jornada', selected: false }));
   fireEvent.click(save);
   await waitFor(() =>
-    expect(api.saveLeaguePrizes).toHaveBeenCalledWith(9, {
-      ...config,
-      feeCents: 150,
-      roundsPerPayment: 1,
-      fromRound: 'Jornada 2',
-    }),
+    expect(api.saveLeaguePrizes).toHaveBeenCalledWith(
+      9,
+      { ...config, feeCents: 150, roundsPerPayment: 1, fromRound: 'Jornada 2' },
+      0,
+    ),
   );
   expect(await screen.findByText('Bote')).toBeInTheDocument();
 });
 
 it('un miembro ve los premios sin poder cambiarlos', async () => {
-  api.fetchLeaguePrizes.mockResolvedValue({ config });
+  api.fetchLeaguePrizes.mockResolvedValue({ config, version: 1 });
   setup(false);
   const winning = await screen.findByRole('region', { name: 'Quién va ganando' });
   expect(within(winning).getByText('Ana')).toBeInTheDocument();
@@ -92,21 +94,22 @@ it('un miembro ve los premios sin poder cambiarlos', async () => {
 });
 
 it('quien administra quita del bote a quien no juega', async () => {
-  api.fetchLeaguePrizes.mockResolvedValue({ config });
+  api.fetchLeaguePrizes.mockResolvedValue({ config, version: 1 });
   setup(true);
   fireEvent.click(await screen.findByRole('button', { name: /elegir quién juega/ }));
   fireEvent.click(screen.getByRole('checkbox', { name: 'Luis' }));
   fireEvent.click(screen.getByRole('button', { name: 'Guardar (1)' }));
   await waitFor(() =>
-    expect(api.saveLeaguePrizes).toHaveBeenCalledWith(9, {
-      ...config,
-      excluded: { 'Jornada 1': ['u2'] },
-    }),
+    expect(api.saveLeaguePrizes).toHaveBeenCalledWith(
+      9,
+      { ...config, excluded: { 'Jornada 1': ['u2'] } },
+      1,
+    ),
   );
 });
 
 it('sin premios puestos, un miembro lo ve dicho', async () => {
-  api.fetchLeaguePrizes.mockResolvedValue({ config: null });
+  api.fetchLeaguePrizes.mockResolvedValue({ config: null, version: 0 });
   setup(false);
   expect(await screen.findByText(/todavía no ha puesto premios/)).toBeInTheDocument();
 });
@@ -123,4 +126,120 @@ it('un empate que no se puede partir igual enseña lo que cobra cada uno, sin «
   const prizes = await screen.findByRole('list', { name: 'Premios' });
   expect(within(prizes).getByText(/^1,52\s€ \/ 1,51\s€$/)).toBeInTheDocument();
   appState.mockImplementation(defaultState);
+});
+
+describe('con dos administradores a la vez', () => {
+  /** El servidor ya tiene lo de la otra persona: la versión 1 no vale y la 2 sí. */
+  const otherSaved = (theirs: Partial<typeof config> | null) => {
+    api.fetchLeaguePrizes
+      .mockResolvedValueOnce({ config, version: 1 })
+      .mockResolvedValue(
+        theirs ? { config: { ...config, ...theirs }, version: 2 } : { config: null, version: 0 },
+      );
+    api.saveLeaguePrizes.mockImplementation((_id, saved, version) =>
+      version === 1
+        ? Promise.reject(new ApiError(409, 'Otra persona ha cambiado los premios.'))
+        : Promise.resolve({ config: saved, version: 3 }),
+    );
+  };
+  const lastSaved = () => api.saveLeaguePrizes.mock.lastCall;
+  const openForm = async () => {
+    setup(true);
+    fireEvent.click(await screen.findByRole('button', { name: 'Configurar los premios' }));
+  };
+  const fee = () => screen.getByLabelText('Cuota por persona');
+  const save = () => fireEvent.click(screen.getByRole('button', { name: /^Guardar/ }));
+
+  it('la cuota de uno no borra el reparto ni los jugadores del otro', async () => {
+    otherSaved({ shares: [70, 30], excluded: { 'Jornada 1': ['u2'] } as never });
+    await openForm();
+    fireEvent.change(fee(), { target: { value: '7' } });
+    save();
+    await screen.findByText('Bote');
+    expect(lastSaved()).toEqual([
+      9,
+      expect.objectContaining({
+        feeCents: 700,
+        shares: [70, 30],
+        excluded: { 'Jornada 1': ['u2'] },
+      }),
+      2,
+    ]);
+  });
+
+  it('si los dos cambian la cuota avisa, enseña la nueva y conserva lo demás', async () => {
+    otherSaved({ feeCents: 1000 });
+    await openForm();
+    fireEvent.change(fee(), { target: { value: '7' } });
+    fireEvent.click(screen.getByRole('tab', { name: '1.º y 2.º' }));
+    save();
+    await waitFor(() => expect(fee()).toHaveValue('10'));
+    expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('Otra persona'));
+    expect(screen.getByLabelText('Porcentaje del 1.º')).toHaveValue('70');
+    expect(api.saveLeaguePrizes).toHaveBeenCalledTimes(1);
+    save();
+    await screen.findByText('Bote');
+    expect(lastSaved()).toEqual([
+      9,
+      expect.objectContaining({ feeCents: 1000, shares: [70, 30] }),
+      2,
+    ]);
+  });
+
+  it('si la otra persona los ha quitado, avisa y no pierde lo escrito', async () => {
+    otherSaved(null);
+    await openForm();
+    fireEvent.change(fee(), { target: { value: '7' } });
+    save();
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    expect(fee()).toHaveValue('7');
+  });
+
+  it('quitar a una persona no devuelve al bote a la que ha quitado el otro', async () => {
+    const state = defaultState();
+    appState.mockImplementation(() => ({
+      ...state,
+      leaderboardData: [row(1, 'Ana'), row(2, 'Luis'), row(3, 'Sara')] as never,
+    }));
+    otherSaved({ feeCents: 900, excluded: { 'Jornada 1': ['u2'] } as never });
+    setup(true);
+    fireEvent.click(await screen.findByRole('button', { name: /elegir quién juega/ }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Sara' }));
+    save();
+    await screen.findByText('Bote');
+    expect(lastSaved()).toEqual([
+      9,
+      expect.objectContaining({ feeCents: 900, excluded: { 'Jornada 1': ['u2', 'u3'] } }),
+      2,
+    ]);
+    appState.mockImplementation(defaultState);
+  });
+
+  it('si ha cambiado qué jornadas cubre el pago, la lista no se guarda en otro', async () => {
+    otherSaved({ roundsPerPayment: 1 });
+    setup(true);
+    fireEvent.click(await screen.findByRole('button', { name: /elegir quién juega/ }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Luis' }));
+    save();
+    expect(await screen.findByText('Bote')).toBeInTheDocument();
+    expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('Otra persona'));
+    expect(api.saveLeaguePrizes).toHaveBeenCalledTimes(1);
+  });
+});
+
+it('cambiar la cuota a mitad apunta la de los pagos terminados y enseña la suya en cada uno', async () => {
+  api.fetchLeaguePrizes.mockResolvedValue({
+    config: { ...config, roundsPerPayment: 1 },
+    version: 1,
+  });
+  setup(true);
+  fireEvent.click(await screen.findByRole('button', { name: 'Configurar los premios' }));
+  fireEvent.change(screen.getByLabelText('Cuota por persona'), { target: { value: '7' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+  expect(await screen.findByRole('button', { name: /^2 × 5\s€/ })).toBeInTheDocument();
+  expect(api.saveLeaguePrizes.mock.lastCall?.[1].previous).toEqual([
+    { through: 'Jornada 1', feeCents: 500, roundsPerPayment: 1, roundPercent: 100, shares: [100] },
+  ]);
+  fireEvent.click(screen.getByRole('button', { name: 'Pago siguiente' }));
+  expect(screen.getByRole('button', { name: /^2 × 7\s€/ })).toBeInTheDocument();
 });

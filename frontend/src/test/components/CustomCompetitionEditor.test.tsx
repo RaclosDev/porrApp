@@ -22,6 +22,7 @@ const api = vi.hoisted(() => ({
   deleteCustomMatch: vi.fn(),
   fetchCustomLockState: vi.fn(),
   setCustomLockConfig: vi.fn(),
+  fetchLockClosing: vi.fn(),
   fetchCompetitions: vi.fn(),
   linkOfficialCompetition: vi.fn(),
 }));
@@ -115,6 +116,7 @@ describe('CustomCompetitionEditor', () => {
         formatType: 'TOURNAMENT',
       },
     ]);
+    api.fetchLockClosing.mockResolvedValue({ matches: 0, ties: 0, groups: 0, standings: false });
     api.setCustomLockConfig.mockImplementation((_id: number, config: object) => {
       const state = { ...LOCK_STATE, ...config };
       api.fetchCustomLockState.mockResolvedValue(state);
@@ -213,6 +215,9 @@ describe('CustomCompetitionEditor', () => {
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['leaderboard', '7'] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['leaderboardMatchdays', '7'] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['predictionScore'] });
+    // Jornadas, Partidos y la tabla de equipos leen los mismos partidos y resultados.
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['matchdayFixtures', '7'] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['competitionStandings', 99] });
   });
 
   it('cierra por partidos con un margen en horas', async () => {

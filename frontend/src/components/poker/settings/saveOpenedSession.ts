@@ -1,10 +1,13 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { ApiError } from '../../../services/apiError';
 import {
+  editPokerResult,
+  fetchPokerHistory,
   fetchPokerLeague,
   savePokerSession,
   type PokerLeagueData,
   type PokerPlace,
+  type PokerResultsEdit,
   type PokerSession,
   type PokerSettings,
 } from '../../../services/endpoints/poker';
@@ -17,6 +20,9 @@ export interface EditOutcome {
   clash?: PokerSession;
   gone?: boolean;
 }
+
+/** Lo mismo se dice al guardar los ajustes y al corregir un torneo cerrado. */
+const CLASH = 'Otra persona ha cambiado el torneo. Revisa y guarda de nuevo.';
 
 interface Edit {
   /** Cómo estaba al abrir el formulario. */
@@ -44,7 +50,7 @@ export async function saveOpenedSession(
   for (let retried = false; ; retried = true) {
     if (latest && !sameFormat(opened, latest)) {
       outcome.clash = latest;
-      throw new Error('Otra persona ha cambiado el torneo. Revisa y guarda de nuevo.');
+      throw new Error(CLASH);
     }
     try {
       if (latest) return await savePokerSession(leagueId, date, settings, latest, place, time);
@@ -58,5 +64,24 @@ export async function saveOpenedSession(
       outcome.gone = true;
       return data;
     }
+  }
+}
+
+/** Corrige el torneo cerrado que se abrió; si otra persona lo cambió antes, no lo pisa. */
+export async function saveOpenedResult(
+  leagueId: number,
+  opened: PokerSession,
+  outcome: EditOutcome,
+  changes: PokerResultsEdit,
+): Promise<PokerSession[]> {
+  try {
+    return await editPokerResult(leagueId, opened, changes);
+  } catch (reason) {
+    if (!(reason instanceof ApiError && [404, 409].includes(reason.status))) throw reason;
+    const data = await fetchPokerHistory(String(leagueId));
+    outcome.clash = data.find(({ id }) => id === opened.id);
+    outcome.gone = !outcome.clash;
+    if (outcome.gone) return data;
+    throw new Error(CLASH);
   }
 }

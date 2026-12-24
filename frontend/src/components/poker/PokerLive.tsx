@@ -1,6 +1,7 @@
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react';
 import { Pencil, Play } from 'lucide-react';
 import type { PokerPayout, PokerSession } from '../../services/endpoints/poker';
+import { useCloseWhen } from '../../hooks/useCloseWhen';
 import { celebrate } from '../../utils/celebrate';
 import { scrollToTop } from '../../utils/scrollToTop';
 import AnimatedNumber from '../AnimatedNumber';
@@ -38,6 +39,8 @@ import {
 } from './pokerPayouts';
 import { usePokerAlerts } from './usePokerAlerts';
 
+type Closing = 'stacks' | 'chop' | 'winner';
+
 interface Props {
   /** Liga del torneo; con ella se activa la cola de música. */
   leagueId?: string | number;
@@ -72,7 +75,7 @@ export default function PokerLive({
   const [stopped, setStopped] = useState(false);
   const [prizeDraft, setPrizeDraft] = useState<PrizeDraft | null>(null);
   /** Cierre pendiente de confirmar: con las fichas de los que siguen o con un único ganador. */
-  const [closing, setClosing] = useState<'stacks' | 'chop' | 'winner' | null>(null);
+  const [reviewing, setReviewing] = useState<{ by: Closing; table: string } | null>(null);
   // En las partidas caseras casi nunca se cuentan las fichas: por defecto se reparte sin contarlas.
   const [countChips, setCountChips] = useState(() =>
     session.entries.some((entry) => entry.finalChips != null),
@@ -139,6 +142,18 @@ export default function PokerLive({
   const buyTimers = buyTimersOf(clock, session.settings);
   const stacks = useFinalStacks(active, chipsInPlay);
 
+  /** Quién sigue, quién ha caído y, si se cuentan, sus fichas: el reparto solo vale para esta mesa. */
+  const tableOf = (by: Closing) =>
+    JSON.stringify([
+      active.map((entry) => entry.playerId),
+      session.eliminations,
+      by === 'stacks' && [stacks.valid, stacks.final],
+    ]);
+  const moved = reviewing !== null && reviewing.table !== tableOf(reviewing.by);
+  const closing = moved || !reviewing ? null : reviewing.by;
+  const review = (by: Closing) => setReviewing({ by, table: tableOf(by) });
+  useCloseWhen(moved, 'La mesa ha cambiado: revisa el reparto', () => setReviewing(null));
+
   async function confirmClose(draft: PrizeDraft, payouts: PokerPayout[]) {
     const stacksClose = closing === 'stacks';
     // El diálogo se cierra solo si el torneo se ha cerrado: si falla, el reparto sigue ahí.
@@ -149,7 +164,7 @@ export default function PokerLive({
       payouts,
     });
     if (saved) {
-      setClosing(null);
+      setReviewing(null);
       // Papelitos desde el cromo del ganador (O6) si el torneo lo gana una sola persona.
       const top = stacksClose ? Math.max(...stacks.final.map((stack) => stack.chips)) : null;
       const alone =
@@ -234,7 +249,7 @@ export default function PokerLive({
           }
           forPlaying={byEntries ? POINTS_FOR_PLAYING : 0}
           busy={busy}
-          onCancel={() => setClosing(null)}
+          onCancel={() => setReviewing(null)}
           onConfirm={(draft, payouts) => void confirmClose(draft, payouts)}
         />
       )}
@@ -342,7 +357,7 @@ export default function PokerLive({
             prizeCents={session.prizes[0]}
             owner={owner}
             busy={busy}
-            onClose={() => setClosing('winner')}
+            onClose={() => review('winner')}
           />
         ) : finishView ? (
           <ol className="poker-finish-steps" aria-label="Pasos para finalizar">
@@ -465,7 +480,7 @@ export default function PokerLive({
           countChips={countChips}
           onCountChips={setCountChips}
           busy={busy}
-          onReview={() => setClosing(countChips ? 'stacks' : 'chop')}
+          onReview={() => review(countChips ? 'stacks' : 'chop')}
           onBack={backToTable}
         />
       )}

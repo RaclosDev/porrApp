@@ -3,6 +3,7 @@ package app.porrapp;
 import app.porrapp.config.DataInitializer;
 import app.porrapp.dto.CustomMatchRequest;
 import app.porrapp.dto.LeaguePrizesConfig;
+import app.porrapp.dto.LockClosing;
 import app.porrapp.dto.MatchPredictionItemDTO;
 import app.porrapp.dto.MatchdayFixturePredictionDTO;
 import app.porrapp.dto.PredictionDataDTO;
@@ -37,6 +38,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.http.HttpStatus;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.event.ApplicationEvents;
@@ -191,6 +193,41 @@ class ReopeningIntegrationTest {
     }
 
     @Test
+    @DisplayName("Antes de guardar un cierre se dice cuántos partidos cerraría, sin guardarlo")
+    void closingIsToldWithoutSaving() {
+        String key = UUID.randomUUID().toString().substring(0, 8);
+        Competition competition = competitions.save(Competition.builder().name("Liga " + key).externalId("cie." + key).build());
+        officialMatch(competition, "Jornada 1", Instant.now().minus(1, ChronoUnit.DAYS));
+        officialMatch(competition, "Jornada 2", Instant.now().plus(5, ChronoUnit.DAYS));
+        officialMatch(competition, "Jornada 2", Instant.now().plus(8, ChronoUnit.DAYS));
+        officialMatch(competition, "Jornada 3", Instant.now().plus(40, ChronoUnit.DAYS));
+        League league = leagueService.createLeague(new NewLeague("Oficial", admin.getGoogleEmail(), competition.getId(),
+                PoolFormat.MATCH_DAY, false, null, null));
+        membershipService.join(league.getId(), member.getGoogleEmail());
+
+        assertThat(closing(league, PredictionLockMode.PER_MATCH, 6 * 1440)).isEqualTo(new LockClosing(1, 0, 0, false));
+        assertThat(closing(league, PredictionLockMode.PER_ROUND, 6 * 1440)).isEqualTo(new LockClosing(2, 0, 0, false));
+        assertThat(closing(league, PredictionLockMode.PER_MATCH, 60)).isEqualTo(new LockClosing(0, 0, 0, false));
+        Edition saved = editions.findByLeagueIdAndStatus(league.getId(), "ACTIVE").orElseThrow();
+        assertThat(saved.getLockOffsetMinutes()).isZero();
+
+        assertThatThrownBy(() -> custom.lockClosing(league.getId(), member.getGoogleEmail(),
+                PredictionLockMode.PER_MATCH, 60, null)).isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    @DisplayName("En un cuadro propio, el aviso cuenta los cruces que se cerrarían")
+    void closingCountsBracketTies() {
+        League league = customLeague(PoolFormat.KNOCKOUTS_ONLY);
+        custom.setLockConfig(league.getId(), admin.getGoogleEmail(), PredictionLockMode.PER_MATCH, 0, null);
+        customMatch(league, "Uno", "Dos", "bracket-1");
+        customMatch(league, "Tres", "Cuatro", "bracket-1");
+
+        assertThat(closing(league, PredictionLockMode.PER_MATCH, 2 * 1440)).isEqualTo(new LockClosing(0, 2, 0, false));
+        assertThat(custom.lockState(league.getId(), admin.getGoogleEmail()).anyLocked()).isFalse();
+    }
+
+    @Test
     @DisplayName("Sin predicciones, el margen se puede corregir libremente")
     void withoutPredictionsTheMarginCanBeCorrected() {
         League league = customLeague(PoolFormat.MATCH_DAY);
@@ -207,7 +244,7 @@ class ReopeningIntegrationTest {
         String gone = "u" + member.getId();
         String longer = gone + "7";
         prizes.save(league.getId(), new LeaguePrizesConfig(500, 5, null, null, 0, List.of(100),
-                Map.of("Jornada 1", List.of(gone, longer), "Jornada 6", List.of(gone))), admin.getGoogleEmail());
+                Map.of("Jornada 1", List.of(gone, longer), "Jornada 6", List.of(gone)), null), null, admin.getGoogleEmail());
 
         prizes.forgetUser(member.getId());
 
@@ -215,8 +252,56 @@ class ReopeningIntegrationTest {
                 .isEqualTo(Map.of("Jornada 1", List.of(longer), "Jornada 6", List.of()));
     }
 
+    @Test
+    @DisplayName("Unos premios que otra persona ha cambiado no se pisan; sin versión (la web de antes) se guardan")
+    void prizesChangedByAnotherAdminAreNotOverwritten() {
+        League league = customLeague(PoolFormat.MATCH_DAY);
+        String email = admin.getGoogleEmail();
+        long opened = prizes.get(league.getId(), email).version();
+        long first = prizes.save(league.getId(), prizesOf(500), opened, email).version();
+        assertThat(prizes.get(league.getId(), email).version()).isEqualTo(first);
+
+        // Dos que los ponen a la vez, y uno que guarda sobre lo que ya ha cambiado otro.
+        assertThatThrownBy(() -> prizes.save(league.getId(), prizesOf(700), opened, email)).satisfies(this::isConflict);
+        long second = prizes.save(league.getId(), prizesOf(1000), first, email).version();
+        assertThatThrownBy(() -> prizes.save(league.getId(), prizesOf(700), first, email)).satisfies(this::isConflict);
+        assertThat(prizes.get(league.getId(), email).config().feeCents()).isEqualTo(1000);
+
+        assertThat(prizes.save(league.getId(), prizesOf(800), null, email).version()).isGreaterThan(second);
+        assertThat(prizes.get(league.getId(), email).config().feeCents()).isEqualTo(800);
+    }
+
+    @Test
+    @DisplayName("Lo que valía en los pagos terminados se guarda, y la web de antes, que no lo manda, no lo borra")
+    void paidPrizesKeepTheirTerms() {
+        League league = customLeague(PoolFormat.MATCH_DAY);
+        String email = admin.getGoogleEmail();
+        var paid = List.of(new LeaguePrizesConfig.PaidTerms("Jornada 5", 500, 5, 100, List.of(70, 30)));
+        prizes.save(league.getId(), new LeaguePrizesConfig(1000, 3, null, null, 0, List.of(100),
+                Map.of("Jornada 1", List.of("u" + member.getId())), paid), 0L, email);
+
+        prizes.save(league.getId(), prizesOf(800), null, email);
+        prizes.forgetUser(member.getId());
+
+        assertThat(prizes.get(league.getId(), email).config().previous()).isEqualTo(paid);
+        assertThat(prizes.get(league.getId(), email).config().feeCents()).isEqualTo(800);
+    }
+
+    private LeaguePrizesConfig prizesOf(int feeCents) {
+        return new LeaguePrizesConfig(feeCents, 5, null, null, 0, List.of(100), Map.of(), null);
+    }
+
+    private void isConflict(Throwable failure) {
+        assertThat(failure).isInstanceOfSatisfying(BusinessException.class,
+                conflict -> assertThat(conflict.getStatus()).isEqualTo(HttpStatus.CONFLICT));
+    }
+
     private void lock(League league, PredictionLockMode mode, int minutes) {
         custom.setLockConfig(league.getId(), admin.getGoogleEmail(), mode, minutes, null);
+    }
+
+    private LockClosing closing(League league, PredictionLockMode mode, int minutes) {
+        return custom.lockClosing(league.getId(), admin.getGoogleEmail(), mode, minutes, null);
     }
 
     private League customLeague(PoolFormat format) {

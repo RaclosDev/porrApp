@@ -8,7 +8,13 @@ import { nightCard } from '../components/board/boardCards';
 import { BadgedAvatar } from '../components/poker/PokerBadges';
 import EmptyState from '../components/EmptyState';
 import { RosterAvatar, RosterName } from '../components/RosterFaces';
-import { formatDay, nameMap, pointsLabel, winnerText } from '../components/board/boardFormat';
+import {
+  formatDay,
+  nameMap,
+  pointsLabel,
+  signed,
+  winnerText,
+} from '../components/board/boardFormat';
 import { shareResult } from '../components/board/shareCard';
 import { useBoardLeague } from '../hooks/useBoardLeague';
 import { boardHistoryQuery } from '../services/leagueScreenQueries';
@@ -137,7 +143,7 @@ export default function BoardHistory({ leagueId }: { leagueId: string }) {
                         named
                       />
                       <RosterName playerId={score.playerId} name={score.name} />
-                      <strong>+{score.leaguePoints}</strong>
+                      <strong>{signed(score.leaguePoints)}</strong>
                     </li>
                   ))}
                 </ol>

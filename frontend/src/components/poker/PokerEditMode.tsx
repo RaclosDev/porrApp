@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { Activity, useState, type ReactNode } from 'react';
 import { ChevronLeft, ChevronRight, Pause, PencilLine, Play } from 'lucide-react';
 import {
   type PokerAction,
@@ -87,7 +87,8 @@ export default function PokerEditMode({
           </>
         )}
         {tab === 'clock' && <ClockEditor session={session} busy={busy} edit={edit} />}
-        {tab === 'rules' && rules}
+        {/* Oculto, no desmontado: al volver de otra pestaña sigue lo escrito. */}
+        <Activity mode={tab === 'rules' ? 'visible' : 'hidden'}>{rules}</Activity>
         {tab === 'log' && <PokerEditLog edits={session.edits ?? []} />}
         {/* Las reglas llevan sus propios botones de guardar y volver. */}
         {tab !== 'rules' && (
@@ -155,8 +156,8 @@ function ClockEditor({
         </button>
       </div>
       <RemainingTime
-        // Con otro nivel o un tiempo nuevo del servidor, los campos vuelven a partir de él.
-        key={`${session.revision}-${clock.level}`}
+        // Con otro nivel o un tiempo nuevo, los campos parten de él; una recompra ajena no borra lo escrito.
+        key={`${clock.level}-${clock.endsAt ?? clock.remainingMs}`}
         remainingMs={clock.remainingMs}
         maxMinutes={levels[clock.level].minutes}
         busy={busy}

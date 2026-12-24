@@ -267,6 +267,7 @@ export function withPoker(data: DemoData, now: number): DemoData {
             participants: PLAYERS.length,
             pendingPredictions: 0,
             finished: false,
+            nextPoker: { date: live(now).date, time: null, playing: true },
           },
         ],
       }),

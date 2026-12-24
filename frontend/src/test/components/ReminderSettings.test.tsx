@@ -298,3 +298,25 @@ it('sin claves de push en el servidor, la sección dice que no hay avisos', asyn
   ).toBeInTheDocument();
   expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
 });
+
+it('si la configuración no llega, se puede reintentar', async () => {
+  vi.mocked(fetchPushConfig).mockReset().mockRejectedValue(new Error('caído'));
+  render(
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } })}
+    >
+      <ReminderSettings />
+    </QueryClientProvider>,
+  );
+  const retry = await screen.findByRole('button', { name: 'Reintentar' });
+  vi.mocked(fetchPushConfig).mockResolvedValue({
+    publicKey: 'clave',
+    remindersEnabled: true,
+    memberJoinedEnabled: true,
+    matchdayFinishedEnabled: true,
+    pokerEnabled: true,
+    boardGamesEnabled: true,
+  });
+  fireEvent.click(retry);
+  expect((await screen.findAllByRole('checkbox')).length).toBeGreaterThan(0);
+});

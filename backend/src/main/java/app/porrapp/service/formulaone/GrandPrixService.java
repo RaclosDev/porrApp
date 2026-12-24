@@ -4,6 +4,7 @@ import app.porrapp.dto.GrandPrixBoardDTO;
 import app.porrapp.dto.GrandPrixPickRequest;
 import app.porrapp.dto.RaceClassificationDTO;
 import app.porrapp.exception.BusinessException;
+import app.porrapp.model.Competition;
 import app.porrapp.model.Edition;
 import app.porrapp.model.Match;
 import app.porrapp.model.MatchPrediction;
@@ -80,7 +81,7 @@ public class GrandPrixService {
         List<Match> all = matchRepository.findByCompetitionIdOrderByMatchDateAsc(edition.getCompetition().getId());
         Map<Long, RaceWeekend> weekends = raceWeekendRepository.findByMatchIdIn(all.stream().map(Match::getId).toList())
                 .stream().collect(Collectors.toMap(RaceWeekend::getMatchId, Function.identity()));
-        List<Match> season = currentSeason(all, now);
+        List<Match> season = season(edition.getCompetition(), all, now);
         List<Long> latestGrid = latestGrid(all, weekends);
 
         Map<Long, MatchPrediction> mine = new HashMap<>();
@@ -133,6 +134,9 @@ public class GrandPrixService {
         }
 
         Match match = grandPrixOf(edition, matchId);
+        if (isOfAnotherSeason(edition.getCompetition(), match)) {
+            throw BusinessException.conflict("Ese Gran Premio es de la próxima temporada: esta liga no lo juega.");
+        }
         if (isLocked(edition, match, clock.instant())) {
             throw BusinessException.conflict("La predicción de este Gran Premio ya está cerrada: empezó la clasificación.");
         }
@@ -198,7 +202,7 @@ public class GrandPrixService {
         Instant now = clock.instant();
         List<Match> all = matchRepository.findByCompetitionIdOrderByMatchDateAsc(edition.getCompetition().getId());
         Map<Long, List<GrandPrixBoardDTO.MemberPick>> closed = new LinkedHashMap<>();
-        for (Match match : currentSeason(all, now)) {
+        for (Match match : season(edition.getCompetition(), all, now)) {
             if (isLocked(edition, match, now)) closed.put(match.getId(), new ArrayList<>());
         }
         if (closed.isEmpty()) return List.of();
@@ -304,7 +308,21 @@ public class GrandPrixService {
     }
 
     /**
-     * Grandes Premios del año en curso: el del próximo sin terminar o, si ya no queda ninguno, el del
+     * Grandes Premios de la temporada de la liga. Desde noviembre la competición guarda también los del año
+     * siguiente, que esa liga no juega: al cambiar de temporada pasan a otra competición, sin sus predicciones.
+     */
+    static List<Match> season(Competition competition, List<Match> all, Instant now) {
+        if (competition.seasonStartYear() == null) return currentSeason(all, now);
+        return all.stream().filter(match -> match.getMatchDate() != null && !isOfAnotherSeason(competition, match)).toList();
+    }
+
+    private static boolean isOfAnotherSeason(Competition competition, Match match) {
+        Integer year = competition.seasonStartYear();
+        return year != null && match.getMatchDate() != null && AppTime.day(match.getMatchDate()).getYear() != year;
+    }
+
+    /**
+     * Sin temporada anotada, los Grandes Premios del año en curso: el del próximo sin terminar o, si ya no queda ninguno, el del
      * último. Así la pantalla no acumula temporadas pasadas.
      */
     static List<Match> currentSeason(List<Match> all, Instant now) {

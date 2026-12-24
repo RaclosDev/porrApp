@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import toast from 'react-hot-toast';
 import type { PokerSession } from '../../../services/endpoints/poker';
 import AnimatedNumber from '../../AnimatedNumber';
 import { RosterAvatar } from '../../RosterFaces';
@@ -39,8 +41,17 @@ export default function PokerLivePrizes({
     ? prizePercents(session.prizes, session.potCents)
     : session.settings.prizeShares;
 
+  /** El reparto del que parte lo que se está cambiando. */
+  const now = JSON.stringify([session.settings.prizeShares, prizeAmounts]);
+  const [opened, setOpened] = useState(now);
+
   async function savePrizes() {
     if (!draft || !draftValid(draft, session.potCents)) return;
+    if (opened !== now) {
+      setOpened(now);
+      toast.error('Otra persona ha cambiado el reparto. Revisa y guarda de nuevo.');
+      return;
+    }
     // Si no se guarda, el editor sigue abierto con lo escrito para reintentarlo.
     if (await onCommand('SET_PRIZES', undefined, prizeCommand(draft))) onDraft(null);
   }
@@ -162,7 +173,10 @@ export default function PokerLivePrizes({
             type="button"
             className="poker-link-btn poker-prize-edit"
             disabled={busy}
-            onClick={() => onDraft(draftFromSettings(session.settings, session.prizes, true))}
+            onClick={() => {
+              setOpened(now);
+              onDraft(draftFromSettings(session.settings, session.prizes, true));
+            }}
           >
             Cambiar reparto
           </button>

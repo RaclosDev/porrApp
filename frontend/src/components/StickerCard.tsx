@@ -23,7 +23,6 @@ interface StickerCardProps {
   caption?: string | null;
   className?: string;
   compact?: boolean;
-  staticCard?: boolean;
   avatar?: ReactNode;
   children?: ReactNode;
   /** Al pulsarlo, el cromo gira y se ve en grande. */
@@ -93,7 +92,6 @@ export default function StickerCard({
   caption = null,
   className = '',
   compact = false,
-  staticCard = false,
   avatar,
   children,
   zoomable = false,
@@ -106,7 +104,7 @@ export default function StickerCard({
   const [zoomed, setZoomed] = useState(false);
   const openPlayer = usePlayerCard();
   const { reduced } = useLandingMotion();
-  const animateCard = !reduced && !staticCard;
+  const animateCard = !reduced;
   const [pointsRef, shownPoints] = useCountUp(leader.total, animateCard);
 
   /** El puntero (0–1 en cada eje) inclina el cromo y mueve el reflejo; el CSS suaviza el giro. */
@@ -140,8 +138,8 @@ export default function StickerCard({
   const card = (
     <div
       className={`sticker ${featured ? 'sticker-featured' : ''} ${animateCard ? 'sticker-tilt' : ''} ${pressable ? 'sticker-zoomable' : ''} ${className}`}
-      onPointerMove={staticCard ? undefined : onPointerMove}
-      onPointerLeave={staticCard ? undefined : onPointerLeave}
+      onPointerMove={onPointerMove}
+      onPointerLeave={onPointerLeave}
       {...(pressable
         ? {
             role: 'button',

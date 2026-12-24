@@ -35,7 +35,9 @@ describe('liga de póker de la demo', () => {
     expect(mine.map((group) => group.id)).toEqual([6, POKER_ID]);
     expect(mine[1]).toMatchObject({ kind: 'POKER', name: 'Póker de la peña', memberCount: 12 });
     expect(data.exact[`/groups/${POKER_ID}`]).toEqual(mine[1]);
-    expect(data.exact['/groups/mine/summary']).toHaveLength(2);
+    const summary = data.exact['/groups/mine/summary'] as object[];
+    expect(summary).toHaveLength(2);
+    expect(summary[1]).toMatchObject({ nextPoker: { playing: true } });
 
     const members = data.exact[`/groups/${POKER_ID}/members`] as { userId: number }[];
     expect(members).toHaveLength(9);

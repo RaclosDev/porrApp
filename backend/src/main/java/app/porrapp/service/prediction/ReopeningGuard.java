@@ -1,5 +1,6 @@
 package app.porrapp.service.prediction;
 
+import app.porrapp.dto.LockClosing;
 import app.porrapp.exception.BusinessException;
 import app.porrapp.model.Competition;
 import app.porrapp.model.Edition;
@@ -44,6 +45,36 @@ public class ReopeningGuard {
      */
     record Snapshot(Set<Long> closed, Set<Long> open, CustomLockService.LockState bracket) {
         static final Snapshot NOTHING = new Snapshot(Set.of(), Set.of(), null);
+    }
+
+    /** Todo lo cerrado de una liga, tenga o no predicciones; {@code bracket} es null si no tiene cuadro. */
+    record Closed(Set<Long> matches, CustomLockService.LockState bracket) {
+        /** Lo que en {@code before} seguía abierto. */
+        LockClosing since(Closed before) {
+            int newMatches = (int) matches.stream().filter(id -> !before.matches().contains(id)).count();
+            if (bracket == null || before.bracket() == null) return new LockClosing(newMatches, 0, 0, false);
+            int ties = 0;
+            for (int round = 0; round < bracket.picks().size(); round++) {
+                for (int index = 0; index < bracket.picks().get(round).size(); index++) {
+                    if (bracket.pickLocked(round, index) && !before.bracket().pickLocked(round, index)) ties++;
+                }
+            }
+            int groups = (int) bracket.groups().stream().filter(group -> !before.bracket().groupLocked(group)).count();
+            return new LockClosing(newMatches, ties, groups,
+                    bracket.standingsLocked() && !before.bracket().standingsLocked());
+        }
+    }
+
+    Closed closed(Edition edition) {
+        Set<Long> closed = new HashSet<>();
+        if (PoolFormat.takesMatchPredictions(edition.getPoolFormat())) {
+            Instant now = Instant.now();
+            List<Match> calendar = matchSelectionService.leagueCalendar(edition);
+            Map<Long, Instant> locks = MatchdayLock.lockTimes(edition, calendar, calendar);
+            calendar.stream().filter(match -> MatchSelectionService.startedOrClosed(match, locks.get(match.getId()), now))
+                    .forEach(match -> closed.add(match.getId()));
+        }
+        return new Closed(closed, PoolFormat.isMatchBased(edition.getPoolFormat()) ? null : lockService.state(edition));
     }
 
     /** Sin predicciones no hay nada que proteger. */
@@ -106,6 +137,14 @@ public class ReopeningGuard {
         return dateChanges.findMatchIds(userId, competition.getId());
     }
 
+    /**
+     * Las predicciones de ese cruce o grupo ya se vieron y siguen abiertas: quien lo movió se queda con la suya,
+     * y borrarlo para crearlo de nuevo se saltaría ese bloqueo.
+     */
+    boolean seenWhileOpen(Match match, CustomLockService.LockState bracket) {
+        return !bracket.fullyLocked() && dateChanges.existsByMatchId(match.getId());
+    }
+
     /** Alguna parte del cuadro cerrada en {@code before} está abierta en {@code after}. */
     static boolean reopened(CustomLockService.LockState before, CustomLockService.LockState after) {
         if (before == null || after == null) return false;
@@ -115,6 +154,8 @@ public class ReopeningGuard {
         for (String group : before.groups()) {
             if (!after.groupLocked(group)) return true;
         }
+        // Todo sigue cerrado: una casilla que ya no está (un cruce quitado) no se ha reabierto.
+        if (after.fullyLocked()) return false;
         for (int round = 0; round < before.picks().size(); round++) {
             for (int index = 0; index < before.picks().get(round).size(); index++) {
                 if (before.pickLocked(round, index) && !after.pickLocked(round, index)) return true;
