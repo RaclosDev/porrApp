@@ -303,3 +303,15 @@ it.each(['fetchLeaguePrizes', 'fetchGroupMembers', 'fetchLeaderboardMatchdays'] 
     expect(await screen.findByText('Bote')).toBeInTheDocument();
   },
 );
+
+it('quien se fue de la liga sigue cobrando el pago que ya había acabado', async () => {
+  api.fetchLeaguePrizes.mockResolvedValue({
+    config: { ...config, roundsPerPayment: 1 },
+    version: 1,
+    leavers: [{ key: 'u7', name: 'Marta', points: { 'Jornada 1': 12 } }],
+  });
+  setup(false);
+  const winning = await screen.findByRole('region', { name: 'Quién va ganando' });
+  expect(within(winning).getByText('Marta')).toBeInTheDocument();
+  expect(within(winning).getByText(/^15\s€$/)).toBeInTheDocument();
+});

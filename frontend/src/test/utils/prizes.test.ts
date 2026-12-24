@@ -754,3 +754,99 @@ it('sin nadie, con una persona o con el bote mínimo no se pierde ni se inventa 
       expect(period.rounds[0].winners.reduce((sum, winner) => sum + winner.cents, 0)).toBe(count);
     }
 });
+
+describe('quien se va de la liga', () => {
+  const rows = [
+    { id: 1, userId: 1, name: 'Ana', total: 9 },
+    { id: 2, userId: 2, name: 'Luis', total: 20 },
+    { id: 3, userId: 3, name: 'Eva', total: 4 },
+  ] as ParticipantScore[];
+  const joinedAt = '2026-08-01T10:00:00Z';
+  const members = [1, 2, 3].map((userId) => ({ userId, joinedAt }));
+  const points = { 1: 5, 2: 9, 3: 1 };
+  const days = (second: 'done' | 'live') =>
+    [round(1, points), round(2, points, second), round(3, {}, 'upcoming')].map((day, i) => ({
+      ...day,
+      endDate: `2026-12-0${i + 1}T20:00:00Z`,
+    }));
+  const luis = { key: 'u2', name: 'Luis', joinedAt, points: { 'Jornada 1': 9 } };
+  const others = rows.filter((row) => row.userId !== 2);
+  const pay = (players: PrizePlayer[], rounds: MatchdayPoints[], ended = false, size = 1) =>
+    prizePeriods({
+      config: config({ roundsPerPayment: size || null, roundPercent: size ? 100 : 0 }),
+      rounds,
+      players,
+      ended,
+      now: NOW,
+    });
+  const summary = (periods: ReturnType<typeof pay>) =>
+    periods.map((period) => [
+      period.potCents,
+      [...period.rounds, ...(period.final ? [period.final] : [])].flatMap((prize) =>
+        prize.winners.map((winner) => [winner.player.key, winner.points, winner.cents]),
+      ),
+    ]);
+
+  it('sigue en los pagos que ya habían acabado y no en el que se juega', () => {
+    const before = summary(pay(prizePlayers(rows, members), days('live')));
+    const after = summary(pay(prizePlayers(others, members, [luis]), days('live')));
+    expect(after[0]).toEqual(before[0]);
+    expect(after[0]).toEqual([1500, [['u2', 9, 1500]]]);
+    expect(after[1]).toEqual([1000, [['u1', 5, 1000]]]);
+    // Tampoco entra cuando ese acaba.
+    expect(summary(pay(prizePlayers(others, members, [luis]), days('done')))[1]).toEqual(after[1]);
+  });
+
+  it('con la cuota pendiente al irse, solo en los de antes de estarlo', () => {
+    const left = {
+      ...luis,
+      unpaidSince: '2026-12-01T23:00:00Z',
+      points: { 'Jornada 1': 9, 'Jornada 2': 9 },
+    };
+    const pots = pay(prizePlayers(others, members, [left]), days('done')).map((p) => p.potCents);
+    expect(pots.slice(0, 2)).toEqual([1500, 1000]);
+  });
+
+  it('si vuelve, no paga dos veces y «Todo» lo junta con su nombre de ahora', () => {
+    const back = { id: 9, userId: 2, name: 'Luis M.', total: 0, avatarUrl: 'foto' };
+    const players = prizePlayers(
+      [...others, back as ParticipantScore],
+      [
+        ...members.filter(({ userId }) => userId !== 2),
+        { userId: 2, joinedAt: '2026-12-02T10:00:00Z' },
+      ],
+      [luis],
+    );
+    const periods = pay(players, days('live'));
+    expect(periods.map((period) => period.potCents)).toEqual([1500, 1500, 1500]);
+    const all = prizeBalances(periods).filter((row) => row.player.key === 'u2');
+    expect(all).toMatchObject([
+      { paidCents: 1000, wonCents: 1500, player: { name: 'Luis M.', avatarUrl: 'foto' } },
+    ]);
+  });
+
+  it('sin jornadas, cuenta si la liga ya había terminado, y si no, no', () => {
+    const over = { ...luis, points: { '': 20 } };
+    const before = summary(pay(prizePlayers(rows, members), [], true, 0));
+    expect(before).toEqual([[1500, [['u2', 20, 1500]]]]);
+    expect(summary(pay(prizePlayers(others, members, [over]), [], true, 0))).toEqual(before);
+    expect(summary(pay(prizePlayers(others, members, [luis]), [], true, 0))).toEqual([
+      [1000, [['u1', 9, 1000]]],
+    ]);
+  });
+
+  it('un aplazado al que ponen fecha reabre su pago con la misma gente y sin tocar los demás', () => {
+    const left = { ...luis, points: { 'Jornada 1': 9, 'Jornada 2': 9 } };
+    const players = prizePlayers(others, members, [left]);
+    const closed = pay(players, days('done'));
+    const reopened = pay(players, days('live'));
+    expect(closed[1]).toMatchObject({ closed: true, potCents: 1500 });
+    expect(reopened[1]).toMatchObject({ closed: false, status: 'live', potCents: 1500 });
+    expect(reopened[0]).toEqual(closed[0]);
+    // Al jugarse, gana quien sume más con ese partido dentro.
+    const played = days('done').map((day, i) =>
+      i === 1 ? { ...day, pointsByPrediction: { 1: 12, 3: 1 } } : day,
+    );
+    expect(summary(pay(players, played))[1]).toEqual([1500, [['u1', 12, 1500]]]);
+  });
+});

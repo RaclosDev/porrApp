@@ -9,7 +9,7 @@ import type {
   PoolFormat,
   SeasonPhase,
 } from '../types/api';
-import type { PaidTerms, PrizesConfig } from '../services/endpoints/prizes';
+import type { PaidTerms, PrizeLeaver, PrizesConfig } from '../services/endpoints/prizes';
 
 export interface PrizePlayer {
   /** `u` + id de usuario o, sin cuenta, `p` + id de su predicción. */
@@ -26,6 +26,8 @@ export interface PrizePlayer {
   /** De un último pago que duró poco: cuándo se marcó y desde cuándo estaba sin pagar antes. */
   paidSince?: string | null;
   unpaidBefore?: string | null;
+  /** Solo en quien se fue de la liga: sus puntos de lo que ya había acabado. Ver `PrizeLeaver`. */
+  points?: Record<string, number>;
 }
 
 /** `done`: ya no cambia; `live`: se está jugando y el premio es provisional; `upcoming`: sin empezar. */
@@ -146,11 +148,12 @@ export function prizePlayers(
     GroupMember,
     'userId' | 'joinedAt' | 'unpaidSince' | 'paidSince' | 'unpaidBefore'
   >[] = [],
+  leavers: PrizeLeaver[] = [],
 ): PrizePlayer[] {
   const byUser = new Map(members.map((member) => [member.userId, member]));
   const memberOf = (row: ParticipantScore) =>
     row.userId != null ? byUser.get(row.userId) : undefined;
-  return rows
+  const current: PrizePlayer[] = rows
     .filter((row) => !row.pending || memberOf(row)?.unpaidSince)
     .map((row) => ({
       key: row.userId != null ? `u${row.userId}` : `p${row.id}`,
@@ -166,6 +169,19 @@ export function prizePlayers(
         unpaidBefore: memberOf(row)?.unpaidBefore,
       }),
     }));
+  const gone = leavers.map((leaver) => {
+    // Si ha vuelto a entrar, «Todo» los junta: sale como ahora.
+    const back = current.find((player) => player.key === leaver.key);
+    return {
+      ...leaver,
+      name: back?.name ?? leaver.name,
+      userId: back?.userId ?? null,
+      avatarUrl: back?.avatarUrl ?? null,
+      predictionId: null,
+      total: leaver.points[''] ?? 0,
+    };
+  });
+  return [...current, ...gone];
 }
 
 function roundStatus(matchday: MatchdayPoints, now: number): PrizeStatus {
@@ -174,9 +190,11 @@ function roundStatus(matchday: MatchdayPoints, now: number): PrizeStatus {
 }
 
 const roundPoints = (matchday: MatchdayPoints, player: PrizePlayer) =>
-  player.predictionId == null
-    ? 0
-    : Number(matchday.pointsByPrediction?.[String(player.predictionId)]) || 0;
+  Number(
+    player.points
+      ? player.points[matchday.label]
+      : matchday.pointsByPrediction?.[String(player.predictionId)],
+  ) || 0;
 
 /** Sin un solo punto y sin acabar, no hay a quién darle el premio provisional. */
 function award(
@@ -308,9 +326,16 @@ export function prizePeriods({
       overall ? player.total : chunk.reduce((sum, round) => sum + roundPoints(round, player), 0);
     const over = overall ? ended : chunk.every((round) => round.finished);
     const end = lastMatch(overall ? calendar : chunk);
-    const eligible = players.filter((player) =>
-      over ? playedThen(player, end, pointsOf(player)) : !player.unpaidSince,
-    );
+    // Quien se fue juega los pagos que ya habían acabado entonces, aunque un aplazado los reabra.
+    const ends = overall ? [''] : chunk.map((round) => round.label);
+    const playing = players.filter((player) => {
+      if (player.points && !ends.every((label) => label in player.points!)) return false;
+      return over || player.points
+        ? playedThen(player, end, pointsOf(player))
+        : !player.unpaidSince;
+    });
+    // Una vez cada uno: si se fue y ha vuelto, cuenta el de entonces, que va detrás.
+    const eligible = [...new Map(playing.map((player) => [player.key, player])).values()];
     const inPlay = eligible.filter((player) => !out.has(player.key));
     const potCents = inPlay.length * terms.feeCents;
     const roundsCents = chunk.length ? Math.floor((potCents * terms.roundPercent) / 100) : 0;
