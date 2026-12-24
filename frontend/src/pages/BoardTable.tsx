@@ -158,7 +158,7 @@ export default function BoardTable({ leagueId }: { leagueId: string | null }) {
           </div>
 
           <div className="poker-home-side">
-            {!league.myPlayerId && <WhoAmI league={league} board={board} />}
+            {league.canSayWho && <WhoAmI league={league} board={board} />}
 
             {nights.map((night) => (
               <NightCard key={night.id} night={night} league={league} board={board} />
@@ -457,11 +457,24 @@ function NightCard({
 /** Quien entra con su cuenta dice cuál de los jugadores es, para verse en el ranking. */
 function WhoAmI({ league, board }: { league: BoardLeague; board: Board }) {
   const free = league.players.filter((player) => !player.linked);
+  const mine = league.myPlayerId;
   if (free.length === 0) return null;
   return (
     <section className="paper-panel album-sheet poker-panel" aria-labelledby="board-who-title">
       <header className="home-list-header">
         <h2 id="board-who-title">¿Quién eres?</h2>
+        {mine && (
+          <button
+            type="button"
+            className="glass-btn create-league-small-btn"
+            disabled={board.busy}
+            onClick={() =>
+              void board.change(() => claimBoardPlayer(league.id, mine), 'No se pudo guardar')
+            }
+          >
+            Soy nuevo
+          </button>
+        )}
       </header>
       <p className="poker-note">Elige tu jugador para verte en el ranking.</p>
       <ul className="poker-faces board-going">

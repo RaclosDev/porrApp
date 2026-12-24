@@ -84,6 +84,38 @@ describe('pokerPayouts', () => {
     ]);
   });
 
+  it('las cantidades fijas se proponen al céntimo; solo se redondea lo que se divide', () => {
+    const alone = [1, 2, 3, 4].map((place) => ({ place, playerId: place, tied: [place] }));
+    const money = (
+      standings: Parameters<typeof suggestPayouts>[0],
+      prizes: number[],
+      step: number,
+      split: 'ICM' | 'EQUAL' = 'EQUAL',
+    ) =>
+      suggestPayouts(standings, prizes, {
+        step,
+        money: split,
+        points: 'EQUAL',
+        fixed: true,
+      }).map((row) => row.prizeCents);
+    expect(money(alone, [2250, 1000, 525], 100)).toEqual([2250, 1000, 525, 0]);
+    expect(money(alone, [2500, 1500], 1000)).toEqual([2500, 1500, 0, 0]);
+    // Empate en el 2.º: 15,25 entre dos, a 7 cada uno; el ganador no se lleva lo que sobra.
+    const tied = alone.map((row) =>
+      row.place === 2 || row.place === 3 ? { ...row, place: 2, tied: [2, 3] } : row,
+    );
+    expect(money(tied, [2250, 1000, 525], 100)).toEqual([2250, 700, 700, 0]);
+    // Pacto de dos: se redondea lo suyo y el 3.º, ya eliminado, cobra lo fijado.
+    const pact = alone.map((row) =>
+      row.place <= 2 ? { ...row, place: 1, chips: 3000 - row.place * 1000 } : row,
+    );
+    expect(money(pact, [2250, 1000, 525], 100)).toEqual([1600, 1600, 525, 0]);
+    // Con un redondeo grande, quien pacta no cobra menos que el siguiente.
+    for (const split of ['EQUAL', 'ICM'] as const) {
+      expect(money(pact, [1700, 1500, 1200], 1000, split)).toEqual([1500, 1500, 1200, 0]);
+    }
+  });
+
   it('usa los puntos elegidos por puesto y rellena con 0 los puestos sin puntos', () => {
     expect(placePoints(3)).toEqual([5, 3, 1]);
     expect(placePoints(2, [10, 6, 3])).toEqual([10, 6]);

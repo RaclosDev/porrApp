@@ -203,6 +203,38 @@ describe('league home', () => {
     expect(within(sheet).getByRole('button', { name: 'WhatsApp' })).toBeInTheDocument();
   });
 
+  it('con cuota, invita al grupo mientras solo está quien la creó, aunque no haya pagado', async () => {
+    vi.mocked(api.fetchMyLeagueSummaries).mockResolvedValue([
+      { groupId: 10, rank: null, points: 0, participants: 0, pendingPredictions: 3 },
+    ]);
+    const paidLeague = {
+      leagueKind: 'matchday',
+      activeGroupPoolFormat: 'MATCH_DAY',
+      isAuthenticated: true,
+      userGroups: [
+        { id: 10, name: 'Liga de amigos', joinCode: 'ABC123', entryFee: true },
+      ] as AppState['userGroups'],
+    } as const;
+    const ana = { id: 1, userId: 7, name: 'Ana', total: 0, pending: true };
+    const { unmount } = renderHome({
+      ...paidLeague,
+      leaderboardData: [ana] as AppState['leaderboardData'],
+    });
+    expect(await screen.findByRole('heading', { name: 'Invita a tu grupo' })).toBeInTheDocument();
+    unmount();
+
+    // Con más gente dentro, aunque nadie haya pagado, ya no está solo.
+    renderHome({
+      ...paidLeague,
+      leaderboardData: [
+        ana,
+        { id: 2, userId: 8, name: 'Bea', total: 0, pending: true },
+      ] as AppState['leaderboardData'],
+    });
+    await screen.findByRole('list', { name: 'Top del ranking' });
+    expect(screen.queryByRole('heading', { name: 'Invita a tu grupo' })).not.toBeInTheDocument();
+  });
+
   it.each([
     ['once friends have joined', { participants: 4 }],
     ['in a finished league', { participants: 1, finished: true }],

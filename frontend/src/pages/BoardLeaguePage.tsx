@@ -88,7 +88,7 @@ function Players({ board, league }: { board: Board; league: BoardLeague }) {
               {player.me ? 'tú' : player.linked ? 'con cuenta' : 'sin cuenta'} · {player.matches}{' '}
               {player.matches === 1 ? 'partida' : 'partidas'}
             </span>
-            {!player.linked && !league.myPlayerId && (
+            {!player.linked && league.canSayWho && (
               <button
                 type="button"
                 className="glass-btn create-league-small-btn"

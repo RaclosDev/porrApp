@@ -25,6 +25,7 @@ const api = vi.hoisted(() => ({
   fetchLockClosing: vi.fn(),
   fetchCompetitions: vi.fn(),
   linkOfficialCompetition: vi.fn(),
+  fetchLinkOfficialClosing: vi.fn(),
 }));
 
 const LOCK_STATE = {
@@ -517,7 +518,8 @@ describe('CustomCompetitionEditor', () => {
   });
 
   it('pasa la liga a una competición oficial tras confirmarlo', async () => {
-    const confirm = vi.mocked(confirmAction).mockResolvedValue(true);
+    const confirm = vi.mocked(confirmAction).mockReset().mockResolvedValue(true);
+    api.fetchLinkOfficialClosing.mockResolvedValue({ all: false, ties: 0 });
     const { invalidate } = setup('KNOCKOUTS_ONLY');
 
     fireEvent.click(
@@ -527,6 +529,87 @@ describe('CustomCompetitionEditor', () => {
     await waitFor(() => expect(api.linkOfficialCompetition).toHaveBeenCalledWith(7, 19));
     expect(confirm).toHaveBeenCalled();
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith());
+    expect(confirm.mock.calls[0][0].message).toBe(
+      'Usará los cruces y resultados reales. No se puede deshacer.',
+    );
+  });
+
+  it.each([
+    [{ all: true, ties: 4 }, 'Se cierran ya las predicciones.'],
+    [{ all: false, ties: 1 }, 'Se cierra ya 1 cruce.'],
+    [{ all: false, ties: 2 }, 'Se cierran ya 2 cruces.'],
+  ])('al pasar a una oficial empezada dice lo que se cierra: %o', async (closing, text) => {
+    const confirm = vi.mocked(confirmAction).mockReset().mockResolvedValue(false);
+    api.fetchLinkOfficialClosing.mockResolvedValue(closing);
+    setup('KNOCKOUTS_ONLY');
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Pasar a Worlds de League of Legends' }),
+    );
+
+    await waitFor(() => expect(confirm).toHaveBeenCalled());
+    expect(confirm.mock.calls[0][0].message).toBe(
+      `Usará los cruces y resultados reales. ${text} No se puede deshacer.`,
+    );
+    expect(api.linkOfficialCompetition).not.toHaveBeenCalled();
+  });
+
+  describe('fecha de los cruces', () => {
+    const semis = [
+      match({ id: 1, round: 'bracket-1', finished: true, winner: 'Leones' }),
+      match({ id: 2, round: 'bracket-1', home: 'Osos', away: '', away_team_id: null, date: null }),
+    ];
+    const final = match({ id: 3, round: 'bracket-2', away: 'Osos', date: null });
+    const pending = async (mode: string, matches: Match[], lockDate: string | null = null) => {
+      api.fetchCustomMatches.mockResolvedValue(matches);
+      api.fetchCustomLockState.mockResolvedValue({ ...LOCK_STATE, mode, lockDate });
+      setup('KNOCKOUTS_ONLY');
+      await screen.findByText('Crea los cruces de la primera ronda');
+      await screen.findByRole('radio', { checked: true });
+      return screen.queryAllByText(/^Pon fecha a /).map((item) => item.textContent);
+    };
+
+    it.each(['PER_ROUND', 'PER_MATCH'])(
+      'con cierre %s la pide y lleva a Partidos',
+      async (mode) => {
+        expect(await pending(mode, [...semis, final])).toEqual(['Pon fecha a la final']);
+        expect(screen.getByText('Falta 1 paso')).toBeInTheDocument();
+        expect(screen.getByText('Leones – Osos')).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Ir' }));
+        expect(screen.getByRole('tab', { name: /Partidos/ })).toHaveAttribute(
+          'aria-selected',
+          'true',
+        );
+      },
+    );
+
+    it('con fecha fija, en el primer partido con fecha o ya con fecha no sale', async () => {
+      const soon = '2099-01-01T18:00:00';
+      expect(await pending('FIXED_DATE', [...semis, final], soon)).toEqual([]);
+      cleanup();
+      queryClient.clear();
+      expect(await pending('FIRST_MATCH', [...semis, final], soon)).toEqual([]);
+      cleanup();
+      queryClient.clear();
+      expect(await pending('PER_ROUND', [...semis, { ...final, date: soon }])).toEqual([]);
+    });
+
+    it('por rondas basta con la de un cruce; por partidos, no; en el primero, con una', async () => {
+      const first = [
+        match({ id: 1, round: 'bracket-1' }),
+        match({ id: 2, round: 'bracket-1', home: 'Osos', away: 'Lobos', date: null }),
+      ];
+      expect(await pending('PER_ROUND', first)).toEqual([]);
+      cleanup();
+      queryClient.clear();
+      expect(await pending('PER_MATCH', first)).toEqual(['Pon fecha a los cruces de semifinales']);
+      cleanup();
+      queryClient.clear();
+      const none = first.map((item) => ({ ...item, date: null }));
+      expect(await pending('FIRST_MATCH', [...none, final])).toEqual([
+        'Pon fecha a los cruces de semifinales',
+      ]);
+    });
   });
 
   const done = (fields: Partial<Match> = {}) =>

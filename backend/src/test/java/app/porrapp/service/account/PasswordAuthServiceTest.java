@@ -233,13 +233,13 @@ class PasswordAuthServiceTest {
         String code = codeSentTo("tere@test.com", "clave-de-tere");
         for (int i = 0; i < PasswordAuthService.MAX_CODE_ATTEMPTS; i++) {
             assertStatus(() -> passwordAuthService.confirmRegistration("tere@test.com", otherCode(code), "clave-de-tere"),
-                    HttpStatus.BAD_REQUEST);
+                    i < PasswordAuthService.MAX_CODE_ATTEMPTS - 1 ? HttpStatus.BAD_REQUEST : HttpStatus.GONE);
             em.flush();
             em.clear();
         }
         assertThat(pendingRegistrationRepository.count()).isZero();
         assertStatus(() -> passwordAuthService.confirmRegistration("tere@test.com", code, "clave-de-tere"),
-                HttpStatus.BAD_REQUEST);
+                HttpStatus.GONE);
     }
 
     @Test

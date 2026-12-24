@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ArrowRight, CheckCircle2, Circle, Info, ListChecks } from 'lucide-react';
 import { addCustomMatch, type CustomTeam } from '../../../services/api';
 import type { Group, Match } from '../../../types/api';
-import { nextCustomRound } from '../../../utils/customBracket';
+import { nextCustomRound, undatedCustomRounds } from '../../../utils/customBracket';
 import { isBye, roundToCreate, type CustomTab, type SaveAction } from './customCompetition';
 import CustomLockCard from './CustomLockCard';
 import LinkOfficialCard from './LinkOfficialCard';
@@ -93,6 +93,19 @@ export default function CustomSummaryTab({
             : 'Antes del cierre, o solo se predecirán los grupos. Por partidos o por rondas pueden esperar.',
       tab: 'matches',
     });
+  }
+  // Con fecha fija no hacen falta y, en el primer partido, basta con una.
+  const mode = lock.state?.mode;
+  if (!matchDay && (lock.progressive || (mode === 'FIRST_MATCH' && !lockDate))) {
+    const undated = undatedCustomRounds(matches, mode === 'PER_MATCH');
+    for (const round of lock.progressive ? undated : undated.slice(0, 1)) {
+      steps.push({
+        done: false,
+        label: `Pon fecha a ${roundToCreate(round.title)}`,
+        hint: round.ties.map(({ home, away }) => `${home} – ${away}`).join(' · '),
+        tab: 'matches',
+      });
+    }
   }
   const next = matchDay ? null : nextCustomRound(matches);
   if (next) {

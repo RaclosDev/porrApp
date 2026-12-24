@@ -143,7 +143,8 @@ export type MoneySplit = 'ICM' | 'EQUAL';
  * Reparto sugerido al cerrar. Los eliminados cobran su puesto redondeado; si varios siguen en la mesa
  * (pacto), se reparten los premios de sus puestos por ICM o a partes iguales. Los empates sin pacto
  * comparten lo de sus puestos. El dinero siempre se redondea hacia abajo: lo que no se reparte queda
- * como sobrante, a la vista para que la mesa decida si lo dona.
+ * como sobrante, a la vista para que la mesa decida si lo dona. Con cantidades fijas, quien no comparte
+ * cobra la suya al céntimo y nadie que comparta baja del menor de los premios que se reparten.
  */
 export function suggestPayouts(
   standings: PayoutStanding[],
@@ -153,6 +154,8 @@ export function suggestPayouts(
     money: MoneySplit;
     points: PactPoints;
     prizePoints?: number[] | null;
+    /** Los premios son cantidades fijas, elegidas a mano. */
+    fixed?: boolean;
     /** Puntos que se lleva cada jugador por presentarse, además de los de su puesto. */
     forPlaying?: number;
   },
@@ -164,6 +167,9 @@ export function suggestPayouts(
   const scale = placePoints(paidPlaces, options.prizePoints).map((points) => points * 100);
   const sumOf = (list: number[], from: number, count: number) =>
     list.slice(from, from + count).reduce((sum, value) => sum + value, 0);
+  /** Lo menos que se puede cobrar al compartir `count` puestos desde `from`. */
+  const least = (from: number, count: number) =>
+    options.fixed ? Math.min(...Array.from({ length: count }, (_, i) => prizes[from + i] ?? 0)) : 0;
   const result = new Map<number, { prizeCents: number; points: number }>();
 
   const pact = standings.filter((row) => row.chips !== undefined);
@@ -180,7 +186,10 @@ export function suggestPayouts(
         ? roundToStep(icm(stacks, scale.slice(0, pact.length)), 1)
         : equalSplit(points, pact.length, 1);
     pact.forEach((row, index) =>
-      result.set(row.playerId, { prizeCents: cash[index], points: pts[index] }),
+      result.set(row.playerId, {
+        prizeCents: Math.max(cash[index], least(0, pact.length)),
+        points: pts[index],
+      }),
     );
   }
 
@@ -190,7 +199,7 @@ export function suggestPayouts(
     const money = sumOf(prizes, row.place - 1, count);
     const points = sumOf(scale, row.place - 1, count);
     result.set(row.playerId, {
-      prizeCents: equalSplit(money, count, options.step)[0],
+      prizeCents: Math.max(equalSplit(money, count, options.step)[0], least(row.place - 1, count)),
       points: equalSplit(points, count, 1)[0],
     });
   }

@@ -20,7 +20,7 @@ import ParticipantsPill from '../components/league/ParticipantsPill';
 import PokerPlayersDialog from '../components/poker/PokerPlayersDialog';
 import PokerPlanDialog from '../components/poker/PokerPlanDialog';
 import { pokerPlan } from '../components/poker/pokerPlans';
-import PokerSessionTabs from '../components/poker/PokerSessionTabs';
+import PokerSessionTabs, { pokerTableLink } from '../components/poker/PokerSessionTabs';
 import { lastWinnerIds } from '../components/poker/PokerBadges';
 import { RosterFaces } from '../components/RosterFaces';
 import { PokerProfiles } from '../components/poker/PokerPlayerCard';
@@ -615,7 +615,7 @@ export default function PokerLeague({
                   const reopened = await change(() => reopenPokerSession(league.id, session));
                   if (reopened) {
                     void client.invalidateQueries({ queryKey: historyKey });
-                    navigate(pokerRoutes.table.to);
+                    navigate(pokerTableLink(session));
                   }
                   return reopened;
                 }}

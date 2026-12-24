@@ -39,6 +39,7 @@ export type Step = 'form' | 'code' | 'forgot';
 
 const codeLengthError = `El código tiene ${CODE_LENGTH} cifras.`;
 const missingPasswordError = 'Escribe la contraseña que elegiste.';
+const wrongCodeOrPasswordError = 'El código o la contraseña no son correctos.';
 const emailShapeError = 'Escribe un email válido, como nombre@ejemplo.com.';
 const linkButton =
   'bg-transparent border-0 p-0 text-inherit underline cursor-pointer text-[0.8125rem] min-h-11';
@@ -405,7 +406,12 @@ function CodeForm({
     try {
       await onConfirm(digits);
     } catch (cause) {
-      setError(errorMessage(cause, 'No se ha podido crear la cuenta.'));
+      // El servidor no dice cuál de los dos falla; un código caducado llega como 410.
+      setError(
+        askPassword && isApiError(cause, 400)
+          ? wrongCodeOrPasswordError
+          : errorMessage(cause, 'No se ha podido crear la cuenta.'),
+      );
     } finally {
       setBusy(false);
     }
@@ -458,7 +464,7 @@ function CodeForm({
         )}
       </Field>
       {askPassword && (
-        <Field id={`${id}-password`} label="Contraseña">
+        <Field id={`${id}-password`} label="La contraseña que elegiste">
           {(control) => (
             <input
               {...control}

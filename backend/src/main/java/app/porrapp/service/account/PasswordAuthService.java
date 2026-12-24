@@ -229,7 +229,7 @@ public class PasswordAuthService {
     }
 
     private static ResponseStatusException expiredCode() {
-        return new ResponseStatusException(HttpStatus.BAD_REQUEST,
+        return new ResponseStatusException(HttpStatus.GONE,
                 "El código ha caducado o ya no vale. Vuelve a pedir uno.");
     }
 

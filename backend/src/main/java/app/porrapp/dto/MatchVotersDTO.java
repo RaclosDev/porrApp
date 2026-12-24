@@ -10,8 +10,11 @@ import java.util.List;
  * @param home miembros que pronostican la victoria local (1)
  * @param draw miembros que pronostican empate (X)
  * @param away miembros que pronostican la victoria visitante (2)
+ * @param twoWay    el deporte no tiene empate: solo se elige quién gana
+ * @param scorePick el marcador (o los sets, o las partidas) también se predice, así que se enseña el de cada uno
  */
-public record MatchVotersDTO(Long matchId, List<Voter> home, List<Voter> draw, List<Voter> away) {
+public record MatchVotersDTO(Long matchId, List<Voter> home, List<Voter> draw, List<Voter> away, boolean twoWay,
+                             boolean scorePick) {
 
     /**
      * Un miembro con su nombre y foto públicos en la liga y, si lo dio, el detalle de su pronóstico.

@@ -124,6 +124,8 @@ export interface BoardLeague {
   season: string;
   /** Torneos de días anteriores sin acabar; un servidor antiguo no los manda. */
   openTournaments?: { nightId: number; playedOn: string; gameName: string }[];
+  /** Aún puedo decir qué jugador soy: no tengo ninguno, o solo el que se creó al entrar. */
+  canSayWho?: boolean;
 }
 
 export interface BoardSummary {

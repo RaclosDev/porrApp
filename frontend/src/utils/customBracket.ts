@@ -414,6 +414,23 @@ export function nextCustomRound(matches: Match[]): NextCustomRound | null {
   return pairs.length ? { round: round.roundIndex + 1, title: round.title, pairs } : null;
 }
 
+/**
+ * Rondas con cruces por jugar sin fecha, que no se cerrarían a su hora. Si cada ronda se cierra entera, basta con
+ * que uno de sus cruces tenga fecha o resultado. Los descansos no se juegan.
+ */
+export function undatedCustomRounds(
+  matches: Match[],
+  perMatch: boolean,
+): { title: string; ties: Match[] }[] {
+  return computeCustomResultRounds(matches).flatMap(({ title, slots }) => {
+    const ties = slots.flatMap(({ match }) => (match?.away_team_id ? [match] : []));
+    const undated = ties.filter((match) => !match.date && !match.finished);
+    return undated.length && (perMatch || undated.length === ties.length)
+      ? [{ title, ties: undated }]
+      : [];
+  });
+}
+
 /** Nombre corto de una ronda, como en las columnas del cuadro oficial. */
 export function getCustomRoundShortTitle(roundIndex: number, totalRounds: number): string {
   const titles = ['Final', 'Semis', 'Cuartos', 'Octavos', '16avos'];

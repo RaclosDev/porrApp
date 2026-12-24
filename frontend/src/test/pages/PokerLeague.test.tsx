@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { Toaster } from 'react-hot-toast';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import PokerHome from '../../components/poker/PokerHome';
 import PokerTournamentInviteDialog from '../../components/poker/PokerTournamentInviteDialog';
@@ -1483,6 +1483,34 @@ it('al cerrar el torneo ofrece una propina para el crupier con las formas de apo
   );
   fireEvent.click(within(dialog).getByRole('button', { name: 'Cerrar' }));
   expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+it('al reabrir un torneo se abre su mesa aunque haya otros en juego', async () => {
+  const closed: PokerSession = { ...session, id: 40, startedAt: 1_000, closedAt: 2_000 };
+  const other: PokerSession = { ...session, id: 41, startedAt: 1_000 };
+  let reopened = false;
+  api.mockImplementation((url: string, options?: { method?: string }) => {
+    if (options?.method === 'POST') reopened = true;
+    if (url === '/poker/8/history') return Promise.resolve(reopened ? [] : [closed]);
+    const upcoming = reopened ? [other, { ...closed, closedAt: null }] : [other];
+    return Promise.resolve({ ...league, editor: true, current: other, upcoming });
+  });
+  vi.mocked(confirmAction).mockResolvedValue(true);
+  const Where = () => <p data-testid="where">{useLocation().search}</p>;
+  render(
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
+      <MemoryRouter initialEntries={['/poker/historico']}>
+        <Routes>
+          <Route path="/poker/mesa" element={<Where />} />
+          <Route path="/poker/historico" element={<PokerLeague leagueId="8" view="history" />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  fireEvent.click(await screen.findByRole('button', { name: 'Reabrir torneo' }));
+  expect(await screen.findByTestId('where')).toHaveTextContent('?torneo=40');
 });
 
 it('sin torneos cerrados guía los primeros pasos y explica cada sección vacía', () => {

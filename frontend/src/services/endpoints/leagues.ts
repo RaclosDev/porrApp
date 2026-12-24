@@ -1,4 +1,5 @@
 /** Ligas: creación, competición personalizada, ajustes, puntuación y miembros. */
+import { isCodeRejection } from '../apiError';
 import type {
   Group,
   LeagueSummary,
@@ -201,6 +202,11 @@ export const linkOfficialCompetition = (groupId: number, competitionId: number) 
     method: 'POST',
     json: { competitionId },
   });
+/** Lo que está abierto y ese paso cerraría en el momento: todo o algunos cruces; no guarda nada. */
+export const fetchLinkOfficialClosing = (groupId: number, competitionId: number) =>
+  request<{ all: boolean; ties: number }>(
+    `/groups/${groupId}/competition/link-official/closing?competitionId=${competitionId}`,
+  );
 export const addCustomMatch = (
   groupId: number,
   homeTeamId: number,
@@ -280,7 +286,7 @@ export const joinGroup = (joinCode: string) =>
   request<Group>('/groups/join', {
     method: 'POST',
     json: { joinCode },
-    fallbackError: 'Grupo no encontrado o código inválido',
+    fallbackError: (status) => isCodeRejection(status) && 'Grupo no encontrado o código inválido',
   }).then((group) => {
     trackEvent('unirse_liga');
     return group;

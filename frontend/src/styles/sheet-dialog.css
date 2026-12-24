@@ -255,6 +255,21 @@
     font-weight: 700;
   }
 
+  .sheet-person-value {
+    flex-shrink: 0;
+    min-width: 2.25rem;
+    margin-left: auto;
+    color: var(--ink);
+    font-size: 0.9375rem;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+
+  /* «Tú» va junto al nombre: el borde es del marcador. */
+  .sheet-person:has(.sheet-person-value) .sheet-person-name {
+    flex: 0 1 auto;
+  }
+
   /* Grupos 1X2 de quién ha votado cada signo, dentro de la hoja. */
   .sheet-dialog .match-voters-group {
     gap: 2px;

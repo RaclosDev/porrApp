@@ -1,5 +1,6 @@
 import toast from 'react-hot-toast';
 import { celebrate } from '../utils/celebrate';
+import LoadError from './LoadError';
 import PaperLoading from './PaperLoading';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -14,7 +15,7 @@ import { myGroupsQuery } from '../services/queries';
 import { queryKeys } from '../services/queryKeys';
 import { LeagueAvatar } from './Avatar';
 import { errorMessage } from '../utils/errors';
-import { isApiError } from '../services/apiError';
+import { isApiError, isCodeRejection } from '../services/apiError';
 import type { Group } from '../types/api';
 import { isMatchBasedFormat } from '../utils/poolFormat';
 import { isScoreboardLeague } from '../utils/scoreboardLeague';
@@ -22,9 +23,6 @@ import { claimBoardPlayer } from '../services/endpoints/board';
 import { fetchPokerLeague, setPokerAttendance } from '../services/endpoints/poker';
 import { safeLocal } from '../services/safeStorage';
 import { TO_PENDING } from '../utils/toPending';
-
-/** Respuestas del servidor que dicen que ese código no vale; las demás pueden ser pasajeras. */
-const REJECTED = new Set([400, 404, 410]);
 
 /** Dónde empieza la liga recién abierta: las de jornadas en sus jornadas; el resto, en el inicio. */
 const landingOf = (tableLeague: boolean, poolFormat?: string | null) =>
@@ -101,7 +99,7 @@ export default function JoinRedirect() {
   // otras pantallas traen aquí mientras exista. Con la sesión puesta basta la dirección, y volver atrás
   // tiene que dejar salir. Un fallo de red o del servidor no olvida la de quien no ha entrado.
   const invitationValid = Boolean(preview);
-  const rejected = isApiError(invitation.error) && REJECTED.has(invitation.error.status);
+  const rejected = isApiError(invitation.error) && isCodeRejection(invitation.error.status);
   useEffect(() => {
     if (!normalizedCode || joining.current) return;
     if (rejected || (signedIn && !busy)) safeLocal.removeItem('pendingJoinCode');
@@ -275,10 +273,18 @@ export default function JoinRedirect() {
             )}
           </>
         )}
-        {(invitation.isError || !normalizedCode) && (
+        {rejected || !normalizedCode ? (
           <p role="alert">
             Esta invitación no está disponible. Pide un nuevo enlace a quien te invitó.
           </p>
+        ) : (
+          invitation.isError &&
+          !preview && (
+            <LoadError
+              message="No se ha podido abrir la invitación."
+              onRetry={invitation.refetch}
+            />
+          )
         )}
         {error && <FormError>{error}</FormError>}
         <button

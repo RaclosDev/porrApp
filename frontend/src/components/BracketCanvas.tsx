@@ -235,7 +235,7 @@ function computeActiveTab(
 
   const isMatchComplete = (match: CanvasMatch | undefined) => {
     if (!match) return false;
-    return isRealTeam(match.home) && isRealTeam(match.away);
+    return isRealTeam(match.home) && (Boolean(match.isBye) || isRealTeam(match.away));
   };
 
   const isRoundComplete = (roundIndex: number) => {
@@ -261,6 +261,8 @@ export type SlotTeam = BracketTeam | string | null | undefined;
 export interface CanvasMatch<T extends SlotTeam = SlotTeam> {
   home?: T;
   away?: T;
+  /** El equipo pasa sin jugar: no espera rival. */
+  isBye?: boolean;
 }
 
 export type RenderSlot<T extends SlotTeam = SlotTeam> = (

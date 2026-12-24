@@ -448,7 +448,7 @@ public class PokerLeagueService {
                 .map(ScoreTrackerPlayer::getUserId).collect(java.util.stream.Collectors.toSet());
         events.publishEvent(new PokerNotificationEvent(recipients,
                 new app.porrapp.service.notification.PushMessage(title, league.getName() + ". " + body,
-                        "/poker/mesa?group=" + league.getId(), "poker-clock-" + session.getId()),
+                        "/poker/mesa?group=" + league.getId() + "&torneo=" + session.getId(), "poker-clock-" + session.getId()),
                 current.endsAt() == null ? System.currentTimeMillis() + 300_000 : current.endsAt()));
     }
 

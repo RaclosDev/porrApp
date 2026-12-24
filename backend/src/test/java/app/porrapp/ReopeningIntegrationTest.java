@@ -297,7 +297,8 @@ class ReopeningIntegrationTest {
     void paidPrizesKeepTheirTerms() {
         League league = customLeague(PoolFormat.MATCH_DAY);
         String email = admin.getGoogleEmail();
-        var paid = List.of(new LeaguePrizesConfig.PaidTerms("Jornada 5", 500, 5, 100, List.of(70, 30)));
+        var paid = List.of(new LeaguePrizesConfig.PaidTerms(null, "Jornada 5", 500, 5, 100, List.of(70, 30)),
+                new LeaguePrizesConfig.PaidTerms("Jornada 9", "Jornada 9", 500, 1, 100, List.of(100)));
         prizes.save(league.getId(), new LeaguePrizesConfig(1000, 3, null, null, 0, List.of(100),
                 Map.of("Jornada 1", List.of("u" + member.getId())), paid), 0L, email);
 

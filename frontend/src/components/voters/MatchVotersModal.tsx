@@ -94,12 +94,16 @@ function MatchVotersSheet({
   homeTeam,
   awayTeam,
   onClose,
-  twoWay = false,
+  twoWay: onlyWinner = false,
   ...match
 }: MatchVotersModalProps & { voters: MatchVoters }) {
   const [filter, setFilter] = useState<Filter>('all');
   const [query, setQuery] = useState('');
   const { userId } = useSession();
+  const twoWay = onlyWinner || Boolean(voters.twoWay);
+  /** «2-1», si en el partido se predice el marcador y esta persona lo dio. */
+  const scoreOf = ({ homeScore, awayScore }: MatchVoter) =>
+    voters.scorePick && homeScore != null && awayScore != null ? `${homeScore}-${awayScore}` : '';
   const isMe = (voter: MatchVoter) => voter.userId === Number(userId);
 
   const allGroups: { key: Side; sign: string; title: string; list: MatchVoter[] }[] = [
@@ -119,8 +123,13 @@ function MatchVotersSheet({
       ...group,
       visible: group.list
         .filter(matches)
-        // Tú, el primero, como en las caras de la tarjeta.
-        .sort((a, b) => Number(isMe(b)) - Number(isMe(a))),
+        // Tú, el primero, como en las caras de la tarjeta; después, los marcadores iguales juntos.
+        .sort(
+          (a, b) =>
+            Number(isMe(b)) - Number(isMe(a)) ||
+            Number(!scoreOf(a)) - Number(!scoreOf(b)) ||
+            scoreOf(a).localeCompare(scoreOf(b)),
+        ),
     }))
     // Al buscar se ocultan las opciones sin nadie con ese nombre.
     .filter((group) => !needle || group.visible.length > 0);
@@ -206,6 +215,7 @@ function MatchVotersSheet({
                   name: voter.name,
                   avatarUrl: voter.avatarUrl,
                   badge: isMe(voter) ? 'Tú' : undefined,
+                  value: scoreOf(voter),
                 }))}
               />
             )}

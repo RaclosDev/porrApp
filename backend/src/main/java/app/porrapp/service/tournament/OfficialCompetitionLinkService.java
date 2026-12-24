@@ -53,11 +53,41 @@ public class OfficialCompetitionLinkService {
     private final MatchDateChangeRepository dateChanges;
     private static final PredictionDataConverter JSON = new PredictionDataConverter();
 
+    /**
+     * Lo que está abierto y pasar a la oficial cerraría en el momento.
+     *
+     * @param all  se cierra todo lo que quedaba abierto
+     * @param ties cruces que se cierran
+     */
+    public record Closing(boolean all, int ties) {
+    }
+
     @Transactional
     @CacheEvict(value = {"userGroups", "groupById", "groupByCode", "matches", "matchRadar"}, allEntries = true)
     public Edition link(Long leagueId, String email, Long competitionId) {
         Edition edition = editionRepository.findByLeagueIdAndStatus(leagueId, "ACTIVE")
                 .orElseThrow(() -> BusinessException.notFound("Liga no encontrada"));
+        move(edition, email, competitionId, true);
+        predictionRepository.flush();
+        Edition saved = editionRepository.save(edition);
+        scoreInvalidationService.invalidateEdition(saved.getId());
+        return saved;
+    }
+
+    /**
+     * Lo que cerraría {@link #link}, sin guardar nada: la transacción es de solo lectura, así que lo que se le
+     * cambia a la edición para calcularlo no llega a la base de datos. Falla igual que al pasarla.
+     */
+    @Transactional(readOnly = true)
+    public Closing closing(Long leagueId, String email, Long competitionId) {
+        Edition edition = editionRepository.findByLeagueIdAndStatus(leagueId, "ACTIVE")
+                .orElseThrow(() -> BusinessException.notFound("Liga no encontrada"));
+        return move(edition, email, competitionId, false);
+    }
+
+    /** @param translate también traduce las predicciones, que es lo que se guarda al pasarla de verdad */
+    private Closing move(Edition edition, String email, Long competitionId, boolean translate) {
+        Long leagueId = edition.getLeague().getId();
         LeagueAdmins.require(edition.getLeague(), email, "Solo el administrador puede cambiar la competición");
         Competition custom = edition.getCompetition();
         if (custom.getOwnerLeague() == null || !leagueId.equals(custom.getOwnerLeague().getId())) {
@@ -86,13 +116,13 @@ public class OfficialCompetitionLinkService {
             PredictionDataDTO data = prediction.getBracketData();
             if (data == null || data.getCustomRounds() == null) continue;
             filled |= !data.getCustomRounds().isEmpty();
+            if (!translate) continue;
             PredictionDataDTO copy = JSON.convertToEntityAttribute(JSON.convertToDatabaseColumn(data));
             // Con solo los grupos predichos no hay cuadro que pasar, y la oficial no los puntúa.
             if (data.getCustomRounds().isEmpty()) copy.setGroups(null);
             else translate(copy, names, officialFirst);
             prediction.setBracketData(copy);
         }
-        predictionRepository.flush();
 
         // Se conserva el modo de cierre elegido; las fechas pasan a ser las de los cruces oficiales.
         PredictionLockMode mode = edition.getLockMode() == null ? PredictionLockMode.FIXED_DATE : edition.getLockMode();
@@ -113,16 +143,32 @@ public class OfficialCompetitionLinkService {
         edition.setLockDate(lockDate);
         // Lo cerrado ya enseña lo de todos: con las fechas oficiales no puede volver a abrirse.
         CustomLockService.LockState after = customLockService.state(edition);
+        int[] officialTies = officialTies(customFirst, officialFirst, names);
         if (filled && !after.fullyLocked() && (before.fullyLocked()
-                || reopens(before, after, customFirst, officialTies(customFirst, officialFirst, names))
+                || reopens(before, after, customFirst, officialTies)
                 // Los cruces siguientes no tienen un equivalente seguro: vale con que uno se haya visto.
                 || customRounds.stream().skip(1).flatMap(List::stream).anyMatch(this::seenByMovingItsDate))) {
             throw BusinessException.conflict(
                     "Con ese cambio se volverían a abrir predicciones ya cerradas, que ya se ven. Inténtalo cuando se jueguen");
         }
-        Edition saved = editionRepository.save(edition);
-        scoreInvalidationService.invalidateEdition(saved.getId());
-        return saved;
+        return new Closing(after.fullyLocked() && !before.fullyLocked(), newlyClosed(before, after, officialTies));
+    }
+
+    /** Cruces oficiales cerrados cuyo equivalente personalizado seguía abierto. */
+    private static int newlyClosed(CustomLockService.LockState before, CustomLockService.LockState after,
+                                   int[] officialTie) {
+        int closed = 0;
+        for (int round = 0; round < after.picks().size(); round++) {
+            for (int index = 0; index < after.picks().get(round).size(); index++) {
+                int at = round;
+                int slot = index;
+                if (after.pickLocked(at, slot) && IntStream.range(0, officialTie.length)
+                        .noneMatch(tie -> officialTie[tie] >> at == slot && before.pickLocked(at, tie >> at))) {
+                    closed++;
+                }
+            }
+        }
+        return closed;
     }
 
     /** Algún cruce que ya se ha visto (cerrado, o vuelto a abrir cambiándole la fecha) quedaría abierto en el oficial. */

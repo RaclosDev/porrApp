@@ -117,7 +117,8 @@ public final class SurvivorRules {
     }
 
     /**
-     * Situación de un participante recorriendo las jornadas en orden. Una jornada con elección suma si
+     * Situación de un participante recorriendo las jornadas según se decidieron: caer en un partido aplazado no
+     * quita las superadas mientras tanto. Una jornada con elección suma si
      * la supera y gasta una vida si no. Una jornada sin elección gasta una vida en cuanto han empezado
      * todos sus partidos (ya no se puede elegir), salvo que empezara antes de que el participante
      * entrase en la liga. Sin vidas, queda eliminado.
@@ -143,31 +144,42 @@ public final class SurvivorRules {
             rounds.computeIfAbsent(round, key -> new ArrayList<>(List.of(pick.getMatch())));
         }
 
-        List<Map.Entry<String, List<Match>>> ordered = new ArrayList<>(rounds.entrySet());
-        ordered.sort(Comparator.comparing(entry -> firstStart(entry.getValue()),
-                Comparator.nullsLast(Comparator.naturalOrder())));
+        List<Outcome> outcomes = new ArrayList<>();
+        rounds.forEach((round, matches) -> {
+            MatchPrediction pick = pickByRound.get(round);
+            if (pick != null) {
+                if (isDecided(pick.getMatch())) {
+                    outcomes.add(new Outcome(round, pick.getMatch().getMatchDate(), survives(pick, settings), false));
+                }
+                return;
+            }
+            Instant first = firstStart(matches);
+            Instant last = lastStart(matches);
+            boolean countsForPlayer = startAt != null && first != null && !first.isBefore(startAt);
+            if (countsForPlayer && now != null && last != null && !last.isAfter(now)) {
+                outcomes.add(new Outcome(round, last, false, true));
+            }
+        });
+        outcomes.sort(Outcome.BY_DATE);
 
         int survived = 0;
         int lives = settings.lives();
-        for (Map.Entry<String, List<Match>> round : ordered) {
-            MatchPrediction pick = pickByRound.get(round.getKey());
-            if (pick != null) {
-                if (!isDecided(pick.getMatch())) continue;
-                if (survives(pick, settings)) {
-                    survived++;
-                } else if (--lives <= 0) {
-                    return new Standing(survived, true, pick.getMatch().getMatchDate(), round.getKey(), false, 0);
-                }
-                continue;
-            }
-            Instant first = firstStart(round.getValue());
-            Instant last = lastStart(round.getValue());
-            boolean countsForPlayer = startAt != null && first != null && !first.isBefore(startAt);
-            if (countsForPlayer && now != null && last != null && !last.isAfter(now) && --lives <= 0) {
-                return new Standing(survived, true, last, round.getKey(), true, 0);
+        for (Outcome outcome : outcomes) {
+            if (outcome.survived()) {
+                survived++;
+            } else if (--lives <= 0) {
+                return new Standing(survived, true, outcome.at(), outcome.round(), outcome.missed(), 0);
             }
         }
         return Standing.alive(survived, lives);
+    }
+
+    /** Cómo acabó una jornada para un participante, y cuándo se supo. */
+    private record Outcome(String round, Instant at, boolean survived, boolean missed) {
+        /** A la misma hora, antes lo superado: es lo que cuenta el desglose por jornada. */
+        static final Comparator<Outcome> BY_DATE = Comparator
+                .comparing(Outcome::at, Comparator.nullsLast(Comparator.<Instant>naturalOrder()))
+                .thenComparing(outcome -> !outcome.survived());
     }
 
     private static Instant firstStart(List<Match> matches) {

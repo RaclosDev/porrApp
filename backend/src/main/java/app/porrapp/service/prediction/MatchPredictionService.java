@@ -178,7 +178,7 @@ public class MatchPredictionService {
     }
 
     /** Si en el partido se puede predecir el marcador, además del signo. */
-    private static boolean picksScore(Edition edition, Match match, ScoringRuleSet rules) {
+    static boolean picksScore(Edition edition, Match match, ScoringRuleSet rules) {
         return rules.getScorePrediction() == 1 && edition.getPoolFormat() != PoolFormat.SURVIVOR
                 && Sport.allowsDraws(match);
     }

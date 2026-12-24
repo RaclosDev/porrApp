@@ -59,7 +59,15 @@ export default function MatchCard({
       (match.fight.weightClass ? weightClassLabel(match.fight.weightClass) : null))
     : null;
   // Un empate de Copa decidido en los penaltis, o un partido que fue a la prórroga, lo dice bajo el marcador.
-  const note = hasScore && match.finished ? resultNote(match.displayClock) : null;
+  // En un cuadro propio, que solo guarda el marcador y el ganador, dice quién pasa.
+  const drawWinner =
+    match.round?.startsWith('bracket-') && match.home_score === match.away_score
+      ? match.winner
+      : null;
+  const note =
+    hasScore && match.finished
+      ? (resultNote(match.displayClock) ?? (drawWinner && `Pasa ${drawWinner}`))
+      : null;
   // Las fotos van dentro de la tarjeta: bajo cada equipo y, en las jornadas, el empate bajo el marcador.
   const voterStack = (list: MatchVoter[], label: string) =>
     voters && onShowVoters ? (

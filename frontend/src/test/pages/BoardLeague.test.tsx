@@ -271,6 +271,7 @@ describe('Mesa de la liga de juegos', () => {
   it('quien entra sin jugador dice quién es; con torneo hoy, enlaza a él', async () => {
     state.league = league({
       myPlayerId: null,
+      canSayWho: true,
       playing: [summary({ id: 502, status: 'PLAYING' }), summary({ id: 505, status: 'PLAYING' })],
       tonight: { ...league().tonight!, format: 'SWISS' },
       upcoming: [{ ...league().upcoming[0], title: null, attendance: [] }],
@@ -784,10 +785,26 @@ describe('Ajustes de la liga', () => {
   });
 
   it('sin jugador propio: «Soy yo»', async () => {
-    state.league = league({ myPlayerId: null });
+    state.league = league({ myPlayerId: null, canSayWho: true });
     show('/liga-juegos');
     fireEvent.click((await screen.findAllByRole('button', { name: 'Soy yo' }))[0]);
     await waitFor(() => expect(sent('PUT', '/board/9/me')).toBeDefined());
+  });
+
+  it('quien acaba de entrar puede decir que ya estaba apuntado, o que es nuevo', async () => {
+    state.league = league({ admin: false, canSayWho: true });
+    show('/');
+    fireEvent.click(await screen.findByRole('button', { name: 'Soy nuevo' }));
+    await waitFor(() => expect(sent('PUT', '/board/9/me')).toBeDefined());
+    fireEvent.click(await screen.findByRole('button', { name: 'Soy Bea' }));
+  });
+
+  it('si el servidor no lo pregunta, no sale ni en Inicio ni en Liga', async () => {
+    state.league = league({ admin: false, canSayWho: false });
+    show('/').unmount();
+    show('/liga-juegos');
+    await screen.findByText('Bea');
+    expect(screen.queryByRole('button', { name: 'Soy yo' })).not.toBeInTheDocument();
   });
 
   it('juegos: cambiar las reglas, borrar y añadir del catálogo', async () => {

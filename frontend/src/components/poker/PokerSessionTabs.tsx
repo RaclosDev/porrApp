@@ -14,6 +14,15 @@ export const pokerNewSessionLink = `${pokerRoutes.table.to}?nuevo=1`;
 export const pokerTableLink = (session: PokerSession) =>
   `${pokerRoutes.table.to}?torneo=${session.id}`;
 
+/** Lo que distingue a un torneo de los otros de su día: la hora, el lugar o, si no, su número. */
+function sameDayMark(session: PokerSession, sessions: PokerSession[]) {
+  const sameDay = sessions.filter(({ date }) => date === session.date);
+  if (sameDay.length < 2) return null;
+  const marks = [(s: PokerSession) => s.time, (s: PokerSession) => s.place?.name];
+  const mark = marks.find((of) => new Set(sameDay.map((s) => of(s) ?? '')).size === sameDay.length);
+  return mark ? mark(session) : sameDay.filter(({ id }) => id <= session.id).length;
+}
+
 /**
  * Con varios torneos abiertos a la vez, una pestaña por torneo para pasar de uno a otro.
  * Marca en cuál está el jugador apuntado y cuál está en juego.
@@ -50,9 +59,15 @@ export default function PokerSessionTabs({
             : session.entries.some((entry) => entry.playerId === myPlayerId)
               ? 'Apuntado'
               : null;
+        const mark = sameDayMark(session, sessions);
         return {
           id: String(session.id),
-          label: <span className="first-letter:uppercase">{shortDate(session.date)}</span>,
+          label: (
+            <span className="first-letter:uppercase">
+              {shortDate(session.date)}
+              {mark && ` · ${mark}`}
+            </span>
+          ),
           count: note ?? undefined,
         };
       })}

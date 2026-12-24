@@ -7,6 +7,7 @@ import app.porrapp.model.Match;
 import app.porrapp.model.MatchSelectionMode;
 import app.porrapp.model.MatchStatusNormalized;
 import app.porrapp.model.PoolFormat;
+import app.porrapp.model.Team;
 import app.porrapp.model.TennisScope;
 import app.porrapp.repository.MatchRepository;
 import app.porrapp.service.prediction.MatchSelectionService;
@@ -137,6 +138,40 @@ class LeagueClosureTest {
         assertThat(LeagueClosure.isFinished(edition(custom), List.of(semiA, semiB), NOW)).isFalse();
         assertThat(LeagueClosure.isFinished(edition(custom),
                 List.of(semiA, semiB, played(custom, "bracket-2", null)), NOW)).isTrue();
+    }
+
+    private static Match tie(Competition competition, String round, boolean finished, boolean rival) {
+        return Match.builder().competition(competition).round(round).finished(finished)
+                .homeTeam(Team.builder().name("Local").build())
+                .awayTeam(rival ? Team.builder().name("Visitante").build() : null).build();
+    }
+
+    @Test
+    @DisplayName("Un descanso no deja abierto un cuadro personalizado, pero quien aún espera rival sí")
+    void aByeDoesNotKeepACustomBracketOpen() {
+        Competition custom = Competition.builder().id(9L).formatType("TOURNAMENT")
+                .ownerLeague(League.builder().id(1L).build()).build();
+        Match semi = tie(custom, "bracket-1", true, true);
+        Match bye = tie(custom, "bracket-1", false, false);
+
+        assertThat(LeagueClosure.isFinished(edition(custom),
+                List.of(semi, bye, tie(custom, "bracket-2", true, true)), NOW)).isTrue();
+        assertThat(LeagueClosure.isFinished(edition(custom),
+                List.of(semi, bye, tie(custom, "bracket-2", false, true)), NOW)).isFalse();
+        // La final con un solo equipo no es un descanso: le falta el rival.
+        assertThat(LeagueClosure.isFinished(edition(custom),
+                List.of(semi, bye, tie(custom, "bracket-2", false, false)), NOW)).isFalse();
+    }
+
+    @Test
+    @DisplayName("Un cruce oficial sin rival todavía mantiene abierta la liga")
+    void anOfficialTieWaitingForItsRivalKeepsItOpen() {
+        Competition cup = competition("esp.copa_del_rey", "TOURNAMENT");
+        Match done = tie(cup, "final", true, true);
+        done.setMatchDate(NOW.minus(Duration.ofHours(2)));
+
+        assertThat(LeagueClosure.isFinished(edition(cup), List.of(done), NOW)).isTrue();
+        assertThat(LeagueClosure.isFinished(edition(cup), List.of(done, tie(cup, "final", false, false)), NOW)).isFalse();
     }
 
     @Test

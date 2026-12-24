@@ -196,12 +196,28 @@ it('abre directamente la liga de quien ya es miembro', async () => {
 });
 
 it('muestra una invitación inválida sin ofrecer acceso ni alta', async () => {
-  vi.mocked(fetchGroupInvitationPreview).mockRejectedValue(new Error('No existe'));
+  vi.mocked(fetchGroupInvitationPreview).mockRejectedValue(new ApiError(404, 'No existe'));
   showInvitation();
   expect(await screen.findByRole('alert')).toHaveTextContent('Esta invitación no está disponible');
   expect(screen.queryByRole('button', { name: 'Continuar con Google' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Reintentar' })).not.toBeInTheDocument();
   expect(joinGroup).not.toHaveBeenCalled();
 });
+
+it.each([500, 429, 0])(
+  'un fallo pasajero (%i) no da la invitación por mala: deja reintentar y la abre',
+  async (status) => {
+    vi.mocked(fetchGroupInvitationPreview).mockRejectedValueOnce(new ApiError(status, 'Fallo'));
+    showInvitation();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'No se ha podido abrir la invitación',
+    );
+    expect(screen.queryByText(/no está disponible/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+    expect(await screen.findByRole('heading', { name: 'Tebas League' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  },
+);
 
 it('con el enlace «este eres tú» se queda con el jugador apuntado a mano', async () => {
   const mus = group({ id: 9, name: 'Mus de los jueves', kind: 'SCOREBOARD' });

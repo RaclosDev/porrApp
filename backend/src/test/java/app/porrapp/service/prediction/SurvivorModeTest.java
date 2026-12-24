@@ -90,6 +90,32 @@ class SurvivorModeTest {
         }
 
         @Test
+        void losingAPostponedMatchKeepsTheRoundsSurvivedMeanwhile() {
+            Instant months = day.plus(180, ChronoUnit.DAYS);
+            Match postponed = match(1, "Jornada 1", MADRID, BETIS, months);
+            Match onTime = played(4, "Jornada 1", SEVILLA, BARCA, 1, 0, day);
+            Match second = played(2, "Jornada 2", BARCA, SEVILLA, 2, 0, day.plus(7, ChronoUnit.DAYS));
+            Match third = played(3, "Jornada 3", BETIS, SEVILLA, 2, 0, day.plus(14, ChronoUnit.DAYS));
+            List<Match> calendar = List.of(postponed, onTime, second, third);
+            List<MatchPrediction> later = List.of(pick(null, second, "1"), pick(null, third, "1"));
+            List<MatchPrediction> all = List.of(pick(null, postponed, "1"), later.get(0), later.get(1));
+            assertEquals(2, SurvivorRules.standing(all, calendar, day.minusSeconds(60), day.plus(20, ChronoUnit.DAYS)).survived());
+
+            postponed.setFinished(true);
+            postponed.setHomeScore(0);
+            postponed.setAwayScore(1);
+            // Con su equipo perdiendo el aplazado, o sin haber elegido en esa jornada.
+            for (List<MatchPrediction> picks : List.of(all, later)) {
+                SurvivorRules.Standing standing =
+                        SurvivorRules.standing(picks, calendar, day.minusSeconds(60), months.plusSeconds(7200));
+                assertTrue(standing.eliminated());
+                assertEquals("Jornada 1", standing.eliminatedRound());
+                assertEquals(months, standing.eliminatedAt());
+                assertEquals(2, standing.survived());
+            }
+        }
+
+        @Test
         void leagueSettingsChangePointsLivesAndDraws() {
             SurvivorRules.Settings settings = new SurvivorRules.Settings(3, 2, true);
             assertEquals(3, SurvivorRules.score("1", 2, 0, MADRID, settings).totalPoints());

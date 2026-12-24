@@ -14,6 +14,10 @@ import {
 import { getPasskey, passkeysSupported } from '../../utils/webauthn';
 import { useAppStore } from '../../store/useAppStore';
 import { ApiError } from '../../services/apiError';
+import {
+  forgetPendingRegistration,
+  rememberPendingRegistration,
+} from '../../services/pendingRegistration';
 import type { LoginResponse } from '../../types/api';
 
 vi.mock('../../services/api', () => ({
@@ -415,10 +419,32 @@ it('tras recargar la página sigue en el paso del código, sin haber guardado la
   fireEvent.change(screen.getByLabelText('Código'), { target: { value: '123456' } });
   fireEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Escribe la contraseña');
-  fireEvent.change(screen.getByLabelText('Contraseña'), { target: { value: 'clave-larga-9' } });
+  fireEvent.change(screen.getByLabelText('La contraseña que elegiste'), {
+    target: { value: 'clave-larga-9' },
+  });
   fireEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }));
 
   await signedInAndLeft();
   expect(confirmRegistration).toHaveBeenCalledWith('ana@ejemplo.es', '123456', 'clave-larga-9');
   expect(sessionStorage.getItem('porrapp:registro-pendiente')).toBeNull();
 });
+
+it.each([
+  [400, 'El código no es correcto. Revísalo en el correo.', 'El código o la contraseña no son'],
+  [410, 'El código ha caducado o ya no vale.', 'El código ha caducado'],
+])(
+  'tras recargar, un %i dice qué puede fallar: el código, la contraseña o que ha caducado',
+  async (status, message, shown) => {
+    sessionStorage.clear();
+    rememberPendingRegistration('ana@ejemplo.es');
+    vi.mocked(confirmRegistration).mockRejectedValue(new ApiError(status, message));
+    renderAuthPage();
+    fireEvent.change(screen.getByLabelText('Código'), { target: { value: '123456' } });
+    fireEvent.change(screen.getByLabelText('La contraseña que elegiste'), {
+      target: { value: 'otra-clave-9' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(shown);
+    forgetPendingRegistration();
+  },
+);
