@@ -221,11 +221,11 @@ function SheetView({
         (version) => deleteEntry(league.id, id, entryId, version),
         'No se pudo borrar',
       )),
-    finish: (points) =>
-      void write(
+    finish: async (points) =>
+      !!(await write(
         (version) => finishMatch(league.id, id, version, undefined, points),
         'No se pudo terminar',
-      ),
+      )),
     reopen: () =>
       void board.changeMatch(() => enqueue(() => reopenMatch(league.id, id)), 'No se pudo reabrir'),
     rematch: async () => {
@@ -305,7 +305,7 @@ function SheetView({
           </Link>
         </div>
       </header>
-      {regrouping ? (
+      {regrouping && (
         <Regroup
           match={current}
           names={names}
@@ -319,11 +319,16 @@ function SheetView({
             if (next) setRegrouping(false);
           }}
         />
-      ) : (
-        <section className="paper-panel album-sheet poker-panel">
-          <MatchSheet match={current} names={names} actions={actions} />
-        </section>
       )}
+      {/* Detrás de «Cambiar equipos» sigue montada: cancelar no pierde lo escrito. Con lados nuevos, empieza otra. */}
+      <section className="paper-panel album-sheet poker-panel" hidden={regrouping}>
+        <MatchSheet
+          key={current.sides.map((side) => side.id).join()}
+          match={current}
+          names={names}
+          actions={actions}
+        />
+      </section>
     </>
   );
 }

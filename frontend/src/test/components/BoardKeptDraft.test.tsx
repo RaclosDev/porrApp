@@ -1,8 +1,9 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import MatchSheet from '../../components/board/MatchSheet';
 import type { SheetActions } from '../../components/board/sheet/sheetTypes';
 import type { BoardMatch, BoardRules, BoardSheet } from '../../services/endpoints/board';
+import { confirmAction } from '../../utils/confirmAction';
 import { finished, match, names } from '../boardFixtures';
 
 vi.mock('../../utils/confirmAction', () => ({ confirmAction: vi.fn(async () => false) }));
@@ -135,5 +136,93 @@ describe('lo escrito cuando otro cierra la partida', () => {
     type('Puntos de Ana', '');
     rerender(sheet(closed(base)));
     expect(screen.queryByLabelText('Puntos de Ana')).not.toBeInTheDocument();
+  });
+});
+
+describe('terminar o salir con algo escrito', () => {
+  const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+
+  it('la ronda sin apuntar se pregunta; cancelar no pierde nada y «Terminar sin ella» termina', async () => {
+    const base = match('ROUND_POINTS');
+    vi.mocked(act.finish).mockResolvedValue(true);
+    const { rerender } = render(sheet(base));
+    press('Terminar partida');
+    expect(act.finish).toHaveBeenCalledTimes(1);
+    expect(confirmAction).not.toHaveBeenCalled();
+
+    type('Puntos de Ana', '40');
+    press('Terminar partida');
+    await waitFor(() =>
+      expect(confirmAction).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: 'Hay una ronda sin apuntar',
+          confirmLabel: 'Terminar sin ella',
+        }),
+      ),
+    );
+    expect(act.finish).toHaveBeenCalledTimes(1);
+    expect(screen.getByLabelText('Puntos de Ana')).toHaveValue('40');
+
+    vi.mocked(confirmAction).mockResolvedValueOnce(true);
+    press('Terminar partida');
+    await waitFor(() => expect(act.finish).toHaveBeenCalledTimes(2));
+    // Ya se ha dicho que sin ella: no se queda colgando como si la hubiera cerrado otro.
+    rerender(sheet(closed(base)));
+    expect(screen.queryByLabelText('Puntos de Ana')).not.toBeInTheDocument();
+  });
+
+  it('si no se pudo terminar, lo escrito sigue ahí', async () => {
+    vi.mocked(act.finish).mockResolvedValue(false);
+    vi.mocked(confirmAction).mockResolvedValueOnce(true);
+    const base = match('ROUND_POINTS');
+    const { rerender } = render(sheet(base));
+    type('Puntos de Ana', '40');
+    press('Terminar partida');
+    await waitFor(() => expect(act.finish).toHaveBeenCalled());
+    await waitFor(() => {
+      rerender(sheet(closed(base)));
+      expect(screen.getByLabelText('Puntos de Ana')).toHaveValue('40');
+    });
+  });
+
+  it('«Repartir y terminar» y el aviso de partida decidida también preguntan', async () => {
+    const { unmount } = render(sheet(match('ROUND_POINTS', { leagueSystem: 'MANUAL' })));
+    type('Puntos de liga de Ana', '3');
+    type('Puntos de Ana', '40');
+    press('Repartir y terminar');
+    await waitFor(() => expect(confirmAction).toHaveBeenCalledTimes(1));
+    unmount();
+
+    const base = match('ROUND_POINTS', { target: 100 });
+    const decided = {
+      ...base,
+      state: { ...base.state, finished: true, reason: 'TARGET' as const },
+    };
+    render(sheet(decided));
+    fireEvent.click(screen.getByRole('button', { name: '1: corregir' }));
+    type('Puntos de Ana', '40');
+    press('Terminar partida');
+    await waitFor(() =>
+      expect(confirmAction).toHaveBeenLastCalledWith(
+        expect.objectContaining({ title: 'Hay una corrección sin guardar' }),
+      ),
+    );
+    expect(act.finish).not.toHaveBeenCalled();
+  });
+
+  it('revancha y otro juego preguntan solo si queda algo escrito que otro dejó fuera', async () => {
+    const base = match('ROUND_POINTS');
+    const { rerender } = render(sheet(base));
+    type('Puntos de Ana', '40');
+    rerender(sheet(closed(base)));
+    press('Revancha');
+    press('Otro juego');
+    await waitFor(() => expect(confirmAction).toHaveBeenCalledTimes(2));
+    expect(act.rematch).not.toHaveBeenCalled();
+    expect(act.newGame).not.toHaveBeenCalled();
+    press('Borrar lo escrito');
+    press('Revancha');
+    expect(act.rematch).toHaveBeenCalled();
+    expect(confirmAction).toHaveBeenCalledTimes(2);
   });
 });

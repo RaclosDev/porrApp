@@ -6,7 +6,7 @@ import type { EntryInputProps } from './sheetTypes';
 /** Lo que dura en la cabeza la ronda que se acaba de jugar: después, un toque ya es de otra. */
 const JUST_ARRIVED_MS = 15_000;
 
-const roundName = (match: BoardMatch) =>
+export const roundName = (match: BoardMatch) =>
   match.sheet === 'SETS' ? 'mano' : match.sheet === 'VERSUS' ? 'partida' : 'ronda';
 
 /** «La ronda 1 ya está apuntada»: la última de la hoja. */

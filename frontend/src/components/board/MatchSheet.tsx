@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import './boardExtras.css';
 import type { BoardMatch, BoardSide } from '../../services/endpoints/board';
+import { confirmAction } from '../../utils/confirmAction';
 import { celebrate } from '../../utils/celebrate';
 import { formatDay, isSingleShot, isSolo, rulesSummary, sideName } from './boardFormat';
 import EntryInput from './sheet/EntryInput';
@@ -12,6 +13,7 @@ import SheetResult from './sheet/SheetResult';
 import SheetScore from './sheet/SheetScore';
 import { entryKey, useDrafts, useFormKey } from './sheet/draft';
 import { finishedText } from './sheet/finishedText';
+import { roundName } from './sheet/lateRound';
 import type { SheetActions } from './sheet/sheetTypes';
 
 interface Props {
@@ -25,9 +27,9 @@ interface Props {
  * y lo que le falta a cada uno, cómo apuntar lo siguiente, los apuntes hechos (tocar uno lo corrige) y,
  * al acabar, el podio. Todos los cálculos vienen del servidor.
  */
-export default function MatchSheet({ match, names, actions }: Props) {
+export default function MatchSheet({ match, names, actions: doing }: Props) {
   const playing = match.status === 'PLAYING';
-  const editable = !!actions && match.canEdit && playing;
+  const editable = !!doing && match.canEdit && playing;
   const label = (side: BoardSide) => sideName(side, (id) => names.get(id) ?? '?');
   const single = isSingleShot(match.sheet, match.rules);
   // «Gana el juego» apunta de un toque: unos segundos para deshacerlo si fue sin querer.
@@ -61,6 +63,45 @@ export default function MatchSheet({ match, names, actions }: Props) {
   // Con algo escrito sin guardar, el formulario sigue siendo el mismo aunque otro cierre la partida o la reabra.
   const { pending, on } = useDrafts();
   const inputKey = useFormKey(pending.entry, entryKey(reopened));
+  const unsaved = !!pending.entry || !!pending.edit;
+  // «Terminar sin ella»: al cerrarse la partida, lo escrito se va en vez de quedarse con su aviso.
+  const [dropped, setDropped] = useState(false);
+  if (dropped && !unsaved) setDropped(false);
+  const keeps = { entry: pending.entry && !dropped, edit: pending.edit && !dropped };
+  const leave = async (go: () => void) => {
+    // Los datos extra se guardan solos al salir del campo, si aún se puede.
+    const written = unsaved || pending.points || (pending.fields && !match.canEdit);
+    const sure =
+      !written ||
+      (await confirmAction({
+        title: 'Hay algo escrito sin guardar',
+        message: 'Si sigues, se pierde.',
+        confirmLabel: 'Seguir',
+      }));
+    if (sure) go();
+  };
+  const actions: SheetActions | undefined = doing && {
+    ...doing,
+    finish: async (points) => {
+      if (unsaved) {
+        const correcting = pending.edit || !!reopened;
+        const sure = await confirmAction({
+          title: correcting
+            ? 'Hay una corrección sin guardar'
+            : `Hay una ${roundName(match)} sin apuntar`,
+          message: 'Si terminas ahora, no cuenta.',
+          confirmLabel: 'Terminar sin ella',
+        });
+        if (!sure) return false;
+        setDropped(true);
+      }
+      const ok = (await doing.finish(points)) !== false;
+      if (!ok) setDropped(false);
+      return ok;
+    },
+    rematch: () => void leave(doing.rematch),
+    newGame: () => void leave(doing.newGame),
+  };
 
   return (
     <div className="board-sheet">
@@ -76,7 +117,7 @@ export default function MatchSheet({ match, names, actions }: Props) {
 
       {!playing && <SheetResult match={match} names={names} label={label} />}
 
-      {editable && match.state.finished && !single && !manual && (
+      {actions && editable && match.state.finished && !single && !manual && (
         <div className="board-banner panel-in" role="status">
           <span>{finishedText(match, label)}</span>
           <button
@@ -90,7 +131,7 @@ export default function MatchSheet({ match, names, actions }: Props) {
         </div>
       )}
 
-      {actions && (canNote || pending.entry) && (
+      {actions && (canNote || keeps.entry) && (
         <EntryInput
           key={inputKey}
           match={match}
@@ -103,7 +144,7 @@ export default function MatchSheet({ match, names, actions }: Props) {
         />
       )}
 
-      {editable && undoWin && match.entries.length > 0 && (
+      {actions && editable && undoWin && match.entries.length > 0 && (
         <p className="board-undo panel-in" role="status">
           <span>
             Juego para <strong>{undoWin}</strong>.
@@ -137,7 +178,7 @@ export default function MatchSheet({ match, names, actions }: Props) {
         />
       )}
 
-      {(pending.edit ||
+      {(keeps.edit ||
         (match.entries.length > 0 &&
           !(
             single &&
@@ -147,7 +188,7 @@ export default function MatchSheet({ match, names, actions }: Props) {
         <EntryList
           match={match}
           label={label}
-          actions={editable || pending.edit ? actions : undefined}
+          actions={editable || keeps.edit ? actions : undefined}
           closed={!editable}
           onDraft={on.edit}
           written={pending.edit}

@@ -12,8 +12,8 @@ export interface SheetActions {
   add: (values: BoardValue[], seen?: number) => Promise<boolean>;
   edit: (entryId: number, values: BoardValue[]) => Promise<boolean>;
   remove: (entryId: number) => Promise<boolean>;
-  /** Con los puntos de liga a mano, los que se lleva cada lado. */
-  finish: (points?: Record<number, number>) => void;
+  /** Con los puntos de liga a mano, los que se lleva cada lado; resuelve false si no se ha podido terminar. */
+  finish: (points?: Record<number, number>) => Promise<boolean> | void;
   reopen: () => void;
   rematch: () => void;
   newGame: () => void;

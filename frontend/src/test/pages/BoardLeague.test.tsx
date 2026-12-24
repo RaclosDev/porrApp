@@ -521,6 +521,15 @@ describe('Hoja de la partida', () => {
     });
   });
 
+  it('cancelar «Cambiar equipos» deja la ronda escrita como estaba', async () => {
+    state.match = match('ROUND_POINTS', { teams: 'TEAMS' }, { entries: [] });
+    show('/partida?m=501');
+    fireEvent.change(await screen.findByLabelText('Puntos de Ana'), { target: { value: '4' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Cambiar equipos' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    expect(screen.getByLabelText('Puntos de Ana')).toHaveValue('4');
+  });
+
   it('por bandos: reabierta, se cambian los bandos sin perder el resultado; en torneo, no', async () => {
     state.match = match('WINNER', { teams: 'FACTIONS' });
     const { unmount } = show('/partida?m=501');
