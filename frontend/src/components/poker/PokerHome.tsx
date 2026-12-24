@@ -67,10 +67,13 @@ export default function PokerHome({
   const champions = (latest?.results ?? [])
     .filter((result) => result.place === 1)
     .sort((a, b) => b.prizeCents - b.paidCents - (a.prizeCents - a.paidCents));
-  const podium = pokerStandings(sessions ?? []).slice(0, 3);
+  const podium = pokerStandings(sessions ?? [], league.players).slice(0, 3);
   const crowned = lastWinnerIds(sessions);
   // Un adelanto del Hall of Fame: cuatro títulos con quien los lleva.
-  const titles = useMemo(() => pokerHallOfFame(sessions ?? []), [sessions]);
+  const titles = useMemo(
+    () => pokerHallOfFame(sessions ?? [], { players: league.players }),
+    [sessions, league.players],
+  );
 
   return (
     <div className="home-dashboard-grid poker-home-grid">

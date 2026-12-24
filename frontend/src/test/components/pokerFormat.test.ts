@@ -57,6 +57,34 @@ describe('settlements', () => {
   });
 });
 
+describe('el nombre de quien ha cambiado de apodo', () => {
+  // Del más reciente al más antiguo, como llega el histórico.
+  const history = [
+    { ...session(2, [result(1, 'Anita', 1, 1000, 3000), result(2, 'Luisín', 2, 1000, 0)]) },
+    { ...session(1, [result(1, 'Ana', 1, 1000, 3000), result(2, 'Luis', 2, 1000, 500)]) },
+  ].map((one, index) => ({ ...one, date: index ? '2025-12-01' : '2026-12-01' }));
+  const namesOf = (rows: { name: string }[]) => rows.map(({ name }) => name);
+
+  it('es el de ahora en la liga o, si ya no está, el de su torneo más reciente', () => {
+    expect(namesOf(pokerStandings(history, [{ id: 1, name: 'Ana B.' }]))).toEqual([
+      'Ana B.',
+      'Luisín',
+    ]);
+    expect(namesOf(pokerStandings(history))).toEqual(['Anita', 'Luisín']);
+  });
+
+  it('también en el Salón de la fama, aunque se mire un año anterior', () => {
+    const holders = (season: number | null) =>
+      new Set(
+        pokerHallOfFame(history, { season, players: [{ id: 1, name: 'Ana B.' }] }).flatMap(
+          ({ podium }) => namesOf(podium),
+        ),
+      );
+    expect(holders(null)).toEqual(new Set(['Ana B.', 'Luisín']));
+    expect(holders(2025)).toEqual(new Set(['Ana B.', 'Luisín']));
+  });
+});
+
 describe('pokerStandings: rachas', () => {
   it('cuenta los podios seguidos hasta el último torneo y la mejor racha', () => {
     // El histórico llega del más reciente al más antiguo.

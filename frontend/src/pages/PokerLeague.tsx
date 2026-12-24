@@ -296,7 +296,7 @@ export default function PokerLeague({
 
   return (
     <RosterFaces players={league.players}>
-      <PokerProfiles sessions={history.data}>
+      <PokerProfiles sessions={history.data} players={league.players}>
         <SupportDialog
           variant="tip"
           open={showTip !== undefined}
@@ -621,9 +621,9 @@ export default function PokerLeague({
                 }}
               />
             ) : view === 'hallOfFame' ? (
-              <PokerHallOfFame sessions={history.data ?? []} />
+              <PokerHallOfFame sessions={history.data ?? []} players={league.players} />
             ) : (
-              <PokerStatistics sessions={history.data ?? []} />
+              <PokerStatistics sessions={history.data ?? []} players={league.players} />
             ))}
         </section>
       </PokerProfiles>

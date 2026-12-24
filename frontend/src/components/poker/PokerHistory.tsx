@@ -26,6 +26,7 @@ import {
   euros,
   percent,
   pokerStandings,
+  type PokerNames,
   settlements,
   shortDate,
   signedEuros,
@@ -515,8 +516,14 @@ function SortIcon() {
 /** Rentabilidad: neto entre lo aportado; no existe si el jugador nunca puso dinero. */
 const roi = (row: Standing) => (row.paid > 0 ? (row.prizes - row.paid) / row.paid : null);
 
-export function PokerStatistics({ sessions }: { sessions: PokerSession[] }) {
-  const standings = pokerStandings(sessions);
+export function PokerStatistics({
+  sessions,
+  players,
+}: {
+  sessions: PokerSession[];
+  players?: PokerNames;
+}) {
+  const standings = pokerStandings(sessions, players);
   const rankOf = new Map(standings.map((row) => [row.playerId, row.rank]));
   const [sort, setSort] = useState<{ column: number; ascending: boolean } | null>(null);
   const [tabId, setTabId] = useState(statisticTabs[0].id);

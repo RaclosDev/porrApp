@@ -86,7 +86,10 @@ beforeEach(() => {
   });
 });
 
-function show(path = '/poker/mesa', view: 'home' | 'table' = 'table') {
+function show(
+  path = '/poker/mesa',
+  view: 'home' | 'table' | 'statistics' | 'hallOfFame' | 'history' = 'table',
+) {
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
@@ -233,4 +236,19 @@ it('«Deshacer» lleva cómo quedó el jugador tras la marca, no cómo está al 
     playerId: 2,
     seen: { rebuys: 1, addOns: 0, out: false },
   });
+});
+
+it('tras cambiar de apodo, Datos, el podio y la ficha dicen el nombre de ahora', async () => {
+  league = leagueWith([], { players: [{ id: 1, name: 'Anita', guest: false }] });
+  history = [closed];
+  const home = show('/', 'home');
+  expect(await screen.findByRole('list', { name: /Podio de la liga/ })).toHaveTextContent('Anita');
+  home.unmount();
+  const data = show('/poker/estadisticas', 'statistics');
+  expect(await screen.findByRole('table')).toHaveTextContent('Anita');
+  data.unmount();
+  // El histórico enseña el torneo como se jugó; la ficha que abre, el jugador de hoy.
+  show('/poker/historico', 'history');
+  fireEvent.click((await screen.findAllByRole('button', { name: 'Ver el perfil de Ana' }))[0]);
+  expect(await screen.findByRole('dialog', { name: 'Perfil de Anita' })).toBeInTheDocument();
 });

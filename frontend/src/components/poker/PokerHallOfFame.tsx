@@ -5,7 +5,7 @@ import { RosterAvatar } from '../RosterFaces';
 import Tabs from '../Tabs';
 import HallBadge from './HallBadge';
 import type { PokerSession } from '../../services/endpoints/poker';
-import { pokerHallOfFame, type HallTitle } from './pokerFormat';
+import { pokerHallOfFame, type HallTitle, type PokerNames } from './pokerFormat';
 import { pokerRoutes } from './pokerRoutes';
 
 type Period = 'all' | 'year';
@@ -75,13 +75,19 @@ function TitleSheet({ title, onClose }: { title: HallTitle; onClose: () => void 
   );
 }
 
-export default function PokerHallOfFame({ sessions }: { sessions: PokerSession[] }) {
+export default function PokerHallOfFame({
+  sessions,
+  players,
+}: {
+  sessions: PokerSession[];
+  players?: PokerNames;
+}) {
   const [period, setPeriod] = useState<Period>('all');
   const [openId, setOpenId] = useState<string | null>(null);
   const year = new Date().getFullYear();
   const titles = useMemo(
-    () => pokerHallOfFame(sessions, { season: period === 'year' ? year : null }),
-    [sessions, period, year],
+    () => pokerHallOfFame(sessions, { season: period === 'year' ? year : null, players }),
+    [sessions, players, period, year],
   );
   const opened = titles.find((title) => title.id === openId);
   return (
