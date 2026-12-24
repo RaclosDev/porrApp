@@ -73,6 +73,7 @@ class ConcurrentWritesIntegrationTest {
     @Autowired private LeaderboardService leaderboard;
     @Autowired private MatchPointsService matchPoints;
     @Autowired private MatchPredictionService matchPredictionService;
+    @Autowired private app.porrapp.service.prediction.FriendPredictionsService friendPredictions;
     @Autowired private LeaguePaymentService payments;
     @Autowired private LeagueMembershipService membershipService;
     @Autowired private LeagueFactory leagueFactory;
@@ -228,6 +229,41 @@ class ConcurrentWritesIntegrationTest {
         assertThat(predict(edition, admin, pick(open, "2"), pick(started, "1"))).contains("está bloqueada");
         assertThat(matchPredictions.findByPredictionId(prediction(edition, admin).getId()))
                 .singleElement().satisfies(kept -> assertThat(kept.getPredictionSign()).isEqualTo("1"));
+    }
+
+    @Test
+    @DisplayName("Un partido oficial cerrado que el proveedor retrasa sigue cerrado y a la vista; aplazado, se abre y se oculta")
+    void aDelayedOfficialMatchStaysClosed() {
+        for (PoolFormat format : List.of(PoolFormat.MATCH_DAY, PoolFormat.SURVIVOR)) {
+            Edition edition = league(format);
+            edition.setCreatedAt(Instant.now().minus(1, ChronoUnit.DAYS));
+            editions.save(edition);
+            UserAccount friend = user();
+            membershipService.join(leagueId(edition), friend.getGoogleEmail());
+            Match match = match("Jornada 1", soon);
+            predict(edition, admin, pick(match, "1"));
+            predict(edition, friend, pick(match, "2"));
+            Instant kickOff = Instant.now().minus(1, ChronoUnit.MINUTES);
+            match.setMatchDate(kickOff);
+            match = matches.save(match);
+
+            match.moveByProvider(kickOff.plus(30, ChronoUnit.MINUTES), Instant.now());
+            match = matches.save(match);
+            assertThat(predict(edition, admin, pick(match, "2"))).contains("está bloqueada");
+            assertThat(friendSign(edition, match, friend)).isEqualTo("2");
+
+            match.moveByProvider(kickOff.plus(2, ChronoUnit.DAYS), Instant.now());
+            match = matches.save(match);
+            assertThat(friendSign(edition, match, friend)).isNull();
+            assertThat(predict(edition, admin, pick(match, "2"))).isEqualTo("ok");
+        }
+        assertThat(matches.existsByCompetitionIdAndPastDatesIsNotNull(competition.getId())).isTrue();
+        assertThat(matches.findRegularPhase(competition.getId())).hasSize(2);
+    }
+
+    private String friendSign(Edition edition, Match match, UserAccount friend) {
+        return friendPredictions.getFriendPredictionsForMatch(admin.getGoogleEmail(), leagueId(edition), match.getId())
+                .stream().filter(row -> friend.getId().equals(row.getUserId())).findFirst().orElseThrow().getSign();
     }
 
     private void waitForABlockedUpdate() {

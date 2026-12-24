@@ -4,7 +4,6 @@ import app.porrapp.model.Edition;
 import app.porrapp.model.Match;
 
 import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -124,7 +123,6 @@ final class SelectionChange {
 
     /** Cierre del partido por sí solo, sin contar el resto de su día o su jornada. */
     private Instant ownLock(Match match) {
-        return match.getMatchDate() == null ? null
-                : match.getMatchDate().minus(Math.max(0, edition.getLockOffsetMinutes()), ChronoUnit.MINUTES);
+        return LockHistory.ownLock(match, edition, edition.getLockOffsetMinutes());
     }
 }

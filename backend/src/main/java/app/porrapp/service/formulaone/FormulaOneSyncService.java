@@ -199,7 +199,7 @@ public class FormulaOneSyncService {
         if (!changed) return false;
         match.setCompetition(competition);
         match.setRound(event.name());
-        match.setMatchDate(event.lockAt());
+        match.moveByProvider(event.lockAt(), Instant.now());
         match.setStatus(status);
         match.setFinished(finished);
         return true;
