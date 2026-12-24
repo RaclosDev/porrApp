@@ -1,4 +1,4 @@
-import type { KeyboardEvent } from 'react';
+import { useState, type KeyboardEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import LeagueHero from '../components/league/LeagueHero';
@@ -29,6 +29,7 @@ import { useFlip } from '../hooks/useFlip';
 import { todayIso } from '../utils/format';
 import {
   answerNight,
+  canSayWho,
   claimBoardPlayer,
   type BoardAttendance,
   type BoardLeague,
@@ -38,6 +39,7 @@ import {
 } from '../services/endpoints/board';
 import { boardSeasonStandingsQuery } from '../services/leagueScreenQueries';
 import { queryKeys } from '../services/queryKeys';
+import { safeLocal } from '../services/safeStorage';
 
 const ANSWERS: { value: BoardAttendance['answer']; label: string }[] = [
   { value: 'YES', label: 'Voy' },
@@ -158,7 +160,7 @@ export default function BoardTable({ leagueId }: { leagueId: string | null }) {
           </div>
 
           <div className="poker-home-side">
-            {!league.myPlayerId && <WhoAmI league={league} board={board} />}
+            {canSayWho(league) && <WhoAmI league={league} board={board} />}
 
             {nights.map((night) => (
               <NightCard key={night.id} night={night} league={league} board={board} />
@@ -457,11 +459,25 @@ function NightCard({
 /** Quien entra con su cuenta dice cuál de los jugadores es, para verse en el ranking. */
 function WhoAmI({ league, board }: { league: BoardLeague; board: Board }) {
   const free = league.players.filter((player) => !player.linked);
-  if (free.length === 0) return null;
+  const newKey = `board-new-player:${league.myPlayerId}`;
+  const [isNew, setIsNew] = useState(() => safeLocal.getItem(newKey) === '1');
+  if (free.length === 0 || (league.myPlayerId && isNew)) return null;
   return (
     <section className="paper-panel album-sheet poker-panel" aria-labelledby="board-who-title">
       <header className="home-list-header">
         <h2 id="board-who-title">¿Quién eres?</h2>
+        {league.myPlayerId && (
+          <button
+            type="button"
+            className="glass-btn create-league-small-btn"
+            onClick={() => {
+              safeLocal.setItem(newKey, '1');
+              setIsNew(true);
+            }}
+          >
+            Soy nuevo
+          </button>
+        )}
       </header>
       <p className="poker-note">Elige tu jugador para verte en el ranking.</p>
       <ul className="poker-faces board-going">

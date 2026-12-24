@@ -666,6 +666,21 @@ class BoardLeagueIntegrationTest {
     }
 
     @Test
+    void nobodyIsTheRivalOfTheirOwnMatch() throws Exception {
+        UserAccount owner = user("Anfitrión");
+        JsonNode league = ok(send("POST", "/api/board", owner, Map.of("name", "Rivales", "players", List.of("Bruno"))), 201);
+        String base = "/api/board/" + league.get("id").asLong();
+        long chess = ok(send("POST", base + "/games", owner, Map.of("templateKey", "ajedrez")), 201).get("id").asLong();
+        long mine = league.get("myPlayerId").asLong();
+        long rival = 0;
+        for (JsonNode one : league.get("players")) if (one.get("id").asLong() != mine) rival = one.get("id").asLong();
+        ok(send("POST", base + "/matches", owner, Map.of("gameId", chess, "sides", List.of(List.of(mine), List.of(rival)))), 201);
+
+        assertThat(send("PUT", base + "/me", owner, Map.of("playerId", rival)).statusCode()).isEqualTo(409);
+        assertThat(ok(send("GET", base, owner, null), 200).get("myPlayerId").asLong()).isEqualTo(mine);
+    }
+
+    @Test
     void openingTheTableFromSeveralPhonesClosesYesterdaysEmptyMatchOnce() throws Exception {
         UserAccount owner = user("Anfitrión");
         JsonNode league = ok(send("POST", "/api/board", owner, Map.of("name", "Ayer", "players", List.of("Bruno"))), 201);

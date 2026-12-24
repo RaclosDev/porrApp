@@ -14,6 +14,7 @@ import { useBoardLeague } from '../hooks/useBoardLeague';
 import {
   addBoardGame,
   addBoardPlayer,
+  canSayWho,
   claimBoardPlayer,
   deleteBoardGame,
   deleteBoardPlayer,
@@ -88,7 +89,7 @@ function Players({ board, league }: { board: Board; league: BoardLeague }) {
               {player.me ? 'tú' : player.linked ? 'con cuenta' : 'sin cuenta'} · {player.matches}{' '}
               {player.matches === 1 ? 'partida' : 'partidas'}
             </span>
-            {!player.linked && !league.myPlayerId && (
+            {!player.linked && canSayWho(league) && (
               <button
                 type="button"
                 className="glass-btn create-league-small-btn"

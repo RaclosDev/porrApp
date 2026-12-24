@@ -790,6 +790,31 @@ describe('Ajustes de la liga', () => {
     await waitFor(() => expect(sent('PUT', '/board/9/me')).toBeDefined());
   });
 
+  it('quien acaba de entrar puede decir que ya estaba apuntado, o que es nuevo', async () => {
+    const [ana, ...others] = league().players;
+    const joined = { ...ana, name: 'Bea (2)', matches: 0 };
+    state.league = league({ admin: false, players: [joined, ...others] });
+    const { unmount } = show('/');
+    fireEvent.click(await screen.findByRole('button', { name: 'Soy Bea' }));
+    await waitFor(() => expect(sent('PUT', '/board/9/me')).toBeDefined());
+    fireEvent.click(screen.getByRole('button', { name: 'Soy nuevo' }));
+    expect(screen.queryByText('¿Quién eres?')).not.toBeInTheDocument();
+    unmount();
+    // No vuelve a preguntar, pero en Liga se puede corregir mientras no haya jugado.
+    show('/liga-juegos');
+    expect(await screen.findAllByRole('button', { name: 'Soy yo' })).toHaveLength(2);
+  });
+
+  it('a quien ya ha jugado, o administra, no se le pregunta quién es', async () => {
+    const [ana, ...others] = league().players;
+    state.league = league({ players: [{ ...ana, matches: 0 }, ...others] });
+    show('/liga-juegos').unmount();
+    state.league = league({ admin: false });
+    show('/liga-juegos');
+    await screen.findByText('Bea');
+    expect(screen.queryByRole('button', { name: 'Soy yo' })).not.toBeInTheDocument();
+  });
+
   it('juegos: cambiar las reglas, borrar y añadir del catálogo', async () => {
     show('/liga-juegos');
     fireEvent.click(await screen.findByRole('button', { name: 'Chinchón' }));

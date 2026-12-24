@@ -353,14 +353,8 @@ public class BoardLeagueService {
         if (source.getUserId() != null && target.getUserId() != null) {
             throw BusinessException.conflict("Los dos jugadores son de personas distintas");
         }
+        requireNoSharedMatch(playerId, intoPlayerId);
         List<BoardSidePlayer> moved = sidePlayers.findByPlayerId(playerId);
-        Set<Long> targetSides = sidePlayers.findByPlayerId(intoPlayerId).stream().map(BoardSidePlayer::getSideId)
-                .collect(Collectors.toSet());
-        Set<Long> targetMatches = matchesOfSides(targetSides);
-        if (matchesOfSides(moved.stream().map(BoardSidePlayer::getSideId).collect(Collectors.toSet())).stream()
-                .anyMatch(targetMatches::contains)) {
-            throw BusinessException.conflict("Los dos jugaron la misma partida: no son la misma persona");
-        }
         // Aunque aún no se hayan cruzado: con uno menos, los emparejamientos del torneo dejarían de cuadrar.
         Set<Long> targetTournaments = tournamentNights(intoPlayerId);
         if (tournamentNights(playerId).stream().anyMatch(targetTournaments::contains)) {
@@ -378,6 +372,18 @@ public class BoardLeagueService {
             players.save(target);
         }
         return changed(league, userId);
+    }
+
+    /** Dos jugadores de una misma partida no son la misma persona. */
+    private void requireNoSharedMatch(Long onePlayerId, Long otherPlayerId) {
+        if (!java.util.Collections.disjoint(matchesOf(onePlayerId), matchesOf(otherPlayerId))) {
+            throw BusinessException.conflict("Los dos jugaron la misma partida: no son la misma persona");
+        }
+    }
+
+    private Set<Long> matchesOf(Long playerId) {
+        return matchesOfSides(sidePlayers.findByPlayerId(playerId).stream().map(BoardSidePlayer::getSideId)
+                .collect(Collectors.toSet()));
     }
 
     private Set<Long> tournamentNights(Long playerId) {
@@ -420,6 +426,7 @@ public class BoardLeagueService {
         }
         if (userId.equals(target.getUserId())) return overview(league, userId);
         players.findByLeagueIdAndUserId(leagueId, userId).ifPresent(previous -> {
+            requireNoSharedMatch(previous.getId(), playerId);
             previous.setUserId(null);
             players.saveAndFlush(previous);
             if (!sidePlayers.existsByPlayerId(previous.getId())) {
