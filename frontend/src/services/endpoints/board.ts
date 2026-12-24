@@ -124,14 +124,9 @@ export interface BoardLeague {
   season: string;
   /** Torneos de días anteriores sin acabar; un servidor antiguo no los manda. */
   openTournaments?: { nightId: number; playedOn: string; gameName: string }[];
+  /** Aún puedo decir qué jugador soy: no tengo ninguno, o solo el que se creó al entrar. */
+  canSayWho?: boolean;
 }
-
-/**
- * Aún puedo decir qué jugador soy: no tengo ninguno, o solo el que se creó al entrar, sin partidas. A quien
- * administra no se le pregunta: es quien apunta a los demás y puede juntar jugadores.
- */
-export const canSayWho = ({ admin, myPlayerId, players }: BoardLeague) =>
-  !myPlayerId || (!admin && players.some(({ id, matches }) => id === myPlayerId && matches === 0));
 
 export interface BoardSummary {
   id: number;

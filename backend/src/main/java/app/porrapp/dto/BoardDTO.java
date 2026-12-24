@@ -93,10 +93,11 @@ public final class BoardDTO {
 
     // ---- Vista de la liga (pantalla Mesa) ----
 
+    /** @param canSayWho aún puedo decir qué jugador soy: no tengo ninguno, o solo el que se creó al entrar */
     public record League(Long id, String name, String joinCode, boolean admin, Long myPlayerId,
                          List<Player> players, List<Game> games, List<MatchSummary> playing,
                          NightView tonight, List<NightView> upcoming, Leader leader, String season,
-                         List<OpenTournament> openTournaments) {
+                         List<OpenTournament> openTournaments, boolean canSayWho) {
     }
 
     /** Torneo de un día anterior que sigue sin acabar. */

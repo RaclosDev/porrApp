@@ -25,4 +25,8 @@ public class ScoreTrackerPlayer {
     /** Cuenta que ha reclamado este jugador como suyo; casi siempre vacío (los jugadores son solo un nombre). */
     @Column(name = "user_id")
     private Long userId;
+
+    /** Lo creó la app al entrar esa cuenta, y aún puede decir que es otro de los apuntados a mano. */
+    @Column(name = "created_for_account", nullable = false)
+    private boolean createdForAccount;
 }

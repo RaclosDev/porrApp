@@ -145,7 +145,7 @@ public class BoardLeagueService {
         League league = leagueFactory.create(owner, name, League.KIND_SCOREBOARD, key);
         for (int i = 0; i < names.size(); i++) {
             players.save(ScoreTrackerPlayer.builder().leagueId(league.getId()).name(names.get(i)).position(i)
-                    .userId(i == 0 ? userId : null).build());
+                    .userId(i == 0 ? userId : null).createdForAccount(i == 0).build());
         }
         return overview(league, userId);
     }
@@ -263,7 +263,14 @@ public class BoardLeagueService {
                 BoardStatsService.season(today), tournaments.open(leagueId).stream()
                 .filter(night -> night.getPlayedOn().isBefore(today))
                 .map(night -> new BoardDTO.OpenTournament(night.getId(), night.getPlayedOn(),
-                        BoardStatsService.gameName(gameById, night.getFormatGameId()))).toList());
+                        BoardStatsService.gameName(gameById, night.getFormatGameId()))).toList(),
+                canSayWho(league, userId, me == null ? null : roster.get(me), matchesByPlayer));
+    }
+
+    /** A quien administra no se le pregunta: es quien apunta a los demás, y puede juntar jugadores. */
+    private static boolean canSayWho(League league, Long userId, ScoreTrackerPlayer mine, Map<Long, Long> matchesByPlayer) {
+        return mine == null || mine.isCreatedForAccount() && !matchesByPlayer.containsKey(mine.getId())
+                && !league.isAdmin(userId);
     }
 
     private static BoardDTO.NightView nightView(BoardNight night, Map<Long, List<BoardDTO.Attendance>> attendance,
@@ -412,7 +419,8 @@ public class BoardLeagueService {
 
     /**
      * El usuario dice cuál de los jugadores es él. Solo uno por liga y nadie le quita el suyo a otro; el que se
-     * creó al entrar y nunca ha jugado sobra y se quita, pero su plaza en las quedadas y torneos pasa al nuevo.
+     * creó al entrar y nunca ha jugado sobra y se quita, pero su plaza en las quedadas y torneos pasa al nuevo. Uno
+     * apuntado a mano se queda en la liga, sin cuenta.
      */
     @Transactional
     public BoardDTO.League claimPlayer(String email, Long leagueId, Long playerId) {
@@ -424,12 +432,17 @@ public class BoardLeagueService {
         if (target.getUserId() != null && !target.getUserId().equals(userId)) {
             throw BusinessException.conflict("Ese jugador ya es de otra persona");
         }
-        if (userId.equals(target.getUserId())) return overview(league, userId);
+        if (userId.equals(target.getUserId())) {
+            // «Soy nuevo»: ya no se le vuelve a preguntar.
+            target.setCreatedForAccount(false);
+            players.save(target);
+            return overview(league, userId);
+        }
         players.findByLeagueIdAndUserId(leagueId, userId).ifPresent(previous -> {
             requireNoSharedMatch(previous.getId(), playerId);
             previous.setUserId(null);
             players.saveAndFlush(previous);
-            if (!sidePlayers.existsByPlayerId(previous.getId())) {
+            if (previous.isCreatedForAccount() && !sidePlayers.existsByPlayerId(previous.getId())) {
                 // Sin partidas también se puede estar en un torneo: es quien descansa en la primera ronda.
                 Set<Long> taken = tournamentNights(playerId);
                 taken.retainAll(tournamentNights(previous.getId()));

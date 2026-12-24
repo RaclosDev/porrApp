@@ -666,6 +666,37 @@ class BoardLeagueIntegrationTest {
     }
 
     @Test
+    void whoYouAreIsAskedOnceAndNeverErasesAPlayerAddedByHand() throws Exception {
+        UserAccount admin = user("Admin");
+        UserAccount bea = user("Beatriz");
+        UserAccount fresh = user("Nueva");
+        JsonNode league = ok(send("POST", "/api/board", admin, Map.of("name", "Antes de jugar",
+                "players", List.of("Bea", "Leo"))), 201);
+        String base = "/api/board/" + league.get("id").asLong();
+        assertThat(league.get("canSayWho").asBoolean()).isFalse();
+        Map<String, Long> ids = new java.util.HashMap<>();
+        league.get("players").forEach(p -> ids.put(p.get("name").asText(), p.get("id").asLong()));
+        for (UserAccount one : List.of(bea, fresh)) {
+            ok(send("POST", "/api/groups/join", one, Map.of("joinCode", league.get("joinCode").asText())), 200);
+            assertThat(ok(send("GET", base, one, null), 200).get("canSayWho").asBoolean()).isTrue();
+        }
+
+        // Dice que es Bea: el que se le creó al entrar sobra, y no se le vuelve a preguntar.
+        JsonNode chosen = ok(send("PUT", base + "/me", bea, Map.of("playerId", ids.get("Bea"))), 200);
+        assertThat(chosen.get("canSayWho").asBoolean()).isFalse();
+        assertThat(chosen.get("players")).hasSize(4);
+        // Aunque después diga que es Leo, Bea, apuntada a mano, sigue en la liga.
+        JsonNode other = ok(send("PUT", base + "/me", bea, Map.of("playerId", ids.get("Leo"))), 200);
+        assertThat(other.get("players")).extracting(p -> p.get("name").asText()).contains("Bea", "Leo");
+
+        // «Soy nuevo» es elegir el propio.
+        long mine = ok(send("GET", base, fresh, null), 200).get("myPlayerId").asLong();
+        JsonNode stays = ok(send("PUT", base + "/me", fresh, Map.of("playerId", mine)), 200);
+        assertThat(stays.get("canSayWho").asBoolean()).isFalse();
+        assertThat(stays.get("myPlayerId").asLong()).isEqualTo(mine);
+    }
+
+    @Test
     void nobodyIsTheRivalOfTheirOwnMatch() throws Exception {
         UserAccount owner = user("Anfitrión");
         JsonNode league = ok(send("POST", "/api/board", owner, Map.of("name", "Rivales", "players", List.of("Bruno"))), 201);

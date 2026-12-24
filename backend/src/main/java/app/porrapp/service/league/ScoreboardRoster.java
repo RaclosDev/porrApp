@@ -49,7 +49,7 @@ public class ScoreboardRoster {
             throw BusinessException.conflict("La liga está completa: admite " + MAX_BOARD_ROSTER + " jugadores");
         }
         players.save(ScoreTrackerPlayer.builder().leagueId(leagueId)
-                .name(freeName(wanted, all)).userId(userId).position(all.size()).build());
+                .name(freeName(wanted, all)).userId(userId).position(all.size()).createdForAccount(true).build());
     }
 
     /**
