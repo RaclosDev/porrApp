@@ -6,7 +6,7 @@ import { useActiveLeague, useLeagueRanking, useSession } from '../../../context/
 import { fetchGroupMembers, fetchLeaguePrizes, removeLeaguePrizes } from '../../../services/api';
 import type { PrizesConfig } from '../../../services/endpoints/prizes';
 import { queryKeys } from '../../../services/queryKeys';
-import { myLeagueSummariesQuery } from '../../../services/queries';
+import { leaderboardMatchdaysQuery, myLeagueSummariesQuery } from '../../../services/queries';
 import { confirmAction } from '../../../utils/confirmAction';
 import { errorMessage } from '../../../utils/errors';
 import {
@@ -18,6 +18,7 @@ import {
   prizeRounds,
   withPaidKept,
 } from '../../../utils/prizes';
+import LoadError from '../../LoadError';
 import PaperLoading from '../../PaperLoading';
 import SheetDialog from '../../SheetDialog';
 import PrizesForm from './PrizesForm';
@@ -45,10 +46,11 @@ export default function PrizesDialog({ league, administers, onClose }: Props) {
   const queryClient = useQueryClient();
   const { isAuthenticated } = useSession();
   const { leagueKind } = useActiveLeague();
-  const { leaderboardData, leaderboardMatchdays, loadingLeaderboard } = useLeagueRanking();
+  const { leaderboardData, loadingLeaderboard, leaderboardError, retryLeaderboard } =
+    useLeagueRanking();
   const [form, setForm] = useState<OpenForm | null>(null);
   const queryKey = queryKeys.leaguePrizes(league.id);
-  const { data, isPending, error } = useQuery({
+  const { data, error, refetch } = useQuery({
     queryKey,
     queryFn: () => fetchLeaguePrizes(league.id),
   });
@@ -57,16 +59,24 @@ export default function PrizesDialog({ league, administers, onClose }: Props) {
     league.seasonEnded || summaries?.find((summary) => summary.groupId === league.id)?.finished,
   );
 
+  // También en un cuadro: dice cuándo se jugó el último partido.
+  const calendarQuery = useQuery(leaderboardMatchdaysQuery(league.id));
+  const calendar = calendarQuery.data;
   const rounds = useMemo(
-    () => prizeRounds(leaderboardMatchdays, league.poolFormat, league.seasonPhases),
-    [leaderboardMatchdays, league.poolFormat, league.seasonPhases],
+    () => prizeRounds(calendar ?? [], league.poolFormat, league.seasonPhases),
+    [calendar, league.poolFormat, league.seasonPhases],
   );
-  // De los miembros solo se usa cuándo entraron; si fallan, cuentan todos como si estuvieran desde el principio.
-  const { data: members, isPending: loadingMembers } = useQuery({
+  // Cuándo entró cada uno y desde cuándo no está pagado.
+  const membersQuery = useQuery({
     queryKey: queryKeys.groupMembers(league.id),
     queryFn: () => fetchGroupMembers(league.id),
   });
+  const members = membersQuery.data;
   const players = useMemo(() => prizePlayers(leaderboardData, members), [leaderboardData, members]);
+  const season = useMemo(
+    () => ({ rounds, players, ended, calendar }),
+    [rounds, players, ended, calendar],
+  );
   const noun = roundNoun(rounds, leagueKind === 'fightCard');
 
   const save = useMutation({
@@ -93,7 +103,7 @@ export default function PrizesDialog({ league, administers, onClose }: Props) {
         setForm({ saved: theirs, draft: next });
         throw new PrizesClash();
       }
-      return theirs ? withPaidKept({ config: theirs, rounds, players, ended }, next) : next;
+      return theirs ? withPaidKept({ config: theirs, ...season }, next) : next;
     });
 
   const askRemove = async () => {
@@ -109,19 +119,30 @@ export default function PrizesDialog({ league, administers, onClose }: Props) {
 
   // Solo la primera carga tapa el contenido: si el ranking se vuelve a pedir, lo escrito no se pierde.
   const [ready, setReady] = useState(false);
-  if (!ready && !isPending && !loadingLeaderboard && !loadingMembers) setReady(true);
+  if (!ready && data && !loadingLeaderboard && !leaderboardError && calendar && members)
+    setReady(true);
+  // Con algo sin cargar, las cuentas saldrían mal: ni se enseñan ni se dejan cambiar.
+  const failed = error || leaderboardError || calendarQuery.error || membersQuery.error;
   // Sin premios, a quien administra se le abren los ajustes.
   if (administers && ready && data && !config && !form) setForm({ saved: null, draft: null });
 
   let body;
-  if (isPending || ((loadingLeaderboard || loadingMembers) && !ready)) {
-    body = <PaperLoading label="Cargando premios" embedded />;
-  } else if (error && !data) {
+  if (!ready && failed) {
     body = (
-      <p className="sheet-dialog-status" role="alert">
-        {errorMessage(error, 'No se pudieron cargar los premios.')}
-      </p>
+      <LoadError
+        message="No se pudieron cargar los premios."
+        onRetry={() =>
+          Promise.all([
+            !data && refetch(),
+            leaderboardError && retryLeaderboard(),
+            !calendar && calendarQuery.refetch(),
+            !members && membersQuery.refetch(),
+          ])
+        }
+      />
     );
+  } else if (!ready) {
+    body = <PaperLoading label="Cargando premios" embedded />;
   } else if (administers && form) {
     body = (
       <PrizesForm
@@ -130,11 +151,11 @@ export default function PrizesDialog({ league, administers, onClose }: Props) {
         config={form.draft}
         rounds={rounds}
         noun={noun}
-        preview={(mine) => previewPeriod({ rounds, players, ended }, form.saved, mine)}
+        preview={(mine) => previewPeriod(season, form.saved, mine)}
         saving={save.isPending || remove.isPending}
         hasPaid={Boolean(
           config &&
-          Object.values(keptPeriods(prizePeriods({ config, rounds, players, ended })))
+          Object.values(keptPeriods(prizePeriods({ config, ...season })))
             .flat()
             .some(Boolean),
         )}
@@ -147,9 +168,7 @@ export default function PrizesDialog({ league, administers, onClose }: Props) {
     body = (
       <PrizesView
         config={config}
-        rounds={rounds}
-        players={players}
-        ended={ended}
+        season={season}
         noun={noun}
         saving={save.isPending}
         onEdit={administers ? () => setForm({ saved: config, draft: config }) : undefined}
