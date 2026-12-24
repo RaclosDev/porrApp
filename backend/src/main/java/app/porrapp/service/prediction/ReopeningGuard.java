@@ -115,6 +115,8 @@ public class ReopeningGuard {
         for (String group : before.groups()) {
             if (!after.groupLocked(group)) return true;
         }
+        // Todo sigue cerrado: una casilla que ya no está (un cruce quitado) no se ha reabierto.
+        if (after.fullyLocked()) return false;
         for (int round = 0; round < before.picks().size(); round++) {
             for (int index = 0; index < before.picks().get(round).size(); index++) {
                 if (before.pickLocked(round, index) && !after.pickLocked(round, index)) return true;

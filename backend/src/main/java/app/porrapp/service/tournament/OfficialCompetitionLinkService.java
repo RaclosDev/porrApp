@@ -214,10 +214,12 @@ public class OfficialCompetitionLinkService {
         for (int round = 0; round < rounds.size(); round++) {
             if (rounds.get(round) == null) continue;
             for (String pick : rounds.get(round)) {
-                String official = names.getOrDefault(pick, pick);
+                String official = pick == null ? null : names.getOrDefault(pick, pick);
                 if (official != null) reach.merge(official, round + 1, Math::max);
             }
         }
+        // Un cuadro a medias se queda a medias: lo que no se eligió no se rellena.
+        boolean gaps = rounds.stream().filter(Objects::nonNull).flatMap(List::stream).anyMatch(Objects::isNull);
         List<String> current = new ArrayList<>();
         for (Match match : officialFirst) {
             current.add(name(match.getHomeTeam()));
@@ -229,6 +231,11 @@ public class OfficialCompetitionLinkService {
             for (int pair = 0; pair * 2 < current.size(); pair++) {
                 String home = current.get(pair * 2);
                 String away = pair * 2 + 1 < current.size() ? current.get(pair * 2 + 1) : null;
+                if (gaps && pair * 2 + 1 < current.size()
+                        && Math.max(reach.getOrDefault(home, 0), reach.getOrDefault(away, 0)) <= translated.size()) {
+                    next.add(null);
+                    continue;
+                }
                 boolean awayWins = away != null && reach.getOrDefault(away, 0) > reach.getOrDefault(home, 0);
                 next.add(awayWins ? away : home);
             }

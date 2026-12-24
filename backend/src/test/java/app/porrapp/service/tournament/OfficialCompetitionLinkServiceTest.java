@@ -137,4 +137,20 @@ class OfficialCompetitionLinkServiceTest {
         assertNull(prediction.getBracketData().getGroups());
         assertEquals(List.of(), prediction.getBracketData().getCustomRounds());
     }
+
+    @Test
+    void aHalfFilledBracketStaysHalfFilled() {
+        PredictionDataDTO data = new PredictionDataDTO();
+        data.setCustomRounds(new java.util.ArrayList<>(List.of(
+                java.util.Arrays.asList("T1", null, "IG", null), java.util.Arrays.asList("T1", null),
+                java.util.Arrays.asList((String) null))));
+
+        OfficialCompetitionLinkService.translate(data, java.util.Map.of("IG", "Invictus Gaming"), List.of(
+                match(1, worlds, "qf", "T1", "KC", 0), match(2, worlds, "qf", "BLG", "DK", 0),
+                match(3, worlds, "qf", "TES", "Invictus Gaming", 0), match(4, worlds, "qf", "LYON", "Gen.G", 0)));
+
+        assertEquals(List.of(java.util.Arrays.asList("T1", null, "Invictus Gaming", null),
+                java.util.Arrays.asList("T1", null), java.util.Arrays.asList((String) null)), data.getCustomRounds());
+        assertNull(data.getChampion());
+    }
 }
