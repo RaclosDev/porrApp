@@ -127,6 +127,8 @@ export interface Match {
   home_score: number | null;
   away_score: number | null;
   date: string | null;
+  /** Fecha que ordena el cruce en el cuadro, si luego se ha movido. */
+  bracketDate?: string | null;
   finished: boolean;
   round: string;
   groupName: string | null;

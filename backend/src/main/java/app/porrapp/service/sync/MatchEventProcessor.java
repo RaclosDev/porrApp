@@ -149,6 +149,7 @@ public class MatchEventProcessor {
             match.setCompetition(competition);
             updated = true;
         }
+        boolean drawn = match.getHomeTeam() != null && match.getAwayTeam() != null;
         boolean teamsChanged = setTeamIfChanged(match.getHomeTeam(), event.home(), match::setHomeTeam)
                 | setTeamIfChanged(match.getAwayTeam(), event.away(), match::setAwayTeam);
         boolean winnerChanged = setTeamIfChanged(match.getWinnerTeam(), scores.winner(), match::setWinnerTeam);
@@ -157,8 +158,11 @@ public class MatchEventProcessor {
         updated |= setIfChanged(match.getAwayScore(), scores.away(), match::setAwayScore);
         // Sin fecha, el partido se quedaría sin cierre: se conserva la que había.
         if (event.date() != null) {
-            updated |= setIfChanged(match.getMatchDate(), event.date(),
-                    date -> match.moveByProvider(date, Instant.now()));
+            updated |= setIfChanged(match.getMatchDate(), event.date(), date -> {
+                // Con los rivales ya conocidos se podía elegir: el cruce se queda en su sitio del cuadro.
+                if (drawn && match.getBracketDate() == null) match.setBracketDate(match.getMatchDate());
+                match.moveByProvider(date, Instant.now());
+            });
         } else if (match.getMatchDate() != null && batch.firstTime("sin-fecha")) {
             log.error("{}: el partido {} llega sin fecha o con una ilegible; se conserva {}", batch.competitionName(),
                     event.eventId(), match.getMatchDate());
