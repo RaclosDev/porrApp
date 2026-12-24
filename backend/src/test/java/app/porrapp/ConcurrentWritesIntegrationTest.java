@@ -292,6 +292,18 @@ class ConcurrentWritesIntegrationTest {
                 .filter(fixture -> match.getId().equals(fixture.getMatchId())).findFirst().orElseThrow().getPredChosenAt();
     }
 
+    @Test
+    @DisplayName("Repetir la creación con otro nombre deja una sola liga, con el nombre nuevo")
+    void aRepeatedCreationKeepsTheNewName() {
+        String key = UUID.randomUUID().toString();
+        League first = leagueFactory.create(admin, "Nombre viejo", League.KIND_POOL, key);
+
+        assertThat(leagueFactory.repeated(admin, key, "Nombre nuevo")).get().extracting(League::getId).isEqualTo(first.getId());
+
+        assertThat(leagues.findById(first.getId()).orElseThrow().getName()).isEqualTo("Nombre nuevo");
+        assertThat(leagues.findByAdminUserId(admin.getId())).hasSize(1);
+    }
+
     private String friendSign(Edition edition, Match match, UserAccount friend) {
         return friendPredictions.getFriendPredictionsForMatch(admin.getGoogleEmail(), leagueId(edition), match.getId())
                 .stream().filter(row -> friend.getId().equals(row.getUserId())).findFirst().orElseThrow().getSign();

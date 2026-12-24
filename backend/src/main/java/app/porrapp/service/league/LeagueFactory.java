@@ -38,13 +38,27 @@ public class LeagueFactory {
         return leagues.findByAdminUserIdAndCreationKey(owner.getId(), creationKey);
     }
 
-    /** Como {@link #alreadyCreated(UserAccount, String)}, pero una clave gastada en otra clase de liga es un conflicto. */
-    public Optional<League> alreadyCreated(UserAccount owner, String creationKey, String kind) {
+    /**
+     * Como {@link #alreadyCreated(UserAccount, String)}; si se perdió la respuesta y se ha repetido con otro nombre,
+     * la liga se queda con el nuevo.
+     */
+    public Optional<League> repeated(UserAccount owner, String creationKey, String name) {
+        Optional<League> existing = alreadyCreated(owner, creationKey);
+        existing.filter(league -> name != null && !TextSanitizer.isInvisible(name) && !name.strip().equals(league.getName()))
+                .ifPresent(league -> {
+                    league.setName(name.strip());
+                    leagues.save(league);
+                });
+        return existing;
+    }
+
+    /** Como {@link #repeated(UserAccount, String, String)}, pero una clave gastada en otra clase de liga es un conflicto. */
+    public Optional<League> repeated(UserAccount owner, String creationKey, String name, String kind) {
         Optional<League> existing = alreadyCreated(owner, creationKey);
         if (existing.isPresent() && !kind.equals(existing.get().getKind())) {
             throw BusinessException.conflict("La solicitud ya se ha usado");
         }
-        return existing;
+        return repeated(owner, creationKey, name);
     }
 
     /** Guarda la liga con un código de invitación nuevo y a su creador como miembro administrador. */
