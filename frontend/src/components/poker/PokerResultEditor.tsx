@@ -5,6 +5,7 @@ import { GripVertical } from 'lucide-react';
 import { useFlip } from '../../hooks/useFlip';
 import { useDragReorder } from '../../hooks/useDragReorder';
 import { confirmAction } from '../../utils/confirmAction';
+import { leaveDialog } from '../../utils/unsavedChanges';
 import type { PokerResultsEdit, PokerSession } from '../../services/endpoints/poker';
 import PokerDatePicker from './PokerDatePicker';
 import DecimalInput from './settings/DecimalInput';
@@ -119,6 +120,29 @@ export default function PokerResultEditor({ session, busy, onSave, onClose }: Pr
 
   // ↑/↓: las filas se deslizan a su nuevo puesto en vez de saltar.
   const listRef = useFlip<HTMLOListElement>(rows.map((row) => row.playerId).join(','));
+
+  const [sheetKey, setSheetKey] = useState(0);
+  const asking = useRef(false);
+  const dirty =
+    clearChips ||
+    JSON.stringify([basics, rows, slots]) !==
+      JSON.stringify([basicsOf(opened), initialRows, slotsOf(opened)]);
+  /** Con algo corregido sin guardar, pregunta antes de cerrar. */
+  async function close() {
+    if (asking.current) return;
+    if (dirty) {
+      asking.current = true;
+      const leave = await confirmAction(leaveDialog('Lo que has corregido no se ha guardado.'));
+      asking.current = false;
+      if (!leave) {
+        // Deslizada hacia abajo, la hoja ya había salido de la pantalla: vuelve a entrar.
+        const sheet = listRef.current?.closest<HTMLElement>('.sheet-dialog');
+        if (sheet?.style.transform) setSheetKey((key) => key + 1);
+        return;
+      }
+    }
+    onClose();
+  }
 
   // Mueve la fila de `from` a `to` (↑/↓ o arrastre desde el asa, T11); en funcional porque al
   // arrastrar pueden llegar varios movimientos antes de repintar.
@@ -250,9 +274,10 @@ export default function PokerResultEditor({ session, busy, onSave, onClose }: Pr
 
   return (
     <SheetDialog
+      key={sheetKey}
       title="Editar torneo"
       subtitle="Todo se puede corregir: el bote y lo que sobra se recalculan al momento."
-      onClose={onClose}
+      onClose={() => void close()}
     >
       <form
         className="sheet-dialog-body poker-result-editor"

@@ -19,6 +19,30 @@ const rounds = [
   },
 ] as KnockoutRound[];
 
+it('al predecir dice el cierre del servidor, no la hora del partido, y con algo cerrado, el próximo', () => {
+  const open = rounds.map((round) => ({
+    ...round,
+    ties: round.ties.map((tie) => ({ ...tie, winner: null })),
+  }));
+  const board = (locked: number[]) => (
+    <KnockoutDrawBoard
+      rounds={open}
+      matches={[leg(1), leg(2), leg(3), leg(4)]}
+      logos={{}}
+      picks={[[null, null]]}
+      onPick={() => {}}
+      isLocked={(_, tie) => locked.includes(tie)}
+      nextLockAt="2027-02-15T21:00:00+01:00"
+    />
+  );
+  const { rerender } = render(board([]));
+  expect(screen.getByRole('status')).toHaveTextContent(/^Cierra .*15 feb/);
+  rerender(board([0]));
+  expect(screen.getByRole('status')).toHaveTextContent(/^Próximo cierre .*15 feb/);
+  rerender(board([0, 1]));
+  expect(screen.getByRole('status')).toHaveTextContent('Cerrada.');
+});
+
 it('sin empezar da la fecha; con algo jugado dice «En juego» y cómo se decidió un empate', () => {
   const later = [leg(3), leg(4)];
   const { rerender } = render(
