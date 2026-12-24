@@ -18,6 +18,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -57,7 +58,7 @@ public class LeagueClosure {
      *                         consultarlo aquí. Si no es null tiene que cubrir las competiciones de la liga
      */
     @Transactional(readOnly = true)
-    public boolean isFinished(Edition edition, Instant now, java.util.Set<Long> openCompetitions) {
+    public boolean isFinished(Edition edition, Instant now, Set<Long> openCompetitions) {
         if (edition == null || edition.getCompetition() == null) return false;
         if (leagueSeasons.ended(edition)) return true;
         // Tenis de varios torneos: entre uno y otro no queda nada pendiente y la liga sigue. Acaba con su
@@ -86,7 +87,7 @@ public class LeagueClosure {
      * principio o ha pasado {@link #SETTLED_AFTER} desde el último.
      */
     static boolean isFinished(Edition edition, List<Match> calendar, Instant now) {
-        if (calendar.isEmpty() || !calendar.stream().allMatch(LeagueClosure::closed)) return false;
+        if (calendar.isEmpty() || !allClosed(calendar)) return false;
         Competition competition = edition.getCompetition();
         boolean own = competition.getOwnerLeague() != null;
         if (own && customFinalPlayed(calendar)) return true;
@@ -106,6 +107,22 @@ public class LeagueClosure {
         boolean fixedCalendar = calendar.stream().map(Match::getCompetition).filter(Objects::nonNull).distinct()
                 .allMatch(LeagueClosure::hasFixedCalendar);
         return fixedCalendar || last.getMatchDate().isBefore(now.minus(SETTLED_AFTER));
+    }
+
+    /**
+     * El descanso de un cuadro propio no se juega ni deja la liga abierta, salvo que en su ronda no haya aún ningún
+     * cruce con dos equipos: quien pasa sigue esperando rival.
+     */
+    private static boolean allClosed(List<Match> calendar) {
+        Set<String> contested = calendar.stream().filter(match -> match.getAwayTeam() != null)
+                .map(Match::getRound).filter(Objects::nonNull).collect(Collectors.toSet());
+        return calendar.stream().allMatch(match -> closed(match) || bye(match) && contested.contains(match.getRound()));
+    }
+
+    private static boolean bye(Match match) {
+        return match.getAwayTeam() == null && match.getHomeTeam() != null && match.getRound() != null
+                && match.getCompetition() != null && match.getCompetition().getOwnerLeague() != null
+                && CUSTOM_ROUND.matcher(match.getRound()).matches();
     }
 
     private static boolean closed(Match match) {

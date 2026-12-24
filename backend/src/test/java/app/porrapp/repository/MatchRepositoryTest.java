@@ -100,6 +100,33 @@ class MatchRepositoryTest {
     }
 
     @Test
+    void aByeOfACustomBracketIsNotAnOpenMatch() {
+        UserAccount admin = em.persist(UserAccount.builder().googleEmail("bye@friends.test").googleName("Admin D")
+                .participantName("Admin D").build());
+        League league = em.persist(League.builder().name("Liga descanso").joinCode("BYE001").adminUser(admin).build());
+        Competition custom = em.persist(Competition.builder().name("Cuadro descanso").externalId("t-bye")
+                .ownerLeague(league).build());
+        Competition official = em.persist(Competition.builder().name("Oficial sin rival").externalId("t-no-rival").build());
+        Team home = em.persist(Team.builder().name("Local D").build());
+        Team away = em.persist(Team.builder().name("Visitante D").build());
+        em.persist(Match.builder().competition(custom).homeTeam(home).round("bracket-1").externalId("t-bye-1").build());
+        em.persist(Match.builder().competition(official).homeTeam(home).round("sf").externalId("t-no-rival-1").build());
+        em.flush();
+        List<Long> both = List.of(custom.getId(), official.getId());
+
+        assertThat(matchRepository.existsOpenInCompetitions(List.of(custom.getId()))).isFalse();
+        assertThat(matchRepository.existsOpenInCompetitions(List.of(official.getId()))).isTrue();
+        assertThat(matchRepository.findCompetitionIdsWithOpenMatches(both)).containsExactly(official.getId());
+
+        em.persist(Match.builder().competition(custom).homeTeam(home).awayTeam(away).round("bracket-2")
+                .externalId("t-bye-2").build());
+        em.flush();
+        assertThat(matchRepository.existsOpenInCompetitions(List.of(custom.getId()))).isTrue();
+        assertThat(matchRepository.findCompetitionIdsWithOpenMatches(both))
+                .containsExactlyInAnyOrder(custom.getId(), official.getId());
+    }
+
+    @Test
     void matchesAtTheSameTimeKeepTheirOrderWhenOneOfThemChanges() {
         Competition league = em.persist(Competition.builder().name("Mismo horario").externalId("t-order").build());
         Team home = em.persist(Team.builder().name("Local O").build());
