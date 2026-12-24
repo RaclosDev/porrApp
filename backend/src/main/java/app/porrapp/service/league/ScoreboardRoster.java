@@ -30,6 +30,7 @@ public class ScoreboardRoster {
     private final ScoreTrackerPlayerRepository players;
     private final PokerSessionRepository sessions;
     private final LeagueRepository leagues;
+    private final PokerLive live;
 
     /**
      * Apunta al usuario como jugador de la liga si aún no lo está. Repetirlo no duplica nada. Con la liga
@@ -83,10 +84,26 @@ public class ScoreboardRoster {
                         .toList()));
     }
 
-    /** La pertenencia controla el acceso; el vínculo histórico se conserva si el usuario vuelve. */
+    /**
+     * La pertenencia controla el acceso; el vínculo histórico se conserva si el usuario vuelve. Solo deja su plaza en
+     * los torneos de póker sin empezar: en los que están en juego o cerrados ya ha pagado su entrada.
+     */
     @Transactional
-    public void memberLeft(Long leagueId, Long userId) {
-        // El historial sigue perteneciendo a la misma persona tras salir de la liga.
+    public void memberLeft(League league, Long userId) {
+        if (!league.isPoker()) return;
+        Long leagueId = league.getId();
+        // El mismo bloqueo que las órdenes de póker, antes de leer los torneos.
+        leagues.findWithLockById(leagueId);
+        players.findByLeagueIdAndUserId(leagueId, userId).ifPresent(player -> {
+            for (var session : sessions.findByLeagueIdAndClosedAtIsNullOrderByScheduledOnAscIdAsc(leagueId)) {
+                List<Entry> staying = session.getEntries().stream()
+                        .filter(entry -> entry.playerId() != player.getId()).toList();
+                if (session.getStartedAt() != null || staying.size() == session.getEntries().size()) continue;
+                session.setEntries(staying);
+                session.setRevision(session.getRevision() + 1);
+            }
+        });
+        live.changed(league);
     }
 
     /** Cómo se llama el usuario en la liga: su nombre de jugador de la app, o el de su cuenta. */

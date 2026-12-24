@@ -17,6 +17,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -187,6 +189,33 @@ class SurvivorModeTest {
             assertTrue(closed.missed());
             assertEquals("Jornada 2", closed.eliminatedRound());
             assertEquals(1, closed.survived());
+        }
+
+        @ParameterizedTest
+        @EnumSource(value = MatchStatusNormalized.class, names = {"CANCELLED", "POSTPONED"})
+        void aWholeRoundThatIsNotPlayedCostsNoLife(MatchStatusNormalized status) {
+            Match first = match(1, "Jornada 1", MADRID, BETIS, day);
+            Match second = match(2, "Jornada 1", BARCA, SEVILLA, day.plusSeconds(7200));
+            first.setStatus(status);
+            second.setStatus(status);
+            Instant joined = day.minus(1, ChronoUnit.DAYS);
+            Instant after = day.plus(2, ChronoUnit.DAYS);
+            // Ni sin elegir ni con el equipo elegido: no hay resultado que lo decida.
+            for (List<MatchPrediction> picks : List.of(List.<MatchPrediction>of(), List.of(pick(null, first, "1")))) {
+                SurvivorRules.Standing standing = SurvivorRules.standing(picks, List.of(first, second), joined, after);
+                assertFalse(standing.eliminated());
+                assertEquals(1, standing.livesLeft());
+            }
+
+            // Si uno se juega, no elegir cuesta la vida como siempre; y con fecha nueva, también cuando llega.
+            second.setStatus(MatchStatusNormalized.FINISHED);
+            assertTrue(SurvivorRules.standing(List.of(), List.of(first, second), joined, after).missed());
+            for (Match match : List.of(first, second)) {
+                match.setStatus(MatchStatusNormalized.SCHEDULED);
+                match.setMatchDate(day.plus(30, ChronoUnit.DAYS));
+            }
+            assertFalse(SurvivorRules.standing(List.of(), List.of(first, second), joined, after).eliminated());
+            assertTrue(SurvivorRules.standing(List.of(), List.of(first, second), joined, day.plus(30, ChronoUnit.DAYS)).missed());
         }
 
         @Test

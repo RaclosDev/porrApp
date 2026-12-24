@@ -44,6 +44,7 @@ class AccountDeletionServiceTest {
     @Mock private LeagueService leagueService;
     @Mock private LeagueMembershipService membershipService;
     @Mock private app.porrapp.service.league.LeaguePrizesService prizesService;
+    @Mock private app.porrapp.service.league.ScoreboardRoster scoreboardRoster;
 
     @InjectMocks private AccountDeletionService service;
 

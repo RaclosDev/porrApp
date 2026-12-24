@@ -275,12 +275,20 @@ export const savePokerSession = (
   session?: PokerSession,
   place: PokerPlace | null = null,
   time: string | null = null,
+  /** Al abrir uno nuevo: la misma al repetir el envío, para que no salgan dos. */
+  creationKey?: string,
 ) =>
   request<PokerLeagueData>(
     session ? `/poker/${id}/sessions/${session.id}` : `/poker/${id}/sessions`,
     {
       method: session ? 'PUT' : 'POST',
-      json: { date, settings, place, time, ...(session && { revision: session.revision }) },
+      json: {
+        date,
+        settings,
+        place,
+        time,
+        ...(session ? { revision: session.revision } : { creationKey }),
+      },
     },
   );
 

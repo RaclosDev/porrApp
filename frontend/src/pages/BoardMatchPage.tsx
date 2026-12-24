@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -100,6 +100,18 @@ function SheetView({
   // Solo en el móvil que apunta, no en el de todos los que tienen la hoja abierta.
   const [scoring, setScoring] = useState(false);
   useWakeLock(scoring && match.data?.status === 'PLAYING', SCREEN_IDLE_MS);
+  // Con otros lados la hoja empieza de nuevo: si había algo escrito, se dice.
+  const sidesKey = match.data?.sides.map((side) => side.id).join() ?? '';
+  const writing = useRef<{ sides: string; unsaved: boolean } | null>(null);
+  const onUnsaved = useCallback(
+    (unsaved: boolean) => {
+      if (writing.current?.unsaved && writing.current.sides !== sidesKey) {
+        toast.error('Han cambiado los equipos: lo que escribías no está guardado');
+      }
+      writing.current = { sides: sidesKey, unsaved };
+    },
+    [sidesKey],
+  );
   // Datos extra escritos y sin enviar, y la cola que evita dos escrituras con la misma versión.
   const fieldsDraft = useRef<FieldsDraft | null>(null);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
@@ -323,10 +335,11 @@ function SheetView({
       {/* Detrás de «Cambiar equipos» sigue montada: cancelar no pierde lo escrito. Con lados nuevos, empieza otra. */}
       <section className="paper-panel album-sheet poker-panel" hidden={regrouping}>
         <MatchSheet
-          key={current.sides.map((side) => side.id).join()}
+          key={sidesKey}
           match={current}
           names={names}
           actions={actions}
+          onUnsaved={onUnsaved}
         />
       </section>
     </>

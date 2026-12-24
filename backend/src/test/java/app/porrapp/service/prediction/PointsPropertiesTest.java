@@ -166,6 +166,137 @@ class PointsPropertiesTest {
         }
     }
 
+    @Test
+    @DisplayName("Playoffs de la NBA: play-in y series de 4 a 7 partidos; el extra, solo con ganador y partidos exactos")
+    void nbaSeriesAddUp() {
+        Map<String, Integer> size = Map.of("playin", 6, "r16", 8, "qf", 4, "sf", 2, "final", 1);
+        int exactHits = 0;
+        for (int run = 0; run < 300; run++) {
+            Competition nba = Competition.builder().id(6L).externalId("nba").formatType("TOURNAMENT").season("2025/26").build();
+            ScoringRuleSet rules = randomRules();
+            rules.setNbaPlayInPoints(random.nextInt(10));
+            rules.setNbaFirstRoundPoints(random.nextInt(20));
+            rules.setNbaConferenceSemifinalPoints(random.nextInt(30));
+            rules.setNbaConferenceFinalPoints(random.nextInt(40));
+            rules.setNbaFinalsPoints(random.nextInt(60));
+            rules.setNbaFirstRoundExactPoints(random.nextInt(5));
+            rules.setNbaConferenceSemifinalExactPoints(random.nextInt(10));
+            rules.setNbaConferenceFinalExactPoints(random.nextInt(15));
+            rules.setNbaFinalsExactPoints(random.nextInt(25));
+            Map<String, int[]> worth = Map.of("playin", new int[]{rules.getNbaPlayInPoints(), 0},
+                    "r16", new int[]{rules.getNbaFirstRoundPoints(), rules.getNbaFirstRoundExactPoints()},
+                    "qf", new int[]{rules.getNbaConferenceSemifinalPoints(), rules.getNbaConferenceSemifinalExactPoints()},
+                    "sf", new int[]{rules.getNbaConferenceFinalPoints(), rules.getNbaConferenceFinalExactPoints()},
+                    "final", new int[]{rules.getNbaFinalsPoints(), rules.getNbaFinalsExactPoints()});
+            List<Match> fixtures = new ArrayList<>();
+            List<List<String>> picks = new ArrayList<>();
+            List<List<Integer>> games = new ArrayList<>();
+            int expected = 0;
+            int week = 0;
+            int playedRounds = random.nextInt(6);
+            for (String round : List.of("playin", "r16", "qf", "sf", "final")) {
+                boolean played = playedRounds-- > 0;
+                List<Team> teams = teams(2 * size.get(round));
+                List<String> row = new ArrayList<>();
+                List<Integer> rowGames = new ArrayList<>();
+                for (int tie = 0; tie < size.get(round); tie++) {
+                    Team home = teams.get(2 * tie);
+                    Team away = teams.get(2 * tie + 1);
+                    boolean series = !"playin".equals(round);
+                    // Una serie a medias (sin cuarta victoria) no puntúa todavía.
+                    boolean decided = played && random.nextInt(6) > 0;
+                    int length = series ? 4 + random.nextInt(4) : 1;
+                    Team winner = random.nextBoolean() ? home : away;
+                    for (int game = 1; game <= (series ? 7 : 1); game++) {
+                        boolean last = game == length;
+                        Match match = tie(nba, round, game % 2 == 1 ? home : away, game % 2 == 1 ? away : home,
+                                decided && last ? winner : null);
+                        match.setMatchDate(START.plus(Duration.ofDays(14L * week + game)));
+                        // Los «si hace falta» se quedan sin jugar.
+                        match.setFinished(played && (decided ? game <= length : series && game < length));
+                        fixtures.add(match);
+                    }
+                    Team pick = random.nextInt(5) == 0 ? null : random.nextBoolean() ? home : away;
+                    Integer inGames = series && random.nextInt(5) > 0 ? 4 + random.nextInt(4) : null;
+                    row.add(pick == null ? null : pick.getName());
+                    rowGames.add(inGames);
+                    if (decided && pick == winner) {
+                        expected += worth.get(round)[0];
+                        if (inGames != null && inGames == length) {
+                            expected += worth.get(round)[1];
+                            exactHits++;
+                        }
+                    }
+                }
+                picks.add(row);
+                games.add(rowGames);
+                week++;
+            }
+            when(matches.findByCompetitionId(6L)).thenReturn(fixtures);
+            Prediction prediction = prediction(nba, picks, rules, START.minus(Duration.ofDays(9)));
+            prediction.getBracketData().setCustomSeriesGames(games);
+            assertAddsUp(brackets.score(prediction), expected);
+        }
+        assertThat(exactHits).isPositive();
+    }
+
+    @Test
+    @DisplayName("Grupo propio: un puesto empatado en todo no puntúa a nadie, y los demás sí; quien pasa cuenta igual")
+    void fullyTiedPlacesDoNotScore() {
+        Competition competition = Competition.builder().id(9L).ownerLeague(League.builder().id(7L).build()).build();
+        List<Team> group = new ArrayList<>();
+        for (long id = 1; id <= 4; id++) group.add(Team.builder().id(id).name("ABCD".substring((int) id - 1, (int) id)).build());
+        when(teamRepository.findByCompetitionIdOrderByNameAsc(9L)).thenReturn(group);
+        when(competitionTeams.groupByTeamId(9L)).thenReturn(Map.of(1L, "Norte", 2L, "Norte", 3L, "Norte", 4L, "Norte"));
+        ScoringRuleSet rules = ScoringRuleSet.builder().groupExactPositionPoints(7).groupQualifierPoints(4).build();
+        for (List<String> order : permutations("ABCD")) {
+            // Todos empatan a uno: empate total a cuatro. Pasan A y B, que es lo único que se puede acertar.
+            List<Match> fixtures = new ArrayList<>();
+            for (int i = 0; i < 4; i++) for (int j = i + 1; j < 4; j++) fixtures.add(groupMatch(competition, group.get(i), group.get(j), 1, 1));
+            fixtures.add(tie(competition, "bracket-1", group.get(0), group.get(1), null));
+            when(matches.findByCompetitionId(9L)).thenReturn(fixtures);
+            int through = 4 * (int) order.subList(0, 2).stream().filter(List.of("A", "B")::contains).count();
+            assertAddsUp(brackets.score(groupPrediction(competition, order, rules)), through);
+
+            // A gana a todos y D pierde con todos; B y C empatan entre sí y en todo lo demás.
+            fixtures.clear();
+            fixtures.add(groupMatch(competition, group.get(0), group.get(1), 2, 0));
+            fixtures.add(groupMatch(competition, group.get(0), group.get(2), 2, 0));
+            fixtures.add(groupMatch(competition, group.get(0), group.get(3), 2, 0));
+            fixtures.add(groupMatch(competition, group.get(1), group.get(2), 1, 1));
+            fixtures.add(groupMatch(competition, group.get(1), group.get(3), 3, 0));
+            fixtures.add(groupMatch(competition, group.get(2), group.get(3), 3, 0));
+            fixtures.add(tie(competition, "bracket-1", group.get(0), group.get(2), null));
+            int throughNow = 4 * (int) order.subList(0, 2).stream().filter(List.of("A", "C")::contains).count();
+            int places = ("A".equals(order.get(0)) ? 7 : 0) + ("D".equals(order.get(3)) ? 7 : 0);
+            assertAddsUp(brackets.score(groupPrediction(competition, order, rules)), throughNow + places);
+        }
+    }
+
+    private static List<List<String>> permutations(String letters) {
+        if (letters.isEmpty()) return List.of(List.of());
+        List<List<String>> all = new ArrayList<>();
+        for (int i = 0; i < letters.length(); i++) {
+            for (List<String> rest : permutations(letters.substring(0, i) + letters.substring(i + 1))) {
+                List<String> one = new ArrayList<>(List.of(letters.substring(i, i + 1)));
+                one.addAll(rest);
+                all.add(one);
+            }
+        }
+        return all;
+    }
+
+    private Match groupMatch(Competition competition, Team home, Team away, int homeScore, int awayScore) {
+        return Match.builder().id(nextId++).competition(competition).round("group").groupName("Norte").homeTeam(home)
+                .awayTeam(away).homeScore(homeScore).awayScore(awayScore).finished(true).build();
+    }
+
+    private static Prediction groupPrediction(Competition competition, List<String> order, ScoringRuleSet rules) {
+        Prediction prediction = prediction(competition, List.of(), rules, null);
+        prediction.getBracketData().setGroups(Map.of("Norte", order));
+        return prediction;
+    }
+
     private long nextId = 1;
 
     private Match tie(Competition competition, String round, Team home, Team away, Team winner) {

@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { chooseOption, getSelectMenu } from '../selectMenu';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import toast from 'react-hot-toast';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import BoardTable from '../../pages/BoardTable';
 import BoardMatchPage from '../../pages/BoardMatchPage';
@@ -223,8 +224,9 @@ function fakeServer(path: string, options: { method?: string; json?: unknown } =
   return state.league;
 }
 
+let client: QueryClient;
 function show(path: string) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[path]}>
@@ -528,6 +530,38 @@ describe('Hoja de la partida', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cambiar equipos' }));
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
     expect(screen.getByLabelText('Puntos de Ana')).toHaveValue('4');
+  });
+
+  it('si otro cambia los equipos mientras se escribe la primera ronda, se avisa y no se apunta a nadie', async () => {
+    const told = vi.spyOn(toast, 'error');
+    const base = match('ROUND_POINTS', { teams: 'TEAMS' }, { entries: [] });
+    /** Los mismos nombres en otros lados: los del servidor son siempre nuevos. */
+    const regrouped = (from: number) => ({
+      ...base,
+      version: base.version + from,
+      sides: base.sides.map((side) => ({ ...side, id: side.id + from })),
+      state: {
+        ...base.state,
+        sides: base.state.sides.map((side) => ({ ...side, sideId: side.sideId + from })),
+      },
+    });
+    state.match = base;
+    show('/partida?m=501');
+    const ana = async () => await screen.findByLabelText('Puntos de Ana');
+    fireEvent.change(await ana(), { target: { value: '4' } });
+    state.match = regrouped(100);
+    await act(async () => void (await client.refetchQueries()));
+    await waitFor(() => expect(told).toHaveBeenCalledTimes(1));
+    expect(told).toHaveBeenCalledWith(expect.stringMatching(/Han cambiado los equipos/));
+    expect(await ana()).toHaveValue('');
+    expect(screen.getByRole('button', { name: 'Apuntar' })).toBeDisabled();
+
+    // Sin nada escrito no se dice nada.
+    state.match = regrouped(200);
+    await act(async () => void (await client.refetchQueries()));
+    expect(told).toHaveBeenCalledTimes(1);
+    expect(sent('POST', '/entries')).toBeUndefined();
+    told.mockRestore();
   });
 
   it('por bandos: reabierta, se cambian los bandos sin perder el resultado; en torneo, no', async () => {

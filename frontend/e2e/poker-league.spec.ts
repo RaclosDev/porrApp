@@ -348,3 +348,87 @@ test('el creador asigna y retira permisos desde los miembros de la liga', async 
     true,
   );
 });
+
+test('«¿Quién eres?» y «No es ese jugador» preguntan antes y se leen enteros a 390 px', async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const league = await mockLeague(page);
+  const guest = 'Maximiliano Fernández-Santos';
+  const member = 'Bartolomé Goikoetxea Ruiz';
+  league.canSayWho = true;
+  league.players = [
+    { id: 11, name: 'Ana', guest: false, userId: 7 },
+    { id: 12, name: guest, guest: true },
+    { id: 13, name: member, guest: false, userId: 8, separable: true },
+  ];
+  const writes: string[] = [];
+  page.on('request', (request) => {
+    const path = new URL(request.url()).pathname;
+    if (request.method() !== 'GET' && path.startsWith('/api/poker/')) writes.push(path);
+  });
+  await page.route('**/api/groups/9/members**', (route) =>
+    route.fulfill({
+      json: [
+        { userId: 7, participantName: 'Ana', role: 'ADMIN', creator: true, isAdmin: true },
+        { userId: 8, participantName: member, role: 'MEMBER', creator: false, isAdmin: false },
+      ],
+    }),
+  );
+  await page.route('**/api/groups/9/scoring', (route) =>
+    route.fulfill({ status: 404, json: { message: 'La liga no tiene una edición activa' } }),
+  );
+  /** Dentro de la pantalla, sin texto cortado y con botones que se pueden tocar. */
+  const readable = async (name: string) => {
+    const dialog = page.getByRole('alertdialog').or(page.getByRole('dialog', { name }));
+    await expect(dialog.last()).toBeVisible();
+    await expect(dialog.last()).toContainText(name);
+    const problems = await dialog.last().evaluate((box) =>
+      [box, ...box.querySelectorAll<HTMLElement>('h1, h2, h3, p, button')].flatMap((element) => {
+        const rect = element.getBoundingClientRect();
+        const text = element.textContent ?? '';
+        if (rect.width === 0) return [];
+        return [
+          rect.left < 0 || rect.right > innerWidth || rect.top < 0 || rect.bottom > innerHeight
+            ? `fuera: ${text}`
+            : '',
+          element !== box && element.scrollWidth > element.clientWidth + 1
+            ? `cortado: ${text}`
+            : '',
+          element.tagName === 'BUTTON' && rect.height < 40 ? `bajo: ${text}` : '',
+        ].filter(Boolean);
+      }),
+    );
+    expect(problems).toEqual([]);
+    return dialog.last();
+  };
+
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: '¿Quién eres?' })).toBeVisible();
+  await page.getByRole('button', { name: `Soy ${guest}` }).click();
+  const who = await readable(`¿Eres ${guest}?`);
+  await page.screenshot({ path: testInfo.outputPath('quien-eres-390.png') });
+  await who.getByRole('button', { name: 'Cancelar' }).click();
+  await expect(who).toBeHidden();
+
+  await page.goto('/mis-ligas');
+  await page
+    .getByRole('button', { name: 'Más opciones de Póker de los sábados', exact: true })
+    .click();
+  await page.getByRole('button', { name: 'Administrar Póker de los sábados', exact: true }).click();
+  await page.getByRole('button', { name: `Opciones de ${member}` }).click();
+  const separate = page.getByRole('button', { name: `Separar a ${member} de su jugador` });
+  await expect(separate).toHaveText('No es ese jugador');
+  await expect(separate).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: testInfo.outputPath('no-es-ese-jugador-390.png') });
+  await separate.click();
+  const sure = await readable(`¿Separar a ${member} de su jugador?`);
+  await page.screenshot({ path: testInfo.outputPath('separar-390.png') });
+  await sure.getByRole('button', { name: 'Cancelar' }).click();
+  await expect(sure).toBeHidden();
+  // Cancelar no cambia nada; y la página no se desborda a lo ancho.
+  expect(writes).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  );
+});

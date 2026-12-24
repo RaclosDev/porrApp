@@ -53,6 +53,9 @@ class LeagueMembershipServiceTest {
     @Mock
     private LeaguePaymentService paymentService;
 
+    @Mock
+    private ScoreboardRoster scoreboardRoster;
+
     @InjectMocks
     private LeagueMembershipService membershipService;
 
@@ -113,6 +116,7 @@ class LeagueMembershipServiceTest {
 
         membershipService.kick(10L, member.getId(), "admin@test.com");
 
+        verify(scoreboardRoster).memberLeft(league, member.getId());
         verify(membershipRepository).deleteById(memId);
         assertNotEquals("AMIGOS", league.getJoinCode());
         verify(leagueRepository).save(league);

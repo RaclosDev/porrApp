@@ -35,6 +35,10 @@ public class PokerSession {
     /** Hora de empezar; null si no se ha dicho. */
     private java.time.LocalTime startTime;
 
+    /** Clave de idempotencia con la que se programó (única en la liga); null desde una web antigua. */
+    @Column(length = 64)
+    private String creationKey;
+
     private Long startedAt;
     private Long closedAt;
 

@@ -46,6 +46,15 @@ class LeagueAccessTest {
     }
 
     @Test
+    void someoneKickedOutWhileWaitingForTheLockIsRejected() {
+        when(memberships.existsById(new Membership.MembershipId(7L, 9L))).thenReturn(true, false);
+        when(leagues.findWithLockById(9L)).thenReturn(Optional.of(poker));
+
+        assertThatThrownBy(() -> access.member(7L, 9L, League.KIND_POKER, true, "No encontrada"))
+                .isInstanceOf(BusinessException.class).hasMessage("No encontrada");
+    }
+
+    @Test
     void anOutsiderAMissingLeagueAndAnotherKindAllLookTheSame() {
         member(false);
         assertThatThrownBy(() -> access.member(7L, 9L, League.KIND_POKER, false, "No encontrada"))

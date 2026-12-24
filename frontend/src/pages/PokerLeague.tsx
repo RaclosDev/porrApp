@@ -99,6 +99,8 @@ export default function PokerLeague({
   const [form, setForm] = useState<'new' | PokerSession | null>(() =>
     searchParams.get('nuevo') === '1' ? 'new' : null,
   );
+  /** Clave y torneos que ya había al mandar uno nuevo: los mismos mientras se reintente ese formulario. */
+  const opening = useRef<{ key: string; before: Set<number> } | null>(null);
   const editingId = form !== null && form !== 'new' ? form.id : null;
   /**
    * Tras cerrar un torneo, ventana de propina para el crupier (apoyar el proyecto). Llega en el
@@ -459,6 +461,7 @@ export default function PokerLeague({
                         settings={edited?.settings ?? lastPlayed?.settings ?? defaultSettings}
                         busy={busy}
                         onCancel={() => {
+                          opening.current = null;
                           setForm(null);
                           if (searchParams.has('nuevo'))
                             navigate(location.pathname, { replace: true });
@@ -478,11 +481,23 @@ export default function PokerLeague({
                             if (saved && !outcome.gone) setForm(null);
                             return outcome.clash ?? saved;
                           }
-                          const before = new Set(upcoming.map((session) => session.id));
+                          const { key: creationKey, before } = (opening.current ??= {
+                            key: crypto.randomUUID(),
+                            before: new Set(upcoming.map((session) => session.id)),
+                          });
                           const saved = await change(() =>
-                            savePokerSession(league.id, date, settings, undefined, place, time),
+                            savePokerSession(
+                              league.id,
+                              date,
+                              settings,
+                              undefined,
+                              place,
+                              time,
+                              creationKey,
+                            ),
                           );
                           if (saved) {
+                            opening.current = null;
                             setForm(null);
                             // Tras programar otro, la mesa pasa a mostrar el nuevo.
                             const created = client

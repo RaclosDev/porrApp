@@ -2,6 +2,7 @@ package app.porrapp.service.prediction;
 
 import app.porrapp.model.Match;
 import app.porrapp.model.MatchPrediction;
+import app.porrapp.model.MatchStatusNormalized;
 import app.porrapp.model.Team;
 import app.porrapp.model.Edition;
 import app.porrapp.scoring.MatchScoreResult;
@@ -121,7 +122,7 @@ public final class SurvivorRules {
      * quita las superadas mientras tanto. Una jornada con elección suma si
      * la supera y gasta una vida si no. Una jornada sin elección gasta una vida en cuanto han empezado
      * todos sus partidos (ya no se puede elegir), salvo que empezara antes de que el participante
-     * entrase en la liga. Sin vidas, queda eliminado.
+     * entrase en la liga o que no se juegue ninguno. Sin vidas, queda eliminado.
      *
      * @param calendar partidos de la competición; vacío para no contar las jornadas sin elegir
      * @param startAt  desde cuándo juega el participante (al unirse a la liga); null para no contarlas
@@ -153,6 +154,7 @@ public final class SurvivorRules {
                 }
                 return;
             }
+            if (matches.stream().noneMatch(SurvivorRules::goesAhead)) return;
             Instant first = firstStart(matches);
             Instant last = lastStart(matches);
             boolean countsForPlayer = startAt != null && first != null && !first.isBefore(startAt);
@@ -180,6 +182,11 @@ public final class SurvivorRules {
         static final Comparator<Outcome> BY_DATE = Comparator
                 .comparing(Outcome::at, Comparator.nullsLast(Comparator.<Instant>naturalOrder()))
                 .thenComparing(outcome -> !outcome.survived());
+    }
+
+    /** Cancelado, o aplazado y sin fecha nueva, no se juega: una jornada entera así no le gasta la vida a nadie. */
+    private static boolean goesAhead(Match match) {
+        return match.getStatus() != MatchStatusNormalized.CANCELLED && match.getStatus() != MatchStatusNormalized.POSTPONED;
     }
 
     private static Instant firstStart(List<Match> matches) {
