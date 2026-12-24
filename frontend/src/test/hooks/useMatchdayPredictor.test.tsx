@@ -264,6 +264,15 @@ describe('useMatchdayPredictor: jornadas y partidos', () => {
     });
   });
 
+  it('al volver atrás abre la jornada que se había elegido', async () => {
+    const first = await loaded();
+    act(() => first.result.current.setSelectedRound('Jornada 12'));
+    first.unmount();
+
+    const { result } = predictor();
+    await waitFor(() => expect(result.current.activeRound).toBe('Jornada 12'));
+  });
+
   it('abre la jornada que pide el enlace, no la actual (un adelantado de la portada)', async () => {
     const { result } = predictor({ round: 'Jornada 14' });
 
