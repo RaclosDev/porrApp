@@ -101,7 +101,13 @@ describe('CustomCompetitionEditor', () => {
     api.fetchCustomLockState.mockResolvedValue(LOCK_STATE);
     api.fetchCompetitions.mockResolvedValue([
       { id: 4, name: 'LaLiga EA Sports', externalId: 'esp.1', formatType: 'LEAGUE' },
-      { id: 10, name: 'Copa del Rey', externalId: 'esp.copa_del_rey', formatType: 'TOURNAMENT' },
+      {
+        id: 10,
+        name: 'Copa del Rey',
+        externalId: 'esp.copa_del_rey',
+        formatType: 'TOURNAMENT',
+        knockoutDraw: true,
+      },
       {
         id: 19,
         name: 'Worlds de League of Legends',
@@ -230,6 +236,7 @@ describe('CustomCompetitionEditor', () => {
   });
 
   it('no pide cierre en las ligas por jornadas', async () => {
+    api.fetchCustomLockState.mockResolvedValue({ ...LOCK_STATE, mode: 'PER_MATCH' });
     setup('MATCH_DAY');
 
     expect(await screen.findByText('Crea los partidos de cada jornada')).toBeInTheDocument();
@@ -392,7 +399,8 @@ describe('CustomCompetitionEditor', () => {
       match({ id: 20, round: 'bracket-1', groupName: null }),
       match({ id: 21, round: 'bracket-1', groupName: null }),
     ]);
-    setup('KNOCKOUTS_ONLY', '2099-01-01T18:00:00Z');
+    api.fetchCustomLockState.mockResolvedValue({ ...LOCK_STATE, lockDate: '2099-01-01T18:00:00Z' });
+    setup('KNOCKOUTS_ONLY');
     await openTab(/Resultados/);
     fireEvent.change(screen.getAllByLabelText('Goles de Leones')[0], { target: { value: '1' } });
     fireEvent.change(screen.getAllByLabelText('Goles de Tigres')[0], { target: { value: '0' } });
@@ -465,13 +473,53 @@ describe('CustomCompetitionEditor', () => {
     expect(api.addCustomMatch).toHaveBeenCalledTimes(1);
   });
 
+  it('al corregir un grupo con los cruces creados avisa de que pasa otro', async () => {
+    const done = { finished: true, homeScore: 2, awayScore: 0 };
+    api.fetchCustomMatches.mockResolvedValue([
+      match(done),
+      match({ id: 20, round: 'bracket-1', groupName: null, away: 'Osos', away_team_id: 3 }),
+    ]);
+    setup();
+    await openTab(/Resultados/);
+    fireEvent.click(screen.getByRole('button', { name: 'Con resultado' }));
+    fireEvent.change(screen.getByLabelText('Goles de Tigres'), { target: { value: '5' } });
+    const confirm = vi.mocked(confirmAction).mockReset().mockResolvedValue(true);
+    fireEvent.click(screen.getByRole('button', { name: /^Guardar resultado de/ }));
+    await waitFor(() => expect(api.setCustomResult).toHaveBeenCalledTimes(1));
+    expect(confirm.mock.calls[0][0].message).toBe(
+      'Pasaría Tigres. Los cruces ya creados no cambian.',
+    );
+  });
+
+  it('avisa con el cierre recién fijado en la misma ventana', async () => {
+    api.fetchCustomMatches.mockResolvedValue([
+      match({ id: 20, round: 'bracket-1', groupName: null }),
+    ]);
+    // La liga llegó sin cierre: lo ha puesto después el primer partido con fecha.
+    api.fetchCustomLockState.mockResolvedValue({
+      ...LOCK_STATE,
+      mode: 'FIRST_MATCH',
+      lockDate: '2099-01-01T18:00:00Z',
+    });
+    setup('KNOCKOUTS_ONLY', null);
+    await openTab(/Resultados/);
+    fireEvent.change(screen.getByLabelText('Goles de Leones'), { target: { value: '1' } });
+    fireEvent.change(screen.getByLabelText('Goles de Tigres'), { target: { value: '0' } });
+    const confirm = vi.mocked(confirmAction).mockReset().mockResolvedValue(false);
+    fireEvent.click(screen.getByRole('button', { name: /^Guardar resultado de/ }));
+    await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
+    expect(api.setCustomResult).not.toHaveBeenCalled();
+  });
+
   it('pasa la liga a una competición oficial tras confirmarlo', async () => {
     const confirm = vi.mocked(confirmAction).mockResolvedValue(true);
     const { invalidate } = setup('KNOCKOUTS_ONLY');
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Pasar a Copa del Rey' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Pasar a Worlds de League of Legends' }),
+    );
 
-    await waitFor(() => expect(api.linkOfficialCompetition).toHaveBeenCalledWith(7, 10));
+    await waitFor(() => expect(api.linkOfficialCompetition).toHaveBeenCalledWith(7, 19));
     expect(confirm).toHaveBeenCalled();
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith());
   });
@@ -557,8 +605,8 @@ describe('CustomCompetitionEditor', () => {
     button.focus();
     api.fetchCustomMatches.mockResolvedValue([done(), match({ id: 11, home: 'Osos' })]);
     fireEvent.click(button);
-    await waitFor(() => expect(document.activeElement).toHaveTextContent('Osos'));
-    expect(document.activeElement!.tagName).toBe('LI');
+    await waitFor(() => expect(document.activeElement!.tagName).toBe('LI'));
+    expect(document.activeElement).toHaveTextContent('Osos');
 
     await openTab(/Partidos/);
     fireEvent.click(screen.getByRole('button', { name: 'Eliminar el partido Leones – Tigres' }));

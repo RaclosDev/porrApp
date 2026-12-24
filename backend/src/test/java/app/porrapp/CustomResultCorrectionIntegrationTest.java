@@ -229,6 +229,118 @@ class CustomResultCorrectionIntegrationTest {
     }
 
     /** Cuadro de cuatro con cierre en una fecha fija; devuelve sus dos semifinales. */
+    @Test
+    @DisplayName("Cuadro completo: los grupos se guardan solos y el cuadro se rellena al crearse los cruces")
+    void groupsAreSavedFirstAndTheBracketWhenItsTiesExist() {
+        Long group = groupsLeague(PredictionLockMode.PER_ROUND, null);
+        predictFull(member, List.of("Uno", "Dos"), null, null);
+        date(group, LocalDateTime.now().minusHours(2));
+
+        // El grupo A ya ha empezado: ni se cambia ni entra nadie nuevo.
+        assertThatThrownBy(() -> predictFull(member, List.of("Dos", "Uno"), null, null))
+                .isInstanceOf(BusinessException.class).hasMessage("El grupo A ya ha empezado y no se puede cambiar");
+        assertThatThrownBy(() -> predictFull(admin, List.of("Uno", "Dos"), null, null))
+                .isInstanceOf(BusinessException.class);
+        result(group, 1, 0, null);
+        int groups = points(member);
+        assertThat(groups).isPositive();
+
+        Long first = match(uno, cuatro, "bracket-1");
+        match(tres, dos, "bracket-1");
+        assertThatThrownBy(() -> predictFull(member, List.of("Dos", "Uno"), List.of("Uno", "Tres"), "Uno"))
+                .isInstanceOf(BusinessException.class);
+        predictFull(member, List.of("Uno", "Dos"), List.of("Uno", "Tres"), "Uno");
+        // Con el cuadro de alguien hecho, los cruces ya no se tocan.
+        assertThatThrownBy(() -> custom.deleteMatch(league.getId(), first, admin.getGoogleEmail()))
+                .isInstanceOf(BusinessException.class);
+
+        int before = points(member);
+        assertThat(before).isGreaterThanOrEqualTo(groups);
+        result(first, 1, 0, null);
+        assertThat(points(member)).isGreaterThan(before);
+        // Empezada la primera ronda, el cuadro queda como estaba.
+        assertThatThrownBy(() -> predictFull(member, List.of("Uno", "Dos"), List.of("Cuatro", "Tres"), "Tres"))
+                .isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    @DisplayName("Con los grupos solos, el cuadro no se puede empezar cuando su primer cruce ya ha empezado")
+    void theBracketCannotBeFilledOnceItsFirstTieStarted() {
+        groupsLeague(PredictionLockMode.PER_MATCH, null);
+        predictFull(member, List.of("Uno", "Dos"), null, null);
+        Long first = match(uno, cuatro, "bracket-1");
+        match(tres, dos, "bracket-1");
+        date(first, LocalDateTime.now().minusHours(1));
+
+        assertThatThrownBy(() -> predictFull(member, List.of("Uno", "Dos"), List.of("Uno", "Tres"), "Uno"))
+                .isInstanceOf(BusinessException.class).hasMessage("Ese cruce ya ha empezado y no se puede cambiar");
+    }
+
+    @Test
+    @DisplayName("Con una fecha fija, un grupo ya empezado tampoco se puede cambiar, pero el cuadro sí")
+    void aFixedDateKeepsStartedGroupsAsTheyWere() {
+        Long group = groupsLeague(PredictionLockMode.FIXED_DATE, java.time.Instant.now()
+                .plus(5, java.time.temporal.ChronoUnit.DAYS));
+        predictFull(member, List.of("Uno", "Dos"), null, null);
+        predictFull(admin, List.of("Uno", "Dos"), null, null);
+        date(group, LocalDateTime.now().minusHours(2));
+
+        assertThatThrownBy(() -> predictFull(member, List.of("Dos", "Uno"), null, null))
+                .isInstanceOf(BusinessException.class).hasMessage("El grupo A ya ha empezado y no se puede cambiar");
+        match(uno, cuatro, "bracket-1");
+        match(tres, dos, "bracket-1");
+        predictFull(member, List.of("Uno", "Dos"), List.of("Uno", "Tres"), "Tres");
+        // A quien movió la fecha solo se le queda como estaba ese grupo, no el cuadro.
+        predictFull(admin, List.of("Uno", "Dos"), List.of("Uno", "Tres"), "Tres");
+    }
+
+    @Test
+    @DisplayName("Cerrados los grupos y sin cruces, el administrador puede pasar a cierre por rondas para jugar el cuadro")
+    void aLeagueClosedBeforeTheBracketCanMoveToRounds() {
+        Long group = groupsLeague(PredictionLockMode.FIRST_MATCH, null);
+        predictFull(member, List.of("Uno", "Dos"), null, null);
+        assertThatThrownBy(() -> {
+            // Con el grupo B sin empezar, volvería a abrirse.
+            date(group, LocalDateTime.now().minusHours(2));
+            custom.setLockConfig(league.getId(), admin.getGoogleEmail(), PredictionLockMode.PER_ROUND, 0, null);
+        }).isInstanceOf(BusinessException.class);
+        date(second, LocalDateTime.now().minusHours(1));
+
+        custom.setLockConfig(league.getId(), admin.getGoogleEmail(), PredictionLockMode.PER_ROUND, 0, null);
+        match(uno, cuatro, "bracket-1");
+        match(tres, dos, "bracket-1");
+        predictFull(member, List.of("Uno", "Dos"), List.of("Uno", "Tres"), "Uno");
+    }
+
+    private Long second;
+
+    /** Dos grupos con un partido cada uno, dentro de 9 días, y sin cruces. Devuelve el partido del grupo A. */
+    private Long groupsLeague(PredictionLockMode mode, java.time.Instant lockDate) {
+        String email = admin.getGoogleEmail();
+        league = leagueService.createLeague(NewLeague.custom("Propia", email, "Torneo", PoolFormat.FULL_BRACKET));
+        membershipService.join(league.getId(), member.getGoogleEmail());
+        uno = custom.addTeam(league.getId(), email, "Uno", "A").getId();
+        dos = custom.addTeam(league.getId(), email, "Dos", "A").getId();
+        tres = custom.addTeam(league.getId(), email, "Tres", "B").getId();
+        cuatro = custom.addTeam(league.getId(), email, "Cuatro", "B").getId();
+        custom.setLockConfig(league.getId(), email, mode, 0, lockDate);
+        Long group = match(uno, dos, "group");
+        second = match(tres, cuatro, "group");
+        return group;
+    }
+
+    private void date(Long match, LocalDateTime date) {
+        custom.setMatchDate(league.getId(), match, admin.getGoogleEmail(), app.porrapp.util.AppTime.fromLocal(date));
+    }
+
+    private void predictFull(UserAccount user, List<String> groupA, List<String> first, String champion) {
+        PredictionDataDTO data = new PredictionDataDTO();
+        data.setGroups(java.util.Map.of("A", groupA, "B", List.of("Tres", "Cuatro")));
+        data.setCustomRounds(first == null ? List.of() : List.of(first, List.of(champion)));
+        data.setChampion(champion);
+        predictionService.createPrediction(user.getGoogleEmail(), "Completo", data, league.getId());
+    }
+
     private List<Long> bracketLeague() {
         league(PoolFormat.KNOCKOUTS_ONLY);
         custom.setLockConfig(league.getId(), admin.getGoogleEmail(), PredictionLockMode.FIXED_DATE, 0,

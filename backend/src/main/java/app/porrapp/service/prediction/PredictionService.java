@@ -95,12 +95,14 @@ public class PredictionService {
         scorerPickService.prepareBracketScorer(edition, predictionData);
 
         java.util.Set<Long> frozen = reopeningGuard.frozenFor(user.getId(), edition);
-        if (!frozen.isEmpty() && !progressiveCustom(edition)) {
+        boolean progressive = progressiveCustom(edition);
+        boolean ownBracket = PredictableBracket.applies(edition) && edition.getCompetition().getOwnerLeague() != null;
+        CustomLockService.LockState state = progressive || ownBracket ? customLockService.state(edition, frozen) : null;
+        if (!frozen.isEmpty() && !progressive && (state == null || state.fullyLocked())) {
             throw BusinessException.conflict(
                     "Moviste la fecha o quitaste el resultado de un partido con las predicciones ya cerradas: la tuya se queda como estaba.");
         }
-        if (progressiveCustom(edition)) {
-            CustomLockService.LockState state = customLockService.state(edition, frozen);
+        if (state != null) {
             if (state.fullyLocked()) {
                 throw BusinessException.conflict("El plazo para enviar o modificar predicciones en esta porra ha finalizado.");
             }

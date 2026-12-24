@@ -12,7 +12,7 @@ import Field from '../../Field';
 
 /**
  * Pasa una liga de cuadro personalizado a una competición oficial con cuadro propio (Worlds de LoL…):
- * las predicciones se conservan con los nombres oficiales y los resultados llegan solos.
+ * las predicciones del cuadro se conservan con los nombres oficiales y los resultados llegan solos.
  */
 export default function LinkOfficialCard({ group, save }: { group: Group; save: SaveAction }) {
   const queryClient = useQueryClient();
@@ -22,12 +22,16 @@ export default function LinkOfficialCard({ group, save }: { group: Group; save: 
     staleTime: 5 * 60_000,
   });
   const options = (competitions.data ?? []).filter(
-    (item) => item.formatType === 'TOURNAMENT' && !isGroupTournament(item.groupTournament),
+    (item) =>
+      item.formatType === 'TOURNAMENT' &&
+      !item.knockoutDraw &&
+      !isGroupTournament(item.groupTournament),
   );
   const [selected, setSelected] = useState('');
   const fallback = options[0];
   const competitionId = Number(selected || fallback?.id);
   if (!options.length) return null;
+  const lost = group.poolFormat === 'FULL_BRACKET' ? ' Las de los grupos se pierden.' : '';
   const name = options.find((item) => item.id === competitionId)?.name ?? '';
 
   return (
@@ -40,8 +44,8 @@ export default function LinkOfficialCard({ group, save }: { group: Group; save: 
       </div>
       <p className="league-admin-muted">
         La liga usará los cruces y resultados reales y dejarás de meterlos a mano. Las predicciones
-        se conservan: cada equipo se empareja con su nombre oficial. Los cierres pasan a una fecha
-        fija y no se puede deshacer.
+        del cuadro se conservan: cada equipo se empareja con su nombre oficial.{lost} No se puede
+        deshacer.
       </p>
       <form
         className="custom-admin-form"
@@ -49,7 +53,7 @@ export default function LinkOfficialCard({ group, save }: { group: Group; save: 
           event.preventDefault();
           const confirmed = await confirmAction({
             title: `¿Pasar la liga a ${name}?`,
-            message: 'Usará los cruces y resultados reales. No se puede deshacer.',
+            message: `Usará los cruces y resultados reales.${lost} No se puede deshacer.`,
             confirmLabel: 'Pasar a la competición oficial',
           });
           if (!confirmed) return;

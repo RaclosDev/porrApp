@@ -356,6 +356,10 @@ describe('survivorUsedTeams', () => {
       picks: [pick('Jornada 1', 7)],
     };
     const first = { matchId: 7, round: 'Jornada 1', homeTeamId: 7, awayTeamId: 9, locked: false };
+    // Sin nada en el borrador, un partido abierto ya pedido no tapa lo guardado.
+    expect([...survivorUsedTeams(status, 'Jornada 2', [first as MatchdayFixture])]).toEqual([
+      [7, 'Jornada 1'],
+    ]);
     const used = (sign: '' | '1' | '2', locked = false) => [
       ...survivorUsedTeams(status, 'Jornada 2', [{ ...first, locked } as MatchdayFixture], {
         7: { homeScore: '', awayScore: '', sign },

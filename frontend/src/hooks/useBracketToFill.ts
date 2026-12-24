@@ -13,19 +13,36 @@ const isPickOf = (tie: { home: string | null; away: string | null }, pick?: stri
  */
 export function useBracketToFill(): boolean {
   const { isAuthenticated, activeGroupId } = useSession();
-  const { leagueKind, activeGroupIsLocked } = useActiveLeague();
+  const { leagueKind, activeGroupIsLocked, activeGroupPoolFormat } = useActiveLeague();
   // La cabecera está en todas las pantallas: en una liga sin cuadro no hay que pedir los partidos.
   const { allGames, loading } = useLeagueMatches(BRACKET_KINDS[leagueKind]);
   const prediction = useMyLeaguePrediction();
   const load = useMyPredictionLoad();
   const lateEntryClosed = useLateEntryClosed();
   const drawn = leagueKind === 'knockoutDraw';
-  const lock = useCustomLock(drawn && prediction?.data ? activeGroupId : null);
-  if (!isAuthenticated || !BRACKET_KINDS[leagueKind] || activeGroupIsLocked || lateEntryClosed)
+  // Cuadro propio con grupos: se guardaron antes de que hubiera cruces y falta el cuadro.
+  const groupsOnly =
+    leagueKind === 'customBracket' &&
+    activeGroupPoolFormat === 'FULL_BRACKET' &&
+    Boolean(prediction?.data) &&
+    !prediction?.data?.customRounds?.length;
+  const lock = useCustomLock((drawn || groupsOnly) && prediction?.data ? activeGroupId : null);
+  if (
+    !isAuthenticated ||
+    !BRACKET_KINDS[leagueKind] ||
+    activeGroupIsLocked ||
+    (lateEntryClosed && !groupsOnly)
+  )
     return false;
   if (loading || load.loading || load.failed) return false;
   // En la temporada completa la porra también son sus jornadas, que no van en el cuadro.
   if (leagueKind === 'season' ? prediction : prediction?.data) {
+    if (groupsOnly)
+      return (
+        Boolean(lock.state) &&
+        !lock.state?.lockedPicks.some((round) => round.some(Boolean)) &&
+        allGames.some((match) => match.round === 'bracket-1')
+      );
     if (!drawn) return false;
     // Sorteo a sorteo se guarda cruce a cruce: hecha a medias, o con una ronda nueva, sigue por rellenar.
     const rounds = lock.state?.knockoutRounds ?? [];

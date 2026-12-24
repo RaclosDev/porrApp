@@ -7,6 +7,7 @@ import {
   computeCustomGroupTables,
   computeCustomResultRounds,
   nextCustomRound,
+  qualifierChanges,
   customMatchRadar,
   customRoundMatchIndex,
   getCustomRoundShortTitle,
@@ -443,5 +444,36 @@ describe('empates en un grupo propio', () => {
       ['C', 1],
       ['D', 4],
     ]);
+  });
+});
+
+describe('qualifierChanges', () => {
+  const teams = ['A', 'B', 'C'].map((name) => ({ name, groupName: 'X' }));
+  const game = (id: number, home: string, away: string, homeScore: number, awayScore: number) =>
+    ({
+      id,
+      home,
+      away,
+      home_team_id: 1,
+      away_team_id: 2,
+      round: 'group',
+      groupName: 'X',
+      finished: true,
+      homeScore,
+      awayScore,
+    }) as Match;
+  const played = [game(1, 'A', 'B', 2, 0), game(2, 'A', 'C', 1, 0), game(3, 'B', 'C', 1, 0)];
+  const tie = { ...game(4, 'A', 'Z', 0, 0), round: 'bracket-1', finished: false } as Match;
+
+  it('dice quién pasaría cuando la corrección cambia al clasificado y el cruce ya existe', () => {
+    expect(qualifierChanges(teams, [...played, tie], played[0], 0, 4)).toEqual(['B']);
+  });
+
+  it('también si pasan los mismos en otro orden, y calla si nada cambia o aún no hay cruces', () => {
+    expect(qualifierChanges(teams, [...played, tie], played[0], 1, 0)).toBeNull();
+    expect(qualifierChanges(teams, played, played[0], 0, 4)).toBeNull();
+    const both = [...played, tie, { ...tie, id: 5, home: 'B', away: 'Y' }];
+    expect(qualifierChanges(teams, both, played[0], 0, 4)).toEqual(['B', 'A']);
+    expect(qualifierChanges(teams, both, played[0], 5, 0)).toBeNull();
   });
 });

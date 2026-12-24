@@ -118,6 +118,33 @@ afterEach(() => {
   onlineManager.setOnline(true);
 });
 
+describe('superviviente sin red', () => {
+  it('el equipo elegido en otra jornada sale como usado, aunque solo esté en el borrador', async () => {
+    context = { ...context, activeGroupPoolFormat: 'SURVIVOR' };
+    server = server.map((f) => ({ ...f, homeTeamId: f.matchId * 10, awayTeamId: 99 }));
+    vi.mocked(api.fetchSurvivorStatus).mockResolvedValue({
+      eliminated: false,
+      survived: 0,
+      eliminatedRound: null,
+      missed: false,
+      picks: [],
+    });
+    const { result } = await open();
+    act(() => result.current.setSelectedRound('Jornada 14'));
+    await waitFor(() => expect(result.current.roundFixtures[0]?.matchId).toBe(3));
+    act(() => result.current.setSelectedRound('Jornada 13'));
+    await waitFor(() => expect(result.current.roundFixtures[0]?.matchId).toBe(1));
+
+    act(() => onlineManager.setOnline(false));
+    act(() => result.current.handleSurvivorPick(1, '2'));
+    expect(result.current.usedTeams.size).toBe(0);
+    act(() => result.current.setSelectedRound('Jornada 14'));
+
+    await waitFor(() => expect([...result.current.usedTeams]).toEqual([[99, 'Jornada 13']]));
+    expect(api.submitMatchdayPredictions).not.toHaveBeenCalled();
+  });
+});
+
 describe('cola de predicciones: toda la liga', () => {
   it('lo elegido antes de cambiar de jornada se envía aunque el primer guardado tarde', async () => {
     let finish = () => {};

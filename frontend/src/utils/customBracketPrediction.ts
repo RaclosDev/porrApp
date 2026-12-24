@@ -104,7 +104,10 @@ export function missingCustomPicks({
   return `${single ? 'falta' : 'faltan'} ${parts.join(' y ')}`;
 }
 
-/** El pronóstico listo para guardar, o null si falta algún grupo o algún cruce por elegir. */
+/**
+ * El pronóstico listo para guardar, o null si falta algún grupo o algún cruce por elegir. En un cuadro
+ * completo sin cruces todavía, los grupos se guardan solos.
+ */
 export function completeCustomPrediction({
   firstRound,
   picks,
@@ -114,7 +117,6 @@ export function completeCustomPrediction({
   userName,
   predictionName,
 }: PredictionInput): PredictionData | null {
-  if (!firstRound.length) return null;
   const orderedGroups: Record<string, string[]> = {};
   if (isFullBracket) {
     for (const [group, members] of Object.entries(groupTeams)) {
@@ -122,6 +124,15 @@ export function completeCustomPrediction({
       if (!isGroupOrdered(order, members)) return null;
       orderedGroups[group] = order;
     }
+  }
+  const base = {
+    user: userName,
+    prediction: predictionName.trim() || userName || 'Mi predicción',
+    groups: orderedGroups,
+    r16: [],
+  };
+  if (!firstRound.length) {
+    return Object.keys(orderedGroups).length ? { ...base, customRounds: [], champion: null } : null;
   }
   const completed: string[][] = [];
   let current = firstRound;
@@ -138,12 +149,5 @@ export function completeCustomPrediction({
   }
   const champion = completed[completed.length - 1]?.[0];
   if (!champion) return null;
-  return {
-    user: userName,
-    prediction: predictionName.trim() || userName || 'Mi predicción',
-    groups: orderedGroups,
-    customRounds: completed,
-    r16: [],
-    champion,
-  };
+  return { ...base, customRounds: completed, champion };
 }

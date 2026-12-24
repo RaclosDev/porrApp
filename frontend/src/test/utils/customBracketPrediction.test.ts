@@ -55,6 +55,25 @@ describe('customBracketPrediction', () => {
     expect(results.decidedRounds).toEqual([true, false]);
   });
 
+  it('sin cruces guarda los grupos solos cuando están todos ordenados', () => {
+    const input = {
+      firstRound: [],
+      picks: [],
+      groups: { X: ['B', 'A'] },
+      teamsByGroup: { X: ['A', 'B'] },
+      isFullBracket: true,
+      userName: 'Ana',
+      predictionName: '',
+    };
+    expect(completeCustomPrediction(input)).toMatchObject({
+      groups: { X: ['B', 'A'] },
+      customRounds: [],
+      champion: null,
+    });
+    expect(completeCustomPrediction({ ...input, groups: { X: ['B', ''] } })).toBeNull();
+    expect(completeCustomPrediction({ ...input, isFullBracket: false })).toBeNull();
+  });
+
   it('builds the prediction only when every match and group is chosen', () => {
     const input = {
       firstRound: [

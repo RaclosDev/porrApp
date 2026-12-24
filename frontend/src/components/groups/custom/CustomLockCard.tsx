@@ -59,12 +59,10 @@ function describe(
 export default function CustomLockCard({
   group,
   save,
-  onLockDateSaved,
   allowProgressive = true,
 }: {
   group: Group;
   save: SaveAction;
-  onLockDateSaved?: (lockDate: string) => void;
   allowProgressive?: boolean;
 }) {
   const queryClient = useQueryClient();
@@ -181,7 +179,6 @@ export default function CustomLockCard({
                 queryKey: queryKeys.group(group.id.toString()),
               });
               await queryClient.invalidateQueries({ queryKey: queryKeys.myGroups() });
-              onLockDateSaved?.(state.lockDate ?? '');
             }, 'Cierre de predicciones guardado');
           }}
         >

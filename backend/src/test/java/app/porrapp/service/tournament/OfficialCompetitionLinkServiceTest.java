@@ -103,4 +103,38 @@ class OfficialCompetitionLinkServiceTest {
         assertThrows(BusinessException.class, () -> service.link(7L, "admin@test.dev", 19L));
         assertEquals(custom, edition.getCompetition());
     }
+
+    @Test
+    void aFixedDateNeverGoesPastTheFirstOfficialTie() {
+        assertEquals(start.plus(2, ChronoUnit.DAYS), linkedLock(start.plus(9, ChronoUnit.DAYS)));
+        assertEquals(start.plus(1, ChronoUnit.DAYS), linkedLock(start.plus(1, ChronoUnit.DAYS)));
+        assertEquals(start.plus(2, ChronoUnit.DAYS), linkedLock(null));
+    }
+
+    /** Cierre que queda al pasar a la oficial (primer cruce, el día 2) una liga con ese cierre en fecha fija. */
+    private Instant linkedLock(Instant fixed) {
+        when(matches.findByCompetitionId(30L)).thenReturn(List.of(match(1, custom, "bracket-1", "T1", "KC", 0)));
+        when(matches.findByCompetitionId(19L)).thenReturn(List.of(match(767, worlds, "qf", "T1", "KC", 2)));
+        Edition edition = Edition.builder().id(5L).league(league).competition(custom)
+                .poolFormat(PoolFormat.FULL_BRACKET).lockMode(PredictionLockMode.FIXED_DATE).lockDate(fixed).build();
+        when(editions.findByLeagueIdAndStatus(7L, "ACTIVE")).thenReturn(Optional.of(edition));
+        when(editions.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(competitions.findById(19L)).thenReturn(Optional.of(worlds));
+        service.link(7L, "admin@test.dev", 19L);
+        return edition.getLockDate();
+    }
+
+    @Test
+    void groupsSavedAloneDoNotFollowToTheOfficialBracket() {
+        PredictionDataDTO data = new PredictionDataDTO();
+        data.setGroups(java.util.Map.of("A", List.of("T1", "KC")));
+        data.setCustomRounds(List.of());
+        Prediction prediction = Prediction.builder().bracketData(data).build();
+        when(predictions.findByEditionLeagueId(7L)).thenReturn(List.of(prediction));
+
+        linkedLock(null);
+
+        assertNull(prediction.getBracketData().getGroups());
+        assertEquals(List.of(), prediction.getBracketData().getCustomRounds());
+    }
 }

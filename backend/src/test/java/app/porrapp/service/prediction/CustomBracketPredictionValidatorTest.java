@@ -110,4 +110,30 @@ class CustomBracketPredictionValidatorTest {
         Edition edition = Edition.builder().competition(worldCup).poolFormat(PoolFormat.FULL_BRACKET).build();
         assertThrows(BusinessException.class, () -> validator.validate(edition, new PredictionDataDTO()));
     }
+
+    @Test
+    void groupsCanBeSavedAloneUntilTheTiesExist() {
+        Team a = team("A", "Norte");
+        Team b = team("B", "Norte");
+        when(teams.findByCompetitionIdOrderByNameAsc(9L)).thenReturn(List.of(a, b));
+        when(matches.findByCompetitionId(9L)).thenReturn(List.of());
+        Edition edition = Edition.builder().competition(competition).poolFormat(PoolFormat.FULL_BRACKET).build();
+        PredictionDataDTO data = new PredictionDataDTO();
+        data.setGroups(Map.of("Norte", List.of("B", "A")));
+        data.setCustomRounds(List.of());
+        assertDoesNotThrow(() -> validator.validate(edition, data));
+        data.setCustomRounds(List.of(List.of("B")));
+        assertThrows(BusinessException.class, () -> validator.validate(edition, data));
+        data.setCustomRounds(List.of());
+        data.setChampion("B");
+        assertThrows(BusinessException.class, () -> validator.validate(edition, data));
+        data.setChampion(null);
+        when(matches.findByCompetitionId(9L)).thenReturn(List.of(fixture(1L, a, b)));
+        assertThrows(BusinessException.class, () -> validator.validate(edition, data));
+        // Solo cuadro: sin cruces no hay nada que predecir.
+        when(matches.findByCompetitionId(9L)).thenReturn(List.of());
+        data.setGroups(null);
+        Edition knockouts = Edition.builder().competition(competition).poolFormat(PoolFormat.KNOCKOUTS_ONLY).build();
+        assertThrows(BusinessException.class, () -> validator.validate(knockouts, data));
+    }
 }

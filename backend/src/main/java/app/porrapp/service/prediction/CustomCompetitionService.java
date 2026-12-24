@@ -379,7 +379,7 @@ public class CustomCompetitionService {
             }
         }
         if ("bracket-1".equals(round)) {
-            if (predictionRepository.existsByEditionLeagueId(leagueId)) {
+            if (bracketPredicted(edition, leagueId)) {
                 throw BusinessException.conflict("No se pueden cambiar los cruces después de la primera predicción");
             }
         } else if (bracket) {
@@ -569,12 +569,11 @@ public class CustomCompetitionService {
                 .filter(candidate -> candidate.getCompetition() != null
                         && competition.getId().equals(candidate.getCompetition().getId()))
                 .orElseThrow(() -> BusinessException.notFound("Partido no encontrado"));
-        if ("bracket-1".equals(match.getRound())
-                && predictionRepository.existsByEditionLeagueId(leagueId)) {
-            throw BusinessException.conflict("No se pueden cambiar los cruces después de la primera predicción");
-        }
         Edition edition = editionRepository.findByLeagueIdAndStatus(leagueId, "ACTIVE")
                 .orElseThrow(() -> BusinessException.notFound("Liga no encontrada"));
+        if ("bracket-1".equals(match.getRound()) && bracketPredicted(edition, leagueId)) {
+            throw BusinessException.conflict("No se pueden cambiar los cruces después de la primera predicción");
+        }
         if (predictionRepository.existsByEditionLeagueId(leagueId)) {
             PredictionLockMode mode = edition.getLockMode();
             if (mode != null && mode.progressive()) {
@@ -599,6 +598,16 @@ public class CustomCompetitionService {
         }
         refreshFirstMatchLock(leagueId);
         scoreInvalidationService.invalidateCompetition(competition.getId());
+    }
+
+    /** Alguien ha rellenado ya el cuadro. En el cuadro completo, quien solo ha predicho los grupos no cuenta. */
+    private boolean bracketPredicted(Edition edition, Long leagueId) {
+        if (edition.getPoolFormat() != app.porrapp.model.PoolFormat.FULL_BRACKET) {
+            return predictionRepository.existsByEditionLeagueId(leagueId);
+        }
+        return predictionRepository.findByEditionLeagueId(leagueId).stream()
+                .map(app.porrapp.model.Prediction::getBracketData)
+                .anyMatch(data -> data != null && data.getCustomRounds() != null && !data.getCustomRounds().isEmpty());
     }
 
     private Team team(Competition competition, Long teamId) {

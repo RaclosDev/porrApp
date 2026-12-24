@@ -23,7 +23,6 @@ export default function CustomSummaryTab({
   teams,
   matches,
   lockDate,
-  onLockDateSaved,
   save,
   goTo,
 }: {
@@ -31,7 +30,6 @@ export default function CustomSummaryTab({
   teams: CustomTeam[];
   matches: Match[];
   lockDate: string | null;
-  onLockDateSaved: (lockDate: string) => void;
   save: SaveAction;
   goTo: (tab: CustomTab) => void;
 }) {
@@ -87,7 +85,12 @@ export default function CustomSummaryTab({
     steps.push({
       done: matches.some((match) => match.round === 'bracket-1'),
       label: 'Crea los cruces de la primera ronda',
-      hint: 'En el orden en que deben aparecer en el cuadro. Usa «Descanso» si un equipo pasa directo.',
+      hint:
+        group.poolFormat !== 'FULL_BRACKET'
+          ? 'En el orden en que deben aparecer en el cuadro. Usa «Descanso» si un equipo pasa directo.'
+          : lock.progressive
+            ? 'Pueden esperar a que acaben los grupos.'
+            : 'Antes del cierre, o solo se predecirán los grupos. Por partidos o por rondas pueden esperar.',
       tab: 'matches',
     });
   }
@@ -198,7 +201,7 @@ export default function CustomSummaryTab({
         </ol>
       </section>
 
-      <CustomLockCard group={group} save={save} onLockDateSaved={onLockDateSaved} />
+      <CustomLockCard group={group} save={save} />
 
       {!matchDay && <LinkOfficialCard group={group} save={save} />}
 
@@ -206,7 +209,9 @@ export default function CustomSummaryTab({
         <Info size={13} aria-hidden="true" />
         {matchDay
           ? 'Tras la primera predicción ya no se pueden cambiar los equipos. Los escudos y los resultados sí.'
-          : 'Tras la primera predicción ya no se pueden cambiar los equipos ni los cruces de la primera ronda. Los escudos y los resultados sí.'}
+          : group.poolFormat === 'FULL_BRACKET'
+            ? 'Tras la primera predicción ya no se pueden cambiar los equipos ni, con algún cuadro hecho, los cruces de la primera ronda. Los escudos y los resultados sí.'
+            : 'Tras la primera predicción ya no se pueden cambiar los equipos ni los cruces de la primera ronda. Los escudos y los resultados sí.'}
       </p>
     </>
   );

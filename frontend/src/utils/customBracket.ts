@@ -229,6 +229,35 @@ export function computeCustomGroupTables(
   return result;
 }
 
+/**
+ * Quiénes pasarían del grupo, por orden, si se corrige un resultado con los cruces ya creados; null si pasan
+ * los mismos y en los mismos puestos.
+ */
+export function qualifierChanges(
+  teams: { name: string; groupName: string | null }[],
+  matches: Match[],
+  edited: Match,
+  homeScore: number,
+  awayScore: number,
+): string[] | null {
+  const group = edited.groupName;
+  if (edited.round !== 'group' || !group || !edited.finished) return null;
+  const inBracket = new Set(
+    matches
+      .filter((match) => match.round === 'bracket-1')
+      .flatMap((match) => (match.away_team_id ? [match.home, match.away] : [match.home])),
+  );
+  const members = teams.filter((team) => team.groupName === group);
+  const places = members.filter((team) => inBracket.has(team.name)).length;
+  const passing = (list: Match[]) =>
+    (computeCustomGroupTables(members, list)[group] ?? []).slice(0, places).map((row) => row.team);
+  const before = passing(matches);
+  const after = passing(
+    matches.map((match) => (match.id === edited.id ? { ...match, homeScore, awayScore } : match)),
+  );
+  return after.some((team, index) => team !== before[index]) ? after : null;
+}
+
 export interface CustomResultSlot {
   match: Match | null;
   home: string | null;
@@ -368,7 +397,7 @@ interface NextCustomRound {
 
 /**
  * Cruces que faltan por crear y ya se conocen, en el orden del cuadro. Se paran en el primero sin
- * decidir: el servidor coloca los cruces de una ronda por orden de alta.
+ * decidir.
  */
 export function nextCustomRound(matches: Match[]): NextCustomRound | null {
   const rounds = computeCustomResultRounds(matches);

@@ -109,7 +109,9 @@ public class ReopeningGuard {
     /** Alguna parte del cuadro cerrada en {@code before} está abierta en {@code after}. */
     static boolean reopened(CustomLockService.LockState before, CustomLockService.LockState after) {
         if (before == null || after == null) return false;
-        if (before.fullyLocked() && !after.fullyLocked() || before.standingsLocked() && !after.standingsLocked()) return true;
+        // Cerrado con solo los grupos, que aparezca el cuadro no reabre nada: lo que cuenta son los grupos.
+        boolean onlyGroups = before.picks().isEmpty() && !before.groups().isEmpty();
+        if (!onlyGroups && before.fullyLocked() && !after.fullyLocked() || before.standingsLocked() && !after.standingsLocked()) return true;
         for (String group : before.groups()) {
             if (!after.groupLocked(group)) return true;
         }

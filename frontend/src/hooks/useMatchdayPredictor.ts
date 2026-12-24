@@ -550,10 +550,25 @@ export function useMatchdayPredictor() {
     );
   };
 
-  const usedTeams = useMemo(
-    () => survivorUsedTeams(survivorQuery.data, activeRound, fixtures, localPredictions),
-    [survivorQuery.data, activeRound, fixtures, localPredictions],
-  );
+  // Superviviente sin red: lo elegido en otra jornada solo está en el borrador, y de qué equipo es, en los
+  // partidos de esa jornada que ya se pidieron.
+  const usedTeams = useMemo(() => {
+    const seen =
+      isSurvivor && unsent.length > 0
+        ? queryClient
+            .getQueriesData<MatchdayFixture[]>({
+              queryKey: queryKeys.matchdayFixtures(activeGroupId, draftUser),
+            })
+            .flatMap(([, round]) => round ?? [])
+        : [];
+    return survivorUsedTeams(
+      survivorQuery.data,
+      activeRound,
+      seen,
+      seen.length ? readStored() : {},
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `readStored` lee el borrador, que cambia con `unsent`.
+  }, [survivorQuery.data, activeRound, fixtures, unsent, isSurvivor, activeGroupId, draftUser]);
 
   // Superviviente: con un equipo elegido, o ya eliminado, la jornada no tiene nada pendiente.
   const survivorPicked =
