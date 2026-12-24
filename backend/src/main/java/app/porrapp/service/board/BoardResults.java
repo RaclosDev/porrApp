@@ -51,12 +51,16 @@ public class BoardResults {
         matches.save(match);
     }
 
-    /** Al reabrir, el resultado deja de contar hasta que se vuelva a terminar. */
+    /**
+     * Al reabrir, el resultado deja de contar hasta que se vuelva a terminar. Los puntos de liga repartidos a mano
+     * no salen de los apuntes: se quedan escritos para corregirlos, y solo cuentan los de las partidas terminadas.
+     */
     public void clear(BoardViews.MatchData data, Instant reopenedAt) {
+        boolean byHand = "MANUAL".equals(data.match().getRules().system());
         for (BoardMatchSide side : data.sides()) {
             side.setFinalTotal(null);
             side.setPlacement(null);
-            side.setLeaguePoints(null);
+            if (!byHand) side.setLeaguePoints(null);
         }
         sides.saveAll(data.sides());
         BoardMatch match = data.match();

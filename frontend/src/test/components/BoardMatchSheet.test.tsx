@@ -81,6 +81,34 @@ describe('hoja de una partida', () => {
     expect(vi.mocked(sheet.add).mock.calls[0][0][0].points).toBe(1250);
   });
 
+  it('puntos de liga a mano: reabierta trae el reparto anterior, y todo en blanco se pregunta', async () => {
+    const sheet = actions();
+    const base = match('FINAL', { leagueSystem: 'MANUAL' });
+    const reopened = {
+      ...base,
+      sides: base.sides.map((side, index) => ({ ...side, leaguePoints: [4, 0, 2][index] })),
+    };
+    const { unmount } = render(<MatchSheet match={reopened} names={names} actions={sheet} />);
+    expect(screen.getByLabelText('Puntos de liga de Ana')).toHaveValue('4');
+    fireEvent.click(screen.getByRole('button', { name: /Repartir/ }));
+    expect(sheet.finish).toHaveBeenCalledWith({ 701: 4, 702: 0, 703: 2 });
+    unmount();
+
+    vi.mocked(sheet.finish).mockClear();
+    vi.mocked(confirmAction).mockClear();
+    render(<MatchSheet match={base} names={names} actions={sheet} />);
+    fireEvent.click(screen.getByRole('button', { name: /Repartir/ }));
+    await waitFor(() =>
+      expect(confirmAction).toHaveBeenCalledWith(
+        expect.objectContaining({ message: 'Contarán como 0: Ana, Bea, Carlos' }),
+      ),
+    );
+    expect(sheet.finish).not.toHaveBeenCalled();
+    vi.mocked(confirmAction).mockResolvedValueOnce(true);
+    fireEvent.click(screen.getByRole('button', { name: /Repartir/ }));
+    await waitFor(() => expect(sheet.finish).toHaveBeenCalledWith({ 701: 0, 702: 0, 703: 0 }));
+  });
+
   it('por puntos: «1:30» o «5x» no se convierten en 130 ni en 5', async () => {
     const sheet = actions();
     render(<MatchSheet match={match('ROUND_POINTS')} names={names} actions={sheet} />);
