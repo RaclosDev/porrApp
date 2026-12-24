@@ -31,6 +31,7 @@ import java.util.stream.Collectors;
  * Las cuentas inactivas se borran igual, pero sus ligas compartidas pasan al miembro más antiguo.
  * Decisión: en los marcadores de juegos de mesa el jugador queda con su nombre y sin vínculo
  * ({@code user_id ON DELETE SET NULL}) para no romper el histórico del grupo; la política de privacidad lo explica.
+ * En los premios de una porra quedan los puntos de los pagos ya acabados, sin nombre ni vínculo.
  */
 @Service
 @RequiredArgsConstructor
@@ -92,6 +93,8 @@ public class AccountDeletionService {
     private void erase(UserAccount user, List<League> leaguesToDelete) {
         leaguesToDelete.forEach(l -> leagueService.deleteLeague(l.getId(), user.getGoogleEmail()));
 
+        membershipRepository.findByUserId(user.getId())
+                .forEach(m -> prizesService.rememberLeaver(m.getLeague().getId(), user.getId()));
         predictionRepository.clearPaymentMarkedBy(user.getId());
         predictionRepository.deleteAll(predictionRepository.findByUserId(user.getId()));
         membershipRepository.deleteAll(membershipRepository.findByUserId(user.getId()));

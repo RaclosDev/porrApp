@@ -19,7 +19,15 @@ public record UserDataExport(
         List<PasskeyExport> passkeys,
         List<BoardGamePlayer> boardGames,
         List<PokerSong> pokerSongs,
-        List<PokerTournamentEntry> pokerTournaments) {
+        List<PokerTournamentEntry> pokerTournaments,
+        List<LeftLeague> leftLeagues) {
+
+    /**
+     * Lo que se conserva de una liga con premios de la que la cuenta se fue: {@code points} son sus puntos en cada
+     * jornada ya acabada (en JSON), que siguen contando en los pagos de entonces.
+     */
+    public record LeftLeague(Long leagueId, String name, Instant joinedAt, Instant leftAt, String points) {
+    }
 
     /**
      * Torneo de póker al que la cuenta está apuntada o que ha jugado. {@code status} dice si aún no ha

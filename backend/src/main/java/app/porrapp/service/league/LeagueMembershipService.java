@@ -30,6 +30,7 @@ public class LeagueMembershipService {
     private final ApplicationEventPublisher eventPublisher;
     private final LeaguePaymentService paymentService;
     private final ScoreboardRoster scoreboardRoster;
+    private final LeaguePrizesService prizesService;
 
     /** Miembros que admite una liga de predicciones por defecto; la mayor de producción tiene 21. */
     static final int DEFAULT_MAX_MEMBERS = 200;
@@ -87,6 +88,7 @@ public class LeagueMembershipService {
 
         UserAccount user = userAccountRepository.findByGoogleEmail(email).orElse(null);
         if (user != null) {
+            prizesService.rememberLeaver(groupId, user.getId());
             predictionRepository.deleteByUserIdAndLeagueId(user.getId(), groupId);
             if (group.isScoreboard()) scoreboardRoster.memberLeft(groupId, user.getId());
 
@@ -192,6 +194,7 @@ public class LeagueMembershipService {
         if (!group.isCreator(email) && !"MEMBER".equals(target.getRole())) {
             throw BusinessException.forbidden("Solo el creador puede expulsar a un administrador u organizador.");
         }
+        prizesService.rememberLeaver(groupId, targetUserId);
         predictionRepository.deleteByUserIdAndLeagueId(targetUserId, groupId);
         if (group.isScoreboard()) scoreboardRoster.memberLeft(groupId, targetUserId);
 
