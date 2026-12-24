@@ -1,4 +1,3 @@
-import { undoToast } from '../../../utils/undoToast';
 import SideFaces from './SideFaces';
 import { sendEntry } from './entryValues';
 import type { EntryInputProps } from './sheetTypes';
@@ -9,9 +8,9 @@ export default function FallInput(props: EntryInputProps) {
   const alive = match.sides.filter(
     (side) => !match.state.sides.find((s) => s.sideId === side.id)?.eliminated,
   );
-  const fall = async (fallen: number) => {
-    const entryNumber = match.entries.length + 1;
-    const saved = await sendEntry(
+  // Se deshace desde la lista de caídas: un aviso flotante taparía a quien cae después.
+  const fall = (fallen: number) =>
+    void sendEntry(
       props,
       match.sides.map((side) => ({
         sideId: side.id,
@@ -20,15 +19,6 @@ export default function FallInput(props: EntryInputProps) {
         extras: null,
       })),
     );
-    const fallenSide = match.sides.find((side) => side.id === fallen);
-    // La caída se apunta al momento; el aviso la deshace si siguiera siendo la última (T13).
-    if (saved && fallenSide && actions.removeLast) {
-      const removeLast = actions.removeLast;
-      undoToast(`Cae ${label(fallenSide)}`, async () => {
-        await removeLast(entryNumber);
-      });
-    }
-  };
   return (
     <section className="board-input" aria-label="Apuntar">
       <p className="field-label">¿Quién cae?</p>
@@ -39,7 +29,7 @@ export default function FallInput(props: EntryInputProps) {
             type="button"
             className="glass-btn board-winner-btn"
             disabled={actions.busy}
-            onClick={() => void fall(side.id)}
+            onClick={() => fall(side.id)}
           >
             <SideFaces side={side} size={36} />
             {label(side)}

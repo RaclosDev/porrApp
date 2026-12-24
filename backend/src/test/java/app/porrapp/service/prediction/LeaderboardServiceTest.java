@@ -384,6 +384,7 @@ class LeaderboardServiceTest {
 
         assertEquals(3, breakdown.size());
         assertEquals("Jornada 1", breakdown.get(0).getLabel());
+        assertEquals(jornada1.getMatchDate(), breakdown.get(0).getEndDate());
         assertEquals(3, breakdown.get(0).getPointsByPrediction().get(100L));
         assertTrue(breakdown.get(0).isFinished());
         assertFalse(breakdown.get(0).isCurrent());

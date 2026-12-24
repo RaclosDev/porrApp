@@ -5,6 +5,7 @@ import { type BoardLeague, type BoardMatch } from '../services/endpoints/board';
 import { boardLeagueQuery } from '../services/leagueScreenQueries';
 import { applyOptimistic } from '../services/optimistic';
 import { queryKeys } from '../services/queryKeys';
+import { useLivePollInterval } from '../services/socketStatus';
 import { errorMessage } from '../utils/errors';
 
 /**
@@ -21,6 +22,8 @@ export function useBoardLeague(leagueId: string | null) {
   const query = useQuery({
     ...boardLeagueQuery(id),
     enabled: id !== '',
+    // Los cambios de los demás llegan por el WebSocket; esto es la red de seguridad.
+    refetchInterval: useLivePollInterval(),
   });
 
   const run = async <T>(action: () => Promise<T>, failure: string): Promise<T | null> => {

@@ -267,6 +267,7 @@
 
   .poker-form {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.85rem;
   }
 
@@ -762,6 +763,21 @@
     border-radius: 0.5rem;
   }
 
+  .poker-form .poker-level-list {
+    container-type: inline-size;
+  }
+
+  /* Letra grande: las ciegas de dos en dos, para que se lean las cifras. */
+  @container (max-width: 14rem) {
+    .poker-form .poker-level-fields {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .poker-form .poker-level.is-break .poker-level-fields .field {
+      grid-column: 2;
+    }
+  }
+
   .poker-form .poker-level.is-break {
     border-style: dashed;
     background: color-mix(in srgb, var(--ink) 5%, transparent);
@@ -886,6 +902,7 @@
 
   /* Cada premio en su fila: medalla, nombre y la casilla a la derecha. */
   .poker-share-fields {
+    container-type: inline-size;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 0.45rem;
@@ -925,6 +942,21 @@
     border: 1px solid var(--border-color);
     border-radius: 0.6rem;
     --place: var(--text-muted);
+  }
+
+  /* Letra grande: la medalla ya dice el puesto; sin el nombre, las cifras se leen enteras. */
+  @container (max-width: 13rem) {
+    .poker-share-field > .poker-share-name {
+      display: none;
+    }
+
+    .poker-share-fields > .poker-share-field {
+      grid-template-columns: 1.7rem minmax(0, 1fr);
+    }
+
+    .poker-share-fields.has-points > .poker-share-field {
+      grid-template-columns: 1.7rem repeat(2, minmax(0, 1fr));
+    }
   }
 
   .poker-share-place {
@@ -1040,6 +1072,8 @@
 
   .poker-form-actions .primary-btn {
     flex: 1 1 auto;
+    min-width: 0;
+    white-space: normal;
     justify-content: center;
   }
 
@@ -2614,14 +2648,14 @@
 
   /* Histórico: pagos y corrección del torneo en hojas, a mano bajo el resumen. */
   .poker-history-actions {
-    flex-wrap: nowrap;
     margin: 0.4rem 0 0.8rem;
   }
 
   /* Los pagos ocupan la fila; editar y borrar, al lado y en pequeño, con su icono. */
   .poker-history-payments-btn {
     display: flex;
-    flex: 1;
+    /* Con letra grande no caben los tres: entonces, una línea entera para los pagos. */
+    flex: 1 1 calc((10rem + 101px - 100%) * 999);
     align-items: center;
     gap: 0.5rem;
     min-width: 0;
@@ -3348,12 +3382,18 @@
 
   /* Pasos del formulario: tres pastillas numeradas, la actual en oro. */
   .poker-form-steps {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    display: flex;
+    flex-wrap: wrap;
     gap: 0.4rem;
     margin: 0 0 1rem;
     padding: 0;
     list-style: none;
+    container-type: inline-size;
+  }
+
+  .poker-form-steps li {
+    flex: 1 1 0;
+    min-width: 0;
   }
 
   .poker-form-steps button {
@@ -3378,11 +3418,25 @@
     display: inline-grid;
     width: 1.4rem;
     height: 1.4rem;
+    flex: none;
     place-items: center;
     border-radius: 50%;
     background: var(--border-color);
     color: var(--text-main);
     font-size: 0.75rem;
+  }
+
+  /* Letra grande: sin sitio para el número al lado, y cada paso en su línea si ni así cabe. */
+  @container (max-width: 15rem) {
+    .poker-form-steps button > span {
+      display: none;
+    }
+  }
+
+  @container (max-width: 12rem) {
+    .poker-form-steps li {
+      flex-basis: 100%;
+    }
   }
 
   .poker-form-steps button.is-done {
@@ -4118,6 +4172,32 @@
 
     .poker-tv-scene .poker-wall-metric dt {
       white-space: nowrap;
+    }
+
+    /* Las tres cifras del tapete, en una fila: en dos, el último rótulo quedaba fuera. */
+    .poker-tv-scene .poker-tv-facts {
+      flex-wrap: nowrap;
+      gap: clamp(0.6rem, 4vw, 3rem);
+      text-align: center;
+    }
+
+    .poker-tv-scene .poker-tv-facts strong {
+      font-size: clamp(1.1rem, min(9vh, 6vw), 6.5rem);
+      white-space: nowrap;
+    }
+
+    .poker-tv-scene .poker-tv-facts:has(li:nth-child(4)) strong {
+      font-size: clamp(1rem, 4.6vw, 6.5rem);
+    }
+
+    .poker-tv-scene .poker-tv-facts span {
+      font-size: clamp(0.7rem, 2.2vw, 1.5rem);
+      letter-spacing: 0.06em;
+    }
+
+    .poker-tv-scene .poker-tv-facts strong span {
+      font: inherit;
+      letter-spacing: inherit;
     }
   }
 
@@ -5180,6 +5260,7 @@
   /* Hall of Fame: fichas pequeñas con quien lleva el título; al pulsarlas se abre el podio. */
   .hall-header {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 0.6rem;
@@ -5197,7 +5278,8 @@
 
   .hall-grid {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    /* Dos por fila; con letra grande, una. */
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, max(8rem, 40%)), 1fr));
     gap: 0.5rem;
   }
 

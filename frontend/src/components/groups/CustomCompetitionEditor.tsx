@@ -25,6 +25,7 @@ import CustomResultsTab from './custom/CustomResultsTab';
 import AnimatedNumber from '../AnimatedNumber';
 import Tabs from '../Tabs';
 import { isBye, type CustomTab, type SaveAction } from './custom/customCompetition';
+import { useCustomLock } from '../../hooks/useCustomLock';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { FormError } from '../Field';
 
@@ -50,9 +51,11 @@ export default function CustomCompetitionEditor({
   const [tab, setTab] = useState<CustomTab>('summary');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [lockDate, setLockDate] = useState(group.lockDate);
   const panelRef = useRef<HTMLDivElement>(null);
   const queryClient = useQueryClient();
+  // El cierre cambia aquí mismo: al fijarlo y, si va con el primer partido, al ponerle fecha.
+  const { state: lock } = useCustomLock(groupKey);
+  const lockDate = lock ? lock.lockDate : group.lockDate;
 
   const teamsQuery = useQuery({
     queryKey: queryKeys.customTeams(groupKey),
@@ -226,7 +229,6 @@ export default function CustomCompetitionEditor({
                   teams={teams}
                   matches={matches}
                   lockDate={lockDate}
-                  onLockDateSaved={setLockDate}
                   save={save}
                   goTo={goTo}
                 />
@@ -240,8 +242,11 @@ export default function CustomCompetitionEditor({
               {tab === 'results' && (
                 <CustomResultsTab
                   group={group}
+                  teams={teams}
                   matches={matches}
                   predicted={predicted}
+                  lockMode={lock?.mode ?? group.lockMode}
+                  lockDate={lockDate}
                   save={save}
                   goTo={goTo}
                 />

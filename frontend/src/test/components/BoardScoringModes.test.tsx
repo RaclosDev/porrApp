@@ -156,6 +156,39 @@ describe('maneras nuevas de apuntar una partida', () => {
     expect(row).toHaveTextContent('1/0 · -5');
   });
 
+  it('al corregir, los ceros que no se guardaron salen como 0; «1,5» se avisa y no se guarda', () => {
+    const rules: BoardRules = {
+      mode: 'BIDS',
+      fields: [round('bid', 'Pide'), round('made', 'Hace')],
+    };
+    const base = match('ROUND_POINTS', rules);
+    base.entries[0].values = [
+      { sideId: 701, points: 20, won: false, extras: { bid: 2, made: 2 } },
+      { sideId: 702, points: -5, won: false, extras: { bid: 1 } },
+      { sideId: 703, points: 10, won: false, extras: null },
+    ];
+    render(<MatchSheet match={base} names={names} actions={actions()} />);
+    fireEvent.click(screen.getByRole('button', { name: '1: corregir' }));
+    const editor = within(screen.getByRole('group', { name: 'Corregir el apunte' }));
+    expect(editor.getByLabelText('Bazas que hace Bea')).toHaveValue('0');
+    expect(editor.getByLabelText('Bazas que pide Carlos')).toHaveValue('0');
+    const save = editor.getByRole('button', { name: 'Guardar corrección' });
+    expect(save).toBeEnabled();
+    fireEvent.change(editor.getByLabelText('Bazas que pide Carlos'), { target: { value: '1,5' } });
+    expect(editor.getByLabelText('Bazas que pide Carlos')).toHaveValue('1,5');
+    expect(editor.getByRole('alert')).toHaveTextContent('«1,5» no vale');
+    expect(save).toBeDisabled();
+  });
+
+  it('cooperativo reabierto: sale marcado cómo acabó', () => {
+    const base = match('COOP');
+    render(<MatchSheet match={base} names={names} actions={actions()} />);
+    expect(screen.getByRole('button', { name: 'Hemos ganado' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
+
   it('por categorías: suma los apartados de cada uno y guarda el desglose', async () => {
     const sheet = actions();
     const rules: BoardRules = {
@@ -221,6 +254,8 @@ describe('maneras nuevas de apuntar una partida', () => {
     fireEvent.change(screen.getByLabelText('Minutos de Ana'), { target: { value: '2' } });
     fireEvent.change(screen.getByLabelText('Segundos de Ana'), { target: { value: '5' } });
     fireEvent.change(screen.getByLabelText('Segundos de Bea'), { target: { value: '59' } });
+    expect(save).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Minutos de Carlos'), { target: { value: '0' } });
     expect(save).toBeDisabled();
     fireEvent.change(screen.getByLabelText('Minutos de Carlos'), { target: { value: '61' } });
     fireEvent.click(save);
@@ -383,6 +418,56 @@ describe('editor de un juego', () => {
     ]);
   });
 
+  it('al salir de bazas o de categorías se van sus contadores, no los de la persona', () => {
+    const onSubmit = open({
+      sheet: 'ROUND_POINTS',
+      rules: {
+        mode: 'BIDS',
+        fields: [
+          round('bid', 'Pide'),
+          round('made', 'Hace'),
+          { key: 'color', label: 'Color', scope: 'PLAYER', type: 'TEXT' },
+        ],
+      },
+    });
+    fireEvent.click(screen.getByRole('radio', { name: /Resultado final/ }));
+    save();
+    const keys = () =>
+      (onSubmit.mock.lastCall![0].rules as BoardRules).fields?.map((field) => field.key);
+    expect(keys()).toEqual(['color']);
+    // Uno puesto a mano sigue ahí después de pasar por categorías y volver.
+    fireEvent.change(screen.getByLabelText('Nombre del dato'), { target: { value: 'Faltas' } });
+    chooseOption(getSelectMenu('De'), 'ROUND');
+    fireEvent.click(screen.getByRole('button', { name: 'Añadir dato' }));
+    fireEvent.click(screen.getByRole('radio', { name: /Por categorías/ }));
+    fireEvent.click(screen.getByRole('radio', { name: /Resultado final/ }));
+    save();
+    expect(keys()).toEqual(['color', 'faltas']);
+  });
+
+  it('si gana quien menos, los puntos del juego no se ofrecen y los guardados así pasan a podio', () => {
+    const onSubmit = open({ sheet: 'FINAL', rules: { direction: 'LOW', leagueSystem: 'GAME' } });
+    const system = getSelectMenu('Cómo se reparten');
+    expect(system).toHaveAttribute('data-value', 'PODIUM');
+    fireEvent.click(system);
+    expect(screen.queryByRole('option', { name: 'Los puntos del juego' })).not.toBeInTheDocument();
+    fireEvent.click(system);
+    save();
+    expect(onSubmit.mock.calls[0][0].rules.leagueSystem).toBeNull();
+  });
+
+  it('un objetivo con decimales se queda escrito, avisa y no deja guardar', () => {
+    const onSubmit = open({ sheet: 'ROUND_POINTS', rules: {} });
+    const target = screen.getByLabelText('Objetivo de puntos');
+    fireEvent.change(target, { target: { value: '1,5' } });
+    expect(target).toHaveValue('1,5');
+    expect(screen.getByRole('alert')).toHaveTextContent('Solo números enteros');
+    expect(screen.getByRole('button', { name: 'Guardar' })).toBeDisabled();
+    fireEvent.change(target, { target: { value: '1.000' } });
+    save();
+    expect(onSubmit.mock.calls[0][0].rules.target).toBe(1000);
+  });
+
   it('puntos de liga: se elige el sistema de una lista, con su peso y el punto por venir', () => {
     const onSubmit = open({ sheet: 'FINAL', rules: {} });
     const system = getSelectMenu('Cómo se reparten');
@@ -445,15 +530,22 @@ describe('textos de las reglas y de los puntos', () => {
   });
 
   it('dice cómo reparte los puntos de liga cada sistema', () => {
-    expect(leaguePointsSummary({})).toBe('1.º 3 · 2.º 1');
-    expect(leaguePointsSummary({ leagueSystem: 'SIZE', weight: 2 })).toBe(
+    expect(leaguePointsSummary({}, 'FINAL')).toBe('1.º 3 · 2.º 1');
+    expect(leaguePointsSummary({ leagueSystem: 'SIZE', weight: 2 }, 'FINAL')).toBe(
       '1 por cada rival superado · cuenta doble',
     );
-    expect(leaguePointsSummary({ leagueSystem: 'GAME', weight: 3, attendancePoint: true })).toBe(
-      'los de la propia partida · cuenta triple · +1 por jugar',
+    expect(
+      leaguePointsSummary({ leagueSystem: 'GAME', weight: 3, attendancePoint: true }, 'FINAL'),
+    ).toBe('los de la propia partida · cuenta triple · +1 por jugar');
+    expect(leaguePointsSummary({ leaguePoints: [1], weight: 4 }, 'FINAL')).toBe(
+      '1.º 1 · cuenta por 4',
     );
-    expect(leaguePointsSummary({ leaguePoints: [1], weight: 4 })).toBe('1.º 1 · cuenta por 4');
-    expect(leaguePointsSummary({ leagueSystem: 'MANUAL' })).toBe('se reparten a mano al terminar');
+    expect(leaguePointsSummary({ leagueSystem: 'MANUAL' }, 'FINAL')).toBe(
+      'se reparten a mano al terminar',
+    );
+    expect(leaguePointsSummary({ leagueSystem: 'GAME', direction: 'LOW' }, 'FINAL')).toBe(
+      '1.º 3 · 2.º 1',
+    );
     expect(pointSystemOf({ leaguePoints: [3, 1] })).toBe('PODIUM');
     expect(pointSystemOf({ leaguePoints: [1] })).toBe('ONE');
     expect(pointSystemOf({ leaguePoints: [5, 3, 2, 1] })).toBe('LONG');

@@ -52,6 +52,8 @@ public interface PredictionRepository extends JpaRepository<Prediction, Long> {
 
     Optional<Prediction> findByUserGoogleEmailAndEditionLeagueId(String email, Long groupId);
 
+    Optional<Prediction> findByUserIdAndEditionLeagueId(Long userId, Long groupId);
+
     /** La porra del usuario en cada una de esas ligas, con su edición, en una sola consulta. */
     @Query("SELECT p FROM Prediction p JOIN FETCH p.edition e WHERE p.user.googleEmail = :email"
             + " AND e.league.id IN :leagueIds")

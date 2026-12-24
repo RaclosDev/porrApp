@@ -28,6 +28,8 @@ import {
 import { ApiError, isApiError } from '../services/apiError';
 import { boardMatchQuery } from '../services/leagueScreenQueries';
 import { queryKeys } from '../services/queryKeys';
+import { useWakeLock } from '../hooks/useWakeLock';
+import { useLivePollInterval } from '../services/socketStatus';
 import { confirmAction } from '../utils/confirmAction';
 import { errorMessage } from '../utils/errors';
 import { copyWithToast } from '../utils/leagueInvite';
@@ -74,6 +76,9 @@ interface FieldsDraft {
   sideFields: Record<number, Record<string, string>>;
 }
 
+/** Sin tocar nada este rato, el móvil de quien apunta vuelve a apagar la pantalla. */
+const SCREEN_IDLE_MS = 15 * 60_000;
+
 const GONE = 'Esta partida ya no existe: la han quitado';
 
 function SheetView({
@@ -88,7 +93,13 @@ function SheetView({
   const league = board.league!;
   const names = useMemo(() => nameMap(league.players), [league.players]);
   const [regrouping, setRegrouping] = useState(false);
-  const match = useQuery(boardMatchQuery(board.id, matchId));
+  const match = useQuery({
+    ...boardMatchQuery(board.id, matchId),
+    refetchInterval: useLivePollInterval(),
+  });
+  // Solo en el móvil que apunta, no en el de todos los que tienen la hoja abierta.
+  const [scoring, setScoring] = useState(false);
+  useWakeLock(scoring && match.data?.status === 'PLAYING', SCREEN_IDLE_MS);
   // Datos extra escritos y sin enviar, y la cola que evita dos escrituras con la misma versión.
   const fieldsDraft = useRef<FieldsDraft | null>(null);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
@@ -183,10 +194,12 @@ function SheetView({
       const content = JSON.stringify([current.entries.length, values]);
       if (entryKey.current?.content !== content) entryKey.current = { content, id: newRequestId() };
       const clientRequestId = entryKey.current.id;
-      return !!(await write(
+      const added = await write(
         (expectedVersion) => addEntry(league.id, id, { clientRequestId, expectedVersion, values }),
         'No se pudo apuntar',
-      ));
+      );
+      if (added) setScoring(true);
+      return !!added;
     },
     edit: async (entryId, values) =>
       !!(await write(
@@ -198,18 +211,6 @@ function SheetView({
         (version) => deleteEntry(league.id, id, entryId, version),
         'No se pudo borrar',
       )),
-    removeLast: async (entryNumber) => {
-      // Lo último de la partida tal como está ahora, no como estaba al apuntar.
-      const latest = latestSheet();
-      const last = latest.entries[latest.entries.length - 1];
-      if (!last || last.number !== entryNumber) {
-        throw new Error('Ya se ha apuntado algo después, no se puede deshacer');
-      }
-      return !!(await write(
-        (version) => deleteEntry(league.id, id, last.id, version),
-        'No se pudo deshacer',
-      ));
-    },
     finish: (points) =>
       void write(
         (version) => finishMatch(league.id, id, version, undefined, points),
@@ -283,9 +284,16 @@ function SheetView({
             {current.status === 'PLAYING' ? 'En juego' : 'Terminada'} · {league.name}
           </p>
         </div>
-        <Link to="/" className="glass-btn create-league-small-btn">
-          Mesa
-        </Link>
+        <div className="flex gap-2">
+          {current.tournamentRound && (
+            <Link to={`/torneo?n=${current.nightId}`} className="glass-btn create-league-small-btn">
+              Torneo
+            </Link>
+          )}
+          <Link to="/" className="glass-btn create-league-small-btn">
+            Mesa
+          </Link>
+        </div>
       </header>
       {regrouping ? (
         <Regroup
@@ -293,9 +301,9 @@ function SheetView({
           names={names}
           busy={board.busy}
           onCancel={() => setRegrouping(false)}
-          onSave={async (sides) => {
+          onSave={async (sides, sideNames) => {
             const next = await write(
-              (version) => regroupMatch(league.id, id, version, sides),
+              (version) => regroupMatch(league.id, id, version, sides, sideNames),
               'No se pudieron cambiar los equipos',
             );
             if (next) setRegrouping(false);
@@ -322,7 +330,7 @@ function Regroup({
   names: Map<number, string>;
   busy: boolean;
   onCancel: () => void;
-  onSave: (sides: number[][]) => void;
+  onSave: (sides: number[][], sideNames: string[]) => void;
 }) {
   const players = match.sides.flatMap((side) => side.playerIds);
   const count = Math.max(2, match.sides.length);
@@ -331,9 +339,10 @@ function Regroup({
       match.sides.flatMap((side, index) => side.playerIds.map((id) => [id, index])),
     ),
   );
-  const sides = Array.from({ length: count }, (_, index) =>
-    players.filter((id) => (teamOf[id] ?? 0) === index),
-  ).filter((side) => side.length > 0);
+  const teams = Array.from({ length: count }, (_, index) => ({
+    name: match.sides[index]?.name ?? '',
+    ids: players.filter((id) => (teamOf[id] ?? 0) === index),
+  })).filter((team) => team.ids.length > 0);
 
   return (
     <section className="paper-panel album-sheet tracker-section">
@@ -367,8 +376,13 @@ function Regroup({
         <button
           type="button"
           className="glass-btn primary-btn"
-          disabled={busy || sides.length < 2}
-          onClick={() => onSave(sides)}
+          disabled={busy || teams.length < 2}
+          onClick={() =>
+            onSave(
+              teams.map((team) => team.ids),
+              teams.map((team) => team.name),
+            )
+          }
         >
           Guardar
         </button>

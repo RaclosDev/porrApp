@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Check, Trophy, Undo2 } from 'lucide-react';
 import { clearCustomResult, setCustomResult } from '../../../services/api';
+import type { CustomTeam } from '../../../services/api';
 import type { Group, Match } from '../../../types/api';
 import Flag from '../../Flag';
 import {
@@ -15,7 +16,8 @@ import {
 } from './customCompetition';
 import SelectMenu from '../../SelectMenu';
 import AnimatedNumber from '../../AnimatedNumber';
-import { nextCustomRound } from '../../../utils/customBracket';
+import { nextCustomRound, qualifierChanges } from '../../../utils/customBracket';
+import { confirmAction } from '../../../utils/confirmAction';
 import { useFlip } from '../../../hooks/useFlip';
 
 type ResultFilter = 'PENDING' | 'DONE' | 'ALL';
@@ -29,21 +31,53 @@ const FILTERS: { id: ResultFilter; label: string }[] = [
 /** Marcador de cada partido y, en eliminatorias empatadas, el ganador del desempate. */
 export default function CustomResultsTab({
   group,
+  teams,
   matches,
   predicted,
+  lockMode,
+  lockDate,
   save,
   goTo,
 }: {
   group: Group;
+  teams: CustomTeam[];
   matches: Match[];
   /** Ya hay predicciones: quitar un resultado puede quitar puntos. */
   predicted: boolean;
+  lockMode: Group['lockMode'];
+  lockDate: string | null;
   save: SaveAction;
   goTo: (tab: CustomTab) => void;
 }) {
   const playable = matches.filter((match) => !isBye(match));
   const pending = playable.filter((match) => !match.finished).length;
   const next = pending ? null : nextCustomRound(matches);
+  // Con una sola fecha de cierre, quien prediga después del primer cruce jugado ya lo sabría. Los grupos
+  // se cierran solos al empezar y, con fecha fija, el cuadro que va con ellos también.
+  const stillOpen =
+    !lockMode?.startsWith('PER_') &&
+    !(group.poolFormat === 'FULL_BRACKET' && lockMode === 'FIXED_DATE') &&
+    lockDate !== null &&
+    new Date(lockDate) > new Date() &&
+    !matches.some((match) => isKnockout(match) && match.finished);
+  const beforeSaving = (match: Match, home: number, away: number) => {
+    const ask = (title: string, message: string) =>
+      confirmAction({ title, message, confirmLabel: 'Guardar resultado', tone: 'neutral' });
+    if (isKnockout(match))
+      return stillOpen
+        ? ask(
+            'Las predicciones siguen abiertas',
+            `Cierran el ${formatMatchDate(lockDate)}. Quien prediga después sabrá este resultado.`,
+          )
+        : null;
+    const changed = qualifierChanges(teams, matches, match, home, away);
+    return changed
+      ? ask(
+          `Cambia quién pasa del grupo ${match.groupName}`,
+          `${changed.length > 1 ? 'Pasarían' : 'Pasaría'} ${new Intl.ListFormat('es', { type: 'conjunction' }).format(changed)}. Los cruces ya creados no cambian.`,
+        )
+      : null;
+  };
   const [filter, setFilter] = useState<ResultFilter>(pending ? 'PENDING' : 'ALL');
   const visible = playable.filter((match) =>
     filter === 'ALL' ? true : filter === 'DONE' ? match.finished : !match.finished,
@@ -115,6 +149,7 @@ export default function CustomResultsTab({
                     group={group}
                     match={match}
                     predicted={predicted}
+                    beforeSaving={beforeSaving}
                     save={save}
                   />
                 ))}
@@ -131,11 +166,14 @@ function ResultRow({
   group,
   match,
   predicted,
+  beforeSaving,
   save,
 }: {
   group: Group;
   match: Match;
   predicted: boolean;
+  /** Pregunta de lo que no se ve al guardar ese resultado, o null si no hay nada que avisar. */
+  beforeSaving: (match: Match, home: number, away: number) => Promise<boolean> | null;
   save: SaveAction;
 }) {
   const savedWinner =
@@ -201,8 +239,10 @@ function ResultRow({
       </div>
       <form
         className="custom-admin-score"
-        onSubmit={(event) => {
+        onSubmit={async (event) => {
           event.preventDefault();
+          const asked = beforeSaving(match, Number(home), Number(away));
+          if (asked && !(await asked)) return;
           void save(
             () =>
               setCustomResult(

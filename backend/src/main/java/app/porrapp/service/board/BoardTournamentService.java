@@ -94,13 +94,20 @@ public class BoardTournamentService {
         return view(league, nightOf(leagueId, nightId));
     }
 
+    /** Quedadas de la liga con un torneo sin acabar, de la más reciente a la más antigua. */
+    List<BoardNight> open(Long leagueId) {
+        return nights.findByLeagueIdAndFormatIsNotNullAndPlayedOnBetweenOrderByPlayedOnDesc(leagueId,
+                        access.today().minusDays(BoardLeagueService.TOURNAMENT_DAYS), access.today()).stream()
+                .filter(night -> !state(night).finished).toList();
+    }
+
     /** Empareja la ronda siguiente cuando todas las partidas de la actual están terminadas. */
     @Transactional
     public BoardDTO.Tournament next(String email, Long leagueId, Long nightId) {
         Long userId = access.userId(email);
         League league = access.visible(userId, leagueId);
         BoardNight night = locked(nightOf(leagueId, nightId));
-        State state = state(league, night);
+        State state = state(night);
         if (state.roundOpen) throw BusinessException.conflict("Terminad antes todas las partidas de la ronda");
         if (state.finished) throw BusinessException.conflict("El torneo ya ha terminado");
         if (BoardNight.FORMAT_KNOCKOUT.equals(night.getFormat()) && state.undecided) {
@@ -347,7 +354,7 @@ public class BoardTournamentService {
                 .map(BoardNightPlayer::getPlayerId).sorted().toList();
     }
 
-    private State state(League league, BoardNight night) {
+    private State state(BoardNight night) {
         State state = new State();
         state.players = participants(nightPlayers.findByNightIdIn(List.of(night.getId())));
         state.matches = matches.findByNightIdOrderByIdAsc(night.getId()).stream()
@@ -384,7 +391,7 @@ public class BoardTournamentService {
     }
 
     BoardDTO.Tournament view(League league, BoardNight night) {
-        State state = state(league, night);
+        State state = state(night);
         Map<Long, ScoreTrackerPlayer> roster = views.players(league.getId());
         Map<Long, int[]> record = new LinkedHashMap<>(); // ganadas, empatadas, perdidas, puntos
         Map<Long, Long> diff = new HashMap<>();

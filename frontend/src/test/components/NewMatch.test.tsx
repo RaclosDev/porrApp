@@ -42,3 +42,43 @@ it('repetir «empezar» tras perder la respuesta lleva la misma clave; otra part
   expect(keys()).toHaveLength(3);
   expect(keys()[2]).not.toBe(keys()[0]);
 });
+
+it('en la primera partida de la quedada salen marcados quienes dijeron que vienen', () => {
+  const base = league();
+  const [a, b, c] = base.players.map((player) => player.id);
+  const night = (attendance: object[]) =>
+    ({ ...base, myPlayerId: a, tonight: { ...base.tonight, matches: [], attendance } }) as never;
+  const marked = () =>
+    base.players
+      .filter(
+        ({ name }) => screen.getByRole('button', { name }).getAttribute('aria-pressed') === 'true',
+      )
+      .map(({ id }) => id);
+  const show = (attendance: object[]) =>
+    render(
+      <MemoryRouter>
+        <NewMatch board={{ busy: false } as never} league={night(attendance)} />
+      </MemoryRouter>,
+    );
+
+  const first = show([
+    { playerId: b, answer: 'YES' },
+    { playerId: c, answer: 'MAYBE' },
+  ]);
+  expect(marked()).toEqual([a, b]);
+  expect(screen.getByText('Los que vienen')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Vaciar' }));
+  expect(marked()).toEqual([]);
+  first.unmount();
+
+  const second = show([
+    { playerId: a, answer: 'NO' },
+    { playerId: b, answer: 'YES' },
+    { playerId: c, answer: 'YES' },
+  ]);
+  expect(marked()).toEqual([b, c]);
+  second.unmount();
+
+  show([{ playerId: b, answer: 'NO' }]);
+  expect(marked()).toEqual([a]);
+});

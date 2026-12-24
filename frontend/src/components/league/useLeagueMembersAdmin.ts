@@ -13,6 +13,7 @@ import { queryKeys } from '../../services/queryKeys';
 import { applyOptimistic, type OptimisticChange } from '../../services/optimistic';
 import type { GroupMember, PaymentStatus } from '../../types/api';
 import { errorMessage } from '../../utils/errors';
+import { foldText } from '../../utils/text';
 
 /** Lo que dura el fundido de la fila expulsada; lo mismo que `.is-leaving` en league-members.css. */
 const LEAVE_MS = 180;
@@ -139,7 +140,7 @@ export function useLeagueMembersAdmin(groupId: number, setActionError: (message:
     },
     onSuccess: async (_data, _userId, hold) => {
       (await hold?.drop())?.release();
-      toast.success('Miembro expulsado de la liga');
+      toast.success('Miembro expulsado. El código de invitación es nuevo');
       // El expulsado deja de contar en miembros, ranking, pronósticos y en la tarjeta de la liga.
       queryClient.invalidateQueries({ queryKey: queryKeys.groupMembers(groupId) });
       queryClient.invalidateQueries({ queryKey: queryKeys.leaderboard() });
@@ -224,14 +225,14 @@ export function useLeagueMembersAdmin(groupId: number, setActionError: (message:
   const paidPercent = members.length ? Math.round((paidCount / members.length) * 100) : 0;
 
   const visibleMembers = useMemo(() => {
-    const term = search.trim().toLowerCase();
+    const term = foldText(search.trim());
     return members.filter((member) => {
       const matchesStatus =
         paymentFilter === 'ALL' ||
         (paymentFilter === 'PAID'
           ? member.paymentStatus === 'PAID'
           : member.paymentStatus !== 'PAID');
-      const matchesSearch = !term || (member.participantName || '').toLowerCase().includes(term);
+      const matchesSearch = !term || foldText(member.participantName || '').includes(term);
       return matchesStatus && matchesSearch;
     });
   }, [members, paymentFilter, search]);

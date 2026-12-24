@@ -24,7 +24,9 @@ export default function PokerLateEntry({ league, session, busy, change }: Props)
   const full = seated.size >= maxEntries(league);
   const meOut = league.myPlayerId !== null && !seated.has(league.myPlayerId);
   const waiting = league.players.filter((player) => !seated.has(player.id));
-  if (full || (!league.owner && !meOut)) return null;
+  // Con ganador, solo quien organiza puede volver a abrir la mesa.
+  const won = session.eliminations.length > 0 && seated.size - session.eliminations.length <= 1;
+  if (full || (!league.owner && (!meOut || won))) return null;
 
   const join = (playerId?: number) =>
     change(() => setPokerAttendance(league.id, session.id, true, playerId));

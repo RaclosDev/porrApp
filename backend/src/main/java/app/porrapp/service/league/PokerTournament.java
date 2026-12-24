@@ -84,12 +84,7 @@ final class PokerTournament {
         session.setEliminations(session.getEliminations().stream().filter(id -> id != playerId).toList());
         forgetComebacks(session, playerId);
         followTable(session, before, System.currentTimeMillis());
-        // Si con el bote menor ya no caben las cantidades fijas, el reparto vuelve a los porcentajes.
-        Settings settings = session.getSettings();
-        List<Long> amounts = settings.prizeAmounts();
-        if (amounts != null && amounts.stream().mapToLong(Long::longValue).sum() > pot(session)) {
-            session.setSettings(settings.withPrizes(settings.prizeShares(), null));
-        }
+        fitPrizes(session);
     }
 
     private static void validateShares(List<Integer> shares) {
@@ -215,14 +210,16 @@ final class PokerTournament {
         session.setEntries(session.getEntries().stream()
                 .map(entry -> new Entry(entry.playerId(), entry.name(), entry.rebuys(), entry.addOns(),
                         session.getEliminations().contains(entry.playerId()) ? null : entry.finalChips())).toList());
+        // Al corregirlo cerrado pudo quedar un bote menor que las cantidades fijas.
+        fitPrizes(session);
     }
 
-    /** Si con el bote actual ya no caben las cantidades fijas del reparto, vuelve a los porcentajes. */
+    /** Si con el bote actual ya no caben las cantidades fijas, el reparto vuelve al de antes de fijarlas. */
     private static void fitPrizes(PokerSession session) {
         Settings settings = session.getSettings();
         List<Long> amounts = settings.prizeAmounts();
         if (amounts != null && amounts.stream().mapToLong(Long::longValue).sum() > pot(session)) {
-            session.setSettings(settings.withPrizes(settings.prizeShares(), null));
+            session.setSettings(settings.withoutAmounts());
         }
     }
 
@@ -485,6 +482,7 @@ final class PokerTournament {
         }
         if (rebuy) undoComeback(session, player);
         replaceEntry(session, player.undoExtra(rebuy));
+        fitPrizes(session);
     }
 
     /** Si la recompra que se deshace es la que devolvió al jugador a la mesa, vuelve a su puesto entre los eliminados. */
@@ -564,13 +562,14 @@ final class PokerTournament {
 
     /**
      * Premios por puesto. Con cantidades fijas, lo que sobra del bote se suma al primer puesto, igual que
-     * los céntimos del reparto por porcentajes; así el bote siempre se reparte entero.
+     * los céntimos del reparto por porcentajes; así el bote siempre se reparte entero. En un torneo según
+     * entradas al que se le cambió el dinero, lo que sobra queda aparte, igual que antes de cambiarlo.
      */
     static List<Long> prizes(long pot, Settings settings) {
         if (settings.prizeAmounts() == null) return prizes(pot, settings.prizeShares());
         var prizes = new ArrayList<>(settings.prizeAmounts());
         long remainder = pot - prizes.stream().mapToLong(Long::longValue).sum();
-        if (remainder > 0) prizes.set(0, prizes.getFirst() + remainder);
+        if (remainder > 0 && !settings.pointsFollowEntries()) prizes.set(0, prizes.getFirst() + remainder);
         return List.copyOf(prizes);
     }
 
@@ -696,7 +695,7 @@ final class PokerTournament {
 
     /** Puntos por puesto del torneo, en centésimas, sea cual sea el modo del reparto. */
     static List<Long> points(Settings settings, List<Entry> entries, Long closedAt) {
-        if (!settings.byEntries()) return points(settings);
+        if (!settings.pointsFollowEntries()) return points(settings);
         long pot = entries.stream().mapToLong(entry -> paid(entry, settings)).sum();
         return pointsByEntries(entryCount(entries),
                 placesByEntries(entries.size(), pot, settings.buyInCents()),
@@ -743,7 +742,7 @@ final class PokerTournament {
         long pot = pot(session);
         List<Long> prizes = prizes(pot, settings, entries);
         List<Long> points = points(settings, entries, session.getClosedAt());
-        long forPlaying = settings.byEntries() ? POINTS_FOR_PLAYING : 0;
+        long forPlaying = settings.pointsFollowEntries() ? POINTS_FOR_PLAYING : 0;
         List<Result> results = session.getClosedAt() == null ? List.of() : entries.stream()
                 .map(entry -> {
                     int index = order.indexOf(entry.playerId());
@@ -776,7 +775,8 @@ final class PokerTournament {
         return new Session(session.getId(), session.getRevision(), session.getScheduledOn(),
                 session.getStartedAt(), session.getClosedAt(), settings, entries, order,
                 clockAt(session.getBlindClock(), settings.levels(), now), pot, prizes, results, leftover,
-                Place.of(session.getPlaceName(), session.getPlaceAddress()), session.getStartTime(), session.getEdits());
+                Place.of(session.getPlaceName(), session.getPlaceAddress()), session.getStartTime(), session.getEdits(),
+                points.stream().map(value -> (int) (value / 100)).toList());
     }
 
     /** Guarda dónde se juega; con null se queda sin lugar. */

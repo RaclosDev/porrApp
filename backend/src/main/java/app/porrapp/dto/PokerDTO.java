@@ -236,7 +236,19 @@ public final class PokerDTO {
                             * add-ons) y los puntos son uno por jugador más uno por entrada, para los que cobran.
                             * Manda sobre {@code prizeShares}, {@code prizeAmounts} y {@code prizePoints}.
                             */
-                           Boolean prizesByEntries) {
+                           Boolean prizesByEntries,
+                           /**
+                            * El dinero se cambió a mano en un torneo según entradas: los puntos siguen yendo según
+                            * entradas y lo que no se reparte queda aparte, como antes del cambio.
+                            */
+                           Boolean pointsByEntries) {
+        public Settings(int buyInCents, int startingChips, Extra rebuy, Extra addOn, List<Integer> prizeShares,
+                        List<BlindLevel> levels, List<Long> prizeAmounts, PactPoints pactPoints,
+                        Integer roundingCents, List<Integer> prizePoints, Boolean prizesByEntries) {
+            this(buyInCents, startingChips, rebuy, addOn, prizeShares, levels, prizeAmounts, pactPoints,
+                    roundingCents, prizePoints, prizesByEntries, null);
+        }
+
         public Settings(int buyInCents, int startingChips, Extra rebuy, Extra addOn, List<Integer> prizeShares,
                         List<BlindLevel> levels, List<Long> prizeAmounts, PactPoints pactPoints,
                         Integer roundingCents, List<Integer> prizePoints) {
@@ -253,6 +265,11 @@ public final class PokerDTO {
 
         public boolean byEntries() {
             return Boolean.TRUE.equals(prizesByEntries);
+        }
+
+        /** Los puntos van según entradas, aunque el dinero se haya cambiado a mano. */
+        public boolean pointsFollowEntries() {
+            return byEntries() || Boolean.TRUE.equals(pointsByEntries);
         }
 
         public Settings(int buyInCents, int startingChips, Extra rebuy, Extra addOn, List<Integer> prizeShares,
@@ -272,13 +289,21 @@ public final class PokerDTO {
             Extra newAddOn = addOn == null || addOnCost == null ? addOn
                     : new Extra(addOnCost, addOn.chips(), addOn.limit(), addOn.throughLevel());
             return new Settings(newBuyIn, startingChips, newRebuy, newAddOn, prizeShares, levels, prizeAmounts,
-                    pactPoints, roundingCents, prizePoints, prizesByEntries);
+                    pactPoints, roundingCents, prizePoints, prizesByEntries, pointsByEntries);
         }
 
-        /** El mismo torneo con otro reparto del bote, elegido a mano: deja de ir según las entradas. */
+        /** El mismo torneo con otro reparto del bote, elegido a mano: solo cambia el dinero, no los puntos. */
         public Settings withPrizes(List<Integer> shares, List<Long> amounts) {
             return new Settings(buyInCents, startingChips, rebuy, addOn, shares, levels, amounts, pactPoints,
-                    roundingCents, prizePoints, null);
+                    roundingCents, prizePoints, null, pointsFollowEntries() ? true : null);
+        }
+
+        /** El mismo torneo sin las cantidades fijas: vuelve al reparto que tenía al prepararlo. */
+        public Settings withoutAmounts() {
+            return Boolean.TRUE.equals(pointsByEntries)
+                    ? new Settings(buyInCents, startingChips, rebuy, addOn, prizeShares, levels, null, pactPoints,
+                            roundingCents, prizePoints, true)
+                    : withPrizes(prizeShares, null);
         }
 
         /** El mismo torneo repartiendo según las entradas. */
@@ -388,7 +413,9 @@ public final class PokerDTO {
                           /** Hora de empezar; null si no se ha dicho. */
                           @JsonFormat(pattern = "HH:mm") LocalTime time,
                           /** Correcciones a mano del organizador, de la más antigua a la más reciente. */
-                          List<Edit> edits) {
+                          List<Edit> edits,
+                          /** Puntos de liga de cada puesto, sin el de presentarse. */
+                          List<Integer> placePoints) {
     }
 
     /**

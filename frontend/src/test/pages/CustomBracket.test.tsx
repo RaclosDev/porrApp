@@ -268,6 +268,120 @@ describe('CustomBracket', () => {
     expect(screen.getAllByRole('button', { name: 'Pasar a DK' }).length).toBeGreaterThan(0);
   });
 
+  describe('cuadro completo sin cruces todavía', () => {
+    const lock = (fields: object = {}) =>
+      vi.mocked(api.fetchCustomLockState).mockResolvedValue({
+        mode: 'PER_MATCH',
+        offsetMinutes: 0,
+        lockDate: null,
+        lockedGroups: [],
+        lockedPicks: [],
+        anyLocked: false,
+        fullyLocked: false,
+        nextLockAt: null,
+        ...fields,
+      });
+    beforeEach(() => {
+      localStorage.clear();
+      appState.mockReturnValue(
+        appStateWith({
+          activeGroupId: '10',
+          activeGroupCustomCompetition: true,
+          activeCompetitionId: null,
+          activeGroupPoolFormat: 'FULL_BRACKET',
+          activeGroupName: 'Copa',
+          activeGroupIsLocked: false,
+          activeGroupLockDate: null,
+          userName: 'Tester',
+        }),
+      );
+      vi.mocked(api.fetchCustomTeams).mockResolvedValue([
+        { id: 1, name: 'Rojos', groupName: 'A', logoUrl: null },
+        { id: 2, name: 'Azules', groupName: 'A', logoUrl: null },
+      ]);
+      vi.mocked(api.fetchCustomMatches).mockResolvedValue([]);
+      vi.mocked(api.createPrediction).mockResolvedValue(undefined as never);
+      lock();
+    });
+    const savedGroups = () =>
+      vi.mocked(leaguePredictions.useMyLeaguePrediction).mockReturnValue({
+        predictionName: 'Tester',
+        data: { groups: { A: ['Rojos', 'Azules'] }, customRounds: [] },
+      } as never);
+
+    it('guarda los grupos solos', async () => {
+      renderBracket();
+      expect(
+        await screen.findByText('El cuadro se rellena cuando se creen los cruces.'),
+      ).toBeInTheDocument();
+      for (const [position, team] of ['Rojos', 'Azules'].entries()) {
+        fireEvent.click(
+          screen.getByRole('combobox', { name: `Grupo A, ${position + 1}.º clasificado` }),
+        );
+        fireEvent.click(screen.getByRole('option', { name: team }));
+      }
+      await waitFor(() => expect(api.createPrediction).toHaveBeenCalled(), { timeout: 3000 });
+      expect(vi.mocked(api.createPrediction).mock.calls[0][0]).toMatchObject({
+        groups: { A: ['Rojos', 'Azules'] },
+        customRounds: [],
+      });
+    });
+
+    it('con los grupos cerrados deja rellenar el cuadro cuando hay cruces', async () => {
+      savedGroups();
+      lock({ lockedGroups: ['A'], lockedPicks: [[false]], anyLocked: true });
+      vi.mocked(api.fetchCustomMatches).mockResolvedValue([knockout(1, 'Rojos', 'Azules')]);
+      renderBracket();
+      expect(await screen.findByText(/falta 1 cruce/)).toBeInTheDocument();
+      pick('Azules');
+      await waitFor(() => expect(api.createPrediction).toHaveBeenCalled(), { timeout: 3000 });
+      expect(vi.mocked(api.createPrediction).mock.calls[0][0]).toMatchObject({
+        groups: { A: ['Rojos', 'Azules'] },
+        customRounds: [['Azules']],
+        champion: 'Azules',
+      });
+    });
+
+    it('con fecha fija se entra con un grupo empezado, que va vacío', async () => {
+      vi.mocked(api.fetchCustomTeams).mockResolvedValue([
+        { id: 1, name: 'Rojos', groupName: 'A', logoUrl: null },
+        { id: 2, name: 'Azules', groupName: 'B', logoUrl: null },
+      ]);
+      lock({ mode: 'FIXED_DATE', lockDate: '2099-01-01T00:00:00Z', lockedGroups: ['A'] });
+      renderBracket();
+      fireEvent.click(await screen.findByRole('combobox', { name: 'Grupo B, 1.º clasificado' }));
+      fireEvent.click(screen.getByRole('option', { name: 'Azules' }));
+      expect(screen.queryByRole('combobox', { name: /Grupo A/ })).toBeNull();
+      await waitFor(() => expect(api.createPrediction).toHaveBeenCalled(), { timeout: 3000 });
+      expect(vi.mocked(api.createPrediction).mock.calls[0][0].groups).toEqual({ B: ['Azules'] });
+    });
+
+    it('si se añaden cruces a un cuadro ya hecho, pide los que faltan', async () => {
+      vi.mocked(leaguePredictions.useMyLeaguePrediction).mockReturnValue({
+        predictionName: 'Tester',
+        data: { groups: { A: ['Rojos', 'Azules'] }, customRounds: [['Rojos', null], [null]] },
+      } as never);
+      vi.mocked(api.fetchCustomMatches).mockResolvedValue([
+        knockout(1, 'Rojos', 'Azules'),
+        knockout(2, 'Verdes', 'Lilas'),
+      ]);
+      renderBracket();
+      expect(await screen.findByText(/faltan 2 cruces/)).toBeInTheDocument();
+    });
+
+    it('empezado el primer cruce, dice que el cuadro ya no se puede rellenar', async () => {
+      savedGroups();
+      lock({ lockedGroups: ['A'], lockedPicks: [[true, false], [false]], anyLocked: true });
+      vi.mocked(api.fetchCustomMatches).mockResolvedValue([
+        knockout(1, 'Rojos', 'Azules'),
+        knockout(2, 'Verdes', 'Lilas'),
+      ]);
+      renderBracket();
+      expect(await screen.findByText(/El cuadro ya ha empezado/)).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Pasar a Verdes' })).toBeNull();
+    });
+  });
+
   it('no deja entrar a quien no tiene pronóstico cuando ya se ha cerrado algo', async () => {
     vi.mocked(api.fetchCustomLockState).mockResolvedValue({
       mode: 'PER_ROUND',

@@ -13,7 +13,7 @@ vi.mock('../../context/leagueData', () => import('../context/leagueDataMock'));
 vi.mock('../../hooks/useCustomLock', () => ({
   useLateEntryClosed: () => state.late,
   useCustomLock: () => ({
-    state: { knockoutRounds: state.rounds },
+    state: { knockoutRounds: state.rounds, lockedPicks: [[state.locked.includes('0-0')]] },
     pickLocked: (round: number, tie: number) => state.locked.includes(`${round}-${tie}`),
   }),
 }));
@@ -46,6 +46,20 @@ it('se ofrece en un cuadro abierto y sin rellenar', () => {
   // Una predicción que solo tiene goleador no lleva cuadro.
   state.prediction = { data: null };
   expect(offered()).toBe(true);
+});
+
+it('con solo los grupos guardados se ofrece al crearse los cruces y hasta que empieza el primero', () => {
+  state.prediction = { data: { groups: { A: ['X', 'Y'] }, customRounds: [] } };
+  state.late = true;
+  const full = { activeGroupPoolFormat: 'FULL_BRACKET' };
+  const ties = { ...full, allGames: [{ round: 'bracket-1', finished: false }] };
+  expect(offered({ ...full, allGames: [{ round: 'group', finished: false }] })).toBe(false);
+  expect(offered(ties)).toBe(true);
+  // Hecho cuando solo había un cruce: al añadir los demás vuelve a faltar.
+  state.prediction = { data: { customRounds: [['X', null], [null]] } };
+  expect(offered(ties)).toBe(true);
+  state.locked = ['0-0'];
+  expect(offered(ties)).toBe(false);
 });
 
 it('no se ofrece si ya está hecha, si está cerrada o si no hay cruces por jugar', () => {

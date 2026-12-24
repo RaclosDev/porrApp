@@ -47,7 +47,12 @@ export default function PokerRegistration({ league, session, busy, change, onEdi
     if (
       await confirmAction({
         title: '¿Cancelar este torneo?',
-        message: 'Se borrarán las inscripciones de esta fecha.',
+        message:
+          count === 0
+            ? 'Aún no hay nadie apuntado.'
+            : count === 1
+              ? 'Hay 1 apuntado: se borrará su inscripción.'
+              : `Hay ${count} apuntados: se borrarán sus inscripciones.`,
         confirmLabel: 'Cancelar torneo',
       })
     ) {

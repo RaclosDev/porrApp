@@ -2,6 +2,7 @@ import { useRef, useState, useEffect, type ChangeEvent, type ReactNode } from 'r
 import { prepareImageForUpload, validateImageFile } from '../utils/image';
 import { errorMessage } from '../utils/errors';
 import { FieldError } from './Field';
+import { useSwapFocus } from '../hooks/useSwapFocus';
 
 interface ImagePickerProps {
   currentUrl: string | null | undefined;
@@ -10,6 +11,10 @@ interface ImagePickerProps {
   onRemove: () => Promise<unknown>;
   disabled?: boolean;
   idPrefix?: string;
+  /** Imagen elegida y sin guardar (`blob`, cuando está lista); `null` si no hay ninguna. */
+  onPendingChange?: (pending: { blob: Blob | null } | null) => void;
+  /** El formulario que lo contiene sube la imagen con su botón: aquí no hay «Guardar imagen». */
+  savedByForm?: boolean;
 }
 
 /** Imagen elegida y aún sin subir; `blob` llega cuando termina el recorte. */
@@ -30,12 +35,25 @@ export default function ImagePicker({
   onRemove,
   disabled = false,
   idPrefix = 'image-picker',
+  onPendingChange,
+  savedByForm = false,
 }: ImagePickerProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const selectionId = useRef(0);
   const [pending, setPending] = useState<PendingImage | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const chooseButton = useRef<HTMLButtonElement>(null);
+  // «Guardar imagen», «Descartar» y «Quitar» desaparecen al usarlos.
+  useSwapFocus(busy || pending !== null, chooseButton, chooseButton);
+
+  const hasPending = pending !== null;
+  const pendingBlob = pending?.blob ?? null;
+  useEffect(() => {
+    if (!hasPending) return undefined;
+    onPendingChange?.({ blob: pendingBlob });
+    return () => onPendingChange?.(null);
+  }, [hasPending, pendingBlob, onPendingChange]);
 
   // La URL solo se revoca cuando cambia la selección, se descarta o se desmonta.
   // No depender del objeto pending completo: actualizar el blob tras procesar
@@ -145,6 +163,7 @@ export default function ImagePicker({
         />
         <div className="flex gap-2 flex-wrap">
           <button
+            ref={chooseButton}
             type="button"
             className="glass-btn"
             onClick={() => inputRef.current?.click()}
@@ -155,20 +174,26 @@ export default function ImagePicker({
           </button>
           {pending && (
             <>
-              <button
-                type="button"
-                className="glass-btn"
-                onClick={save}
-                disabled={disabled || busy || pending.processing || !pending.blob}
-                style={{
-                  ...btn,
-                  background: 'color-mix(in srgb, var(--marker-ink) 10%, transparent)',
-                  border: '1px solid var(--marker-ink)',
-                  color: 'var(--marker-ink)',
-                }}
-              >
-                {busy ? 'Subiendo…' : pending.processing ? 'Preparando imagen…' : 'Guardar imagen'}
-              </button>
+              {!savedByForm && (
+                <button
+                  type="button"
+                  className="glass-btn"
+                  onClick={save}
+                  disabled={disabled || busy || pending.processing || !pending.blob}
+                  style={{
+                    ...btn,
+                    background: 'color-mix(in srgb, var(--marker-ink) 10%, transparent)',
+                    border: '1px solid var(--marker-ink)',
+                    color: 'var(--marker-ink)',
+                  }}
+                >
+                  {busy
+                    ? 'Subiendo…'
+                    : pending.processing
+                      ? 'Preparando imagen…'
+                      : 'Guardar imagen'}
+                </button>
+              )}
               <button
                 type="button"
                 className="glass-btn"

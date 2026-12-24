@@ -82,4 +82,25 @@
     width: 100%;
     min-width: 0;
   }
+
+  /* Entre una columna y la siguiente, aire: el Inicio quita los huecos de sus listas en escritorio. */
+  @media (min-width: 721px) {
+    .board-night-points {
+      column-gap: 1.25rem !important;
+    }
+  }
+
+  /* Junto a la columna de la liga, la mesa mide lo suyo y no se estira hasta abajo. */
+  @media (min-width: 680px) and (max-width: 899px) {
+    .board-home .poker-home-grid > .poker-next-column {
+      align-self: start;
+    }
+  }
+
+  /* En escritorio, el podio a todo el ancho de su columna: en media no cabían los textos. */
+  @media (min-width: 1180px) {
+    .board-home .poker-home-grid .home-dashboard-sidebar {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
 }

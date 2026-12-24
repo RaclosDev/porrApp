@@ -362,6 +362,8 @@ export interface ParticipantScore {
 export interface MatchdayPoints {
   label: string;
   date: string | null;
+  /** Cuándo empieza su último partido. */
+  endDate?: string | null;
   finished: boolean;
   current: boolean;
   matchCount: number;
@@ -975,6 +977,12 @@ export interface MatchVoter {
   userId: number;
   name: string;
   avatarUrl: string | null;
+  /** Marcador, sets o partidas que predijo, si los dio. */
+  homeScore?: number;
+  awayScore?: number;
+  /** Pelea de la UFC: método y asalto elegidos. */
+  method?: string;
+  round?: number;
 }
 
 /** Quién ha pronosticado 1, X y 2 en un partido ya cerrado (`/stats/voters`). */

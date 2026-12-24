@@ -11,8 +11,6 @@ export interface SheetActions {
   add: (values: BoardValue[]) => Promise<boolean>;
   edit: (entryId: number, values: BoardValue[]) => Promise<boolean>;
   remove: (entryId: number) => Promise<boolean>;
-  /** Deshace el último apunte si sigue siendo el de ese número (con la versión al día de la partida). */
-  removeLast?: (entryNumber: number) => Promise<boolean>;
   /** Con los puntos de liga a mano, los que se lleva cada lado. */
   finish: (points?: Record<number, number>) => void;
   reopen: () => void;

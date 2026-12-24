@@ -5,6 +5,8 @@ import { useQuery } from '@tanstack/react-query';
 import { fetchMatchdayFriendPredictions } from '../services/api';
 import { PlayerAvatar, PlayerName } from './PlayerCard';
 import type { FriendPrediction, MatchdayFixture } from '../types/api';
+import LoadError from './LoadError';
+import { allowsDraw } from '../utils/matchday';
 import SheetDialog from './SheetDialog';
 import AnimatedNumber from './AnimatedNumber';
 import { fightOutcomes, methodRoundText } from '../utils/fights';
@@ -65,9 +67,11 @@ const signOf = (prediction: FriendPrediction): string | null => {
   return home > away ? '1' : home === away ? 'X' : '2';
 };
 
-/** «2-1», si la liga predice el marcador y esta persona lo ha dado. */
+/** «2-1», si se predice el marcador (o los sets, o las partidas) y esta persona lo ha dado. */
 const scoreOf = (match: MatchdayFixture, { homeScore, awayScore }: FriendPrediction) =>
-  match.scorePick && homeScore != null && awayScore != null ? `${homeScore}-${awayScore}` : null;
+  (match.scorePick || match.setsToWin) && homeScore != null && awayScore != null
+    ? `${homeScore}-${awayScore}`
+    : null;
 
 function PredictionRow({
   prediction,
@@ -127,6 +131,7 @@ export default function MatchFriendsPredictionsModal({
     data: predictions = [],
     isLoading,
     error,
+    refetch,
   } = useQuery({
     queryKey: queryKeys.matchFriendPredictions(groupId, matchId),
     queryFn: () => fetchMatchdayFriendPredictions(groupId, matchId!),
@@ -149,6 +154,7 @@ export default function MatchFriendsPredictionsModal({
 
   // Cerrado: agrupado por signo, igual que la lista de votos del inicio. Abierto: quién ha
   // predicho ya (los signos ajenos siguen ocultos).
+  const twoWay = isFight || !allowsDraw(match.sport);
   const groups = [
     { sign: '1', title: `Gana ${match.homeTeam}` },
     { sign: 'X', title: 'Empate' },
@@ -159,7 +165,7 @@ export default function MatchFriendsPredictionsModal({
       ...group,
       list: predictions.filter((prediction) => (signOf(prediction) ?? '–') === group.sign),
     }))
-    .filter(({ sign, list }) => (sign !== '–' || list.length > 0) && !(isFight && sign === 'X'));
+    .filter(({ sign, list }) => (sign !== '–' || list.length > 0) && !(sign === 'X' && twoWay));
 
   return (
     <SheetDialog
@@ -220,9 +226,10 @@ export default function MatchFriendsPredictionsModal({
         )}
 
         {error && (
-          <p className="friends-predictions-message is-error">
-            No se pudieron cargar las predicciones de la liga.
-          </p>
+          <LoadError
+            message="No se pudieron cargar las predicciones de la liga."
+            onRetry={refetch}
+          />
         )}
 
         {!isLoading && !error && predictions.length === 0 && (

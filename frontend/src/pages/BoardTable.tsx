@@ -67,6 +67,14 @@ export default function BoardTable({ leagueId }: { leagueId: string | null }) {
     (match) => match.status === 'FINISHED',
   );
   const playing = league.playing;
+  const nights = [...(league.tonight?.scheduled ? [league.tonight] : []), ...league.upcoming];
+  const tournaments = [
+    ...(league.tonight?.format ? [{ nightId: league.tonight.id, title: 'Torneo de hoy' }] : []),
+    ...(league.openTournaments ?? []).map((open) => ({
+      nightId: open.nightId,
+      title: `Torneo de ${open.gameName}`,
+    })),
+  ];
   // El resumen de una partida no trae sus reglas: se miran en su juego.
   const rulesOf = (match: BoardMatchSummary): BoardRules =>
     league.games.find((game) => game.id === match.gameId)?.rules ?? {};
@@ -150,21 +158,21 @@ export default function BoardTable({ leagueId }: { leagueId: string | null }) {
           <div className="poker-home-side">
             {!league.myPlayerId && <WhoAmI league={league} board={board} />}
 
-            {league.upcoming.map((night) => (
+            {nights.map((night) => (
               <NightCard key={night.id} night={night} league={league} board={board} />
             ))}
 
-            {league.tonight?.format && (
-              <section className="paper-panel album-sheet poker-panel">
+            {tournaments.map((tournament) => (
+              <section key={tournament.nightId} className="paper-panel album-sheet poker-panel">
                 <header className="home-list-header">
-                  <h2>Torneo de hoy</h2>
-                  <Link className="home-link-btn" to={`/torneo?n=${league.tonight.id}`}>
+                  <h2>{tournament.title}</h2>
+                  <Link className="home-link-btn" to={`/torneo?n=${tournament.nightId}`}>
                     Ver el torneo
                   </Link>
                 </header>
                 <p className="poker-note">Emparejamientos de cada ronda y clasificación.</p>
               </section>
-            )}
+            ))}
 
             {playing.length > 1 && (
               <section className="paper-panel album-sheet poker-panel">
@@ -387,7 +395,9 @@ function NightCard({
       aria-label={`Quedada del ${formatDay(night.playedOn)}`}
     >
       <header className="home-list-header">
-        <h2>{night.title ?? 'Próxima quedada'}</h2>
+        <h2>
+          {night.title ?? (night.id === league.tonight?.id ? 'Quedada de hoy' : 'Próxima quedada')}
+        </h2>
       </header>
       <p className="poker-note first-letter:uppercase">{formatDay(night.playedOn)}</p>
       {going.length === 0 ? (

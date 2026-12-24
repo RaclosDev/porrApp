@@ -120,6 +120,8 @@ export interface BoardLeague {
   upcoming: BoardNight[];
   leader: { playerId: number; name: string; points: number } | null;
   season: string;
+  /** Torneos de días anteriores sin acabar; un servidor antiguo no los manda. */
+  openTournaments?: { nightId: number; playedOn: string; gameName: string }[];
 }
 
 export interface BoardSummary {

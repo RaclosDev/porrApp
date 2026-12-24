@@ -1,7 +1,7 @@
 import { pointsUnit } from '../../utils/points';
 import AnimatedNumber from '../AnimatedNumber';
 import { CalendarDays, Users } from 'lucide-react';
-import type { FightMethod, MatchdayFixture } from '../../types/api';
+import type { FightMethod, MatchdayFixture, MatchVoters } from '../../types/api';
 import {
   formatMatchDate,
   isLiveFixture,
@@ -15,6 +15,8 @@ import {
   segmentLabel,
   weightClassLabel,
 } from '../../utils/fights';
+import FocusPick from './FocusPick';
+import { watchedPrediction } from './watchedPick';
 import { FightBadge, FightJudgesLine, FightResultLine, FightTitleTag } from '../fight/FightResult';
 
 interface FightCardProps {
@@ -27,6 +29,10 @@ interface FightCardProps {
   onShowFriends?: (fixture: MatchdayFixture) => void;
   /** Lo elegido no ha podido llegar al servidor: sin red o con el guardado fallido. */
   notSent?: boolean;
+  /** Persona a la que se está mirando: sale lo suyo y nada mío, y no se puede tocar. */
+  focus?: { userId: number; name: string };
+  /** Quién ha elegido a cada uno; solo llega con la pelea cerrada. */
+  voters?: MatchVoters;
 }
 
 const METHODS: FightMethod[] = ['KO_TKO', 'SUBMISSION', 'DECISION'];
@@ -37,13 +43,17 @@ const METHODS: FightMethod[] = ['KO_TKO', 'SUBMISSION', 'DECISION'];
  */
 export default function FightCard({
   fixture,
-  prediction,
-  locked,
+  prediction: own,
+  locked: closed,
   onPick,
   onShowFriends,
   notSent = false,
+  focus,
+  voters,
 }: FightCardProps) {
   const fight = fixture.fight!;
+  const prediction = focus ? watchedPrediction(voters, focus.userId) : own;
+  const locked = closed || focus !== undefined;
   const cancelled = fixture.status === 'CANCELLED';
   const fightName = `${fixture.homeTeam} vs. ${fixture.awayTeam}`;
   const sign = prediction.sign === '1' || prediction.sign === '2' ? prediction.sign : null;
@@ -85,7 +95,7 @@ export default function FightCard({
         <span className="inline-flex items-center gap-1.5">
           <CalendarDays size={12} aria-hidden="true" />
           {formatMatchDate(fixture.matchDate)}
-          {!locked && fixture.lockAt && fixture.lockAt !== fixture.matchDate && (
+          {!closed && fixture.lockAt && fixture.lockAt !== fixture.matchDate && (
             <span className="md-lock-at">· Cierra {formatMatchDate(fixture.lockAt)}</span>
           )}
         </span>
@@ -112,13 +122,13 @@ export default function FightCard({
             </span>
           ) : fixture.awaitingTeams ? (
             <span className="md-badge is-pending">Por definir</span>
-          ) : locked ? (
+          ) : closed ? (
             <span className="md-badge is-locked" title={fixture.lockReason ?? undefined}>
               Cerrado
             </span>
           ) : (
-            <span className={`md-badge ${notSent ? 'is-unsent' : 'is-open'}`}>
-              {notSent ? 'Sin enviar' : 'Abierto'}
+            <span className={`md-badge ${notSent && !focus ? 'is-unsent' : 'is-open'}`}>
+              {notSent && !focus ? 'Sin enviar' : 'Abierto'}
             </span>
           )}
         </div>
@@ -138,7 +148,7 @@ export default function FightCard({
       >
         {corners.map(({ s, name, photo, record }) => {
           const isSelected = sign === s;
-          const isResult = fixture.finished && fight.winner === s;
+          const isResult = fixture.finished && fight.winner === s && (!focus || isSelected);
           return (
             <button
               key={s}
@@ -175,7 +185,8 @@ export default function FightCard({
           >
             {METHODS.map((m) => {
               const isSelected = method === m;
-              const isResult = fixture.finished && fight.resultMethod === m;
+              const isResult =
+                fixture.finished && fight.resultMethod === m && (!focus || isSelected);
               return (
                 <button
                   key={m}
@@ -203,7 +214,8 @@ export default function FightCard({
               >
                 {rounds.map((r) => {
                   const isSelected = round === r;
-                  const isResult = methodHit && String(fight.resultRound) === r;
+                  const isResult =
+                    methodHit && String(fight.resultRound) === r && (!focus || isSelected);
                   return (
                     <button
                       key={r}
@@ -235,7 +247,24 @@ export default function FightCard({
         )
       )}
 
-      {showPoints && (
+      {focus && (
+        <FocusPick
+          name={focus.name}
+          fixture={fixture}
+          locked={closed}
+          voters={voters}
+          pick={
+            sign === '1'
+              ? `gana ${fixture.homeTeam}`
+              : sign === '2'
+                ? `gana ${fixture.awayTeam}`
+                : null
+          }
+          hit={fixture.finished && fight.winner ? sign === fight.winner : null}
+        />
+      )}
+
+      {showPoints && !focus && (
         <div
           className={`mt-2.5 py-2 px-3 rounded-[8px] flex items-center justify-between gap-2 text-[0.875rem] ${scored ? 'bg-[rgba(21,_128,_61,_0.08)] bg-none' : 'bg-[rgb(var(--ink-rgb)/0.04)] bg-none'} ${scored ? 'border border-[var(--hit)]' : 'border border-line'}`}
         >

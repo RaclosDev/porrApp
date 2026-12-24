@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, expect, it, vi } from 'vitest';
 import ProfileSettingsModal from '../../components/ProfileSettingsModal';
 import { useAppStore } from '../../store/useAppStore';
-import { completeProfileSetup, updateMyProfile } from '../../services/api';
+import { completeProfileSetup, updateMyProfile, uploadMyAvatar } from '../../services/api';
 vi.mock('../../services/api', () => ({
   completeProfileSetup: vi.fn(),
   updateMyProfile: vi.fn(),
@@ -13,7 +13,12 @@ vi.mock('../../services/api', () => ({
   endSession: vi.fn(),
   updateUserPreferences: vi.fn(),
 }));
-vi.mock('../../components/ImagePicker', () => ({ default: () => <p>Foto de perfil opcional</p> }));
+const photo = new Blob(['x']);
+vi.mock('../../components/ImagePicker', () => ({
+  default: ({ onPendingChange }: { onPendingChange: (pending: { blob: Blob }) => void }) => (
+    <button onClick={() => onPendingChange({ blob: photo })}>Elegir foto</button>
+  ),
+}));
 const close = vi.fn();
 beforeEach(() => {
   vi.clearAllMocks();
@@ -50,6 +55,15 @@ it('guarda el nombre antes de completar la presentación', async () => {
   expect(updateMyProfile).toHaveBeenCalledWith('Raclos');
   expect(useAppStore.getState().userName).toBe('Raclos');
   expect(useAppStore.getState().profileSetupCompleted).toBe(true);
+});
+it('«Guardar y continuar» sube también la foto elegida', async () => {
+  vi.mocked(uploadMyAvatar).mockResolvedValue({ avatarUrl: '/foto' } as never);
+  showSetup();
+  fireEvent.click(screen.getByRole('button', { name: 'Elegir foto' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar y continuar' }));
+  await waitFor(() => expect(close).toHaveBeenCalled());
+  expect(uploadMyAvatar).toHaveBeenCalledWith(photo);
+  expect(useAppStore.getState().userAvatarUrl).toBe('/foto');
 });
 it('permite reintentar si no se puede guardar la elección', async () => {
   vi.mocked(completeProfileSetup).mockRejectedValue(new Error('Sin conexión'));

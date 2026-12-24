@@ -89,6 +89,10 @@ export const copyMatchdayPredictions = (
 export const fetchSurvivorStatus = (groupId: number | string) =>
   request<SurvivorStatus>(`/predictions/matchday/survivor${query({ groupId })}`);
 
+/** La de otro miembro: de lo que ha elegido, solo lo de partidos ya cerrados. */
+export const fetchMemberSurvivorStatus = (groupId: number | string, userId: number) =>
+  request<SurvivorStatus>(`/predictions/matchday/survivor/${userId}${query({ groupId })}`);
+
 export const fetchMatchdayFriendPredictions = (groupId: number | string, matchId: number) =>
   request<FriendPrediction[]>(
     `/predictions/matchday/matches/${matchId}/predictions${query({ groupId })}`,

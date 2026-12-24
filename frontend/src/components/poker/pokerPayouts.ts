@@ -73,29 +73,30 @@ export function icm(stacks: number[], prizes: number[]) {
   if (count === 0) return [];
   if (total <= 0)
     return stacks.map(() => prizes.slice(0, count).reduce((s, p) => s + p, 0) / count);
-  const memo = new Map<number, number[]>();
+  // Con enteros normales, `1 << i` da la vuelta a partir de 32 jugadores.
+  const memo = new Map<bigint, number[]>();
   const places = Math.min(prizes.length, count);
 
-  function equity(used: number, depth: number): number[] {
+  function equity(used: bigint, depth: number): number[] {
     const result = new Array<number>(count).fill(0);
     if (depth >= places) return result;
     const cached = memo.get(used);
     if (cached) return cached;
     let left = 0;
-    for (let i = 0; i < count; i++) if (!(used & (1 << i))) left += stacks[i];
+    for (let i = 0; i < count; i++) if (!(used & (1n << BigInt(i)))) left += stacks[i];
     for (let i = 0; i < count; i++) {
-      if (used & (1 << i)) continue;
+      if (used & (1n << BigInt(i))) continue;
       // Sin fichas, todos los que quedan reparten por igual.
       const chance = left > 0 ? stacks[i] / left : 1 / (count - depth);
       if (chance === 0) continue;
       result[i] += chance * prizes[depth];
-      const rest = equity(used | (1 << i), depth + 1);
+      const rest = equity(used | (1n << BigInt(i)), depth + 1);
       for (let j = 0; j < count; j++) result[j] += chance * rest[j];
     }
     memo.set(used, result);
     return result;
   }
-  return equity(0, 0);
+  return equity(0n, 0);
 }
 
 /**
@@ -156,7 +157,11 @@ export function suggestPayouts(
     forPlaying?: number;
   },
 ): PokerPayout[] {
-  const scale = placePoints(prizes.length, options.prizePoints).map((points) => points * 100);
+  // Según entradas, los puntos no dependen de cuántos puestos cobran si el dinero se cambió a mano.
+  const paidPlaces = options.forPlaying
+    ? Math.max(prizes.length, options.prizePoints?.length ?? 0)
+    : prizes.length;
+  const scale = placePoints(paidPlaces, options.prizePoints).map((points) => points * 100);
   const sumOf = (list: number[], from: number, count: number) =>
     list.slice(from, from + count).reduce((sum, value) => sum + value, 0);
   const result = new Map<number, { prizeCents: number; points: number }>();

@@ -68,6 +68,7 @@ export default function ProfileSettingsModal({
 
   const [name, setName] = useState(userName || '');
   const [saving, setSaving] = useState(false);
+  const [photo, setPhoto] = useState<{ blob: Blob | null } | null>(null);
   const [finishing, setFinishing] = useState(false);
   const [error, setError] = useState('');
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -157,6 +158,12 @@ export default function ProfileSettingsModal({
   const unchanged = name.trim() === (userName || '');
   const tooShort = name.trim().length < 2;
 
+  const uploadPhoto = async (blob: Blob) => {
+    const res = await uploadMyAvatar(blob);
+    setUserAvatarUrl(res.avatarUrl || '');
+    refreshEverywhere();
+  };
+
   const finish = async (saveChanges: boolean) => {
     if (finishing || saving) return;
     setFinishing(true);
@@ -167,6 +174,7 @@ export default function ProfileSettingsModal({
         setUserName(result.participantName);
         refreshEverywhere();
       }
+      if (saveChanges && photo?.blob) await uploadPhoto(photo.blob);
       await completeProfileSetup();
       useAppStore.getState().setProfileSetupCompleted(true);
       onClose();
@@ -180,9 +188,21 @@ export default function ProfileSettingsModal({
   const dismiss = async () => {
     if (saving || finishing) return;
     if (onboarding) return finish(false);
-    if (!unchanged && !(await confirmAction(leaveDialog('El nombre nuevo no se ha guardado.'))))
-      return;
+    if (!unchanged || photo) {
+      const lost = photo ? 'La foto nueva' : 'El nombre nuevo';
+      const message =
+        photo && !unchanged
+          ? 'La foto y el nombre nuevos no se han guardado.'
+          : `${lost} no se ha guardado.`;
+      if (!(await confirmAction(leaveDialog(message)))) return;
+    }
     onClose();
+  };
+
+  // El nombre a medias sigue al volver a la pestaña; la foto elegida, no.
+  const changeTab = async (next: SettingsSection) => {
+    if (photo && !(await confirmAction(leaveDialog('La foto nueva no se ha guardado.')))) return;
+    setTab(next);
   };
 
   return (
@@ -225,7 +245,7 @@ export default function ProfileSettingsModal({
               panelId={() => 'account-settings-panel'}
               items={tabs}
               value={tab}
-              onChange={setTab}
+              onChange={(next) => void changeTab(next)}
             />
           </div>
         )}
@@ -248,10 +268,11 @@ export default function ProfileSettingsModal({
                   renderPreview={(url) => (
                     <UserAvatar url={url} userId={userId} name={userName} size={72} />
                   )}
+                  disabled={finishing}
+                  onPendingChange={setPhoto}
+                  savedByForm={onboarding}
                   onUpload={async (blob) => {
-                    const res = await uploadMyAvatar(blob);
-                    setUserAvatarUrl(res.avatarUrl || '');
-                    refreshEverywhere();
+                    await uploadPhoto(blob);
                     toast.success('Foto actualizada');
                   }}
                   onRemove={async () => {
@@ -396,7 +417,7 @@ export default function ProfileSettingsModal({
             <button
               type="button"
               className="glass-btn primary-btn text-[0.8125rem]"
-              disabled={finishing || saving || tooShort}
+              disabled={finishing || saving || tooShort || (photo !== null && !photo.blob)}
               onClick={() => finish(true)}
             >
               {finishing ? 'Guardando…' : 'Guardar y continuar'}

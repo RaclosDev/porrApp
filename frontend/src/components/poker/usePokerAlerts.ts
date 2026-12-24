@@ -1,3 +1,4 @@
+import { useWakeLock } from '../../hooks/useWakeLock';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   playPokerSound,
@@ -95,31 +96,7 @@ export function usePokerAlerts({
     return () => window.removeEventListener('pointerdown', unlock);
   }, []);
 
-  useEffect(() => {
-    if (!running || !('wakeLock' in navigator)) return;
-    let sentinel: WakeLockSentinel | null = null;
-    let cancelled = false;
-    const request = async () => {
-      try {
-        const lock = await navigator.wakeLock.request('screen');
-        if (cancelled) void lock.release();
-        else sentinel = lock;
-      } catch {
-        // Sin permiso (ahorro de batería, pestaña oculta): el reloj sigue funcionando igual.
-      }
-    };
-    // El navegador libera el bloqueo al ocultar la pestaña: se pide otra vez al volver.
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') void request();
-    };
-    void request();
-    document.addEventListener('visibilitychange', onVisible);
-    return () => {
-      cancelled = true;
-      document.removeEventListener('visibilitychange', onVisible);
-      void sentinel?.release();
-    };
-  }, [running]);
+  useWakeLock(running);
 
   useEffect(() => {
     if (level === null) return;

@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { Toaster } from 'react-hot-toast';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import PokerHome from '../../components/poker/PokerHome';
@@ -11,6 +12,7 @@ import PokerSettingsForm from '../../components/poker/PokerSettingsForm';
 import { PokerProfiles } from '../../components/poker/PokerPlayerCard';
 import PokerLeague from '../../pages/PokerLeague';
 import type { PokerLeagueData, PokerSession, PokerSettings } from '../../services/endpoints/poker';
+import { ApiError } from '../../services/apiError';
 import { request } from '../../services/http';
 import { confirmAction } from '../../utils/confirmAction';
 import { euros } from '../../components/poker/pokerFormat';
@@ -238,6 +240,16 @@ it('sienta a quien llega tarde con la mesa empezada', async () => {
     <PokerLateEntry
       league={{ ...league, owner: false }}
       session={started}
+      busy={false}
+      change={change}
+    />,
+  );
+  expect(screen.queryByRole('button', { name: /Unirme a la mesa/ })).toBeNull();
+  // Con ganador, el servidor ya no deja sentarse solo.
+  rerender(
+    <PokerLateEntry
+      league={{ ...league, owner: false, myPlayerId: 4, players }}
+      session={{ ...started, eliminations: [2, 3] }}
       busy={false}
       change={change}
     />,
@@ -1260,6 +1272,7 @@ it('deja elegir los puntos de liga de cada puesto y los guarda con el torneo', a
       expect.objectContaining({ prizePoints: [10, 4] }),
       null,
       null,
+      expect.objectContaining({ date }),
     ),
   );
 });
@@ -1651,4 +1664,171 @@ it('si el torneo está completo no ofrece apuntarse', () => {
   );
   expect(screen.getByText('Torneo completo')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Me apunto' })).not.toBeInTheDocument();
+});
+
+/** El servidor con los torneos que tenga en cada momento; `puts` son los guardados que le llegan. */
+function serveTournaments(open: PokerSession[]) {
+  const server = { open, puts: [] as { id: number; json: Record<string, unknown> }[] };
+  const data = () => ({ ...league, current: server.open[0] ?? null, upcoming: server.open });
+  api.mockImplementation(async (path: string, options?: { method?: string; json?: unknown }) => {
+    if (path.endsWith('/history')) return [];
+    if (options?.method !== 'PUT') return data();
+    const id = Number(path.split('/').pop());
+    const json = options.json as Record<string, unknown>;
+    server.puts.push({ id, json });
+    const target = server.open.find((item) => item.id === id);
+    if (!target) throw new ApiError(404, 'Torneo no encontrado');
+    if (target.revision !== json.revision) throw new ApiError(409, 'El torneo ha cambiado.');
+    return data();
+  });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <PokerLeague leagueId="8" view="table" />
+        <Toaster />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  /** Lo que hace otra persona; con `live`, llega por el canal en directo. */
+  const change = async (next: PokerSession[], live = true) => {
+    server.open = next;
+    if (live) await act(() => client.invalidateQueries());
+  };
+  return { server, change };
+}
+
+it('si cancelan el torneo que se edita, el formulario se cierra y no pisa el otro', async () => {
+  const other = { ...session, id: 14, revision: 7 };
+  const { server, change } = serveTournaments([session, other]);
+  fireEvent.click(await screen.findByRole('button', { name: 'Editar torneo' }));
+  set('Entrada (€)', '33');
+  await change([other]);
+  expect(await screen.findByText('Ese torneo ya no está abierto')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Guardar cambios' })).toBeNull();
+  expect(server.puts).toEqual([]);
+});
+
+it('si lo cancelan sin que llegue el aviso, guardar tampoco pisa el otro', async () => {
+  const other = { ...session, id: 14, revision: 7 };
+  const { server, change } = serveTournaments([session, other]);
+  fireEvent.click(await screen.findByRole('button', { name: 'Editar torneo' }));
+  await change([other], false);
+  click('Guardar cambios');
+  expect(await screen.findByText('Ese torneo ya no está abierto')).toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Guardar cambios' })).toBeNull());
+  expect(server.puts.map(({ id }) => id)).toEqual([13]);
+});
+
+it.each([true, false])(
+  'dos editan el mismo torneo: avisa, junta los dos cambios y deja guardar (en directo: %s)',
+  async (live) => {
+    const { server, change } = serveTournaments([session]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Editar torneo' }));
+    set('Entrada (€)', '33');
+    const theirs = { ...session, revision: 3, settings: { ...settings, startingChips: 5000 } };
+    await change([theirs], live);
+    click('Guardar cambios');
+    expect(
+      await screen.findByText('Otra persona ha cambiado el torneo. Revisa y guarda de nuevo.'),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText('Fichas iniciales')).toHaveValue(5000));
+    expect(screen.getByLabelText('Entrada (€)')).toHaveValue('33');
+    const sent = server.puts.length;
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Guardar cambios' })).toBeEnabled(),
+    );
+    click('Guardar cambios');
+    await waitFor(() => expect(server.puts).toHaveLength(sent + 1));
+    expect(server.puts.at(-1)?.json).toMatchObject({
+      revision: 3,
+      settings: { buyInCents: 3300, startingChips: 5000 },
+    });
+  },
+);
+
+it('que alguien se apunte mientras se edita no impide guardar', async () => {
+  const { server, change } = serveTournaments([session]);
+  fireEvent.click(await screen.findByRole('button', { name: 'Editar torneo' }));
+  await change([{ ...session, revision: 3, entries: entries.slice(0, 2) }], false);
+  click('Guardar cambios');
+  await screen.findByRole('heading', { name: /Inscripciones abiertas/ });
+  expect(server.puts.map(({ json }) => json.revision)).toEqual([2, 3]);
+});
+
+it('cancelar un torneo dice cuántos se habían apuntado', async () => {
+  vi.mocked(confirmAction).mockResolvedValue(false);
+  serveTournaments([session]);
+  fireEvent.click(await screen.findByRole('button', { name: 'Cancelar torneo' }));
+  expect(confirmAction).toHaveBeenCalledWith(
+    expect.objectContaining({ message: 'Hay 3 apuntados: se borrarán sus inscripciones.' }),
+  );
+});
+
+it('con los premios fijos por encima del bote, el cierre enseña a los jugadores y deja ajustarlo', async () => {
+  const command = vi.fn().mockResolvedValue(true);
+  render(
+    <PokerLive
+      session={{
+        ...session,
+        startedAt: 1,
+        clock: { level: 0, endsAt: null, remainingMs: 1000 },
+        eliminations: [3, 2],
+        settings: { ...settings, prizeAmounts: [2500, 900] },
+        prizes: [2500, 900],
+      }}
+      owner
+      busy={false}
+      serverNow={1000}
+      receivedAt={Date.now()}
+      onCommand={command}
+    />,
+  );
+  click('Cerrar torneo');
+  const dialog = within(screen.getByRole('dialog'));
+  expect(dialog.getByRole('alert')).toHaveTextContent(
+    `Los premios fijos pasan del bote en ${money(400)}.`,
+  );
+  setValue(dialog.getByLabelText('Dinero para 1.º Ana'), '21');
+  expect(dialog.queryByRole('alert')).toBeNull();
+  vi.mocked(confirmAction).mockResolvedValue(true);
+  fireEvent.click(dialog.getByRole('button', { name: 'Cerrar y guardar' }));
+  await waitFor(() => expect(command).toHaveBeenCalled());
+  expect(command).toHaveBeenLastCalledWith('CLOSE', undefined, {
+    payouts: [
+      expect.objectContaining({ playerId: 1, prizeCents: 2100 }),
+      expect.objectContaining({ playerId: 2, prizeCents: 900 }),
+      expect.objectContaining({ playerId: 3, prizeCents: 0 }),
+    ],
+  });
+});
+
+it('con el dinero cambiado a mano en un torneo según entradas, el cierre propone los puntos de siempre', () => {
+  render(
+    <PokerLive
+      session={{
+        ...session,
+        startedAt: 1,
+        clock: { level: 0, endsAt: null, remainingMs: 1000 },
+        eliminations: [3, 2],
+        settings: { ...settings, prizeAmounts: [2500], pointsByEntries: true },
+        prizes: [2500],
+        placePoints: [3, 2],
+      }}
+      owner
+      busy={false}
+      serverNow={1000}
+      receivedAt={Date.now()}
+      onCommand={vi.fn()}
+    />,
+  );
+  click('Cerrar torneo');
+  const dialog = within(screen.getByRole('dialog'));
+  // Lo que sobra (5 €) queda aparte: no se suma al primero.
+  expect(dialog.getByLabelText('Dinero para 1.º Ana')).toHaveValue('25');
+  expect(
+    ['1.º Ana', '2.º Luis', '3.º Paz']
+      .map((who) => dialog.getByLabelText(`Puntos para ${who}`))
+      .map((input) => (input as HTMLInputElement).value),
+  ).toEqual(['4', '3', '1']);
 });

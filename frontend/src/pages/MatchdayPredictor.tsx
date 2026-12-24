@@ -19,6 +19,9 @@ import CopyPredictions from '../components/matchday/CopyPredictions';
 import ScorerPickCard from '../components/matchday/ScorerPickCard';
 import GrandPrixPage from '../components/grandPrix/GrandPrixPage';
 import { useMatchdayPredictor } from '../hooks/useMatchdayPredictor';
+import { useQuery } from '@tanstack/react-query';
+import { fetchMemberSurvivorStatus } from '../services/api';
+import { queryKeys } from '../services/queryKeys';
 import { useMatchVoters } from '../hooks/useMatchVoters';
 import { useSlideDirection } from '../hooks/useSlideDirection';
 import { useRequestedGroup } from '../hooks/useRequestedGroup';
@@ -26,7 +29,7 @@ import { NoLeagueState, UnsupportedLeagueState } from '../components/NoLeagueSta
 import type { LeagueKind } from '../context/leagueKind';
 import { isNbaRegularSeason } from '../utils/nbaPlayoffs';
 import { useScrollToPending } from '../hooks/useScrollToPending';
-import { matchDayLabel, type StatusFilter } from '../utils/matchday';
+import { matchDayLabel, survivorUsedTeams, type StatusFilter } from '../utils/matchday';
 
 /** Qué decir cuando la pestaña elegida no tiene partidos, en vez de dejar la lista en blanco. */
 const EMPTY_FILTER_TEXT: Record<StatusFilter, string> = {
@@ -111,7 +114,17 @@ function MatchdayLeague() {
   useScrollToPending(md.firstPendingId, md.settled);
   // Desde el ranking se llega mirando a una persona: su signo se marca en cada partido cerrado.
   const location = useLocation();
-  const [focus, setFocus] = useState(() => focusIn(location.state));
+  const [focus, setFocus] = useState(() => {
+    const person = focusIn(location.state);
+    // Mirarse a uno mismo es ver lo propio de siempre.
+    return person && String(person.userId) !== String(userId) ? person : null;
+  });
+  const focusSurvivor = useQuery({
+    queryKey: queryKeys.survivorStatus(activeGroupId, `miembro-${focus?.userId}`),
+    queryFn: () => fetchMemberSurvivorStatus(activeGroupId, focus!.userId),
+    enabled: Boolean(focus && activeGroupId && md.isSurvivor),
+  });
+  const survivorStatus = focus ? (focusSurvivor.data ?? null) : md.survivor;
   const focusSlot = useRef<HTMLDivElement>(null);
   const [focusFloating, setFocusFloating] = useState(false);
   useEffect(() => {
@@ -162,8 +175,9 @@ function MatchdayLeague() {
 
       {md.isSurvivor && (
         <SurvivorStatusBar
-          status={md.survivor}
-          loading={md.survivorLoading}
+          status={survivorStatus}
+          loading={focus ? focusSurvivor.isLoading : md.survivorLoading}
+          name={focus?.name}
           weeks={
             activeCompetitionExternalId === 'nfl' || isNbaRegularSeason(activeCompetitionExternalId)
           }
@@ -175,6 +189,7 @@ function MatchdayLeague() {
           groupId={activeGroupId}
           competitionId={activeCompetitionId}
           canEdit={isAuthenticated}
+          focus={focus ?? undefined}
         />
       )}
 
@@ -205,6 +220,7 @@ function MatchdayLeague() {
         <StatusFilterTabs
           value={md.statusFilter}
           onChange={md.setStatusFilter}
+          watching={focus !== null}
           counts={md.counts}
         />
       )}
@@ -269,6 +285,8 @@ function MatchdayLeague() {
                   onPick={md.handleFightPick}
                   notSent={md.notSent(fixture.matchId)}
                   onShowFriends={md.setSelectedMatchForFriends}
+                  focus={focus ?? undefined}
+                  voters={voters.get(fixture.matchId)}
                 />
               ) : (
                 <FixtureCard
@@ -289,8 +307,11 @@ function MatchdayLeague() {
                   survivor={
                     md.isSurvivor
                       ? {
-                          usedTeams: md.usedTeams,
-                          eliminated: Boolean(md.survivor?.eliminated),
+                          usedTeams: focus
+                            ? survivorUsedTeams(survivorStatus, md.activeRound)
+                            : md.usedTeams,
+                          eliminated: Boolean(survivorStatus?.eliminated),
+                          drawSurvives: survivorStatus?.drawSurvives,
                           onPick: md.handleSurvivorPick,
                         }
                       : undefined

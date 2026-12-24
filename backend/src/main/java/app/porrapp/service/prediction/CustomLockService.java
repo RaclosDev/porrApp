@@ -7,6 +7,7 @@ import app.porrapp.model.Edition;
 import app.porrapp.model.Match;
 import app.porrapp.model.PredictionLockMode;
 import app.porrapp.model.PoolFormat;
+import app.porrapp.model.Team;
 import app.porrapp.repository.CompetitionTeamRepository;
 import app.porrapp.repository.EditionRepository;
 import app.porrapp.repository.MatchRepository;
@@ -140,16 +141,6 @@ public class CustomLockService {
                     .forEach(match -> groupNames.add(match.getGroupName()));
         }
 
-        if (!mode.progressive()) {
-            boolean locked = edition.isLocked(clock) || !frozen.isEmpty();
-            List<List<Boolean>> picks = new ArrayList<>();
-            for (int round = 0, count = firstRound.size(); round < totalRounds; round++, count = (count + 1) / 2) {
-                picks.add(new ArrayList<>(java.util.Collections.nCopies(count, locked)));
-            }
-            return new LockState(mode, offset, edition.getLockDate(), locked ? List.copyOf(groupNames) : List.of(),
-                    picks, locked, locked, locked ? null : edition.getLockDate());
-        }
-
         List<Instant> upcoming = new ArrayList<>();
         Map<String, Boolean> groupLocks = new HashMap<>();
         for (String group : groupNames) {
@@ -157,29 +148,50 @@ public class CustomLockService {
                     .filter(match -> "group".equals(match.getRound()) && group.equals(match.getGroupName())).toList();
             groupLocks.put(group, anyStarted(fixtures, offset, now, upcoming) || anyFrozen(fixtures, frozen));
         }
+        List<String> lockedGroups = groupLocks.entrySet().stream().filter(Map.Entry::getValue)
+                .map(Map.Entry::getKey).sorted().toList();
+
+        if (!mode.progressive()) {
+            // Con una fecha fija posterior a los grupos (el cuadro se rellena cuando ya se sabe quién pasa), cada
+            // grupo propio se cierra igualmente al empezar y todo, con el primer cruce. Con solo grupos cerrados aún
+            // se puede entrar.
+            boolean groupsFirst = mode == PredictionLockMode.FIXED_DATE && edition.getPoolFormat() == PoolFormat.FULL_BRACKET
+                    && competition != null && competition.getOwnerLeague() != null;
+            List<Match> ties = groupsFirst ? bracket.stream().flatMap(List::stream).toList() : List.of();
+            boolean locked = edition.isLocked(clock) || (groupsFirst
+                    ? anyFrozen(ties, frozen) || anyStarted(ties, 0, now, upcoming) : !frozen.isEmpty());
+            Instant lockDate = edition.getLockDate();
+            Instant next = groupsFirst && lockDate != null ? java.util.stream.Stream.concat(upcoming.stream(),
+                    java.util.stream.Stream.of(lockDate)).min(Comparator.naturalOrder()).orElse(null) : lockDate;
+            List<List<Boolean>> picks = new ArrayList<>();
+            for (int round = 0, count = firstRound.size(); round < totalRounds; round++, count = (count + 1) / 2) {
+                picks.add(new ArrayList<>(java.util.Collections.nCopies(count, locked)));
+            }
+            List<String> closed = locked ? List.copyOf(groupNames) : groupsFirst ? lockedGroups : List.of();
+            return new LockState(mode, offset, lockDate, closed, picks, locked, locked, locked ? null : next);
+        }
 
         List<List<Boolean>> picks = new ArrayList<>();
         boolean allPicks = totalRounds > 0;
         int previous = 0;
         for (int round = 0, count = firstRound.size(); round < totalRounds; round++, previous = count, count = (count + 1) / 2) {
-            List<Match> created = round == 0 ? firstRound : placed(competition, firstRound,
-                    round < bracket.size() ? bracket.get(round) : List.of(), round, count);
+            List<Match> created = round < bracket.size() ? bracket.get(round) : List.of();
+            List<List<Match>> slots = round == 0 ? firstRound.stream().map(List::of).toList()
+                    : placed(firstRound, created, round, count);
             boolean roundLocked = mode == PredictionLockMode.PER_ROUND
                     && (anyStarted(created, offset, now, upcoming) || anyFrozen(created, frozen));
             List<Boolean> row = new ArrayList<>();
             for (int index = 0; index < count; index++) {
                 // Quien pasa por descanso no se elige: no cuenta para el cierre.
                 boolean forced = round == 0 ? firstRound.get(index).getAwayTeam() == null : index * 2 + 1 >= previous;
-                boolean locked = !forced && (roundLocked || index < created.size() && created.get(index) != null
-                        && (frozen.contains(created.get(index).getId()) || started(created.get(index), offset, now,
-                                mode == PredictionLockMode.PER_MATCH ? upcoming : null)));
+                boolean locked = !forced && (roundLocked || anyFrozen(slots.get(index), frozen)
+                        || anyStarted(slots.get(index), offset, now,
+                                mode == PredictionLockMode.PER_MATCH ? upcoming : new ArrayList<>()));
                 row.add(locked);
                 allPicks &= forced || locked;
             }
             picks.add(row);
         }
-        List<String> lockedGroups = groupLocks.entrySet().stream().filter(Map.Entry::getValue)
-                .map(Map.Entry::getKey).sorted().toList();
         boolean anyLocked = !lockedGroups.isEmpty() || picks.stream().flatMap(List::stream).anyMatch(Boolean::booleanValue);
         boolean fullyLocked = allPicks && lockedGroups.size() == groupNames.size();
         Instant next = upcoming.stream().filter(Objects::nonNull).min(Comparator.naturalOrder()).orElse(null);
@@ -209,7 +221,7 @@ public class CustomLockService {
             List<Boolean> row = new ArrayList<>();
             for (Match firstLeg : firstLegs) {
                 boolean locked = drawn && (roundLocked || mode == PredictionLockMode.PER_MATCH
-                        && started(firstLeg, offset, now, upcoming));
+                        && anyStarted(List.of(firstLeg), offset, now, upcoming));
                 row.add(locked);
                 anyLocked |= locked;
             }
@@ -396,31 +408,31 @@ public class CustomLockService {
     }
 
     /**
-     * Cruces de una ronda posterior en el hueco del cuadro que les toca. En una competición personalizada
-     * van en orden; en un torneo oficial, junto a los cruces de la primera ronda de los que salen sus equipos.
+     * Cruces de una ronda posterior que cierran cada hueco del cuadro: los que juega algún equipo que sale de los
+     * cruces de la primera ronda de ese hueco, se hayan creado en el orden que se hayan creado. Un cruce que junta
+     * equipos de dos huecos cierra los dos: en ambos se podría elegir a quien ya está jugando.
      */
-    private static List<Match> placed(Competition competition, List<Match> firstRound, List<Match> created,
-                                      int round, int count) {
-        if (competition.getOwnerLeague() != null) return created;
+    private static List<List<Match>> placed(List<Match> firstRound, List<Match> created, int round, int count) {
         Map<String, Integer> origin = new HashMap<>();
         for (int index = 0; index < firstRound.size(); index++) {
             Match match = firstRound.get(index);
             if (match.getHomeTeam() != null) origin.put(match.getHomeTeam().getName(), index);
             if (match.getAwayTeam() != null) origin.put(match.getAwayTeam().getName(), index);
         }
-        List<Match> slots = new ArrayList<>(java.util.Collections.nCopies(count, (Match) null));
+        List<List<Match>> slots = new ArrayList<>();
+        for (int slot = 0; slot < count; slot++) slots.add(new ArrayList<>());
         List<Match> unplaced = new ArrayList<>();
         for (Match match : created) {
-            Integer from = match.getHomeTeam() == null ? null : origin.get(match.getHomeTeam().getName());
-            if (from == null && match.getAwayTeam() != null) from = origin.get(match.getAwayTeam().getName());
-            int slot = from == null ? -1 : from >> round;
-            if (slot >= 0 && slot < count && slots.get(slot) == null) slots.set(slot, match);
-            else unplaced.add(match);
+            Set<Integer> from = new TreeSet<>();
+            for (Team team : java.util.Arrays.asList(match.getHomeTeam(), match.getAwayTeam())) {
+                Integer first = team == null ? null : origin.get(team.getName());
+                if (first != null) from.add(first >> round);
+            }
+            from.forEach(slot -> slots.get(slot).add(match));
+            if (from.isEmpty()) unplaced.add(match);
         }
         for (Match match : unplaced) {
-            int free = slots.indexOf(null);
-            if (free < 0) break;
-            slots.set(free, match);
+            slots.stream().filter(List::isEmpty).findFirst().ifPresent(slot -> slot.add(match));
         }
         return slots;
     }
@@ -434,7 +446,7 @@ public class CustomLockService {
         Instant first = null;
         for (Match match : fixtures) {
             if (match == null || match.getAwayTeam() == null) continue;
-            locked |= started(match, offset, now, null);
+            locked |= started(match, offset, now);
             if (match.getMatchDate() != null) {
                 Instant lock = match.getMatchDate().minus(offset, ChronoUnit.MINUTES);
                 if (first == null || lock.isBefore(first)) first = lock;
@@ -445,16 +457,13 @@ public class CustomLockService {
     }
 
     /** Un cruce con descanso no se juega; el resto se cierra al empezar, al jugarse o al llegar su hora. */
-    private static boolean started(Match match, int offset, Instant now, List<Instant> upcoming) {
+    private static boolean started(Match match, int offset, Instant now) {
         if (match.getAwayTeam() == null) return false;
         if (Boolean.TRUE.equals(match.getFinished())
                 || match.getStatus() != null && !match.getStatus().isOpenForPrediction()) {
             return true;
         }
         if (match.getMatchDate() == null) return false;
-        Instant lock = match.getMatchDate().minus(offset, ChronoUnit.MINUTES);
-        if (!now.isBefore(lock)) return true;
-        if (upcoming != null) upcoming.add(lock);
-        return false;
+        return !now.isBefore(match.getMatchDate().minus(offset, ChronoUnit.MINUTES));
     }
 }

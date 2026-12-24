@@ -76,7 +76,9 @@ describe('expulsar a un miembro', () => {
 
     vi.mocked(api.fetchGroupMembers).mockResolvedValue(everyone.slice(0, 2));
     await act(async () => answer.resolve());
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Miembro expulsado de la liga'));
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith(expect.stringContaining('Miembro expulsado')),
+    );
     expect(names(hook)).toEqual(['Ana', 'Luis']);
   });
 

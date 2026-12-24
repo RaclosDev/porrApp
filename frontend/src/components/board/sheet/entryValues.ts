@@ -75,10 +75,11 @@ export function useCells(match: BoardMatch, editing?: BoardEntry) {
     Object.fromEntries(
       match.sides.map((side) => [
         side.id,
+        // Los ceros no se guardan: al corregir, lo que falta es un cero.
         Object.fromEntries(
-          Object.entries(savedValue(editing, side.id)?.extras ?? {}).map(([key, amount]) => [
+          (editing ? roundFieldsOf(match) : []).map(({ key }) => [
             key,
-            String(amount),
+            String(savedValue(editing, side.id)?.extras?.[key] ?? 0),
           ]),
         ),
       ]),
@@ -87,10 +88,14 @@ export function useCells(match: BoardMatch, editing?: BoardEntry) {
   return {
     text: (sideId: number, key: string) => cells[sideId]?.[key] ?? '',
     value: (sideId: number, key: string) => parseWhole(cells[sideId]?.[key]),
+    /** Lo primero escrito que no es un número entero («1,5»): con ello no se puede guardar. */
+    wrong: Object.values(cells)
+      .flatMap((own) => Object.values(own))
+      .find((text) => Number.isNaN(parseWhole(text))),
     set: (sideId: number, key: string, text: string) =>
       setCells((current) => ({
         ...current,
-        [sideId]: { ...(current[sideId] ?? {}), [key]: text.replace(/[^\d-]|(?!^)-/g, '') },
+        [sideId]: { ...(current[sideId] ?? {}), [key]: text },
       })),
     reset: () => setCells({}),
   };

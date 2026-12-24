@@ -10,6 +10,8 @@ interface ScorerPickCardProps {
   competitionId: number | null;
   /** Hay sesión: sin ella solo se ve el estado. */
   canEdit: boolean;
+  /** Persona a la que se está mirando: sale el suyo, y solo pasado el plazo. */
+  focus?: { userId: number; name: string };
 }
 
 const WHEN = new Intl.DateTimeFormat('es-ES', { dateStyle: 'long', timeStyle: 'short' });
@@ -31,15 +33,21 @@ export function scorerPickSummary(pick: ScorerPickView): string {
  * Pichichi de una liga de fútbol por jornadas: se elige antes de que se cierre el plazo y cuenta al
  * acabar la liga. Pasado el plazo se ve el de todos.
  */
-export default function ScorerPickCard({ groupId, competitionId, canEdit }: ScorerPickCardProps) {
-  const { state, picks, save } = useScorerPick(groupId, true);
-  const open = Boolean(state && !state.locked && canEdit);
+export default function ScorerPickCard({
+  groupId,
+  competitionId,
+  canEdit,
+  focus,
+}: ScorerPickCardProps) {
+  const { state, picks, picksLoading, picksError, save } = useScorerPick(groupId, true);
+  const open = Boolean(state && !state.locked && canEdit && !focus);
   const { players } = useCompetitionPlayers(competitionId, open);
   const [draft, setDraft] = useState<string | null>(null);
 
   if (!state?.enabled || state.inBracket) return null;
 
   const mine = state.mine;
+  const watched = focus && picks.find((pick) => pick.userId === focus.userId);
   const text = draft ?? mine?.writtenName ?? '';
   const dirty = draft != null && draft.trim() !== (mine?.writtenName ?? '');
 
@@ -88,7 +96,20 @@ export default function ScorerPickCard({ groupId, competitionId, canEdit }: Scor
           {save.error instanceof Error ? save.error.message : 'No se pudo guardar el pichichi'}
         </FormError>
       )}
-      {mine ? (
+      {focus ? (
+        <p className="md-scorer-note" role="status">
+          {focus.name}:{' '}
+          {!state.locked
+            ? 'oculto hasta que se cierre'
+            : watched
+              ? scorerPickSummary(watched)
+              : picksLoading
+                ? '…'
+                : picksError
+                  ? 'sin datos'
+                  : 'no eligió pichichi'}
+        </p>
+      ) : mine ? (
         <p className="md-scorer-note" role="status">
           Tu pichichi: {scorerPickSummary(mine)}
         </p>

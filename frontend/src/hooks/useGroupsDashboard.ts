@@ -153,7 +153,7 @@ export function useGroupsDashboard() {
   };
 
   /** Guarda nombre y reglas en una sola petición para evitar estados parciales. */
-  const handleSaveGroupConfig = async (groupId: GroupId, name: string, rules: string) => {
+  const handleSaveGroupConfig = async (groupId: GroupId, name?: string, rules?: string) => {
     try {
       await updateGroup(groupId, name?.trim(), rules);
       void queryClient.invalidateQueries({ queryKey: tournamentKey(String(groupId), false) });

@@ -90,6 +90,17 @@ class CustomLockServiceTest {
     }
 
     @Test
+    void perMatchLocksTheRightTieWhenTheNextRoundWasCreatedInAnotherOrder() {
+        for (int index = 0; index < 4; index++) {
+            match("bracket-1", null, "H" + index, "A" + index, NOW.minus(2, ChronoUnit.DAYS));
+        }
+        match("bracket-2", null, "H2", "A3", NOW.minus(1, ChronoUnit.HOURS));
+        match("bracket-2", null, "H0", "H1", NOW.plus(1, ChronoUnit.DAYS));
+
+        assertEquals(List.of(false, true), service.state(edition(PredictionLockMode.PER_MATCH, 0)).picks().get(1));
+    }
+
+    @Test
     void perRoundLocksTheWholeRoundAndGroupsWithTheMargin() {
         match("group", "A", "A", "B", NOW.plus(90, ChronoUnit.MINUTES));
         match("group", "B", "C", "D", NOW.plus(3, ChronoUnit.DAYS));
@@ -326,5 +337,67 @@ class CustomLockServiceTest {
         assertEquals(NOW.plus(2, ChronoUnit.DAYS).minus(30, ChronoUnit.MINUTES), open.getLockDate());
         assertEquals(NOW.minus(1, ChronoUnit.HOURS), closed.getLockDate());
         assertEquals(NOW.plus(5, ChronoUnit.DAYS), fixed.getLockDate());
+    }
+
+    /** Cruces 0..n-1 de la primera ronda, ya jugados: H0-A0, H1-A1… */
+    private void firstRound(int count) {
+        for (int index = 0; index < count; index++) {
+            match("bracket-1", null, "H" + index, "A" + index, NOW.minus(9, ChronoUnit.DAYS));
+        }
+    }
+
+    private List<Boolean> picksWith(int count, int round, String home, String away) {
+        fixtures.clear();
+        firstRound(count);
+        match("bracket-" + (round + 1), null, home, away, NOW.minus(1, ChronoUnit.HOURS));
+        return service.state(edition(PredictionLockMode.PER_MATCH, 0)).picks().get(round);
+    }
+
+    @Test
+    void aTieOutsideTheBracketNeverLandsOnTheByeWhicheverTeamIsHome() {
+        // Con 3 cruces, el hueco 1 de la segunda ronda es el descanso del tercero.
+        assertEquals(List.of(true, false), picksWith(3, 1, "H0", "H2"));
+        assertEquals(List.of(true, false), picksWith(3, 1, "H2", "H0"));
+        assertEquals(List.of(true), picksWith(3, 2, "H2", "H0"));
+        // Con 5, el descanso es el hueco 2 en la segunda ronda y el 1 en la tercera.
+        assertEquals(List.of(true, false, false), picksWith(5, 1, "H4", "H0"));
+        assertEquals(List.of(false, true, false), picksWith(5, 1, "H2", "H4"));
+        assertEquals(List.of(true, false), picksWith(5, 2, "H4", "H3"));
+        assertEquals(List.of(true, false), picksWith(5, 2, "H0", "H4"));
+        assertEquals(List.of(true), picksWith(5, 3, "H4", "H1"));
+    }
+
+    @Test
+    void aStartedTieOutsideTheBracketLocksThePicksOfBothTeams() {
+        // Si solo cerrara uno, en el otro aún se podría elegir a quien ya está jugando.
+        assertEquals(List.of(true, true), picksWith(4, 1, "H0", "H2"));
+        assertEquals(List.of(true, true), picksWith(4, 1, "H2", "H0"));
+    }
+
+    @Test
+    void aByeCreatedFirstDoesNotTakeThePlaceOfTheTie() {
+        firstRound(3);
+        match("bracket-2", null, "H1", null, null);
+        match("bracket-2", null, "H2", "H0", NOW.minus(1, ChronoUnit.HOURS));
+
+        assertEquals(List.of(true, false), service.state(edition(PredictionLockMode.PER_MATCH, 0)).picks().get(1));
+    }
+
+    @Test
+    void withAFixedDateAGroupAlreadyStartedIsLocked() {
+        match("group", "A", "A", "B", NOW.minus(1, ChronoUnit.HOURS));
+        match("group", "B", "C", "D", NOW.plus(1, ChronoUnit.HOURS));
+        Edition edition = edition(PredictionLockMode.FIXED_DATE, 0);
+        edition.setLockDate(NOW.plus(3, ChronoUnit.DAYS));
+
+        var state = service.state(edition);
+
+        assertEquals(List.of("A"), state.groups());
+        assertFalse(state.anyLocked(), "hasta la fecha fija se puede entrar");
+        assertFalse(state.fullyLocked());
+        match("bracket-1", null, "A", "C", NOW.plus(1, ChronoUnit.DAYS));
+        assertEquals(NOW.plus(1, ChronoUnit.HOURS), service.state(edition).nextLockAt());
+        match("bracket-1", null, "B", "D", NOW.minus(1, ChronoUnit.MINUTES));
+        assertTrue(service.state(edition).fullyLocked(), "empezado el primer cruce ya no hay nada que predecir");
     }
 }

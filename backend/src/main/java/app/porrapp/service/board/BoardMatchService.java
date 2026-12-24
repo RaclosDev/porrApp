@@ -358,7 +358,7 @@ public class BoardMatchService {
                 for (Map.Entry<String, Long> extra : value.extras().entrySet()) {
                     if (!roundKeys.contains(extra.getKey())) throw BusinessException.badRequest("Dato extra no válido");
                     if (extra.getValue() == null || extra.getValue() == 0) continue;
-                    if (Math.abs(extra.getValue()) > 1000) throw BusinessException.badRequest("Dato extra fuera de rango");
+                    if (Math.abs(extra.getValue()) > 1000) throw BusinessException.badRequest(label(match, extra.getKey()) + ": entre -1000 y 1000");
                     extras.put(extra.getKey(), extra.getValue());
                 }
                 if (extras.isEmpty()) extras = null;
@@ -371,6 +371,11 @@ public class BoardMatchService {
                 || value.extras() != null);
         if (!anything && !BoardRules.COOP.equals(match.getSheet())) throw BusinessException.badRequest("Apunta algo");
         return List.copyOf(bySide.values());
+    }
+
+    private static String label(BoardMatch match, String key) {
+        return match.getRules().fieldList().stream().filter(field -> key.equals(field.key())).map(Field::label)
+                .findFirst().orElse(key);
     }
 
     private void saveValues(Long entryId, List<Value> list) {

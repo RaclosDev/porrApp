@@ -378,10 +378,9 @@ public class CustomCompetitionService {
                 if (out) throw BusinessException.conflict(team.getName() + " ya está eliminado");
             }
         }
+        boolean toComplete = "bracket-1".equals(round) && bracketPredicted(edition, leagueId);
         if ("bracket-1".equals(round)) {
-            if (predictionRepository.existsByEditionLeagueId(leagueId)) {
-                throw BusinessException.conflict("No se pueden cambiar los cruces después de la primera predicción");
-            }
+            if (toComplete) requireBracketOpen(edition, AppTime.fromLocal(request.matchDate()));
         } else if (bracket) {
             int remaining = (int) configuredMatches.stream()
                     .filter(existing -> "bracket-1".equals(existing.getRound())).count();
@@ -407,6 +406,12 @@ public class CustomCompetitionService {
                 .competition(competition).homeTeam(home).awayTeam(away)
                 .matchDate(AppTime.fromLocal(request.matchDate())).round(round)
                 .groupName(homeGroup).build());
+        if (toComplete) {
+            List<Match> first = firstRound(configuredMatches);
+            List<Match> now = new java.util.ArrayList<>(first);
+            now.add(match);
+            reshapeBrackets(leagueId, first, now);
+        }
         refreshFirstMatchLock(leagueId);
         scoreInvalidationService.invalidateCompetition(competition.getId());
         return MatchResponseDTO.fromEntity(match);
@@ -484,9 +489,9 @@ public class CustomCompetitionService {
         }
         Edition edition = editionRepository.findByLeagueIdAndStatus(leagueId, "ACTIVE")
                 .orElseThrow(() -> BusinessException.notFound("Liga no encontrada"));
-        // Donde el resultado enseña las predicciones, quien lo quita se queda con la suya, como al mover una fecha.
+        // Donde el resultado cierra las predicciones, quien lo quita se queda con la suya, como al mover una fecha.
         boolean revealed = app.porrapp.model.PoolFormat.isMatchBased(edition.getPoolFormat())
-                || edition.getLockMode() != null && edition.getLockMode().progressive();
+                || edition.getLockMode() != null && edition.getLockMode().progressive() || groupsFirst(edition);
         ReopeningGuard.Snapshot before = revealed ? reopeningGuard.snapshot(edition) : null;
         match.setHomeScore(null);
         match.setAwayScore(null);
@@ -569,17 +574,15 @@ public class CustomCompetitionService {
                 .filter(candidate -> candidate.getCompetition() != null
                         && competition.getId().equals(candidate.getCompetition().getId()))
                 .orElseThrow(() -> BusinessException.notFound("Partido no encontrado"));
-        if ("bracket-1".equals(match.getRound())
-                && predictionRepository.existsByEditionLeagueId(leagueId)) {
-            throw BusinessException.conflict("No se pueden cambiar los cruces después de la primera predicción");
-        }
         Edition edition = editionRepository.findByLeagueIdAndStatus(leagueId, "ACTIVE")
                 .orElseThrow(() -> BusinessException.notFound("Liga no encontrada"));
+        boolean toComplete = "bracket-1".equals(match.getRound()) && bracketPredicted(edition, leagueId);
+        if (toComplete) requireBracketOpen(edition, null);
         if (predictionRepository.existsByEditionLeagueId(leagueId)) {
             PredictionLockMode mode = edition.getLockMode();
-            if (mode != null && mode.progressive()) {
+            if (mode != null && mode.progressive() || groupsFirst(edition)) {
                 CustomLockService.LockState before = lockService.state(edition);
-                if (before.anyLocked() && ReopeningGuard.reopened(before, lockService.stateWithoutMatch(edition, matchId))) {
+                if (ReopeningGuard.reopened(before, lockService.stateWithoutMatch(edition, matchId))) {
                     throw BusinessException.conflict("Ese partido mantiene cerradas predicciones que ya no se pueden reabrir");
                 }
             } else if (mode == PredictionLockMode.FIRST_MATCH && edition.isLocked()) {
@@ -592,6 +595,10 @@ public class CustomCompetitionService {
         // Por jornadas o por días, el partido quitado puede ser el que mantiene cerrados a los demás.
         boolean byMatches = app.porrapp.model.PoolFormat.isMatchBased(edition.getPoolFormat());
         ReopeningGuard.Snapshot before = byMatches ? reopeningGuard.snapshot(edition) : null;
+        if (toComplete) {
+            List<Match> first = firstRound(matchRepository.findByCompetitionId(competition.getId()));
+            reshapeBrackets(leagueId, first, first.stream().filter(tie -> !matchId.equals(tie.getId())).toList());
+        }
         matchRepository.delete(match);
         if (byMatches) {
             matchRepository.flush();
@@ -599,6 +606,87 @@ public class CustomCompetitionService {
         }
         refreshFirstMatchLock(leagueId);
         scoreInvalidationService.invalidateCompetition(competition.getId());
+    }
+
+    /** Alguien ha rellenado ya el cuadro. En el cuadro completo, quien solo ha predicho los grupos no cuenta. */
+    private boolean bracketPredicted(Edition edition, Long leagueId) {
+        if (edition.getPoolFormat() != app.porrapp.model.PoolFormat.FULL_BRACKET) {
+            return predictionRepository.existsByEditionLeagueId(leagueId);
+        }
+        return predictionRepository.findByEditionLeagueId(leagueId).stream()
+                .map(app.porrapp.model.Prediction::getBracketData)
+                .anyMatch(data -> data != null && data.getCustomRounds() != null && !data.getCustomRounds().isEmpty());
+    }
+
+    /** Cuadro completo con fecha fija: cada grupo se cierra al empezar, antes que esa fecha. */
+    private static boolean groupsFirst(Edition edition) {
+        return edition.getPoolFormat() == app.porrapp.model.PoolFormat.FULL_BRACKET
+                && (edition.getLockMode() == null || edition.getLockMode() == PredictionLockMode.FIXED_DATE);
+    }
+
+    /**
+     * Con cuadros ya rellenos, los cruces de la primera ronda solo cambian en el cuadro completo (se crean al acabar
+     * los grupos, con gente dentro) y mientras todos puedan completar el suyo.
+     */
+    private void requireBracketOpen(Edition edition, Instant newTie) {
+        if (edition.getPoolFormat() != app.porrapp.model.PoolFormat.FULL_BRACKET) {
+            throw BusinessException.conflict("No se pueden cambiar los cruces después de la primera predicción");
+        }
+        CustomLockService.LockState state = lockService.state(edition);
+        if (state.fullyLocked() || state.picks().stream().flatMap(List::stream).anyMatch(Boolean::booleanValue)
+                || newTie != null && !newTie.minus(state.offsetMinutes(), ChronoUnit.MINUTES).isAfter(Instant.now())) {
+            throw BusinessException.conflict("No se pueden cambiar los cruces con el cuadro ya empezado");
+        }
+    }
+
+    private static List<Match> firstRound(List<Match> all) {
+        return all.stream().filter(match -> "bracket-1".equals(match.getRound()))
+                .sorted(java.util.Comparator.comparing(Match::getId)).toList();
+    }
+
+    /** Pasa los cuadros ya rellenos a la nueva primera ronda: lo que sigue valiendo se queda y el resto, sin elegir. */
+    private void reshapeBrackets(Long leagueId, List<Match> before, List<Match> after) {
+        var json = new app.porrapp.model.PredictionDataConverter();
+        for (var prediction : predictionRepository.findByEditionLeagueId(leagueId)) {
+            var data = prediction.getBracketData();
+            if (data == null || data.getCustomRounds() == null || data.getCustomRounds().isEmpty()) continue;
+            var copy = json.convertToEntityAttribute(json.convertToDatabaseColumn(data));
+            List<List<String>> rounds = reshape(data.getCustomRounds(), before, after);
+            copy.setCustomRounds(rounds);
+            copy.setChampion(rounds.isEmpty() ? null : rounds.get(rounds.size() - 1).get(0));
+            prediction.setBracketData(copy);
+        }
+    }
+
+    private static List<List<String>> reshape(List<List<String>> old, List<Match> before, List<Match> after) {
+        List<List<String>> rounds = new java.util.ArrayList<>();
+        List<String> current = new java.util.ArrayList<>();
+        for (Match tie : after) {
+            int index = before.indexOf(tie);
+            current.add(tie.getAwayTeam() == null ? tie.getHomeTeam().getName() : index < 0 ? null : pick(old, 0, index));
+        }
+        while (!current.isEmpty()) {
+            rounds.add(current);
+            if (current.size() == 1) break;
+            List<String> next = new java.util.ArrayList<>();
+            for (int slot = 0; slot * 2 < current.size(); slot++) {
+                String home = current.get(slot * 2);
+                String away = slot * 2 + 1 < current.size() ? current.get(slot * 2 + 1) : null;
+                String pick = pick(old, rounds.size(), slot);
+                if (slot * 2 + 1 == current.size()) next.add(home);
+                else next.add(home != null && away != null && (home.equals(pick) || away.equals(pick)) ? pick : null);
+            }
+            current = next;
+        }
+        // Un cruce que pasa a ser la final: solo vale si era su campeón.
+        if (rounds.size() == 1 && old.size() > 1 && after.get(0).getAwayTeam() != null
+                && !java.util.Objects.equals(current.get(0), pick(old, old.size() - 1, 0))) current.set(0, null);
+        return rounds;
+    }
+
+    private static String pick(List<List<String>> rounds, int round, int index) {
+        return round < rounds.size() && rounds.get(round) != null && index < rounds.get(round).size()
+                ? rounds.get(round).get(index) : null;
     }
 
     private Team team(Competition competition, Long teamId) {

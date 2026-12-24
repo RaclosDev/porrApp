@@ -363,7 +363,11 @@ export default function GroupsDashboard() {
           groupId={selectedGroupForMembers.id}
           groupName={selectedGroupForMembers.name}
           isTournament={selectedGroupForMembers.kind === 'TOURNAMENT'}
-          currentJoinCode={selectedGroupForMembers.joinCode}
+          // Expulsar a alguien cambia el código: manda el de la lista, que se vuelve a pedir.
+          currentJoinCode={
+            groups.find((group) => group.id === selectedGroupForMembers.id)?.joinCode ??
+            selectedGroupForMembers.joinCode
+          }
           initialRules={selectedGroupForMembers.rules || ''}
           imageUrl={selectedGroupForMembers.imageUrl || null}
           onUploadImage={async (blob) => {
@@ -418,11 +422,15 @@ export default function GroupsDashboard() {
               prev?.id === selectedGroupForMembers.id ? { ...prev, entryFee } : prev,
             );
           }}
-          onSaveSettings={async ({ name, rules }) => {
-            const ok = await handleSaveGroupConfig(selectedGroupForMembers.id, name, rules);
+          onSaveSettings={async (changes) => {
+            const ok = await handleSaveGroupConfig(
+              selectedGroupForMembers.id,
+              changes.name,
+              changes.rules,
+            );
             if (ok) {
               setSelectedGroupForMembers((prev) =>
-                prev?.id === selectedGroupForMembers.id ? { ...prev, name, rules } : prev,
+                prev?.id === selectedGroupForMembers.id ? { ...prev, ...changes } : prev,
               );
             }
             return ok;

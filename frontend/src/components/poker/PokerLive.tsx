@@ -20,7 +20,7 @@ import { BagIcon, BulletIcon } from './PokerBadges';
 import PokerCloseDialog from './PokerCloseDialog';
 import PokerFreeTable from './PokerFreeTable';
 import PokerMusicPanel from './PokerMusicPanel';
-import { draftFromSettings, prizeCommand, type PrizeDraft } from './PokerPrizeShares';
+import { draftFromSettings, draftValid, prizeCommand, type PrizeDraft } from './PokerPrizeShares';
 import PokerTv, { AUDIO_DELAY, CRUPIER_ACTION } from './PokerTv';
 import {
   chipsRounded,
@@ -80,7 +80,9 @@ export default function PokerLive({
   const [now, setNow] = useState(() => Date.now());
   const [tv, setTv] = useState(false);
   const { levels, rebuy, addOn, startingChips } = session.settings;
-  const byEntries = Boolean(session.settings.prizesByEntries);
+  const { prizesByEntries, pointsByEntries: keepsPoints } = session.settings;
+  // Los puntos van según entradas aunque el dinero se haya cambiado a mano.
+  const byEntries = Boolean(prizesByEntries || keepsPoints);
   const eliminated = new Set(session.eliminations);
   const active = session.entries.filter((entry) => !eliminated.has(entry.playerId));
   const winner = active.length === 1 ? active[0] : null;
@@ -142,7 +144,8 @@ export default function PokerLive({
     // El diálogo se cierra solo si el torneo se ha cerrado: si falla, el reparto sigue ahí.
     const saved = await onCommand('CLOSE', undefined, {
       ...(stacksClose && { finalStacks: stacks.final }),
-      ...prizeCommand(draft),
+      // Unas cantidades fijas que ya no caben no se reenvían: vale lo que se ha ajustado a cada uno.
+      ...(draftValid(draft, session.potCents) && prizeCommand(draft)),
       payouts,
     });
     if (saved) {
@@ -225,7 +228,8 @@ export default function PokerLive({
           pactPoints={session.settings.pactPoints ?? 'EQUAL'}
           prizePoints={
             byEntries
-              ? pointsByEntries(entryCount(session.entries), session.prizes.length)
+              ? (session.placePoints ??
+                pointsByEntries(entryCount(session.entries), session.prizes.length))
               : session.settings.prizePoints
           }
           forPlaying={byEntries ? POINTS_FOR_PLAYING : 0}

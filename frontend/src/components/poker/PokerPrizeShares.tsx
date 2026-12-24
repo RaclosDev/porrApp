@@ -10,6 +10,8 @@ type PrizeMode = 'percent' | 'amount' | 'entries';
 export interface PrizeDraft {
   mode: PrizeMode;
   values: number[];
+  /** Torneo según entradas con el dinero cambiado a mano: lo que sobra queda aparte, no va al 1.º. */
+  apart?: boolean;
 }
 
 export function sharesTotal(shares: number[]) {
@@ -28,18 +30,19 @@ function splitPot(pot: number, shares: number[]) {
  * cerrar se usan tal cual y, para cambiarlo a mano, `editable` los pasa a cantidades fijas.
  */
 export function draftFromSettings(
-  { prizeAmounts, prizeShares, prizesByEntries }: PokerSettings,
+  { prizeAmounts, prizeShares, prizesByEntries, pointsByEntries }: PokerSettings,
   prizes: number[] = [],
   editable = false,
 ): PrizeDraft {
   if (prizesByEntries) {
     return editable
-      ? { mode: 'amount', values: prizes.map((prize) => Math.max(1, prize)) }
+      ? { mode: 'amount', values: prizes.map((prize) => Math.max(1, prize)), apart: true }
       : { mode: 'entries', values: [...prizes] };
   }
+  const apart = pointsByEntries ? { apart: true } : {};
   return prizeAmounts
-    ? { mode: 'amount', values: [...prizeAmounts] }
-    : { mode: 'percent', values: [...prizeShares] };
+    ? { mode: 'amount', values: [...prizeAmounts], ...apart }
+    : { mode: 'percent', values: [...prizeShares], ...apart };
 }
 
 /** Si el reparto se puede guardar: porcentajes que suman 100 o cantidades que caben en el bote. */
@@ -56,13 +59,14 @@ export function draftValid({ mode, values }: PrizeDraft, pot: number) {
 /**
  * Premio de cada puesto, como lo calcula el servidor. Con cantidades fijas, lo que sobra del bote
  * se suma al primer puesto (igual que los céntimos de los porcentajes): el bote se reparte entero.
+ * En un torneo según entradas queda aparte.
  */
 export function draftPrizes(draft: PrizeDraft, pot: number) {
   if (draft.mode === 'entries') return [...draft.values];
   if (draft.mode === 'percent') return splitPot(pot, draft.values);
   const prizes = [...draft.values];
   const rest = pot - sharesTotal(prizes);
-  if (prizes.length > 0 && rest > 0) prizes[0] += rest;
+  if (!draft.apart && prizes.length > 0 && rest > 0) prizes[0] += rest;
   return prizes;
 }
 
@@ -79,7 +83,7 @@ function switchMode(draft: PrizeDraft, mode: PrizeMode, pot: number): PrizeDraft
       sharesTotal(draft.values) === 100
         ? splitPot(pot, draft.values)
         : draft.values.map((share) => Math.floor((pot * (share || 0)) / 100));
-    return { mode, values: values.map((value) => Math.max(1, value)) };
+    return { ...draft, mode, values: values.map((value) => Math.max(1, value)) };
   }
   // Si las cantidades superan el bote, se conserva al menos la proporción entre puestos.
   const base = Math.max(pot, sharesTotal(draft.values));
@@ -87,7 +91,7 @@ function switchMode(draft: PrizeDraft, mode: PrizeMode, pot: number): PrizeDraft
     base > 0 ? Math.max(1, Math.round(((value || 0) * 100) / base)) : 1,
   );
   values[0] = Math.max(1, values[0] + 100 - sharesTotal(values));
-  return { mode, values };
+  return { ...draft, mode, values };
 }
 
 interface Props {
@@ -119,7 +123,7 @@ export default function PokerPrizeShares({
   const { mode, values } = draft;
   const amounts = mode === 'amount';
   const total = sharesTotal(values);
-  const setValues = (next: number[]) => onChange({ mode, values: next });
+  const setValues = (next: number[]) => onChange({ ...draft, values: next });
   const setValue = (index: number, next: number) =>
     setValues(values.map((old, i) => (i === index ? Math.round(next) : old)));
   // Cuánto del 100 % (o del bote) está ya repartido, para la barra del total.
@@ -131,7 +135,8 @@ export default function PokerPrizeShares({
     off = !(rest >= 0);
     summary = `Reparto total ${euros(total)} de ${euros(pot ?? 0)}`;
     if (rest < 0) summary += ` · supera el bote en ${euros(-rest)}`;
-    else if (rest > 0) summary += ` · sobran ${euros(rest)}, que se suman al 1.º puesto`;
+    else if (rest > 0)
+      summary += ` · sobran ${euros(rest)}${draft.apart ? '' : ', que se suman al 1.º puesto'}`;
   } else {
     off = total !== 100;
     summary = `Reparto total ${total} %`;

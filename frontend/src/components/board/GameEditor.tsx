@@ -1,5 +1,5 @@
 import SelectMenu from '../SelectMenu';
-import { useState } from 'react';
+import { useState, type ChangeEvent } from 'react';
 import type {
   BoardField,
   BoardRules,
@@ -7,7 +7,15 @@ import type {
   FieldScope,
   FieldType,
 } from '../../services/endpoints/board';
-import { FORMS, POINT_SYSTEMS, formOf, pointSystemOf, type PointSystemId } from './boardFormat';
+import {
+  FORMS,
+  POINT_SYSTEMS,
+  formOf,
+  gamePointsFit,
+  pointSystemOf,
+  type PointSystemId,
+} from './boardFormat';
+import { parseWhole } from './sheet/entryValues';
 import Field from '../Field';
 
 interface GameDraftValue {
@@ -52,10 +60,11 @@ const BID_FIELDS: BoardField[] = [
   { key: 'made', label: 'Hace', scope: 'ROUND', type: 'NUMBER', options: null },
 ];
 
-const numberOrNull = (text: string) => {
-  const value = Number(text);
-  return text.trim() === '' || !Number.isFinite(value) || value <= 0 ? null : Math.round(value);
-};
+const NUMBERS = ['target', 'rounds', 'setPoints', 'start'] as const;
+type NumberKey = (typeof NUMBERS)[number];
+
+/** En bazas y categorías, los contadores por ronda los pone la propia manera de apuntar. */
+const ownsRoundsIn = (mode: BoardRules['mode']) => mode === 'BIDS' || mode === 'CATEGORIES';
 
 const slug = (text: string) =>
   text
@@ -79,8 +88,28 @@ const listOf = (text: string) =>
 export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCancel }: Props) {
   const [name, setName] = useState(initial.name);
   const [formId, setFormId] = useState(() => formOf(initial.sheet, initial.rules).id);
-  const [rules, setRules] = useState<BoardRules>(initial.rules ?? {});
-  const [system, setSystem] = useState<PointSystemId>(() => pointSystemOf(initial.rules ?? {}));
+  // Sin los contadores de esa manera de apuntar: al guardar se ponen, y al cambiar a otra no se quedan.
+  const [rules, setRules] = useState<BoardRules>(() => ({
+    ...initial.rules,
+    fields: ownsRoundsIn(initial.rules?.mode)
+      ? initial.rules.fields?.filter((field) => field.scope !== 'ROUND')
+      : initial.rules?.fields,
+  }));
+  // Lo escrito tal cual: «1,5» se avisa en vez de quedarse en 5 o en 15.
+  const [texts, setTexts] = useState(
+    () =>
+      Object.fromEntries(NUMBERS.map((key) => [key, String(initial.rules?.[key] ?? '')])) as Record<
+        NumberKey,
+        string
+      >,
+  );
+  const number = (key: NumberKey) => {
+    const value = parseWhole(texts[key]);
+    return value === null || value > 0 ? value : NaN;
+  };
+  const [chosenSystem, setSystem] = useState<PointSystemId>(() =>
+    pointSystemOf(initial.rules ?? {}),
+  );
   const [customTable, setCustomTable] = useState((initial.rules?.leaguePoints ?? []).join(', '));
   const [categories, setCategories] = useState(() =>
     initial.rules?.mode === 'CATEGORIES'
@@ -96,9 +125,9 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
   const [fieldOptions, setFieldOptions] = useState('');
   const form = FORMS.find((item) => item.id === formId) ?? FORMS[0];
   const { sheet, mode } = form;
-  // En bazas y categorías, los contadores por ronda los pone la propia manera de apuntar.
-  const ownsRounds = mode === 'BIDS' || mode === 'CATEGORIES';
-  const fields = (rules.fields ?? []).filter((field) => !ownsRounds || field.scope !== 'ROUND');
+  const ownsRounds = ownsRoundsIn(mode);
+  const allFields = rules.fields ?? [];
+  const fields = allFields.filter((field) => !ownsRounds || field.scope !== 'ROUND');
   const scopes = ownsRounds ? SCOPES.filter((scope) => scope.value !== 'ROUND') : SCOPES;
   const scope = scopes.some((item) => item.value === fieldScope) ? fieldScope : 'PLAYER';
   const set = (patch: Partial<BoardRules>) => setRules((current) => ({ ...current, ...patch }));
@@ -108,6 +137,17 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
   const usesTarget = !mode && sheet !== 'WINNER' && sheet !== 'FINAL' && sheet !== 'COOP';
   const usesRounds =
     sheet === 'ROUND_WINS' || (sheet === 'ROUND_POINTS' && (!mode || mode === 'BIDS'));
+  const out = rules.atTarget === 'OUT';
+  const direction =
+    mode === 'TIME' || (mode === 'COUNTDOWN' && out)
+      ? 'LOW'
+      : mode && mode !== 'CATEGORIES'
+        ? 'HIGH'
+        : rules.direction;
+  const systems = POINT_SYSTEMS.filter(
+    (item) => item.id !== 'GAME' || gamePointsFit(sheet, { mode, direction }),
+  );
+  const system = systems.some((item) => item.id === chosenSystem) ? chosenSystem : 'PODIUM';
   const systemInfo = POINT_SYSTEMS.find((item) => item.id === system) ?? POINT_SYSTEMS[0];
   const categoryList = listOf(categories);
   const extraCategories =
@@ -115,18 +155,21 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
   const ready =
     extraCategories === 0 &&
     name.trim() !== '' &&
-    (mode !== 'COUNTDOWN' || (rules.start ?? 0) >= 2) &&
+    !(usesTarget && Number.isNaN(number('target'))) &&
+    !(usesRounds && Number.isNaN(number('rounds'))) &&
+    !(sheet === 'SETS' && Number.isNaN(number('setPoints'))) &&
+    (mode !== 'COUNTDOWN' || (number('start') ?? 0) >= 2) &&
     (mode !== 'CATEGORIES' || categoryList.length > 0);
 
   const addField = () => {
     const label = fieldLabel.trim();
     if (!label) return;
     let key = slug(label);
-    while (fields.some((field) => field.key === key)) key = `${key}-2`;
+    while (allFields.some((field) => field.key === key)) key = `${key}-2`;
     const type: FieldType = scope === 'ROUND' ? 'NUMBER' : fieldType;
     const options = type === 'CHOICE' ? listOf(fieldOptions) : null;
     const field: BoardField = { key, label, scope, type, options };
-    set({ fields: [...fields, field] });
+    set({ fields: [...allFields, field] });
     setFieldLabel('');
     setFieldOptions('');
   };
@@ -156,6 +199,10 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
       ...rules,
       mode,
       fields,
+      direction,
+      target: number('target') || null,
+      rounds: number('rounds') || null,
+      setPoints: number('setPoints') || null,
       start: null,
       leagueSystem: system === 'SIZE' || system === 'GAME' || system === 'MANUAL' ? system : null,
       leaguePoints: table.length ? table : null,
@@ -165,22 +212,28 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
     if (mode) Object.assign(next, { target: null, atTarget: null });
     if (!usesRounds) next.rounds = null;
     if (mode === 'COUNTDOWN') {
-      const start = rules.start ?? 0;
-      const out = rules.atTarget === 'OUT';
+      const start = number('start') ?? 0;
       Object.assign(next, {
         start,
-        direction: out ? 'LOW' : 'HIGH',
         atTarget: out ? 'OUT' : 'WIN',
         // Quien se queda a cero cae: el motor echa a quien pasa del objetivo.
         target: out ? start - 1 : start,
       });
     }
-    if (mode === 'ELIMINATION' || mode === 'BIDS' || mode === 'CHIPS') next.direction = 'HIGH';
-    if (mode === 'TIME') next.direction = 'LOW';
     if (mode === 'BIDS') next.fields = [...fields, ...BID_FIELDS];
     if (mode === 'CATEGORIES') next.fields = [...fields, ...categoryFields()];
     onSubmit({ name: name.trim(), sheet, rules: next });
   };
+
+  const numberProps = (key: NumberKey) => ({
+    className: 'glass-input',
+    inputMode: 'numeric' as const,
+    value: texts[key],
+    onChange: (event: ChangeEvent<HTMLInputElement>) =>
+      setTexts((current) => ({ ...current, [key]: event.target.value })),
+  });
+  const numberError = (key: NumberKey) =>
+    Number.isNaN(number(key)) && 'Solo números enteros, desde 1';
 
   return (
     <div className="board-editor">
@@ -248,20 +301,14 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
         )}
         {mode === 'COUNTDOWN' && (
           <>
-            <Field label="Cada uno empieza con">
-              <input
-                className="glass-input"
-                inputMode="numeric"
-                value={rules.start ?? ''}
-                onChange={(event) => set({ start: numberOrNull(event.target.value) })}
-                placeholder="301, 20 vidas…"
-              />
+            <Field label="Cada uno empieza con" error={numberError('start')}>
+              <input {...numberProps('start')} placeholder="301, 20 vidas…" />
             </Field>
             <Field label="Quien llega a cero">
               <SelectMenu
                 className="glass-input"
                 label="Quien llega a cero"
-                value={rules.atTarget === 'OUT' ? 'OUT' : 'WIN'}
+                value={out ? 'OUT' : 'WIN'}
                 onChange={(value) => set({ atTarget: value as 'WIN' | 'OUT' })}
                 items={[
                   { value: 'WIN', label: 'Gana la partida' },
@@ -282,18 +329,13 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
           </Field>
         )}
         {sheet === 'SETS' && (
-          <Field label="Puntos para cerrar un juego">
-            <input
-              className="glass-input"
-              inputMode="numeric"
-              value={rules.setPoints ?? ''}
-              onChange={(event) => set({ setPoints: numberOrNull(event.target.value) })}
-              placeholder="40 en el mus"
-            />
+          <Field label="Puntos para cerrar un juego" error={numberError('setPoints')}>
+            <input {...numberProps('setPoints')} placeholder="40 en el mus" />
           </Field>
         )}
         {usesTarget && (
           <Field
+            error={numberError('target')}
             label={
               sheet === 'ROUND_POINTS'
                 ? 'Objetivo de puntos'
@@ -304,16 +346,10 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
                     : 'Rondas para ganar'
             }
           >
-            <input
-              className="glass-input"
-              inputMode="numeric"
-              value={rules.target ?? ''}
-              onChange={(event) => set({ target: numberOrNull(event.target.value) })}
-              placeholder="Opcional"
-            />
+            <input {...numberProps('target')} placeholder="Opcional" />
           </Field>
         )}
-        {usesTarget && sheet === 'ROUND_POINTS' && rules.target ? (
+        {usesTarget && sheet === 'ROUND_POINTS' && number('target') ? (
           <Field label="Al llegar al objetivo">
             <SelectMenu
               className="glass-input"
@@ -328,14 +364,8 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
           </Field>
         ) : null}
         {usesRounds && (
-          <Field label="Rondas fijas">
-            <input
-              className="glass-input"
-              inputMode="numeric"
-              value={rules.rounds ?? ''}
-              onChange={(event) => set({ rounds: numberOrNull(event.target.value) })}
-              placeholder="Opcional"
-            />
+          <Field label="Rondas fijas" error={numberError('rounds')}>
+            <input {...numberProps('rounds')} placeholder="Opcional" />
           </Field>
         )}
       </div>
@@ -361,7 +391,7 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
               label="Cómo se reparten"
               value={system}
               onChange={(value) => setSystem(value as PointSystemId)}
-              items={POINT_SYSTEMS.map((item) => ({ value: item.id, label: item.label }))}
+              items={systems.map((item) => ({ value: item.id, label: item.label }))}
             />
           </Field>
           {system === 'CUSTOM' && (
@@ -420,7 +450,9 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
                   type="button"
                   className="board-chip-x"
                   aria-label={`Quitar ${field.label}`}
-                  onClick={() => set({ fields: fields.filter((item) => item.key !== field.key) })}
+                  onClick={() =>
+                    set({ fields: allFields.filter((item) => item.key !== field.key) })
+                  }
                 >
                   ×
                 </button>

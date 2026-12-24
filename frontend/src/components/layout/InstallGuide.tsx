@@ -118,7 +118,7 @@ export default function InstallGuide({ onClose, reason }: InstallGuideProps) {
       <span
         aria-hidden="true"
         data-testid="install-guide-arrow"
-        className={`text-[var(--paper)] motion-safe:animate-bounce ${arrowPosition[place] ?? 'mr-1 self-end'}`}
+        className={`text-white motion-safe:animate-bounce ${arrowPosition[place] ?? 'mr-1 self-end'}`}
         // La flecha llama la atención tres rebotes y se queda quieta.
         style={{ animationIterationCount: 3 }}
       >

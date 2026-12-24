@@ -2,6 +2,7 @@ import type { BoardSide } from '../../../services/endpoints/board';
 import { bidPoints, correctionTitle, signed } from '../boardFormat';
 import EntryButtons from './EntryButtons';
 import SideFaces from './SideFaces';
+import WrongCell from './WrongCell';
 import { sendEntry, useCells } from './entryValues';
 import type { EntryInputProps } from './sheetTypes';
 
@@ -12,7 +13,8 @@ export default function BidsInput(props: EntryInputProps) {
   const round = (side: BoardSide) => {
     const bid = cells.value(side.id, 'bid');
     const made = cells.value(side.id, 'made');
-    return bid === null || made === null ? null : { bid, made, points: bidPoints(bid, made) };
+    if (bid === null || made === null || Number.isNaN(bid + made)) return null;
+    return { bid, made, points: bidPoints(bid, made) };
   };
   const complete = match.sides.every((side) => round(side) !== null);
   return (
@@ -54,6 +56,7 @@ export default function BidsInput(props: EntryInputProps) {
           );
         })}
       </ul>
+      <WrongCell text={cells.wrong} />
       <EntryButtons
         saveLabel="Apuntar ronda"
         editing={!!editing}

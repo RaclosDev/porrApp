@@ -185,3 +185,39 @@ it('lee cantidades en euros con coma o punto', () => {
     null,
   ]);
 });
+
+describe('quien entra con un pago ya acabado', () => {
+  const ended = (number: number, points: Record<string, number>): MatchdayPoints => ({
+    ...round(number, points),
+    endDate: '2026-12-03T20:00:00Z',
+  });
+  const late = (over = {}) => ({ ...player(5), joinedAt: '2026-12-10T10:00:00Z', ...over });
+  const pay = (people: PrizePlayer[], rounds: MatchdayPoints[], over: Partial<PrizesConfig> = {}) =>
+    prizePeriods({
+      config: config({ roundsPerPayment: 1, ...over }),
+      rounds,
+      players: people,
+      ended: false,
+      now: NOW,
+    });
+
+  it('no cambia el bote de ese pago y sí cuenta en el siguiente', () => {
+    const [first, second] = pay([...four, late()], [ended(1, { 1: 9 }), round(2, {}, 'live')]);
+    expect(first.potCents).toBe(2000);
+    expect(first.eligible).toHaveLength(4);
+    expect(second.potCents).toBe(2500);
+  });
+
+  it('si sumó en ese pago, entró antes de acabar o no se sabe cuándo, cuenta', () => {
+    expect(pay([...four, late()], [ended(1, { 5: 3 })])[0].potCents).toBe(2500);
+    const before = late({ joinedAt: '2026-12-02T10:00:00Z' });
+    expect(pay([...four, before], [ended(1, {})])[0].potCents).toBe(2500);
+    expect(pay([...four, late({ joinedAt: null })], [ended(1, {})])[0].potCents).toBe(2500);
+    expect(pay([...four, late()], [round(1)])[0].potCents).toBe(2500);
+  });
+
+  it('si además se quitó a mano, sigue quitado en los pagos siguientes', () => {
+    const [first] = pay([...four, late()], [ended(1, {})], { excluded: { 'Jornada 1': ['u5'] } });
+    expect(first.lateOut).toEqual(['u5']);
+  });
+});

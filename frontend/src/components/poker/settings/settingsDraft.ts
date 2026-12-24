@@ -19,6 +19,36 @@ export interface Schedule {
   placeAddress: string;
 }
 
+/** Lo que se puede cambiar de un torneo en el formulario. */
+export type TournamentFormat = Pick<PokerSession, 'date' | 'settings' | 'place' | 'time'>;
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+
+export const sameFormat = (a: TournamentFormat, b: TournamentFormat) =>
+  same([a.date, a.settings, a.place, a.time], [b.date, b.settings, b.place, b.time]);
+
+/** Junta dos cambios sobre los mismos datos: lo que yo no he tocado queda como lo dejó la otra persona. */
+export function mergeChanges<T extends object>(base: T, mine: T, theirs: T): T {
+  const merged = { ...theirs };
+  for (const key of Object.keys(mine) as (keyof T)[]) {
+    if (!same(mine[key], base[key])) merged[key] = mine[key];
+  }
+  return merged;
+}
+
+export const scheduleOf = ({ date, time, place }: TournamentFormat): Schedule => ({
+  day: date,
+  hour: time ?? '',
+  placeName: place?.name ?? '',
+  placeAddress: place?.address ?? '',
+});
+
+/** Un torneo nuevo no hereda el dinero cambiado a mano en el anterior: vuelve a ir según entradas. */
+export const newFormat = (settings: PokerSettings): PokerSettings =>
+  settings.pointsByEntries
+    ? { ...settings, prizesByEntries: true, pointsByEntries: null }
+    : settings;
+
 /** Ajustes de partida del formulario, con el descanso tras cada corte de compra. */
 export const draftFrom = (settings: PokerSettings) =>
   withBreakAfterCutoff(withBreakAfterCutoff(settings, 'rebuy'), 'addOn');

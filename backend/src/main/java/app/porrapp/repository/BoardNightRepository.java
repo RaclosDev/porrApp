@@ -23,6 +23,9 @@ public interface BoardNightRepository extends JpaRepository<BoardNight, Long> {
     List<BoardNight> findByLeagueIdAndPlayedOnLessThanOrderByPlayedOnDesc(Long leagueId, LocalDate before,
                                                                           Pageable page);
 
+    List<BoardNight> findByLeagueIdAndFormatIsNotNullAndPlayedOnBetweenOrderByPlayedOnDesc(Long leagueId,
+                                                                                           LocalDate from, LocalDate to);
+
     /** La quedada con su fila bloqueada: las partidas de un mismo día se numeran de una en una. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT n FROM BoardNight n WHERE n.id = :id")

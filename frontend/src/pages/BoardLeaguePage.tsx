@@ -149,14 +149,20 @@ function Players({ board, league }: { board: Board; league: BoardLeague }) {
                   type="button"
                   className="glass-btn create-league-small-btn"
                   disabled={board.busy || mergeInto === ''}
-                  onClick={() =>
-                    void board
-                      .change(
-                        () => mergeBoardPlayer(league.id, editingPlayer.id, Number(mergeInto)),
-                        'No se pudieron juntar',
-                      )
-                      .then((next) => next && setEditing(null))
-                  }
+                  onClick={async () => {
+                    const into = league.players.find((player) => player.id === mergeInto)?.name;
+                    const confirmed = await confirmAction({
+                      title: `¿Juntar a ${editingPlayer.name} con ${into}?`,
+                      message: `Las partidas de ${editingPlayer.name} pasan a ${into}. No se puede deshacer.`,
+                      confirmLabel: 'Juntar',
+                    });
+                    if (!confirmed) return;
+                    const next = await board.change(
+                      () => mergeBoardPlayer(league.id, editingPlayer.id, Number(mergeInto)),
+                      'No se pudieron juntar',
+                    );
+                    if (next) setEditing(null);
+                  }}
                 >
                   Juntar
                 </button>
@@ -268,7 +274,9 @@ function Games({ board, league }: { board: Board; league: BoardLeague }) {
       </ul>
       {game && (
         <div className="board-edit panel-in">
-          <p className="poker-note">Puntos de liga: {leaguePointsSummary(game.rules)}</p>
+          <p className="poker-note">
+            Puntos de liga: {leaguePointsSummary(game.rules, game.sheet)}
+          </p>
           <GameEditor
             key={game.id}
             initial={{ name: game.name, sheet: game.sheet, rules: game.rules }}
@@ -344,6 +352,12 @@ function Games({ board, league }: { board: Board; league: BoardLeague }) {
 function Nights({ board, league }: { board: Board; league: BoardLeague }) {
   const [day, setDay] = useState('');
   const [title, setTitle] = useState('');
+  // La de hoy también se quita, mientras no se haya jugado nada.
+  const { tonight } = league;
+  const nights =
+    tonight?.scheduled && !tonight.format && tonight.matches.length === 0
+      ? [tonight, ...league.upcoming]
+      : league.upcoming;
   return (
     <section className="paper-panel album-sheet poker-panel" aria-labelledby="board-nights-title">
       <h2 id="board-nights-title">Próxima quedada</h2>
@@ -386,9 +400,9 @@ function Nights({ board, league }: { board: Board; league: BoardLeague }) {
           Programar
         </button>
       </form>
-      {league.upcoming.length > 0 && (
+      {nights.length > 0 && (
         <ul className="board-player-list">
-          {league.upcoming.map((night) => (
+          {nights.map((night) => (
             <li key={night.id}>
               <span>
                 {night.title ? `${night.title} · ` : ''}

@@ -4,7 +4,8 @@ import AnimatedNumber from '../AnimatedNumber';
 import { CalendarDays, Minus, Plus, Users } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import SignVoters from '../voters/SignVoters';
-import { votersLoading } from '../../hooks/useMatchVoters';
+import FocusPick from './FocusPick';
+import { watchedPrediction } from './watchedPick';
 import type { MatchdayFixture, MatchVoters } from '../../types/api';
 import {
   allowsDraw,
@@ -39,7 +40,7 @@ interface FixtureCardProps {
   /** Quién ha votado cada signo; solo llega cuando el partido está cerrado. */
   voters?: MatchVoters;
   onShowVoters?: (fixture: MatchdayFixture) => void;
-  /** Persona a la que se está mirando: se dice qué predijo en este partido. */
+  /** Persona a la que se está mirando: sale lo suyo y nada mío. Abierto, sigue oculto y no se puede tocar. */
   focus?: { userId: number; name: string };
   /** Liga superviviente: se elige un equipo que gane en vez de un signo 1X2. */
   survivor?: SurvivorOptions;
@@ -65,6 +66,8 @@ export interface SurvivorOptions {
   usedTeams: Map<number, string>;
   /** Eliminado: ya no puede elegir. */
   eliminated: boolean;
+  /** En esta liga un empate también supera la jornada; sin él, no se sabe. */
+  drawSurvives?: boolean;
   onPick: (matchId: number, sign: '1' | '2') => void;
 }
 
@@ -76,7 +79,7 @@ const CREST_STYLE = { width: '24px', height: '24px' };
 /** Tarjeta de un partido: estado, signo 1X2 pronosticado y puntos obtenidos. */
 export default function FixtureCard({
   fixture,
-  prediction,
+  prediction: own,
   locked,
   onQuickSign,
   onShowFriends,
@@ -92,6 +95,10 @@ export default function FixtureCard({
   notSent = false,
 }: FixtureCardProps) {
   const card = useRef<HTMLDivElement>(null);
+  // Mirando a otra persona, lo mío no sale: en un partido cerrado, lo suyo; en uno abierto, nada.
+  const watching = focus ?? null;
+  const prediction = watching ? watchedPrediction(voters, watching.userId) : own;
+  const hidden = watching !== null && !locked;
   const tennisSets = onTennisPick && fixture.setsToWin ? fixture.setsToWin : null;
   const inputDisabled = locked;
   // El signo pulsado se pinta al momento; su marca, con un pequeño salto, cuando ha quedado guardado.
@@ -107,17 +114,6 @@ export default function FixtureCard({
     const timer = window.setTimeout(() => setJustPicked(null), 900);
     return () => window.clearTimeout(timer);
   }, [justPicked]);
-  // Mirando a otra persona, en un partido cerrado se enseña lo suyo en vez de lo mío.
-  const watching = focus && locked && !tennisSets && !survivor ? focus : null;
-  const voted = (list: { userId: number }[] | undefined) =>
-    Boolean(watching && list?.some((voter) => voter.userId === watching.userId));
-  const watchedSign: MatchSign | null = voted(voters?.home)
-    ? '1'
-    : voted(voters?.away)
-      ? '2'
-      : voted(voters?.draw)
-        ? 'X'
-        : null;
   const scorePick = Boolean(onScorePick && fixture.scorePick && !survivor);
   const hasScore = prediction.homeScore !== '' && prediction.awayScore !== '';
   const teams = [
@@ -141,6 +137,21 @@ export default function FixtureCard({
   const inPlay = fixture.status === 'LIVE' || fixture.status === 'PAUSED';
   const series = fixture.sport === 'LEAGUE_OF_LEGENDS';
   const winnerOnly = !allowsDraw(fixture.sport);
+  // Qué predijo la persona a la que se mira, en palabras, y si acertó.
+  const watchedTeam =
+    prediction.sign === '1' ? fixture.homeTeam : prediction.sign === '2' ? fixture.awayTeam : null;
+  const oneXTwo = !survivor && !tennisSets && !winnerOnly;
+  const watchedText =
+    prediction.sign === ''
+      ? null
+      : `${watchedTeam ? `${survivor ? '' : 'gana '}${watchedTeam}` : 'empate'}${oneXTwo ? ` (${prediction.sign})` : ''}${scorePick && hasScore ? ` · ${prediction.homeScore}-${prediction.awayScore}` : ''}`;
+  const savedByDraw = survivor && resultSign === 'X';
+  const watchedHit =
+    resultSign === null || (savedByDraw && survivor.drawSurvives === undefined)
+      ? null
+      : savedByDraw
+        ? Boolean(survivor.drawSurvives)
+        : prediction.sign === resultSign;
   const note = fixture.finished ? resultNote(fixture.displayClock) : null;
   // Tenis: los juegos de cada set y, si no se jugó entero, cómo acabó (retirada, W.O.).
   const tennisScore = tennisSets && !series ? parseTennisScore(fixture.displayClock) : null;
@@ -154,7 +165,7 @@ export default function FixtureCard({
 
   // Hito raro (O6): resultado exacto. Solo de un partido reciente, para que una jornada antigua
   // no suelte una lluvia de papelitos al abrirla; el resto de veces la clave ya está gastada.
-  const exactHit = fixture.finished && fixture.isExactScore === true && !survivor;
+  const exactHit = fixture.finished && fixture.isExactScore === true && !survivor && !watching;
   const matchDate = fixture.matchDate;
   useEffect(() => {
     if (!celebrateKey || !exactHit || !matchDate) return;
@@ -233,7 +244,7 @@ export default function FixtureCard({
             <span className="md-badge is-locked" title={fixture.lockReason ?? undefined}>
               Cerrado
             </span>
-          ) : notSent ? (
+          ) : notSent && !watching ? (
             <span className="md-badge is-unsent">Sin enviar</span>
           ) : underDay ? null : (
             <span className="md-badge is-open">Abierto</span>
@@ -270,7 +281,7 @@ export default function FixtureCard({
                 })}
               </span>
             )}
-            {scorePick && !locked && (
+            {scorePick && !locked && !watching && (
               <GoalPicker
                 team={team}
                 goals={side === 'home' ? prediction.homeScore : prediction.awayScore}
@@ -296,7 +307,7 @@ export default function FixtureCard({
         </p>
       )}
 
-      {tennisSets && onTennisPick ? (
+      {hidden ? null : tennisSets && onTennisPick ? (
         <TennisPick
           fixture={fixture}
           setsToWin={tennisSets}
@@ -304,6 +315,7 @@ export default function FixtureCard({
           prediction={prediction}
           resultSign={resultSign}
           locked={inputDisabled}
+          watching={watching !== null}
           onPick={(next) => onTennisPick(fixture.matchId, next)}
         />
       ) : survivor ? (
@@ -312,6 +324,7 @@ export default function FixtureCard({
           sign={prediction.sign}
           resultSign={resultSign}
           locked={inputDisabled}
+          watching={watching !== null}
           options={survivor}
         />
       ) : (
@@ -321,9 +334,9 @@ export default function FixtureCard({
           aria-label={`Predicción de ${matchName}`}
         >
           {(winnerOnly ? WINNER_SIGNS : SIGNS).map((s) => {
-            const isSelected = (watching ? watchedSign : prediction.sign) === s;
+            const isSelected = prediction.sign === s;
             // Mirando a otra persona solo se pinta en verde su acierto: el resultado ya sale arriba.
-            const isResult = resultSign === s && (!watching || watchedSign === s);
+            const isResult = resultSign === s && (!watching || isSelected);
             const winner = s === '1' ? fixture.homeTeam : fixture.awayTeam;
             return (
               <button
@@ -355,35 +368,17 @@ export default function FixtureCard({
         />
       )}
 
-      {watching &&
-        (() => {
-          const pick =
-            watchedSign === '1'
-              ? `gana ${fixture.homeTeam} (1)`
-              : watchedSign === '2'
-                ? `gana ${fixture.awayTeam} (2)`
-                : watchedSign === 'X'
-                  ? 'empate (X)'
-                  : null;
-          const hit = Boolean(resultSign && watchedSign === resultSign);
-          const settled = Boolean(resultSign && pick);
-          return (
-            <p
-              className={`md-focus-pick${settled ? (hit ? ' is-hit' : ' is-miss') : ''}`}
-              data-testid="focus-pick"
-            >
-              {settled && (hit ? '✓ ' : '✗ ')}
-              <strong>{watching.name}</strong>{' '}
-              {!voters
-                ? 'sin datos'
-                : votersLoading(voters)
-                  ? '…'
-                  : pick
-                    ? `predijo ${pick}`
-                    : 'no predijo este partido'}
-            </p>
-          );
-        })()}
+      {watching && (
+        <FocusPick
+          name={watching.name}
+          fixture={fixture}
+          locked={locked}
+          voters={voters}
+          pick={watchedText}
+          hit={watchedHit}
+          survivor={Boolean(survivor)}
+        />
+      )}
 
       {/* Desglose de puntos si el partido ya ha finalizado */}
       {showPoints && !watching && (
@@ -454,6 +449,8 @@ interface TennisPickProps {
   prediction: DraftPrediction;
   resultSign: MatchSign | null;
   locked: boolean;
+  /** Es la predicción de otra persona: en verde solo sale su acierto. */
+  watching: boolean;
   onPick: (prediction: DraftPrediction) => void;
 }
 
@@ -468,6 +465,7 @@ function TennisPick({
   prediction,
   resultSign,
   locked,
+  watching,
   onPick,
 }: TennisPickProps) {
   const sign = tennisPickedSign(prediction);
@@ -489,7 +487,7 @@ function TennisPick({
       >
         {sides.map(({ s, player }) => {
           const isSelected = sign === s;
-          const isResult = resultSign === s;
+          const isResult = resultSign === s && (!watching || isSelected);
           return (
             <button
               key={s}
@@ -518,7 +516,8 @@ function TennisPick({
           <span className="md-sets-label">{unit}</span>
           {tennisLoserSets(setsToWin).map((lost) => {
             const isSelected = loserSets === lost;
-            const isResult = resultSign === sign && resultLoserSets === lost;
+            const isResult =
+              resultSign === sign && resultLoserSets === lost && (!watching || isSelected);
             return (
               <button
                 key={lost}
@@ -544,11 +543,13 @@ interface SurvivorPickProps {
   sign: string;
   resultSign: MatchSign | null;
   locked: boolean;
+  /** Es la elección de otra persona: en verde solo sale su acierto. */
+  watching: boolean;
   options: SurvivorOptions;
 }
 
 /** Superviviente: un botón por equipo para elegir quién gana. Sin empate. */
-function SurvivorPick({ fixture, sign, resultSign, locked, options }: SurvivorPickProps) {
+function SurvivorPick({ fixture, sign, resultSign, locked, watching, options }: SurvivorPickProps) {
   const sides = [
     { s: '1' as const, team: fixture.homeTeam, teamId: fixture.homeTeamId },
     { s: '2' as const, team: fixture.awayTeam, teamId: fixture.awayTeamId },
@@ -562,7 +563,7 @@ function SurvivorPick({ fixture, sign, resultSign, locked, options }: SurvivorPi
       {sides.map(({ s, team, teamId }) => {
         const isSelected = sign === s;
         const usedIn = teamId != null ? options.usedTeams.get(teamId) : undefined;
-        const isResult = resultSign === s;
+        const isResult = resultSign === s && (!watching || isSelected);
         const disabled = locked || options.eliminated || (Boolean(usedIn) && !isSelected);
         return (
           <button

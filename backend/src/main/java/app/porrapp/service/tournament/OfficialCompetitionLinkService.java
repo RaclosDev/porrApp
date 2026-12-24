@@ -75,9 +75,11 @@ public class OfficialCompetitionLinkService {
 
         for (Prediction prediction : predictionRepository.findByEditionLeagueId(leagueId)) {
             PredictionDataDTO data = prediction.getBracketData();
-            if (data == null || data.getCustomRounds() == null || data.getCustomRounds().isEmpty()) continue;
+            if (data == null || data.getCustomRounds() == null) continue;
             PredictionDataDTO copy = JSON.convertToEntityAttribute(JSON.convertToDatabaseColumn(data));
-            translate(copy, names, officialFirst);
+            // Con solo los grupos predichos no hay cuadro que pasar, y la oficial no los puntúa.
+            if (data.getCustomRounds().isEmpty()) copy.setGroups(null);
+            else translate(copy, names, officialFirst);
             prediction.setBracketData(copy);
         }
         predictionRepository.flush();
@@ -87,8 +89,10 @@ public class OfficialCompetitionLinkService {
         int offset = mode == PredictionLockMode.FIXED_DATE ? 0 : Math.max(0, edition.getLockOffsetMinutes());
         Instant firstMatch = officialFirst.stream().map(Match::getMatchDate).filter(Objects::nonNull)
                 .min(Instant::compareTo).orElse(null);
+        Instant fixed = edition.getLockDate();
         Instant lockDate = switch (mode) {
-            case FIXED_DATE -> edition.getLockDate() != null ? edition.getLockDate() : firstMatch;
+            // Como al elegir el cierre: nunca después del primer cruce, o se predeciría sabiendo resultados.
+            case FIXED_DATE -> fixed == null || firstMatch != null && fixed.isAfter(firstMatch) ? firstMatch : fixed;
             case FIRST_MATCH -> firstMatch == null ? null : firstMatch.minus(offset, ChronoUnit.MINUTES);
             default -> null;
         };

@@ -73,6 +73,7 @@ public class BoardLeagueService {
     private final BoardViews views;
     private final BoardResults results;
     private final BoardStatsService stats;
+    private final BoardTournamentService tournaments;
     private final LeagueRepository leagues;
     private final UserAccountRepository users;
     private final MembershipRepository memberships;
@@ -259,7 +260,10 @@ public class BoardLeagueService {
                 .map(night -> nightView(night, attendance, List.of())).toList();
         return new BoardDTO.League(leagueId, league.getName(), league.getJoinCode(), league.isAdmin(userId), me,
                 playerViews, gameViews, playingViews, tonightView, upcomingViews, stats.leader(league),
-                BoardStatsService.season(today));
+                BoardStatsService.season(today), tournaments.open(leagueId).stream()
+                .filter(night -> night.getPlayedOn().isBefore(today))
+                .map(night -> new BoardDTO.OpenTournament(night.getId(), night.getPlayedOn(),
+                        BoardStatsService.gameName(gameById, night.getFormatGameId()))).toList());
     }
 
     private static BoardDTO.NightView nightView(BoardNight night, Map<Long, List<BoardDTO.Attendance>> attendance,
@@ -351,12 +355,17 @@ public class BoardLeagueService {
                 .anyMatch(targetMatches::contains)) {
             throw BusinessException.conflict("Los dos jugaron la misma partida: no son la misma persona");
         }
-        sidePlayers.deleteAll(moved);
-        sidePlayers.flush();
-        moved.forEach(row -> sidePlayers.save(new BoardSidePlayer(row.getSideId(), intoPlayerId, leagueId)));
         List<BoardNightPlayer> answers = nightPlayers.findByPlayerId(playerId);
         Map<Long, BoardNightPlayer> targetNights = nightPlayers.findByPlayerId(intoPlayerId).stream()
                 .collect(Collectors.toMap(BoardNightPlayer::getNightId, Function.identity()));
+        // Aunque aún no se hayan cruzado: con uno menos, los emparejamientos del torneo dejarían de cuadrar.
+        if (answers.stream().anyMatch(row -> row.isInTournament() && targetNights.containsKey(row.getNightId())
+                && targetNights.get(row.getNightId()).isInTournament())) {
+            throw BusinessException.conflict("Los dos juegan el mismo torneo: no son la misma persona");
+        }
+        sidePlayers.deleteAll(moved);
+        sidePlayers.flush();
+        moved.forEach(row -> sidePlayers.save(new BoardSidePlayer(row.getSideId(), intoPlayerId, leagueId)));
         nightPlayers.deleteAll(answers);
         nightPlayers.flush();
         // Si uno de los dos jugaba el torneo de esa quedada, el que queda ocupa su sitio.
@@ -428,7 +437,7 @@ public class BoardLeagueService {
         ensureFreeName(leagueId, name, null);
         BoardGame game = games.save(BoardGame.builder().leagueId(leagueId).name(name)
                 .templateKey(template == null ? null : template.key()).sheet(validSheet(sheet))
-                .rules(validRules(rules)).build());
+                .rules(withFairPoints(sheet, validRules(rules))).build());
         access.changed(league);
         return new BoardDTO.Game(game.getId(), game.getName(), game.getTemplateKey(), game.getSheet(),
                 game.getRules(), 0, null);
@@ -445,8 +454,13 @@ public class BoardLeagueService {
             ensureFreeName(leagueId, name, gameId);
             game.setName(name);
         }
-        if (request.sheet() != null) game.setSheet(validSheet(request.sheet()));
-        if (request.rules() != null) game.setRules(validRules(request.rules()));
+        String sheet = request.sheet() != null ? validSheet(request.sheet()) : game.getSheet();
+        Rules old = game.getRules() == null ? Rules.empty() : game.getRules();
+        Rules rules = request.rules() != null ? validRules(request.rules()) : old;
+        // Las rondas que faltan saldrían con otra hoja: ni se podrían comparar ni, a veces, emparejar.
+        if (!sheet.equals(game.getSheet()) || !Objects.equals(rules.mode(), old.mode())) requireNoTournament(game);
+        game.setSheet(sheet);
+        game.setRules(withFairPoints(sheet, rules));
         games.save(game);
         return changed(league, userId);
     }
@@ -456,9 +470,17 @@ public class BoardLeagueService {
     public BoardDTO.League deleteGame(String email, Long leagueId, Long gameId) {
         Long userId = access.userId(email);
         League league = access.administered(userId, leagueId);
-        games.delete(gameOf(leagueId, gameId));
+        BoardGame game = gameOf(leagueId, gameId);
+        requireNoTournament(game);
+        games.delete(game);
         games.flush();
         return changed(league, userId);
+    }
+
+    private void requireNoTournament(BoardGame game) {
+        if (tournaments.open(game.getLeagueId()).stream().anyMatch(night -> game.getId().equals(night.getFormatGameId()))) {
+            throw BusinessException.conflict("Hay un torneo de este juego en marcha: terminadlo o canceladlo antes");
+        }
     }
 
     BoardGame gameOf(Long leagueId, Long gameId) {
@@ -483,6 +505,14 @@ public class BoardLeagueService {
     static String validSheet(String sheet) {
         if (sheet == null || !BoardRules.SHEETS.contains(sheet)) throw BusinessException.badRequest("Elige cómo se apunta");
         return sheet;
+    }
+
+    /** Si gana quien menos suma, sus puntos no sirven de puntos de liga: se guarda con el reparto por defecto. */
+    static Rules withFairPoints(String sheet, Rules rules) {
+        if (!"GAME".equals(rules.system()) || BoardRules.gamePointsRankWell(sheet, rules)) return rules;
+        return new Rules(rules.direction(), rules.teams(), rules.target(), rules.atTarget(), rules.rounds(),
+                rules.setPoints(), rules.leaguePoints(), rules.drawPoints(), rules.fields(), null,
+                rules.attendancePoint(), rules.weight(), rules.mode(), rules.start());
     }
 
     /** Reglas dentro de límites razonables: nada de objetivos negativos ni listas enormes. */
@@ -528,8 +558,14 @@ public class BoardLeagueService {
         if (day.isAfter(access.today().plusYears(1))) throw BusinessException.badRequest("Elige un día de este año");
         BoardNight night = nights.findByLeagueIdAndPlayedOn(leagueId, day).orElseGet(() -> BoardNight.builder()
                 .leagueId(leagueId).playedOn(day).createdByUserId(userId).build());
-        night.setScheduled(true);
         String title = BoardAccess.clean(request.title());
+        if (night.isScheduled() && !userId.equals(night.getCreatedByUserId())) {
+            throw BusinessException.conflict("Ese día ya hay una quedada"
+                    + (night.getTitle() == null ? "" : ": " + night.getTitle()));
+        }
+        // Una quedada que solo existía por haber jugado ese día pasa a ser de quien la programa.
+        if (!night.isScheduled()) night.setCreatedByUserId(userId);
+        night.setScheduled(true);
         night.setTitle(title.isEmpty() ? null : title);
         nights.save(night);
         return changed(league, userId);

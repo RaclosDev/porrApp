@@ -195,4 +195,29 @@ describe('MatchFriendsPredictionsModal', () => {
     expect(screen.getByText('Asalto 3')).toBeInTheDocument();
     expect(screen.getByText('5:00')).toBeInTheDocument();
   });
+
+  it('sin empate en el deporte no hay grupo de empate, y salen los sets de cada uno', async () => {
+    vi.mocked(fetchMatchdayFriendPredictions).mockResolvedValue(
+      [
+        { userId: 1, participantName: 'Toto', hasPredicted: true, sign: '1' },
+        { userId: 2, participantName: 'Vitty', hasPredicted: true, homeScore: 2, awayScore: 1 },
+      ].map(friendPrediction),
+    );
+
+    renderModal({ sport: 'TENNIS', setsToWin: 2, scorePick: false, locked: true });
+
+    expect(await screen.findByRole('region', { name: /^1 · / })).toHaveTextContent('2-1');
+    expect(screen.queryByText('Empate')).not.toBeInTheDocument();
+  });
+
+  it('si falla, se puede reintentar', async () => {
+    vi.mocked(fetchMatchdayFriendPredictions).mockRejectedValueOnce(new Error('500'));
+    vi.mocked(fetchMatchdayFriendPredictions).mockResolvedValue([
+      friendPrediction({ userId: 1, participantName: 'Toto', hasPredicted: true }),
+    ]);
+    renderModal();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Reintentar' }));
+    expect(await screen.findByText('Toto')).toBeInTheDocument();
+  });
 });

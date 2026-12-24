@@ -23,11 +23,25 @@ interface Props {
   league: BoardLeague;
 }
 
-/** Jugadores que salen marcados: los de la última partida de hoy; si no, quien soy yo. */
-function initialPlayers(league: BoardLeague): number[] {
+/**
+ * Jugadores que salen marcados, y de dónde salen: los de la última partida de hoy; en la primera, quienes
+ * dijeron que venían; si no, quien soy yo.
+ */
+function initialPlayers(league: BoardLeague): { players: number[]; from: string | null } {
   const last = [...(league.tonight?.matches ?? [])].pop();
-  if (last) return last.sides.flatMap((side) => side.playerIds);
-  return league.myPlayerId ? [league.myPlayerId] : [];
+  if (last)
+    return {
+      players: last.sides.flatMap((side) => side.playerIds),
+      from: 'Los de la última partida',
+    };
+  const me = league.myPlayerId;
+  const answers = new Map(
+    league.tonight?.attendance.map(({ playerId, answer }) => [playerId, answer]),
+  );
+  const coming = league.players.map(({ id }) => id).filter((id) => answers.get(id) === 'YES');
+  if (coming.length === 0) return { players: me ? [me] : [], from: null };
+  const mine = me && !['YES', 'NO'].includes(answers.get(me) ?? '') ? [me] : [];
+  return { players: [...mine, ...coming], from: 'Los que vienen' };
 }
 
 /**
@@ -38,9 +52,10 @@ export default function NewMatch({ board, league }: Props) {
   const navigate = useNavigate();
   const [gameId, setGameId] = useState<number | null>(league.games[0]?.id ?? null);
   const [picking, setPicking] = useState(league.games.length === 0);
-  const [selected, setSelected] = useState<number[]>(() => initialPlayers(league));
-  // Vienen marcados los de la última partida: se dice, y se pueden quitar de golpe.
-  const [prefilled, setPrefilled] = useState(() => (league.tonight?.matches ?? []).length > 0);
+  const [initial] = useState(() => initialPlayers(league));
+  const [selected, setSelected] = useState<number[]>(initial.players);
+  // Vienen marcados: se dice quiénes son, y se pueden quitar de golpe.
+  const [prefilled, setPrefilled] = useState(initial.from !== null);
   const [teamNames, setTeamNames] = useState<Record<number, string>>({});
   const [teamOf, setTeamOf] = useState<Record<number, number>>({});
   const [teamCount, setTeamCount] = useState(2);
@@ -206,7 +221,7 @@ export default function NewMatch({ board, league }: Props) {
           </div>
           {prefilled && selected.length > 1 && (
             <p className="poker-note board-prefilled">
-              Los de la última partida
+              {initial.from}
               <button
                 type="button"
                 onClick={() => {

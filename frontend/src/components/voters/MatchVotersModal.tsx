@@ -2,6 +2,7 @@ import { useState } from 'react';
 import SheetDialog from '../SheetDialog';
 import { PeopleList } from '../PeopleListDialog';
 import Flag from '../Flag';
+import { useSession } from '../../context/leagueData';
 import type { MatchVoter, MatchVoters } from '../../types/api';
 import { foldText } from '../../utils/text';
 import { useFlip } from '../../hooks/useFlip';
@@ -98,6 +99,8 @@ function MatchVotersSheet({
 }: MatchVotersModalProps & { voters: MatchVoters }) {
   const [filter, setFilter] = useState<Filter>('all');
   const [query, setQuery] = useState('');
+  const { userId } = useSession();
+  const isMe = (voter: MatchVoter) => voter.userId === Number(userId);
 
   const allGroups: { key: Side; sign: string; title: string; list: MatchVoter[] }[] = [
     { key: 'home', sign: twoWay ? homeTeam : '1', title: `Gana ${homeTeam}`, list: voters.home },
@@ -112,7 +115,13 @@ function MatchVotersSheet({
   const matches = (voter: MatchVoter) => !needle || normalize(voter.name).includes(needle);
   const shown = groups
     .filter(({ key }) => filter === 'all' || filter === key)
-    .map((group) => ({ ...group, visible: group.list.filter(matches) }))
+    .map((group) => ({
+      ...group,
+      visible: group.list
+        .filter(matches)
+        // Tú, el primero, como en las caras de la tarjeta.
+        .sort((a, b) => Number(isMe(b)) - Number(isMe(a))),
+    }))
     // Al buscar se ocultan las opciones sin nadie con ese nombre.
     .filter((group) => !needle || group.visible.length > 0);
 
@@ -196,6 +205,7 @@ function MatchVotersSheet({
                   userId: voter.userId,
                   name: voter.name,
                   avatarUrl: voter.avatarUrl,
+                  badge: isMe(voter) ? 'Tú' : undefined,
                 }))}
               />
             )}
