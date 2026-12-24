@@ -28,6 +28,7 @@ import {
 import { ApiError, isApiError } from '../services/apiError';
 import { boardMatchQuery } from '../services/leagueScreenQueries';
 import { queryKeys } from '../services/queryKeys';
+import { useWakeLock } from '../hooks/useWakeLock';
 import { useLivePollInterval } from '../services/socketStatus';
 import { confirmAction } from '../utils/confirmAction';
 import { errorMessage } from '../utils/errors';
@@ -75,6 +76,9 @@ interface FieldsDraft {
   sideFields: Record<number, Record<string, string>>;
 }
 
+/** Sin tocar nada este rato, el móvil de quien apunta vuelve a apagar la pantalla. */
+const SCREEN_IDLE_MS = 15 * 60_000;
+
 const GONE = 'Esta partida ya no existe: la han quitado';
 
 function SheetView({
@@ -93,6 +97,9 @@ function SheetView({
     ...boardMatchQuery(board.id, matchId),
     refetchInterval: useLivePollInterval(),
   });
+  // Solo en el móvil que apunta, no en el de todos los que tienen la hoja abierta.
+  const [scoring, setScoring] = useState(false);
+  useWakeLock(scoring && match.data?.status === 'PLAYING', SCREEN_IDLE_MS);
   // Datos extra escritos y sin enviar, y la cola que evita dos escrituras con la misma versión.
   const fieldsDraft = useRef<FieldsDraft | null>(null);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
@@ -187,10 +194,12 @@ function SheetView({
       const content = JSON.stringify([current.entries.length, values]);
       if (entryKey.current?.content !== content) entryKey.current = { content, id: newRequestId() };
       const clientRequestId = entryKey.current.id;
-      return !!(await write(
+      const added = await write(
         (expectedVersion) => addEntry(league.id, id, { clientRequestId, expectedVersion, values }),
         'No se pudo apuntar',
-      ));
+      );
+      if (added) setScoring(true);
+      return !!added;
     },
     edit: async (entryId, values) =>
       !!(await write(
