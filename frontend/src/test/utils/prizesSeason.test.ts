@@ -154,7 +154,16 @@ function play(seed: number, moved: boolean) {
     excluded: {},
     previous: null,
   };
+  let ids = players.length;
   const closed = new Map<string, string>();
+  /** Quien se va deja sus puntos de lo que ya había acabado, como los guarda el servidor. */
+  const leaver = (player: PrizePlayer, today: number): PrizePlayer => {
+    const finished = days.filter((day) => day.ends < today);
+    const points = finished.map((day) => [day.label, day.points[Number(player.predictionId)] ?? 0]);
+    if (finished.length === days.length) points.push(['', player.total]);
+    return { ...player, userId: null, predictionId: null, points: Object.fromEntries(points) };
+  };
+  let predictions = 12;
   for (let today = 0; today <= 7 * days.length + 7; today += rnd.int(1, 5)) {
     const input = () => ({
       config,
@@ -190,8 +199,8 @@ function play(seed: number, moved: boolean) {
         check(`poner o quitar a ${someone.key} desde ${period.key}`);
       }
     }
-    if (rnd.chance(0.08) && players.length < 12) {
-      const id = players.length + 1;
+    if (rnd.chance(0.08) && ids < 12) {
+      const id = (ids += 1);
       for (const day of days) if (day.starts <= today) day.points[id] = 0;
       players = [...players, newPlayer(id, today + 0.5)];
       check(`entra u${id}`);
@@ -199,13 +208,36 @@ function play(seed: number, moved: boolean) {
     if (rnd.chance(0.05)) {
       const unpaid = rnd.pick(players);
       players = players.map((player) =>
-        player === unpaid && !player.unpaidSince ? { ...player, unpaidSince: iso(today) } : player,
+        player === unpaid && !player.unpaidSince && !player.points
+          ? { ...player, unpaidSince: iso(today) }
+          : player,
       );
       check(`${unpaid.key} sin pagar`);
     }
+    const here = players.filter((player) => !player.points);
+    if (rnd.chance(0.1) && here.length > 1) {
+      const gone = rnd.pick(here);
+      const rest = players.filter((player) => player !== gone);
+      const left = rest.filter((player) => player.points);
+      players = [...rest.filter((player) => !player.points), leaver(gone, today), ...left];
+      check(`se va ${gone.key}`);
+      if (rnd.chance(0.4)) {
+        const back = newPlayer(Number(gone.userId), today + 0.5);
+        predictions += 1;
+        for (const day of days)
+          day.points[predictions] = day.starts <= today || rnd.chance(0.3) ? 0 : rnd.int(0, 5);
+        players = [{ ...back, predictionId: predictions }, ...players];
+        check(`vuelve ${gone.key}`);
+      }
+    }
     // La clasificación general se reordena con cada partido.
     const [first, ...others] = players;
-    if (rnd.chance(0.5)) players = [...others, first];
+    if (rnd.chance(0.5) && !first.points)
+      players = [
+        ...others.filter((player) => !player.points),
+        first,
+        ...others.filter((player) => player.points),
+      ];
   }
 }
 

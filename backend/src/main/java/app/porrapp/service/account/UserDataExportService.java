@@ -15,6 +15,7 @@ import app.porrapp.model.PokerSession;
 import app.porrapp.model.BoardSidePlayer;
 import app.porrapp.model.ScorerPick;
 import app.porrapp.model.UserAccount;
+import app.porrapp.repository.LeaguePrizeLeaverRepository;
 import app.porrapp.repository.MatchPredictionRepository;
 import app.porrapp.repository.MembershipRepository;
 import app.porrapp.repository.PasskeyRepository;
@@ -67,6 +68,7 @@ public class UserDataExportService {
     private final BoardGameRepository boardGameRepository;
     private final BoardNightRepository boardNightRepository;
     private final BoardNightPlayerRepository boardNightPlayerRepository;
+    private final LeaguePrizeLeaverRepository leaguePrizeLeaverRepository;
 
     @Transactional(readOnly = true)
     public UserDataExport export(String email) {
@@ -192,8 +194,13 @@ public class UserDataExportService {
                         Instant.ofEpochMilli(m.getCreatedAt())))
                 .toList();
 
+        var leftLeagues = leaguePrizeLeaverRepository.findByPlayerKeyOrderById("u" + user.getId()).stream()
+                .map(l -> new UserDataExport.LeftLeague(l.getLeagueId(), l.getName(), l.getJoinedAt(), l.getLeftAt(),
+                        l.getPointsJson()))
+                .toList();
+
         return new UserDataExport(Instant.now(), profile, leagues, predictionExports, devices, notifications, passkeys,
-                boardGames, pokerSongs, pokerTournaments);
+                boardGames, pokerSongs, pokerTournaments, leftLeagues);
     }
 
     /** La entrada de {@code playerId} en el torneo, o null si no está apuntado. */

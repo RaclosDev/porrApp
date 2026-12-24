@@ -72,7 +72,10 @@ export default function PrizesDialog({ league, administers, onClose }: Props) {
     queryFn: () => fetchGroupMembers(league.id),
   });
   const members = membersQuery.data;
-  const players = useMemo(() => prizePlayers(leaderboardData, members), [leaderboardData, members]);
+  const players = useMemo(
+    () => prizePlayers(leaderboardData, members, data?.leavers),
+    [leaderboardData, members, data?.leavers],
+  );
   const season = useMemo(
     () => ({ rounds, players, ended, calendar }),
     [rounds, players, ended, calendar],

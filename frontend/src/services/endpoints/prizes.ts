@@ -31,11 +31,25 @@ export interface PrizesConfig {
   previous?: PaidTerms[] | null;
 }
 
+/** Quien se fue de la liga: sigue contando en los pagos que ya habían acabado. */
+export interface PrizeLeaver {
+  key: string;
+  name: string;
+  joinedAt?: string | null;
+  unpaidSince?: string | null;
+  paidSince?: string | null;
+  unpaidBefore?: string | null;
+  /** Sus puntos en cada jornada ya acabada al irse; con la clave vacía, los de la general si había terminado la liga. */
+  points: Record<string, number>;
+}
+
 /** `config` es null mientras quien administra no haya puesto los premios. */
 export interface LeaguePrizes {
   config: PrizesConfig | null;
   /** Cambia con cada guardado; al guardar dice sobre qué se ha escrito. */
   version: number;
+  /** Del último al primero en irse. */
+  leavers?: PrizeLeaver[];
 }
 
 const path = (groupId: number | string) => `/groups/${groupId}/prizes`;

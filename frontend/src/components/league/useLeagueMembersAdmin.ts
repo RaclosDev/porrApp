@@ -146,6 +146,7 @@ export function useLeagueMembersAdmin(groupId: number, setActionError: (message:
       queryClient.invalidateQueries({ queryKey: queryKeys.leaderboard() });
       queryClient.invalidateQueries({ queryKey: queryKeys.predictions(groupId) });
       queryClient.invalidateQueries({ queryKey: queryKeys.myGroups() });
+      queryClient.invalidateQueries({ queryKey: queryKeys.leaguePrizes(groupId) });
     },
     onSettled: () => {
       kicking.current = false;
