@@ -199,6 +199,7 @@ describe('maneras nuevas de apuntar una partida', () => {
     fireEvent.change(screen.getByLabelText('Militar de Ana'), { target: { value: '12' } });
     fireEvent.change(screen.getByLabelText('Ciencia de Ana'), { target: { value: '7' } });
     fireEvent.change(screen.getByLabelText('Militar de Bea'), { target: { value: '-2' } });
+    fireEvent.change(screen.getByLabelText('Ciencia de Carlos'), { target: { value: '0' } });
     const totals = within(screen.getByRole('table')).getAllByRole('row').at(-1)!;
     expect(totals).toHaveTextContent('Total19-20');
     fireEvent.click(screen.getByRole('button', { name: 'Guardar resultado' }));

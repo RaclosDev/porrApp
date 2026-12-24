@@ -42,6 +42,10 @@ export interface EntryInputProps extends SheetPartProps {
   /** Si se corrige un apunte, sus valores; si no, se apunta uno nuevo. */
   editing?: BoardEntry;
   onDone?: () => void;
+  /** Hay algo escrito sin guardar: la hoja lo conserva aunque otro cierre la partida. */
+  onDraft?: (pending: boolean) => void;
+  /** Otro ya ha guardado el resultado: lo escrito se ve, pero no se puede guardar. */
+  closed?: boolean;
   /** «Gana el juego» apuntado de un toque: quién se lo lleva, para ofrecer deshacerlo. */
   onInstantWin?: (name: string) => void;
 }

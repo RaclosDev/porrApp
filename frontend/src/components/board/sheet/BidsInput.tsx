@@ -1,11 +1,11 @@
 import type { BoardSide } from '../../../services/endpoints/board';
 import { bidPoints, correctionTitle, signed } from '../boardFormat';
 import EntryButtons from './EntryButtons';
-import LateRoundNotice from './LateRoundNotice';
+import KeptDraft from './KeptDraft';
 import SideFaces from './SideFaces';
 import WrongCell from './WrongCell';
 import { sendEntry, useCells } from './entryValues';
-import { useLateRound } from './lateRound';
+import { takenText, useLateRound } from './lateRound';
 import type { EntryInputProps } from './sheetTypes';
 
 /** Bazas pedidas: lo que pide y lo que hace cada uno; los puntos salen solos. */
@@ -60,7 +60,7 @@ export default function BidsInput(props: EntryInputProps) {
         })}
       </ul>
       <WrongCell text={cells.wrong} />
-      {late.late && <LateRoundNotice match={match} onClear={cells.reset} />}
+      {late.late && <KeptDraft text={`${takenText(match)}.`} onClear={cells.reset} />}
       <EntryButtons
         saveLabel="Apuntar ronda"
         editing={!!editing}

@@ -5,6 +5,7 @@ import type {
   BoardMatch,
   BoardValue,
 } from '../../../services/endpoints/board';
+import { confirmAction } from '../../../utils/confirmAction';
 import type { EntryInputProps } from './sheetTypes';
 
 /**
@@ -45,6 +46,15 @@ export async function sendEntry(
   }
   return ok;
 }
+
+/** El resultado final cierra la partida: si falta alguien por apuntar, se pregunta antes. */
+export const confirmMissing = async (missing: string[]) =>
+  missing.length === 0 ||
+  confirmAction({
+    title: 'Faltan puntos',
+    message: `Contarán como 0: ${missing.join(', ')}`,
+    confirmLabel: 'Guardar igual',
+  });
 
 /** Contadores de cada lado en una ronda (tarjetas, faltas…); los que están a cero no se guardan. */
 export function useCounters(match: BoardMatch, editing?: BoardEntry) {

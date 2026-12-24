@@ -1,9 +1,9 @@
 import { correctionTitle } from '../boardFormat';
-import LateRoundNotice from './LateRoundNotice';
+import KeptDraft from './KeptDraft';
 import RoundCounters from './RoundCounters';
 import SideFaces from './SideFaces';
 import { sendEntry, useCounters } from './entryValues';
-import { useLateRound } from './lateRound';
+import { takenText, useLateRound } from './lateRound';
 import type { EntryInputProps } from './sheetTypes';
 
 /** Un toque en quien gana: ganador, rondas ganadas y enfrentamientos al mejor de N. */
@@ -55,7 +55,7 @@ export default function WinnerInput(props: EntryInputProps) {
           </div>
         ))}
       </div>
-      {late.late && <LateRoundNotice match={match} onClear={counters.reset} />}
+      {late.late && <KeptDraft text={`${takenText(match)}.`} onClear={counters.reset} />}
       {onDone && (
         <button type="button" className="glass-btn" onClick={onDone}>
           Cancelar

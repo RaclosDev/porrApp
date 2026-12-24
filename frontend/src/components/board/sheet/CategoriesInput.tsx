@@ -1,25 +1,30 @@
 import type { BoardSide } from '../../../services/endpoints/board';
 import { correctionTitle } from '../boardFormat';
 import EntryButtons from './EntryButtons';
+import KeptDraft from './KeptDraft';
 import SideFaces from './SideFaces';
 import WrongCell from './WrongCell';
-import { roundFieldsOf, sendEntry, useCells } from './entryValues';
+import { confirmMissing, roundFieldsOf, sendEntry, useCells } from './entryValues';
 import type { EntryInputProps } from './sheetTypes';
 
 /** Por categorías: los puntos de cada apartado; la suma es el resultado. */
 export default function CategoriesInput(props: EntryInputProps) {
-  const { match, label, actions, editing, onDone } = props;
+  const { match, label, actions, editing, onDone, onDraft, closed } = props;
   const cells = useCells(match, editing);
   const roundFields = roundFieldsOf(match);
   const sum = (side: BoardSide) =>
     roundFields.reduce((total, field) => total + (cells.value(side.id, field.key) || 0), 0);
-  const any = match.sides.some((side) =>
-    roundFields.some((field) => cells.value(side.id, field.key) !== null),
+  const blank = match.sides.filter((side) =>
+    roundFields.every((field) => cells.value(side.id, field.key) === null),
   );
+  const clear = () => {
+    cells.reset();
+    onDraft?.(false);
+  };
   return (
     <section className="board-input" aria-label="Apuntar">
       <p className="field-label">
-        {editing ? correctionTitle(match, editing) : 'Puntos de cada apartado'}
+        {editing && !closed ? correctionTitle(match, editing) : 'Puntos de cada apartado'}
       </p>
       <div className="tracker-table-wrap">
         <table className="tracker-table board-category-table">
@@ -46,7 +51,11 @@ export default function CategoriesInput(props: EntryInputProps) {
                       aria-label={`${field.label} de ${label(side)}`}
                       value={cells.text(side.id, field.key)}
                       placeholder="0"
-                      onChange={(event) => cells.set(side.id, field.key, event.target.value)}
+                      readOnly={closed}
+                      onChange={(event) => {
+                        cells.set(side.id, field.key, event.target.value);
+                        onDraft?.(true);
+                      }}
                     />
                   </td>
                 ))}
@@ -66,26 +75,36 @@ export default function CategoriesInput(props: EntryInputProps) {
         </table>
       </div>
       <WrongCell text={cells.wrong} />
-      <EntryButtons
-        saveLabel="Guardar resultado"
-        editing={!!editing}
-        disabled={actions.busy || !any || !!cells.wrong}
-        onSave={() =>
-          void sendEntry(
-            props,
-            match.sides.map((side) => ({
-              sideId: side.id,
-              points: sum(side),
-              won: false,
-              extras: Object.fromEntries(
-                roundFields.map((field) => [field.key, cells.value(side.id, field.key) ?? 0]),
-              ),
-            })),
-            cells.reset,
-          )
-        }
-        onCancel={onDone}
-      />
+      {closed ? (
+        !actions.busy && (
+          <KeptDraft
+            text="Otro ya ha guardado el resultado: esto no está guardado."
+            onClear={clear}
+          />
+        )
+      ) : (
+        <EntryButtons
+          saveLabel="Guardar resultado"
+          editing={!!editing}
+          disabled={actions.busy || blank.length === match.sides.length || !!cells.wrong}
+          onSave={async () => {
+            if (!(await confirmMissing(blank.map(label)))) return;
+            await sendEntry(
+              props,
+              match.sides.map((side) => ({
+                sideId: side.id,
+                points: sum(side),
+                won: false,
+                extras: Object.fromEntries(
+                  roundFields.map((field) => [field.key, cells.value(side.id, field.key) ?? 0]),
+                ),
+              })),
+              clear,
+            );
+          }}
+          onCancel={onDone}
+        />
+      )}
     </section>
   );
 }
