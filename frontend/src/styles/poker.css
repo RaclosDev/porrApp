@@ -1306,6 +1306,13 @@
     height: 44px;
   }
 
+  /* Con el año no cabe en una línea del móvil: baja a dos en vez de cortarse. */
+  .poker-round-bar .md-round-select span {
+    line-height: 1.15;
+    text-wrap: balance;
+    white-space: normal;
+  }
+
   /* Las caras alrededor del tapete; los eliminados se apagan. */
   .poker-seats {
     display: flex;
@@ -5367,7 +5374,6 @@
     flex: none;
   }
 
-  /* En los móviles más estrechos, con «+3» al lado, el nombre va antes que la foto. */
   @media (max-width: 340px) {
     .poker-history-payments-btn > span:first-of-type {
       font-size: 0.75rem;
@@ -5379,7 +5385,10 @@
       padding-inline: 0.6rem;
       font-size: 0.875rem;
     }
+  }
 
+  /* Con «+3» al lado, el nombre va antes que la foto. */
+  @media (max-width: 374px) {
     .hall-title-winner:has(.hall-title-tied) > :first-child {
       /* La foto lleva su `display` en línea. */
       display: none !important;
