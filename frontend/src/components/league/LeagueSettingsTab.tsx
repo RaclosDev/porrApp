@@ -1,5 +1,5 @@
 import PaperLoading from '../PaperLoading';
-import { useRef, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { LeagueAvatar } from '../Avatar';
 import ImagePicker from '../ImagePicker';
 import { Check, Loader2, RotateCcw, ShieldCheck, Trash2, TriangleAlert } from 'lucide-react';
@@ -9,6 +9,7 @@ import { LEAGUE_NAME_MAX } from '../../utils/constants';
 import Field from '../Field';
 import LoadError from '../LoadError';
 import { useSwapFocus } from '../../hooks/useSwapFocus';
+import { useSectionDraft } from './sectionDraft';
 import { errorMessage } from '../../utils/errors';
 
 export type LeagueSettingsSection = 'general' | 'scoring' | 'norms';
@@ -68,6 +69,8 @@ export default function LeagueSettingsTab({
   lockSection,
 }: LeagueSettingsTabProps) {
   const { scoring } = scoringEditor;
+  const [pendingImage, setPendingImage] = useState<{ blob: Blob | null } | null>(null);
+  useSectionDraft('image', pendingImage !== null);
   const deleteInput = useRef<HTMLInputElement>(null);
   const deleteButton = useRef<HTMLButtonElement>(null);
   useSwapFocus(deleteOpen, deleteInput, deleteButton);
@@ -94,6 +97,7 @@ export default function LeagueSettingsTab({
           <div className="league-admin-image-row">
             <ImagePicker
               idPrefix="league-image-picker"
+              onPendingChange={setPendingImage}
               currentUrl={imageUrl}
               renderPreview={(url) => <LeagueAvatar url={url} name={groupName} size={72} />}
               onUpload={async (blob) => {

@@ -167,6 +167,15 @@ describe('GroupMembersModal', () => {
     expect(api.updateLeagueScoring).not.toHaveBeenCalled();
   });
 
+  it('guarda solo lo que cambia: las normas pueden ser de otro administrador', async () => {
+    const { onSaveSettings } = setup();
+    await screen.findByText('Bruno');
+    fireEvent.click(screen.getByRole('tab', { name: /General/ }));
+    fireEvent.change(screen.getByLabelText('Nombre de la liga'), { target: { value: 'Otra' } });
+    fireEvent.click(screen.getByRole('button', { name: /Guardar cambios/i }));
+    await waitFor(() => expect(onSaveSettings).toHaveBeenCalledWith({ name: 'Otra' }));
+  });
+
   it('edita la puntuación y la guarda completa sin tocar nombre ni normas', async () => {
     api.updateLeagueScoring.mockImplementation((_id, rules) =>
       Promise.resolve(leagueScoring({ rules })),
@@ -285,9 +294,17 @@ describe('GroupMembersModal', () => {
     await screen.findByText('Bruno');
 
     fireEvent.click(screen.getByRole('button', { name: 'Opciones de Bruno' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Expulsar a Bruno' }));
-    expect(screen.getByText('¿Expulsar?')).toBeInTheDocument();
+    const kick = screen.getByRole('button', { name: 'Expulsar a Bruno' });
+    kick.focus();
+    fireEvent.click(kick);
+    expect(screen.getByText(/¿Expulsar\?/)).toBeInTheDocument();
     expect(api.kickGroupMember).not.toHaveBeenCalled();
+    // El foco no se pierde al cambiar un botón por otro, ni a la ida ni a la vuelta.
+    const no = screen.getByRole('button', { name: 'No' });
+    expect(no).toHaveFocus();
+    fireEvent.click(no);
+    expect(screen.getByRole('button', { name: 'Expulsar a Bruno' })).toHaveFocus();
+    fireEvent.click(screen.getByRole('button', { name: 'Expulsar a Bruno' }));
 
     fireEvent.click(screen.getByRole('button', { name: 'Sí' }));
     await waitFor(() => expect(api.kickGroupMember).toHaveBeenCalledWith(1, 2));

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { ListChecks } from 'lucide-react';
@@ -24,6 +24,8 @@ import {
 import { useSelectableCalendar } from '../matchSelection/useSelectableCalendar';
 import CalendarImportNotice from '../matchSelection/CalendarImportNotice';
 import { FormError } from '../Field';
+import { useSectionDraft } from '../league/sectionDraft';
+import { useSwapFocus } from '../../hooks/useSwapFocus';
 
 /** Solo una liga por jornadas sobre una competición oficial elige sus partidos. */
 export const hasMatchSelection = (group: Group) =>
@@ -50,6 +52,10 @@ export default function LeagueMatchesSection({ group }: { group: Group }) {
 
   const view = selection.data;
   const saved = view ? fromView(view) : null;
+  useSectionDraft('matches', editing !== null && JSON.stringify(editing) !== JSON.stringify(saved));
+  const form = useRef<HTMLFormElement>(null);
+  const editButton = useRef<HTMLButtonElement>(null);
+  useSwapFocus(editing !== null, form, editButton);
   const primaryId = view?.competitionIds[0] ?? group.competitionId;
   const editingIds = editing ? leagueCompetitionIds(editing, primaryId) : [];
   // Con otras competiciones que las guardadas, su calendario (por semanas si junta varias).
@@ -140,7 +146,6 @@ export default function LeagueMatchesSection({ group }: { group: Group }) {
         </h3>
         <span className="league-admin-card-meta">{status}</span>
       </div>
-      {error && <FormError onDismiss={() => setError('')}>{error}</FormError>}
       {selection.isError && (
         <p className="league-admin-muted">
           {errorMessage(selection.error, 'No se pudo cargar el calendario.')}
@@ -148,6 +153,7 @@ export default function LeagueMatchesSection({ group }: { group: Group }) {
       )}
       {view && saved && editing === null && (
         <button
+          ref={editButton}
           type="button"
           className="league-admin-btn"
           onClick={() => {
@@ -160,7 +166,9 @@ export default function LeagueMatchesSection({ group }: { group: Group }) {
       )}
       {view && editing !== null && (
         <form
-          className="custom-admin-form"
+          ref={form}
+          tabIndex={-1}
+          className="custom-admin-form outline-none"
           onSubmit={(event) => {
             event.preventDefault();
             void save(editing, view);
@@ -181,6 +189,7 @@ export default function LeagueMatchesSection({ group }: { group: Group }) {
               changedCompetitions && (calendar.isPending || calendar.isPlaceholderData)
             }
           />
+          {error && <FormError onDismiss={() => setError('')}>{error}</FormError>}
           <div className="flex flex-wrap gap-2">
             <button type="submit" className="league-admin-btn is-primary" disabled={saving}>
               {saving ? 'Guardando…' : 'Guardar partidos'}

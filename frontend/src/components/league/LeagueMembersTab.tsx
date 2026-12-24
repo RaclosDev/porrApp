@@ -145,6 +145,32 @@ export default function LeagueMembersTab({
         ?.focus();
   }, [openMemberId, memberList]);
 
+  // Pedir confirmación (o decir que no) cambia un botón por otro: el foco sigue en esa fila.
+  const asking = kickTargetId ?? transferTargetId;
+  const lastAsking = useRef<{ id: number; button: string } | null>(null);
+  useEffect(() => {
+    const previous = lastAsking.current;
+    lastAsking.current =
+      asking === null ? null : { id: asking, button: kickTargetId === null ? 'cede' : 'kick' };
+    if (document.activeElement !== document.body) return;
+    const target =
+      asking !== null
+        ? `[data-flip-key="${asking}"] .league-admin-inline-confirm button:last-child`
+        : previous && `[data-flip-key="${previous.id}"] [data-ask="${previous.button}"]`;
+    if (target) memberList.current?.querySelector<HTMLElement>(target)?.focus();
+  }, [asking, kickTargetId, memberList]);
+
+  // La fila expulsada, o los permisos de quien cede la liga, desaparecen con el foco dentro.
+  const wasLeaving = useRef(leavingId);
+  const wasCreator = useRef(isCreator);
+  useEffect(() => {
+    const gone =
+      (wasLeaving.current !== null && leavingId === null) || (wasCreator.current && !isCreator);
+    wasLeaving.current = leavingId;
+    wasCreator.current = isCreator;
+    if (gone && document.activeElement === document.body) memberList.current?.focus();
+  }, [leavingId, isCreator, memberList]);
+
   return (
     <div
       id="league-admin-panel-members"
@@ -359,7 +385,7 @@ export default function LeagueMembersTab({
         )}
       </div>
 
-      <div className="league-admin-member-list" ref={memberList}>
+      <div className="league-admin-member-list outline-none" ref={memberList} tabIndex={-1}>
         {isLoading &&
           [0, 1, 2].map((row) => (
             <div key={row} className="league-admin-member-skeleton skeleton" />
@@ -549,6 +575,7 @@ export default function LeagueMembersTab({
                       ) : (
                         <button
                           type="button"
+                          data-ask="cede"
                           className="league-admin-mini-btn"
                           onClick={() => {
                             setKickTargetId(null);
@@ -569,7 +596,7 @@ export default function LeagueMembersTab({
                           role="group"
                           aria-label={`Confirmar expulsión de ${member.participantName}`}
                         >
-                          <span>¿Expulsar?</span>
+                          <span>¿Expulsar? El código cambiará.</span>
                           <button
                             type="button"
                             className="league-admin-mini-btn is-danger"
@@ -594,6 +621,7 @@ export default function LeagueMembersTab({
                       ) : (
                         <button
                           type="button"
+                          data-ask="kick"
                           className="league-admin-mini-btn is-danger league-admin-kick"
                           onClick={() => {
                             setKickTargetId(member.userId);

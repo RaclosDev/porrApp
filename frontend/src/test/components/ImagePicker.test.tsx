@@ -93,4 +93,19 @@ describe('ImagePicker', () => {
     fireEvent.click(screen.getByRole('button', { name: /Quitar/i }));
     await waitFor(() => expect(onRemove).toHaveBeenCalled());
   });
+
+  it('avisa de la imagen elegida, deja guardarla al formulario y no pierde el foco', async () => {
+    const blob = new Blob(['x']);
+    prepare.mockResolvedValue(blob);
+    const onPendingChange = vi.fn();
+    const { container } = setup({ onPendingChange, savedByForm: true });
+    fireEvent.change(container.querySelector('input[type="file"]')!, {
+      target: { files: [pngFile()] },
+    });
+    await waitFor(() => expect(onPendingChange).toHaveBeenLastCalledWith({ blob }));
+    expect(screen.queryByRole('button', { name: /Guardar imagen/i })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Descartar' }));
+    expect(onPendingChange).toHaveBeenLastCalledWith(null);
+    expect(screen.getByRole('button', { name: 'Elegir imagen' })).toHaveFocus();
+  });
 });

@@ -99,8 +99,7 @@ export default function ResetPassword() {
         </form>
       ) : (
         <p role="alert" className="m-0 leading-[1.5]">
-          Este enlace no es válido. Pide otro desde «Continuar con email» → «¿Has olvidado la
-          contraseña?».
+          Este enlace no es válido. Pide otro al entrar, en «¿Has olvidado la contraseña?».
         </p>
       )}
       <Link to="/" className="underline inline-flex items-center min-h-11 mt-4 text-[0.9375rem]">

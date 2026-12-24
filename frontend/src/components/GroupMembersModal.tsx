@@ -64,8 +64,8 @@ export default function GroupMembersModal({
   imageUrl?: string | null;
   onClose: () => void;
   onCodeRegenerated: (newCode: string) => void;
-  /** Devuelve si se ha guardado. */
-  onSaveSettings: (settings: { name: string; rules: string }) => Promise<boolean>;
+  /** Solo lo que cambia: lo demás puede haberlo tocado otro administrador. Devuelve si se ha guardado. */
+  onSaveSettings: (settings: { name?: string; rules?: string }) => Promise<boolean>;
   onDelete: () => Promise<boolean>;
   onUploadImage: (blob: Blob) => Promise<void>;
   onRemoveImage: () => Promise<void>;
@@ -223,7 +223,10 @@ export default function GroupMembersModal({
     setNotice('');
     try {
       if (settingsDirty) {
-        const ok = await onSaveSettings?.({ name: trimmedName, rules: rulesText });
+        const ok = await onSaveSettings?.({
+          ...(nameDirty && { name: trimmedName }),
+          ...(rulesDirty && { rules: rulesText }),
+        });
         if (ok === false) {
           setActionError('No se pudieron guardar los cambios. Inténtalo de nuevo.');
           return;
