@@ -4,7 +4,7 @@ import toast from 'react-hot-toast';
 import { ListChecks } from 'lucide-react';
 import { fetchCompetitions, fetchMatchSelection, saveMatchSelection } from '../../services/api';
 import { queryKeys } from '../../services/queryKeys';
-import type { Group, MatchSelectionView } from '../../types/api';
+import type { Group } from '../../types/api';
 import { confirmAction } from '../../utils/confirmAction';
 import { errorMessage } from '../../utils/errors';
 import { plural } from '../../utils/format';
@@ -45,7 +45,8 @@ const sameIds = (left: number[], right: number[]) =>
 export default function LeagueMatchesSection({ group }: { group: Group }) {
   const queryClient = useQueryClient();
   const queryKey = queryKeys.matchSelection(group.id);
-  const selection = useQuery({ queryKey, queryFn: () => fetchMatchSelection(group.id) });
+  const queryFn = () => fetchMatchSelection(group.id);
+  const selection = useQuery({ queryKey, queryFn });
   const [editing, setEditing] = useState<SelectionValue | null>(null);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -83,26 +84,28 @@ export default function LeagueMatchesSection({ group }: { group: Group }) {
         }))
       : undefined;
 
-  const save = async (value: SelectionValue, current: MatchSelectionView) => {
+  const save = async (value: SelectionValue) => {
     const problem = selectionError(value);
     if (problem) {
       setError(problem);
       return;
     }
-    const removed = removedPredictions(value, current.matches);
-    if (
-      removed > 0 &&
-      !(await confirmAction({
-        title: 'Quitar partidos con predicciones',
-        message: `Se ${removed === 1 ? 'borrará' : 'borrarán'} ${plural(removed, 'predicción', 'predicciones')} de partidos que aún no han empezado. No da ni quita puntos a nadie, pero no se puede deshacer.`,
-        confirmLabel: 'Quitar y borrar',
-      }))
-    ) {
-      return;
-    }
     setError('');
     setSaving(true);
     try {
+      // Lo cargado al abrir puede ser de hace minutos: se cuentan las predicciones que hay ahora.
+      const current = await queryClient.fetchQuery({ queryKey, queryFn, staleTime: 0 });
+      const removed = removedPredictions(value, current.matches);
+      if (
+        removed > 0 &&
+        !(await confirmAction({
+          title: 'Quitar partidos con predicciones',
+          message: `Se ${removed === 1 ? 'borrará' : 'borrarán'} ${plural(removed, 'predicción', 'predicciones')} de partidos que aún no han empezado. No da ni quita puntos a nadie, pero no se puede deshacer.`,
+          confirmLabel: 'Quitar y borrar',
+        }))
+      ) {
+        return;
+      }
       const result = await saveMatchSelection(
         group.id,
         toRequest(value, matches ?? current.matches),
@@ -171,7 +174,7 @@ export default function LeagueMatchesSection({ group }: { group: Group }) {
           className="custom-admin-form outline-none"
           onSubmit={(event) => {
             event.preventDefault();
-            void save(editing, view);
+            void save(editing);
           }}
         >
           {changedCompetitions && <CalendarImportNotice calendar={calendar.data} />}
