@@ -233,15 +233,14 @@ public class MatchdayStatsService {
             }
         }
         CustomLockService.LockState lock = customLockService.state(edition);
-        Instant now = Instant.now();
         List<Match> requested = new ArrayList<>();
         for (Long matchId : new LinkedHashSet<>(matchIds)) {
             int[] at = positions.get(matchId);
             if (at == null) continue;
             Match match = byId.get(matchId);
             if (match.getHomeTeam() == null || match.getAwayTeam() == null) continue;
-            if (lock.fullyLocked() || lock.pickLocked(at[0], at[1])
-                    || isRevealed(match, null, edition.isLocked(), now)) {
+            // Que el cruce haya empezado no basta: con una fecha fija posterior, el cuadro aún se puede cambiar.
+            if (edition.isLocked() || lock.fullyLocked() || lock.pickLocked(at[0], at[1])) {
                 requested.add(match);
             }
         }
