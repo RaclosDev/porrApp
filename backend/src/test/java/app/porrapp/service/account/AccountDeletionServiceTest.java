@@ -58,7 +58,7 @@ class AccountDeletionServiceTest {
     @Test
     void deletesPredictionsMembershipsAndTheAccount() {
         Prediction prediction = new Prediction();
-        Membership membership = Membership.builder().user(user).build();
+        Membership membership = Membership.builder().user(user).league(League.builder().id(3L).build()).build();
         when(leagueRepository.findByAdminUserId(7L)).thenReturn(List.of());
         when(predictionRepository.findByUserId(7L)).thenReturn(List.of(prediction));
         when(membershipRepository.findByUserId(7L)).thenReturn(List.of(membership));
@@ -67,6 +67,7 @@ class AccountDeletionServiceTest {
 
         InOrder order = inOrder(predictionRepository, membershipRepository, prizesService,
                 userAccountRepository);
+        order.verify(prizesService).rememberLeaver(3L, 7L);
         order.verify(predictionRepository).clearPaymentMarkedBy(7L);
         order.verify(predictionRepository).deleteAll(List.of(prediction));
         order.verify(membershipRepository).deleteAll(List.of(membership));
