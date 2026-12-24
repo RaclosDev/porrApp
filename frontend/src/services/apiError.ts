@@ -21,5 +21,8 @@ export const UNREACHABLE_ERROR_MESSAGE =
 export const TIMEOUT_ERROR_MESSAGE =
   'El servidor no responde. Inténtalo de nuevo en unos segundos.';
 
+/** El servidor dice que ese código de invitación no vale; los demás fallos pueden ser pasajeros. */
+export const isCodeRejection = (status: number) => [400, 404, 410].includes(status);
+
 export const isApiError = (err: unknown, status?: number): err is ApiError =>
   err instanceof ApiError && (status === undefined || err.status === status);
