@@ -154,6 +154,26 @@ class MultiCompetitionLeagueIntegrationTest {
     }
 
     @Test
+    @DisplayName("Con premios puestos no se añaden ni se quitan jornadas ya empezadas; las que faltan por jugar, sí")
+    void prizesKeepTheStartedRounds() {
+        UserAccount admin = user();
+        Instant past = Instant.now().minus(java.time.Duration.ofDays(20));
+        Match tenth = match(laliga, madrid, barcelona, "Jornada 10", past);
+        Match ninth = match(laliga, barcelona, madrid, "Jornada 9", past.minus(java.time.Duration.ofDays(7)));
+        League league = create(admin, pick(List.of(laliga), tenth, clasico));
+        prizes.save(new app.porrapp.model.LeaguePrizes(league.getId(), "{}", Instant.now()));
+
+        for (var request : List.of(pick(List.of(laliga), ninth, tenth, clasico), pick(List.of(laliga), clasico))) {
+            assertThatThrownBy(() -> selectionService.update(league.getId(), admin.getGoogleEmail(), request))
+                    .isInstanceOf(BusinessException.class).hasMessageContaining("jornadas ya empezadas");
+        }
+        selectionService.update(league.getId(), admin.getGoogleEmail(), pick(List.of(laliga), tenth, laligaNextWeek));
+
+        prizes.deleteById(league.getId());
+        selectionService.update(league.getId(), admin.getGoogleEmail(), pick(List.of(laliga), ninth, tenth, clasico));
+    }
+
+    @Test
     @DisplayName("Partidos sueltos de tres competiciones, agrupados por semana y no por la jornada de cada una")
     void looseMatchesGroupedByWeek() {
         UserAccount admin = user();

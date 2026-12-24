@@ -366,16 +366,30 @@ public class MatchSelectionService {
     public MatchSelectionDTO update(Long leagueId, String email, MatchSelectionRequest request) {
         Edition edition = adminEdition(leagueId, email);
         if (edition.isLocked()) throw BusinessException.conflict("La liga ya está cerrada");
+        if (!prizesRepository.existsById(leagueId)) return apply(edition, request);
         boolean weeks = edition.isMultiCompetition();
+        Instant now = Instant.now();
+        Set<String> startedBefore = startedRounds(edition, now);
         MatchSelectionDTO result = apply(edition, request);
         // Los premios van por el nombre de cada jornada: al pasar a semanas, o al revés, cambiarían hasta los pagos ya
         // terminados. Al rechazarlo se deshace todo lo de arriba.
-        if (weeks != edition.isMultiCompetition() && prizesRepository.existsById(leagueId)) {
+        if (weeks != edition.isMultiCompetition()) {
             throw BusinessException.conflict(weeks
                     ? "Los premios de la liga van por semanas: quítalos antes de dejar una sola competición"
                     : "Los premios de la liga van por jornadas: quítalos antes de juntar otra competición");
         }
+        // Cada pago son N jornadas seguidas: una más o una menos entre las ya empezadas movería todos los siguientes.
+        if (!startedBefore.equals(startedRounds(edition, now))) {
+            throw BusinessException.conflict(
+                    "Con premios puestos no se añaden ni se quitan jornadas ya empezadas: cambiarían los pagos terminados");
+        }
         return result;
+    }
+
+    private Set<String> startedRounds(Edition edition, Instant now) {
+        return leagueCalendar(edition).stream()
+                .filter(match -> match.getMatchDate() != null && !match.getMatchDate().isAfter(now))
+                .map(match -> MatchRound.label(edition, match)).collect(Collectors.toSet());
     }
 
     /**

@@ -60,6 +60,8 @@ export interface LeagueDraft {
   image: string | null;
   /** Clave de idempotencia del envío en curso: un reintento devuelve la misma liga. */
   creationKey: string | null;
+  /** Lo que se envió con esa clave, sin el nombre: con otra cosa ya es otra liga, y necesita otra clave. */
+  sentRequest: string | null;
 }
 
 export const emptyDraft = (): LeagueDraft => ({
@@ -87,6 +89,7 @@ export const emptyDraft = (): LeagueDraft => ({
   rules: '',
   image: null,
   creationKey: null,
+  sentRequest: null,
 });
 
 export const selectedCompetition = (draft: LeagueDraft, ctx: DraftContext) =>
