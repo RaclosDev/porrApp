@@ -49,6 +49,8 @@ export interface PrizePeriod {
   closed: boolean;
   /** Lleva la jornada en curso según el servidor, que no cuenta adelantados ni aplazados. */
   current: boolean;
+  /** Se jugó entero antes de tiempo y se guardó aparte: no dice por dónde va la liga. */
+  apart: boolean;
   /** Lo que ha puesto cada uno en él. */
   feeCents: number;
   /** Jornadas que cubre; vacío si la liga no va por jornadas. */
@@ -221,36 +223,42 @@ export function prizePeriods({
   const indexOf = (label: string | null) => rounds.findIndex((round) => round.label === label);
   const from = Math.max(0, indexOf(config.fromRound));
   const previous = config.previous ?? [];
+  // Un pago adelantado que ya se jugó va aparte, con lo que valía; los demás se cuentan como si no estuviera.
+  const ahead = previous.filter((terms) => terms.from);
+  const earlier = previous.filter((terms) => !terms.from);
   // «Hasta» no recorta un pago anterior al cambio.
   const chosen = indexOf(config.toRound);
-  const to = chosen < 0 ? -1 : Math.max(chosen, ...previous.map(({ through }) => indexOf(through)));
+  const to = chosen < 0 ? -1 : Math.max(chosen, ...earlier.map(({ through }) => indexOf(through)));
   const end = to >= from ? to : rounds.length - 1;
-  const chunks: { chunk: MatchdayPoints[]; terms: Terms; full: boolean }[] = [];
-  for (let start = from; start <= end;) {
+  const chunks: { chunk: MatchdayPoints[]; terms: Terms; full: boolean; apart?: boolean }[] = ahead
+    .map((terms) => ({
+      chunk: rounds.slice(Math.max(0, indexOf(terms.from ?? null)), indexOf(terms.through) + 1),
+      terms,
+      full: true,
+      apart: true,
+    }))
+    .filter(({ chunk }) => chunk.length > 0);
+  const played = new Set(chunks.flatMap(({ chunk }) => chunk));
+  let rest = rounds.slice(from, end + 1).filter((round) => !played.has(round));
+  while (rest.length) {
+    const start = rounds.indexOf(rest[0]);
     // Los pagos anteriores al que estaba en curso cuando se cambiaron los ajustes van con lo que valía entonces.
-    const paid =
-      previous.find(
-        (terms) => terms.from && indexOf(terms.from) <= start && indexOf(terms.through) >= start,
-      ) ?? previous.find((terms) => !terms.from && indexOf(terms.through) >= start);
+    const paid = earlier.find((terms) => indexOf(terms.through) >= start);
     const terms = paid ?? config;
-    // Un pago adelantado ya jugado se queda entero: el de antes acaba donde empieza.
-    const ahead = previous
-      .map(({ from: first }) => indexOf(first ?? null))
-      .filter((i) => i > start);
-    const until = Math.min(end, ...ahead.map((index) => index - 1));
-    const last = paid ? Math.min(until, indexOf(paid.through)) : until;
-    const size = terms.roundsPerPayment || last - start + 1;
-    const chunk = rounds.slice(start, Math.min(start + size, last + 1));
-    const full =
-      Boolean(paid) || to >= from || last < end || chunk.length === terms.roundsPerPayment;
+    const sameTerms = paid
+      ? rest.filter((round) => rounds.indexOf(round) <= indexOf(paid.through))
+      : rest;
+    const chunk = sameTerms.slice(0, terms.roundsPerPayment || undefined);
+    const full = Boolean(paid) || to >= from || chunk.length === terms.roundsPerPayment;
     chunks.push({ chunk, terms, full });
-    start += chunk.length;
+    rest = rest.slice(chunk.length);
   }
+  chunks.sort((a, b) => rounds.indexOf(a.chunk[0]) - rounds.indexOf(b.chunk[0]));
   if (!chunks.length) {
     chunks.push({ chunk: [], terms: (ended && previous[0]) || config, full: false });
   }
 
-  return chunks.map(({ chunk, terms, full }) => {
+  return chunks.map(({ chunk, terms, full, apart = false }) => {
     // Toda la competición: el premio final va por la clasificación general, con pichichi y demás extras.
     const whole =
       !terms.roundsPerPayment &&
@@ -284,6 +292,7 @@ export function prizePeriods({
       status,
       closed: status === 'done' && (ended || full),
       current: chunk.some((round) => round.current),
+      apart,
       feeCents: terms.feeCents,
       labels: chunk.map((round) => round.label),
       players: inPlay,
@@ -366,11 +375,13 @@ const TERMS: (keyof PrizesConfig)[] = [
  * esperen un partido aplazado, y los posteriores ya terminados. `last` es el último de los seguidos, y `ahead`
  * los que se adelantaron enteros, con alguno por empezar en medio.
  */
-export function keptPeriods(periods: PrizePeriod[]) {
+export function keptPeriods(all: PrizePeriod[]) {
+  const periods = all.filter((period) => !period.apart);
   const inCourse = periods.findIndex((period) => period.current);
   const base = inCourse < 0 ? currentPeriodIndex(periods) : inCourse;
   const gap = periods.findIndex((period, index) => index >= base && period.status === 'upcoming');
-  const reach = gap < 0 ? periods.length : gap;
+  // Si queda algo por empezar, el que lleva la jornada en curso es el primero que cambia.
+  const reach = gap < 0 ? periods.length : inCourse < 0 || periods[base].closed ? gap : base;
   const last = periods
     .slice(0, reach)
     .filter((period, index) => index === base - 1 || (index >= base && period.closed))
@@ -398,7 +409,7 @@ export function withPaidKept(saved: PrizeInput, changed: PrizesConfig): PrizesCo
   if (last && !previous.some((old) => !old.from && indexOf(old.through) >= indexOf(through)))
     added.push({ through, ...terms });
   for (const { labels } of ahead)
-    if (!previous.some((old) => old.from === labels[0]))
+    if (!previous.some((old) => !old.from && indexOf(old.through) >= indexOf(labels[0])))
       added.push({ from: labels[0], through: labels.at(-1) ?? '', ...terms });
   return added.length ? { ...next, previous: [...previous, ...added] } : next;
 }
@@ -445,14 +456,15 @@ export function togglePrizePlayers(
  * El pago que interesa abrir: el último que ha empezado. Uno viejo con un partido aplazado no lo retiene, y
  * uno recién acabado sigue a la vista hasta que empieza el siguiente. Uno adelantado no quita el sitio al que está en curso.
  */
-export function currentPeriodIndex(periods: PrizePeriod[]): number {
+export function currentPeriodIndex(all: PrizePeriod[]): number {
+  const periods = all.filter((period) => !period.apart);
   const last = periods.map((period) => period.status !== 'upcoming').lastIndexOf(true);
   const inCourse = periods.findIndex((period) => period.current);
-  if (last < 0) return 0;
+  if (last < 0) return Math.max(0, all.indexOf(periods[0]));
   const ahead =
     periods[last].status === 'live' ||
     periods.slice(Math.max(inCourse, 0), last).some((period) => period.status === 'upcoming');
-  return ahead && inCourse >= 0 ? Math.min(inCourse, last) : last;
+  return all.indexOf(periods[ahead && inCourse >= 0 ? Math.min(inCourse, last) : last]);
 }
 
 /** Lo que lleva cada uno en los pagos dados, de quien más gana a quien menos. */

@@ -255,6 +255,97 @@ describe('cambiar la cuota, el reparto o el tamaño del pago a mitad', () => {
     expect(pots(12, late)).toEqual([5, 5, 5, 5, 5, 5, 10, 10, 20, 20, 20, 5, 30, 30]);
   });
 
+  it('con una jornada adelantada en medio, lo demás se reparte como si no estuviera', () => {
+    const rounds = Array.from({ length: 12 }, (_, i) => ({
+      ...round(i + 1, { 1: 9 }, i < 4 || i === 9 ? 'done' : 'upcoming'),
+      current: i === 4,
+    }));
+    const saved = config({ roundsPerPayment: 1, feeCents: 100 });
+    const at = { ...input(saved, 0), rounds };
+    const pays = (over: Partial<PrizesConfig>) =>
+      prizePeriods({ ...at, config: withPaidKept(at, { ...saved, ...over }) })
+        .slice(4)
+        .map((p) => [p.labels.map((label) => Number(label.slice(8))), p.feeCents]);
+    expect(pays({ roundsPerPayment: null, feeCents: 5000 })).toEqual([
+      [[5, 6, 7, 8, 9, 11, 12], 5000],
+      [[10], 100],
+    ]);
+    expect(pays({ roundsPerPayment: 3, feeCents: 300 })).toEqual([
+      [[5, 6, 7], 300],
+      [[8, 9, 11], 300],
+      [[10], 100],
+      [[12], 300],
+    ]);
+    expect(pays({ feeCents: 200, toRound: 'Jornada 7' })).toEqual([
+      [[5], 200],
+      [[6], 200],
+      [[7], 200],
+      [[10], 100],
+    ]);
+    // Aunque la que está en curso ya haya empezado y la adelantada sea la siguiente.
+    const next = rounds.map((item, i) => ({
+      ...item,
+      ...(i === 8 ? round(9, { 1: 9 }, 'live') : i < 8 ? round(i + 1, { 1: 9 }) : {}),
+      current: i === 8,
+    }));
+    const live = { ...at, rounds: next };
+    const changed = prizePeriods({
+      ...live,
+      config: withPaidKept(live, { ...saved, feeCents: 200 }),
+    });
+    expect(changed.slice(7).map((p) => p.feeCents)).toEqual([100, 200, 100, 200, 200]);
+  });
+
+  it('con una adelantada guardada aparte, un segundo cambio no cobra dos veces ni parte lo terminado', () => {
+    /** Va la jornada `now`, empezada; la 10 se jugó antes de tiempo. */
+    const at = (now: number, saved: PrizesConfig) => ({
+      ...input(saved, 0),
+      rounds: Array.from({ length: 12 }, (_, i) => ({
+        ...round(
+          i + 1,
+          { 1: 9 },
+          i + 1 < now || i === 9 ? 'done' : i + 1 === now ? 'live' : 'upcoming',
+        ),
+        current: i + 1 === now,
+      })),
+    });
+    const pays = (now: number, saved: PrizesConfig) =>
+      prizePeriods(at(now, saved))
+        .slice(4)
+        .map((p) => [p.labels.map((label) => Number(label.slice(8))).join(' '), p.feeCents]);
+    const change = (now: number, saved: PrizesConfig, over: Partial<PrizesConfig>) =>
+      withPaidKept(at(now, saved), { ...saved, ...over });
+    const each = config({ roundsPerPayment: 1, feeCents: 100 });
+
+    const once = change(5, each, { roundsPerPayment: null, feeCents: 5000 });
+    expect(pays(6, change(6, once, { feeCents: 6000 }))).toEqual([
+      ['5 6 7 8 9 11 12', 6000],
+      ['10', 100],
+    ]);
+    expect(currentPeriodIndex(prizePeriods(at(12, once)))).toBe(4);
+
+    const threes = change(5, each, { roundsPerPayment: 3, feeCents: 300 });
+    expect(pays(12, change(12, threes, { feeCents: 900 }))).toEqual([
+      ['5 6 7', 300],
+      ['8 9 11', 300],
+      ['10', 100],
+      ['12', 900],
+    ]);
+
+    const until = change(5, each, { toRound: 'Jornada 7', feeCents: 200 });
+    expect(pays(7, change(7, until, { feeCents: 400 }))).toEqual([
+      ['5', 200],
+      ['6', 200],
+      ['7', 400],
+      ['10', 100],
+    ]);
+    // Guardado antes de apuntar las adelantadas aparte: la ya jugada no cambia.
+    const { roundPercent, shares } = each;
+    const terms = { feeCents: 100, roundsPerPayment: 1, roundPercent, shares };
+    const old = { ...each, feeCents: 200, previous: [{ through: 'Jornada 10', ...terms }] };
+    expect(pays(6, change(6, old, { feeCents: 300 }))[5]).toEqual(['10', 100]);
+  });
+
   describe('con una jornada aplazada', () => {
     /** Doce jornadas jugadas de veinte, con la 7 pendiente: el pago actual es el de la 11 a la 15. */
     const rounds = Array.from({ length: 20 }, (_, i) =>
