@@ -430,10 +430,6 @@
     font-size: 1rem;
   }
 
-  .board-winner-btn.is-on {
-    border: 2px solid var(--ink);
-  }
-
   .board-points-list {
     display: grid;
     gap: 8px;

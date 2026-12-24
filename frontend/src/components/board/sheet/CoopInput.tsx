@@ -8,7 +8,7 @@ import type { EntryInputProps } from './sheetTypes';
 export default function CoopInput(props: EntryInputProps) {
   const { match, actions, editing } = props;
   const side = match.sides[0];
-  const [won, setWon] = useState<boolean | null>(null);
+  const [won, setWon] = useState<boolean | null>(() => savedValue(editing, side.id)?.won ?? null);
   const [points, setPoints] = useState(
     () => savedValue(editing, side.id)?.points?.toString() ?? '',
   );
@@ -22,7 +22,7 @@ export default function CoopInput(props: EntryInputProps) {
         <button
           type="button"
           aria-pressed={won === true}
-          className={`glass-btn board-winner-btn${won === true ? ' is-on' : ''}`}
+          className={`glass-btn board-winner-btn${won === true ? ' primary-btn' : ''}`}
           onClick={() => setWon(true)}
         >
           Hemos ganado
@@ -30,7 +30,7 @@ export default function CoopInput(props: EntryInputProps) {
         <button
           type="button"
           aria-pressed={won === false}
-          className={`glass-btn board-winner-btn${won === false ? ' is-on' : ''}`}
+          className={`glass-btn board-winner-btn${won === false ? ' primary-btn' : ''}`}
           onClick={() => setWon(false)}
         >
           Hemos perdido

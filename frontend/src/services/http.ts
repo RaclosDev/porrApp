@@ -69,8 +69,15 @@ export function setAuthToken(token: string | null): void {
   else if (token === null) boundRevision = safeLocal.getItem(SESSION_REVISION_KEY);
 }
 
+let tokenListener: (() => void) | undefined;
+/** Avisa en cuanto cambia el token: el canal en directo lo necesita para saber quién escucha. */
+export const onAuthToken = (listener?: () => void) => {
+  tokenListener = listener;
+};
+
 function storeAuthToken(token: string | null): void {
   accessToken = token;
+  tokenListener?.();
   if (token) {
     safeLocal.setItem(SESSION_HINT_KEY, '1');
   } else {

@@ -4,6 +4,7 @@ import type { Group, Match } from '../types/api';
 import { tournamentKey } from '../services/endpoints/organizedTournaments';
 import { queryKeys } from '../services/queryKeys';
 import { getAuthToken } from '../services/api';
+import { onAuthToken } from '../services/http';
 import { DEMO } from '../demo/mode';
 import { setSocketConnected } from '../services/socketStatus';
 
@@ -159,6 +160,20 @@ export function useWebSocket(queryClient: QueryClient) {
     /** Latidos sin respuesta: cualquier mensaje del servidor los pone a cero. */
     let unanswered = 0;
 
+    let sentToken: string | null | undefined;
+    // Los avisos de una liga privada solo llegan a sus miembros: el servidor necesita saber quién está
+    // conectado. Al arrancar, el canal se abre antes de recuperar la sesión: el token va en cuanto existe.
+    const sendAuth = () => {
+      const token = getAuthToken();
+      if (ws?.readyState !== WebSocket.OPEN || token === sentToken) return;
+      const late = sentToken === null;
+      sentToken = token;
+      ws.send(JSON.stringify({ type: 'AUTH', token }));
+      // Lo que haya cambiado mientras el canal era anónimo no se avisó.
+      if (late) invalidateAll(queryClient, [queryKeys.trackers(), queryKeys.poker()]);
+    };
+    onAuthToken(sendAuth);
+
     const ping = (socket: WebSocket) => {
       unanswered++;
       socket.send(JSON.stringify({ type: 'PING' }));
@@ -194,10 +209,8 @@ export function useWebSocket(queryClient: QueryClient) {
           invalidateAll(queryClient, RECONNECT_KEYS);
           disconnected = false;
         }
-        // Los avisos de una liga privada solo llegan a sus miembros: el servidor necesita
-        // saber quién está conectado. Se reenvía si el token cambia (refresco, login o logout).
-        let sentToken = getAuthToken();
-        socket.send(JSON.stringify({ type: 'AUTH', token: sentToken }));
+        sentToken = undefined;
+        sendAuth();
         wsPingInterval = setInterval(() => {
           if (socket.readyState === WebSocket.OPEN) {
             if (unanswered >= MAX_UNANSWERED) {
@@ -206,11 +219,6 @@ export function useWebSocket(queryClient: QueryClient) {
             }
             // Abrirse no basta: si se cortase al momento, volvería a insistir sin espera.
             attempts = 0;
-            const token = getAuthToken();
-            if (token !== sentToken) {
-              sentToken = token;
-              socket.send(JSON.stringify({ type: 'AUTH', token }));
-            }
             ping(socket);
           }
         }, PING_MS);
@@ -333,6 +341,7 @@ export function useWebSocket(queryClient: QueryClient) {
 
     return () => {
       disposed = true;
+      onAuthToken();
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('online', reconnectNow);
       setSocketConnected(false);

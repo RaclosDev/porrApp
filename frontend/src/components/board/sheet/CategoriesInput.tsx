@@ -2,6 +2,7 @@ import type { BoardSide } from '../../../services/endpoints/board';
 import { correctionTitle } from '../boardFormat';
 import EntryButtons from './EntryButtons';
 import SideFaces from './SideFaces';
+import WrongCell from './WrongCell';
 import { roundFieldsOf, sendEntry, useCells } from './entryValues';
 import type { EntryInputProps } from './sheetTypes';
 
@@ -11,7 +12,7 @@ export default function CategoriesInput(props: EntryInputProps) {
   const cells = useCells(match, editing);
   const roundFields = roundFieldsOf(match);
   const sum = (side: BoardSide) =>
-    roundFields.reduce((total, field) => total + (cells.value(side.id, field.key) ?? 0), 0);
+    roundFields.reduce((total, field) => total + (cells.value(side.id, field.key) || 0), 0);
   const any = match.sides.some((side) =>
     roundFields.some((field) => cells.value(side.id, field.key) !== null),
   );
@@ -64,10 +65,11 @@ export default function CategoriesInput(props: EntryInputProps) {
           </tfoot>
         </table>
       </div>
+      <WrongCell text={cells.wrong} />
       <EntryButtons
         saveLabel="Guardar resultado"
         editing={!!editing}
-        disabled={actions.busy || !any}
+        disabled={actions.busy || !any || !!cells.wrong}
         onSave={() =>
           void sendEntry(
             props,

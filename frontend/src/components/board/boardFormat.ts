@@ -229,14 +229,23 @@ export function pointSystemOf(rules: BoardRules): PointSystemId {
   );
 }
 
+/**
+ * Los puntos del juego valen como puntos de liga, salvo donde gana quien menos suma o el más rápido:
+ * ahí el último se llevaría más (la misma regla que en el servidor).
+ */
+export const gamePointsFit = (sheet: BoardSheet, rules: BoardRules) =>
+  (sheet !== 'ROUND_POINTS' && sheet !== 'FINAL') ||
+  rules.direction !== 'LOW' ||
+  rules.mode === 'ELIMINATION';
+
 /** Puntos de liga de un juego, en texto: «1.º 3 · 2.º 1», «1 por cada rival superado · cuenta doble». */
-export function leaguePointsSummary(rules: BoardRules): string {
+export function leaguePointsSummary(rules: BoardRules, sheet: BoardSheet): string {
   if (rules.leagueSystem === 'MANUAL') return 'se reparten a mano al terminar';
   const table = rules.leaguePoints?.length ? rules.leaguePoints : [3, 1];
   const parts = [
     rules.leagueSystem === 'SIZE'
       ? '1 por cada rival superado'
-      : rules.leagueSystem === 'GAME'
+      : rules.leagueSystem === 'GAME' && gamePointsFit(sheet, rules)
         ? 'los de la propia partida'
         : table.map((points, index) => `${index + 1}.º ${points}`).join(' · '),
   ];

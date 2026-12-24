@@ -27,7 +27,7 @@ export default function TimeInput(props: EntryInputProps) {
     const value = Number(own.m || 0) * 60 + Number(own.s || 0);
     return Number.isFinite(value) ? Math.round(value) : null;
   };
-  const complete = match.sides.every((side) => seconds(side.id) !== null);
+  const complete = match.sides.every((side) => (seconds(side.id) ?? 0) > 0);
   const setTime = (sideId: number, part: 'm' | 's', text: string) =>
     setTimes((current) => ({
       ...current,

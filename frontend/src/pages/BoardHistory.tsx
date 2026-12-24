@@ -73,7 +73,14 @@ export default function BoardHistory({ leagueId }: { leagueId: string }) {
               </header>
               <p className="poker-note first-letter:uppercase">
                 {night.title ? `${formatDay(night.playedOn)} · ` : ''}
-                {night.format ? `${FORMATS[night.format]} · ` : ''}
+                {night.format && (
+                  <>
+                    <Link className="underline" to={`/torneo?n=${night.id}`}>
+                      {FORMATS[night.format]}
+                    </Link>
+                    {' · '}
+                  </>
+                )}
                 {done} {done === 1 ? 'partida' : 'partidas'}
                 {open > 0 ? ` · ${open} en juego` : ''}
               </p>

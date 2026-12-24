@@ -12,6 +12,7 @@ import BoardTournament from '../../pages/BoardTournament';
 import BoardWatch from '../../pages/BoardWatch';
 import { request } from '../../services/http';
 import { ApiError } from '../../services/apiError';
+import { confirmAction } from '../../utils/confirmAction';
 import { shareResult } from '../../components/board/shareCard';
 import { finished, league, match, summary } from '../boardFixtures';
 import type {
@@ -281,6 +282,29 @@ describe('Mesa de la liga de juegos', () => {
     await waitFor(() => expect(sent('PUT', '/board/9/me')).toBeDefined());
   });
 
+  it('la quedada de hoy se ve y se contesta; un torneo de otro día sin acabar tiene su enlace', async () => {
+    state.league = league({
+      tonight: {
+        ...league().tonight!,
+        scheduled: true,
+        matches: [],
+        attendance: [{ playerId: 13, answer: 'YES' }],
+      },
+      upcoming: [],
+      openTournaments: [{ nightId: 7, playedOn: '2026-12-02', gameName: 'Magic' }],
+    });
+    show('/');
+    expect(await screen.findByRole('heading', { name: 'Quedada de hoy' })).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'Van' })).toHaveTextContent('Carlos');
+    expect(screen.getByRole('heading', { name: 'Torneo de Magic' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ver el torneo' })).toHaveAttribute(
+      'href',
+      '/torneo?n=7',
+    );
+    fireEvent.click(screen.getByRole('radio', { name: 'Voy' }));
+    await waitFor(() => expect(sent('PUT', '/nights/1/answer')).toBeDefined());
+  });
+
   it('liga vacía: la mesa libre explica que no hace falta preparar nada', async () => {
     state.league = league({ games: [], playing: [], tonight: null, upcoming: [], leader: null });
     vi.mocked(request).mockImplementation(async (path, options) =>
@@ -456,6 +480,7 @@ describe('Hoja de la partida', () => {
       },
       { entries: [] },
     );
+    state.match.sides[1].name = 'Las Fieras';
     show('/partida?m=501');
     fireEvent.click(await screen.findByRole('button', { name: 'Cambiar equipos' }));
     expect(screen.getByRole('heading', { name: 'Equipos' })).toBeInTheDocument();
@@ -468,6 +493,8 @@ describe('Hoja de la partida', () => {
     await waitFor(() => expect(sent('PUT', '/matches/501/sides')).toBeDefined());
     expect(sent('PUT', '/matches/501/sides')?.json).toMatchObject({
       expectedVersion: state.match.version,
+      sides: [[11, 13], [12]],
+      sideNames: ['', 'Las Fieras'],
     });
 
     fireEvent.change(await screen.findByLabelText('Mano'), { target: { value: 'Ana' } });
@@ -601,6 +628,10 @@ describe('Ranking, historial, ficha y torneo', () => {
   it('historial por noches, compartir y cargar anteriores', async () => {
     show('/historico');
     expect(await screen.findByRole('heading', { name: 'Noche de Catan' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Torneo suizo' })).toHaveAttribute(
+      'href',
+      '/torneo?n=1',
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Compartir la noche' }));
     expect(shareResult).toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Ver quedadas anteriores' }));
@@ -663,6 +694,14 @@ describe('Ajustes de la liga', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Dani' }));
     chooseOption(getSelectMenu('Juntar con'), '12');
+    vi.mocked(confirmAction).mockResolvedValueOnce(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Juntar' }));
+    await waitFor(() =>
+      expect(confirmAction).toHaveBeenLastCalledWith(
+        expect.objectContaining({ title: '¿Juntar a Dani con Bea?' }),
+      ),
+    );
+    expect(sent('POST', '/players/14/merge')).toBeUndefined();
     fireEvent.click(screen.getByRole('button', { name: 'Juntar' }));
     await waitFor(() => expect(sent('POST', '/players/14/merge')).toBeDefined());
 

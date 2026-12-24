@@ -12,6 +12,7 @@ import {
   LIVE_SAFETY_POLL_MS,
   useLivePollInterval,
 } from '../../services/socketStatus';
+import { setAuthToken } from '../../services/http';
 
 /** Tiempo tras el que se ha aplicado seguro cualquier invalidación diferida. */
 const FLUSH_MS = 100 + INVALIDATION_JITTER_MS;
@@ -26,7 +27,10 @@ class FakeSocket {
   constructor() {
     FakeSocket.last = this;
   }
-  send() {}
+  sent: string[] = [];
+  send(data: string) {
+    this.sent.push(data);
+  }
   close() {}
 }
 
@@ -76,6 +80,24 @@ describe('useWebSocket', () => {
     act(() => vi.advanceTimersByTime(RESUME_CHECK_MS));
     expect(FakeSocket.last).toBe(alive);
     expect(invalidated).toEqual([]);
+  });
+
+  it('el token va en cuanto existe, sin esperar al latido, y recarga las ligas en directo una vez', () => {
+    const socket = open();
+    const auths = () =>
+      socket.sent.map((data) => JSON.parse(data)).filter(({ type }) => type === 'AUTH');
+    expect(auths()).toEqual([{ type: 'AUTH', token: null }]);
+    act(() => setAuthToken('uno'));
+    expect(auths()[1]).toEqual({ type: 'AUTH', token: 'uno' });
+    expect(invalidated).toEqual([['trackers'], ['poker']]);
+    // Rotar el token lo reenvía, pero no vuelve a pedir nada; cerrar la sesión deja el canal anónimo.
+    act(() => setAuthToken('dos'));
+    act(() => setAuthToken(null));
+    expect(auths().slice(2)).toEqual([
+      { type: 'AUTH', token: 'dos' },
+      { type: 'AUTH', token: null },
+    ]);
+    expect(invalidated).toHaveLength(2);
   });
 
   it('dos latidos seguidos sin contestar cambian el canal; contestando, no', () => {

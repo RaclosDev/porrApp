@@ -24,9 +24,10 @@ export const withoutPlayer = (league: BoardLeague, playerId: number): BoardLeagu
   };
 };
 
-/** Una quedada programada sale de la lista de próximas. */
+/** Una quedada programada (la de hoy o una próxima) desaparece. */
 export const withoutNight = (league: BoardLeague, nightId: number): BoardLeague => ({
   ...league,
+  tonight: league.tonight?.id === nightId ? null : league.tonight,
   upcoming: league.upcoming.filter((night) => night.id !== nightId),
 });
 
