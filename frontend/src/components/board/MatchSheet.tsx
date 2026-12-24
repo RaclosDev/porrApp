@@ -10,6 +10,7 @@ import ManualPoints from './sheet/ManualPoints';
 import SheetButtons from './sheet/SheetButtons';
 import SheetResult from './sheet/SheetResult';
 import SheetScore from './sheet/SheetScore';
+import { entryKey, useDrafts, useFormKey } from './sheet/draft';
 import { finishedText } from './sheet/finishedText';
 import type { SheetActions } from './sheet/sheetTypes';
 
@@ -58,9 +59,8 @@ export default function MatchSheet({ match, names, actions }: Props) {
     // Con la partida ya decidida solo queda terminarla (o corregir un apunte de la lista).
     !(match.state.finished && !single);
   // Con algo escrito sin guardar, el formulario sigue siendo el mismo aunque otro cierre la partida o la reabra.
-  const [draft, setDraft] = useState(false);
-  const [inputKey, setInputKey] = useState(reopened?.id);
-  if (!draft && inputKey !== reopened?.id) setInputKey(reopened?.id);
+  const { pending, on } = useDrafts();
+  const inputKey = useFormKey(pending.entry, entryKey(reopened));
 
   return (
     <div className="board-sheet">
@@ -90,7 +90,7 @@ export default function MatchSheet({ match, names, actions }: Props) {
         </div>
       )}
 
-      {actions && (canNote || draft) && (
+      {actions && (canNote || pending.entry) && (
         <EntryInput
           key={inputKey}
           match={match}
@@ -98,7 +98,7 @@ export default function MatchSheet({ match, names, actions }: Props) {
           actions={actions}
           editing={reopened}
           onInstantWin={setUndoWin}
-          onDraft={setDraft}
+          onDraft={on.entry}
           closed={!canNote}
         />
       )}
@@ -127,20 +127,36 @@ export default function MatchSheet({ match, names, actions }: Props) {
         </p>
       )}
 
-      {editable && manual && match.entries.length > 0 && (
-        <ManualPoints match={match} label={label} actions={actions} />
+      {actions && ((editable && manual && match.entries.length > 0) || pending.points) && (
+        <ManualPoints
+          match={match}
+          label={label}
+          actions={actions}
+          closed={!editable}
+          onDraft={on.points}
+        />
       )}
 
-      {match.entries.length > 0 &&
-        !(
-          single &&
-          match.entries.length === 1 &&
-          (playing ? !manual : match.sheet !== 'FINAL')
-        ) && <EntryList match={match} label={label} actions={editable ? actions : undefined} />}
+      {(pending.edit ||
+        (match.entries.length > 0 &&
+          !(
+            single &&
+            match.entries.length === 1 &&
+            (playing ? !manual : match.sheet !== 'FINAL')
+          ))) && (
+        <EntryList
+          match={match}
+          label={label}
+          actions={editable || pending.edit ? actions : undefined}
+          closed={!editable}
+          onDraft={on.edit}
+          written={pending.edit}
+        />
+      )}
 
       {/* Terminada, lo siguiente es la revancha: los datos extra van detrás. */}
       {actions && !playing && <SheetButtons match={match} actions={actions} />}
-      <FieldsPanel match={match} label={label} actions={actions} />
+      <FieldsPanel match={match} label={label} actions={actions} onDraft={on.fields} />
       {actions && playing && <SheetButtons match={match} actions={actions} />}
     </div>
   );

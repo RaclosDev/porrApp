@@ -75,6 +75,7 @@ export function useCounters(match: BoardMatch, editing?: BoardEntry) {
     ),
   );
   return {
+    all: extras,
     any: Object.values(extras).some((own) => Object.keys(own).length > 0),
     of: (sideId: number) => {
       const own = extras[sideId] ?? {};
@@ -109,7 +110,7 @@ export function useCells(match: BoardMatch, editing?: BoardEntry, parse = parseW
     ),
   );
   return {
-    any: Object.values(cells).some((own) => Object.values(own).some((text) => text.trim() !== '')),
+    all: cells,
     text: (sideId: number, key: string) => cells[sideId]?.[key] ?? '',
     value: (sideId: number, key: string) => parse(cells[sideId]?.[key]),
     /** Lo primero escrito que no es un número entero («1,5»): con ello no se puede guardar. */

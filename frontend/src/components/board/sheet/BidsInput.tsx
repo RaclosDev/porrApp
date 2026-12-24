@@ -4,15 +4,15 @@ import EntryButtons from './EntryButtons';
 import KeptDraft from './KeptDraft';
 import SideFaces from './SideFaces';
 import WrongCell from './WrongCell';
+import { useEntryDraft } from './draft';
 import { FROM_ZERO, parseUpTo, sendEntry, useCells } from './entryValues';
 import { takenText, useLateRound } from './lateRound';
 import type { EntryInputProps } from './sheetTypes';
 
 /** Bazas pedidas: lo que pide y lo que hace cada uno; los puntos salen solos. */
 export default function BidsInput(props: EntryInputProps) {
-  const { match, label, actions, editing, onDone } = props;
+  const { match, label, actions, editing, onDone, closed } = props;
   const cells = useCells(match, editing, parseUpTo);
-  const late = useLateRound(props, cells.any);
   const round = (side: BoardSide) => {
     const bid = cells.value(side.id, 'bid');
     const made = cells.value(side.id, 'made');
@@ -20,6 +20,24 @@ export default function BidsInput(props: EntryInputProps) {
     return { bid, made, points: bidPoints(bid, made) };
   };
   const complete = match.sides.every((side) => round(side) !== null);
+  const values = match.sides.map((side) => {
+    const result = round(side);
+    return {
+      sideId: side.id,
+      points: result?.points ?? 0,
+      won: false,
+      extras: { bid: result?.bid ?? 0, made: result?.made ?? 0 },
+    };
+  });
+  // A medias o con algo que no se entiende, no puede ser lo guardado.
+  const draft = useEntryDraft(props, cells.all, complete ? values : []);
+  const late = useLateRound(props, draft.written);
+  const notice = draft.notice ?? (late.late ? `${takenText(match)}.` : null);
+  const clear = () => {
+    cells.reset();
+    draft.done();
+  };
+  if (draft.hidden) return null;
   return (
     <section className="board-input" aria-label="Apuntar">
       <p className="field-label">
@@ -43,6 +61,7 @@ export default function BidsInput(props: EntryInputProps) {
                       inputMode="numeric"
                       aria-label={`Bazas que ${key === 'bid' ? 'pide' : 'hace'} ${label(side)}`}
                       value={cells.text(side.id, key)}
+                      readOnly={closed}
                       onChange={(event) => cells.set(side.id, key, event.target.value)}
                     />
                   </label>
@@ -58,29 +77,19 @@ export default function BidsInput(props: EntryInputProps) {
         })}
       </ul>
       <WrongCell text={cells.wrong} allowed={FROM_ZERO} />
-      {late.late && <KeptDraft text={`${takenText(match)}.`} onClear={cells.reset} />}
-      <EntryButtons
-        saveLabel="Apuntar ronda"
-        editing={!!editing}
-        disabled={actions.busy || !complete}
-        onSave={async () => {
-          if (late.doubtful() && !(await late.confirm())) return;
-          await sendEntry(
-            props,
-            match.sides.map((side) => {
-              const result = round(side);
-              return {
-                sideId: side.id,
-                points: result?.points ?? 0,
-                won: false,
-                extras: { bid: result?.bid ?? 0, made: result?.made ?? 0 },
-              };
-            }),
-            cells.reset,
-          );
-        }}
-        onCancel={onDone}
-      />
+      {notice && <KeptDraft text={notice} onClear={onDone ?? clear} />}
+      {!closed && (
+        <EntryButtons
+          saveLabel="Apuntar ronda"
+          editing={!!editing}
+          disabled={actions.busy || !complete}
+          onSave={async () => {
+            if (late.doubtful() && !(await late.confirm())) return;
+            await sendEntry(props, values, clear);
+          }}
+          onCancel={onDone}
+        />
+      )}
     </section>
   );
 }

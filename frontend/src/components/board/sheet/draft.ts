@@ -98,6 +98,7 @@ export function useDraft(options: DraftOptions) {
 
 /** Si un apunte dice lo mismo que se iba a guardar; lo que no se dice (`undefined`) no se compara. */
 const sameValues = (mine: BoardValue[], theirs: BoardValue[]) =>
+  mine.length > 0 &&
   mine.every((value) => {
     const other = theirs.find((item) => item.sideId === value.sideId);
     const keys = new Set([...Object.keys(value.extras ?? {}), ...Object.keys(other?.extras ?? {})]);

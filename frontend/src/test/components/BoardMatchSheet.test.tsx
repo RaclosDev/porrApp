@@ -178,6 +178,7 @@ describe('hoja de una partida', () => {
     fireEvent.change(screen.getAllByLabelText('Puntos de Ana')[1], { target: { value: '2' } });
     fireEvent.click(screen.getByRole('button', { name: 'Guardar corrección' }));
     await waitFor(() => expect(sheet.edit).toHaveBeenCalledWith(901, expect.any(Array)));
+    await waitFor(() => expect(screen.queryByText('Corregir ronda 1')).not.toBeInTheDocument());
 
     fireEvent.click(within(table).getAllByRole('row')[1]);
     fireEvent.click(screen.getByRole('button', { name: 'Borrar este apunte' }));

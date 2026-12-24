@@ -4,16 +4,26 @@ import { undoToast } from '../../../utils/undoToast';
 import ShownTotal from '../ShownTotal';
 import { formatTime, isSingleShot, signed } from '../boardFormat';
 import EntryInput from './EntryInput';
+import { entryKey, useFormKey } from './draft';
 import { roundFieldsOf } from './entryValues';
-import type { SheetPartProps } from './sheetTypes';
+import type { EntryInputProps, SheetPartProps } from './sheetTypes';
 
 /** Sin acciones, la lista es de solo lectura. */
-type Props = Omit<SheetPartProps, 'actions'> & Partial<Pick<SheetPartProps, 'actions'>>;
+type Props = Omit<SheetPartProps, 'actions'> &
+  Partial<Pick<SheetPartProps, 'actions'>> &
+  Pick<EntryInputProps, 'closed' | 'onDraft'> & {
+    /** La corrección abierta tiene algo sin guardar: no se cierra sola ni se cambia por otra. */
+    written?: boolean;
+  };
 
 /** Los apuntes hechos; tocar uno lo corrige. */
-export default function EntryList({ match, label, actions }: Props) {
-  const [editing, setEditing] = useState<number | null>(null);
-  const editingEntry = match.entries.find((entry) => entry.id === editing);
+export default function EntryList({ match, label, actions, closed, onDraft, written }: Props) {
+  // Se guarda el apunte y no solo cuál es: si otro lo borra, lo escrito sigue teniendo a qué referirse.
+  const [opened, setOpened] = useState<BoardEntry | null>(null);
+  const editing = opened?.id ?? null;
+  const live = match.entries.find((entry) => entry.id === editing);
+  const editingEntry = live ?? (written ? (opened ?? undefined) : undefined);
+  const formKey = useFormKey(written, entryKey(live));
   const editor = useRef<HTMLDivElement>(null);
   const openers = useRef(new Map<number, HTMLButtonElement>());
   // Al abrirse, el foco pasa al formulario (a la caja, para no sacar el teclado del móvil); al cerrarse, vuelve.
@@ -22,10 +32,14 @@ export default function EntryList({ match, label, actions }: Props) {
     editor.current?.focus({ preventScroll: true });
     editor.current?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
   }, [editing]);
+  const open = (entry: BoardEntry) => {
+    if (!written || !opened) setOpened(entry);
+    else editor.current?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+  };
   const close = () => {
     const opener =
       openers.current.get(editing ?? -1) ?? [...openers.current.values()][openers.current.size - 1];
-    setEditing(null);
+    setOpened(null);
     opener?.focus();
   };
   const mode = match.rules.mode ?? null;
@@ -82,7 +96,7 @@ export default function EntryList({ match, label, actions }: Props) {
                   <tr
                     key={field.key}
                     className={actions ? 'is-clickable' : undefined}
-                    onClick={actions ? () => setEditing(entry.id) : undefined}
+                    onClick={actions ? () => open(entry) : undefined}
                   >
                     <th scope="row">{field.label}</th>
                     {match.sides.map((side) => (
@@ -99,7 +113,7 @@ export default function EntryList({ match, label, actions }: Props) {
               <tr
                 key={entry.id}
                 className={actions ? 'is-clickable' : undefined}
-                onClick={actions ? () => setEditing(entry.id) : undefined}
+                onClick={actions ? () => open(entry) : undefined}
               >
                 <th scope="row">
                   {actions ? (
@@ -160,38 +174,42 @@ export default function EntryList({ match, label, actions }: Props) {
           tabIndex={-1}
         >
           <EntryInput
-            key={editingEntry.id}
+            key={formKey}
             match={match}
             label={label}
             actions={actions}
             editing={editingEntry}
             onDone={close}
+            onDraft={onDraft}
+            closed={closed || !live}
           />
-          <button
-            type="button"
-            className="glass-btn danger-btn"
-            disabled={actions.busy}
-            onClick={() => {
-              const removed = editingEntry;
-              // Solo el último apunte se puede volver a crear igual (al final de la lista y sin
-              // número de juego ni nota); otro se borra sin vuelta atrás, como hasta ahora.
-              const restorable =
-                removed.id === match.entries[match.entries.length - 1]?.id &&
-                match.sheet !== 'SETS' &&
-                !removed.note;
-              void actions.remove(removed.id).then((ok) => {
-                if (!ok) return;
-                close();
-                if (restorable) {
-                  undoToast(`Apunte ${removed.number} borrado`, async () => {
-                    await actions.add(removed.values);
-                  });
-                }
-              });
-            }}
-          >
-            Borrar este apunte
-          </button>
+          {!closed && live && (
+            <button
+              type="button"
+              className="glass-btn danger-btn"
+              disabled={actions.busy}
+              onClick={() => {
+                const removed = editingEntry;
+                // Solo el último apunte se puede volver a crear igual (al final de la lista y sin
+                // número de juego ni nota); otro se borra sin vuelta atrás, como hasta ahora.
+                const restorable =
+                  removed.id === match.entries[match.entries.length - 1]?.id &&
+                  match.sheet !== 'SETS' &&
+                  !removed.note;
+                void actions.remove(removed.id).then((ok) => {
+                  if (!ok) return;
+                  close();
+                  if (restorable) {
+                    undoToast(`Apunte ${removed.number} borrado`, async () => {
+                      await actions.add(removed.values);
+                    });
+                  }
+                });
+              }}
+            >
+              Borrar este apunte
+            </button>
+          )}
         </div>
       )}
     </section>
