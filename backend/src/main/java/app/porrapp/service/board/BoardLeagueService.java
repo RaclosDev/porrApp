@@ -515,6 +515,7 @@ public class BoardLeagueService {
         League league = access.administered(userId, leagueId);
         BoardGame game = gameOf(leagueId, gameId);
         requireNoTournament(game);
+        tournaments.removeOf(game);
         games.delete(game);
         games.flush();
         return changed(league, userId);

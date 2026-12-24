@@ -1141,6 +1141,32 @@ class BoardLeagueIntegrationTest {
         assertThat(closed.get("sides").get(1).get("leaguePoints").asInt()).isEqualTo(2);
     }
 
+    @Test
+    void deletingAGameTakesItsFinishedTournamentsWithIt() throws Exception {
+        UserAccount owner = user("Organiza");
+        JsonNode league = ok(send("POST", "/api/board", owner, Map.of("name", "Sin fantasmas", "players", List.of("Bruno", "Cris"))), 201);
+        String base = "/api/board/" + league.get("id").asLong();
+        List<Long> players = new ArrayList<>();
+        league.get("players").forEach(player -> players.add(player.get("id").asLong()));
+        long chess = ok(send("POST", base + "/games", owner, Map.of("templateKey", "ajedrez")), 201).get("id").asLong();
+        long nightId = ok(send("POST", base + "/tournaments", owner, Map.of("format", "LEAGUE", "gameId", chess,
+                "playerIds", players)), 201).get("nightId").asLong();
+        String tournament = base + "/nights/" + nightId + "/tournament";
+        for (int round = 1; round <= 3; round++) {
+            playRound(base, owner, nightId, true);
+            if (round < 3) ok(send("POST", tournament + "/next", owner, null), 200);
+        }
+        assertThat(ok(send("GET", tournament, owner, null), 200).get("finished").asBoolean()).isTrue();
+
+        JsonNode after = ok(send("DELETE", base + "/games/" + chess, owner, null), 200);
+        assertThat(after.get("tonight").get("format").isNull()).isTrue();
+        assertThat(send("GET", tournament, owner, null).statusCode()).isEqualTo(404);
+        // Ni sale como torneo a medias al día siguiente ni ata a sus jugadores.
+        moveNight(nightId, 1);
+        assertThat(ok(send("GET", base, owner, null), 200).get("openTournaments")).isEmpty();
+        ok(send("DELETE", base + "/players/" + players.get(2), owner, null), 200);
+    }
+
     /**
      * Partidas al azar de todas las hojas y repartos, con reintentos, reaperturas y borrados, en varias noches y dos
      * temporadas: el ranking es siempre la suma de lo que dice cada partida terminada.
