@@ -22,6 +22,9 @@
  * 2026-12-23: totalAssets sube a 1010 KB (medido 982,1 KB, 165 archivos). Las tres imágenes fijas del
  * crupier (70 KB en total) sustituyen al dibujado; cada tarjeta baja solo la de su postura.
  *
+ * 2026-12-28: initialJs sube a 246 KB (medido 242,0 KB, 38 archivos). Con la pantalla /activar-avisos, que
+ * se carga aparte, el empaquetador separa dos trozos compartidos más; main ya estaba al 99,8 %.
+ *
  * El margen deja pasar los cambios pequeños y obliga a decidir los grandes. No se mide tiempo
  * (Lighthouse, etc.): en los runners compartidos de la CI varía demasiado y daría falsos fallos.
  *
@@ -39,7 +42,7 @@
 const kb = (n) => Math.round(n * 1000);
 
 export const budgets = {
-  initialJs: { label: 'JavaScript inicial', maxBytes: kb(242) },
+  initialJs: { label: 'JavaScript inicial', maxBytes: kb(246) },
   initialCss: { label: 'CSS inicial', maxBytes: kb(59) },
   totalAssets: { label: 'Total de assets/', maxBytes: kb(1010) },
 };

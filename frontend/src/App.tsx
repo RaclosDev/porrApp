@@ -66,6 +66,7 @@ const LeagueStandings = lazyPage(() => import('./pages/LeagueStandings'));
 const Legal = lazyPage(() => import('./pages/LegalPage'));
 const ResetPassword = lazyPage(() => import('./pages/ResetPassword'));
 const AdminPanel = lazyPage(() => import('./pages/AdminPanel'));
+const ActivateNotifications = lazyPage(() => import('./pages/ActivateNotifications'));
 const Login = lazyPage(() => import('./pages/Login'));
 const ContentPage = lazyPage(() => import('./pages/ContentPage'));
 
@@ -241,6 +242,14 @@ function AppShell() {
                 element={
                   <ProtectedRoute>
                     <OrganizedTournament />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/activar-avisos"
+                element={
+                  <ProtectedRoute>
+                    <ActivateNotifications />
                   </ProtectedRoute>
                 }
               />

@@ -13,6 +13,7 @@ const WITHOUT_LEAGUE_DATA = new Set([
   '/poker/nueva',
   '/torneos/nuevo',
   '/linkedin',
+  '/activar-avisos',
   '/gestion-7k2q',
 ]);
 

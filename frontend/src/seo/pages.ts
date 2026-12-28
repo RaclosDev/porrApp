@@ -242,6 +242,7 @@ export const APP_PATHS = [
   '/login',
   '/registro',
   '/linkedin',
+  '/activar-avisos',
   '/radar',
   '/ranking',
   '/clasificacion',
