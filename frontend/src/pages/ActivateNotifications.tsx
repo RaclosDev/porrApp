@@ -9,7 +9,12 @@ import MatchWall from '../components/landing/MatchWall';
 import { PUSH_CONFIG_QUERY_KEY } from '../components/layout/PushReminderPrompt';
 import { useRecheckOnReturn } from '../hooks/useRecheckOnReturn';
 import { ANDROID_PACKAGE, isAndroidApp } from '../services/androidApp';
-import { fetchPushConfig, setPushPreferences, type PushConfig } from '../services/api';
+import {
+  fetchPushConfig,
+  setPushPreferences,
+  type PushConfig,
+  type PushPreferences,
+} from '../services/api';
 import { openAppNotificationSettings } from '../services/nativePush';
 import {
   enablePush,
@@ -18,6 +23,16 @@ import {
   syncThisDevice,
 } from '../services/push';
 import { errorMessage } from '../utils/errors';
+
+/** Lo que enciende el botón: todos los avisos de la cuenta. Cada uno se quita después en «Avisos». */
+const ALL_ON = {
+  remindersEnabled: true,
+  memberJoinedEnabled: true,
+  matchdayFinishedEnabled: true,
+  pokerEnabled: true,
+  boardGamesEnabled: true,
+} satisfies Required<PushPreferences>;
+const ALL_KEYS = Object.keys(ALL_ON) as (keyof PushPreferences)[];
 
 /** Abre esta misma pantalla en la app de Android; sin la app instalada, su ficha de Google Play. */
 function openInApp(): void {
@@ -30,7 +45,7 @@ function openInApp(): void {
 
 /**
  * /activar-avisos: adonde llevan los correos que piden activar los avisos. Un solo botón que pide el
- * permiso (el móvil exige que sea con un toque aquí), enciende los recordatorios y registra el dispositivo.
+ * permiso (el móvil exige que sea con un toque aquí), enciende todos los avisos y registra el dispositivo.
  */
 export default function ActivateNotifications() {
   const queryClient = useQueryClient();
@@ -53,7 +68,7 @@ export default function ActivateNotifications() {
   const inApp = isAndroidApp();
   const androidBrowser = !inApp && /Android/i.test(navigator.userAgent);
   const blocked = permission === 'denied';
-  const active = permission === 'granted' && Boolean(config?.remindersEnabled);
+  const active = permission === 'granted' && ALL_KEYS.every((key) => config?.[key]);
 
   // Con el permiso ya dado (o al volver de darlo), este móvil queda registrado sin tocar nada más.
   const synced = useRef(false);
@@ -70,9 +85,9 @@ export default function ActivateNotifications() {
     setBusy(true);
     setError('');
     // Antes de pedir el permiso: en la app, contestarlo vuelve a cargar esta página.
-    const saved = setPushPreferences({ remindersEnabled: true }).then(() =>
+    const saved = setPushPreferences(ALL_ON).then(() =>
       queryClient.setQueryData<PushConfig>(PUSH_CONFIG_QUERY_KEY, (current) =>
-        current ? { ...current, remindersEnabled: true } : current,
+        current ? { ...current, ...ALL_ON } : current,
       ),
     );
     saved.catch(() => undefined);
