@@ -22,6 +22,10 @@ public interface PushSubscriptionRepository extends JpaRepository<PushSubscripti
     @Query("SELECT s FROM PushSubscription s WHERE s.user.id IN :userIds")
     List<PushSubscription> findByUserIdIn(@Param("userIds") Collection<Long> userIds);
 
+    /** Los móviles con la app de Android y los avisos activados. */
+    @Query("SELECT s FROM PushSubscription s WHERE s.endpoint LIKE 'fcm-token:%'")
+    List<PushSubscription> findAndroidAppDevices();
+
     @Modifying
     @Transactional
     @Query("DELETE FROM PushSubscription s WHERE s.endpoint = :endpoint AND s.user.id = :userId")
