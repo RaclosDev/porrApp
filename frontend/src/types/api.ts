@@ -1072,6 +1072,8 @@ export interface AdminOverview {
     joinedAt: string;
     lastActiveAt: string;
     leagues: number;
+    /** Tiene los avisos activados en algún dispositivo. */
+    notifications: boolean;
   }[];
   leagues: {
     id: number;

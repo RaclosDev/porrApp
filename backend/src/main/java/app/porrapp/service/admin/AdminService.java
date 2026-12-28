@@ -108,12 +108,15 @@ public class AdminService {
                 .setParameter("system", UserAccount.SYSTEM_ADMIN_EMAIL)
                 .setMaxResults(RECENT_USERS)
                 .getResultList();
+        List<Long> ids = users.stream().map(UserAccount::getId).toList();
         Map<Long, Long> leagueCounts = users.isEmpty() ? Map.of() : counts(
-                "select m.user.id, count(m) from Membership m where m.user.id in :ids group by m.user.id",
-                users.stream().map(UserAccount::getId).toList());
+                "select m.user.id, count(m) from Membership m where m.user.id in :ids group by m.user.id", ids);
+        Map<Long, Long> devices = users.isEmpty() ? Map.of() : counts(
+                "select s.user.id, count(s) from PushSubscription s where s.user.id in :ids group by s.user.id", ids);
         return users.stream()
                 .map(u -> new UserRow(u.getId(), u.getParticipantName(), u.getGoogleEmail(), method(u),
-                        u.getLinkedAt(), u.getLastActiveAt(), leagueCounts.getOrDefault(u.getId(), 0L)))
+                        u.getLinkedAt(), u.getLastActiveAt(), leagueCounts.getOrDefault(u.getId(), 0L),
+                        devices.containsKey(u.getId())))
                 .toList();
     }
 

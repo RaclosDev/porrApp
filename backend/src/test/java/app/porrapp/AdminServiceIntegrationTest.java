@@ -4,7 +4,9 @@ import app.porrapp.config.DataInitializer;
 import app.porrapp.dto.AdminOverviewDTO;
 import app.porrapp.model.League;
 import app.porrapp.model.PoolFormat;
+import app.porrapp.model.PushSubscription;
 import app.porrapp.model.UserAccount;
+import app.porrapp.repository.PushSubscriptionRepository;
 import app.porrapp.repository.UserAccountRepository;
 import app.porrapp.service.admin.AdminService;
 import app.porrapp.service.league.LeagueMembershipService;
@@ -43,6 +45,7 @@ class AdminServiceIntegrationTest {
     @Autowired private LeagueService leagueService;
     @Autowired private LeagueMembershipService membershipService;
     @Autowired private UserAccountRepository users;
+    @Autowired private PushSubscriptionRepository subscriptions;
 
     @Test
     void overviewCountsAccountsLeaguesAndMembers() {
@@ -54,6 +57,13 @@ class AdminServiceIntegrationTest {
         League league = leagueService.createLeague(NewLeague.custom("Liga " + key, owner.getGoogleEmail(),
                 "Torneo " + key, PoolFormat.MATCH_DAY).withPichichi(false));
         membershipService.join(league.getId(), guest.getGoogleEmail());
+
+        PushSubscription phone = new PushSubscription();
+        phone.setUser(guest);
+        phone.setEndpoint("fcm-token:" + key);
+        phone.setP256dh("");
+        phone.setAuth("");
+        subscriptions.save(phone);
 
         AdminOverviewDTO overview = adminService.overview();
 
@@ -67,6 +77,10 @@ class AdminServiceIntegrationTest {
                 .filteredOn(u -> u.email().endsWith(key + "@test.invalid"))
                 .extracting(AdminOverviewDTO.UserRow::method)
                 .containsExactlyInAnyOrder("google", "email");
+        assertThat(overview.recentUsers())
+                .filteredOn(u -> u.email().endsWith(key + "@test.invalid") && u.notifications())
+                .extracting(AdminOverviewDTO.UserRow::email)
+                .containsExactly(guest.getGoogleEmail());
         assertThat(overview.recentUsers()).noneMatch(u -> UserAccount.SYSTEM_ADMIN_EMAIL.equals(u.email()));
         // La pestaña «Cuentas» empieza por quien se ha conectado más tarde.
         assertThat(overview.recentUsers())

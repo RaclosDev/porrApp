@@ -1,5 +1,5 @@
 import { queryKeys } from '../../services/queryKeys';
-import { ArrowUp, Search } from 'lucide-react';
+import { ArrowUp, Bell, BellOff, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useFlip } from '../../hooks/useFlip';
 import { useQueryClient } from '@tanstack/react-query';
@@ -121,7 +121,7 @@ function LastSeen({ at, now }: { at: string; now: number }) {
 }
 
 /** Filtros rápidos de «Cuentas», contados desde la hora de los datos del panel. */
-type AccountFilter = 'all' | 'today' | 'week' | 'new' | 'noLeagues';
+type AccountFilter = 'all' | 'today' | 'week' | 'new' | 'noLeagues' | 'noNotices';
 const DAY_MS = 86_400_000;
 const ACCOUNT_FILTERS: {
   key: AccountFilter;
@@ -145,10 +145,21 @@ const ACCOUNT_FILTERS: {
     test: (u, now) => now - Date.parse(u.joinedAt) < 7 * DAY_MS,
   },
   { key: 'noLeagues', label: 'Sin ligas', test: (u) => u.leagues === 0 },
+  { key: 'noNotices', label: 'Sin avisos', test: (u) => !u.notifications },
 ];
 
 /** Conectada en los últimos 5 minutos: se marca con un punto. */
 const ONLINE_MS = 5 * 60_000;
+
+function NoticesBell({ on }: { on: boolean }) {
+  const label = on ? 'Avisos activados' : 'Sin avisos';
+  const Icon = on ? Bell : BellOff;
+  return (
+    <span className={`admin-bell${on ? ' is-on' : ''}`} role="img" aria-label={label} title={label}>
+      <Icon size={on ? 15 : 12} aria-hidden="true" />
+    </span>
+  );
+}
 
 /** Pestaña «Cuentas»: las últimas cuentas conectadas, ordenables por cualquier columna. */
 export function AdminAccounts({
@@ -281,7 +292,10 @@ export function AdminAccounts({
           <tbody ref={accountsBody}>
             {visible.map((u) => (
               <tr key={u.id} data-flip-key={u.id}>
-                <td className="is-head is-strong">{u.name}</td>
+                <td className="is-head is-strong">
+                  {u.name}
+                  <NoticesBell on={u.notifications} />
+                </td>
                 <td className="is-wide is-muted" data-label="Email">
                   <a className="admin-mail" href={`mailto:${u.email}`}>
                     {u.email}

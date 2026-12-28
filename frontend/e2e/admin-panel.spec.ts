@@ -39,6 +39,7 @@ const overview = {
     joinedAt: `2026-11-${20 - index}T08:30:00Z`,
     lastActiveAt: '2026-11-20T09:15:00Z',
     leagues: index + 1,
+    notifications: index % 2 === 0,
   })),
   leagues: [
     ['Porra de la oficina', 'POOL', false, 'Marta Gómez', 18],

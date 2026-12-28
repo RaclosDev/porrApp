@@ -49,6 +49,7 @@ const overview: AdminOverview = {
       joinedAt: '2026-11-13T08:00:00Z',
       lastActiveAt: '2026-11-13T09:00:00Z',
       leagues: 2,
+      notifications: true,
     },
   ],
   leagues: [
@@ -241,6 +242,7 @@ it('sorts the accounts by the column that is clicked', async () => {
         joinedAt: '2026-11-10T08:00:00Z',
         lastActiveAt: '2026-11-20T09:00:00Z',
         leagues: 5,
+        notifications: false,
       },
     ],
   });
@@ -285,6 +287,7 @@ it('says how long ago each account was seen and filters them in one click', asyn
         joinedAt: '2026-10-01T08:00:00Z',
         lastActiveAt: '2026-11-01T08:00:00Z',
         leagues: 0,
+        notifications: false,
       },
     ],
   });
@@ -307,6 +310,11 @@ it('says how long ago each account was seen and filters them in one click', asyn
   expect(await rows()).toEqual(['Marta']);
   fireEvent.click(screen.getByRole('button', { name: /Sin ligas/ }));
   expect(await rows()).toEqual(['Pepe']);
+  fireEvent.click(screen.getByRole('button', { name: /Sin avisos/ }));
+  expect(await rows()).toEqual(['Pepe']);
+  expect(screen.getByRole('img', { name: 'Sin avisos' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: /Todas/ }));
+  expect(screen.getByRole('img', { name: 'Avisos activados' })).toBeInTheDocument();
 });
 
 it('filters the leagues by name and kind', async () => {
