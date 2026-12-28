@@ -29,7 +29,7 @@ const config = {
   publicKey: 'clave',
   remindersEnabled: false,
   memberJoinedEnabled: true,
-  matchdayFinishedEnabled: true,
+  matchdayFinishedEnabled: false,
   pokerEnabled: true,
   boardGamesEnabled: true,
   nativeEnabled: true,
@@ -54,7 +54,7 @@ const show = () =>
     </QueryClientProvider>,
   );
 
-it('un toque pide el permiso, enciende los recordatorios y deja el móvil registrado', async () => {
+it('un toque pide el permiso, enciende todos los avisos y deja el móvil registrado', async () => {
   vi.mocked(enablePush).mockImplementation(async () => {
     vi.mocked(notificationPermission).mockReturnValue('granted');
     return true;
@@ -62,18 +62,35 @@ it('un toque pide el permiso, enciende los recordatorios y deja el móvil regist
   show();
   fireEvent.click(await screen.findByRole('button', { name: 'Activar avisos' }));
   expect(await screen.findByRole('heading', { name: 'Avisos activados' })).toBeInTheDocument();
-  expect(setPushPreferences).toHaveBeenCalledExactlyOnceWith({ remindersEnabled: true });
+  expect(setPushPreferences).toHaveBeenCalledExactlyOnceWith({
+    remindersEnabled: true,
+    memberJoinedEnabled: true,
+    matchdayFinishedEnabled: true,
+    pokerEnabled: true,
+    boardGamesEnabled: true,
+  });
   await waitFor(() => expect(syncThisDevice).toHaveBeenCalledExactlyOnceWith('clave'));
 });
 
 it('con los avisos ya activados solo registra el móvil y lo dice', async () => {
-  vi.mocked(fetchPushConfig).mockResolvedValue({ ...config, remindersEnabled: true });
+  vi.mocked(fetchPushConfig).mockResolvedValue({
+    ...config,
+    remindersEnabled: true,
+    matchdayFinishedEnabled: true,
+  });
   vi.mocked(notificationPermission).mockReturnValue('granted');
   show();
   expect(await screen.findByRole('heading', { name: 'Avisos activados' })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Activar avisos' })).not.toBeInTheDocument();
   await waitFor(() => expect(syncThisDevice).toHaveBeenCalled());
   expect(setPushPreferences).not.toHaveBeenCalled();
+});
+
+it('con solo algunos avisos encendidos ofrece encender los que faltan', async () => {
+  vi.mocked(fetchPushConfig).mockResolvedValue({ ...config, remindersEnabled: true });
+  vi.mocked(notificationPermission).mockReturnValue('granted');
+  show();
+  expect(await screen.findByRole('button', { name: 'Activar avisos' })).toBeInTheDocument();
 });
 
 it('con los avisos apagados en el móvil abre sus ajustes', async () => {
