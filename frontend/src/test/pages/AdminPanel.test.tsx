@@ -370,6 +370,44 @@ it('sends a notice to the chosen leagues after confirming and shows the counts',
   expect(screen.getByLabelText(/Título/)).toHaveValue('');
 });
 
+it('manda el aviso solo a la app de Android sin elegir ligas', async () => {
+  vi.mocked(fetchAdminOverview).mockResolvedValue(overview);
+  vi.mocked(confirmAction).mockResolvedValue(true);
+  vi.mocked(sendAdminAnnouncement).mockResolvedValue({
+    leagues: 0,
+    members: 2,
+    devices: 2,
+    sent: 2,
+    retrying: 0,
+    failed: 0,
+  });
+  renderPanel('/gestion-7k2q?seccion=avisos');
+
+  fireEvent.click(await screen.findByRole('checkbox', { name: /Solo la app de Android/ }));
+  fireEvent.change(screen.getByLabelText(/Título/), { target: { value: 'Testers' } });
+  fireEvent.change(screen.getByLabelText(/Texto/), { target: { value: 'Entra hoy.' } });
+  fireEvent.change(screen.getByLabelText('Al tocarlo abre'), {
+    target: { value: '/tester-android' },
+  });
+  const send = screen.getByRole('button', { name: /Mandar aviso/ });
+  fireEvent.change(screen.getByLabelText(/Código de la liga/), { target: { value: 'no vale' } });
+  expect(send).toBeDisabled();
+  fireEvent.change(screen.getByLabelText(/Código de la liga/), { target: { value: 'ABCD2345' } });
+  fireEvent.click(send);
+
+  expect(await screen.findByRole('status')).toHaveTextContent('2 personas con la app de Android');
+  expect(sendAdminAnnouncement).toHaveBeenCalledWith(
+    {
+      leagueIds: [],
+      title: 'Testers',
+      body: 'Entra hoy.',
+      path: '/tester-android?liga=ABCD2345',
+      androidOnly: true,
+    },
+    expect.anything(),
+  );
+});
+
 it('sends the notice with the chosen destination screen', async () => {
   vi.mocked(fetchAdminOverview).mockResolvedValue(overview);
   vi.mocked(confirmAction).mockResolvedValue(true);

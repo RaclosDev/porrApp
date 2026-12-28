@@ -128,6 +128,35 @@ class AdminAnnouncementServiceTest {
     }
 
     @Test
+    void androidOnlyWithoutLeaguesGoesToEveryPhoneWithTheApp() {
+        when(subscriptions.findAndroidAppDevices()).thenReturn(List.of(device(ana, "fcm-token:ana")));
+        answer("fcm-token:ana", WebPushSender.Result.SENT);
+
+        AdminAnnouncementResult result = service.send(ADMIN, new AdminAnnouncementRequest(List.of(), "Testers", "Texto",
+                "/tester-android?liga=ABCD2345", true));
+
+        assertThat(result).isEqualTo(new AdminAnnouncementResult(0, 1, 1, 1, 0, 0));
+        verify(sender).send(eq("fcm-token:ana"), anyString(), anyString(),
+                contains("\"url\":\"/tester-android?liga=ABCD2345\""), anyInt(), eq(10L));
+        verify(subscriptions, never()).findByUserIdIn(any());
+    }
+
+    @Test
+    void androidOnlyWithLeaguesSkipsBrowsersAndKeepsTheInvitedLeague() {
+        when(subscriptions.findByUserIdIn(Set.of(10L, 11L))).thenReturn(List.of(
+                device(ana, "fcm-token:ana"), device(ana, "https://push/ana-pc"), device(luis, "https://push/luis")));
+        answer("fcm-token:ana", WebPushSender.Result.SENT);
+
+        AdminAnnouncementResult result = service.send(ADMIN, new AdminAnnouncementRequest(List.of(1L), "Testers", "Texto",
+                "/tester-android?liga=ABCD2345", true));
+
+        assertThat(result.devices()).isEqualTo(1);
+        assertThat(result.sent()).isEqualTo(1);
+        verify(sender).send(eq("fcm-token:ana"), anyString(), anyString(),
+                contains("\"url\":\"/tester-android?liga=ABCD2345\""), anyInt(), eq(10L));
+    }
+
+    @Test
     void rejectsDestinationsThatAreNotAppScreens() {
         for (String path : List.of("https://evil.example/x", "//evil.example", "/poker?group=3", "poker",
                 "/poker/../admin", "/" + "a".repeat(AdminAnnouncementService.MAX_PATH))) {

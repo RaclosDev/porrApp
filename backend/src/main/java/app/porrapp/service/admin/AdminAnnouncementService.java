@@ -10,6 +10,7 @@ import app.porrapp.model.UserAccount;
 import app.porrapp.repository.LeagueRepository;
 import app.porrapp.repository.MembershipRepository;
 import app.porrapp.repository.PushSubscriptionRepository;
+import app.porrapp.service.notification.FcmSender;
 import app.porrapp.service.notification.PushMessage;
 import app.porrapp.service.notification.PushNotificationLogService;
 import app.porrapp.service.notification.WebPushSender;
@@ -68,8 +69,8 @@ public class AdminAnnouncementService {
     public static final int MAX_BODY = 240;
     public static final int MAX_LEAGUES = 20;
     public static final int MAX_PATH = 120;
-    /** Solo rutas de la propia app, sin parámetros: la liga la añade el servidor. */
-    private static final Pattern APP_PATH = Pattern.compile("/(?:[a-z0-9-]+/)*[a-z0-9-]+");
+    /** Solo rutas de la propia app; de parámetros, solo la liga a la que se invita (la del aviso la añade el servidor). */
+    private static final Pattern APP_PATH = Pattern.compile("/(?:[a-z0-9-]+/)*[a-z0-9-]+(?:\\?liga=[A-Za-z0-9]{6,12})?");
     static final int MAX_SENDS_PER_WINDOW = 5;
     static final Duration WINDOW = Duration.ofHours(1);
     /** Si el dispositivo está apagado más de un día, el aviso ya no interesa. */
@@ -141,7 +142,8 @@ public class AdminAnnouncementService {
         if (request == null) throw BusinessException.badRequest("Faltan los datos del aviso.");
         String title = clean(request.title(), MAX_TITLE, false, "El título");
         String body = clean(request.body(), MAX_BODY, true, "El texto");
-        Set<Long> leagueIds = leagueIds(request.leagueIds());
+        boolean androidOnly = Boolean.TRUE.equals(request.androidOnly());
+        Set<Long> leagueIds = leagueIds(request.leagueIds(), androidOnly);
         String path = path(request.path());
         if (!sender.isEnabled()) {
             throw BusinessException.conflict("Los avisos push no están configurados en el servidor.");
@@ -162,13 +164,23 @@ public class AdminAnnouncementService {
                     .filter(Objects::nonNull)
                     .forEach(userId -> leagueOf.putIfAbsent(userId, league.getId()));
         }
+        List<PushSubscription> devices;
+        if (leagueIds.isEmpty()) {
+            devices = subscriptionRepository.findAndroidAppDevices();
+            devices.forEach(device -> leagueOf.put(device.getUser().getId(), null));
+        } else {
+            devices = leagueOf.isEmpty() ? List.of() : subscriptionRepository.findByUserIdIn(leagueOf.keySet());
+            if (androidOnly) {
+                devices = devices.stream().filter(device -> FcmSender.isNativeEndpoint(device.getEndpoint())).toList();
+            }
+        }
         Set<Long> recipients = leagueOf.keySet();
         String tag = "admin-announcement-" + now.toEpochMilli();
         // Sin destino se abre el inicio, como siempre; con destino, esa pantalla en la liga del aviso.
         Map<Long, PushMessage> messages = new HashMap<>();
         Map<Long, String> payloads = new HashMap<>();
         leagueOf.forEach((userId, leagueId) -> {
-            PushMessage message = new PushMessage(title, body, path == null ? "/" : path + "?group=" + leagueId, tag);
+            PushMessage message = new PushMessage(title, body, url(path, leagueId), tag);
             messages.put(userId, message);
             payloads.put(userId, message.toJson(objectMapper));
         });
@@ -176,8 +188,6 @@ public class AdminAnnouncementService {
         int retrying = 0;
         int failed = 0;
         Set<Long> reached = new HashSet<>();
-        List<PushSubscription> devices = recipients.isEmpty() ? List.of()
-                : subscriptionRepository.findByUserIdIn(recipients);
         List<Delivery> deliveries = new ArrayList<>();
         for (PushSubscription device : devices) {
             Long userId = device.getUser().getId();
@@ -261,17 +271,16 @@ public class AdminAnnouncementService {
         }
     }
 
-    private static Set<Long> leagueIds(List<Long> ids) {
+    private static Set<Long> leagueIds(List<Long> ids, boolean optional) {
         Set<Long> unique = new LinkedHashSet<>();
         if (ids != null) ids.stream().filter(Objects::nonNull).forEach(unique::add);
-        if (unique.isEmpty()) throw BusinessException.badRequest("Elige al menos una liga.");
+        if (unique.isEmpty() && !optional) throw BusinessException.badRequest("Elige al menos una liga.");
         if (unique.size() > MAX_LEAGUES) {
             throw BusinessException.badRequest("Como mucho " + MAX_LEAGUES + " ligas por aviso.");
         }
         return unique;
     }
 
-    /** Recorta espacios, quita caracteres de control (salvo saltos de línea en el texto) y comprueba la longitud. */
     /** Pantalla que abre el aviso: {@code null} si no se pide ninguna. */
     private static String path(String raw) {
         if (raw == null || raw.isBlank()) return null;
@@ -282,6 +291,12 @@ public class AdminAnnouncementService {
         return path;
     }
 
+    private static String url(String path, Long leagueId) {
+        if (path == null) return "/";
+        return leagueId == null || path.contains("?") ? path : path + "?group=" + leagueId;
+    }
+
+    /** Recorta espacios, quita caracteres de control (salvo saltos de línea en el texto) y comprueba la longitud. */
     static String clean(String value, int max, boolean multiline, String field) {
         String text = value == null ? "" : value.strip();
         StringBuilder out = new StringBuilder(text.length());

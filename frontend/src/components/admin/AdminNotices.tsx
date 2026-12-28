@@ -17,7 +17,10 @@ const MAX_SENDS_PER_HOUR = 5;
 const DESTINATIONS = [
   { path: '', label: 'El inicio de la app' },
   { path: '/poker/salon-de-la-fama', label: 'Hall of Fame de póker' },
+  { path: '/tester-android', label: 'Pantalla de testers de Android' },
 ];
+const TESTER_PATH = '/tester-android';
+const INVITE_CODE = /^[a-z0-9]{6,12}$/i;
 
 /** Longitud en caracteres visibles, como la cuenta el servidor (un emoji cuenta uno). */
 const length = (text: string) => [...text].length;
@@ -42,8 +45,12 @@ function ResultCard({ result }: { result: AdminAnnouncementResult }) {
         {result.devices === 0 ? 'Nadie tiene los avisos activados' : 'Aviso enviado'}
       </h3>
       <p className="admin-section-hint">
-        {result.members} {result.members === 1 ? 'miembro' : 'miembros'} en {result.leagues}{' '}
-        {result.leagues === 1 ? 'liga' : 'ligas'}.
+        {result.members}{' '}
+        {result.leagues === 0
+          ? `${result.members === 1 ? 'persona' : 'personas'} con la app de Android.`
+          : `${result.members === 1 ? 'miembro' : 'miembros'} en ${result.leagues} ${
+              result.leagues === 1 ? 'liga' : 'ligas'
+            }.`}
       </p>
       <dl className="admin-result-grid">
         <div>
@@ -78,6 +85,8 @@ export default function AdminNotices({ leagues }: { leagues: AdminOverview['leag
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   const [path, setPath] = useState('');
+  const [invite, setInvite] = useState('');
+  const [androidOnly, setAndroidOnly] = useState(false);
 
   const visible = useMemo(() => {
     const query = normalize(search.trim());
@@ -95,6 +104,7 @@ export default function AdminNotices({ leagues }: { leagues: AdminOverview['leag
     onSuccess: () => {
       setTitle('');
       setPath('');
+      setInvite('');
       setBody('');
     },
   });
@@ -119,10 +129,15 @@ export default function AdminNotices({ leagues }: { leagues: AdminOverview['leag
 
   const trimmedTitle = title.trim();
   const trimmedBody = body.trim();
+  const trimmedInvite = invite.trim();
   const missing = [
-    selected.size === 0 && 'elige al menos una liga',
+    selected.size === 0 && !androidOnly && 'elige al menos una liga',
     !trimmedTitle && 'escribe un título',
     !trimmedBody && 'escribe el texto',
+    path === TESTER_PATH &&
+      trimmedInvite &&
+      !INVITE_CODE.test(trimmedInvite) &&
+      'revisa el código de la liga',
   ].filter(Boolean) as string[];
   const canSend =
     missing.length === 0 &&
@@ -137,15 +152,23 @@ export default function AdminNotices({ leagues }: { leagues: AdminOverview['leag
     const names = chosen.map((l) => l.name);
     const confirmed = await confirmAction({
       title: '¿Mandar este aviso?',
-      message: `Llegará al momento a los dispositivos con avisos activados de ${
-        chosen.length === 1 ? 'la liga' : `las ${chosen.length} ligas`
+      message: `Llegará al momento a ${
+        androidOnly ? 'los móviles con la app de Android' : 'los dispositivos'
+      } con avisos activados de ${
+        chosen.length === 0
+          ? 'cualquier liga'
+          : chosen.length === 1
+            ? 'la liga'
+            : `las ${chosen.length} ligas`
       } y no se puede retirar.`,
       details: [
         `«${trimmedTitle}»`,
         `Al tocarlo abre: ${destination.label}`,
-        names.length <= 5
-          ? `Ligas: ${names.join(', ')}`
-          : `Ligas: ${names.slice(0, 5).join(', ')} y ${names.length - 5} más`,
+        names.length === 0
+          ? 'A todos los móviles con la app de Android'
+          : names.length <= 5
+            ? `Ligas: ${names.join(', ')}`
+            : `Ligas: ${names.slice(0, 5).join(', ')} y ${names.length - 5} más`,
       ],
       confirmLabel: 'Mandar aviso',
       cancelLabel: 'Revisar',
@@ -155,7 +178,10 @@ export default function AdminNotices({ leagues }: { leagues: AdminOverview['leag
       leagueIds: [...selected],
       title: trimmedTitle,
       body: trimmedBody,
-      ...(path && { path }),
+      ...(path && {
+        path: path === TESTER_PATH && trimmedInvite ? `${path}?liga=${trimmedInvite}` : path,
+      }),
+      ...(androidOnly && { androidOnly }),
     });
   };
 
@@ -187,6 +213,15 @@ export default function AdminNotices({ leagues }: { leagues: AdminOverview['leag
             />
           </div>
         </div>
+        <label className="admin-league-option">
+          <input
+            type="checkbox"
+            checked={androidOnly}
+            onChange={(event) => setAndroidOnly(event.target.checked)}
+          />
+          <span className="admin-league-option-name">Solo la app de Android</span>
+          <span className="admin-league-option-meta">Sin elegir ligas, a todos</span>
+        </label>
         <ul className="admin-league-picker" aria-label="Ligas a las que mandar el aviso">
           {visible.map((l) => {
             const checked = selected.has(l.id);
@@ -295,6 +330,24 @@ export default function AdminNotices({ leagues }: { leagues: AdminOverview['leag
             </select>
           )}
         </Field>
+        {path === TESTER_PATH && (
+          <Field
+            id={`${ids}-invite`}
+            className="admin-field"
+            label="Código de la liga a la que invita"
+          >
+            {(control) => (
+              <input
+                {...control}
+                className="glass-input"
+                value={invite}
+                onChange={(event) => setInvite(event.target.value)}
+                placeholder="Opcional"
+                autoComplete="off"
+              />
+            )}
+          </Field>
+        )}
 
         <div
           className={`admin-push-preview ${trimmedTitle || trimmedBody ? '' : 'is-empty'}`}
@@ -330,9 +383,11 @@ export default function AdminNotices({ leagues }: { leagues: AdminOverview['leag
           <span className="admin-send-summary" aria-live="polite">
             {missing.length > 0
               ? `Para mandarlo: ${missing.join(', ')}.`
-              : `${chosen.length} ${chosen.length === 1 ? 'liga' : 'ligas'} · hasta ${memberSeats} ${
-                  memberSeats === 1 ? 'miembro' : 'miembros'
-                }`}
+              : chosen.length === 0
+                ? 'Todos los móviles con la app de Android'
+                : `${chosen.length} ${chosen.length === 1 ? 'liga' : 'ligas'} · hasta ${memberSeats} ${
+                    memberSeats === 1 ? 'miembro' : 'miembros'
+                  }`}
           </span>
           <button
             type="button"

@@ -15,6 +15,8 @@ export interface AdminAnnouncementInput {
   body: string;
   /** Pantalla de la app que abre el aviso; sin ella, el inicio. */
   path?: string;
+  /** Solo a los móviles con la app de Android; sin ligas, a todos. */
+  androidOnly?: boolean;
 }
 
 /** Aviso push a los miembros de las ligas elegidas; devuelve cuántos dispositivos lo han recibido. */
