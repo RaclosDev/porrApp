@@ -102,6 +102,30 @@ describe('androidGoogleSignIn', () => {
     expect(mod.takeNativeGoogleResult()).toEqual({ error: 'unexpected' });
   });
 
+  it('no avisa si la app se reabre con el token de un acceso ya hecho', async () => {
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000_000);
+    const token = idToken({ nonce: 'nonce-de-esta-app-123' });
+    const open = async () => {
+      const mod = await load();
+      window.history.replaceState(null, '', `/login#google-credential=${token}`);
+      mod.initAndroidGoogleSignIn();
+      expect(window.location.hash).toBe('');
+      return mod.takeNativeGoogleResult();
+    };
+    storeNonce('nonce-de-esta-app-123');
+    expect(await open()).toEqual({ credential: token });
+
+    // Enseguida puede haber cortado el acceso a medias: se avisa.
+    now.mockReturnValue(1_000_000_000 + 5_000);
+    expect(await open()).toEqual({ error: 'unexpected' });
+
+    // Más tarde es solo la URL vieja: ni entra, ni avisa, ni gasta una petición nueva.
+    now.mockReturnValue(1_000_000_000 + 3 * 60 * 60 * 1000);
+    storeNonce('nonce-de-otra-peticion-456');
+    expect(await open()).toBeNull();
+    expect(localStorage.getItem(NONCE_KEY)).toContain('nonce-de-otra-peticion-456');
+  });
+
   it('quita la marca de vuelta de la URL, con resultado o sin él', async () => {
     let mod = await load();
     storeNonce('nonce-de-esta-app-123');
