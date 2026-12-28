@@ -41,10 +41,18 @@ public interface UserAccountRepository extends JpaRepository<UserAccount, Long>,
     @Query("update UserAccount u set u.androidAppVersion = :version, u.androidAppSeenAt = :seenAt where u.googleEmail = :email")
     int recordAndroidAppVersion(@Param("email") String email, @Param("version") int version, @Param("seenAt") Instant seenAt);
 
-    /** Quienes tienen la app de Android, no la han abierto desde {@code since} y quieren recordatorios. */
+    /**
+     * Quienes tienen un móvil con la app de Android registrado, no la han abierto desde {@code since} y quieren
+     * recordatorios. Cuenta el móvil y no la versión apuntada: las apps más antiguas no la mandan. Cada vez que
+     * se abre, la app apunta su versión o, si no la sabe, vuelve al menos a registrar el móvil.
+     */
     @Query("""
-            select u.id from UserAccount u where u.androidAppVersion is not null and u.matchRemindersEnabled = true
-            and (u.androidAppSeenAt is null or u.androidAppSeenAt < :since) order by u.id
+            select u.id from UserAccount u where u.matchRemindersEnabled = true
+            and (u.androidAppSeenAt is null or u.androidAppSeenAt < :since)
+            and exists (select 1 from PushSubscription s where s.user = u and s.endpoint like 'fcm-token:%')
+            and not exists (select 1 from PushSubscription s where s.user = u and s.endpoint like 'fcm-token:%'
+                and s.lastSeenAt >= :since)
+            order by u.id
             """)
     List<Long> findIdsWithAndroidAppUnopenedSince(@Param("since") Instant since);
 
