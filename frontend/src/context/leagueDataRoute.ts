@@ -14,6 +14,7 @@ const WITHOUT_LEAGUE_DATA = new Set([
   '/torneos/nuevo',
   '/linkedin',
   '/activar-avisos',
+  '/tester-android',
   '/gestion-7k2q',
 ]);
 

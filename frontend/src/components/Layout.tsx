@@ -53,6 +53,7 @@ const noLeagueAllowed = (pathname: string) =>
   // Una liga de juegos de mesa se crea aunque no haya ninguna otra liga.
   pathname === '/marcador/nuevo' ||
   pathname === '/activar-avisos' ||
+  pathname === '/tester-android' ||
   pathname === '/poker/nueva' ||
   pathname.startsWith('/linkedin');
 
@@ -121,7 +122,9 @@ function Layout({ children }: { children: React.ReactNode }) {
   const isPublicLegal = !isUserLoggedIn && !isDemo && isLegalPage;
   // Una invitación y activar los avisos van sobre el mismo muro que el acceso, también con la sesión puesta.
   const isWallCard =
-    location.pathname.startsWith('/join/') || location.pathname === '/activar-avisos';
+    location.pathname.startsWith('/join/') ||
+    location.pathname === '/activar-avisos' ||
+    location.pathname === '/tester-android';
   const isPaperHeader =
     isWallCard ||
     (!isUserLoggedIn &&

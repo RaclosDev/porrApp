@@ -721,6 +721,13 @@ html[data-landing-theme='dark'] .landing-page .landing-anatomy__panel .md-match 
   min-height: 48px;
   text-align: center;
 }
+.invite-offer {
+  margin-bottom: 0;
+  border-top: 1px solid var(--fam-rule);
+}
+.fam-access .invite-offer .fam-access__btn {
+  margin-top: 20px;
+}
 .invite-people {
   display: grid;
   justify-items: center;
