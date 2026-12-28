@@ -63,18 +63,30 @@ class PushDeviceStatePersistenceTest {
     @Test
     void findsWhoHasTheAndroidAppAndHasNotOpenedItToday() {
         Instant today = Instant.parse("2026-12-28T23:00:00Z");
-        androidUser("abierta-hoy", 15, today.plus(9, ChronoUnit.HOURS), true);
-        androidUser("sin-app", null, null, true);
-        androidUser("sin-recordatorios", 15, today.minus(1, ChronoUnit.HOURS), false);
-        Long yesterday = androidUser("abierta-ayer", 15, today.minus(1, ChronoUnit.HOURS), true);
-        Long never = androidUser("sin-fecha", 9, null, true);
+        Instant yesterday = today.minus(1, ChronoUnit.HOURS);
+        Instant thisMorning = today.plus(9, ChronoUnit.HOURS);
+        androidUser("abierta-hoy", 15, thisMorning, true, yesterday);
+        androidUser("sin-version-abierta-hoy", null, null, true, thisMorning);
+        androidUser("sin-movil", 15, yesterday, true, null);
+        androidUser("sin-recordatorios", 15, yesterday, false, yesterday);
+        Long opened = androidUser("abierta-ayer", 15, yesterday, true, yesterday);
+        Long unknownVersion = androidUser("sin-version", null, null, true, yesterday);
 
-        assertThat(users.findIdsWithAndroidAppUnopenedSince(today)).containsExactly(yesterday, never);
+        assertThat(users.findIdsWithAndroidAppUnopenedSince(today)).containsExactly(opened, unknownVersion);
     }
 
-    private Long androidUser(String name, Integer version, Instant seenAt, boolean reminders) {
-        return users.saveAndFlush(UserAccount.builder().googleEmail(name + "@test.invalid").participantName(name)
-                .androidAppVersion(version).androidAppSeenAt(seenAt).matchRemindersEnabled(reminders).build()).getId();
+    /** @param phoneSeenAt última señal de su móvil con la app, o null si no tiene ninguno registrado */
+    private Long androidUser(String name, Integer version, Instant seenAt, boolean reminders, Instant phoneSeenAt) {
+        var user = users.saveAndFlush(UserAccount.builder().googleEmail(name + "@test.invalid").participantName(name)
+                .androidAppVersion(version).androidAppSeenAt(seenAt).matchRemindersEnabled(reminders).build());
+        entityManager.persist(PushSubscription.builder().user(user).endpoint("https://fcm.googleapis.com/fcm/send/" + name)
+                .p256dh("key").auth("auth").build());
+        if (phoneSeenAt != null) {
+            entityManager.persist(PushSubscription.builder().user(user).endpoint("fcm-token:" + name)
+                    .p256dh("fcm").auth("fcm").lastSeenAt(phoneSeenAt).build());
+        }
+        entityManager.flush();
+        return user.getId();
     }
 
     /** Cuenta en una liga, con la sesión abierta y los avisos permitidos en un dispositivo. */
