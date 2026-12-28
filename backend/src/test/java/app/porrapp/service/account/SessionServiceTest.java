@@ -423,4 +423,24 @@ class SessionServiceTest {
         RefreshToken spent = tokenRepository.findByTokenHash(SessionService.hash(session.refreshToken())).orElseThrow();
         assertThat(familyRepository.findById(spent.getFamilyId()).orElseThrow().getRevokedAt()).isNull();
     }
+
+    @Test
+    void remembersWhetherTheAccountUsesAnIphoneOrAnAndroid() {
+        UserAccount user = user("movil@test.com");
+
+        em.flush();
+        sessionService.recordPhone(user, "Mozilla/5.0 (Windows NT 10.0; Win64; x64)");
+        sessionService.recordPhone(user, null);
+        em.clear();
+        UserAccount computer = userAccountRepository.findById(user.getId()).orElseThrow();
+        assertThat(computer.getIphoneSeenAt()).isNull();
+        assertThat(computer.getAndroidSeenAt()).isNull();
+
+        sessionService.recordPhone(user, "Mozilla/5.0 (iPhone; CPU iPhone OS 19_1 like Mac OS X)");
+        sessionService.recordPhone(user, "Mozilla/5.0 (Linux; Android 14; Pixel 8)");
+        em.clear();
+        UserAccount phones = userAccountRepository.findById(user.getId()).orElseThrow();
+        assertThat(phones.getIphoneSeenAt()).isNotNull();
+        assertThat(phones.getAndroidSeenAt()).isNotNull();
+    }
 }

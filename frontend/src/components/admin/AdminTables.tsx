@@ -1,6 +1,7 @@
 import { queryKeys } from '../../services/queryKeys';
 import { ArrowUp, Bell, BellOff, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { AndroidLogo, AppleLogo } from '../icons/PhoneLogos';
 import { useFlip } from '../../hooks/useFlip';
 import { useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
@@ -161,6 +162,24 @@ function NoticesBell({ on }: { on: boolean }) {
   );
 }
 
+/** Los móviles desde los que ha entrado: iPhone, Android, los dos o ninguno. */
+function Phones({ iphone, android }: { iphone: boolean; android: boolean }) {
+  return (
+    <>
+      {iphone && (
+        <span className="admin-phone" role="img" aria-label="iPhone" title="iPhone">
+          <AppleLogo size={15} />
+        </span>
+      )}
+      {android && (
+        <span className="admin-phone is-android" role="img" aria-label="Android" title="Android">
+          <AndroidLogo size={16} />
+        </span>
+      )}
+    </>
+  );
+}
+
 /** Pestaña «Cuentas»: las últimas cuentas conectadas, ordenables por cualquier columna. */
 export function AdminAccounts({
   users,
@@ -295,6 +314,7 @@ export function AdminAccounts({
                 <td className="is-head is-strong">
                   {u.name}
                   <NoticesBell on={u.notifications} />
+                  <Phones iphone={u.iphone} android={u.android} />
                 </td>
                 <td className="is-wide is-muted" data-label="Email">
                   <a className="admin-mail" href={`mailto:${u.email}`}>

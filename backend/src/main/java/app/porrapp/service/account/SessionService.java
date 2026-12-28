@@ -9,6 +9,7 @@ import app.porrapp.repository.PushSubscriptionRepository;
 import app.porrapp.repository.RefreshTokenFamilyRepository;
 import app.porrapp.repository.RefreshTokenRepository;
 import app.porrapp.repository.SessionHandoffRepository;
+import app.porrapp.repository.UserAccountRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -74,6 +75,8 @@ public class SessionService {
     static final Duration LOST_RESPONSE_WINDOW = Duration.ofHours(24);
 
     private static final Duration ACTIVITY_PRECISION = Duration.ofMinutes(15);
+    /** Cada cuánto se vuelve a apuntar el mismo tipo de móvil: basta con saber cuál usa. */
+    private static final Duration PHONE_PRECISION = Duration.ofDays(1);
     private static final int REFRESH_TOKEN_BYTES = 32;
     private static final SecureRandom RANDOM = new SecureRandom();
 
@@ -82,6 +85,7 @@ public class SessionService {
     private final SessionHandoffRepository handoffRepository;
     private final PasskeyChallengeRepository passkeyChallengeRepository;
     private final PushSubscriptionRepository pushSubscriptionRepository;
+    private final UserAccountRepository userAccountRepository;
     private final JwtUtil jwtUtil;
 
     /** Abre una sesión nueva para el usuario. */
@@ -139,6 +143,23 @@ public class SessionService {
         }
         token.setRotatedAt(now);
         return Optional.of(extendAndIssue(family, now));
+    }
+
+    /** Apunta si la cuenta entra desde un iPhone o un Android. Un ordenador no cambia nada. */
+    @Transactional
+    public void recordPhone(UserAccount user, String userAgent) {
+        if (userAgent == null) return;
+        Instant now = Instant.now();
+        Instant stale = now.minus(PHONE_PRECISION);
+        if (userAgent.contains("Android")) {
+            if (user.getAndroidSeenAt() == null || user.getAndroidSeenAt().isBefore(stale)) {
+                userAccountRepository.recordAndroid(user.getId(), now);
+            }
+        } else if (userAgent.contains("iPhone") || userAgent.contains("iPad")) {
+            if (user.getIphoneSeenAt() == null || user.getIphoneSeenAt().isBefore(stale)) {
+                userAccountRepository.recordIphone(user.getId(), now);
+            }
+        }
     }
 
     /**
