@@ -227,12 +227,14 @@ class LeagueAccessMatrixIntegrationTest {
     }
 
     @Test
-    void theInvitationOnlyAddsHowManyPeopleAreInside() throws Exception {
+    void theInvitationOnlyShowsWhoIsInsideByNameAndPhoto() throws Exception {
         String code = jdbc.queryForObject("SELECT join_code FROM leagues WHERE id = ?", String.class, leagueId);
         HttpResponse<String> preview = send(request("/api/groups/preview/" + code).GET(), null);
         assertThat(preview.statusCode()).isEqualTo(200);
+        // Nombre visible y foto, con quien administra delante; ni emails, ni permisos, ni el código.
         assertThat(preview.body()).contains("\"memberCount\":2")
-                .doesNotContain("Miembro", "Admin", "@test.invalid", code);
+                .containsSubsequence("\"invitationMembers\"", "Admin", "Miembro")
+                .doesNotContain("@test.invalid", code);
 
         // Con una sola persona no se cuenta: diría quién la ha creado.
         UserAccount owner = user("owner-alone@test.invalid", "Solitario");
@@ -240,8 +242,9 @@ class LeagueAccessMatrixIntegrationTest {
                 "Torneo de prueba", PoolFormat.MATCH_DAY).withPichichi(false));
         assertThat(send(request("/api/groups/preview/" + alone.getJoinCode()).GET(), null).body())
                 .contains("Liga de uno").doesNotContain("memberCount");
-        // Fuera de la invitación, la ficha de la liga no lo lleva.
-        assertThat(send(request("/api/groups/" + leagueId).GET(), memberToken).body()).doesNotContain("memberCount");
+        // Fuera de la invitación, la ficha de la liga no los lleva.
+        assertThat(send(request("/api/groups/" + leagueId).GET(), memberToken).body())
+                .doesNotContain("memberCount", "invitationMembers");
     }
 
     private UserAccount user(String email, String name) {

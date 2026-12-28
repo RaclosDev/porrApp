@@ -118,18 +118,21 @@ function Layout({ children }: { children: React.ReactNode }) {
   const isLanding = location.pathname === '/' && !isUserLoggedIn;
   // Portada, páginas de contenido y legales van sobre la pared de la portada: sin sesión, la cabecera también.
   const isPublicLegal = !isUserLoggedIn && !isDemo && isLegalPage;
+  // Una invitación va sobre el mismo muro que el acceso, también para quien ya tiene la sesión puesta.
+  const isInvitation = location.pathname.startsWith('/join/');
   const isPaperHeader =
-    !isUserLoggedIn &&
-    (isLanding ||
-      isAuthPage ||
-      isPublicLegal ||
-      (!isDemo && CONTENT_PAGES.some((page) => page.path === location.pathname)));
+    isInvitation ||
+    (!isUserLoggedIn &&
+      (isLanding ||
+        isAuthPage ||
+        isPublicLegal ||
+        (!isDemo && CONTENT_PAGES.some((page) => page.path === location.pathname))));
   // En la pantalla de acceso/invitación no mostrar la navegación global: la propia
   // pantalla ya contiene el acceso con Google y el contexto de la invitación.
   const isInviteAuthScreen =
     location.pathname.startsWith('/t/') ||
     location.pathname.startsWith('/torneos/') ||
-    location.pathname.startsWith('/join/') ||
+    isInvitation ||
     (!isUserLoggedIn && location.pathname === '/mis-ligas') ||
     isAuthPage;
 
@@ -214,7 +217,7 @@ function Layout({ children }: { children: React.ReactNode }) {
       )}
 
       {isPaperHeader ? (
-        <PublicHeader auth={isAuthPage} />
+        <PublicHeader auth={isAuthPage} bare={isInvitation} />
       ) : (
         <header className="top-bar">
           <div className="header-left">

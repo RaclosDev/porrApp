@@ -89,19 +89,35 @@ function showInvitation(path = '/join/abc123') {
   );
 }
 
-it('dice cuánta gente hay dentro, si lo sabe', async () => {
+it('enseña quién hay dentro: los primeros nombres y cuántos más', async () => {
   vi.mocked(fetchGroupInvitationPreview).mockResolvedValue({
     ...league,
     competitionName: 'Fórmula 1',
     poolFormat: 'GRAND_PRIX',
     memberCount: 6,
+    invitationMembers: ['Ana', 'Luis', 'Marta', 'Pablo', 'Elena'].map((name) => ({
+      name,
+      avatarUrl: null,
+    })),
   });
   showInvitation();
-  expect(
-    await screen.findByText('Fórmula 1 · Gran Premio a Gran Premio', { exact: false }),
-  ).toBeInTheDocument();
-  // En su propia línea: así ningún separador queda colgando al partirse el texto.
-  expect(screen.getByText('6 participantes')).toBeInTheDocument();
+  expect(await screen.findByText('Fórmula 1 · Gran Premio a Gran Premio')).toBeInTheDocument();
+  expect(screen.getByText('Ana, Luis y 4 más')).toBeInTheDocument();
+  expect(screen.getAllByTestId('avatar-generated')).toHaveLength(5);
+});
+
+it.each([
+  [['Ana'], 'Ana ya está dentro'],
+  [['Ana', 'Luis'], 'Ana y Luis ya están dentro'],
+  // En una liga de póker o de juegos no se dice cuánta gente hay.
+  [['Ana', 'Luis', 'Marta'], 'Ana, Luis y más gente'],
+])('con %j dentro dice «%s»', async (names, text) => {
+  vi.mocked(fetchGroupInvitationPreview).mockResolvedValue({
+    ...league,
+    invitationMembers: names.map((name) => ({ name, avatarUrl: null })),
+  });
+  showInvitation();
+  expect(await screen.findByText(text)).toBeInTheDocument();
 });
 
 it('mantiene la invitación y se une tras Google sin pasar por Mis ligas', async () => {
@@ -155,13 +171,13 @@ it('no se une si falla el inicio de sesión y conserva el enlace', async () => {
   expect(localStorage.getItem('pendingJoinCode')).toBe('ABC123');
 });
 
-it('se une tras crear una cuenta con email', async () => {
+it('se une tras entrar con email', async () => {
   showInvitation();
   fireEvent.change(await screen.findByLabelText('Email'), { target: { value: 'nuevo@test.com' } });
   fireEvent.change(screen.getByLabelText('Contraseña'), { target: { value: 'una-clave-larga' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Crear cuenta' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
   expect(await screen.findByText('Tu jornada')).toBeInTheDocument();
-  expect(emailSignIn).toHaveBeenCalledWith('register', 'nuevo@test.com', 'una-clave-larga');
+  expect(emailSignIn).toHaveBeenCalledWith('login', 'nuevo@test.com', 'una-clave-larga');
   expect(joinGroup).toHaveBeenCalledExactlyOnceWith('ABC123');
 });
 

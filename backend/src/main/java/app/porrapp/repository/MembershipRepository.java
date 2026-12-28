@@ -1,6 +1,7 @@
 package app.porrapp.repository;
 
 import app.porrapp.model.Membership;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -17,6 +18,14 @@ public interface MembershipRepository extends JpaRepository<Membership, Membersh
     List<Membership> findByLeagueId(Long leagueId);
 
     long countByLeagueId(Long leagueId);
+
+    /** Los primeros miembros, con quien administra la liga delante y el resto por antigüedad. */
+    @EntityGraph(attributePaths = "user")
+    @Query("""
+            SELECT m FROM Membership m WHERE m.id.leagueId = :leagueId
+            ORDER BY CASE WHEN m.id.userId = m.league.adminUser.id THEN 0 ELSE 1 END, m.joinedAt, m.id.userId
+            """)
+    List<Membership> findFirstMembers(@Param("leagueId") Long leagueId, Limit limit);
 
     /** Solo los ids de los miembros, sin cargar las filas (sirve justo antes de borrar la liga). */
     @Query("SELECT m.id.userId FROM Membership m WHERE m.id.leagueId = :leagueId")

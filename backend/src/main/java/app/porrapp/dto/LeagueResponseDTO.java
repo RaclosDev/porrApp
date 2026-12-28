@@ -3,6 +3,7 @@ package app.porrapp.dto;
 import app.porrapp.model.Competition;
 import app.porrapp.model.Edition;
 import app.porrapp.model.League;
+import app.porrapp.model.UserAccount;
 import lombok.Builder;
 import lombok.Data;
 
@@ -85,6 +86,9 @@ public class LeagueResponseDTO {
     /** Cuánta gente hay dentro: solo en la vista previa de una invitación, y nunca de una persona sola. */
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
     private Integer memberCount;
+    /** Unas pocas personas de dentro, quien administra la primera: solo en la vista previa de una invitación. */
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    private List<InvitationMember> invitationMembers;
     /** Liga con cuota de inscripción. */
     private boolean entryFee;
     /** Importe de la cuota y cómo pagarla; null si la liga no tiene cuota o no lo ha indicado. */
@@ -130,15 +134,24 @@ public class LeagueResponseDTO {
         return builder.build();
     }
 
-    /** Vista pública para la previsualización de una invitación: sin administrador, reglas ni código. */
-    public static LeagueResponseDTO preview(League league, Edition edition, Integer memberCount) {
+    /** Lo que ve de un miembro quien abre el enlace de invitación: nombre visible y foto, nunca su email. */
+    public record InvitationMember(String name, String avatarUrl) {
+        public static InvitationMember of(UserAccount user) {
+            return new InvitationMember(user.getParticipantName(), user.getAvatarUrl());
+        }
+    }
+
+    /** Vista pública para la previsualización de una invitación: sin reglas, código ni permisos. */
+    public static LeagueResponseDTO preview(League league, Edition edition, Integer memberCount,
+                                            List<InvitationMember> members) {
         LeagueResponseDTOBuilder builder = builder()
                 .id(league.getId())
                 .kind(league.getKind())
                 .name(league.getName())
                 .imageUrl(league.getImageUrl())
                 .publicLeague(league.isPublicLeague())
-                .memberCount(memberCount);
+                .memberCount(memberCount)
+                .invitationMembers(members);
         if (edition != null) {
             withEdition(builder, edition);
         }

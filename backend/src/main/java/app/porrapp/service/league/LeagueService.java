@@ -26,6 +26,7 @@ import app.porrapp.util.JoinCodeGenerator;
 import app.porrapp.util.TextSanitizer;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Limit;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.context.ApplicationEventPublisher;
@@ -47,6 +48,9 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 @Slf4j
 public class LeagueService {
+
+    /** Caras que enseña una invitación, como mucho. */
+    private static final int PREVIEW_FACES = 5;
 
     private final LeagueRepository leagueRepository;
     private final PredictionRepository predictionRepository;
@@ -370,7 +374,14 @@ public class LeagueService {
     public Optional<LeagueResponseDTO> findInvitationPreview(String joinCode) {
         return getLeagueByJoinCode(joinCode).map(league -> LeagueResponseDTO.preview(
                 league, editionRepository.findByLeagueIdAndStatus(league.getId(), "ACTIVE").orElse(null),
-                previewMembers(league)));
+                previewMembers(league), previewFaces(league)));
+    }
+
+    /** Quién hay dentro, para que quien recibe el enlace reconozca a los suyos; en un torneo de seguimiento, nadie. */
+    private List<LeagueResponseDTO.InvitationMember> previewFaces(League league) {
+        if (league.isTournament()) return null;
+        return membershipRepository.findFirstMembers(league.getId(), Limit.of(PREVIEW_FACES)).stream()
+                .map(Membership::getUser).map(LeagueResponseDTO.InvitationMember::of).toList();
     }
 
     /** Solo en las porras y desde dos personas: decir «1» sería contar quién la ha creado. */

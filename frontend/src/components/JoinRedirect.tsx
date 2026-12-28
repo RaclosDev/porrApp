@@ -13,7 +13,8 @@ import { usePasskeyAutoSignIn } from '../hooks/usePasskeyAutoSignIn';
 import { fetchGroupInvitationPreview, joinGroup } from '../services/api';
 import { myGroupsQuery } from '../services/queries';
 import { queryKeys } from '../services/queryKeys';
-import { LeagueAvatar } from './Avatar';
+import { LeagueAvatar, UserAvatar } from './Avatar';
+import MatchWall from './landing/MatchWall';
 import { errorMessage } from '../utils/errors';
 import { isApiError, isCodeRejection } from '../services/apiError';
 import type { Group } from '../types/api';
@@ -66,6 +67,52 @@ async function attendInvited(queryClient: QueryClient, groupId: number, tourname
   } catch {
     return false;
   }
+}
+
+const FORMAT_NAMES: Record<string, string> = {
+  SURVIVOR: 'Superviviente',
+  MATCH_DAY: 'Por jornadas',
+  SEASON: 'Temporada completa',
+  GRAND_PRIX: 'Gran Premio a Gran Premio',
+};
+
+/** A qué se juega, en una línea. */
+function gameLine(preview: Group): string {
+  if (preview.kind === 'TOURNAMENT') return 'Torneo de seguimiento';
+  if (preview.kind === 'POKER') return 'Liga de póker';
+  if (isScoreboardLeague(preview)) return 'Juego de mesa';
+  const format = FORMAT_NAMES[preview.poolFormat ?? ''] ?? 'Cuadro del torneo';
+  return `${preview.competitionName || 'Fútbol'} · ${format}`;
+}
+
+/** Nombres que se escriben junto a las caras; el resto se cuenta. */
+const NAMED = 2;
+
+/** Quién hay ya dentro: las caras y, debajo, los primeros nombres y cuántos más. */
+function InvitationPeople({
+  members,
+  total,
+}: {
+  members: NonNullable<Group['invitationMembers']>;
+  total?: number | null;
+}) {
+  if (members.length === 0) return null;
+  const names = members.slice(0, NAMED).map(({ name }) => name);
+  const others = Math.max(total ?? 0, members.length) - names.length;
+  const text =
+    others > 0
+      ? `${names.join(', ')} y ${total ? `${others} más` : 'más gente'}`
+      : `${names.join(' y ')} ya ${names.length === 1 ? 'está' : 'están'} dentro`;
+  return (
+    <div className="invite-people">
+      <span className="invite-people__faces" aria-hidden="true">
+        {members.map(({ name, avatarUrl }, index) => (
+          <UserAvatar key={`${name}-${index}`} url={avatarUrl} name={name} size={40} />
+        ))}
+      </span>
+      <p className="invite-people__names">{text}</p>
+    </div>
+  );
 }
 
 /** La invitación conserva su contexto durante el acceso y abre la liga al aceptar. */
@@ -197,108 +244,99 @@ export default function JoinRedirect() {
     navigateAfterLogin: false,
   });
 
+  const unavailable = rejected || !normalizedCode;
+
   return (
-    <section className="max-w-130 mx-auto my-8">
-      <div className="paper-panel album-sheet p-6 sm:p-8 flex flex-col gap-5">
-        <p className="marker-ink m-0">
-          {tournament
-            ? 'Te han invitado a seguir un torneo'
-            : poker && invitedTournament
-              ? 'Te han invitado a un torneo de póker'
-              : 'Te han invitado a jugar'}
-        </p>
-        {invitation.isPending && normalizedCode ? (
-          <PaperLoading label="Cargando invitación" embedded />
-        ) : null}
-        {preview && (
-          <>
-            <div className="flex items-center gap-4 min-w-0">
-              <LeagueAvatar url={preview.imageUrl} name={preview.name} size={64} />
-              <h1 className="poster-title text-2xl m-0 break-words min-w-0">{preview.name}</h1>
-            </div>
-            <p className="m-0 text-muted">
-              {tournament
-                ? 'Torneo de seguimiento'
-                : poker
-                  ? invitedTournament
-                    ? 'Al entrar en la liga quedas apuntado al torneo, si no ha empezado.'
-                    : 'Liga de póker'
-                  : scoreboard
-                    ? 'Juego de mesa'
-                    : `${preview.competitionName || 'Fútbol'} · ${
-                        preview.poolFormat === 'SURVIVOR'
-                          ? 'Superviviente'
-                          : preview.poolFormat === 'MATCH_DAY'
-                            ? 'Por jornadas'
-                            : preview.poolFormat === 'SEASON'
-                              ? 'Temporada completa'
-                              : preview.poolFormat === 'GRAND_PRIX'
-                                ? 'Gran Premio a Gran Premio'
-                                : 'Cuadro del torneo'
-                      }`}
-              {!tournament && !poker && !scoreboard && preview.memberCount ? (
-                <span className="block">
-                  {preview.memberCount}{' '}
-                  {preview.memberCount === 1 ? 'participante' : 'participantes'}
-                </span>
-              ) : null}
-            </p>
-            {busy ? (
-              <p role="status">
-                {tournament ? 'Abriendo el torneo…' : 'Preparando tu entrada en la liga…'}
-              </p>
-            ) : signedIn ? (
-              <button
-                type="button"
-                className="landing-btn landing-btn-ink"
-                onClick={() => accept()}
-                disabled={membership.isPending}
-              >
-                {tournament
-                  ? 'Seguir el torneo'
-                  : poker && invitedTournament
-                    ? 'Unirme y apuntarme'
-                    : 'Unirme a la liga'}
-              </button>
-            ) : (
-              <AuthPanel
-                intent="signup"
-                hideHeading
-                onGoogleSuccess={(response) => accept(() => signIn(response))}
-                onApple={() => accept(appleSignIn)}
-                signInOptions={{ navigateAfterLogin: false }}
-                onSignedIn={() => accept()}
-                shape="rectangular"
-              />
+    <div className="landing-page fam">
+      {/* El mismo muro y la misma tarjeta que /login: quien llega por un enlace ve ya la app. */}
+      <div className="fam-hero landing-muro landing-muro--auth">
+        <MatchWall />
+        <div className="fam-auth">
+          <section className="fam-access invite-card">
+            {invitation.isPending && normalizedCode ? (
+              <PaperLoading label="Cargando invitación" embedded />
+            ) : null}
+            {preview && (
+              <>
+                <header className="invite-card__head">
+                  <LeagueAvatar url={preview.imageUrl} name={preview.name} size={80} />
+                  <p className="invite-card__eyebrow">
+                    {tournament
+                      ? 'Te han invitado a seguir'
+                      : poker && invitedTournament
+                        ? 'Te han invitado a un torneo de póker en'
+                        : 'Te han invitado a'}
+                  </p>
+                  <h1 className="fam-access__title invite-card__title">{preview.name}</h1>
+                  <p className="invite-card__game">{gameLine(preview)}</p>
+                  <InvitationPeople
+                    members={preview.invitationMembers ?? []}
+                    total={preview.memberCount}
+                  />
+                </header>
+                {busy ? (
+                  <p role="status" className="invite-card__status">
+                    {tournament ? 'Abriendo el torneo…' : 'Entrando en la liga…'}
+                  </p>
+                ) : signedIn ? (
+                  <button
+                    type="button"
+                    className="fam-access__btn fam-access__btn--primary"
+                    onClick={() => accept()}
+                    disabled={membership.isPending}
+                  >
+                    {tournament
+                      ? 'Seguir el torneo'
+                      : poker && invitedTournament
+                        ? 'Unirme y apuntarme'
+                        : 'Unirme a la liga'}
+                  </button>
+                ) : (
+                  <AuthPanel
+                    family
+                    unified
+                    hideHeading
+                    intent="signup"
+                    onGoogleSuccess={(response) => accept(() => signIn(response))}
+                    onApple={() => accept(appleSignIn)}
+                    signInOptions={{ navigateAfterLogin: false }}
+                    onSignedIn={() => accept()}
+                    shape="rectangular"
+                  />
+                )}
+              </>
             )}
-          </>
-        )}
-        {rejected || !normalizedCode ? (
-          <p role="alert">
-            Esta invitación no está disponible. Pide un nuevo enlace a quien te invitó.
-          </p>
-        ) : (
-          invitation.isError &&
-          !preview && (
-            <LoadError
-              message="No se ha podido abrir la invitación."
-              onRetry={invitation.refetch}
-            />
-          )
-        )}
-        {error && <FormError>{error}</FormError>}
-        <button
-          type="button"
-          className="landing-link self-start bg-transparent border-none cursor-pointer min-h-11"
-          disabled={busy}
-          onClick={() => {
-            safeLocal.removeItem('pendingJoinCode');
-            navigate('/', { replace: true });
-          }}
-        >
-          Ahora no
-        </button>
+            {unavailable ? (
+              <div role="alert" className="invite-card__head">
+                <h1 className="fam-access__title invite-card__title">
+                  Esta invitación no está disponible
+                </h1>
+                <p className="invite-card__game">Pide un nuevo enlace a quien te invitó.</p>
+              </div>
+            ) : (
+              invitation.isError &&
+              !preview && (
+                <LoadError
+                  message="No se ha podido abrir la invitación."
+                  onRetry={invitation.refetch}
+                />
+              )
+            )}
+            {error && <FormError>{error}</FormError>}
+          </section>
+          <button
+            type="button"
+            className="fam-access__btn fam-access-demo"
+            disabled={busy}
+            onClick={() => {
+              safeLocal.removeItem('pendingJoinCode');
+              navigate('/', { replace: true });
+            }}
+          >
+            {unavailable ? 'Ir al inicio' : 'Ahora no'}
+          </button>
+        </div>
       </div>
-    </section>
+    </div>
   );
 }
