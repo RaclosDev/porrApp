@@ -14,13 +14,15 @@ const SECTIONS = [
 interface PublicHeaderProps {
   /** En /login y /registro: solo la marca y «← Volver». */
   auth?: boolean;
+  /** En una invitación: solo la marca (salir es «Ahora no»). */
+  bare?: boolean;
 }
 
 /**
  * Cabecera de las páginas públicas (portada, contenido y acceso), la misma que en Ascension y
  * LoopDeck: marca a la izquierda, secciones y «Demo» en medio, «Entrar» a la derecha.
  */
-export default function PublicHeader({ auth = false }: PublicHeaderProps) {
+export default function PublicHeader({ auth = false, bare = false }: PublicHeaderProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const authState = useAuthLinkState();
@@ -28,7 +30,7 @@ export default function PublicHeader({ auth = false }: PublicHeaderProps) {
   // (con el reto ya pedido: Safari no la abre si antes hay que esperar al servidor).
   const passkeyTap = useRef<typeof import('../../utils/passkeyOnTap') | null>(null);
   useEffect(() => {
-    if (auth || !quickPasskeyWanted()) return;
+    if (auth || bare || !quickPasskeyWanted()) return;
     let cancelled = false;
     let stop: (() => void) | undefined;
     void import('../../utils/passkeyOnTap').then((module) => {
@@ -41,7 +43,7 @@ export default function PublicHeader({ auth = false }: PublicHeaderProps) {
       stop?.();
       passkeyTap.current = null;
     };
-  }, [auth]);
+  }, [auth, bare]);
   const passkeyOnTap = (event: React.MouseEvent) => {
     const module = passkeyTap.current;
     const ceremony = module?.takePasskeyTap();
@@ -72,7 +74,7 @@ export default function PublicHeader({ auth = false }: PublicHeaderProps) {
         <span>PorrApp</span>
       </Link>
       <div className="fam-header__end">
-        {auth ? (
+        {bare ? null : auth ? (
           <Link to="/" className="fam-navlink">
             ← Volver
           </Link>

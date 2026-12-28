@@ -411,6 +411,8 @@ export interface Group {
   joinCode: string | null;
   /** Cuánta gente hay dentro: solo en la vista previa de una invitación y si hay más de una persona. */
   memberCount?: number | null;
+  /** Unas pocas personas de dentro, quien administra la primera: solo en la vista previa de una invitación. */
+  invitationMembers?: { name: string; avatarUrl: string | null }[] | null;
   /** Liga pública: cualquiera puede consultarla sin ser miembro. */
   publicLeague?: boolean;
   /** Liga con cuota de inscripción: el ranking marca a quien no ha pagado. */
