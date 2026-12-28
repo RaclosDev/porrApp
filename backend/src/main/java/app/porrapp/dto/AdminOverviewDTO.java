@@ -30,7 +30,7 @@ public record AdminOverviewDTO(
     public record DayCount(String day, long count) {
     }
 
-    /** Una cuenta; {@code method} es google, apple o email. */
+    /** Una cuenta; {@code method} es google, apple o email, y {@code notifications} si tiene algún dispositivo con avisos. */
     public record UserRow(
             Long id,
             String name,
@@ -38,7 +38,8 @@ public record AdminOverviewDTO(
             String method,
             Instant joinedAt,
             Instant lastActiveAt,
-            long leagues) {
+            long leagues,
+            boolean notifications) {
     }
 
     public record LeagueRow(

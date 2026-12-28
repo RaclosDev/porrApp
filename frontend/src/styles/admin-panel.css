@@ -216,6 +216,23 @@
     overflow-wrap: anywhere;
   }
 
+  .admin-bell {
+    display: inline-block;
+    margin-left: 4px;
+    color: var(--text-muted);
+    opacity: 0.6;
+    vertical-align: -2px;
+  }
+
+  .admin-bell.is-on {
+    color: var(--text-main);
+    opacity: 1;
+  }
+
+  .admin-bell svg {
+    display: block;
+  }
+
   .admin-table-empty {
     margin: 0;
     padding: 24px 12px;
