@@ -21,6 +21,10 @@ import { reportClientError } from './errorReporting';
 const SUPPORT_KEY = 'porrapp:android-native-login';
 const NONCE_KEY = 'porrapp:android-google-nonce';
 const NONCE_TTL_MS = 10 * 60 * 1000;
+/** El último nonce ya usado, para reconocer su token si la app vuelve a abrir la misma URL. */
+const USED_NONCE_KEY = 'porrapp:android-google-nonce-usado';
+/** Una repetición tan pronto puede haber cortado el acceso a medias: esa sí se avisa. */
+const REPLAY_GRACE_MS = 60 * 1000;
 const RESULT_PATTERN = /^#google-(credential|error)=([^&]*)$/;
 /**
  * Marca de un solo uso en la ruta de vuelta: hace que la vuelta sea una URL distinta de la página
@@ -49,18 +53,44 @@ function tokenNonce(token: string): string | undefined {
   }
 }
 
-/** El nonce de la última petición, de un solo uso. */
-function takeNonce(): string | undefined {
+function readNonce(key: string): { nonce: string; at: number } | undefined {
   try {
-    const raw = localStorage.getItem(NONCE_KEY);
-    localStorage.removeItem(NONCE_KEY);
-    if (!raw) return undefined;
-    const { nonce, at } = JSON.parse(raw) as { nonce?: unknown; at?: unknown };
-    if (typeof nonce !== 'string' || typeof at !== 'number') return undefined;
-    return Date.now() - at < NONCE_TTL_MS ? nonce : undefined;
+    const { nonce, at } = JSON.parse(localStorage.getItem(key) ?? '{}') as {
+      nonce?: unknown;
+      at?: unknown;
+    };
+    return typeof nonce === 'string' && typeof at === 'number' ? { nonce, at } : undefined;
   } catch {
     return undefined;
   }
+}
+
+/** El nonce de la última petición, de un solo uso. */
+function takeNonce(): { nonce: string; expired: boolean } | undefined {
+  const stored = readNonce(NONCE_KEY);
+  try {
+    localStorage.removeItem(NONCE_KEY);
+  } catch {
+    // Sin almacenamiento tampoco había nonce.
+  }
+  return stored && { nonce: stored.nonce, expired: Date.now() - stored.at >= NONCE_TTL_MS };
+}
+
+function rememberUsedNonce(nonce: string): void {
+  try {
+    localStorage.setItem(USED_NONCE_KEY, JSON.stringify({ nonce, at: Date.now() }));
+  } catch {
+    // Solo sirve para no avisar de una repetición.
+  }
+}
+
+/**
+ * Si es el token de un acceso ya hecho. Android puede volver a abrir la app con la URL con la que se
+ * abrió la última vez (al recuperarla de recientes, si la había cerrado), que aún lleva el token.
+ */
+function isOldReplay(nonce: string | undefined): boolean {
+  const used = readNonce(USED_NONCE_KEY);
+  return !!used && used.nonce === nonce && Date.now() - used.at >= REPLAY_GRACE_MS;
 }
 
 /**
@@ -81,20 +111,14 @@ function withoutReturnMark(): string {
 
 /** Si hay una petición al selector nativo sin respuesta todavía. */
 function awaitingResult(): boolean {
-  try {
-    const raw = localStorage.getItem(NONCE_KEY);
-    if (!raw) return false;
-    const { at } = JSON.parse(raw) as { at?: unknown };
-    return typeof at === 'number' && Date.now() - at < NONCE_TTL_MS;
-  } catch {
-    return false;
-  }
+  const stored = readNonce(NONCE_KEY);
+  return !!stored && Date.now() - stored.at < NONCE_TTL_MS;
 }
 
 /**
  * Saca de la URL el resultado de la pantalla nativa, si lo trae, y lo deja para la pantalla de
  * acceso. Un token que no lleva el nonce que pidió esta app se descarta: así nadie puede meter a
- * otro en su cuenta con un enlace.
+ * otro en su cuenta con un enlace. Si es el de un acceso anterior, se descarta sin avisar.
  */
 function captureResult(): void {
   const match = RESULT_PATTERN.exec(window.location.hash);
@@ -102,8 +126,8 @@ function captureResult(): void {
   window.history.replaceState(window.history.state, '', withoutReturnMark());
 
   const [, kind, value] = match;
-  const expectedNonce = takeNonce();
   if (kind === 'error') {
+    takeNonce();
     pending = { error: value === 'unavailable' ? 'unavailable' : 'failed' };
     trace(`error de la pantalla nativa (${value.slice(0, 20)})`);
   } else {
@@ -113,14 +137,23 @@ function captureResult(): void {
     } catch {
       // Se trata como un token que no es nuestro.
     }
-    pending =
-      credential && expectedNonce && tokenNonce(credential) === expectedNonce
-        ? { credential }
-        : { error: 'unexpected' };
-    if (!('credential' in pending)) {
-      trace(
-        `token descartado (${!credential ? 'ilegible' : !expectedNonce ? 'sin nonce guardado' : 'otro nonce'})`,
-      );
+    const nonce = tokenNonce(credential);
+    // Antes de gastar el nonce guardado: puede haber otra petición en marcha.
+    if (isOldReplay(nonce)) return;
+    const expected = takeNonce();
+    if (expected && !expected.expired && nonce === expected.nonce) {
+      rememberUsedNonce(expected.nonce);
+      pending = { credential };
+    } else {
+      pending = { error: 'unexpected' };
+      const reason = !credential
+        ? 'ilegible'
+        : !expected
+          ? 'sin nonce guardado'
+          : nonce !== expected.nonce
+            ? 'otro nonce'
+            : 'nonce caducado';
+      trace(`token descartado (${reason})`);
     }
   }
   listeners.forEach((listener) => listener());
