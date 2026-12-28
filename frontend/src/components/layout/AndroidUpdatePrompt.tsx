@@ -42,9 +42,9 @@ function useUnsupportedVersion(): boolean {
  * Aviso de la app de Google Play cuando hay una versión más nueva publicada. Casi todo PorrApp es la
  * web y se actualiza sola: esto es solo para la parte nativa (acceso con Google, ajustes de
  * notificaciones, pantalla de arranque). Si se cierra, vuelve como mucho una vez al día. Por debajo de
- * la versión mínima del servidor tapa la app y no se puede cerrar.
+ * la versión mínima del servidor tapa la app y no se puede cerrar, tampoco con `canSuggest` a false.
  */
-export default function AndroidUpdatePrompt() {
+export default function AndroidUpdatePrompt({ canSuggest = true }: { canSuggest?: boolean }) {
   const [hidden, setHidden] = useState(() => !androidAppOutdated() || dismissedRecently());
   const unsupported = useUnsupportedVersion();
 
@@ -76,7 +76,7 @@ export default function AndroidUpdatePrompt() {
       </div>
     );
   }
-  if (hidden) return null;
+  if (hidden || !canSuggest) return null;
 
   const dismiss = () => {
     try {

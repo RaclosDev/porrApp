@@ -51,6 +51,16 @@ it('con la app al día no aparece', () => {
   expect(prompt()).toBeNull();
 });
 
+it('donde taparía el botón no se sugiere, pero la versión mínima sigue bloqueando', async () => {
+  const { unmount } = render(<AndroidUpdatePrompt canSuggest={false} />);
+  expect(prompt()).toBeNull();
+  unmount();
+
+  vi.mocked(request).mockResolvedValue({ minVersion: 16 });
+  render(<AndroidUpdatePrompt canSuggest={false} />);
+  expect(await screen.findByRole('alertdialog', { name: /Actualiza PorrApp/ })).toBeInTheDocument();
+});
+
 it('por debajo de la versión mínima del servidor no se puede cerrar', async () => {
   vi.mocked(request).mockResolvedValue({ minVersion: 16 });
   localStorage.setItem('porrapp:android-update-dismissed', String(Date.now()));
