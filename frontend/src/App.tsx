@@ -253,6 +253,14 @@ function AppShell() {
                   </ProtectedRoute>
                 }
               />
+              <Route
+                path="/tester-android"
+                element={
+                  <ProtectedRoute>
+                    <ActivateNotifications />
+                  </ProtectedRoute>
+                }
+              />
               <Route path="/linkedin" element={<LinkedInEntry />} />
               <Route path="/privacidad" element={<Legal kind="privacy" />} />
               <Route path="/aviso-legal" element={<Legal kind="legal" />} />

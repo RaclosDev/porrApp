@@ -72,12 +72,14 @@ function HomeProbe() {
   return <p>{search ? `Inicio ${search}` : 'Inicio de la liga'}</p>;
 }
 
-function showInvitation(path = '/join/abc123') {
+function showInvitation(path = '/join/abc123', state?: unknown) {
   return render(
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
-      <MemoryRouter initialEntries={[path]}>
+      <MemoryRouter
+        initialEntries={[{ pathname: path.split('?')[0], search: path.split('?')[1], state }]}
+      >
         <Routes>
           <Route path="/join/:code" element={<JoinRedirect />} />
           <Route path="/jornadas" element={<p>Tu jornada</p>} />
@@ -195,6 +197,15 @@ it('permite aceptar con sesión ya iniciada', async () => {
   expect(joinGroup).not.toHaveBeenCalled();
   fireEvent.click(button);
   expect(await screen.findByText('Tu jornada')).toBeInTheDocument();
+});
+
+it('no vuelve a preguntar a quien ya ha tocado «Unirme» en otra pantalla', async () => {
+  appState.mockReturnValue(
+    appStateWith({ isAuthenticated: true, userName: 'Carlos', changeGroup }),
+  );
+  showInvitation('/join/abc123', { accepted: true });
+  expect(await screen.findByText('Tu jornada')).toBeInTheDocument();
+  expect(joinGroup).toHaveBeenCalledExactlyOnceWith('ABC123');
 });
 
 it('abre directamente la liga de quien ya es miembro', async () => {

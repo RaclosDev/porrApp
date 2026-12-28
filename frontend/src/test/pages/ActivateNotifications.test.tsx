@@ -1,14 +1,23 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import ActivateNotifications from '../../pages/ActivateNotifications';
+import { group } from '../context/fixtures';
 import { isAndroidApp } from '../../services/androidApp';
-import { fetchPushConfig, setPushPreferences } from '../../services/api';
+import {
+  fetchGroupInvitationPreview,
+  fetchPushConfig,
+  setPushPreferences,
+} from '../../services/api';
 import { openAppNotificationSettings } from '../../services/nativePush';
 import { enablePush, notificationPermission, syncThisDevice } from '../../services/push';
 
-vi.mock('../../services/api', () => ({ fetchPushConfig: vi.fn(), setPushPreferences: vi.fn() }));
+vi.mock('../../services/api', () => ({
+  fetchGroupInvitationPreview: vi.fn(),
+  fetchPushConfig: vi.fn(),
+  setPushPreferences: vi.fn(),
+}));
 vi.mock('../../services/androidApp', async (original) => ({
   ...(await original<typeof import('../../services/androidApp')>()),
   isAndroidApp: vi.fn(),
@@ -45,11 +54,19 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-const show = () =>
+function JoinProbe() {
+  const { pathname, state } = useLocation();
+  return <p>{`${pathname} ${JSON.stringify(state)}`}</p>;
+}
+
+const show = (path = '/activar-avisos') =>
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <MemoryRouter>
-        <ActivateNotifications />
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="/join/:code" element={<JoinProbe />} />
+          <Route path="*" element={<ActivateNotifications />} />
+        </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -107,4 +124,22 @@ it('en el navegador de Android lleva a la app en vez de activar los de Chrome', 
   show();
   expect(await screen.findByRole('button', { name: 'Abrir en la app' })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Activar avisos' })).not.toBeInTheDocument();
+});
+
+it('la página de los testers ofrece entrar en la liga del enlace, ya con los avisos activados', async () => {
+  vi.mocked(fetchGroupInvitationPreview).mockResolvedValue(
+    group({ name: 'Liga de revisión', invitationMembers: [{ name: 'Ana', avatarUrl: null }] }),
+  );
+  vi.mocked(enablePush).mockImplementation(async () => {
+    vi.mocked(notificationPermission).mockReturnValue('granted');
+    return true;
+  });
+  show('/tester-android?liga=abcd2345');
+  expect(await screen.findByText('Tester de Android')).toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: 'Unirme a la liga' })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Activar avisos' }));
+  expect(await screen.findByRole('heading', { name: 'Liga de revisión' })).toBeInTheDocument();
+  expect(screen.getByText('Ana ya está dentro')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('link', { name: 'Unirme a la liga' }));
+  expect(await screen.findByText('/join/ABCD2345 {"accepted":true}')).toBeInTheDocument();
 });

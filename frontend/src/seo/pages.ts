@@ -243,6 +243,7 @@ export const APP_PATHS = [
   '/registro',
   '/linkedin',
   '/activar-avisos',
+  '/tester-android',
   '/radar',
   '/ranking',
   '/clasificacion',

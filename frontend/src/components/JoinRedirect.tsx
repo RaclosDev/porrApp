@@ -3,7 +3,7 @@ import { celebrate } from '../utils/celebrate';
 import LoadError from './LoadError';
 import PaperLoading from './PaperLoading';
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import AuthPanel from './AuthPanel';
 import { FormError } from './Field';
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
@@ -13,7 +13,8 @@ import { usePasskeyAutoSignIn } from '../hooks/usePasskeyAutoSignIn';
 import { fetchGroupInvitationPreview, joinGroup } from '../services/api';
 import { myGroupsQuery } from '../services/queries';
 import { queryKeys } from '../services/queryKeys';
-import { LeagueAvatar, UserAvatar } from './Avatar';
+import { LeagueAvatar } from './Avatar';
+import InvitationPeople from './InvitationPeople';
 import MatchWall from './landing/MatchWall';
 import { errorMessage } from '../utils/errors';
 import { isApiError, isCodeRejection } from '../services/apiError';
@@ -83,36 +84,6 @@ function gameLine(preview: Group): string {
   if (isScoreboardLeague(preview)) return 'Juego de mesa';
   const format = FORMAT_NAMES[preview.poolFormat ?? ''] ?? 'Cuadro del torneo';
   return `${preview.competitionName || 'Fútbol'} · ${format}`;
-}
-
-/** Nombres que se escriben junto a las caras; el resto se cuenta. */
-const NAMED = 2;
-
-/** Quién hay ya dentro: las caras y, debajo, los primeros nombres y cuántos más. */
-function InvitationPeople({
-  members,
-  total,
-}: {
-  members: NonNullable<Group['invitationMembers']>;
-  total?: number | null;
-}) {
-  if (members.length === 0) return null;
-  const names = members.slice(0, NAMED).map(({ name }) => name);
-  const others = Math.max(total ?? 0, members.length) - names.length;
-  const text =
-    others > 0
-      ? `${names.join(', ')} y ${total ? `${others} más` : 'más gente'}`
-      : `${names.join(' y ')} ya ${names.length === 1 ? 'está' : 'están'} dentro`;
-  return (
-    <div className="invite-people">
-      <span className="invite-people__faces" aria-hidden="true">
-        {members.map(({ name, avatarUrl }, index) => (
-          <UserAvatar key={`${name}-${index}`} url={avatarUrl} name={name} size={40} />
-        ))}
-      </span>
-      <p className="invite-people__names">{text}</p>
-    </div>
-  );
 }
 
 /** La invitación conserva su contexto durante el acceso y abre la liga al aceptar. */
@@ -238,6 +209,16 @@ export default function JoinRedirect() {
       setBusy(false);
     }
   };
+
+  // Quien ya ha tocado «Unirme a la liga» en otra pantalla de la app no lo repite aquí.
+  const alreadyAccepted = Boolean((useLocation().state as { accepted?: boolean } | null)?.accepted);
+  const accepted = useRef(false);
+  useEffect(() => {
+    if (!alreadyAccepted || accepted.current || !signedIn || !preview || !membership.data) return;
+    if (membership.data.some((group) => String(group.id) === String(preview.id))) return;
+    accepted.current = true;
+    void accept();
+  });
 
   // Con llave de acceso en este dispositivo, se pide nada más ver la invitación y después se une.
   usePasskeyAutoSignIn(Boolean(preview) && !signedIn, () => void accept(), {

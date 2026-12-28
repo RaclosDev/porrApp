@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bell } from 'lucide-react';
 import { FormError } from '../components/Field';
+import InvitationPeople from '../components/InvitationPeople';
 import LoadError from '../components/LoadError';
 import PaperLoading from '../components/PaperLoading';
 import MatchWall from '../components/landing/MatchWall';
@@ -10,6 +11,7 @@ import { PUSH_CONFIG_QUERY_KEY } from '../components/layout/PushReminderPrompt';
 import { useRecheckOnReturn } from '../hooks/useRecheckOnReturn';
 import { ANDROID_PACKAGE, isAndroidApp } from '../services/androidApp';
 import {
+  fetchGroupInvitationPreview,
   fetchPushConfig,
   setPushPreferences,
   type PushConfig,
@@ -22,6 +24,7 @@ import {
   notificationPermission,
   syncThisDevice,
 } from '../services/push';
+import { queryKeys } from '../services/queryKeys';
 import { errorMessage } from '../utils/errors';
 
 /** Lo que enciende el botón: todos los avisos de la cuenta. Cada uno se quita después en «Avisos». */
@@ -38,17 +41,48 @@ const ALL_KEYS = Object.keys(ALL_ON) as (keyof PushPreferences)[];
 function openInApp(): void {
   const store = `https://play.google.com/store/apps/details?id=${ANDROID_PACKAGE}`;
   window.location.assign(
-    `intent://${window.location.host}/activar-avisos#Intent;scheme=https;package=${ANDROID_PACKAGE};` +
+    `intent://${window.location.host}${window.location.pathname}${window.location.search}#Intent;scheme=https;package=${ANDROID_PACKAGE};` +
       `S.browser_fallback_url=${encodeURIComponent(store)};end`,
   );
 }
 
+/** La liga del enlace (`?liga=CÓDIGO`): se entra con un toque; si el código no vale, no se enseña nada. */
+function LeagueOffer({ code }: { code: string }) {
+  const { data: league } = useQuery({
+    queryKey: queryKeys.invitation(code),
+    queryFn: () => fetchGroupInvitationPreview(code),
+    retry: false,
+  });
+  if (!league) return null;
+  return (
+    <section className="invite-card__head invite-offer" aria-labelledby="league-offer">
+      <p className="invite-card__eyebrow">Y ya que estás, juega en</p>
+      <h2 id="league-offer" className="fam-access__title">
+        {league.name}
+      </h2>
+      <InvitationPeople members={league.invitationMembers ?? []} total={league.memberCount} />
+      {/* Quien ya es de la liga entra directamente. */}
+      <Link
+        to={`/join/${code}`}
+        state={{ accepted: true }}
+        className="fam-access__btn fam-access__btn--primary"
+      >
+        Unirme a la liga
+      </Link>
+    </section>
+  );
+}
+
 /**
- * /activar-avisos: adonde llevan los correos que piden activar los avisos. Un solo botón que pide el
+ * /tester-android y /activar-avisos: adonde llevan los correos que piden activar los avisos. Un solo botón que pide el
  * permiso (el móvil exige que sea con un toque aquí), enciende todos los avisos y registra el dispositivo.
+ * La de los testers lo dice y, con `?liga=CÓDIGO`, ofrece después entrar en esa liga.
  */
 export default function ActivateNotifications() {
   const queryClient = useQueryClient();
+  const tester = useLocation().pathname === '/tester-android';
+  const [searchParams] = useSearchParams();
+  const league = /^[a-z0-9]{6,12}$/i.exec(searchParams.get('liga') ?? '')?.[0].toUpperCase();
   const {
     data: config,
     isPending,
@@ -115,7 +149,9 @@ export default function ActivateNotifications() {
             ? inApp
               ? 'Están apagados en los ajustes del móvil.'
               : 'Están bloqueados en los ajustes de este navegador.'
-            : 'Un toque y listo.';
+            : tester
+              ? 'Te recordaremos entrar un momento cada día.'
+              : 'Un toque y listo.';
   const canActivate =
     !active &&
     !androidBrowser &&
@@ -137,6 +173,7 @@ export default function ActivateNotifications() {
               <>
                 <header className="invite-card__head">
                   <Bell size={56} strokeWidth={1.5} aria-hidden="true" className="mb-4" />
+                  {tester && <p className="invite-card__eyebrow">Tester de Android</p>}
                   <h1 className="fam-access__title invite-card__title">
                     {active ? 'Avisos activados' : 'Activa los avisos'}
                   </h1>
@@ -163,6 +200,7 @@ export default function ActivateNotifications() {
                     Abrir en la app
                   </button>
                 )}
+                {active && league && <LeagueOffer code={league} />}
                 {error && <FormError>{error}</FormError>}
               </>
             )}
