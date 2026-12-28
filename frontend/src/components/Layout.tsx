@@ -52,6 +52,7 @@ const noLeagueAllowed = (pathname: string) =>
   pathname.startsWith('/join/') ||
   // Una liga de juegos de mesa se crea aunque no haya ninguna otra liga.
   pathname === '/marcador/nuevo' ||
+  pathname === '/activar-avisos' ||
   pathname === '/poker/nueva' ||
   pathname.startsWith('/linkedin');
 
@@ -118,10 +119,11 @@ function Layout({ children }: { children: React.ReactNode }) {
   const isLanding = location.pathname === '/' && !isUserLoggedIn;
   // Portada, páginas de contenido y legales van sobre la pared de la portada: sin sesión, la cabecera también.
   const isPublicLegal = !isUserLoggedIn && !isDemo && isLegalPage;
-  // Una invitación va sobre el mismo muro que el acceso, también para quien ya tiene la sesión puesta.
-  const isInvitation = location.pathname.startsWith('/join/');
+  // Una invitación y activar los avisos van sobre el mismo muro que el acceso, también con la sesión puesta.
+  const isWallCard =
+    location.pathname.startsWith('/join/') || location.pathname === '/activar-avisos';
   const isPaperHeader =
-    isInvitation ||
+    isWallCard ||
     (!isUserLoggedIn &&
       (isLanding ||
         isAuthPage ||
@@ -132,7 +134,7 @@ function Layout({ children }: { children: React.ReactNode }) {
   const isInviteAuthScreen =
     location.pathname.startsWith('/t/') ||
     location.pathname.startsWith('/torneos/') ||
-    isInvitation ||
+    isWallCard ||
     (!isUserLoggedIn && location.pathname === '/mis-ligas') ||
     isAuthPage;
 
@@ -217,7 +219,7 @@ function Layout({ children }: { children: React.ReactNode }) {
       )}
 
       {isPaperHeader ? (
-        <PublicHeader auth={isAuthPage} bare={isInvitation} />
+        <PublicHeader auth={isAuthPage} bare={isWallCard} />
       ) : (
         <header className="top-bar">
           <div className="header-left">
