@@ -1074,6 +1074,10 @@ export interface AdminOverview {
     leagues: number;
     /** Tiene los avisos activados en algún dispositivo. */
     notifications: boolean;
+    /** Ha entrado desde un iPhone o iPad. */
+    iphone: boolean;
+    /** Ha entrado desde un Android, en la app o en el navegador. */
+    android: boolean;
   }[];
   leagues: {
     id: number;

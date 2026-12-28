@@ -41,6 +41,14 @@ public interface UserAccountRepository extends JpaRepository<UserAccount, Long>,
     @Query("update UserAccount u set u.androidAppVersion = :version, u.androidAppSeenAt = :seenAt where u.googleEmail = :email")
     int recordAndroidAppVersion(@Param("email") String email, @Param("version") int version, @Param("seenAt") Instant seenAt);
 
+    @Modifying
+    @Query("update UserAccount u set u.iphoneSeenAt = :seenAt where u.id = :id")
+    void recordIphone(@Param("id") Long id, @Param("seenAt") Instant seenAt);
+
+    @Modifying
+    @Query("update UserAccount u set u.androidSeenAt = :seenAt where u.id = :id")
+    void recordAndroid(@Param("id") Long id, @Param("seenAt") Instant seenAt);
+
     /**
      * Quienes tienen un móvil con la app de Android registrado, no la han abierto desde {@code since} y quieren
      * recordatorios. Cuenta el móvil y no la versión apuntada: las apps más antiguas no la mandan. Cada vez que

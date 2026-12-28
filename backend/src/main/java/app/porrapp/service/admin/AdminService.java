@@ -116,7 +116,7 @@ public class AdminService {
         return users.stream()
                 .map(u -> new UserRow(u.getId(), u.getParticipantName(), u.getGoogleEmail(), method(u),
                         u.getLinkedAt(), u.getLastActiveAt(), leagueCounts.getOrDefault(u.getId(), 0L),
-                        devices.containsKey(u.getId())))
+                        devices.containsKey(u.getId()), u.getIphoneSeenAt() != null, u.getAndroidSeenAt() != null))
                 .toList();
     }
 

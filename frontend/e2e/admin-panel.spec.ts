@@ -40,6 +40,8 @@ const overview = {
     lastActiveAt: '2026-11-20T09:15:00Z',
     leagues: index + 1,
     notifications: index % 2 === 0,
+    iphone: index % 3 === 0,
+    android: index % 3 === 1 || index === 0,
   })),
   leagues: [
     ['Porra de la oficina', 'POOL', false, 'Marta Gómez', 18],

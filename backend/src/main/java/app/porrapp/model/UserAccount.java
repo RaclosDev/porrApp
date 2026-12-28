@@ -118,6 +118,14 @@ public class UserAccount {
     @Column(name = "android_app_seen_at")
     private Instant androidAppSeenAt;
 
+    /** Cuándo entró por última vez desde un iPhone o iPad, en la app o en el navegador; null si nunca. */
+    @Column(name = "iphone_seen_at")
+    private Instant iphoneSeenAt;
+
+    /** Cuándo entró por última vez desde un Android, en la app o en el navegador; null si nunca. */
+    @Column(name = "android_seen_at")
+    private Instant androidSeenAt;
+
     /** URL no adivinable de la foto de perfil, o null si no tiene. */
     @Transient
     public String getAvatarUrl() {

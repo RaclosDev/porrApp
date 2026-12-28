@@ -229,6 +229,14 @@
     opacity: 1;
   }
 
+  .admin-phone {
+    display: inline-block;
+    margin-left: 5px;
+    color: var(--text-main);
+    vertical-align: -2px;
+  }
+
+  .admin-phone svg,
   .admin-bell svg {
     display: block;
   }
