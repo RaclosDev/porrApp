@@ -127,7 +127,8 @@ const REPORTED_KEY = 'porrapp:android-app-version-enviada';
 
 /**
  * Con la sesión iniciada en la app, apunta en la cuenta qué versión de la app usa, para saber quién
- * la tiene y quién no la ha actualizado. Una vez por visita, cuenta y versión.
+ * la tiene y quién no la ha actualizado. Una vez por visita, cuenta, versión y día: el servidor sabe
+ * así quién la ha abierto hoy, también si la app seguía en segundo plano desde ayer.
  */
 export function reportAndroidAppVersion(
   userId: string,
@@ -135,7 +136,7 @@ export function reportAndroidAppVersion(
 ): void {
   const version = androidAppVersion();
   if (!isAndroidApp() || version === null) return;
-  const mark = `${userId}:${version}`;
+  const mark = `${userId}:${version}:${new Date().toDateString()}`;
   try {
     if (sessionStorage.getItem(REPORTED_KEY) === mark) return;
     sessionStorage.setItem(REPORTED_KEY, mark);
