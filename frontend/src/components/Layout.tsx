@@ -322,7 +322,7 @@ function Layout({ children }: { children: React.ReactNode }) {
       )}
 
       {isUserLoggedIn && !pushPromptVisible && !passkeyPrompt.due && bottomPromptFree && (
-        <AndroidUpdatePrompt />
+        <AndroidUpdatePrompt canSuggest={!isWallCard} />
       )}
 
       {showInstallBanner && !pushPromptVisible && !dialogOpen && (
