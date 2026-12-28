@@ -46,6 +46,16 @@
       background_color del manifiesto: la app solo tiene este tema.
     -->
     <script>
+      // Un enlace a `/api/abrir/<página>` trae del servidor la app al día aunque el navegador tenga
+      // guardada una anterior que no conoce esa página (ver services/freshVersion.ts). Se deja la
+      // dirección de la página antes de que la app la lea.
+      try {
+        var page = /^\/api\/abrir(\/[^/].*)$/.exec(location.pathname);
+        if (page) {
+          document.documentElement.dataset.fresh = '';
+          history.replaceState(history.state, '', page[1] + location.search + location.hash);
+        }
+      } catch (e) {}
       // Antes de pintar: el tema guardado, para que la portada no parpadee en oscuro.
       try {
         if (localStorage.getItem('porrapp-theme') === 'light') {
