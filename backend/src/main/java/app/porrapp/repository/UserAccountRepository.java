@@ -41,6 +41,13 @@ public interface UserAccountRepository extends JpaRepository<UserAccount, Long>,
     @Query("update UserAccount u set u.androidAppVersion = :version, u.androidAppSeenAt = :seenAt where u.googleEmail = :email")
     int recordAndroidAppVersion(@Param("email") String email, @Param("version") int version, @Param("seenAt") Instant seenAt);
 
+    /** Quienes tienen la app de Android, no la han abierto desde {@code since} y quieren recordatorios. */
+    @Query("""
+            select u.id from UserAccount u where u.androidAppVersion is not null and u.matchRemindersEnabled = true
+            and (u.androidAppSeenAt is null or u.androidAppSeenAt < :since) order by u.id
+            """)
+    List<Long> findIdsWithAndroidAppUnopenedSince(@Param("since") Instant since);
+
     boolean existsByParticipantNameIgnoreCase(String participantName);
 
     boolean existsByParticipantNameIgnoreCaseAndIdNot(String participantName, Long id);

@@ -56,6 +56,17 @@ public class ReminderDelivery {
 
     public Outcome deliver(Long userId, List<PushSubscription> devices, PushMessage message, int ttlSeconds,
                            Instant now) {
+        return deliver(userId, devices, message, ttlSeconds, now, true);
+    }
+
+    /** Como {@link #deliver}, pero solo a los dispositivos: si ninguno lo recibe, no sale por correo. */
+    public Outcome deliverToDevices(Long userId, List<PushSubscription> devices, PushMessage message, int ttlSeconds,
+                                    Instant now) {
+        return deliver(userId, devices, message, ttlSeconds, now, false);
+    }
+
+    private Outcome deliver(Long userId, List<PushSubscription> devices, PushMessage message, int ttlSeconds,
+                            Instant now, boolean emailFallback) {
         String payload = message.toJson(objectMapper);
         boolean sent = false;
         boolean queued = false;
@@ -71,7 +82,7 @@ public class ReminderDelivery {
             }
         }
         Outcome outcome = sent ? Outcome.SENT : queued ? Outcome.QUEUED
-                : gone == devices.size() && emails.remind(userId, message, now) ? Outcome.EMAILED : Outcome.NONE;
+                : emailFallback && gone == devices.size() && emails.remind(userId, message, now) ? Outcome.EMAILED : Outcome.NONE;
         if (outcome == Outcome.SENT || outcome == Outcome.EMAILED) notificationLog.record(userId, message, now);
         return outcome;
     }

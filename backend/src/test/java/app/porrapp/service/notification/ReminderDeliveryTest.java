@@ -54,6 +54,17 @@ class ReminderDeliveryTest {
     }
 
     @Test
+    @DisplayName("Un aviso solo para dispositivos no va nunca por correo")
+    void deviceOnlyNoticesAreNeverEmailed() {
+        when(sender.send(anyString(), anyString(), anyString(), anyString(), anyInt(), anyLong()))
+                .thenReturn(WebPushSender.Result.GONE);
+
+        assertEquals(ReminderDelivery.Outcome.NONE,
+                delivery.deliverToDevices(1L, List.of(device("old")), message, 600, NOW));
+        verifyNoInteractions(emails);
+    }
+
+    @Test
     @DisplayName("Sin dispositivos, o con todos caducados, va por correo")
     void withoutWorkingDevicesItGoesByEmail() {
         when(sender.send(anyString(), anyString(), anyString(), anyString(), anyInt(), anyLong()))

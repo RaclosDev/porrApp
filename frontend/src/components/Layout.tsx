@@ -172,8 +172,15 @@ function Layout({ children }: { children: React.ReactNode }) {
   }, [isNavLocked, isNoLeagueAllowedPath, navigate]);
 
   useEffect(() => {
-    if (isUserLoggedIn && userId && !isDemo)
-      reportAndroidAppVersion(userId, recordAndroidAppVersion);
+    if (!isUserLoggedIn || !userId || isDemo) return;
+    const report = () => {
+      if (document.visibilityState === 'visible')
+        reportAndroidAppVersion(userId, recordAndroidAppVersion);
+    };
+    report();
+    // Volver a la app sin cargarla de nuevo también es abrirla.
+    document.addEventListener('visibilitychange', report);
+    return () => document.removeEventListener('visibilitychange', report);
   }, [isUserLoggedIn, userId, isDemo]);
 
   useEffect(() => {

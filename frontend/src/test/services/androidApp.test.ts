@@ -150,6 +150,22 @@ describe('androidApp', () => {
     expect(send).toHaveBeenCalledTimes(2);
   });
 
+  it('la apunta otra vez al día siguiente, aunque la app siga abierta', () => {
+    window.history.replaceState(null, '', '/?app=android&version=15');
+    rememberAndroidApp();
+    const send = vi.fn().mockResolvedValue(undefined);
+    vi.useFakeTimers({ now: new Date(2026, 11, 28, 22) });
+    try {
+      reportAndroidAppVersion('7', send);
+      vi.setSystemTime(new Date(2026, 11, 29, 9));
+      reportAndroidAppVersion('7', send);
+      reportAndroidAppVersion('7', send);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
   it('si no se ha podido apuntar, lo reintenta en la siguiente ocasión', async () => {
     window.history.replaceState(null, '', '/?app=android&version=12');
     rememberAndroidApp();
