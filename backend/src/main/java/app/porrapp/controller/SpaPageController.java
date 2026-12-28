@@ -77,6 +77,16 @@ public class SpaPageController {
         return response.body(pageHtml(path));
     }
 
+    /**
+     * La app al día para abrir una página suya desde un enlace ({@code /api/abrir/tester-android}): el service
+     * worker nunca responde a {@code /api/}, así que llega aquí también quien tiene guardada una versión anterior
+     * que no conoce la página. frontend/index.html deja después la dirección sin el prefijo.
+     */
+    @GetMapping("/api/abrir/**")
+    public ResponseEntity<Resource> freshPage() {
+        return html(HttpStatus.OK).header("X-Robots-Tag", NOINDEX).body(pageHtml("/"));
+    }
+
     /** El manifiesto de la PWA con su tipo propio: como archivo estático salía como application/octet-stream. */
     @GetMapping("/manifest.webmanifest")
     public ResponseEntity<Resource> manifest() {

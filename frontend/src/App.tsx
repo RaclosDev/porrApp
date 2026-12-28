@@ -32,6 +32,7 @@ import ConfirmDialog from './components/ConfirmDialog';
 import LeaveGuard from './components/LeaveGuard';
 import { useSessionHandoffPending } from './hooks/useSessionHandoffPending';
 import { useRequestedGroup } from './hooks/useRequestedGroup';
+import { freshVersionUrl } from './services/freshVersion';
 import { hideSplash, isSplashVisible } from './services/splash';
 import { DEMO, EMBED } from './demo/mode';
 import { authBackground } from './components/landing/authOverlay';
@@ -202,6 +203,15 @@ function LegacyScoreboardJoin() {
   const { code = '' } = useParams();
   return <Navigate to={`/join/${encodeURIComponent(code)}`} replace />;
 }
+
+/** Página desconocida: puede ser de una versión más nueva que la guardada; si no lo es, al inicio. */
+const UnknownPage = () => {
+  const [url] = React.useState(() => freshVersionUrl());
+  React.useEffect(() => {
+    if (url) window.location.replace(url);
+  }, [url]);
+  return url ? <PageSkeleton /> : <Navigate to="/" replace />;
+};
 
 function AppShell() {
   // Acceso abierto encima de una página pública: las rutas pintan la de debajo y el acceso va aparte.
@@ -445,7 +455,7 @@ function AppShell() {
                 }
               />
 
-              <Route path="*" element={<Navigate to="/" replace />} />
+              <Route path="*" element={<UnknownPage />} />
             </Routes>
           </Suspense>
           {background && (

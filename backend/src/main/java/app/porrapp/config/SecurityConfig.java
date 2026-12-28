@@ -43,11 +43,12 @@ public class SecurityConfig {
             "/api/groups/**",
             "/api/users/*/avatar/*",
             "/api/competitions/**",
-            "/api/demo/data"
+            "/api/demo/data",
+            "/api/abrir/**"
     };
 
-    /** Hash del script inline de frontend/index.html que aplica el tema guardado antes de pintar. */
-    static final String INDEX_THEME_SCRIPT_HASH = "'sha256-/qSU+FEgv2OneNNDdBW0ieD3xjbrC4d8mGADz2dv5lM='";
+    /** Hash del script inline de frontend/index.html que arregla la dirección y aplica el tema guardado antes de pintar. */
+    static final String INDEX_THEME_SCRIPT_HASH = "'sha256-BUUeQDrPSJhA1/ZiW96KoneFuAegrjwno95XMQUhxXk='";
     /** Hash del script inline de frontend/index.html que decide si se enseña la portada prerenderizada. */
     static final String INDEX_LANDING_SCRIPT_HASH = "'sha256-gkTnp/vH9H1LXw1xX4p9pMSVFc4bSwq2nnbBfsCgDJM='";
     /** Hash del contenido de &lt;script type="speculationrules"&gt; de frontend/index.html. */

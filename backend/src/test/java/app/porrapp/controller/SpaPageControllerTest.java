@@ -51,6 +51,16 @@ class SpaPageControllerTest {
         }
     }
 
+    /** Quien tiene guardada una versión anterior llega al servidor por aquí, sin sesión. */
+    @Test
+    void aFreshCopyOfTheAppIsServedForAnyPageUnderItsPrefix() throws Exception {
+        mockMvc.perform(get("/api/abrir/tester-android?liga=ABC"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("X-Robots-Tag", "noindex"))
+                .andExpect(header().string("Cache-Control", "no-cache"))
+                .andExpect(content().contentType("text/html;charset=UTF-8"));
+    }
+
     @Test
     void everyAppScreenIsServedButKeptOutOfSearch() throws Exception {
         for (String path : SpaPageController.APP) {
