@@ -122,10 +122,12 @@ class TennisScopeIntegrationTest {
 
         // Cada torneo con su año y su ronda, en orden; los dos cuadros de Roland Garros comparten torneo (los
         // demás tests de la clase usan los mismos cuadros, así que puede haber más jornadas).
-        String rgYear = "Roland Garros " + AppTime.day(rgOctavos.getMatchDate()).getYear();
+        // A finales de diciembre sus dos partidos caen en años distintos: cada uno lleva el suyo.
+        String rgOctavosLabel = "Roland Garros " + AppTime.day(rgOctavos.getMatchDate()).getYear() + " · Octavos de final";
+        String rgWomenLabel = "Roland Garros " + AppTime.day(rgWomen.getMatchDate()).getYear() + " · Cuartos de final";
         String wimbledonLabel = "Wimbledon " + AppTime.day(wimbledonFinal.getMatchDate()).getYear() + " · Final";
         assertThat(matchdayBreakdownService.getMatchdayBreakdown(league.getId())).extracting(MatchdayPointsDTO::getLabel)
-                .containsSubsequence(rgYear + " · Octavos de final", rgYear + " · Cuartos de final", wimbledonLabel)
+                .containsSubsequence(rgOctavosLabel, rgWomenLabel, wimbledonLabel)
                 .noneMatch(label -> label.contains("Montecarlo"));
         assertThat(fixtures(ana, league, wimbledonLabel)).extracting(MatchdayFixturePredictionDTO::getMatchId)
                 .containsExactly(wimbledonFinal.getId());
