@@ -364,6 +364,30 @@ class ConcurrentWritesIntegrationTest {
         assertThat(leagues.existsById(leagueId(edition))).isFalse();
     }
 
+    @Test
+    @DisplayName("Marcar un pago mientras expulsan a esa persona no acaba en interbloqueo")
+    void markingAPaymentWaitsForTheKick() throws Exception {
+        Edition edition = league(PoolFormat.MATCH_DAY);
+        Long id = leagueId(edition);
+        UserAccount friend = user();
+        membershipService.join(id, friend.getGoogleEmail());
+        predict(edition, friend, pick(match("Jornada 1", soon), "1"));
+
+        // Quien expulsa ya tiene la liga y la porra; quien paga no puede haber tocado aún la membresía.
+        try (var pool = Executors.newSingleThreadExecutor()) {
+            Future<String> paying = new TransactionTemplate(transactions).execute(status -> {
+                leagues.findWithLockById(id).orElseThrow();
+                jdbc.queryForList("SELECT id FROM predictions WHERE user_id = ? FOR UPDATE", friend.getId());
+                Future<String> started = pool.submit(() -> attempt(() ->
+                        membershipService.setPayment(id, friend.getId(), admin.getGoogleEmail(), "PAID")));
+                waitForABlocked("%");
+                membershipService.kick(id, friend.getId(), admin.getGoogleEmail());
+                return started;
+            });
+            assertThat(paying.get(30, TimeUnit.SECONDS)).isEqualTo("Membresía no encontrada");
+        }
+    }
+
     @RepeatedTest(3)
     @DisplayName("Salir, expulsar, unirse, ceder, borrar la cuenta y borrar la liga a la vez no se bloquean entre sí")
     void membershipChangesAtOnceDoNotDeadlock() throws Exception {

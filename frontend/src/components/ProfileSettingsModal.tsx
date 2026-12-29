@@ -25,7 +25,7 @@ import { errorMessage } from '../utils/errors';
 import { useDialogFocus } from '../hooks/useDialogFocus';
 import { useSwapFocus } from '../hooks/useSwapFocus';
 import { confirmAction } from '../utils/confirmAction';
-import { leaveDialog } from '../utils/unsavedChanges';
+import { leaveDialog, useUnloadWarning } from '../utils/unsavedChanges';
 import { passkeysSupported } from '../utils/webauthn';
 import { safeLocal } from '../services/safeStorage';
 
@@ -184,6 +184,8 @@ export default function ProfileSettingsModal({
 
   const unchanged = name.trim() === (userName || '');
   const tooShort = name.trim().length < 2;
+  const losesChanges = !onboarding && (!unchanged || photo !== null);
+  useUnloadWarning(losesChanges);
 
   const uploadPhoto = async (blob: Blob) => {
     const res = await uploadMyAvatar(blob);
@@ -215,7 +217,7 @@ export default function ProfileSettingsModal({
   const dismiss = async () => {
     if (saving || finishing) return;
     if (onboarding) return finish(false);
-    if (!unchanged || photo) {
+    if (losesChanges) {
       const lost = photo ? 'La foto nueva' : 'El nombre nuevo';
       const message =
         photo && !unchanged
