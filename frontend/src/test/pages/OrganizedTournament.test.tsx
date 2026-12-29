@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -12,6 +12,7 @@ import {
   fetchOrganizedTournament,
   type OrganizedTournament,
 } from '../../services/endpoints/organizedTournaments';
+import { ApiError } from '../../services/apiError';
 import { optionLabels, setValue } from '../selectMenu';
 
 vi.mock('../../services/endpoints/organizedTournaments', async (original) => ({
@@ -173,7 +174,7 @@ it('keeps a rejected result visible and reloads after a conflict', async () => {
   renderPage();
   fireEvent.click(await screen.findByRole('button', { name: /Editar encuentro/ }));
   fireEvent.change(screen.getByLabelText('Marcador de Ana'), { target: { value: '14' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Guardar resultado' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('El torneo ha cambiado');
   expect(screen.getByLabelText('Marcador de Ana')).toHaveValue(14);
   fireEvent.click(screen.getByRole('button', { name: 'Actualizar datos' }));
@@ -273,7 +274,7 @@ it('supports results without a score, dates and deliberate result clearing', asy
   fireEvent.change(screen.getByLabelText('Marcador de Ana'), { target: { value: '' } });
   fireEvent.change(screen.getByLabelText('Marcador de Bea'), { target: { value: '' } });
   setValue(screen.getByLabelText('Resultado'), 'AWAY');
-  fireEvent.click(screen.getByRole('button', { name: 'Guardar resultado' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
   await waitFor(() => expect(close).toHaveBeenCalled());
   expect(update).toHaveBeenLastCalledWith('matches/m/result', 'PUT', {
     homeScore: null,
@@ -299,4 +300,97 @@ it('shows the private tournament to invited members without editing or publishin
   expect(screen.queryByRole('button', { name: 'Publicar torneo' })).toBeNull();
   expect(screen.queryByRole('tab', { name: 'Participantes' })).toBeNull();
   expect(screen.queryByRole('button', { name: /Editar encuentro/ })).toBeNull();
+});
+
+/** Una liga de tres jornadas con las dos primeras jugadas. */
+const threeRounds = (): OrganizedTournament => {
+  const t = fixture();
+  const [match] = t.matches;
+  t.matches = [1, 2, 3].map((round) => ({
+    ...match,
+    id: `m${round}`,
+    round,
+    ...(round === 3 ? { homeScore: null, awayScore: null, outcome: null } : {}),
+  }));
+  return t;
+};
+
+it('se abre en la primera jornada con algo por jugar, o en la última', async () => {
+  vi.mocked(fetchOrganizedTournament).mockResolvedValue(threeRounds());
+  const view = renderPage();
+  expect(await screen.findByRole('button', { name: 'Jornada: Jornada 3' })).toBeVisible();
+  view.unmount();
+  const done = threeRounds();
+  done.matches = done.matches.slice(0, 2);
+  vi.mocked(fetchOrganizedTournament).mockResolvedValue(done);
+  renderPage();
+  expect(await screen.findByRole('button', { name: 'Jornada: Jornada 2' })).toBeVisible();
+});
+
+it('un fallo al releer deja el torneo a la vista; si ya no está publicado, lo quita', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  vi.mocked(fetchOrganizedTournament).mockResolvedValue({ ...fixture(), published: true });
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={['/t/public-key']}>
+        <Routes>
+          <Route path="/t/:publicId" element={<OrganizedTournamentPage publicView />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  await screen.findByRole('heading', { name: 'Copa de verano' });
+  const again = async (status: number) => {
+    vi.mocked(fetchOrganizedTournament).mockRejectedValue(new ApiError(status, 'Fallo'));
+    await act(() => client.refetchQueries());
+  };
+  await again(502);
+  await waitFor(() => expect(client.getQueryCache().getAll()[0]?.state.status).toBe('error'));
+  expect(screen.getByRole('heading', { name: 'Copa de verano' })).toBeInTheDocument();
+  await again(404);
+  expect(await screen.findByRole('heading', { name: 'Torneo no disponible' })).toBeInTheDocument();
+});
+
+it('«Guardar» envía el marcador y el horario, cada uno con la revisión del anterior', async () => {
+  const t = threeRounds();
+  vi.mocked(fetchOrganizedTournament).mockResolvedValue(t);
+  const after = { ...t, revision: 4, matches: t.matches.map((m) => ({ ...m })) };
+  Object.assign(after.matches[2], { homeScore: 5, awayScore: 2, outcome: 'HOME' });
+  vi.mocked(changeTournament)
+    .mockResolvedValueOnce(after)
+    .mockRejectedValueOnce(new Error('El servidor no responde.'))
+    .mockResolvedValueOnce({ ...after, revision: 5 });
+  renderPage();
+  fireEvent.click(await screen.findByRole('button', { name: /Editar encuentro/ }));
+  fireEvent.change(screen.getByLabelText('Marcador de Ana'), { target: { value: '5' } });
+  fireEvent.change(screen.getByLabelText('Marcador de Bea'), { target: { value: '2' } });
+  fireEvent.change(screen.getByLabelText('Lugar o mesa'), { target: { value: 'Pista 2' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+  // El segundo envío falla: el aviso sale dentro del editor y lo escrito sigue ahí.
+  const alert = await screen.findByRole('alert');
+  expect(screen.getByRole('region', { name: 'Editar encuentro' })).toContainElement(alert);
+  expect(screen.getByLabelText('Lugar o mesa')).toHaveValue('Pista 2');
+  expect(screen.getByLabelText('Marcador de Ana')).toHaveValue(5);
+  // Al reintentar sale solo lo que falta.
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+  await waitFor(() => expect(screen.queryByLabelText('Lugar o mesa')).not.toBeInTheDocument());
+  const details = { scheduledAt: '2026-11-11T17:00:00.000Z', venue: 'Pista 2', revision: 4 };
+  expect(vi.mocked(changeTournament).mock.calls).toEqual([
+    [42, 'matches/m3/result', 'PUT', { homeScore: 5, awayScore: 2, outcome: null, revision: 3 }],
+    [42, 'matches/m3', 'PUT', details],
+    [42, 'matches/m3', 'PUT', details],
+  ]);
+});
+
+it('el editor abierto enseña lo que cambia por fuera sin pisar lo que se escribe', () => {
+  const t = fixture();
+  const [match] = t.matches;
+  const editor = (m: typeof match) => (
+    <MatchEditor tournament={t} match={m} update={vi.fn()} busy={false} close={vi.fn()} />
+  );
+  const view = render(editor({ ...match, homeScore: null, awayScore: null, outcome: null }));
+  fireEvent.change(screen.getByLabelText('Lugar o mesa'), { target: { value: 'Pista 2' } });
+  view.rerender(editor(match));
+  expect(screen.getByLabelText('Marcador de Ana')).toHaveValue(13);
+  expect(screen.getByLabelText('Lugar o mesa')).toHaveValue('Pista 2');
 });
