@@ -6,6 +6,7 @@ import GroupStage from '../components/GroupStage';
 import { BracketFinalMatch } from '../components/BracketFinale';
 import BracketCanvas, { TeamSlot, type SlotContext } from '../components/BracketCanvas';
 import { firstRoundIndex } from '../utils/bracketTransitions';
+import { firstRoundTeams } from '../utils/bracketEditor';
 import { roundLabelsOf, roundsOf } from '../utils/firstKnockoutRound';
 import type { BracketTeam } from '../store/useAppStore';
 import PredictionViewer from '../components/PredictionViewer';
@@ -82,6 +83,7 @@ function GroupStageBracket() {
     activeGroupPichichi,
     activeGroupIsLocked,
     setR32Team,
+    firstRoundSlot,
     advanceTeam,
     handleGroupStageComplete,
     generatePredictionData,
@@ -93,6 +95,7 @@ function GroupStageBracket() {
     hasUnsavedChanges,
     saving,
     hydrationFailed,
+    hydrationPending,
     retryHydration,
   } = useBracket();
   const { players: scorerPlayers } = useCompetitionPlayers(
@@ -126,7 +129,7 @@ function GroupStageBracket() {
     return <LoadError message="No se pudo cargar tu porra guardada." onRetry={retryHydration} />;
   }
 
-  if (shapePending) return <LeagueLoadState />;
+  if (shapePending || hydrationPending) return <LeagueLoadState />;
 
   // El lienzo numera las rondas desde la primera del torneo; el cuadro guardado, desde dieciseisavos.
   const firstRound = firstRoundIndex(bracketState);
@@ -164,18 +167,42 @@ function GroupStageBracket() {
     team: BracketTeam | null | undefined,
     { side, roundIndex, matchIndex, isHome }: SlotContext,
   ) => {
-    // En KNOCKOUTS_ONLY, los dieciseisavos sin equipo ("1º A") se eligen en un desplegable.
-    if (roundIndex === 0 && isKnockoutsOnly && team?.name?.includes('º')) {
-      return (
-        <SelectMenu
-          label="Seleccionar equipo clasificado"
-          className="glass-input w-full h-10.5 py-0 px-2.5 text-[0.875rem]"
-          placeholder="Seleccionar…"
-          value=""
-          onChange={(next) => next && setR32Team(next, side, matchIndex, isHome)}
-          items={allTeams.map((t) => ({ value: t, label: t }))}
-        />
-      );
+    // En «Solo eliminatorias», los huecos que aún no son seguros los elige el usuario, y los puede cambiar.
+    if (roundIndex === 0 && isKnockoutsOnly) {
+      const { label, official } = firstRoundSlot(side, matchIndex, isHome);
+      const name = team?.name && !team.name.includes('º') ? team.name : '';
+      if (!name || name !== official) {
+        const placed = firstRoundTeams(bracketState);
+        const menu = (
+          <SelectMenu
+            label={name ? 'Cambiar equipo' : 'Seleccionar equipo clasificado'}
+            className={`glass-input h-10.5 py-0 px-2.5 text-[0.875rem] ${name ? 'w-10 [&>span]:hidden' : 'w-full'}`}
+            placeholder="Seleccionar…"
+            value={name}
+            disabled={activeGroupIsLocked}
+            onChange={(next) => next && setR32Team(next, side, matchIndex, isHome)}
+            items={[
+              ...(name ? [{ value: label, label: 'Quitar' }] : []),
+              ...allTeams
+                .filter((t) => t === name || !placed.includes(t))
+                .map((t) => ({ value: t, label: t })),
+            ]}
+          />
+        );
+        if (!name) return menu;
+        return (
+          <div className="flex items-center">
+            <div className="flex-1 min-w-0">
+              <TeamSlot
+                name={name}
+                pressed={isPicked(team, side, roundIndex, matchIndex)}
+                onClick={() => advance(team, side, roundIndex, matchIndex)}
+              />
+            </div>
+            {menu}
+          </div>
+        );
+      }
     }
     if (roundIndex === 0) {
       let statusIndicator = null;

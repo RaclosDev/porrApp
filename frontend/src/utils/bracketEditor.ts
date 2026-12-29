@@ -41,11 +41,11 @@ export const hasShapeOf = (state: BracketState, format: TournamentFormat): boole
   BRACKET_ROUNDS[firstRoundIndex(state)] === format.firstRound &&
   firstRoundMatches(state).length === format.firstKnockoutRound.length;
 
-/** Nombres de los dos equipos de un cruce, si ya están los dos. */
-const matchPair = (m: BracketMatch | null): string[] | undefined => {
-  const home = m?.home?.name;
-  const away = m?.away?.name;
-  return home && away ? [home, away] : undefined;
+/** Nombres de los dos equipos de un cruce; con uno solo, también: llegar a la final ya puntúa. */
+const matchPair = (m: BracketMatch | null): TeamPair | undefined => {
+  const home = m?.home?.name ?? null;
+  const away = m?.away?.name ?? null;
+  return home || away ? [home, away] : undefined;
 };
 
 /** Cruces de una ronda con los huecos («1º Grupo A»…) como null. */
@@ -198,6 +198,16 @@ export const hasIncompleteR32 = (state: BracketState) =>
   r32Slots(state).some(
     (m) => !m.home?.name || m.home.name.includes('º') || !m.away?.name || m.away.name.includes('º'),
   );
+
+/** Equipos ya puestos en la primera ronda. */
+export const firstRoundTeams = (state: BracketState): string[] =>
+  r32Slots(state)
+    .flatMap((m) => [m.home?.name, m.away?.name])
+    .filter((name): name is string => isRealName(name));
+
+/** Equipo puesto en dos huecos de la primera ronda, si lo hay. */
+export const repeatedInFirstRound = (state: BracketState): string | undefined =>
+  firstRoundTeams(state).find((name, index, names) => names.indexOf(name) !== index);
 
 interface PredictionInput {
   state: BracketState;

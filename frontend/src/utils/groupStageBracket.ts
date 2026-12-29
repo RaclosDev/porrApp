@@ -59,7 +59,7 @@ export const groupLists = (data: PredictionData): string[][] =>
  */
 function passing(data: PredictionData, stage: Stage['key'], deduce: boolean): string[] {
   if (stage === 'champion') return isRealTeam(data.champion) ? [data.champion] : [];
-  if (stage === 'final') return unique((data.final ?? []).filter(isRealTeam));
+  if (stage === 'final') return unique(flatTeams([data.final ?? []]));
   if (stage !== 'groups') return unique(flatTeams(data[stage]));
   const drawn = unique(flatTeams(data.r32?.length ? data.r32 : data.r1));
   if (!deduce || drawn.length >= STAGES[0].size) return drawn;

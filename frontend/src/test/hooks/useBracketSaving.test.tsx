@@ -10,11 +10,15 @@ import * as api from '../../services/api';
 import {
   defaultBracketState,
   getDefaultBracketState,
+  useAppStore,
   type BracketState,
 } from '../../store/useAppStore';
 import type { GroupOdds, PredictionSummary, TournamentFormat } from '../../types/api';
 import { buildR32FromGroups } from '../../utils/bracketDraft';
-import { readGroupsDraft, readThirdsDraft } from '../../utils/drafts';
+import { markBracketEdited } from '../../utils/bracketEdits';
+import { readGroupsDraft, readJsonDraft, readThirdsDraft, writeDraft } from '../../utils/drafts';
+import { noteServerDate } from '../../services/serverClock';
+import { undoToast } from '../../utils/undoToast';
 import { standing } from '../fixtures';
 
 const navigate = vi.fn();
@@ -26,6 +30,7 @@ vi.mock('../../services/api', () => ({
   fetchMyPredictions: vi.fn(),
   getAuthToken: vi.fn(),
 }));
+vi.mock('../../utils/undoToast', () => ({ undoToast: vi.fn(), dismissUndoToasts: vi.fn() }));
 vi.mock('react-hot-toast', () => ({ default: { error: vi.fn(), success: vi.fn() } }));
 vi.mock(import('react-router-dom'), async (original) => ({
   ...(await original()),
@@ -284,6 +289,69 @@ describe('useBracket: guardar la porra', () => {
   });
 });
 
+describe('useBracket: «Deshacer» al volver a la fase de grupos', () => {
+  const before = { A: { first: 'A1', second: 'A2', third: 'A3' } };
+  const after = { A: { first: 'A4', second: 'A2', third: 'A3' } };
+  const resetThenEdit = () => {
+    writeDraft('groups', '10', '7', before);
+    writeDraft('advancing', '10', '7', ['A3']);
+    writeDraft('bracketedited', '10', '7', null);
+    const hook = editor();
+    act(() => hook.result.current.handleResetToGroupStage());
+    writeDraft('groups', '10', '7', after);
+    writeDraft('advancing', '10', '7', []);
+    markBracketEdited('10', '7');
+    setBracketState.mockClear();
+    return { ...hook, undo: vi.mocked(undoToast).mock.calls[0][1] };
+  };
+
+  it('repone el cuadro, los grupos y los terceros', () => {
+    useAppStore.setState({ userId: '7', activeGroupId: '10' });
+    const { result, undo } = resetThenEdit();
+    act(() => void undo());
+    expect(lastBracket()).toEqual(completedBracket());
+    expect(readGroupsDraft('10', '7')).toEqual(before);
+    expect(readThirdsDraft('10', '7')).toEqual(['A3']);
+    expect(readJsonDraft('bracketedited', '10', '7')).toBeNull();
+    expect(result.current.savedGroupsDraft).toEqual(before);
+    expect(result.current.hasUnsavedChanges).toBe(false);
+  });
+
+  it('en otra liga no toca su cuadro: el recuperado espera en la suya', () => {
+    const { undo } = resetThenEdit();
+    useAppStore.setState({ userId: '7', activeGroupId: '20' });
+    act(() => void undo());
+    expect(setBracketState).not.toHaveBeenCalled();
+    expect(readJsonDraft('bracket', '20', '7')).toBeUndefined();
+    expect(readJsonDraft('bracket', '10', '7')).toMatchObject({ champion: { name: 'left0' } });
+    expect(readGroupsDraft('10', '7')).toEqual(before);
+  });
+});
+
+describe('useBracket: lo tocado mientras se guarda', () => {
+  it.each([
+    ['sin tocar nada queda como guardado', false],
+    ['lo tocado sigue siendo un cambio de aquí', true],
+  ])('%s', async (_, touch) => {
+    let finish!: () => void;
+    vi.mocked(api.createPrediction).mockReturnValue(
+      new Promise((resolve) => (finish = () => resolve(undefined as never))),
+    );
+    markBracketEdited('10', '7');
+    const { result } = namedEditor();
+    let saving!: Promise<void>;
+    act(() => void (saving = result.current.generatePredictionData()));
+    if (touch) writeDraft('bracketedited', '10', '7', { at: 1 });
+    await act(async () => {
+      finish();
+      await saving;
+    });
+    const mark = readJsonDraft('bracketedited', '10', '7');
+    if (touch) expect(mark).toEqual(expect.any(Object));
+    else expect(mark).toBeNull();
+  });
+});
+
 describe('useBracket: estado del editor', () => {
   it('sin liga ni sesión manda a elegir o crear una liga', () => {
     context.activeGroupId = '';
@@ -325,7 +393,7 @@ describe('useBracket: estado del editor', () => {
     expect(result.current.hasUnsavedChanges).toBe(true);
   });
 
-  it('en una liga solo de eliminatorias coloca a los clasificados que ya son seguros', () => {
+  it('en una liga solo de eliminatorias coloca a los clasificados que ya son seguros', async () => {
     context.bracketState = defaultBracketState;
     context.activeGroupPoolFormat = 'KNOCKOUTS_ONLY';
     tournament = {
@@ -336,6 +404,10 @@ describe('useBracket: estado del editor', () => {
     };
 
     const { result } = editor();
+    // Hasta saber si hay porra guardada no se rellena nada: parecería un cambio del usuario.
+    expect(setBracketState).not.toHaveBeenCalled();
+    await waitFor(() => expect(setBracketState).toHaveBeenCalled());
+    expect(readJsonDraft('bracketedited', '10', '7')).toBeNull();
 
     const names = [...lastBracket().r32.left, ...lastBracket().r32.right].flatMap((match) => [
       match.home?.name,
@@ -465,10 +537,14 @@ describe('useBracket: porra guardada de la liga', () => {
     first.unmount();
     setBracketState.mockClear();
 
+    if (edited) {
+      noteServerDate(new Date().toUTCString());
+      markBracketEdited('10', '7');
+    }
     // La copia del dispositivo, igual que se volcó o con un cambio hecho después.
     context.bracketState = edited ? { ...mine, champion: { name: 'A1' } } : mine;
     vi.mocked(api.fetchMyPredictions).mockResolvedValue([
-      saved({ data: { topologyVersion: 2, r32, champion: 'B1' } }),
+      saved({ chosenAt: Date.now() - 60_000, data: { topologyVersion: 2, r32, champion: 'B1' } }),
     ]);
     const second = editor();
     await waitFor(() => expect(second.result.current.savedPredictionId).toBe('p10'));

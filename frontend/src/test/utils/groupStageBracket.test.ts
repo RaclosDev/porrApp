@@ -135,7 +135,7 @@ const SAVED: Record<string, (data: PredictionData) => string[]> = {
   r16: (d) => d.r16!.flat() as string[],
   qf: (d) => d.qf!.flat() as string[],
   sf: (d) => d.sf!.flat() as string[],
-  final: (d) => d.final!,
+  final: (d) => d.final as string[],
   champion: (d) => [d.champion!],
 };
 /** Dónde lo deja quien no lo mete en la ronda, según la primera en la que falta. */

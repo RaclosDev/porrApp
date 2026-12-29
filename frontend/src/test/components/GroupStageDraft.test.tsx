@@ -51,6 +51,13 @@ describe('borrador de terceros', () => {
     );
   });
 
+  it('apunta cuándo se tocó, y solo si se ha tocado', () => {
+    render(<GroupStage {...props} initialThirds={['Chequia']} />);
+    expect(readJsonDraft('bracketedited', '10', '7')).toBeUndefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Chequia' }));
+    expect(readJsonDraft('bracketedited', '10', '7')).toEqual(expect.any(Object));
+  });
+
   it('no copia selecciones al cambiar de usuario o liga', () => {
     const { rerender } = render(<GroupStage {...props} initialThirds={['Chequia']} />);
     rerender(<GroupStage {...props} activeGroupId="20" userId="8" initialSelections={{}} />);
