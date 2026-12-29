@@ -67,10 +67,15 @@ export default function MatchCard({
       : null;
   // Tenis: «retirada» o «W.O.», que no llega a tener marcador.
   const ending = match.finished ? tennisEndingLabel(parseTennisScore(match.displayClock)) : null;
-  const note =
-    hasScore && match.finished
-      ? (ending ?? resultNote(match.displayClock) ?? (drawWinner && `Pasa ${drawWinner}`))
-      : null;
+  const endingWinner = ending && match.winner ? `gana ${match.winner}` : null;
+  const note = !match.finished
+    ? null
+    : ending
+      ? [hasScore && ending, endingWinner].filter(Boolean).join(' · ')
+      : hasScore
+        ? (resultNote(match.displayClock) ?? (drawWinner && `Pasa ${drawWinner}`))
+        : null;
+  const spokenNote = ending ? [ending, endingWinner].filter(Boolean).join(', ') : note;
   // Las fotos van dentro de la tarjeta: bajo cada equipo y, en las jornadas, el empate bajo el marcador.
   const voterStack = (list: MatchVoter[], label: string) =>
     voters && onShowVoters ? (
@@ -96,7 +101,7 @@ export default function MatchCard({
         type="button"
         className="home-match-open"
         onClick={onOpen}
-        aria-label={`${home} contra ${away}${result ? ` (${result})` : ''}${(note ?? ending) ? ` (${note ?? ending})` : ''}, ${action}`}
+        aria-label={`${home} contra ${away}${result ? ` (${result})` : ''}${spokenNote ? ` (${spokenNote})` : ''}, ${action}`}
       />
       {/* El día va en el rótulo de la lista y la hora, entre los equipos: aquí solo lo que se sale de lo normal. */}
       {(tags.length > 0 || isLive || match.fight) && (

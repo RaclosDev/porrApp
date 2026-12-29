@@ -302,6 +302,8 @@ describe('superviviente: elecciones que el servidor ya no admite', () => {
     await waitFor(() => expect(stored()).toEqual({}));
     expect(toast.error).toHaveBeenCalledTimes(1);
     expect(toast.error).toHaveBeenCalledWith('Local 2 no se guardó: ya lo elegiste en Jornada 15.');
+    // La elección anterior ya ha vuelto: su aviso de deshacer se quita.
+    expect(toast.dismiss).toHaveBeenCalledWith('survivor-undo');
   });
 
   it('eliminado desde otro sitio: se dice y no se queda atascado', async () => {
@@ -418,6 +420,7 @@ describe('cola de predicciones: partidos cerrados', () => {
     await waitFor(() => expect(result.current.discardedNotice).not.toBeNull());
     expect(result.current.predictionFor(1).sign).toBe('1');
     expect(signs()).toEqual({ 1: '1' });
+    expect(toast.dismiss).toHaveBeenCalledWith('survivor-undo');
   });
 
   it('fuera de la pantalla, lo descartado se dice con un aviso flotante', async () => {

@@ -61,3 +61,19 @@ it('en tenis dice la retirada y el W.O. en vez de la hora', () => {
   expect(screen.getByRole('button', { name: /\(W\.O\.\)/ })).toBeInTheDocument();
   expect(screen.queryByText(/\d\d:\d\d/)).toBeNull();
 });
+
+it('y quién ha ganado, bajo el marcador', () => {
+  const tennis = { round: 'r16', winner: 'Tigres' };
+  const { unmount } = card({
+    ...tennis,
+    home_score: 1,
+    away_score: 0,
+    displayClock: '6-4 2-1 RET',
+  });
+  expect(screen.getByText('Retirada · gana Tigres')).toBeInTheDocument();
+  unmount();
+
+  card({ ...tennis, home_score: null, away_score: null, displayClock: 'WO' });
+  expect(screen.getByText('Gana Tigres')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /\(W\.O\., gana Tigres\)/ })).toBeInTheDocument();
+});
