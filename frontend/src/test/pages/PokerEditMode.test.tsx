@@ -408,3 +408,30 @@ it('«Deshacer» al quitar a alguien recupera las cantidades fijas que habían d
     }),
   );
 });
+
+it('con las reglas a medias, salir desde otra pestaña pregunta; sin cambios, no', async () => {
+  await openEditor();
+  const tab = (name: string) => fireEvent.click(screen.getByRole('tab', { name }));
+  const entry = (value: string) => setValue(screen.getByLabelText('Entrada (€)'), value);
+  const reload = () => {
+    const event = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  tab('Reglas');
+  entry('15');
+  tab('Jugadores');
+  expect(reload()).toBe(true);
+  vi.mocked(confirmAction).mockResolvedValueOnce(false);
+  click('Terminar edición');
+  await waitFor(() => expect(confirmAction).toHaveBeenCalledOnce());
+  tab('Reglas');
+  expect(screen.getByLabelText('Entrada (€)')).toHaveValue('15');
+  // Devuelto a como estaba, ya no hay nada que perder: sale al primer toque.
+  entry('10');
+  tab('Reloj');
+  expect(reload()).toBe(false);
+  click('Terminar edición');
+  expect(await screen.findByRole('timer')).toBeInTheDocument();
+  expect(confirmAction).toHaveBeenCalledOnce();
+});

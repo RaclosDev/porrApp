@@ -2283,3 +2283,21 @@ it('si se pierde la respuesta al abrir inscripciones, el reintento es el mismo t
   expect(posts[0].creationKey).toEqual(expect.any(String));
   expect(posts[1].creationKey).toBe(posts[0].creationKey);
 });
+
+it('la mesa no salta a otro torneo que pasa por delante mientras el que se ve siga abierto', async () => {
+  const mine: PokerSession = { ...session, id: 14, startedAt: 1, clock: stoppedClock };
+  const other: PokerSession = { ...mine, id: 13, time: '10:00' };
+  const { change } = serveTournaments([mine]);
+  fireEvent.click(await screen.findByRole('button', { name: 'Cambiar reparto' }));
+  set('Puesto 1 (%)', '60');
+  await change([other, mine]);
+  expect(await screen.findByRole('tab', { name: /10:00/ })).toHaveAttribute(
+    'aria-selected',
+    'false',
+  );
+  expect(screen.getByLabelText('Puesto 1 (%)')).toHaveValue(60);
+  // Cerrado el que se veía, sale el otro.
+  await change([other]);
+  await waitFor(() => expect(screen.queryByLabelText('Puesto 1 (%)')).toBeNull());
+  expect(screen.getByRole('timer')).toBeInTheDocument();
+});
