@@ -1,4 +1,11 @@
-import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useState,
+  type Dispatch,
+  type SetStateAction,
+} from 'react';
 import toast from 'react-hot-toast';
 import { useActiveLeague, useLeagueMatches, useSession } from '../context/leagueData';
 import { useMyLeaguePrediction, useMyPredictionLoad } from '../hooks/useLeaguePredictions';
@@ -46,18 +53,49 @@ const START = new Intl.DateTimeFormat('es-ES', {
 export default function KnockoutDrawPredictor() {
   const { activeGroupId, userId, userName } = useSession();
   // Una por liga y persona: al cambiar no se arrastra lo elegido en la anterior.
+  return <LeagueKnockoutDraw key={`${userId || userName}:${activeGroupId}`} />;
+}
+
+/** Lo que se está viendo sigue a la vista mientras el editor se abre otra vez. */
+interface View {
+  picks: KnockoutPicks;
+  games: SeriesGames;
+  round: string | null;
+}
+
+function LeagueKnockoutDraw() {
+  const { activeGroupId, userId, userName } = useSession();
   const reconnections = useReconnections('knockout', activeGroupId, userId || userName);
   // Y se abre otra vez si al guardar había cruces cambiados desde otro dispositivo.
   const [merges, setMerges] = useState(0);
+  const [picks, setPicks] = useState<KnockoutPicks>([]);
+  const [games, setGames] = useState<SeriesGames>([]);
+  const [round, setRound] = useState<string | null>(null);
   return (
     <KnockoutDrawEditor
-      key={`${userId || userName}:${activeGroupId}:${reconnections}:${merges}`}
+      key={`${reconnections}:${merges}`}
       onMerged={() => setMerges((value) => value + 1)}
+      view={{ picks, games, round }}
+      setPicks={setPicks}
+      setGames={setGames}
+      onRound={setRound}
     />
   );
 }
 
-function KnockoutDrawEditor({ onMerged }: { onMerged: () => void }) {
+function KnockoutDrawEditor({
+  onMerged,
+  view: { picks, games, round: shownRound },
+  setPicks,
+  setGames,
+  onRound,
+}: {
+  onMerged: () => void;
+  view: View;
+  setPicks: Dispatch<SetStateAction<KnockoutPicks>>;
+  setGames: Dispatch<SetStateAction<SeriesGames>>;
+  onRound: (round: string) => void;
+}) {
   const { activeGroupId, userId, userName } = useSession();
   const user = userId || userName;
   const { activeGroupName, activeGroupIsLocked, activeCompetitionExternalId, leagueKind } =
@@ -70,8 +108,6 @@ function KnockoutDrawEditor({ onMerged }: { onMerged: () => void }) {
   const savedLoad = useMyPredictionLoad();
   const lock = useCustomLock(activeGroupId);
   const rounds = useMemo(() => lock.state?.knockoutRounds ?? [], [lock.state]);
-  const [picks, setPicks] = useState<KnockoutPicks>([]);
-  const [games, setGames] = useState<SeriesGames>([]);
   const [revision, setRevision] = useState(0);
   // Lo último cargado, no su identificador: al volver la red es la misma predicción con otro contenido.
   const [loaded, setLoaded] = useState<{ saved: typeof saved; ties: string }>();
@@ -103,7 +139,19 @@ function KnockoutDrawEditor({ onMerged }: { onMerged: () => void }) {
     const savedPicks = picksFromSaved(rounds, saved?.data?.customRounds);
     setPicks(savedPicks);
     setGames(gamesFromSaved(rounds, savedPicks, saved?.data?.customSeriesGames));
-  }, [ready, saved, rounds, loaded, revision, activeGroupId, user, editable, lock]);
+  }, [
+    ready,
+    saved,
+    rounds,
+    loaded,
+    revision,
+    activeGroupId,
+    user,
+    editable,
+    lock,
+    setPicks,
+    setGames,
+  ]);
 
   const hadPicks = Boolean(saved?.data?.customRounds?.length);
   const logos = useMemo(() => logosOf(allGames), [allGames]);
@@ -113,6 +161,8 @@ function KnockoutDrawEditor({ onMerged }: { onMerged: () => void }) {
   );
 
   const choose = (round: number, tie: number, team: string | null) => {
+    // Hasta tener lo guardado no se toca nada: se enviaría solo esto y lo demás se borraría.
+    if (!loaded) return;
     setBefore(saved);
     setRevision((value) => value + 1);
     setPicks((current) => {
@@ -127,6 +177,7 @@ function KnockoutDrawEditor({ onMerged }: { onMerged: () => void }) {
   };
 
   const setSeriesGames = (round: number, tie: number, value: number | null, bump = true) => {
+    if (!loaded) return;
     if (bump) {
       setBefore(saved);
       setRevision((current) => current + 1);
@@ -147,7 +198,8 @@ function KnockoutDrawEditor({ onMerged }: { onMerged: () => void }) {
     revision,
     enabled: editable,
     data,
-    saved: saved?.data,
+    // De donde salió lo que hay en pantalla, no lo último leído: el servidor conserva lo que aquí no se llegó a ver.
+    saved: loaded?.saved?.data,
     picks: { picks, games },
   });
   useClosedParts({
@@ -213,7 +265,9 @@ function KnockoutDrawEditor({ onMerged }: { onMerged: () => void }) {
         <p className="text-center text-muted text-[0.875rem] mb-[15px] min-h-[1.3em]" role="status">
           <BracketSaveStatus
             {...autosave}
-            status={autosave.status ?? (data && revision === 0 ? 'saved' : null)}
+            status={
+              settled ? (autosave.status ?? (data && revision === 0 ? 'saved' : null)) : 'saving'
+            }
           />
         </p>
       )}
@@ -241,12 +295,17 @@ function KnockoutDrawEditor({ onMerged }: { onMerged: () => void }) {
         ) : (
           <KnockoutDrawPending externalId={activeCompetitionExternalId} />
         ))}
-      {rounds.length > 0 && (
+      {rounds.length > 0 && !loaded && picks.length === 0 && (
+        <PaperLoading label="Cargando tu predicción…" />
+      )}
+      {rounds.length > 0 && (loaded || picks.length > 0) && (
         <KnockoutDrawBoard
           rounds={rounds}
           matches={allGames}
           logos={logos}
-          picks={loaded ? picks : undefined}
+          picks={picks}
+          openRound={shownRound}
+          onRound={onRound}
           onPick={editable ? choose : undefined}
           games={games}
           onGames={editable ? setSeriesGames : undefined}

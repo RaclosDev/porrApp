@@ -7,6 +7,8 @@ import CustomBracket from '../../pages/CustomBracket';
 import * as api from '../../services/api';
 import { ApiError } from '../../services/apiError';
 import { queryClient } from '../../services/queryClient';
+import { trackDraft } from '../../services/pendingDrafts';
+import { draftKey } from '../../utils/drafts';
 import * as leaguePredictions from '../../hooks/useLeaguePredictions';
 import { appStateWith } from '../context/fixtures';
 import type { Match } from '../../types/api';
@@ -660,6 +662,34 @@ describe('CustomBracket', () => {
         nextLockAt: null,
       });
     const sent = () => vi.mocked(api.createPrediction).mock.lastCall?.[0].customRounds;
+
+    it('con un envío en camino no deja tocar lo de antes de ese envío', async () => {
+      const view = await open([]);
+      view.unmount();
+      let done = () => {};
+      void trackDraft(
+        draftKey('custom', '10', 'Tester'),
+        new Promise<void>((resolve) => (done = resolve)),
+      );
+      render(
+        <QueryClientProvider client={queryClient}>
+          <CustomBracket />
+        </QueryClientProvider>,
+      );
+      expect(await screen.findByText('Cargando tu predicción…')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Pasar a Ocho' })).not.toBeInTheDocument();
+
+      vi.mocked(leaguePredictions.useMyLeaguePrediction).mockReturnValue({
+        key: '7',
+        data: { customRounds: [['Uno', 'Cuatro', 'Cinco', 'Siete'], ['Uno', 'Cinco'], ['Uno']] },
+      } as never);
+      await act(async () => done());
+      await screen.findAllByRole('button', { name: 'Pasar a Ocho' });
+      pick('Ocho');
+      await waitFor(() =>
+        expect(sent()).toEqual([['Uno', 'Cuatro', 'Cinco', 'Ocho'], ['Uno', 'Cinco'], ['Uno']]),
+      );
+    });
 
     it('si no pasaba de ronda no se borra nada, aunque la otra mitad ya esté cerrada', async () => {
       await open([[true, true, false, false], [true, false], [false]]);

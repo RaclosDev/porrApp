@@ -93,7 +93,7 @@ public record CompetitionDTO(Long id, String name, String externalId, String for
                 competition.getExternalId(), competition.getFormatType(),
                 competition.sport(),
                 finished,
-                tennis != null ? Boolean.FALSE : imported ? calendar.groupMatches() > 0 : null,
+                imported ? tennis == null && calendar.groupMatches() > 0 : null,
                 competition.drawsKnockoutRounds(), competition.isGroupTournament(),
                 TournamentRoundsDTO.of(competition), tennis,
                 bracketClosesAt == null ? Map.of() : Map.copyOf(bracketClosesAt), seasonPool);

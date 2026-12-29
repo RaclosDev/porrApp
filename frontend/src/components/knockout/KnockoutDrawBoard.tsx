@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useSession } from '../../context/leagueData';
 import { useKeptChoice } from '../../hooks/useKeptChoice';
 import type { KnockoutRound, KnockoutTie } from '../../services/api';
@@ -62,6 +62,9 @@ interface Props {
   nextLockAt?: string | null;
   /** Quién elige: «tu predicción» o la de otra persona. */
   ownPicks?: boolean;
+  /** Ronda que se estaba viendo si el tablero se vuelve a montar; se sigue en ella mientras no se cierre. */
+  openRound?: string | null;
+  onRound?: (round: string) => void;
 }
 
 /** Estado de una ronda, encima de sus cruces. */
@@ -114,6 +117,8 @@ export default function KnockoutDrawBoard({
   isLocked = () => false,
   nextLockAt = null,
   ownPicks = true,
+  openRound = null,
+  onRound,
 }: Props) {
   const { activeGroupId } = useSession();
   const [chosenRound, setChosenRound] = useKeptChoice('ronda', activeGroupId);
@@ -127,11 +132,15 @@ export default function KnockoutDrawBoard({
       ),
   );
   // Al elegir el último cruce de la ronda se sigue en ella, no se salta a la siguiente con huecos.
-  const [touched, setTouched] = useState<string | null>(null);
+  const [touched, setTouched] = useState<string | null>(openRound);
   const held = rounds.findIndex(
     (item, at) => item.round === touched && item.ties.some((_, index) => !isLocked(at, index)),
   );
   const active = chosen >= 0 ? chosen : held >= 0 ? held : defaultKnockoutRound(rounds, pending);
+  const activeRound = rounds[active]?.round;
+  useEffect(() => {
+    if (activeRound) onRound?.(activeRound);
+  }, [activeRound, onRound]);
   // La ronda entra por el lado hacia el que se navega.
   const slide = useSlideDirection(active);
   const byId = useMemo(() => new Map(matches.map((match) => [match.id, match])), [matches]);

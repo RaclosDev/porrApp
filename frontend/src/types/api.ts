@@ -314,6 +314,8 @@ export interface PredictionData {
   knownSeriesGames?: (number | null)[][];
   knownGroups?: Record<string, string[]>;
   knownStandings?: Record<string, Record<string, number[]>>;
+  /** Solo al enviar unas eliminatorias: lo que falta respecto a `knownRounds` se ha quitado a propósito. */
+  removalsMeant?: boolean;
 }
 
 export interface PredictionSummary {

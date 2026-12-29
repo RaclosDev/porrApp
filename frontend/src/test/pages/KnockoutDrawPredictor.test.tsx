@@ -8,6 +8,8 @@ import toast from 'react-hot-toast';
 import * as api from '../../services/api';
 import { ApiError } from '../../services/apiError';
 import { queryClient } from '../../services/queryClient';
+import { trackDraft } from '../../services/pendingDrafts';
+import { draftKey } from '../../utils/drafts';
 import * as leaguePredictions from '../../hooks/useLeaguePredictions';
 import { appStateWith } from '../context/fixtures';
 import type { Match } from '../../types/api';
@@ -399,5 +401,96 @@ describe('KnockoutDrawPredictor', () => {
     await waitFor(() => expect(pressed('Galatasaray')).toHaveAttribute('aria-pressed', 'true'));
     expect(pressed('Benfica')).toHaveAttribute('aria-pressed', 'true');
     expect(api.createPrediction).toHaveBeenCalledTimes(1);
+  });
+
+  describe('con un envío en camino', () => {
+    const KEY = draftKey('knockout', '10', 'Tester');
+    /** Un envío que no acaba hasta que se diga. */
+    const flight = () => {
+      let done = () => {};
+      void trackDraft(KEY, new Promise<void>((resolve) => (done = resolve)));
+      return () => act(async () => done());
+    };
+    const bothRounds = (): ReturnType<typeof lockState> => {
+      const state = lockState([
+        [false, false],
+        [false, false],
+      ]);
+      const [first] = state.knockoutRounds;
+      state.knockoutRounds = [first, { ...first, round: 'r16' }];
+      return state;
+    };
+    const tab = (name: RegExp) => screen.getByRole('tab', { name });
+    const button = (name: RegExp) => screen.getByRole('button', { name });
+
+    beforeEach(() => {
+      localStorage.clear();
+      queryClient.clear();
+      vi.mocked(leaguePredictions.useMyLeaguePrediction).mockReturnValue({
+        key: '7',
+        data: { customRounds: [['Juventus', 'Benfica']], champion: null },
+      } as never);
+    });
+
+    it('al volver a la pantalla no deja tocar hasta tener lo guardado, y no borra los demás cruces', async () => {
+      vi.mocked(api.fetchCustomLockState).mockResolvedValue(lockState());
+      const land = flight();
+      renderPredictor();
+
+      expect(await screen.findByText('Cargando tu predicción…')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Real Madrid/ })).not.toBeInTheDocument();
+
+      await land();
+      fireEvent.click(await screen.findByRole('button', { name: 'Pasar a Real Madrid' }));
+      await waitFor(() => expect(api.createPrediction).toHaveBeenCalled());
+      expect(vi.mocked(api.createPrediction).mock.lastCall?.[0]).toMatchObject({
+        customRounds: [['Juventus', 'Real Madrid']],
+        knownRounds: [['Juventus', 'Benfica']],
+        removalsMeant: true,
+      });
+    });
+
+    it('al volver la red sigue lo elegido en la misma ronda, y lo que se toque entre tanto no se envía solo', async () => {
+      vi.mocked(api.fetchCustomLockState).mockResolvedValue(bothRounds());
+      vi.mocked(leaguePredictions.useMyLeaguePrediction).mockReturnValue({
+        key: '7',
+        data: { customRounds: [['Juventus']], champion: null },
+      } as never);
+      renderPredictor();
+      await screen.findByRole('tab', { name: /^Playoff/ });
+
+      act(() => onlineManager.setOnline(false));
+      fireEvent.click(button(/Benfica/));
+      expect(await screen.findByText('Sin enviar')).toBeInTheDocument();
+      const land = flight();
+      act(() => onlineManager.setOnline(true));
+
+      expect(await screen.findByText('Guardando…')).toBeInTheDocument();
+      expect(tab(/^Playoff/)).toHaveAttribute('aria-selected', 'true');
+      expect(button(/Juventus/)).toHaveAttribute('aria-pressed', 'true');
+      expect(button(/Benfica/)).toHaveAttribute('aria-pressed', 'true');
+      fireEvent.click(button(/Real Madrid/));
+      expect(button(/Benfica/)).toHaveAttribute('aria-pressed', 'true');
+
+      await land();
+      await waitFor(() => expect(api.createPrediction).toHaveBeenCalled(), { timeout: 3000 });
+      vi.mocked(api.createPrediction).mock.calls.forEach(([data]) =>
+        expect(data.customRounds).toEqual([['Juventus', 'Benfica']]),
+      );
+      expect(tab(/^Playoff/)).toHaveAttribute('aria-selected', 'true');
+    });
+
+    it('quitarlo todo a propósito sigue enviándose', async () => {
+      vi.mocked(api.fetchCustomLockState).mockResolvedValue(lockState());
+      renderPredictor();
+      fireEvent.click(await screen.findByRole('button', { name: /Juventus/ }));
+      fireEvent.click(button(/Benfica/));
+      await waitFor(() =>
+        expect(api.createPrediction).toHaveBeenCalledWith(
+          expect.objectContaining({ customRounds: [], removalsMeant: true }),
+          '10',
+        ),
+      );
+    });
   });
 });

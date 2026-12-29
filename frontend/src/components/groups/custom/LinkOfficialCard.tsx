@@ -36,15 +36,14 @@ export default function LinkOfficialCard({ group, save }: { group: Group; save: 
     queryFn: fetchCompetitions,
     staleTime: 5 * 60_000,
   });
-  // Primero las que ya tienen cruces: son a las que se puede pasar.
-  const options = (competitions.data ?? [])
-    .filter(
-      (item) =>
-        item.formatType === 'TOURNAMENT' &&
-        !item.knockoutDraw &&
-        !isGroupTournament(item.groupTournament),
-    )
-    .sort((a, b) => Number(hasTies(b)) - Number(hasTies(a)));
+  // Sin cruces todavía, el servidor no deja pasar la liga.
+  const options = (competitions.data ?? []).filter(
+    (item) =>
+      item.formatType === 'TOURNAMENT' &&
+      !item.knockoutDraw &&
+      !isGroupTournament(item.groupTournament) &&
+      hasTies(item),
+  );
   const [selected, setSelected] = useState('');
   const fallback = options[0];
   const competitionId = Number(selected || fallback?.id);

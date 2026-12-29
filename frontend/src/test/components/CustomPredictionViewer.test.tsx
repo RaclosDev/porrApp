@@ -220,3 +220,36 @@ it('una ronda entera sin elegir lo dice, también si falta al final; la porra va
   expect(await screen.findByText('Sin elegir')).toBeInTheDocument();
   appState.mockImplementation(state);
 });
+
+it('los cruces que salieron después de elegir también se ven, sin elegir', async () => {
+  const state = appState.getMockImplementation()!;
+  appState.mockImplementation(
+    () => ({ ...state(), activeGroupId: '10', leagueKind: 'knockoutDraw' }) as never,
+  );
+  const tie = (home: string, away: string) => ({ home, away, winner: null, matchIds: [1] });
+  vi.mocked(fetchCustomLockState).mockResolvedValue({
+    mode: 'PER_MATCH',
+    lockedPicks: [[true, true, false]],
+    lockedGroups: [],
+    anyLocked: true,
+    fullyLocked: false,
+    knockoutRounds: [
+      {
+        round: 'qf',
+        drawn: true,
+        expectedTies: 4,
+        bestOf: 7,
+        ties: [tie('Knicks', 'Sixers'), tie('Pistons', 'Cavs'), tie('Spurs', 'Wolves')],
+      },
+    ],
+  } as never);
+  vi.mocked(fetchPrediction).mockResolvedValue({ customRounds: [['Knicks']] } as never);
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <CustomPredictionViewer predictionId={4} onClose={vi.fn()} />
+    </QueryClientProvider>,
+  );
+  expect((await screen.findByText('Pistons – Cavs')).closest('li')).toHaveTextContent('Sin elegir');
+  expect(screen.getByText('Spurs – Wolves').closest('li')).toHaveTextContent('Aún oculto');
+  appState.mockImplementation(state);
+});

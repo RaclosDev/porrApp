@@ -117,6 +117,7 @@ describe('CustomCompetitionEditor', () => {
         name: 'Worlds de League of Legends',
         externalId: 'lol.worlds',
         formatType: 'TOURNAMENT',
+        bracketClosesAt: { KNOCKOUTS_ONLY: '2026-11-07T00:00:00+01:00' },
       },
     ]);
     api.fetchLockClosing.mockResolvedValue({ matches: 0, ties: 0, groups: 0, standings: false });
@@ -922,9 +923,22 @@ describe('CustomCompetitionEditor', () => {
     expect(titles()).not.toContain('Cuartos de final');
   });
 
-  it('propone antes la competición oficial que ya tiene cruces', async () => {
-    api.fetchCompetitions.mockResolvedValue([
+  it('solo propone las competiciones oficiales que ya tienen cruces', async () => {
+    const tennis = { formatType: 'TOURNAMENT', tennis: {} };
+    const without = [
       { id: 18, name: 'MSI', externalId: 'lol.msi', formatType: 'TOURNAMENT' },
+      { id: 20, name: 'ATP Finals', externalId: 'tennis.atp.605', ...tennis, groupStage: null },
+    ];
+    api.fetchCompetitions.mockResolvedValue(without);
+    setup('KNOCKOUTS_ONLY');
+    await screen.findByText('Qué falta configurar');
+    await waitFor(() => expect(api.fetchCompetitions).toHaveBeenCalled());
+    expect(screen.queryByText('Pasar a competición oficial')).not.toBeInTheDocument();
+    cleanup();
+    queryClient.clear();
+    api.fetchCompetitions.mockResolvedValue([
+      ...without,
+      { id: 21, name: 'Wimbledon', externalId: 'tennis.atp.188', ...tennis, groupStage: false },
       {
         id: 19,
         name: 'Worlds',
@@ -934,7 +948,24 @@ describe('CustomCompetitionEditor', () => {
       },
     ]);
     setup('KNOCKOUTS_ONLY');
-    expect(await screen.findByRole('button', { name: 'Pasar a Worlds' })).toBeInTheDocument();
+    await screen.findByRole('button', { name: 'Pasar a Wimbledon' });
+    expect(optionLabels(getSelectMenu('Competición'))).toEqual(['Wimbledon', 'Worlds']);
+  });
+
+  it('el equipo elegido que otro administrador borra vuelve a quedar por elegir', async () => {
+    api.addCustomMatch.mockRejectedValue(new Error('El equipo no pertenece a esta competición'));
+    setup('KNOCKOUTS_ONLY');
+    await openTab(/Partidos/);
+    chooseOption(getSelectMenu('Local'), '1');
+    chooseOption(getSelectMenu('Visitante'), '3');
+    api.fetchCustomTeams.mockResolvedValue(TEAMS.slice(0, 2));
+    const add = screen.getByRole('button', { name: 'Añadir partido' });
+    fireEvent.click(add);
+    expect(
+      await screen.findByRole('button', { name: 'Visitante: Elige equipo' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Local: Leones' })).toBeInTheDocument();
+    expect(api.addCustomMatch).toHaveBeenCalledTimes(1);
   });
 
   it('por jornadas dice que cada fecha es una jornada y qué equipos se pueden quitar', async () => {
