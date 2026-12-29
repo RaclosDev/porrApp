@@ -29,6 +29,10 @@ import { isBye, type CustomTab, type SaveAction } from './custom/customCompetiti
 import { useCustomLock } from '../../hooks/useCustomLock';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { FormError } from '../Field';
+import { SectionDraftContext, useSectionDrafts } from '../league/sectionDraft';
+import { confirmAction } from '../../utils/confirmAction';
+import { leaveDialog } from '../../utils/unsavedChanges';
+import { patchPageState } from '../../services/dialogHistory';
 
 const TABS: { id: CustomTab; label: string; icon: typeof Shield }[] = [
   { id: 'summary', label: 'Resumen', icon: LayoutDashboard },
@@ -36,6 +40,16 @@ const TABS: { id: CustomTab; label: string; icon: typeof Shield }[] = [
   { id: 'matches', label: 'Partidos', icon: CalendarClock },
   { id: 'results', label: 'Resultados', icon: Trophy },
 ];
+
+/** La pestaña abierta, apuntada en el historial para que recargar no vuelva a «Resumen». */
+interface KeptTab {
+  group: number;
+  tab: CustomTab;
+}
+function keptTab(group: number): CustomTab {
+  const kept = (window.history.state as { manageTab?: KeptTab } | null)?.manageTab;
+  return kept?.group === group ? kept.tab : 'summary';
+}
 
 /**
  * Gestión de una competición personalizada: equipos, partidos, cruces y resultados.
@@ -49,7 +63,7 @@ export default function CustomCompetitionEditor({
   onClose: () => void;
 }) {
   const groupKey = group.id.toString();
-  const [tab, setTab] = useState<CustomTab>('summary');
+  const [tab, setTab] = useState(() => keptTab(group.id));
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -76,7 +90,16 @@ export default function CustomCompetitionEditor({
 
   useBodyScrollLock();
 
-  useDialogFocus(panelRef, { onEscape: () => !busy && onClose() });
+  // Lo que está a medias se pierde al salir y al cambiar de pestaña: se pregunta, como en «Administrar».
+  const [hasDraft, reportDraft] = useSectionDrafts();
+  const askToLeave = () => confirmAction(leaveDialog('Lo que no has guardado se perderá.'));
+  const requestClose = async () => {
+    if (busy || (hasDraft && !(await askToLeave()))) return;
+    patchPageState({ manageTab: undefined });
+    onClose();
+  };
+
+  useDialogFocus(panelRef, { onEscape: () => void requestClose() });
 
   // Al guardar se apaga todo y el foco se pierde: vuelve a donde estaba o, si ya no se puede, a su fila.
   const focusBack = useRef<(Element | null | undefined)[]>([]);
@@ -119,8 +142,10 @@ export default function CustomCompetitionEditor({
     }
   };
 
-  const goTo = (next: CustomTab) => {
+  const goTo = async (next: CustomTab) => {
+    if (next === tab || (hasDraft && !(await askToLeave()))) return;
     setTab(next);
+    patchPageState({ manageTab: { group: group.id, tab: next } satisfies KeptTab });
     setError('');
   };
 
@@ -134,9 +159,7 @@ export default function CustomCompetitionEditor({
     // Anclado arriba (alto máximo, 85dvh): centrado, saltaría al cambiar de pestaña.
     <DialogBackdrop
       className="league-admin-overlay sm:items-start sm:pt-[7.5dvh]"
-      onDismiss={() => {
-        if (!busy) onClose();
-      }}
+      onDismiss={() => void requestClose()}
     >
       <div
         ref={panelRef}
@@ -168,7 +191,7 @@ export default function CustomCompetitionEditor({
           <button
             type="button"
             className="league-admin-close"
-            onClick={onClose}
+            onClick={() => void requestClose()}
             disabled={busy}
             aria-label="Cerrar gestión de la competición"
           >
@@ -189,7 +212,7 @@ export default function CustomCompetitionEditor({
               count: counts[id] === undefined ? undefined : <AnimatedNumber value={counts[id]} />,
             }))}
             value={tab}
-            onChange={goTo}
+            onChange={(next) => void goTo(next)}
           />
         </div>
 
@@ -222,34 +245,36 @@ export default function CustomCompetitionEditor({
               aria-labelledby={`custom-admin-tab-${tab}`}
               className="league-admin-panel-section min-w-0 border-0 m-0 p-0"
             >
-              {tab === 'summary' && (
-                <CustomSummaryTab
-                  group={group}
-                  teams={teams}
-                  matches={matches}
-                  lockDate={lockDate}
-                  save={save}
-                  goTo={goTo}
-                />
-              )}
-              {tab === 'teams' && (
-                <CustomTeamsTab group={group} teams={teams} predicted={predicted} save={save} />
-              )}
-              {tab === 'matches' && (
-                <CustomMatchesTab group={group} teams={teams} matches={matches} save={save} />
-              )}
-              {tab === 'results' && (
-                <CustomResultsTab
-                  group={group}
-                  teams={teams}
-                  matches={matches}
-                  predicted={predicted}
-                  lockMode={lock?.mode ?? group.lockMode}
-                  lockDate={lockDate}
-                  save={save}
-                  goTo={goTo}
-                />
-              )}
+              <SectionDraftContext value={reportDraft}>
+                {tab === 'summary' && (
+                  <CustomSummaryTab
+                    group={group}
+                    teams={teams}
+                    matches={matches}
+                    lockDate={lockDate}
+                    save={save}
+                    goTo={(next) => void goTo(next)}
+                  />
+                )}
+                {tab === 'teams' && (
+                  <CustomTeamsTab group={group} teams={teams} predicted={predicted} save={save} />
+                )}
+                {tab === 'matches' && (
+                  <CustomMatchesTab group={group} teams={teams} matches={matches} save={save} />
+                )}
+                {tab === 'results' && (
+                  <CustomResultsTab
+                    group={group}
+                    teams={teams}
+                    matches={matches}
+                    predicted={predicted}
+                    lockMode={lock?.mode ?? group.lockMode}
+                    lockDate={lockDate}
+                    save={save}
+                    goTo={(next) => void goTo(next)}
+                  />
+                )}
+              </SectionDraftContext>
             </fieldset>
           )}
         </div>

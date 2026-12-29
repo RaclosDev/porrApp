@@ -532,6 +532,38 @@ export function scoringFieldError(key: ScoringRuleKey, value: string, max: numbe
   return null;
 }
 
+/**
+ * Campos que se ven con los valores puestos: a 1X2, el resultado exacto y la diferencia de goles no cuentan.
+ * Solo en el fútbol: en el tenis y el LoL no hay regla del marcador y el resultado exacto puntúa siempre.
+ */
+export const shownFields = (fields: ScoringSection['fields'], scorePrediction: string) =>
+  scorePrediction === '0' && fields.some(({ key }) => key === 'scorePrediction')
+    ? fields.filter(({ key }) => key !== 'exactScorePoints' && key !== 'goalDiffBonusPoints')
+    : fields;
+
+/**
+ * Reglas del borrador de una liga, o null si algún campo a la vista no es válido. Uno a medias que ya no se
+ * ve (se quitó el marcador o el pichichi) no estorba: se queda el valor guardado.
+ */
+export function leagueDraftToRules(
+  draft: ScoringDraft,
+  scoring: LeagueScoring,
+): ScoringRules | null {
+  const shown = new Set(
+    leagueScoringSections(scoring)
+      .flatMap((section) => shownFields(section.fields, draft.scorePrediction))
+      .map((field) => field.key),
+  );
+  const saved = toDraft({ ...scoring.defaults, ...scoring.rules });
+  const entries = (Object.keys(draft) as ScoringRuleKey[]).map((key) => [
+    key,
+    !shown.has(key) && scoringFieldError(key, draft[key], scoring.maxPoints)
+      ? saved[key]
+      : draft[key],
+  ]);
+  return draftToRules(Object.fromEntries(entries) as ScoringDraft, scoring.maxPoints);
+}
+
 /** Reglas del borrador, o null si algún campo no es válido. */
 export function draftToRules(draft: ScoringDraft, max: number): ScoringRules | null {
   const entries = Object.entries(draft);

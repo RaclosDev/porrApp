@@ -1,6 +1,5 @@
 import { LEAGUE_NAME_MAX } from '../../../utils/constants';
 import { madridLocalToInstant } from '../../../utils/madridTime';
-import { draftToRules, SCORING_MAX_POINTS } from '../../../utils/scoringRules';
 import { MAX_LOCK_OFFSET_MINUTES } from '../../groups/custom/lockModes';
 import { selectionError } from '../../matchSelection/matchSelection';
 import type { DraftContext } from './competitions';
@@ -12,6 +11,7 @@ import {
   type LeagueDraft,
 } from './leagueDraft';
 import { lockOffsetMinutes } from './lock';
+import { draftRules } from './scoring';
 import { seasonPhasesAvailable } from './seasonPhases';
 
 export const LEAGUE_STEPS = [
@@ -142,7 +142,7 @@ const rulesErrors: StepCheck = (draft, ctx, now) => {
     const problem = lockAmountError(draft);
     if (problem) errors.lockAmount = problem;
   }
-  if (draft.customScoring && !draftToRules(draft.scoring, SCORING_MAX_POINTS))
+  if (draft.customScoring && !draftRules(draft, ctx))
     errors.scoring = 'Revisa la puntuación: hay valores no válidos.';
   return errors;
 };

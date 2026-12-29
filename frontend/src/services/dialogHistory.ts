@@ -20,11 +20,16 @@ interface DialogEntry {
   close?: () => void;
   /** Lo que la pantalla ha apuntado en su entrada mientras estaba encima la del diálogo. */
   pageState?: object;
+  /** Cuántas entradas de diálogo lleva apiladas: dice si se ha ido hacia atrás o hacia adelante. */
+  depth?: number;
 }
 
 interface HistoryState {
   key?: string;
   porrappDialog?: string;
+  porrappDepth?: number;
+  /** `pageState`, también aquí: al recargar con el diálogo abierto, la entrada de la pantalla aún no lo tiene. */
+  porrappPage?: object;
 }
 
 const readState = () => window.history.state as HistoryState | null;
@@ -85,6 +90,12 @@ function whenOnPage(action: () => void, triesLeft = 25) {
   } else action();
 }
 
+/** La entrada actual, cuando su diálogo no está abierto (se recargó o se ha vuelto a ella). */
+function strayEntry(id: string): DialogEntry {
+  const state = readState();
+  return { id, key: state?.key, depth: state?.porrappDepth, pageState: state?.porrappPage };
+}
+
 const isOpen = (entry: DialogEntry | null) => entry !== null && open.includes(entry);
 
 /** Sale de la entrada de un diálogo que ya no está abierto. */
@@ -102,23 +113,28 @@ function leaveClosedEntry() {
 }
 
 function occupyEntry(entry: DialogEntry) {
-  const state = { ...readState(), porrappDialog: entry.id };
   if (current && !isOpen(current)) {
     // La del diálogo que se acaba de cerrar sirve para este.
     entry.key = current.key;
     entry.pageState = current.pageState;
-    window.history.replaceState(state, '');
+    entry.depth = current.depth;
+    window.history.replaceState({ ...readState(), porrappDialog: entry.id }, '');
   } else {
-    entry.key = readState()?.key;
-    window.history.pushState(state, '');
+    const state = readState();
+    entry.key = state?.key;
+    entry.depth = (state?.porrappDepth ?? 0) + 1;
+    window.history.pushState({ ...state, porrappDialog: entry.id, porrappDepth: entry.depth }, '');
   }
   current = entry;
 }
 
 /** Apunta algo en la entrada de la pantalla (la jornada elegida), también desde un menú a medio cerrar. */
 export function patchPageState(patch: object): void {
-  window.history.replaceState({ ...readState(), ...patch }, '');
   if (current) current.pageState = { ...current.pageState, ...patch };
+  window.history.replaceState(
+    { ...readState(), ...patch, ...(current && { porrappPage: current.pageState }) },
+    '',
+  );
 }
 
 function handlePopState() {
@@ -141,14 +157,18 @@ function handlePopState() {
   }
 
   const pageState = samePage ? left.pageState : undefined;
-  if (pageState) window.history.replaceState({ ...readState(), ...pageState }, '');
-
-  current = id ? (open.find((entry) => entry.id === id) ?? { id, key: readState()?.key }) : null;
-  if (current && pageState) current.pageState = { ...current.pageState, ...pageState };
+  current = id ? (open.find((entry) => entry.id === id) ?? strayEntry(id)) : null;
+  // Con otra entrada de diálogo debajo, el cambio de dirección aún tiene que llegar a la de la pantalla.
+  if (current && samePage) current.key = left.key;
+  if (pageState) patchPageState(pageState);
+  // «Adelante» hasta la entrada de un menú ya cerrado: solo hay que retroceder.
+  const forward = id !== undefined && left !== null && (current?.depth ?? 0) > (left.depth ?? 0);
   // Después de que el enrutador atienda este mismo evento: si no, anularía lo que navegue el cierre.
   setTimeout(() => {
-    if (!ownMove && left && isOpen(left)) {
-      left.close?.();
+    if (!ownMove && !forward && left && isOpen(left)) {
+      // El de más arriba: quien preguntó antes de cerrarse volvió a ocupar una entrada, y la suya quedó
+      // por encima de la de su pregunta.
+      open.at(-1)?.close?.();
       // Si no se ha cerrado (está guardando, pide confirmación), vuelve a ocupar su entrada.
       setTimeout(() => {
         if (isOpen(left) && current !== left) whenSettled(() => occupyEntry(left));
@@ -163,7 +183,7 @@ if (typeof window !== 'undefined') {
   window.addEventListener('popstate', handlePopState);
   // Página recargada con un diálogo abierto: su entrada sigue en el historial.
   const id = entryId();
-  if (id) current = { id, key: readState()?.key };
+  if (id) current = strayEntry(id);
 }
 
 /** Apila la entrada del diálogo; devuelve cómo quitarla cuando se cierra. */

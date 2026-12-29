@@ -230,7 +230,9 @@ export default function MatchSelectionPicker({
                   <input
                     type="checkbox"
                     checked={checked}
-                    onChange={(event) => onChange(toggleTeam(value, team.id, event.target.checked))}
+                    onChange={(event) =>
+                      onChange(toggleTeam(value, team.id, event.target.checked, matches))
+                    }
                   />
                   {team.logoUrl ? (
                     <img src={team.logoUrl} alt="" width={20} height={20} loading="lazy" />

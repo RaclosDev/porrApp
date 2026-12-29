@@ -1,11 +1,6 @@
 import type { CreateGroupRequest } from '../../../services/api';
 import { CARD_SEGMENTS } from '../../../utils/fights';
-import {
-  defaultScoringRules,
-  draftToRules,
-  sameRules,
-  SCORING_MAX_POINTS,
-} from '../../../utils/scoringRules';
+import { defaultScoringRules, sameRules } from '../../../utils/scoringRules';
 import { toRequest } from '../../matchSelection/matchSelection';
 import type { DraftContext } from './competitions';
 import {
@@ -17,13 +12,14 @@ import {
   type LeagueDraft,
 } from './leagueDraft';
 import { lockOffsetMinutes } from './lock';
+import { draftRules } from './scoring';
 import { SEASON_PHASE_ORDER } from './seasonPhases';
 import { TENNIS_TOUR, tennisCompetition } from './tennis';
 
 /** Puntuación que se envía: solo si se ha personalizado y difiere de la de por defecto. */
-export function customScoringRules(draft: LeagueDraft) {
+export function customScoringRules(draft: LeagueDraft, ctx: DraftContext) {
   if (!draft.customScoring || !scoringEditable(draft)) return undefined;
-  const rules = draftToRules(draft.scoring, SCORING_MAX_POINTS);
+  const rules = draftRules(draft, ctx);
   return rules && !sameRules(rules, defaultScoringRules(draft.sport)) ? rules : undefined;
 }
 
@@ -85,7 +81,7 @@ export function buildCreateRequest(draft: LeagueDraft, ctx: DraftContext): Creat
   if (draft.poolFormat === 'SEASON') {
     request.seasonPhases = SEASON_PHASE_ORDER.filter((phase) => draft.seasonPhases.includes(phase));
   }
-  const scoring = customScoringRules(draft);
+  const scoring = customScoringRules(draft, ctx);
   if (scoring) request.scoring = scoring;
   if (draft.lockMode) {
     request.lockMode = draft.lockMode;

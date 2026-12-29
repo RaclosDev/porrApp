@@ -127,3 +127,31 @@ it('un cuadro anterior conserva sus valores hasta que su administrador restaura 
   expect(result.current.isDefault).toBe(true);
   expect(result.current.isDirty).toBe(true);
 });
+
+it('un valor a medias que ya no se ve no impide guardar: se queda el guardado', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const saved = leagueScoring({
+    poolFormat: 'MATCH_DAY',
+    pichichi: false,
+    sport: 'FOOTBALL',
+    rules: { ...DEFAULT_SCORING, exactScorePoints: 8 },
+  });
+  vi.mocked(fetchLeagueScoring).mockResolvedValue(saved);
+  vi.mocked(updateLeagueScoring).mockReset().mockResolvedValue(saved);
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  const { result } = renderHook(() => useScoringEditor(1, true), { wrapper });
+  await waitFor(() => expect(result.current.draft).not.toBeNull());
+  act(() => result.current.setValue('exactScorePoints', ''));
+  expect(result.current.isValid).toBe(false);
+  act(() => result.current.setValue('scorePrediction', '0'));
+  expect(result.current.isValid).toBe(true);
+  await act(async () => {
+    await result.current.save();
+  });
+  expect(vi.mocked(updateLeagueScoring).mock.calls[0][1]).toMatchObject({
+    scorePrediction: 0,
+    exactScorePoints: 8,
+  });
+});

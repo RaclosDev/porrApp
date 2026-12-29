@@ -6,7 +6,7 @@ import { queryKeys } from '../services/queryKeys';
 import type { ScoringRuleKey, ScoringRules } from '../types/api';
 import {
   applicableRuleKeys,
-  draftToRules,
+  leagueDraftToRules,
   sameRules,
   toDraft,
   type ScoringDraft,
@@ -35,7 +35,7 @@ export function useScoringEditor(groupId: number | string, enabled: boolean) {
   const scoring = query.data;
 
   const draft = scoring ? { ...toDraft(scoring.rules), ...edited?.values } : null;
-  const rules = draft && scoring ? draftToRules(draft, scoring.maxPoints) : null;
+  const rules = draft && scoring ? leagueDraftToRules(draft, scoring) : null;
   const isValid = !edited || rules !== null;
   const isDirty = Boolean(edited && scoring && (!rules || !sameRules(rules, scoring.rules)));
   // Solo cuentan las reglas de esta liga: las de otros deportes no la hacen «personalizada».

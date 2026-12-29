@@ -2,6 +2,7 @@ import type { LeagueScoring, ScoringRuleKey } from '../../types/api';
 import {
   leagueScoringSections,
   scoringFieldError,
+  shownFields,
   type ScoringDraft,
 } from '../../utils/scoringRules';
 
@@ -38,13 +39,6 @@ export default function ScoringRulesPanel({
   const current = (key: ScoringRuleKey) =>
     draft?.[key] ?? String(scoring.rules[key] ?? scoring.defaults[key] ?? 0);
 
-  // A 1X2, el resultado exacto y la diferencia de goles no cuentan. Solo en el fútbol: en el tenis y el LoL
-  // no hay regla del marcador y el resultado exacto puntúa siempre.
-  const visibleFields = (fields: (typeof sections)[number]['fields']) =>
-    fields.some(({ key }) => key === 'scorePrediction') && current('scorePrediction') === '0'
-      ? fields.filter(({ key }) => key !== 'exactScorePoints' && key !== 'goalDiffBonusPoints')
-      : fields;
-
   /** Clavar el marcador da menos que acertar solo el signo: se deja, pero se avisa. */
   const exactBelowSign = (fields: (typeof sections)[number]['fields'], key: ScoringRuleKey) =>
     editing &&
@@ -77,88 +71,90 @@ export default function ScoringRulesPanel({
         >
           <h4 id={`scoring-${section.id}`}>{section.title}</h4>
           <dl className="scoring-rows">
-            {visibleFields(section.fields).map(({ key, label, hint, kind = 'points' }) => {
-              const inputId = `scoring-input-${key}`;
-              const value = current(key);
-              const error = editing ? scoringFieldError(key, value, scoring.maxPoints) : null;
-              const defaultValue = scoring.defaults[key];
-              const changedFromDefault = editing && !error && Number(value) !== defaultValue;
-              const shown = (raw: number | string) =>
-                kind === 'toggle' ? (Number(raw) === 1 ? 'Sí' : 'No') : String(raw);
-              return (
-                <div key={key} className="scoring-row">
-                  <dt className="scoring-row-text">
-                    {editing ? (
-                      <label htmlFor={inputId} className="field-label">
-                        {label}
-                      </label>
-                    ) : (
-                      <span className="field-label">{label}</span>
-                    )}
-                    {hint && (
-                      <span className="field-hint" id={`${inputId}-hint`}>
-                        {hint}
-                      </span>
-                    )}
-                    {error && (
-                      <span className="field-error" id={`${inputId}-error`}>
-                        {error}
-                      </span>
-                    )}
-                    {!error && exactBelowSign(section.fields, key) && (
-                      <span className="field-error" role="status">
-                        Vale menos que acertar solo el signo.
-                      </span>
-                    )}
-                    {changedFromDefault && (
-                      <span className="scoring-row-default">
-                        Por defecto: {shown(defaultValue)}
-                      </span>
-                    )}
-                  </dt>
-                  <dd className="scoring-row-value">
-                    {editing && kind === 'toggle' ? (
-                      <input
-                        id={inputId}
-                        className="scoring-toggle"
-                        type="checkbox"
-                        checked={value === '1'}
-                        aria-describedby={`${inputId}-hint`}
-                        onChange={(event) => onChange?.(key, event.target.checked ? '1' : '0')}
-                      />
-                    ) : editing ? (
-                      <span className="scoring-input-wrap">
+            {shownFields(section.fields, current('scorePrediction')).map(
+              ({ key, label, hint, kind = 'points' }) => {
+                const inputId = `scoring-input-${key}`;
+                const value = current(key);
+                const error = editing ? scoringFieldError(key, value, scoring.maxPoints) : null;
+                const defaultValue = scoring.defaults[key];
+                const changedFromDefault = editing && !error && Number(value) !== defaultValue;
+                const shown = (raw: number | string) =>
+                  kind === 'toggle' ? (Number(raw) === 1 ? 'Sí' : 'No') : String(raw);
+                return (
+                  <div key={key} className="scoring-row">
+                    <dt className="scoring-row-text">
+                      {editing ? (
+                        <label htmlFor={inputId} className="field-label">
+                          {label}
+                        </label>
+                      ) : (
+                        <span className="field-label">{label}</span>
+                      )}
+                      {hint && (
+                        <span className="field-hint" id={`${inputId}-hint`}>
+                          {hint}
+                        </span>
+                      )}
+                      {error && (
+                        <span className="field-error" id={`${inputId}-error`}>
+                          {error}
+                        </span>
+                      )}
+                      {!error && exactBelowSign(section.fields, key) && (
+                        <span className="field-error" role="status">
+                          Vale menos que acertar solo el signo.
+                        </span>
+                      )}
+                      {changedFromDefault && (
+                        <span className="scoring-row-default">
+                          Por defecto: {shown(defaultValue)}
+                        </span>
+                      )}
+                    </dt>
+                    <dd className="scoring-row-value">
+                      {editing && kind === 'toggle' ? (
                         <input
                           id={inputId}
-                          className="glass-input scoring-input"
-                          type="number"
-                          inputMode="numeric"
-                          min={kind === 'count' ? 1 : 0}
-                          max={kind === 'count' ? 10 : scoring.maxPoints}
-                          step={1}
-                          value={value}
-                          aria-invalid={Boolean(error)}
-                          aria-describedby={error ? `${inputId}-error` : undefined}
-                          onChange={(event) => onChange?.(key, event.target.value)}
+                          className="scoring-toggle"
+                          type="checkbox"
+                          checked={value === '1'}
+                          aria-describedby={`${inputId}-hint`}
+                          onChange={(event) => onChange?.(key, event.target.checked ? '1' : '0')}
                         />
-                        {kind === 'points' && <span aria-hidden="true">pts</span>}
-                      </span>
-                    ) : (
-                      <span className="scoring-points">
-                        {kind === 'points' ? (
-                          <>
-                            {scoring.rules[key]}{' '}
-                            <span>{scoring.rules[key] === 1 ? 'pt' : 'pts'}</span>
-                          </>
-                        ) : (
-                          shown(current(key))
-                        )}
-                      </span>
-                    )}
-                  </dd>
-                </div>
-              );
-            })}
+                      ) : editing ? (
+                        <span className="scoring-input-wrap">
+                          <input
+                            id={inputId}
+                            className="glass-input scoring-input"
+                            type="number"
+                            inputMode="numeric"
+                            min={kind === 'count' ? 1 : 0}
+                            max={kind === 'count' ? 10 : scoring.maxPoints}
+                            step={1}
+                            value={value}
+                            aria-invalid={Boolean(error)}
+                            aria-describedby={error ? `${inputId}-error` : undefined}
+                            onChange={(event) => onChange?.(key, event.target.value)}
+                          />
+                          {kind === 'points' && <span aria-hidden="true">pts</span>}
+                        </span>
+                      ) : (
+                        <span className="scoring-points">
+                          {kind === 'points' ? (
+                            <>
+                              {scoring.rules[key]}{' '}
+                              <span>{scoring.rules[key] === 1 ? 'pt' : 'pts'}</span>
+                            </>
+                          ) : (
+                            shown(current(key))
+                          )}
+                        </span>
+                      )}
+                    </dd>
+                  </div>
+                );
+              },
+            )}
           </dl>
         </section>
       ))}

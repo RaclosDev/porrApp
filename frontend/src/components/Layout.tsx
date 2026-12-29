@@ -151,7 +151,7 @@ function Layout({ children }: { children: React.ReactNode }) {
   // Los pasos de crear una porra y las pantallas de crear una liga de póker o de juegos llevan sus
   // botones en una barra fija al pie: el menú inferior los taparía.
   const isLeagueWizard =
-    (location.pathname === '/crear-liga' && /[?&]paso=/.test(location.search)) ||
+    (location.pathname === '/crear-liga' && /[?&](paso|creada)=/.test(location.search)) ||
     location.pathname === '/poker/nueva' ||
     location.pathname === '/marcador/nuevo';
 

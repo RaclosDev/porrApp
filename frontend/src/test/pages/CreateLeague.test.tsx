@@ -1,10 +1,15 @@
 import { appState } from '../context/leagueDataMock';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter } from 'react-router-dom';
+import { BrowserRouter, Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import CreateLeague from '../../pages/CreateLeague';
-import { createGroup, fetchCompetitions, uploadGroupImage } from '../../services/api';
+import {
+  createGroup,
+  fetchCompetitions,
+  fetchMyGroups,
+  uploadGroupImage,
+} from '../../services/api';
 import { emptyDraft } from '../../components/createLeague/draft/leagueDraft';
 import { readStoredDraft, storeDraft } from '../../components/createLeague/draft/storage';
 import { appStateWith, group } from '../context/fixtures';
@@ -15,6 +20,7 @@ vi.mock('../../services/api', async (original) => ({
   fetchCompetitions: vi.fn(),
   createGroup: vi.fn(),
   uploadGroupImage: vi.fn(),
+  fetchMyGroups: vi.fn(),
 }));
 
 const changeGroup = vi.fn();
@@ -144,6 +150,85 @@ it('crea una liga por jornadas paso a paso y deja el código para invitar', asyn
   expect(uploadGroupImage).not.toHaveBeenCalled();
   // El borrador se borra al crear la liga.
   expect(localStorage.getItem('createLeagueDraft')).toBeNull();
+});
+
+const setName = (value: string) =>
+  fireEvent.change(screen.getByLabelText('Nombre de la liga'), { target: { value } });
+
+it('con la liga creada, «Atrás» vuelve a ella y luego a la pantalla de antes, y recargar la conserva', async () => {
+  const league = group({ id: 7, name: 'Amigos', joinCode: 'AMIGOS7', poolFormat: 'MATCH_DAY' });
+  vi.mocked(createGroup).mockResolvedValue(league);
+  vi.mocked(fetchMyGroups).mockResolvedValue([league]);
+  const app = () =>
+    render(
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <BrowserRouter>
+          <Routes>
+            <Route path="/crear-liga" element={<CreateLeague />} />
+            <Route path="/jornadas" element={<p>Jornadas</p>} />
+            <Route path="*" element={<Link to="/crear-liga">Crear</Link>} />
+          </Routes>
+        </BrowserRouter>
+      </QueryClientProvider>,
+    );
+  window.history.replaceState(null, '', '/mis-ligas');
+  const view = app();
+  fireEvent.click(screen.getByRole('link', { name: 'Crear' }));
+  fireEvent.click(screen.getByRole('button', { name: /Porra/ }));
+  fireEvent.click(await screen.findByRole('radio', { name: 'Fútbol' }));
+  next();
+  fireEvent.click(screen.getByRole('radio', { name: 'LaLiga' }));
+  next();
+  next();
+  setName('Amigos');
+  next();
+  fireEvent.click(screen.getByRole('button', { name: 'Crear liga' }));
+  await waitFor(() => expect(window.location.search).toBe('?creada=7'));
+
+  fireEvent.click(await screen.findByRole('link', { name: 'Hacer mis predicciones' }));
+  expect(screen.getByText('Jornadas')).toBeInTheDocument();
+  window.history.back();
+  expect(await screen.findByRole('heading', { name: 'Liga creada' })).toBeInTheDocument();
+
+  view.unmount();
+  app();
+  expect(await screen.findByRole('heading', { name: 'Liga creada' })).toBeInTheDocument();
+  window.history.back();
+  expect(await screen.findByRole('link', { name: 'Crear' })).toBeInTheDocument();
+});
+
+it('una liga creada que ya no existe lleva a Mis ligas', async () => {
+  vi.mocked(fetchMyGroups).mockResolvedValue([]);
+  renderAt('/crear-liga?creada=99');
+  await waitFor(() => expect(screen.queryByText('Cargando la liga')).not.toBeInTheDocument());
+  expect(screen.queryByRole('heading', { name: 'Liga creada' })).not.toBeInTheDocument();
+});
+
+it('un valor a medias que un interruptor oculta no impide seguir', async () => {
+  renderAt();
+  fireEvent.click(await screen.findByRole('radio', { name: 'Fútbol' }));
+  next();
+  fireEvent.click(screen.getByRole('radio', { name: 'LaLiga' }));
+  next();
+  openRules();
+  fireEvent.click(screen.getByRole('radio', { name: 'Personalizar' }));
+  fireEvent.change(screen.getByLabelText('Resultado exacto'), { target: { value: '' } });
+  next();
+  expect(screen.getByText(/hay valores no válidos/)).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Predecir el marcador' }));
+  next();
+  setName('Amigos');
+  next();
+  vi.mocked(createGroup).mockResolvedValue(group({ id: 7, name: 'Amigos' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Crear liga' }));
+  await waitFor(() => expect(createGroup).toHaveBeenCalled());
+  expect(vi.mocked(createGroup).mock.calls[0][0].scoring).toMatchObject({
+    scorePrediction: 0,
+    exactScorePoints: 5,
+  });
 });
 
 it('un doble toque en «Siguiente» se queda en el resumen y no crea la liga', async () => {

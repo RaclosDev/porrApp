@@ -1,10 +1,11 @@
 import LoadError from '../components/LoadError';
 import { FormError } from '../components/Field';
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type FormEvent } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createGroup, fetchCompetitions, uploadGroupImage } from '../services/api';
 import { queryKeys } from '../services/queryKeys';
+import { myGroupsQuery } from '../services/queries';
 import { useSession } from '../context/leagueData';
 import PaperLoading from '../components/PaperLoading';
 import { undoToast } from '../utils/undoToast';
@@ -70,6 +71,18 @@ const stepParams = (index: number, changing: boolean) => ({
   ...(changing ? { cambiar: '1' } : {}),
 });
 
+const historyIndex = () => (window.history.state as { idx?: number } | null)?.idx ?? 0;
+
+/** Por si el navegador no avisa de que ha vuelto atrás. */
+const REWIND_TIMEOUT_MS = 500;
+
+/** Espera a que el historial llegue y el enrutador lo atienda. */
+const nextPop = () =>
+  new Promise<void>((resolve) => {
+    window.addEventListener('popstate', () => setTimeout(resolve, 0), { once: true });
+    setTimeout(resolve, REWIND_TIMEOUT_MS);
+  });
+
 const EMPTY = JSON.stringify(emptyDraft());
 
 /** Lleva el foco al primer campo con error; el mensaje ya está enlazado a él. */
@@ -95,7 +108,7 @@ function focusFirstError(errors: StepErrors) {
  */
 export default function CreateLeague() {
   const queryClient = useQueryClient();
-  const { changeGroup } = useSession();
+  const { changeGroup, isAuthenticated } = useSession();
   const navigate = useNavigate();
   const competitions = useQuery({
     queryKey: queryKeys.competitions(),
@@ -111,12 +124,33 @@ export default function CreateLeague() {
 
   const { draft, update, reset, restore } = useLeagueDraft(ctx);
   const [params, setParams] = useSearchParams();
+  // Dónde empieza el asistente en el historial. Va con cada paso para que valga también tras recargar.
+  const { state: locationState } = useLocation();
+  const wizardStart = (locationState as { wizardStart?: number } | null)?.wizardStart;
   const [attempted, setAttempted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [created, setCreated] = useState<{ group: Group; imageFailed: boolean } | null>(null);
+  // Creada, y la dirección aún no lo dice: ya se enseña, sin pasar por los pasos.
+  const [arriving, setArriving] = useState(false);
   // Se acaba de tocar una ficha: un instante sin más toques, que un doble no elija en el paso siguiente.
   const [settling, setSettling] = useState<{ step: number } | null>(null);
+  // La liga creada va en la dirección: al recargar o volver a ella sigue siendo «Liga creada».
+  const shownId = Number(params.get('creada')) || undefined;
+  if (arriving && created?.group.id === shownId) setArriving(false);
+  const createdId = arriving ? created?.group.id : shownId;
+  const justCreated = created?.group.id === createdId ? created : null;
+  const myGroups = useQuery({
+    ...myGroupsQuery(isAuthenticated),
+    enabled: createdId !== undefined && !justCreated,
+  });
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const createdRef = useRef<HTMLHeadingElement>(null);
 
@@ -135,18 +169,22 @@ export default function CreateLeague() {
   const errors: StepErrors = attempted && ctx ? validateStep(step.id, draft, ctx) : {};
 
   useEffect(() => {
-    if (ctx && !created && requested !== current) {
-      setParams(stepParams(current, fixing), { replace: true });
+    if (ctx && createdId === undefined && requested !== current) {
+      setParams(stepParams(current, fixing), { replace: true, state: { wizardStart } });
     }
-  }, [ctx, created, requested, current, fixing, setParams]);
+  }, [ctx, createdId, requested, current, fixing, setParams, wizardStart]);
 
-  // Con la liga ya creada, «Atrás» sale a las ligas en vez de volver a un paso del formulario.
-  const createdParams = useRef<URLSearchParams | null>(null);
-  useEffect(() => {
-    if (!created) return;
-    createdParams.current ??= params;
-    if (createdParams.current !== params) navigate('/mis-ligas', { replace: true });
-  }, [created, params, navigate]);
+  /** Con la liga creada, sus pasos salen del historial: «Atrás» no puede volver a un formulario vacío. */
+  const leaveSteps = async (groupId: number) => {
+    if (!mounted.current) return;
+    const steps = historyIndex() - (wizardStart ?? historyIndex());
+    if (steps > 0) {
+      const arrived = nextPop();
+      void navigate(-steps);
+      await arrived;
+    }
+    if (mounted.current) void navigate(`/crear-liga?creada=${groupId}`, { replace: true });
+  };
 
   // Al cambiar de paso, el foco va a su título para que el lector anuncie dónde se está.
   const shownStep = useRef(current);
@@ -161,7 +199,9 @@ export default function CreateLeague() {
   const goTo = (index: number, changing = false) => {
     setAttempted(false);
     setSubmitError('');
-    setParams(stepParams(index, changing));
+    setParams(stepParams(index, changing), {
+      state: { wizardStart: wizardStart ?? historyIndex() },
+    });
   };
 
   const goNext = () => {
@@ -222,7 +262,9 @@ export default function CreateLeague() {
       await queryClient.invalidateQueries({ queryKey: queryKeys.myGroups() });
       // Juntos: el borrador vacío no debe devolver la URL al paso 1 antes de enseñar la liga.
       setCreated({ group, imageFailed });
+      setArriving(true);
       reset();
+      await leaveSteps(group.id);
     } catch (reason) {
       setSubmitError(errorMessage(reason, 'No se pudo crear la liga'));
     } finally {
@@ -259,14 +301,17 @@ export default function CreateLeague() {
   };
 
   // Hito: la liga recién creada se celebra una vez.
-  const createdId = created?.group.id;
+  const celebrated = justCreated?.group.id;
   useEffect(() => {
-    if (createdId === undefined) return;
+    if (celebrated === undefined) return;
     createdRef.current?.focus();
-    celebrate({ key: `created-${createdId}` });
-  }, [createdId]);
+    celebrate({ key: `created-${celebrated}` });
+  }, [celebrated]);
 
-  if (created) {
+  if (createdId !== undefined) {
+    const group = justCreated?.group ?? myGroups.data?.find((item) => item.id === createdId);
+    if (!group && myGroups.isPending) return <PaperLoading label="Cargando la liga" />;
+    if (!group) return <Navigate to="/mis-ligas" replace />;
     return (
       <section className="view-section active create-league">
         <div className="paper-panel album-sheet create-league-sheet">
@@ -277,7 +322,7 @@ export default function CreateLeague() {
           >
             Liga creada
           </h1>
-          <LeagueCreated group={created.group} imageFailed={created.imageFailed} />
+          <LeagueCreated group={group} imageFailed={justCreated?.imageFailed ?? false} />
         </div>
       </section>
     );
@@ -362,7 +407,11 @@ export default function CreateLeague() {
           {submitError && <FormError className="basis-full">{submitError}</FormError>}
           {current === 0 && !backToSummary ? (
             // Vuelve a elegir el tipo de liga (porra, póker o juegos de mesa).
-            <Link to="/crear-liga" className="glass-btn create-league-nav-btn">
+            <Link
+              to="/crear-liga"
+              state={{ wizardStart }}
+              className="glass-btn create-league-nav-btn"
+            >
               Atrás
             </Link>
           ) : (
