@@ -1190,6 +1190,55 @@ describe('lo elegido y sin empezar sigue ahí al volver', () => {
     pressed('Carlos');
   });
 
+  it('nueva partida: el juego que nadie ha elegido no se recuerda; con datos escritos, sí', async () => {
+    const field = { key: 'mapa', label: 'Mapa', scope: 'MATCH' as const, type: 'TEXT' as const };
+    const games = [...state.league.games];
+    const maps = { ...games[0].rules, fields: [field] };
+    state.league = { ...state.league, games: [{ ...games[0], rules: maps }, ...games.slice(1)] };
+    const lastPlayed = (index: number) => {
+      const { games: now } = state.league;
+      state.league = { ...state.league, games: [now[index], ...now.filter((_, i) => i !== index)] };
+    };
+    const [usual, other] = state.league.games.map(({ name }) => name);
+    const first = show('/partida');
+    fireEvent.click(await screen.findByRole('button', { name: 'Carlos' }));
+    first.unmount();
+    lastPlayed(1);
+    const second = show('/partida');
+    expect(await screen.findByRole('radio', { name: other })).toBeChecked();
+    second.unmount();
+    lastPlayed(1);
+    const third = show('/partida');
+    expect(await screen.findByRole('radio', { name: usual })).toBeChecked();
+    fireEvent.change(screen.getByLabelText('Mapa'), { target: { value: 'Europa' } });
+    third.unmount();
+    lastPlayed(1);
+    show('/partida');
+    expect(await screen.findByRole('radio', { name: usual })).toBeChecked();
+    expect(screen.getByLabelText('Mapa')).toHaveValue('Europa');
+  });
+
+  it('nueva partida: la gente elegida después de un cambio ajeno, con la pantalla abierta, sigue al volver', async () => {
+    const coming = (...ids: number[]) => {
+      const attendance = ids.map((playerId) => ({ playerId, answer: 'YES' as const }));
+      const { tonight } = league();
+      state.league = league({ tonight: { ...tonight!, matches: [], attendance } });
+    };
+    coming(11, 12);
+    const first = show('/partida');
+    expect(await screen.findByText('Los que vienen')).toBeInTheDocument();
+    coming(11);
+    await act(() => client.invalidateQueries());
+    await waitFor(() => expect(screen.queryByText('Los que vienen')).not.toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: 'Carlos' }));
+    first.unmount();
+    show('/partida');
+    await screen.findByRole('button', { name: 'Carlos' });
+    pressed('Bea');
+    pressed('Carlos');
+    expect(screen.queryByText('Los que vienen')).not.toBeInTheDocument();
+  });
+
   it('nueva partida: sin el juego ni la gente que ya no están', async () => {
     const first = show('/partida');
     fireEvent.click(await screen.findByRole('radio', { name: 'Mus' }));
