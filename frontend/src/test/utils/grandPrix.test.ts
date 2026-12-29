@@ -4,8 +4,11 @@ import {
   EMPTY_PICK,
   driverLabel,
   gridDrivers,
+  isIncomplete,
+  pendingLabel,
   pickError,
   placeLabel,
+  racingPick,
   samePick,
   splitGrandsPrix,
 } from '../../components/grandPrix/grandPrix';
@@ -56,6 +59,26 @@ describe('Grandes Premios', () => {
     expect(upcoming.map((item) => item.id)).toEqual([6]);
     expect(done.map((item) => item.id)).toEqual([3, 1, 2]);
     expect(splitGrandsPrix([]).next).toBeNull();
+  });
+
+  it('el aplazado espera fecha con los siguientes, no «En juego»', () => {
+    const postponed = gp({ id: 7, status: 'POSTPONED', locked: true });
+    const { live, next, upcoming } = splitGrandsPrix([postponed, gp({ id: 5 }), gp({ id: 6 })]);
+    expect(live).toEqual([]);
+    expect(next?.id).toBe(5);
+    expect(upcoming.map((item) => item.id)).toEqual([6, 7]);
+    expect(pendingLabel(postponed)).toBe('Aplazado');
+    expect(pendingLabel({ ...postponed, locked: false })).toBe('Aplazado');
+  });
+
+  it('un piloto que ya no corre deja su hueco por elegir', () => {
+    const pick = { first: 1, second: 2, third: 3, pole: 1, fastestLap: 4 };
+    expect(racingPick(pick, [1, 3, 4])).toEqual({ ...pick, second: null });
+    expect(racingPick(pick, [])).toBe(pick);
+    expect(isIncomplete(gp({ pick, gridIds: [1, 3, 4] }))).toBe(true);
+    // La vuelta rápida es opcional, y en uno cerrado ya no se puede cambiar.
+    expect(isIncomplete(gp({ pick, gridIds: [1, 2, 3] }))).toBe(false);
+    expect(isIncomplete(gp({ pick, gridIds: [1, 3], locked: true }))).toBe(false);
   });
 
   it('no repite la ciudad cuando coincide con el país', () => {

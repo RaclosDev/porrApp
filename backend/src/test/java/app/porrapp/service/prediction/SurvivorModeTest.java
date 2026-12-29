@@ -218,6 +218,72 @@ class SurvivorModeTest {
             assertTrue(SurvivorRules.standing(List.of(), List.of(first, second), joined, day.plus(30, ChronoUnit.DAYS)).missed());
         }
 
+        private Edition closing(PredictionLockMode mode, int offsetMinutes) {
+            return Edition.builder().poolFormat(PoolFormat.SURVIVOR).lockMode(mode).lockOffsetMinutes(offsetMinutes)
+                    .createdAt(day.minus(60, ChronoUnit.DAYS)).build();
+        }
+
+        private SurvivorRules.Standing standing(Edition edition, List<MatchPrediction> picks, List<Match> calendar,
+                                                Instant joined, Instant now) {
+            return SurvivorRules.standing(picks, calendar, joined, now, SurvivorRules.Settings.DEFAULT,
+                    SurvivorRules.locks(edition, calendar));
+        }
+
+        @Test
+        void aRoundAlreadyClosedByItsMarginWhenJoiningDoesNotCount() {
+            Match first = played(1, "Jornada 1", MADRID, BETIS, 2, 0, day);
+            Match last = played(2, "Jornada 1", BARCA, SEVILLA, 1, 0, day.plus(3, ChronoUnit.DAYS));
+            List<Match> calendar = List.of(first, last);
+            Edition edition = closing(PredictionLockMode.PER_ROUND, 1440);
+            Instant after = day.plus(4, ChronoUnit.DAYS);
+
+            assertFalse(standing(edition, List.of(), calendar, day.minus(20, ChronoUnit.HOURS), after).eliminated());
+            assertTrue(standing(edition, List.of(), calendar, day.minus(25, ChronoUnit.HOURS), after).missed());
+        }
+
+        @Test
+        void aClosedRoundWithoutAPickCostsItsLifeWithoutWaitingForAPostponedMatch() {
+            Match first = played(1, "Jornada 1", MADRID, BETIS, 2, 0, day);
+            Match late = match(2, "Jornada 1", BARCA, SEVILLA, day.plus(1, ChronoUnit.DAYS));
+            late.moveByProvider(day.plus(60, ChronoUnit.DAYS), day.plus(6, ChronoUnit.HOURS));
+            Match next = played(3, "Jornada 2", MADRID, SEVILLA, 2, 0, day.plus(7, ChronoUnit.DAYS));
+            List<Match> calendar = List.of(first, late, next);
+            List<MatchPrediction> picks = List.of(pick(null, next, "1"));
+            Instant joined = day.minus(9, ChronoUnit.DAYS);
+            Instant after = day.plus(8, ChronoUnit.DAYS);
+
+            Edition perRound = closing(PredictionLockMode.PER_ROUND, 0);
+            assertFalse(standing(perRound, picks, calendar, joined, day.minusSeconds(1)).eliminated());
+            SurvivorRules.Standing out = standing(perRound, picks, calendar, joined, after);
+            assertTrue(out.missed());
+            assertEquals("Jornada 1", out.eliminatedRound());
+            assertEquals(0, out.survived());
+
+            // Por días o por partidos, el aplazado aún se puede elegir.
+            for (PredictionLockMode mode : List.of(PredictionLockMode.PER_DAY, PredictionLockMode.PER_MATCH)) {
+                assertEquals(1, standing(closing(mode, 0), picks, calendar, joined, after).survived());
+                assertFalse(standing(closing(mode, 0), picks, calendar, joined, after).eliminated());
+            }
+
+            // Cancelado ya no se puede elegir: por días, la jornada acaba con el último que quedaba.
+            Match waiting = match(2, "Jornada 1", BARCA, SEVILLA, day.plus(30, ChronoUnit.DAYS));
+            waiting.setStatus(MatchStatusNormalized.CANCELLED);
+            assertTrue(standing(closing(PredictionLockMode.PER_DAY, 0), picks, List.of(first, waiting, next), joined, after)
+                    .missed());
+        }
+
+        @Test
+        void aRoundClosedLongBeforeStartingStillLetsThePreviousOneCount() {
+            Match j1 = played(1, "Jornada 1", MADRID, BETIS, 2, 0, day);
+            Match j2 = match(2, "Jornada 2", BARCA, SEVILLA, day.plus(7, ChronoUnit.DAYS));
+            SurvivorRules.Standing out = standing(closing(PredictionLockMode.PER_ROUND, 10 * 1440),
+                    List.of(pick(null, j1, "1")), List.of(j1, j2), day.minus(30, ChronoUnit.DAYS), day.plus(1, ChronoUnit.DAYS));
+
+            assertTrue(out.eliminated());
+            assertEquals("Jornada 2", out.eliminatedRound());
+            assertEquals(1, out.survived());
+        }
+
         @Test
         void roundsThatStartedBeforeJoiningDoNotCount() {
             Match j1 = played(1, "Jornada 1", MADRID, BETIS, 2, 0, day);
@@ -519,6 +585,27 @@ class SurvivorModeTest {
             verify(predictionRepository, times(2)).saveSurvivorEliminated(any(), anyLong(), anyBoolean());
             verify(predictionRepository).saveCalculatedScore(eq(2L), eq(0L), eq(1), any(), any(), any(), any(), any(),
                     any(), any(), eq(1), any(), any());
+        }
+
+        /** Con margen, la jornada se cierra sin que empiece ningún partido que invalide los puntos guardados. */
+        @Test
+        void aSavedScoreDoesNotHideALifeLostWhenItsRoundCloses() {
+            Edition edition = Edition.builder().poolFormat(PoolFormat.SURVIVOR).lockMode(PredictionLockMode.PER_ROUND)
+                    .lockOffsetMinutes(1440).competition(Competition.builder().id(2L).externalId("esp.1").build()).build();
+            Instant now = Instant.now();
+            Prediction saved = Prediction.builder().id(1L).edition(edition).createdAt(now.minus(30, ChronoUnit.DAYS))
+                    .scoreCalculatedAt(now.minus(1, ChronoUnit.HOURS))
+                    .user(UserAccount.builder().id(11L).participantName("Ana").build()).build();
+            Match j1 = played(1, "Jornada 1", MADRID, BETIS, 2, 0, now.minus(7, ChronoUnit.DAYS));
+            when(predictionRepository.findByEditionLeagueIdWithUserAndEdition(10L)).thenReturn(List.of(saved));
+            when(matchRepository.findByCompetitionId(2L)).thenReturn(List.of(j1,
+                    match(2, "Jornada 2", BARCA, SEVILLA, now.plus(5, ChronoUnit.HOURS))));
+            when(matchPredictionRepository.findWithMatchByPredictionIdIn(any())).thenReturn(List.of(pick(saved, j1, "1")));
+
+            ParticipantScoreDTO row = leaderboardService.getLeaderboard(10L).get(0);
+
+            assertTrue(row.isEliminated());
+            assertEquals(1, row.getTotal());
         }
 
         @Test

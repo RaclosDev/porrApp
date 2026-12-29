@@ -17,7 +17,14 @@ import { DriverFace } from './DriverFace';
 import AnimatedNumber from '../AnimatedNumber';
 import { pointsUnit } from '../../utils/points';
 import { celebrate } from '../../utils/celebrate';
-import { driverShortName, formatWhen, placeLabel, splitGrandsPrix } from './grandPrix';
+import {
+  driverShortName,
+  formatWhen,
+  isIncomplete,
+  pendingLabel,
+  placeLabel,
+  splitGrandsPrix,
+} from './grandPrix';
 
 type Drivers = Map<number, RaceDriver>;
 
@@ -84,7 +91,8 @@ export default function GrandPrixHome({ afterHero }: { afterHero?: ReactNode }) 
     Math.max(NEXT_COUNT, live.length),
   );
   const missing = [next, ...upcoming].filter(
-    (gp): gp is GrandPrix => gp != null && !gp.pick && coming.includes(gp),
+    (gp): gp is GrandPrix =>
+      gp != null && !gp.locked && (!gp.pick || isIncomplete(gp)) && coming.includes(gp),
   );
   const season = (live[0] ?? next ?? done[0])?.raceAt?.slice(0, 4);
   const shownDone = showAllDone ? done : done.slice(0, DONE_COUNT);
@@ -266,14 +274,8 @@ function NextRaceCard({
           {gp.sprint ? ' · Sprint' : ''}
         </span>
         <span className="gp-card-status">
-          {gp.locked ? (
-            <>
-              <Lock size={12} aria-hidden="true" />
-              {gp.status === 'LIVE' ? 'En marcha' : 'Cerrada'}
-            </>
-          ) : (
-            `Cierra ${formatWhen(gp.lockAt)}`
-          )}
+          {gp.locked && <Lock size={12} aria-hidden="true" />}
+          {pendingLabel(gp)}
         </span>
       </span>
       <span className="gp-next-side">
@@ -293,9 +295,13 @@ function NextRaceCard({
                 ) : null;
               })}
             </span>
-            <span className="gp-badge">
-              <Check size={12} aria-hidden="true" /> Predicho
-            </span>
+            {isIncomplete(gp) ? (
+              <span className="gp-badge is-pending">Incompleta</span>
+            ) : (
+              <span className="gp-badge">
+                <Check size={12} aria-hidden="true" /> Predicho
+              </span>
+            )}
           </>
         ) : !gp.locked ? (
           <span className="gp-badge is-pending">Predecir</span>

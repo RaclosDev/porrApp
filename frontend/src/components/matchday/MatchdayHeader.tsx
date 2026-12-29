@@ -52,6 +52,7 @@ export default function MatchdayHeader({
 }: MatchdayHeaderProps) {
   const slow = useSlow(unsent > 0);
   const allPicked = !survivor && total > 0 && predicted >= total;
+  const saveError = saveStatus === 'error' && errorMsg;
   const notSent = unsent > 0 && (slow || saveStatus === 'error');
   return (
     <>
@@ -99,8 +100,9 @@ export default function MatchdayHeader({
         </div>
       </div>
 
-      {discardedNotice && (
-        <div className="md-save-notice is-error" role="alert">
+      {/* Fijos sobre la barra: el fallo puede llegar con la cabecera ya fuera de la vista. */}
+      {discardedNotice && !saveError && (
+        <div className="md-save-notice is-error is-fixed" role="alert">
           <TriangleAlert size={18} aria-hidden="true" />
           <span className="min-w-0 flex-1">{discardedNotice}</span>
           <button type="button" className="md-save-retry" onClick={onDismissDiscarded}>
@@ -108,8 +110,7 @@ export default function MatchdayHeader({
           </button>
         </div>
       )}
-      {/* Fijo sobre la barra: el fallo puede llegar con la cabecera ya fuera de la vista. */}
-      {saveStatus === 'error' && errorMsg && (
+      {saveError && (
         <div className="md-save-notice is-error is-fixed" role="alert">
           <TriangleAlert size={18} aria-hidden="true" />
           <span className="min-w-0 flex-1">{errorMsg}</span>
