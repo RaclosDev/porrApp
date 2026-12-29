@@ -74,12 +74,12 @@ beforeEach(async () => {
   await historySettled();
   // Lo elegido en la prueba anterior (torneo, pestaña) se guarda en esta entrada.
   window.history.replaceState(null, '');
-  // resetAllMocks vacía el mock global de matchMedia y los hooks de movimiento lo consultan.
-  window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+  // Sin vi.fn: resetAllMocks lo vaciaría con la pantalla aún montada, y un repintado suelto fallaría.
+  window.matchMedia = ((query: string) => ({
     matches: false,
     media: query,
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
+    addEventListener: () => {},
+    removeEventListener: () => {},
   })) as unknown as typeof window.matchMedia;
 });
 
