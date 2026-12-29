@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ignoreDoubleTap } from '../../../utils/ignoreDoubleTap';
 import { correctionTitle } from '../boardFormat';
 import KeptDraft from './KeptDraft';
 import RoundCounters from './RoundCounters';
@@ -49,7 +50,11 @@ export default function WinnerInput(props: EntryInputProps) {
               type="button"
               className="glass-btn board-winner-btn"
               disabled={actions.busy || closed}
-              onClick={() => void save(side.id)}
+              onClick={(event) => {
+                // Un doble toque apuntaría dos rondas.
+                ignoreDoubleTap(event);
+                void save(side.id);
+              }}
             >
               <SideFaces side={side} size={36} />
               {label(side)}

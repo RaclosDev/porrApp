@@ -10,6 +10,9 @@ interface Props {
   label: (side: BoardSide) => string;
 }
 
+const facesOf = (side: BoardSide) =>
+  side.playerIds.map((playerId, index) => ({ playerId, name: side.playerNames[index] ?? '?' }));
+
 /** El podio de la partida terminada y, debajo, el resto de puestos. */
 export default function SheetResult({ match, names, label }: Props) {
   const mode = match.rules.mode ?? null;
@@ -51,11 +54,12 @@ export default function SheetResult({ match, names, label }: Props) {
             place: side.placement ?? undefined,
             name: label(side),
             value: resultValue(side),
-            faces: side.playerIds.map((id, index) => ({
-              playerId: id,
-              name: side.playerNames[index] ?? '?',
+            faces: facesOf(side),
+            tied: tied.map((one) => ({
+              playerId: one.playerIds[0],
+              name: label(one),
+              faces: facesOf(one),
             })),
-            tied: tied.map((one) => ({ playerId: one.playerIds[0], name: label(one) })),
           }))}
       />
       {rest.length > 0 && (
