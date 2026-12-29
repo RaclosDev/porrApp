@@ -3,10 +3,16 @@ import toast from 'react-hot-toast';
 import { useActiveLeague, useLeagueMatches, useSession } from '../context/leagueData';
 import { useMyLeaguePrediction, useMyPredictionLoad } from '../hooks/useLeaguePredictions';
 import { useCustomLock } from '../hooks/useCustomLock';
-import { useBracketAutosave, useDraftSettled, useReconnections } from '../hooks/useBracketAutosave';
+import {
+  useBracketAutosave,
+  useClosedParts,
+  useDraftSettled,
+  useReconnections,
+} from '../hooks/useBracketAutosave';
 import { readJsonDraft, removeDraft } from '../utils/drafts';
 import {
   gamesFromSaved,
+  keepClosedTies,
   knockoutPrediction,
   logosOf,
   mergeKnockoutDraft,
@@ -143,6 +149,32 @@ function KnockoutDrawEditor({ onMerged }: { onMerged: () => void }) {
     data,
     saved: saved?.data,
     picks: { picks, games },
+  });
+  useClosedParts({
+    kind: 'knockout',
+    groupId: activeGroupId,
+    user,
+    active: ready && revision > 0,
+    closed: !editable,
+    restore: () => {
+      setRevision(0);
+      setLoaded(undefined);
+    },
+    keep: (draft) => {
+      const kept = keepClosedTies(
+        rounds,
+        lock.pickLocked,
+        { picks, games },
+        draft.base,
+        saved?.data,
+      );
+      if (kept) {
+        setRevision((value) => value + 1);
+        setPicks(kept.picks);
+        setGames(kept.games);
+      }
+      return kept;
+    },
   });
 
   // El servidor respeta los cruces que otro dispositivo cambió mientras tanto: se enseñan los suyos.

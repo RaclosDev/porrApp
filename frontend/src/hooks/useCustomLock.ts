@@ -23,6 +23,8 @@ export function useCustomLock(groupId: string | null | undefined) {
     enabled: Boolean(groupId),
     refetchInterval: ({ state }) =>
       state.data?.fullyLocked ? false : untilNextLook(state.data?.nextLockAt),
+    // En segundo plano no se mira: al volver a la app puede haber empezado algo.
+    refetchOnWindowFocus: ({ state }) => (state.data?.fullyLocked ? false : 'always'),
   });
   const progressive = data?.mode === 'PER_ROUND' || data?.mode === 'PER_MATCH';
   return {

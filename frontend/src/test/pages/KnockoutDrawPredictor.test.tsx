@@ -4,12 +4,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import KnockoutDrawPredictor from '../../pages/KnockoutDrawPredictor';
 import KnockoutDrawResults from '../../pages/KnockoutDrawResults';
+import toast from 'react-hot-toast';
 import * as api from '../../services/api';
+import { ApiError } from '../../services/apiError';
+import { queryClient } from '../../services/queryClient';
 import * as leaguePredictions from '../../hooks/useLeaguePredictions';
 import { appStateWith } from '../context/fixtures';
 import type { Match } from '../../types/api';
 
 vi.mock('../../services/api');
+vi.mock('react-hot-toast', () => ({
+  default: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn(), dismiss: vi.fn() }),
+}));
 vi.mock('../../context/leagueData', () => import('../context/leagueDataMock'));
 vi.mock('../../hooks/useLeaguePredictions', () => ({
   useMyLeaguePrediction: vi.fn(),
@@ -137,6 +143,75 @@ describe('KnockoutDrawPredictor', () => {
       '10',
     );
     expect(Object.keys(localStorage).filter((key) => key.startsWith('draft_'))).toEqual([]);
+  });
+
+  describe('con un cruce que acaba de empezar', () => {
+    let closed: boolean;
+    const renderShared = () =>
+      render(
+        <QueryClientProvider client={queryClient}>
+          <KnockoutDrawPredictor />
+        </QueryClientProvider>,
+      );
+    beforeEach(() => {
+      localStorage.clear();
+      queryClient.clear();
+      closed = false;
+      vi.mocked(api.fetchCustomLockState).mockImplementation(async () =>
+        lockState([[closed, false], []]),
+      );
+      vi.mocked(api.createPrediction).mockImplementation(async (data) => {
+        if (closed && data.customRounds?.[0]?.[0])
+          throw new ApiError(409, 'Ese cruce ya ha empezado y no se puede cambiar');
+        return undefined as never;
+      });
+    });
+
+    it('lo quita, lo dice y guarda los demás cambios', async () => {
+      renderShared();
+      await screen.findByRole('tab', { name: 'Playoff' });
+      closed = true;
+      fireEvent.click(screen.getByRole('button', { name: 'Pasar a Juventus' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Pasar a Real Madrid' }));
+
+      expect(await screen.findByText('Guardado', {}, { timeout: 4000 })).toBeInTheDocument();
+      expect(api.createPrediction).toHaveBeenCalledTimes(2);
+      expect(api.createPrediction).toHaveBeenLastCalledWith(
+        expect.objectContaining({ customRounds: [[null, 'Real Madrid']] }),
+        '10',
+      );
+      expect(toast).toHaveBeenCalledTimes(1);
+      expect(toast).toHaveBeenCalledWith('Ya ha empezado: ese cambio no se guardó.', {
+        id: 'closed-part',
+      });
+
+      // Y se sigue pudiendo elegir en lo que está abierto.
+      fireEvent.click(screen.getByRole('button', { name: 'Pasar a Benfica' }));
+      await waitFor(() =>
+        expect(api.createPrediction).toHaveBeenLastCalledWith(
+          expect.objectContaining({ customRounds: [[null, 'Benfica']] }),
+          '10',
+        ),
+      );
+    });
+
+    it('si se cierra todo, vuelve a lo guardado y lo dice', async () => {
+      renderShared();
+      await screen.findByRole('tab', { name: 'Playoff' });
+      vi.mocked(api.createPrediction).mockRejectedValue(new ApiError(409, 'Cerrada'));
+      vi.mocked(api.fetchCustomLockState).mockResolvedValue({
+        ...lockState([[true, true], []]),
+        fullyLocked: true,
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Pasar a Juventus' }));
+
+      expect(
+        await screen.findByText('Predicción cerrada', {}, { timeout: 4000 }),
+      ).toBeInTheDocument();
+      await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1));
+      expect(Object.keys(localStorage).filter((key) => key.startsWith('draft_'))).toEqual([]);
+      expect(api.createPrediction).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('playoffs de la NBA', () => {

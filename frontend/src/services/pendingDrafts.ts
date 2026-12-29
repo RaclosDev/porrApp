@@ -259,7 +259,7 @@ export function submitBracket(
   groupId: string,
   user: string,
   data: PredictionData,
-  /** En cuanto el servidor lo confirma, antes de volver a leer nada. */
+  /** Solo desde su pantalla: en cuanto el servidor lo confirma, antes de volver a leer nada. */
   onSaved?: () => void,
 ): Promise<void> {
   const key = draftKey(kind, groupId, user);
@@ -306,8 +306,9 @@ export function submitBracket(
       (error: unknown) => {
         if (isApiError(error, 409)) {
           void queryClient.invalidateQueries({ queryKey: queryKeys.customLockState(groupId) });
-          const current = kind === 'custom' && owned.has(key) && read();
-          // Con el cuadro propio abierto, la pantalla quita solo lo cerrado y envía el resto.
+          // Enviado desde su pantalla, se quita solo lo cerrado y sale el resto: ella misma o, si ya se ha
+          // cerrado, `sendBracket`. Las zonas se cierran enteras.
+          const current = kind !== 'zones' && (onSaved || owned.has(key)) && read();
           if (current)
             writeDraft(kind, groupId, user, {
               ...current,
@@ -321,10 +322,22 @@ export function submitBracket(
   );
 }
 
-/** Un cuadro propio enviado fuera de su pantalla con algo ya empezado. */
-const KEPT_TEXT = 'Lo que ya había empezado de tu cuadro se queda como lo tenías guardado.';
-const UNFINISHED_TEXT =
-  'Ha empezado parte de tu cuadro y falta algo por elegir: termínalo en «Mi porra».';
+/** Avisos de un cuadro propio enviado fuera de su pantalla. Dicen la liga: puede no ser la que se está viendo. */
+const NOTICES = {
+  kept: (own: string) => `Lo que ya había empezado de ${own} se queda como lo tenías guardado.`,
+  lost: (own: string) => `Lo que ya había empezado de ${own} no se guardó.`,
+  unfinished: (own: string) => `Falta algo por elegir en ${own}: termínalo en «Mi porra».`,
+  changed: (own: string) => `Han cambiado los cruces de ${own}: revísalo en «Mi porra».`,
+};
+
+async function notice(kind: keyof typeof NOTICES, { groupId, check }: Sending) {
+  const mine = await queryClient.fetchQuery(myGroupsQuery(true)).catch(() => []);
+  check();
+  const name = mine.find((league) => String(league.id) === groupId)?.name;
+  toast(NOTICES[kind](name ? `tu cuadro de «${name}»` : 'tu cuadro'), {
+    id: `closed-part-${groupId}`,
+  });
+}
 
 interface Sending {
   groupId: string;
@@ -348,7 +361,8 @@ export async function savedElsewhere(kind: BracketDraftKind, groupId: string): P
   return baseOf(kind, known?.data) !== baseOf(kind, now?.data);
 }
 
-async function sendBracket(kind: BracketDraftKind, { groupId, user, check }: Sending) {
+async function sendBracket(kind: BracketDraftKind, target: Sending) {
+  const { groupId, user, check } = target;
   const draft = readJsonDraft(kind, groupId, user) as BracketDraft | undefined;
   // A medias no se puede guardar: se queda para cuando se termine. Las eliminatorias se arman aquí mismo.
   if (!draft || (!draft.data && kind !== 'knockout')) return;
@@ -406,8 +420,9 @@ async function sendBracket(kind: BracketDraftKind, { groupId, user, check }: Sen
       (kept?.complete !== false && fitsSaved(kind, { ...draft, data }, now));
     if (same || !ours) {
       if (!same) toast(OVERRIDDEN_TEXT, { id: 'overridden' });
-      else if (kept?.touched) toast(KEPT_TEXT, { id: 'closed-part' });
-      return removeDraft(kind, groupId, user);
+      removeDraft(kind, groupId, user);
+      if (same && kept?.touched) await notice(kept.lost ? 'lost' : 'kept', target);
+      return;
     }
     if (kept && !kept.complete) {
       // Sin nada que enviar no se vuelve a mirar ni a avisar: se termina en su pantalla.
@@ -417,12 +432,20 @@ async function sendBracket(kind: BracketDraftKind, { groupId, user, check }: Sen
         picks: kept.picks,
         data: null,
       });
-      toast(UNFINISHED_TEXT, { id: 'closed-part' });
-      return;
+      return notice('unfinished', target);
     }
   }
-  if (data) await submitBracket(kind, groupId, user, data);
-  if (kept?.touched) toast(KEPT_TEXT, { id: 'closed-part' });
+  try {
+    if (data) await submitBracket(kind, groupId, user, data);
+  } catch (error) {
+    const current = readJsonDraft(kind, groupId, user) as BracketDraft | undefined;
+    const open = owned.has(draftKey(kind, groupId, user));
+    if (kind !== 'custom' || !isApiError(error, 400) || !current || open) throw error;
+    // El administrador ha cambiado los cruces: así no entrará nunca. Lo elegido se revisa en su pantalla.
+    writeDraft(kind, groupId, user, { ...current, data: null });
+    return notice('changed', target);
+  }
+  if (kept?.touched) await notice(kept.lost ? 'lost' : 'kept', target);
 }
 
 const readMatchday = (groupId: string, user: string): Draft => {
