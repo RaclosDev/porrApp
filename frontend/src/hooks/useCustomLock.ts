@@ -1,18 +1,28 @@
 import { useQuery } from '@tanstack/react-query';
 import { fetchCustomLockState } from '../services/api';
+import { serverNow } from '../services/serverClock';
 import { queryKeys } from '../services/queryKeys';
 import { useActiveLeague, useSession } from '../context/leagueData';
 
+const REFRESH_MS = 60_000;
+
+/** Cada minuto y, si algo se cierra antes, un segundo después de su hora. */
+function untilNextLook(nextLockAt: string | null | undefined): number {
+  const left = nextLockAt ? Date.parse(nextLockAt) - (serverNow() ?? Date.now()) : 0;
+  return left > 0 ? Math.min(left + 1000, REFRESH_MS) : REFRESH_MS;
+}
+
 /**
  * Estado del cierre de una competición personalizada. En los modos por ronda y por partido se
- * cierra por partes, así que se vuelve a pedir cada minuto mientras quede algo abierto.
+ * cierra por partes, así que se vuelve a pedir mientras quede algo abierto.
  */
 export function useCustomLock(groupId: string | null | undefined) {
   const { data, isError, refetch } = useQuery({
     queryKey: queryKeys.customLockState(groupId ?? undefined),
     queryFn: () => fetchCustomLockState(Number(groupId)),
     enabled: Boolean(groupId),
-    refetchInterval: (query) => (query.state.data?.fullyLocked ? false : 60_000),
+    refetchInterval: ({ state }) =>
+      state.data?.fullyLocked ? false : untilNextLook(state.data?.nextLockAt),
   });
   const progressive = data?.mode === 'PER_ROUND' || data?.mode === 'PER_MATCH';
   return {
