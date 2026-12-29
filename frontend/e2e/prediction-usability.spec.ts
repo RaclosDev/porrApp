@@ -249,3 +249,40 @@ for (const [theme, ink] of [
     await expect(other).not.toHaveCSS('background-color', ink);
   });
 }
+
+for (const width of [360, 390]) {
+  test(`la final más repetida enseña sus dos equipos enteros (${width})`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await mockPredictionApp(page, LEAGUES.world);
+    const final = ['Bosnia y Herzegovina', 'República Democrática del Congo'];
+    await page.route('**/api/predictions?groupId=1*', (route) =>
+      route.fulfill({
+        json: [
+          {
+            key: '21',
+            hash: null,
+            paid: true,
+            participantName: 'Auditor',
+            userId: 7,
+            predictionName: 'Mi porra',
+            groupId: 1,
+            data: { final, champion: final[0] },
+          },
+        ],
+      }),
+    );
+    await page.goto('/stats');
+    const row = page.getByRole('region', { name: 'Finales más repetidas' }).getByRole('listitem');
+    const label = row.locator('.truncate').first();
+    await expect(label).toContainText(final[1]);
+    expect(await label.evaluate((box) => box.scrollWidth - box.clientWidth)).toBeLessThanOrEqual(0);
+    // Los dos escudos, dentro de la fila.
+    const inside = await label.evaluate((box) => {
+      const limit = box.getBoundingClientRect().right;
+      return [...box.querySelectorAll('img, svg')].map(
+        (icon) => icon.getBoundingClientRect().right <= limit,
+      );
+    });
+    expect(inside).toEqual([true, true]);
+  });
+}

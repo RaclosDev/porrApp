@@ -216,12 +216,16 @@ function FinalPicks({
             <PickRow
               key={final.teams.join('|')}
               label={
-                <span className="inline-flex min-w-0 items-center gap-1.5">
-                  <KnockoutTeamIcon team={final.teams[0]} logos={logos} />
-                  <span className="truncate">{final.teams[0]}</span>
-                  <span className="text-muted">-</span>
-                  <span className="truncate">{final.teams[1]}</span>
-                  <KnockoutTeamIcon team={final.teams[1]} logos={logos} />
+                <span className="flex flex-wrap items-center gap-1.5 whitespace-normal">
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <KnockoutTeamIcon team={final.teams[0]} logos={logos} />
+                    <span className="min-w-0">{final.teams[0]}</span>
+                    <span className="text-muted">-</span>
+                  </span>
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <KnockoutTeamIcon team={final.teams[1]} logos={logos} />
+                    <span className="min-w-0">{final.teams[1]}</span>
+                  </span>
                 </span>
               }
               count={final.count}

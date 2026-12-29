@@ -190,6 +190,12 @@ export function groupStageTournament(
 
   const stages = stagesOf(knockoutsOnly);
   const eliminatedAt = new Map<string, number>();
+  // En «Solo eliminatorias» los grupos no son una ronda: quien cayó en ellos está fuera desde antes.
+  if (knockoutsOnly) {
+    for (const team of positions.keys()) {
+      if (!real.groups.includes(team) && passedGroups(team) === 'no') eliminatedAt.set(team, -1);
+    }
+  }
   const rounds = stages.map((stage, index): FieldRound => {
     const at = STAGES.indexOf(stage);
     // Quien ya está en una ronda posterior también ha pasado esta.

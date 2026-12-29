@@ -434,6 +434,21 @@ describe('groupStageTournament', () => {
     expect(teamSituation(field, 'Francia')).toBe('Sigue en juego');
   });
 
+  it('en «Solo eliminatorias», quien cayó en grupos no sigue en juego', () => {
+    const { field } = groupStageTournament(official, standings, true);
+    const drawn = official.r32!.flat();
+    const teams = Object.values(official.groups!).flat();
+    for (const team of teams.filter((name) => !drawn.includes(name))) {
+      expect(teamSituation(field, team)).toBe('Cayó en grupos');
+      expect(teamStatus(field, team, 0)).toBe('no');
+    }
+    expect(teamSituation(field, official.champion!)).toBe('Campeón');
+    // Con su grupo a medias todavía puede llegar.
+    const open = groupStageTournament(groupsOnly, finishedGroups, true).field;
+    expect(open.eliminatedAt.has('México')).toBe(false);
+    expect(teamSituation(open, 'Perú')).toBe('Cayó en grupos');
+  });
+
   it('con campeón el torneo ha terminado y se conoce la final', () => {
     const tournament = groupStageTournament(
       { final: ['España', 'Argentina'], champion: 'España', scorer: 'Kylian Mbappé, Harry Kane' },

@@ -32,7 +32,7 @@ export interface FieldRound {
 /** El cuadro real de la competición, ronda a ronda. */
 export interface KnockoutField {
   rounds: FieldRound[];
-  /** Ronda en la que cayó cada equipo eliminado. */
+  /** Ronda en la que cayó cada equipo eliminado; -1, en los grupos si no son una ronda del cuadro. */
   eliminatedAt: Map<string, number>;
   /**
    * Cruces de la ronda en los que está (o estaría) el equipo, por su posición en la lista de
@@ -421,6 +421,7 @@ export function teamSituation(field: KnockoutField, team: string): string | null
   const last = field.rounds[field.rounds.length - 1];
   if (last?.final && last.winners.has(team) && !last.byes.has(team)) return 'Campeón';
   const out = field.eliminatedAt.get(team);
+  if (out === -1) return 'Cayó en grupos';
   if (out !== undefined && field.rounds[out]) return fallLabel(field.rounds[out], 'Cayó');
   return field.rounds.some((round) => round.winners.size > round.byes.size)
     ? 'Sigue en juego'

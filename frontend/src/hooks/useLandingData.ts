@@ -64,8 +64,9 @@ export function useLandingData() {
       const champion = entry.picks[entry.picks.length - 1][0];
       if (champion) votes.set(champion, (votes.get(champion) ?? 0) + 1);
     }
+    const total = [...votes.values()].reduce((sum, count) => sum + count, 0);
     const [best] = [...votes].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'es'));
-    return best ? { team: best[0], count: best[1], total: entries.length } : null;
+    return best ? { team: best[0], count: best[1], total } : null;
   }, [predictions.data]);
 
   const nextFixtures = useMemo<Match[]>(() => nextRound(fixtures.data ?? []), [fixtures.data]);
