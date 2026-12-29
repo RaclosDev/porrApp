@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bell } from 'lucide-react';
@@ -17,6 +17,7 @@ import {
   type PushConfig,
   type PushPreferences,
 } from '../services/api';
+import { FRESH_PREFIX } from '../services/freshVersion';
 import { openAppNotificationSettings } from '../services/nativePush';
 import {
   enablePush,
@@ -37,11 +38,11 @@ const ALL_ON = {
 } satisfies Required<PushPreferences>;
 const ALL_KEYS = Object.keys(ALL_ON) as (keyof PushPreferences)[];
 
-/** Abre esta misma pantalla en la app de Android; sin la app instalada, su ficha de Google Play. */
+/** Abre esta misma pantalla, al día, en la app de Android; sin la app instalada, su ficha de Google Play. */
 function openInApp(): void {
   const store = `https://play.google.com/store/apps/details?id=${ANDROID_PACKAGE}`;
   window.location.assign(
-    `intent://${window.location.host}${window.location.pathname}${window.location.search}#Intent;scheme=https;package=${ANDROID_PACKAGE};` +
+    `intent://${window.location.host}${FRESH_PREFIX}${window.location.pathname}${window.location.search}#Intent;scheme=https;package=${ANDROID_PACKAGE};` +
       `S.browser_fallback_url=${encodeURIComponent(store)};end`,
   );
 }
@@ -95,6 +96,8 @@ export default function ActivateNotifications() {
   });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  /** El servidor ya tiene este dispositivo: con solo el permiso no llegaría ningún aviso. */
+  const [registered, setRegistered] = useState(false);
   useRecheckOnReturn();
 
   const publicKey = config?.publicKey ?? null;
@@ -102,17 +105,21 @@ export default function ActivateNotifications() {
   const inApp = isAndroidApp();
   const androidBrowser = !inApp && /Android/i.test(navigator.userAgent);
   const blocked = permission === 'denied';
-  const active = permission === 'granted' && ALL_KEYS.every((key) => config?.[key]);
+  // Los avisos de los testers solo llegan a la app: en el ordenador o en un iPhone no sirve activarlos.
+  const wrongDevice = tester && !inApp && !androidBrowser;
+  const allowed =
+    !wrongDevice && permission === 'granted' && ALL_KEYS.every((key) => config?.[key]);
+  const active = allowed && registered;
+  const registering = allowed && !registered && !busy && !error;
 
   // Con el permiso ya dado (o al volver de darlo), este móvil queda registrado sin tocar nada más.
-  const synced = useRef(false);
   useEffect(() => {
-    if (!active || !publicKey || synced.current) return;
-    synced.current = true;
-    void syncThisDevice(publicKey).catch(() => {
-      synced.current = false;
-    });
-  }, [active, publicKey]);
+    if (!registering || !publicKey) return;
+    syncThisDevice(publicKey).then(
+      () => setRegistered(true),
+      (cause: unknown) => setError(errorMessage(cause, 'No se pudieron activar los avisos')),
+    );
+  }, [registering, publicKey]);
 
   const activate = async () => {
     if (!publicKey) return;
@@ -127,8 +134,10 @@ export default function ActivateNotifications() {
     saved.catch(() => undefined);
     try {
       if (blocked && inApp) openAppNotificationSettings();
-      else if (!(await enablePush(publicKey)))
-        setError('Sin permiso no podemos avisarte. Actívalo en los ajustes del navegador.');
+      else if (await enablePush(publicKey, { wait: true })) {
+        await saved;
+        setRegistered(true);
+      } else setError('Sin permiso no podemos avisarte. Actívalo en los ajustes del navegador.');
       await saved;
     } catch (cause) {
       setError(errorMessage(cause, 'No se pudieron activar los avisos'));
@@ -139,21 +148,24 @@ export default function ActivateNotifications() {
 
   const hint = active
     ? 'Ya está: te avisaremos en este dispositivo.'
-    : needsIosInstall()
-      ? 'En iPhone, añade antes PorrApp a la pantalla de inicio y ábrela desde su icono.'
-      : androidBrowser
-        ? 'Ábrela en la app de PorrApp para recibirlos en el móvil.'
-        : permission === 'unsupported'
-          ? 'Este navegador no admite avisos.'
-          : blocked
-            ? inApp
-              ? 'Están apagados en los ajustes del móvil.'
-              : 'Están bloqueados en los ajustes de este navegador.'
-            : tester
-              ? 'Te recordaremos entrar un momento cada día.'
-              : 'Un toque y listo.';
+    : wrongDevice
+      ? 'Abre este enlace en tu móvil Android.'
+      : needsIosInstall()
+        ? 'En iPhone, añade antes PorrApp a la pantalla de inicio y ábrela desde su icono.'
+        : androidBrowser
+          ? 'Ábrela en la app de PorrApp para recibirlos en el móvil.'
+          : permission === 'unsupported'
+            ? 'Este navegador no admite avisos.'
+            : blocked
+              ? inApp
+                ? 'Están apagados en los ajustes del móvil.'
+                : 'Están bloqueados en los ajustes de este navegador.'
+              : tester
+                ? 'Te recordaremos entrar un momento cada día.'
+                : 'Un toque y listo.';
   const canActivate =
     !active &&
+    !wrongDevice &&
     !androidBrowser &&
     !needsIosInstall() &&
     permission !== 'unsupported' &&
@@ -185,10 +197,16 @@ export default function ActivateNotifications() {
                   <button
                     type="button"
                     className="fam-access__btn fam-access__btn--primary"
-                    disabled={busy}
+                    disabled={busy || registering}
                     onClick={() => void activate()}
                   >
-                    {blocked ? 'Abrir los ajustes' : busy ? 'Activando…' : 'Activar avisos'}
+                    {blocked
+                      ? 'Abrir los ajustes'
+                      : busy || registering
+                        ? 'Activando…'
+                        : error
+                          ? 'Reintentar'
+                          : 'Activar avisos'}
                   </button>
                 )}
                 {!active && androidBrowser && (

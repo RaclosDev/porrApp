@@ -14,7 +14,7 @@ import java.util.List;
 @Repository
 public interface PushNotificationLogRepository extends JpaRepository<PushNotificationLog, Long> {
 
-    List<PushNotificationLog> findTop3ByUserIdOrderBySentAtDescIdDesc(Long userId);
+    List<PushNotificationLog> findTop3ByUserIdAndTitleNotInOrderBySentAtDescIdDesc(Long userId, java.util.Collection<String> titles);
 
     List<PushNotificationLog> findByUserIdOrderBySentAtDesc(Long userId);
 
