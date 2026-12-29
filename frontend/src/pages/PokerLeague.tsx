@@ -20,6 +20,7 @@ import ParticipantsPill from '../components/league/ParticipantsPill';
 import PokerPlayersDialog from '../components/poker/PokerPlayersDialog';
 import PokerPlanDialog from '../components/poker/PokerPlanDialog';
 import { pokerPlan } from '../components/poker/pokerPlans';
+import { leaveDraft } from '../components/poker/leaveDraft';
 import PokerSessionTabs, { pokerTableLink } from '../components/poker/PokerSessionTabs';
 import { lastWinnerIds } from '../components/poker/PokerBadges';
 import { RosterFaces } from '../components/RosterFaces';
@@ -655,7 +656,7 @@ export default function PokerLeague({
                       serverNow={league.serverNow}
                       receivedAt={query.dataUpdatedAt}
                       lastWinnerIds={lastWinnerIds(history.data)}
-                      onEdit={() => setForm(current)}
+                      onEdit={() => void leaveDraft(() => setForm(current))}
                       onCommand={async (action, playerId, extra) => {
                         if (PLAYER_MARKS.has(action) && playerId !== undefined) {
                           return markPlayer(current, action, playerId, extra);

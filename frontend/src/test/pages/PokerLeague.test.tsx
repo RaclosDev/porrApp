@@ -942,18 +942,19 @@ it('copia el formato de cualquier torneo jugado sin tocar la fecha ni heredar im
 /** La mesa con el reloj en marcha; `clock` la repinta como la deja otro cambio. */
 function liveTable(id = session.id) {
   const command = vi.fn().mockResolvedValue(true);
-  const table = (clock: PokerSession['clock']) => (
+  const table = (clock: PokerSession['clock'], busy = false) => (
     <PokerLive
       session={{ ...session, id, startedAt: 1, clock }}
       owner
-      busy={false}
+      busy={busy}
       serverNow={1000}
       receivedAt={Date.now()}
       onCommand={command}
     />
   );
   const view = render(table({ level: 0, endsAt: 61_000, remainingMs: 60_000 }));
-  return { command, view, clock: (now: PokerSession['clock']) => view.rerender(table(now)), table };
+  const clock = (now: PokerSession['clock'], busy = false) => view.rerender(table(now, busy));
+  return { command, view, clock, table };
 }
 /** Lo abierto ya tiene su entrada en el historial, también tras negarse a cerrar. */
 const dialogEntered = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 200)));
@@ -977,6 +978,25 @@ it('volver a la mesa sin finalizar, también con «Atrás», reanuda el reloj qu
   await waitFor(() => expect(command).toHaveBeenLastCalledWith('RESUME'));
   expect(screen.queryByRole('list', { name: 'Pasos para finalizar' })).toBeNull();
 });
+
+it.each([
+  ['se para', stoppedClock, ['PAUSE', 'RESUME']],
+  ['no se ha podido parar', { level: 0, endsAt: 61_000, remainingMs: 60_000 }, ['PAUSE']],
+])(
+  '«Atrás» antes de que conteste la pausa vuelve a la mesa al saberse: %s',
+  async (_, now, sent) => {
+    const { command, clock } = liveTable();
+    click('Finalizar torneo');
+    clock({ level: 0, endsAt: 61_000, remainingMs: 60_000 }, true);
+    await dialogEntered();
+    act(() => window.history.back());
+    await dialogEntered();
+    expect(command).toHaveBeenCalledOnce();
+    clock(now);
+    expect(screen.queryByRole('list', { name: 'Pasos para finalizar' })).toBeNull();
+    expect(command.mock.calls.map(([action]) => action as string)).toEqual(sent);
+  },
+);
 
 it.each([
   ['lo ha reanudado', { level: 0, endsAt: 90_000, remainingMs: 59_000 }],

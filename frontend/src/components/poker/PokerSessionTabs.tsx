@@ -1,6 +1,7 @@
 import { useLocation, useNavigate } from 'react-router-dom';
 import Tabs from '../Tabs';
 import type { PokerSession } from '../../services/endpoints/poker';
+import { leaveDraft } from './leaveDraft';
 import { shortDate } from './pokerFormat';
 import { pokerRoutes } from './pokerRoutes';
 
@@ -46,7 +47,10 @@ export default function PokerSessionTabs({
   const open = (id: string) => {
     const params = new URLSearchParams(location.search);
     params.set('torneo', id);
-    void navigate({ pathname: location.pathname, search: `?${params}` }, { replace: true });
+    // Solo cambia la dirección, no la pantalla: `LeaveGuard` no preguntaría.
+    void leaveDraft(
+      () => void navigate({ pathname: location.pathname, search: `?${params}` }, { replace: true }),
+    );
   };
   return (
     <Tabs
