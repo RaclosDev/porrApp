@@ -1,10 +1,11 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { useActiveLeague, useSession } from '../context/leagueData';
 import { useCustomLock } from '../hooks/useCustomLock';
 import { useMyLeaguePrediction } from '../hooks/useLeaguePredictions';
 import { myPredictionsQuery, seasonStandingsQuery } from '../services/queries';
+import { carryRound } from '../utils/keptRound';
 import { cleanZonePicks, tableComplete } from '../utils/seasonStandings';
 import type { SeasonPhase } from '../types/api';
 import Tabs from '../components/Tabs';
@@ -41,6 +42,7 @@ function SeasonPhases() {
   const { activeGroupSeasonPhases } = useActiveLeague();
   const lock = useCustomLock(activeGroupId);
   const [params, setParams] = useSearchParams();
+  const { state } = useLocation();
   const phases = useMemo(
     () => PHASES.filter((item) => activeGroupSeasonPhases.includes(item.phase)),
     [activeGroupSeasonPhases],
@@ -98,7 +100,7 @@ function SeasonPhases() {
                 next.set('fase', id);
                 return next;
               },
-              { replace: true },
+              { replace: true, state: carryRound(state, activeGroupId) },
             )
           }
         />

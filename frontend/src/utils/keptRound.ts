@@ -19,10 +19,11 @@ export function keep(name: string, group: string | null, label: string | null): 
   patchPageState({ [name]: group && label ? { group, label, at: Date.now() } : undefined });
 }
 
-export function kept(name: string, group: string | null): string | null {
-  const saved = (window.history.state as Record<string, Kept | undefined> | null)?.[name];
-  return saved && saved.group === group && Date.now() - saved.at < MAX_AGE ? saved.label : null;
-}
+const valid = (saved: Kept | undefined, group: string | null) =>
+  saved && saved.group === group && Date.now() - saved.at < MAX_AGE ? saved.label : null;
+
+export const kept = (name: string, group: string | null): string | null =>
+  valid((window.history.state as Record<string, Kept | undefined> | null)?.[name], group);
 
 /** La jornada elegida en Ranking o en Jornadas. */
 export const keepRound = (group: string | null, label: string | null) =>
@@ -38,6 +39,19 @@ export function useKeepRound(group: string | null, label: string | null | undefi
   useEffect(() => {
     if (label !== undefined && keptRound(group) !== label) keepRound(group, label);
   }, [key, group, label]);
+}
+
+/** La jornada que venía con {@link carryRound}. */
+export const carriedRound = (state: unknown, group: string | null): string | null =>
+  valid((state as { carried?: Kept } | null)?.carried, group);
+
+/**
+ * El estado con el que una temporada completa cambia de fase. La dirección se reescribe y con ella se iría la
+ * jornada elegida; si las jornadas no están abiertas (se recargó en otra fase), nadie más la repondría.
+ */
+export function carryRound(state: unknown, group: string | null): { carried: Kept } | undefined {
+  const label = keptRound(group) ?? carriedRound(state, group);
+  return group && label ? { carried: { group, label, at: Date.now() } } : undefined;
 }
 
 /** Lo que traía el enlace (jornada, persona), si no es de otra liga: tras cambiar de liga se puede volver atrás. */
