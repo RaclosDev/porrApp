@@ -53,6 +53,8 @@ class LeagueSummaryServiceTest {
 
     @Mock private app.porrapp.repository.PokerSessionRepository pokerSessionRepository;
 
+    @Mock private org.springframework.transaction.PlatformTransactionManager transactions;
+
     @InjectMocks private LeagueSummaryService service;
 
     @Test

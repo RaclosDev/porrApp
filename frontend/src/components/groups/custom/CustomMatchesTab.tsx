@@ -11,6 +11,7 @@ import {
   groupByPhase,
   isBye,
   isKnockout,
+  LOSES_POINTS,
   type SaveAction,
 } from './customCompetition';
 import SelectMenu from '../../SelectMenu';
@@ -25,11 +26,14 @@ export default function CustomMatchesTab({
   group,
   teams,
   matches,
+  predicted,
   save,
 }: {
   group: Group;
   teams: CustomTeam[];
   matches: Match[];
+  /** Ya hay predicciones: borrar un partido jugado quita sus puntos. */
+  predicted: boolean;
   save: SaveAction;
 }) {
   const matchDay = group.poolFormat === 'MATCH_DAY';
@@ -302,7 +306,7 @@ export default function CustomMatchesTab({
                       </form>
                     ) : deleteTarget === match.id ? (
                       <span className="league-admin-inline-confirm">
-                        <span>¿Eliminar?</span>
+                        <span>{predicted && match.finished ? LOSES_POINTS : '¿Eliminar?'}</span>
                         <button
                           type="button"
                           className="league-admin-mini-btn is-danger"

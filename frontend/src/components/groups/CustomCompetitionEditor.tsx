@@ -135,8 +135,9 @@ export default function CustomCompetitionEditor({
       return true;
     } catch (reason) {
       setError(errorMessage(reason, 'No se pudieron guardar los cambios'));
-      // Un cambio de varios pasos puede haberse quedado a medias.
+      // Un cambio de varios pasos puede haberse quedado a medias, u otro administrador haber cambiado la lista.
       void queryClient.invalidateQueries({ queryKey: queryKeys.customMatches(groupKey) });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.customTeams(groupKey) });
       return false;
     } finally {
       setBusy(false);
@@ -261,7 +262,13 @@ export default function CustomCompetitionEditor({
                   <CustomTeamsTab group={group} teams={teams} predicted={predicted} save={save} />
                 )}
                 {tab === 'matches' && (
-                  <CustomMatchesTab group={group} teams={teams} matches={matches} save={save} />
+                  <CustomMatchesTab
+                    group={group}
+                    teams={teams}
+                    matches={matches}
+                    predicted={predicted}
+                    save={save}
+                  />
                 )}
                 {tab === 'results' && (
                   <CustomResultsTab

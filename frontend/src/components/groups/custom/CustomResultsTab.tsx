@@ -11,6 +11,7 @@ import {
   groupByPhase,
   isBye,
   isKnockout,
+  LOSES_POINTS,
   roundToCreate,
   type CustomTab,
   type SaveAction,
@@ -362,7 +363,7 @@ function ResultRow({
       {confirming && (
         <div className="league-admin-member-actions">
           <span className="league-admin-inline-confirm">
-            <span>¿Quitar el resultado y sus puntos?</span>
+            <span>{LOSES_POINTS}</span>
             <button type="button" className="league-admin-mini-btn is-danger" onClick={clear}>
               Sí
             </button>
