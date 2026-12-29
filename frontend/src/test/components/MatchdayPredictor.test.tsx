@@ -529,6 +529,20 @@ describe('matchday screen with the league round summary', () => {
     expect(api.fetchMatchdayFixtures).not.toHaveBeenCalledWith('10', '');
   });
 
+  it('al completar la jornada tras cambiar de jornada, la lista no se duplica', async () => {
+    const view = render(tree());
+    await screen.findByText('Local Jornada 2');
+    fireEvent.click(screen.getByRole('button', { name: 'Jornada siguiente' }));
+    for (const sign of ['1', 'X', '2']) {
+      const pick = { name: `Predecir ${sign} en Local Jornada 3 - Visitante 3` };
+      fireEvent.click(await screen.findByRole('button', pick));
+      await waitFor(() => expect(localStorage.getItem('draft_matchday_u7_g10')).toBeNull());
+      expect(screen.getByRole('button', pick)).toHaveAttribute('aria-pressed', 'true');
+    }
+    expect(view.getAllByText('Local Jornada 3')).toHaveLength(1);
+    // Tres guardados, uno cada 3 s como mucho.
+  }, 20_000);
+
   it('falls back to the whole season when the summary cannot be loaded', async () => {
     vi.mocked(api.fetchLeaderboardMatchdays).mockRejectedValue(new Error('caído'));
     vi.mocked(api.fetchMatchdayFixtures).mockResolvedValue([fixture(1, 'Jornada 1', 'Equipo 1')]);
