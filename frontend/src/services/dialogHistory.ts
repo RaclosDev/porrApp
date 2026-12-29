@@ -137,6 +137,9 @@ export function patchPageState(patch: object): void {
   );
 }
 
+/** Una página recién abierta no lleva clave en su entrada: para el enrutador es «default». */
+const sameKey = (a = 'default', b = 'default') => a === b;
+
 function handlePopState() {
   const left = current;
   const ownMove = rewinding;
@@ -146,7 +149,7 @@ function handlePopState() {
 
   // Con el diálogo abierto la pantalla cambió su dirección (`replace`): el cambio pasa a la entrada
   // de debajo, que es la que queda. Va antes que el enrutador, que leerá ya la buena.
-  const samePage = left !== null && readState()?.key === left.key;
+  const samePage = left !== null && sameKey(readState()?.key, left.key);
   const shown = router?.state.location;
   if (samePage && shown && shown.key !== left.key) {
     window.history.replaceState(

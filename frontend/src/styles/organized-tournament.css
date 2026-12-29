@@ -176,6 +176,7 @@
   color: var(--ink);
 }
 .tournament-page .tournament-match .glass-btn {
+  margin-top: 0.5rem;
   background: var(--fill);
 }
 .tournament-winner {
@@ -184,6 +185,7 @@
 .tournament-matches {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  margin-top: 1rem;
   padding: 0;
   list-style: none;
   gap: 1rem;

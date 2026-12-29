@@ -89,6 +89,34 @@ it('una hoja que cambia la dirección al cerrarse tras preguntar no deja la ante
   router.dispose();
 });
 
+it('en una página recién abierta, tampoco si antes se dijo «Seguir aquí»', async () => {
+  window.history.replaceState(null, '', '/mis-ligas?gestionar=7');
+  const router = createBrowserRouter([{ path: '*', element: null }]);
+  connectDialogHistory(router);
+  const sheet = (asking: boolean) => (
+    <>
+      <Menu open onClose={() => {}} />
+      <Menu open={asking} onClose={() => {}} />
+    </>
+  );
+  const view = render(sheet(false));
+  await settle();
+  // Primera pregunta: se sigue aquí. Segunda: se sale.
+  view.rerender(sheet(true));
+  await settle();
+  view.rerender(sheet(false));
+  await settle();
+  view.rerender(sheet(true));
+  await settle();
+  view.rerender(sheet(false));
+  await router.navigate('/mis-ligas', { replace: true });
+  view.unmount();
+  await settle();
+  expect(window.location.search).toBe('');
+  expect(router.state.location.search).toBe('');
+  router.dispose();
+});
+
 it('lo apuntado con un diálogo abierto sigue tras recargar la página', async () => {
   const page = { key: 'pantalla', idx: 0 };
   window.history.replaceState(page, '');

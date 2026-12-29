@@ -14,6 +14,7 @@ import {
   type SaveAction,
 } from './customCompetition';
 import SelectMenu from '../../SelectMenu';
+import { useSectionDraft } from '../../league/sectionDraft';
 import Field from '../../Field';
 
 /** Visitante de un cruce sin rival; hay que elegirlo a propósito. */
@@ -38,9 +39,18 @@ export default function CustomMatchesTab({
   const [homeId, setHomeId] = useState('');
   const [awayId, setAwayId] = useState('');
   const [date, setDate] = useState('');
+  /** La fecha del último partido añadido, que se conserva a propósito entre altas. */
+  const [addedDate, setAddedDate] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<number | null>(null);
   const [editDateTarget, setEditDateTarget] = useState<number | null>(null);
   const [editDate, setEditDate] = useState('');
+  const editedMatch = matches.find((match) => match.id === editDateTarget);
+  useSectionDraft(
+    'matches',
+    Boolean(homeId || awayId) ||
+      date !== addedDate ||
+      (editedMatch !== undefined && editDate !== (editedMatch.date?.slice(0, 16) ?? '')),
+  );
 
   const knockout = !matchDay && phase === 'bracket';
   const maxRound = Math.max(
@@ -107,6 +117,7 @@ export default function CustomMatchesTab({
                 if (!ok) return;
                 setHomeId('');
                 setAwayId('');
+                setAddedDate(date);
                 focusSoon('custom-admin-match-home');
               });
             }}

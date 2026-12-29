@@ -31,7 +31,7 @@ import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { FormError } from '../Field';
 import { SectionDraftContext, useSectionDrafts } from '../league/sectionDraft';
 import { confirmAction } from '../../utils/confirmAction';
-import { leaveDialog } from '../../utils/unsavedChanges';
+import { leaveDialog, useUnloadWarning } from '../../utils/unsavedChanges';
 import { patchPageState } from '../../services/dialogHistory';
 
 const TABS: { id: CustomTab; label: string; icon: typeof Shield }[] = [
@@ -92,6 +92,7 @@ export default function CustomCompetitionEditor({
 
   // Lo que está a medias se pierde al salir y al cambiar de pestaña: se pregunta, como en «Administrar».
   const [hasDraft, reportDraft] = useSectionDrafts();
+  useUnloadWarning(hasDraft);
   const askToLeave = () => confirmAction(leaveDialog('Lo que no has guardado se perderá.'));
   const requestClose = async () => {
     if (busy || (hasDraft && !(await askToLeave()))) return;

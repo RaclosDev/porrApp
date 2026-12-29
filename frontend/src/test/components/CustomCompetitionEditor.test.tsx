@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import CustomCompetitionEditor from '../../components/groups/CustomCompetitionEditor';
 import type { Group, Match, PoolFormat } from '../../types/api';
 import { confirmAction } from '../../utils/confirmAction';
-import { chooseOption, optionLabels } from '../selectMenu';
+import { chooseOption, getSelectMenu, optionLabels } from '../selectMenu';
 
 vi.mock('../../utils/confirmAction', () => ({ confirmAction: vi.fn() }));
 
@@ -225,6 +225,90 @@ describe('CustomCompetitionEditor', () => {
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(onClose).toHaveBeenCalledOnce();
     expect(confirmAction).toHaveBeenCalledOnce();
+  });
+
+  it('un equipo a medio escribir pregunta al cambiar de pestaña y al recargar; el grupo conservado, no', async () => {
+    vi.mocked(confirmAction).mockResolvedValue(false);
+    const reloadAsks = () => {
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    setup();
+    await openTab(/Equipos/);
+    fireEvent.change(await screen.findByLabelText('Nombre'), { target: { value: 'Lobos' } });
+    fireEvent.change(screen.getByLabelText('Grupo'), { target: { value: 'B' } });
+    expect(reloadAsks()).toBe(true);
+    await openTab(/Partidos/);
+    await waitFor(() => expect(confirmAction).toHaveBeenCalledOnce());
+    expect(screen.getByRole('tab', { name: /Equipos/ })).toHaveAttribute('aria-selected', 'true');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Añadir equipo' }));
+    await waitFor(() => expect(screen.getByLabelText('Nombre')).toHaveValue(''));
+    expect(screen.getByLabelText('Grupo')).toHaveValue('B');
+    await waitFor(() => expect(reloadAsks()).toBe(false));
+    await openTab(/Partidos/);
+    expect(screen.getByRole('tab', { name: /Partidos/ })).toHaveAttribute('aria-selected', 'true');
+    expect(confirmAction).toHaveBeenCalledOnce();
+  });
+
+  it('un escudo a medio cambiar pregunta, y al cancelarlo ya no', async () => {
+    vi.mocked(confirmAction).mockResolvedValue(false);
+    const { onClose } = setup();
+    await openTab(/Equipos/);
+    fireEvent.click(await screen.findByRole('button', { name: 'Cambiar el escudo de Tigres' }));
+    fireEvent.change(screen.getByLabelText('Dirección del escudo de Tigres'), {
+      target: { value: 'https://example.com/otro.png' },
+    });
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(confirmAction).toHaveBeenCalledOnce());
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('un partido o una fecha a medias preguntan; la fecha conservada entre altas, no', async () => {
+    vi.mocked(confirmAction).mockResolvedValue(false);
+    api.fetchCustomMatches.mockResolvedValue([match({ id: 10 })]);
+    const { onClose } = setup('MATCH_DAY');
+    await openTab(/Partidos/);
+    fireEvent.change(await screen.findByLabelText('Fecha y hora'), {
+      target: { value: '2027-03-01T20:00' },
+    });
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(confirmAction).toHaveBeenCalledTimes(1));
+
+    chooseOption(getSelectMenu('Local'), '1');
+    chooseOption(getSelectMenu('Visitante'), '2');
+    fireEvent.click(screen.getByRole('button', { name: 'Añadir partido' }));
+    await waitFor(() => expect(api.addCustomMatch).toHaveBeenCalledOnce());
+    await waitFor(() => expect(screen.getByRole('tabpanel')).toBeEnabled());
+    expect(screen.getByLabelText('Fecha y hora')).toHaveValue('2027-03-01T20:00');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cambiar fecha de Leones – Tigres' }));
+    fireEvent.change(screen.getByLabelText('Fecha de Leones – Tigres'), {
+      target: { value: '2027-04-01T20:00' },
+    });
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(confirmAction).toHaveBeenCalledTimes(2));
+    expect(onClose).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(confirmAction).toHaveBeenCalledTimes(2);
+  });
+
+  it('un marcador escrito sigue al cambiar el filtro y volver', async () => {
+    api.fetchCustomMatches.mockResolvedValue([match({ id: 10 })]);
+    setup();
+    await openTab(/Resultados/);
+    fireEvent.change(await screen.findByLabelText('Goles de Leones'), { target: { value: '2' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Con resultado' }));
+    expect(screen.queryByLabelText('Goles de Leones')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Pendientes/ }));
+    expect(screen.getByLabelText('Goles de Leones')).toHaveValue(2);
   });
 
   it('al recargar sigue en la misma pestaña, y al volver a abrirla empieza por «Resumen»', async () => {

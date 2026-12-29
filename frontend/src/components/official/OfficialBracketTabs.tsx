@@ -31,7 +31,6 @@ export default function OfficialBracketTabs({
   label = 'Vista del cuadro oficial',
   groupsLabel = 'Grupos',
 }: OfficialBracketTabsProps) {
-  const onCuadro = activeTab === 'cuadro';
   const items: TabItem<OfficialTab>[] = [
     ...(showMatches ? [{ id: 'live' as const, label: 'Partidos' }] : []),
     { id: 'cuadro', label: 'Cuadro' },
@@ -47,16 +46,14 @@ export default function OfficialBracketTabs({
       fill
       idPrefix="official-tab"
       items={items}
-      // Con un panel abierto (directo o goleadores) es la pestaña marcada, sobre el cuadro.
-      value={onCuadro ? (activePanel ?? 'cuadro') : activeTab}
+      // Con un panel abierto (directo o goleadores) es la pestaña marcada; al cerrarlo, la de antes.
+      value={activePanel ?? activeTab}
       onChange={(id) => {
         if (id === 'live' || id === 'scorers') {
-          // Los paneles salen sobre el cuadro.
-          if (!onCuadro) setActiveTab('cuadro');
-          setActivePanel((p) => (p === id && onCuadro ? null : id));
+          setActivePanel((p) => (p === id ? null : id));
         } else {
           // Elegir una pestaña de vista cierra el panel de directo o de goleadores.
-          if (id === 'cuadro') setActivePanel(null);
+          setActivePanel(null);
           setActiveTab(id);
         }
       }}
