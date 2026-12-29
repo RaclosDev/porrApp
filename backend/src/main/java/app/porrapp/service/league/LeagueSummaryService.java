@@ -204,7 +204,7 @@ public class LeagueSummaryService {
         return leagues.stream()
                 .map(league -> {
                     if (!pool(league)) return new LeagueSummaryDTO(league.getId(), null, null, 0, 0, false, false,
-                            nextPoker.get(league.getId()));
+                            nextPoker.get(league.getId()), null);
                     Edition edition = editions.get(league.getId());
                     Prediction prediction = predictions.get(league.getId());
                     List<ParticipantScoreDTO> ranking = rankings.get(league.getId());
@@ -226,9 +226,13 @@ public class LeagueSummaryService {
                         progress = progress(edition, due, answered.getOrDefault(predictionId, Set.of()),
                                 picked.getOrDefault(predictionId, List.of()));
                     }
+                    // Lo próximo que se cierra de lo que aún puede cambiar: con la jornada ya jugada para él, nada.
+                    Instant nextLock = due == null || due.current() == null ? null
+                            : nextLock(edition, due, progress, pickedBeforeLeaving.contains(league.getId()),
+                                    picked.getOrDefault(prediction == null ? null : prediction.getId(), List.of()));
                     if (zonesPending(edition, prediction, now)) progress = new Progress(progress.pending() + 1, false);
                     return summary(league.getId(), edition, mine, ranking, progress,
-                            plain(edition) ? shared.open : null, now);
+                            plain(edition) ? shared.open : null, now, earliest(nextLock, zonesLock(edition, now)));
                 })
                 .toList();
     }
@@ -293,9 +297,36 @@ public class LeagueSummaryService {
         return new Progress(missing, !open.isEmpty() && missing == 0);
     }
 
+    /** Cuándo se cierra lo primero de lo que esa persona aún puede poner o cambiar; null si no le queda nada abierto. */
+    private static Instant nextLock(Edition edition, Due due, Progress progress, boolean pickedBeforeLeaving,
+                                    List<Match> picked) {
+        // Eliminado, o con la elección de la jornada en curso hecha antes de salir y volver.
+        if (survivor(edition) && (pickedBeforeLeaving || progress.pending() == 0 && !progress.completed())) return null;
+        List<Match> current = picked.stream()
+                .filter(m -> due.current().equals(MatchRound.label(edition, m))).toList();
+        // Su equipo ya juega, o predijo la jornada en curso y está cerrada: hasta la siguiente no hay nada que hacer.
+        if (!current.isEmpty() && (survivor(edition) ? current.stream().noneMatch(m -> due.open().contains(m.getId()))
+                : due.open().isEmpty())) return null;
+        return (due.open().isEmpty() ? due.next() : due.open()).stream().map(due.locks()::get)
+                .filter(Objects::nonNull).min(Comparator.naturalOrder()).orElse(null);
+    }
+
+    /** Temporada completa: cuándo se cierran las zonas de la clasificación, si aún están abiertas. */
+    private Instant zonesLock(Edition edition, Instant now) {
+        if (edition == null || edition.isLocked() || !edition.playsPhase(app.porrapp.model.SeasonPhase.STANDINGS)) {
+            return null;
+        }
+        Instant lockAt = seasonStandingsService.lockAt(edition);
+        return lockAt != null && lockAt.isAfter(now) ? lockAt : null;
+    }
+
+    private static Instant earliest(Instant a, Instant b) {
+        return a == null || b != null && b.isBefore(a) ? b : a;
+    }
+
     private LeagueSummaryDTO summary(Long groupId, Edition edition, ParticipantScoreDTO mine,
                                      List<ParticipantScoreDTO> ranking, Progress progress,
-                                     Set<Long> openCompetitions, Instant now) {
+                                     Set<Long> openCompetitions, Instant now, Instant nextLockAt) {
         // Igual que la clasificación: quien tiene la cuota pendiente no tiene puesto ni cuenta, y los empates
         // comparten puesto sin saltarse números.
         List<ParticipantScoreDTO> paid = ranking.stream().filter(row -> !row.isPending()).toList();
@@ -309,7 +340,7 @@ public class LeagueSummaryService {
             }
         }
         return new LeagueSummaryDTO(groupId, rank, points, paid.size(), progress.pending(),
-                leagueClosure.isFinished(edition, now, openCompetitions), progress.completed(), null);
+                leagueClosure.isFinished(edition, now, openCompetitions), progress.completed(), null, nextLockAt);
     }
 
     /** Temporada completa: las zonas de la clasificación, abiertas y sin acabar, cuentan como una predicción más. */
@@ -337,11 +368,12 @@ public class LeagueSummaryService {
      * @param current jornada en curso: la del primer partido sin terminar, aunque ya se esté jugando; null sin ninguno
      * @param open    partidos abiertos de la jornada en curso, con los de otras que se juegan con ella
      * @param next    partidos abiertos de la siguiente jornada que tenga alguno
+     * @param locks   cuándo se cierra cada partido abierto
      */
-    private record Due(String current, List<Long> open, List<Long> next) {
+    private record Due(String current, List<Long> open, List<Long> next, Map<Long, Instant> locks) {
         Due without(Set<Long> closed) {
             return new Due(current, open.stream().filter(id -> !closed.contains(id)).toList(),
-                    next.stream().filter(id -> !closed.contains(id)).toList());
+                    next.stream().filter(id -> !closed.contains(id)).toList(), locks);
         }
     }
 
@@ -365,12 +397,12 @@ public class LeagueSummaryService {
         Function<Match, String> label = m -> MatchRound.label(edition, m);
         String current = sinceStart.stream().min(Comparator.comparing(Match::getMatchDate)).map(label).orElse(null);
         // Con la inscripción cerrada solo queda saber qué jornada está en curso.
-        if (current == null || edition.isLocked()) return new Due(current, List.of(), List.of());
+        if (current == null || edition.isLocked()) return new Due(current, List.of(), List.of(), Map.of());
         List<Match> upcoming = sinceStart.stream()
                 .filter(m -> m.getMatchDate().isAfter(now))
                 .filter(m -> m.getStatus() == null || m.getStatus().isOpenForPrediction())
                 .toList();
-        if (upcoming.isEmpty()) return new Due(current, List.of(), List.of());
+        if (upcoming.isEmpty()) return new Due(current, List.of(), List.of(), Map.of());
         Map<Long, Instant> lockTimes = MatchdayLock.lockTimes(edition, upcoming,
                 MatchdayLock.needsWholeCalendar(edition)
                         ? MatchSelectionService.leagueCalendar(matchSelectionService, edition, calendar) : upcoming);
@@ -404,6 +436,8 @@ public class LeagueSummaryService {
                 .map(label).orElse(null);
         List<Long> next = following == null ? List.of() : available.stream()
                 .filter(m -> following.equals(label.apply(m))).map(Match::getId).toList();
-        return new Due(current, openNow, next);
+        Map<Long, Instant> locks = new HashMap<>();
+        available.forEach(m -> locks.put(m.getId(), lockTimes.getOrDefault(m.getId(), m.getMatchDate())));
+        return new Due(current, openNow, next, locks);
     }
 }

@@ -36,6 +36,7 @@ import app.porrapp.service.sync.SyncService;
 import app.porrapp.service.tournament.CompetitionService;
 import app.porrapp.service.tournament.TopScorerService;
 import app.porrapp.sports.EspnFormulaOneClient;
+import app.porrapp.util.AppTime;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -114,7 +115,7 @@ class FormulaOneIntegrationTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        f1 = competitions.findByExternalId(Competition.FORMULA_ONE_EXTERNAL_ID).orElseThrow();
+        f1 = season(2026);
         eventId = String.valueOf(600_000_000L + (long) (Math.random() * 1_000_000));
         when(espn.isAvailable()).thenReturn(true);
         when(espn.sessionCompetitors(anyString(), anyString())).thenReturn(json.readTree("[]"));
@@ -141,6 +142,8 @@ class FormulaOneIntegrationTest {
     @Test
     @DisplayName("ESPN carga el Gran Premio, se predice hasta la clasificación y al acabar la carrera se puntúa")
     void grandPrixLifecycle() throws Exception {
+        // La carrera es dentro de unos días: a final de año cae en la temporada siguiente.
+        f1 = season(AppTime.day(now.plus(2, ChronoUnit.DAYS)).getYear());
         when(espn.currentEvents()).thenReturn(events(false));
         formulaOneSyncService.syncCurrent(f1);
 
@@ -324,6 +327,13 @@ class FormulaOneIntegrationTest {
                 .hasMessageContaining("solo para la Fórmula 1");
         assertThatThrownBy(() -> leagueSetupService.create(NewLeague.custom("Mal", admin.getGoogleEmail(), "Karting",
                 PoolFormat.GRAND_PRIX), null)).isInstanceOf(BusinessException.class);
+    }
+
+    /** La Fórmula 1 con esa temporada anotada. */
+    private Competition season(int year) {
+        Competition competition = competitions.findByExternalId(Competition.FORMULA_ONE_EXTERNAL_ID).orElseThrow();
+        competition.setSeason(String.valueOf(year));
+        return competitions.save(competition);
     }
 
     private GrandPrixBoardDTO.GrandPrix find(GrandPrixBoardDTO board, Match gp) {

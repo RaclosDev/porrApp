@@ -2,6 +2,7 @@ package app.porrapp.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 
@@ -18,14 +19,17 @@ import java.time.LocalTime;
  * @param finished           la liga ha terminado: se ha jugado todo lo que cuenta para ella
  * @param completed          no queda nada por predecir y el usuario sí ha predicho lo que tocaba
  * @param nextPoker          en una liga de póker, el torneo en juego o el próximo; null si no hay
+ * @param nextLockAt         en las ligas por jornadas, superviviente y temporada completa, cuándo se cierra lo primero
+ *                           que el usuario aún puede poner o cambiar; null si no le queda nada abierto
  */
 public record LeagueSummaryDTO(Long groupId, Integer rank, Integer points, int participants,
                                int pendingPredictions, boolean finished, boolean completed,
-                               @JsonInclude(JsonInclude.Include.NON_NULL) NextPoker nextPoker) {
+                               @JsonInclude(JsonInclude.Include.NON_NULL) NextPoker nextPoker,
+                               @JsonInclude(JsonInclude.Include.NON_NULL) Instant nextLockAt) {
 
     public LeagueSummaryDTO(Long groupId, Integer rank, Integer points, int participants,
                             int pendingPredictions, boolean finished) {
-        this(groupId, rank, points, participants, pendingPredictions, finished, false, null);
+        this(groupId, rank, points, participants, pendingPredictions, finished, false, null, null);
     }
 
     /** Día y hora (null si no se ha dicho) del torneo y si ya se está jugando. */

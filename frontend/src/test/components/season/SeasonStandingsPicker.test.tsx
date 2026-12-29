@@ -161,7 +161,7 @@ describe('predicción de zonas', () => {
     expect(createPrediction).toHaveBeenCalledTimes(1);
   });
 
-  it('al volver la red sigue lo elegido a la vista, y no se toca hasta que acabe el envío', async () => {
+  it('al volver la red sigue lo elegido a la vista, y lo que se toque entre tanto se envía al acabar', async () => {
     vi.useRealTimers();
     open();
     act(() => onlineManager.setOnline(false));
@@ -174,8 +174,12 @@ describe('predicción de zonas', () => {
     expect(await screen.findByText('Guardando…')).toBeInTheDocument();
     expect(team('Porto')).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(team('Porto'));
-    expect(team('Porto')).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(team('Lille'));
+    expect(team('Porto')).toHaveAttribute('aria-pressed', 'false');
+    expect(team('Lille')).toHaveAttribute('aria-pressed', 'true');
     expect(createPrediction).not.toHaveBeenCalled();
     await act(async () => land());
+    await waitFor(() => expect(createPrediction).toHaveBeenCalled(), { timeout: 3000 });
+    expect(createPrediction.mock.lastCall?.[0].standings).toEqual({ '': { direct: [3] } });
   });
 });

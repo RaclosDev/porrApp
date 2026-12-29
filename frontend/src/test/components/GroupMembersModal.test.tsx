@@ -296,6 +296,13 @@ describe('GroupMembersModal', () => {
     await waitFor(() => expect(api.toggleGroupMemberPayment).toHaveBeenCalledWith(1, 2, 'PAID'));
   });
 
+  it('en póker, al expulsar dice que deja los torneos sin empezar', async () => {
+    setup({ leagueKind: 'POKER' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Opciones de Bruno' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Expulsar a Bruno' }));
+    expect(screen.getByText(/Saldrá de los torneos sin empezar/)).toBeInTheDocument();
+  });
+
   it('pide confirmación en línea antes de expulsar a un miembro', async () => {
     setup();
     await screen.findByText('Bruno');

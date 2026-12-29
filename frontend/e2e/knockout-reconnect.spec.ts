@@ -103,7 +103,7 @@ for (const way of ['vuelve la red', 'se sale y se vuelve enseguida'] as const) {
       await menu.getByRole('link', { name: /porra/i }).click();
       await expect(page.getByRole('heading', { name: 'Eliminatorias' })).toBeVisible();
     }
-    // Un toque entre tanto, si hay dónde, no puede enviarse solo.
+    // Un toque entre tanto, si hay dónde, espera y se envía después con lo demás: nunca solo.
     await team('Celta')
       .click({ timeout: 1500 })
       .catch(() => undefined);
@@ -112,6 +112,8 @@ for (const way of ['vuelve la red', 'se sale y se vuelve enseguida'] as const) {
     await expect(team('Betis')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByText('Guardado')).toBeVisible();
     await team('Girona').click();
-    await expect.poll(() => stored).toEqual([['Betis', 'Getafe', 'Girona']]);
+    await expect
+      .poll(() => stored)
+      .toEqual([['Betis', way === 'vuelve la red' ? 'Celta' : 'Getafe', 'Girona']]);
   });
 }

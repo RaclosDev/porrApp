@@ -47,6 +47,7 @@ import {
 import { useCustomBracketData } from '../hooks/useCustomBracketData';
 import CustomGroupsPicker from '../components/customBracket/CustomGroupsPicker';
 import { nextLockText, useCustomLock } from '../hooks/useCustomLock';
+import { HELD_LOST_TEXT, useHeldTaps } from '../hooks/useHeldTaps';
 import ManageCompetitionLink from '../components/league/ManageCompetitionLink';
 import LoadError from '../components/LoadError';
 import PaperLoading from '../components/PaperLoading';
@@ -94,14 +95,18 @@ export default function CustomBracket() {
   );
   return (
     // Uno por liga y persona: al cambiar no se arrastra lo elegido en la anterior.
-    <LeagueCustomBracket key={owner} undo={undo} onUndoToast={(id) => undoToasts.add(id)} />
+    <LeagueCustomBracket key={owner} undoRef={undo} onUndoToast={(id) => undoToasts.add(id)} />
   );
 }
 
 interface UndoProps {
-  undo: RefObject<Undo>;
+  undoRef: RefObject<Undo>;
   onUndoToast: (id: string) => void;
 }
+
+/** Un toque: quién pasa un cruce o quién ocupa un puesto de un grupo. */
+type Tap =
+  { round: number; tie: number; name: string } | { group: string; position: number; name: string };
 
 /** Lo elegido sigue a la vista mientras el editor se abre otra vez al volver la red. */
 function LeagueCustomBracket(props: UndoProps) {
@@ -111,6 +116,7 @@ function LeagueCustomBracket(props: UndoProps) {
   const [picks, setPicks] = useState<string[][]>([]);
   const [guided, setGuided] = useState(false);
   const [tab, setTab] = useState<number>();
+  const [held, setHeld] = useState<Tap[]>([]);
   return (
     <CustomBracketEditor
       key={reconnections}
@@ -123,8 +129,53 @@ function LeagueCustomBracket(props: UndoProps) {
       setGroups={setGroups}
       picks={picks}
       setPicks={setPicks}
+      held={held}
+      setHeld={setHeld}
     />
   );
+}
+
+/** Las elecciones posteriores de quien deja de pasar un cruce. */
+function pathAfter(picks: string[][], round: number, tie: number, removed: string | undefined) {
+  const path: Slots = [];
+  for (let next = round + 1, at = tie >> 1; removed && next < picks.length; next++, at >>= 1) {
+    if (picks[next]?.[at] === removed) path.push({ round: next, tie: at, name: removed });
+  }
+  return path;
+}
+
+/** Cruces y grupos con los toques que esperan a que acabe un envío. */
+function withTaps(
+  stored: { picks: string[][]; groups: Record<string, string[]> },
+  held: Tap[],
+  sizeOf: (group: string) => number,
+) {
+  let { picks, groups } = stored;
+  for (const tap of held) {
+    if ('group' in tap) {
+      groups = { ...groups, [tap.group]: placeInGroup(groups[tap.group], sizeOf(tap.group), tap) };
+      continue;
+    }
+    const { round, tie, name } = tap;
+    const removed = picks[round]?.[tie];
+    if (removed === name) continue;
+    const path = pathAfter(picks, round, tie, removed);
+    picks = withSlots(picks, [tap, ...path.map((slot) => ({ ...slot, name: '' }))]);
+  }
+  return { picks, groups };
+}
+
+/** Coloca un equipo en un puesto del grupo y lo quita del puesto que ocupaba. */
+function placeInGroup(
+  current: string[] | undefined,
+  size: number,
+  { position, name }: { position: number; name: string },
+) {
+  const order = Array.from({ length: size }, (_, index) => current?.[index] ?? '');
+  const previous = order.indexOf(name);
+  if (name && previous !== -1) order[previous] = '';
+  order[position] = name;
+  return order;
 }
 
 /** Elecciones que se vuelven a poner al deshacer. */
@@ -142,7 +193,7 @@ const withSlots = (picks: string[][], slots: Slots) => {
 };
 
 function CustomBracketEditor({
-  undo,
+  undoRef,
   onUndoToast,
   groups,
   setGroups,
@@ -152,6 +203,8 @@ function CustomBracketEditor({
   onGuide,
   openTab,
   onTab,
+  held,
+  setHeld,
 }: UndoProps & {
   groups: Record<string, string[]>;
   setGroups: Dispatch<SetStateAction<Record<string, string[]>>>;
@@ -162,6 +215,8 @@ function CustomBracketEditor({
   onGuide: () => void;
   openTab: number | undefined;
   onTab: (tab: number) => void;
+  held: Tap[];
+  setHeld: Dispatch<SetStateAction<Tap[]>>;
 }) {
   const { activeGroupId, userId, userName } = useSession();
   const {
@@ -215,9 +270,14 @@ function CustomBracketEditor({
     [matches],
   );
 
+  // Lo que se ve: con un envío en camino, también lo tocado después.
+  const shown = useMemo(
+    () => withTaps({ picks, groups }, held, (group) => groupTeams[group]?.length ?? 0),
+    [picks, groups, held, groupTeams],
+  );
   const displayRounds = useMemo(
-    () => computeCustomBracketRounds(firstRound, picks),
-    [firstRound, picks],
+    () => computeCustomBracketRounds(firstRound, shown.picks),
+    [firstRound, shown],
   );
   const layout = useMemo(
     () => splitCustomRounds(displayRounds.map((round) => round.matches)),
@@ -266,7 +326,7 @@ function CustomBracketEditor({
     if (guide && draftRead) keepGuide();
   }, [guide, draftRead]);
   const finalRoundIndex = displayRounds.length - 1;
-  const finalPick = picks[finalRoundIndex]?.[0];
+  const finalPick = shown.picks[finalRoundIndex]?.[0];
   const champion =
     layout.final &&
     finalPick &&
@@ -286,18 +346,10 @@ function CustomBracketEditor({
   }, [champion, loadingData, revision, editable, activeGroupId]);
 
   const selectWinner = (round: number, match: number, name: string) => {
-    // Hasta leer lo guardado y lo que faltaba por enviar no se toca nada: se pisaría.
-    if (!draftRead || picks[round]?.[match] === name) return;
+    if (picks[round]?.[match] === name) return;
     // El que deja de pasar tampoco sigue en las rondas siguientes: se avisa y se puede deshacer.
     const removed = picks[round]?.[match];
-    const path: Slots = [];
-    for (
-      let next = round + 1, tie = match >> 1;
-      removed && next < picks.length;
-      next++, tie >>= 1
-    ) {
-      if (picks[next]?.[tie] === removed) path.push({ round: next, tie, name: removed });
-    }
+    const path = pathAfter(picks, round, match, removed);
     // Donde ya está cerrado no se puede quitar, y sin él aquí el cuadro sería imposible.
     if (removed && path.some((slot) => lock.pickLocked(slot.round, slot.tie))) {
       toast(`${removed} ya está en un cruce cerrado: no se puede cambiar`, { id: 'closed-path' });
@@ -312,7 +364,7 @@ function CustomBracketEditor({
           ? 'Se ha borrado 1 elección posterior'
           : `Se han borrado ${dropped} elecciones posteriores`,
         () => {
-          if (!undo.current?.([{ round, tie: match, name: removed }, ...path]))
+          if (!undoRef.current?.([{ round, tie: match, name: removed }, ...path]))
             throw new Error('Ya no se puede deshacer');
         },
         { undoneMessage: 'Elecciones recuperadas' },
@@ -329,7 +381,7 @@ function CustomBracketEditor({
   };
   useEffect(() => {
     if (!draftRead) return;
-    undo.current = (slots) => {
+    undoRef.current = (slots) => {
       // Puede haber empezado un cruce, o haber caído ese equipo en otro dispositivo.
       const [{ round, tie, name }] = slots;
       const match = displayRounds[round]?.matches[tie];
@@ -340,23 +392,31 @@ function CustomBracketEditor({
       return true;
     };
     return () => {
-      undo.current = null;
+      undoRef.current = null;
     };
   });
 
-  /** Coloca un equipo en un puesto del grupo y lo quita del puesto que ocupaba. */
-  const selectGroupPosition = (group: string, position: number, name: string) => {
-    if (!draftRead) return;
-    setRevision((current) => current + 1);
-    setGroups((current) => {
-      const size = groupTeams[group]?.length ?? 0;
-      const order = Array.from({ length: size }, (_, index) => current[group]?.[index] ?? '');
-      const previous = order.indexOf(name);
-      if (name && previous !== -1) order[previous] = '';
-      order[position] = name;
-      return { ...current, [group]: order };
-    });
-  };
+  // Hasta leer lo guardado y lo que faltaba por enviar, los toques esperan: lo pisarían.
+  const tap = useHeldTaps(held, setHeld, draftRead, (next) => {
+    const lost = () => toast.error(HELD_LOST_TEXT, { id: 'held-lost' });
+    if ('group' in next) {
+      const { group, position, name } = next;
+      const teamsNow = groupTeams[group] ?? [];
+      const known = !name || teamsNow.some((team) => team === name);
+      if (!pickable || lock.groupLocked(group) || !known) return lost();
+      setRevision((current) => current + 1);
+      setGroups((current) => ({
+        ...current,
+        [group]: placeInGroup(current[group], teamsNow.length, { position, name }),
+      }));
+      return;
+    }
+    const { round, tie, name } = next;
+    const pair = computeCustomBracketRounds(firstRound, picks)[round]?.matches[tie];
+    const playing = pair?.home === name || pair?.away === name;
+    if (!pickable || bracketMissed || lock.pickLocked(round, tie) || !playing) return lost();
+    selectWinner(round, tie, name);
+  });
 
   /** Casilla de un equipo; al pulsarla pasa a la siguiente ronda. */
   const renderPickSlot = (
@@ -368,7 +428,7 @@ function CustomBracketEditor({
     if (!slot) return <TeamSlot name={null} />;
     const name = isHome ? slot.home : slot.isBye ? null : slot.away;
     const label = name ?? (isHome ? slot.homePlaceholder : slot.awayPlaceholder);
-    const picked = Boolean(name && !slot.isBye && picks[roundIndex]?.[matchIndex] === name);
+    const picked = Boolean(name && !slot.isBye && shown.picks[roundIndex]?.[matchIndex] === name);
     const qualified = Boolean(name && realWinners[roundIndex]?.has(name));
     const outRound = name ? eliminatedAt.get(name) : undefined;
     const eliminated = !qualified && outRound != null && outRound <= roundIndex;
@@ -395,7 +455,7 @@ function CustomBracketEditor({
           name &&
           !slot.isBye &&
           !lock.pickLocked(roundIndex, matchIndex)
-            ? () => selectWinner(roundIndex, matchIndex, name)
+            ? () => tap({ round: roundIndex, tie: matchIndex, name })
             : undefined
         }
         rightContent={
@@ -592,10 +652,10 @@ function CustomBracketEditor({
       {!loadingData && hasGroups && (
         <CustomGroupsPicker
           teamsByGroup={groupTeams}
-          groups={groups}
+          groups={shown.groups}
           logos={logos}
           canEdit={(group) => pickable && !bracketMissed && !lock.groupLocked(group)}
-          onSelect={selectGroupPosition}
+          onSelect={(group, position, name) => tap({ group, position, name })}
         />
       )}
 
@@ -609,7 +669,7 @@ function CustomBracketEditor({
               </p>
             )}
             {/* Lo elegido ya se ve en el cuadro; la leyenda solo explica los colores de acierto. */}
-            {picks.some((round) => round.some(Boolean)) && decidedRounds.some(Boolean) && (
+            {shown.picks.some((round) => round.some(Boolean)) && decidedRounds.some(Boolean) && (
               <ul className="pick-legend" aria-label="Leyenda del cuadro">
                 <li>
                   <span className="pick-legend-swatch is-hit" aria-hidden="true" />

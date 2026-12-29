@@ -54,6 +54,8 @@ interface LeagueMembersTabProps {
   supportsOrganizers: boolean;
   /** Liga de predicciones: expulsar borra también las suyas. */
   predicts: boolean;
+  /** Póker: al expulsar, deja también su plaza en los torneos sin empezar. */
+  poker: boolean;
   kickMutation: UseMutationResult<unknown, Error, number>;
   kickTargetId: number | null;
   /** Miembro recién expulsado: su fila se desvanece antes de salir. */
@@ -102,6 +104,7 @@ export default function LeagueMembersTab({
   isCreator,
   supportsOrganizers,
   predicts,
+  poker,
   kickMutation,
   kickTargetId,
   leavingId = null,
@@ -641,7 +644,9 @@ export default function LeagueMembersTab({
                           <span>
                             {predicts
                               ? '¿Expulsar? Perderá sus predicciones y el código cambiará.'
-                              : '¿Expulsar? El código cambiará.'}
+                              : poker
+                                ? '¿Expulsar? Saldrá de los torneos sin empezar y el código cambiará.'
+                                : '¿Expulsar? El código cambiará.'}
                           </span>
                           <button
                             type="button"

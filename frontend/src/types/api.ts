@@ -404,6 +404,8 @@ export interface LeagueSummary {
   finished?: boolean;
   /** En una liga de póker, el torneo en juego o el próximo. */
   nextPoker?: { date: string; time: string | null; playing: boolean };
+  /** Jornadas, superviviente y temporada completa: cuándo se cierra lo primero que aún puede poner o cambiar. */
+  nextLockAt?: string;
 }
 
 /** Una de las competiciones de una liga que junta varias. */

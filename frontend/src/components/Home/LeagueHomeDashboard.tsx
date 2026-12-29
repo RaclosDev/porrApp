@@ -9,7 +9,7 @@ import {
 } from '../../context/leagueData';
 import { BRACKET_KINDS, MATCH_KINDS } from '../../context/leagueKind';
 import { useBracketToFill } from '../../hooks/useBracketToFill';
-import { nextLockText, useCustomLock } from '../../hooks/useCustomLock';
+import { closingLine, nextLockText, untilNextLook, useCustomLock } from '../../hooks/useCustomLock';
 import { useLeagueHomeData } from '../../hooks/useLeagueHomeData';
 import { useMyLeaguePrediction } from '../../hooks/useLeaguePredictions';
 import { useMatchVoters } from '../../hooks/useMatchVoters';
@@ -60,9 +60,14 @@ export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNo
   const { loading: loadingOfficialData, matchesError, retryMatches } = useLeagueMatches();
   const { leaderboardData, loadingLeaderboard, leaderboardError, retryLeaderboard } =
     useLeagueRanking();
-  const { data: summaries, isLoading: loadingSummaries } = useQuery(
-    myLeagueSummariesQuery(isAuthenticated),
-  );
+  const { data: summaries, isLoading: loadingSummaries } = useQuery({
+    ...myLeagueSummariesQuery(isAuthenticated),
+    // Al llegar el próximo cierre cambian lo que falta y la hora del siguiente.
+    refetchInterval: ({ state }) => {
+      const at = state.data?.find((s) => String(s.groupId) === String(activeGroupId))?.nextLockAt;
+      return at ? untilNextLook(at) : false;
+    },
+  });
   const { subtitle, matches, standings, loading: loadingHomeData } = useLeagueHomeData();
   const summary = summaries?.find((s) => s.groupId.toString() === activeGroupId?.toString());
   // Solo se cuenta partido a partido: un cuadro sin rellenar no deja nada pendiente que contar.
@@ -72,23 +77,33 @@ export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNo
       : MATCH_KINDS[leagueKind];
   const bracketToFill = useBracketToFill();
   const unfilled = bracketToFill && !countsMatches;
-  // Cuadros: su cierre no se ve en los partidos si es otra hora (fecha fija o margen). En una temporada
-  // completa cada jornada tiene el suyo y lo dice donde se predice.
+  // Cuadros: su cierre no se ve en los partidos si es otra hora (fecha fija o margen).
   const closesOnce =
     BRACKET_KINDS[leagueKind] && !countsMatches && leagueKind !== 'season' && !isDemoMode;
   const lock = useCustomLock(closesOnce ? activeGroupId : null).state;
   // En un torneo propio con fecha fija los grupos se cierran antes: ahí la hora de la liga no vale.
   const lockDate = closesOnce && leagueKind !== 'customBracket' ? activeGroupLockDate : null;
   const mine = useMyLeaguePrediction();
+  // Las eliminatorias de una temporada completa se cierran por su cuenta.
+  const seasonKnockouts =
+    leagueKind === 'season' && activeGroupSeasonPhases.includes('KNOCKOUTS') && !isDemoMode;
+  const knockoutLockAt = useCustomLock(seasonKnockouts ? activeGroupId : null).state?.nextLockAt;
+  // Por jornadas: lo primero que se cierra de lo que aún puede poner o cambiar.
+  const [nextLockAt] = [summary?.nextLockAt, knockoutLockAt]
+    .filter((at) => at != null)
+    .sort((a, b) => Date.parse(a) - Date.parse(b));
+  const closesAt = closesOnce ? (lock ? lock.nextLockAt : lockDate) : nextLockAt;
+  const shownInMatches = matches.items.some(
+    (match) => match.date && Date.parse(match.date) === Date.parse(closesAt ?? ''),
+  );
   const closes =
-    !activeGroupIsLocked &&
-    !matches.items.some(
-      (match) =>
-        match.date &&
-        Date.parse(match.date) === Date.parse((lock ? lock.nextLockAt : lockDate) ?? ''),
-    )
-      ? nextLockText(lock, mine, lockDate, leagueKind === 'customBracket')
-      : null;
+    activeGroupIsLocked || shownInMatches
+      ? null
+      : closesOnce
+        ? nextLockText(lock, mine, lockDate, leagueKind === 'customBracket')
+        : nextLockAt
+          ? closingLine('Próximo cierre', nextLockAt)
+          : null;
   const settling = loadingOfficialData || loadingLeaderboard || loadingHomeData || loadingSummaries;
   const navigate = useNavigate();
   const desktop = useDesktop();
