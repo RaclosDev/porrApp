@@ -26,7 +26,7 @@ const names = new Intl.ListFormat('es', { type: 'conjunction' });
 /**
  * Las marcas de la mesa, en fila: se ven al momento y se mandan de una en una, para que con la red lenta no se
  * pierda la del siguiente jugador. Si una falla, las que esperaban no se mandan: se quitan de la pantalla y se dice
- * de quién eran.
+ * de quién eran (la que falló pudo llegar a entrar).
  */
 export function usePokerQueue(
   queryKey: QueryKey,
@@ -54,7 +54,7 @@ export function usePokerQueue(
     void client.invalidateQueries({ queryKey, exact: true });
     const message = errorMessage(reason, 'No se pudo guardar el cambio.');
     const who = names.format(new Set(lost.map(({ name }) => name)));
-    toast.error(lost.length > 1 ? `${message.replace(/\.$/, '')}. Sin apuntar: ${who}` : message);
+    toast.error(lost.length > 1 ? `${message.replace(/\.$/, '')}. Revisa a ${who}` : message);
     lost.forEach(({ done }) => done(false));
   }
 

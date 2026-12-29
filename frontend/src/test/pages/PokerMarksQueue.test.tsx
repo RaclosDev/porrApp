@@ -141,11 +141,12 @@ async function show() {
   );
   await screen.findByRole('button', { name: 'Recompra de Ana' });
 }
-/** React Query avisa a la pantalla en el siguiente turno. */
+/** React Query avisa a la pantalla en otro turno. */
 const settle = async (change: () => void) => {
   await act(async () => {
     change();
-    await new Promise((resolve) => setTimeout(resolve, 30));
+    // Varios turnos y no una espera fija: con la máquina cargada, el aviso se retrasa igual que ella.
+    for (let i = 0; i < 6; i++) await new Promise((resolve) => setTimeout(resolve, 5));
   });
 };
 const tap = (name: string) => settle(() => fireEvent.click(screen.getByRole('button', { name })));
@@ -200,7 +201,7 @@ it('si una falla, las que esperaban no se mandan, se quitan de la pantalla y se 
   await answer(0);
   await refuse(1, new ApiError(0, 'Sin conexión.'));
   expect(calls).toHaveLength(2);
-  expect(toast.error).toHaveBeenCalledExactlyOnceWith('Sin conexión. Sin apuntar: Luis y Paz');
+  expect(toast.error).toHaveBeenCalledExactlyOnceWith('Sin conexión. Revisa a Luis y Paz');
   expect(row('Ana')).toHaveTextContent('×1');
   expect(row('Luis')).not.toHaveTextContent('×1');
   expect(row('Paz')).not.toHaveTextContent('4.º');
