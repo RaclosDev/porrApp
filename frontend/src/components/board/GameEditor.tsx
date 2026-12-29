@@ -1,5 +1,5 @@
 import SelectMenu from '../SelectMenu';
-import { useState, type ChangeEvent } from 'react';
+import { useRef, useState, type ChangeEvent } from 'react';
 import type {
   BoardField,
   BoardRules,
@@ -17,6 +17,9 @@ import {
 } from './boardFormat';
 import { parseWhole } from './sheet/entryValues';
 import Field from '../Field';
+import { useBackToClose } from '../../hooks/useBackToClose';
+import { confirmAction } from '../../utils/confirmAction';
+import { leaveDialog, useUnsavedChanges } from '../../utils/unsavedChanges';
 
 interface GameDraftValue {
   name: string;
@@ -29,7 +32,7 @@ interface Props {
   submitLabel: string;
   busy: boolean;
   onSubmit: (value: GameDraftValue) => void;
-  onCancel?: () => void;
+  onCancel: () => void;
 }
 
 const SCOPES: { value: FieldScope; label: string }[] = [
@@ -44,6 +47,8 @@ const TYPES: { value: FieldType; label: string }[] = [
   { value: 'NUMBER', label: 'Número' },
   { value: 'BOOL', label: 'Sí/no' },
 ];
+
+export const UNSAVED_GAME = 'El juego tiene cambios sin guardar.';
 
 /** Tope del servidor para apartados y datos extra juntos. */
 const MAX_FIELDS = 12;
@@ -125,6 +130,26 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
   const [fieldScope, setFieldScope] = useState<FieldScope>('PLAYER');
   const [fieldType, setFieldType] = useState<FieldType>('TEXT');
   const [fieldOptions, setFieldOptions] = useState('');
+  const written = JSON.stringify([
+    [name, formId, rules, texts, chosenSystem, customTable, categories],
+    [fieldLabel, fieldScope, fieldType, fieldOptions],
+  ]);
+  const [start] = useState(written);
+  const dirty = written !== start;
+  useUnsavedChanges(dirty, UNSAVED_GAME);
+  const asking = useRef(false);
+  /** Cierra el editor; con cambios sin guardar, pregunta antes. */
+  const leave = async () => {
+    if (asking.current) return;
+    asking.current = dirty;
+    const go = !dirty || (await confirmAction(leaveDialog(UNSAVED_GAME)));
+    asking.current = false;
+    if (go) onCancel();
+  };
+  // Guardando no se cierra: «Atrás» espera a que acabe.
+  useBackToClose(() => {
+    if (!busy) void leave();
+  });
   const form = FORMS.find((item) => item.id === formId) ?? FORMS[0];
   const { sheet, mode } = form;
   const ownsRounds = ownsRoundsIn(mode);
@@ -215,17 +240,18 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
       mode,
       fields: extra,
       direction,
-      target: number('target') || null,
-      rounds: number('rounds') || null,
-      setPoints: number('setPoints') || null,
+      // Lo que esta manera de apuntar no usa puede venir de otra elegida antes: no se guarda.
+      teams: sheet === 'COOP' ? null : rules.teams,
+      target: (usesTarget && number('target')) || null,
+      atTarget: usesTarget && sheet === 'ROUND_POINTS' ? rules.atTarget : null,
+      rounds: (usesRounds && number('rounds')) || null,
+      setPoints: (sheet === 'SETS' && number('setPoints')) || null,
       start: null,
       leagueSystem: system === 'SIZE' || system === 'GAME' || system === 'MANUAL' ? system : null,
       leaguePoints: table.length ? table.map(Number) : null,
       weight: system !== 'MANUAL' && (rules.weight ?? 1) > 1 ? rules.weight : null,
       attendancePoint: system !== 'MANUAL' && rules.attendancePoint ? true : null,
     };
-    if (mode) Object.assign(next, { target: null, atTarget: null });
-    if (!usesRounds) next.rounds = null;
     if (mode === 'COUNTDOWN') {
       const start = number('start') ?? 0;
       Object.assign(next, {
@@ -536,11 +562,9 @@ export default function GameEditor({ initial, submitLabel, busy, onSubmit, onCan
         >
           {submitLabel}
         </button>
-        {onCancel && (
-          <button type="button" className="glass-btn" onClick={onCancel}>
-            Cancelar
-          </button>
-        )}
+        <button type="button" className="glass-btn" onClick={() => void leave()}>
+          Cancelar
+        </button>
       </div>
     </div>
   );
