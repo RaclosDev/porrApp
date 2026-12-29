@@ -20,9 +20,11 @@ import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /** Clasificación de una liga: puntos del cuadro y de las jornadas, guardados en cada porra. */
 @Service
@@ -64,21 +66,44 @@ public class LeaderboardService {
             }
         }
 
-        if (!stale.isEmpty()) leaderboard.addAll(recalculate(stale, membershipPayment));
-        addLeagueMembersWithoutPredictions(groupId, leaderboard, membershipPayment);
+        PredictionScorer.Run run = predictionScorer.start();
+        if (!stale.isEmpty()) leaderboard.addAll(recalculate(run, stale, membershipPayment));
+        Instant nextLock = addLeagueMembersWithoutPredictions(groupId, leaderboard, membershipPayment);
         leaderboard.sort(LEADERBOARD_ORDER);
-        return leaderboard;
+        Instant validUntil = Stream.of(Optional.ofNullable(run.nextSurvivorLock()), Optional.ofNullable(nextLock))
+                .flatMap(Optional::stream).min(Comparator.naturalOrder()).orElse(null);
+        return validUntil == null ? leaderboard : new UntilNextLock(leaderboard, validUntil);
     }
 
-    /** Superviviente por días o por jornadas: quien no eligió cae al cerrarse, sin que cambie ningún partido que avise. */
+    /**
+     * Superviviente por días, por jornadas o con margen: quien no eligió cae al cerrarse, sin que cambie ningún
+     * partido que avise.
+     */
     private static boolean losesLivesByTheClock(Edition edition) {
         return edition != null && edition.getPoolFormat() == PoolFormat.SURVIVOR
-                && MatchdayLock.needsWholeCalendar(edition);
+                && (MatchdayLock.needsWholeCalendar(edition) || edition.getLockOffsetMinutes() > 0);
+    }
+
+    /** Clasificación con supervivientes: guardada, solo vale hasta el siguiente cierre, que puede eliminar a alguien. */
+    static final class UntilNextLock extends ArrayList<ParticipantScoreDTO> {
+        private final transient Instant validUntil;
+
+        UntilNextLock(List<ParticipantScoreDTO> rows, Instant validUntil) {
+            super(rows);
+            this.validUntil = validUntil;
+        }
+    }
+
+    /** Cuánto se guarda una clasificación: {@code usual} o, con supervivientes, como mucho hasta el siguiente cierre. */
+    public static Duration cacheFor(Object rows, Duration usual, Instant now) {
+        if (!(rows instanceof UntilNextLock survivors)) return usual;
+        Duration left = Duration.between(now, survivors.validUntil);
+        if (left.isNegative()) return Duration.ZERO;
+        return left.compareTo(usual) < 0 ? left : usual;
     }
 
     /** Puntúa de nuevo esas porras, guarda sus puntos y devuelve sus filas; las que no tienen nada no salen. */
-    private List<ParticipantScoreDTO> recalculate(List<Prediction> stale, Map<Long, String> membershipPayment) {
-        PredictionScorer.Run run = predictionScorer.start();
+    private List<ParticipantScoreDTO> recalculate(PredictionScorer.Run run, List<Prediction> stale, Map<Long, String> membershipPayment) {
         Map<Long, List<MatchPrediction>> matchPredsByPrediction = matchPredictionsByPrediction(stale);
         List<ParticipantScoreDTO> rows = new ArrayList<>(stale.size());
         Map<Long, ParticipantScoreDTO> toUpdate = new HashMap<>();
@@ -178,9 +203,10 @@ public class LeaderboardService {
         return !Boolean.TRUE.equals(pred.getPaid());
     }
 
-    private void addLeagueMembersWithoutPredictions(Long groupId, List<ParticipantScoreDTO> leaderboard,
+    /** Devuelve el siguiente cierre si ha hecho falta mirar quién sigue vivo; si no, null. */
+    private Instant addLeagueMembersWithoutPredictions(Long groupId, List<ParticipantScoreDTO> leaderboard,
             Map<Long, String> membershipPayment) {
-        if (groupId == null) return;
+        if (groupId == null) return null;
         // Superviviente: quien no ha elegido nunca también cae en cuanto se le pasa una jornada.
         Edition survivorEdition = editionRepository.findByLeagueIdAndStatus(groupId, "ACTIVE")
                 .filter(edition -> edition.getPoolFormat() == PoolFormat.SURVIVOR)
@@ -215,6 +241,7 @@ public class LeaderboardService {
                     .passedTeams(new HashMap<>())
                     .build());
         }
+        return survivors.nextLock();
     }
 
     /**

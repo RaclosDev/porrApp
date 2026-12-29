@@ -5,13 +5,13 @@ import { useMyLeaguePrediction, useMyPredictionLoad } from '../hooks/useLeaguePr
 import {
   CLOSED_TEXT,
   useBracketAutosave,
+  useClosedParts,
   useDraftSettled,
   useReconnections,
 } from '../hooks/useBracketAutosave';
 import {
   baseOf,
   customBase,
-  draftInFlight,
   fitsSaved,
   isOwnBase,
   savedAt,
@@ -21,7 +21,7 @@ import { OVERRIDDEN_TEXT } from '../utils/unsentMatchday';
 import { errorMessage } from '../utils/errors';
 import { undoToast } from '../utils/undoToast';
 import { celebrate } from '../utils/celebrate';
-import { draftKey, readJsonDraft, removeDraft } from '../utils/drafts';
+import { readJsonDraft, removeDraft } from '../utils/drafts';
 import {
   computeCustomBracketRounds,
   customRoundMatchIndex,
@@ -99,8 +99,6 @@ type Slots = { round: number; tie: number; name: string }[];
 /** El cuadro a la vista: se abre de nuevo al sumar lo de otro móvil, y «Deshacer» tiene que llegar a él. */
 type Undo = ((slots: Slots) => boolean) | null;
 
-/** Un cruce o un grupo ha empezado con cambios sin guardar. */
-const KEPT_TEXT = 'Ya ha empezado: ahí se queda lo que tenías guardado.';
 const storedPicks = (data: { customRounds?: (string | null)[][] | null } | null | undefined) =>
   (data?.customRounds ?? []).map((round) => round.map((pick) => pick ?? ''));
 
@@ -408,52 +406,35 @@ function CustomBracketEditor({
     saved: saved?.data,
     picks: { groups, picks },
   });
-  // Lo que empieza con cambios sin guardar vuelve a lo guardado; los demás cambios siguen y se envían.
-  const { pickLocked, groupLocked } = lock;
-  useEffect(() => {
-    if (!draftRead || !revision) return;
-    const draft = readJsonDraft('custom', activeGroupId, draftUser) as BracketDraft | undefined;
-    if (!draft) return;
-    // Un envío en camino aún puede haber llegado a tiempo: al acabar cambia el estado y se mira otra vez.
-    if (draftInFlight(draftKey('custom', activeGroupId, draftUser))) return;
-    if (!editable || bracketMissed) {
-      removeDraft('custom', activeGroupId, draftUser);
+  useClosedParts({
+    kind: 'custom',
+    groupId: activeGroupId,
+    user: draftUser,
+    active: draftRead && revision > 0,
+    closed: !editable || bracketMissed,
+    restore: () => {
       setRevision(0);
       setGroups(saved?.data?.groups ?? {});
       setPicks(storedPicks(saved?.data));
-      toast.error(CLOSED_TEXT, { id: `closed-${activeGroupId}` });
-      return;
-    }
-    const kept = keepClosed({
-      firstRound,
-      picks,
-      groups,
-      saved: saved?.data,
-      base: customBase(draft),
-      pickLocked,
-      groupLocked,
-    });
-    if (!kept) return;
-    setRevision((current) => current + 1);
-    setGroups(kept.groups);
-    setPicks(kept.picks);
-    if (kept.touched) toast(KEPT_TEXT, { id: 'closed-part' });
-  }, [
-    draftRead,
-    revision,
-    activeGroupId,
-    draftUser,
-    editable,
-    bracketMissed,
-    saved,
-    firstRound,
-    picks,
-    groups,
-    pickLocked,
-    groupLocked,
-    autosave.status,
-    autosave.error,
-  ]);
+    },
+    keep: (draft) => {
+      const kept = keepClosed({
+        firstRound,
+        picks,
+        groups,
+        saved: saved?.data,
+        base: customBase(draft),
+        pickLocked: lock.pickLocked,
+        groupLocked: lock.groupLocked,
+      });
+      if (kept) {
+        setRevision((current) => current + 1);
+        setGroups(kept.groups);
+        setPicks(kept.picks);
+      }
+      return kept;
+    },
+  });
   // Completo se guarda solo, ahora o al volver la red; a medias, al salir no cuenta.
   useUnsavedChanges(
     editable && lock.configured && revision > 0 && !completeData,

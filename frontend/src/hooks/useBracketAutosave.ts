@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { onlineManager } from '@tanstack/react-query';
+import toast from 'react-hot-toast';
 import { useOnline } from '../services/connection';
 import {
   baseOf,
@@ -23,6 +24,10 @@ const SAVE_DELAY_MS = 600;
 
 /** Lo elegido sin red se cerró antes de enviarse. */
 export const CLOSED_TEXT = 'Tus últimos cambios no se guardaron: ya estaba cerrado.';
+
+/** Un cruce o un grupo ha empezado con cambios sin guardar. */
+const KEPT_TEXT = 'Ya ha empezado: ahí se queda lo que tenías guardado.';
+const LOST_TEXT = 'Ya ha empezado: ese cambio no se guardó.';
 
 interface AutosaveInput {
   kind: BracketDraftKind;
@@ -221,4 +226,44 @@ export function useBracketAutosave({
       setAttempt((value) => value + 1);
     },
   };
+}
+
+interface ClosedParts {
+  kind: BracketDraftKind;
+  groupId: string;
+  user: string;
+  /** Hay cambios en la pantalla. */
+  active: boolean;
+  /** Ya no se puede cambiar nada. */
+  closed: boolean;
+  /** Vuelve a lo guardado. */
+  restore: () => void;
+  /** Vuelve a lo guardado solo en lo que ha empezado; null si no hay nada que reponer. */
+  keep: (draft: BracketDraft) => { touched: boolean; lost: boolean } | null;
+}
+
+/** Lo que empieza con cambios sin guardar vuelve a lo guardado; los demás cambios siguen y se envían. */
+export function useClosedParts({
+  kind,
+  groupId,
+  user,
+  active,
+  closed,
+  restore,
+  keep,
+}: ClosedParts) {
+  useEffect(() => {
+    if (!active) return;
+    const draft = readJsonDraft(kind, groupId, user) as BracketDraft | undefined;
+    // Un envío en camino aún puede haber llegado a tiempo: al acabar cambia el estado y se mira otra vez.
+    if (!draft || draftInFlight(draftKey(kind, groupId, user))) return;
+    if (closed) {
+      removeDraft(kind, groupId, user);
+      restore();
+      toast.error(CLOSED_TEXT, { id: `closed-${groupId}` });
+      return;
+    }
+    const kept = keep(draft);
+    if (kept?.touched) toast(kept.lost ? LOST_TEXT : KEPT_TEXT, { id: 'closed-part' });
+  });
 }

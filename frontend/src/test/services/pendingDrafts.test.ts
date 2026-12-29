@@ -9,6 +9,7 @@ import {
   resendBracket,
   savedElsewhere,
   sendPendingDrafts,
+  submitBracket,
   trackDraft,
 } from '../../services/pendingDrafts';
 import { myPredictionsQuery } from '../../services/queries';
@@ -414,8 +415,35 @@ describe('cuadros', () => {
         champion: 'Uno',
       });
       expect(toast).toHaveBeenCalledTimes(1);
+      expect(toast).toHaveBeenCalledWith(
+        'Lo que ya había empezado de tu cuadro se queda como lo tenías guardado.',
+        { id: 'closed-part-7' },
+      );
       expect(toast.error).not.toHaveBeenCalled();
       expect(get('draft_custom_u2_g7')).toBeNull();
+    });
+
+    it('sin nada guardado en lo que ha empezado, no dice que se queda', async () => {
+      vi.mocked(api.fetchMyGroups).mockResolvedValue([{ id: 7, name: 'Amigos' }] as never);
+      const groups = { A: ['Uno', 'Dos'], B: ['Tres', 'Cuatro'] };
+      put('draft_custom_u2_g7', {
+        base: baseOf('custom', null),
+        data: { user: 'Ana', prediction: 'Ana', r16: [], groups, customRounds: [] },
+      });
+      vi.mocked(api.fetchCustomLockState).mockResolvedValue({
+        lockedPicks: [],
+        lockedGroups: ['A'],
+        fullyLocked: false,
+      } as never);
+
+      await sendPendingDrafts();
+
+      expect(vi.mocked(api.createPrediction).mock.calls[0][0].groups).toEqual({ B: groups.B });
+      expect(toast).toHaveBeenCalledTimes(1);
+      expect(toast).toHaveBeenCalledWith(
+        'Lo que ya había empezado de tu cuadro de «Amigos» no se guardó.',
+        { id: 'closed-part-7' },
+      );
     });
 
     it('si solo se había cambiado ese, no envía nada', async () => {
@@ -444,7 +472,8 @@ describe('cuadros', () => {
       expect(toast).not.toHaveBeenCalled();
     });
 
-    it('si queda a medias, guarda el borrador, no envía y lo dice una vez', async () => {
+    it('si queda a medias, guarda el borrador, no envía y dice una vez de qué liga es', async () => {
+      vi.mocked(api.fetchMyGroups).mockResolvedValue([{ id: 7, name: 'Amigos' }] as never);
       const customRounds = [['Uno', 'Tres', 'Cinco', 'Siete'], ['Tres', 'Cinco'], ['Tres']];
       put('draft_custom_u2_g7', {
         ...own([['Dos', 'Cuatro', 'Cinco', 'Siete'], ['Dos', 'Cinco'], ['Dos']]),
@@ -458,11 +487,49 @@ describe('cuadros', () => {
 
       expect(api.createPrediction).not.toHaveBeenCalled();
       expect(toast).toHaveBeenCalledTimes(1);
+      expect(vi.mocked(toast).mock.calls[0][0]).toContain('«Amigos»');
       expect(get('draft_custom_u2_g7')).toMatchObject({
         picks: [['Uno', 'Cuatro', 'Cinco', 'Siete'], ['', 'Cinco'], ['']],
         data: null,
       });
     });
+  });
+
+  it('si el administrador cambió los cruces, lo dice una vez y deja lo elegido para su pantalla', async () => {
+    put('draft_custom_u2_g7', { ...own(OCHO), picks: OCHO });
+    saved(BASE);
+    vi.mocked(api.fetchMyGroups).mockResolvedValue([{ id: 7, name: 'Amigos' }] as never);
+    vi.mocked(api.createPrediction).mockRejectedValue(new ApiError(400, 'Ronda incompleta'));
+
+    await sendPendingDrafts();
+    await sendPendingDrafts();
+
+    expect(api.createPrediction).toHaveBeenCalledTimes(1);
+    expect(toast).toHaveBeenCalledTimes(1);
+    expect(toast).toHaveBeenCalledWith(
+      'Han cambiado los cruces de tu cuadro de «Amigos»: revísalo en «Mi porra».',
+      { id: 'closed-part-7' },
+    );
+    expect(get('draft_custom_u2_g7')).toMatchObject({ picks: OCHO, data: null });
+    vi.mocked(api.createPrediction).mockReset();
+  });
+
+  it('sales de las eliminatorias mientras se rechaza un cruce empezado: lo demás se guarda', async () => {
+    const draft = cup(['Rayo', 'Athletic']);
+    put('draft_knockout_u2_g7', draft);
+    vi.mocked(api.fetchCustomLockState).mockResolvedValue(lockState([[true, false]]));
+    vi.mocked(api.createPrediction).mockRejectedValueOnce(new ApiError(409, 'Ya ha empezado'));
+    const leave = ownDraft('draft_knockout_u2_g7');
+    const sent = submitBracket('knockout', '7', '2', draft.data as never, vi.fn());
+    leave();
+
+    await expect(sent).rejects.toThrow();
+    await vi.waitFor(() => expect(api.createPrediction).toHaveBeenCalledTimes(2));
+    expect(vi.mocked(api.createPrediction).mock.calls[1][0].customRounds).toEqual([
+      [null, 'Athletic'],
+    ]);
+    await vi.waitFor(() => expect(get('draft_knockout_u2_g7')).toBeNull());
+    expect(toast.error).toHaveBeenCalledTimes(1);
   });
 
   it('con el cuadro abierto, al volver la red se mira antes lo guardado', async () => {

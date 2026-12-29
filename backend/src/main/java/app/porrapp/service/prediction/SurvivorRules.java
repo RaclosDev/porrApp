@@ -133,12 +133,9 @@ public final class SurvivorRules {
         return standing(picks, calendar, startAt, now, settings, null);
     }
 
-    /**
-     * Cierre de cada partido si la liga cierra por días o por jornadas, el mismo que rechaza una elección; null si
-     * cierra partido a partido.
-     */
+    /** Cierre de cada partido, el mismo que rechaza una elección: con su margen, y por días o por jornadas si la liga lo usa. */
     public static Map<Long, Instant> locks(Edition edition, List<Match> calendar) {
-        return MatchdayLock.needsWholeCalendar(edition) ? MatchdayLock.lockTimes(edition, calendar, calendar) : null;
+        return MatchdayLock.lockTimes(edition, calendar, calendar);
     }
 
     /**

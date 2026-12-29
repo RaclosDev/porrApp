@@ -114,7 +114,8 @@ it('crea una liga por jornadas paso a paso y deja el código para invitar', asyn
   fireEvent.click(screen.getByRole('button', { name: 'Crear liga' }));
 
   expect(await screen.findByRole('heading', { name: 'Liga creada' })).toBeInTheDocument();
-  expect(screen.getByRole('heading', { name: 'Liga creada' })).toHaveFocus();
+  // El foco se mueve justo después de pintar la pantalla.
+  await waitFor(() => expect(screen.getByRole('heading', { name: 'Liga creada' })).toHaveFocus());
   expect(screen.getByRole('link', { name: 'Poner el importe de la cuota' })).toHaveAttribute(
     'href',
     '/mis-ligas?administrar=7',
@@ -177,9 +178,8 @@ describe('crear con pocos toques', () => {
     expect(laLiga.closest('.pointer-events-none')).not.toBeNull();
     await waitFor(() => expect(laLiga.closest('.pointer-events-none')).toBeNull());
     tap('LaLiga');
-    expect(
-      await screen.findByRole('heading', { level: 2, name: 'Elige el modo de juego' }),
-    ).toHaveFocus();
+    const mode = await screen.findByRole('heading', { level: 2, name: 'Elige el modo de juego' });
+    await waitFor(() => expect(mode).toHaveFocus());
 
     fireEvent.click(screen.getByRole('button', { name: 'Atrás' }));
     expect(screen.getByRole('radio', { name: 'LaLiga' })).toBeChecked();

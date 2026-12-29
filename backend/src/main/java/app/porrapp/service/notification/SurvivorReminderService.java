@@ -189,7 +189,7 @@ public class SurvivorReminderService {
     /**
      * Jornada con partidos aún abiertos y cuyo primer cierre cae antes del horizonte.
      *
-     * @param countsFrom a quien entra después no le cuenta: su empiece o, por días o por jornadas, su primer cierre
+     * @param countsFrom a quien entra después no le cuenta: su primer cierre
      */
     private record Round(String label, Long markerMatchId, Instant countsFrom, Instant deadline) {}
 
@@ -216,10 +216,8 @@ public class SurvivorReminderService {
             // también recibe el aviso mientras quede algún partido abierto.
             Instant firstLock = locks.values().stream().min(Comparator.naturalOrder()).orElse(null);
             if (open.isEmpty() || firstLock == null || firstLock.isAfter(horizon)) continue;
-            Instant countsFrom = MatchdayLock.needsWholeCalendar(edition) ? firstLock
-                    : matches.stream().map(Match::getMatchDate).min(Comparator.naturalOrder()).orElseThrow();
             Long marker = matches.stream().map(Match::getId).min(Comparator.naturalOrder()).orElseThrow();
-            due.add(new Round(entry.getKey(), marker, countsFrom, open.get(open.size() - 1)));
+            due.add(new Round(entry.getKey(), marker, firstLock, open.get(open.size() - 1)));
         }
         return due;
     }

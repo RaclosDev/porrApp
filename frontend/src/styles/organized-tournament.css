@@ -189,6 +189,27 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
+.tournament-table tbody th {
+  min-width: 6.5rem;
+}
+.tournament-head-short {
+  display: none;
+}
+@media (max-width: 600px) {
+  .tournament-table table {
+    font-size: 0.875rem;
+  }
+  .tournament-table th,
+  .tournament-table td {
+    padding: 0.7rem 0.25rem;
+  }
+  .tournament-head-full {
+    display: none;
+  }
+  .tournament-head-short {
+    display: inline;
+  }
+}
 .tournament-champion {
   padding: 1rem 1.5rem;
   font-size: 1.25rem;
