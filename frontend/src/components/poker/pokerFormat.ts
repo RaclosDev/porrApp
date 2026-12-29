@@ -279,6 +279,15 @@ function pokerNames(history: PokerSession[], players: PokerNames): PokerNames {
   return [...names].map(([id, name]) => ({ id, name }));
 }
 
+/** El último torneo que se cerró: su fecha puede ser anterior a la de otro ya cerrado. */
+export function lastClosedSession(sessions: PokerSession[] | undefined): PokerSession | undefined {
+  return sessions?.reduce<PokerSession | undefined>(
+    (latest, session) =>
+      !latest || (session.closedAt ?? 0) > (latest.closedAt ?? 0) ? session : latest,
+    undefined,
+  );
+}
+
 export function pokerStandings(history: PokerSession[], roster: PokerNames = []) {
   const names = new Map(pokerNames(history, roster).map(({ id, name }) => [id, name]));
   const players = new Map<

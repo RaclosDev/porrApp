@@ -184,7 +184,7 @@ public class UserDataExportService {
         Map<Long, Long> playerByLeague = boardGamePlayers.stream()
                 .collect(Collectors.toMap(ScoreTrackerPlayer::getLeagueId, ScoreTrackerPlayer::getId, (a, b) -> a));
         List<PokerSession> sessions = playerByLeague.isEmpty() ? List.of()
-                : pokerSessionRepository.findByLeagueIdInOrderByScheduledOnAscStartTimeAscIdAsc(playerByLeague.keySet());
+                : pokerSessionRepository.findByLeagueIdInOrderByScheduledOnAscClosedAtAscStartTimeAscIdAsc(playerByLeague.keySet());
         var pokerTournaments = sessions.stream()
                 .map(session -> pokerEntry(session, playerByLeague.get(session.getLeagueId())))
                 .filter(Objects::nonNull)

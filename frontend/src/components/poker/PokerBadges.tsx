@@ -1,14 +1,10 @@
 import type { PokerSession } from '../../services/endpoints/poker';
 import { RosterAvatar } from '../RosterFaces';
+import { lastClosedSession } from './pokerFormat';
 
 /** Ganadores (empates incluidos) del último torneo cerrado. */
 export function lastWinnerIds(sessions: PokerSession[] | undefined) {
-  const last = sessions
-    ?.filter((session) => session.closedAt !== null)
-    .reduce<PokerSession | null>(
-      (latest, session) => (!latest || session.closedAt! > latest.closedAt! ? session : latest),
-      null,
-    );
+  const last = lastClosedSession(sessions?.filter((session) => session.closedAt !== null));
   return (
     last?.results.filter((result) => result.place === 1).map((result) => result.playerId) ?? []
   );

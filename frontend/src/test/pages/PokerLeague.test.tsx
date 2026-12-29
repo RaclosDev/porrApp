@@ -1982,6 +1982,87 @@ it('recargar tras perder la respuesta reintenta el mismo torneo y avisa si no en
   expect(sessionStorage).toHaveLength(0);
 });
 
+it('el último torneo es el último que se cerró, aunque otro tenga una fecha posterior', () => {
+  const played = (id: number, closedAt: number, name: string) => ({
+    ...session,
+    id,
+    closedAt,
+    results: [
+      {
+        playerId: id,
+        name,
+        rebuys: 0,
+        addOns: 0,
+        place: 1,
+        paidCents: 0,
+        prizeCents: 0,
+        points: 1,
+      },
+    ],
+  });
+  // El histórico llega por fecha: el que se cerró después va el segundo.
+  const sessions = [played(21, 100, 'Eva'), played(20, 200, 'Dani')];
+  const history = render(
+    <MemoryRouter>
+      <PokerHistory sessions={sessions} reopenId={20} onReopen={vi.fn()} />
+    </MemoryRouter>,
+  );
+  expect(screen.getByRole('list', { name: 'Podio del torneo' })).toHaveTextContent('Dani');
+  expect(screen.getByRole('button', { name: /Reabrir/ })).toBeInTheDocument();
+  history.unmount();
+  render(
+    <MemoryRouter>
+      <PokerHome
+        league={league}
+        current={null}
+        sessions={sessions}
+        loading={false}
+        busy={false}
+        onAttend={vi.fn()}
+        onRetry={vi.fn()}
+        onInvite={vi.fn()}
+        onInviteTournament={vi.fn()}
+      />
+    </MemoryRouter>,
+  );
+  expect(screen.getByText(/^Ganó/)).toHaveTextContent('Ganó Dani');
+});
+
+it('si falla al abrir inscripciones lo dice en el formulario y luego va al torneo propio', async () => {
+  const mine = { ...session, id: 14, entries: [] };
+  const theirs = { ...mine, id: 15 };
+  let posts = 0;
+  api.mockImplementation((url: string, options?: { method?: string }) => {
+    if (options?.method === 'POST') {
+      posts += 1;
+      if (posts === 1) return Promise.reject(new Error('Sin conexión'));
+      // Entretanto, otro organizador ha abierto el suyo, que va antes.
+      return Promise.resolve({ ...league, upcoming: [session, theirs, mine], openedId: 14 });
+    }
+    return Promise.resolve(url.endsWith('/history') ? [] : league);
+  });
+  const Address = () => <output>{useLocation().search}</output>;
+  render(
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
+      <MemoryRouter initialEntries={['/poker/mesa?nuevo=1']}>
+        <PokerLeague leagueId="8" view="table" />
+        <Address />
+        <Toaster />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  const form = (await screen.findByRole('heading', { name: 'Preparar torneo' })).closest('form')!;
+  click('Siguiente');
+  click('Siguiente');
+  click('Abrir inscripciones');
+  expect(await within(form).findByRole('alert')).toHaveTextContent('Sin conexión');
+  expect(screen.getAllByText('Sin conexión')).toHaveLength(1);
+  click('Abrir inscripciones');
+  expect(await screen.findByText('?torneo=14')).toBeInTheDocument();
+});
+
 it('si se pierde la respuesta al abrir inscripciones, el reintento es el mismo torneo', async () => {
   const opened = { ...session, id: 14, entries: [] };
   const posts: { creationKey?: string }[] = [];

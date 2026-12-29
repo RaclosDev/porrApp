@@ -4,6 +4,7 @@ import { useSlideDirection } from '../../hooks/useSlideDirection';
 import { confirmAction } from '../../utils/confirmAction';
 import { leaveDialog, useUnsavedChanges } from '../../utils/unsavedChanges';
 import type { PokerPlace, PokerSession, PokerSettings } from '../../services/endpoints/poker';
+import toast from 'react-hot-toast';
 import { FormError } from '../Field';
 import { sharesTotal } from './PokerPrizeShares';
 import { placeFrom } from './pokerPlace';
@@ -48,7 +49,7 @@ interface Props {
   inPlay?: boolean;
   busy: boolean;
   onCancel: () => void;
-  /** Si otra persona lo cambió mientras tanto, no guarda y devuelve cómo ha quedado. */
+  /** Si otra persona lo cambió mientras tanto, devuelve cómo ha quedado; si falla, por qué. */
   onSave: (
     date: string,
     settings: PokerSettings,
@@ -56,7 +57,7 @@ interface Props {
     time: string | null,
     /** Al editar, cómo estaba el torneo al abrir el formulario. */
     opened?: TournamentFormat,
-  ) => Promise<boolean | TournamentFormat>;
+  ) => Promise<boolean | TournamentFormat | string>;
 }
 
 const UNSAVED = 'Los cambios del torneo no se han guardado.';
@@ -172,6 +173,29 @@ export default function PokerSettingsForm({
     setOpened(theirs);
   }
 
+  const shown = useRef(false);
+  useEffect(() => {
+    shown.current = true;
+    return () => {
+      shown.current = false;
+    };
+  }, []);
+  /** Junto al botón o, si al llegar la respuesta ya no se ve el formulario, en un aviso. */
+  const tell = (message: string) => {
+    if (!shown.current) return toast.error(message);
+    told.current = true;
+    return setError(message);
+  };
+  const told = useRef(false);
+  const actionsRef = useRef<HTMLDivElement>(null);
+  // El mensaje empuja el botón bajo la barra del menú: se acerca para poder repetir el toque.
+  useEffect(() => {
+    if (error && told.current) {
+      actionsRef.current?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+    }
+    told.current = false;
+  }, [error]);
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
@@ -201,9 +225,10 @@ export default function PokerSettingsForm({
     const done = await (editing
       ? onSave(day, settingsToSave, where, hour || null, opened)
       : onSave(day, settingsToSave, where, hour || null));
-    if (typeof done === 'object') {
+    if (typeof done === 'string') tell(done);
+    else if (typeof done === 'object') {
       takeIn(done);
-      setError(CLASH);
+      tell(CLASH);
     } else if (done) clearDraft(draftKey);
   }
 
@@ -274,7 +299,7 @@ export default function PokerSettingsForm({
       {error && (error !== SHARES_ERROR || sharesTotal(draft.prizeShares) !== 100) && (
         <FormError>{error}</FormError>
       )}
-      <div className="poker-actions poker-form-actions">
+      <div ref={actionsRef} className="poker-actions poker-form-actions">
         {step > 0 ? (
           <button type="button" className="glass-btn" onClick={() => goTo(step - 1)}>
             Atrás
