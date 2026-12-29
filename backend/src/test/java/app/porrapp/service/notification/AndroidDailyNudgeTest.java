@@ -19,9 +19,9 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class AndroidDailyNudgeTest {
-    /** Las 14:30 en Madrid; el día empezó a las 23:00 UTC del 28. */
+    /** Las 14:30 en Madrid; el día empezó a las 5:00, no a medianoche. */
     private static final Instant NOW = Instant.parse("2026-12-29T13:30:00Z");
-    private static final Instant TODAY = Instant.parse("2026-12-28T23:00:00Z");
+    private static final Instant TODAY = Instant.parse("2026-12-29T04:00:00Z");
 
     private final UserAccountRepository users = mock(UserAccountRepository.class);
     private final ReminderDelivery delivery = mock(ReminderDelivery.class);
