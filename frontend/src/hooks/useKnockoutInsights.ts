@@ -60,6 +60,9 @@ export function useKnockoutInsights() {
   }, [leaderboardData]);
 
   // Sin el cierre no se sabe qué se puede enseñar: si no llega, también es un fallo.
+  const sentCount = predictions.data?.length ?? 0;
+  // En un cuadro propio nadie entra ya desde el primer cierre; en unas eliminatorias sorteadas, sí.
+  const entryClosed = lock.fullyLocked || (!drawn && lock.anyLocked);
   const error = predictions.isLoadingError || lock.failed || Boolean(bracket.error);
 
   return {
@@ -67,7 +70,11 @@ export function useKnockoutInsights() {
     field,
     logos,
     /** Predicciones enviadas, se vea ya algo de ellas o no. */
-    sentCount: predictions.data?.length ?? 0,
+    sentCount,
+    /** Se ha cerrado y no la envió nadie. */
+    nobodySent: entryClosed && sentCount === 0,
+    /** Hay grupos cerrados, que aquí no salen: solo se comparan los cruces. */
+    groupsClosed: Boolean(lock.state?.lockedGroups.length),
     nextLockAt: lock.state?.nextLockAt ?? null,
     loading: hasLeague && !error && (predictions.isPending || !lock.state || bracket.loading),
     error,

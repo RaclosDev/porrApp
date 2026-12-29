@@ -18,8 +18,13 @@ import { groupStageTournament, toGroupStageEntries } from '../utils/groupStageBr
 export function useGroupStageInsights() {
   const { activeGroupId } = useSession();
   const { setViewerPredictionId } = usePredictionViewer();
-  const { activeGroupName, activeGroupPoolFormat, activeGroupPichichi, activeGroupLockDate } =
-    useActiveLeague();
+  const {
+    activeGroupName,
+    activeGroupPoolFormat,
+    activeGroupPichichi,
+    activeGroupLockDate,
+    activeGroupIsLocked,
+  } = useActiveLeague();
   const { leaderboardData } = useLeagueRanking();
   const { groupStandings, tournamentId } = useTournamentData();
   const hasLeague = Boolean(activeGroupId);
@@ -55,6 +60,7 @@ export function useGroupStageInsights() {
     officialBracket: official.data,
     /** Predicciones enviadas, se vean ya o no. */
     sentCount: predictions.data?.length ?? 0,
+    nobodySent: activeGroupIsLocked && predictions.data?.length === 0,
     nextLockAt: hidden ? activeGroupLockDate : null,
     loading: hasLeague && (predictions.isPending || official.isPending),
     error: predictions.isLoadingError,

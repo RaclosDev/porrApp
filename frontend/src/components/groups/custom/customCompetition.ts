@@ -1,3 +1,4 @@
+import type { fetchMatchChangeEffect } from '../../../services/api';
 import type { Match } from '../../../types/api';
 import { getCustomRoundTitle, getTotalRounds } from '../../../utils/customBracket';
 import { formatMatchDate as formatDate } from '../../../utils/matchday';
@@ -13,6 +14,17 @@ export const focusSoon = (id: string) =>
 
 /** Pregunta antes de quitar un resultado con predicciones hechas, solo o con su partido. */
 export const LOSES_POINTS = '¿Quitar el resultado y sus puntos?';
+
+/** Lo que mover la fecha o quitar el resultado hace con las predicciones, o vacío si nada. */
+export const changeEffectText = ({
+  closes,
+  reopens,
+}: Awaited<ReturnType<typeof fetchMatchChangeEffect>>) =>
+  closes
+    ? 'Se cerrarán predicciones y tú no podrás cambiar las tuyas, aunque corrijas la fecha.'
+    : reopens
+      ? 'Se volverán a abrir predicciones, pero tú no podrás cambiar las tuyas.'
+      : '';
 
 /** Un cruce con un solo equipo: pasa de ronda sin jugar. */
 export const isBye = (match: Match) => match.round?.startsWith('bracket-') && !match.away_team_id;

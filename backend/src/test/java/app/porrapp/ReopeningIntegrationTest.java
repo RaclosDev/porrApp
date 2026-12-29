@@ -4,6 +4,7 @@ import app.porrapp.config.DataInitializer;
 import app.porrapp.dto.CustomMatchRequest;
 import app.porrapp.dto.LeaguePrizesConfig;
 import app.porrapp.dto.LockClosing;
+import app.porrapp.dto.MatchChangeEffect;
 import app.porrapp.dto.MatchPredictionItemDTO;
 import app.porrapp.dto.MatchdayFixturePredictionDTO;
 import app.porrapp.dto.PredictionDataDTO;
@@ -167,6 +168,57 @@ class ReopeningIntegrationTest {
         assertThat(custom.lockState(league.getId(), admin.getGoogleEmail()).pickLocked(0, 0)).isTrue();
         assertThat(custom.lockState(league.getId(), member.getGoogleEmail()).pickLocked(0, 0)).isFalse();
         assertThat(events.stream(MatchReopenedEvent.class)).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("Antes de mover un cruce o quitar su resultado se sabe qué cierra o reabre, sin guardar nada; después, por qué está cerrado")
+    void theMoverIsToldBeforeAndAfter() {
+        League league = customLeague(PoolFormat.KNOCKOUTS_ONLY);
+        String email = admin.getGoogleEmail();
+        Long tie = customMatch(league, "Uno", "Dos", "bracket-1");
+        customMatch(league, "Tres", "Cuatro", "bracket-1");
+        Instant past = Instant.now().minus(1, ChronoUnit.HOURS);
+        assertThat(effect(league, tie, past)).isEqualTo(MatchChangeEffect.NONE);
+        bracket(member, league, "Uno", "Tres");
+
+        // Primer partido, el cierre de serie: la fecha cierra todo el cuadro.
+        assertThat(effect(league, tie, past)).isEqualTo(new MatchChangeEffect(true, false));
+        assertThat(effect(league, tie, tomorrow.plus(2, ChronoUnit.DAYS))).isEqualTo(MatchChangeEffect.NONE);
+        assertThat(matches.findById(tie).orElseThrow().getMatchDate()).isEqualTo(tomorrow);
+        assertThat(custom.lockState(league.getId(), email).anyLocked()).isFalse();
+        assertThatThrownBy(() -> custom.matchChangeEffect(league.getId(), tie, member.getGoogleEmail(), false, past))
+                .isInstanceOf(BusinessException.class);
+
+        custom.setMatchDate(league.getId(), tie, email, past);
+        assertThat(custom.lockState(league.getId(), email).ownMove()).isFalse();
+        assertThat(effect(league, tie, tomorrow)).isEqualTo(new MatchChangeEffect(false, true));
+        custom.setMatchDate(league.getId(), tie, email, tomorrow);
+        assertThat(custom.lockState(league.getId(), email).ownMove()).isTrue();
+        assertThat(custom.lockState(league.getId(), member.getGoogleEmail()).ownMove()).isFalse();
+        // Ya no tiene nada que perder y a los demás no les cambia nada: no se pregunta.
+        assertThat(effect(league, tie, tomorrow.plus(2, ChronoUnit.DAYS))).isEqualTo(MatchChangeEffect.NONE);
+    }
+
+    @Test
+    @DisplayName("Quitar un resultado puesto antes de tiempo dice que reabre, en un cuadro y por jornadas")
+    void clearingAResultTellsWhatItReopens() {
+        for (PoolFormat format : List.of(PoolFormat.KNOCKOUTS_ONLY, PoolFormat.MATCH_DAY)) {
+            League league = customLeague(format);
+            String email = admin.getGoogleEmail();
+            custom.setLockConfig(league.getId(), email, PredictionLockMode.PER_MATCH, 0, null);
+            boolean ties = format == PoolFormat.KNOCKOUTS_ONLY;
+            Long match = customMatch(league, "Uno", "Dos", ties ? "bracket-1" : "Jornada 1");
+            if (ties) customMatch(league, "Tres", "Cuatro", "bracket-1");
+            if (ties) bracket(member, league, "Uno", "Tres");
+            else predict(member, league, match, "1");
+            custom.setResult(league.getId(), match, email, new app.porrapp.dto.CustomResultRequest(2, 1, null));
+
+            assertThat(custom.matchChangeEffect(league.getId(), match, email, true, null))
+                    .isEqualTo(new MatchChangeEffect(false, true));
+            assertThat(matches.findById(match).orElseThrow().getFinished()).isTrue();
+            custom.clearResult(league.getId(), match, email);
+            assertThat(custom.lockState(league.getId(), email).ownMove()).isEqualTo(ties);
+        }
     }
 
     @Test
@@ -369,6 +421,10 @@ class ReopeningIntegrationTest {
 
     private LockClosing closing(League league, PredictionLockMode mode, int minutes) {
         return custom.lockClosing(league.getId(), admin.getGoogleEmail(), mode, minutes, null);
+    }
+
+    private MatchChangeEffect effect(League league, Long match, Instant date) {
+        return custom.matchChangeEffect(league.getId(), match, admin.getGoogleEmail(), false, date);
     }
 
     private League customLeague(PoolFormat format) {
