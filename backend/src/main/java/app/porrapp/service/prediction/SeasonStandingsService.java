@@ -27,6 +27,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.ToIntBiFunction;
 import java.util.stream.Collectors;
 
 /**
@@ -96,6 +97,15 @@ public class SeasonStandingsService {
         return competitionService.getStandings(competition.getId()).stream()
                 .filter(row -> row.getTeamId() != null)
                 .collect(Collectors.groupingBy(LeagueStandingDTO::getTableKey, LinkedHashMap::new, Collectors.toList()));
+    }
+
+    /** Plazas de cada zona que se elige, por tabla y zona; 0 si no existe. */
+    public ToIntBiFunction<String, String> places(Edition edition) {
+        SeasonFormat format = SeasonFormat.of(edition.getCompetition());
+        Map<String, List<LeagueStandingDTO>> tables = tables(edition.getCompetition());
+        return (table, key) -> format == null || !tables.containsKey(table) ? 0
+                : format.pickedZones().stream().filter(zone -> zone.key().equals(key))
+                        .mapToInt(zone -> SeasonFormat.places(zone, tables.get(table).size())).findFirst().orElse(0);
     }
 
     /**

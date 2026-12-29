@@ -71,13 +71,17 @@ public class PredictionDataDTO {
     private Long chosenAt;
 
     /**
-     * Eliminatorias sorteadas: los {@link #customRounds} que el dispositivo creía guardados al enviar. El cruce que
-     * no ha tocado y que otro dispositivo cambió mientras tanto se queda como está. Solo de entrada.
+     * Lo que el dispositivo creía guardado al enviar. El cruce, grupo o equipo que no ha tocado y que otro
+     * dispositivo cambió mientras tanto se queda como está. Solo de entrada.
      */
     @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     private List<List<String>> knownRounds;
     @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     private List<List<Integer>> knownSeriesGames;
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+    private Map<String, List<String>> knownGroups;
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+    private Map<String, Map<String, List<Long>>> knownStandings;
 
     /** Id en el proveedor del pichichi, si se eligió de la lista de jugadores; null si se escribió a mano. */
     private String scorerPlayerId;

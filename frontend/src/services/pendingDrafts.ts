@@ -42,6 +42,7 @@ import {
   saveGrandPrixPick,
   submitMatchdayPredictions,
 } from './api';
+import { knownPicks } from '../utils/knownPicks';
 import { isApiError } from './apiError';
 import { myGroupsQuery, myPredictionsQuery } from './queries';
 import { queryClient } from './queryClient';
@@ -60,6 +61,8 @@ export interface BracketDraft extends Choice {
   base: string;
   /** Lo que se intentó enviar sin confirmar: si se perdió la respuesta, puede estar ya en el servidor. */
   sent?: string[];
+  /** Lo que quedó en el servidor al guardar, si allí se le sumó lo de otro dispositivo. */
+  stored?: string;
   /** Lo que se envía; null si aún falta algo por elegir. */
   data?: PredictionData | null;
 }
@@ -81,7 +84,10 @@ export const savedAt = (saved: PredictionSummary | null | undefined): number | u
  * envió) o se eligió antes que el borrador.
  */
 export const isOwnBase = (draft: BracketDraft, server: string, at?: number): boolean =>
-  server === draft.base || Boolean(draft.sent?.includes(server)) || chosenLater(draft, at);
+  server === draft.base ||
+  server === draft.stored ||
+  Boolean(draft.sent?.includes(server)) ||
+  chosenLater(draft, at);
 
 const sorted = (value: object | null | undefined) =>
   Object.entries(value ?? {}).sort(([a], [b]) => a.localeCompare(b));
@@ -145,6 +151,22 @@ export function ownDraft(key: string): () => void {
   };
 }
 
+const merges = new Set<(key: string) => void>();
+
+/** Avisa si al guardar un cuadro el servidor le ha sumado lo que se cambió en otro dispositivo. */
+export function onBracketMerged(listener: (key: string) => void): () => void {
+  merges.add(listener);
+  return () => merges.delete(listener);
+}
+
+/** Lo que hay en el servidor, si se acaba de leer. */
+function storedBase(kind: BracketDraftKind, groupId: string): string | undefined {
+  const { queryKey } = myPredictionsQuery(true);
+  if (queryClient.getQueryState(queryKey)?.isInvalidated !== false) return undefined;
+  const mine = queryClient.getQueryData(queryKey)?.find((one) => String(one.groupId) === groupId);
+  return mine?.data ? baseOf(kind, mine.data) : undefined;
+}
+
 /** Un fallo de red con el dispositivo sin conexión: se reintenta al volver, no hay nada que corregir. */
 export function wentOffline(error: unknown): boolean {
   if (!isApiError(error, 0) || navigator.onLine !== false) return false;
@@ -173,15 +195,14 @@ export function submitBracket(
       sent: [...new Set([...(draft.sent ?? []), baseOf(kind, data)])],
     });
   const sentDraft = safeLocal.getItem(key);
-  // Con el mismo cuadro a la vista en otro dispositivo, el servidor respeta los cruces que aquí no se han tocado.
-  // Si un envío distinto se quedó sin confirmar, no se sabe qué hay guardado: volver a lo de antes también es tocarlo.
-  const certain = draft?.sent?.every((one) => one === draft.base || one === baseOf(kind, data));
-  const [knownRounds, knownSeriesGames] =
-    kind === 'knockout' && draft && certain !== false ? (JSON.parse(draft.base) as [[], []]) : [];
+  // Con el mismo cuadro a la vista en otro dispositivo, el servidor respeta lo que aquí no se ha tocado. Si un envío
+  // distinto se quedó sin confirmar, no se sabe qué hay guardado: volver a lo de antes también es tocarlo.
+  const mine = baseOf(kind, data);
+  const unsure = draft?.sent?.filter((one) => one !== draft.base && one !== mine) ?? [];
   const body = {
     ...data,
     ...lateChoice(draft),
-    ...(knownRounds && { knownRounds, knownSeriesGames }),
+    ...(draft && knownPicks(kind, [draft.base, ...unsure], mine)),
   };
   return trackDraft(
     key,
@@ -200,6 +221,12 @@ export function submitBracket(
           queryClient.invalidateQueries({ queryKey: queryKeys.leaderboard(groupId) }),
           queryClient.invalidateQueries({ queryKey: queryKeys.myLeagueSummaries() }),
         ]);
+        const stored = storedBase(kind, groupId);
+        if (stored === undefined || stored === mine) return;
+        // El servidor ha mezclado lo de otro dispositivo: la pantalla lo enseña si no se está cambiando nada más.
+        const newer = read();
+        if (newer) writeDraft(kind, groupId, user, { ...newer, stored });
+        else merges.forEach((listener) => listener(key));
       },
       (error: unknown) => {
         if (isApiError(error, 409)) removeDraft(kind, groupId, user);
