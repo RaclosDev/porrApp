@@ -53,19 +53,18 @@ const MATCHDAY_LOCK_MODES: LockModeOption[] = [
   },
 ];
 
+/** Los mismos cierres, con otra forma de llamar o explicar la jornada. */
+const withRound = (round: Partial<LockModeOption>): LockModeOption[] =>
+  MATCHDAY_LOCK_MODES.map((item) => (item.value === 'PER_ROUND' ? { ...item, ...round } : item));
+
 /**
  * Ligas que juntan partidos de varias competiciones: su jornada es la semana, de lunes a domingo, y se
- * cierra con su primer partido sea de la competición que sea.
+ * cierra con su primer partido sea de la competición que sea. También la temporada regular de la NBA.
  */
-const MULTI_COMPETITION_LOCK_MODES: LockModeOption[] = MATCHDAY_LOCK_MODES.map((item) =>
-  item.value === 'PER_ROUND'
-    ? {
-        ...item,
-        label: 'Por semanas',
-        hint: 'Toda la semana, de lunes a domingo, se cierra con su primer partido.',
-      }
-    : item,
-);
+const WEEK_LOCK_MODES = withRound({
+  label: 'Por semanas',
+  hint: 'Toda la semana, de lunes a domingo, se cierra con su primer partido.',
+});
 
 /**
  * Ligas de la UFC. ESPN da la hora de cada bloque de la cartelera (preliminares y estelar), no la de
@@ -84,34 +83,16 @@ export const FIGHT_NIGHT_LOCK_MODES: LockModeOption[] = [
   },
 ];
 
-/** Temporada regular de la NBA: sus jornadas son las semanas oficiales, de lunes a domingo. */
-const NBA_WEEK_LOCK_MODES: LockModeOption[] = MATCHDAY_LOCK_MODES.map((item) =>
-  item.value === 'PER_ROUND'
-    ? {
-        ...item,
-        label: 'Por semanas',
-        hint: 'Toda la semana, de lunes a domingo, se cierra con su primer partido.',
-      }
-    : item,
-);
-
 /** NFL: la jornada es la semana de la liga, del jueves al lunes, con el número que le da la NFL. */
-const NFL_WEEK_LOCK_MODES: LockModeOption[] = MATCHDAY_LOCK_MODES.map((item) =>
-  item.value === 'PER_ROUND'
-    ? {
-        ...item,
-        label: 'Por semanas',
-        hint: 'Toda la semana, de jueves a lunes, se cierra con su primer partido.',
-      }
-    : item,
-);
+const NFL_WEEK_LOCK_MODES = withRound({
+  label: 'Por semanas',
+  hint: 'Toda la semana, de jueves a lunes, se cierra con su primer partido.',
+});
 
 /** Competición propia: no hay más jornadas que las fechas de sus partidos. */
-const CUSTOM_LOCK_MODES: LockModeOption[] = MATCHDAY_LOCK_MODES.map((item) =>
-  item.value === 'PER_ROUND'
-    ? { ...item, hint: 'Cada fecha es una jornada: cierra igual que por días.' }
-    : item,
-);
+const CUSTOM_LOCK_MODES = withRound({
+  hint: 'Cada fecha es una jornada: cierra igual que por días.',
+});
 
 /**
  * Cierres de una liga por jornadas: con varias competiciones, la jornada es la semana de lunes a
@@ -124,13 +105,11 @@ export const matchdayLockModes = (
 ) =>
   custom
     ? CUSTOM_LOCK_MODES
-    : multiCompetition
-      ? MULTI_COMPETITION_LOCK_MODES
+    : multiCompetition || competitionExternalId === 'nba.regular'
+      ? WEEK_LOCK_MODES
       : competitionExternalId === 'nfl'
         ? NFL_WEEK_LOCK_MODES
-        : competitionExternalId === 'nba.regular'
-          ? NBA_WEEK_LOCK_MODES
-          : MATCHDAY_LOCK_MODES;
+        : MATCHDAY_LOCK_MODES;
 
 /** Los modos que solo aceptan cerrar todo a la vez, sin rondas ni partidos. */
 /** Eliminatorias sorteadas ronda a ronda: las rondas siguientes aún no tienen cruces, no se cierra todo a la vez. */

@@ -41,10 +41,7 @@ export function leagueClosing(
     score,
     names: leaders.map((row) => row.name),
   }));
-  const mine =
-    userId == null || userId === ''
-      ? undefined
-      : rows.find((row) => row.userId != null && String(row.userId) === String(userId));
+  const mine = rows.find((row) => row.userId != null && String(row.userId) === String(userId));
   return {
     champions: places[0]?.names ?? [],
     places,

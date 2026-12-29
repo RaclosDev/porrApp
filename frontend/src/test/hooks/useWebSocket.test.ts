@@ -94,6 +94,7 @@ describe('useWebSocket', () => {
       'invitation',
       'admin',
       'selectableMatches',
+      'leaderboardFinal',
     ];
     const names = [
       ...Object.values(queryKeys).map((key) => (key as () => readonly unknown[])()[0]),

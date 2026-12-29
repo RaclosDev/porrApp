@@ -50,19 +50,21 @@ function Home({ defaultMode = 'home' }: { defaultMode?: HomeMode }) {
   const home = viewMode === 'home';
   // Una liga terminada enseña su cierre (campeón, podio y compartir) justo bajo el título.
   const closing = home ? <LeagueClosing /> : null;
+  const dashboard = <LeagueHomeDashboard afterHero={closing} />;
+  const dashboardOrResults = home ? dashboard : <OfficialBracket />;
   const views: Record<LeagueKind, ReactNode> = {
     loading: <LeagueLoadState />,
     error: <LeagueLoadState error={groupError} />,
     none: <NoLeagueState title="Inicio" what="los partidos y el ranking" />,
     unknown: <UnsupportedLeagueState />,
-    groupStage: home ? <LeagueHomeDashboard afterHero={closing} /> : <GroupStageGroups />,
-    customBracket: home ? <LeagueHomeDashboard afterHero={closing} /> : <OfficialBracket />,
-    ownBracket: home ? <LeagueHomeDashboard afterHero={closing} /> : <OfficialBracket />,
-    knockoutDraw: home ? <LeagueHomeDashboard afterHero={closing} /> : <OfficialBracket />,
-    matchday: <LeagueHomeDashboard afterHero={closing} />,
-    fightCard: <LeagueHomeDashboard afterHero={closing} />,
-    tennisDraw: <LeagueHomeDashboard afterHero={closing} />,
-    season: <LeagueHomeDashboard afterHero={closing} />,
+    groupStage: home ? dashboard : <GroupStageGroups />,
+    customBracket: dashboardOrResults,
+    ownBracket: dashboardOrResults,
+    knockoutDraw: dashboardOrResults,
+    matchday: dashboard,
+    fightCard: dashboard,
+    tennisDraw: dashboard,
+    season: dashboard,
     // Carreras: las dos próximas, el ranking, el Mundial y las ya disputadas.
     grandPrix: <GrandPrixHome afterHero={closing} />,
     // Juegos de mesa: el inicio es el resumen de la liga (hoy, podio y último día).

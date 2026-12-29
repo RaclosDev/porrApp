@@ -81,6 +81,31 @@ describe('LeagueClosing', () => {
     );
   });
 
+  it('no da ganador con la clasificación anterior al final: espera a la nueva, y si no llega vale la que hay', async () => {
+    let arrive = (_rows: typeof players) => {};
+    let fail = () => {};
+    const next = () =>
+      new Promise<typeof players>((resolve, reject) => {
+        arrive = resolve;
+        fail = () => reject(new Error('caída'));
+      });
+    vi.mocked(api.fetchLeaderboard).mockImplementation(next);
+    const { unmount } = renderClosing([summary({})]);
+    await waitFor(() => expect(api.fetchLeaderboard).toHaveBeenCalledWith('10'));
+    expect(screen.queryByText('Liga terminada')).not.toBeInTheDocument();
+    arrive(players);
+    expect(await screen.findByText('Liga terminada')).toBeInTheDocument();
+    unmount();
+
+    vi.mocked(api.fetchLeaderboard).mockClear();
+    renderClosing([summary({})]);
+    await waitFor(() => expect(api.fetchLeaderboard).toHaveBeenCalled());
+    expect(screen.queryByText('Liga terminada')).not.toBeInTheDocument();
+    fail();
+    expect(await screen.findByText('Liga terminada')).toBeInTheDocument();
+    vi.mocked(api.fetchLeaderboard).mockReset();
+  });
+
   it('stays hidden while the league is being played, in another league or without session', async () => {
     const { unmount } = renderClosing([
       summary({ finished: false }),

@@ -51,6 +51,8 @@ export const queryKeys = {
   leaderboard: (groupId?: Id) => key('leaderboard', asText(groupId)),
   /** Cuelga del ranking: invalidar `leaderboard(groupId)` también lo invalida. */
   leaderboardLogs: (groupId: Id) => key('leaderboard', asText(groupId), 'logs'),
+  /** Que la clasificación ya cuenta el último resultado de una liga terminada. */
+  leaderboardFinal: (groupId: Id) => key('leaderboardFinal', asText(groupId)),
   leaderboardMatchdays: (groupId?: Id) => key('leaderboardMatchdays', asText(groupId)),
   /** Grandes Premios de una liga de Fórmula 1 con la predicción del usuario. */
   grandPrix: (groupId?: Id, user?: Id) => key('grandPrix', asText(groupId), user),
