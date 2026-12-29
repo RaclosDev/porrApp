@@ -204,7 +204,6 @@
 .knockout-series-options.has-slider,
 .match-voters-filters.has-slider {
   --slider-bg: var(--ink);
-  --slider-radius: 9px;
 }
 
 .knockout-series-options.has-slider,
