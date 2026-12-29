@@ -91,7 +91,10 @@ export default function ReminderSettings({ sectionRef }: { sectionRef?: Ref<HTML
           byEmail
         : permission === 'unsupported'
           ? 'Este navegador no admite notificaciones.' + byEmail
-          : 'Te avisamos antes de que cierre un partido sin tu predicción, cuando alguien entra en tus ligas, cuando termina una jornada y cuando hay torneo de póker o día de juego en tus ligas.';
+          : 'Te avisamos antes de que cierre un partido sin tu predicción, cuando alguien entra en tus ligas, cuando termina una jornada y cuando hay torneo de póker o día de juego en tus ligas.' +
+            (isAndroidApp()
+              ? ' El aviso diario de la app se quita con las predicciones pendientes.'
+              : '');
 
   const toggle = async (key: keyof PushPreferences, enabled: boolean) => {
     setDeviceMessage(null);

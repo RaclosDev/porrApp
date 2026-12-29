@@ -28,8 +28,8 @@ public class AndroidDailyNudge {
 
     static final PushMessage LUNCH = new PushMessage("¿Un vistazo a PorrApp?",
             "Entra un momento hoy: nos ayudas a publicarla en Google Play.", "/", "android-daily");
-    static final PushMessage EVENING = new PushMessage("Hoy aún no has entrado",
-            "Con abrir PorrApp un momento ya nos ayudas a publicarla en Google Play.", "/", "android-daily");
+    static final PushMessage EVENING = new PushMessage("Hoy aún no has abierto la app",
+            "Con abrirla un momento ya nos ayudas a publicarla en Google Play.", "/", "android-daily");
     /** Un móvil apagado lo recibe al encenderse, pero no después del siguiente aviso ni de madrugada. */
     static final Duration LUNCH_TTL = Duration.ofHours(5);
     static final Duration EVENING_TTL = Duration.ofHours(3);

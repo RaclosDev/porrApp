@@ -26,6 +26,9 @@ import java.util.List;
 public class PushNotificationLogService {
 
     static final Duration RETENTION = Duration.ofDays(30);
+    /** Con dos al día, taparían los que cuentan algo. */
+    private static final List<String> DAILY_NUDGES =
+            List.of(AndroidDailyNudge.LUNCH.title(), AndroidDailyNudge.EVENING.title());
     private static final int MAX_TITLE = 255;
     private static final int MAX_BODY = 500;
 
@@ -47,13 +50,13 @@ public class PushNotificationLogService {
         }
     }
 
-    /** Los 3 últimos avisos del usuario, del más reciente al más antiguo. */
+    /** Los 3 últimos avisos del usuario, del más reciente al más antiguo, sin el diario de abrir la app. */
     @Transactional(readOnly = true)
     public List<PushNotificationResponse> recent(String email) {
         Long userId = userAccountRepository.findByGoogleEmail(email)
                 .orElseThrow(() -> BusinessException.notFound("Usuario no encontrado"))
                 .getId();
-        return logRepository.findTop3ByUserIdOrderBySentAtDescIdDesc(userId).stream()
+        return logRepository.findTop3ByUserIdAndTitleNotInOrderBySentAtDescIdDesc(userId, DAILY_NUDGES).stream()
                 .map(l -> new PushNotificationResponse(l.getTitle(), l.getBody(), l.getUrl(), l.getSentAt()))
                 .toList();
     }
