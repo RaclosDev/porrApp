@@ -280,6 +280,16 @@ describe('centerPointsTotal', () => {
     expect(centerPointsTotal(pointsWith(null))).toBe(0);
     expect(centerPointsTotal(pointsWith([{ stage: 'sf', amount: 60, msg: 'España' }]))).toBe(0);
   });
+
+  it('cuenta los puntos del tercer puesto aparte de los de la final', () => {
+    const points = pointsWith([
+      { stage: 'finals', amount: 50, msg: 'Final: España Campeón' },
+      { stage: 'finals', amount: 20, msg: '3º/4º: Inglaterra Tercer puesto' },
+      { stage: 'finals', amount: 10, msg: '3º/4º: Francia Cuarto puesto' },
+    ]);
+    expect(centerPointsTotal(points)).toBe(50);
+    expect(centerPointsTotal(points, true)).toBe(30);
+  });
 });
 
 describe('groupTeamData', () => {

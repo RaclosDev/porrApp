@@ -12,7 +12,7 @@ interface BracketViewProps {
   thirdAway: string | null;
   /** El torneo juega el partido por el tercer puesto. */
   thirdPlaceMatch: boolean;
-  getCenterPointsTotal: () => number;
+  getCenterPointsTotal: (thirdPlace?: boolean) => number;
   hiddenRounds: Record<number, boolean>;
   leftRounds: ViewerData['leftRounds'];
   rightRounds: ViewerData['rightRounds'];
@@ -47,14 +47,24 @@ export default function BracketView({
         renderRoundFooter={renderRoundFooter}
         renderFinal={(expandedThirdPlace) => {
           const centerTotal = getCenterPointsTotal();
+          const thirdTotal = getCenterPointsTotal(true);
           return (
             <BracketFinalMatch
               expandedThirdPlace={expandedThirdPlace}
-              description="Puntos obtenidos por tu predicción"
+              description="Puntos obtenidos"
               home={renderSlot(finalHome, { roundIndex: 'final', isHome: true })}
               away={renderSlot(finalAway, { roundIndex: 'final', isHome: false })}
               champion={renderSlot(champName, { roundIndex: 'champion' })}
-              thirdWinner={thirdWinnerName}
+              thirdWinner={
+                thirdTotal > 0 ? (
+                  <>
+                    {thirdWinnerName}{' '}
+                    <em className="team-slot-points not-italic">+{thirdTotal} pts</em>
+                  </>
+                ) : (
+                  thirdWinnerName
+                )
+              }
               thirdPlace={
                 thirdPlaceMatch ? (
                   <>
