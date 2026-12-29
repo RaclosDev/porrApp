@@ -4,6 +4,7 @@ import {
   leadersText,
   nameMap,
   podiumSteps,
+  rulesSummary,
   standingRanks,
   winnerText,
 } from '../../components/board/boardFormat';
@@ -86,4 +87,10 @@ it('hasta las 6:00 de Madrid sigue siendo el día de la noche anterior, como en 
   expect(at('2026-07-01T03:59:00Z')).toBe('2026-06-30');
   expect(at('2026-07-01T04:00:00Z')).toBe('2026-07-01');
   vi.useRealTimers();
+});
+
+it('un objetivo o unos equipos que quedaran de otra manera de apuntar no se cuentan', () => {
+  expect(rulesSummary('FINAL', { target: 100 })).toBe('Resultado final · gana quien más');
+  expect(rulesSummary('COOP', { teams: 'TEAMS', target: 100 })).toBe('Cooperativo');
+  expect(rulesSummary('ROUND_WINS', { target: 5 })).toContain('gana quien llega a 5');
 });

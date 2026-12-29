@@ -64,7 +64,9 @@ export default function BoardTournament({ leagueId }: { leagueId: string }) {
   if (nightId === '') return <Navigate to="/liga-juegos" replace />;
   if (board.query.isPending || tournament.isPending)
     return <PaperLoading label="Cargando el torneo" />;
-  if (!board.league || !tournament.data)
+  if (!board.league)
+    return <LeagueUnavailable error={board.query.error} onRetry={() => board.query.refetch()} />;
+  if (!tournament.data)
     return <LeagueUnavailable error={tournament.error} onRetry={() => tournament.refetch()} />;
   const data = tournament.data;
   const rounds = [...new Set(data.matches.map((match) => match.tournamentRound ?? 0))].sort(

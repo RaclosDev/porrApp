@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import PaperLoading from '../components/PaperLoading';
 import SelectMenu from '../components/SelectMenu';
@@ -11,6 +10,7 @@ import { PlaceBadge } from '../components/PlaceBadge';
 import RosterPodium from '../components/RosterPodium';
 import { useBoardLeague } from '../hooks/useBoardLeague';
 import { useFlip } from '../hooks/useFlip';
+import { useKeptChoice } from '../hooks/useKeptChoice';
 import { fetchStandings, type RankingMode } from '../services/endpoints/board';
 import { queryKeys } from '../services/queryKeys';
 
@@ -35,12 +35,16 @@ const decimal = new Intl.NumberFormat('es-ES', {
  */
 export default function BoardRanking({ leagueId }: { leagueId: string | null }) {
   const board = useBoardLeague(leagueId);
-  const [gameId, setGameId] = useState<number | null>(null);
-  const [season, setSeason] = useState<string | undefined>(undefined);
-  const [mode, setMode] = useState<RankingMode>('TOTAL');
+  const [chosenGame, setGame] = useKeptChoice('boardGame', leagueId);
+  const [season, setSeason] = useKeptChoice('boardSeason', leagueId);
+  const [chosenMode, setMode] = useKeptChoice('boardOrder', leagueId);
+  // El juego elegido puede haberse borrado mientras tanto.
+  const found = board.league?.games.find((item) => String(item.id) === chosenGame);
+  const gameId = chosenGame && (found || !board.league) ? Number(chosenGame) : null;
+  const mode = MODES.find((item) => item.value === chosenMode)?.value ?? 'TOTAL';
   const standings = useQuery({
-    queryKey: queryKeys.boardStandings(board.id, gameId, season, mode),
-    queryFn: () => fetchStandings(board.id, gameId, season, mode),
+    queryKey: queryKeys.boardStandings(board.id, gameId, season ?? undefined, mode),
+    queryFn: () => fetchStandings(board.id, gameId, season ?? undefined, mode),
     enabled: board.id !== '',
     placeholderData: keepPreviousData,
   });
@@ -59,9 +63,8 @@ export default function BoardRanking({ leagueId }: { leagueId: string | null }) 
   const data = standings.data;
   const game = data.games.find((item) => item.gameId === gameId);
   // El juego por el que se filtra sigue en el menú aunque no se jugara esa temporada: si no, no habría cómo quitarlo.
-  const filtered = board.league.games.find((item) => item.id === gameId);
   const options = data.games.map((item) => ({ value: String(item.gameId), label: item.name }));
-  if (!game && filtered) options.push({ value: String(filtered.id), label: filtered.name });
+  if (!game && found) options.push({ value: String(found.id), label: found.name });
   const matches = game ? game.played : data.games.reduce((sum, item) => sum + item.played, 0);
   const byAverage = data.mode === 'AVERAGE';
   const ranks = standingRanks(data.rows, data.mode);
@@ -79,7 +82,7 @@ export default function BoardRanking({ leagueId }: { leagueId: string | null }) 
                   className="glass-input"
                   label="Juego"
                   value={gameId === null ? ALL_GAMES : String(gameId)}
-                  onChange={(next) => setGameId(next === ALL_GAMES ? null : Number(next))}
+                  onChange={(next) => setGame(next === ALL_GAMES ? null : next)}
                   items={[{ value: ALL_GAMES, label: 'Todos los juegos' }, ...options]}
                 />
               )}
@@ -114,7 +117,7 @@ export default function BoardRanking({ leagueId }: { leagueId: string | null }) 
                   className="glass-input"
                   label="Orden del ranking"
                   value={mode}
-                  onChange={(next) => setMode(next as RankingMode)}
+                  onChange={setMode}
                   items={MODES}
                 />
               </div>

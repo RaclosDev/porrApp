@@ -116,7 +116,10 @@ export function useUnsentRounds(match: BoardMatch, doing?: SheetActions) {
 
   const retry = async () => {
     const count = match.entries.length;
-    if (missing.some((round) => !round.taken && round.number <= count)) {
+    // También si después se apuntó otra igual con su número: puede ser la misma, escrita de nuevo.
+    const doubtful = ({ number, values, taken }: UnsentRound) =>
+      number <= count && (!taken || sameValues(values, match.entries[number - 1].values));
+    if (missing.some(doubtful)) {
       if (!(await confirmAnother(match))) return;
     }
     const ids = missing.map((round) => round.id);

@@ -65,7 +65,7 @@ export default function BoardMatchPage({ leagueId }: { leagueId: string }) {
                 Volver a la mesa
               </Link>
             </header>
-            <NewMatch board={board} league={league} />
+            <NewMatch key={league.id} board={board} league={league} />
           </>
         )}
       </section>

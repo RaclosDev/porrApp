@@ -1,5 +1,5 @@
 import SelectMenu from '../SelectMenu';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFlip } from '../../hooks/useFlip';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -12,6 +12,7 @@ import {
 import type { useBoardLeague } from '../../hooks/useBoardLeague';
 import GamePicker from './GamePicker';
 import { formOf, rulesSummary } from './boardFormat';
+import { forgetSetup, readSetup, useKeepSetup } from './keptSetup';
 import { chooseWithArrows, focusOnMount } from './radioKeys';
 import { RosterAvatar } from '../RosterFaces';
 import FieldInput from './FieldInput';
@@ -50,6 +51,15 @@ interface Teams {
   of: Record<number, number>;
   names: Record<number, string>;
   count: number;
+}
+
+/** Lo elegido en la pantalla, que se conserva si se sale sin empezar. */
+interface Setup {
+  gameId: number | null;
+  players: number[];
+  prefilled: boolean;
+  teamsBy: { TEAMS: Teams; FACTIONS: Teams };
+  fields: Record<number, Record<string, string>>;
 }
 
 const NO_TEAMS: Teams = { of: {}, names: {}, count: 2 };
@@ -98,25 +108,45 @@ function assignTeams(players: number[], chosen: Record<number, number>, count: n
  */
 export default function NewMatch({ board, league }: Props) {
   const navigate = useNavigate();
-  const [gameId, setGameId] = useState<number | null>(league.games[0]?.id ?? null);
+  const [initial] = useState(() => initialPlayers(league));
+  // Con lo que se abre siempre, y lo que quedó a medias la otra vez.
+  const [blank] = useState<Setup>(() => ({
+    gameId: league.games[0]?.id ?? null,
+    players: initial.players,
+    // Vienen marcados: se dice quiénes son, y se pueden quitar de golpe.
+    prefilled: initial.from !== null,
+    // Aparte los bandos, que pueden ser secretos: ahí no pasa nada de los equipos.
+    teamsBy: { TEAMS: lastTeams(league), FACTIONS: NO_TEAMS },
+    fields: {},
+  }));
+  const [kept] = useState(() => readSetup<Setup>('boardmatch', league.id) ?? blank);
+  const [gameId, setGameId] = useState(
+    league.games.some((item) => item.id === kept.gameId) ? kept.gameId : blank.gameId,
+  );
   const [picking, setPicking] = useState(league.games.length === 0);
   // Al cerrar el catálogo, el foco va al juego elegido.
   const [picked, setPicked] = useState(picking);
-  const [initial] = useState(() => initialPlayers(league));
-  const [selected, setSelected] = useState<number[]>(initial.players);
+  const [selected, setSelected] = useState(kept.players);
   // Los mismos, al día también mientras se añade a alguien.
   const players = useRef(selected);
   const choose = (update: (current: number[]) => number[]) => {
     players.current = update(players.current);
     setSelected(players.current);
   };
-  // Vienen marcados: se dice quiénes son, y se pueden quitar de golpe.
-  const [prefilled, setPrefilled] = useState(initial.from !== null);
-  // Aparte los bandos, que pueden ser secretos: ahí no pasa nada de los equipos.
-  const [teamsBy, setTeamsBy] = useState(() => ({ TEAMS: lastTeams(league), FACTIONS: NO_TEAMS }));
+  const [prefilled, setPrefilled] = useState(kept.prefilled);
+  const [teamsBy, setTeamsBy] = useState(kept.teamsBy);
   const [starting, setStarting] = useState(false);
   // Por juego: al cambiar de uno a otro no se cuelan los datos del anterior.
-  const [fields, setFields] = useState<Record<number, Record<string, string>>>({});
+  const [fields, setFields] = useState(kept.fields);
+  const setup: Setup = { gameId, players: selected, prefilled, teamsBy, fields };
+  const untouched = JSON.stringify(setup) === JSON.stringify(blank);
+  useKeepSetup('boardmatch', league.id, untouched ? null : setup);
+  // A quien ya no está en la liga no se le ve para quitarlo: sale solo.
+  useEffect(() => {
+    const here = new Set(league.players.map(({ id }) => id));
+    if (players.current.some((id) => !here.has(id)))
+      choose((current) => current.filter((id) => here.has(id)));
+  }, [league.players]);
   const requestRef = useRef<{ content: string; id: string } | null>(null);
   const game: BoardGame | undefined = league.games.find((item) => item.id === gameId);
   const teams =
@@ -224,7 +254,9 @@ export default function NewMatch({ board, league }: Props) {
       () => createMatch(league.id, { ...draft, clientRequestId }),
       'No se pudo empezar la partida',
     );
-    if (match) navigate(`/partida?m=${match.id}`, { replace: true });
+    if (!match) return;
+    forgetSetup('boardmatch', league.id);
+    navigate(`/partida?m=${match.id}`, { replace: true });
   };
 
   const minSides =

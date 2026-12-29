@@ -6,10 +6,11 @@ import PaperLoading from '../components/PaperLoading';
 import { Pencil } from 'lucide-react';
 import LeagueUnavailable from '../components/LeagueUnavailable';
 import { BoardPeople } from '../components/board/BoardPlayerCard';
-import GameEditor from '../components/board/GameEditor';
+import GameEditor, { UNSAVED_GAME } from '../components/board/GameEditor';
 import { RosterAvatar } from '../components/RosterFaces';
 import GamePicker from '../components/board/GamePicker';
 import { chooseWithArrows, focusOnMount } from '../components/board/radioKeys';
+import { forgetSetup, readSetup, useKeepSetup } from '../components/board/keptSetup';
 import { alreadySaved, fieldChanges } from '../components/board/gameChanges';
 import { formatDay, leaguePointsSummary, rulesSummary } from '../components/board/boardFormat';
 import { withoutNight, withoutPlayer } from '../components/board/boardOptimistic';
@@ -33,6 +34,11 @@ import {
 } from '../services/endpoints/board';
 import { isApiError } from '../services/apiError';
 import { confirmAction } from '../utils/confirmAction';
+import {
+  leaveDialog,
+  unsavedChangesMessage,
+  useUnsavedChangesStore,
+} from '../utils/unsavedChanges';
 import { listUndoToast } from '../utils/listUndoToast';
 import { useNameQueue } from '../hooks/useNameQueue';
 import Field from '../components/Field';
@@ -53,7 +59,7 @@ export default function BoardLeaguePage({ leagueId }: { leagueId: string }) {
         <Players board={board} league={league} />
         <Games board={board} league={league} />
         <Nights board={board} league={league} />
-        <Tournament board={board} league={league} />
+        <Tournament key={league.id} board={board} league={league} />
       </section>
     </BoardPeople>
   );
@@ -337,6 +343,13 @@ function Games({ board, league }: { board: Board; league: BoardLeague }) {
   useEffect(() => {
     if (gone) toast.error('Este juego ya no existe: lo han borrado');
   }, [gone]);
+  /** Abre otro juego o cierra el que hay; con cambios sin guardar, pregunta antes. */
+  const edit = async (id: number) => {
+    const unsaved =
+      editing !== null && unsavedChangesMessage(useUnsavedChangesStore.getState()) !== null;
+    if (unsaved && !(await confirmAction(leaveDialog(UNSAVED_GAME)))) return;
+    setEditing(id === editing ? null : id);
+  };
 
   return (
     <section className="paper-panel album-sheet poker-panel" aria-labelledby="board-games-title">
@@ -355,7 +368,7 @@ function Games({ board, league }: { board: Board; league: BoardLeague }) {
               type="button"
               className="create-league-link"
               disabled={removing === item.id}
-              onClick={() => setEditing(item.id === editing ? null : item.id)}
+              onClick={() => void edit(item.id)}
             >
               {item.name}
               <Pencil size={13} aria-hidden="true" />
@@ -566,15 +579,32 @@ const TOURNAMENT_FORMATS: { value: TournamentFormat; label: string; hint: string
   { value: 'KNOCKOUT', label: 'Eliminatoria', hint: 'Quien pierde, fuera.' },
 ];
 
+/** Lo elegido para el torneo, que se conserva si se sale sin empezarlo. */
+interface TournamentSetup {
+  format: TournamentFormat;
+  gameId: number | '';
+  players: number[];
+}
+
 function Tournament({ board, league }: { board: Board; league: BoardLeague }) {
   const navigate = useNavigate();
-  const [open, setOpen] = useState(false);
-  // Al cerrar el formulario, el foco vuelve al botón que lo abrió.
-  const [closed, setClosed] = useState(false);
-  const [format, setFormat] = useState<TournamentFormat>('SWISS');
-  const [gameId, setGameId] = useState<number | ''>('');
-  const [players, setPlayers] = useState<number[]>([]);
+  const [kept] = useState(() => readSetup<TournamentSetup>('boardtournament', league.id));
+  const [open, setOpen] = useState(kept !== undefined);
+  // Al abrir y cerrar el formulario, el foco va a él y vuelve al botón; al volver a la pantalla, no.
+  const [tapped, setTapped] = useState(false);
+  const [format, setFormat] = useState<TournamentFormat>(kept?.format ?? 'SWISS');
+  const [chosenGame, setGameId] = useState<number | ''>(kept?.gameId ?? '');
+  const [chosen, setPlayers] = useState<number[]>(kept?.players ?? []);
   const games = league.games.filter((game) => game.sheet !== 'COOP');
+  // Lo elegido puede haberse borrado mientras tanto.
+  const gameId = games.some((game) => game.id === chosenGame) ? chosenGame : '';
+  const players = chosen.filter((id) => league.players.some((player) => player.id === id));
+  const started = format !== 'SWISS' || gameId !== '' || players.length > 0;
+  useKeepSetup(
+    'boardtournament',
+    league.id,
+    open && started && !league.tonight?.format ? { format, gameId, players } : null,
+  );
 
   return (
     <section
@@ -596,10 +626,10 @@ function Tournament({ board, league }: { board: Board; league: BoardLeague }) {
             className="glass-btn create-league-small-btn"
             disabled={games.length === 0}
             aria-describedby={games.length === 0 ? 'board-tournament-missing' : undefined}
-            ref={closed ? focusOnMount : undefined}
+            ref={tapped ? focusOnMount : undefined}
             onClick={() => {
               setOpen(true);
-              setClosed(true);
+              setTapped(true);
             }}
           >
             Empezar un torneo hoy
@@ -622,7 +652,7 @@ function Tournament({ board, league }: { board: Board; league: BoardLeague }) {
                 role="radio"
                 aria-checked={format === item.value}
                 tabIndex={format === item.value ? 0 : -1}
-                ref={format === item.value ? focusOnMount : undefined}
+                ref={tapped && format === item.value ? focusOnMount : undefined}
                 onKeyDown={chooseWithArrows}
                 className={`board-chip${format === item.value ? ' is-on' : ''}`}
                 onClick={() => setFormat(item.value)}
@@ -685,13 +715,21 @@ function Tournament({ board, league }: { board: Board; league: BoardLeague }) {
                   'No se pudo empezar el torneo',
                 );
                 if (!created) return;
+                forgetSetup('boardtournament', league.id);
                 navigate(`/torneo?n=${created.nightId}`);
                 void board.refresh();
               }}
             >
               Emparejar la primera ronda
             </button>
-            <button type="button" className="glass-btn" onClick={() => setOpen(false)}>
+            <button
+              type="button"
+              className="glass-btn"
+              onClick={() => {
+                setOpen(false);
+                setTapped(true);
+              }}
+            >
               Cancelar
             </button>
           </div>
