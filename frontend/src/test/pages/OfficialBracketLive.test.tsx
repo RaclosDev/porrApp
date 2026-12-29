@@ -39,6 +39,11 @@ it('con el partido en juego nadie está clasificado ni eliminado', () => {
   expect(screen.getAllByText('Sudáfrica').length).toBeGreaterThan(0);
   expect(screen.queryByText('Clas.')).toBeNull();
   expect(screen.queryByText('Elim.')).toBeNull();
+  // En octavos sale en cursiva: aún no ha pasado.
+  const names = screen
+    .getAllByText('Sudáfrica')
+    .map((name) => name.closest<HTMLElement>('.team-slot'));
+  expect(names.some((slot) => slot?.style.fontStyle === 'italic')).toBe(true);
 });
 
 it('al terminar, sí', () => {

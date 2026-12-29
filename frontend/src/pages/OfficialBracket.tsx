@@ -124,7 +124,8 @@ function GroupStageOfficialBracket() {
     const name = slotName(teamOrObj);
     const isProv = isObj ? teamOrObj.isProvisional : false;
 
-    const style: CSSProperties = isProv ? { border: '1px dashed var(--miss)' } : {};
+    // Va ganando un partido en juego: como «Por definir», aún no es definitivo.
+    const style: CSSProperties = isProv ? { fontStyle: 'italic', opacity: 0.6 } : {};
 
     let scoreContent: ReactNode = null;
     let outcomeClass = '';

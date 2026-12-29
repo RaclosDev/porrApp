@@ -146,7 +146,7 @@ function GroupStageBracket() {
         <h1 className="sr-only">Mi porra</h1>
         {closed}
         {activeGroupLockDate && (
-          <p className="text-muted">
+          <p className="text-muted mt-0 mb-5">
             Se cerró el{' '}
             {new Date(activeGroupLockDate).toLocaleString('es-ES', {
               day: 'numeric',
