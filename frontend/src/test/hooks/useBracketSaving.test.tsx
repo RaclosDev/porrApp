@@ -163,14 +163,14 @@ describe('useBracket: guardar la porra', () => {
     expect(result.current.hasUnsavedChanges).toBe(false);
   });
 
-  it('no envía nada sin nombre de porra', async () => {
+  it('sin nombre de porra se guarda con el del usuario', async () => {
     const { result } = editor();
     act(() => result.current.setPredictionName('   '));
 
     await act(() => result.current.generatePredictionData());
 
-    expect(toast.error).toHaveBeenCalledWith('Ponle nombre a tu porra.');
-    expect(api.createPrediction).not.toHaveBeenCalled();
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(vi.mocked(api.createPrediction).mock.calls[0][0]).toMatchObject({ prediction: 'Ana' });
   });
 
   it('a un invitado le exige su nombre y el cuadro completo hasta el campeón', async () => {

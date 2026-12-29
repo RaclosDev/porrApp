@@ -42,6 +42,28 @@ describe('bracketEditor', () => {
     expect(fillKnownQualifiers(state, {}, odds)).toBeNull();
   });
 
+  it('si tres equipos se cambian los puestos, ningún hueco queda vacío ni se repite un equipo', () => {
+    const label = allNames(getDefaultBracketState()).find((name) => name?.startsWith('3º '))!;
+    const fill = (state: ReturnType<typeof getDefaultBracketState>, order: string[]) =>
+      fillKnownQualifiers(
+        state,
+        { A: { [order[0]]: standing(1), [order[1]]: standing(2) } },
+        null,
+        { [label]: order[2] },
+        true,
+      );
+    const first = fill(getDefaultBracketState(), ['México', 'Corea', 'Chequia'])!;
+    const teams = (state: typeof first) => allNames(state).filter((name) => !name?.includes('º'));
+    const swapped = fill(first, ['Corea', 'Chequia', 'México'])!;
+    expect(teams(swapped).sort()).toEqual(['Chequia', 'Corea', 'México']);
+    expect(allNames(swapped)).not.toEqual(allNames(first));
+
+    // Chequia ya está elegida para octavos: no se mueve, y los que dependían de su hueco tampoco.
+    first.r16.left[0].home = { name: 'Chequia' };
+    const kept = fill(first, ['Corea', 'Chequia', 'México']) ?? first;
+    expect(allNames(kept)).toEqual(allNames(first));
+  });
+
   it('knows an empty or incomplete bracket', () => {
     const state = getDefaultBracketState();
     expect(isEmptyBracket(state)).toBe(true);

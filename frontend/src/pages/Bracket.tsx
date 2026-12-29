@@ -469,7 +469,7 @@ function GroupStageBracket() {
               />
               <input
                 type="text"
-                placeholder="Nombre de la porra (p. ej.: Mi porra 1)"
+                placeholder="Nombre de la porra (opcional)"
                 aria-label="Nombre de la porra"
                 value={predictionName}
                 onChange={(e) => setPredictionName(e.target.value)}

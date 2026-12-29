@@ -1,5 +1,5 @@
 import PaperLoading from '../PaperLoading';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useLeagueMatches, useMatchRadar, useTournamentData } from '../../context/leagueData';
 import GroupStandingsCard from './GroupStandingsCard';
 import GroupMatchesModal from '../GroupMatchesModal';
@@ -10,6 +10,7 @@ import type { SelectedGroup } from '../GroupMatchesModal';
 import type { TeamOdds } from '../../types/api';
 import { useSortedGroups } from '../../hooks/useSortedGroups';
 import { isMathematicallyEliminated, isMathematicallyQualified } from '../../utils/groupStatus';
+import { knownThirds } from '../../utils/bracketEditor';
 import InkStamp from '../InkStamp';
 
 /**
@@ -35,11 +36,15 @@ export default function OfficialGroupsView() {
   const [selectedGroup, setSelectedGroup] = useState<SelectedGroup | null>(null);
 
   const sortedGroups = useSortedGroups();
+  const qualifiedThirds = useMemo(
+    () => Object.values(knownThirds(officialPoints, groupOdds, allGames, format)),
+    [officialPoints, groupOdds, allGames, format],
+  );
 
   const renderGroup = (groupName: string, teams: TeamOdds[]) => {
     const rows = (sortedGroups[groupName] || []).map((team) => {
       let status = null;
-      if (isMathematicallyQualified(team.stats.status)) {
+      if (isMathematicallyQualified(team.stats.status) || qualifiedThirds.includes(team.name)) {
         status = (
           <InkStamp tone="ink" size="sm" label="Clasificado matemáticamente" className="ml-1">
             Clas.

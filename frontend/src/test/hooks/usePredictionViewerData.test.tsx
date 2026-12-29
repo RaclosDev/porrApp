@@ -280,4 +280,20 @@ describe('usePredictionViewerData: puntos', () => {
     expect(result.current.getGroupTeamData('A', 'Italia', 3).color).toBe('var(--pass)');
     expect(result.current.getGroupTeamData('A', 'Chile', 2).color).toBe('var(--miss)');
   });
+
+  it('un tercero pasa de grupos cuando ya se sabe su cruce', () => {
+    const standings: GroupStandings = {
+      E: { Alemania: standing({ mp: 3, pos: 1, status: 1 }) },
+      D: { Paraguay: standing({ mp: 3, pos: 3, status: 3 }) },
+    };
+    const odds = { E: [{ name: 'Alemania' }], D: [{ name: 'Paraguay' }] } as unknown as GroupOdds;
+    const status = (games: Match[]) =>
+      viewer({ id: 5, initial: stored, standings, odds, games }).result.current.getGroupTeamData(
+        'D',
+        'Paraguay',
+        3,
+      ).status;
+    expect(status(NO_GAMES)).toBe(3);
+    expect(status([game({ round: 'r32', home: 'Alemania', away: 'Paraguay' })])).toBe(5);
+  });
 });
