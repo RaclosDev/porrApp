@@ -9,9 +9,10 @@ export default function SheetButtons({ match, actions }: Omit<SheetPartProps, 'l
   const manual = match.rules.leagueSystem === 'MANUAL' && !isSolo(match);
   const single = isSingleShot(match.sheet, match.rules);
   // Los bandos secretos se saben al acabar: con el resultado ya puesto (reabierta), aún se cambian.
+  // En un torneo, los emparejamientos los pone el torneo.
   const canRegroup =
-    match.entries.length === 0 ||
-    (match.rules.teams === 'FACTIONS' && single && !match.tournamentRound);
+    !match.tournamentRound &&
+    (match.entries.length === 0 || (match.rules.teams === 'FACTIONS' && single));
   // «Enlace para mirar» dice «Copiado» 2 s tras copiar.
   const [copied, copiedFlag] = useCopiedFlag<'watch'>();
   // Una de un solo resultado, reabierta sin querer, se vuelve a cerrar tal como estaba.

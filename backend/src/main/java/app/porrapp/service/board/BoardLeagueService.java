@@ -230,7 +230,8 @@ public class BoardLeagueService {
         }
         List<BoardDTO.Game> gameViews = gameList.stream()
                 .map(game -> new BoardDTO.Game(game.getId(), game.getName(), game.getTemplateKey(), game.getSheet(),
-                        game.getRules(), played.getOrDefault(game.getId(), 0), lastPlayed.get(game.getId())))
+                        game.getRules(), played.getOrDefault(game.getId(), 0), lastPlayed.get(game.getId()),
+                        game.version()))
                 .sorted(Comparator.comparing((BoardDTO.Game game) -> game.lastPlayedAt() == null ? Instant.EPOCH
                         : game.lastPlayedAt()).reversed().thenComparing(BoardDTO.Game::name))
                 .toList();
@@ -483,15 +484,22 @@ public class BoardLeagueService {
                 .rules(withFairPoints(sheet, validRules(rules))).build());
         access.changed(league);
         return new BoardDTO.Game(game.getId(), game.getName(), game.getTemplateKey(), game.getSheet(),
-                game.getRules(), 0, null);
+                game.getRules(), 0, null, game.version());
     }
 
-    /** Cambia el nombre, la hoja o las reglas: vale para las partidas nuevas, las jugadas no cambian. */
+    /**
+     * Cambia el nombre, la hoja o las reglas: vale para las partidas nuevas, las jugadas no cambian. Si otro lo ha
+     * cambiado desde que se abrió, se rechaza (409) en vez de pisar lo suyo.
+     */
     @Transactional
     public BoardDTO.League updateGame(String email, Long leagueId, Long gameId, BoardDTO.GameRequest request) {
         Long userId = access.userId(email);
         League league = access.visible(userId, leagueId);
-        BoardGame game = gameOf(leagueId, gameId);
+        BoardGame game = games.findWithLockById(gameId).filter(found -> found.getLeagueId().equals(leagueId))
+                .orElseThrow(() -> BusinessException.badRequest("Juego no válido"));
+        if (request.expectedVersion() != null && request.expectedVersion() != game.version()) {
+            throw BusinessException.conflict("Alguien ha cambiado este juego a la vez: revísalo y vuelve a intentarlo");
+        }
         if (request.name() != null) {
             String name = gameName(request.name(), null);
             ensureFreeName(leagueId, name, gameId);

@@ -24,7 +24,8 @@ const MODES: { value: RankingMode; label: string }[] = [
 
 const decimal = new Intl.NumberFormat('es-ES', {
   minimumFractionDigits: 1,
-  maximumFractionDigits: 1,
+  // Los dos con los que se ordena: 2,31 y 2,33 no salen iguales en puestos distintos.
+  maximumFractionDigits: 2,
 });
 
 /**
@@ -57,6 +58,10 @@ export default function BoardRanking({ leagueId }: { leagueId: string | null }) 
     return <LeagueUnavailable error={standings.error} onRetry={() => standings.refetch()} />;
   const data = standings.data;
   const game = data.games.find((item) => item.gameId === gameId);
+  // El juego por el que se filtra sigue en el menú aunque no se jugara esa temporada: si no, no habría cómo quitarlo.
+  const filtered = board.league.games.find((item) => item.id === gameId);
+  const options = data.games.map((item) => ({ value: String(item.gameId), label: item.name }));
+  if (!game && filtered) options.push({ value: String(filtered.id), label: filtered.name });
   const matches = game ? game.played : data.games.reduce((sum, item) => sum + item.played, 0);
   const byAverage = data.mode === 'AVERAGE';
   const ranks = standingRanks(data.rows, data.mode);
@@ -69,19 +74,13 @@ export default function BoardRanking({ leagueId }: { leagueId: string | null }) 
           <div className="poker-section-head">
             <h2>Ranking</h2>
             <div className="board-ranking-filters">
-              {data.games.length > 1 && (
+              {(options.length > 1 || gameId !== null) && (
                 <SelectMenu
                   className="glass-input"
                   label="Juego"
                   value={gameId === null ? ALL_GAMES : String(gameId)}
                   onChange={(next) => setGameId(next === ALL_GAMES ? null : Number(next))}
-                  items={[
-                    { value: ALL_GAMES, label: 'Todos los juegos' },
-                    ...data.games.map((item) => ({
-                      value: String(item.gameId),
-                      label: item.name,
-                    })),
-                  ]}
+                  items={[{ value: ALL_GAMES, label: 'Todos los juegos' }, ...options]}
                 />
               )}
               <SelectMenu

@@ -63,6 +63,8 @@ export interface BoardGame {
   templateKey: string | null;
   sheet: BoardSheet;
   rules: BoardRules;
+  /** Cambia con el juego; un servidor antiguo no la manda. */
+  version?: number;
   played: number;
   lastPlayedAt: string | null;
 }
@@ -385,6 +387,8 @@ export interface GameDraft {
   templateKey?: string;
   sheet?: BoardSheet;
   rules?: BoardRules;
+  /** Al cambiarlo, el que se tenía delante: si ya es otro, el servidor responde 409 y no lo pisa. */
+  expectedVersion?: number;
 }
 
 export const addBoardGame = (leagueId: number, draft: GameDraft) =>
@@ -598,8 +602,9 @@ export const cancelTournament = (leagueId: number, nightId: number) =>
     fallbackError: 'No se pudo cancelar el torneo',
   });
 
-export const nextTournamentRound = (leagueId: number, nightId: number) =>
-  request<BoardTournament>(`${base(leagueId)}/nights/${nightId}/tournament/next`, {
+/** Repetida con la misma ronda, ya emparejada, la devuelve sin emparejar otra. */
+export const nextTournamentRound = (leagueId: number, nightId: number, round: number) =>
+  request<BoardTournament>(`${base(leagueId)}/nights/${nightId}/tournament/next?round=${round}`, {
     method: 'POST',
     fallbackError: 'No se pudo emparejar la ronda',
   });

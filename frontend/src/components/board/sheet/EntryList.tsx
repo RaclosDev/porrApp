@@ -19,7 +19,9 @@ type Props = Omit<SheetPartProps, 'actions'> &
 /** Los apuntes hechos; tocar uno lo corrige. */
 export default function EntryList({ match, label, actions, closed, onDraft, written }: Props) {
   // Se guarda el apunte y no solo cuál es: si otro lo borra, lo escrito sigue teniendo a qué referirse.
-  const [opened, setOpened] = useState<BoardEntry | null>(null);
+  const [opened, setOpened] = useState<BoardEntry | null>(
+    () => actions?.kept?.read('edit')?.editing ?? null,
+  );
   const editing = opened?.id ?? null;
   const live = match.entries.find((entry) => entry.id === editing);
   const editingEntry = live ?? (written ? (opened ?? undefined) : undefined);
@@ -39,6 +41,7 @@ export default function EntryList({ match, label, actions, closed, onDraft, writ
   const close = () => {
     const opener =
       openers.current.get(editing ?? -1) ?? [...openers.current.values()][openers.current.size - 1];
+    actions?.kept?.write('edit', null);
     setOpened(null);
     opener?.focus();
   };

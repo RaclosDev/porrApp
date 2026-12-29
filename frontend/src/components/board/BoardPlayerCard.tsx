@@ -81,6 +81,8 @@ function BoardPlayerCard({
     standings.data && index >= 0
       ? standingRanks(standings.data.rows, standings.data.mode)[index]
       : null;
+  // Con el puesto van los puntos con los que se tiene, los de la temporada; abajo, los de siempre.
+  const season = rank === null ? undefined : standings.data?.rows[index].leaguePoints;
   const best = data?.games.find((game) => game.wins > 0);
   const inGame = gameId === null ? null : data?.games.find((game) => game.gameId === gameId);
   const nemesis = [...(data?.rivals ?? [])]
@@ -91,7 +93,10 @@ function BoardPlayerCard({
     .sort((a, b) => b.ahead - a.ahead)[0];
   const stats = data
     ? [
-        { label: 'Puntos', value: String(data.leaguePoints) },
+        {
+          label: season === undefined || season === data.leaguePoints ? 'Puntos' : 'En total',
+          value: String(data.leaguePoints),
+        },
         { label: 'Partidas', value: String(data.played) },
         { label: 'Victorias', value: String(data.wins) },
         { label: 'Gana', value: percent.format(data.played ? data.wins / data.played : 0) },
@@ -120,7 +125,7 @@ function BoardPlayerCard({
         data && (
           <p className="marker-ink player-card-summary">
             {rank !== null ? `${rank}.º de la liga · ` : ''}
-            {pointsLabel(data.leaguePoints)}
+            {pointsLabel(season ?? data.leaguePoints)}
           </p>
         )
       }

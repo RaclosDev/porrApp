@@ -73,7 +73,7 @@ export default function BoardTournament({ leagueId }: { leagueId: string }) {
 
   const next = async () => {
     const result = await board.run(
-      () => nextTournamentRound(board.league!.id, data.nightId),
+      () => nextTournamentRound(board.league!.id, data.nightId, data.round + 1),
       'No se pudo emparejar la ronda',
     );
     if (result) {
@@ -107,16 +107,20 @@ export default function BoardTournament({ leagueId }: { leagueId: string }) {
   const draws = data.table.some((row) => row.draws > 0);
   const knockout = data.format === 'KNOCKOUT';
   // Empatados en todo (puntos y desempates), comparten puesto: nadie gana por ir antes en la lista.
-  const ranks = data.table.map((row, index) =>
-    knockout
-      ? index + 1
-      : data.table.findIndex(
-          (other) =>
-            other.points === row.points &&
-            other.opponentsRate === row.opponentsRate &&
-            other.scoreDiff === row.scoreDiff,
-        ) + 1,
+  // En una eliminatoria van igual quienes han llegado a la misma ronda, caídos en ella o vivos.
+  const ranks = data.table.map(
+    (row) =>
+      data.table.findIndex(
+        (other) =>
+          other.points === row.points &&
+          (knockout
+            ? other.eliminated === row.eliminated
+            : other.opponentsRate === row.opponentsRate && other.scoreDiff === row.scoreDiff),
+      ) + 1,
   );
+  const podium = [1, 2, 3]
+    .map((place) => ({ place, tied: data.table.filter((_, index) => ranks[index] === place) }))
+    .filter(({ tied }) => tied.length > 0);
   const winners = data.table.filter((_, index) => ranks[index] === 1).map((row) => row.name);
   // En una eliminatoria alguien tiene que pasar: el empate se resuelve corrigiendo el resultado.
   const tied = knockout
@@ -164,11 +168,15 @@ export default function BoardTournament({ leagueId }: { leagueId: string }) {
               </p>
               <RosterPodium
                 label="Podio del torneo"
-                places={data.table.slice(0, 3).map((row, index) => ({
+                places={podium.map(({ place, tied, tied: [row] }) => ({
                   playerId: row.playerId,
-                  place: ranks[index],
+                  place,
+                  tied,
                   name: row.name,
-                  value: `${pointsLabel(row.points)} · ${row.wins} ${row.wins === 1 ? 'victoria' : 'victorias'}`,
+                  // Con un descanso de por medio, los mismos puntos pueden salir de otras victorias.
+                  value: tied.some((other) => other.wins !== row.wins)
+                    ? pointsLabel(row.points)
+                    : `${pointsLabel(row.points)} · ${row.wins} ${row.wins === 1 ? 'victoria' : 'victorias'}`,
                 }))}
               />
             </>

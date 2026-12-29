@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useInfiniteQuery } from '@tanstack/react-query';
+import LoadError from '../components/LoadError';
 import PaperLoading from '../components/PaperLoading';
 import LeagueUnavailable from '../components/LeagueUnavailable';
 import { BoardPeople } from '../components/board/BoardPlayerCard';
@@ -183,15 +184,23 @@ export default function BoardHistory({ leagueId }: { leagueId: string }) {
           );
         })}
 
-        {history.hasNextPage && (
-          <button
-            type="button"
-            className="glass-btn board-center"
-            disabled={history.isFetchingNextPage}
-            onClick={() => void history.fetchNextPage()}
-          >
-            {history.isFetchingNextPage ? 'Cargando…' : 'Ver quedadas anteriores'}
-          </button>
+        {history.isFetchNextPageError ? (
+          <LoadError
+            message="No se pudieron cargar las quedadas anteriores."
+            retrying={history.isFetchingNextPage}
+            onRetry={() => history.fetchNextPage()}
+          />
+        ) : (
+          history.hasNextPage && (
+            <button
+              type="button"
+              className="glass-btn board-center"
+              disabled={history.isFetchingNextPage}
+              onClick={() => void history.fetchNextPage()}
+            >
+              {history.isFetchingNextPage ? 'Cargando…' : 'Ver quedadas anteriores'}
+            </button>
+          )
         )}
       </section>
     </BoardPeople>

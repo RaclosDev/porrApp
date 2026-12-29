@@ -10,7 +10,7 @@ import { safeLocal } from '../services/safeStorage';
 
 /** Borradores que se envían solos (`services/pendingDrafts`); el resto espera a que se pulse guardar. */
 export type UnsentDraftKind = 'matchday' | 'custom' | 'knockout' | 'zones' | 'race';
-type DraftKind = UnsentDraftKind | 'bracket' | 'bracketsaved' | 'groups' | 'advancing';
+type DraftKind = UnsentDraftKind | 'board' | 'bracket' | 'bracketsaved' | 'groups' | 'advancing';
 
 const DRAFT_PREFIX = 'draft_';
 const ANONYMOUS = 'anon';
@@ -62,7 +62,7 @@ const draftKeys = () => safeLocal.keys().filter((key) => key.startsWith(DRAFT_PR
 
 /** Si `userId` tiene en el dispositivo algún borrador de los que se envían solos. */
 export const hasUnsentDrafts = (userId: string): boolean =>
-  draftKeys().some((key) => key.includes(`_u${userId}_g`) && !/bracket|groups|adv/.test(key));
+  draftKeys().some((key) => key.includes(`_u${userId}_g`) && !/board|bracket|groups|adv/.test(key));
 
 /** Borra los borradores de una liga, de cualquier usuario (al salir de ella o si se borra). */
 export function clearGroupDrafts(groupId: string): void {

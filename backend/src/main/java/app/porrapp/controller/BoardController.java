@@ -247,7 +247,8 @@ public class BoardController {
     }
 
     @PostMapping("/{leagueId}/nights/{nightId}/tournament/next")
-    public BoardDTO.Tournament nextRound(@PathVariable Long leagueId, @PathVariable Long nightId, Principal principal) {
-        return tournaments.next(principal.getName(), leagueId, nightId);
+    public BoardDTO.Tournament nextRound(@PathVariable Long leagueId, @PathVariable Long nightId,
+                                         @RequestParam(required = false) Integer round, Principal principal) {
+        return tournaments.next(principal.getName(), leagueId, nightId, round);
     }
 }

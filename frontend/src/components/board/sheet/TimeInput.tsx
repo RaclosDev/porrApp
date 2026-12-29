@@ -4,25 +4,29 @@ import KeptDraft from './KeptDraft';
 import EntryButtons from './EntryButtons';
 import SideFaces from './SideFaces';
 import WrongCell from './WrongCell';
-import { useEntryDraft } from './draft';
+import { keptEntry, useEntryDraft } from './draft';
 import { FROM_ZERO, parseUpTo, savedValue, sendEntry } from './entryValues';
 import type { EntryInputProps } from './sheetTypes';
+
+type Times = Record<number, { m: string; s: string }>;
 
 /** Tiempo: minutos y segundos de cada uno, que se guardan en segundos; gana el más rápido. */
 export default function TimeInput(props: EntryInputProps) {
   const { match, label, actions, editing, onDone, closed } = props;
-  const [times, setTimes] = useState<Record<number, { m: string; s: string }>>(() =>
-    Object.fromEntries(
-      match.sides.map((side) => {
-        const saved = savedValue(editing, side.id)?.points;
-        return [
-          side.id,
-          saved === null || saved === undefined
-            ? { m: '', s: '' }
-            : { m: String(Math.floor(saved / 60)), s: String(saved % 60) },
-        ];
-      }),
-    ),
+  const [times, setTimes] = useState<Times>(
+    () =>
+      (keptEntry(props)?.value as Times | undefined) ??
+      Object.fromEntries(
+        match.sides.map((side) => {
+          const saved = savedValue(editing, side.id)?.points;
+          return [
+            side.id,
+            saved === null || saved === undefined
+              ? { m: '', s: '' }
+              : { m: String(Math.floor(saved / 60)), s: String(saved % 60) },
+          ];
+        }),
+      ),
   );
   const seconds = (sideId: number) => {
     const own = times[sideId] ?? { m: '', s: '' };

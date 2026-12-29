@@ -3,7 +3,7 @@ import { chooseOption, getSelectMenu } from '../selectMenu';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import BoardTable from '../../pages/BoardTable';
 import BoardMatchPage from '../../pages/BoardMatchPage';
 import BoardRanking from '../../pages/BoardRanking';
@@ -14,7 +14,9 @@ import BoardWatch from '../../pages/BoardWatch';
 import { request } from '../../services/http';
 import { ApiError } from '../../services/apiError';
 import { LIVE_OFFLINE_POLL_MS, setSocketConnected } from '../../services/socketStatus';
+import { useAppStore } from '../../store/useAppStore';
 import { confirmAction } from '../../utils/confirmAction';
+import { clearAllDrafts, clearDraftsExceptOf } from '../../utils/drafts';
 import { shareResult } from '../../components/board/shareCard';
 import { finished, league, match, summary } from '../boardFixtures';
 import type {
@@ -199,11 +201,11 @@ function fakeServer(path: string, options: { method?: string; json?: unknown } =
         : { nights: [night], nextCursor: 'c2' };
     if (bare.startsWith('/board/9/players/')) return profile;
     if (bare.endsWith('/tournament'))
-      return calls.some((call) => call.path.endsWith('/tournament/next'))
+      return calls.some((call) => call.path.includes('/tournament/next'))
         ? tournament({ round: 2, roundOpen: true })
         : tournament();
     if (bare.startsWith('/board/watch/')) {
-      if (bare.endsWith('/caducado')) throw new Error('Esta partida ya no se puede ver');
+      if (bare.endsWith('/caducado')) throw new ApiError(404, 'Esta partida ya no se puede ver');
       return { match: state.match };
     }
     if (bare.startsWith('/board/9/matches/')) return state.match;
@@ -323,6 +325,13 @@ describe('Mesa de la liga de juegos', () => {
     expect(sent('PUT', '/answer')).toBeUndefined();
   });
 
+  it('«Partidas hoy» no cuenta la que sigue abierta de otro día', async () => {
+    show('/');
+    const metric = (await screen.findByText('Partidas hoy')).parentElement!;
+    // Una terminada hoy; la que está en juego es de un torneo de otro día.
+    await waitFor(() => expect(metric).toHaveTextContent(/hoy1$/));
+  });
+
   it('liga vacía: la mesa libre explica que no hace falta preparar nada', async () => {
     state.league = league({ games: [], playing: [], tonight: null, upcoming: [], leader: null });
     vi.mocked(request).mockImplementation(async (path, options) =>
@@ -378,6 +387,20 @@ describe('Nueva partida', () => {
       sideNames: expect.arrayContaining(['Los de siempre']),
     });
     expect(await screen.findByRole('heading', { name: 'Chinchón' })).toBeInTheDocument();
+  });
+
+  it('el juego y los equipos se recorren con las flechas', async () => {
+    state.league = league({ playing: [] });
+    show('/partida');
+    const chinchon = await screen.findByRole('radio', { name: 'Chinchón' });
+    expect(chinchon).toHaveAttribute('tabindex', '0');
+    fireEvent.keyDown(chinchon, { key: 'ArrowRight' });
+    const mus = screen.getByRole('radio', { name: 'Mus' });
+    expect(mus).toHaveFocus();
+    expect(mus).toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: /Otro juego/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancelar' }));
+    expect(screen.getByRole('radio', { name: 'Mus' })).toHaveFocus();
   });
 
   it('los de la última partida vienen marcados y se quitan de golpe', async () => {
@@ -564,6 +587,96 @@ describe('Hoja de la partida', () => {
     told.mockRestore();
   });
 
+  describe('lo escrito sigue ahí al volver (sesión caducada)', () => {
+    const typed = async (name: string, value: string) =>
+      fireEvent.change(await screen.findByLabelText(name), { target: { value } });
+    /** Caduca la sesión, la hoja se va y se vuelve a entrar con la misma cuenta. */
+    const comeBack = (unmount: () => void) => {
+      unmount();
+      clearDraftsExceptOf('7');
+      return show('/partida?m=501');
+    };
+    beforeEach(() => useAppStore.setState({ userId: '7' }));
+    afterEach(() => {
+      clearAllDrafts();
+      useAppStore.setState({ userId: '' });
+    });
+
+    it('la ronda a medias vuelve, se apunta y ya no sale más', async () => {
+      const first = show('/partida?m=501');
+      await typed('Puntos de Ana', '4');
+      await typed('Puntos de Bea', '-');
+      const second = comeBack(first.unmount);
+      expect(await screen.findByLabelText('Puntos de Ana')).toHaveValue('4');
+      expect(screen.queryByText(/ya está apuntada/)).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Apuntar' }));
+      await waitFor(() => expect(sent('POST', '/entries')).toBeDefined());
+      await waitFor(() => expect(screen.getByLabelText('Puntos de Ana')).toHaveValue(''));
+      comeBack(second.unmount);
+      expect(await screen.findByLabelText('Puntos de Ana')).toHaveValue('');
+    });
+
+    it('si mientras tanto otro apuntó una ronda, lo dice', async () => {
+      const first = show('/partida?m=501');
+      await typed('Puntos de Ana', '4');
+      const [entry] = state.match.entries;
+      state.match = { ...state.match, entries: [entry, { ...entry, id: 902, number: 2 }] };
+      comeBack(first.unmount);
+      expect(await screen.findByLabelText('Puntos de Ana')).toHaveValue('4');
+      expect(screen.getByText('La ronda 2 ya está apuntada.')).toBeInTheDocument();
+    });
+
+    it('una corrección vuelve abierta; cancelada, no', async () => {
+      const first = show('/partida?m=501');
+      fireEvent.click(await screen.findByRole('button', { name: '1: corregir' }));
+      const editor = () => screen.findByRole('group', { name: 'Corregir el apunte' });
+      const ana = async () => within(await editor()).getByLabelText('Puntos de Ana');
+      fireEvent.change(await ana(), { target: { value: '33' } });
+      const second = comeBack(first.unmount);
+      expect(await ana()).toHaveValue('33');
+      fireEvent.click(within(await editor()).getByRole('button', { name: 'Cancelar' }));
+      comeBack(second.unmount);
+      await screen.findByRole('button', { name: '1: corregir' });
+      expect(screen.queryByRole('group', { name: 'Corregir el apunte' })).not.toBeInTheDocument();
+    });
+
+    it('un resultado que otro cerró entretanto se ve y se avisa', async () => {
+      state.match = match('FINAL', {}, { entries: [] });
+      const first = show('/partida?m=501');
+      await typed('Puntos de Ana', '7');
+      state.match = { ...finished(match('FINAL')), canEdit: false };
+      comeBack(first.unmount);
+      expect(await screen.findByLabelText('Puntos de Ana')).toHaveValue('7');
+      expect(screen.getByText(/no está guardado/)).toBeInTheDocument();
+    });
+
+    it('los datos extra vuelven y salen con lo siguiente que se envía', async () => {
+      state.match = match('ROUND_POINTS', {
+        fields: [{ key: 'color', label: 'Color', scope: 'MATCH', type: 'TEXT' }],
+      });
+      const first = show('/partida?m=501');
+      await typed('Color', 'Rojo');
+      comeBack(first.unmount);
+      expect(await screen.findByLabelText('Color')).toHaveValue('Rojo');
+      await typed('Puntos de Ana', '4');
+      fireEvent.click(screen.getByRole('button', { name: 'Apuntar' }));
+      await waitFor(() =>
+        expect(sent('PUT', '/fields')?.json).toMatchObject({ fields: { color: 'Rojo' } }),
+      );
+    });
+
+    it('con otros lados no se pone lo de antes', async () => {
+      const first = show('/partida?m=501');
+      await typed('Puntos de Ana', '4');
+      state.match = {
+        ...state.match,
+        sides: state.match.sides.map((side) => ({ ...side, id: side.id + 100 })),
+      };
+      comeBack(first.unmount);
+      expect(await screen.findByLabelText('Puntos de Ana')).toHaveValue('');
+    });
+  });
+
   it('por bandos: reabierta, se cambian los bandos sin perder el resultado; en torneo, no', async () => {
     state.match = match('WINNER', { teams: 'FACTIONS' });
     const { unmount } = show('/partida?m=501');
@@ -653,6 +766,14 @@ describe('Hoja de la partida', () => {
     expect(
       await screen.findByRole('heading', { name: 'Partida no disponible' }),
     ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Reintentar' })).not.toBeInTheDocument();
+  });
+
+  it('si mirar la partida falla por el servidor, se puede reintentar', async () => {
+    vi.mocked(request).mockRejectedValueOnce(new ApiError(500, 'Error del servidor'));
+    show('/ver/tok');
+    fireEvent.click(await screen.findByRole('button', { name: 'Reintentar' }));
+    expect(await screen.findByRole('heading', { name: 'Chinchón' })).toBeInTheDocument();
   });
 });
 
@@ -693,6 +814,48 @@ describe('Ranking, historial, ficha y torneo', () => {
     expect(screen.getByRole('list', { name: 'Podio de la liga por puntos' })).toHaveTextContent(
       'de media',
     );
+  });
+
+  it('la media sale con los decimales con los que se ordena', async () => {
+    vi.mocked(request).mockImplementation(async (path, options) =>
+      path.includes('/standings')
+        ? {
+            ...standings,
+            mode: 'AVERAGE',
+            rows: standings.rows.map((row, index) => ({ ...row, average: 2.33 - index / 50 })),
+          }
+        : fakeServer(path, options as { method?: string }),
+    );
+    show('/ranking');
+    const table = await screen.findByRole('table');
+    expect(within(table).getByText('2,33')).toBeInTheDocument();
+    expect(within(table).getByText('2,31')).toBeInTheDocument();
+  });
+
+  it('el juego elegido sigue en el menú en una temporada en la que no se jugó', async () => {
+    const mus = { ...standings.games[0], gameId: 302, name: 'Mus' };
+    vi.mocked(request).mockImplementation(async (path, options) =>
+      path.includes('season=2025')
+        ? { ...standings, season: '2025', rows: [], games: standings.games }
+        : path.includes('/standings')
+          ? { ...standings, games: [...standings.games, mus] }
+          : fakeServer(path, options as { method?: string }),
+    );
+    show('/ranking');
+    await screen.findByRole('table');
+    chooseOption(getSelectMenu('Juego'), '302');
+    chooseOption(getSelectMenu('Temporada'), '2025');
+    expect(await screen.findByText('Sin ranking todavía')).toBeInTheDocument();
+    expect(getSelectMenu('Juego')).toHaveTextContent('Mus');
+  });
+
+  it('el cromo da el puesto con los puntos de la temporada y, aparte, los de siempre', async () => {
+    show('/ranking');
+    const table = await screen.findByRole('table');
+    fireEvent.click(within(table).getAllByRole('button', { name: 'Ver el perfil de Ana' })[0]);
+    const card = await screen.findByRole('dialog', { name: 'Perfil de Ana' });
+    expect(await within(card).findByText('1.º de la liga · 3 puntos')).toBeInTheDocument();
+    expect(within(card).getByText('En total').parentElement).toHaveTextContent('10');
   });
 
   it('desde el ranking se abre el cromo de cada jugador', async () => {
@@ -745,12 +908,50 @@ describe('Ranking, historial, ficha y torneo', () => {
     await waitFor(() => expect(sent('GET', 'cursor=c2')).toBeDefined());
   });
 
+  it('si las quedadas anteriores no cargan, lo dice y se reintenta', async () => {
+    let fails = true;
+    vi.mocked(request).mockImplementation(async (path, options) => {
+      if (path.includes('cursor') && fails) throw new ApiError(429, 'Demasiadas peticiones');
+      return fakeServer(path, options as { method?: string });
+    });
+    show('/historico');
+    fireEvent.click(await screen.findByRole('button', { name: 'Ver quedadas anteriores' }));
+    const retry = await screen.findByRole('button', { name: 'Reintentar' });
+    fails = false;
+    fireEvent.click(retry);
+    await waitFor(() => expect(screen.getAllByText('Chinchón').length).toBeGreaterThan(2));
+    expect(screen.queryByRole('button', { name: 'Reintentar' })).not.toBeInTheDocument();
+  });
+
+  it('eliminatoria a medias: quienes van igual comparten puesto', async () => {
+    const [row] = tournament().table;
+    vi.mocked(request).mockImplementation(async (path, options) =>
+      path.endsWith('/tournament')
+        ? tournament({
+            format: 'KNOCKOUT',
+            table: [
+              row,
+              { ...row, playerId: 12, name: 'Bea', scoreDiff: -9 },
+              { ...row, playerId: 13, name: 'Carlos', points: 0, wins: 0, eliminated: true },
+            ],
+          })
+        : fakeServer(path, options as { method?: string }),
+    );
+    show('/torneo?n=1');
+    const table = await screen.findByRole('table');
+    const places = within(table)
+      .getAllByRole('rowheader')
+      .map((cell) => cell.textContent?.match(/\d/)?.[0]);
+    expect(places).toEqual(['1', '1', '3']);
+  });
+
   it('torneo: clasificación, rondas y emparejar la siguiente', async () => {
     show('/torneo?n=1');
     expect(await screen.findByRole('heading', { name: 'Torneo de Magic' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Ronda 1' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Emparejar la ronda 2' }));
     expect(await screen.findByText(/Cuando terminen todas las partidas/)).toBeInTheDocument();
+    expect(sent('POST', '/tournament/next?round=2')).toBeDefined();
   });
 
   it('eliminatoria empatada: lleva a corregir el resultado en vez de dejar emparejar', async () => {
@@ -880,6 +1081,18 @@ describe('Ajustes de la liga', () => {
     await waitFor(() => expect(sent('POST', '/board/9/players')).toBeDefined());
   });
 
+  it('«Juntar con» no ofrece a otra persona con cuenta', async () => {
+    state.league = league({
+      players: league().players.map((player) => ({ ...player, linked: player.id !== 13 })),
+    });
+    show('/liga-juegos');
+    fireEvent.click(await screen.findByRole('button', { name: 'Ana' }));
+    fireEvent.click(getSelectMenu('Juntar con'));
+    expect(
+      screen.getAllByRole('menuitemradio', { hidden: true }).map((item) => item.textContent),
+    ).toEqual(['Carlos']);
+  });
+
   it('sin jugador propio: «Soy yo»', async () => {
     state.league = league({ myPlayerId: null, canSayWho: true });
     show('/liga-juegos');
@@ -921,6 +1134,50 @@ describe('Ajustes de la liga', () => {
     await waitFor(() => expect(sent('POST', '/board/9/games')).toBeDefined());
   });
 
+  it('dos editan el mismo juego: se avisa y no se pisa sin decirlo', async () => {
+    const [game, mus] = league().games;
+    state.league = league({ games: [{ ...game, version: 1 }, mus] });
+    show('/liga-juegos');
+    fireEvent.click(await screen.findByRole('button', { name: 'Chinchón' }));
+    expect(screen.getByText('Lo que cambies vale para las partidas nuevas.')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Nombre'), { target: { value: 'Lo mío' } });
+    vi.mocked(request).mockImplementation(async (path, options) => {
+      const { method, json } = (options ?? {}) as { method?: string; json?: object };
+      if (method === 'PUT' && !(json && 'expectedVersion' in json && json.expectedVersion === 2)) {
+        state.league = league({ games: [{ ...game, name: 'Lo suyo', version: 2 }, mus] });
+        calls.push({ method, path, json });
+        throw new ApiError(409, 'Alguien ha cambiado este juego a la vez');
+      }
+      return fakeServer(path, { method, json });
+    });
+    const asked = expect.objectContaining({
+      title: 'Otro ha cambiado este juego',
+      message: 'Ahora está así: Lo suyo',
+    });
+    vi.mocked(confirmAction).mockResolvedValueOnce(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(confirmAction).toHaveBeenLastCalledWith(asked));
+    const puts = () => calls.filter((call) => call.method === 'PUT').map((call) => call.json);
+    expect(puts()).toEqual([expect.objectContaining({ expectedVersion: 1 })]);
+    expect(screen.getByLabelText('Nombre')).toHaveValue('Lo mío');
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Guardar' })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(puts()[2]).toMatchObject({ expectedVersion: 2, name: 'Lo mío' }));
+  });
+
+  it('buscar un juego que la liga ya tiene lo dice, y no lleva a crearlo', async () => {
+    show('/liga-juegos');
+    fireEvent.click(await screen.findByRole('button', { name: '+ Añadir juego' }));
+    const search = await screen.findByLabelText('Buscar juego');
+    fireEvent.change(search, { target: { value: 'chinchon' } });
+    expect(await screen.findByText('La liga ya tiene Chinchón.')).toBeInTheDocument();
+    expect(screen.queryByText(/No está en el catálogo/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Crear/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    expect(screen.getByRole('button', { name: '+ Añadir juego' })).toHaveFocus();
+  });
+
   it('quedadas: programar y quitar', async () => {
     show('/liga-juegos');
     fireEvent.change(await screen.findByLabelText('Día'), { target: { value: '2026-12-18' } });
@@ -954,7 +1211,9 @@ describe('Ajustes de la liga', () => {
   it('torneo: formato, juego y jugadores', async () => {
     show('/liga-juegos');
     fireEvent.click(await screen.findByRole('button', { name: 'Empezar un torneo hoy' }));
-    fireEvent.click(screen.getByRole('radio', { name: 'Liguilla' }));
+    expect(screen.getByRole('radio', { name: 'Suizo' })).toHaveFocus();
+    fireEvent.keyDown(screen.getByRole('radio', { name: 'Suizo' }), { key: 'ArrowRight' });
+    expect(screen.getByRole('radio', { name: 'Liguilla' })).toHaveFocus();
     expect(screen.getByText('Todos contra todos.')).toBeInTheDocument();
     chooseOption(getSelectMenu('Juego'), '301');
     const group = screen.getByRole('group', { name: 'Jugadores del torneo' });
@@ -965,6 +1224,23 @@ describe('Ajustes de la liga', () => {
     fireEvent.click(within(group).getByRole('button', { name: 'Carlos' }));
     fireEvent.click(screen.getByRole('button', { name: 'Emparejar la primera ronda' }));
     await waitFor(() => expect(sent('POST', '/board/9/tournaments')).toBeDefined());
+    expect(await screen.findByRole('heading', { name: 'Torneo de Magic' })).toBeInTheDocument();
+  });
+
+  it('torneo: con la red lenta no se vuelve a poder emparejar antes de cambiar de pantalla', async () => {
+    show('/liga-juegos');
+    fireEvent.click(await screen.findByRole('button', { name: 'Empezar un torneo hoy' }));
+    chooseOption(getSelectMenu('Juego'), '301');
+    const group = screen.getByRole('group', { name: 'Jugadores del torneo' });
+    for (const name of ['Ana', 'Bea', 'Carlos'])
+      fireEvent.click(within(group).getByRole('button', { name }));
+    // Lo de volver a pedir la liga no contesta nunca.
+    vi.mocked(request).mockImplementation(async (path, options) =>
+      path === '/board/9'
+        ? new Promise(() => undefined)
+        : fakeServer(path, options as { method?: string; json?: unknown }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Emparejar la primera ronda' }));
     expect(await screen.findByRole('heading', { name: 'Torneo de Magic' })).toBeInTheDocument();
   });
 

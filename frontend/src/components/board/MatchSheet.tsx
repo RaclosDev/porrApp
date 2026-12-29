@@ -14,7 +14,7 @@ import SheetScore from './sheet/SheetScore';
 import { entryKey, useDrafts, useFormKey } from './sheet/draft';
 import { finishedText } from './sheet/finishedText';
 import { roundName } from './sheet/lateRound';
-import type { SheetActions } from './sheet/sheetTypes';
+import type { SheetActions, SheetForm } from './sheet/sheetTypes';
 
 interface Props {
   match: BoardMatch;
@@ -63,7 +63,7 @@ export default function MatchSheet({ match, names, actions: doing, onUnsaved }: 
     // Con la partida ya decidida solo queda terminarla (o corregir un apunte de la lista).
     !(match.state.finished && !single);
   // Con algo escrito sin guardar, el formulario sigue siendo el mismo aunque otro cierre la partida o la reabra.
-  const { pending, on } = useDrafts();
+  const { pending, on } = useDrafts(doing?.kept);
   const inputKey = useFormKey(pending.entry, entryKey(reopened));
   const unsaved = !!pending.entry || !!pending.edit;
   useEffect(() => onUnsaved?.(unsaved), [unsaved, onUnsaved]);
@@ -71,6 +71,7 @@ export default function MatchSheet({ match, names, actions: doing, onUnsaved }: 
   const [dropped, setDropped] = useState(false);
   if (dropped && !unsaved) setDropped(false);
   const keeps = { entry: pending.entry && !dropped, edit: pending.edit && !dropped };
+  const forget = (...forms: SheetForm[]) => forms.forEach((form) => doing?.kept?.write(form, null));
   const leave = async (go: () => void) => {
     // Los datos extra se guardan solos al salir del campo, si aún se puede.
     const written = unsaved || pending.points || (pending.fields && !match.canEdit);
@@ -81,7 +82,9 @@ export default function MatchSheet({ match, names, actions: doing, onUnsaved }: 
         message: 'Si sigues, se pierde.',
         confirmLabel: 'Seguir',
       }));
-    if (sure) go();
+    if (!sure) return;
+    if (written) forget('entry', 'edit', 'points', 'fields');
+    go();
   };
   const actions: SheetActions | undefined = doing && {
     ...doing,
@@ -100,6 +103,7 @@ export default function MatchSheet({ match, names, actions: doing, onUnsaved }: 
       }
       const ok = (await doing.finish(points)) !== false;
       if (!ok) setDropped(false);
+      else if (unsaved) forget('entry', 'edit');
       return ok;
     },
     rematch: () => void leave(doing.rematch),

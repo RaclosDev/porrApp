@@ -12,6 +12,7 @@ import {
 import type { useBoardLeague } from '../../hooks/useBoardLeague';
 import GamePicker from './GamePicker';
 import { formOf, rulesSummary } from './boardFormat';
+import { chooseWithArrows, focusOnMount } from './radioKeys';
 import { RosterAvatar } from '../RosterFaces';
 import FieldInput from './FieldInput';
 import { newRequestId } from '../../utils/requestId';
@@ -98,6 +99,8 @@ export default function NewMatch({ board, league }: Props) {
   const navigate = useNavigate();
   const [gameId, setGameId] = useState<number | null>(league.games[0]?.id ?? null);
   const [picking, setPicking] = useState(league.games.length === 0);
+  // Al cerrar el catálogo, el foco va al juego elegido.
+  const [picked, setPicked] = useState(picking);
   const [initial] = useState(() => initialPlayers(league));
   const [selected, setSelected] = useState<number[]>(initial.players);
   // Vienen marcados: se dice quiénes son, y se pueden quitar de golpe.
@@ -158,12 +161,13 @@ export default function NewMatch({ board, league }: Props) {
     teams ? filledTeams().map((group) => group.players) : selected.map((id) => [id]);
 
   const addGame = async (draft: Parameters<typeof addBoardGame>[1]) => {
-    const created = await board.run(
-      () => addBoardGame(league.id, draft),
-      'No se pudo añadir el juego',
-    );
+    const created = await board.run(async () => {
+      const added = await addBoardGame(league.id, draft);
+      // Dentro: hasta que la liga lo trae, el catálogo no vuelve a admitir otro toque.
+      await board.refresh();
+      return added;
+    }, 'No se pudo añadir el juego');
     if (!created) return;
-    await board.refresh();
     setGameId(created.id);
     setPicking(false);
   };
@@ -227,6 +231,9 @@ export default function NewMatch({ board, league }: Props) {
                   type="button"
                   role="radio"
                   aria-checked={item.id === gameId}
+                  tabIndex={item.id === (game?.id ?? league.games[0].id) ? 0 : -1}
+                  ref={picked && item.id === gameId ? focusOnMount : undefined}
+                  onKeyDown={chooseWithArrows}
                   aria-label={item.name}
                   className={`board-game-tile${item.id === gameId ? ' is-on' : ''}`}
                   onClick={() => setGameId(item.id)}
@@ -238,7 +245,10 @@ export default function NewMatch({ board, league }: Props) {
               <button
                 type="button"
                 className="board-game-tile is-add"
-                onClick={() => setPicking(true)}
+                onClick={() => {
+                  setPicking(true);
+                  setPicked(true);
+                }}
               >
                 <strong>+ Otro juego</strong>
                 <small>Del catálogo o propio</small>
@@ -351,6 +361,8 @@ export default function NewMatch({ board, league }: Props) {
                           type="button"
                           role="radio"
                           aria-checked={team(id) === index}
+                          tabIndex={team(id) === index ? 0 : -1}
+                          onKeyDown={chooseWithArrows}
                           className={`board-team-btn team-${index}${team(id) === index ? ' is-on' : ''}`}
                           onClick={() =>
                             editTeams({ of: { ...Object.fromEntries(assigned), [id]: index } })

@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { fetchCatalog, type BoardTemplate, type GameDraft } from '../../services/endpoints/board';
 import { queryKeys } from '../../services/queryKeys';
 import GameEditor from './GameEditor';
+import { focusOnMount } from './radioKeys';
 import { rulesSummary } from './boardFormat';
 import Field from '../Field';
 
@@ -59,6 +60,15 @@ export default function GamePicker({ busy, taken, onPick, onCancel }: Props) {
       .slice(0, 20)
       .map((item) => item.template);
   }, [catalog.data, takenSet, wanted]);
+  // Lo buscado que la liga ya tiene, por su nombre o por un alias del catálogo.
+  const owned = useMemo(() => {
+    if (!wanted) return undefined;
+    const byName = taken.find((name) => normalize(name) === wanted);
+    const found = (catalog.data ?? []).find(
+      (template) => takenSet.has(normalize(template.name)) && score(template, wanted) >= 2,
+    );
+    return byName ?? found?.name;
+  }, [catalog.data, taken, takenSet, wanted]);
   const categories = useMemo(() => {
     const groups = new Map<string, BoardTemplate[]>();
     for (const template of catalog.data ?? []) {
@@ -70,7 +80,7 @@ export default function GamePicker({ busy, taken, onPick, onCancel }: Props) {
 
   if (custom || chosen) {
     return (
-      <div className="board-picker">
+      <div ref={focusOnMount} tabIndex={-1} className="board-picker outline-none">
         {chosen?.hint && <p className="poker-note">{chosen.hint}</p>}
         <GameEditor
           initial={
@@ -132,19 +142,26 @@ export default function GamePicker({ busy, taken, onPick, onCancel }: Props) {
         />
       </Field>
       {catalog.isPending && <p className="poker-note">Cargando el catálogo…</p>}
-      {results && (
-        <>
-          {results.length === 0 ? (
-            <p className="poker-note">No está en el catálogo. Créalo en un momento:</p>
-          ) : (
-            <ul className="board-template-list">{results.map(card)}</ul>
-          )}
-        </>
+      {owned && (
+        <p className="poker-note" role="status">
+          La liga ya tiene {owned}.
+        </p>
       )}
+      {results &&
+        (results.length > 0 ? (
+          <ul className="board-template-list">{results.map(card)}</ul>
+        ) : (
+          !owned &&
+          !catalog.isPending && (
+            <p className="poker-note">No está en el catálogo. Créalo en un momento:</p>
+          )
+        ))}
       <div className="tracker-actions">
-        <button type="button" className="glass-btn" onClick={() => setCustom(true)}>
-          {search.trim() ? `Crear «${search.trim()}»` : 'Crear juego propio'}
-        </button>
+        {!(wanted && takenSet.has(wanted)) && (
+          <button type="button" className="glass-btn" onClick={() => setCustom(true)}>
+            {search.trim() ? `Crear «${search.trim()}»` : 'Crear juego propio'}
+          </button>
+        )}
         <button type="button" className="glass-btn" onClick={onCancel}>
           Cancelar
         </button>

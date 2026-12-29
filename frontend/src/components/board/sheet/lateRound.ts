@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { BoardMatch } from '../../../services/endpoints/board';
 import { confirmAction } from '../../../utils/confirmAction';
+import { keptEntry } from './draft';
 import type { EntryInputProps } from './sheetTypes';
 
 /** Lo que dura en la cabeza la ronda que se acaba de jugar: después, un toque ya es de otra. */
@@ -17,10 +18,11 @@ export const takenText = (match: BoardMatch) =>
  * Dos móviles apuntan la misma ronda: si mientras se escribe (`dirty`) llega otra, o acaba de llegar y se
  * apunta de un toque, se pregunta antes de sumar lo mismo dos veces.
  */
-export function useLateRound({ match, actions, editing }: EntryInputProps, dirty: boolean) {
+export function useLateRound(props: EntryInputProps, dirty: boolean) {
+  const { match, actions, editing } = props;
   const count = match.entries.length;
   // Las rondas que había al empezar a escribir.
-  const [since, setSince] = useState(count);
+  const [since, setSince] = useState(() => keptEntry(props)?.since ?? count);
   if (!dirty && since !== count) setSince(count);
   // Con un envío en vuelo, la ronda que aparece puede ser la propia.
   const late = !editing && !actions.busy && dirty && count > since;

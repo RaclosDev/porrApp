@@ -1,15 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { BoardEntry, BoardValue } from '../../../services/endpoints/board';
-import type { EntryInputProps } from './sheetTypes';
-
-/** De dónde sale lo escrito: apuntar lo siguiente, corregir uno de la lista, repartir puntos o los datos extra. */
-type Source = 'entry' | 'edit' | 'points' | 'fields';
+import type { EntryInputProps, KeptForms, SheetForm } from './sheetTypes';
 
 /** Lo que la hoja sabe de sus formularios: cuáles tienen algo escrito sin guardar. */
-export function useDrafts() {
-  const [pending, setPending] = useState<Partial<Record<Source, boolean>>>({});
+export function useDrafts(kept?: KeptForms) {
+  const [pending, setPending] = useState<Partial<Record<SheetForm, boolean>>>(() => ({
+    entry: !!kept?.read('entry'),
+    edit: !!kept?.read('edit'),
+    points: !!kept?.read('points'),
+  }));
   const on = useMemo(() => {
-    const from = (source: Source) => (written: boolean) =>
+    const from = (source: SheetForm) => (written: boolean) =>
       setPending((now) => (!!now[source] === written ? now : { ...now, [source]: written }));
     return {
       entry: from('entry'),
@@ -40,6 +41,19 @@ function compact(value: unknown): unknown {
 }
 const asText = (content: unknown) => JSON.stringify(compact(content)) ?? '';
 
+/** Lo que quedó a medias en un formulario; una corrección, solo si es del mismo apunte. */
+export function keptForm(kept: KeptForms | undefined, form: SheetForm, editing?: BoardEntry) {
+  const before = kept?.read(form);
+  return form === 'edit' && before?.editing?.id !== editing?.id ? undefined : before;
+}
+
+/** El formulario de apuntar o el de corregir, que es el único que se cierra solo al guardar. */
+const formOf = ({ onDone }: EntryInputProps): SheetForm => (onDone ? 'edit' : 'entry');
+
+/** Lo que había a medias al apuntar o corregir. */
+export const keptEntry = (props: EntryInputProps) =>
+  keptForm(props.actions.kept, formOf(props), props.editing);
+
 /** Un apunte guardado, para saber si ha cambiado. */
 export const entryKey = (entry: BoardEntry | undefined) =>
   entry
@@ -47,6 +61,13 @@ export const entryKey = (entry: BoardEntry | undefined) =>
     : '';
 
 interface DraftOptions {
+  /** Dónde se guarda lo escrito mientras no se envía, y con qué nombre. */
+  kept?: KeptForms;
+  form: SheetForm;
+  /** Lo que hace falta para volver a poner lo escrito, si no basta con `content`. */
+  value?: unknown;
+  since?: number;
+  editing?: BoardEntry;
   /** Lo que hay en las casillas. */
   content: unknown;
   /** Lo guardado ahora mismo; si cambia mientras se escribe, se avisa. */
@@ -67,9 +88,11 @@ interface DraftOptions {
  */
 export function useDraft(options: DraftOptions) {
   const { content, saved = '', same, closed = false, busy, closedText, onDraft } = options;
+  const { kept, form, value = content, since, editing } = options;
   const now = asText(content);
-  const [base, setBase] = useState(now);
-  const [startedWith] = useState(saved);
+  const [before] = useState(() => keptForm(kept, form, editing));
+  const [base, setBase] = useState(before?.base ?? now);
+  const [startedWith] = useState(before?.saved ?? saved);
   const touched = now !== base;
   // Cerrado con lo mismo que se había escrito (la respuesta propia se perdió): no falta nada.
   const hidden = closed && same;
@@ -78,6 +101,8 @@ export function useDraft(options: DraftOptions) {
     onDraft?.(written);
   }, [written, onDraft]);
   useEffect(() => () => onDraft?.(false), [onDraft]);
+  const record = JSON.stringify({ value, base, saved: startedWith, since, editing });
+  useEffect(() => kept?.write(form, written ? record : null), [kept, form, written, record]);
 
   let notice: string | null = null;
   if (written && !same) {
@@ -114,10 +139,14 @@ export function useEntryDraft(props: EntryInputProps, content: unknown, values: 
   const { match, actions, editing, closed, onDraft } = props;
   const count = match.entries.length;
   // Los apuntes que había al empezar a escribir: solo uno que llegue después puede ser el propio.
-  const [since, setSince] = useState(count);
+  const [since, setSince] = useState(() => keptEntry(props)?.since ?? count);
   const removed = !!editing && !match.entries.some((entry) => entry.id === editing.id);
   const saved = editing ?? (count > since ? match.entries[count - 1] : undefined);
   const draft = useDraft({
+    kept: actions.kept,
+    form: formOf(props),
+    since,
+    editing,
     content,
     saved: entryKey(editing),
     same: !!saved && !removed && sameValues(values, saved.values),

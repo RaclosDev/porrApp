@@ -38,4 +38,9 @@ public class BoardGame {
     @Builder.Default
     @Column(name = "created_at", nullable = false)
     private Instant createdAt = Instant.now();
+
+    /** Sale de lo que se puede editar, así que cambia con ello sin guardarla aparte. */
+    public int version() {
+        return String.join("\n", name, sheet, String.valueOf(rules)).hashCode();
+    }
 }

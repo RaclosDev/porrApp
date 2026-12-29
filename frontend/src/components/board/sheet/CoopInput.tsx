@@ -2,7 +2,7 @@ import { useState } from 'react';
 import Field from '../../Field';
 import { correctionTitle } from '../boardFormat';
 import KeptDraft from './KeptDraft';
-import { useEntryDraft } from './draft';
+import { keptEntry, useEntryDraft } from './draft';
 import { notWhole, parseWhole, savedValue, sendEntry } from './entryValues';
 import type { EntryInputProps } from './sheetTypes';
 
@@ -10,9 +10,14 @@ import type { EntryInputProps } from './sheetTypes';
 export default function CoopInput(props: EntryInputProps) {
   const { match, actions, editing, onDone, closed } = props;
   const side = match.sides[0];
-  const [won, setWon] = useState<boolean | null>(() => savedValue(editing, side.id)?.won ?? null);
+  const [before] = useState(
+    () => keptEntry(props)?.value as { won: boolean | null; points: string } | undefined,
+  );
+  const [won, setWon] = useState<boolean | null>(
+    () => (before ?? savedValue(editing, side.id))?.won ?? null,
+  );
   const [points, setPoints] = useState(
-    () => savedValue(editing, side.id)?.points?.toString() ?? '',
+    () => (before ?? savedValue(editing, side.id))?.points?.toString() ?? '',
   );
   const [warned, setWarned] = useState(false);
   const total = parseWhole(points);

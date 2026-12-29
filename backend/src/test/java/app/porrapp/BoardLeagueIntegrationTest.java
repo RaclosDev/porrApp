@@ -219,9 +219,25 @@ class BoardLeagueIntegrationTest {
             assertThat(statuses).containsExactlyInAnyOrder(200, 409, 409, 409);
         }
 
+        // Con la respuesta perdida, pedir otra vez la misma ronda la devuelve; la siguiente sigue esperando.
+        ok(send("POST", next + "?round=2", owner, null), 200);
+        assertThat(send("POST", next + "?round=3", owner, null).statusCode()).isEqualTo(409);
         JsonNode current = ok(send("GET", base + "/nights/" + nightId + "/tournament", owner, null), 200);
         assertThat(current.get("round").asInt()).isEqualTo(2);
         assertThat(current.get("matches")).hasSize(4);
+
+        // Un cruce no se deshace: ni los dos juntos ni con otro.
+        JsonNode open = null;
+        for (JsonNode match : current.get("matches")) if ("PLAYING".equals(match.get("status").asText())) open = match;
+        long a = open.get("sides").get(0).get("playerIds").get(0).asLong();
+        long b = open.get("sides").get(1).get("playerIds").get(0).asLong();
+        long other = everyone.stream().filter(id -> id != a && id != b).findFirst().orElseThrow();
+        String sides = base + "/matches/" + open.get("id").asLong() + "/sides";
+        for (List<List<Long>> wrong : List.of(List.of(List.of(a, b)), List.of(List.of(a, b), List.of(other)),
+                List.of(List.of(a), List.of(other)))) {
+            assertThat(send("PUT", sides, owner, Map.of("sides", wrong)).statusCode()).isEqualTo(409);
+        }
+        ok(send("PUT", sides, owner, Map.of("sides", List.of(List.of(b), List.of(a)))), 200);
     }
 
     @Test
@@ -1337,6 +1353,27 @@ class BoardLeagueIntegrationTest {
         assertThat(ok(send("PUT", base + "/games/" + game, bea, other), 200).get("games").get(0).get("name").asText())
                 .isEqualTo("De Bea");
         assertThat(ok(send("GET", base + "/standings", ana, null), 200).get("rows").toString()).isEqualTo(before);
+
+        // Diciendo cuál tenían delante, solo entra uno de los dos; el otro recibe un 409 y lo guardado sigue entero.
+        for (int round = 0; round < 5; round++) {
+            ok(send("PUT", base + "/games/" + game, ana, Map.of("name", "Original", "sheet", "FINAL", "rules", Map.of())), 200);
+            int seen = ok(send("GET", base, bea, null), 200).get("games").get(0).get("version").asInt();
+            Map<String, Object> hersNow = new java.util.HashMap<>(hers);
+            hersNow.put("expectedVersion", seen);
+            Map<String, Object> otherNow = new java.util.HashMap<>(other);
+            otherNow.put("expectedVersion", seen);
+            var second = new java.util.concurrent.FutureTask<>(() -> send("PUT", base + "/games/" + game, bea, otherNow).statusCode());
+            Thread.ofVirtual().start(second);
+            int first = send("PUT", base + "/games/" + game, ana, hersNow).statusCode();
+            assertThat(List.of(first, second.get())).containsExactlyInAnyOrder(200, 409);
+            JsonNode saved = ok(send("GET", base, ana, null), 200).get("games").get(0);
+            assertThat(saved.get("name").asText()).isEqualTo(first == 200 ? "De Ana" : "De Bea");
+            // Con la nueva delante, sí.
+            otherNow.put("expectedVersion", saved.get("version").asInt());
+            JsonNode after = ok(send("PUT", base + "/games/" + game, bea, otherNow), 200).get("games").get(0);
+            assertThat(after.get("name").asText()).isEqualTo("De Bea");
+            assertThat(ok(send("GET", base, ana, null), 200).get("games").get(0).get("version")).isEqualTo(after.get("version"));
+        }
     }
 
     /** La mejor marca de un juego, también después de pasar de «quien más» a «quien menos». */

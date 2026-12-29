@@ -487,7 +487,17 @@ public class BoardMatchService {
             throw BusinessException.conflict("Ya hay algo apuntado: quítalo antes de cambiar los equipos");
         }
         BoardGame game = games.findById(match.getGameId()).orElseThrow(() -> BusinessException.badRequest("Juego no válido"));
-        List<List<Long>> sideList = sidesFor(game, cleanSides(leagueId, request.sides()));
+        List<List<Long>> wanted = cleanSides(leagueId, request.sides());
+        // Un cruce de torneo es uno contra uno y lo ha puesto el torneo: ni se juntan ni entra otro.
+        if (match.getTournamentRound() != null) {
+            Set<Long> paired = views.load(match).playersBySide().values().stream().flatMap(List::stream)
+                    .collect(Collectors.toSet());
+            if (wanted.stream().anyMatch(side -> side.size() != 1) || !paired.equals(wanted.stream()
+                    .flatMap(List::stream).collect(Collectors.toSet()))) {
+                throw BusinessException.conflict("Es de un torneo: los emparejamientos no se cambian");
+            }
+        }
+        List<List<Long>> sideList = sidesFor(game, wanted);
         List<BoardMatchSide> before = sides.findByMatchIdOrderBySeatAsc(matchId);
         if (noted) {
             // Lo apuntado va por bando: cada uno sigue siendo el mismo, en su orden, y solo cambia quién está en él.

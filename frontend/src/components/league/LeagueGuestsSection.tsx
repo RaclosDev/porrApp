@@ -185,7 +185,7 @@ function GuestList<T>({ source, isAdmin }: { source: GuestSource<T>; isAdmin: bo
                 </div>
               </div>
               {isAdmin && (
-                <div className="league-admin-member-actions">
+                <div className="league-admin-member-side">
                   {isConfirming ? (
                     <div
                       className="league-admin-inline-confirm"

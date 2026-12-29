@@ -4,7 +4,7 @@ import EntryButtons from './EntryButtons';
 import KeptDraft from './KeptDraft';
 import RoundCounters from './RoundCounters';
 import SideFaces from './SideFaces';
-import { useEntryDraft } from './draft';
+import { keptEntry, useEntryDraft } from './draft';
 import {
   confirmMissing,
   notWhole,
@@ -12,9 +12,16 @@ import {
   savedValue,
   sendEntry,
   useCounters,
+  type Counters,
 } from './entryValues';
 import { takenText, useLateRound } from './lateRound';
 import type { EntryInputProps } from './sheetTypes';
+
+interface Written {
+  points: Record<number, string>;
+  setWinner: number | null;
+  counters: Counters;
+}
 
 /** Puntos por lado: por ronda, por juegos, resultado final y enfrentamiento con marcador. */
 export default function PointsInput(props: EntryInputProps) {
@@ -26,16 +33,21 @@ export default function PointsInput(props: EntryInputProps) {
     editing &&
     editing.values.every((value) => !value.points) &&
     editing.values.find((value) => value.won)?.sideId;
-  const [setWinner, setSetWinner] = useState<number | null>(instantWinner || null);
-  const [points, setPoints] = useState<Record<number, string>>(() =>
-    Object.fromEntries(
-      match.sides.map((side) => [
-        side.id,
-        instantWinner ? '' : (savedValue(editing, side.id)?.points?.toString() ?? ''),
-      ]),
-    ),
+  const [before] = useState(() => keptEntry(props)?.value as Written | undefined);
+  const [setWinner, setSetWinner] = useState<number | null>(
+    before ? before.setWinner : instantWinner || null,
   );
-  const counters = useCounters(match, editing);
+  const [points, setPoints] = useState<Record<number, string>>(
+    () =>
+      before?.points ??
+      Object.fromEntries(
+        match.sides.map((side) => [
+          side.id,
+          instantWinner ? '' : (savedValue(editing, side.id)?.points?.toString() ?? ''),
+        ]),
+      ),
+  );
+  const counters = useCounters(match, editing, before?.counters);
   const inputs = useRef<(HTMLInputElement | null)[]>([]);
   const alive = match.sides.filter(
     (side) => !match.state.sides.find((s) => s.sideId === side.id)?.eliminated,

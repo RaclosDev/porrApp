@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { BoardField } from '../../../services/endpoints/board';
 import FieldInput from '../FieldInput';
 import KeptDraft from './KeptDraft';
-import { useDraft } from './draft';
+import { keptForm, useDraft } from './draft';
 import type { EntryInputProps, SheetPartProps } from './sheetTypes';
 
 type Props = Omit<SheetPartProps, 'actions'> &
@@ -26,7 +26,8 @@ export default function FieldsPanel({ match, label, actions, onDraft }: Props) {
   const matchFields = fields.filter((field) => field.scope === 'MATCH');
   const playerFields = fields.filter((field) => field.scope === 'PLAYER');
   // Aquí solo lo que se ha tocado: lo demás sale siempre de la partida, que otro puede estar cambiando.
-  const [edits, setEdits] = useState(NO_EDITS);
+  const [before] = useState(() => keptForm(actions?.kept, 'fields')?.value as Edits | undefined);
+  const [edits, setEdits] = useState(before ?? NO_EDITS);
   const canEdit = !!actions && match.canEdit;
   const filled =
     Object.values(match.fields ?? {}).some(Boolean) ||
@@ -34,7 +35,9 @@ export default function FieldsPanel({ match, label, actions, onDraft }: Props) {
   // Con muchos campos empieza cerrado: apuntar y terminar la partida tienen que quedar a mano.
   const inputs = matchFields.length + playerFields.length * match.sides.length;
   // Solo decide cómo se abre: al guardar el primer dato no debe cerrarse en las manos.
-  const [open] = useState(canEdit && !filled && match.status === 'PLAYING' && inputs <= 2);
+  const [open] = useState(
+    !!before || (canEdit && !filled && match.status === 'PLAYING' && inputs <= 2),
+  );
   // Lo escrito que la partida todavía no tiene (vaciar un dato también cuenta).
   const unsaved = [
     ...Object.entries(edits.fields).filter(([key, value]) => value !== (match.fields?.[key] ?? '')),
@@ -45,7 +48,10 @@ export default function FieldsPanel({ match, label, actions, onDraft }: Props) {
     ),
   ].map(([key, value]) => `${key}=${value}`);
   const draft = useDraft({
+    kept: actions?.kept,
+    form: 'fields',
     content: unsaved,
+    value: edits,
     same: unsaved.length === 0,
     closed: !canEdit,
     busy: !!actions?.busy,

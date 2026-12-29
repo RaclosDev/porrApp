@@ -1,4 +1,3 @@
-import type { KeyboardEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import LeagueHero from '../components/league/LeagueHero';
@@ -10,6 +9,7 @@ import WhoAmI from '../components/league/WhoAmI';
 import LeagueUnavailable from '../components/LeagueUnavailable';
 import { BoardPeople } from '../components/board/BoardPlayerCard';
 import BoardScene from '../components/board/BoardScene';
+import { moveWithArrows } from '../components/board/radioKeys';
 import ShownTotal from '../components/board/ShownTotal';
 import {
   formatDay,
@@ -115,7 +115,7 @@ export default function BoardTable({ leagueId }: { leagueId: string | null }) {
                 <dl key="played" className="poker-wall-metric">
                   <dt>Partidas hoy</dt>
                   <dd>
-                    <AnimatedNumber value={finishedTonight.length + playing.length} />
+                    <AnimatedNumber value={league.tonight?.matches.length ?? 0} />
                   </dd>
                 </dl>,
                 <dl key="leader" className="poker-wall-metric">
@@ -362,19 +362,6 @@ function Tonight({
   );
 }
 
-/** Las flechas pasan de una respuesta a otra; Espacio o Intro la manda. */
-function moveFocus(event: KeyboardEvent<HTMLButtonElement>) {
-  const next = /^Arrow(Right|Down)$/.test(event.key);
-  if (!next && !/^Arrow(Left|Up)$/.test(event.key)) return;
-  event.preventDefault();
-  const { currentTarget: button } = event;
-  const row = button.parentElement!;
-  const target = next
-    ? (button.nextElementSibling ?? row.firstElementChild)
-    : (button.previousElementSibling ?? row.lastElementChild);
-  (target as HTMLElement).focus();
-}
-
 /** Quedada programada: cada uno dice si viene, como en el póker. */
 function NightCard({
   night,
@@ -454,7 +441,7 @@ function NightCard({
               role="radio"
               aria-checked={mine === item.value}
               tabIndex={mine === item.value || (!mine && index === 0) ? 0 : -1}
-              onKeyDown={moveFocus}
+              onKeyDown={moveWithArrows}
               className={mine === item.value ? 'glass-btn primary-btn' : 'glass-btn'}
               disabled={board.busy}
               onClick={() => answer(item.value)}

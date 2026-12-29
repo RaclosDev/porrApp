@@ -5,9 +5,31 @@ import type {
   BoardValue,
 } from '../../../services/endpoints/board';
 
+/** De dónde sale lo escrito: apuntar lo siguiente, corregir uno de la lista, repartir puntos o los datos extra. */
+export type SheetForm = 'entry' | 'edit' | 'points' | 'fields';
+
+/** Lo que había a medias en un formulario de la hoja. */
+export interface KeptForm {
+  value: unknown;
+  /** Cómo estaba el formulario sin tocar y lo que había guardado al empezar a escribir. */
+  base: string;
+  saved: string;
+  /** Los apuntes que había al empezar y, si se corregía uno, cuál. */
+  since?: number;
+  editing?: BoardEntry;
+}
+
+/** Lo escrito sin guardar, en el dispositivo: si la sesión caduca o se sale de la hoja, sigue ahí al volver. */
+export interface KeptForms {
+  read: (form: SheetForm) => KeptForm | undefined;
+  /** `text` es un `KeptForm` en JSON; `null` lo borra. */
+  write: (form: SheetForm, text: string | null) => void;
+}
+
 /** Acciones de la hoja; sin ellas, la hoja es de solo lectura (quien mira sin cuenta). */
 export interface SheetActions {
   busy: boolean;
+  kept?: KeptForms;
   /** `seen`: los apuntes que tenía delante quien escribe; si ya hay más, no se guarda. */
   add: (values: BoardValue[], seen?: number) => Promise<boolean>;
   edit: (entryId: number, values: BoardValue[]) => Promise<boolean>;
