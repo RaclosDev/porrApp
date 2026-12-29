@@ -5,6 +5,7 @@ import { useOnline } from '../services/connection';
 import {
   baseOf,
   draftInFlight,
+  knownSavedAt,
   onBracketMerged,
   ownDraft,
   resendBracket,
@@ -90,7 +91,8 @@ export function useReconnections(kind: BracketDraftKind, groupId: string, user: 
     look();
     document.addEventListener('visibilitychange', look);
     const stop = onlineManager.subscribe((online) => {
-      if (!online || !unsent()) return;
+      if (!online) return;
+      if (!unsent()) return look();
       resendBracket(kind, groupId, user);
       again();
     });
@@ -170,6 +172,7 @@ export function useBracketAutosave({
     }
     writeDraft(kind, groupId, user, {
       base: known,
+      baseAt: draft ? draft.baseAt : knownSavedAt(groupId),
       sent: draft?.sent,
       stored: draft?.stored,
       ...(same ? { at: draft.at, device: draft.device } : chosenNow()),

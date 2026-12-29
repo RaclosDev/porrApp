@@ -6,6 +6,7 @@ import { ApiError } from '../../services/apiError';
 import {
   baseOf,
   draftInFlight,
+  knownSavedAt,
   ownDraft,
   resendBracket,
   savedElsewhere,
@@ -16,6 +17,7 @@ import {
 import { myPredictionsQuery } from '../../services/queries';
 import { queryClient } from '../../services/queryClient';
 import { queryKeys } from '../../services/queryKeys';
+import { noteServerDate, resetServerClockForTests } from '../../services/serverClock';
 import { useAppStore } from '../../store/useAppStore';
 
 vi.mock('../../services/api');
@@ -624,28 +626,142 @@ describe('cuadros', () => {
     },
   );
 
-  it('guardado pero sin red para releerlo: sigue en el dispositivo y no se envía dos veces', async () => {
-    const key = 'draft_knockout_u2_g7';
-    const draft = cup(['Rayo', 'Athletic'], [['Betis', 'Athletic']]);
-    put(key, draft);
-    await queryClient.fetchQuery(myPredictionsQuery(true));
-    const stop = new QueryObserver(queryClient, myPredictionsQuery(true)).subscribe(() => {});
-    vi.mocked(api.fetchMyPredictions)
-      .mockClear()
-      .mockReturnValue(new Promise(() => {}));
-    const sent = submitBracket('knockout', '7', '2', draft.data as never);
-    await vi.waitFor(() => expect(api.fetchMyPredictions).toHaveBeenCalled());
-    onlineManager.setOnline(false);
-    await sent;
-    expect(get(key)).toMatchObject({ picks: draft.picks });
+  /*
+   * Quién manda al volver la red. X: lo que había; M: lo elegido aquí; O: lo que otro dispositivo cambió además.
+   * Fechas: X se guardó a 100 s, aquí se eligió a 200 s y la última columna es la fecha de lo que hay guardado.
+   *
+   *   envío de M          servidor  fecha       queda
+   *   confirmado          M         205         M, sin enviar nada
+   *   confirmado          X         300         X, sin enviar nada
+   *   confirmado          X+O       300         X+O, sin enviar nada
+   *   sin intentar        X         100         M
+   *   sin intentar        X         300         M: aquí no se ha visto otra cosa que X
+   *   sin respuesta       X         100         M: no llegó
+   *   sin respuesta       M         205         M, sin enviar nada
+   *   sin respuesta       X         300         X, y se avisa: llegó y se deshizo después
+   *   sin respuesta       X         150         M: lo guardado es de antes de elegir M
+   *   sin respuesta       X         sin fecha   M: no se puede saber
+   *   sin respuesta       X+O       300         M+O: no se puede saber si M llegó. Las zonas no se suman: X+O, y se avisa
+   */
+  const kinds = {
+    knockout: {
+      X: { customRounds: [['Betis', 'Athletic']] },
+      M: { customRounds: [['Rayo', 'Athletic']] },
+      XO: { customRounds: [['Betis', 'Dépor']] },
+    },
+    custom: {
+      X: { customRounds: BASE },
+      M: { customRounds: OCHO },
+      XO: { customRounds: [['Uno', 'Cuatro', 'Cinco', 'Siete'], ...BASE.slice(1)] },
+    },
+    zones: {
+      X: { standings: { '': { top: [1, 2] } } },
+      M: { standings: { '': { top: [1, 3] } } },
+      XO: { standings: { '': { top: [1, 2], low: [4] } } },
+    },
+  };
+  type Row = [
+    sent: 'confirmado' | 'sin intentar' | 'sin respuesta',
+    server: 'X' | 'M' | 'XO',
+    date: number | undefined,
+    result: 'envía' | 'nada' | 'avisa',
+  ];
+  const TABLE: Row[] = [
+    ['confirmado', 'M', 205, 'nada'],
+    ['confirmado', 'X', 300, 'nada'],
+    ['confirmado', 'XO', 300, 'nada'],
+    ['sin intentar', 'X', 100, 'envía'],
+    ['sin intentar', 'X', 300, 'envía'],
+    ['sin respuesta', 'X', 100, 'envía'],
+    ['sin respuesta', 'M', 205, 'nada'],
+    ['sin respuesta', 'X', 300, 'avisa'],
+    ['sin respuesta', 'X', 150, 'envía'],
+    ['sin respuesta', 'X', undefined, 'envía'],
+  ];
+  describe.each(['knockout', 'custom', 'zones'] as const)(
+    '%s: quién manda al volver la red',
+    (kind) => {
+      const { X, M } = kinds[kind];
+      const key = `draft_${kind}_u2_g7`;
+      const start = Date.now() - 1_000_000;
+      const at = (seconds: number) => start + seconds * 1000;
+      const data = { user: 'Ana', prediction: 'Ana', r16: [], ...M };
+      const draft = (sent: boolean) => ({
+        base: baseOf(kind, X),
+        baseAt: at(100),
+        sent: sent ? [baseOf(kind, M)] : undefined,
+        at: at(200),
+        times: { '0.0': { at: at(200) } },
+        picks: 'customRounds' in M ? M.customRounds : [],
+        games: [[null, null]],
+        data,
+      });
+      const server = (content: object, date: number | undefined) =>
+        vi
+          .mocked(api.fetchMyPredictions)
+          .mockResolvedValue([
+            { key: '9', groupId: 7, data: content, chosenAt: date && at(date) },
+          ] as never);
+      beforeEach(() => {
+        noteServerDate(new Date().toUTCString());
+        vi.mocked(api.fetchCustomLockState).mockResolvedValue(
+          kind === 'custom'
+            ? lockState([[false, false, false, false], [false, false], [false]])
+            : lockState(),
+        );
+      });
+      afterEach(resetServerClockForTests);
 
-    stop();
-    queryClient.clear();
-    saved([['Rayo', 'Athletic']]);
-    onlineManager.setOnline(true);
-    await sendPendingDrafts();
-    expect(get(key)).toBeNull();
-    expect(api.createPrediction).toHaveBeenCalledTimes(1);
+      it.each([
+        ...TABLE,
+        ['sin respuesta', 'XO', 300, kind === 'zones' ? 'avisa' : 'envía'] as Row,
+      ])('%s; en el servidor %s (%s): %s', async (sent, stored, date, result) => {
+        if (sent === 'confirmado') {
+          server(X, 100);
+          await queryClient.fetchQuery(myPredictionsQuery(true));
+          const stop = new QueryObserver(queryClient, myPredictionsQuery(true)).subscribe(() => {});
+          put(key, draft(false));
+          vi.mocked(api.createPrediction).mockResolvedValueOnce({ chosenAt: at(205) } as never);
+          vi.mocked(api.fetchMyPredictions)
+            .mockClear()
+            .mockReturnValue(new Promise(() => {}));
+          const request = submitBracket(kind, '7', '2', data as never);
+          await vi.waitFor(() => expect(api.fetchMyPredictions).toHaveBeenCalled());
+          onlineManager.setOnline(false);
+          await request;
+          // Aun sin releerlo, es lo que se enseña al volver a la pantalla y la base de lo que se toque después.
+          const [mine] = queryClient.getQueryData(myPredictionsQuery(true).queryKey) ?? [];
+          expect(mine).toMatchObject({ key: '9', data: M, chosenAt: at(205) });
+          expect(knownSavedAt('7')).toBe(at(205));
+          stop();
+          vi.mocked(api.createPrediction).mockClear();
+          onlineManager.setOnline(true);
+        } else put(key, draft(sent === 'sin respuesta'));
+        server(kinds[kind][stored], date);
+
+        await sendPendingDrafts();
+
+        expect(get(key)).toBeNull();
+        const calls = vi.mocked(api.createPrediction).mock.calls;
+        expect(calls).toHaveLength(result === 'envía' ? 1 : 0);
+        expect(toast).toHaveBeenCalledTimes(result === 'avisa' ? 1 : 0);
+        if (result !== 'envía') return;
+        // Lo que otro cambió viaja ya sumado (cruces) o lo conserva el servidor: aquí consta como no tocado.
+        if (kind === 'knockout' && stored === 'XO')
+          expect(calls[0][0].customRounds).toEqual([['Rayo', 'Dépor']]);
+        else expect(calls[0][0]).toMatchObject(M);
+      });
+    },
+  );
+
+  it('la primera porra guardada sin poder releerla ya consta como guardada', async () => {
+    await queryClient.fetchQuery(myPredictionsQuery(true));
+    const data = { user: 'Ana', prediction: 'Ana', r16: [], customRounds: [['Rayo', null]] };
+    vi.mocked(api.createPrediction).mockResolvedValueOnce({ id: 9, chosenAt: 5 } as never);
+    await submitBracket('knockout', '7', '2', data as never);
+    expect(queryClient.getQueryData(myPredictionsQuery(true).queryKey)).toMatchObject([
+      { key: '9', groupId: 7, data, chosenAt: 5 },
+    ]);
   });
 
   it.each([403, 404])(
