@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import LoadError from '../LoadError';
 import PaperLoading from '../PaperLoading';
 import type { useGrandPrixInsights } from '../../hooks/useGrandPrixInsights';
 import { InsightsNotice } from './InsightCard';
@@ -28,9 +29,10 @@ export default function GrandPrixInsightsGate({
   }
   if (insights.error) {
     return (
-      <InsightsNotice title="No se han podido cargar las predicciones de la liga">
-        Comprueba la conexión e inténtalo de nuevo.
-      </InsightsNotice>
+      <LoadError
+        message="No se pudieron cargar las predicciones de la liga."
+        onRetry={insights.retry}
+      />
     );
   }
   if (insights.races.length === 0) {

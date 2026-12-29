@@ -5,6 +5,7 @@ import { fetchGrandPrixBoard, fetchGrandPrixSeasonPicks } from '../services/api'
 import { queryKeys } from '../services/queryKeys';
 import type { RaceDriver } from '../types/api';
 import { closedRaces } from '../utils/grandPrixStats';
+import { retryFailed } from './useCustomBracketData';
 
 /**
  * Datos de Más elegidos y del Buscador en una liga de Fórmula 1: los Grandes Premios ya cerrados
@@ -45,5 +46,6 @@ export function useGrandPrixInsights() {
     hasLeague,
     loading: hasLeague && (board.isPending || season.isPending),
     error: board.isLoadingError || season.isLoadingError,
+    retry: () => retryFailed(board, season),
   };
 }

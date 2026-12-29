@@ -128,13 +128,18 @@ describe('useGrandPrixInsights', () => {
     await waitFor(() => expect(result.current.loading).toBe(false));
   });
 
-  it('avisa del error si falla cualquiera de las dos peticiones', async () => {
-    vi.mocked(fetchGrandPrixSeasonPicks).mockRejectedValue(new Error('sin red'));
+  it('avisa del error si falla cualquiera de las dos peticiones y reintenta solo esa', async () => {
+    vi.mocked(fetchGrandPrixSeasonPicks).mockRejectedValueOnce(new Error('sin red'));
 
     const result = render();
 
     await waitFor(() => expect(result.current.error).toBe(true));
     expect(result.current.races).toEqual([]);
+
+    void result.current.retry();
+    await waitFor(() => expect(result.current.races).toHaveLength(1));
+    expect(result.current.error).toBe(false);
+    expect(fetchGrandPrixBoard).toHaveBeenCalledTimes(1);
   });
 
   it('sin liga activa no pide nada ni se queda cargando', () => {

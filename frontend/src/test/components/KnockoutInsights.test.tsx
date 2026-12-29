@@ -153,6 +153,7 @@ describe('Aviso antes de enseñar las estadísticas de un cuadro', () => {
       nextLockAt: null,
       loading: false,
       error: false,
+      retry: vi.fn(),
       hasLeague: true,
       groupId: '7',
       leagueName: 'Champions',
@@ -181,10 +182,11 @@ describe('Aviso antes de enseñar las estadísticas de un cuadro', () => {
     expect(screen.getByText('No hay ninguna liga seleccionada')).toBeInTheDocument();
     unmount();
 
-    const failed = gate({ error: true });
-    expect(
-      screen.getByText('No se han podido cargar las predicciones de la liga'),
-    ).toBeInTheDocument();
+    const retry = vi.fn();
+    const failed = gate({ error: true, retry });
+    expect(screen.getByRole('alert')).toHaveTextContent('No se pudieron cargar las predicciones');
+    fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+    expect(retry).toHaveBeenCalledOnce();
     failed.unmount();
 
     gate({});

@@ -14,6 +14,7 @@ import {
   type PlayerMatch,
 } from '../../utils/tennisSearch';
 import Flag from '../Flag';
+import LoadError from '../LoadError';
 import PaperLoading from '../PaperLoading';
 import WhatsAppIcon from '../WhatsAppIcon';
 import { InsightsNotice } from './InsightCard';
@@ -44,7 +45,7 @@ export default function TennisSearch({
   groupId: string;
   leagueName: string;
 }) {
-  const { data, isPending, error } = useMatchdayStats(groupId);
+  const { data, isPending, error, isLoadingError, refetch } = useMatchdayStats(groupId);
   const [params, setParams] = useSearchParams();
 
   const matches = useMemo(() => data?.matches ?? [], [data]);
@@ -67,13 +68,16 @@ export default function TennisSearch({
   if (isPending) {
     return <PaperLoading label="Cargando el buscador" embedded />;
   }
-  if (error) {
+  if (isApiError(error, 403)) {
     return (
       <InsightsNotice title="No se han podido cargar las predicciones de la liga">
-        {isApiError(error, 403)
-          ? 'Solo los miembros de la liga pueden verlas.'
-          : 'Comprueba la conexión e inténtalo de nuevo.'}
+        Solo los miembros de la liga pueden verlas.
       </InsightsNotice>
+    );
+  }
+  if (isLoadingError) {
+    return (
+      <LoadError message="No se pudieron cargar las predicciones de la liga." onRetry={refetch} />
     );
   }
   if (players.length === 0) {

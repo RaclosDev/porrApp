@@ -2,15 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import DialogBackdrop from '../DialogBackdrop';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
-import {
-  CalendarClock,
-  ClipboardList,
-  LayoutDashboard,
-  Shield,
-  Trophy,
-  TriangleAlert,
-  X,
-} from 'lucide-react';
+import { CalendarClock, ClipboardList, LayoutDashboard, Shield, Trophy, X } from 'lucide-react';
 import { fetchCustomMatches, fetchCustomTeams } from '../../services/api';
 import type { Group } from '../../types/api';
 import { errorMessage } from '../../utils/errors';
@@ -26,10 +18,11 @@ import CustomResultsTab from './custom/CustomResultsTab';
 import AnimatedNumber from '../AnimatedNumber';
 import Tabs from '../Tabs';
 import { isBye, type CustomTab, type SaveAction } from './custom/customCompetition';
-import { firstLoadError } from '../../hooks/useCustomBracketData';
+import { firstLoadError, retryFailed } from '../../hooks/useCustomBracketData';
 import { useCustomLock } from '../../hooks/useCustomLock';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { FormError } from '../Field';
+import LoadError from '../LoadError';
 import { SectionDraftContext, useSectionDrafts } from '../league/sectionDraft';
 import { confirmAction } from '../../utils/confirmAction';
 import { leaveDialog, useUnloadWarning } from '../../utils/unsavedChanges';
@@ -234,11 +227,10 @@ export default function CustomCompetitionEditor({
               ))}
             </div>
           ) : loadError ? (
-            <div className="league-admin-empty" role="alert">
-              <TriangleAlert size={20} aria-hidden="true" />
-              <strong>No se pudo cargar la competición</strong>
-              <span>{errorMessage(loadError, 'Vuelve a abrirla para intentarlo de nuevo.')}</span>
-            </div>
+            <LoadError
+              message="No se pudo cargar la competición."
+              onRetry={() => retryFailed(teamsQuery, matchesQuery)}
+            />
           ) : (
             <fieldset
               disabled={busy}
