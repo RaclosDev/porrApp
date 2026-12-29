@@ -390,6 +390,15 @@ describe('groupStageTournament', () => {
     expect(tournament.groupWinner('B')).toBeNull();
   });
 
+  it('un partido cancelado no deja el grupo sin terminar', () => {
+    const { España, Italia, Chile, Perú } = finishedGroups.A;
+    const A = { España: { ...España, mp: 2 }, Italia, Chile, Perú: { ...Perú, mp: 2 } };
+    expect(groupStageTournament(groupsOnly, { A }, false).groupWinner('A')).toBeNull();
+    A.España.cancelled = 1;
+    A.Perú.cancelled = 1;
+    expect(groupStageTournament(groupsOnly, { A }, false).groupWinner('A')).toBe('España');
+  });
+
   it('con todos los grupos terminados, el tercero pasa si está entre los mejores', () => {
     const all = { A: finishedGroups.A, B: finishedGroups.A };
     const tournament = groupStageTournament({ ...groupsOnly, thirds: ['Italia'] }, all, false);

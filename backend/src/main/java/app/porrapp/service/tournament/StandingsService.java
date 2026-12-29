@@ -6,6 +6,7 @@ import app.porrapp.model.CompetitionTeam;
 import app.porrapp.model.TournamentFormat;
 import app.porrapp.model.GroupStanding;
 import app.porrapp.model.Match;
+import app.porrapp.model.MatchStatusNormalized;
 import app.porrapp.model.Team;
 import app.porrapp.repository.GroupStandingRepository;
 import app.porrapp.repository.MatchRepository;
@@ -82,7 +83,8 @@ public class StandingsService {
 
     /**
      * Grupos de un torneo: grupo → equipo → estadística (pts, diff, gls, mp, fp, pos, status). El tercero
-     * de cada grupo lleva además {@code third}: su puesto entre los terceros según el reglamento del torneo.
+     * de cada grupo lleva además {@code third}: su puesto entre los terceros según el reglamento del torneo; y quien
+     * tiene partidos de grupo cancelados, cuántos ({@code cancelled}).
      */
     @org.springframework.cache.annotation.Cacheable(value = "officialPoints", key = "#competition.id", sync = true)
     public Map<String, Map<String, Map<String, Integer>>> getGroupPoints(Competition competition) {
@@ -105,6 +107,15 @@ public class StandingsService {
                     }
                     if (!hasPositions && teams.size() >= 3) unplacedThirds.add(teams.get(2));
                 });
+
+        for (Match match : matchRepository.findByCompetitionIdAndStatus(competition.getId(), MatchStatusNormalized.CANCELLED)) {
+            if (!"group".equalsIgnoreCase(match.getRound()) || match.getGroupName() == null) continue;
+            Map<String, Map<String, Integer>> group = result.getOrDefault(match.getGroupName().toUpperCase().trim(), Map.of());
+            for (Team team : Arrays.asList(match.getHomeTeam(), match.getAwayTeam())) {
+                Map<String, Integer> stats = team == null ? null : group.get(teamKey(team));
+                if (stats != null) stats.merge("cancelled", 1, Integer::sum);
+            }
+        }
 
         boolean eliminatesThirds = format.ranksThirds() && !hasPositions && unplacedThirds.size() >= format.bestThirds();
         if (placedThirds.isEmpty() && !eliminatesThirds) return result;
@@ -133,7 +144,11 @@ public class StandingsService {
 
     /** Nombre del equipo sin los caracteres que la web quita de sus claves ({@code teamKey}). */
     private static String teamKey(GroupStanding standing) {
-        return standing.getTeam().getName().replaceAll("[.#$\\[\\]]", "");
+        return teamKey(standing.getTeam());
+    }
+
+    private static String teamKey(Team team) {
+        return team.getName().replaceAll("[.#$\\[\\]]", "");
     }
 
     private static Map<String, Integer> statsOf(GroupStanding gs) {
@@ -296,7 +311,8 @@ public class StandingsService {
 
         List<Match> groupMatches = allMatches.stream().filter(m -> "group".equalsIgnoreCase(m.getRound())).toList();
         boolean groupStageDone = !groupMatches.isEmpty()
-                && groupMatches.stream().allMatch(m -> Boolean.TRUE.equals(m.getFinished()));
+                && groupMatches.stream().allMatch(m -> Boolean.TRUE.equals(m.getFinished())
+                        || m.getStatus() == MatchStatusNormalized.CANCELLED);
         // Con sus partidos jugados ya no suben más; los de arriba, si acaso, sumarán.
         boolean worstPlayed = worst.stream()
                 .allMatch(gs -> orZero(gs.getMatchesPlayed()) >= format.groupMatchesPerTeam());

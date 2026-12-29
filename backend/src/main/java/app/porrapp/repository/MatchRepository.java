@@ -83,6 +83,9 @@ public interface MatchRepository extends JpaRepository<Match, Long> {
     @Query("UPDATE Match m SET m.scoringPending = :pending WHERE m.id = :id")
     int setScoringPending(@Param("id") Long id, @Param("pending") boolean pending);
 
+    @EntityGraph(attributePaths = {"homeTeam", "awayTeam"})
+    List<Match> findByCompetitionIdAndStatus(Long competitionId, app.porrapp.model.MatchStatusNormalized status);
+
     /** Partidos de una competición con una ronda numerada ("Jornada 12"). */
     @EntityGraph(attributePaths = {"homeTeam", "awayTeam"})
     List<Match> findByCompetitionIdAndRoundStartingWith(Long competitionId, String roundPrefix);

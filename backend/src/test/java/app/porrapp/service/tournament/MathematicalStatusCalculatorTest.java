@@ -184,4 +184,20 @@ class MathematicalStatusCalculatorTest {
         assertEquals(5, status.get(1L), "A está entre los dos primeros pase lo que pase, pero no sabe en qué puesto");
         assertEquals(5, status.get(2L));
     }
+
+    @Test
+    @DisplayName("Un partido cancelado no deja abierto el grupo")
+    void aCancelledMatchIsNotPending() {
+        Team a = createTeam(1L, "A");
+        Team b = createTeam(2L, "B");
+        Team c = createTeam(3L, "C");
+        Match missing = Match.builder().homeTeam(b).awayTeam(c).finished(false).build();
+        List<Match> matches = List.of(played(a, 1, 0, b), played(a, 3, 0, c), missing);
+        List<GroupStanding> table = List.of(standing(a, 6, 4, 4, 0), standing(b, 0, -1, 0, 0), standing(c, 0, -3, 0, 0));
+        assertEquals(0, MathematicalStatusCalculator.calculateStatus(table, matches).get(2L));
+
+        missing.setStatus(app.porrapp.model.MatchStatusNormalized.CANCELLED);
+
+        assertEquals(Map.of(1L, 1, 2L, 2, 3L, 3), MathematicalStatusCalculator.calculateStatus(table, matches));
+    }
 }
