@@ -4,6 +4,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { useLandingData } from '../../hooks/useLandingData';
 import { useAppStore } from '../../store/useAppStore';
 import * as api from '../../services/api';
+import type { PredictionData, PredictionSummary } from '../../types/api';
 
 vi.mock('../../services/api', () => ({
   fetchLeaderboard: vi.fn().mockResolvedValue([]),
@@ -58,4 +59,28 @@ it('reads the ranking of the featured public league', async () => {
   const view = mount();
   await waitFor(() => expect(api.fetchLeaderboard).toHaveBeenCalledWith('5'));
   await waitFor(() => expect(view.result.current.leagueName).toBe('Liga abierta'));
+});
+
+it('the most picked champion counts only over predictions that chose a champion', async () => {
+  vi.mocked(api.fetchCompetitions).mockResolvedValue([]);
+  const sent = (key: string, data: PredictionData): PredictionSummary => ({
+    key,
+    hash: key,
+    paid: true,
+    participantName: key,
+    userId: Number(key),
+    predictionName: null,
+    groupId: 5,
+    data,
+  });
+  vi.mocked(api.fetchPredictions).mockResolvedValue([
+    sent('1', { champion: 'España' }),
+    sent('2', { champion: 'Francia' }),
+    sent('3', { champion: 'España' }),
+    sent('4', { groups: { A: ['España', 'Italia', 'Chile'] } }),
+  ]);
+  const view = mount();
+  await waitFor(() =>
+    expect(view.result.current.champion).toEqual({ team: 'España', count: 2, total: 3 }),
+  );
 });
