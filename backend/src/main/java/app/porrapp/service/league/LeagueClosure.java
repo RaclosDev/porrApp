@@ -38,6 +38,12 @@ public class LeagueClosure {
      */
     static final Duration SETTLED_AFTER = Duration.ofDays(7);
 
+    /**
+     * El mismo margen en un cuadro propio con cruces por crear (la final, dos semanas después de las semifinales):
+     * no hay ganador hasta jugarlos, y solo pasado este tiempo se da por abandonado.
+     */
+    static final Duration ABANDONED_AFTER = Duration.ofDays(30);
+
     private static final Pattern CUSTOM_ROUND = Pattern.compile("bracket-([1-9][0-9]?)");
 
     private final MatchRepository matchRepository;
@@ -83,7 +89,8 @@ public class LeagueClosure {
     /**
      * Terminada si todos sus partidos se han jugado (o se cancelaron), alguno se jugó con la liga ya creada
      * y no va a llegar ninguno más: el último es una final, el calendario se conoce entero desde el
-     * principio o ha pasado {@link #SETTLED_AFTER} desde el último.
+     * principio o ha pasado {@link #SETTLED_AFTER} desde el último ({@link #ABANDONED_AFTER} si a un cuadro propio le
+     * faltan cruces).
      */
     static boolean isFinished(Edition edition, List<Match> calendar, Instant now) {
         if (calendar.isEmpty() || !allClosed(calendar)) return false;
@@ -105,7 +112,9 @@ public class LeagueClosure {
         }
         boolean fixedCalendar = calendar.stream().map(Match::getCompetition).filter(Objects::nonNull).distinct()
                 .allMatch(LeagueClosure::hasFixedCalendar);
-        return fixedCalendar || last.getMatchDate().isBefore(now.minus(SETTLED_AFTER));
+        boolean bracketStarted = own && calendar.stream()
+                .anyMatch(match -> match.getRound() != null && CUSTOM_ROUND.matcher(match.getRound()).matches());
+        return fixedCalendar || last.getMatchDate().isBefore(now.minus(bracketStarted ? ABANDONED_AFTER : SETTLED_AFTER));
     }
 
     /**
