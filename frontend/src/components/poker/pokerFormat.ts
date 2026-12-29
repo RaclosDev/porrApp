@@ -316,8 +316,8 @@ export function pokerStandings(history: PokerSession[], roster: PokerNames = [])
   for (const session of [...history].reverse()) {
     const { results } = session;
     const prizes = fullPrizes(session);
-    // Aplauso: el primer puesto que se queda sin premio.
-    const applausePlace = results.filter((result) => result.prizeCents > 0).length + 1;
+    // Aplauso: el primer puesto que se queda sin premio. En un torneo sin premios no hay.
+    const paidPlaces = results.filter((result) => result.prizeCents > 0).length;
     for (const result of results) {
       const row = players.get(result.playerId) ?? {
         playerId: result.playerId,
@@ -343,7 +343,9 @@ export function pokerStandings(history: PokerSession[], roster: PokerNames = [])
       row.wins += Number(result.place === 1);
       row.podiums += Number(result.place <= 3);
       row.cashes += Number(result.prizeCents > 0);
-      row.applause += Number(result.place === applausePlace && result.prizeCents === 0);
+      row.applause += Number(
+        paidPlaces > 0 && result.place === paidPlaces + 1 && result.prizeCents === 0,
+      );
       row.paid += result.paidCents;
       row.prizes += prizes.get(result.playerId) ?? result.prizeCents;
       row.places += result.place;

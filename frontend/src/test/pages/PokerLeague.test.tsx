@@ -1387,6 +1387,24 @@ it('acumula recompras, add-ons y aplausos por jugador entre torneos cerrados', (
   expect(cell(/Ana/, 'Aplausos')).toHaveTextContent(/^0$/);
 });
 
+it('en un torneo sin premios nadie se lleva el aplauso', () => {
+  const free = {
+    ...session,
+    closedAt: 5000,
+    results: [
+      { ...entries[0], place: 1, paidCents: 0, prizeCents: 0, rebuys: 0, addOns: 0 },
+      { ...entries[1], place: 2, paidCents: 0, prizeCents: 0, rebuys: 0, addOns: 0 },
+    ],
+  };
+  render(<PokerStatistics sessions={[free]} />);
+  statsTab('Podios');
+  const index = screen
+    .getAllByRole('columnheader')
+    .findIndex((header) => header.textContent === 'Aplausos');
+  const row = screen.getByRole('row', { name: /Ana/ });
+  expect(within(row).getAllByRole('cell')[index - 1]).toHaveTextContent(/^0$/);
+});
+
 it('ordena cada columna por su valor y alterna el sentido sin cambiar el podio', () => {
   const ana = { ...entries[0], place: 1, paidCents: 1000, prizeCents: 100, rebuys: 3, addOns: 2 };
   const luis = { ...entries[1], place: 2, paidCents: 100, prizeCents: 900, rebuys: 10, addOns: 0 };
