@@ -10,6 +10,7 @@ import { ApiError } from '../../services/apiError';
 import type { PokerLeagueData, PokerSession } from '../../services/endpoints/poker';
 import { request } from '../../services/http';
 import { confirmAction } from '../../utils/confirmAction';
+import { historySettled } from '../historySettled';
 import { setValue } from '../selectMenu';
 
 vi.mock('../../services/http', () => ({ request: vi.fn() }));
@@ -63,7 +64,8 @@ const league: PokerLeagueData = {
   serverNow: 1_000,
 };
 
-beforeEach(() => {
+beforeEach(async () => {
+  await historySettled();
   window.matchMedia = vi.fn().mockImplementation((query: string) => ({
     matches: false,
     media: query,
