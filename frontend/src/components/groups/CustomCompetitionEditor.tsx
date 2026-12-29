@@ -107,7 +107,7 @@ export default function CustomCompetitionEditor({
     if (target instanceof HTMLElement) target.focus();
   }, [busy]);
 
-  const save: SaveAction = async (action, success) => {
+  const save: SaveAction = async (action, success, ask) => {
     const origin = document.activeElement;
     const row = origin?.closest('li');
     focusBack.current = [
@@ -120,6 +120,7 @@ export default function CustomCompetitionEditor({
     setBusy(true);
     setError('');
     try {
+      if (ask && !(await ask())) return false;
       await action();
       // Inicio, Resultados y Mi porra leen estas mismas consultas.
       await Promise.all(

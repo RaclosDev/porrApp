@@ -5,8 +5,15 @@ import { formatMatchDate as formatDate } from '../../../utils/matchday';
 
 export type CustomTab = 'summary' | 'teams' | 'matches' | 'results';
 
-/** Ejecuta un cambio contra la API, refresca los datos y avisa; devuelve si se ha guardado. */
-export type SaveAction = (action: () => Promise<unknown>, success: string) => Promise<boolean>;
+/**
+ * Ejecuta un cambio contra la API, refresca los datos y avisa; devuelve si se ha guardado. `ask` va antes, ya con todo
+ * apagado: si contesta que no, no se cambia nada.
+ */
+export type SaveAction = (
+  action: () => Promise<unknown>,
+  success: string,
+  ask?: () => Promise<boolean>,
+) => Promise<boolean>;
 
 /** Lleva el foco a un botón o campo que vuelve a estar disponible en el siguiente repintado. */
 export const focusSoon = (id: string) =>

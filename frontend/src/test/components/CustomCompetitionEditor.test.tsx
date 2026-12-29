@@ -621,6 +621,46 @@ describe('CustomCompetitionEditor', () => {
     );
   });
 
+  it.each([
+    ['añadir un partido', /Partidos/, 'Añadir partido'],
+    ['adelantar un resultado', /Resultados/, 'Guardar resultado de Leones – Tigres'],
+    ['quitar un resultado', /Resultados/, 'Quitar resultado de Leones – Tigres'],
+  ])('al %s se apaga mientras pregunta qué se cierra', async (what, tab, name) => {
+    const finished = what.startsWith('quitar');
+    api.fetchCustomMatches.mockResolvedValue([
+      match({ id: 20, date: '2099-01-01T18:00:00Z', finished, homeScore: 1, awayScore: 0 }),
+    ]);
+    api.fetchPredictions.mockResolvedValue([{ key: '1', data: null }]);
+    let answer = (_: object) => {};
+    api.fetchMatchChangeEffect.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    vi.mocked(confirmAction).mockReset().mockResolvedValue(false);
+    setup('MATCH_DAY');
+    await openTab(tab);
+    if (name === 'Añadir partido') {
+      fireEvent.change(await screen.findByLabelText('Fecha y hora'), {
+        target: { value: '2026-01-02T20:00' },
+      });
+      chooseOption(getSelectMenu('Local'), '1');
+      chooseOption(getSelectMenu('Visitante'), '2');
+    } else if (finished) {
+      fireEvent.click(await screen.findByRole('button', { name: 'Todos' }));
+    }
+    const button = await screen.findByRole('button', { name });
+    fireEvent.click(button);
+    await waitFor(() => expect(button).toBeDisabled());
+
+    await act(async () => answer({ closes: true, reopens: false }));
+    await waitFor(() => expect(confirmAction).toHaveBeenCalledOnce());
+    await waitFor(() => expect(button).toBeEnabled());
+    expect(api.addCustomMatch).not.toHaveBeenCalled();
+    expect(api.setCustomResult).not.toHaveBeenCalled();
+    expect(api.clearCustomResult).not.toHaveBeenCalled();
+  });
+
   it('pide el ganador del desempate en una eliminatoria empatada', async () => {
     api.fetchCustomMatches.mockResolvedValue([
       match({ id: 20, round: 'bracket-1', groupName: null }),
