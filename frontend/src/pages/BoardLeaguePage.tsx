@@ -9,6 +9,7 @@ import GameEditor from '../components/board/GameEditor';
 import { RosterAvatar } from '../components/RosterFaces';
 import GamePicker from '../components/board/GamePicker';
 import { chooseWithArrows, focusOnMount } from '../components/board/radioKeys';
+import { alreadySaved, fieldChanges } from '../components/board/gameChanges';
 import { formatDay, leaguePointsSummary, rulesSummary } from '../components/board/boardFormat';
 import { withoutNight, withoutPlayer } from '../components/board/boardOptimistic';
 import { useBoardLeague } from '../hooks/useBoardLeague';
@@ -61,6 +62,8 @@ function Players({ board, league }: { board: Board; league: BoardLeague }) {
   const [editing, setEditing] = useState<number | null>(null);
   const [rename, setRename] = useState('');
   const [mergeInto, setMergeInto] = useState<number | ''>('');
+  // Al cerrarse el editor, el foco va a la fila de quien queda.
+  const [closedOn, setClosedOn] = useState<number | null>(null);
   const editingPlayer = league.players.find((player) => player.id === editing);
   // Dos con cuenta son dos personas: el servidor no los junta.
   const mergeable = league.players.filter(
@@ -80,7 +83,9 @@ function Players({ board, league }: { board: Board; league: BoardLeague }) {
               <button
                 type="button"
                 className="create-league-link"
+                ref={closedOn === player.id ? focusOnMount : undefined}
                 onClick={() => {
+                  setClosedOn(null);
                   setEditing(player.id === editing ? null : player.id);
                   setRename(player.name);
                   setMergeInto('');
@@ -126,7 +131,11 @@ function Players({ board, league }: { board: Board; league: BoardLeague }) {
                   () => renameBoardPlayer(league.id, editingPlayer.id, rename),
                   'No se pudo cambiar',
                 )
-                .then((next) => next && setEditing(null));
+                .then((next) => {
+                  if (!next) return;
+                  setEditing(null);
+                  setClosedOn(editingPlayer.id);
+                });
             }}
           >
             <input
@@ -175,7 +184,9 @@ function Players({ board, league }: { board: Board; league: BoardLeague }) {
                         () => mergeBoardPlayer(league.id, editingPlayer.id, Number(mergeInto)),
                         'No se pudieron juntar',
                       );
-                      if (next) setEditing(null);
+                      if (!next) return;
+                      setEditing(null);
+                      setClosedOn(Number(mergeInto));
                     }}
                   >
                     Juntar
@@ -277,12 +288,14 @@ function EditGame({
       const now = data?.games.find((item) => item.id === game.id);
       // El 409 era por otra cosa: hay un torneo de este juego en marcha.
       if (!now || now.version === expectedVersion) throw reason;
+      if (alreadySaved(now, value)) return data ?? null;
       const sure = await confirmAction({
         title: 'Otro ha cambiado este juego',
         message: `Ahora está así: ${now.name}`,
         details: [
           rulesSummary(now.sheet, now.rules),
           `Puntos de liga: ${leaguePointsSummary(now.rules, now.sheet)}`,
+          ...fieldChanges(opened.rules, now.rules),
         ],
         confirmLabel: 'Guardar lo mío',
         cancelLabel: 'Volver',

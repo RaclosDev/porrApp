@@ -431,4 +431,29 @@ describe('hoja de una partida', () => {
     );
     expect(screen.getByText('Empate')).toBeInTheDocument();
   });
+
+  it('empatados en el primero comparten cromo; con puntos a mano distintos, cada uno el suyo', () => {
+    const tie = finished(match('FINAL'));
+    const sheet = (points: number[]) => (
+      <MatchSheet
+        match={{
+          ...tie,
+          sides: tie.sides.map((side, index) => ({
+            ...side,
+            placement: index < 2 ? 1 : 3,
+            leaguePoints: points[index],
+          })),
+          state: { ...tie.state, sides: tie.state.sides.map((side) => ({ ...side, total: 4 })) },
+        }}
+        names={names}
+      />
+    );
+    const { rerender } = render(sheet([2, 2, 0]));
+    const cards = () =>
+      within(screen.getByRole('list', { name: 'Podio de la partida' })).getAllByRole('listitem');
+    expect(cards()).toHaveLength(2);
+    expect(cards()[0]).toHaveTextContent(/Ana y Bea.*Empate · 2/);
+    rerender(sheet([5, 2, 0]));
+    expect(cards()).toHaveLength(3);
+  });
 });
