@@ -41,11 +41,11 @@ export const hasShapeOf = (state: BracketState, format: TournamentFormat): boole
   BRACKET_ROUNDS[firstRoundIndex(state)] === format.firstRound &&
   firstRoundMatches(state).length === format.firstKnockoutRound.length;
 
-/** Nombres de los dos equipos de un cruce, si ya están los dos. */
-const matchPair = (m: BracketMatch | null): string[] | undefined => {
-  const home = m?.home?.name;
-  const away = m?.away?.name;
-  return home && away ? [home, away] : undefined;
+/** Nombres de los dos equipos de un cruce; con uno solo, también: llegar a la final ya puntúa. */
+const matchPair = (m: BracketMatch | null): TeamPair | undefined => {
+  const home = m?.home?.name ?? null;
+  const away = m?.away?.name ?? null;
+  return home || away ? [home, away] : undefined;
 };
 
 /** Cruces de una ronda con los huecos («1º Grupo A»…) como null. */

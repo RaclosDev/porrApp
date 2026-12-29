@@ -9,6 +9,7 @@ import {
   isEmptyBracket,
   officialGroupStatus,
 } from '../../utils/bracketEditor';
+import { reconstructBracketState } from '../../utils/bracketDraft';
 
 const standing = (status: number): TeamStanding => ({
   pts: 0,
@@ -68,6 +69,24 @@ describe('bracketEditor', () => {
     });
     expect(data.r32).toHaveLength(16);
     expect(data.r32?.every(([home, away]) => home === null && away === null)).toBe(true);
+  });
+
+  it('con un solo finalista elegido, también se envía', () => {
+    const state = {
+      ...getDefaultBracketState(),
+      final: { id: 'FINAL', home: null, away: { name: 'México' } },
+    };
+    const data = buildBracketPrediction({
+      state,
+      userName: 'Ana',
+      predictionName: '',
+      topScorer: '',
+      groups: {},
+      thirds: [],
+      knockoutsOnly: true,
+    });
+    expect(data.final).toEqual([null, 'México']);
+    expect(reconstructBracketState(data)?.final?.away?.name).toBe('México');
   });
 
   it('reads the mathematical status of a team in its group', () => {
