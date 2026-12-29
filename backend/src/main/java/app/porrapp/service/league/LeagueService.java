@@ -203,7 +203,8 @@ public class LeagueService {
     @Transactional
     @CacheEvict(value = {"userGroups", "groupById", "groupByCode", "leaderboard"}, allEntries = true)
     public Set<Long> deleteLeague(Long groupId, String email) {
-        League group = LeagueAdmins.require(leagueRepository, groupId, email);
+        // La liga se bloquea antes que sus predicciones y miembros, en el mismo orden que al salir o expulsar.
+        League group = LeagueAdmins.requireLocked(leagueRepository, groupId, email);
         if (!group.isCreator(email)) {
             throw BusinessException.forbidden("Solo el creador puede borrar la liga.");
         }

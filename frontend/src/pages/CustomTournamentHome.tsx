@@ -161,19 +161,6 @@ export default function CustomTournamentHome() {
             />
           )}
 
-          {activePanel && (
-            <div className="flex flex-col items-center mb-2.5 relative z-[50]">
-              <BracketInfoPanel activePanel={activePanel} setActivePanel={setActivePanel}>
-                <LiveMatchesPanel
-                  liveMatches={[]}
-                  matchRadar={radar}
-                  maxNext={3}
-                  showStats={false}
-                />
-              </BracketInfoPanel>
-            </div>
-          )}
-
           {layout.final ? (
             <ResultBracket
               layout={layout}
@@ -187,6 +174,12 @@ export default function CustomTournamentHome() {
             </p>
           )}
         </div>
+      )}
+
+      {!loading && !loadError && activePanel && (
+        <BracketInfoPanel activePanel={activePanel} setActivePanel={setActivePanel}>
+          <LiveMatchesPanel liveMatches={[]} matchRadar={radar} maxNext={3} showStats={false} />
+        </BracketInfoPanel>
       )}
     </section>
   );

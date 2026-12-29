@@ -29,6 +29,15 @@ public final class LeagueAdmins {
         return require(league, email, forbidden);
     }
 
+    /**
+     * Como {@link #require(LeagueRepository, Long, String)}, con la fila de la liga bloqueada hasta el final de la
+     * transacción. Va lo primero, antes de leer la liga de otra forma: si no, valdría lo que se leyó sin esperar.
+     */
+    static League requireLocked(LeagueRepository leagues, Long leagueId, String email) {
+        League league = leagues.findWithLockById(leagueId).orElseThrow(() -> BusinessException.notFound(NOT_FOUND));
+        return require(league, email, DEFAULT_FORBIDDEN);
+    }
+
     /** Para quien ya tiene la liga cargada: pasa si la administra {@code email}; si no, 403. */
     public static League require(League league, String email, String forbidden) {
         if (league == null || !league.isAdmin(email)) {

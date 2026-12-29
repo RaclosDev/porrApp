@@ -24,6 +24,20 @@ export const leaveDialog = (message: string): ConfirmOptions => ({
 /** Da por perdidos los cambios sin guardar: se llama tras confirmar que se sale de todos modos. */
 export const discardUnsavedChanges = () => useUnsavedChangesStore.setState({ pending: new Map() });
 
+/** Mientras `dirty`, el navegador pide confirmación antes de cerrar o recargar la pestaña. */
+export function useUnloadWarning(dirty: boolean) {
+  useEffect(() => {
+    if (!dirty) return undefined;
+    // El navegador muestra su propio texto: solo deja pedir la confirmación.
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
+}
+
 /**
  * Declara que la pantalla tiene cambios de predicción sin guardar mientras `dirty` sea cierto. Con
  * ellos, `LeaveGuard` pide confirmación antes de ir a otra pantalla y el navegador antes de cerrar o
@@ -32,6 +46,7 @@ export const discardUnsavedChanges = () => useUnsavedChangesStore.setState({ pen
  * @param message - Qué se pierde al salir, para el diálogo de confirmación.
  */
 export function useUnsavedChanges(dirty: boolean, message: string) {
+  useUnloadWarning(dirty);
   useEffect(() => {
     if (!dirty) return undefined;
     const key = Symbol('unsaved');
@@ -41,16 +56,7 @@ export function useUnsavedChanges(dirty: boolean, message: string) {
         change(pending);
         return { pending };
       });
-    // El navegador muestra su propio texto: solo deja pedir la confirmación.
-    const warn = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = '';
-    };
     update((pending) => pending.set(key, message));
-    window.addEventListener('beforeunload', warn);
-    return () => {
-      window.removeEventListener('beforeunload', warn);
-      update((pending) => pending.delete(key));
-    };
+    return () => update((pending) => pending.delete(key));
   }, [dirty, message]);
 }

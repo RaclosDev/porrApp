@@ -79,7 +79,8 @@ public class LeagueMembershipService {
             @org.springframework.cache.annotation.CacheEvict(value = "groupById", key = "#groupId"),
             @org.springframework.cache.annotation.CacheEvict(value = "groupByCode", allEntries = true)})
     public void leave(Long groupId, String email) {
-        League group = leagueRepository.findById(groupId)
+        // Bloqueada, como al ceder: si se la están cediendo a quien sale, la liga no se queda sin dueño dentro.
+        League group = leagueRepository.findWithLockById(groupId)
             .orElseThrow(() -> BusinessException.notFound("Liga no encontrada"));
 
         if (group.getAdminUser().getGoogleEmail().equalsIgnoreCase(email)) {
@@ -183,7 +184,7 @@ public class LeagueMembershipService {
             @org.springframework.cache.annotation.CacheEvict(value = "groupById", key = "#groupId"),
             @org.springframework.cache.annotation.CacheEvict(value = "groupByCode", allEntries = true)})
     public void kick(Long groupId, Long targetUserId, String email) {
-        League group = LeagueAdmins.require(leagueRepository, groupId, email);
+        League group = LeagueAdmins.requireLocked(leagueRepository, groupId, email);
 
         if (group.getAdminUser() != null && group.getAdminUser().getId().equals(targetUserId)) {
             throw BusinessException.badRequest("No puedes expulsar al administrador creador de la liga.");

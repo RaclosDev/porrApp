@@ -424,6 +424,26 @@ describe('GroupMembersModal', () => {
     fireEvent.submit(importe.closest('form')!);
     expect(await screen.findByText('Sin conexión')).toBeInTheDocument();
     expect(importe).toHaveValue('5 € a Ana');
+
+    // Al reintentar y guardarse, el error se va.
+    api.updateGroupEntryFeeNote.mockResolvedValue({ id: 1 });
+    fireEvent.submit(importe.closest('form')!);
+    await waitFor(() => expect(api.updateGroupEntryFeeNote).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByText('Sin conexión')).not.toBeInTheDocument());
+  });
+
+  it('activar la cuota quita el error del intento anterior', async () => {
+    api.updateGroupEntryFee
+      .mockReset()
+      .mockRejectedValueOnce(new Error('Sin conexión'))
+      .mockResolvedValue({ id: 1, entryFee: false });
+    setup({ onEntryFeeChanged: vi.fn() });
+    await screen.findByText('Bruno');
+    fireEvent.click(screen.getByRole('switch', { name: /Cuota de inscripción/ }));
+    expect(await screen.findByText('Sin conexión')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('switch', { name: /Cuota de inscripción/ }));
+    await waitFor(() => expect(api.updateGroupEntryFee).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByText('Sin conexión')).not.toBeInTheDocument());
   });
 
   it('al guardar la puntuación, el foco pasa a su pestaña', async () => {

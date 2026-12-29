@@ -434,6 +434,15 @@
       padding: 9px 10px;
     }
 
+    /* En un tercio del ancho, «Pendientes» no cabe con el icono. */
+    .league-admin-stat > span {
+      letter-spacing: 0;
+    }
+
+    .league-admin-stat > span > svg {
+      display: none;
+    }
+
     .league-admin-stat strong {
       font-size: 1.25rem;
     }

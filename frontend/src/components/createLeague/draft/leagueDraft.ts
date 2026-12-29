@@ -32,6 +32,8 @@ export interface LeagueDraft {
   poolFormat: PoolFormat | null;
   /** Temporada completa: las fases que se juegan (zonas, jornadas y eliminatorias). */
   seasonPhases: SeasonPhase[];
+  /** Competición de la que ya se propusieron las fases: con la misma, quedarse sin ninguna es decisión de quien crea. */
+  phasesCompetitionId: number | null;
   lockMode: CustomLockMode | null;
   /** Margen tal como se escribe en el campo. */
   lockAmount: string;
@@ -71,6 +73,7 @@ export const emptyDraft = (): LeagueDraft => ({
   customName: '',
   poolFormat: null,
   seasonPhases: [],
+  phasesCompetitionId: null,
   lockMode: null,
   lockAmount: '0',
   lockUnit: 'hours',

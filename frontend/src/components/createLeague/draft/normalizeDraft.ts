@@ -90,13 +90,18 @@ function normalizeFormat(next: LeagueDraft, ctx: DraftContext) {
     next.poolFormat =
       formatsOffered(next, ctx).find((format) => !formatUnavailableReason(format, next, ctx)) ??
       null;
-  // Temporada completa: se quitan las fases que ya no se pueden jugar y, sin ninguna, se marcan todas las
-  // que se pueden.
+  // Temporada completa: se quitan las fases que ya no se pueden jugar. Al elegir el modo o cambiar de
+  // competición, sin ninguna, se marcan todas las que se pueden; si las quita quien crea, se quedan quitadas.
   if (next.poolFormat === 'SEASON') {
     const available = seasonPhasesAvailable(next, ctx);
     const kept = next.seasonPhases.filter((phase) => available.includes(phase));
-    next.seasonPhases = kept.length ? kept : available;
-  } else if (next.seasonPhases.length) next.seasonPhases = [];
+    const proposed = next.phasesCompetitionId === next.competitionId;
+    next.seasonPhases = kept.length || proposed ? kept : available;
+    next.phasesCompetitionId = next.competitionId;
+  } else {
+    if (next.seasonPhases.length) next.seasonPhases = [];
+    next.phasesCompetitionId = null;
+  }
 }
 
 function normalizeLock(next: LeagueDraft, ctx: DraftContext) {

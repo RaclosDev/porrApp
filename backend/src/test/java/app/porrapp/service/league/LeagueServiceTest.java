@@ -354,7 +354,7 @@ class LeagueServiceTest {
     @Test
     @DisplayName("deleteLeague rechaza si un usuario cualquiera intenta borrar la liga")
     void deleteGroup_ThrowsIfNotAdmin() {
-        when(leagueRepository.findById(10L)).thenReturn(Optional.of(league));
+        when(leagueRepository.findWithLockById(10L)).thenReturn(Optional.of(league));
 
         assertThrows(BusinessException.class, () ->
                 leagueService.deleteLeague(10L, "stranger@test.com"));
@@ -365,7 +365,7 @@ class LeagueServiceTest {
     @Test
     @DisplayName("deleteLeague devuelve los miembros que tenía, sin quien la borra")
     void deleteLeagueReturnsTheOtherMembers() {
-        when(leagueRepository.findById(10L)).thenReturn(Optional.of(league));
+        when(leagueRepository.findWithLockById(10L)).thenReturn(Optional.of(league));
         when(membershipRepository.findUserIdsByLeagueId(10L)).thenReturn(List.of(1L, 2L, 3L));
 
         assertEquals(java.util.Set.of(2L, 3L), leagueService.deleteLeague(10L, "admin@test.com"));

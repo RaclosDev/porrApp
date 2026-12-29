@@ -21,8 +21,12 @@ export default function ExtraFields({
   const name = multiple ? 'recompras' : 'add-on';
   const perPlayer = multiple ? 'Recompras por jugador' : 'Add-ons por jugador';
   const unlimited = extra?.limit === null;
+  // Una casilla vacía se resume con una raya.
   const summary = extra
-    ? `${(extra.costCents / 100).toLocaleString('es-ES')} € → ${chips(extra.chips)} fichas · hasta el ${cutoffText(settings.levels, extra.throughLevel)}`
+    ? `${(extra.costCents / 100).toLocaleString('es-ES')} € → ${chips(extra.chips)} fichas · hasta el ${cutoffText(settings.levels, extra.throughLevel)}`.replaceAll(
+        'NaN',
+        '–',
+      )
     : multiple
       ? 'Quien se quede sin fichas puede volver a comprar.'
       : 'Una compra extra de fichas para todos; tú decides cuántas por jugador.';

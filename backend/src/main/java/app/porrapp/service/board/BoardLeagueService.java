@@ -160,7 +160,7 @@ public class BoardLeagueService {
     @Transactional
     public void leave(String email, Long leagueId) {
         Long userId = access.userId(email);
-        League league = access.visible(userId, leagueId);
+        League league = access.visibleLocked(userId, leagueId);
         if (league.isAdmin(userId) && userId.equals(league.getAdminUserId())) {
             throw BusinessException.badRequest("Eres quien la creó: bórrala si ya no la quieres");
         }

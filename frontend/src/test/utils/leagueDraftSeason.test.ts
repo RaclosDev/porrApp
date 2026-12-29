@@ -73,6 +73,23 @@ describe('temporada completa en el asistente', () => {
     expect(draft.seasonPhases).toEqual(['MATCHDAYS']);
   });
 
+  it('quitar la última fase la deja quitada y pide marcar una; al cambiar de competición se vuelven a proponer', () => {
+    const base = ctxWith(champions());
+    const ctx = { competitions: [...base.competitions, champions({ id: 3, name: 'Europa' })] };
+    const none = normalizeDraft(
+      { ...draftOn(ctx, { poolFormat: 'SEASON' }), seasonPhases: [] },
+      ctx,
+    );
+
+    expect(none.seasonPhases).toEqual([]);
+    expect(normalizeDraft(none, ctx).seasonPhases).toEqual([]);
+    expect(validateStep('format', none, ctx)).toEqual({ seasonPhases: 'Marca al menos una fase.' });
+    const all = ['STANDINGS', 'MATCHDAYS', 'KNOCKOUTS'];
+    expect(normalizeDraft({ ...none, competitionId: 3 }, ctx).seasonPhases).toEqual(all);
+    const matchday = normalizeDraft({ ...none, poolFormat: 'MATCH_DAY' }, ctx);
+    expect(normalizeDraft({ ...matchday, poolFormat: 'SEASON' }, ctx).seasonPhases).toEqual(all);
+  });
+
   it('hace falta al menos una fase, y otro formato no lleva fases', () => {
     const ctx = ctxWith(champions());
 

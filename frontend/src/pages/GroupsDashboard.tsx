@@ -157,14 +157,23 @@ export default function GroupsDashboard() {
   // Lo que cambie otro administrador (cuota, competiciones, permisos) llega al panel abierto. El nombre y
   // las normas no: el panel los compara con lo escrito y daría por cambiado lo que nadie ha tocado.
   const listedGroup = groups.find((group) => group.id === selectedGroupForMembers?.id);
+  // Si la liga ya no está (te han expulsado o la han borrado), el panel se cierra.
+  const listKnown = !loading && !groupsError;
   useEffect(() => {
-    if (!listedGroup) return;
+    if (!listedGroup) {
+      // Se mira la que hay abierta de verdad: puede acabar de abrirse en este mismo render.
+      if (listKnown)
+        setSelectedGroupForMembers((prev) =>
+          prev && groups.some((group) => group.id === prev.id) ? prev : null,
+        );
+      return;
+    }
     setSelectedGroupForMembers((prev) =>
       prev && prev.id === listedGroup.id
         ? { ...listedGroup, name: prev.name, rules: prev.rules }
         : prev,
     );
-  }, [listedGroup]);
+  }, [listedGroup, listKnown, groups]);
 
   // Al salir de una liga (o borrarla) su tarjeta se va con el foco dentro: pasa al título.
   const titleRef = useRef<HTMLHeadingElement>(null);

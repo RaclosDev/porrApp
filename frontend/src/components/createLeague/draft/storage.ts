@@ -35,6 +35,7 @@ const VALID: Record<Exclude<keyof LeagueDraft, 'scoring' | 'matches'>, Check> = 
   customName: isString,
   poolFormat: oneOf(POOL_FORMAT_ORDER),
   seasonPhases: listOf(oneOf(SEASON_PHASE_ORDER)),
+  phasesCompetitionId: isNumber,
   lockMode: isString,
   lockAmount: isString,
   lockUnit: oneOf(Object.keys(LOCK_UNIT_MINUTES)),

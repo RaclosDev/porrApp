@@ -81,6 +81,8 @@ export default function PokerLive({
   const [stopped, setStopped] = useState(saved?.stopped ?? false);
   /** Dónde quedó parado: si otro móvil lo toca entretanto, manda lo suyo. */
   const [paused, setPaused] = useState(saved?.paused ?? null);
+  /** «Atrás» mientras se guardaba algo: se vuelve a la mesa en cuanto termine. */
+  const [leaving, setLeaving] = useState(false);
   const [prizeDraft, setPrizeDraft] = useState<PrizeDraft | null>(null);
   /** Cierre pendiente de confirmar: con las fichas de los que siguen o con un único ganador. */
   const [reviewing, setReviewing] = useState<{ by: Closing; table: string } | null>(null);
@@ -253,11 +255,19 @@ export default function PokerLive({
 
   function backToTable() {
     // Mientras se guarda algo, reanudar no saldría.
-    if (busy) return;
+    if (busy) return setLeaving(true);
     clearFinish(session.id);
     setFinishing(false);
-    if (stopped && sameStop(session.clock, paused)) void onCommand('RESUME');
+    // Recién parado, puede que aún no se haya apuntado dónde.
+    if (stopped && sameStop(session.clock, paused ?? session.clock)) void onCommand('RESUME');
   }
+  useEffect(() => {
+    if (!leaving || busy) return;
+    setLeaving(false);
+    if (finishView) backToTable();
+    // Lo demás cambia en cada render; basta con que termine lo que se guardaba.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [leaving, busy]);
   useBackToClose(backToTable, finishView);
 
   return (

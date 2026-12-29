@@ -147,6 +147,29 @@ describe('CustomTournamentHome', () => {
     expect(await selected()).toBe('true');
   });
 
+  it('«Partidos» abierto desde Grupos deja en Grupos al cerrarlo', async () => {
+    vi.mocked(api.fetchCustomTeams).mockResolvedValue([
+      { id: 1, name: 'Rayo', groupName: 'A', logoUrl: null },
+      { id: 2, name: 'Barrio', groupName: 'A', logoUrl: null },
+    ]);
+    vi.mocked(api.fetchCustomMatches).mockResolvedValue([
+      knockout({
+        id: 1,
+        round: 'group',
+        groupName: 'A',
+        home: 'Rayo',
+        away: 'Barrio',
+        date: '2099-11-10T18:00:00Z',
+      }),
+    ]);
+    renderHome();
+    fireEvent.click(await screen.findByRole('tab', { name: 'Partidos' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Partidos en directo' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cerrar' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Grupos' })).toHaveAttribute('aria-selected', 'true');
+  });
+
   it('muestra los descansos y la clasificación de los grupos', async () => {
     vi.mocked(api.fetchCustomTeams).mockResolvedValue([
       { id: 1, name: 'Rayo', groupName: 'A', logoUrl: null },

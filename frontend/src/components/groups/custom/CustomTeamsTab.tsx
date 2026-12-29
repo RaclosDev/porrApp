@@ -6,6 +6,7 @@ import type { Group } from '../../../types/api';
 import Flag from '../../Flag';
 import { focusSoon, type SaveAction } from './customCompetition';
 import Field from '../../Field';
+import { useSectionDraft } from '../../league/sectionDraft';
 
 /** Alta de equipos (con grupo y escudo), cambio de escudo y borrado. */
 export default function CustomTeamsTab({
@@ -28,6 +29,13 @@ export default function CustomTeamsTab({
   const [editingLogo, setEditingLogo] = useState<number | null>(null);
   const [logoDraft, setLogoDraft] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<number | null>(null);
+  // El grupo no cuenta: se conserva a propósito entre altas.
+  const logoTeam = teams.find((team) => team.id === editingLogo);
+  useSectionDraft(
+    'teams',
+    Boolean(name.trim() || logo.trim()) ||
+      (logoTeam !== undefined && logoDraft.trim() !== (logoTeam.logoUrl ?? '')),
+  );
 
   const sections = withGroups
     ? [...new Set(teams.map((team) => team.groupName ?? ''))]
