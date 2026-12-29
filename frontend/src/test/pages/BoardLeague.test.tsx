@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { chooseOption, getSelectMenu } from '../selectMenu';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -258,6 +258,13 @@ beforeEach(() => {
   vi.mocked(request).mockImplementation(async (path, options) =>
     fakeServer(path, options as { method?: string; json?: unknown }),
   );
+});
+
+// El editor abierto al acabar una prueba deja su entrada en el historial, y quitarla lleva un momento: sin
+// esperar, ese «Atrás» puede llegar a la siguiente y cerrarle el suyo.
+afterEach(async () => {
+  cleanup();
+  await waitFor(() => expect(window.history.state?.porrappDialog).toBeUndefined());
 });
 
 describe('Mesa de la liga de juegos', () => {
