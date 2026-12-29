@@ -56,12 +56,9 @@ export default function AppToaster() {
       }}
     >
       {(t) => (
-        // Al irse sigue un segundo en la página, ya invisible: que no se quede con los toques.
-        <div
-          style={t.visible ? undefined : { pointerEvents: 'none' }}
-          onTouchEnd={(event) => closeOnTouch(event, t.id)}
-        >
-          <ToastBar toast={t}>
+        <div onTouchEnd={(event) => closeOnTouch(event, t.id)}>
+          {/* Al irse sigue un segundo en la página, ya invisible: que no se quede con los toques. */}
+          <ToastBar toast={t} style={t.visible ? undefined : { pointerEvents: 'none' }}>
             {({ message }) => {
               const Icon = ICONS[t.type];
               return (
