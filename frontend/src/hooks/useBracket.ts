@@ -293,7 +293,8 @@ export function useBracket(latestSaved?: PredictionSummary) {
         const chosen = await hydration.resolveConflict(activeGroupId);
         if (!chosen) throw e;
         if (chosen === 'local') return send(touched);
-        setHasUnsavedChanges(false);
+        setHasUnsavedChanges(chosen === 'unanswered');
+        if (chosen === 'unanswered') toast.error('Porra sin guardar.');
         return chosen === 'same';
       }
     };

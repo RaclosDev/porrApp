@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import ConfirmDialog from '../../components/ConfirmDialog';
-import { confirmAction } from '../../utils/confirmAction';
+import { askChoice, confirmAction } from '../../utils/confirmAction';
 import { installDoubleTapGuard } from '../../utils/ignoreDoubleTap';
 
 function ask() {
@@ -80,5 +80,37 @@ describe('ConfirmDialog', () => {
     const outside = ask();
     fireEvent.click(screen.getByRole('alertdialog').parentElement!);
     await expect(outside).resolves.toBe(false);
+  });
+
+  it('con dos respuestas, cerrarla o que la tape otra pregunta no cuenta como ninguna', async () => {
+    render(<ConfirmDialog />);
+    const choose = () => {
+      let answer!: Promise<boolean | null>;
+      act(() => {
+        answer = askChoice({
+          title: '¿Cuál?',
+          message: 'Hay dos.',
+          confirmLabel: 'Una',
+          cancelLabel: 'Otra',
+        });
+      });
+      return answer;
+    };
+
+    const other = choose();
+    fireEvent.click(screen.getByRole('button', { name: 'Otra' }));
+    await expect(other).resolves.toBe(false);
+
+    const escaped = choose();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await expect(escaped).resolves.toBeNull();
+
+    const outside = choose();
+    fireEvent.click(screen.getByRole('alertdialog').parentElement!);
+    await expect(outside).resolves.toBeNull();
+
+    const covered = choose();
+    void ask();
+    await expect(covered).resolves.toBeNull();
   });
 });

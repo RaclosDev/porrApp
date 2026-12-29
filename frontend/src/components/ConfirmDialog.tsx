@@ -12,14 +12,14 @@ export default function ConfirmDialog() {
 
   useDialogFocus(dialogRef, {
     active: request !== null,
-    onEscape: () => answerConfirm(false),
+    onEscape: () => answerConfirm(null),
     backCloses: !request?.holdsNavigation,
   });
 
   if (!request) return null;
 
   return createPortal(
-    <DialogBackdrop className="app-confirm-overlay" onDismiss={() => answerConfirm(false)}>
+    <DialogBackdrop className="app-confirm-overlay" onDismiss={() => answerConfirm(null)}>
       <div
         ref={dialogRef}
         tabIndex={-1}
