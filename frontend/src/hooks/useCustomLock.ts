@@ -88,21 +88,32 @@ const closingLine = (verb: string, at: string) => `${verb} ${formatMatchDate(at)
  * persona ya no puede cambiar nada: sin porra, desde el primer cierre; con el cuadro a medias, desde el primer cruce.
  * En unas eliminatorias sorteadas siempre se puede seguir con lo que quede abierto. Mientras no llega el estado,
  * vale `lockDate`, la hora que ya trae la liga: si no, la línea saldría después y movería la pantalla.
+ *
+ * `manual`: torneo propio, con fechas opcionales. Por rondas o por partidos, lo que no tiene hora se cierra al apuntar
+ * su resultado. En los otros modos no se dice: sin fecha de cierre todavía no se puede predecir.
  */
 export const nextLockText = (
   state: CustomLockState | undefined,
   saved: PredictionSummary | null | undefined,
   lockDate?: string | null,
+  manual = false,
 ): string | null => {
   if (!state) return lockDate ? closingLine('Cierra', lockDate) : null;
-  return state.nextLockAt &&
-    (state.knockoutRounds ||
-      (saved ? !someTieLocked(state) || !hasPendingPicks(saved) : !state.anyLocked))
-    ? closingLine(
-        state.anyLocked || state.lockedGroups.length ? 'Próximo cierre' : 'Cierra',
-        state.nextLockAt,
-      )
-    : null;
+  const canChange =
+    state.knockoutRounds ||
+    (saved ? !someTieLocked(state) || !hasPendingPicks(saved) : !state.anyLocked);
+  if (!canChange) return null;
+  if (state.nextLockAt)
+    return closingLine(
+      state.anyLocked || state.lockedGroups.length ? 'Próximo cierre' : 'Cierra',
+      state.nextLockAt,
+    );
+  const byRound = state.mode === 'PER_ROUND';
+  if (!manual || state.fullyLocked || !(byRound || state.mode === 'PER_MATCH')) return null;
+  if (!state.lockedPicks.flat().includes(false)) return null;
+  return byRound
+    ? 'Cada ronda se cierra con su primer resultado'
+    : 'Cada cruce se cierra con su resultado';
 };
 
 /**

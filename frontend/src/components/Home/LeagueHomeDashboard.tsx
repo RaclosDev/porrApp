@@ -87,7 +87,7 @@ export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNo
         match.date &&
         Date.parse(match.date) === Date.parse((lock ? lock.nextLockAt : lockDate) ?? ''),
     )
-      ? nextLockText(lock, mine, lockDate)
+      ? nextLockText(lock, mine, lockDate, leagueKind === 'customBracket')
       : null;
   const settling = loadingOfficialData || loadingLeaderboard || loadingHomeData || loadingSummaries;
   const navigate = useNavigate();

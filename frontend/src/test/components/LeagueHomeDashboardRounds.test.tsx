@@ -237,3 +237,28 @@ it.each([
   await screen.findByText('Tu puesto');
   expect(screen.queryAllByText(/^Cierra mié 2 dic, /)).toHaveLength(shown ? 1 : 0);
 });
+
+it.each([
+  ['customBracket', 1],
+  ['ownBracket', 0],
+])('sin fechas, que cierra el resultado solo se dice en un torneo propio: %s', async (kind, n) => {
+  mine.list = [];
+  useAppStore.setState({ activeGroupId: '10', isAuthenticated: true });
+  lock.state = {
+    mode: 'PER_ROUND',
+    lockedGroups: [],
+    lockedPicks: [[false]],
+    anyLocked: false,
+    fullyLocked: false,
+    nextLockAt: null,
+  };
+  league({
+    leagueKind: kind,
+    isAuthenticated: true,
+    leaderboardData: [{ userId: 7, name: 'Ana', total: 0 }],
+  });
+  renderDashboard();
+  await screen.findByText('Tu puesto');
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(screen.queryAllByText('Cada ronda se cierra con su primer resultado')).toHaveLength(n);
+});
