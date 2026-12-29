@@ -198,13 +198,13 @@ describe('useKnockoutInsights', () => {
     vi.mocked(fetchPredictions).mockResolvedValue([]);
     vi.mocked(fetchCustomLockState).mockResolvedValue(lockState(closed));
     league({ leagueKind: 'customBracket', activeGroupCustomCompetition: true, allGames: [] });
-    expect(await insights()).toMatchObject({ nobodySent: true, groupsClosed: false });
+    expect(await insights()).toMatchObject({ nobodySent: true, groupsClosed: [] });
 
     vi.mocked(fetchPredictions).mockResolvedValue([prediction('1', [])]);
     vi.mocked(fetchCustomLockState).mockResolvedValue(
       lockState({ ...closed, lockedPicks: [], lockedGroups: ['A'] }),
     );
-    expect(await insights()).toMatchObject({ nobodySent: false, groupsClosed: true, entries: [] });
+    expect(await insights()).toMatchObject({ nobodySent: false, groupsClosed: ['A'], entries: [] });
 
     // Unas eliminatorias sorteadas admiten entrar con una ronda ya cerrada.
     vi.mocked(fetchPredictions).mockResolvedValue([]);
