@@ -62,9 +62,10 @@ interface People {
 
 /** Lo elegido en la pantalla, que se conserva si se sale sin empezar. */
 interface Setup {
+  /** `null` si nadie lo ha elegido: sale el último jugado, que puede ser ya otro. */
   gameId: number | null;
   fields: Record<number, Record<string, string>>;
-  /** Solo si se ha tocado, y para la `night` en la que se eligió. */
+  /** Solo si se ha tocado, y para la `night` del último toque. */
   people?: People & { night: string };
 }
 
@@ -135,11 +136,13 @@ function assignTeams(players: number[], chosen: Record<number, number>, count: n
 export default function NewMatch({ board, league }: Props) {
   const navigate = useNavigate();
   const [usual] = useState(() => usualPeople(league));
-  const [night] = useState(() => nightOf(league));
+  const [opened] = useState(() => nightOf(league));
+  // La de cuando se tocó la gente por última vez: lo que cambie después la deja sin valor.
+  const [night, setNight] = useState(opened);
   const [firstGame] = useState(league.games[0]?.id ?? null);
   // Lo que quedó a medias la otra vez.
   const [kept] = useState(() => readSetup<Setup>('boardmatch', league.id));
-  const [people] = useState(kept?.people?.night === night ? kept.people : usual);
+  const [people] = useState(kept?.people?.night === opened ? kept.people : usual);
   const [gameId, setGameId] = useState(
     league.games.some((item) => item.id === kept?.gameId) ? kept!.gameId : firstGame,
   );
@@ -159,9 +162,11 @@ export default function NewMatch({ board, league }: Props) {
   // Por juego: al cambiar de uno a otro no se cuelan los datos del anterior.
   const [fields, setFields] = useState(kept?.fields ?? {});
   const chosen: People = { players: selected, prefilled, teamsBy };
-  const setup: Setup = { gameId, fields };
+  // Escribir los datos de un juego también es elegirlo.
+  const ownGame = gameId !== firstGame || (gameId !== null && fields[gameId]) ? gameId : null;
+  const setup: Setup = { gameId: ownGame, fields };
   if (JSON.stringify(chosen) !== JSON.stringify(usual)) setup.people = { ...chosen, night };
-  const touched = setup.people || gameId !== firstGame || Object.keys(fields).length > 0;
+  const touched = setup.people || ownGame !== null || Object.keys(fields).length > 0;
   useKeepSetup('boardmatch', league.id, touched ? setup : null);
   // A quien ya no está en la liga no se le ve para quitarlo: sale solo.
   useEffect(() => {
@@ -177,8 +182,10 @@ export default function NewMatch({ board, league }: Props) {
     game.sheet !== 'COOP';
   const kind = game?.rules.teams === 'FACTIONS' ? 'FACTIONS' : 'TEAMS';
   const { of: teamOf, names: teamNames, count: teamCount } = teamsBy[kind];
-  const editTeams = (change: Partial<Teams>) =>
+  const editTeams = (change: Partial<Teams>) => {
+    setNight(nightOf(league));
     setTeamsBy((current) => ({ ...current, [kind]: { ...current[kind], ...change } }));
+  };
   const matchFields = (game?.rules.fields ?? []).filter((field) => field.scope === 'MATCH');
   const names = useMemo(
     () => new Map(league.players.map((player) => [player.id, player.name])),
@@ -186,6 +193,7 @@ export default function NewMatch({ board, league }: Props) {
   );
 
   const toggle = (id: number) => {
+    setNight(nightOf(league));
     setPrefilled(false);
     choose((current) =>
       current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
@@ -236,14 +244,19 @@ export default function NewMatch({ board, league }: Props) {
     const called = (player: BoardLeague['players'][number]) =>
       player.name.toLowerCase() === name.toLowerCase();
     // Escribir a quien ya está en la liga es elegirlo.
-    let added = league.players.find(called);
+    let now = league;
+    let added = now.players.find(called);
     if (!added) {
       const next = await board.change(() => addBoardPlayer(league.id, name), 'No se pudo añadir');
       if (!next) return false;
-      added = next.players.find(called);
+      now = next;
+      added = now.players.find(called);
     }
     const id = added?.id;
-    if (id) choose((current) => (current.includes(id) ? current : [...current, id]));
+    if (id) {
+      setNight(nightOf(now));
+      choose((current) => (current.includes(id) ? current : [...current, id]));
+    }
     return true;
   });
 
@@ -360,12 +373,13 @@ export default function NewMatch({ board, league }: Props) {
               </button>
             ))}
           </div>
-          {prefilled && selected.length > 1 && nightOf(league) === night && (
+          {prefilled && selected.length > 1 && nightOf(league) === opened && (
             <p className="poker-note board-prefilled">
               {initialPlayers(league).from}
               <button
                 type="button"
                 onClick={() => {
+                  setNight(nightOf(league));
                   choose(() => []);
                   setTeamsBy({ TEAMS: NO_TEAMS, FACTIONS: NO_TEAMS });
                   setPrefilled(false);
