@@ -27,6 +27,9 @@ export const deleteMyAvatar = () =>
 export const exportMyData = () =>
   request<unknown>('/users/me/export', { fallbackError: 'No se pudieron descargar tus datos' });
 
+/** Nombres de las ligas que se borrarían con la cuenta: las que administra sin nadie más con cuenta. */
+export const fetchAccountDeletion = () => request<{ leagues: string[] }>('/users/me/deletion');
+
 /** Borra la cuenta y todos sus datos. Falla con 409 si administra ligas con más miembros. */
 export const deleteMyAccount = () =>
   request<StatusResponse>('/users/me', {

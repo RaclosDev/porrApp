@@ -112,6 +112,19 @@ class MemberJoinedNotifierTest {
     }
 
     @Test
+    void whoReceivesALeagueIsTold() {
+        Membership owner = Membership.builder().user(luis).league(league).role("ADMIN").build();
+        when(memberships.findById(new Membership.MembershipId(2L, 5L))).thenReturn(Optional.of(owner));
+
+        notifier.onLeagueTransferred(new LeagueTransferredEvent(5L, 2L));
+
+        verify(notificationLog).record(eq(2L), argThat(m -> m.title().equals("Te han cedido una liga")
+                && m.body().equals("«Los del barrio» ahora es tuya: la administras tú.")
+                && m.url().equals("/?group=5")), any());
+        verify(notificationLog, never()).record(eq(1L), any(), any());
+    }
+
+    @Test
     void respectsTheMemberJoinedPreference() {
         notifier.notifyMembers(joined);
 

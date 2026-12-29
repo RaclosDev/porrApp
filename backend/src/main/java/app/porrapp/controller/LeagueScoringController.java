@@ -30,12 +30,13 @@ public class LeagueScoringController {
 
     /**
      * Cambia las reglas y recalcula los puntos de la liga. Las reglas que no se envían toman su valor por defecto.
+     * Con {@code seenRules} (las reglas que tenía delante) responde 409 si otro administrador las ha cambiado.
      * Solo el administrador de la liga.
      */
     @PutMapping
     public LeagueScoringDTO updateScoring(@PathVariable Long id, @RequestBody JsonNode body, Principal principal) {
         LeagueScoringDTO scoring = leagueScoringService.updateScoring(id, ScoringRuleSet.fromRequest(body),
-                principal.getName());
+                body.get("seenRules"), principal.getName());
         // Las sesiones que ven la liga vuelven a pedir la clasificación y la puntuación.
         webSocketService.notifyLeagueChanged(id);
         return scoring;

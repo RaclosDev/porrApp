@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
 import type { GroupsDashboardState } from '../../hooks/useGroupsDashboard';
 import type { Group, LeagueSummary } from '../../types/api';
@@ -9,6 +9,7 @@ import { pointsUnit } from '../../utils/points';
 import AnimatedNumber from '../AnimatedNumber';
 import InkStamp from '../InkStamp';
 import { useCopiedFlag } from '../../hooks/useCopiedFlag';
+import { useSwapFocus } from '../../hooks/useSwapFocus';
 import { competitionLabel, poolFormatShortLabel } from '../../utils/poolFormat';
 
 interface GroupCardProps {
@@ -54,6 +55,9 @@ export default function GroupCard({
 }: GroupCardProps) {
   const [expanded, setExpanded] = useState(false);
   const [repeating, setRepeating] = useState(false);
+  // El botón se apaga mientras repite y luego lleva a la liga nueva: el foco sigue en él.
+  const seasonButton = useRef<HTMLButtonElement>(null);
+  useSwapFocus(repeating, seasonButton, seasonButton);
   const [copied, flagCopied] = useCopiedFlag<'code' | 'link'>();
   const actionsId = `group-actions-${group.id}`;
   // Terminada desde que se juega su último partido, antes de que se archive la temporada.
@@ -107,7 +111,8 @@ export default function GroupCard({
             >
               {group.name}
             </span>
-            <span className="block text-muted text-[0.8125rem] mt-0.5 overflow-hidden text-ellipsis whitespace-nowrap">
+            {/* Terminada, el sello le quita sitio: baja de línea antes que cortar la temporada. */}
+            <span className={`block text-muted text-[0.8125rem] mt-0.5 ${ended ? '' : 'truncate'}`}>
               {meta.join(' · ')}
             </span>
             {waiting && (
@@ -173,6 +178,7 @@ export default function GroupCard({
       {group.nextLeagueId != null ? (
         <div className="px-3 pb-3">
           <button
+            ref={seasonButton}
             type="button"
             className="glass-btn w-full py-2 px-3 text-[0.875rem] min-h-11"
             onClick={() => handleEnterGroup(group.nextLeagueId as number)}
@@ -186,6 +192,7 @@ export default function GroupCard({
             Ya hay temporada {nextSeason}: repite la liga con los mismos miembros y ajustes.
           </p>
           <button
+            ref={seasonButton}
             type="button"
             className="glass-btn primary-btn py-2 px-4 text-[0.875rem] font-extrabold min-h-11"
             onClick={repeat}

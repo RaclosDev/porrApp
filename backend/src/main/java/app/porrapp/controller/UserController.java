@@ -1,5 +1,6 @@
 package app.porrapp.controller;
 
+import app.porrapp.dto.AccountDeletionPreview;
 import app.porrapp.dto.MeResponse;
 import app.porrapp.dto.StatusResponse;
 import app.porrapp.dto.UserDataExport;
@@ -39,6 +40,12 @@ public class UserController {
     public StatusResponse completeProfileSetup(Principal principal) {
         userService.completeProfileSetup(principal.getName());
         return StatusResponse.success();
+    }
+
+    /** Qué ligas se borrarían con la cuenta, para avisar antes de confirmarlo. */
+    @GetMapping("/me/deletion")
+    public AccountDeletionPreview deletionPreview(Principal principal) {
+        return accountDeletionService.preview(principal.getName());
     }
 
     /** Borra la cuenta y todos sus datos (derecho de supresión) y cierra la sesión de este navegador. */

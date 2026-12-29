@@ -1,11 +1,12 @@
 import { appState } from '../context/leagueDataMock';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { expect, it, vi } from 'vitest';
 import GroupsDashboard from '../../pages/GroupsDashboard';
 import { fetchMyGroups, fetchCompetitions } from '../../services/api';
 import { appStateWith, group } from '../context/fixtures';
+import { useAppStore } from '../../store/useAppStore';
 
 vi.mock('../../context/leagueData', () => import('../context/leagueDataMock'));
 vi.mock('../../services/api', async (importOriginal) => ({
@@ -78,6 +79,70 @@ it('uses the league card for tracking tournaments and opens them for members', a
   fireEvent.click(screen.getByRole('button', { name: 'Abrir Otro torneo' }));
   expect(screen.getByRole('heading', { name: 'Seguimiento del torneo' })).toBeVisible();
   expect(ctx.changeGroup).not.toHaveBeenCalled();
+});
+
+it('con sesión y sin perfil no pide iniciar sesión: deja reintentar', () => {
+  appState.mockReturnValue(appStateWith({ isAuthenticated: true, userId: '', userName: '' }));
+  vi.mocked(fetchMyGroups).mockResolvedValue([]);
+  useAppStore.setState({ profileChecked: true });
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter>
+        <GroupsDashboard />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+
+  expect(screen.getByText('No se ha podido cargar tu cuenta.')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Reintentar' })).toBeInTheDocument();
+});
+
+it('al salir de una liga el foco pasa al título', async () => {
+  appState.mockReturnValue(
+    appStateWith({ isAuthenticated: true, userId: '2', userName: 'Ana', activeGroupId: '1' }),
+  );
+  const leagues = [group({ id: 1, name: 'Una' }), group({ id: 2, name: 'Otra' })];
+  vi.mocked(fetchMyGroups).mockResolvedValue(leagues);
+  const client = new QueryClient();
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <GroupsDashboard />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  (await screen.findByRole('button', { name: 'Abrir Otra' })).focus();
+  act(() => void client.setQueryData(['myGroups', true], leagues.slice(0, 1)));
+
+  await waitFor(() => expect(screen.getByRole('heading', { name: 'Mis ligas' })).toHaveFocus());
+});
+
+it('la cuota que cambia otro administrador llega al panel abierto', async () => {
+  appState.mockReturnValue(appStateWith({ isAuthenticated: true, userId: '7', userName: 'Ana' }));
+  const league = group({ id: 5, name: 'Mía', adminUserId: 7, entryFee: false });
+  vi.mocked(fetchMyGroups).mockResolvedValue([league]);
+  const client = new QueryClient();
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <GroupsDashboard />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  fireEvent.click(await screen.findByRole('button', { name: 'Más opciones de Mía' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Administrar Mía' }));
+  expect(await screen.findByRole('switch', { name: /Cuota/ })).not.toBeChecked();
+  act(
+    () =>
+      void client.setQueryData(
+        ['myGroups', true],
+        [{ ...league, name: 'Otro nombre', entryFee: true, entryFeeNote: '5 € a Olga' }],
+      ),
+  );
+
+  await waitFor(() => expect(screen.getByRole('switch', { name: /Cuota/ })).toBeChecked());
+  expect(screen.getByLabelText('Importe y cómo pagar')).toHaveValue('5 € a Olga');
+  expect(screen.queryByText('Cambios sin guardar')).not.toBeInTheDocument();
 });
 
 it('lista primero la liga activa, luego las abiertas hace menos y al final las nunca abiertas', async () => {

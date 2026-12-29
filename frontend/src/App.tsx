@@ -12,7 +12,6 @@ import {
 import { AppProvider } from './context/AppContext';
 import { useLeagueRanking, useSession } from './context/leagueData';
 import { PlayerCards } from './components/PlayerCard';
-import { useAppStore } from './store/useAppStore';
 import { useLeaguePredictions } from './hooks/useLeaguePredictions';
 import { leaderPredictionId } from './utils/demoPrediction';
 import AppToaster from './components/layout/AppToaster';
@@ -28,6 +27,7 @@ import LeagueOnly from './components/league/LeagueOnly';
 import { pokerRoutes, type PokerSection } from './components/poker/pokerRoutes';
 import { CONTENT_PAGES } from './seo/pages';
 import { PageSkeleton } from './components/Skeleton';
+import AccountUnavailable from './components/AccountUnavailable';
 import ConfirmDialog from './components/ConfirmDialog';
 import LeaveGuard from './components/LeaveGuard';
 import { useSessionHandoffPending } from './hooks/useSessionHandoffPending';
@@ -111,12 +111,12 @@ const RouteFallback = () => (isSplashVisible() ? null : <PageSkeleton />);
 const RootPage = () => {
   const { isAuthenticated, userName } = useSession();
   const isAuthed = isAuthenticated && Boolean(userName);
-  const profileChecked = useAppStore((state) => state.profileChecked);
   const handoffPending = useSessionHandoffPending();
 
   if (isAuthed) return <LeagueHome />;
   // Con sesión, la portada de visitante no se descarga ni asoma mientras llega el perfil.
-  if (handoffPending || (isAuthenticated && !userName && !profileChecked)) return <PageSkeleton />;
+  if (handoffPending) return <PageSkeleton />;
+  if (isAuthenticated && !userName) return <AccountUnavailable />;
 
   return <Landing />;
 };
@@ -173,7 +173,6 @@ const ProtectedRoute = ({
 }) => {
   const { isAuthenticated, userName, isDemoMode } = useSession();
   const isAuthed = isAuthenticated && Boolean(userName);
-  const profileChecked = useAppStore((state) => state.profileChecked);
   const location = useLocation();
 
   // En demo, Mi Porra abre una porra real de la liga en modo de solo lectura.
@@ -188,7 +187,7 @@ const ProtectedRoute = ({
 
   // Con sesión pero sin el nombre guardado en este dispositivo, se espera al perfil del servidor
   // antes de pedir que se inicie sesión.
-  if (isAuthenticated && !userName && !profileChecked) return <PageSkeleton />;
+  if (isAuthenticated && !userName) return <AccountUnavailable />;
 
   if (!isAuthed) {
     const redirect = encodeURIComponent(location.pathname + location.search);

@@ -21,6 +21,7 @@ export const leagueKeys = (leagueId: string | number, mine?: Group) => [
   queryKeys.matchdayStats(leagueId),
   queryKeys.scorerPick(leagueId),
   queryKeys.customLockState(leagueId),
+  queryKeys.matchSelection(leagueId),
   queryKeys.customMatches(leagueId),
   queryKeys.customTeams(leagueId),
   queryKeys.seasonStandings(leagueId),

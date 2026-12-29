@@ -173,6 +173,8 @@ describe('useGroupsDashboard', () => {
     });
 
     expect(result.current.error).toBe('La temporada de esta liga aún no ha terminado');
+    expect(toast.error).toHaveBeenCalledWith('La temporada de esta liga aún no ha terminado');
+    expect(confirmAction).toHaveBeenCalledWith(expect.objectContaining({ tone: 'neutral' }));
     expect(context.changeGroup).not.toHaveBeenCalled();
   });
 
@@ -230,6 +232,9 @@ describe('useGroupsDashboard', () => {
       await result.current.handleLeaveGroup(1, 'A');
     });
 
+    expect(confirmAction).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'Perderás tus predicciones en esta liga.' }),
+    );
     expect(api.leaveGroup).toHaveBeenCalledWith(1);
     await waitFor(() => expect(result.current.groups.map((g) => g.id)).toEqual([2]));
     // La nueva liga la elige useLeagueDataEffects; aquí no se deja la app sin liga.

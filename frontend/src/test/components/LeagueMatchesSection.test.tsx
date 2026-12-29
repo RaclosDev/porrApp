@@ -83,6 +83,14 @@ describe('LeagueMatchesSection', () => {
     api.fetchCompetitions.mockResolvedValue(COMPETITIONS);
   });
 
+  it('si no carga el calendario deja reintentar', async () => {
+    api.fetchMatchSelection.mockRejectedValueOnce(new Error('500'));
+    renderSection();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Reintentar' }));
+    expect(await screen.findByRole('button', { name: 'Elegir partidos' })).toBeInTheDocument();
+  });
+
   it('pide confirmación antes de borrar predicciones y guarda la nueva selección', async () => {
     vi.mocked(confirmAction).mockResolvedValue(true);
     renderSection();

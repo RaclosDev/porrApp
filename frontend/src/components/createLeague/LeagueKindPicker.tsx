@@ -16,7 +16,7 @@ export default function LeagueKindPicker({ onPorra }: { onPorra: () => void }) {
             <KindArt kind="porra" size={40} />
             <span className="create-league-kind-body">
               <strong>Porra</strong>
-              <small>Fútbol, F1, tenis, UFC y más</small>
+              <small>Fútbol y otros deportes</small>
             </span>
             <ChevronRight className="create-league-kind-go" size={20} aria-hidden="true" />
           </button>

@@ -1,7 +1,7 @@
 import { LeagueAvatar } from './Avatar';
 import DialogBackdrop from './DialogBackdrop';
 import { Check, Loader2, ScrollText, Settings2, Trophy, Users, X } from 'lucide-react';
-import { useCallback, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import Tabs, { type TabItem } from './Tabs';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
@@ -206,6 +206,14 @@ export default function GroupMembersModal({
         ? panelRef.current?.querySelector<HTMLElement>('.league-admin-confirm-dialog')
         : panelRef.current,
   });
+
+  // Al guardar o descartar, el pie se va con el foco dentro: pasa a la pestaña (o a «Guardar», si falló).
+  const saveButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (savingConfig || document.activeElement !== document.body) return;
+    const tab = panelRef.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+    (saveButton.current ?? tab)?.focus();
+  }, [savingConfig, isDirty]);
 
   const handleSave = async () => {
     if (savingConfig) return;
@@ -456,6 +464,7 @@ export default function GroupMembersModal({
                 Descartar
               </button>
               <button
+                ref={saveButton}
                 type="button"
                 className="league-admin-btn is-primary"
                 onClick={handleSave}

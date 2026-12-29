@@ -25,6 +25,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
 import java.util.List;
 import java.util.Optional;
 
@@ -66,6 +69,7 @@ class LeagueScoringServiceTest {
         edition = Edition.builder().id(100L).league(league).poolFormat(PoolFormat.MATCH_DAY).pichichi(false)
                 .scoringRulesJson(ScoringRuleSet.defaults().toJson()).build();
         when(leagueRepository.findById(10L)).thenReturn(Optional.of(league));
+        when(leagueRepository.findWithLockById(10L)).thenReturn(Optional.of(league));
         when(editionRepository.findByLeagueIdAndStatus(10L, "ACTIVE")).thenReturn(Optional.of(edition));
     }
 
@@ -158,6 +162,30 @@ class LeagueScoringServiceTest {
         inOrder.verify(editionRepository).save(edition);
         inOrder.verify(matchPointsService).rescoreEdition(edition);
         inOrder.verify(scoreInvalidationService).invalidateEdition(100L);
+    }
+
+    private static JsonNode json(ScoringRuleSet rules) {
+        return new ObjectMapper().readTree(rules.toJson());
+    }
+
+    @Test
+    @DisplayName("Si otro administrador ha cambiado la puntuación mientras tanto, no se pisa")
+    void doesNotOverwriteWhatAnotherAdminJustSaved() {
+        ScoringRuleSet saved = ScoringRuleSet.builder().correctSignPoints(9).build();
+        edition.setScoringRulesJson(saved.toJson());
+        ScoringRuleSet mine = ScoringRuleSet.builder().exactScorePoints(8).build();
+
+        BusinessException conflict = assertThrows(BusinessException.class,
+                () -> leagueScoringService.updateScoring(10L, mine, json(ScoringRuleSet.defaults()), ADMIN));
+
+        assertEquals(409, conflict.getStatus().value());
+        assertEquals(saved, ScoringRuleSet.forEdition(edition));
+        verifyNoInteractions(matchPointsService, scoreInvalidationService);
+
+        // Con lo guardado ya a la vista, sí; y repetir el mismo guardado (respuesta perdida) no es un conflicto.
+        leagueScoringService.updateScoring(10L, mine, json(saved), ADMIN);
+        leagueScoringService.updateScoring(10L, mine, json(saved), ADMIN);
+        assertEquals(mine, ScoringRuleSet.forEdition(edition));
     }
 
     @Test

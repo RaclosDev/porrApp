@@ -26,6 +26,7 @@ import {
 } from './lockModes';
 import SelectMenu from '../../SelectMenu';
 import Field from '../../Field';
+import LoadError from '../../LoadError';
 import { useSectionDraft } from '../../league/sectionDraft';
 
 function describe(
@@ -99,28 +100,28 @@ export default function CustomLockCard({
   const [amount, setAmount] = useState(0);
   const [unit, setUnit] = useState<LockUnit>('hours');
 
-  // Se rellena una sola vez: el estado se vuelve a pedir cada minuto y no debe pisar lo que se edita.
-  const [loaded, setLoaded] = useState(false);
+  const offsetMinutes = Math.max(0, Math.round(amount)) * LOCK_UNIT_MINUTES[unit];
+  const differsFrom = (state: NonNullable<typeof current>) =>
+    mode !== state.mode ||
+    (mode === 'FIXED_DATE'
+      ? date !== (state.lockDate?.slice(0, 16) ?? '')
+      : offsetMinutes !== state.offsetMinutes);
+
+  // El estado se vuelve a pedir cada minuto y puede haberlo cambiado otro administrador: el formulario lo
+  // sigue mientras no se haya tocado; lo que se está editando no se pisa.
+  const [filled, setFilled] = useState<typeof current>();
+  const editing = filled !== undefined && differsFrom(filled);
   useEffect(() => {
-    if (!current || loaded) return;
-    setLoaded(true);
+    if (!current || current === filled || editing) return;
+    setFilled(current);
     setMode(current.mode);
     setDate(current.mode === 'FIXED_DATE' ? (current.lockDate?.slice(0, 16) ?? '') : '');
     const offset = splitLockOffset(current.offsetMinutes);
     setAmount(offset.amount);
     setUnit(offset.amount ? offset.unit : 'hours');
-  }, [current, loaded]);
+  }, [current, filled, editing]);
 
-  const offsetMinutes = Math.max(0, Math.round(amount)) * LOCK_UNIT_MINUTES[unit];
-  useSectionDraft(
-    'lock',
-    Boolean(current) &&
-      loaded &&
-      (mode !== current?.mode ||
-        (mode === 'FIXED_DATE'
-          ? date !== (current.lockDate?.slice(0, 16) ?? '')
-          : offsetMinutes !== current.offsetMinutes)),
-  );
+  useSectionDraft('lock', current !== undefined && filled !== undefined && differsFrom(current));
   let modes = BRACKET_LOCK_MODES;
   const fightNights = group.formatType === 'EVENTS';
   if (matchday)
@@ -140,6 +141,7 @@ export default function CustomLockCard({
   const selected = modes.find((item) => item.value === mode) ?? modes[0];
 
   let status = 'Sin fijar';
+  if (!current) status = lock.failed ? 'No disponible' : 'Cargando…';
   if (current && season) {
     const label = modes.find((item) => item.value === current.mode)?.label ?? 'Al empezar';
     status = [label, describeLockOffset(current.offsetMinutes)].filter(Boolean).join(' · ');
@@ -181,6 +183,7 @@ export default function CustomLockCard({
         </h3>
         <span className="league-admin-card-meta">{status}</span>
       </div>
+      {lock.failed && <LoadError message="No se pudo cargar el cierre." onRetry={lock.retry} />}
       {current?.nextLockAt &&
         !current.fullyLocked &&
         current.mode !== 'FIXED_DATE' &&
@@ -217,6 +220,7 @@ export default function CustomLockCard({
             void save(async () => {
               const state = await setCustomLockConfig(group.id, config);
               queryClient.setQueryData(queryKeys.customLockState(group.id.toString()), state);
+              setFilled(state);
               await queryClient.invalidateQueries({
                 queryKey: queryKeys.group(group.id.toString()),
               });

@@ -22,6 +22,7 @@ import { PlayerAvatar, PlayerName } from '../PlayerCard';
 import AnimatedNumber from '../AnimatedNumber';
 import { useBackToClose } from '../../hooks/useBackToClose';
 import { useFlip } from '../../hooks/useFlip';
+import { useSwapFocus } from '../../hooks/useSwapFocus';
 import Field from '../Field';
 import LoadError from '../LoadError';
 import { useSectionDraft } from './sectionDraft';
@@ -135,6 +136,11 @@ export default function LeagueMembersTab({
   const [feeNoteDraft, setFeeNoteDraft] = useState<string | null>(null);
   const feeNote = feeNoteDraft ?? entryFeeNote;
   useSectionDraft('fee-note', entryFee === true && feeNote.trim() !== entryFeeNote.trim());
+  // El interruptor y «Guardar» se apagan mientras se guarda y sueltan el foco: al acabar, vuelve.
+  const feeSwitch = useRef<HTMLInputElement>(null);
+  const feeForm = useRef<HTMLFormElement>(null);
+  useSwapFocus(entryFeeSaving, feeSwitch, feeSwitch);
+  useSwapFocus(entryFeeNoteSaving, feeForm, feeForm);
   // Solo las ligas con cuota llevan control de pagos; el backend no manda estado de pago en las demás.
   const tracksPayments = entryFee === true && members.some((m) => m.paymentStatus != null);
   // Al buscar o filtrar por pago, las filas que siguen se deslizan a su sitio.
@@ -208,6 +214,7 @@ export default function LeagueMembersTab({
               </small>
             </span>
             <input
+              ref={feeSwitch}
               type="checkbox"
               role="switch"
               checked={entryFee}
@@ -227,7 +234,9 @@ export default function LeagueMembersTab({
           </label>
           {entryFee && onSaveEntryFeeNote && (
             <form
-              className="league-admin-fee-note"
+              ref={feeForm}
+              tabIndex={-1}
+              className="league-admin-fee-note outline-none"
               onSubmit={(event) => {
                 event.preventDefault();
                 // Si falla, lo escrito se queda para reintentar.

@@ -238,6 +238,12 @@ public class ScoringRuleSet {
         }
     }
 
+    /** Si las reglas de {@code seen} valen lo mismo que aquí. Las que no trae (web anterior) no cuentan. */
+    public boolean matches(JsonNode seen) {
+        return seen == null || asMap().entrySet().stream()
+                .allMatch(rule -> !seen.has(rule.getKey()) || seen.get(rule.getKey()).asInt(-1) == rule.getValue());
+    }
+
     /** Cada regla con su valor, con los mismos nombres que en el JSON. */
     public Map<String, Integer> asMap() {
         return MAPPER.convertValue(this, new TypeReference<LinkedHashMap<String, Integer>>() {});

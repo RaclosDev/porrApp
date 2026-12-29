@@ -3,7 +3,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { expect, it, vi } from 'vitest';
 import ProfileSettingsModal from '../../components/ProfileSettingsModal';
-import { deleteMyAccount, exportMyData, updateMyProfile } from '../../services/api';
+import {
+  deleteMyAccount,
+  exportMyData,
+  fetchAccountDeletion,
+  updateMyProfile,
+} from '../../services/api';
 import { useAppStore } from '../../store/useAppStore';
 import type { ProfileResponse } from '../../types/api';
 
@@ -13,6 +18,7 @@ vi.mock('../../services/api', () => ({
   deleteMyAvatar: vi.fn(),
   completeProfileSetup: vi.fn(),
   deleteMyAccount: vi.fn(),
+  fetchAccountDeletion: vi.fn().mockResolvedValue({ leagues: [] }),
   exportMyData: vi.fn(),
   fetchPasskeys: vi.fn().mockResolvedValue([]),
   startPasskeyRegistration: vi.fn(),
@@ -72,10 +78,32 @@ it('borra la cuenta solo tras confirmar y cierra la sesión', async () => {
   fireEvent.click(screen.getByRole('tab', { name: 'Cuenta' }));
   fireEvent.click(screen.getByRole('button', { name: 'Borrar mi cuenta' }));
   expect(deleteMyAccount).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: 'Sí, borrar mi cuenta' }));
+  const confirm = screen.getByRole('button', { name: 'Sí, borrar mi cuenta' });
+  await waitFor(() => expect(confirm).toBeEnabled());
+  expect(screen.queryByText(/También se borra/)).not.toBeInTheDocument();
+  fireEvent.click(confirm);
   await waitFor(() => expect(onClose).toHaveBeenCalled());
   expect(deleteMyAccount).toHaveBeenCalledTimes(1);
   expect(logout).toHaveBeenCalled();
+});
+
+it.each([
+  [['Mus'], 'También se borra «Mus», donde solo tú tienes cuenta.'],
+  [['Mus', 'Póker'], 'También se borran «Mus» y «Póker», donde solo tú tienes cuenta.'],
+  [['A', 'B', 'C', 'D'], 'También se borran «A», «B» y 2 más, donde solo tú tienes cuenta.'],
+  [null, 'También se borran las ligas en las que eres el único con cuenta.'],
+])('antes de borrar la cuenta dice qué ligas se van con ella: %j', async (leagues, text) => {
+  if (leagues) vi.mocked(fetchAccountDeletion).mockResolvedValueOnce({ leagues });
+  else vi.mocked(fetchAccountDeletion).mockRejectedValueOnce(new Error('500'));
+  render(
+    <MemoryRouter>
+      <QueryClientProvider client={new QueryClient()}>
+        <ProfileSettingsModal onClose={vi.fn()} section="account" />
+      </QueryClientProvider>
+    </MemoryRouter>,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Borrar mi cuenta' }));
+  expect(await screen.findByText(text)).toBeInTheDocument();
 });
 
 it('descarga una copia de los datos propios en JSON', async () => {

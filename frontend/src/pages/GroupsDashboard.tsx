@@ -1,13 +1,14 @@
 import PaperLoading from '../components/PaperLoading';
 import { useOnline } from '../services/connection';
 import LoadError from '../components/LoadError';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import GroupMembersModal from '../components/GroupMembersModal';
 import LeagueRulesModal from '../components/LeagueRulesModal';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import type { CredentialResponse } from '@react-oauth/google';
 import AuthPanel from '../components/AuthPanel';
+import AccountUnavailable from '../components/AccountUnavailable';
 import { useAppleSignIn, useGoogleSignIn } from '../hooks/useGoogleSignIn';
 import { usePasskeyAutoSignIn } from '../hooks/usePasskeyAutoSignIn';
 import { useGroupsDashboard } from '../hooks/useGroupsDashboard';
@@ -153,6 +154,29 @@ export default function GroupsDashboard() {
     );
   }, [groupToAdminister, searchParams, setSearchParams]);
 
+  // Lo que cambie otro administrador (cuota, competiciones, permisos) llega al panel abierto. El nombre y
+  // las normas no: el panel los compara con lo escrito y daría por cambiado lo que nadie ha tocado.
+  const listedGroup = groups.find((group) => group.id === selectedGroupForMembers?.id);
+  useEffect(() => {
+    if (!listedGroup) return;
+    setSelectedGroupForMembers((prev) =>
+      prev && prev.id === listedGroup.id
+        ? { ...listedGroup, name: prev.name, rules: prev.rules }
+        : prev,
+    );
+  }, [listedGroup]);
+
+  // Al salir de una liga (o borrarla) su tarjeta se va con el foco dentro: pasa al título.
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const shownGroups = useRef(groups.length);
+  useEffect(() => {
+    const gone = groups.length < shownGroups.current;
+    if (gone && selectedGroupForMembers) return;
+    shownGroups.current = groups.length;
+    if (gone && document.activeElement === document.body)
+      titleRef.current?.focus({ preventScroll: true });
+  }, [groups.length, selectedGroupForMembers]);
+
   // Al volver a la portada, la gestión se cierra antes de navegar.
   const [leaving, setLeaving] = useState(false);
   const manageId = leaving ? null : searchParams.get('gestionar');
@@ -183,6 +207,8 @@ export default function GroupsDashboard() {
   usePasskeyAutoSignIn(!userName && !pendingCode);
   if (pendingCode) return <Navigate to={`/join/${encodeURIComponent(pendingCode)}`} replace />;
 
+  if (isAuthenticated && !userName) return <AccountUnavailable />;
+
   if (!userName) {
     return (
       <div className="join-auth-screen paper-panel album-sheet text-center p-6">
@@ -201,7 +227,13 @@ export default function GroupsDashboard() {
     <section className="view-section active">
       {/* Título a la izquierda y las dos acciones a la derecha; en el móvil, las dos a medias, a todo el ancho. */}
       <div className="flex justify-between items-center flex-wrap gap-3.5 mb-6 pb-4 max-w-240 mx-auto border-b border-b-[var(--border-color)]">
-        <h1 className="poster-title m-0 text-[1.5rem] leading-none">Mis ligas</h1>
+        <h1
+          ref={titleRef}
+          tabIndex={-1}
+          className="poster-title m-0 text-[1.5rem] leading-none outline-none"
+        >
+          Mis ligas
+        </h1>
         {/* Sin ligas, las dos acciones ya están en la tarjeta de abajo. */}
         {!empty && (
           <div className="grid grid-cols-2 gap-2.5 w-full sm:flex sm:w-auto">
@@ -313,7 +345,7 @@ export default function GroupsDashboard() {
       ) : (
         <ul
           ref={listRef}
-          className="content-in grid gap-2.5 md:grid-cols-2 max-w-240 mx-auto my-0 p-0 list-none"
+          className="content-in grid items-start gap-2.5 md:grid-cols-2 max-w-240 mx-auto my-0 p-0 list-none"
         >
           {orderedGroups.map((group) => {
             const isSelected = Boolean(activeGroupId) && activeGroupId === group.id.toString();

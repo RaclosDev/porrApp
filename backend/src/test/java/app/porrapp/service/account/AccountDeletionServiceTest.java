@@ -26,6 +26,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -100,6 +101,17 @@ class AccountDeletionServiceTest {
 
         verify(leagueService).deleteLeague(2L, "yo@test.com");
         verify(userAccountRepository).delete(user);
+    }
+
+    @Test
+    void previewNamesOnlyTheLeaguesThatWouldBeDeleted() {
+        League shared = League.builder().id(1L).name("Los del curro").adminUser(user).build();
+        League solo = League.builder().id(2L).name("Solo yo").adminUser(user).build();
+        when(leagueRepository.findByAdminUserId(7L)).thenReturn(List.of(shared, solo));
+        when(membershipRepository.countByLeagueId(1L)).thenReturn(3L);
+        when(membershipRepository.countByLeagueId(2L)).thenReturn(1L);
+
+        assertEquals(List.of("Solo yo"), service.preview("yo@test.com").leagues());
     }
 
     private Membership member(Long userId, Long leagueId, Instant joinedAt) {

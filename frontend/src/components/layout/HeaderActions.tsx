@@ -53,6 +53,11 @@ export default function HeaderActions({
 }: HeaderActionsProps) {
   const [showSupport, setShowSupport] = useState(false);
   useBackToClose(() => setShowProfileMenu(false), showProfileMenu);
+  // La opción pulsada se va con el menú: con el foco en su botón, la ventana se lo devuelve al cerrarse.
+  const leaveMenu = () => {
+    document.getElementById('btn-profile-menu')?.focus();
+    setShowProfileMenu(false);
+  };
 
   return (
     <div className="header-right flex justify-end items-center gap-2.5 relative">
@@ -103,7 +108,7 @@ export default function HeaderActions({
                   key={section}
                   type="button"
                   onClick={() => {
-                    setShowProfileMenu(false);
+                    leaveMenu();
                     onOpenSettings(section);
                   }}
                   className="profile-menu-item"
@@ -138,7 +143,7 @@ export default function HeaderActions({
                   type="button"
                   aria-haspopup="dialog"
                   onClick={() => {
-                    setShowProfileMenu(false);
+                    leaveMenu();
                     setShowSupport(true);
                   }}
                   className="profile-menu-item"

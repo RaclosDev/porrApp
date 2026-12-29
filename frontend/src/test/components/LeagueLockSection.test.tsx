@@ -69,6 +69,39 @@ describe('LeagueLockSection', () => {
       </QueryClientProvider>,
     );
 
+  it('si no carga el cierre lo dice y deja reintentar', async () => {
+    api.fetchCustomLockState.mockRejectedValueOnce(new Error('500'));
+    setup('lol.worlds');
+
+    expect(await screen.findByText('No se pudo cargar el cierre.')).toBeInTheDocument();
+    expect(screen.queryByText('Sin fijar')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+    expect(await screen.findByRole('radio', { name: 'Por partidos' })).toBeInTheDocument();
+  });
+
+  it('sigue el cierre que ponga otro administrador, salvo que se esté cambiando aquí', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <LeagueLockSection group={group('lol.worlds')} />
+      </QueryClientProvider>,
+    );
+    const perMatch = await screen.findByRole('radio', { name: 'Por partidos' });
+    const refresh = (state: object) => {
+      api.fetchCustomLockState.mockResolvedValue({ ...LOCK_STATE, ...state });
+      return act(() => client.invalidateQueries());
+    };
+
+    await refresh({ mode: 'PER_MATCH', offsetMinutes: 60, lockDate: null });
+    await waitFor(() => expect(perMatch).toBeChecked());
+    const amount = screen.getByRole('spinbutton');
+    expect(amount).toHaveValue(1);
+
+    fireEvent.change(amount, { target: { value: '5' } });
+    await refresh({ mode: 'PER_MATCH', offsetMinutes: 120, lockDate: null });
+    expect(amount).toHaveValue(5);
+  });
+
   it('una liga oficial con cuadro propio puede cerrar por partidos', async () => {
     setup('lol.worlds');
 
