@@ -175,3 +175,32 @@ describe('descansos tras el corte de las compras', () => {
     expect(sent.levels[2]).toStrictEqual({ minutes: 10, small: 0, big: 0, ante: 0 });
   });
 });
+
+it('ida y vuelta de «Según las entradas» no cambia los puntos de un dinero puesto a mano', async () => {
+  const form = openPrizes('playing', {
+    ...settings,
+    prizeAmounts: [4000, 2000],
+    pointsByEntries: true,
+  });
+  flip('Según las entradas');
+  flip('Según las entradas');
+  expect(await form.saved()).toMatchObject({ prizeAmounts: [4000, 2000], pointsByEntries: true });
+});
+
+it.each(['new', 'edit'] as const)(
+  'una casilla vacía en otro paso no se envía: lleva a ella (%s)',
+  async (mode) => {
+    const form = openPrizes(mode);
+    click('Ciegas');
+    const minutes = () => screen.getAllByLabelText('Minutos')[2];
+    fireEvent.change(minutes(), { target: { value: '' } });
+    click('Torneo');
+    click('Premios');
+    click(mode === 'new' ? 'Abrir inscripciones' : 'Guardar cambios');
+    expect(screen.getByRole('button', { name: 'Ciegas' })).toHaveAttribute('aria-current', 'step');
+    await vi.waitFor(() => expect(minutes()).toBeVisible());
+    fireEvent.change(minutes(), { target: { value: '20' } });
+    click('Premios');
+    expect((await form.saved()).levels[2].minutes).toBe(20);
+  },
+);

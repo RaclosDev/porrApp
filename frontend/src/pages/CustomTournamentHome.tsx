@@ -22,7 +22,7 @@ import LiveMatchesPanel from '../components/Home/LiveMatchesPanel';
 import GroupStandingsCard from '../components/Home/GroupStandingsCard';
 import GroupMatchesModal, { type SelectedGroup } from '../components/GroupMatchesModal';
 import { useSlideDirection } from '../hooks/useSlideDirection';
-import { keepRound, keptRound } from '../utils/keptRound';
+import { useKeptChoice } from '../hooks/useKeptChoice';
 
 /**
  * Portada de una competición personalizada con el aspecto del cuadro oficial: pestañas de cuadro y
@@ -33,16 +33,9 @@ export default function CustomTournamentHome() {
   const { activeGroupName, activeCompetitionName } = useActiveLeague();
   const groupId = activeGroupId ? Number(activeGroupId) : null;
   const [params] = useSearchParams();
-  // Lo elegido en la pestaña se guarda como la jornada: sigue al recargar y al volver atrás.
-  const viewKey = `vista-${activeGroupId}`;
-  const [chosenTab, setChosenTab] = useState<'cuadro' | 'grupos' | null>(() => {
-    const view = keptRound(viewKey) ?? params.get('vista');
-    return view === 'cuadro' || view === 'grupos' ? view : null;
-  });
-  const setActiveTab = (tab: 'cuadro' | 'grupos') => {
-    setChosenTab(tab);
-    keepRound(viewKey, tab);
-  };
+  const [keptTab, setActiveTab] = useKeptChoice('vista', activeGroupId);
+  const wantedTab = keptTab ?? params.get('vista');
+  const chosenTab = wantedTab === 'cuadro' || wantedTab === 'grupos' ? wantedTab : null;
   const [activePanel, setActivePanel] = useState<'live' | 'scorers' | null>(null);
   const [selectedGroup, setSelectedGroup] = useState<SelectedGroup | null>(null);
   const teamsQuery = useQuery({

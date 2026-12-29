@@ -26,6 +26,7 @@ import SwissMatches from '../components/official/SwissMatches';
 import LiveMatchesPanel from '../components/Home/LiveMatchesPanel';
 import AnimatedNumber from '../components/AnimatedNumber';
 import { useSlideDirection } from '../hooks/useSlideDirection';
+import { useKeptChoice } from '../hooks/useKeptChoice';
 import { useFlip } from '../hooks/useFlip';
 
 /**
@@ -37,7 +38,8 @@ export default function OfficialTournamentHome() {
   const { activeCompetitionName, activeGroupName } = useActiveLeague();
   const { allGames, loading } = useLeagueMatches();
   const { matchRadar } = useMatchRadar();
-  const [activeTab, setActiveTab] = useState<'cuadro' | 'grupos'>('cuadro');
+  const [chosenTab, setActiveTab] = useKeptChoice('vista', activeGroupId);
+  const activeTab = chosenTab === 'grupos' ? 'grupos' : 'cuadro';
   const [activePanel, setActivePanel] = useState<'live' | 'scorers' | null>(null);
 
   const logos = useMemo(() => {

@@ -2,14 +2,21 @@ import { useState } from 'react';
 import type { LiveEntry } from './liveTypes';
 
 /** Las fichas de cada uno al finalizar; la última que falta se calcula con las que quedan. */
-export function useFinalStacks(active: LiveEntry[], chipsInPlay: number) {
+export function useFinalStacks(
+  active: LiveEntry[],
+  chipsInPlay: number,
+  /** Lo que ya se había escrito antes de recargar. */
+  saved?: Record<number, string>,
+) {
   // Tras reabrir un torneo vuelven las que se contaron al cerrarlo.
-  const [stacks, setStacks] = useState<Record<number, string>>(() =>
-    Object.fromEntries(
-      active.flatMap(({ playerId, finalChips }) =>
-        finalChips == null ? [] : [[playerId, String(finalChips)]],
+  const [stacks, setStacks] = useState<Record<number, string>>(
+    () =>
+      saved ??
+      Object.fromEntries(
+        active.flatMap(({ playerId, finalChips }) =>
+          finalChips == null ? [] : [[playerId, String(finalChips)]],
+        ),
       ),
-    ),
   );
   const emptyStacks = active.filter((entry) => !stacks[entry.playerId]?.trim());
   const enteredStacks = active
@@ -40,6 +47,8 @@ export function useFinalStacks(active: LiveEntry[], chipsInPlay: number) {
     totalFinal === chipsInPlay;
 
   return {
+    /** Lo escrito a mano. */
+    typed: stacks,
     /** Lo que se ve en cada casilla, con la calculada incluida. */
     shown: displayedStacks,
     set: (playerId: number, text: string) =>
