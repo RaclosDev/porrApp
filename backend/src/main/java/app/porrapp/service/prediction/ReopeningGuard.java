@@ -1,6 +1,7 @@
 package app.porrapp.service.prediction;
 
 import app.porrapp.dto.LockClosing;
+import app.porrapp.dto.MatchChangeEffect;
 import app.porrapp.exception.BusinessException;
 import app.porrapp.model.Competition;
 import app.porrapp.model.Edition;
@@ -120,23 +121,41 @@ public class ReopeningGuard {
      * @param tiesFilled alguien ha rellenado el cuadro; si no, al cerrarse un cruce no se ha visto nada de nadie
      */
     void dateMoved(Snapshot before, Edition edition, Match match, Long userId, boolean tiesFilled) {
-        if (before == Snapshot.NOTHING) return;
+        Moved moved = moved(before, edition, match, tiesFilled);
+        Instant changedAt = Instant.now();
+        moved.frozen().forEach(id -> dateChanges.save(new MatchDateChange(id, userId, changedAt)));
+        if (moved.told()) {
+            events.publishEvent(new MatchReopenedEvent(edition.getLeague().getId(), match.getId(), userId));
+        }
+    }
+
+    /**
+     * Lo que ha cambiado al mover un partido.
+     *
+     * @param frozen partidos que quien lo mueve ya no puede cambiar
+     * @param told   algo se ha reabierto: se avisa a los demás
+     */
+    record Moved(MatchChangeEffect effect, Set<Long> frozen, boolean told) {
+    }
+
+    /** Lo mismo que anotaría {@link #dateMoved}, sin guardar nada. */
+    Moved moved(Snapshot before, Edition edition, Match match, boolean tiesFilled) {
+        if (before == Snapshot.NOTHING) return new Moved(MatchChangeEffect.NONE, Set.of(), false);
         Snapshot after = snapshot(edition);
         Set<Long> reopened = new HashSet<>(before.closed());
         reopened.retainAll(after.open());
         Set<Long> frozen = new HashSet<>(before.open());
         frozen.retainAll(after.closed());
+        boolean closes = !frozen.isEmpty();
         frozen.addAll(reopened);
         CustomLockService.LockState was = tiesFilled ? before.bracket() : onlyGroups(before.bracket());
         CustomLockService.LockState now = tiesFilled ? after.bracket() : onlyGroups(after.bracket());
         boolean bracketReopened = reopened(was, now);
-        if (bracketReopened || reopened(now, was)) frozen.add(match.getId());
-        Instant changedAt = Instant.now();
-        frozen.forEach(id -> dateChanges.save(new MatchDateChange(id, userId, changedAt)));
+        boolean bracketCloses = reopened(now, was);
+        if (bracketReopened || bracketCloses) frozen.add(match.getId());
         // Sin cuadros rellenos nadie ha visto nada, pero el cruce vuelve a poder elegirse: también se avisa.
-        if (bracketReopened || !reopened.isEmpty() || reopened(before.bracket(), after.bracket())) {
-            events.publishEvent(new MatchReopenedEvent(edition.getLeague().getId(), match.getId(), userId));
-        }
+        return new Moved(new MatchChangeEffect(closes || bracketCloses, bracketReopened || !reopened.isEmpty()), frozen,
+                bracketReopened || !reopened.isEmpty() || reopened(before.bracket(), after.bracket()));
     }
 
     /** Partidos cuya predicción ya no puede cambiar esa persona por haber movido su fecha; solo los hay en competiciones propias. */

@@ -559,12 +559,18 @@ function CustomBracketEditor({
           />
         </div>
       )}
-      {lateEntry && !lock.fullyLocked && (
+      {lock.state?.ownMove && (
+        <p className="paper-panel album-sheet p-4 mb-6 max-w-145 mx-auto text-center" role="status">
+          Moviste la fecha o quitaste el resultado de un partido con predicciones ya cerradas:{' '}
+          {saved ? 'ahí ya no puedes cambiar la tuya.' : 'ya no puedes enviar la tuya.'}
+        </p>
+      )}
+      {lateEntry && !lock.fullyLocked && !lock.state?.ownMove && (
         <p className="paper-panel album-sheet p-4 mb-6 max-w-145 mx-auto text-center" role="status">
           La competición ya ha empezado: no se admiten predicciones nuevas.
         </p>
       )}
-      {bracketMissed && editable && (
+      {bracketMissed && editable && !lock.state?.ownMove && (
         <p className="paper-panel album-sheet p-4 mb-6 max-w-145 mx-auto text-center" role="status">
           El cuadro ya ha empezado: cuenta lo que tenías.
         </p>

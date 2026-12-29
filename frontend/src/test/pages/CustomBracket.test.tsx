@@ -175,6 +175,35 @@ describe('CustomBracket', () => {
     },
   );
 
+  it.each([
+    [false, 'ya no puedes enviar la tuya.'],
+    [true, 'ahí ya no puedes cambiar la tuya.'],
+  ])('a quien movió un partido cerrado se le dice por qué (con porra: %s)', async (sent, end) => {
+    vi.mocked(api.fetchCustomMatches).mockResolvedValue([knockout(1, 'T1', 'Gen.G')]);
+    vi.mocked(api.fetchCustomLockState).mockResolvedValue({
+      mode: 'PER_MATCH',
+      offsetMinutes: 0,
+      lockDate: null,
+      lockedGroups: [],
+      lockedPicks: [[true]],
+      anyLocked: true,
+      fullyLocked: false,
+      nextLockAt: '2099-11-07T00:00:00+01:00',
+      ownMove: true,
+    });
+    if (sent)
+      vi.mocked(leaguePredictions.useMyLeaguePrediction).mockReturnValue({
+        id: 1,
+        groupId: 10,
+        data: { groups: {}, customRounds: [['T1']], champion: 'T1' },
+      } as never);
+    renderBracket();
+    expect(await screen.findByText(/^Moviste la fecha o quitaste el resultado/)).toHaveTextContent(
+      `de un partido con predicciones ya cerradas: ${end}`,
+    );
+    expect(screen.queryByText(/La competición ya ha empezado/)).toBeNull();
+  });
+
   it('si falla al releer los cruces, el cuadro que ya se ve sigue ahí', async () => {
     vi.mocked(api.fetchCustomMatches).mockResolvedValue([knockout(1, 'T1', 'Gen.G')]);
     vi.mocked(api.fetchCustomLockState).mockResolvedValue({

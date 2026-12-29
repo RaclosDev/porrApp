@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { useSectionDraft } from '../../league/sectionDraft';
 import { Check, Trophy, Undo2 } from 'lucide-react';
-import { clearCustomResult, setCustomResult } from '../../../services/api';
+import { clearCustomResult, fetchMatchChangeEffect, setCustomResult } from '../../../services/api';
 import type { CustomTeam } from '../../../services/api';
 import type { Group, Match } from '../../../types/api';
 import Flag from '../../Flag';
 import {
+  changeEffectText,
   focusSoon,
   formatMatchDate,
   groupByPhase,
@@ -76,13 +77,15 @@ export default function CustomResultsTab({
   const beforeSaving = (match: Match, home: number, away: number) => {
     const ask = (title: string, message: string) =>
       confirmAction({ title, message, confirmLabel: 'Guardar resultado', tone: 'neutral' });
-    if (isKnockout(match))
-      return stillOpen
-        ? ask(
-            'Las predicciones siguen abiertas',
-            `Cierran el ${formatMatchDate(lockDate)}. Quien prediga después sabrá este resultado.`,
-          )
-        : null;
+    if (isKnockout(match) && stillOpen)
+      return ask(
+        'Las predicciones siguen abiertas',
+        `Cierran el ${formatMatchDate(lockDate)}. Quien prediga después sabrá este resultado.`,
+      );
+    // Suele ser el partido equivocado, y el resultado puede cerrar predicciones.
+    if (!match.finished && match.date && new Date(match.date) > new Date())
+      return ask('Ese partido aún no ha empezado', `Se juega el ${formatMatchDate(match.date)}.`);
+    if (isKnockout(match)) return null;
     const changed = qualifierChanges(teams, matches, match, home, away);
     return changed
       ? ask(
@@ -245,6 +248,22 @@ function ResultRow({
       if (ok) setTyped({});
       else focusSoon(`${prefix}-clear`);
     });
+  const askClear = async () => {
+    let message: string;
+    try {
+      message = changeEffectText(
+        await fetchMatchChangeEffect(group.id, match.id, { clearResult: true }),
+      );
+    } catch (reason) {
+      void save(() => Promise.reject(reason), '');
+      return;
+    }
+    if (!message) setConfirming(true);
+    else if (
+      await confirmAction({ title: LOSES_POINTS, message, confirmLabel: 'Quitar resultado' })
+    )
+      clear();
+  };
 
   return (
     <li
@@ -354,7 +373,7 @@ function ResultRow({
             className="league-admin-icon-btn disabled:opacity-35"
             aria-label={`Quitar resultado de ${match.home} – ${match.away}`}
             title="Quitar resultado"
-            onClick={() => (predicted ? setConfirming(true) : clear())}
+            onClick={() => (predicted ? void askClear() : clear())}
           >
             <Undo2 size={16} aria-hidden="true" />
           </button>

@@ -191,6 +191,28 @@ describe('useKnockoutInsights', () => {
     expect(data.logos).toEqual({ Ana: 'ana-escudo.png', Luis: null });
   });
 
+  it('distingue lo cerrado sin porras de los grupos cerrados', async () => {
+    const closed = { knockoutRounds: null, lockedPicks: [[true, false], [false]] };
+    vi.mocked(fetchCustomTeams).mockResolvedValue([]);
+    vi.mocked(fetchCustomMatches).mockResolvedValue([]);
+    vi.mocked(fetchPredictions).mockResolvedValue([]);
+    vi.mocked(fetchCustomLockState).mockResolvedValue(lockState(closed));
+    league({ leagueKind: 'customBracket', activeGroupCustomCompetition: true, allGames: [] });
+    expect(await insights()).toMatchObject({ nobodySent: true, groupsClosed: false });
+
+    vi.mocked(fetchPredictions).mockResolvedValue([prediction('1', [])]);
+    vi.mocked(fetchCustomLockState).mockResolvedValue(
+      lockState({ ...closed, lockedPicks: [], lockedGroups: ['A'] }),
+    );
+    expect(await insights()).toMatchObject({ nobodySent: false, groupsClosed: true, entries: [] });
+
+    // Unas eliminatorias sorteadas admiten entrar con una ronda ya cerrada.
+    vi.mocked(fetchPredictions).mockResolvedValue([]);
+    vi.mocked(fetchCustomLockState).mockResolvedValue(lockState());
+    league();
+    expect(await insights()).toMatchObject({ nobodySent: false });
+  });
+
   it('avisa del error si no llegan los partidos del cuadro propio', async () => {
     league({ leagueKind: 'customBracket', activeGroupCustomCompetition: true, allGames: [] });
     vi.mocked(fetchCustomTeams).mockResolvedValue([]);

@@ -6,8 +6,8 @@ import { InsightsNotice } from './InsightCard';
 
 type Insights = Pick<
   ReturnType<typeof useKnockoutInsights>,
-  'hasLeague' | 'loading' | 'error' | 'entries' | 'nextLockAt' | 'sentCount'
-> & { retry: () => unknown };
+  'hasLeague' | 'loading' | 'error' | 'entries' | 'nextLockAt' | 'sentCount' | 'nobodySent'
+> & { groupsClosed?: boolean; retry: () => unknown };
 
 const formatLock = (value: string | null) => {
   if (!value) return null;
@@ -51,6 +51,20 @@ export default function KnockoutInsightsGate({
     );
   }
   if (insights.entries.length === 0) {
+    if (insights.nobodySent) {
+      return (
+        <InsightsNotice title="Nadie envió su predicción" illustration="closing">
+          Ya está cerrada.
+        </InsightsNotice>
+      );
+    }
+    if (insights.groupsClosed) {
+      return (
+        <InsightsNotice title="Los grupos ya están cerrados" illustration="closing">
+          Lo que puso cada uno se ve en el Ranking. Aquí salen los cruces cuando se cierran.
+        </InsightsNotice>
+      );
+    }
     const lock = formatLock(insights.nextLockAt);
     const sent = insights.sentCount;
     return (

@@ -20,6 +20,7 @@ const api = vi.hoisted(() => ({
   fetchPredictions: vi.fn(),
   setCustomMatchDate: vi.fn(),
   deleteCustomMatch: vi.fn(),
+  fetchMatchChangeEffect: vi.fn(),
   fetchCustomLockState: vi.fn(),
   setCustomLockConfig: vi.fn(),
   fetchLockClosing: vi.fn(),
@@ -121,6 +122,7 @@ describe('CustomCompetitionEditor', () => {
       },
     ]);
     api.fetchLockClosing.mockResolvedValue({ matches: 0, ties: 0, groups: 0, standings: false });
+    api.fetchMatchChangeEffect.mockResolvedValue({ closes: false, reopens: false });
     api.setCustomLockConfig.mockImplementation((_id: number, config: object) => {
       const state = { ...LOCK_STATE, ...config };
       api.fetchCustomLockState.mockResolvedValue(state);
@@ -550,6 +552,39 @@ describe('CustomCompetitionEditor', () => {
     );
   });
 
+  it('pregunta antes de una fecha que cierra predicciones, y solo entonces', async () => {
+    api.fetchCustomMatches.mockResolvedValue([
+      match({ id: 20, round: 'bracket-1', groupName: null }),
+    ]);
+    api.fetchMatchChangeEffect.mockResolvedValue({ closes: true, reopens: false });
+    setup('KNOCKOUTS_ONLY');
+    await openTab(/Partidos/);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Cambiar fecha de Leones – Tigres' }),
+    );
+    const date = () => screen.getByLabelText('Fecha de Leones – Tigres');
+    fireEvent.change(date(), { target: { value: '2026-01-02T20:00' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+
+    await waitFor(() =>
+      expect(confirmAction).toHaveBeenCalledWith({
+        title: '¿Guardar la fecha?',
+        message:
+          'Se cerrarán predicciones y tú no podrás cambiar las tuyas, aunque corrijas la fecha.',
+        confirmLabel: 'Guardar fecha',
+      }),
+    );
+    // Al decir que no, la fecha escrita sigue ahí para corregirla.
+    expect(api.setCustomMatchDate).not.toHaveBeenCalled();
+    expect(date()).toHaveValue('2026-01-02T20:00');
+
+    vi.mocked(confirmAction).mockResolvedValue(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+    await waitFor(() =>
+      expect(api.setCustomMatchDate).toHaveBeenCalledWith(7, 20, '2026-01-02T20:00'),
+    );
+  });
+
   it('pide el ganador del desempate en una eliminatoria empatada', async () => {
     api.fetchCustomMatches.mockResolvedValue([
       match({ id: 20, round: 'bracket-1', groupName: null }),
@@ -588,6 +623,21 @@ describe('CustomCompetitionEditor', () => {
     expect(api.setCustomResult).not.toHaveBeenCalled();
     fireEvent.click(submit);
     await waitFor(() => expect(api.setCustomResult).toHaveBeenCalledTimes(1));
+  });
+
+  it('pregunta antes de poner resultado a un partido que aún no ha empezado', async () => {
+    api.fetchCustomMatches.mockResolvedValue([
+      match({ id: 20, round: 'bracket-1', groupName: null, date: '2099-01-01T18:00:00Z' }),
+    ]);
+    setup('KNOCKOUTS_ONLY');
+    await openTab(/Resultados/);
+    fireEvent.change(screen.getByLabelText('Goles de Leones'), { target: { value: '1' } });
+    fireEvent.change(screen.getByLabelText('Goles de Tigres'), { target: { value: '0' } });
+    const confirm = vi.mocked(confirmAction).mockReset().mockResolvedValueOnce(false);
+    fireEvent.click(screen.getByRole('button', { name: /^Guardar resultado de/ }));
+    await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
+    expect(confirm.mock.calls[0][0].title).toBe('Ese partido aún no ha empezado');
+    expect(api.setCustomResult).not.toHaveBeenCalled();
   });
 
   it('separa los resultados pendientes de los ya metidos', async () => {
@@ -901,13 +951,35 @@ describe('CustomCompetitionEditor', () => {
     await openTab(/Resultados/);
     fireEvent.click(screen.getByRole('button', { name: 'Todos' }));
     fireEvent.click(screen.getByRole('button', { name }));
-    expect(screen.getByText('¿Quitar el resultado y sus puntos?')).toBeInTheDocument();
+    expect(await screen.findByText('¿Quitar el resultado y sus puntos?')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'No' }));
     await waitFor(() => expect(screen.getByRole('button', { name })).toHaveFocus());
     expect(api.clearCustomResult).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole('button', { name }));
-    fireEvent.click(screen.getByRole('button', { name: 'Sí' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Sí' }));
     await waitFor(() => expect(api.clearCustomResult).toHaveBeenCalledTimes(2));
+  });
+
+  it('si quitar un resultado reabre predicciones, dice antes que uno se queda fuera', async () => {
+    api.fetchCustomMatches.mockResolvedValue([done()]);
+    api.fetchPredictions.mockResolvedValue([{ key: '1' }]);
+    api.fetchMatchChangeEffect.mockResolvedValue({ closes: false, reopens: true });
+    setup();
+    await openTab(/Resultados/);
+    fireEvent.click(await screen.findByRole('button', { name: /^Quitar resultado/ }));
+    await waitFor(() =>
+      expect(confirmAction).toHaveBeenCalledWith({
+        title: '¿Quitar el resultado y sus puntos?',
+        message: 'Se volverán a abrir predicciones, pero tú no podrás cambiar las tuyas.',
+        confirmLabel: 'Quitar resultado',
+      }),
+    );
+    expect(api.fetchMatchChangeEffect).toHaveBeenCalledWith(7, 10, { clearResult: true });
+    expect(api.clearCustomResult).not.toHaveBeenCalled();
+
+    vi.mocked(confirmAction).mockResolvedValue(true);
+    fireEvent.click(screen.getByRole('button', { name: /^Quitar resultado/ }));
+    await waitFor(() => expect(api.clearCustomResult).toHaveBeenCalledWith(7, 10));
   });
 
   it('con predicciones hechas no deja añadir ni quitar equipos', async () => {
