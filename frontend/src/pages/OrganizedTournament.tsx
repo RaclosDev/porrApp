@@ -27,6 +27,13 @@ import { useFlip } from '../hooks/useFlip';
 import { useCopiedFlag } from '../hooks/useCopiedFlag';
 import { celebrate } from '../utils/celebrate';
 import { ignoreDoubleTap } from '../utils/ignoreDoubleTap';
+import { confirmAction } from '../utils/confirmAction';
+import { keepRound, keptRound } from '../utils/keptRound';
+import {
+  leaveDialog,
+  unsavedChangesMessage,
+  useUnsavedChangesStore,
+} from '../utils/unsavedChanges';
 import '../styles/organized-tournament.css';
 import Field from '../components/Field';
 
@@ -34,6 +41,8 @@ type TournamentTab = 'results' | 'setup';
 
 /** Reintentos si otro organizador guarda a la vez. */
 const MAX_RETRIES = 3;
+
+const roundKey = (id: string) => `torneo-${id}`;
 
 const editButtonId = (matchId: string) => `edit-match-${matchId}`;
 
@@ -69,6 +78,8 @@ export default function OrganizedTournament({ publicView = false }: { publicView
     refetchInterval: !publicView && (busy || editing || selection?.tab === 'setup') ? false : 30000,
   });
   const saving = useRef(false);
+  /** La pregunta de «¿Salir sin guardar?» ya está en pantalla. */
+  const asking = useRef(false);
   const [error, setError] = useState('');
   // El aviso cuenta un cambio de otro organizador y ya se está viendo lo último.
   const [conflict, setConflict] = useState(false);
@@ -97,9 +108,16 @@ export default function OrganizedTournament({ publicView = false }: { publicView
   const canEdit = !publicView && t?.canEdit === true;
   if (t && selection?.id !== id) {
     setSelection({ id, tab: t.matches.length ? 'results' : 'setup' });
-    // Se abre en la primera jornada con algo por jugar o, si no queda nada, en la última.
+    // Se abre en la que se dejó, en la primera jornada con algo por jugar o, si no queda nada, en la última.
+    const kept = Number(keptRound(roundKey(id)));
     const pending = t.matches.filter((m) => !m.outcome && !m.bye).map((m) => m.round);
-    setRound(pending.length ? Math.min(...pending) : Math.max(1, ...t.matches.map((m) => m.round)));
+    setRound(
+      t.matches.some((m) => m.round === kept)
+        ? kept
+        : pending.length
+          ? Math.min(...pending)
+          : Math.max(1, ...t.matches.map((m) => m.round)),
+    );
   }
   const updateTournament: TournamentUpdate = async (path, method, data, seenMatch) => {
     if (!t || saving.current || !canEdit) return false;
@@ -186,6 +204,20 @@ export default function OrganizedTournament({ publicView = false }: { publicView
   const link = `${window.location.origin}/t/${t.publicId}`;
   const activeTab = selection?.tab;
   const setTab = (tab: TournamentTab) => setSelection({ id, tab });
+  /** Hace `next` cuando no queda nada escrito sin guardar en el encuentro abierto, o si se da por perdido. */
+  const afterEditing = async (next: () => void) => {
+    const unsaved = unsavedChangesMessage(useUnsavedChangesStore.getState());
+    if (asking.current) return;
+    if (unsaved) {
+      asking.current = true;
+      const leave = await confirmAction(leaveDialog(unsaved));
+      asking.current = false;
+      if (!leave) return;
+    }
+    if (editing) setError('');
+    setEditing(null);
+    next();
+  };
   const name = (participantId: string | null) =>
     t.participants.find((p) => p.id === participantId)?.name ?? 'Por decidir';
   const rounds = [...new Set(t.matches.map((m) => m.round))].sort((a, b) => a - b);
@@ -270,12 +302,13 @@ export default function OrganizedTournament({ publicView = false }: { publicView
             id={editButtonId(match.id)}
             aria-expanded={editing === match.id}
             onClick={(event) => {
-              openedFrom.current = {
-                matchId: match.id,
-                top: event.currentTarget.getBoundingClientRect().top,
-              };
-              setError('');
-              setEditing(match.id);
+              if (editing === match.id) return;
+              const { top } = event.currentTarget.getBoundingClientRect();
+              void afterEditing(() => {
+                openedFrom.current = { matchId: match.id, top };
+                setError('');
+                setEditing(match.id);
+              });
             }}
           >
             Editar encuentro
@@ -393,7 +426,7 @@ export default function OrganizedTournament({ publicView = false }: { publicView
             { id: 'setup', label: 'Participantes' },
           ]}
           value={activeTab ?? 'results'}
-          onChange={setTab}
+          onChange={(tab) => void afterEditing(() => setTab(tab))}
         />
       )}
       {canEdit && activeTab === 'setup' ? (
@@ -433,6 +466,7 @@ export default function OrganizedTournament({ publicView = false }: { publicView
                   setRound(currentMatch.round);
                   setEditing(null);
                 }}
+                leave={() => void afterEditing(() => setRound(currentMatch.round))}
                 feedback={feedback}
               />
             </section>
@@ -460,7 +494,10 @@ export default function OrganizedTournament({ publicView = false }: { publicView
                     className="glass-input"
                     label="Jornada"
                     value={String(selectedRound)}
-                    onChange={(next) => setRound(Number(next))}
+                    onChange={(next) => {
+                      setRound(Number(next));
+                      keepRound(roundKey(id), next);
+                    }}
                     items={rounds.map((number) => ({
                       value: String(number),
                       label: roundTitle(number),

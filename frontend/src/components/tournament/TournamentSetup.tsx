@@ -297,13 +297,15 @@ export default function TournamentSetup({
           <form
             onSubmit={(event) => {
               event.preventDefault();
+              const league = format === 'LEAGUE';
+              // En una eliminatoria, las vueltas y los puntos ni se ven ni cuentan.
               void update('schedule', 'POST', {
                 format,
                 draw,
-                legs,
-                winPoints: win,
-                drawPoints,
-                lossPoints: loss,
+                legs: league ? legs : 1,
+                winPoints: league ? win : 3,
+                drawPoints: league ? drawPoints : 1,
+                lossPoints: league ? loss : 0,
               });
             }}
           >

@@ -8,6 +8,7 @@ import {
   useLeagueMatches,
   useMatchRadar,
   useTournamentData,
+  useSession,
 } from '../context/leagueData';
 import BracketCanvas, { TeamSlot, KNOCKOUT_ROUND_LABELS } from '../components/BracketCanvas';
 import BracketTeamStatus from '../components/BracketTeamStatus';
@@ -35,6 +36,7 @@ import type { LeagueKind } from '../context/leagueKind';
 import { WORLD_CUP_2026_FORMAT } from '../utils/firstKnockoutRound';
 import AnimatedNumber from '../components/AnimatedNumber';
 import { useSlideDirection } from '../hooks/useSlideDirection';
+import { useKeptChoice } from '../hooks/useKeptChoice';
 
 /** «Resultados»: el cuadro o los cruces reales de cada clase de liga. */
 function OfficialBracket() {
@@ -78,7 +80,9 @@ function GroupStageOfficialBracket() {
   } = useTournamentData();
 
   const [activePanel, setActivePanel] = useState<'live' | 'scorers' | null>(null);
-  const [activeTab, setActiveTab] = useState<'cuadro' | 'grupos'>('cuadro');
+  const { activeGroupId } = useSession();
+  const [chosenTab, setActiveTab] = useKeptChoice('vista', activeGroupId);
+  const activeTab = chosenTab === 'grupos' ? 'grupos' : 'cuadro';
   // Cuadro / Grupos: la vista entra por el lado hacia el que se cambia.
   const tabSlide = useSlideDirection(activeTab === 'cuadro' ? 0 : 1);
 
