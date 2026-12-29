@@ -36,6 +36,9 @@ interface TypedResult {
   winnerId?: string;
 }
 const NOTHING_TYPED: TypedResult = {};
+/** El resultado que hay guardado, para saber si ha cambiado desde que se empezó a teclear. */
+const savedResult = ({ finished, homeScore, awayScore, winner }: Match) =>
+  JSON.stringify([finished, homeScore, awayScore, winner]);
 
 /** Marcador de cada partido y, en eliminatorias empatadas, el ganador del desempate. */
 export default function CustomResultsTab({
@@ -89,12 +92,10 @@ export default function CustomResultsTab({
   };
   const [filter, setFilter] = useState<ResultFilter>(pending ? 'PENDING' : 'ALL');
   // Aquí y no en cada fila: al cambiar el filtro, la fila se va y lo escrito tiene que seguir.
-  const [typed, setTyped] = useState<Record<number, { result: TypedResult; finished: boolean }>>(
-    {},
-  );
-  /** Si entre tanto otro administrador ha puesto o quitado el resultado, manda lo suyo. */
-  const typedIn = ({ id, finished }: Match) =>
-    typed[id]?.finished === finished ? typed[id].result : NOTHING_TYPED;
+  const [typed, setTyped] = useState<Record<number, { result: TypedResult; over: string }>>({});
+  /** Si entre tanto otro administrador ha puesto, corregido o quitado el resultado, manda lo suyo. */
+  const typedIn = (match: Match) =>
+    typed[match.id]?.over === savedResult(match) ? typed[match.id].result : NOTHING_TYPED;
   useSectionDraft(
     'results',
     playable.some((match) => Object.keys(typedIn(match)).length > 0),
@@ -172,7 +173,7 @@ export default function CustomResultsTab({
                     setTyped={(result) =>
                       setTyped((all) => ({
                         ...all,
-                        [match.id]: { result, finished: match.finished },
+                        [match.id]: { result, over: savedResult(match) },
                       }))
                     }
                     predicted={predicted}
@@ -221,11 +222,10 @@ function ResultRow({
   };
   const { home, away, winnerId } = { ...saved, ...typed };
   const edit = (change: TypedResult) => {
-    const next = { ...saved, ...typed, ...change };
-    const same = (Object.keys(saved) as (keyof typeof saved)[]).every(
-      (field) => next[field] === saved[field],
-    );
-    setTyped(same ? {} : next);
+    const next = { ...typed, ...change };
+    for (const field of Object.keys(saved) as (keyof typeof saved)[])
+      if (next[field] === saved[field]) delete next[field];
+    setTyped(next);
   };
   const tie = home !== '' && away !== '' && Number(home) === Number(away);
   const needsWinner = isKnockout(match) && tie;

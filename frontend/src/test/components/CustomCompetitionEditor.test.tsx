@@ -774,10 +774,41 @@ describe('CustomCompetitionEditor', () => {
     await act(() => reload(4));
     await waitFor(() => expect(screen.getByLabelText('Goles de Leones')).toHaveValue(4));
 
+    // Una recarga que no trae cambios no toca lo escrito.
     fireEvent.change(screen.getByLabelText('Goles de Tigres'), { target: { value: '3' } });
-    await act(() => reload(5));
+    await act(() => reload(4));
     expect(screen.getByLabelText('Goles de Leones')).toHaveValue(4);
     expect(screen.getByLabelText('Goles de Tigres')).toHaveValue(3);
+  });
+
+  it('si otro administrador corrige el marcador a la vez, manda el suyo entero', async () => {
+    api.fetchCustomMatches.mockResolvedValue([done({ homeScore: 2, awayScore: 2 })]);
+    const { onClose } = setup();
+    await openTab(/Resultados/);
+    fireEvent.change(await screen.findByLabelText('Goles de Leones'), { target: { value: '5' } });
+
+    api.fetchCustomMatches.mockResolvedValue([done({ homeScore: 0, awayScore: 1 })]);
+    await act(() => queryClient.invalidateQueries({ queryKey: ['customMatches', '7'] }));
+    await waitFor(() => expect(screen.getByLabelText('Goles de Leones')).toHaveValue(0));
+    expect(screen.getByLabelText('Goles de Tigres')).toHaveValue(1);
+    expect(screen.getByRole('button', { name: /^Guardar resultado de/ })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar gestión de la competición' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(confirmAction).not.toHaveBeenCalled();
+  });
+
+  it('si otro administrador cambia solo quién pasa, se ve el suyo', async () => {
+    const tie = (winner: string) =>
+      done({ round: 'bracket-1', groupName: null, homeScore: 1, awayScore: 1, winner });
+    api.fetchCustomMatches.mockResolvedValue([tie('Leones')]);
+    setup('KNOCKOUTS_ONLY');
+    await openTab(/Resultados/);
+    fireEvent.change(await screen.findByLabelText('Goles de Leones'), { target: { value: '3' } });
+
+    api.fetchCustomMatches.mockResolvedValue([tie('Tigres')]);
+    await act(() => queryClient.invalidateQueries({ queryKey: ['customMatches', '7'] }));
+    await waitFor(() => expect(screen.getByLabelText('Goles de Leones')).toHaveValue(1));
+    expect(getSelectMenu('Ganador del desempate')).toHaveTextContent('Tigres');
   });
 
   it('si otro administrador pone el resultado antes, manda el suyo y no se pregunta al cerrar', async () => {

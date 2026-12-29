@@ -90,9 +90,10 @@ public class DefaultScoringStrategy implements ScoringStrategy {
             exact.put("3", p3Exact);
             score.getExactMatches().put(g, exact);
 
-            score.getPassedTeams().put(p1, p1Passed);
-            score.getPassedTeams().put(p2, p2Passed);
-            score.getPassedTeams().put(p3, p3Passed);
+            // Un puesto sin elegir no lleva equipo, y el JSON del desglose no admite una clave nula.
+            if (p1 != null) score.getPassedTeams().put(p1, p1Passed);
+            if (p2 != null) score.getPassedTeams().put(p2, p2Passed);
+            if (p3 != null) score.getPassedTeams().put(p3, p3Passed);
         }
     }
 

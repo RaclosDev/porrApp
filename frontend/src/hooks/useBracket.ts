@@ -114,6 +114,7 @@ export function useBracket() {
     bracketState,
     groupOdds,
     format: loadingFormat ? null : format,
+    playsGroups: !isKnockoutsOnly,
     participantsHashes,
     setBracketState,
     setTopScorer,

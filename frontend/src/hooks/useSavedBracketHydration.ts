@@ -10,7 +10,8 @@ import {
   type GroupSelection,
 } from '../utils/bracketDraft';
 import { isEmptyBracket } from '../utils/bracketEditor';
-import type { BracketState } from '../store/useAppStore';
+import { firstRoundOf } from '../utils/bracketTransitions';
+import { defaultBracketState, type BracketState } from '../store/useAppStore';
 import type { GroupOdds, PredictionSummary, TournamentFormat } from '../types/api';
 
 interface HydrationInput {
@@ -23,6 +24,8 @@ interface HydrationInput {
   groupOdds: GroupOdds | undefined;
   /** Forma del torneo de la liga, o `null` mientras no se sabe: hasta entonces no se vuelca nada. */
   format: TournamentFormat | null;
+  /** La porra incluye la fase de grupos: el cuadro sale de ella. */
+  playsGroups: boolean;
   participantsHashes: PredictionSummary[];
   setBracketState: (state: BracketState) => void;
   setTopScorer: (scorer: string) => void;
@@ -43,6 +46,46 @@ export const bracketContent = (bracket: BracketState, groupId: string, userId: s
     readGroupsDraft(groupId, userId),
     readThirdsDraft(groupId, userId) ?? null,
   ]);
+
+/** Si en este dispositivo los grupos y los terceros siguen como la última vez que se guardó o se volcó. */
+function groupsUntouched(groupId: string, userId: string): boolean {
+  const saved = readJsonDraft('bracketsaved', groupId, userId);
+  if (typeof saved !== 'string') return false;
+  try {
+    const [, ...groups] = JSON.parse(saved) as unknown[];
+    const [, ...current] = JSON.parse(bracketContent(defaultBracketState, groupId, userId));
+    return JSON.stringify(groups) === JSON.stringify(current);
+  } catch {
+    return false;
+  }
+}
+
+/** Si el cuadro sale de los grupos y terceros del borrador local; sin borrador no hay nada que contradiga. */
+function comesFromDraftGroups(
+  bracket: BracketState,
+  groupId: string,
+  userId: string,
+  format: TournamentFormat,
+): boolean {
+  const { groups, thirds } = extractGroupsFromR32(
+    firstRoundOf(bracket),
+    {},
+    bracket.topologyVersion,
+    format,
+  );
+  const draftGroups = readGroupsDraft(groupId, userId);
+  const draftThirds = readThirdsDraft(groupId, userId);
+  return (
+    (!hasValidGroupSelections(draftGroups) ||
+      Object.entries(groups).every(
+        ([group, { first, second }]) =>
+          (!first || draftGroups[group]?.first === first) &&
+          (!second || draftGroups[group]?.second === second),
+      )) &&
+    (!draftThirds ||
+      (draftThirds.length === thirds.length && thirds.every((team) => draftThirds.includes(team))))
+  );
+}
 
 /**
  * Vuelca al editor la porra ya guardada de la liga, una sola vez por liga y usuario: volver a
@@ -123,10 +166,22 @@ export function useSavedBracketHydration(input: HydrationInput) {
         // Un borrador local sin guardar manda sobre lo que hay en el servidor.
         const hasGroups = hasValidGroupSelections(readGroupsDraft(groupId, userId));
         const hasThirds = readThirdsDraft(groupId, userId) !== undefined;
+        const emptyBracket = isEmptyBracket(latest.bracketState);
         const replace =
-          (isEmptyBracket(latest.bracketState) && !hasGroups && !hasThirds) ||
+          (emptyBracket && ((!hasGroups && !hasThirds) || groupsUntouched(groupId, userId))) ||
           readJsonDraft('bracketsaved', groupId, userId) ===
             bracketContent(latest.bracketState, groupId, userId);
+        const hydrated = reconstructBracketState(currentData, format);
+        // Con los grupos cambiados aquí y sin pasar aún al cuadro, el guardado ya no sale de ellos: se sigue
+        // por los grupos, que es donde se dejó.
+        if (
+          hydrated &&
+          !replace &&
+          emptyBracket &&
+          latest.playsGroups &&
+          !comesFromDraftGroups(hydrated, groupId, userId, format)
+        )
+          return;
         if (hasValidGroupSelections(norm) && (replace || !hasGroups)) {
           latest.setSavedGroupsDraft(norm);
           writeDraft('groups', groupId, userId, norm);
@@ -135,8 +190,7 @@ export function useSavedBracketHydration(input: HydrationInput) {
           latest.setSavedThirdsDraft(normThirds);
           writeDraft('advancing', groupId, userId, normThirds);
         }
-        const hydrated = reconstructBracketState(currentData, format);
-        if (hydrated && (replace || isEmptyBracket(latest.bracketState))) {
+        if (hydrated && (replace || emptyBracket)) {
           setBracketState(hydrated);
           if (replace)
             writeDraft('bracketsaved', groupId, userId, bracketContent(hydrated, groupId, userId));

@@ -12,6 +12,8 @@ import {
   type BracketState,
 } from '../../store/useAppStore';
 import type { PredictionSummary } from '../../types/api';
+import { bracketContent } from '../../hooks/useSavedBracketHydration';
+import { buildR32FromGroups } from '../../utils/bracketDraft';
 import { readJsonDraft, writeDraft } from '../../utils/drafts';
 
 vi.mock('../../context/AppContext', () => ({ useBracketDraft: vi.fn() }));
@@ -373,6 +375,81 @@ describe('useBracket: hidratación desde fetchMyPredictions', () => {
     await act(async () => {});
     act(() => result.current.advanceTeam(original.sf.left[0].home, 'left', 3, 0));
     expect(setBracketState.mock.lastCall?.[0]).toEqual(original);
+  });
+
+  describe('grupos editados y sin pasar aún al cuadro', () => {
+    const letters = 'ABCDEFGHIJKL'.split('');
+    const bestThirds = 'ABCDEFGH'.split('').map((g) => `${g}3`);
+    const localGroups = (first = 'A1') =>
+      Object.fromEntries(
+        letters.map((g) => [
+          g,
+          { first: g === 'A' ? first : `${g}1`, second: `${g}2`, third: `${g}3` },
+        ]),
+      );
+    const savedWith = (first: string): PredictionSummary => {
+      const groups = localGroups(first);
+      const lists = Object.fromEntries(
+        letters.map((g) => [g, [groups[g].first, groups[g].second, groups[g].third]]),
+      );
+      return {
+        ...prediction(10, 'B1'),
+        data: {
+          topologyVersion: 2,
+          champion: 'B1',
+          groups: lists,
+          thirds: bestThirds,
+          r32: buildR32FromGroups(lists, bestThirds, 2),
+        },
+      } as unknown as PredictionSummary;
+    };
+    const load = async () => {
+      const { result } = renderHook(() => useBracket(), { wrapper });
+      await waitFor(() => expect(result.current.savedPredictionId).toBe('p10'));
+    };
+
+    it('si no son los guardados, no se pone encima el cuadro viejo', async () => {
+      writeDraft('groups', '10', '7', localGroups('A4'));
+      writeDraft('advancing', '10', '7', bestThirds);
+      vi.mocked(api.fetchMyPredictions).mockResolvedValue([savedWith('A1')]);
+      await load();
+      expect(setBracketState).not.toHaveBeenCalled();
+      expect(readJsonDraft('groups', '10', '7')).toMatchObject({ A: { first: 'A4' } });
+    });
+
+    it('tampoco si lo que cambia son los terceros que pasan', async () => {
+      writeDraft('groups', '10', '7', localGroups());
+      writeDraft('advancing', '10', '7', [...bestThirds.slice(1), 'L3']);
+      vi.mocked(api.fetchMyPredictions).mockResolvedValue([savedWith('A1')]);
+      await load();
+      expect(setBracketState).not.toHaveBeenCalled();
+    });
+
+    it('si son los guardados, el cuadro vuelve', async () => {
+      writeDraft('groups', '10', '7', localGroups());
+      writeDraft('advancing', '10', '7', bestThirds);
+      vi.mocked(api.fetchMyPredictions).mockResolvedValue([savedWith('A1')]);
+      await load();
+      expect(champion(setBracketState.mock.calls[0])).toBe('B1');
+    });
+
+    it('sin tocar los grupos aquí, manda lo guardado después en otro dispositivo', async () => {
+      writeDraft('groups', '10', '7', localGroups('A1'));
+      writeDraft('advancing', '10', '7', bestThirds);
+      writeDraft('bracketsaved', '10', '7', bracketContent(completedBracket(), '10', '7'));
+      vi.mocked(api.fetchMyPredictions).mockResolvedValue([savedWith('A4')]);
+      await load();
+      expect(champion(setBracketState.mock.calls[0])).toBe('B1');
+      expect(readJsonDraft('groups', '10', '7')).toMatchObject({ A: { first: 'A4' } });
+    });
+
+    it('en «solo eliminatorias» los grupos no cuentan', async () => {
+      context.activeGroupPoolFormat = 'KNOCKOUTS_ONLY';
+      writeDraft('groups', '10', '7', localGroups('A4'));
+      vi.mocked(api.fetchMyPredictions).mockResolvedValue([savedWith('A1')]);
+      await load();
+      expect(champion(setBracketState.mock.calls[0])).toBe('B1');
+    });
   });
 
   it('si no se puede pedir la porra guardada lo dice, y al reintentar la carga', async () => {
