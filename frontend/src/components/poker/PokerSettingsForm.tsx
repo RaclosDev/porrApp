@@ -10,6 +10,7 @@ import { placeFrom } from './pokerPlace';
 import BlindsStep from './settings/BlindsStep';
 import PrizesStep from './settings/PrizesStep';
 import { clearDraft, loadDraft, saveDraft } from './settings/draftStorage';
+import { CLASH } from './settings/saveOpenedSession';
 import {
   draftFrom,
   hasAnte,
@@ -200,8 +201,10 @@ export default function PokerSettingsForm({
     const done = await (editing
       ? onSave(day, settingsToSave, where, hour || null, opened)
       : onSave(day, settingsToSave, where, hour || null));
-    if (typeof done === 'object') takeIn(done);
-    else if (done) clearDraft(draftKey);
+    if (typeof done === 'object') {
+      takeIn(done);
+      setError(CLASH);
+    } else if (done) clearDraft(draftKey);
   }
 
   return (

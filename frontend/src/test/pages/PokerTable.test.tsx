@@ -4,7 +4,11 @@ import { MemoryRouter } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { beforeEach, expect, it, vi } from 'vitest';
 import PokerLeague from '../../pages/PokerLeague';
-import { levelsError, structureText } from '../../components/poker/settings/settingsDraft';
+import {
+  levelsError,
+  newFormat,
+  structureText,
+} from '../../components/poker/settings/settingsDraft';
 import { queryKeys } from '../../services/queryKeys';
 import { request } from '../../services/http';
 import type { PokerLeagueData, PokerSession, PokerSettings } from '../../services/endpoints/poker';
@@ -199,6 +203,13 @@ it('recargar a mitad de «Preparar torneo» conserva lo escrito y el paso, y «V
   league = leagueWith([], { myPlayerId: 2 });
   show('/poker/mesa?nuevo=1');
   expect(await screen.findByLabelText('Entrada (€)')).toHaveValue('0');
+});
+
+it('un torneo nuevo no parte de las cantidades fijas del anterior', () => {
+  expect(newFormat({ ...settings, prizeAmounts: [1500] })).toEqual({
+    ...settings,
+    prizeAmounts: null,
+  });
 });
 
 it('los niveles se cuentan sin los descansos y el error dice cuál falla', () => {

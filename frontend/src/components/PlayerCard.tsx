@@ -2,7 +2,7 @@ import { createContext, useContext, useMemo, useState, type ReactNode } from 're
 import PersonCard from './PersonCard';
 import { UserAvatar } from './Avatar';
 import ZoomableAvatar from './ZoomableAvatar';
-import { useLeagueRanking, useSession } from '../context/leagueData';
+import { useActiveLeague, useLeagueRanking, useSession } from '../context/leagueData';
 import { displayRoundLabel } from '../utils/matchday';
 import type { MatchdayPoints, ParticipantScore } from '../types/api';
 import { rankByTotal } from '../utils/leaderboardRank';
@@ -184,6 +184,9 @@ function matchdayStats(
 function PlayerCard({ player, onClose }: { player: PlayerRef; onClose: () => void }) {
   const { leaderboardData, leaderboardMatchdays } = useLeagueRanking();
   const { userId: myId } = useSession();
+  // En el póker y en los juegos no hay predicciones que echar en falta: el cromo queda con foto y nombre.
+  const { leagueKind } = useActiveLeague();
+  const predicts = !['poker', 'scoreboard', 'tournament'].includes(leagueKind);
   const { row, rank, stats, versus } = useMemo(() => {
     const rows = leaderboardData as ParticipantScore[];
     const byRank = rankByTotal(rows);
@@ -271,7 +274,7 @@ function PlayerCard({ player, onClose }: { player: PlayerRef; onClose: () => voi
             }
           : undefined
       }
-      empty={<p className="player-card-summary">Aún sin predicción en esta liga.</p>}
+      empty={predicts && <p className="player-card-summary">Aún sin predicción en esta liga.</p>}
       footer={
         player.action && (
           <button

@@ -14,7 +14,7 @@ import {
 } from '../../services/endpoints/poker';
 import { confirmAction } from '../../utils/confirmAction';
 import { RosterAvatar } from '../RosterFaces';
-import { chips, euros, eurosRounded, maxEntries } from './pokerFormat';
+import { chips, euros, eurosRounded, maxEntries, playerNote } from './pokerFormat';
 import PokerWhen from './PokerWhen';
 import { prizePercents } from './pokerPayouts';
 import { withAttendance, type PokerChange } from './pokerOptimistic';
@@ -204,7 +204,7 @@ export default function PokerRegistration({ league, session, busy, change, onEdi
                     <RosterAvatar playerId={player.id} name={player.name} size={40} />
                     <span>
                       {player.name}
-                      {player.guest && <small>Invitado</small>}
+                      {playerNote(player) && <small>{playerNote(player)}</small>}
                     </span>
                   </label>
                 </li>

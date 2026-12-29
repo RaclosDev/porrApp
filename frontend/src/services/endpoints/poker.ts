@@ -123,6 +123,8 @@ export interface PokerPlayer {
   avatarUrl?: string | null;
   /** Su cuenta ya dijo quién es y la administración puede corregirlo. */
   separable?: boolean;
+  /** Tiene cuenta, pero ya no está en la liga: se fue o lo expulsaron. */
+  left?: boolean;
 }
 
 export type PokerPlanCode = 'FREE' | 'LIGA' | 'CLUB' | 'CUSTOM';

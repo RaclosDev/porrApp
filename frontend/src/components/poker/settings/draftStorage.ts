@@ -33,9 +33,41 @@ export function saveDraft(key: string, draft: SavedDraft): void {
   }
 }
 
+/** Un torneo nuevo que ya se ha mandado, aunque no haya llegado la respuesta. */
+export interface Opening {
+  /** La visita al formulario (`location.key`): recargar la conserva; volver a abrirlo es otro torneo. */
+  visit: string;
+  /** Clave del envío: la misma en cada reintento. */
+  key: string;
+  /** Torneos que ya había. */
+  before: number[];
+  /** Lo que se ha mandado cada vez, sin repetir. */
+  sent: string[];
+}
+
+const openingKey = (key: string) => `${key}:envio`;
+
+export function loadOpening(key: string, visit: string): Opening | null {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(openingKey(key)) ?? 'null') as Opening | null;
+    return saved?.visit === visit && saved.key ? saved : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveOpening(key: string, opening: Opening): void {
+  try {
+    sessionStorage.setItem(openingKey(key), JSON.stringify(opening));
+  } catch {
+    // Sin almacenamiento, el reintento solo es el mismo torneo mientras no se recargue.
+  }
+}
+
 export function clearDraft(key: string | undefined): void {
   if (!key) return;
   try {
+    sessionStorage.removeItem(openingKey(key));
     sessionStorage.removeItem(key);
   } catch {
     // Nada que borrar.

@@ -31,8 +31,14 @@ import { todayIso } from '../utils/format';
 import { pokerRoutes, type PokerSection } from '../components/poker/pokerRoutes';
 import PokerFreeTable from '../components/poker/PokerFreeTable';
 import PokerLastResult from '../components/poker/live/PokerLastResult';
-import { draftKeyOf } from '../components/poker/settings/draftStorage';
 import {
+  draftKeyOf,
+  loadOpening,
+  saveOpening,
+  type Opening,
+} from '../components/poker/settings/draftStorage';
+import {
+  EditClash,
   saveOpenedResult,
   saveOpenedSession,
   type EditOutcome,
@@ -99,8 +105,8 @@ export default function PokerLeague({
   const [form, setForm] = useState<'new' | PokerSession | null>(() =>
     searchParams.get('nuevo') === '1' ? 'new' : null,
   );
-  /** Clave y torneos que ya había al mandar uno nuevo: los mismos mientras se reintente ese formulario. */
-  const opening = useRef<{ key: string; before: Set<number> } | null>(null);
+  /** El torneo nuevo que ya se ha mandado: el mismo mientras se reintente ese formulario. */
+  const opening = useRef<Opening | null>(null);
   const editingId = form !== null && form !== 'new' ? form.id : null;
   /**
    * Tras cerrar un torneo, ventana de propina para el crupier (apoyar el proyecto). Llega en el
@@ -187,7 +193,9 @@ export default function PokerLeague({
       }
     },
     onError: (reason, _variables, change) => {
-      toast.error(errorMessage(reason, 'No se pudo guardar el cambio.'));
+      if (!(reason instanceof EditClash)) {
+        toast.error(errorMessage(reason, 'No se pudo guardar el cambio.'));
+      }
       if (change) change.rollback();
       else void client.invalidateQueries({ queryKey: key, exact: true });
     },
@@ -481,10 +489,16 @@ export default function PokerLeague({
                             if (saved && !outcome.gone) setForm(null);
                             return outcome.clash ?? saved;
                           }
-                          const { key: creationKey, before } = (opening.current ??= {
+                          const draftKey = draftKeyOf(league.id, league.myPlayerId);
+                          const sent = (opening.current ??= loadOpening(draftKey, location.key) ?? {
+                            visit: location.key,
                             key: crypto.randomUUID(),
-                            before: new Set(upcoming.map((session) => session.id)),
+                            before: upcoming.map((session) => session.id),
+                            sent: [],
                           });
+                          const content = JSON.stringify([date, settings, place, time]);
+                          if (!sent.sent.includes(content)) sent.sent.push(content);
+                          saveOpening(draftKey, sent);
                           const saved = await change(() =>
                             savePokerSession(
                               league.id,
@@ -493,7 +507,7 @@ export default function PokerLeague({
                               undefined,
                               place,
                               time,
-                              creationKey,
+                              sent.key,
                             ),
                           );
                           if (saved) {
@@ -502,7 +516,13 @@ export default function PokerLeague({
                             // Tras programar otro, la mesa pasa a mostrar el nuevo.
                             const created = client
                               .getQueryData<PokerLeagueData>(key)
-                              ?.upcoming?.find((session) => !before.has(session.id));
+                              ?.upcoming?.find((session) => !sent.before.includes(session.id));
+                            // Con alguien ya apuntado, el servidor no cambia el torneo por el del reintento.
+                            if (created && created.revision > 0 && sent.sent.length > 1) {
+                              toast.error(
+                                'El torneo ya estaba abierto: revisa si tiene tus últimos cambios.',
+                              );
+                            }
                             navigate(
                               created
                                 ? `${location.pathname}?torneo=${created.id}`

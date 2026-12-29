@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import type { ReactElement } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { PokerHistory } from '../../components/poker/PokerHistory';
@@ -7,6 +8,7 @@ import PokerLeague from '../../pages/PokerLeague';
 import { confirmAction } from '../../utils/confirmAction';
 import type { PokerLeagueData, PokerSession, PokerSettings } from '../../services/endpoints/poker';
 import { request } from '../../services/http';
+import { historySettled } from '../historySettled';
 import { setValue } from '../selectMenu';
 
 vi.mock('../../services/http', () => ({ request: vi.fn() }));
@@ -17,7 +19,7 @@ const settings: PokerSettings = {
   buyInCents: 1000,
   startingChips: 10000,
   rebuy: { costCents: 1000, chips: 10000, limit: 1, throughLevel: 1 },
-  addOn: null,
+  addOn: { costCents: 1000, chips: 10000, limit: 1, throughLevel: 1 },
   prizeShares: [70, 30],
   levels: [
     { small: 25, big: 50, ante: 0, minutes: 15 },
@@ -59,7 +61,8 @@ const league: PokerLeagueData = {
   serverNow: 1_000,
 };
 
-beforeEach(() => {
+beforeEach(async () => {
+  await historySettled();
   window.matchMedia = vi.fn().mockImplementation((query: string) => ({
     matches: false,
     media: query,
@@ -321,4 +324,87 @@ it('deja reabrir solo el torneo marcado como reabrible', async () => {
   rerender(<PokerHistory sessions={[closed]} reopenId={closed.id} onReopen={onReopen} />);
   click('Reabrir torneo');
   await waitFor(() => expect(onReopen).toHaveBeenCalledWith(closed));
+});
+
+it('al cambiar los porcentajes en las reglas dejan de mandar las cantidades fijas', async () => {
+  const fixed = {
+    ...league.current!,
+    settings: { ...league.current!.settings, prizesByEntries: null, prizeAmounts: [1500] },
+  };
+  await openEditor({ ...league, current: fixed, upcoming: [fixed] });
+  fireEvent.click(await screen.findByRole('tab', { name: 'Reglas' }));
+  click('Siguiente');
+  click('Siguiente');
+  expect(screen.getByText(/Ahora, cantidades fijas: 15,00/)).toBeInTheDocument();
+  setValue(screen.getByLabelText('Puesto 1 (%)'), '60');
+  setValue(screen.getByLabelText('Puesto 2 (%)'), '40');
+  expect(screen.queryByText(/cantidades fijas/)).toBeNull();
+  click('Guardar cambios');
+  await waitFor(() =>
+    expect(api).toHaveBeenCalledWith(
+      '/poker/8/sessions/13',
+      expect.objectContaining({
+        json: expect.objectContaining({
+          settings: expect.objectContaining({ prizeShares: [60, 40], prizeAmounts: null }),
+        }),
+      }),
+    ),
+  );
+});
+
+it('sin recompras ni add-ons en el torneo, no ofrece sumarlos', async () => {
+  const none = {
+    ...league.current!,
+    entries: league.current!.entries.map((entry) => ({ ...entry, rebuys: 0, addOns: 0 })),
+    settings: { ...league.current!.settings, rebuy: null, addOn: null },
+  };
+  await openEditor({ ...league, current: none, upcoming: [none] });
+  await screen.findByRole('tab', { name: 'Jugadores' });
+  expect(screen.queryByRole('button', { name: /Una recompra más/ })).toBeNull();
+  expect(screen.queryByRole('button', { name: /Un add-on más/ })).toBeNull();
+});
+
+it('«Deshacer» al quitar a alguien recupera las cantidades fijas que habían dejado de caber', async () => {
+  const toast = (await import('react-hot-toast')).default;
+  const shown = vi.spyOn(toast, 'success').mockReturnValue('aviso');
+  const table = league.current!;
+  const luis = table.entries.find((entry) => entry.name === 'Luis')!;
+  const fixed = {
+    ...table,
+    entries: table.entries.map((entry) =>
+      entry === luis ? { ...luis, rebuys: 0, addOns: 0 } : entry,
+    ),
+    settings: { ...table.settings, prizeAmounts: [2500] },
+  };
+  const without = { ...fixed, settings: { ...table.settings, prizeAmounts: null } };
+  const as = (current: typeof without | typeof fixed) => ({
+    ...league,
+    current,
+    upcoming: [current],
+  });
+  await openEditor(as(fixed));
+  api.mockImplementation(async (path: string, options?: { method?: string }) =>
+    path.endsWith('/history')
+      ? ([] as never)
+      : options?.method === 'PUT'
+        ? as({
+            ...without,
+            entries: fixed.entries.filter((entry) => entry.playerId !== luis.playerId),
+          })
+        : as(fixed),
+  );
+  click('Quitar a Luis de la mesa');
+  await waitFor(() => expect(shown).toHaveBeenCalled());
+  api.mockImplementation(async (path: string, options?: { method?: string }) =>
+    path.endsWith('/history') ? ([] as never) : as(options?.method === 'PUT' ? without : fixed),
+  );
+  const notice = shown.mock.calls[0][0] as (t: { id: string }) => ReactElement;
+  render(notice({ id: 'aviso' }));
+  click('Deshacer');
+  await waitFor(() =>
+    expect(api).toHaveBeenCalledWith('/poker/8/sessions/13/commands', {
+      method: 'POST',
+      json: expect.objectContaining({ action: 'SET_PRIZES', prizeAmounts: [2500] }),
+    }),
+  );
 });

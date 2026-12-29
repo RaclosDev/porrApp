@@ -2,6 +2,7 @@ import type { PactPoints, PokerSettings } from '../../../services/endpoints/poke
 import InfoTip from '../../InfoTip';
 import SelectMenu from '../../SelectMenu';
 import PokerPrizeShares from '../PokerPrizeShares';
+import { euros } from '../pokerFormat';
 import { DEFAULT_ROUNDING_CENTS, placePoints } from '../pokerPayouts';
 import NumberField from './NumberField';
 
@@ -58,11 +59,17 @@ export default function PrizesStep({ draft, onPatch, showPoints, onShowPoints }:
               />
             </label>
           )}
+          {draft.prizeAmounts && (
+            <p className="poker-note">
+              Ahora, cantidades fijas: {draft.prizeAmounts.map(euros).join(' · ')}
+            </p>
+          )}
           <PokerPrizeShares
             draft={{ mode: 'percent', values: draft.prizeShares }}
             onChange={({ values }) =>
               onPatch({
                 prizeShares: values,
+                prizeAmounts: null,
                 prizePoints: draft.prizePoints && placePoints(values.length, draft.prizePoints),
               })
             }

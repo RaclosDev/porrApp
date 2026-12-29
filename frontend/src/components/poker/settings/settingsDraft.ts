@@ -44,10 +44,11 @@ export const scheduleOf = ({ date, time, place }: TournamentFormat): Schedule =>
 });
 
 /** Un torneo nuevo no hereda el dinero cambiado a mano en el anterior: vuelve a ir según entradas. */
-export const newFormat = (settings: PokerSettings): PokerSettings =>
-  settings.pointsByEntries
-    ? { ...settings, prizesByEntries: true, pointsByEntries: null }
-    : settings;
+export const newFormat = (settings: PokerSettings): PokerSettings => ({
+  ...settings,
+  prizeAmounts: null,
+  ...(settings.pointsByEntries && { prizesByEntries: true, pointsByEntries: null }),
+});
 
 /** Ajustes de partida del formulario, con el descanso tras cada corte de compra. */
 export const draftFrom = (settings: PokerSettings) =>

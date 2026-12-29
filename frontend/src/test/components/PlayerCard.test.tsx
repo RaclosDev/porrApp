@@ -213,6 +213,24 @@ describe('Cromo de jugador', () => {
   });
 });
 
+it('en una liga de póker no echa en falta una predicción', () => {
+  const base = appState();
+  appState.mockImplementation(
+    () =>
+      ({ ...base, leaderboardData: [], leaderboardMatchdays: [], leagueKind: 'poker' }) as never,
+  );
+  render(
+    <PlayerCards>
+      <PlayerName name="Nueva" userId={99} />
+    </PlayerCards>,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Ver el cromo de Nueva' }));
+  expect(screen.getByRole('dialog', { name: 'Cromo de Nueva' })).not.toHaveTextContent(
+    /predicción/i,
+  );
+  appState.mockImplementation(() => base);
+});
+
 it('en una liga por semanas habla de semanas, no de jornadas', () => {
   const state = appState();
   appState.mockReturnValueOnce({

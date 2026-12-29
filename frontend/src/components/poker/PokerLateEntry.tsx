@@ -8,7 +8,7 @@ import {
   type PokerSession,
 } from '../../services/endpoints/poker';
 import { RosterAvatar } from '../RosterFaces';
-import { euros, maxEntries } from './pokerFormat';
+import { euros, maxEntries, playerNote } from './pokerFormat';
 
 interface Props {
   league: PokerLeagueData;
@@ -67,7 +67,7 @@ export default function PokerLateEntry({ league, session, busy, change }: Props)
                     <RosterAvatar playerId={player.id} name={player.name} size={36} />
                     <span>
                       {player.name}
-                      {player.guest && <small>Invitado</small>}
+                      {playerNote(player) && <small>{playerNote(player)}</small>}
                     </span>
                     <button
                       type="button"

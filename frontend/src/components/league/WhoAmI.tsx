@@ -33,7 +33,7 @@ export default function WhoAmI({
         )}
       </header>
       <p className="poker-note">{note}</p>
-      <ul className="poker-faces board-going">
+      <ul className="poker-faces board-going who-am-i">
         {free.map((player) => (
           <li key={player.id}>
             <button

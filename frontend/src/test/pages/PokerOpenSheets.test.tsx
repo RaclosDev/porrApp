@@ -9,6 +9,7 @@ import PokerLeague from '../../pages/PokerLeague';
 import { ApiError } from '../../services/apiError';
 import type { PokerLeagueData, PokerSession } from '../../services/endpoints/poker';
 import { request } from '../../services/http';
+import { confirmAction } from '../../utils/confirmAction';
 import { setValue } from '../selectMenu';
 
 vi.mock('../../services/http', () => ({ request: vi.fn() }));
@@ -246,17 +247,39 @@ it('si cambia el bote con los premios tocados a mano, se quedan y el resto sobra
   expect(payouts.map((row: { prizeCents: number }) => row.prizeCents)).toEqual([2000, 1200, 0, 0]);
 });
 
-it('si otra persona cambia el reparto mientras lo cambio, avisa antes de pisarlo', async () => {
+it('si otra persona cambia el reparto mientras lo cambio, enseña los dos y solo lo pisa si se confirma', async () => {
   const { update, onCommand } = renderLive({ ...playing, clock });
   press('Cambiar reparto');
-  update({ ...playing, clock, revision: 3, settings: { ...settings, prizeShares: [60, 40] } });
+  update({
+    ...playing,
+    clock,
+    revision: 3,
+    prizes: [2400, 1600],
+    settings: { ...settings, prizeShares: [60, 40] },
+  });
+  vi.mocked(confirmAction).mockResolvedValueOnce(false);
   press('Guardar reparto');
-  expect(
-    await screen.findByText('Otra persona ha cambiado el reparto. Revisa y guarda de nuevo.'),
-  ).toBeInTheDocument();
+  await act(async () => {});
+  const asked = vi.mocked(confirmAction).mock.lastCall?.[0].details?.join(' ').replace(/\s/g, ' ');
+  expect(asked).toContain('El suyo: 1.º 24,00 € · 2.º 16,00 €');
+  expect(asked).toContain('El tuyo: 1.º 28,00 € · 2.º 12,00 €');
+  expect(onCommand).not.toHaveBeenCalled();
+  // Volver a pulsar pregunta otra vez: sin un sí no se borra lo de la otra persona.
+  vi.mocked(confirmAction).mockResolvedValueOnce(false);
+  press('Guardar reparto');
+  await act(async () => {});
   expect(onCommand).not.toHaveBeenCalled();
   press('Guardar reparto');
-  expect(onCommand).toHaveBeenCalledWith('SET_PRIZES', undefined, expect.anything());
+  await waitFor(() =>
+    expect(onCommand).toHaveBeenCalledWith('SET_PRIZES', undefined, { prizeShares: [70, 30] }),
+  );
+});
+
+it('si al quitar a alguien quedan más premios que jugadores, la mesa lo dice', () => {
+  const { update } = renderLive({ ...playing, clock });
+  expect(screen.queryByText(/premios para/)).toBeNull();
+  update({ ...playing, clock, prizes: [2500, 1000, 300, 150, 50] });
+  expect(screen.getByRole('alert')).toHaveTextContent('Hay 5 premios para 4 jugadores.');
 });
 
 it('las reglas a medio escribir siguen al volver de otra pestaña del modo edición', async () => {
