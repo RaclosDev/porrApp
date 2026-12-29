@@ -126,7 +126,11 @@ export default function CustomLockCard({
   if (matchday)
     modes = fightNights
       ? FIGHT_NIGHT_LOCK_MODES
-      : matchdayLockModes(Boolean(group.multiCompetition), group.competitionExternalId);
+      : matchdayLockModes(
+          Boolean(group.multiCompetition),
+          group.competitionExternalId,
+          group.customCompetition,
+        );
   else if (season) modes = seasonLockModes(group.seasonPhases ?? []);
   else if (series) modes = SERIES_LOCK_MODES;
   else if (group.knockoutDraw) modes = DRAWN_KNOCKOUT_LOCK_MODES;

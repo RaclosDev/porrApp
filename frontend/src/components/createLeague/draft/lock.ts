@@ -44,6 +44,7 @@ export function lockModesFor(draft: LeagueDraft, ctx: DraftContext): LockModeOpt
     return matchdayLockModes(
       isMultiCompetition(draft.matches),
       selectedCompetition(draft, ctx)?.externalId,
+      draft.custom,
     );
   if (isNbaDraft(draft, ctx)) return SERIES_LOCK_MODES;
   if (isKnockoutDraw(draft, ctx)) return DRAWN_KNOCKOUT_LOCK_MODES;

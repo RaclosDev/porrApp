@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { Shield } from 'lucide-react';
 import { getCountryCode, getCountryEmoji, normalizeCountryName } from '../utils/constants';
 import { useTeamLogo } from '../hooks/useTeamLogo';
 
@@ -91,6 +92,17 @@ const Flag = ({ team, logo, badge, size = 'w40', style = {}, className = '' }: F
     lower.includes('º') ||
     cleanTeam === '?'
   ) {
+    // Su escudo no ha cargado: uno genérico, para que no quede el hueco.
+    if (logo) {
+      return (
+        <Shield
+          size={20}
+          aria-hidden="true"
+          className={`shrink-0 text-muted ${className}`}
+          style={style}
+        />
+      );
+    }
     return null;
   }
 

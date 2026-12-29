@@ -62,11 +62,20 @@ public class CustomLockService {
      * @param standingsLockAt temporada completa: cuándo se cierra la predicción de zonas; null si no la tiene o
      *                        aún no hay partidos de la fase regular
      * @param standingsLocked la predicción de zonas ya está cerrada
+     * @param byes         cruces de la primera ronda que son un descanso, en un cuadro cuyas rondas salen de los
+     *                     cruces de la anterior; null si no lo es
      */
     public record LockState(PredictionLockMode mode, int offsetMinutes, Instant lockDate,
                             List<String> groups, List<List<Boolean>> picks, boolean anyLocked,
                             boolean fullyLocked, Instant nextLockAt, List<DrawnKnockout.Round> knockoutRounds,
-                            Instant standingsLockAt, boolean standingsLocked) {
+                            Instant standingsLockAt, boolean standingsLocked, List<Boolean> byes) {
+        public LockState(PredictionLockMode mode, int offsetMinutes, Instant lockDate, List<String> groups,
+                         List<List<Boolean>> picks, boolean anyLocked, boolean fullyLocked, Instant nextLockAt,
+                         List<DrawnKnockout.Round> knockoutRounds, Instant standingsLockAt, boolean standingsLocked) {
+            this(mode, offsetMinutes, lockDate, groups, picks, anyLocked, fullyLocked, nextLockAt, knockoutRounds,
+                    standingsLockAt, standingsLocked, null);
+        }
+
         public LockState(PredictionLockMode mode, int offsetMinutes, Instant lockDate, List<String> groups,
                          List<List<Boolean>> picks, boolean anyLocked, boolean fullyLocked, Instant nextLockAt) {
             this(mode, offsetMinutes, lockDate, groups, picks, anyLocked, fullyLocked, nextLockAt, null);
@@ -90,6 +99,17 @@ public class CustomLockService {
 
         public boolean pickLocked(int round, int index) {
             return round < picks.size() && index < picks.get(round).size() && picks.get(round).get(index);
+        }
+
+        /**
+         * Lo elegido en ese cruce ya lo pueden ver los demás: está cerrado, o es un equipo que pasa directo (no se
+         * elige) y se ve de dónde viene.
+         */
+        boolean pickShown(int round, int index) {
+            if (pickLocked(round, index)) return true;
+            if (byes == null || round >= picks.size() || index >= picks.get(round).size()) return false;
+            if (round == 0) return index < byes.size() && byes.get(index);
+            return index * 2 + 1 >= picks.get(round - 1).size() && pickShown(round - 1, index * 2);
         }
     }
 
@@ -212,7 +232,8 @@ public class CustomLockService {
         boolean fullyLocked = allPicks && lockedGroups.size() == groupNames.size();
         Instant next = upcoming.stream().filter(Objects::nonNull).min(Comparator.naturalOrder()).orElse(null);
         return new LockState(mode, offset, null, lockedGroups, picks, anyLocked, fullyLocked,
-                fullyLocked ? null : next);
+                fullyLocked ? null : next, null, null, false,
+                firstRound.stream().map(match -> match.getAwayTeam() == null).toList());
     }
 
     /**
@@ -324,7 +345,7 @@ public class CustomLockService {
         for (int round = 0; round < rounds.size(); round++) {
             List<String> row = new ArrayList<>();
             for (int index = 0; index < rounds.get(round).size(); index++) {
-                row.add(state.pickLocked(round, index) ? rounds.get(round).get(index) : null);
+                row.add(state.pickShown(round, index) ? rounds.get(round).get(index) : null);
             }
             visible.add(row);
         }

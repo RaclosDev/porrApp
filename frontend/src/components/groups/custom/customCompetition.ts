@@ -1,4 +1,5 @@
 import type { Match } from '../../../types/api';
+import { getCustomRoundTitle, getTotalRounds } from '../../../utils/customBracket';
 import { formatMatchDate as formatDate } from '../../../utils/matchday';
 
 export type CustomTab = 'summary' | 'teams' | 'matches' | 'results';
@@ -22,8 +23,8 @@ export const roundToCreate = (title: string) =>
   title === 'Final' ? 'la final' : `los cruces de ${title.toLowerCase()}`;
 
 /** Título de la fase de un partido: grupo, ronda del cuadro o jornada. */
-const phaseLabel = (match: Match) => {
-  if (isKnockout(match)) return `Ronda ${roundNumber(match)}`;
+const phaseLabel = (match: Match, rounds: number) => {
+  if (isKnockout(match)) return getCustomRoundTitle(roundNumber(match) - 1, rounds);
   if (match.groupName) return `Grupo ${match.groupName}`;
   return 'Jornadas';
 };
@@ -31,8 +32,12 @@ const phaseLabel = (match: Match) => {
 /** Fecha corta para listas: «sáb 12 oct, 18:00». */
 export const formatMatchDate = (date: string | null) => formatDate(date, 'Sin fecha');
 
-/** Agrupa partidos por fase en orden: grupos, luego rondas del cuadro, cada uno por fecha. */
-export const groupByPhase = (matches: Match[]) => {
+/**
+ * Agrupa partidos por fase en orden: grupos, luego rondas del cuadro, cada uno por fecha. `all`: todos los de la
+ * competición, si solo se agrupan algunos.
+ */
+export const groupByPhase = (matches: Match[], all = matches) => {
+  const rounds = getTotalRounds(all.filter((match) => match.round === 'bracket-1').length);
   const sorted = [...matches].sort(
     (a, b) =>
       Number(isKnockout(a)) - Number(isKnockout(b)) ||
@@ -43,7 +48,7 @@ export const groupByPhase = (matches: Match[]) => {
   );
   const phases: { label: string; matches: Match[] }[] = [];
   for (const match of sorted) {
-    const label = phaseLabel(match);
+    const label = phaseLabel(match, rounds);
     const last = phases[phases.length - 1];
     if (last?.label === label) last.matches.push(match);
     else phases.push({ label, matches: [match] });

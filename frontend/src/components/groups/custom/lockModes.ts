@@ -106,6 +106,13 @@ const NFL_WEEK_LOCK_MODES: LockModeOption[] = MATCHDAY_LOCK_MODES.map((item) =>
     : item,
 );
 
+/** Competición propia: no hay más jornadas que las fechas de sus partidos. */
+const CUSTOM_LOCK_MODES: LockModeOption[] = MATCHDAY_LOCK_MODES.map((item) =>
+  item.value === 'PER_ROUND'
+    ? { ...item, hint: 'Cada fecha es una jornada: cierra igual que por días.' }
+    : item,
+);
+
 /**
  * Cierres de una liga por jornadas: con varias competiciones, la jornada es la semana de lunes a
  * domingo; en la NFL, la semana de la liga, y en la temporada regular de la NBA, su semana oficial.
@@ -113,14 +120,17 @@ const NFL_WEEK_LOCK_MODES: LockModeOption[] = MATCHDAY_LOCK_MODES.map((item) =>
 export const matchdayLockModes = (
   multiCompetition: boolean,
   competitionExternalId?: string | null,
+  custom = false,
 ) =>
-  multiCompetition
-    ? MULTI_COMPETITION_LOCK_MODES
-    : competitionExternalId === 'nfl'
-      ? NFL_WEEK_LOCK_MODES
-      : competitionExternalId === 'nba.regular'
-        ? NBA_WEEK_LOCK_MODES
-        : MATCHDAY_LOCK_MODES;
+  custom
+    ? CUSTOM_LOCK_MODES
+    : multiCompetition
+      ? MULTI_COMPETITION_LOCK_MODES
+      : competitionExternalId === 'nfl'
+        ? NFL_WEEK_LOCK_MODES
+        : competitionExternalId === 'nba.regular'
+          ? NBA_WEEK_LOCK_MODES
+          : MATCHDAY_LOCK_MODES;
 
 /** Los modos que solo aceptan cerrar todo a la vez, sin rondas ni partidos. */
 /** Eliminatorias sorteadas ronda a ronda: las rondas siguientes aún no tienen cruces, no se cierra todo a la vez. */
