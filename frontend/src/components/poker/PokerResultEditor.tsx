@@ -10,7 +10,7 @@ import type { PokerResultsEdit, PokerSession } from '../../services/endpoints/po
 import PokerDatePicker from './PokerDatePicker';
 import DecimalInput from './settings/DecimalInput';
 import { RosterAvatar } from '../RosterFaces';
-import { eurosRounded } from './pokerFormat';
+import { eurosRounded, noLeadingZero } from './pokerFormat';
 import { mergeChanges } from './settings/settingsDraft';
 import {
   chipsConflict,
@@ -255,7 +255,7 @@ export default function PokerResultEditor({ session, busy, onSave, onClose }: Pr
         min={0}
         max={limit === null ? 99 : Math.max(limit, noted)}
         value={value}
-        onChange={(event) => set(Math.max(0, Math.trunc(Number(event.target.value) || 0)))}
+        onChange={(event) => set(Math.max(0, Math.trunc(noLeadingZero(event.currentTarget) || 0)))}
       />
     </label>
   );
@@ -391,7 +391,7 @@ export default function PokerResultEditor({ session, busy, onSave, onClose }: Pr
           <button type="submit" className="glass-btn primary-btn" disabled={busy}>
             Guardar cambios
           </button>
-          <button type="button" className="glass-btn" disabled={busy} onClick={onClose}>
+          <button type="button" className="glass-btn" disabled={busy} onClick={() => void close()}>
             Cancelar
           </button>
         </div>

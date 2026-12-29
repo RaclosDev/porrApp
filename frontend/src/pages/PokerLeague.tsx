@@ -156,6 +156,17 @@ export default function PokerLeague({
     query.data !== undefined &&
     !openSessions(query.data).some(({ id }) => id === editingId);
   useCloseWhen(editedGone, 'Ese torneo ya no está abierto', () => setForm(null));
+  // Con el formulario abierto le han quitado el papel de organizador: se dice, no desaparece sin más.
+  const [organized, setOrganized] = useState(false);
+  const preparing = form !== null && query.data?.owner === true;
+  const removed = form !== null && organized && query.data?.owner === false;
+  useEffect(() => {
+    if (preparing) setOrganized(true);
+  }, [preparing]);
+  useCloseWhen(removed, 'Ya no organizas los torneos de esta liga', () => {
+    setForm(null);
+    if (searchParams.has('nuevo')) navigate(location.pathname, { replace: true });
+  });
   const history = useQuery({
     ...pokerHistoryQuery(leagueId),
     // Fuera de la mesa, o con el formulario nuevo abierto, no depende de la liga: se pide a la vez.
@@ -337,6 +348,18 @@ export default function PokerLeague({
       sending.current,
     );
   }
+
+  /** Las casillas de «Jugadores» van a la misma fila que las marcas de la mesa. */
+  const attend = (session: PokerSession, playerId: number, attending: boolean) =>
+    marks.add(
+      {
+        id: JSON.stringify([session.id, 'attendance', playerId, attending]),
+        name: league.players.find(({ id }) => id === playerId)?.name ?? '',
+        send: () => setPokerAttendance(league.id, session.id, attending, playerId),
+        preview: withAttendance(session.id, playerId, attending),
+      },
+      sending.current,
+    );
 
   return (
     <RosterFaces players={league.players}>
@@ -614,6 +637,7 @@ export default function PokerLeague({
                     session={current}
                     busy={busy}
                     change={change}
+                    onAttend={(playerId, attending) => void attend(current, playerId, attending)}
                     onEdit={() => setForm(current)}
                   />
                 ) : (

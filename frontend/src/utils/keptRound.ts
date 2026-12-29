@@ -1,3 +1,5 @@
+import { patchPageState } from '../services/dialogHistory';
+
 /**
  * Jornada elegida en Ranking o en Jornadas, guardada en su entrada del historial: al volver atrás o recargar se
  * abre en la misma, y al entrar de nuevo desde el menú, en la actual.
@@ -14,7 +16,7 @@ const stateOf = () => window.history.state as { round?: Kept } | null;
 
 export function keepRound(group: string | null, label: string | null): void {
   const round = group && label ? { group, label, at: Date.now() } : undefined;
-  window.history.replaceState({ ...stateOf(), round }, '');
+  patchPageState({ round });
 }
 
 export function keptRound(group: string | null): string | null {

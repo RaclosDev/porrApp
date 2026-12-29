@@ -19,6 +19,7 @@ import {
   mergeChanges,
   newFormat,
   scheduleOf,
+  settingsToSave,
   type Schedule,
   type TournamentFormat,
 } from './settings/settingsDraft';
@@ -123,6 +124,8 @@ export default function PokerSettingsForm({
   const patch = (changes: Partial<PokerSettings>) =>
     setDraft((previous) => ({ ...previous, ...changes }));
   const badLevels = levelsError(draft.levels);
+  /** Según las entradas, el reparto no se ve ni cuenta. */
+  const badShares = !draft.prizesByEntries && sharesTotal(draft.prizeShares) !== 100;
 
   /** Cambia de paso; para avanzar, el paso actual tiene que estar bien. */
   function goTo(target: number) {
@@ -205,26 +208,23 @@ export default function PokerSettingsForm({
       setLevelsOpen(true);
       return setError(badLevels);
     }
-    if (sharesTotal(draft.prizeShares) !== 100) {
+    if (badShares) {
       setStep(2);
       return setError(SHARES_ERROR);
     }
     setError('');
-    const settingsToSave = {
-      ...draft,
-      // Aquí el reparto va por porcentajes; las cantidades fijas solo se fijan en juego y no
-      // deben heredarse del torneo anterior, cuyo bote era otro. En juego se conservan.
-      prizeAmounts: playing ? draft.prizeAmounts : null,
-      levels: draft.levels.map((level) => ({
-        ...level,
-        ante: anteEnabled && level.big > 0 ? level.ante : 0,
-      })),
-    };
+    const source = templates.find(({ id }) => id === templateId)?.settings ?? opened.settings;
+    const toSave = settingsToSave(draft, {
+      anteEnabled,
+      showPoints,
+      playing,
+      shares: source.prizeShares,
+    });
     const { day, hour, placeName, placeAddress } = schedule;
     const where = placeFrom(placeName, placeAddress);
     const done = await (editing
-      ? onSave(day, settingsToSave, where, hour || null, opened)
-      : onSave(day, settingsToSave, where, hour || null));
+      ? onSave(day, toSave, where, hour || null, opened)
+      : onSave(day, toSave, where, hour || null));
     if (typeof done === 'string') tell(done);
     else if (typeof done === 'object') {
       takeIn(done);
@@ -295,10 +295,8 @@ export default function PokerSettingsForm({
           />
         )}
       </div>
-      {/* El del reparto se va en cuanto suma 100. */}
-      {error && (error !== SHARES_ERROR || sharesTotal(draft.prizeShares) !== 100) && (
-        <FormError>{error}</FormError>
-      )}
+      {/* El del reparto se va en cuanto suma 100 o deja de verse. */}
+      {error && (error !== SHARES_ERROR || badShares) && <FormError>{error}</FormError>}
       <div ref={actionsRef} className="poker-actions poker-form-actions">
         {step > 0 ? (
           <button type="button" className="glass-btn" onClick={() => goTo(step - 1)}>
