@@ -238,6 +238,24 @@ it('sin cambios en el reparto, el lápiz abre la edición sin preguntar', async 
   expect(confirmAction).not.toHaveBeenCalled();
 });
 
+it('un borrador con la fecha ya pasada se abre por el paso de la fecha, puesta en hoy', async () => {
+  league = leagueWith([]);
+  const first = show('/poker/mesa?nuevo=1');
+  setValue(await screen.findByLabelText('Entrada (€)'), '7');
+  fireEvent.click(await button('Siguiente'));
+  first.unmount();
+  const [key, text] = Object.entries(sessionStorage).find(([name]) => /preparar/.test(name))!;
+  const saved = JSON.parse(text as string);
+  sessionStorage.setItem(
+    key,
+    JSON.stringify({ ...saved, schedule: { ...saved.schedule, day: '2020-01-01' } }),
+  );
+
+  show('/poker/mesa?nuevo=1');
+  expect(await screen.findByLabelText('Entrada (€)')).toHaveValue('7');
+  expect(await button('Hoy')).toHaveAttribute('aria-pressed', 'true');
+});
+
 it('recargar a mitad de «Preparar torneo» conserva lo escrito y el paso, y «Volver» lo borra', async () => {
   league = leagueWith([]);
   const first = show('/poker/mesa?nuevo=1');

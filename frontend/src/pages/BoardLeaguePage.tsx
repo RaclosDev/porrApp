@@ -343,12 +343,15 @@ function Games({ board, league }: { board: Board; league: BoardLeague }) {
   useEffect(() => {
     if (gone) toast.error('Este juego ya no existe: lo han borrado');
   }, [gone]);
-  /** Abre otro juego o cierra el que hay; con cambios sin guardar, pregunta antes. */
-  const edit = async (id: number) => {
+  /** Abre un juego o, con `null`, el catálogo, y cierra lo que hubiera; con cambios sin guardar, pregunta antes. */
+  const edit = async (id: number | null) => {
     const unsaved =
-      editing !== null && unsavedChangesMessage(useUnsavedChangesStore.getState()) !== null;
+      (editing !== null || adding) &&
+      unsavedChangesMessage(useUnsavedChangesStore.getState()) !== null;
     if (unsaved && !(await confirmAction(leaveDialog(UNSAVED_GAME)))) return;
     setEditing(id === editing ? null : id);
+    setAdding(id === null);
+    setAdded(id === null);
   };
 
   return (
@@ -449,10 +452,7 @@ function Games({ board, league }: { board: Board; league: BoardLeague }) {
           type="button"
           className="glass-btn create-league-small-btn"
           ref={added ? focusOnMount : undefined}
-          onClick={() => {
-            setAdding(true);
-            setAdded(true);
-          }}
+          onClick={() => void edit(null)}
         >
           + Añadir juego
         </button>
