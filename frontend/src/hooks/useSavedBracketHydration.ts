@@ -36,7 +36,7 @@ interface HydrationInput {
   format: TournamentFormat | null;
   /** La porra incluye la fase de grupos: el cuadro sale de ella. */
   playsGroups: boolean;
-  /** Con el plazo cerrado ya no hay nada que editar. */
+  /** Con el plazo cerrado no se edita, pero lo de aquí se conserva por si la liga reabre. */
   isLocked: boolean;
   participantsHashes: PredictionSummary[];
   /** La porra guardada según «mis predicciones», que se vuelve a pedir si cambia en otro dispositivo. */
@@ -106,6 +106,8 @@ export function useSavedBracketHydration(input: HydrationInput) {
   });
 
   const scope = `${userId}:${activeGroupId}`;
+  // Al cerrarse o reabrirse la liga se vuelve a mirar qué hay guardado.
+  const view = `${scope}:${input.isLocked}`;
   // Liga (y usuario) en pantalla; ninguna si se ha salido: una respuesta tardía no es de lo que se ve.
   const shownScopeRef = useRef<string | null>(null);
   useEffect(() => {
@@ -123,10 +125,12 @@ export function useSavedBracketHydration(input: HydrationInput) {
   const [attempt, setAttempt] = useState(0);
 
   // Liga (y usuario) de la que ya se sabe qué enseñar: hasta entonces no se puede tocar nada.
-  const [readyScope, setReadyScope] = useState<string | null>(null);
+  const [readyView, setReadyView] = useState<string | null>(null);
+
+  const [unsentScope, setUnsentScope] = useState<string | null>(null);
 
   // Liga (y usuario) cuya porra guardada ya se ha volcado al editor.
-  const hydratedScopeRef = useRef<string | null>(null);
+  const hydratedViewRef = useRef<string | null>(null);
 
   /** Decide y pone lo que se enseña, entero. `extra`: el pichichi y el nombre de aquí. */
   const settle = useCallback(
@@ -148,25 +152,20 @@ export function useSavedBracketHydration(input: HydrationInput) {
         return 'local';
       }
       const work = savedWork(saved, saved.data, latest);
-      const shown = latest.isLocked
-        ? 'saved'
-        : bracketToShow(
-            {
-              bracket: latest.bracketState,
-              groups: readGroupsDraft(groupId, userId),
-              thirds: readThirdsDraft(groupId, userId) ?? work.thirds,
-              scorer: extra?.scorer ?? '',
-              name: extra?.name ?? '',
-            },
-            work,
-            {
-              savedAt: saved.chosenAt,
-              playsGroups: latest.playsGroups,
-              groupId,
-              userId,
-              conflict,
-            },
-          );
+      const shown = bracketToShow(
+        {
+          bracket: latest.bracketState,
+          groups: readGroupsDraft(groupId, userId),
+          thirds: readThirdsDraft(groupId, userId) ?? work.thirds,
+          scorer: extra?.scorer ?? '',
+          name: extra?.name ?? '',
+        },
+        work,
+        { savedAt: saved.chosenAt, playsGroups: latest.playsGroups, groupId, userId, conflict },
+      );
+      const unsent = latest.isLocked && shown !== 'saved';
+      setUnsentScope(unsent && hasBracketEdits(groupId, userId) ? `${userId}:${groupId}` : null);
+      if (unsent) return null;
       // Desde antes de preguntar: si se cierra la app sin contestar, se vuelve a preguntar.
       if (shown === 'ask') leaveBracketUnanswered(groupId, userId);
       const useSaved =
@@ -209,8 +208,8 @@ export function useSavedBracketHydration(input: HydrationInput) {
 
   useEffect(() => {
     if (!(isAuthenticated || Boolean(getAuthToken())) || !activeGroupId || !format) return;
-    if (hydratedScopeRef.current === scope) return;
-    hydratedScopeRef.current = scope;
+    if (hydratedViewRef.current === view) return;
+    hydratedViewRef.current = view;
     const groupId = activeGroupId;
     let cancelled = false;
     let settled = false;
@@ -232,13 +231,13 @@ export function useSavedBracketHydration(input: HydrationInput) {
         }
         if (cancelled) return;
         settled = true;
-        setReadyScope(scope);
+        setReadyView(view);
       })
       .catch((err) => {
         // Sin respuesta no se ha hidratado nada: se reintentará la próxima vez.
         if (cancelled) return;
         settled = true;
-        hydratedScopeRef.current = null;
+        hydratedViewRef.current = null;
         console.error(err);
         setFailedScope(scope);
       });
@@ -246,18 +245,18 @@ export function useSavedBracketHydration(input: HydrationInput) {
     return () => {
       cancelled = true;
       // Una petición cortada a medias no cuenta como hidratada.
-      if (!settled && hydratedScopeRef.current === scope) hydratedScopeRef.current = null;
+      if (!settled && hydratedViewRef.current === view) hydratedViewRef.current = null;
     };
-  }, [scope, userId, activeGroupId, isAuthenticated, format, settle, attempt]);
+  }, [scope, view, userId, activeGroupId, isAuthenticated, format, settle, attempt]);
 
   // Guardada desde otro dispositivo con esta pantalla abierta: sin nada por guardar aquí, se enseña.
   useEffect(() => {
-    if (readyScope !== scope || busy || !latestSaved?.data) return;
+    if (readyView !== view || busy || !latestSaved?.data) return;
     if (String(latestSaved.groupId) !== activeGroupId) return;
     if (hasBracketEdits(activeGroupId, userId)) return;
     if (savesRef.current.some((at) => at >= savedAtOf(latestSaved))) return;
     void settle(latestSaved, activeGroupId, null, () => shownScopeRef.current === scope);
-  }, [readyScope, scope, busy, latestSaved, activeGroupId, userId, settle]);
+  }, [readyView, view, scope, busy, latestSaved, activeGroupId, userId, settle]);
 
   /**
    * El servidor no ha aceptado el envío. `null`: no es porque haya otro guardado; si lo es, se pregunta
@@ -280,9 +279,9 @@ export function useSavedBracketHydration(input: HydrationInput) {
     failed: failedScope === scope,
     /** Aún no se sabe qué hay guardado: lo que se tocara ahora lo taparía. */
     pending:
-      (isAuthenticated || Boolean(getAuthToken())) &&
-      Boolean(activeGroupId) &&
-      readyScope !== scope,
+      (isAuthenticated || Boolean(getAuthToken())) && Boolean(activeGroupId) && readyView !== view,
+    /** Cerrada, y los últimos cambios de aquí no entraron en la porra enviada. */
+    unsent: input.isLocked && unsentScope === scope,
     retry: useCallback(() => setAttempt((value) => value + 1), []),
     savesRef,
     shownScopeRef,

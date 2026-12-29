@@ -171,14 +171,24 @@ it.each(['KNOCKOUTS_ONLY', 'FULL_BRACKET'])(
   },
 );
 
-it('si se cierra con cambios sin guardar, lo tocado sigue a la vista', async () => {
+it('cerrada sin haberla enviado, dice que no cuenta y no deja tocarla; si reabre, sigue ahí', async () => {
   markBracketEdited('10', '7');
   const league = { ...appState(), activeGroupIsLocked: true } as AppState;
   appState.mockImplementation(() => league);
   const touched = structuredClone(defaultBracketState);
   touched.r16.left[0].home = { name: 'E1' };
-  await open(touched);
+  const page = (
+    <QueryClientProvider client={new QueryClient()}>
+      <Page start={touched} />
+    </QueryClientProvider>
+  );
+  const { rerender } = render(page, { wrapper: MemoryRouter });
+  expect(await screen.findByText('No se guardó a tiempo: no cuenta.')).toBeVisible();
   expect(screen.getByText('Predicción cerrada')).toBeVisible();
-  expect(screen.getByRole('heading', { name: 'Paso 2: Eliminatorias' })).toBeVisible();
-  expect(screen.getByRole('button', { name: 'Plazo cerrado' })).toBeDisabled();
+  expect(screen.queryAllByRole('button')).toEqual([]);
+
+  appState.mockImplementation(() => ({ ...league, activeGroupIsLocked: false }));
+  rerender(<div>{page}</div>);
+  expect(await screen.findByRole('button', { name: 'Guardar porra' })).toBeEnabled();
+  expect(current.r16.left[0].home?.name).toBe('E1');
 });

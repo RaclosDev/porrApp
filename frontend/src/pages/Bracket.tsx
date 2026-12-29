@@ -98,6 +98,7 @@ function GroupStageBracket() {
     missing,
     hydrationFailed,
     hydrationPending,
+    unsent,
     retryHydration,
     markEdited,
   } = useBracket(myPred);
@@ -117,13 +118,18 @@ function GroupStageBracket() {
 
   const effectivePredictionId = savedPredictionId || myPred?.key;
 
-  if (effectivePredictionId && !isEditing) {
+  if (effectivePredictionId && (!isEditing || activeGroupIsLocked)) {
     return (
-      <PredictionViewer
-        inline={true}
-        predictionId={effectivePredictionId}
-        onEdit={!activeGroupIsLocked ? () => setIsEditing(true) : undefined}
-      />
+      <>
+        {unsent && (
+          <p className="text-center text-muted mt-0 mb-5">Cuenta esta, sin los últimos cambios.</p>
+        )}
+        <PredictionViewer
+          inline={true}
+          predictionId={effectivePredictionId}
+          onEdit={!activeGroupIsLocked ? () => setIsEditing(true) : undefined}
+        />
+      </>
     );
   }
 
@@ -134,17 +140,17 @@ function GroupStageBracket() {
 
   if (shapePending || hydrationPending) return <LeagueLoadState />;
 
-  // Cerrada y sin nada de aquí: rellenarla no serviría. Con un borrador se sigue viendo lo tocado.
-  const closed = activeGroupIsLocked && (
-    <p className="flex items-center justify-center gap-3 mb-[15px] text-[0.9375rem] text-muted">
-      <InkStamp>Predicción cerrada</InkStamp>
-    </p>
-  );
-  if (closed && !hasUnsavedChanges && !hasBracketEdits(activeGroupId, userId)) {
+  // Cerrada y sin enviar: rellenarla no serviría. El borrador se queda guardado por si la liga reabre.
+  if (activeGroupIsLocked) {
     return (
       <section id="view-bracket" className="view-section block text-center">
         <h1 className="sr-only">Mi porra</h1>
-        {closed}
+        <p className="mb-[15px]">
+          <InkStamp>Predicción cerrada</InkStamp>
+        </p>
+        {(hasUnsavedChanges || hasBracketEdits(activeGroupId, userId)) && (
+          <p>No se guardó a tiempo: no cuenta.</p>
+        )}
         {activeGroupLockDate && (
           <p className="text-muted mt-0 mb-5">
             Se cerró el{' '}
@@ -212,7 +218,6 @@ function GroupStageBracket() {
             className={`glass-input h-10.5 py-0 px-2.5 text-[0.875rem] ${name ? 'w-10 [&>span]:hidden' : 'w-full'}`}
             placeholder="Seleccionar…"
             value={name}
-            disabled={activeGroupIsLocked}
             onChange={(next) => next && setR32Team(next, side, matchIndex, isHome)}
             items={[
               ...(name ? [{ value: label, label: 'Quitar' }] : []),
@@ -287,7 +292,6 @@ function GroupStageBracket() {
           </button>
         </div>
       )}
-      {closed}
       {isInitialState ? (
         <GroupStage
           groupOdds={groupOdds}
@@ -301,7 +305,7 @@ function GroupStageBracket() {
         />
       ) : (
         <>
-          {missing && !activeGroupIsLocked && (
+          {missing && (
             <p className="custom-bracket-missing is-aside content-in" role="status">
               {missing}
             </p>
@@ -443,10 +447,10 @@ function GroupStageBracket() {
             <button
               className="glass-btn primary-btn"
               onClick={generatePredictionData}
-              disabled={activeGroupIsLocked || saving}
+              disabled={saving}
               aria-busy={saving}
             >
-              {activeGroupIsLocked ? 'Plazo cerrado' : saving ? 'Guardando…' : 'Guardar porra'}
+              {saving ? 'Guardando…' : 'Guardar porra'}
             </button>
           </div>
         </>
