@@ -9,6 +9,7 @@ import app.porrapp.model.MatchReminderSent;
 import app.porrapp.model.Membership;
 import app.porrapp.model.PoolFormat;
 import app.porrapp.model.PushSubscription;
+import app.porrapp.model.SurvivorLeftPick;
 import app.porrapp.model.Team;
 import app.porrapp.model.UserAccount;
 import app.porrapp.repository.EditionRepository;
@@ -17,6 +18,7 @@ import app.porrapp.repository.MatchReminderSentRepository;
 import app.porrapp.repository.MatchRepository;
 import app.porrapp.repository.MembershipRepository;
 import app.porrapp.repository.PushSubscriptionRepository;
+import app.porrapp.repository.SurvivorLeftPickRepository;
 import app.porrapp.service.prediction.MatchdayLock;
 import app.porrapp.service.prediction.SurvivorRules;
 import app.porrapp.util.AppTime;
@@ -70,6 +72,7 @@ public class SurvivorReminderService {
     private final WebPushSender sender;
     private final ObjectMapper objectMapper;
     private final PushNotificationLogService notificationLog;
+    private final SurvivorLeftPickRepository leftPickRepository;
 
     /**
      * Jornada en la que un miembro aún no ha elegido equipo.
@@ -158,21 +161,29 @@ public class SurvivorReminderService {
                         rounds.stream().map(Round::markerMatchId).toList()));
                 SurvivorRules.Settings settings = SurvivorRules.Settings.of(edition);
                 Map<Long, Instant> locks = SurvivorRules.locks(edition, calendar);
+                Map<Long, List<SurvivorLeftPick>> left = leftPickRepository.findByIdLeagueId(league.getId()).stream()
+                        .collect(Collectors.groupingBy(pick -> pick.getId().getUserId()));
 
                 for (Membership member : members) {
                     Long userId = member.getUser().getId();
                     List<MatchPrediction> picks = picksByUser.getOrDefault(userId, List.of());
-                    SurvivorRules.Standing standing =
-                            SurvivorRules.standing(picks, calendar, member.getJoinedAt(), now, settings, locks);
+                    List<SurvivorLeftPick> before = left.getOrDefault(userId, List.of());
+                    SurvivorRules.Standing standing = SurvivorRules.standing(picks, calendar, member.getJoinedAt(), now,
+                            settings, locks, before);
                     if (standing.eliminated()) continue;
                     Set<String> pickedRounds = picks.stream()
                             .filter(pick -> pick.getMatch() != null)
                             .map(pick -> MatchRound.label(pick.getMatch()))
                             .collect(Collectors.toSet());
+                    // Quien salió y ha vuelto: las que llevaba empezadas le cuentan, y en las elegidas no hay nada que avisar.
+                    Set<String> startedRounds = new HashSet<>();
+                    before.forEach(pick -> (pick.getMatchId() != null ? pickedRounds : startedRounds)
+                            .add(pick.getId().getRound()));
                     for (Round round : rounds) {
                         if (pickedRounds.contains(round.label())) continue;
                         // Una jornada anterior a que entrase en la liga no le cuenta: no hay nada que avisar.
-                        if (member.getJoinedAt() == null || round.countsFrom().isBefore(member.getJoinedAt())) continue;
+                        if (!startedRounds.contains(round.label()) && (member.getJoinedAt() == null
+                                || round.countsFrom().isBefore(member.getJoinedAt()))) continue;
                         if (alreadySent.contains(new MatchReminderSent.Key(userId, round.markerMatchId(), kind))) continue;
                         pending.add(new Pending(userId, league, round.label(), round.markerMatchId(), round.deadline(),
                                 standing.livesLeft()));

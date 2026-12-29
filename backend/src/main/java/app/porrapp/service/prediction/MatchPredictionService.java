@@ -42,6 +42,7 @@ public class MatchPredictionService {
     private final MatchSelectionService matchSelectionService;
     private final FightRepository fightRepository;
     private final ReopeningGuard reopeningGuard;
+    private final SurvivorLeftPickRepository leftPickRepository;
 
     private static final String FROZEN = "Moviste la fecha o quitaste el resultado con las predicciones ya cerradas: la tuya se queda como estaba";
 
@@ -77,7 +78,17 @@ public class MatchPredictionService {
             matches = current.matches();
         }
 
-        Map<Long, MatchPrediction> predictions = ownPredictions(email, groupId, matches);
+        Map<Long, MatchPrediction> predictions = new HashMap<>(ownPredictions(email, groupId, matches));
+        // Superviviente: lo elegido antes de salir de la liga y volver se sigue viendo, pero no suma.
+        Set<Long> leftMatches = new HashSet<>();
+        if (edition.getPoolFormat() == PoolFormat.SURVIVOR && email != null) {
+            Long userId = userAccountRepository.findByGoogleEmail(email).map(UserAccount::getId).orElse(null);
+            for (MatchPrediction pick : SurvivorRules.leftPicks(edition, predictions.values(),
+                    leftPicks(edition, userId), matches)) {
+                predictions.put(pick.getMatch().getId(), pick);
+                leftMatches.add(pick.getMatch().getId());
+            }
+        }
         ScoringRuleSet rules = ScoringRuleSet.forEdition(edition);
         Map<Long, Fight> fights = MatchPointsService.fightsOf(fightRepository, matches);
 
@@ -97,6 +108,9 @@ public class MatchPredictionService {
             if (points != null && eliminatedAt != null && match.getMatchDate() != null
                     && match.getMatchDate().isAfter(eliminatedAt)) {
                 points = MatchScoreResult.zero("Ya estabas eliminado");
+            }
+            if (points != null && leftMatches.contains(match.getId())) {
+                points = new MatchScoreResult(0, false, points.correctSign(), false, points.explanation());
             }
             result.add(toFixture(edition, match, fight, prediction, points,
                     picksScore(edition, match, rules), otherRound, lockTimes.get(match.getId()), frozen.contains(match.getId()), now));
@@ -288,9 +302,12 @@ public class MatchPredictionService {
     }
 
     private SurvivorStatusDTO survivorStatus(Edition edition, Long userId, Prediction prediction, boolean closedOnly) {
-        List<MatchPrediction> picks = prediction != null ? survivorPicks(prediction) : List.of();
+        List<MatchPrediction> own = prediction != null ? survivorPicks(prediction) : List.of();
         SurvivorRules.Settings settings = SurvivorRules.Settings.of(edition);
-        SurvivorRules.Standing standing = survivorStanding(edition, userId, prediction, picks);
+        List<SurvivorLeftPick> left = leftPicks(edition, userId);
+        SurvivorRules.Standing standing = survivorStanding(edition, userId, prediction, own, left);
+        List<MatchPrediction> picks = new ArrayList<>(own);
+        picks.addAll(leftPicksWithMatch(edition, own, left));
         List<Match> matches = picks.stream().map(MatchPrediction::getMatch).filter(Objects::nonNull).toList();
         Map<Long, Instant> lockTimes = !closedOnly || matches.isEmpty() ? Map.of() : MatchdayLock.lockTimes(edition, matches,
                 MatchdayLock.needsWholeCalendar(edition) ? leagueCalendar(edition) : matches);
@@ -363,9 +380,11 @@ public class MatchPredictionService {
         int savedCount = 0;
         boolean survivor = edition.getPoolFormat() == PoolFormat.SURVIVOR;
         List<MatchPrediction> survivorPicks = survivor ? new ArrayList<>(survivorPicks(prediction)) : List.of();
-        if (survivor && survivorStanding(edition, user.getId(), prediction, survivorPicks).eliminated()) {
+        List<SurvivorLeftPick> survivorLeft = survivor ? leftPicks(edition, user.getId()) : List.of();
+        if (survivor && survivorStanding(edition, user.getId(), prediction, survivorPicks, survivorLeft).eliminated()) {
             throw BusinessException.conflict("Ya estás eliminado de esta liga superviviente.");
         }
+        if (survivor) survivorPicks.addAll(leftPicksWithMatch(edition, survivorPicks, survivorLeft));
         Set<String> survivorRounds = new HashSet<>();
         MatchSelection selection = MatchSelectionService.selects(edition) ? matchSelectionService.of(edition) : null;
         EventSeries series = MatchSelectionService.series(edition);
@@ -483,7 +502,7 @@ public class MatchPredictionService {
      * jornada sin elegir que se cerró después de que el usuario entrase en la liga.
      */
     private SurvivorRules.Standing survivorStanding(Edition edition, Long userId, Prediction prediction,
-                                                    List<MatchPrediction> picks) {
+                                                    List<MatchPrediction> picks, List<SurvivorLeftPick> left) {
         List<Match> calendar = edition.getCompetition() != null
                 ? matchRepository.findByCompetitionId(edition.getCompetition().getId()) : List.of();
         Instant startAt = edition.getLeague() == null || userId == null ? null
@@ -491,7 +510,21 @@ public class MatchPredictionService {
                         .map(Membership::getJoinedAt)
                         .orElse(prediction != null ? prediction.getCreatedAt() : null);
         return SurvivorRules.standing(picks, calendar, startAt, Instant.now(), SurvivorRules.Settings.of(edition),
-                SurvivorRules.locks(edition, calendar));
+                SurvivorRules.locks(edition, calendar), left);
+    }
+
+    /** Lo que llevaba quien salió de la liga y ha vuelto. */
+    private List<SurvivorLeftPick> leftPicks(Edition edition, Long userId) {
+        return edition.getLeague() == null || userId == null ? List.of()
+                : leftPickRepository.findByIdLeagueIdAndIdUserId(edition.getLeague().getId(), userId);
+    }
+
+    /** Lo elegido antes de salir, con sus partidos: cuenta como jornada elegida y como equipo usado. */
+    private List<MatchPrediction> leftPicksWithMatch(Edition edition, List<MatchPrediction> picks,
+                                                     List<SurvivorLeftPick> left) {
+        List<Long> ids = left.stream().map(SurvivorLeftPick::getMatchId).filter(Objects::nonNull).toList();
+        return ids.isEmpty() ? List.of()
+                : SurvivorRules.leftPicks(edition, picks, left, matchRepository.findAllById(ids));
     }
 
     /** Superviviente: cuándo cayó quien pregunta, o null si sigue vivo o no hay ningún resultado suyo que explicar. */
@@ -501,8 +534,11 @@ public class MatchPredictionService {
             return null;
         }
         return predictionRepository.findByUserGoogleEmailAndEditionLeagueId(email, groupId)
-                .map(own -> survivorStanding(edition, own.getUser() != null ? own.getUser().getId() : null, own,
-                        survivorPicks(own)).eliminatedAt())
+                .map(own -> {
+                    Long userId = own.getUser() != null ? own.getUser().getId() : null;
+                    return survivorStanding(edition, userId, own, survivorPicks(own), leftPicks(edition, userId))
+                            .eliminatedAt();
+                })
                 .orElse(null);
     }
 
@@ -533,7 +569,8 @@ public class MatchPredictionService {
                         || MatchdayLock.closure(edition, otherMatch, otherLock, now).isClosed()) {
                     throw BusinessException.conflict("Tu elección de esta " + roundWord(otherMatch) + " ya está cerrada.");
                 }
-                matchPredictionRepository.delete(other);
+                // La de antes de salir de la liga no está guardada como predicción.
+                if (other.getPrediction().getId() != null) matchPredictionRepository.delete(other);
                 picks.remove(other);
                 continue;
             }

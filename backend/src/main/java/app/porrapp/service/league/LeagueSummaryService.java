@@ -17,6 +17,7 @@ import app.porrapp.repository.MatchPredictionRepository;
 import app.porrapp.repository.MatchRepository;
 import app.porrapp.repository.PokerSessionRepository;
 import app.porrapp.repository.PredictionRepository;
+import app.porrapp.repository.SurvivorLeftPickRepository;
 import app.porrapp.repository.UserAccountRepository;
 import app.porrapp.util.AppTime;
 import app.porrapp.util.MatchRound;
@@ -73,6 +74,7 @@ public class LeagueSummaryService {
     private final LeagueClosure leagueClosure;
     private final SeasonStandingsService seasonStandingsService;
     private final PokerSessionRepository pokerSessionRepository;
+    private final SurvivorLeftPickRepository leftPickRepository;
     private final PlatformTransactionManager transactions;
 
     /**
@@ -184,9 +186,13 @@ public class LeagueSummaryService {
             }
         }
         // Superviviente: quien no ha elegido nunca también puede estar eliminado, y sin porra se le busca por cuenta.
-        Long userId = dues.keySet().stream()
-                .anyMatch(id -> survivor(editions.get(id)) && !predictions.containsKey(id))
+        Long userId = dues.keySet().stream().anyMatch(id -> survivor(editions.get(id)))
                 ? userAccountRepository.findByGoogleEmail(email).map(UserAccount::getId).orElse(null) : null;
+        // Y quien salió y volvió con su elección de la jornada en curso ya cerrada no tiene nada que elegir.
+        Set<Long> pickedBeforeLeaving = userId == null ? Set.of() : leftPickRepository.findByIdUserId(userId).stream()
+                .filter(pick -> pick.getMatchId() != null && dues.containsKey(pick.getId().getLeagueId())
+                        && pick.getId().getRound().equals(dues.get(pick.getId().getLeagueId()).current()))
+                .map(pick -> pick.getId().getLeagueId()).collect(Collectors.toSet());
 
         Map<Long, LeagueSummaryDTO.NextPoker> nextPoker = nextPoker(leagues, now);
         return leagues.stream()
@@ -204,6 +210,8 @@ public class LeagueSummaryService {
                     if (survivor(edition) && (mine != null ? mine.isEliminated() : userId != null && ranking.stream()
                             .anyMatch(row -> userId.equals(row.getUserId()) && row.isEliminated()))) {
                         progress = new Progress(0, false);
+                    } else if (pickedBeforeLeaving.contains(league.getId())) {
+                        progress = new Progress(0, true);
                     } else if (due == null || due.current() == null) {
                         // Sin jornada en curso (todo jugado) no queda nada: puntuar es haber predicho.
                         progress = new Progress(0, mine != null && mine.getTotal() > 0);

@@ -55,7 +55,7 @@ class LeaderboardBenchmarkTest {
     void benchmark1000ParticipantsScoring() {
         LeaderboardService leaderboardService = new LeaderboardService(predictionRepository, matchRepository,
                 matchPredictionRepository, null, null, new PredictionScorer(topScorerService, matchRepository,
-                officialResultsService, scoringStrategy, null, null, null, null, null));
+                officialResultsService, scoringStrategy, null, null, null, null, null, null), null);
         PredictionDataDTO officialData = new PredictionDataDTO();
         officialData.setChampion("España");
         officialData.setScorer("Kylian Mbappé");
