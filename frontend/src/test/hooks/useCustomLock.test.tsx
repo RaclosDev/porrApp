@@ -3,6 +3,7 @@ import { act, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { useCustomLock } from '../../hooks/useCustomLock';
+import { queryKeys } from '../../services/queryKeys';
 import { fetchCustomLockState } from '../../services/api';
 
 vi.mock('../../services/api');
@@ -62,5 +63,45 @@ it.each([
     focusManager.setFocused(true);
   });
   expect(fetchCustomLockState).toHaveBeenCalledTimes(times);
+  unmount();
+});
+
+it('al cerrarse algo olvida las predicciones ajenas pedidas antes', async () => {
+  const state = (locked: boolean) =>
+    ({ mode: 'PER_MATCH', lockedGroups: [], lockedPicks: [[locked]] }) as never;
+  vi.mocked(fetchCustomLockState).mockReset().mockResolvedValue(state(false));
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: 300_000 } } });
+  const saved = [queryKeys.predictions('7'), queryKeys.predictionViewer(4)];
+  saved.forEach((key) => client.setQueryData(key, ['antes']));
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  const { result, unmount } = renderHook(() => useCustomLock('7'), { wrapper });
+  await vi.waitFor(() => expect(result.current.state).toBeDefined());
+
+  await act(() => result.current.retry());
+  expect(saved.map((key) => client.getQueryData(key))).toEqual([['antes'], ['antes']]);
+
+  vi.mocked(fetchCustomLockState).mockResolvedValue(state(true));
+  await act(() => result.current.retry());
+  expect(saved.map((key) => client.getQueryData(key))).toEqual([undefined, undefined]);
+  unmount();
+});
+
+it('si se cerró algo con la pantalla cerrada, al volver no espera al minuto', async () => {
+  const state = (nextLockAt: string | null) =>
+    ({ mode: 'PER_MATCH', lockedGroups: [], lockedPicks: [[!nextLockAt]], nextLockAt }) as never;
+  vi.mocked(fetchCustomLockState).mockReset().mockResolvedValue(state(null));
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: 300_000 } } });
+  client.setQueryData(
+    queryKeys.customLockState('7'),
+    state(new Date(Date.now() - 60_000).toISOString()),
+    { updatedAt: Date.now() - 120_000 },
+  );
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  const { result, unmount } = renderHook(() => useCustomLock('7'), { wrapper });
+  await vi.waitFor(() => expect(result.current.pickLocked(0, 0)).toBe(true));
   unmount();
 });

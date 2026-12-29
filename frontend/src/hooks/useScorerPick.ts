@@ -38,7 +38,7 @@ export function useScorerPick(groupId: number | string | null, enabled: boolean)
   const state: ScorerPickState | null = stateQuery.data ?? null;
   const showPicks = Boolean(state?.enabled && (state.locked || state.canResolve));
   const picksQuery = useQuery({
-    queryKey: queryKeys.scorerPicks(groupId as number | string),
+    queryKey: queryKeys.scorerPicks(groupId as number | string, state?.locked),
     queryFn: () => fetchScorerPicks(groupId as number | string),
     enabled: active && showPicks,
     staleTime: 30_000,

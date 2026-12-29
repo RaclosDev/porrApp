@@ -1,5 +1,6 @@
 import Flag from '../Flag';
 import AnimatedNumber from '../AnimatedNumber';
+import { serverNow } from '../../services/serverClock';
 import type { MatchStats } from '../../types/api';
 import { realSign, signShares, type Sign } from '../../utils/matchdayStats';
 
@@ -21,6 +22,10 @@ const kickoff = (value: string | null) => {
     minute: '2-digit',
   });
 };
+
+/** Con margen se cierra, y se ve, antes de empezar. */
+const hasStarted = (value: string | null) =>
+  !value || Date.parse(value) <= (serverNow() ?? Date.now());
 
 /** Con letra grande no caben a los lados del marcador: pasan debajo, y si tampoco, uno bajo otro. */
 function Team({ name, logo }: { name: string; logo: string | null }) {
@@ -56,7 +61,13 @@ export default function MatchStatsCard({
     twoWay ? (sign === '1' ? match.homeTeam : match.awayTeam) : SIGN_STYLE[sign].label;
   const real = realSign(match);
   const hasScore = match.homeScore != null && match.awayScore != null;
-  const status = match.finished ? 'Terminado' : match.live ? 'En juego' : 'Empezado';
+  const status = match.finished
+    ? 'Terminado'
+    : match.live
+      ? 'En juego'
+      : hasStarted(match.matchDate)
+        ? 'Empezado'
+        : 'Cerrado';
   const when = kickoff(match.matchDate);
 
   return (
