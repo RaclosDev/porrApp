@@ -27,6 +27,7 @@ import { FormError } from '../Field';
 import LoadError from '../LoadError';
 import { useSectionDraft } from '../league/sectionDraft';
 import { useSwapFocus } from '../../hooks/useSwapFocus';
+import { useDiscarded } from '../../hooks/useDiscarded';
 
 /** Solo una liga por jornadas sobre una competición oficial elige sus partidos. */
 export const hasMatchSelection = (group: Group) =>
@@ -58,6 +59,10 @@ export default function LeagueMatchesSection({ group }: { group: Group }) {
   const form = useRef<HTMLFormElement>(null);
   const editButton = useRef<HTMLButtonElement>(null);
   useSwapFocus(editing !== null, form, editButton);
+  // «Guardar» se apaga mientras guarda y suelta el foco: si falla o se cancela, vuelve a él.
+  const saveButton = useRef<HTMLButtonElement>(null);
+  useSwapFocus(saving, saveButton, saveButton);
+  const discarded = useDiscarded();
   const primaryId = view?.competitionIds[0] ?? group.competitionId;
   const editingIds = editing ? leagueCompetitionIds(editing, primaryId) : [];
   // Con otras competiciones que las guardadas, su calendario (por semanas si junta varias).
@@ -95,7 +100,10 @@ export default function LeagueMatchesSection({ group }: { group: Group }) {
     setSaving(true);
     try {
       // Lo cargado al abrir puede ser de hace minutos: se cuentan las predicciones que hay ahora.
-      const current = await queryClient.fetchQuery({ queryKey, queryFn, staleTime: 0 });
+      // Directo y no con fetchQuery, que sin red espera a que vuelva en vez de fallar.
+      const current = await queryFn();
+      if (discarded.current) return;
+      queryClient.setQueryData(queryKey, current);
       const removed = removedPredictions(value, current.matches);
       if (
         removed > 0 &&
@@ -196,7 +204,12 @@ export default function LeagueMatchesSection({ group }: { group: Group }) {
           />
           {error && <FormError onDismiss={() => setError('')}>{error}</FormError>}
           <div className="flex flex-wrap gap-2">
-            <button type="submit" className="league-admin-btn is-primary" disabled={saving}>
+            <button
+              ref={saveButton}
+              type="submit"
+              className="league-admin-btn is-primary"
+              disabled={saving}
+            >
               {saving ? 'Guardando…' : 'Guardar partidos'}
             </button>
             <button

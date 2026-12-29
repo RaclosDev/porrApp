@@ -4,6 +4,7 @@ import toast from 'react-hot-toast';
 import type { Group } from '../../types/api';
 import { errorMessage } from '../../utils/errors';
 import { queryKeys } from '../../services/queryKeys';
+import { useDiscarded } from '../../hooks/useDiscarded';
 import CustomLockCard from './custom/CustomLockCard';
 import { leagueKindOf, type LeagueKind } from '../../context/leagueKind';
 import type { SaveAction } from './custom/customCompetition';
@@ -43,6 +44,7 @@ export default function LeagueLockSection({ group }: { group: Group }) {
   const groupKey = group.id.toString();
   const [error, setError] = useState('');
   const queryClient = useQueryClient();
+  const discarded = useDiscarded();
 
   const save: SaveAction = async (action, success) => {
     setError('');
@@ -64,7 +66,12 @@ export default function LeagueLockSection({ group }: { group: Group }) {
   return (
     <>
       {error && <FormError onDismiss={() => setError('')}>{error}</FormError>}
-      <CustomLockCard group={group} save={save} allowProgressive={allowsProgressiveLock(group)} />
+      <CustomLockCard
+        group={group}
+        save={save}
+        discarded={discarded}
+        allowProgressive={allowsProgressiveLock(group)}
+      />
     </>
   );
 }
