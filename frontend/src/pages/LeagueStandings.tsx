@@ -99,7 +99,7 @@ export function CompetitionTable() {
   const {
     data: standings,
     isLoading,
-    isError,
+    isLoadingError,
     refetch,
   } = useQuery({
     queryKey: queryKeys.competitionStandings(activeCompetitionId),
@@ -192,7 +192,7 @@ export function CompetitionTable() {
 
       {isLoading ? (
         <PaperLoading label="Cargando clasificación de equipos" embedded />
-      ) : isError ? (
+      ) : isLoadingError ? (
         <LoadError message="No se pudo cargar la clasificación." onRetry={refetch} />
       ) : groups.length === 0 ? (
         <div className="paper-panel album-sheet standings-empty">

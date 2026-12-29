@@ -87,7 +87,7 @@ export default function GrandPrixPage() {
     );
   }
   if (board.isPending) return <PaperLoading label="Cargando los Grandes Premios" />;
-  if (board.isError) {
+  if (board.isLoadingError) {
     return (
       <section className="gp-page md-page paper-panel album-sheet">
         <LoadError message="No se pudieron cargar los Grandes Premios." onRetry={board.refetch} />

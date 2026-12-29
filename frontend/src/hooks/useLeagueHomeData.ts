@@ -90,6 +90,8 @@ export interface LeagueHomeData {
     action: string;
     allTo: string;
     empty: string;
+    /** Hay cruces, pero ninguno con fecha: es lo que le falta poner a quien administra. */
+    undated?: boolean;
   };
   standings: { title: string; to: string; rows: MiniStandingRow[]; previewLimit?: number } | null;
   /** Aún falta la tabla de equipos (o los equipos de la competición personalizada). */
@@ -353,12 +355,15 @@ export function useLeagueHomeData(): LeagueHomeData {
         to: '/bracket',
         action: 'ver resultados',
         allTo: '/bracket',
+        undated: format === 'custom' && allGames.length > 0,
         // Antes del sorteo no hay cruces: se explica cuándo empiezan, no que no haya partidos. La NBA no sortea.
         empty: playoffsStart
           ? `Los playoffs empiezan el ${dayAndMonth(playoffsStart)}.`
           : knockoutDraw && !nbaPlayoffs
             ? knockoutDrawPendingText(activeCompetitionExternalId)
-            : 'Aún no hay partidos programados.',
+            : format === 'custom' && allGames.length > 0
+              ? 'Los cruces aún no tienen fecha.'
+              : 'Aún no hay partidos programados.',
       },
       standings,
     };

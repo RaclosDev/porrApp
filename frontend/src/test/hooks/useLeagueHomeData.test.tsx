@@ -58,6 +58,29 @@ describe('useLeagueHomeData', () => {
     vi.mocked(api.fetchCompetitionStandings).mockResolvedValue(STANDINGS as never);
   });
 
+  it('un cuadro propio con los cruces sin fecha dice que falta la fecha', () => {
+    vi.mocked(api.fetchCustomTeams).mockResolvedValue([]);
+    const home = (allGames: Match[]) => {
+      appState.mockReturnValue(
+        appStateWith({
+          activeGroupId: '5',
+          activeGroupCustomCompetition: true,
+          activeGroupPoolFormat: 'KNOCKOUTS_ONLY',
+          leagueKind: 'customBracket',
+          allGames,
+        }),
+      );
+      return renderHook(() => useLeagueHomeData(), { wrapper }).result.current.matches;
+    };
+    const undated = { ...competitionMatch(1, 'bracket-1', ''), date: null } as unknown as Match;
+    expect(home([undated])).toMatchObject({
+      items: [],
+      undated: true,
+      empty: 'Los cruces aún no tienen fecha.',
+    });
+    expect(home([])).toMatchObject({ undated: false, empty: 'Aún no hay partidos programados.' });
+  });
+
   it('la tabla de un grupo propio lleva a sus grupos, no al cuadro', async () => {
     appState.mockReturnValue(
       appStateWith({

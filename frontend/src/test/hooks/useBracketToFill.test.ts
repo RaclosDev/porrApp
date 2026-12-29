@@ -5,6 +5,7 @@ import { useBracketToFill } from '../../hooks/useBracketToFill';
 
 const state = vi.hoisted(() => ({
   late: false,
+  configured: true,
   prediction: undefined as object | undefined,
   rounds: [] as object[],
   locked: [] as string[],
@@ -13,6 +14,7 @@ vi.mock('../../context/leagueData', () => import('../context/leagueDataMock'));
 vi.mock('../../hooks/useCustomLock', () => ({
   useLateEntryClosed: () => state.late,
   useCustomLock: () => ({
+    configured: state.configured,
     state: { knockoutRounds: state.rounds, lockedPicks: [[state.locked.includes('0-0')]] },
     pickLocked: (round: number, tie: number) => state.locked.includes(`${round}-${tie}`),
   }),
@@ -38,7 +40,13 @@ const offered = (over: object = {}) => {
 };
 
 beforeEach(() =>
-  Object.assign(state, { late: false, prediction: undefined, rounds: [], locked: [] }),
+  Object.assign(state, {
+    late: false,
+    configured: true,
+    prediction: undefined,
+    rounds: [],
+    locked: [],
+  }),
 );
 
 it('se ofrece en un cuadro abierto y sin rellenar', () => {
@@ -46,6 +54,11 @@ it('se ofrece en un cuadro abierto y sin rellenar', () => {
   // Una predicción que solo tiene goleador no lleva cuadro.
   state.prediction = { data: null };
   expect(offered()).toBe(true);
+});
+
+it('no se ofrece mientras el cierre no tenga fecha: no se podría guardar', () => {
+  state.configured = false;
+  expect(offered()).toBe(false);
 });
 
 it('con solo los grupos guardados se ofrece al crearse los cruces y hasta que empieza el primero', () => {

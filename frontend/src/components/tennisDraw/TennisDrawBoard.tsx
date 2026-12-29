@@ -356,7 +356,7 @@ export default function TennisDrawBoard() {
 
       {fixturesQuery.isPending && activeGroupId ? (
         <PaperLoading label="Cargando el cuadro" embedded />
-      ) : fixturesQuery.isError ? (
+      ) : fixturesQuery.isLoadingError ? (
         <LoadError message="No se pudo cargar el cuadro." onRetry={fixturesQuery.refetch} />
       ) : !draw ? (
         <div className="paper-panel album-sheet standings-empty">

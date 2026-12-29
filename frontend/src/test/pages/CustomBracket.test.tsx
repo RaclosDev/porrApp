@@ -2,6 +2,7 @@ import { appState } from '../context/leagueDataMock';
 import { act, render, screen, waitFor, fireEvent, within } from '@testing-library/react';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import CustomBracket from '../../pages/CustomBracket';
 import * as api from '../../services/api';
@@ -113,6 +114,90 @@ describe('CustomBracket', () => {
     renderBracket();
     await screen.findAllByRole('button', { name: 'Pasar a T1' });
     expect(screen.queryByText(help)).toBeNull();
+  });
+
+  it.each([
+    ['FIRST_MATCH', 'Tester', /cuando el administrador ponga fecha al primer partido/, null],
+    ['FIRST_MATCH', 'Admin', /al poner fecha al primer partido/, 'Poner fecha'],
+    ['FIXED_DATE', 'Tester', /cuando el administrador elija cuándo se cierra/, null],
+    ['FIXED_DATE', 'Admin', /al elegir cuándo se cierra/, 'Elegir cierre'],
+  ] as const)(
+    'sin cierre (%s) no se elige nada, y a %s se le dice qué falta',
+    async (mode, who, text, link) => {
+      const lock = {
+        mode,
+        offsetMinutes: 0,
+        lockDate: null as string | null,
+        lockedGroups: [],
+        lockedPicks: [],
+        anyLocked: false,
+        fullyLocked: false,
+        nextLockAt: null,
+      };
+      appState.mockReturnValue(
+        appStateWith({
+          activeGroupId: '10',
+          userId: '5',
+          userName: who,
+          activeGroupCustomCompetition: true,
+          activeGroupAdminIds: who === 'Admin' ? [5] : [1],
+          activeGroupPoolFormat: 'KNOCKOUTS_ONLY',
+          activeGroupIsLocked: false,
+        }),
+      );
+      vi.mocked(api.fetchCustomMatches).mockResolvedValue([knockout(1, 'T1', 'Gen.G')]);
+      vi.mocked(api.fetchCustomLockState).mockResolvedValue(lock);
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      render(
+        <MemoryRouter>
+          <QueryClientProvider client={client}>
+            <CustomBracket />
+          </QueryClientProvider>
+        </MemoryRouter>,
+      );
+
+      const notice = await screen.findByText(text);
+      const slot = screen.getAllByText('T1')[0];
+      // Antes del cuadro, no debajo.
+      expect(notice.compareDocumentPosition(slot)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+      expect(screen.queryByRole('button', { name: 'Pasar a T1' })).toBeNull();
+      expect(screen.queryByRole('link')?.textContent ?? null).toBe(link);
+
+      vi.mocked(api.fetchCustomLockState).mockResolvedValue({
+        ...lock,
+        lockDate: '2099-11-07T00:00:00+01:00',
+      });
+      await act(() => client.invalidateQueries());
+      expect((await screen.findAllByRole('button', { name: 'Pasar a T1' })).length).toBeGreaterThan(
+        0,
+      );
+      expect(screen.queryByText(text)).toBeNull();
+    },
+  );
+
+  it('si falla al releer los cruces, el cuadro que ya se ve sigue ahí', async () => {
+    vi.mocked(api.fetchCustomMatches).mockResolvedValue([knockout(1, 'T1', 'Gen.G')]);
+    vi.mocked(api.fetchCustomLockState).mockResolvedValue({
+      mode: 'PER_MATCH',
+      offsetMinutes: 0,
+      lockDate: null,
+      lockedGroups: [],
+      lockedPicks: [],
+      anyLocked: false,
+      fullyLocked: false,
+      nextLockAt: null,
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <CustomBracket />
+      </QueryClientProvider>,
+    );
+    await screen.findAllByRole('button', { name: 'Pasar a T1' });
+    vi.mocked(api.fetchCustomMatches).mockRejectedValue(new ApiError(429, 'Demasiadas'));
+    await act(() => client.invalidateQueries());
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getAllByRole('button', { name: 'Pasar a T1' }).length).toBeGreaterThan(0);
   });
 
   it('guarda automáticamente el cuadro completo sin botón al pie', async () => {

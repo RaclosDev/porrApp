@@ -150,7 +150,7 @@ export default function CustomPredictionViewer({
         {error && isApiError(error, 403) && (
           <p className="custom-viewer-hidden">Se verán cuando se cierre</p>
         )}
-        {error && !isApiError(error, 403) && (
+        {error && !prediction && !isApiError(error, 403) && (
           <LoadError
             message={errorMessage(error, 'No se pudo cargar la predicción.')}
             onRetry={refetch}

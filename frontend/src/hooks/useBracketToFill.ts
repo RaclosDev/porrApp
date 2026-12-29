@@ -23,7 +23,8 @@ export function useBracketToFill(): boolean {
     leagueKind === 'customBracket' &&
     Boolean(prediction?.data) &&
     (!savedRounds?.length || savedRounds.some((round) => round.some((pick) => !pick)));
-  const lock = useCustomLock((drawn || unfinished) && prediction?.data ? activeGroupId : null);
+  const custom = leagueKind === 'customBracket';
+  const lock = useCustomLock(custom || (drawn && prediction?.data) ? activeGroupId : null);
   if (
     !isAuthenticated ||
     !BRACKET_KINDS[leagueKind] ||
@@ -31,6 +32,8 @@ export function useBracketToFill(): boolean {
     (lateEntryClosed && !unfinished)
   )
     return false;
+  // Sin cierre aún no se puede guardar nada.
+  if (custom && !lock.configured) return false;
   if (loading || load.loading || load.failed) return false;
   // En la temporada completa la porra también son sus jornadas, que no van en el cuadro.
   if (leagueKind === 'season' ? prediction : prediction?.data) {

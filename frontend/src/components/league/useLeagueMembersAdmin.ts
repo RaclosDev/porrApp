@@ -40,7 +40,7 @@ export function useLeagueMembersAdmin(groupId: number, setActionError: (message:
   const {
     data: members = [],
     isLoading,
-    error,
+    isLoadingError: error,
     refetch: retryMembers,
   } = useQuery({
     queryKey: queryKeys.groupMembers(groupId),
