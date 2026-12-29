@@ -42,14 +42,15 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Avisa, una hora antes de que cierre una eliminatoria sorteada (un cruce de la Champions o la Copa del Rey,
  * una serie de los playoffs de la NBA), a quien aún no ha elegido quién pasa en su liga. Es el equivalente
  * del aviso de partidos de las ligas por jornadas: agrupa en un solo aviso todo lo pendiente del usuario, va
  * por correo a quien no tiene ningún dispositivo que reciba avisos y no repite el aviso de una misma
- * eliminatoria (se guarda con su primer partido). También a quien le falta la porra de un cuadro propio, antes de
- * cada cierre que le afecta.
+ * eliminatoria (se guarda con su primer partido). También a quien le falta la porra de un cuadro que se rellena
+ * entero (torneo propio, Mundial, Worlds), antes de cada cierre que le afecta.
  */
 @Slf4j
 @Service
@@ -71,11 +72,17 @@ public class KnockoutReminderService {
     /**
      * Una eliminatoria que el usuario aún no ha pronosticado en una liga y que cierra pronto.
      *
-     * @param tie       null en un cuadro propio: falta la porra, no una eliminatoria suelta
+     * @param tie       null en un cuadro que se rellena entero: falta la porra, no una eliminatoria suelta
      * @param firstGame partido con el que se guarda el aviso
      * @param series    serie de la NBA (al mejor de 7), no un cruce de fútbol
+     * @param kind      con qué clase de aviso se guarda ({@link MatchReminderSent})
      */
-    record Pending(Long userId, League league, DrawnKnockout.Tie tie, Match firstGame, Instant lockAt, boolean series) {
+    record Pending(Long userId, League league, DrawnKnockout.Tie tie, Match firstGame, Instant lockAt, boolean series,
+                   String kind) {
+        Pending(Long userId, League league, DrawnKnockout.Tie tie, Match firstGame, Instant lockAt, boolean series) {
+            this(userId, league, tie, firstGame, lockAt, series, MatchReminderSent.MATCH);
+        }
+
         Pending(Long userId, League league, DrawnKnockout.Tie tie, Instant lockAt, boolean series) {
             this(userId, league, tie, tie.legs().get(0), lockAt, series);
         }
@@ -112,7 +119,7 @@ public class KnockoutReminderService {
                 if (!outcome.delivered()) continue;
                 delivered++;
                 reminderRepository.saveAll(pending.stream()
-                        .map(p -> new MatchReminderSent(new MatchReminderSent.Key(p.userId(), p.firstGame().getId()),
+                        .map(p -> new MatchReminderSent(new MatchReminderSent.Key(p.userId(), p.firstGame().getId(), p.kind()),
                                 now, outcome.channel()))
                         .collect(Collectors.toMap(MatchReminderSent::getId, r -> r, (a, b) -> a))
                         .values());
@@ -134,12 +141,12 @@ public class KnockoutReminderService {
         // Temporada completa: sus eliminatorias, si las juega (DrawnKnockout.applies lo comprueba).
         editions.addAll(editionRepository.findActiveByPoolFormat(PoolFormat.SEASON));
         editionRepository.findActiveByPoolFormat(PoolFormat.FULL_BRACKET).stream()
-                .filter(KnockoutReminderService::ownBracket).forEach(editions::add);
+                .filter(KnockoutReminderService::wholeBracket).forEach(editions::add);
         for (Edition edition : editions) {
             try {
                 League league = edition.getLeague();
-                if (league != null && ownBracket(edition)) {
-                    pending.addAll(ownPending(edition, now, horizon));
+                if (league != null && wholeBracket(edition)) {
+                    pending.addAll(wholePending(edition, calendars, now, horizon));
                     continue;
                 }
                 if (league == null || !DrawnKnockout.applies(edition) || edition.isLocked()) continue;
@@ -171,14 +178,24 @@ public class KnockoutReminderService {
         return pending;
     }
 
-    /** Torneo propio de la liga con cuadro: su porra se rellena entera, no cruce a cruce. */
-    private static boolean ownBracket(Edition edition) {
-        return edition.getPoolFormat() != PoolFormat.SEASON && edition.getCompetition().getOwnerLeague() != null;
+    /** Torneo propio o cuadro oficial que no se sortea (Mundial, Worlds): su porra se rellena entera, no cruce a cruce. */
+    private static boolean wholeBracket(Edition edition) {
+        return edition.getPoolFormat() != PoolFormat.SEASON
+                && (ownTournament(edition) || !DrawnKnockout.applies(edition));
     }
 
-    /** Porras de un torneo propio a las que les falta algo de lo que se cierra en la próxima hora. */
-    private List<Pending> ownPending(Edition edition, Instant now, Instant horizon) {
-        List<Match> all = matchRepository.findByCompetitionId(edition.getCompetition().getId());
+    private static boolean ownTournament(Edition edition) {
+        return edition.getCompetition().getOwnerLeague() != null;
+    }
+
+    /** Porras de un cuadro que se rellena entero a las que les falta algo de lo que se cierra en la próxima hora. */
+    private List<Pending> wholePending(Edition edition, Map<Long, List<Match>> calendars, Instant now, Instant horizon) {
+        // Un torneo oficial tiene muchas ligas: si cierra a una hora fija, no se pide nada hasta que toca.
+        if (!ownTournament(edition) && (edition.getLockMode() == null || !edition.getLockMode().progressive())
+                && (edition.getLockDate() == null || !edition.getLockDate().isAfter(now) || edition.getLockDate().isAfter(horizon))) {
+            return List.of();
+        }
+        List<Match> all = calendars.computeIfAbsent(edition.getCompetition().getId(), matchRepository::findByCompetitionId);
         Instant lockAt = lockService.stateAt(edition, all, Set.of(), now).nextLockAt();
         if (lockAt == null || !lockAt.isAfter(now) || lockAt.isAfter(horizon)) return List.of();
         List<UserAccount> members = remindedMembers(edition.getLeague());
@@ -191,6 +208,10 @@ public class KnockoutReminderService {
                 .min(Comparator.comparing(Match::getMatchDate).thenComparing(Match::getId))
                 .or(() -> played.stream().max(Comparator.comparing(Match::getId))).orElse(null);
         if (first == null) return List.of();
+        boolean groupTournament = edition.isGroupTournamentBracket();
+        // Sin cruces publicados aún no hay nada que rellenar.
+        if (!groupTournament && closing.groups().isEmpty() && closing.picks().isEmpty()) return List.of();
+        String kind = ownTournament(edition) ? MatchReminderSent.MATCH : MatchReminderSent.bracket(edition.getLeague().getId());
         Map<Long, Set<Long>> frozen = matchDateChangeRepository.findByMatchIdIn(all.stream().map(Match::getId).toList())
                 .stream().collect(Collectors.groupingBy(MatchDateChange::getUserId,
                         Collectors.mapping(MatchDateChange::getMatchId, Collectors.toSet())));
@@ -200,10 +221,23 @@ public class KnockoutReminderService {
                 .filter(sent -> !sent.getSentAt().isBefore(lockAt.minus(LEAD)))
                 .map(MatchReminderSent::getId).collect(Collectors.toSet());
         return members.stream()
-                .filter(user -> !alreadySent.contains(new MatchReminderSent.Key(user.getId(), first.getId())))
-                .filter(user -> missing(picks.get(user.getId()), lockService.stateAt(edition, all,
-                        frozen.getOrDefault(user.getId(), Set.of()), now), closing))
-                .map(user -> new Pending(user.getId(), edition.getLeague(), null, first, lockAt, false)).toList();
+                .filter(user -> !alreadySent.contains(new MatchReminderSent.Key(user.getId(), first.getId(), kind)))
+                .filter(user -> groupTournament ? unfinished(picks.get(user.getId()))
+                        : missing(picks.get(user.getId()), lockService.stateAt(edition, all,
+                                frozen.getOrDefault(user.getId(), Set.of()), now), closing))
+                .map(user -> new Pending(user.getId(), edition.getLeague(), null, first, lockAt, false, kind)).toList();
+    }
+
+    /** Porra de un torneo con grupos sin enviar o con cruces sin ganador: lo mismo que la web pide completar. */
+    static boolean unfinished(PredictionDataDTO data) {
+        if (data == null || data.getChampion() == null || data.getFinalMatch() == null) return true;
+        if (data.getThirdPlaceMatch() != null && !data.getThirdPlaceMatch().isEmpty() && data.getThirdPlaceWinner() == null) {
+            return true;
+        }
+        // La primera ronda ya viene dada; cada hueco de las siguientes es un cruce sin ganador.
+        return Stream.concat(Stream.of(data.getR32(), data.getR16(), data.getQf(), data.getSf())
+                        .filter(round -> round != null && !round.isEmpty()).skip(1).flatMap(List::stream),
+                Stream.of(data.getFinalMatch())).flatMap(List::stream).anyMatch(Objects::isNull);
     }
 
     /** A esa porra le falta algo que se cierra al pasar de {@code open} a {@code closing} y aún se puede enviar. */

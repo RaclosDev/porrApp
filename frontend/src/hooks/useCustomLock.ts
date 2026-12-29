@@ -79,12 +79,15 @@ const someTieLocked = (state: CustomLockState) =>
 /**
  * «Cierra mar 29 dic, 19:26», o «Próximo cierre…» con algo ya cerrado; null si no queda nada con hora o si esa
  * persona ya no puede cambiar nada: sin porra, desde el primer cierre; con el cuadro a medias, desde el primer cruce.
+ * En unas eliminatorias sorteadas siempre se puede seguir con lo que quede abierto.
  */
 export const nextLockText = (
   state: CustomLockState | undefined,
   saved: PredictionSummary | null | undefined,
 ): string | null =>
-  state?.nextLockAt && (saved ? !someTieLocked(state) || !hasPendingPicks(saved) : !state.anyLocked)
+  state?.nextLockAt &&
+  (state.knockoutRounds ||
+    (saved ? !someTieLocked(state) || !hasPendingPicks(saved) : !state.anyLocked))
     ? `${state.anyLocked || state.lockedGroups.length ? 'Próximo cierre' : 'Cierra'} ${formatMatchDate(state.nextLockAt).replace(',', '')}`
     : null;
 

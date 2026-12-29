@@ -7,7 +7,7 @@ import {
   useLeagueRanking,
   useSession,
 } from '../../context/leagueData';
-import { MATCH_KINDS } from '../../context/leagueKind';
+import { BRACKET_KINDS, MATCH_KINDS } from '../../context/leagueKind';
 import { useBracketToFill } from '../../hooks/useBracketToFill';
 import { nextLockText, useCustomLock } from '../../hooks/useCustomLock';
 import { useLeagueHomeData } from '../../hooks/useLeagueHomeData';
@@ -70,8 +70,13 @@ export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNo
       : MATCH_KINDS[leagueKind];
   const bracketToFill = useBracketToFill();
   const unfilled = bracketToFill && !countsMatches;
-  // Torneo propio: su cierre no se ve en los partidos si es otra hora (fecha fija o margen).
-  const lock = useCustomLock(leagueKind === 'customBracket' ? activeGroupId : null).state;
+  // Cuadros: su cierre no se ve en los partidos si es otra hora (fecha fija o margen). En una temporada
+  // completa cada jornada tiene el suyo y lo dice donde se predice.
+  const lock = useCustomLock(
+    BRACKET_KINDS[leagueKind] && !countsMatches && leagueKind !== 'season' && !isDemoMode
+      ? activeGroupId
+      : null,
+  ).state;
   const mine = useMyLeaguePrediction();
   const closes = !matches.items.some(
     (match) => match.date && Date.parse(match.date) === Date.parse(lock?.nextLockAt ?? ''),
