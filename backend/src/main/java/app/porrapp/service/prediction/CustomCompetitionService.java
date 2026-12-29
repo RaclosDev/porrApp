@@ -4,6 +4,7 @@ import app.porrapp.service.league.LeagueAdmins;
 import app.porrapp.service.tournament.CompetitionService;
 import app.porrapp.dto.CustomMatchRequest;
 import app.porrapp.dto.CustomResultRequest;
+import app.porrapp.dto.MatchChangeEffect;
 import app.porrapp.dto.MatchResponseDTO;
 import app.porrapp.dto.LeagueStandingDTO;
 import app.porrapp.exception.BusinessException;
@@ -172,7 +173,9 @@ public class CustomCompetitionService {
     public CustomLockService.LockState lockState(Long leagueId, String email) {
         Edition edition = memberEdition(leagueId, email);
         Long userId = userAccountRepository.findByGoogleEmail(email).map(UserAccount::getId).orElse(null);
-        return lockService.state(edition, reopeningGuard.frozenFor(userId, edition));
+        java.util.Set<Long> frozen = reopeningGuard.frozenFor(userId, edition);
+        CustomLockService.LockState state = lockService.state(edition, frozen);
+        return !frozen.isEmpty() && ReopeningGuard.reopened(state, lockService.state(edition)) ? state.withOwnMove() : state;
     }
 
     /** Predicción de zonas de una liga de temporada completa: tablas, zonas con sus plazas y cierre. */
@@ -564,31 +567,55 @@ public class CustomCompetitionService {
     @CacheEvict(value = {"matches", "matchRadar", "competitionStandings", "matchdayStats"}, allEntries = true)
     public MatchResponseDTO clearResult(Long leagueId, Long matchId, String email) {
         Competition competition = ownedCompetition(leagueId, email);
-        Match match = matchRepository.findById(matchId)
-                .filter(m -> m.getCompetition() != null && competition.getId().equals(m.getCompetition().getId()))
-                .orElseThrow(() -> BusinessException.notFound("Partido no encontrado"));
+        Match match = matchOf(competition, matchId);
         if (!Boolean.TRUE.equals(match.getFinished())) return MatchResponseDTO.fromEntity(match);
+        Edition edition = editionRepository.findByLeagueIdAndStatus(leagueId, "ACTIVE")
+                .orElseThrow(() -> BusinessException.notFound("Liga no encontrada"));
+        ReopeningGuard.Snapshot before = takeResultOff(edition, match);
+        reopeningGuard.dateMoved(before, edition, match, userAccountRepository.findByGoogleEmail(email)
+                .map(UserAccount::getId).orElse(null), bracketPredicted(edition, leagueId));
+        matchPointsService.clearMatchPoints(match);
+        scoreInvalidationService.invalidateCompetition(competition.getId());
+        return MatchResponseDTO.fromEntity(match);
+    }
+
+    /** Quita el resultado del partido y devuelve lo que había cerrado antes, si el resultado era lo que cerraba. */
+    private ReopeningGuard.Snapshot takeResultOff(Edition edition, Match match) {
         if (isBracket(match) && match.getWinnerTeam() != null) {
             requireUnplayed(laterMatches(match, match.getWinnerTeam()));
         }
-        Edition edition = editionRepository.findByLeagueIdAndStatus(leagueId, "ACTIVE")
-                .orElseThrow(() -> BusinessException.notFound("Liga no encontrada"));
         // Donde el resultado cierra las predicciones, quien lo quita se queda con la suya, como al mover una fecha.
         boolean revealed = app.porrapp.model.PoolFormat.isMatchBased(edition.getPoolFormat())
                 || edition.getLockMode() != null && edition.getLockMode().progressive() || CustomLockService.groupsFirst(edition);
-        ReopeningGuard.Snapshot before = revealed ? reopeningGuard.snapshot(edition) : null;
+        ReopeningGuard.Snapshot before = revealed ? reopeningGuard.snapshot(edition) : ReopeningGuard.Snapshot.NOTHING;
         match.setHomeScore(null);
         match.setAwayScore(null);
         match.setFinished(false);
         match.setStatus(MatchStatusNormalized.SCHEDULED);
         match.setWinnerTeam(null);
-        if (revealed) {
-            reopeningGuard.dateMoved(before, edition, match, userAccountRepository.findByGoogleEmail(email)
-                    .map(UserAccount::getId).orElse(null), bracketPredicted(edition, leagueId));
-        }
-        matchPointsService.clearMatchPoints(match);
-        scoreInvalidationService.invalidateCompetition(competition.getId());
-        return MatchResponseDTO.fromEntity(match);
+        return before;
+    }
+
+    /**
+     * Lo que mover la fecha de un partido o quitar su resultado haría con las predicciones, sin guardar nada: la
+     * transacción es de solo lectura, como en {@link #lockClosing}. Falla igual que al guardarlo.
+     */
+    @Transactional(readOnly = true)
+    public MatchChangeEffect matchChangeEffect(Long leagueId, Long matchId, String email, boolean clearResult, Instant date) {
+        Competition competition = administeredCompetition(leagueId, email);
+        Match match = matchOf(competition, matchId);
+        if (clearResult && !Boolean.TRUE.equals(match.getFinished())) return MatchChangeEffect.NONE;
+        Edition edition = editionRepository.findByLeagueIdAndStatus(leagueId, "ACTIVE")
+                .orElseThrow(() -> BusinessException.notFound("Liga no encontrada"));
+        boolean tiesFilled = bracketPredicted(edition, leagueId);
+        ReopeningGuard.Snapshot before = clearResult ? takeResultOff(edition, match) : moveDate(edition, match, date);
+        return reopeningGuard.moved(before, edition, match, tiesFilled).effect();
+    }
+
+    private Match matchOf(Competition competition, Long matchId) {
+        return matchRepository.findById(matchId)
+                .filter(match -> match.getCompetition() != null && competition.getId().equals(match.getCompetition().getId()))
+                .orElseThrow(() -> BusinessException.notFound("Partido no encontrado"));
     }
 
     private static boolean isBracket(Match match) {
@@ -623,10 +650,18 @@ public class CustomCompetitionService {
     @CacheEvict(value = {"matches", "matchRadar", "matchdayStats", "userGroups", "groupById", "groupByCode"}, allEntries = true)
     public MatchResponseDTO setMatchDate(Long leagueId, Long matchId, String email, Instant date) {
         Competition competition = ownedCompetition(leagueId, email);
-        Match match = matchRepository.findById(matchId)
-                .filter(candidate -> candidate.getCompetition() != null
-                        && competition.getId().equals(candidate.getCompetition().getId()))
-                .orElseThrow(() -> BusinessException.notFound("Partido no encontrado"));
+        Match match = matchOf(competition, matchId);
+        Edition edition = editionRepository.findByLeagueIdAndStatus(leagueId, "ACTIVE")
+                .orElseThrow(() -> BusinessException.notFound("Liga no encontrada"));
+        ReopeningGuard.Snapshot before = moveDate(edition, match, date);
+        reopeningGuard.dateMoved(before, edition, match, userAccountRepository.findByGoogleEmail(email)
+                .map(UserAccount::getId).orElse(null), bracketPredicted(edition, leagueId));
+        scoreInvalidationService.invalidateCompetition(competition.getId());
+        return MatchResponseDTO.fromEntity(match);
+    }
+
+    /** Cambia la fecha del partido y devuelve lo que había cerrado antes. */
+    private ReopeningGuard.Snapshot moveDate(Edition edition, Match match, Instant date) {
         if (Boolean.TRUE.equals(match.getFinished())) {
             throw BusinessException.conflict("No se puede cambiar la fecha de un partido finalizado");
         }
@@ -639,15 +674,10 @@ public class CustomCompetitionService {
         if (date != null && date.isBefore(Instant.now().minus(365, ChronoUnit.DAYS))) {
             throw BusinessException.badRequest("La fecha del partido no es válida");
         }
-        Edition edition = editionRepository.findByLeagueIdAndStatus(leagueId, "ACTIVE")
-                .orElseThrow(() -> BusinessException.notFound("Liga no encontrada"));
         ReopeningGuard.Snapshot before = reopeningGuard.snapshot(edition);
         match.setMatchDate(date);
-        refreshFirstMatchLock(leagueId);
-        reopeningGuard.dateMoved(before, edition, match, userAccountRepository.findByGoogleEmail(email)
-                .map(UserAccount::getId).orElse(null), bracketPredicted(edition, leagueId));
-        scoreInvalidationService.invalidateCompetition(competition.getId());
-        return MatchResponseDTO.fromEntity(match);
+        if (edition.getLockMode() == PredictionLockMode.FIRST_MATCH) edition.setLockDate(lockService.firstMatchLock(edition));
+        return before;
     }
 
     @Transactional
@@ -792,6 +822,10 @@ public class CustomCompetitionService {
     /** Con la liga bloqueada hasta el final: dos administradores a la vez no crean lo mismo ni se pisan. */
     private Competition ownedCompetition(Long leagueId, String email) {
         leagueRepository.findWithLockById(leagueId);
+        return administeredCompetition(leagueId, email);
+    }
+
+    private Competition administeredCompetition(Long leagueId, String email) {
         Edition edition = editionRepository.findByLeagueIdAndStatus(leagueId, "ACTIVE")
                 .orElseThrow(() -> BusinessException.notFound("Liga no encontrada"));
         LeagueAdmins.require(edition.getLeague(), email, "Solo el administrador puede editar esta competición");

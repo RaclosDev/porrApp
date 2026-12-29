@@ -65,16 +65,22 @@ public class CustomLockService {
      * @param standingsLocked la predicción de zonas ya está cerrada
      * @param byes         cruces de la primera ronda que son un descanso, en un cuadro cuyas rondas salen de los
      *                     cruces de la anterior; null si no lo es
+     * @param ownMove      algo está cerrado solo para esta persona, por haber movido un partido ya cerrado
      */
     public record LockState(PredictionLockMode mode, int offsetMinutes, Instant lockDate,
                             List<String> groups, List<List<Boolean>> picks, boolean anyLocked,
                             boolean fullyLocked, Instant nextLockAt, List<DrawnKnockout.Round> knockoutRounds,
-                            Instant standingsLockAt, boolean standingsLocked, List<Boolean> byes) {
+                            Instant standingsLockAt, boolean standingsLocked, List<Boolean> byes, boolean ownMove) {
         public LockState(PredictionLockMode mode, int offsetMinutes, Instant lockDate, List<String> groups,
                          List<List<Boolean>> picks, boolean anyLocked, boolean fullyLocked, Instant nextLockAt,
                          List<DrawnKnockout.Round> knockoutRounds, Instant standingsLockAt, boolean standingsLocked) {
             this(mode, offsetMinutes, lockDate, groups, picks, anyLocked, fullyLocked, nextLockAt, knockoutRounds,
-                    standingsLockAt, standingsLocked, null);
+                    standingsLockAt, standingsLocked, null, false);
+        }
+
+        LockState withOwnMove() {
+            return new LockState(mode, offsetMinutes, lockDate, groups, picks, anyLocked, fullyLocked, nextLockAt,
+                    knockoutRounds, standingsLockAt, standingsLocked, byes, true);
         }
 
         public LockState(PredictionLockMode mode, int offsetMinutes, Instant lockDate, List<String> groups,
@@ -236,7 +242,7 @@ public class CustomLockService {
         Instant next = upcoming.stream().filter(Objects::nonNull).min(Comparator.naturalOrder()).orElse(null);
         return new LockState(mode, offset, null, lockedGroups, picks, anyLocked, fullyLocked,
                 fullyLocked ? null : next, null, null, false,
-                firstRound.stream().map(match -> match.getAwayTeam() == null).toList());
+                firstRound.stream().map(match -> match.getAwayTeam() == null).toList(), false);
     }
 
     /**

@@ -1,11 +1,18 @@
 import { useState } from 'react';
 import { CalendarClock, Plus, Trash2 } from 'lucide-react';
-import { addCustomMatch, deleteCustomMatch, setCustomMatchDate } from '../../../services/api';
+import {
+  addCustomMatch,
+  deleteCustomMatch,
+  fetchMatchChangeEffect,
+  setCustomMatchDate,
+} from '../../../services/api';
 import type { CustomTeam } from '../../../services/api';
 import type { Group, Match } from '../../../types/api';
 import Flag from '../../Flag';
 import { getTotalRounds } from '../../../utils/customBracket';
+import { confirmAction } from '../../../utils/confirmAction';
 import {
+  changeEffectText,
   focusSoon,
   formatMatchDate,
   groupByPhase,
@@ -83,6 +90,35 @@ export default function CustomMatchesTab({
       (away.id === next?.id || (withGroups && !knockout && away.groupName !== next?.groupName))
     )
       setAwayId('');
+  };
+
+  const saveDate = async (matchId: number) => {
+    const matchDate = editDate || null;
+    let message: string;
+    try {
+      message = changeEffectText(await fetchMatchChangeEffect(group.id, matchId, { matchDate }));
+    } catch (reason) {
+      void save(() => Promise.reject(reason), '');
+      return;
+    }
+    if (
+      message &&
+      !(await confirmAction({
+        title: '¿Guardar la fecha?',
+        message,
+        confirmLabel: 'Guardar fecha',
+      }))
+    )
+      return;
+    if (
+      !(await save(
+        () => setCustomMatchDate(group.id, matchId, matchDate),
+        'Fecha del partido guardada',
+      ))
+    )
+      return;
+    setEditDateTarget(null);
+    focusSoon(`custom-admin-edit-date-${matchId}`);
   };
 
   return (
@@ -274,14 +310,7 @@ export default function CustomMatchesTab({
                         className="flex max-w-full flex-wrap items-center justify-end gap-1.5"
                         onSubmit={(event) => {
                           event.preventDefault();
-                          void save(
-                            () => setCustomMatchDate(group.id, match.id, editDate || null),
-                            'Fecha del partido guardada',
-                          ).then((ok) => {
-                            if (!ok) return;
-                            setEditDateTarget(null);
-                            focusSoon(`custom-admin-edit-date-${match.id}`);
-                          });
+                          void saveDate(match.id);
                         }}
                       >
                         <label className="sr-only" htmlFor={`custom-admin-date-${match.id}`}>

@@ -147,6 +147,8 @@ interface CustomLockState {
   standingsLockAt?: string | null;
   /** Temporada completa: la predicción de zonas ya está cerrada. */
   standingsLocked?: boolean;
+  /** Algo está cerrado solo para quien pregunta: movió un partido con las predicciones ya cerradas. */
+  ownMove?: boolean;
 }
 
 /** Cruce de unas eliminatorias sorteadas: el local es el de la ida; `winner`, quién pasa. */
@@ -236,6 +238,16 @@ export const setCustomMatchDate = (groupId: number, matchId: number, matchDate: 
     method: 'PUT',
     json: { matchDate },
   });
+/** Lo que esa fecha, o quitar el resultado, haría con las predicciones; no guarda nada. */
+export const fetchMatchChangeEffect = (
+  groupId: number,
+  matchId: number,
+  change: { matchDate: string | null } | { clearResult: true },
+) =>
+  request<{ closes: boolean; reopens: boolean }>(
+    `/groups/${groupId}/competition/matches/${matchId}/effect`,
+    { method: 'POST', json: change },
+  );
 export const deleteCustomMatch = (groupId: number, matchId: number) =>
   request<void>(`/groups/${groupId}/competition/matches/${matchId}`, { method: 'DELETE' });
 
