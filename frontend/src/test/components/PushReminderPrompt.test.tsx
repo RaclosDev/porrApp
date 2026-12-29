@@ -6,6 +6,8 @@ import { fetchPushConfig } from '../../services/api';
 import * as push from '../../services/push';
 import { reportPushDeviceState } from '../../services/pushPrompt';
 import { isAndroidApp } from '../../services/androidApp';
+import { isNativeActivationPending, settleNativeActivation } from '../../services/nativePush';
+import toast from 'react-hot-toast';
 
 vi.mock('../../services/androidApp', () => ({ isAndroidApp: vi.fn(() => false) }));
 vi.mock('../../services/nativePush', async () => {
@@ -13,6 +15,8 @@ vi.mock('../../services/nativePush', async () => {
   return {
     NATIVE_PUSH_CHANGED: 'porrapp:avisos-nativos',
     nativePushActive: () => false,
+    isNativeActivationPending: vi.fn(() => false),
+    settleNativeActivation: vi.fn(),
     openAppNotificationSettings: () =>
       (
         android as { openAndroidNotificationSettings?: () => void }
@@ -305,3 +309,39 @@ it('does not start another registration while one is pending', async () => {
   expect(push.syncThisDevice).toHaveBeenCalledTimes(1);
   await act(async () => finish());
 });
+
+it.each([
+  ['registrado', true, '/mis-ligas', 'success'],
+  ['sin registrar', false, '/mis-ligas', 'error'],
+  ['con el registro fallido', new Error('caído'), '/mis-ligas', 'error'],
+  ['en la pantalla que ya lo dice', false, '/tester-android', null],
+] as const)(
+  'al volver de la app %s da un solo mensaje, también con todo apagado en la cuenta',
+  async (_name, outcome, path, expected) => {
+    window.history.replaceState(null, '', path);
+    const success = vi.spyOn(toast, 'success');
+    const error = vi.spyOn(toast, 'error');
+    let pending = true;
+    vi.mocked(isNativeActivationPending).mockImplementation(() => pending);
+    vi.mocked(settleNativeActivation).mockImplementation(() => {
+      pending = false;
+    });
+    vi.mocked(fetchPushConfig).mockResolvedValue({
+      publicKey: 'KEY',
+      remindersEnabled: false,
+      memberJoinedEnabled: false,
+      matchdayFinishedEnabled: false,
+      pokerEnabled: false,
+      boardGamesEnabled: false,
+    });
+    vi.mocked(push.notificationPermission).mockReturnValue('granted');
+    if (typeof outcome === 'boolean') vi.mocked(push.syncThisDevice).mockResolvedValueOnce(outcome);
+    else vi.mocked(push.syncThisDevice).mockRejectedValueOnce(outcome);
+    renderPrompt();
+
+    await waitFor(() => expect(settleNativeActivation).toHaveBeenCalledTimes(1));
+    expect(success).toHaveBeenCalledTimes(expected === 'success' ? 1 : 0);
+    expect(error).toHaveBeenCalledTimes(expected === 'error' ? 1 : 0);
+    window.history.replaceState(null, '', '/');
+  },
+);

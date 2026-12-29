@@ -2,6 +2,7 @@ package app.porrapp.service.tournament;
 
 import app.porrapp.model.GroupStanding;
 import app.porrapp.model.Match;
+import app.porrapp.model.MatchStatusNormalized;
 
 import java.util.*;
 import java.util.stream.Collectors;
@@ -17,7 +18,7 @@ public class MathematicalStatusCalculator {
     /**
      * Calcula el estado de cada equipo en el grupo.
      * @param standings Clasificación actual.
-     * @param matches Todos los partidos del grupo (jugados y no jugados).
+     * @param matches Todos los partidos del grupo (jugados y no jugados); uno cancelado no queda pendiente.
      * @return Mapa con el ID del equipo y su estatus matemático.
      */
     public static Map<Long, Integer> calculateStatus(List<GroupStanding> standings, List<Match> matches) {
@@ -29,6 +30,7 @@ public class MathematicalStatusCalculator {
 
         List<Match> unplayed = matches.stream()
                 .filter(m -> m.getFinished() == null || !m.getFinished() || m.getHomeScore() == null)
+                .filter(m -> m.getStatus() != MatchStatusNormalized.CANCELLED)
                 .collect(Collectors.toList());
 
         List<Match> played = matches.stream()

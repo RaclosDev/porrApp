@@ -981,4 +981,27 @@ class MatchEventProcessorTest {
 
         verify(matchRepository, never()).findByCompetitionId(any());
     }
+
+    @Test
+    @DisplayName("Un partido en juego antes de su hora que se cancela recuerda que empezó; uno sin empezar, no")
+    void cancellingRemembersAnEarlyStart() throws Exception {
+        Instant kickoff = Instant.now().plus(10, ChronoUnit.MINUTES).truncatedTo(ChronoUnit.MINUTES);
+        Match live = Match.builder().id(5L).externalId("401").competition(worldCup).homeTeam(spain).awayTeam(uruguay)
+                .matchDate(kickoff).status(MatchStatusNormalized.LIVE).build();
+        Match pending = Match.builder().id(6L).externalId("401").competition(worldCup).homeTeam(spain).awayTeam(uruguay)
+                .matchDate(kickoff).status(MatchStatusNormalized.SCHEDULED).build();
+        when(matchRepository.findByExternalId("401")).thenReturn(Optional.of(live), Optional.of(pending));
+        var event = event("pre", false, "Group H", "0", "0", "Spain", "164", "Uruguay", "212", "[]");
+        ((tools.jackson.databind.node.ObjectNode) event).put("date", kickoff.toString());
+        ((tools.jackson.databind.node.ObjectNode) event.path("competitions").get(0).path("status").path("type"))
+                .put("name", "STATUS_CANCELED");
+
+        processor.process(event, cache, new SyncBatch(worldCup));
+        processor.process(event, cache, new SyncBatch(worldCup));
+
+        assertEquals(kickoff, live.getMatchDate());
+        assertEquals(1, live.dateChanges().size());
+        assertEquals(live.dateChanges().get(0).changedAt(), live.dateChanges().get(0).date());
+        assertEquals(List.of(), pending.dateChanges());
+    }
 }

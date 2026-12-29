@@ -30,7 +30,9 @@ export async function shareOrDownload(
       return 'shared';
     } catch (error) {
       // Cerrar el menú llega como AbortError; es un DOMException, que no siempre hereda de Error.
-      if ((error as { name?: string } | null)?.name === 'AbortError') return 'cancelled';
+      // InvalidStateError: un segundo toque con el menú ya abierto.
+      const reason = (error as { name?: string } | null)?.name ?? '';
+      if (['AbortError', 'InvalidStateError'].includes(reason)) return 'cancelled';
     }
   }
   downloadBlob(blob, fileName);

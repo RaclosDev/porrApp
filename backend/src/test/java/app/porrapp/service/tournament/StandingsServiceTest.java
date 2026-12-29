@@ -335,4 +335,19 @@ class StandingsServiceTest {
         assertEquals(-1, result.get("L").get("T3_L").get("status"));
         assertEquals(0, result.get("A").get("T3_A").get("status"));
     }
+
+    @Test
+    void eachTeamCarriesItsCancelledGroupMatches() {
+        when(standingRepository.findByCompetitionIdOrderByGroupNameAscPositionAsc(WORLD_CUP_ID)).thenReturn(List.of(
+                GroupStanding.builder().groupName("A").team(teamA).points(3).position(1).matchesPlayed(1).build(),
+                GroupStanding.builder().groupName("A").team(teamB).points(0).position(2).matchesPlayed(1).build()));
+        when(matchRepository.findByCompetitionIdAndStatus(WORLD_CUP_ID, app.porrapp.model.MatchStatusNormalized.CANCELLED))
+                .thenReturn(List.of(Match.builder().round("group").groupName("a").homeTeam(teamB).awayTeam(teamC).build(),
+                        Match.builder().round("r16").homeTeam(teamA).awayTeam(teamB).build()));
+
+        var group = standingsService.getGroupPoints(worldCup).get("A");
+
+        assertEquals(1, group.get("TeamB").get("cancelled"));
+        assertEquals(false, group.get("TeamA").containsKey("cancelled"));
+    }
 }

@@ -156,7 +156,9 @@ export function groupStageTournament(
   const thirds = new Set(official?.thirds ?? []);
   const groupFinished = (group: string) => {
     const teams = Object.values(standings?.[group] ?? {});
-    return teams.length > 1 && teams.every((t) => (t.mp ?? 0) >= teams.length - 1);
+    return (
+      teams.length > 1 && teams.every((t) => (t.mp ?? 0) + (t.cancelled ?? 0) >= teams.length - 1)
+    );
   };
   const groupNames = Object.keys(official?.groups ?? {});
   const groupStageOver =

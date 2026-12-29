@@ -71,6 +71,21 @@ it('shows every face of two tied pairs, each with its own name', () => {
   expect(screen.getByText('Empate · 2')).toBeInTheDocument();
 });
 
+it('shrinks a big team to the faces that fit, with the rest counted', () => {
+  const faces = ['Ana', 'Beto', 'Carla', 'Dani', 'Eva'].map((name, index) => ({
+    playerId: index + 1,
+    name,
+  }));
+  render(
+    <RosterPodium
+      label="Podio"
+      places={[{ playerId: 1, place: 1, name: 'Los cinco', value: 'Ganado', faces }]}
+    />,
+  );
+  expect(screen.getByText('+2')).toBeInTheDocument();
+  expect(screen.queryByText(/Empate/)).not.toBeInTheDocument();
+});
+
 it('opens the player profile from the sticker, by click or keyboard', () => {
   const open = vi.fn();
   render(

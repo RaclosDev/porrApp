@@ -16,6 +16,7 @@ import { useLeaguePredictions } from './hooks/useLeaguePredictions';
 import { leaderPredictionId } from './utils/demoPrediction';
 import AppToaster from './components/layout/AppToaster';
 import Layout from './components/Layout';
+import ErrorBoundary from './components/ErrorBoundary';
 import PwaUpdater from './components/PwaUpdater';
 import PushNavigation from './components/PushNavigation';
 import ScrollOnNavigate from './components/ScrollOnNavigate';
@@ -470,7 +471,17 @@ function AppShell() {
 
 // Enrutador de datos con una sola ruta comodín: las rutas siguen declaradas en `AppShell`, pero
 // así `LeaveGuard` puede retener la navegación (`useBlocker`).
-const router = createBrowserRouter([{ path: '*', element: <AppShell /> }]);
+// El aviso de error es el de la app: sin él, el enrutador pondría el suyo, en inglés y sin salida.
+const router = createBrowserRouter([
+  {
+    path: '*',
+    element: (
+      <ErrorBoundary>
+        <AppShell />
+      </ErrorBoundary>
+    ),
+  },
+]);
 // Qué pantallas usan los partidos y el ranking de la liga activa lo decide la dirección.
 router.subscribe((state) => trackRoutePath(state.location.pathname));
 connectDialogHistory(router);

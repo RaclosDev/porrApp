@@ -1,6 +1,6 @@
 import ActiveLeagueDropdown from './ActiveLeagueDropdown';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import React, { lazy, useState, useEffect, Suspense } from 'react';
+import React, { useState, useEffect, Suspense } from 'react';
 import { lazyPage } from '../services/chunkReload';
 import { useOnline } from '../services/connection';
 import { useActiveLeague, usePredictionViewer, useSession } from '../context/leagueData';
@@ -39,7 +39,7 @@ import { useContentReady } from '../hooks/useContentReady';
 import { useDialogOpen } from '../hooks/useDialogOpen';
 
 // Los ajustes del perfil se descargan al abrirlos (o al pedir completar el perfil), no al cargar la app.
-const ProfileSettingsModal = lazy(() => import('./ProfileSettingsModal'));
+const ProfileSettingsModal = lazyPage(() => import('./ProfileSettingsModal'));
 
 const PredictionViewer = lazyPage(() => import('./PredictionViewer'));
 

@@ -63,6 +63,15 @@ function safeDecode(text: string): string {
   }
 }
 
+/** Se vuelve de activar los avisos en la app: falta decir si el móvil ha quedado registrado. */
+let activationPending = false;
+
+export const isNativeActivationPending = () => activationPending;
+
+export function settleNativeActivation(): void {
+  activationPending = false;
+}
+
 function launchedByApp(): boolean {
   return document.referrer.startsWith(`android-app://${ANDROID_PACKAGE}`);
 }
@@ -87,7 +96,9 @@ export function captureNativePushLaunch(): NativeState | null {
   url.searchParams.delete(RETURN_MARK);
   if (TOKEN_PATTERN.test(hash)) url.hash = '';
   window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
-  return hadMark && read(STATE_KEY) !== null ? nativeState() : null;
+  const returned = hadMark && read(STATE_KEY) !== null ? nativeState() : null;
+  activationPending = returned === 'si';
+  return returned;
 }
 
 /** Si esta app de Android muestra los avisos ella misma (y no Chrome). */

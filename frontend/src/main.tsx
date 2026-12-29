@@ -39,8 +39,8 @@ rememberAndroidApp();
 // La app de Android (versión 11+) cuenta en la URL cómo están sus avisos: se guarda y se quita.
 const nativePushReturn = captureNativePushLaunch();
 installNativePushRecheck();
-if (nativePushReturn === 'si') toast.success('Avisos activados en este móvil.');
-else if (nativePushReturn === 'no') {
+// Con el permiso dado, `PushReminderPrompt` lo dice cuando el móvil queda registrado.
+if (nativePushReturn === 'no') {
   toast(`Sin permiso no podemos avisarte. ${ANDROID_NOTIFICATION_STEPS}`, { duration: 8000 });
 }
 // Antes de nada: el token de Google que devuelve la app sale de la URL y del historial.

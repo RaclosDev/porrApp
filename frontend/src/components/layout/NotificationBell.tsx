@@ -11,7 +11,7 @@ import {
 } from '../../services/api';
 import { bellAction, enablePush, notificationPermission } from '../../services/push';
 import { ANDROID_NOTIFICATION_STEPS, isAndroidApp } from '../../services/androidApp';
-import { openAppNotificationSettings } from '../../services/nativePush';
+import { nativePushActive, openAppNotificationSettings } from '../../services/nativePush';
 import { useRecheckOnReturn } from '../../hooks/useRecheckOnReturn';
 import { queryKeys } from '../../services/queryKeys';
 import { errorMessage } from '../../utils/errors';
@@ -103,9 +103,32 @@ export default function NotificationBell({ onOpenSettings }: { onOpenSettings: (
   const action = bellAction(accountEnabled);
   if (!action) return null;
 
+  const saveAll = async () => {
+    if (accountEnabled) return;
+    const all = {
+      remindersEnabled: true,
+      memberJoinedEnabled: true,
+      matchdayFinishedEnabled: true,
+      pokerEnabled: true,
+      boardGamesEnabled: true,
+    };
+    await setPushPreferences(all);
+    queryClient.setQueryData<PushConfig>(PUSH_CONFIG_QUERY_KEY, { ...config, ...all });
+  };
+  /** En la app, dar el permiso vuelve a cargar la página: se guarda antes. @return si se ha guardado */
+  const saveBeforeLeaving = () =>
+    saveAll().then(
+      () => true,
+      (err: unknown) => {
+        toast.error(errorMessage(err, 'No se pudieron activar los avisos'));
+        return false;
+      },
+    );
+
   const activate = async () => {
     setBusy(true);
     try {
+      const saved = nativePushActive() ? saveBeforeLeaving() : null;
       const granted = await enablePush(publicKey);
       setPermissionVersion((version) => version + 1);
       if (!granted) {
@@ -116,17 +139,8 @@ export default function NotificationBell({ onOpenSettings }: { onOpenSettings: (
         );
         return;
       }
-      if (!accountEnabled) {
-        const all = {
-          remindersEnabled: true,
-          memberJoinedEnabled: true,
-          matchdayFinishedEnabled: true,
-          pokerEnabled: true,
-          boardGamesEnabled: true,
-        };
-        await setPushPreferences(all);
-        queryClient.setQueryData<PushConfig>(PUSH_CONFIG_QUERY_KEY, { ...config, ...all });
-      }
+      if (!saved) await saveAll();
+      else if (!(await saved)) return;
       toast.success(
         'Avisos activados: te avisaremos una hora antes de que cierre cada partido sin tu predicción.',
       );
@@ -141,8 +155,10 @@ export default function NotificationBell({ onOpenSettings }: { onOpenSettings: (
     if (action === 'recent') setOpen((value) => !value);
     else if (action === 'install-first') setShowIosSteps(true);
     // En la app de Android se activan en los ajustes del móvil: se abren directamente.
-    else if (action === 'blocked' && isAndroidApp()) openAppNotificationSettings();
-    else if (action === 'blocked')
+    else if (action === 'blocked' && isAndroidApp()) {
+      void saveBeforeLeaving();
+      openAppNotificationSettings();
+    } else if (action === 'blocked')
       toast('Las notificaciones están bloqueadas en este navegador: actívalas en sus ajustes.');
     else void activate();
   };
