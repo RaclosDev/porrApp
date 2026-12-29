@@ -11,12 +11,25 @@ import {
 } from '../context/leagueData';
 import { createPrediction } from '../services/api';
 import { advanceBracketWinner, firstRoundOf, replaceR32Team } from '../utils/bracketTransitions';
-import { getDefaultBracketState, type BracketTeam } from '../store/useAppStore';
+import {
+  getDefaultBracketState,
+  useAppStore,
+  type BracketState,
+  type BracketTeam,
+} from '../store/useAppStore';
 import { errorMessage } from '../utils/errors';
-import { undoToast } from '../utils/undoToast';
+import { dismissUndoToasts, undoToast } from '../utils/undoToast';
+import { markBracketEdited, markBracketSaved } from '../utils/bracketEdits';
 import { celebrate } from '../utils/celebrate';
 import { WORLD_CUP_2026_FORMAT } from '../utils/firstKnockoutRound';
-import { readGroupsDraft, readThirdsDraft, removeDraft, writeDraft } from '../utils/drafts';
+import {
+  readDraft,
+  readGroupsDraft,
+  readJsonDraft,
+  readThirdsDraft,
+  removeDraft,
+  writeDraft,
+} from '../utils/drafts';
 import {
   extractGroupsFromR32,
   hasValidGroupSelections,
@@ -31,9 +44,10 @@ import {
   isEmptyBracket,
   hasIncompleteR32,
   hasPlaceholderSlots,
+  repeatedInFirstRound,
   officialGroupStatus,
 } from '../utils/bracketEditor';
-import { bracketContent, useSavedBracketHydration } from './useSavedBracketHydration';
+import { useSavedBracketHydration } from './useSavedBracketHydration';
 
 type Side = 'left' | 'right';
 
@@ -93,12 +107,6 @@ export function useBracket() {
   }, [bracketState, format, loadingFormat, setBracketState]);
 
   useEffect(() => {
-    if (!isKnockoutsOnly) return;
-    const filled = fillKnownQualifiers(bracketState, officialPoints, groupOdds);
-    if (filled) setBracketState(filled);
-  }, [officialPoints, groupOdds, bracketState, setBracketState, isKnockoutsOnly]);
-
-  useEffect(() => {
     if (!activeGroupId && !isAuthenticated) {
       toast.error('Debes seleccionar o crear una liga antes de rellenar tu porra.');
       navigate('/mis-ligas');
@@ -115,6 +123,7 @@ export function useBracket() {
     groupOdds,
     format: loadingFormat ? null : format,
     playsGroups: !isKnockoutsOnly,
+    isLocked: activeGroupIsLocked,
     participantsHashes,
     setBracketState,
     setTopScorer,
@@ -124,6 +133,31 @@ export function useBracket() {
     setSavedGroupsDraft,
     setSavedThirdsDraft,
   });
+
+  const bracketPending = hydration.pending;
+
+  // Después de saber qué hay guardado: los clasificados que se ponen solos no son cambios del usuario.
+  useEffect(() => {
+    if (!isKnockoutsOnly || bracketPending) return;
+    const filled = fillKnownQualifiers(bracketState, officialPoints, groupOdds);
+    if (!filled) return;
+    if (isEmptyBracket(bracketState)) markBracketSaved(activeGroupId, userId);
+    setBracketState(filled);
+  }, [
+    officialPoints,
+    groupOdds,
+    bracketState,
+    setBracketState,
+    isKnockoutsOnly,
+    bracketPending,
+    activeGroupId,
+    userId,
+  ]);
+
+  const markEdited = () => {
+    markBracketEdited(activeGroupId, userId);
+    setHasUnsavedChanges(true);
+  };
 
   /** Si el cuadro tiene equipos pero no hay borrador de grupos, lo deduce del cuadro y lo guarda. */
   const storeGroupsFromBracket = useCallback(() => {
@@ -150,7 +184,7 @@ export function useBracket() {
 
   const setR32Team = (teamName: string, side: Side, matchIndex: number, isHome: boolean) => {
     setBracketState(replaceR32Team(bracketState, teamName, side, matchIndex, isHome));
-    setHasUnsavedChanges(true);
+    markEdited();
   };
 
   const advanceTeam = (
@@ -161,7 +195,7 @@ export function useBracket() {
   ) => {
     const next = advanceBracketWinner(bracketState, team, side, roundIndex, matchIndex);
     setBracketState(next);
-    setHasUnsavedChanges(true);
+    markEdited();
     // Quedar con campeón es el hito del cuadro: papelitos una vez por liga.
     if (next.champion && !bracketState.champion) {
       celebrate({ key: `bracket:${activeGroupId}:${userId}:champion` });
@@ -172,8 +206,10 @@ export function useBracket() {
     selections: Record<string, GroupSelection>,
     advancingThirds: string[],
   ) => {
+    setSavedGroupsDraft(selections);
+    setSavedThirdsDraft(advancingThirds);
     setBracketState(applyGroupStage(bracketState, selections, advancingThirds, format));
-    setHasUnsavedChanges(true);
+    markEdited();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -194,6 +230,11 @@ export function useBracket() {
       toast.error('Rellena todos los equipos de la primera ronda.');
       return;
     }
+    const repeated = isKnockoutsOnly && repeatedInFirstRound(bracketState);
+    if (repeated) {
+      toast.error(`${repeated} está dos veces en la primera ronda.`);
+      return;
+    }
     const predictionData = buildBracketPrediction({
       state: bracketState,
       userName,
@@ -210,10 +251,16 @@ export function useBracket() {
     }
     if (saving) return;
     setSaving(true);
-    const sent = bracketContent(bracketState, activeGroupId, userId);
+    dismissUndoToasts();
+    const sent = readDraft('bracketedited', activeGroupId, userId);
     try {
       await createPrediction(predictionData, activeGroupId);
-      writeDraft('bracketsaved', activeGroupId, userId, sent);
+      // Lo tocado mientras se guardaba no va en lo guardado: sigue siendo de aquí.
+      const mark =
+        readDraft('bracketedited', activeGroupId, userId) === sent
+          ? markBracketSaved
+          : markBracketEdited;
+      mark(activeGroupId, userId);
       toast.success('Porra guardada.');
       setHasUnsavedChanges(false);
       fetchData();
@@ -222,6 +269,18 @@ export function useBracket() {
     } finally {
       setSaving(false);
     }
+  };
+
+  // Primera ronda sin nada elegido, con y sin los clasificados que ya son seguros.
+  const emptyFirstRound = getDefaultBracketState(bracketState.topologyVersion, format);
+  const officialFirstRound = isKnockoutsOnly
+    ? (fillKnownQualifiers(emptyFirstRound, officialPoints, groupOdds) ?? emptyFirstRound)
+    : emptyFirstRound;
+  /** Hueco de la primera ronda: su texto y el equipo que ya es seguro que va en él. */
+  const firstRoundSlot = (side: Side, matchIndex: number, isHome: boolean) => {
+    const slot = isHome ? 'home' : 'away';
+    const nameIn = (state: BracketState) => firstRoundOf(state)[side][matchIndex]?.[slot]?.name;
+    return { label: nameIn(emptyFirstRound) ?? '', official: nameIn(officialFirstRound) };
   };
 
   const getTeamStatus = (team: string | null | undefined) =>
@@ -235,6 +294,10 @@ export function useBracket() {
   const handleResetToGroupStage = () => {
     // Antes de vaciar el cuadro se guardan los grupos que se deducen de él.
     if (!hasValidGroupSelections(savedGroupsDraft)) storeGroupsFromBracket();
+    const kinds = ['groups', 'advancing', 'bracketedited'] as const;
+    const previous = kinds.map(
+      (kind) => [kind, readJsonDraft(kind, activeGroupId, userId)] as const,
+    );
     const previousBracket = bracketState;
     const hadUnsavedChanges = hasUnsavedChanges;
     setBracketState(getDefaultBracketState(bracketState.topologyVersion, format));
@@ -245,8 +308,18 @@ export function useBracket() {
     undoToast(
       'Cuadro vaciado: vuelves a la fase de grupos',
       () => {
-        setBracketState(previousBracket);
+        const now = useAppStore.getState();
+        if (now.userId !== userId) return;
         writeDraft('bracket', activeGroupId, userId, previousBracket);
+        for (const [kind, value] of previous) {
+          if (value === undefined) removeDraft(kind, activeGroupId, userId);
+          else writeDraft(kind, activeGroupId, userId, value);
+        }
+        // En otra liga, el cuadro recuperado espera en su borrador.
+        if (now.activeGroupId !== activeGroupId) return;
+        setBracketState(previousBracket);
+        setSavedGroupsDraft(readGroupsDraft(activeGroupId, userId));
+        setSavedThirdsDraft(readThirdsDraft(activeGroupId, userId));
         setHasUnsavedChanges(hadUnsavedChanges);
       },
       { undoneMessage: 'Cuadro recuperado' },
@@ -272,6 +345,7 @@ export function useBracket() {
       setHasUnsavedChanges(true);
     },
     hydrationFailed: hydration.failed,
+    hydrationPending: bracketPending,
     retryHydration: hydration.retry,
     hasUnsavedChanges,
     saving,
@@ -286,6 +360,7 @@ export function useBracket() {
     activeGroupIsLocked,
     activeGroupLockDate,
     setR32Team,
+    firstRoundSlot,
     advanceTeam,
     handleGroupStageComplete,
     generatePredictionData,

@@ -304,7 +304,7 @@ export function reconstructBracketState(
     return result;
   };
 
-  const pairToMatch = (pair: string[] | undefined, id: string): BracketMatch | null =>
+  const pairToMatch = (pair: TeamPair | undefined, id: string): BracketMatch | null =>
     pair && (pair[0] || pair[1]) ? { home: toSlot(pair[0]), away: toSlot(pair[1]), id } : null;
 
   const size = format.firstKnockoutRound.length;

@@ -296,10 +296,10 @@ export interface PredictionData {
   r16?: TeamPair[];
   qf?: TeamPair[];
   sf?: TeamPair[];
-  final?: string[];
+  final?: TeamPair;
   champion?: string | null;
   thirdPlaceWinner?: string | null;
-  thirdPlaceMatch?: string[];
+  thirdPlaceMatch?: TeamPair;
   scorer?: string | null;
   /**
    * Temporada completa: tabla -> zona -> ids de equipo. Null en la de otro participante mientras las zonas

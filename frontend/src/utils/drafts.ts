@@ -16,7 +16,8 @@ type DraftKind =
   | 'boardmatch'
   | 'boardtournament'
   | 'bracket'
-  | 'bracketsaved'
+  /** Última vez que se tocó aquí el cuadro o sus grupos (`utils/bracketEdits`). */
+  | 'bracketedited'
   | 'groups'
   | 'advancing';
 
