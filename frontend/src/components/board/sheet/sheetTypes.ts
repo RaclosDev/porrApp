@@ -29,6 +29,8 @@ export interface KeptForms {
 /** Acciones de la hoja; sin ellas, la hoja es de solo lectura (quien mira sin cuenta). */
 export interface SheetActions {
   busy: boolean;
+  /** Rondas propias de camino: van en fila, así que se puede apuntar la siguiente. */
+  adding?: number;
   kept?: KeptForms;
   /** `seen`: los apuntes que tenía delante quien escribe; si ya hay más, no se guarda. */
   add: (values: BoardValue[], seen?: number) => Promise<boolean>;
@@ -53,6 +55,9 @@ export interface SheetActions {
   regroup?: () => void;
 }
 
+/** Hay algo enviándose que no son rondas nuevas: hasta que conteste no se apunta. */
+export const othersBusy = ({ busy, adding }: SheetActions) => busy && !adding;
+
 /** Lo que necesita cualquier parte de la hoja: la partida, el nombre de cada lado y qué se puede hacer. */
 export interface SheetPartProps {
   match: BoardMatch;
@@ -68,6 +73,6 @@ export interface EntryInputProps extends SheetPartProps {
   onDraft?: (pending: boolean) => void;
   /** Otro ya ha guardado el resultado: lo escrito se ve, pero no se puede guardar. */
   closed?: boolean;
-  /** «Gana el juego» apuntado de un toque: quién se lo lleva, para ofrecer deshacerlo. */
-  onInstantWin?: (name: string) => void;
+  /** «Gana el juego» apuntado de un toque: quién se lo lleva y qué apunte hace, para ofrecer deshacerlo. */
+  onInstantWin?: (name: string, entry: number) => void;
 }

@@ -33,11 +33,14 @@ export default function TrackerAddPlayer({
     sending.current = true;
     setPending(true);
     setAdded('');
+    // En blanco ya, para ir escribiendo el siguiente; si falla, vuelve.
+    setName('');
     try {
       if (await onAddPlayer(clean)) {
-        setName('');
         setAdded(`${clean}, añadido.`);
         input.current?.focus();
+      } else {
+        setName((typed) => typed || clean);
       }
     } finally {
       sending.current = false;
@@ -58,7 +61,7 @@ export default function TrackerAddPlayer({
               autoComplete="off"
               placeholder="Escribe su nombre"
               value={name}
-              readOnly={busy || pending}
+              readOnly={busy && !pending && !name}
               onChange={(event) => setName(event.target.value)}
             />
             <button

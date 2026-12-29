@@ -96,6 +96,7 @@ export function useCounters(match: BoardMatch, editing?: BoardEntry, kept?: Coun
         return { ...current, [sideId]: own };
       }),
     reset: () => setExtras({}),
+    put: setExtras,
   };
 }
 
@@ -132,5 +133,6 @@ export function useCells(props: EntryInputProps, parse = parseWhole) {
         [sideId]: { ...(current[sideId] ?? {}), [key]: text },
       })),
     reset: () => setCells({}),
+    put: setCells,
   };
 }

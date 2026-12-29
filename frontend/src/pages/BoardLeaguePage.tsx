@@ -33,7 +33,8 @@ import {
 } from '../services/endpoints/board';
 import { isApiError } from '../services/apiError';
 import { confirmAction } from '../utils/confirmAction';
-import { undoToast } from '../utils/undoToast';
+import { listUndoToast } from '../utils/listUndoToast';
+import { useNameQueue } from '../hooks/useNameQueue';
 import Field from '../components/Field';
 
 type Board = ReturnType<typeof useBoardLeague>;
@@ -59,7 +60,10 @@ export default function BoardLeaguePage({ leagueId }: { leagueId: string }) {
 }
 
 function Players({ board, league }: { board: Board; league: BoardLeague }) {
-  const [name, setName] = useState('');
+  const names = useNameQueue(
+    async (name) =>
+      !!(await board.change(() => addBoardPlayer(league.id, name), 'No se pudo añadir')),
+  );
   const [editing, setEditing] = useState<number | null>(null);
   const [rename, setRename] = useState('');
   const [mergeInto, setMergeInto] = useState<number | ''>('');
@@ -212,12 +216,15 @@ function Players({ board, league }: { board: Board; league: BoardLeague }) {
                       .then((next) => {
                         if (!next) return;
                         setEditing(null);
-                        undoToast(`${removed} quitado`, async () => {
-                          await board.change(
-                            () => addBoardPlayer(league.id, removed),
-                            'No se pudo deshacer',
-                          );
-                        });
+                        listUndoToast(
+                          `${removed} quitado`,
+                          () =>
+                            board.change(
+                              () => addBoardPlayer(league.id, removed),
+                              'No se pudo deshacer',
+                            ),
+                          `board-player-${editingPlayer.id}`,
+                        );
                       });
                   }}
                 >
@@ -233,23 +240,21 @@ function Players({ board, league }: { board: Board; league: BoardLeague }) {
         className="board-inline-form"
         onSubmit={(event) => {
           event.preventDefault();
-          void board
-            .change(() => addBoardPlayer(league.id, name), 'No se pudo añadir')
-            .then((next) => next && setName(''));
+          void names.submit();
         }}
       >
         <input
           className="glass-input"
-          value={name}
+          value={names.name}
           maxLength={40}
-          onChange={(event) => setName(event.target.value)}
+          onChange={(event) => names.write(event.target.value)}
           placeholder="Nombre"
           aria-label="Nombre del jugador nuevo"
         />
         <button
           type="submit"
           className="glass-btn create-league-small-btn"
-          disabled={board.busy || !name.trim()}
+          disabled={(board.busy && !names.pending) || !names.name.trim()}
         >
           Añadir
         </button>
@@ -528,12 +533,15 @@ function Nights({ board, league }: { board: Board; league: BoardLeague }) {
                       (current) => withoutNight(current, night.id),
                     );
                     if (next && restorable) {
-                      undoToast(`Quedada «${label}» quitada`, async () => {
-                        await board.change(
-                          () => scheduleNight(league.id, night.playedOn, night.title ?? ''),
-                          'No se pudo deshacer',
-                        );
-                      });
+                      listUndoToast(
+                        `Quedada «${label}» quitada`,
+                        () =>
+                          board.change(
+                            () => scheduleNight(league.id, night.playedOn, night.title ?? ''),
+                            'No se pudo deshacer',
+                          ),
+                        `board-night-${night.id}`,
+                      );
                     }
                   }}
                 >

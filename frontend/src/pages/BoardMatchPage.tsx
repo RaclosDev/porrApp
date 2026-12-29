@@ -125,9 +125,14 @@ function SheetView({
     if (edits) fieldsDraft.current = { fields: edits.fields, sideFields: edits.sides };
   }, [kept]);
 
-  // La clave de un apunte y la de la revancha: repetir lo mismo tras perderse la respuesta no lo duplica.
-  const entryKey = useRef<{ content: string; id: string } | null>(null);
-  const savedKey = useRef<string | null>(null);
+  // La clave del apunte que ha fallado y la de la revancha: repetir lo mismo tras perderse la respuesta no lo duplica.
+  const failedAdd = useRef<{ content: string; id: string } | null>(null);
+  // Los apuntes propios que van en fila: cuántos hay delante, cuántos tenía la hoja tras el último que entró y la
+  // tanda, que cambia al fallar uno para que los que esperaban detrás no se manden.
+  const line = useRef({ ahead: 0, count: 0, batch: {} });
+  const [adding, setAdding] = useState(0);
+  // Lo último que contestó el servidor a un cambio propio: una lectura más vieja no puede pisarlo.
+  const answered = useRef<BoardMatch | null>(null);
   const rematchKey = useRef<string | null>(null);
   // Otro ha quitado la partida con la hoja abierta: se dice una vez y se vuelve a la mesa.
   const toldGone = useRef(false);
@@ -145,8 +150,11 @@ function SheetView({
   const id = current.id;
 
   // La hoja tal como está ahora, no como estaba al pintar: toda escritura lleva su versión.
-  const latestSheet = () =>
-    queryClient.getQueryData<BoardMatch>(queryKeys.boardMatch(board.id, matchId)) ?? current;
+  const latestSheet = () => {
+    const sheet =
+      queryClient.getQueryData<BoardMatch>(queryKeys.boardMatch(board.id, matchId)) ?? current;
+    return answered.current && answered.current.version > sheet.version ? answered.current : sheet;
+  };
   const enqueue = <T,>(job: () => Promise<T>): Promise<T> => {
     // Si otro móvil cambió la partida (409), se vuelve a pedir la hoja para que el reintento parta de la buena.
     const guarded = async () => {
@@ -197,39 +205,72 @@ function SheetView({
       throw reason;
     }
   };
-  const write = (action: (version: number) => Promise<BoardMatch>, failure: string) =>
+  const write = (
+    action: (version: number) => Promise<BoardMatch>,
+    failure: string,
+    batch?: object,
+  ) =>
     board.changeMatch(
       () =>
         enqueue(async () => {
-          await sendFields();
-          const next = await action(latestSheet().version);
-          entryKey.current = null;
-          return next;
+          if (batch && line.current.batch !== batch) {
+            throw new ApiError(409, 'Lo siguiente tampoco se ha apuntado: revisa la hoja');
+          }
+          try {
+            await sendFields();
+            const next = await action(latestSheet().version);
+            failedAdd.current = null;
+            answered.current = next;
+            return next;
+          } catch (reason) {
+            line.current.batch = {};
+            throw reason;
+          }
         }),
       failure,
     );
 
   const actions: SheetActions = {
-    busy: board.busy,
+    busy: board.busy || adding > 0,
+    adding,
     kept,
     add: async (values, seen) => {
       // Con el apunte ya a la vista, repetirlo es otra mano y no un reintento.
-      const content = JSON.stringify([current.entries.length, values]);
-      if (entryKey.current?.content !== content) entryKey.current = { content, id: newRequestId() };
-      const clientRequestId = entryKey.current.id;
-      const added = await write(async (expectedVersion) => {
-        // La ronda de otro puede haber llegado ya a esta hoja: con su versión, se sumaría dos veces.
-        if (
-          seen !== undefined &&
-          latestSheet().entries.length > seen &&
-          savedKey.current !== clientRequestId
-        ) {
-          throw new ApiError(409, 'Alguien ha apuntado a la vez: revisa la hoja');
-        }
-        const next = await addEntry(league.id, id, { clientRequestId, expectedVersion, values });
-        savedKey.current = clientRequestId;
-        return next;
-      }, 'No se pudo apuntar');
+      const { ahead, batch } = line.current;
+      const content = JSON.stringify([current.entries.length + ahead, values]);
+      const clientRequestId =
+        failedAdd.current?.content === content ? failedAdd.current.id : newRequestId();
+      line.current.ahead += 1;
+      setAdding((count) => count + 1);
+      const added = await write(
+        async (expectedVersion) => {
+          const sheet = latestSheet();
+          if (ahead > 0 && sheet.state.finished) {
+            throw new ApiError(409, 'La partida ya estaba decidida: lo último no se ha apuntado');
+          }
+          // La ronda de otro puede haber llegado ya a esta hoja: con su versión, se sumaría dos veces.
+          const expected = ahead > 0 ? line.current.count : seen;
+          if (expected !== undefined && sheet.entries.length > expected) {
+            throw new ApiError(409, 'Alguien ha apuntado a la vez: revisa la hoja');
+          }
+          try {
+            const next = await addEntry(league.id, id, {
+              clientRequestId,
+              expectedVersion,
+              values,
+            });
+            line.current.count = next.entries.length;
+            return next;
+          } catch (reason) {
+            failedAdd.current = { content, id: clientRequestId };
+            throw reason;
+          }
+        },
+        'No se pudo apuntar',
+        batch,
+      );
+      line.current.ahead -= 1;
+      setAdding((count) => count - 1);
       if (added) setScoring(true);
       return !!added;
     },

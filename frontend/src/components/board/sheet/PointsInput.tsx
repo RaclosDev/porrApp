@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { ignoreDoubleTap } from '../../../utils/ignoreDoubleTap';
-import { correctionTitle, shownTotal } from '../boardFormat';
+import { correctionTitle, isSingleShot, shownTotal } from '../boardFormat';
 import EntryButtons from './EntryButtons';
 import KeptDraft from './KeptDraft';
 import RoundCounters from './RoundCounters';
@@ -16,7 +16,8 @@ import {
   type Counters,
 } from './entryValues';
 import { takenText, useLateRound } from './lateRound';
-import type { EntryInputProps } from './sheetTypes';
+import { othersBusy, type EntryInputProps } from './sheetTypes';
+import { useSendingSides } from './useSendingSides';
 
 interface Written {
   points: Record<number, string>;
@@ -91,20 +92,36 @@ export default function PointsInput(props: EntryInputProps) {
       const text = (current[sideId] ?? '').trim();
       return { ...current, [sideId]: text.startsWith('-') ? text.slice(1) : `-${text}` };
     });
+  const sending = useSendingSides();
+  // Las rondas van en fila: con una de camino ya se puede apuntar la siguiente.
+  const inLine = !editing && !isSingleShot(match.sheet, match.rules);
+  const waiting = inLine ? othersBusy(actions) : actions.busy;
   const save = async (winner?: number) => {
     if (refused()) return false;
     // «Gana el juego» es de un toque: como quien gana, pregunta si la mano del otro acaba de llegar.
     if (late.doubtful(winner !== undefined) && !(await late.confirm())) return false;
-    return late.track(() =>
-      sendEntry(props, valuesFor(winner ?? null), () => {
-        clear();
-        inputs.current[0]?.focus();
-      }),
+    const values = valuesFor(winner ?? null);
+    const clearAll = () => {
+      clear();
+      if (winner === undefined || !inLine) inputs.current[0]?.focus();
+    };
+    if (!inLine) return late.track(() => sendEntry(props, values, clearAll));
+    const written = { points, setWinner, counters: counters.all };
+    const back = late.mark();
+    return draft.send(
+      () => late.track(() => sendEntry(props, values)),
+      clearAll,
+      () => {
+        setPoints(written.points);
+        setSetWinner(written.setWinner);
+        counters.put(written.counters);
+        back();
+      },
     );
   };
 
   const saveResult = async () => {
-    if (refused()) return;
+    if (waiting || refused()) return;
     if ((match.sheet === 'FINAL' || match.sheet === 'VERSUS') && !editing) {
       const missing = match.sides.filter((side) => parsed(side.id) === null).map(label);
       if (!(await confirmMissing(missing))) return;
@@ -145,14 +162,14 @@ export default function PointsInput(props: EntryInputProps) {
           : mode === 'CHIPS'
             ? 'Lo que gana o pierde cada uno'
             : mode === 'COUNTDOWN'
-              ? `Ronda ${match.entries.length + 1}: puntos que hace cada uno`
+              ? `Ronda ${late.next}: puntos que hace cada uno`
               : match.sheet === 'FINAL'
                 ? 'Puntos de cada uno al acabar'
                 : match.sheet === 'VERSUS'
                   ? 'Marcador'
                   : match.sheet === 'SETS'
                     ? `Juego ${match.state.currentSet ?? 1}: puntos de esta mano`
-                    : `Ronda ${match.entries.length + 1}`}
+                    : `Ronda ${late.next}`}
       </p>
       <ul className="board-points-list">
         {match.sides.map((side, index) => {
@@ -204,7 +221,7 @@ export default function PointsInput(props: EntryInputProps) {
                 <button
                   type="button"
                   className={`glass-btn create-league-small-btn${setWinner === side.id ? ' is-on' : ''}`}
-                  disabled={actions.busy || closed}
+                  disabled={waiting || sending.has(side.id) || closed}
                   aria-pressed={editing ? setWinner === side.id : undefined}
                   onClick={(event) => {
                     // Corrigiendo se marca y se guarda con «Guardar corrección», como lo demás.
@@ -212,7 +229,10 @@ export default function PointsInput(props: EntryInputProps) {
                       return setSetWinner((current) => (current === side.id ? null : side.id));
                     // El segundo toque apuntaría otro juego.
                     ignoreDoubleTap(event);
-                    void save(side.id).then((ok) => ok && onInstantWin?.(label(side)));
+                    const entry = late.next;
+                    void sending
+                      .run(side.id, () => save(side.id))
+                      .then((ok) => ok && onInstantWin?.(label(side), entry));
                   }}
                   title="Gana el juego de golpe (órdago, leg…)"
                 >
@@ -242,9 +262,7 @@ export default function PointsInput(props: EntryInputProps) {
             match.sheet === 'FINAL' || match.sheet === 'VERSUS' ? 'Guardar resultado' : 'Apuntar'
           }
           editing={!!editing}
-          disabled={
-            actions.busy || unbalanced || (!anyPoints && setWinner === null && !counters.any)
-          }
+          disabled={waiting || unbalanced || (!anyPoints && setWinner === null && !counters.any)}
           onSave={() => void saveResult()}
           onCancel={onDone}
         />
