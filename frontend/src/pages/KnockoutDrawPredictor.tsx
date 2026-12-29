@@ -264,6 +264,7 @@ function KnockoutDrawEditor({
       {editable && (
         <p className="text-center text-muted text-[0.875rem] mb-[15px] min-h-[1.5em]" role="status">
           <BracketSaveStatus
+            fixed
             {...autosave}
             status={
               settled ? (autosave.status ?? (data && revision === 0 ? 'saved' : null)) : 'saving'

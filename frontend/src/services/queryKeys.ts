@@ -59,10 +59,10 @@ export const queryKeys = {
     key('grandPrix', asText(groupId), 'picks', matchId),
   /** Las de todos los Grandes Premios cerrados; también cuelga de grandPrix. */
   grandPrixSeasonPicks: (groupId: Id) => key('grandPrix', asText(groupId), 'picks'),
-  grandPrixClassification: (groupId: Id, matchId?: number) =>
+  grandPrixClassification: (groupId?: Id, matchId?: number) =>
     key('grandPrixClassification', asText(groupId), matchId),
   /** Mundial de F1: es el mismo para todas las ligas, la liga solo comprueba el acceso. */
-  formulaOneStandings: (groupId: Id) => key('formulaOneStandings', asText(groupId)),
+  formulaOneStandings: (groupId?: Id) => key('formulaOneStandings', asText(groupId)),
   matchdayFixtures: (groupId?: Id, user?: Id, round?: string) =>
     key('matchdayFixtures', asText(groupId), user, round),
   /** La jornada en curso de una liga que elige sus partidos, para su portada; cuelga de matchdayFixtures. */
@@ -97,7 +97,7 @@ export const queryKeys = {
   scorerPicks: (groupId: Id) => key('scorerPick', asText(groupId), 'all'),
   predictionScore: (predictionId?: Id) => key('predictionScore', asText(predictionId)),
   /** Porra de una persona en un cuadro que no es el del Mundial. */
-  predictionViewer: (predictionId: Id) => key('predictionViewer', asText(predictionId)),
+  predictionViewer: (predictionId?: Id) => key('predictionViewer', asText(predictionId)),
   /** Vista previa de una liga por su código de invitación. */
   invitation: (code: string) => key('invitation', code),
   adminOverview: () => key('admin', 'overview'),

@@ -52,6 +52,8 @@ export default function MobileBracket<T extends SlotTeam>({
   renderFinal,
   roundLabels,
   defaultTab = 0,
+  openTab,
+  onTab,
 }: {
   leftRounds: CanvasMatch<T>[][];
   rightRounds: CanvasMatch<T>[][];
@@ -61,6 +63,9 @@ export default function MobileBracket<T extends SlotTeam>({
   /** Nombre de cada ronda; la última son las semifinales. */
   roundLabels: string[];
   defaultTab?: number;
+  /** Pestaña que se había elegido, si el cuadro se vuelve a montar. */
+  openTab?: number;
+  onTab?: (tab: number) => void;
 }) {
   const semiIndex = roundLabels.length - 1;
   const hasR32 = (leftRounds?.[0]?.length || 0) + (rightRounds?.[0]?.length || 0) > 0;
@@ -70,10 +75,12 @@ export default function MobileBracket<T extends SlotTeam>({
     [roundLabels, hasR32],
   );
 
-  const [activeTab, setActiveTab] = useState(() => resolveTabIndex(tabs, defaultTab, semiIndex));
+  const [activeTab, setActiveTab] = useState(
+    () => openTab ?? resolveTabIndex(tabs, defaultTab, semiIndex),
+  );
   const [slideDir, setSlideDir] = useState('right');
   const [animKey, setAnimKey] = useState(0);
-  const hasUserNavigated = useRef(false);
+  const hasUserNavigated = useRef(openTab !== undefined);
   useEffect(() => {
     if (!hasUserNavigated.current) {
       setActiveTab(resolveTabIndex(tabs, defaultTab, semiIndex));
@@ -85,6 +92,7 @@ export default function MobileBracket<T extends SlotTeam>({
     hasUserNavigated.current = true;
     setSlideDir(newTab > activeTab ? 'right' : 'left');
     setActiveTab(newTab);
+    onTab?.(newTab);
     setAnimKey((k) => k + 1);
   };
 
