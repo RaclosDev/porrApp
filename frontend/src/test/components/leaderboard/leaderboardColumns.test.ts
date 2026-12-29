@@ -18,7 +18,7 @@ const base = {
 
 describe('leaderboardColumns', () => {
   it('shows every World Cup phase, plus the scorer when the league counts it', () => {
-    expect(keys(base)).toEqual(['total', 'matchPoints', 'r1', 'r32', 'r16', 'qf', 'sf', 'finals']);
+    expect(keys(base)).toEqual(['total', 'r1', 'r32', 'r16', 'qf', 'sf', 'finals']);
     expect(keys({ ...base, pichichi: true }).slice(-1)).toEqual(['scorer']);
   });
 
@@ -26,7 +26,6 @@ describe('leaderboardColumns', () => {
     const fromRoundOf16 = { firstRound: 'r16', thirdPlaceMatch: false } as const;
     expect(keys({ ...base, tournament: fromRoundOf16 })).toEqual([
       'total',
-      'matchPoints',
       'r1',
       'r16',
       'qf',
@@ -38,7 +37,6 @@ describe('leaderboardColumns', () => {
     ).not.toContain('Dieciseisavos');
     expect(keys({ ...base, tournament: { firstRound: 'qf', thirdPlaceMatch: true } })).toEqual([
       'total',
-      'matchPoints',
       'r1',
       'qf',
       'sf',
@@ -51,7 +49,7 @@ describe('leaderboardColumns', () => {
     );
   });
 
-  it('leaves out groups and matchdays when the league only predicts the knockouts', () => {
+  it('leaves out the groups when the league only predicts the knockouts', () => {
     expect(keys({ ...base, knockoutsOnly: true })).toEqual([
       'total',
       'r32',
