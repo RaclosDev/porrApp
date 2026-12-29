@@ -1392,11 +1392,6 @@
     font-variant-numeric: tabular-nums;
   }
 
-  .board-points-list .create-league-small-btn.is-on {
-    background: var(--accent-fill);
-    color: var(--accent-on);
-  }
-
   .board-card-filter {
     margin: 0;
     font-size: 0.9375rem;

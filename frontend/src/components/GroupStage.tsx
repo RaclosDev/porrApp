@@ -350,7 +350,7 @@ function GroupStageForm({
                     aria-pressed={isSelected}
                     aria-label={t}
                     onClick={() => toggleAdvancingThird(t)}
-                    className={`glass-btn flex items-center gap-2 py-2 px-3 ${isSelected ? 'bg-[color-mix(in_srgb,var(--accent-cyan)_12%,transparent)] bg-none' : 'bg-panel bg-none'} ${isSelected ? 'border border-cyan' : 'border border-line'}`}
+                    className={`glass-btn flex items-center gap-2 py-2 px-3 border ${isSelected ? 'primary-btn' : ''}`}
                   >
                     <Flag
                       team={t}

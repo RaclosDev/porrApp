@@ -59,7 +59,7 @@ const worldPrediction = {
   thirdPlaceWinner: TEAMS[8],
 };
 
-const worldLeague = withLeagueKind('groupStage', {
+export const worldLeague = withLeagueKind('groupStage', {
   id: 1,
   name: 'Porra Global',
   joinCode: null,

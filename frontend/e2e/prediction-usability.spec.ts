@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { realFonts } from './fonts';
 import { withLeagueKind } from './leagueKind';
-import { LEAGUES, mockPredictionApp } from './predictionMocks';
+import { LEAGUES, mockPredictionApp, worldLeague } from './predictionMocks';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 
@@ -208,5 +208,44 @@ for (const theme of ['light', 'dark'] as const) {
         return (high + 0.05) / (low + 0.05);
       });
     await expect.poll(contrast).toBeGreaterThan(4.5);
+  });
+}
+
+for (const [theme, ink] of [
+  ['light', 'rgb(17, 18, 20)'],
+  ['dark', 'rgb(250, 250, 250)'],
+]) {
+  test(`el tercero elegido se distingue de los demás (${theme})`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await mockPredictionApp(page, LEAGUES.world);
+    const open = { ...worldLeague, isLocked: false };
+    const teams = (names: string[]) => names.map((name) => ({ name }));
+    for (const [path, json] of [
+      ['**/api/groups/1', open],
+      ['**/api/groups/mine', [open]],
+      ['**/api/predictions/mine*', []],
+      [
+        '**/tournament/group-odds',
+        { A: teams(['España', 'Italia', 'Chile']), B: teams(['Francia', 'Japón', 'Perú']) },
+      ],
+    ] as const)
+      await page.route(path, (route) => route.fulfill({ json }));
+    await page.addInitScript((value) => localStorage.setItem('porrapp-theme', value), theme);
+    await page.goto('/prediction');
+    for (const [group, team] of [
+      ['A', 'Chile'],
+      ['B', 'Perú'],
+    ]) {
+      await page.getByRole('combobox', { name: `Grupo ${group}, 3.º clasificado` }).click();
+      await page.getByRole('option', { name: team }).click();
+    }
+
+    const chosen = page.getByRole('button', { name: 'Chile', exact: true });
+    const other = page.getByRole('button', { name: 'Perú', exact: true });
+    await chosen.click();
+    await expect(chosen).toHaveAttribute('aria-pressed', 'true');
+    // Como el resto de lo elegido en la app: relleno de tinta. Las reglas generales no lo pisan.
+    await expect(chosen).toHaveCSS('background-color', ink);
+    await expect(other).not.toHaveCSS('background-color', ink);
   });
 }

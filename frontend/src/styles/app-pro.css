@@ -9,7 +9,7 @@
   --hairline: rgb(var(--ink-rgb) / 0.08);
 }
 
-.app-container :is(.paper-panel.album-sheet, .flat-panel) {
+.app-container :is(.paper-panel.album-sheet:not(:where(.is-selected)), .flat-panel) {
   border-color: transparent;
   border-radius: 18px;
 }
@@ -294,7 +294,7 @@
   padding: 4px 0 8px 48px;
 }
 
-.league-admin-card {
+.league-admin-card:not(.is-open, .admin-result) {
   border-color: transparent;
 }
 
@@ -442,7 +442,7 @@
   background: var(--panel-bg);
 }
 
-/* ── Botones secundarios y desplegables: relleno, sin contorno ── */
+/* ── Botones secundarios y desplegables: relleno, sin contorno. El elegido lleva `primary-btn` ── */
 .app-container
   :is(.paper-panel, .flat-panel, .home-dashboard-grid)
   .glass-btn:not(.primary-btn, .danger-btn),
