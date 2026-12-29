@@ -1,10 +1,11 @@
-import { onlineManager } from '@tanstack/react-query';
+import { onlineManager, QueryObserver } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as api from '../../services/api';
 import { ApiError } from '../../services/apiError';
 import {
   baseOf,
+  draftInFlight,
   ownDraft,
   resendBracket,
   savedElsewhere,
@@ -582,6 +583,69 @@ describe('cuadros', () => {
       ['Rayo', 'Dépor'],
     ]);
     leave();
+  });
+
+  const cut = [
+    ['knockout', cup(['Rayo', 'Athletic'], [['Betis', 'Athletic']]), [['Betis', 'Athletic']]],
+    ['custom', own(OCHO), BASE],
+  ] as const;
+  it.each(cut)(
+    '%s: si la red se va mientras se mira lo guardado, el envío acaba y sale entero al volver',
+    async (kind, draft, before) => {
+      const key = `draft_${kind}_u2_g7`;
+      put(key, draft);
+      const leave = ownDraft(key);
+      // La consulta se queda esperando a la red.
+      let answer = () => {};
+      vi.mocked(api.fetchMyPredictions).mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            answer = () =>
+              resolve([{ key: '9', groupId: 7, data: { customRounds: before } }] as never);
+          }),
+      );
+      resendBracket(kind, '7', '2');
+      await vi.waitFor(() => expect(api.fetchMyPredictions).toHaveBeenCalled());
+      onlineManager.setOnline(false);
+
+      await vi.waitFor(() => expect(draftInFlight(key)).toBeUndefined());
+      expect(get(key)).toEqual(draft);
+      expect(api.createPrediction).not.toHaveBeenCalled();
+
+      answer();
+      saved(before as never);
+      onlineManager.setOnline(true);
+      resendBracket(kind, '7', '2');
+      await vi.waitFor(() => expect(get(key)).toBeNull());
+      expect(vi.mocked(api.createPrediction).mock.calls.map(([data]) => data.customRounds)).toEqual(
+        [draft.data.customRounds],
+      );
+      leave();
+    },
+  );
+
+  it('guardado pero sin red para releerlo: sigue en el dispositivo y no se envía dos veces', async () => {
+    const key = 'draft_knockout_u2_g7';
+    const draft = cup(['Rayo', 'Athletic'], [['Betis', 'Athletic']]);
+    put(key, draft);
+    await queryClient.fetchQuery(myPredictionsQuery(true));
+    const stop = new QueryObserver(queryClient, myPredictionsQuery(true)).subscribe(() => {});
+    vi.mocked(api.fetchMyPredictions)
+      .mockClear()
+      .mockReturnValue(new Promise(() => {}));
+    const sent = submitBracket('knockout', '7', '2', draft.data as never);
+    await vi.waitFor(() => expect(api.fetchMyPredictions).toHaveBeenCalled());
+    onlineManager.setOnline(false);
+    await sent;
+    expect(get(key)).toMatchObject({ picks: draft.picks });
+
+    stop();
+    queryClient.clear();
+    saved([['Rayo', 'Athletic']]);
+    onlineManager.setOnline(true);
+    await sendPendingDrafts();
+    expect(get(key)).toBeNull();
+    expect(api.createPrediction).toHaveBeenCalledTimes(1);
   });
 
   it.each([403, 404])(

@@ -7,6 +7,7 @@ import { useMyLeaguePrediction } from '../../hooks/useLeaguePredictions';
 import {
   CLOSED_TEXT,
   useBracketAutosave,
+  useClosedParts,
   useDraftSettled,
   useReconnections,
 } from '../../hooks/useBracketAutosave';
@@ -138,17 +139,18 @@ function ZonesPicker({
   const [picks, setPicks] = useState<ZonePicks>(() =>
     cleanZonePicks((settled ? unsent : shown) ?? saved?.data?.standings ?? {}, tables),
   );
+  const [revision, setRevision] = useState(unsent ? 1 : 0);
   useEffect(() => {
-    if (!settled || unsent) return;
+    // Con cambios hechos aquí, el borrador es de esta pantalla: si se cierra, lo repone `useClosedParts`.
+    if (!settled || unsent || revision > 0) return;
     if (readJsonDraft('zones', activeGroupId, user)) {
       if (data.locked) toast.error(CLOSED_TEXT);
       else toast(OVERRIDDEN_TEXT, { id: 'overridden' });
     }
     removeDraft('zones', activeGroupId, user);
-  }, [settled, unsent, data.locked, activeGroupId, user]);
+  }, [settled, unsent, revision, data.locked, activeGroupId, user]);
   useEffect(() => onShown(picks), [onShown, picks]);
   const [notice, setNotice] = useState('');
-  const [revision, setRevision] = useState(unsent ? 1 : 0);
 
   const zones = tables[0].zones;
   const activeZone = zone ?? zones[0]?.key ?? null;
@@ -187,6 +189,19 @@ function ZonesPicker({
     saved: opened?.data,
     picks: { zones: clean },
     failText: 'No se pudo guardar la clasificación',
+  });
+  useClosedParts({
+    kind: 'zones',
+    groupId: activeGroupId,
+    user,
+    active: settled && revision > 0,
+    closed: data.locked,
+    restore: () => {
+      setRevision(0);
+      setPicks(cleanZonePicks(saved?.data?.standings ?? {}, tables));
+    },
+    // Se cierran enteras.
+    keep: () => null,
   });
 
   const progress = zoneProgress(clean, tables);
