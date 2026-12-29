@@ -210,6 +210,55 @@ it('un tercero elegido que no juega ese cruce se conserva, se dice y se corrige'
   expect(screen.queryByText(/ese cruce/)).not.toBeInTheDocument();
 });
 
+it('si se corrige quién pasa, cambian solos los que puso la app; lo elegido se conserva y se dice', async () => {
+  // A1 ya está elegido para octavos; lo demás lo pone la app.
+  const chosen = structuredClone(defaultBracketState);
+  chosen.r16.right[1].home = { name: 'A1' };
+  await open(chosen);
+  const fixed = structuredClone(groupStandings);
+  for (const g of ['A', 'E'])
+    fixed[g] = { [`${g}1`]: standing({ status: 2 }), [`${g}2`]: standing({ status: 1 }) };
+  const [firstE, firstA] = [slots().indexOf('E1'), slots().indexOf('A1')];
+  const secondE = slots().indexOf('E2');
+  useTournamentData.mockReturnValue({ groupOdds, groupStandings: fixed } as never);
+  pick(EMPTY, 'B3');
+  await waitFor(() => expect(slots()[firstE]).toBe('E2'));
+  expect(slots()[secondE]).toBe('E1');
+  expect(slots()[firstA]).toBe('A1');
+  expect(await screen.findByText('No juegan ese cruce: A2, A1.')).toBeVisible();
+});
+
+it('con la porra enviada, una corrección no cambia nada y se dice', async () => {
+  vi.mocked(api.createPrediction).mockResolvedValue({ chosenAt: 5 } as never);
+  drawnThirds();
+  await open();
+  for (let left = 6; left > 0; left--) pick(EMPTY, options(EMPTY)[0].textContent!);
+  fireEvent.change(screen.getByLabelText('Nombre de la porra'), { target: { value: 'Mía' } });
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar porra' }));
+  });
+  expect(api.createPrediction).toHaveBeenCalledTimes(1);
+  const before = slots();
+  const fixed = structuredClone(groupStandings);
+  fixed.E = { E1: standing({ status: 2 }), E2: standing({ status: 1 }) };
+  useTournamentData.mockReturnValue({ groupOdds, groupStandings: fixed } as never);
+  fireEvent.change(screen.getByLabelText('Nombre de la porra'), { target: { value: 'Otra' } });
+  expect(await screen.findByText('No juegan ese cruce: E1, E2.')).toBeVisible();
+  expect(slots()).toEqual(before);
+});
+
+it('un equipo puesto de tercero que ya pasa por otro hueco se dice, aunque ese cruce no se sepa', async () => {
+  const chosen = structuredClone(defaultBracketState);
+  chosen.r32.left[0].home = { name: 'E1' };
+  chosen.r32.left[0].away = { name: 'A2' };
+  await open(chosen);
+  expect(await screen.findByText('No juega ese cruce: A2.')).toBeVisible();
+  pick(/^Cambiar equipo: A2/, 'Quitar');
+  await waitFor(() => expect(slots()).toContain('A2'));
+  expect(slotOf('E1')).toMatch(/^3º /);
+  expect(screen.queryByText(/ese cruce/)).not.toBeInTheDocument();
+});
+
 it('al elegir o quitar un equipo, el foco se queda en su hueco', async () => {
   drawnThirds();
   const chosen = structuredClone(defaultBracketState);

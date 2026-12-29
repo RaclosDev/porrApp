@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalTime;
 import java.util.List;
 import java.util.Map;
 
@@ -33,6 +34,9 @@ public class AndroidDailyNudge {
     /** Un móvil apagado lo recibe al encenderse, pero no después del siguiente aviso ni de madrugada. */
     static final Duration LUNCH_TTL = Duration.ofHours(5);
     static final Duration EVENING_TTL = Duration.ofHours(3);
+
+    /** El día empieza a las cinco: quien abre la app pasada la medianoche está acabando el día anterior. */
+    static final LocalTime DAY_START = LocalTime.of(5, 0);
 
     private final UserAccountRepository users;
     private final ReminderDelivery delivery;
@@ -69,7 +73,7 @@ public class AndroidDailyNudge {
 
     /** @return usuarios a los que se ha entregado */
     int send(PushMessage message, Duration ttl, Instant now) {
-        Instant today = now.atZone(AppTime.ZONE).toLocalDate().atStartOfDay(AppTime.ZONE).toInstant();
+        Instant today = now.atZone(AppTime.ZONE).toLocalDate().atTime(DAY_START).atZone(AppTime.ZONE).toInstant();
         List<Long> unopened = users.findIdsWithAndroidAppUnopenedSince(today);
         if (unopened.isEmpty()) return 0;
         Map<Long, List<PushSubscription>> devices = delivery.devicesOf(unopened);
