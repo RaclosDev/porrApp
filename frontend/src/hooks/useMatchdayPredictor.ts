@@ -11,7 +11,7 @@ import {
 } from '../services/api';
 import { isApiError } from '../services/apiError';
 import { useOnline } from '../services/connection';
-import { draftInFlight, ownDraft, trackDraft } from '../services/pendingDrafts';
+import { draftInFlight, markSent, ownDraft, trackDraft } from '../services/pendingDrafts';
 import { leaderboardMatchdaysQuery } from '../services/queries';
 import { queryKeys } from '../services/queryKeys';
 import { serverNow } from '../services/serverClock';
@@ -57,9 +57,8 @@ import {
   onePickPerRound,
   OVERRIDDEN_TEXT,
   SURVIVOR_UNDO,
-  withoutClosed,
+  sendableDraft,
   withoutSaved,
-  withSent,
 } from '../utils/unsentMatchday';
 import { keptRound, stateIn, useKeepRound } from '../utils/keptRound';
 import { wantsPending } from '../utils/toPending';
@@ -70,6 +69,7 @@ import { safeLocal } from '../services/safeStorage';
 interface SaveVariables {
   groupId: string;
   items: MatchdayPredictionInput[];
+  survivor: boolean;
 }
 
 /** Estado del guardado automático, para la cabecera de la jornada. */
@@ -378,25 +378,19 @@ export function useMatchdayPredictor() {
   const saveMutation = useMutation<MatchdaySubmissionResult, Error, SaveVariables>({
     mutationFn: ({ groupId, items }) =>
       trackDraft(storageKey, submitMatchdayPredictions(groupId, items)),
-    onSuccess: async (_data, { groupId, items }) => {
+    onSuccess: async (_data, { groupId, items, survivor }) => {
       const rest = withoutSaved(readStored(), items);
       // Superviviente: los huecos que dejó cambiar de partido ya están en el servidor.
-      persistDraft(isSurvivor && unsentCount(rest) === 0 ? {} : rest);
+      persistDraft(survivor && unsentCount(rest) === 0 ? {} : rest);
       pause.current.limited = false;
       setSaveErrorMsg('');
       setSaveStatus(unsentCount(rest) === 0 ? 'saved' : 'idle');
       // Más de las que caben en un envío: el resto sale al acabar este.
       if (items.length === MAX_PER_REQUEST && unsentCount(rest) > 0) queuedRef.current = true;
       reload.current.due = true;
-      // Una petición de antes de guardar llegaría sin esta predicción: se corta y se pide otra.
-      const cut = queryClient.isFetching({ queryKey: queryKeys.matchdayFixtures(groupId) }) > 0;
-      await queryClient.cancelQueries({ queryKey: queryKeys.matchdayFixtures(groupId) });
-      queryClient.setQueriesData(
-        { queryKey: queryKeys.matchdayFixtures(groupId) },
-        withSent(items, isSurvivor),
-      );
+      const cut = await markSent(queryClient, groupId, items, survivor);
       // En superviviente, qué elección ha sustituido lo dice el servidor.
-      if (cut || isSurvivor) void refreshFixtures();
+      if (cut || survivor) void refreshFixtures();
     },
     onError: async (err) => {
       if (isApiError(err) && REJECTED.has(err.status) && (await dropClosed())) {
@@ -511,12 +505,9 @@ export function useMatchdayPredictor() {
   function checkDraft(season: MatchdayFixture[], eliminated = false): boolean {
     if (season.length === 0) return false;
     const draft = readStored();
-    const open = withoutClosed(season, draft);
-    const merged = isSurvivor
-      ? withoutRejected(season, onePickPerRound(season, open), eliminated)
-      : open;
-    if (merged === open && Object.keys(open.draft).length === Object.keys(draft).length)
-      return false;
+    const merged = sendableDraft(season, draft, { survivor: isSurvivor, eliminated });
+    // Igual, también en lo que se envía: vaciar un hueco no cambia cuántos hay.
+    if (JSON.stringify(merged.draft) === JSON.stringify(draft)) return false;
     persistDraft(merged.draft);
     setLocalPredictions((previous) => ({ ...previous, ...merged.predictions }));
     reportDiscarded(merged);
@@ -602,6 +593,8 @@ export function useMatchdayPredictor() {
     if (flight) {
       const next = () => {
         if (mountedRef.current) resendRef.current();
+        // «Deshacer» desde otra pantalla, con el cambio aún enviándose.
+        else if (unsentCount(readStored()) > 0) sendNowRef.current();
       };
       flight.then(next, next);
       return;
@@ -618,7 +611,7 @@ export function useMatchdayPredictor() {
     inFlightRef.current = true;
     pause.current.sentAt = Date.now();
     setSaveStatus('saving');
-    saveMutation.mutate({ groupId: activeGroupId, items });
+    saveMutation.mutate({ groupId: activeGroupId, items, survivor: isSurvivor });
   }
 
   // Lo que quedó sin guardar (sin conexión, o se cerró la app a medias) se envía al llegar los

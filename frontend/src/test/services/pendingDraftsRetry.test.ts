@@ -41,6 +41,7 @@ beforeEach(() => {
   vi.mocked(api.fetchMe).mockResolvedValue({ userId: 2 } as never);
   vi.mocked(api.fetchMyPredictions).mockResolvedValue([]);
   vi.mocked(api.fetchMyGroups).mockResolvedValue([]);
+  vi.mocked(api.fetchGroup).mockResolvedValue({ poolFormat: 'MATCH_DAY' } as never);
   vi.mocked(api.createPrediction).mockResolvedValue({} as never);
   vi.mocked(api.submitMatchdayPredictions).mockResolvedValue({} as never);
   vi.mocked(api.fetchCustomLockState).mockResolvedValue({

@@ -17,9 +17,11 @@ import { useMatchdayPredictor } from '../../hooks/useMatchdayPredictor';
 import * as api from '../../services/api';
 import { ApiError } from '../../services/apiError';
 import { trackDraft } from '../../services/pendingDrafts';
+import { queryClient } from '../../services/queryClient';
 import { useAppStore } from '../../store/useAppStore';
 import { noteServerDate, resetServerClockForTests } from '../../services/serverClock';
 import type {
+  Group,
   MatchdayFixture,
   MatchdayPoints,
   MatchdayPredictionInput,
@@ -36,6 +38,7 @@ vi.mock('../../services/api', () => ({
   submitMatchdayPredictions: vi.fn(),
   fetchLeaderboardMatchdays: vi.fn(),
   fetchMe: vi.fn(),
+  fetchGroup: vi.fn(),
 }));
 vi.mock('react-hot-toast', () => ({
   default: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn(), dismiss: vi.fn() }),
@@ -84,8 +87,9 @@ const sentIds = () =>
 let context: Record<string, unknown>;
 appState.mockImplementation(() => context as unknown as AppState);
 
-const open = async () => {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+const open = async (
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+) => {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <MemoryRouter>
       <QueryClientProvider client={client}>{children}</QueryClientProvider>
@@ -119,6 +123,9 @@ beforeEach(() => {
     ['Jornada 13', 'Jornada 14'].map(
       (label, index) => ({ label, current: index === 0, pointsByPrediction: {} }) as MatchdayPoints,
     ),
+  );
+  vi.mocked(api.fetchGroup).mockImplementation(
+    async () => ({ poolFormat: context.activeGroupPoolFormat }) as Group,
   );
   vi.mocked(api.fetchMatchdayFixtures).mockImplementation(async (_group, round) =>
     server.filter((f) => !round || f.round === round),
@@ -321,6 +328,58 @@ describe('superviviente: volver al equipo de antes', () => {
     else await undo();
     await act(async () => arrive());
     await agree(hook, 1);
+  });
+
+  describe('tras salir de la pantalla con el cambio sin enviar', () => {
+    let answer = () => {};
+    /** Cambia al 2 y sale: lo envía `pendingDrafts`, y el servidor aún no ha contestado. */
+    const leave = async () => {
+      queryClient.clear();
+      useAppStore.setState({ userId: '7', isAuthenticated: true, isDemoMode: false });
+      vi.mocked(api.fetchMe).mockResolvedValue({ userId: 7 } as never);
+      vi.mocked(api.submitMatchdayPredictions).mockImplementationOnce(
+        (_group, items) => new Promise((resolve) => (answer = () => resolve(pickOne(items)))),
+      );
+      const hook = await open(queryClient);
+      await waitFor(() => expect(hook.result.current.settled).toBe(true));
+      act(() => hook.result.current.handleSurvivorPick(2, '1'));
+      hook.unmount();
+      await waitFor(() => expect(api.submitMatchdayPredictions).toHaveBeenCalledTimes(1));
+    };
+    afterEach(() => {
+      useAppStore.setState({ isAuthenticated: false });
+      queryClient.clear();
+    });
+
+    it('al volver solo sale el nuevo, y tocar el de antes se guarda', async () => {
+      await leave();
+      await act(async () => answer());
+      await waitFor(() => expect(stored()).toEqual({}));
+      // Al volver, los partidos tardan en llegar: se ve lo último pedido.
+      let arrive = () => {};
+      vi.mocked(api.fetchMatchdayFixtures).mockImplementationOnce(
+        (_group, round) =>
+          new Promise(
+            (resolve) => (arrive = () => resolve(server.filter((f) => f.round === round))),
+          ),
+      );
+      const hook = await open(queryClient);
+      expect(hook.result.current.predictionFor(1).sign).toBe('');
+      expect(hook.result.current.predictionFor(2).sign).toBe('1');
+      act(() => hook.result.current.handleSurvivorPick(1, '1'));
+      await act(async () => arrive());
+      await agree(hook, 1);
+    });
+
+    it('«Deshacer» desde otra pantalla mientras se envía no se queda sin enviar', async () => {
+      await leave();
+      await undo();
+      // El envío tarda más que la pausa de los toques.
+      await act(() => new Promise((resolve) => setTimeout(resolve, 900)));
+      await act(async () => answer());
+      await waitFor(() => expect(signs()).toEqual({ 1: '1' }));
+      await waitFor(() => expect(stored()).toEqual({}));
+    });
   });
 
   it('un hueco que quedó en el borrador no tapa lo guardado', async () => {

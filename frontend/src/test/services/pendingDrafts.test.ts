@@ -14,6 +14,7 @@ import {
 } from '../../services/pendingDrafts';
 import { myPredictionsQuery } from '../../services/queries';
 import { queryClient } from '../../services/queryClient';
+import { queryKeys } from '../../services/queryKeys';
 import { useAppStore } from '../../store/useAppStore';
 
 vi.mock('../../services/api');
@@ -73,6 +74,7 @@ beforeEach(() => {
   vi.mocked(api.fetchMyPredictions).mockResolvedValue([]);
   vi.mocked(api.fetchMyGroups).mockResolvedValue([]);
   vi.mocked(api.fetchSurvivorStatus).mockResolvedValue({ eliminated: false } as never);
+  vi.mocked(api.fetchGroup).mockResolvedValue({ poolFormat: 'MATCH_DAY' } as never);
   vi.mocked(api.createPrediction).mockResolvedValue({} as never);
   vi.mocked(api.submitMatchdayPredictions).mockResolvedValue({} as never);
   vi.mocked(api.fetchCustomLockState).mockResolvedValue(lockState());
@@ -135,16 +137,12 @@ describe('envío de lo pendiente al abrir la app', () => {
       fixture(2),
       fixture(3, { round: 'Jornada 2' }),
     ]);
-    vi.mocked(api.submitMatchdayPredictions).mockRejectedValueOnce(new ApiError(400, 'una'));
     vi.mocked(api.fetchGroup).mockResolvedValue({ poolFormat: 'SURVIVOR' } as never);
 
     await sendPendingDrafts();
 
     const sent = vi.mocked(api.submitMatchdayPredictions).mock.calls;
-    expect(sent.map(([, items]) => items.map((item) => item.matchId))).toEqual([
-      [1, 2, 3],
-      [2, 3],
-    ]);
+    expect(sent.map(([, items]) => items.map((item) => item.matchId))).toEqual([[2, 3]]);
     expect(get('draft_matchday_u2_g60')).toBeNull();
   });
 
@@ -166,17 +164,57 @@ describe('envío de lo pendiente al abrir la app', () => {
       fixture(2, { homeTeamId: 10 }),
       fixture(3, { round: 'Jornada 2', homeTeamId: 30 }),
     ]);
-    vi.mocked(api.submitMatchdayPredictions).mockRejectedValueOnce(new ApiError(409, 'no'));
     vi.mocked(api.fetchGroup).mockResolvedValue({ poolFormat: 'SURVIVOR' } as never);
-    vi.mocked(api.fetchSurvivorStatus).mockResolvedValue({ eliminated: false } as never);
 
     await sendPendingDrafts();
 
     const sent = vi.mocked(api.submitMatchdayPredictions).mock.calls;
-    expect(sent.map(([, items]) => items.map((item) => item.matchId))).toEqual([[2, 3], [3]]);
+    expect(sent.map(([, items]) => items.map((item) => item.matchId))).toEqual([[3]]);
     expect(get('draft_matchday_u2_g60')).toBeNull();
     expect(vi.mocked(toast.error).mock.calls).toEqual([[text]]);
     expect(toast.dismiss).toHaveBeenCalledWith('survivor-undo');
+  });
+
+  it('superviviente: cambiar de equipo y salir quita el de antes de los partidos ya pedidos', async () => {
+    const round = queryKeys.matchdayFixtures('60', '2', 'Jornada 1');
+    const other = queryKeys.matchdayFixtures('60', '2', 'Jornada 2');
+    const before = [fixture(1, { predSign: '1' }), fixture(2)];
+    queryClient.setQueryData(round, before);
+    queryClient.setQueryData(other, [fixture(3, { round: 'Jornada 2', predSign: '2' })]);
+    put('draft_matchday_u2_g60', { 1: sign(''), 2: sign('2') });
+    vi.mocked(api.fetchMatchdayFixtures).mockResolvedValue(before);
+    vi.mocked(api.fetchGroup).mockResolvedValue({ poolFormat: 'SURVIVOR' } as never);
+
+    await sendPendingDrafts();
+
+    const signs = (key: readonly unknown[]) =>
+      queryClient.getQueryData<{ predSign: string | null }[]>(key)?.map((f) => f.predSign);
+    expect(signs(round)).toEqual([null, '2']);
+    expect(signs(other)).toEqual(['2']);
+  });
+
+  it('sin saber si es superviviente no se envía ni se da nada por guardado', async () => {
+    const draft = { 1: sign('1') };
+    put('draft_matchday_u2_g60', draft);
+    vi.mocked(api.fetchMatchdayFixtures).mockResolvedValue([fixture(1)]);
+    vi.mocked(api.fetchGroup).mockRejectedValue(new ApiError(503, 'caído'));
+
+    await sendPendingDrafts();
+
+    expect(api.submitMatchdayPredictions).not.toHaveBeenCalled();
+    expect(get('draft_matchday_u2_g60')).toEqual(draft);
+  });
+
+  it('si manda lo elegido en otro dispositivo, los partidos se vuelven a pedir', async () => {
+    const round = queryKeys.matchdayFixtures('60', '2', 'Jornada 1');
+    queryClient.setQueryData(round, [fixture(1), fixture(2)]);
+    put('draft_matchday_u2_g60', { 1: { ...sign('1'), known: ['||||'] } });
+    vi.mocked(api.fetchMatchdayFixtures).mockResolvedValue([fixture(1, { predSign: '2' })]);
+
+    await sendPendingDrafts();
+
+    expect(api.submitMatchdayPredictions).not.toHaveBeenCalled();
+    expect(queryClient.getQueryState(round)?.isInvalidated).toBe(true);
   });
 
   it('superviviente ya eliminado: lo pendiente se quita y se dice', async () => {

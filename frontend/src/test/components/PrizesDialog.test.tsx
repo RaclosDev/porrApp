@@ -340,3 +340,34 @@ it('quien se fue de la liga sigue cobrando el pago que ya había acabado', async
   expect(within(winning).getByText('Marta')).toBeInTheDocument();
   expect(within(winning).getByText(/^15\s€$/)).toBeInTheDocument();
 });
+
+it.each([
+  ['si va bien se cierra', true],
+  ['si falla sigue abierta', false],
+])('cerrar mientras se guarda espera sin preguntar: %s', async (_, works) => {
+  api.fetchLeaguePrizes.mockResolvedValue({ config, version: 1 });
+  let finish = () => {};
+  api.saveLeaguePrizes.mockImplementation(
+    (_id, saved) =>
+      new Promise((resolve, reject) => {
+        finish = () => (works ? resolve({ config: saved }) : reject(new ApiError(503, 'caído')));
+      }),
+  );
+  const onClose = vi.fn();
+  setup(true, onClose);
+  fireEvent.click(await screen.findByRole('button', { name: 'Configurar los premios' }));
+  fireEvent.change(screen.getByLabelText('Cuota por persona'), { target: { value: '7' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+  await waitFor(() => expect(api.saveLeaguePrizes).toHaveBeenCalled());
+  fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
+  expect(onClose).not.toHaveBeenCalled();
+
+  finish();
+  if (works) await waitFor(() => expect(onClose).toHaveBeenCalled());
+  else {
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Cuota por persona')).toHaveValue('7');
+  }
+  expect(confirmAction).not.toHaveBeenCalled();
+});

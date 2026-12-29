@@ -141,7 +141,7 @@ beforeEach(() => {
   vi.mocked(api.submitMatchdayPredictions).mockImplementation(async (_group, items) => {
     const before = vi.mocked(api.fetchMatchdayFixtures).getMockImplementation()!;
     vi.mocked(api.fetchMatchdayFixtures).mockImplementation(
-      async (...args) => withSent(items)(await before(...args)) as MatchdayFixture[],
+      async (...args) => withSent(items, false)(await before(...args)) as MatchdayFixture[],
     );
     return saved;
   });

@@ -177,11 +177,11 @@ export function withoutSaved(draft: Draft, saved: MatchdayPredictionInput[]): Dr
 
 /**
  * Los partidos con lo que se acaba de guardar, sin esperar a pedirlos otra vez: si se corta la red justo
- * entonces, lo siguiente que se elija parte de lo que de verdad hay en el servidor. En superviviente, guardar
- * un equipo quita el que hubiera en su jornada.
+ * entonces, lo siguiente que se elija parte de lo que de verdad hay en el servidor. En superviviente
+ * (`survivor`), guardar un equipo quita el que hubiera en su jornada.
  */
 export const withSent =
-  (items: MatchdayPredictionInput[], survivor = false) =>
+  (items: MatchdayPredictionInput[], survivor: boolean) =>
   (fixtures: unknown): unknown => {
     if (!Array.isArray(fixtures)) return fixtures;
     const all = fixtures as MatchdayFixture[];
@@ -292,7 +292,7 @@ export function onePickPerRound(fixtures: MatchdayFixture[], merged: MergedDraft
  * El borrador sin lo que el servidor ya no admite, con la temporada entera a la vista: lo de partidos
  * cerrados y lo de los que ya no están en la liga.
  */
-export function withoutClosed(season: MatchdayFixture[], draft: Draft): MergedDraft {
+function withoutClosed(season: MatchdayFixture[], draft: Draft): MergedDraft {
   const merged = mergeDraftWithServer(season, draft);
   const inLeague = new Set(season.map((fixture) => String(fixture.matchId)));
   const rest = Object.fromEntries(Object.entries(merged.draft).filter(([id]) => inLeague.has(id)));
@@ -369,4 +369,17 @@ export function withoutRejected(
     predictions[f.matchId] = savedPrediction(f);
   });
   return { ...merged, draft, predictions, rejected: [...rejected.values()] };
+}
+
+/**
+ * El borrador con solo lo que el servidor admite, con la temporada recién pedida: lo que se envía sale siempre de
+ * aquí. En superviviente (`survivor`), además, un equipo por jornada y sin los que rechazaría.
+ */
+export function sendableDraft(
+  season: MatchdayFixture[],
+  draft: Draft,
+  { survivor, eliminated = false }: { survivor: boolean; eliminated?: boolean },
+): MergedDraft {
+  const open = withoutClosed(season, draft);
+  return survivor ? withoutRejected(season, onePickPerRound(season, open), eliminated) : open;
 }
