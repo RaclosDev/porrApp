@@ -317,6 +317,23 @@ describe('GroupMembersModal', () => {
     await waitFor(() => expect(api.kickGroupMember).toHaveBeenCalledWith(1, 2));
   });
 
+  it.each([
+    ['POOL', true],
+    ['POKER', false],
+    ['SCOREBOARD', false],
+  ] as const)(
+    'al expulsar en una liga %s avisa de las predicciones: %s',
+    async (leagueKind, loses) => {
+      setup({ leagueKind });
+      fireEvent.click(await screen.findByRole('button', { name: 'Opciones de Bruno' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Expulsar a Bruno' }));
+
+      const confirm = screen.getByRole('group', { name: 'Confirmar expulsión de Bruno' });
+      expect(confirm).toHaveTextContent(/el código cambiará/i);
+      expect(Boolean(confirm.textContent?.includes('Perderá sus predicciones'))).toBe(loses);
+    },
+  );
+
   it('tras expulsar, o si el filtro esconde a quien tenía las opciones abiertas, Escape cierra el panel', async () => {
     const onClose = vi.fn();
     setup({ onClose });

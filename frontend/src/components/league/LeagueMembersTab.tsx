@@ -52,6 +52,8 @@ interface LeagueMembersTabProps {
   isAdmin: boolean;
   isCreator: boolean;
   supportsOrganizers: boolean;
+  /** Liga de predicciones: expulsar borra también las suyas. */
+  predicts: boolean;
   kickMutation: UseMutationResult<unknown, Error, number>;
   kickTargetId: number | null;
   /** Miembro recién expulsado: su fila se desvanece antes de salir. */
@@ -99,6 +101,7 @@ export default function LeagueMembersTab({
   isAdmin,
   isCreator,
   supportsOrganizers,
+  predicts,
   kickMutation,
   kickTargetId,
   leavingId = null,
@@ -635,7 +638,11 @@ export default function LeagueMembersTab({
                           role="group"
                           aria-label={`Confirmar expulsión de ${member.participantName}`}
                         >
-                          <span>¿Expulsar? El código cambiará.</span>
+                          <span>
+                            {predicts
+                              ? '¿Expulsar? Perderá sus predicciones y el código cambiará.'
+                              : '¿Expulsar? El código cambiará.'}
+                          </span>
                           <button
                             type="button"
                             className="league-admin-mini-btn is-danger"

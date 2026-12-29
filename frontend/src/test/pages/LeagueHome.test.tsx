@@ -102,6 +102,20 @@ describe('league home', () => {
     rows.forEach((row) => expect(row).toHaveTextContent(/^1/));
   });
 
+  it('quien debe la cuota sale sin puesto ni puntos, como en el ranking', () => {
+    renderHome({
+      leagueKind: 'matchday',
+      activeGroupPoolFormat: 'MATCH_DAY',
+      leaderboardData: [
+        { id: 1, userId: 8, name: 'Bea', total: 460, pending: true },
+        { id: 2, userId: 9, name: 'Carla', total: 30 },
+      ] as AppState['leaderboardData'],
+    });
+    const ranking = screen.getByRole('list', { name: 'Top del ranking' });
+    expect(ranking).toHaveTextContent('30');
+    expect(ranking).not.toHaveTextContent('460');
+  });
+
   it('explains the empty ranking while you are alone in the league and without points', () => {
     renderHome({
       leagueKind: 'matchday',

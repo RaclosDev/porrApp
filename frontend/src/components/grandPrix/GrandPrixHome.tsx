@@ -15,6 +15,7 @@ import PanelHeader from '../Home/dashboard/PanelHeader';
 import RaceClassificationSheet from './RaceClassificationSheet';
 import { DriverFace } from './DriverFace';
 import AnimatedNumber from '../AnimatedNumber';
+import { rankByTotal } from '../../utils/leaderboardRank';
 import { pointsUnit } from '../../utils/points';
 import { celebrate } from '../../utils/celebrate';
 import {
@@ -96,8 +97,11 @@ export default function GrandPrixHome({ afterHero }: { afterHero?: ReactNode }) 
   );
   const season = (live[0] ?? next ?? done[0])?.raceAt?.slice(0, 4);
   const shownDone = showAllDone ? done : done.slice(0, DONE_COUNT);
-  const ranking = (leaderboardData ?? []).slice(0, TOP_COUNT);
-  const rankingTotals = [...new Set(ranking.map((p) => p.total || 0))];
+  // Quien debe la cuota va detrás, sin puesto ni puntos, como en el ranking.
+  const ranks = rankByTotal(leaderboardData ?? []);
+  const ranking = [...ranks.keys()]
+    .sort((a, b) => Number(Boolean(a.pending)) - Number(Boolean(b.pending)))
+    .slice(0, TOP_COUNT);
   const topDrivers = (standings.data?.drivers ?? []).slice(0, TOP_COUNT);
 
   /** Las predicciones, con esa carrera ya abierta. */
@@ -186,9 +190,9 @@ export default function GrandPrixHome({ afterHero }: { afterHero?: ReactNode }) 
                   return (
                     <MiniRow
                       key={p.id ?? `member-${p.userId ?? index}`}
-                      rank={rankingTotals.indexOf(p.total || 0) + 1}
+                      rank={ranks.get(p) ?? '-'}
                       name={`${p.name}${isMe ? ' (Tú)' : ''}`}
-                      value={`${p.total || 0} ${pointsUnit(p.total || 0)}`}
+                      value={p.pending ? '-' : `${p.total || 0} ${pointsUnit(p.total || 0)}`}
                       highlighted={isMe}
                       player={{
                         name: p.name,

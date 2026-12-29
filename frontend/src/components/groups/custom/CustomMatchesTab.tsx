@@ -69,6 +69,13 @@ export default function CustomMatchesTab({
   );
 
   const knockout = !matchDay && phase === 'bracket';
+  /** Con el partido se va lo predicho en él: por jornadas, o el hueco de cada cuadro en la primera ronda. */
+  const deleteQuestion = (match: Match) => {
+    if (predicted && match.finished) return LOSES_POINTS;
+    return !isBye(match) && (matchDay || (predicted && match.round === 'bracket-1'))
+      ? '¿Eliminar? Se borra lo que se haya predicho.'
+      : '¿Eliminar?';
+  };
   const maxRound = Math.max(
     1,
     getTotalRounds(matches.filter((match) => match.round === 'bracket-1').length),
@@ -342,7 +349,7 @@ export default function CustomMatchesTab({
                       </form>
                     ) : deleteTarget === match.id ? (
                       <span className="league-admin-inline-confirm">
-                        <span>{predicted && match.finished ? LOSES_POINTS : '¿Eliminar?'}</span>
+                        <span>{deleteQuestion(match)}</span>
                         <button
                           type="button"
                           className="league-admin-mini-btn is-danger"

@@ -38,7 +38,7 @@ export default function ThirdsView({
 
             return (
               <div
-                className={`viewer-group flex items-center justify-between py-3 px-4 ${isAdvancing ? 'border-[var(--hit)] bg-[rgba(21,_128,_61,_0.06)]' : 'border-line bg-transparent'}`}
+                className={`viewer-group flex items-center justify-between py-3 px-4 ${isAdvancing && color !== 'var(--miss)' ? 'border-[var(--hit)] bg-[rgba(21,_128,_61,_0.06)]' : 'border-line bg-transparent'}`}
                 key={group}
               >
                 <div className="flex items-center gap-2.5 min-w-0 flex-1">
