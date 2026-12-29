@@ -56,6 +56,21 @@ it('puts everyone tied for a place on the same sticker, like the pools', () => {
   expect(screen.getByRole('dialog')).toHaveTextContent('0 victorias');
 });
 
+it('shows every face of two tied pairs, each with its own name', () => {
+  const pair = (first: number, names: [string, string]) => ({
+    playerId: first,
+    name: names.join(' y '),
+    faces: names.map((name, index) => ({ playerId: first + index, name })),
+  });
+  const tied = [pair(1, ['Elena', 'Nuria']), pair(3, ['Leo', 'Marcos'])];
+  const { container } = render(
+    <RosterPodium label="Podio" places={[{ ...tied[0], place: 1, value: '8', tied }]} />,
+  );
+  expect(container.querySelector('.matchday-podium-faces')?.children).toHaveLength(4);
+  expect(screen.queryByText(/^\+/)).not.toBeInTheDocument();
+  expect(screen.getByText('Empate · 2')).toBeInTheDocument();
+});
+
 it('opens the player profile from the sticker, by click or keyboard', () => {
   const open = vi.fn();
   render(

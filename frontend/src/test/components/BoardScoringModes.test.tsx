@@ -79,6 +79,26 @@ describe('maneras nuevas de apuntar una partida', () => {
     expect(sentValues(sheet).map((value) => value.points)).toEqual([1, 0, 1]);
   });
 
+  it('orden de caída: el segundo toque de uno doble no tira a otro', async () => {
+    const sheet = actions();
+    render(
+      <MatchSheet
+        match={fresh('ROUND_POINTS', { mode: 'ELIMINATION' })}
+        names={names}
+        actions={sheet}
+      />,
+    );
+    const tap = (name: string) => {
+      const button = screen.getByRole('button', { name });
+      fireEvent.pointerDown(button);
+      fireEvent.click(button, { detail: 1 });
+    };
+    tap('Bea');
+    tap('Ana');
+    await waitFor(() => expect(sheet.add).toHaveBeenCalled());
+    expect(sheet.add).toHaveBeenCalledTimes(1);
+  });
+
   it('orden de caída: lista de caídas, quien ya cayó no se ofrece y se deshace la última', () => {
     const sheet = actions();
     // En la partida de ejemplo Carlos ya está fuera y la primera caída fue la de Ana (0 puntos).
