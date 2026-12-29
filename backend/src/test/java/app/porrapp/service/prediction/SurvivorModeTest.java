@@ -330,6 +330,7 @@ class SurvivorModeTest {
         @Mock MatchScoringCalculator matchScoringCalculator;
         @Mock ScoreInvalidationService scoreInvalidationService;
         @Mock ReopeningGuard reopeningGuard;
+        @Mock app.porrapp.repository.SurvivorLeftPickRepository leftPickRepository;
         @InjectMocks MatchPredictionService service;
 
         private final Instant soon = Instant.now().plus(2, ChronoUnit.DAYS);
@@ -565,13 +566,15 @@ class SurvivorModeTest {
         @Mock MembershipRepository membershipRepository;
         @Mock EditionRepository editionRepository;
         @Spy DefaultScoringStrategy scoringStrategy = new DefaultScoringStrategy();
+        @Mock app.porrapp.repository.SurvivorLeftPickRepository leftPickRepository;
         LeaderboardService leaderboardService;
 
         @BeforeEach
         void createService() {
             leaderboardService = new LeaderboardService(predictionRepository, matchRepository, matchPredictionRepository,
                     membershipRepository, editionRepository, new PredictionScorer(topScorerService, matchRepository,
-                    officialResultsService, scoringStrategy, membershipRepository, null, null, null, null));
+                    officialResultsService, scoringStrategy, membershipRepository, null, null, null, null,
+                    leftPickRepository), leftPickRepository);
         }
 
         @Test
@@ -700,7 +703,8 @@ class SurvivorModeTest {
                             .joinedAt(now.minus(1, ChronoUnit.DAYS)).build()));
             when(matchRepository.findByCompetitionId(2L)).thenReturn(List.of(
                     played(1, "Jornada 1", MADRID, BETIS, 2, 0, now.minus(7, ChronoUnit.DAYS))));
-            SurvivorStandings standings = new SurvivorStandings(matchRepository, membershipRepository);
+            SurvivorStandings standings = new SurvivorStandings(matchRepository, membershipRepository,
+                    org.mockito.Mockito.mock(app.porrapp.repository.SurvivorLeftPickRepository.class));
 
             assertTrue(standings.of(edition, 1L, null, List.of()).eliminated());
             assertFalse(standings.of(edition, 2L, null, List.of()).eliminated());

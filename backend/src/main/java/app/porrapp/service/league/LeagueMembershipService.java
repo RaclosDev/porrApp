@@ -9,6 +9,7 @@ import app.porrapp.repository.LeagueRepository;
 import app.porrapp.repository.MembershipRepository;
 import app.porrapp.repository.PredictionRepository;
 import app.porrapp.repository.UserAccountRepository;
+import app.porrapp.service.prediction.SurvivorLeavers;
 import app.porrapp.util.JoinCodeGenerator;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
@@ -31,6 +32,7 @@ public class LeagueMembershipService {
     private final LeaguePaymentService paymentService;
     private final ScoreboardRoster scoreboardRoster;
     private final LeaguePrizesService prizesService;
+    private final SurvivorLeavers survivorLeavers;
 
     /** Miembros que admite una liga de predicciones por defecto; la mayor de producción tiene 21. */
     static final int DEFAULT_MAX_MEMBERS = 200;
@@ -90,6 +92,7 @@ public class LeagueMembershipService {
         UserAccount user = userAccountRepository.findByGoogleEmail(email).orElse(null);
         if (user != null) {
             prizesService.rememberLeaver(groupId, user.getId());
+            survivorLeavers.remember(groupId, user.getId());
             predictionRepository.deleteByUserIdAndLeagueId(user.getId(), groupId);
             scoreboardRoster.memberLeft(group, user.getId());
 
@@ -197,6 +200,7 @@ public class LeagueMembershipService {
             throw BusinessException.forbidden("Solo el creador puede expulsar a un administrador u organizador.");
         }
         prizesService.rememberLeaver(groupId, targetUserId);
+        survivorLeavers.remember(groupId, targetUserId);
         predictionRepository.deleteByUserIdAndLeagueId(targetUserId, groupId);
         scoreboardRoster.memberLeft(group, targetUserId);
 
