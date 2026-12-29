@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
-import { fetchCustomLockState } from '../services/api';
+import { fetchCustomLockState, type CustomLockState } from '../services/api';
 import { serverNow } from '../services/serverClock';
 import { queryKeys } from '../services/queryKeys';
+import { formatMatchDate } from '../utils/matchday';
 import { useActiveLeague, useSession } from '../context/leagueData';
 
 const REFRESH_MS = 60_000;
@@ -41,6 +42,12 @@ export function useCustomLock(groupId: string | null | undefined) {
     pickLocked: (round: number, index: number) => Boolean(data?.lockedPicks[round]?.[index]),
   };
 }
+
+/** «Cierra mar 29 dic, 19:26», o «Próximo cierre…» con algo ya cerrado; null si no queda nada con hora. */
+export const nextLockText = (state: CustomLockState | undefined): string | null =>
+  state?.nextLockAt
+    ? `${state.anyLocked || state.lockedGroups.length ? 'Próximo cierre' : 'Cierra'} ${formatMatchDate(state.nextLockAt).replace(',', '')}`
+    : null;
 
 /**
  * Si quien no tiene porra ya no puede entrar: en los cuadros propios, desde que se cierra el primer

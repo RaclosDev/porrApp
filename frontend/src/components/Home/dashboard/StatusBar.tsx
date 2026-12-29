@@ -10,6 +10,7 @@ export default function StatusBar({
   rank,
   rankedTotal,
   feeNote,
+  closes,
   pending,
   completed,
   onFill,
@@ -21,6 +22,8 @@ export default function StatusBar({
   rank?: number | null;
   rankedTotal: number;
   feeNote?: string | null;
+  /** Cuándo se cierra lo siguiente, si no se ve ya en los partidos. */
+  closes?: string | null;
   pending: number;
   /** Con `pending` a cero, se sabe que no queda nada por predecir. */
   completed: boolean;
@@ -50,6 +53,7 @@ export default function StatusBar({
             )}
           </span>
           {!rank && feeNote && <span className="home-status-fee">{feeNote}</span>}
+          {closes && <span className="home-status-fee">{closes}</span>}
         </button>
       )}
       {pending > 0 ? (

@@ -46,7 +46,7 @@ import {
 } from '../utils/customBracketPrediction';
 import { useCustomBracketData } from '../hooks/useCustomBracketData';
 import CustomGroupsPicker from '../components/customBracket/CustomGroupsPicker';
-import { useCustomLock } from '../hooks/useCustomLock';
+import { nextLockText, useCustomLock } from '../hooks/useCustomLock';
 import ManageCompetitionLink from '../components/league/ManageCompetitionLink';
 import LoadError from '../components/LoadError';
 import PaperLoading from '../components/PaperLoading';
@@ -527,6 +527,9 @@ function CustomBracketEditor({
 
   return (
     <section className="view-section active block" aria-label={`Predicción de ${activeGroupName}`}>
+      {pickable && lock.state?.nextLockAt && (
+        <p className="text-center text-muted text-[0.875rem] m-0">{nextLockText(lock.state)}</p>
+      )}
       {pickable && (firstRound.length > 0 || hasGroups) && (
         <p className="text-center text-muted text-[0.875rem] mb-[15px] min-h-[1.5em]" role="status">
           <BracketSaveStatus fixed {...autosave} status={settled ? autosave.status : 'saving'} />

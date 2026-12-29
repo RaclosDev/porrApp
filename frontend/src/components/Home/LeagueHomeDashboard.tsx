@@ -9,7 +9,9 @@ import {
 } from '../../context/leagueData';
 import { MATCH_KINDS } from '../../context/leagueKind';
 import { useBracketToFill } from '../../hooks/useBracketToFill';
+import { nextLockText, useCustomLock } from '../../hooks/useCustomLock';
 import { useLeagueHomeData } from '../../hooks/useLeagueHomeData';
+import { useMyLeaguePrediction } from '../../hooks/useLeaguePredictions';
 import { useMatchVoters } from '../../hooks/useMatchVoters';
 import { useRoundParticipants } from '../../hooks/useRoundParticipants';
 import { myLeagueSummariesQuery } from '../../services/queries';
@@ -68,6 +70,16 @@ export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNo
       : MATCH_KINDS[leagueKind];
   const bracketToFill = useBracketToFill();
   const unfilled = bracketToFill && !countsMatches;
+  // Torneo propio: su cierre no se ve en los partidos si es otra hora (fecha fija o margen).
+  const lock = useCustomLock(leagueKind === 'customBracket' ? activeGroupId : null).state;
+  const canPlay = Boolean(useMyLeaguePrediction()) || !lock?.anyLocked;
+  const closes =
+    canPlay &&
+    !matches.items.some(
+      (match) => match.date && Date.parse(match.date) === Date.parse(lock?.nextLockAt ?? ''),
+    )
+      ? nextLockText(lock)
+      : null;
   const settling = loadingOfficialData || loadingLeaderboard || loadingHomeData || loadingSummaries;
   const navigate = useNavigate();
   const desktop = useDesktop();
@@ -165,6 +177,7 @@ export default function LeagueHomeDashboard({ afterHero }: { afterHero?: ReactNo
               rank={me && ranks.get(me)}
               rankedTotal={rankedCount(leaderboardData)}
               feeNote={activeGroup?.entryFeeNote}
+              closes={closes}
               pending={pending}
               completed={
                 countsMatches &&
