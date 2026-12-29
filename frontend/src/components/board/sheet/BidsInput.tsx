@@ -88,13 +88,11 @@ export default function BidsInput(props: EntryInputProps) {
             if (editing) return void (await sendEntry(props, values, clear));
             const written = cells.all;
             const back = late.mark();
-            await draft.send(
-              () => late.track(() => sendEntry(props, values)),
-              clear,
-              () => {
+            await late.track(() =>
+              draft.send({ number: late.next, values }, clear, () => {
                 cells.put(written);
                 back();
-              },
+              }),
             );
           }}
           onCancel={onDone}

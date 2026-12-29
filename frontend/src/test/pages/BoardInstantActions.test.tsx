@@ -9,6 +9,7 @@ import BoardLeaguePage from '../../pages/BoardLeaguePage';
 import { request } from '../../services/http';
 import { ApiError } from '../../services/apiError';
 import { queryKeys } from '../../services/queryKeys';
+import { useAppStore } from '../../store/useAppStore';
 import { confirmAction } from '../../utils/confirmAction';
 import { finished, league, match } from '../boardFixtures';
 import type { BoardLeague, BoardMatch } from '../../services/endpoints/board';
@@ -28,7 +29,9 @@ let served: BoardLeague;
 let gate: { resolve: (value: unknown) => void; reject: (reason: unknown) => void };
 const deletes: string[] = [];
 
+let account = 200;
 beforeEach(() => {
+  useAppStore.setState({ userId: String(++account) });
   vi.clearAllMocks();
   vi.mocked(confirmAction).mockResolvedValue(true);
   deletes.length = 0;
@@ -271,8 +274,8 @@ describe('hoja con la red a medias o con otro móvil', () => {
     show('/partida?m=501');
     await note('4');
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Sin conexión'));
-    await tap(screen.getByRole('button', { name: 'Apuntar' }));
-    await waitFor(() => expect(screen.getByLabelText('Puntos de Ana')).toHaveValue(''));
+    await tap(await screen.findByRole('button', { name: 'Reintentar' }));
+    await waitFor(() => expect(screen.queryByText(/Falta la/)).not.toBeInTheDocument());
     await note('4');
     await waitFor(() => expect(sent).toHaveLength(3));
     const keys = sent.map((call) => call.json.clientRequestId);
@@ -296,8 +299,16 @@ describe('hoja con la red a medias o con otro móvil', () => {
     await note('4');
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
     expect(sent.filter((call) => call.path.endsWith('/entries'))).toHaveLength(0);
-    expect(screen.getByLabelText('Puntos de Ana')).toHaveValue('4');
-    expect(await screen.findByText('La ronda 2 ya está apuntada.')).toBeInTheDocument();
+    expect(await screen.findByText('Falta la ronda 2: 4 · 0 · 0')).toBeInTheDocument();
+    // Reintentarla pregunta antes: la 2 ya está en la hoja.
+    vi.mocked(confirmAction).mockResolvedValueOnce(false);
+    await tap(screen.getByRole('button', { name: 'Reintentar' }));
+    await waitFor(() =>
+      expect(confirmAction).toHaveBeenCalledWith(
+        expect.objectContaining({ title: 'La ronda 2 ya está apuntada' }),
+      ),
+    );
+    expect(sent.filter((call) => call.path.endsWith('/entries'))).toHaveLength(0);
   });
 
   it('dos toques en Revancha llevan la misma clave', async () => {

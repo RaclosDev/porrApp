@@ -11,7 +11,7 @@ import type { EntryInputProps, SheetPartProps } from './sheetTypes';
 
 /** Sin acciones, la lista es de solo lectura. */
 type Props = Omit<SheetPartProps, 'actions'> &
-  Partial<Pick<SheetPartProps, 'actions'>> &
+  Partial<Pick<EntryInputProps, 'actions'>> &
   Pick<EntryInputProps, 'closed' | 'onDraft'> & {
     /** La corrección abierta tiene algo sin guardar: no se cierra sola ni se cambia por otra. */
     written?: boolean;

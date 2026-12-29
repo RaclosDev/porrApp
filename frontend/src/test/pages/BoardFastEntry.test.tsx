@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { beforeEach, expect, it, vi } from 'vitest';
 import BoardLeaguePage from '../../pages/BoardLeaguePage';
@@ -14,6 +14,7 @@ import type {
   BoardValue,
 } from '../../services/endpoints/board';
 import { request } from '../../services/http';
+import { useAppStore } from '../../store/useAppStore';
 import { confirmAction } from '../../utils/confirmAction';
 import { league, match } from '../boardFixtures';
 
@@ -29,11 +30,14 @@ vi.mock('react-hot-toast', () => ({
 /** Un servidor lento de mentira: cada escritura espera en la puerta y entra al abrirla. */
 let sheet: BoardMatch;
 let served: BoardLeague;
-let gates: { open: () => void; fail: () => void }[];
+let gates: { open: () => void; fail: () => void; lose: () => void }[];
+let account = 100;
 let sent: { path: string; body: Record<string, unknown> }[];
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // Lo que queda pendiente es de cada cuenta: cada prueba, la suya.
+  useAppStore.setState({ userId: String(++account) });
   vi.mocked(confirmAction).mockResolvedValue(true);
   served = league();
   gates = [];
@@ -49,6 +53,11 @@ beforeEach(() => {
       gates.push({
         open: () => resolve(save(path, data)),
         fail: () => reject(new ApiError(500, 'Falla el servidor')),
+        // Entra, pero la respuesta no llega.
+        lose: () => {
+          save(path, data);
+          reject(new ApiError(500, 'Falla el servidor'));
+        },
       });
     });
   });
@@ -100,9 +109,11 @@ const empty = (kind: BoardSheet, rules: BoardRules = {}) => {
 
 function show(path: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(
+  return render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[path]}>
+        <Link to="/fuera">Salir</Link>
+        <Link to="/partida?m=501">Volver</Link>
         <Routes>
           <Route path="/partida" element={<BoardMatchPage leagueId="9" />} />
           <Route path="/liga-juegos" element={<BoardLeaguePage leagueId="9" />} />
@@ -156,6 +167,26 @@ it('un nombre que falla vuelve a la casilla, sin pisar el que se está escribien
   gates[1].fail();
   await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Falta Rosa'));
   expect(input).toHaveValue('Beto');
+  // En cuanto la casilla queda libre, vuelve el que falta.
+  fireEvent.submit(input.closest('form')!);
+  await open(2);
+  expect(input).toHaveValue('Rosa');
+});
+
+it('no se empieza sin el nombre que ha fallado, aunque el siguiente sí entre', async () => {
+  show('/partida');
+  const input = await screen.findByLabelText('Nombre de alguien nuevo');
+  type(input, 'Ada');
+  fireEvent.submit(input.closest('form')!);
+  type(input, 'Eva');
+  await settle();
+  gates[0].fail();
+  await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Falta Ada'));
+  fireEvent.click(button('Empezar'));
+  await open(1);
+  expect(input).toHaveValue('Ada');
+  expect(names()).toEqual(['Ada', 'Eva']);
+  expect(sent).toHaveLength(2);
 });
 
 it('empezar con un nombre escrito sin «Añadir»: juega; si no se puede añadir, no se empieza', async () => {
@@ -206,6 +237,8 @@ it('puntos: si falla, lo escrito vuelve y reintentarlo lleva la misma clave', as
   show('/partida?m=501');
   type(await screen.findByLabelText('Puntos de Ana'), '10');
   fireEvent.click(button('Apuntar'));
+  // Con el dedo fuera de las casillas: con el foco puesto se queda aparte.
+  box('Puntos de Ana').blur();
   await settle();
   gates[0].fail();
   await waitFor(() => expect(box('Puntos de Ana')).toHaveValue('10'));
@@ -231,7 +264,7 @@ it('rondas de un toque: tres seguidas entran las tres, en orden; dos iguales a l
   expect(sheet.entries).toHaveLength(3);
 });
 
-it('si una falla, las que esperaban detrás no se mandan y se dice', async () => {
+it('si una falla, las que esperaban detrás no se mandan y la hoja lo dice, con un solo aviso', async () => {
   sheet = empty('ROUND_WINS');
   show('/partida?m=501');
   await screen.findByText('¿Quién gana esta ronda?');
@@ -239,12 +272,17 @@ it('si una falla, las que esperaban detrás no se mandan y se dice', async () =>
   fireEvent.click(tapped()[1]);
   await settle();
   gates[0].fail();
-  await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(2));
+  expect(await screen.findByText('Falta la ronda 1: Ana')).toBeInTheDocument();
+  expect(await screen.findByText('Falta la ronda 2: Bea')).toBeInTheDocument();
   expect(rounds()).toHaveLength(1);
-  await waitFor(() => expect(tapped()[1]).toBeEnabled());
-  fireEvent.click(tapped()[1]);
+  expect(toast.error).toHaveBeenCalledTimes(1);
+  await waitFor(() => expect(button('Reintentar')).toBeEnabled());
+  fireEvent.click(button('Reintentar'));
   await open(1);
-  expect(sheet.entries).toHaveLength(1);
+  await open(2);
+  expect(sheet.entries).toHaveLength(2);
+  expect(confirmAction).not.toHaveBeenCalled();
+  expect(screen.queryByText(/Falta la/)).not.toBeInTheDocument();
 });
 
 it('orden de caída: quien cae se queda en su sitio y el siguiente toque ya cuenta con él', async () => {
@@ -266,4 +304,154 @@ it('orden de caída: quien cae se queda en su sitio y el siguiente toque ya cuen
     [0, 1, 1],
     [0, 0, 1],
   ]);
+});
+
+const write = (first: number) =>
+  ['Ana', 'Bea', 'Carlos'].forEach((name, index) =>
+    type(box(`Puntos de ${name}`), `${first + index}`),
+  );
+
+it('la ronda que falla con la siguiente a medias queda aparte, y reintentarla no toca lo escrito', async () => {
+  sheet = empty('ROUND_POINTS');
+  show('/partida?m=501');
+  await screen.findByLabelText('Puntos de Ana');
+  write(10);
+  fireEvent.click(button('Apuntar'));
+  write(20);
+  await settle();
+  gates[0].fail();
+  expect(await screen.findByText('Falta la ronda 1: 10 · 11 · 12')).toBeInTheDocument();
+  expect(box('Puntos de Ana')).toHaveValue('20');
+  fireEvent.click(button('Reintentar'));
+  await open(1);
+  expect(rounds()[1].body.clientRequestId).toBe(rounds()[0].body.clientRequestId);
+  expect(screen.queryByText(/Falta la|ya está apuntada/)).not.toBeInTheDocument();
+  expect(box('Puntos de Ana')).toHaveValue('20');
+  fireEvent.click(button('Apuntar'));
+  await open(2);
+  expect(sheet.entries.map((entry) => entry.values[0].points)).toEqual([10, 20]);
+  expect(confirmAction).not.toHaveBeenCalled();
+});
+
+it('con el foco en una casilla vacía no vuelve sola; apuntar otra igual no la da por guardada', async () => {
+  sheet = empty('ROUND_POINTS');
+  show('/partida?m=501');
+  await screen.findByLabelText('Puntos de Ana');
+  write(10);
+  fireEvent.click(button('Apuntar'));
+  box('Puntos de Ana').focus();
+  await settle();
+  gates[0].fail();
+  await screen.findByText('Falta la ronda 1: 10 · 11 · 12');
+  expect(box('Puntos de Ana')).toHaveValue('');
+  write(10);
+  fireEvent.click(button('Apuntar'));
+  await open(1);
+  expect(sheet.entries).toHaveLength(1);
+  expect(screen.getByText('Falta la ronda 1: 10 · 11 · 12')).toBeInTheDocument();
+  // Terminar avisa de que queda una.
+  vi.mocked(confirmAction).mockResolvedValue(false);
+  fireEvent.click(button('Terminar partida'));
+  await waitFor(() =>
+    expect(confirmAction).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Hay una ronda sin apuntar' }),
+    ),
+  );
+  expect(sent).toHaveLength(2);
+  fireEvent.click(button('Descartar'));
+  expect(screen.queryByText(/Falta la/)).not.toBeInTheDocument();
+});
+
+it('si entró y solo se perdió la respuesta, no falta', async () => {
+  sheet = empty('ROUND_POINTS');
+  show('/partida?m=501');
+  await screen.findByLabelText('Puntos de Ana');
+  write(10);
+  fireEvent.click(button('Apuntar'));
+  write(20);
+  await settle();
+  gates[0].lose();
+  await screen.findByText('Falta la ronda 1: 10 · 11 · 12');
+  fireEvent.click(screen.getByText('Salir'));
+  fireEvent.click(screen.getByText('Volver'));
+  await waitFor(() => expect(document.querySelectorAll('tbody tr')).toHaveLength(1));
+  expect(screen.queryByText(/Falta la/)).not.toBeInTheDocument();
+});
+
+it('salir con la ronda de camino y volver: ni sigue escrita ni Terminar pregunta por ella', async () => {
+  sheet = empty('ROUND_POINTS');
+  show('/partida?m=501');
+  await screen.findByLabelText('Puntos de Ana');
+  write(10);
+  fireEvent.click(button('Apuntar'));
+  await settle();
+  fireEvent.click(screen.getByText('Salir'));
+  fireEvent.click(screen.getByText('Volver'));
+  expect(await screen.findByLabelText('Puntos de Ana')).toHaveValue('');
+  expect(screen.queryByText(/Falta la/)).not.toBeInTheDocument();
+  await open(0);
+  await waitFor(() => expect(button('Terminar partida')).toBeEnabled());
+  expect(box('Puntos de Ana')).toHaveValue('');
+  expect(localStorage.getItem(`draft_board_u${account}_g9`)).toBeNull();
+  fireEvent.click(button('Terminar partida'));
+  await waitFor(() => expect(sent).toHaveLength(2));
+  expect(confirmAction).not.toHaveBeenCalled();
+});
+
+it('las de camino quedan en el dispositivo hasta que entran, por si se recarga', async () => {
+  sheet = empty('ROUND_POINTS');
+  show('/partida?m=501');
+  await screen.findByLabelText('Puntos de Ana');
+  for (const first of [10, 20]) {
+    write(first);
+    fireEvent.click(button('Apuntar'));
+  }
+  const kept = () => localStorage.getItem(`draft_board_u${account}_g9`) ?? '';
+  const both = kept();
+  expect(JSON.parse(both).forms.unsent.value).toHaveLength(2);
+  await open(0);
+  await open(1);
+  expect(kept()).toBe('');
+});
+
+it('recargar con dos en fila: salen las que faltan', async () => {
+  sheet = empty('ROUND_POINTS');
+  const round = (number: number, points: number) => ({
+    id: `clave-${number}`,
+    number,
+    values: [701, 702, 703].map((sideId) => ({ sideId, points, won: false, extras: null })),
+  });
+  save('/entries', { values: round(1, 10).values });
+  localStorage.setItem(
+    `draft_board_u${account}_g9`,
+    JSON.stringify({
+      match: '501',
+      sides: '701,702,703',
+      forms: { unsent: { value: [round(1, 10), round(2, 20)], base: '', saved: '' } },
+    }),
+  );
+  show('/partida?m=501');
+  expect(await screen.findByText('Falta la ronda 2: 20 · 20 · 20')).toBeInTheDocument();
+  expect(screen.queryByText(/ronda 1: 10/)).not.toBeInTheDocument();
+  fireEvent.click(button('Reintentar'));
+  await open(0);
+  expect(rounds()[0].body.clientRequestId).toBe('clave-2');
+});
+
+it('la que iba detrás de la que llega a la meta: ni «otro» la ha guardado ni se puede reintentar', async () => {
+  sheet = empty('ROUND_POINTS', { target: 50 });
+  show('/partida?m=501');
+  await screen.findByLabelText('Puntos de Ana');
+  write(60);
+  fireEvent.click(button('Apuntar'));
+  write(7);
+  await settle();
+  fireEvent.click(button('Apuntar'));
+  write(1);
+  sheet = { ...sheet, state: { ...sheet.state, finished: true } };
+  await open(0);
+  expect(await screen.findByText('Ya decidida, sin la ronda 2: 7 · 8 · 9')).toBeInTheDocument();
+  expect(screen.getByText('La partida ya está decidida: esto no está guardado.')).toBeVisible();
+  expect(screen.queryByText(/Otro ya/)).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Reintentar' })).not.toBeInTheDocument();
 });
