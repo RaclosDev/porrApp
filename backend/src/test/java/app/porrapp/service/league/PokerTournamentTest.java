@@ -389,6 +389,28 @@ class PokerTournamentTest {
     }
 
     @Test
+    void morePlacesThanPlayersNeverBlocksTheCloseAndTheOrphanPrizeIsLeftApart() {
+        var session = activeSession();
+        var rules = session.getSettings();
+        var three = new Settings(1000, 100, null, null, List.of(50, 30, 20), rules.levels());
+        session.setSettings(three);
+        PokerTournament.removeEntry(session, 3L);
+        // Con un premio de más se guardan los demás ajustes, pero no se añade otro.
+        PokerTournament.editLive(session, new Settings(2000, 100, null, null, List.of(50, 30, 20), rules.levels()), 1000);
+        assertThatThrownBy(() -> PokerTournament.editLive(session,
+                new Settings(2000, 100, null, null, List.of(40, 30, 20, 10), rules.levels()), 1000))
+                .hasMessageStartingWith("Hay más puestos premiados que jugadores");
+        assertThatThrownBy(() -> PokerTournament.apply(session,
+                new Command(Action.SET_PRIZES, 0L, null, null, List.of(60, 30, 10)), 1000))
+                .hasMessageStartingWith("Hay más puestos premiados que jugadores");
+        PokerTournament.apply(session, new Command(Action.ELIMINATE, 0L, 2L), 1000);
+        PokerTournament.apply(session, new Command(Action.CLOSE, 0L, null, null, List.of(50, 30, 20)), 1000);
+        var closed = PokerTournament.view(session, 1000);
+        assertThat(closed.results()).extracting(Result::prizeCents).containsExactly(2000L, 1200L);
+        assertThat(closed.leftoverCents()).isEqualTo(800);
+    }
+
+    @Test
     void theLastPlayerInPlayCannotBeRemovedFromTheTable() {
         var session = activeSession();
         session.setEliminations(List.of(3L, 2L));
@@ -429,8 +451,11 @@ class PokerTournamentTest {
         session.setSettings(new Settings(101, 100, new Extra(100, 100, 1, 1), null,
                 List.of(70, 30), List.of(new BlindLevel(10, 1, 2, 0), new BlindLevel(10, 2, 4, 0))));
         session.setBlindClock(new BlindClock(1, 600001L, 600000));
-        PokerTournament.apply(session, Command.setExtras(0L, 1L, 5, 2), 1000);
-        assertThat(session.getEntries().getFirst()).extracting(Entry::rebuys, Entry::addOns).containsExactly(5, 2);
+        // Un add-on que el torneo no tiene no se puede sumar: no pagaría nada y daría puntos.
+        assertThatThrownBy(() -> PokerTournament.apply(session, Command.setExtras(0L, 1L, 5, 2), 1000))
+                .isInstanceOf(BusinessException.class).hasMessage("Este torneo no tiene add-ons");
+        PokerTournament.apply(session, Command.setExtras(0L, 1L, 5, 0), 1000);
+        assertThat(session.getEntries().getFirst()).extracting(Entry::rebuys, Entry::addOns).containsExactly(5, 0);
         PokerTournament.apply(session, Command.setExtras(0L, 1L, 0, 0), 1000);
         assertThat(session.getEntries().getFirst()).extracting(Entry::rebuys, Entry::addOns).containsExactly(0, 0);
         assertThatThrownBy(() -> PokerTournament.apply(session, Command.setExtras(0L, 9L, 1, 1), 1000))

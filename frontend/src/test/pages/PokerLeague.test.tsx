@@ -16,6 +16,7 @@ import { ApiError } from '../../services/apiError';
 import { request } from '../../services/http';
 import { confirmAction } from '../../utils/confirmAction';
 import { euros } from '../../components/poker/pokerFormat';
+import { historySettled } from '../historySettled';
 import { getSelectMenu, optionLabels, chooseOption, setValue } from '../selectMenu';
 
 /** Importe como lo deja toHaveTextContent, que normaliza el espacio no separable. */
@@ -68,7 +69,9 @@ const league: PokerLeagueData = {
   serverNow: 1_000,
 };
 
-beforeEach(() => {
+beforeEach(async () => {
+  sessionStorage.clear();
+  await historySettled();
   // resetAllMocks vacía el mock global de matchMedia y los hooks de movimiento lo consultan.
   window.matchMedia = vi.fn().mockImplementation((query: string) => ({
     matches: false,
@@ -1906,6 +1909,77 @@ it('con el dinero cambiado a mano en un torneo según entradas, el cierre propon
       .map((who) => dialog.getByLabelText(`Puntos para ${who}`))
       .map((input) => (input as HTMLInputElement).value),
   ).toEqual(['4', '3', '1']);
+});
+
+it('dos empatados en cabeza salen los dos primeros en el podio de Datos', () => {
+  const tied = {
+    ...session,
+    closedAt: 2,
+    results: [1, 2].map((playerId) => ({
+      playerId,
+      name: ['Ana', 'Luis'][playerId - 1],
+      rebuys: 0,
+      addOns: 0,
+      place: 1,
+      paidCents: 1000,
+      prizeCents: 1000,
+      points: 4,
+    })),
+  };
+  render(
+    <MemoryRouter>
+      <PokerStatistics sessions={[tied]} />
+    </MemoryRouter>,
+  );
+  const podium = within(screen.getByRole('list', { name: 'Podio de la liga por puntos' }));
+  expect(podium.getAllByText('1.º')).toHaveLength(2);
+});
+
+it('recargar tras perder la respuesta reintenta el mismo torneo y avisa si no entró lo último', async () => {
+  const opened = { ...session, id: 14, revision: 1, entries: [] };
+  const posts: { creationKey?: string }[] = [];
+  let answer = league;
+  api.mockImplementation((url: string, options?: { method?: string; json?: unknown }) => {
+    if (options?.method === 'POST') {
+      posts.push(options.json as { creationKey?: string });
+      answer = { ...league, upcoming: [session, opened] };
+      if (posts.length === 1) return Promise.reject(new Error('Sin conexión'));
+    }
+    return Promise.resolve(url.endsWith('/history') ? [] : answer);
+  });
+  const Address = () => <output>{useLocation().search}</output>;
+  const show = () =>
+    render(
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <MemoryRouter initialEntries={['/poker/mesa?nuevo=1']}>
+          <PokerLeague leagueId="8" view="table" />
+          <Address />
+          <Toaster />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+  const first = show();
+  await screen.findByRole('heading', { name: 'Preparar torneo' });
+  click('Siguiente');
+  click('Siguiente');
+  click('Abrir inscripciones');
+  await waitFor(() => expect(posts).toHaveLength(1));
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Abrir inscripciones' })).toBeEnabled(),
+  );
+  first.unmount();
+
+  show();
+  setValue(await screen.findByLabelText('Redondear a (€)'), '5');
+  click('Abrir inscripciones');
+  expect(await screen.findByText('?torneo=14')).toBeInTheDocument();
+  expect(posts[1].creationKey).toBe(posts[0].creationKey);
+  expect(
+    await screen.findByText('El torneo ya estaba abierto: revisa si tiene tus últimos cambios.'),
+  ).toBeInTheDocument();
+  expect(sessionStorage).toHaveLength(0);
 });
 
 it('si se pierde la respuesta al abrir inscripciones, el reintento es el mismo torneo', async () => {

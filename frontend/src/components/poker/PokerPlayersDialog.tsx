@@ -1,6 +1,7 @@
 import PeopleListDialog from '../PeopleListDialog';
 import { RosterAvatar, RosterName } from '../RosterFaces';
 import type { PokerPlayer } from '../../services/endpoints/poker';
+import { playerNote } from './pokerFormat';
 
 /**
  * Los jugadores de la liga de póker en la misma hoja que los participantes de las porras, con los
@@ -24,7 +25,7 @@ export default function PokerPlayersDialog({
       userId: player.userId,
       name: player.name,
       avatarUrl: player.avatarUrl ?? null,
-      badge: player.guest ? 'Invitado' : undefined,
+      badge: playerNote(player),
       avatar: <RosterAvatar playerId={player.id} name={player.name} size={36} zoomable named />,
       label: <RosterName className="sheet-person-name" playerId={player.id} name={player.name} />,
     }));

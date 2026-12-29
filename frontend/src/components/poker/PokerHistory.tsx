@@ -573,6 +573,7 @@ export function PokerStatistics({
             label="Podio de la liga por puntos"
             places={standings.slice(0, 3).map((row) => ({
               playerId: row.playerId,
+              place: row.rank,
               name: row.name,
               value: standingLabel(row),
             }))}

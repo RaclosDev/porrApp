@@ -78,7 +78,7 @@ public class ScoreboardRoster {
     void takeAccountName(ScoreTrackerPlayer player, UserAccount account, List<ScoreTrackerPlayer> others) {
         String newName = freeName(displayName(account), others);
         player.setName(newName);
-        sessions.findByLeagueIdAndClosedAtIsNullOrderByScheduledOnAscIdAsc(player.getLeagueId()).forEach(session ->
+        sessions.findByLeagueIdAndClosedAtIsNullOrderByScheduledOnAscStartTimeAscIdAsc(player.getLeagueId()).forEach(session ->
                 session.setEntries(session.getEntries().stream()
                         .map(entry -> entry.playerId() == player.getId() ? entry.renamed(newName) : entry)
                         .toList()));
@@ -95,7 +95,7 @@ public class ScoreboardRoster {
         // El mismo bloqueo que las órdenes de póker, antes de leer los torneos.
         leagues.findWithLockById(leagueId);
         players.findByLeagueIdAndUserId(leagueId, userId).ifPresent(player -> {
-            for (var session : sessions.findByLeagueIdAndClosedAtIsNullOrderByScheduledOnAscIdAsc(leagueId)) {
+            for (var session : sessions.findByLeagueIdAndClosedAtIsNullOrderByScheduledOnAscStartTimeAscIdAsc(leagueId)) {
                 List<Entry> staying = session.getEntries().stream()
                         .filter(entry -> entry.playerId() != player.getId()).toList();
                 if (session.getStartedAt() != null || staying.size() == session.getEntries().size()) continue;

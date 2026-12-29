@@ -38,14 +38,14 @@ class ScoreboardRosterRenameTest {
         session.setEntries(List.of(new Entry(3L, "Acacio Del campo", 1, 0, null)));
         when(players.findByUserIdOrderByLeagueIdAsc(7L)).thenReturn(List.of(player));
         when(players.findByLeagueIdOrderByPositionAsc(9L)).thenReturn(List.of(player));
-        when(sessions.findByLeagueIdAndClosedAtIsNullOrderByScheduledOnAscIdAsc(9L)).thenReturn(List.of(session));
+        when(sessions.findByLeagueIdAndClosedAtIsNullOrderByScheduledOnAscStartTimeAscIdAsc(9L)).thenReturn(List.of(session));
 
         roster.memberRenamed(account, "Acacio Del campo");
 
         // Con la liga bloqueada antes de leer la mesa: una orden de póker a la vez no se pierde.
         var order = org.mockito.Mockito.inOrder(leagues, sessions);
         order.verify(leagues).findWithLockById(9L);
-        order.verify(sessions).findByLeagueIdAndClosedAtIsNullOrderByScheduledOnAscIdAsc(9L);
+        order.verify(sessions).findByLeagueIdAndClosedAtIsNullOrderByScheduledOnAscStartTimeAscIdAsc(9L);
         assertThat(player.getName()).isEqualTo("Ak");
         assertThat(session.getEntries()).singleElement().satisfies(entry -> {
             assertThat(entry.name()).isEqualTo("Ak");

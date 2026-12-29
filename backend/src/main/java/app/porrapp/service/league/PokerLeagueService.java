@@ -65,7 +65,7 @@ public class PokerLeagueService {
     public List<Session> history(String email, Long leagueId) {
         visible(leagueId, account(email).getId(), false);
         long now = System.currentTimeMillis();
-        return sessions.findByLeagueIdAndClosedAtIsNotNullOrderByScheduledOnDescIdDesc(leagueId).stream()
+        return sessions.findByLeagueIdAndClosedAtIsNotNullOrderByScheduledOnDescStartTimeDescIdDesc(leagueId).stream()
                 .map(session -> PokerTournament.view(session, now)).toList();
     }
 
@@ -130,17 +130,29 @@ public class PokerLeagueService {
         return changed(league, userId, session);
     }
 
+    /**
+     * Un invitado que se quitó y vuelve con el mismo nombre recupera sus torneos: de él no se guarda nada más que el
+     * nombre, y sin esto saldría dos veces en los datos. A quien entra con cuenta se le pregunta (ver {@link #claimPlayer}).
+     */
     private ScoreTrackerPlayer createGuest(Long leagueId, String name) {
         List<ScoreTrackerPlayer> existing = players.findByLeagueIdOrderByPositionAsc(leagueId);
         if (existing.size() >= ScoreboardRoster.MAX_POKER_ROSTER) {
             throw BusinessException.badRequest("La liga ha alcanzado el máximo de jugadores");
         }
         String clean = name.strip().replaceAll("\\s+", " ");
+        if (clean.isEmpty()) throw BusinessException.badRequest("Escribe el nombre del invitado");
         if (existing.stream().anyMatch(player -> player.getName().equalsIgnoreCase(clean))) {
             throw BusinessException.conflict("Ya hay un jugador con ese nombre");
         }
-        return players.save(ScoreTrackerPlayer.builder()
+        ScoreTrackerPlayer guest = players.save(ScoreTrackerPlayer.builder()
                 .leagueId(leagueId).name(clean).position(existing.size()).build());
+        var roster = existing.stream().map(ScoreTrackerPlayer::getId).collect(java.util.stream.Collectors.toSet());
+        for (PokerSession session : sessions.findByLeagueId(leagueId)) {
+            session.getEntries().stream()
+                    .filter(entry -> !roster.contains(entry.playerId()) && entry.name().equalsIgnoreCase(clean))
+                    .findFirst().ifPresent(entry -> handOver(session, entry.playerId(), guest));
+        }
+        return guest;
     }
 
     /**
@@ -158,7 +170,7 @@ public class PokerLeagueService {
         if (guest.getUserId() != null) {
             throw BusinessException.conflict("Ese jugador tiene cuenta: quítalo desde los miembros de la liga");
         }
-        boolean signedUp = sessions.findByLeagueIdAndClosedAtIsNullOrderByScheduledOnAscIdAsc(leagueId).stream()
+        boolean signedUp = sessions.findByLeagueIdAndClosedAtIsNullOrderByScheduledOnAscStartTimeAscIdAsc(leagueId).stream()
                 .anyMatch(session -> session.getEntries().stream().anyMatch(entry -> entry.playerId() == playerId));
         if (signedUp) {
             throw BusinessException.conflict("Está apuntado a un torneo abierto: quítalo antes de ese torneo");
@@ -338,7 +350,7 @@ public class PokerLeagueService {
                                 + (request.time() == null ? "" : " a las " + request.time().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")))
                                 + (session.getPlaceName() == null ? "" : " · " + session.getPlaceName())
                                 + ". Apúntate y confirma tu asistencia.",
-                        "/?group=" + leagueId, "poker-scheduled-" + session.getId()),
+                        "/?group=" + leagueId + "&torneo=" + session.getId(), "poker-scheduled-" + session.getId()),
                 System.currentTimeMillis() + 24 * 60 * 60 * 1000L));
         live.changed(league);
         return view(league, userId);
@@ -532,7 +544,7 @@ public class PokerLeagueService {
         League league = editor(leagueId, userId);
         PokerSession session = closedSession(league, sessionId);
         checkRevision(session, revision);
-        boolean latest = sessions.findByLeagueIdAndClosedAtIsNotNullOrderByScheduledOnDescIdDesc(leagueId).stream()
+        boolean latest = sessions.findByLeagueIdAndClosedAtIsNotNullOrderByScheduledOnDescStartTimeDescIdDesc(leagueId).stream()
                 .allMatch(other -> other.getClosedAt() <= session.getClosedAt());
         if (!latest) throw BusinessException.conflict("Solo se puede reabrir el último torneo cerrado");
         if (System.currentTimeMillis() - session.getClosedAt() > REOPEN_WINDOW_MS) {
@@ -550,7 +562,7 @@ public class PokerLeagueService {
         League league = leagues.findWithLockById(leagueId).orElse(null);
         if (league == null) return;
         boolean advanced = false;
-        for (PokerSession session : sessions.findByLeagueIdAndClosedAtIsNullOrderByScheduledOnAscIdAsc(leagueId)) {
+        for (PokerSession session : sessions.findByLeagueIdAndClosedAtIsNullOrderByScheduledOnAscStartTimeAscIdAsc(leagueId)) {
             BlindClock previous = session.getBlindClock();
             // Con el torneo ya ganado no hay más niveles que anunciar.
             if (previous == null || PokerTournament.won(session)) continue;
@@ -704,10 +716,11 @@ public class PokerLeagueService {
                 .findFirst().orElse(null);
         Long myPlayerId = mine == null ? null : mine.getId();
         // Primero los que están en juego; después los programados, del más próximo al más lejano.
-        List<Session> upcoming = sessions.findByLeagueIdAndClosedAtIsNullOrderByScheduledOnAscIdAsc(id).stream()
+        List<Session> upcoming = sessions.findByLeagueIdAndClosedAtIsNullOrderByScheduledOnAscStartTimeAscIdAsc(id).stream()
                 .sorted(java.util.Comparator.comparing(session -> session.getStartedAt() == null))
                 .map(session -> PokerTournament.view(session, now)).toList();
         Session current = upcoming.isEmpty() ? null : upcoming.get(0);
+        var members = new java.util.HashSet<>(memberships.findUserIdsByLeagueId(id));
         Map<Long, String> avatars = new HashMap<>();
         users.findAllById(rosterEntries.stream().map(ScoreTrackerPlayer::getUserId).filter(Objects::nonNull).toList())
                 .forEach(user -> avatars.put(user.getId(), user.getAvatarUrl()));
@@ -718,7 +731,8 @@ public class PokerLeagueService {
                 .map(player -> new Player(player.getId(), player.getName(), player.getUserId() == null,
                         player.getUserId(), avatars.get(player.getUserId()),
                         player.getUserId() != null && !player.isCreatedForAccount()
-                                && !player.getUserId().equals(league.getAdminUserId()))).toList(),
+                                && !player.getUserId().equals(league.getAdminUserId()),
+                        player.getUserId() != null && !members.contains(player.getUserId()))).toList(),
                 current, upcoming, now, canSayWho(league, userId, mine, rosterEntries));
     }
 }

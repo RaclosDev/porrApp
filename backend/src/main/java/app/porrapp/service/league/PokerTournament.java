@@ -51,6 +51,11 @@ final class PokerTournament {
                 || !fits(before.addOn(), settings.addOn(), entry.addOns()))) {
             throw BusinessException.badRequest("Hay recompras o extras de fichas apuntados que ya no caben. Quítalos antes");
         }
+        // Si ya sobraban premios (se quitó a alguien), el resto de los ajustes se puede guardar igual.
+        if (!settings.byEntries() && settings.prizePlaces() > session.getEntries().size()
+                && (before.byEntries() || settings.prizePlaces() > before.prizePlaces())) {
+            throw BusinessException.badRequest(MORE_PRIZES_THAN_PLAYERS);
+        }
         session.setSettings(settings);
         checkAmountsFit(settings.prizeAmounts(), pot(session));
         if (clock != null && clock.remainingMs() > 0) {
@@ -141,7 +146,9 @@ final class PokerTournament {
             case SET_CLOCK -> setClock(session, command, clock, now);
             case SET_ELIMINATIONS -> setEliminations(session, command.order());
             case CLOSE -> {
-                if (command.prizeShares() != null || command.prizeAmounts() != null) {
+                // El reparto que ya había no se vuelve a comprobar: si quitaron a alguien y hay más premios que
+                // jugadores, los que no tienen dueño quedan como sobrante.
+                if ((command.prizeShares() != null || command.prizeAmounts() != null) && !samePrizes(session, command)) {
                     setPrizes(session, command);
                 }
                 if (command.payouts() == null) checkAmountsFit(session.getSettings().prizeAmounts(), pot(session));
@@ -175,7 +182,10 @@ final class PokerTournament {
         }
     }
 
-    /** Edición del organizador: fija recompras y add-ons sin mirar el corte ni el límite (tope técnico 99). */
+    /**
+     * Edición del organizador: fija recompras y add-ons sin mirar el corte ni el límite (tope técnico 99). Los que el
+     * torneo no tiene no se pueden sumar: no pagarían nada y darían puntos.
+     */
     private static void setExtras(PokerSession session, Command command) {
         if (command.rebuys() == null || command.addOns() == null) {
             throw BusinessException.badRequest("Indica las recompras y los add-ons");
@@ -183,6 +193,13 @@ final class PokerTournament {
         Entry player = session.getEntries().stream()
                 .filter(entry -> command.playerId() != null && entry.playerId() == command.playerId()).findFirst()
                 .orElseThrow(() -> BusinessException.notFound("Jugador no encontrado"));
+        Settings settings = session.getSettings();
+        if (settings.rebuy() == null && command.rebuys() > player.rebuys()) {
+            throw BusinessException.conflict("Este torneo no tiene recompras");
+        }
+        if (settings.addOn() == null && command.addOns() > player.addOns()) {
+            throw BusinessException.conflict("Este torneo no tiene add-ons");
+        }
         replaceEntry(session, player.withExtras(command.rebuys(), command.addOns()));
         forgetComebacks(session, player.playerId());
         fitPrizes(session);
@@ -263,6 +280,16 @@ final class PokerTournament {
                 clock == null ? null : clock.won()));
     }
 
+    private static final String MORE_PRIZES_THAN_PLAYERS = "Hay más puestos premiados que jugadores. Ajusta el reparto";
+
+    /** El reparto que llega es el que ya tiene el torneo. */
+    private static boolean samePrizes(PokerSession session, Command command) {
+        Settings settings = session.getSettings();
+        if (settings.byEntries() || (command.prizeShares() == null) == (command.prizeAmounts() == null)) return false;
+        return command.prizeAmounts() != null ? command.prizeAmounts().equals(settings.prizeAmounts())
+                : settings.prizeAmounts() == null && command.prizeShares().equals(settings.prizeShares());
+    }
+
     /** Cambia el reparto en juego: por porcentajes o por cantidades fijas que no superen el bote. */
     private static void setPrizes(PokerSession session, Command command) {
         boolean amounts = command.prizeAmounts() != null;
@@ -272,7 +299,7 @@ final class PokerTournament {
         if (!amounts) validateShares(command.prizeShares());
         int places = amounts ? command.prizeAmounts().size() : command.prizeShares().size();
         if (places > session.getEntries().size()) {
-            throw BusinessException.badRequest("Hay más puestos premiados que jugadores. Ajusta el reparto");
+            throw BusinessException.badRequest(MORE_PRIZES_THAN_PLAYERS);
         }
         if (amounts) checkAmountsFit(command.prizeAmounts(), pot(session));
         Settings old = session.getSettings();
@@ -425,7 +452,7 @@ final class PokerTournament {
         int count = session.getEntries().size();
         if (count < 2) throw BusinessException.badRequest("Confirma al menos dos jugadores");
         if (!session.getSettings().byEntries() && count < session.getSettings().prizePlaces()) {
-            throw BusinessException.badRequest("Hay más puestos premiados que jugadores. Ajusta el reparto");
+            throw BusinessException.badRequest(MORE_PRIZES_THAN_PLAYERS);
         }
         long duration = duration(session.getSettings().levels().getFirst());
         // Empieza parado: la mesa se sienta con calma y el reloj arranca cuando alguien le da.

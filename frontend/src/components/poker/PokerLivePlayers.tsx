@@ -5,6 +5,7 @@ import {
   setPokerAttendance,
   type PokerLeagueData,
   type PokerSession,
+  type PokerSettings,
 } from '../../services/endpoints/poker';
 import { useCloseWhen } from '../../hooks/useCloseWhen';
 import { confirmAction } from '../../utils/confirmAction';
@@ -13,9 +14,9 @@ import PokerLateEntry from './PokerLateEntry';
 import SheetDialog from '../SheetDialog';
 import TrackerAddPlayer from '../tracker/TrackerAddPlayer';
 import type { PokerEditCommand } from './PokerEditMode';
-import { withExtras } from './pokerOptimistic';
+import { openSessions, withExtras } from './pokerOptimistic';
 import { RosterAvatar } from '../RosterFaces';
-import { euros } from './pokerFormat';
+import { euros, playerNote } from './pokerFormat';
 
 interface Props {
   league: PokerLeagueData;
@@ -48,10 +49,31 @@ export default function PokerLivePlayers({ league, session, busy, change, editor
       });
       if (!confirmed) return;
     }
-    const removed = await change(() => setPokerAttendance(league.id, session.id, false, playerId));
+    const amounts = session.settings.prizeAmounts;
+    const tableOf = (data: PokerLeagueData) =>
+      openSessions(data).find(({ id }) => id === session.id);
+    /** El reparto al quedarse sin él: con menos bote, las cantidades fijas pueden haber dejado de caber. */
+    let without: PokerSettings | undefined;
+    const removed = await change(async () => {
+      const data = await setPokerAttendance(league.id, session.id, false, playerId);
+      without = tableOf(data)?.settings;
+      return data;
+    });
     if (removed && restorable) {
       undoToast(`${name} fuera de la mesa`, async () => {
-        await change(() => setPokerAttendance(league.id, session.id, true, playerId));
+        await change(async () => {
+          const data = await setPokerAttendance(league.id, session.id, true, playerId);
+          const back = tableOf(data);
+          // Vuelven con él, salvo que alguien haya cambiado el reparto entre medias.
+          const lost =
+            amounts &&
+            back &&
+            !back.settings.prizeAmounts &&
+            JSON.stringify(back.settings) === JSON.stringify(without);
+          return lost
+            ? pokerCommand(league.id, back, 'SET_PRIZES', undefined, { prizeAmounts: amounts })
+            : data;
+        });
       });
     }
   }
@@ -136,37 +158,40 @@ export default function PokerLivePlayers({ league, session, busy, change, editor
                 <div className="poker-edit-extras">
                   {(
                     [
-                      ['Recompras', 'rebuys', 'Una recompra'],
-                      ['Add-ons', 'addOns', 'Un add-on'],
+                      ['Recompras', 'rebuys', 'Una recompra', rebuy],
+                      ['Add-ons', 'addOns', 'Un add-on', addOn],
                     ] as const
-                  ).map(([label, field, one]) => (
-                    <div key={field} className="poker-edit-counter">
-                      <span>{label}</span>
-                      <div
-                        className="poker-edit-stepper"
-                        role="group"
-                        aria-label={`${label} de ${entry.name}`}
-                      >
-                        <button
-                          type="button"
-                          aria-label={`${one} menos a ${entry.name}`}
-                          disabled={busy || entry[field] === 0}
-                          onClick={() => void setExtras(entry.playerId, field, entry[field] - 1)}
+                  )
+                    // Los que el torneo no tiene no se suman; si quedó alguno apuntado, se puede quitar.
+                    .filter(([, field, , allowed]) => allowed || entry[field] > 0)
+                    .map(([label, field, one, allowed]) => (
+                      <div key={field} className="poker-edit-counter">
+                        <span>{label}</span>
+                        <div
+                          className="poker-edit-stepper"
+                          role="group"
+                          aria-label={`${label} de ${entry.name}`}
                         >
-                          <Minus size={18} strokeWidth={2} aria-hidden="true" />
-                        </button>
-                        <output aria-label={`${label} de ${entry.name}`}>{entry[field]}</output>
-                        <button
-                          type="button"
-                          aria-label={`${one} más a ${entry.name}`}
-                          disabled={busy || entry[field] >= MAX_EXTRAS}
-                          onClick={() => void setExtras(entry.playerId, field, entry[field] + 1)}
-                        >
-                          <Plus size={18} strokeWidth={2} aria-hidden="true" />
-                        </button>
+                          <button
+                            type="button"
+                            aria-label={`${one} menos a ${entry.name}`}
+                            disabled={busy || entry[field] === 0}
+                            onClick={() => void setExtras(entry.playerId, field, entry[field] - 1)}
+                          >
+                            <Minus size={18} strokeWidth={2} aria-hidden="true" />
+                          </button>
+                          <output aria-label={`${label} de ${entry.name}`}>{entry[field]}</output>
+                          <button
+                            type="button"
+                            aria-label={`${one} más a ${entry.name}`}
+                            disabled={busy || !allowed || entry[field] >= MAX_EXTRAS}
+                            onClick={() => void setExtras(entry.playerId, field, entry[field] + 1)}
+                          >
+                            <Plus size={18} strokeWidth={2} aria-hidden="true" />
+                          </button>
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    ))}
                 </div>
               )}
             </li>
@@ -188,7 +213,7 @@ export default function PokerLivePlayers({ league, session, busy, change, editor
                     <RosterAvatar playerId={player.id} name={player.name} size={36} />
                     <span>
                       {player.name}
-                      {player.guest && <small>Invitado</small>}
+                      {playerNote(player) && <small>{playerNote(player)}</small>}
                     </span>
                     <button
                       type="button"

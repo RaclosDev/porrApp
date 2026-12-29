@@ -264,7 +264,7 @@ class PokerLeagueIntegrationTest {
         assertThat(send("PUT", "/api/groups/" + league.id() + "/members/" + organizer.getId() + "/role", creator,
                 java.util.Map.of("role", "ORGANIZER")).statusCode()).isEqualTo(200);
         String path = "/api/poker/" + league.id();
-        var settings = new Settings(1000, 10000, null, null, List.of(100),
+        var settings = new Settings(1000, 10000, new Extra(1000, 10000, 1, 1), new Extra(1000, 10000, 1, 1), List.of(100),
                 List.of(new BlindLevel(15, 25, 50, 0), new BlindLevel(15, 50, 100, 0)));
         var current = decode(send("POST", path + "/sessions", creator,
                 new CreateSession(LocalDate.of(2026, 12, 18), settings)), 201).current();
@@ -291,6 +291,8 @@ class PokerLeagueIntegrationTest {
                 Command.swap(clock.revision(), marta, null, "Lauri")).statusCode()).isEqualTo(403);
         assertThat(send("POST", tournament + "/commands", creator,
                 Command.swap(clock.revision(), marta, creatorId, null)).statusCode()).isEqualTo(409);
+        assertThat(send("POST", tournament + "/commands", creator,
+                Command.swap(clock.revision(), marta, null, "   ")).statusCode()).isEqualTo(400);
         var swapped = decode(send("POST", tournament + "/commands", creator,
                 Command.swap(clock.revision(), marta, null, "Lauri")), 200).current();
         assertThat(swapped.entries().get(1)).extracting(Entry::name, Entry::rebuys).containsExactly("Lauri", 3);
@@ -1015,6 +1017,8 @@ class PokerLeagueIntegrationTest {
         assertThat(names(path, creator).get(nextId)).containsExactlyInAnyOrder("Queda", "Expulsada", "Borrada");
         assertThat(send("DELETE", "/api/groups/" + league.id() + "/members/" + expelled.getId(), creator, null).statusCode()).isEqualTo(200);
         assertThat(names(path, creator).get(nextId)).containsExactlyInAnyOrder("Queda", "Borrada");
+        assertThat(decode(send("GET", path, creator, null), 200).players()).filteredOn(Player::left)
+                .extracting(Player::name).containsExactlyInAnyOrder("Sale", "Expulsada");
         deletion.deleteAccount(erased.getGoogleEmail());
 
         assertThat(names(path, creator).get(nextId)).containsExactly("Queda");
@@ -1027,6 +1031,56 @@ class PokerLeagueIntegrationTest {
                     assertThat(player.guest()).isTrue();
                 });
         assertThat(users.findByGoogleEmail(erased.getGoogleEmail())).isEmpty();
+    }
+
+    @Test
+    void aGuestRemovedAndAddedAgainKeepsTheirTournaments() throws Exception {
+        var creator = user("Vuelven");
+        var league = decode(send("POST", "/api/poker", creator, new CreateLeague("Vuelven", UUID.randomUUID())), 201);
+        String path = "/api/poker/" + league.id();
+        long before = playAndClose(path, creator, "Dani");
+        long other = playAndClose(path, creator, "Eva");
+        var closed = history(send("GET", path + "/history", creator, null));
+        decode(send("DELETE", path + "/players/" + before, creator, null), 200);
+
+        long again = decode(send("POST", newTournament(path, creator) + "/guests", creator, new Guest("dani")), 201)
+                .players().stream().filter(player -> player.name().equals("dani")).findFirst().orElseThrow().id();
+
+        assertThat(again).isNotEqualTo(before);
+        var now = history(send("GET", path + "/history", creator, null));
+        assertThat(now.stream().flatMap(session -> session.results().stream()).map(Result::playerId).toList())
+                .contains(again, other).doesNotContain(before);
+        assertThat(now.stream().map(session -> session.results().stream().map(row -> List.of(row.place(),
+                row.prizeCents(), row.points())).toList()).toList())
+                .isEqualTo(closed.stream().map(session -> session.results().stream().map(row -> List.of(row.place(),
+                        row.prizeCents(), row.points())).toList()).toList());
+    }
+
+    @Test
+    void theSameDayGoesByTimeNotByWhichWasCreatedFirst() throws Exception {
+        var creator = user("Horas");
+        var league = decode(send("POST", "/api/poker", creator, new CreateLeague("Horas", UUID.randomUUID())), 201);
+        String path = "/api/poker/" + league.id();
+        var settings = new Settings(1000, 10000, null, null, List.of(100), List.of(new BlindLevel(15, 25, 50, 0)));
+        for (var time : java.util.Arrays.asList(java.time.LocalTime.of(22, 0), null, java.time.LocalTime.of(17, 0))) {
+            decode(send("POST", path + "/sessions", creator,
+                    new CreateSession(LocalDate.of(2026, 12, 18), settings, null, time)), 201);
+        }
+        var open = decode(send("GET", path, creator, null), 200).upcoming();
+        assertThat(open).extracting(Session::time)
+                .containsExactly(java.time.LocalTime.of(17, 0), java.time.LocalTime.of(22, 0), null);
+        for (var session : open) {
+            String tournament = path + "/sessions/" + session.id();
+            decode(send("PUT", tournament + "/attendance", creator, new Attendance(null, true)), 200);
+            var ready = decode(send("POST", tournament + "/guests", creator, new Guest("Rival " + session.id())), 201)
+                    .upcoming().stream().filter(one -> one.id() == session.id()).findFirst().orElseThrow();
+            var playing = decode(send("POST", tournament + "/commands", creator,
+                    new Command(Action.START, ready.revision(), null)), 200).current();
+            var won = command(tournament, creator, playing, Action.ELIMINATE, playing.entries().getLast().playerId());
+            send("POST", tournament + "/commands", creator, new Command(Action.CLOSE, won.revision(), null));
+        }
+        assertThat(history(send("GET", path + "/history", creator, null))).extracting(Session::time)
+                .containsExactly(null, java.time.LocalTime.of(22, 0), java.time.LocalTime.of(17, 0));
     }
 
     private String newTournament(String path, UserAccount creator) throws Exception {

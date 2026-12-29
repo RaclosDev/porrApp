@@ -1,6 +1,6 @@
-import { useState } from 'react';
-import toast from 'react-hot-toast';
+import { useEffect, useRef, useState } from 'react';
 import type { PokerSession } from '../../../services/endpoints/poker';
+import { confirmAction } from '../../../utils/confirmAction';
 import AnimatedNumber from '../../AnimatedNumber';
 import { RosterAvatar } from '../../RosterFaces';
 import { BagIcon, BulletIcon } from '../PokerBadges';
@@ -27,6 +27,17 @@ interface Props {
   onCommand: SendCommand;
 }
 
+const prizeList = (prizes: number[]) =>
+  prizes.map((prize, index) => `${index + 1}.º ${euros(prize)}`).join(' · ');
+
+/** Cómo se reparte ahora, para saber si otra persona lo ha cambiado. */
+const splitOf = ({ settings }: PokerSession) =>
+  JSON.stringify([
+    settings.prizeShares,
+    settings.prizeAmounts ?? null,
+    Boolean(settings.prizesByEntries),
+  ]);
+
 /** El bote, lo que se lleva cada puesto y las reglas de recompra; quien organiza cambia el reparto aquí. */
 export default function PokerLivePrizes({
   session,
@@ -45,15 +56,30 @@ export default function PokerLivePrizes({
   const leftover = session.potCents - sharesTotal(session.prizes);
 
   /** El reparto del que parte lo que se está cambiando. */
-  const now = JSON.stringify([session.settings.prizeShares, prizeAmounts]);
-  const [opened, setOpened] = useState(now);
+  const [opened, setOpened] = useState(() => splitOf(session));
+  const latest = useRef(session);
+  useEffect(() => {
+    latest.current = session;
+  });
 
   async function savePrizes() {
     if (!draft || !draftValid(draft, session.potCents)) return;
-    if (opened !== now) {
-      setOpened(now);
-      toast.error('Otra persona ha cambiado el reparto. Revisa y guarda de nuevo.');
-      return;
+    // Lo que otra persona acaba de poner no se borra sin decir qué es, aunque cambie mientras se pregunta.
+    for (let seen = opened; seen !== splitOf(latest.current);) {
+      const { prizes, potCents } = latest.current;
+      seen = splitOf(latest.current);
+      const sure = await confirmAction({
+        title: 'Otra persona ha cambiado el reparto',
+        message: '¿Lo cambias por el tuyo?',
+        details: [
+          `El suyo: ${prizeList(prizes)}`,
+          `El tuyo: ${prizeList(draftPrizes(draft, potCents))}`,
+        ],
+        confirmLabel: 'Guardar el mío',
+        tone: 'neutral',
+      });
+      if (!sure) return;
+      setOpened(seen);
     }
     // Si no se guarda, el editor sigue abierto con lo escrito para reintentarlo.
     if (await onCommand('SET_PRIZES', undefined, prizeCommand(draft))) onDraft(null);
@@ -103,6 +129,11 @@ export default function PokerLivePrizes({
           );
         })}
       </ol>
+      {session.prizes.length > session.entries.length && (
+        <p className="poker-total is-off" role="alert">
+          Hay {session.prizes.length} premios para {session.entries.length} jugadores.
+        </p>
+      )}
       {leftover > 0 && (
         <p className="poker-history-leftover">
           <span>Sobran</span> <strong>{euros(leftover)}</strong>
@@ -152,10 +183,7 @@ export default function PokerLivePrizes({
             />
             {draftValid(draft, session.potCents) && (
               <p className="poker-note">
-                Quedaría:{' '}
-                {draftPrizes(draft, session.potCents)
-                  .map((prize, index) => `${index + 1}.º ${euros(prize)}`)
-                  .join(' · ')}
+                Quedaría: {prizeList(draftPrizes(draft, session.potCents))}
               </p>
             )}
             <div className="poker-actions">
@@ -182,7 +210,7 @@ export default function PokerLivePrizes({
             className="poker-link-btn poker-prize-edit"
             disabled={busy}
             onClick={() => {
-              setOpened(now);
+              setOpened(splitOf(session));
               onDraft(draftFromSettings(session.settings, session.prizes, true));
             }}
           >

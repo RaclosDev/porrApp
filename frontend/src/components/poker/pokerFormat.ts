@@ -364,6 +364,10 @@ export function pokerStandings(history: PokerSession[], roster: PokerNames = [])
   });
 }
 
+/** Lo que se dice junto al nombre de quien no es un miembro de la liga. */
+export const playerNote = ({ guest, left }: { guest: boolean; left?: boolean }) =>
+  guest ? 'Invitado' : left ? 'Fuera de la liga' : undefined;
+
 /** Jugadores por torneo: el mismo tope que el servidor. */
 const POKER_MAX_ENTRIES = 100;
 
