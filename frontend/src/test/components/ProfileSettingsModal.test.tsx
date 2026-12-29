@@ -62,6 +62,28 @@ it('blocks name editing and Escape while the profile update is pending', async (
   expect(name).toHaveValue('Ana nueva');
 });
 
+it('recargar con el nombre a medias pide confirmación; al completar el perfil, no', () => {
+  const reloadAsks = () => {
+    const event = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  useAppStore.setState({ userName: 'Ana', userId: '1' });
+  for (const onboarding of [false, true]) {
+    const { unmount } = render(
+      <MemoryRouter>
+        <QueryClientProvider client={new QueryClient()}>
+          <ProfileSettingsModal onClose={vi.fn()} onboarding={onboarding} />
+        </QueryClientProvider>
+      </MemoryRouter>,
+    );
+    expect(reloadAsks()).toBe(false);
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Ana nueva' } });
+    expect(reloadAsks()).toBe(!onboarding);
+    unmount();
+  }
+});
+
 it('borra la cuenta solo tras confirmar y cierra la sesión', async () => {
   useAppStore.setState({ userName: 'Ana', userId: '1' });
   vi.mocked(deleteMyAccount).mockResolvedValue({ status: 'success' });

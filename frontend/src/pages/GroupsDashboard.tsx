@@ -132,8 +132,8 @@ export default function GroupsDashboard() {
   const administerId = searchParams.get('administrar');
   const groupToAdminister =
     groups.find((group) => String(group.id) === administerId && isGroupAdmin(group)) ?? null;
-  // Quien vino de la portada vuelve a ella al cerrar, no se queda en Mis ligas.
-  const [backHome, setBackHome] = useState(false);
+  // La liga cuyo panel se abrió desde la portada: al cerrarlo se vuelve a ella. El de otra se queda aquí.
+  const [openedFromHome, setOpenedFromHome] = useState<Group['id'] | null>(null);
   const navigate = useNavigate();
   /** La portada es la entrada anterior, salvo que se abriera la dirección directamente. */
   const leaveToPrevious = () => {
@@ -143,7 +143,7 @@ export default function GroupsDashboard() {
   useEffect(() => {
     if (!groupToAdminister) return;
     setSelectedGroupForMembers(groupToAdminister);
-    setBackHome(searchParams.get('desde') === 'inicio');
+    setOpenedFromHome(searchParams.get('desde') === 'inicio' ? groupToAdminister.id : null);
     setSearchParams(
       (current) => {
         current.delete('administrar');
@@ -440,7 +440,7 @@ export default function GroupsDashboard() {
           currentUserId={userId}
           onClose={() => {
             setSelectedGroupForMembers(null);
-            if (backHome) leaveToPrevious();
+            if (openedFromHome === selectedGroupForMembers.id) leaveToPrevious();
           }}
           onCodeRegenerated={(newCode) => {
             setSelectedGroupForMembers((prev) =>

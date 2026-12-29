@@ -137,6 +137,33 @@ it('si te expulsan con el panel abierto, se cierra en vez de fallar al cargar lo
   await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Ajena' })).toBeNull());
 });
 
+it('si te expulsan del panel abierto desde la portada, cerrar el de otra liga no lleva a la portada', async () => {
+  appState.mockReturnValue(appStateWith({ isAuthenticated: true, userId: '7', userName: 'Ana' }));
+  const league = group({ id: 5, name: 'Ajena', adminUserId: 8, adminUserIds: [8, 7] });
+  const other = group({ id: 6, name: 'Otra', adminUserId: 8 });
+  vi.mocked(fetchMyGroups).mockResolvedValue([league, other]);
+  const client = new QueryClient();
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={['/mis-ligas?administrar=5&desde=inicio']}>
+        <Routes>
+          <Route path="/" element={<h1>Portada</h1>} />
+          <Route path="/mis-ligas" element={<GroupsDashboard />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  expect(await screen.findByRole('dialog', { name: 'Ajena' })).toBeInTheDocument();
+  act(() => void client.setQueryData(['myGroups', true], [other]));
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Ajena' })).toBeNull());
+
+  fireEvent.click(screen.getByRole('button', { name: 'Más opciones de Otra' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Miembros de Otra' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Cerrar administración de la liga' }));
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Otra' })).toBeNull());
+  expect(screen.getByRole('heading', { name: 'Mis ligas' })).toBeInTheDocument();
+});
+
 it('la cuota que cambia otro administrador llega al panel abierto', async () => {
   appState.mockReturnValue(appStateWith({ isAuthenticated: true, userId: '7', userName: 'Ana' }));
   const league = group({ id: 5, name: 'Mía', adminUserId: 7, entryFee: false });

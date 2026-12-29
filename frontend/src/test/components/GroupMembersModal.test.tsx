@@ -391,6 +391,25 @@ describe('GroupMembersModal', () => {
     await waitFor(() => expect(onDelete).toHaveBeenCalled());
   });
 
+  it('recargar con el nombre o las normas a medias pide confirmación; sin cambios, no', async () => {
+    const reloadAsks = () => {
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    setup();
+    fireEvent.click(await screen.findByRole('tab', { name: /General/ }));
+    const name = screen.getByLabelText('Nombre de la liga');
+    expect(reloadAsks()).toBe(false);
+    fireEvent.change(name, { target: { value: 'Otro nombre' } });
+    expect(reloadAsks()).toBe(true);
+    fireEvent.change(name, { target: { value: 'Liga de prueba' } });
+    expect(reloadAsks()).toBe(false);
+    fireEvent.click(screen.getByRole('tab', { name: /Normas/ }));
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Otras normas' } });
+    expect(reloadAsks()).toBe(true);
+  });
+
   it('pregunta antes de perder el importe de la cuota sin guardar, al cerrar y al cambiar de pestaña', async () => {
     const onClose = vi.fn();
     setup({ onClose, onEntryFeeChanged: vi.fn() });

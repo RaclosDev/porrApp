@@ -18,7 +18,7 @@ import { useInviteCode } from './league/useInviteCode';
 import { useLeagueMembersAdmin } from './league/useLeagueMembersAdmin';
 import { errorMessage } from '../utils/errors';
 import { confirmAction } from '../utils/confirmAction';
-import { leaveDialog } from '../utils/unsavedChanges';
+import { leaveDialog, useUnloadWarning } from '../utils/unsavedChanges';
 import { useDialogFocus } from '../hooks/useDialogFocus';
 import { useScoringEditor } from '../hooks/useScoringEditor';
 import { useSlideDirection } from '../hooks/useSlideDirection';
@@ -145,6 +145,7 @@ export default function GroupMembersModal({
   // Lo que se guarda con su propio botón (cuota, cierre): se pierde al cerrar y al cambiar de pestaña.
   const [hasSectionDraft, reportDraft] = useSectionDrafts();
   const losesChanges = isDirty || hasSectionDraft;
+  useUnloadWarning(losesChanges);
 
   const changeTab = async (next: AdminTab) => {
     if (
