@@ -4,6 +4,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, expect, it, vi } from 'vitest';
 import LeagueHomeDashboard from '../../components/Home/LeagueHomeDashboard';
+import { useAppStore } from '../../store/useAppStore';
 import type { Match } from '../../types/api';
 
 const navigate = vi.fn();
@@ -37,12 +38,14 @@ league();
 vi.mock('../../components/ActiveLeagueDropdown', () => ({ default: () => null }));
 vi.mock('../../hooks/useMatchVoters', () => ({ useMatchVoters: () => new Map() }));
 const lock = vi.hoisted(() => ({ state: {} as object }));
+const mine = vi.hoisted(() => ({ list: [] as object[] }));
 const fill = vi.hoisted(() => ({ needed: true }));
 vi.mock('../../hooks/useBracketToFill', () => ({ useBracketToFill: () => fill.needed }));
 vi.mock('../../services/api', async (original) => ({
   ...(await original<object>()),
   fetchMyLeagueSummaries: () => Promise.resolve([]),
   fetchCustomLockState: () => Promise.resolve(lock.state),
+  fetchMyPredictions: () => Promise.resolve(mine.list),
 }));
 vi.mock('../../hooks/useRoundParticipants', () => ({ useRoundParticipants: () => [] }));
 
@@ -165,7 +168,21 @@ it.each([
     { nextLockAt: '2026-12-02T17:00:00Z', anyLocked: true },
     false,
   ],
-])('torneo propio, cuándo cierra: %s', async (_, over, shown) => {
+  [
+    'con el cuadro a medias y un cruce cerrado no lo dice',
+    { nextLockAt: '2026-12-02T17:00:00Z', anyLocked: true, lockedPicks: [[true, false], [false]] },
+    false,
+    [['Betis', null], [null]],
+  ],
+  [
+    'con el cuadro entero y un cruce cerrado lo dice',
+    { nextLockAt: '2026-12-02T17:00:00Z', anyLocked: true, lockedPicks: [[true, false], [false]] },
+    true,
+    [['Betis', 'Rayo'], ['Rayo']],
+  ],
+])('torneo propio, cuándo cierra: %s', async (_, over, shown, customRounds?: unknown) => {
+  mine.list = customRounds ? [{ groupId: 10, data: { customRounds } }] : [];
+  useAppStore.setState({ activeGroupId: '10', isAuthenticated: true });
   lock.state = {
     lockedGroups: [],
     lockedPicks: [],
@@ -180,7 +197,7 @@ it.each([
   });
   renderDashboard();
   await screen.findByText('Tu puesto');
-  if (shown) expect(await screen.findByText(/^Cierra mié 2 dic, /)).toBeInTheDocument();
+  if (shown) expect(await screen.findByText(/ierr[ae] mié 2 dic, /)).toBeInTheDocument();
   else {
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(screen.queryByText(/ierr[ae] /)).toBeNull();

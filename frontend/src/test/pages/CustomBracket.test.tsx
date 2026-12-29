@@ -567,13 +567,19 @@ describe('CustomBracket', () => {
 
     it('empezado el primer cruce, dice que el cuadro ya no se puede rellenar', async () => {
       savedGroups();
-      lock({ lockedGroups: ['A'], lockedPicks: [[true, false], [false]], anyLocked: true });
+      lock({
+        lockedGroups: ['A'],
+        lockedPicks: [[true, false], [false]],
+        anyLocked: true,
+        nextLockAt: '2099-11-08T00:00:00',
+      });
       vi.mocked(api.fetchCustomMatches).mockResolvedValue([
         knockout(1, 'Rojos', 'Azules'),
         knockout(2, 'Verdes', 'Lilas'),
       ]);
       renderBracket();
       expect(await screen.findByText(/El cuadro ya ha empezado/)).toBeInTheDocument();
+      expect(screen.queryByText(/ierr[ae] /)).toBeNull();
       expect(screen.queryByRole('button', { name: 'Pasar a Verdes' })).toBeNull();
     });
   });
