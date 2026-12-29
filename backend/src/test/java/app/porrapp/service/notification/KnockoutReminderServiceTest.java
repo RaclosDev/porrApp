@@ -53,7 +53,7 @@ class KnockoutReminderServiceTest {
     }
 
     private static KnockoutReminderService service(MatchReminderSentRepository reminders, ReminderDelivery delivery) {
-        return new KnockoutReminderService(null, null, null, null, reminders, delivery);
+        return new KnockoutReminderService(null, null, null, null, reminders, delivery, null, null);
     }
 
     @Test
@@ -138,5 +138,12 @@ class KnockoutReminderServiceTest {
         assertEquals("Te faltan 2 series por predecir", series.title());
         assertTrue(series.body().startsWith("Los del parque"));
         assertEquals("Te faltan 2 eliminatorias por predecir", football.title());
+
+        var own = new KnockoutReminderService.Pending(1L, league, null, fixtures.get(0), START, false);
+        PushMessage ownBracket = service.message(List.of(own), START);
+        assertEquals("Te falta rellenar tu porra", ownBracket.title());
+        assertEquals("Los del parque · cierra a las 19:00", ownBracket.body());
+        assertEquals("Te faltan 2 predicciones", service.message(List.of(own,
+                new KnockoutReminderService.Pending(1L, league, ties.get(0), START, false)), START).title());
     }
 }

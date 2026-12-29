@@ -138,17 +138,22 @@ public class CustomLockService {
     public LockState state(Edition edition, Set<Long> frozen) {
         List<Match> all = edition.getCompetition() == null ? List.of()
                 : matches.findByCompetitionId(edition.getCompetition().getId());
-        return state(edition, all, frozen);
+        return state(edition, all, frozen, clock);
+    }
+
+    /** Cómo estará el cierre en ese momento si no cambia nada: para saber qué se cierra entonces. */
+    public LockState stateAt(Edition edition, List<Match> all, Set<Long> frozen, Instant moment) {
+        return state(edition, all, frozen, Clock.fixed(moment, ZONE));
     }
 
     /** Calcula el cierre que quedaría al quitar un partido, antes de modificar la base de datos. */
     public LockState stateWithoutMatch(Edition edition, Long matchId) {
         List<Match> remaining = matches.findByCompetitionId(edition.getCompetition().getId()).stream()
                 .filter(match -> !matchId.equals(match.getId())).toList();
-        return state(edition, remaining, Set.of());
+        return state(edition, remaining, Set.of(), clock);
     }
 
-    private LockState state(Edition edition, List<Match> all, Set<Long> frozen) {
+    private LockState state(Edition edition, List<Match> all, Set<Long> frozen, Clock clock) {
         if (edition.getPoolFormat() == PoolFormat.SEASON) return seasonState(edition, all);
         if (PoolFormat.isMatchBased(edition.getPoolFormat())) {
             // Por jornadas (y superviviente) cada partido se cierra por su cuenta: aquí solo interesa el criterio elegido.
