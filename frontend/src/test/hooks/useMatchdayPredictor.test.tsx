@@ -1,5 +1,5 @@
 import { appState, type AppState } from '../context/leagueDataMock';
-import { act, renderHook, waitFor } from '@testing-library/react';
+import { act, configure, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { MemoryRouter } from 'react-router-dom';
@@ -19,6 +19,9 @@ import type {
 import { withFightPick } from '../../utils/matchday';
 
 const navigate = vi.fn();
+
+// Los toques seguidos se envían juntos, hasta 3 s después.
+configure({ asyncUtilTimeout: 5000 });
 
 vi.mock('../../context/leagueData', () => import('../context/leagueDataMock'));
 vi.mock('../../services/api', () => ({
@@ -219,11 +222,13 @@ describe('useMatchdayPredictor: lo que ya pidió la portada', () => {
     await waitFor(() => expect(submissions()).toHaveLength(1));
     act(() => hook.result.current.handleQuickSign(1, '1'));
     await act(async () => save.resolve(saved));
-    await waitFor(() => expect(api.fetchMatchdayFixtures).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(api.fetchMatchdayFixtures).toHaveBeenCalledTimes(2), {
+      timeout: 9_000,
+    });
     expect(hook.result.current.predictionFor(1)).toMatchObject({ sign: '1' });
     await act(async () => refreshed.resolve([fixture(1, { predSign: '1' }), fixture(2)]));
     expect(hook.result.current.predictionFor(1)).toMatchObject({ sign: '1' });
-  });
+  }, 15_000);
 
   it('no la usa si algo la ha dejado vieja', async () => {
     const { client, open } = fromHome([fixture(1)]);
@@ -444,13 +449,15 @@ describe('useMatchdayPredictor: jornadas y partidos', () => {
 });
 
 describe('useMatchdayPredictor: guardado automático', () => {
-  it('elegir un signo lo guarda al momento y vacía el borrador', async () => {
+  it('elegir un signo lo guarda enseguida y vacía el borrador', async () => {
     const { result } = await loaded();
 
     act(() => result.current.handleQuickSign(1, 'X'));
 
     expect(result.current.predictionFor(1).sign).toBe('X');
-    expect(result.current.saveStatus).toBe('saving');
+    // «Guardado» no sale hasta que lo está.
+    expect(result.current.saveStatus).toBe('idle');
+    expect(result.current.pending(1)).toBe(true);
     await waitFor(() => expect(result.current.saveStatus).toBe('saved'));
     expect(submissions()).toEqual([['10', [signItem(1, 'X')]]]);
     expect(localStorage.getItem(DRAFT_KEY)).toBeNull();
