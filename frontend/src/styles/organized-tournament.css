@@ -138,11 +138,13 @@
   list-style: none;
   gap: 1rem;
 }
+/* Los colores del tema también en el cuadro, que no va dentro de un panel. */
 .tournament-match {
+  --ink: var(--text-main);
   padding: 1rem;
-  background: var(--paper, #f3ead4);
-  color: var(--ink, #29251f);
-  border: 1px solid var(--ink, #29251f);
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--ink);
   border-radius: 4px;
   overflow-wrap: anywhere;
 }
@@ -156,7 +158,10 @@
   font-size: 0.875rem;
 }
 .tournament-match .text-muted {
-  color: var(--ink, #29251f);
+  color: var(--ink);
+}
+.tournament-page .tournament-match .glass-btn {
+  background: var(--fill);
 }
 .tournament-winner {
   font-weight: 800;
