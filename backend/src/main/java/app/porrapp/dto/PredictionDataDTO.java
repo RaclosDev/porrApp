@@ -94,6 +94,7 @@ public class PredictionDataDTO {
     @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     private List<Long> knownSaves;
 
+    /**
      * Lo que falta respecto a {@link #knownRounds} se ha quitado a propósito. Las webs de antes del 29-12-2026 no lo
      * envían y podían mandar un cruce suelto sin haber cargado los demás. Solo de entrada.
      */
