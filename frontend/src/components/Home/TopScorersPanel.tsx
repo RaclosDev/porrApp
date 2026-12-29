@@ -51,6 +51,9 @@ function TopScorersPanel({
   const maxGoals = topScorers[0].goals;
   const left = topScorers.slice(0, 2);
   const right = topScorers.slice(2, 4);
+  // Empatados con el último que cabe.
+  const lastGoals = topScorers[3]?.goals;
+  const more = topScorers.slice(4).filter((s) => s.goals === lastGoals).length;
 
   const uniqueGoals = [...new Set(topScorers.slice(0, 4).map((s) => s.goals))];
   const getMedal = (goals: number, idx: number) => {
@@ -122,6 +125,11 @@ function TopScorersPanel({
           <div className="flex flex-col">{left.map((s, idx) => renderScorer(s, idx))}</div>
           <div className="flex flex-col">{right.map((s, idx) => renderScorer(s, idx + 2))}</div>
         </div>
+        {more > 0 && (
+          <p className="m-0 text-center text-muted text-[0.875rem]">
+            y {more} más con {lastGoals} {lastGoals === 1 ? 'gol' : 'goles'}
+          </p>
+        )}
       </div>
     </div>
   );

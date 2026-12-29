@@ -1,4 +1,3 @@
-import { pointsUnit } from '../../../utils/points';
 import { useFlip } from '../../../hooks/useFlip';
 import type { ParticipantScore } from '../../../types/api';
 import EmptyIllustration from '../../EmptyIllustration';
@@ -68,8 +67,8 @@ export default function RankingPanel({
                 key={rowKey(p, index)}
                 rank={ranks.get(p) ?? '-'}
                 name={`${p.name}${isMe ? ' (Tú)' : ''}`}
-                value={`${p.total || 0} ${pointsUnit(p.total || 0)}`}
-                points={p.total || 0}
+                value="-"
+                points={p.pending ? undefined : p.total || 0}
                 flipKey={rowKey(p, index)}
                 highlighted={isMe}
                 player={{

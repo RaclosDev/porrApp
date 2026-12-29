@@ -17,6 +17,7 @@ appState.mockImplementation(
       userId: 1,
       userName: 'Ana',
       leaderboardData: [
+        { id: 3, userId: 3, name: 'Carla', total: 99, pending: true },
         { id: 1, userId: 1, name: 'Ana', total: 42 },
         { id: 2, userId: 2, name: 'Luis', total: 30 },
       ],
@@ -171,5 +172,21 @@ describe('Inicio de una liga de carreras', () => {
       within(screen.getByRole('list', { name: 'Top del ranking' })).getByText(/Ana/),
     ).toBeInTheDocument();
     expect(container.querySelectorAll('.gp-next')).toHaveLength(2);
+  });
+
+  it('quien debe la cuota va detrás, sin puesto ni puntos, como en el ranking', async () => {
+    api.fetchGrandPrixBoard.mockResolvedValue(board);
+    api.fetchFormulaOneStandings.mockResolvedValue({
+      season: '2026',
+      drivers: [],
+      constructors: [],
+    });
+    renderHome();
+
+    const rows = within(await screen.findByRole('list', { name: 'Top del ranking' }))
+      .getAllByRole('listitem')
+      .map((row) => row.textContent);
+    expect(rows[0]).toMatch(/^1.*Ana.*42 pts$/);
+    expect(rows[2]).toMatch(/^-.*Carla-$/);
   });
 });
