@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useKeptChoice } from '../../hooks/useKeptChoice';
 import EmptyState from '../EmptyState';
 import SheetDialog from '../SheetDialog';
 import { RosterAvatar } from '../RosterFaces';
@@ -76,13 +77,16 @@ function TitleSheet({ title, onClose }: { title: HallTitle; onClose: () => void 
 }
 
 export default function PokerHallOfFame({
+  leagueId = '',
   sessions,
   players,
 }: {
+  leagueId?: string;
   sessions: PokerSession[];
   players?: PokerNames;
 }) {
-  const [period, setPeriod] = useState<Period>('all');
+  const [chosen, setPeriod] = useKeptChoice('pokerHall', leagueId);
+  const period: Period = chosen === 'year' ? 'year' : 'all';
   const [openId, setOpenId] = useState<string | null>(null);
   const year = new Date().getFullYear();
   const titles = useMemo(

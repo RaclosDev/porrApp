@@ -2,6 +2,7 @@ import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 
 import { Pencil, Play } from 'lucide-react';
 import toast from 'react-hot-toast';
 import type { PokerPayout, PokerSession } from '../../services/endpoints/poker';
+import { useBackToClose } from '../../hooks/useBackToClose';
 import { useCloseWhen } from '../../hooks/useCloseWhen';
 import { celebrate } from '../../utils/celebrate';
 import { scrollToTop } from '../../utils/scrollToTop';
@@ -14,6 +15,7 @@ import PokerLiveRoster from './live/PokerLiveRoster';
 import PokerSeats from './live/PokerSeats';
 import PokerWinnerCard from './live/PokerWinnerCard';
 import WallBlinds from './live/WallBlinds';
+import { clearFinish, loadFinish, sameStop, saveFinish } from './live/finishDraft';
 import { buyTimersOf, closingStandings } from './live/liveTable';
 import type { SendCommand } from './live/liveTypes';
 import { useFinalStacks } from './live/useFinalStacks';
@@ -72,15 +74,19 @@ export default function PokerLive({
   children,
 }: Props) {
   const [selectedPlayerId, setSelectedPlayerId] = useState<number | null>(null);
-  const [finishing, setFinishing] = useState(false);
+  /** «Finalizar torneo» a medias antes de recargar. */
+  const [saved] = useState(() => (owner ? loadFinish(session) : null));
+  const [finishing, setFinishing] = useState(saved !== null);
   /** Al finalizar se paró el reloj, que iba en marcha: si se arrepienten, sigue. */
-  const [stopped, setStopped] = useState(false);
+  const [stopped, setStopped] = useState(saved?.stopped ?? false);
+  /** Dónde quedó parado: si otro móvil lo toca entretanto, manda lo suyo. */
+  const [paused, setPaused] = useState(saved?.paused ?? null);
   const [prizeDraft, setPrizeDraft] = useState<PrizeDraft | null>(null);
   /** Cierre pendiente de confirmar: con las fichas de los que siguen o con un único ganador. */
   const [reviewing, setReviewing] = useState<{ by: Closing; table: string } | null>(null);
   // En las partidas caseras casi nunca se cuentan las fichas: por defecto se reparte sin contarlas.
-  const [countChips, setCountChips] = useState(() =>
-    session.entries.some((entry) => entry.finalChips != null),
+  const [countChips, setCountChips] = useState(
+    () => saved?.countChips ?? session.entries.some((entry) => entry.finalChips != null),
   );
   const [now, setNow] = useState(() => Date.now());
   const [tv, setTv] = useState(false);
@@ -142,7 +148,7 @@ export default function PokerLive({
   }, [session.clock?.endsAt, winner]);
 
   const buyTimers = buyTimersOf(clock, session.settings);
-  const stacks = useFinalStacks(active, chipsInPlay);
+  const stacks = useFinalStacks(active, chipsInPlay, saved?.stacks);
 
   /** Quién sigue, quién ha caído y, si se cuentan, sus fichas: el reparto solo vale para esta mesa. */
   const tableOf = (by: Closing) =>
@@ -164,13 +170,14 @@ export default function PokerLive({
   async function confirmClose(draft: PrizeDraft, payouts: PokerPayout[]) {
     const stacksClose = closing === 'stacks';
     // El diálogo se cierra solo si el torneo se ha cerrado: si falla, el reparto sigue ahí.
-    const saved = await onCommand('CLOSE', undefined, {
+    const closed = await onCommand('CLOSE', undefined, {
       ...(stacksClose && { finalStacks: stacks.final }),
       // Unas cantidades fijas que ya no caben no se reenvían: vale lo que se ha ajustado a cada uno.
       ...(draftValid(draft, session.potCents) && prizeCommand(draft)),
       payouts,
     });
-    if (saved) {
+    if (closed) {
+      clearFinish(session.id);
       setReviewing(null);
       // Papelitos desde el cromo del ganador (O6) si el torneo lo gana una sola persona.
       const top = stacksClose ? Math.max(...stacks.final.map((stack) => stack.chips)) : null;
@@ -226,18 +233,32 @@ export default function PokerLive({
   /** Al finalizar se aparta la mesa: el reloj queda en pausa y solo se ven los pasos del cierre. */
   const finishView = owner && finishing && !winner;
 
+  // Al pararse el reloj se apunta dónde.
+  useEffect(() => {
+    if (finishView && !paused && session.clock?.endsAt === null) setPaused(session.clock);
+  }, [finishView, paused, session.clock]);
+  const { typed } = stacks;
+  useEffect(() => {
+    if (finishView) saveFinish(session.id, { stopped, paused, countChips, stacks: typed });
+  }, [finishView, session.id, stopped, paused, countChips, typed]);
+
   function startFinishing() {
     setSelectedPlayerId(null);
     setFinishing(true);
+    setPaused(null);
     const running = Boolean(clock && clock.endsAt !== null);
     setStopped(running);
-    if (running) void onCommand('PAUSE');
+    if (running) void onCommand('PAUSE').then((done) => done || setStopped(false));
   }
 
   function backToTable() {
+    // Mientras se guarda algo, reanudar no saldría.
+    if (busy) return;
+    clearFinish(session.id);
     setFinishing(false);
-    if (stopped) void onCommand('RESUME');
+    if (stopped && sameStop(session.clock, paused)) void onCommand('RESUME');
   }
+  useBackToClose(backToTable, finishView);
 
   return (
     <>

@@ -70,11 +70,13 @@ import {
   withMark,
   type PokerPreview,
 } from '../components/poker/pokerOptimistic';
+import { clearFinish } from '../components/poker/live/finishDraft';
 import { usePokerQueue } from '../components/poker/usePokerQueue';
 import { useCloseWhen } from '../hooks/useCloseWhen';
 import { useLivePollInterval } from '../services/socketStatus';
 import { errorMessage } from '../utils/errors';
 import { dismissUndoToasts } from '../utils/undoToast';
+import { discardUnsavedChanges } from '../utils/unsavedChanges';
 import '../styles/poker.css';
 
 /** El último torneo cerrado, si sigue dentro de las 24 horas en que se puede reabrir. */
@@ -146,6 +148,7 @@ export default function PokerLeague({
     const open = openSessions(query.data);
     if (watching.current !== null && !open.some(({ id }) => id === watching.current)) {
       setFinishedId(watching.current);
+      clearFinish(watching.current);
       void client.invalidateQueries({ queryKey: queryKeys.pokerHistory(leagueId) });
     }
     const shown = open.find(({ id }) => String(id) === requestedSession) ?? open[0];
@@ -666,6 +669,8 @@ export default function PokerLeague({
                           return pokerCommand(league.id, session, action, playerId, extra);
                         });
                         if (saved && action === 'CLOSE') {
+                          // Un reparto a medio cambiar ya no vale: que no pregunte al salir.
+                          discardUnsavedChanges();
                           navigate(pokerRoutes.history.to, { state: { pokerTip: current.id } });
                         }
                         return saved;
@@ -713,6 +718,7 @@ export default function PokerLeague({
               </section>
             ) : view === 'history' ? (
               <PokerHistory
+                leagueId={leagueId}
                 sessions={history.data ?? []}
                 admin={league.admin}
                 busy={historyMutation.isPending}
@@ -741,9 +747,17 @@ export default function PokerLeague({
                 }}
               />
             ) : view === 'hallOfFame' ? (
-              <PokerHallOfFame sessions={history.data ?? []} players={league.players} />
+              <PokerHallOfFame
+                leagueId={leagueId}
+                sessions={history.data ?? []}
+                players={league.players}
+              />
             ) : (
-              <PokerStatistics sessions={history.data ?? []} players={league.players} />
+              <PokerStatistics
+                leagueId={leagueId}
+                sessions={history.data ?? []}
+                players={league.players}
+              />
             ))}
         </section>
       </PokerProfiles>

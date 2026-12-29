@@ -12,6 +12,7 @@ import type { PokerResultsEdit, PokerSession } from '../../services/endpoints/po
 import { confirmAction } from '../../utils/confirmAction';
 import SheetDialog from '../SheetDialog';
 import { useCloseWhen } from '../../hooks/useCloseWhen';
+import { useKeptChoice } from '../../hooks/useKeptChoice';
 import { useFlip } from '../../hooks/useFlip';
 import { useSlideDirection } from '../../hooks/useSlideDirection';
 import { Purchases } from './PokerBadges';
@@ -54,6 +55,7 @@ function Net({ cents, paidCents }: { cents: number; paidCents?: number }) {
 }
 
 interface HistoryProps {
+  leagueId?: string;
   sessions: PokerSession[];
   /** Con `admin`, botones para corregir o borrar el torneo que se ve. */
   admin?: boolean;
@@ -67,6 +69,7 @@ interface HistoryProps {
 }
 
 export function PokerHistory({
+  leagueId = '',
   sessions,
   admin = false,
   busy = false,
@@ -75,7 +78,9 @@ export function PokerHistory({
   reopenId = null,
   onReopen,
 }: HistoryProps) {
-  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [selected, select] = useKeptChoice('pokerTournament', leagueId);
+  const selectedId = selected === null ? null : Number(selected);
+  const setSelectedId = (id: number | null) => select(id === null ? null : String(id));
   const [sheet, setSheet] = useState<'payments' | 'edit' | null>(null);
   // Orden cronológico, como las jornadas: «anterior» lleva al torneo más antiguo.
   const ordered = [...sessions].reverse();
@@ -519,16 +524,18 @@ function SortIcon() {
 const roi = (row: Standing) => (row.paid > 0 ? (row.prizes - row.paid) / row.paid : null);
 
 export function PokerStatistics({
+  leagueId = '',
   sessions,
   players,
 }: {
+  leagueId?: string;
   sessions: PokerSession[];
   players?: PokerNames;
 }) {
   const standings = pokerStandings(sessions, players);
   const rankOf = new Map(standings.map((row) => [row.playerId, row.rank]));
   const [sort, setSort] = useState<{ column: number; ascending: boolean } | null>(null);
-  const [tabId, setTabId] = useState(statisticTabs[0].id);
+  const [tabId, setTabId] = useKeptChoice('pokerStats', leagueId);
   const tab = statisticTabs.find((item) => item.id === tabId) ?? statisticTabs[0];
   const columns = [playerColumn, ...tab.columns];
   const sorted = [...standings];
@@ -585,7 +592,7 @@ export function PokerStatistics({
             aria-label="Estadísticas por tema"
             fill
             items={statisticTabs}
-            value={tabId}
+            value={tab.id}
             onChange={(id) => {
               setTabId(id);
               setSort(null);
