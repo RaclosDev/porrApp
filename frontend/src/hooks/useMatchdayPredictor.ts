@@ -55,6 +55,7 @@ import {
   closedPick,
   onePickPerRound,
   OVERRIDDEN_TEXT,
+  SURVIVOR_UNDO,
   withoutClosed,
   withoutSaved,
   withSent,
@@ -80,9 +81,6 @@ const MAX_SEEK = 3;
 
 const NOTHING_LOST = { count: 0, removed: 0 };
 const EMPTY_FIXTURES: MatchdayFixture[] = [];
-
-/** Aviso de deshacer un cambio de equipo: tapa el sitio donde sale el error de guardado. */
-const SURVIVOR_UNDO = 'survivor-undo';
 
 /** Lo que pidió la portada hace más de esto no se enseña ni un momento. */
 const HOME_FIXTURES_MAX_AGE = 5 * 60_000;

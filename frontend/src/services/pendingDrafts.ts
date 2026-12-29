@@ -28,6 +28,7 @@ import {
   newerInRound,
   onePickPerRound,
   OVERRIDDEN_TEXT,
+  SURVIVOR_UNDO,
   withoutClosed,
   withoutRejected,
   withoutSaved,
@@ -399,6 +400,7 @@ async function sendMatchday({ groupId, user, check }: Sending) {
     write(open.draft);
     lost += open.discarded;
     removed += open.removed ?? 0;
+    if (open.rejected) toast.dismiss(SURVIVOR_UNDO);
     open.rejected?.forEach((text) => toast.error(text));
     if (open.overridden > 0) toast(OVERRIDDEN_TEXT, { id: 'overridden' });
     const items = buildSubmission(season, open.draft);

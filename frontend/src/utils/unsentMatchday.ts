@@ -14,6 +14,9 @@ import {
   type Draft,
 } from './matchday';
 
+/** Aviso de deshacer un cambio de equipo: tapa el sitio donde sale el error y sobra si la elección se rechaza. */
+export const SURVIVOR_UNDO = 'survivor-undo';
+
 /** Lo elegido sin red no se envía si en otro dispositivo se eligió más tarde, o si no se sabe cuál fue antes. */
 export const OVERRIDDEN_TEXT = 'Se ha quedado lo que guardaste en otro dispositivo.';
 
