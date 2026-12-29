@@ -53,13 +53,19 @@ interface Teams {
   count: number;
 }
 
-/** Lo elegido en la pantalla, que se conserva si se sale sin empezar. */
-interface Setup {
-  gameId: number | null;
+/** Quién juega y en qué equipos. */
+interface People {
   players: number[];
   prefilled: boolean;
   teamsBy: { TEAMS: Teams; FACTIONS: Teams };
+}
+
+/** Lo elegido en la pantalla, que se conserva si se sale sin empezar. */
+interface Setup {
+  gameId: number | null;
   fields: Record<number, Record<string, string>>;
+  /** Solo si se ha tocado, y para la `night` en la que se eligió. */
+  people?: People & { night: string };
 }
 
 const NO_TEAMS: Teams = { of: {}, names: {}, count: 2 };
@@ -86,6 +92,26 @@ function lastTeams(league: BoardLeague): Teams {
   };
 }
 
+/** Con quién se abre la pantalla siempre. */
+function usualPeople(league: BoardLeague): People {
+  const { players, from } = initialPlayers(league);
+  return {
+    players,
+    // Vienen marcados: se dice quiénes son, y se pueden quitar de golpe.
+    prefilled: from !== null,
+    // Aparte los bandos, que pueden ser secretos: ahí no pasa nada de los equipos.
+    teamsBy: { TEAMS: lastTeams(league), FACTIONS: NO_TEAMS },
+  };
+}
+
+/** Cambia al jugarse otra partida o al decir alguien si viene: la gente elegida antes ya no vale. */
+const nightOf = (league: BoardLeague) =>
+  JSON.stringify([
+    league.tonight?.matches.at(-1)?.id,
+    league.tonight?.attendance.filter(({ answer }) => answer === 'YES').map((one) => one.playerId),
+    usualPeople(league),
+  ]);
+
 /** Cada uno en el equipo elegido; quien no lo tiene, o tenía uno que ya no está, va al que menos gente tiene. */
 function assignTeams(players: number[], chosen: Record<number, number>, count: number) {
   const teams = new Map(players.filter((id) => chosen[id] < count).map((id) => [id, chosen[id]]));
@@ -108,39 +134,35 @@ function assignTeams(players: number[], chosen: Record<number, number>, count: n
  */
 export default function NewMatch({ board, league }: Props) {
   const navigate = useNavigate();
-  const [initial] = useState(() => initialPlayers(league));
-  // Con lo que se abre siempre, y lo que quedó a medias la otra vez.
-  const [blank] = useState<Setup>(() => ({
-    gameId: league.games[0]?.id ?? null,
-    players: initial.players,
-    // Vienen marcados: se dice quiénes son, y se pueden quitar de golpe.
-    prefilled: initial.from !== null,
-    // Aparte los bandos, que pueden ser secretos: ahí no pasa nada de los equipos.
-    teamsBy: { TEAMS: lastTeams(league), FACTIONS: NO_TEAMS },
-    fields: {},
-  }));
-  const [kept] = useState(() => readSetup<Setup>('boardmatch', league.id) ?? blank);
+  const [usual] = useState(() => usualPeople(league));
+  const [night] = useState(() => nightOf(league));
+  const [firstGame] = useState(league.games[0]?.id ?? null);
+  // Lo que quedó a medias la otra vez.
+  const [kept] = useState(() => readSetup<Setup>('boardmatch', league.id));
+  const [people] = useState(kept?.people?.night === night ? kept.people : usual);
   const [gameId, setGameId] = useState(
-    league.games.some((item) => item.id === kept.gameId) ? kept.gameId : blank.gameId,
+    league.games.some((item) => item.id === kept?.gameId) ? kept!.gameId : firstGame,
   );
   const [picking, setPicking] = useState(league.games.length === 0);
   // Al cerrar el catálogo, el foco va al juego elegido.
   const [picked, setPicked] = useState(picking);
-  const [selected, setSelected] = useState(kept.players);
+  const [selected, setSelected] = useState(people.players);
   // Los mismos, al día también mientras se añade a alguien.
   const players = useRef(selected);
   const choose = (update: (current: number[]) => number[]) => {
     players.current = update(players.current);
     setSelected(players.current);
   };
-  const [prefilled, setPrefilled] = useState(kept.prefilled);
-  const [teamsBy, setTeamsBy] = useState(kept.teamsBy);
+  const [prefilled, setPrefilled] = useState(people.prefilled);
+  const [teamsBy, setTeamsBy] = useState(people.teamsBy);
   const [starting, setStarting] = useState(false);
   // Por juego: al cambiar de uno a otro no se cuelan los datos del anterior.
-  const [fields, setFields] = useState(kept.fields);
-  const setup: Setup = { gameId, players: selected, prefilled, teamsBy, fields };
-  const untouched = JSON.stringify(setup) === JSON.stringify(blank);
-  useKeepSetup('boardmatch', league.id, untouched ? null : setup);
+  const [fields, setFields] = useState(kept?.fields ?? {});
+  const chosen: People = { players: selected, prefilled, teamsBy };
+  const setup: Setup = { gameId, fields };
+  if (JSON.stringify(chosen) !== JSON.stringify(usual)) setup.people = { ...chosen, night };
+  const touched = setup.people || gameId !== firstGame || Object.keys(fields).length > 0;
+  useKeepSetup('boardmatch', league.id, touched ? setup : null);
   // A quien ya no está en la liga no se le ve para quitarlo: sale solo.
   useEffect(() => {
     const here = new Set(league.players.map(({ id }) => id));
@@ -334,9 +356,9 @@ export default function NewMatch({ board, league }: Props) {
               </button>
             ))}
           </div>
-          {prefilled && selected.length > 1 && (
+          {prefilled && selected.length > 1 && nightOf(league) === night && (
             <p className="poker-note board-prefilled">
-              {initial.from}
+              {initialPlayers(league).from}
               <button
                 type="button"
                 onClick={() => {
