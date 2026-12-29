@@ -93,6 +93,11 @@ public class PredictionScorer {
         private final Map<String, ScoringStrategy> strategies = new HashMap<>();
         private final SurvivorStandings survivors = new SurvivorStandings(matchRepository, membershipRepository);
 
+        /** {@link SurvivorStandings#nextLock} */
+        Instant nextSurvivorLock() {
+            return survivors.nextLock();
+        }
+
         /** Sin cuadro ni pronósticos no hay nada que puntuar, salvo que haya elegido el pichichi aparte. */
         boolean hasSomethingToScore(Prediction pred, List<MatchPrediction> picks) {
             return pred.getBracketData() != null || !picks.isEmpty() || hasStandaloneScorer(pred);

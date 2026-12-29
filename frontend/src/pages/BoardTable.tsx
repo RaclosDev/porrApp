@@ -12,6 +12,7 @@ import BoardScene from '../components/board/BoardScene';
 import { moveWithArrows } from '../components/board/radioKeys';
 import ShownTotal from '../components/board/ShownTotal';
 import {
+  boardToday,
   formatDay,
   isSolo,
   leadersText,
@@ -27,7 +28,6 @@ import PokerFreeTable from '../components/poker/PokerFreeTable';
 import RosterPodium from '../components/RosterPodium';
 import { useBoardLeague } from '../hooks/useBoardLeague';
 import { useFlip } from '../hooks/useFlip';
-import { todayIso } from '../utils/format';
 import {
   answerNight,
   claimBoardPlayer,
@@ -109,7 +109,7 @@ export default function BoardTable({ leagueId }: { leagueId: string | null }) {
             <PokerFreeTable
               className="poker-next-card board-table-card"
               scene={<BoardScene className="poker-empty-crupier" />}
-              heading={formatDay(league.tonight?.playedOn ?? todayIso())}
+              heading={formatDay(league.tonight?.playedOn ?? boardToday())}
               title={null}
               sides={[
                 <dl key="played" className="poker-wall-metric">

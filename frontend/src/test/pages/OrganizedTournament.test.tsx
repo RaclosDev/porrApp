@@ -120,6 +120,20 @@ it('does not show unpublished data and can retry a failed public read', async ()
   expect(await screen.findByRole('heading', { name: 'Copa de verano' })).toBeInTheDocument();
 });
 
+it('un doble toque en «Retirar publicación» no la vuelve a publicar', async () => {
+  vi.mocked(fetchOrganizedTournament).mockResolvedValue({ ...fixture(), published: true });
+  vi.mocked(changeTournament).mockResolvedValue({ ...fixture(), published: false, revision: 4 });
+  renderPage();
+  const button = await screen.findByRole('button', { name: 'Retirar publicación' });
+  fireEvent.pointerDown(button);
+  fireEvent.click(button, { detail: 1 });
+  await waitFor(() => expect(button).toHaveTextContent('Publicar torneo'));
+  await waitFor(() => expect(button).toBeEnabled());
+  fireEvent.pointerDown(button);
+  fireEvent.click(button, { detail: 2 });
+  expect(changeTournament).toHaveBeenCalledTimes(1);
+});
+
 it('publishes using the loaded revision and shows a shareable link', async () => {
   vi.mocked(fetchOrganizedTournament).mockResolvedValue(fixture());
   vi.mocked(changeTournament).mockResolvedValue({ ...fixture(), published: true, revision: 4 });

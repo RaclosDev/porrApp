@@ -1,5 +1,6 @@
 package app.porrapp.service.prediction;
 
+import app.porrapp.config.ApplicationFeaturesConfig;
 import app.porrapp.dto.MatchPredictionItemDTO;
 import app.porrapp.dto.ParticipantScoreDTO;
 import app.porrapp.dto.PredictionDataDTO;
@@ -26,7 +27,10 @@ import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.springframework.cache.caffeine.CaffeineCache;
+import org.springframework.cache.caffeine.CaffeineCacheManager;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Collections;
@@ -239,6 +243,22 @@ class SurvivorModeTest {
 
             assertFalse(standing(edition, List.of(), calendar, day.minus(20, ChronoUnit.HOURS), after).eliminated());
             assertTrue(standing(edition, List.of(), calendar, day.minus(25, ChronoUnit.HOURS), after).missed());
+        }
+
+        /** Entra con todos los partidos cerrados por el margen y ninguno empezado: no pudo elegir. */
+        @Test
+        void aRoundClosedMatchByMatchByItsMarginWhenJoiningDoesNotCount() {
+            Match first = match(1, "Jornada 1", MADRID, BETIS, day);
+            Match last = match(2, "Jornada 1", BARCA, SEVILLA, day.plus(3, ChronoUnit.HOURS));
+            List<Match> calendar = List.of(first, last);
+            Edition edition = closing(PredictionLockMode.PER_MATCH, 1440);
+            Instant after = day.plus(1, ChronoUnit.DAYS);
+
+            assertFalse(standing(edition, List.of(), calendar, day.minus(20, ChronoUnit.HOURS), after).eliminated());
+            // Quien ya estaba cae al cerrarse el último, y no antes.
+            Instant joined = day.minus(25, ChronoUnit.HOURS);
+            assertFalse(standing(edition, List.of(), calendar, joined, day.minus(22, ChronoUnit.HOURS)).eliminated());
+            assertTrue(standing(edition, List.of(), calendar, joined, day.minus(21, ChronoUnit.HOURS)).missed());
         }
 
         @Test
@@ -587,10 +607,52 @@ class SurvivorModeTest {
                     any(), any(), eq(1), any(), any());
         }
 
-        /** Con margen, la jornada se cierra sin que empiece ningún partido que invalide los puntos guardados. */
+        /** Guardada, la clasificación caduca en el siguiente cierre: tras él, quien no eligió sale ya eliminado. */
         @Test
-        void aSavedScoreDoesNotHideALifeLostWhenItsRoundCloses() {
+        void aCachedSurvivorLeaderboardLastsUntilTheNextLock() {
+            Duration usual = Duration.ofMinutes(10);
+            Instant lock = Instant.now().plus(3, ChronoUnit.MINUTES).truncatedTo(ChronoUnit.MILLIS);
             Edition edition = Edition.builder().poolFormat(PoolFormat.SURVIVOR).lockMode(PredictionLockMode.PER_ROUND)
+                    .league(League.builder().id(10L).build())
+                    .competition(Competition.builder().id(2L).externalId("esp.1").build()).build();
+            when(matchRepository.findByCompetitionId(2L)).thenReturn(List.of(
+                    match(1, "Jornada 1", MADRID, BETIS, lock),
+                    match(2, "Jornada 2", BARCA, SEVILLA, lock.plus(7, ChronoUnit.DAYS))));
+            UserAccount ana = UserAccount.builder().id(11L).participantName("Ana").build();
+            when(membershipRepository.findByLeagueId(10L)).thenReturn(List.of(Membership.builder().user(ana)
+                    .joinedAt(lock.minus(30, ChronoUnit.DAYS)).build()));
+            when(editionRepository.findByLeagueIdAndStatus(10L, "ACTIVE")).thenReturn(Optional.of(edition));
+
+            // Sin haber elegido nunca, y con una elección ya puntuada.
+            Prediction saved = Prediction.builder().id(1L).edition(edition).user(ana).build();
+            for (List<Prediction> predictions : List.of(List.<Prediction>of(), List.of(saved))) {
+                when(predictionRepository.findByEditionLeagueIdWithUserAndEdition(10L)).thenReturn(predictions);
+                when(matchPredictionRepository.findWithMatchByPredictionIdIn(any())).thenReturn(List.of(
+                        pick(saved, played(3, "Jornada 0", MADRID, BETIS, 2, 0, lock.minus(7, ChronoUnit.DAYS)), "1")));
+                List<ParticipantScoreDTO> board = leaderboardService.getLeaderboard(10L);
+                assertEquals(1, board.size());
+                assertEquals(Duration.ofMinutes(2), LeaderboardService.cacheFor(board, usual, lock.minusSeconds(120)));
+                assertEquals(usual, LeaderboardService.cacheFor(board, usual, lock.minusSeconds(3600)));
+                assertEquals(Duration.ZERO, LeaderboardService.cacheFor(board, usual, lock.plusSeconds(1)));
+
+                CaffeineCacheManager caches = new CaffeineCacheManager();
+                new ApplicationFeaturesConfig().leaderboardCache().customize(caches);
+                caches.getCache("leaderboard").put(10L, board);
+                Duration kept = ((CaffeineCache) caches.getCache("leaderboard")).getNativeCache().policy()
+                        .expireVariably().orElseThrow().getExpiresAfter(10L).orElseThrow();
+                assertTrue(kept.compareTo(Duration.ofMinutes(3)) <= 0, kept.toString());
+            }
+
+            // Las demás ligas, como siempre.
+            edition.setPoolFormat(PoolFormat.MATCH_DAY);
+            assertEquals(usual, LeaderboardService.cacheFor(leaderboardService.getLeaderboard(10L), usual, lock));
+        }
+
+        /** Con margen, la jornada se cierra sin que empiece ningún partido que invalide los puntos guardados. */
+        @ParameterizedTest
+        @EnumSource(value = PredictionLockMode.class, names = {"PER_ROUND", "PER_MATCH"})
+        void aSavedScoreDoesNotHideALifeLostWhenItsRoundCloses(PredictionLockMode mode) {
+            Edition edition = Edition.builder().poolFormat(PoolFormat.SURVIVOR).lockMode(mode)
                     .lockOffsetMinutes(1440).competition(Competition.builder().id(2L).externalId("esp.1").build()).build();
             Instant now = Instant.now();
             Prediction saved = Prediction.builder().id(1L).edition(edition).createdAt(now.minus(30, ChronoUnit.DAYS))

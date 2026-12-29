@@ -53,7 +53,15 @@ export default function SheetButtons({ match, actions }: Omit<SheetPartProps, 'l
           <button type="button" className="glass-btn" onClick={actions.newGame}>
             Otro juego
           </button>
-          <button type="button" className="glass-btn" onClick={actions.share}>
+          <button
+            type="button"
+            className="glass-btn"
+            onClick={(event) => {
+              // Sin menú del sistema, el segundo toque descargaría otra vez la imagen.
+              ignoreDoubleTap(event);
+              actions.share();
+            }}
+          >
             Compartir
           </button>
         </>
