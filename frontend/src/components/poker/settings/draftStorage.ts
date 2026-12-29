@@ -17,10 +17,15 @@ export interface SavedDraft {
 export const draftKeyOf = (leagueId: number, myPlayerId: number | null) =>
   `porrapp:preparar-torneo:${leagueId}:${myPlayerId}`;
 
+/** Una casilla vacía (`NaN`), que JSON guardaría como null: «0» o «Sin límite» al volver. */
+const EMPTY = '\0';
+
 export function loadDraft(key: string | undefined): SavedDraft | null {
   if (!key) return null;
   try {
-    const saved = JSON.parse(sessionStorage.getItem(key) ?? 'null') as SavedDraft | null;
+    const saved = JSON.parse(sessionStorage.getItem(key) ?? 'null', (_, value: unknown) =>
+      value === EMPTY ? NaN : value,
+    ) as SavedDraft | null;
     return saved?.schedule && saved.draft?.levels?.length && saved.draft.prizeShares ? saved : null;
   } catch {
     return null;
@@ -29,7 +34,10 @@ export function loadDraft(key: string | undefined): SavedDraft | null {
 
 export function saveDraft(key: string, draft: SavedDraft): void {
   try {
-    sessionStorage.setItem(key, JSON.stringify(draft));
+    sessionStorage.setItem(
+      key,
+      JSON.stringify(draft, (_, value: unknown) => (Number.isNaN(value) ? EMPTY : value)),
+    );
   } catch {
     // Sin almacenamiento, el borrador dura lo que dure la página.
   }
