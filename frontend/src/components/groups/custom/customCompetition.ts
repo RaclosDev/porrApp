@@ -11,6 +11,9 @@ export type SaveAction = (action: () => Promise<unknown>, success: string) => Pr
 export const focusSoon = (id: string) =>
   requestAnimationFrame(() => document.getElementById(id)?.focus());
 
+/** Pregunta antes de quitar un resultado con predicciones hechas, solo o con su partido. */
+export const LOSES_POINTS = '¿Quitar el resultado y sus puntos?';
+
 /** Un cruce con un solo equipo: pasa de ronda sin jugar. */
 export const isBye = (match: Match) => match.round?.startsWith('bracket-') && !match.away_team_id;
 
