@@ -509,7 +509,7 @@ function CustomBracketEditor({
   // Completo se guarda solo, ahora o al volver la red; a medias, al salir no cuenta.
   useUnsavedChanges(
     pickable && revision > 0 && !completeData,
-    'Tu predicción no cuenta hasta completar el cuadro. Lo elegido se queda en este dispositivo.',
+    'Tu predicción no cuenta hasta completarla. Lo elegido se queda en este dispositivo.',
   );
 
   const closes = pickable && nextLockText(lock.state, saved);
