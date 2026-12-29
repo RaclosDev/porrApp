@@ -51,8 +51,6 @@ html .fam {
 @layer components {
   .landing-page {
     --sheet: #ffffff;
-    --ink-soft: #3f4652;
-    --rule: rgba(17, 24, 39, 0.16);
     --marker-ink: #111827;
     --stamp-red: #b91c1c;
     --stamp-ink: #111827;
@@ -80,30 +78,7 @@ html .fam {
   /* Hoja: papel casi blanco, borde de tinta y sombra dura, sin el giro del cartel callejero. */
   .landing-page .landing-poster::before {
     background: var(--sheet);
-    border: 2px solid var(--ink);
-    box-shadow: 6px 8px 0 rgba(17, 24, 39, 0.16);
     transform: none;
-  }
-
-  .landing-page .landing-btn {
-    border-radius: 4px;
-    font-size: 1.05rem;
-    letter-spacing: 0.04em;
-    transition:
-      background 0.15s cubic-bezier(0.4, 0, 0.2, 1),
-      color 0.15s cubic-bezier(0.4, 0, 0.2, 1),
-      box-shadow 0.15s cubic-bezier(0.4, 0, 0.2, 1),
-      transform 0.15s cubic-bezier(0.4, 0, 0.2, 1);
-  }
-
-  .landing-page .landing-btn:hover {
-    transform: translate(-1px, -2px);
-    box-shadow: 3px 4px 0 rgba(17, 24, 39, 0.2);
-  }
-
-  .landing-page .landing-btn:active {
-    transform: none;
-    box-shadow: none;
   }
 
   .landing-page .sticker {
@@ -196,9 +171,7 @@ html:has(.fam) .cookie-consent {
 
 /* La cara del botón de Google sigue al resto de botones al pasar el puntero (el clic lo recibe el de Google). */
 .fam .fam-google:hover .fam-google__face {
-  transform: translateY(-1px);
   background: color-mix(in srgb, var(--fam-ink) 5%, var(--fam-sheet));
-  box-shadow: 0 10px 24px -14px color-mix(in srgb, var(--fam-ink) 70%, transparent);
 }
 
 /* Campos y botones sueltos de las páginas públicas (hoja de puntos de prueba, privacidad), como en la

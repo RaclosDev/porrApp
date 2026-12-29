@@ -566,11 +566,6 @@
     color: var(--miss);
     border-color: color-mix(in srgb, var(--miss) 50%, transparent);
   }
-
-  .board-ranking tr.is-out td,
-  .board-ranking tr.is-out th {
-    opacity: 0.55;
-  }
 }
 
 /* En la capa del póker, con sus mismas reglas de desempate: afinan piezas suyas. */
@@ -1061,9 +1056,6 @@
   }
 
   /* ---- Historial ---- */
-  .board-history .poker-champion {
-    margin-top: 0.6rem;
-  }
 
   .board-history-matches {
     margin-top: 0.75rem;
@@ -1307,7 +1299,6 @@
 
   /* Desplegables de la app en los formularios de juegos: ocupan el ancho del campo. */
   .board-inline-form > .select-menu-trigger {
-    width: 100%;
     min-width: 0;
     font-weight: 400;
   }
@@ -1336,10 +1327,6 @@
     border-radius: 10px;
     background: rgb(var(--ink-rgb) / 0.05);
     font-size: 0.9375rem;
-  }
-
-  .board-undo .undo-toast-timer {
-    bottom: 0;
   }
 
   .board-undo button,

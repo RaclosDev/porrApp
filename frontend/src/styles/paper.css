@@ -5,10 +5,7 @@
  */
 @layer components {
   .poster-title {
-    font-family: 'Anton', 'Arial Narrow', sans-serif;
-    font-weight: 400;
     text-transform: uppercase;
-    letter-spacing: 0.01em;
   }
 
   .marker-ink {
@@ -91,46 +88,7 @@
   .landing-poster {
     position: relative;
     isolation: isolate;
-    --paper-angle: -1deg;
     color: var(--ink);
-    border-radius: 4px;
-  }
-
-  .landing-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 48px;
-    padding: 10px 22px;
-    border: 2px solid var(--ink);
-    border-radius: 6px;
-    background: transparent;
-    color: var(--ink);
-    font-family: 'Anton', 'Arial Narrow', sans-serif;
-    font-size: 1.125rem;
-    text-transform: uppercase;
-    letter-spacing: 0.03em;
-    text-decoration: none;
-    cursor: pointer;
-    transition:
-      background 0.15s ease,
-      color 0.15s ease,
-      transform 0.15s ease;
-  }
-
-  @media (hover: hover) and (pointer: fine) {
-    .landing-btn:hover {
-      transform: translateY(-1px);
-    }
-  }
-
-  .landing-btn-ink {
-    background: var(--ink);
-    color: var(--paper);
-  }
-
-  .landing-btn:not(.landing-btn-ink):hover {
-    background: rgba(17, 24, 39, 0.08);
   }
 
   .landing-link {
@@ -252,10 +210,7 @@
   .home-hero-title,
   .standings-title,
   .league-admin-title {
-    font-family: 'Anton', 'Arial Narrow', sans-serif;
-    font-weight: 400;
     text-transform: uppercase;
-    letter-spacing: 0.01em;
   }
 
   /*
@@ -282,7 +237,6 @@
     isolation: isolate;
     padding: 18px 16px;
     border-radius: 14px;
-    --paper-angle: -0.4deg;
   }
 
   .landing-poster {
@@ -295,12 +249,6 @@
     position: absolute;
     inset: 0;
     z-index: -1;
-    border-radius: inherit;
-    background: var(--paper);
-    box-shadow:
-      4px 5px 0 #d8cfb9,
-      5px 6px 0 rgba(17, 24, 39, 0.25),
-      0 10px 24px rgba(0, 0, 0, 0.35);
     pointer-events: none;
   }
 
@@ -314,29 +262,8 @@
     overflow-x: auto;
   }
 
-  .md-page.album-sheet,
-  .lb-matchday-panel.album-sheet {
-    --paper-angle: 0.35deg;
-  }
-
-  .group-card.album-sheet:nth-child(even) {
-    --paper-angle: 0.8deg;
-  }
-
-  .group-card.album-sheet:nth-child(odd) {
-    --paper-angle: -0.8deg;
-  }
-
   @media (max-width: 600px) {
     /* Las hojas largas necesitan menos giro para no acercarse al borde de la pantalla. */
-    .album-sheet {
-      --paper-angle: -0.2deg;
-    }
-
-    .md-page.album-sheet,
-    .lb-matchday-panel.album-sheet {
-      --paper-angle: 0.2deg;
-    }
   }
 
   .ranking-podium {
@@ -369,7 +296,6 @@
      esquinas de unos 55 puntos. La app va dentro a su tamaño real de 402 × 874 y se escala para caber. */
   .landing-live {
     --screen-w: min(calc(100vw - 48px), 320px);
-    --bezel: 7px;
     width: fit-content;
     padding: var(--bezel);
     border-radius: calc(var(--screen-w) * 55 / 402 + var(--bezel));
@@ -416,7 +342,6 @@
        mm de CSS (96 ppp): el navegador no sabe cuánto mide el monitor, así que en uno más denso sale más pequeño. */
     .landing-live {
       --screen-w: 66.6mm;
-      --bezel: 2.45mm;
     }
   }
 
@@ -510,7 +435,6 @@
   }
 
   .ranking-podium:has(> :nth-child(2):last-child)::after {
-    content: '';
     flex: 0 1 180px;
     order: 3;
   }
@@ -582,12 +506,9 @@
 
   .album-sheet-title {
     margin: 0 0 10px;
-    font-family: 'Anton', 'Arial Narrow', sans-serif;
-    font-weight: 400;
     font-size: 1.25rem;
     line-height: 1.1;
     text-transform: uppercase;
-    letter-spacing: 0.01em;
     color: var(--ink);
   }
 
@@ -599,7 +520,6 @@
     align-items: center;
     justify-content: center;
     padding: 24px 16px;
-    background: rgba(0, 0, 0, 0.75);
     backdrop-filter: blur(8px);
   }
 
@@ -647,7 +567,6 @@
   }
 
   .paper-dialog-body > .album-sheet {
-    --paper-angle: 0deg;
     box-shadow: none;
     padding: 0;
     margin: 0;
@@ -675,8 +594,6 @@
   }
 
   .paper-panel .standings-toggle button.is-active {
-    background: var(--ink);
-    color: var(--paper);
     box-shadow: none;
   }
 
@@ -696,15 +613,10 @@
     padding: 0;
   }
 
-  .paper-panel .table-container,
   .paper-panel .glass-panel,
   .paper-panel .last-match-card {
     background: transparent;
     border-color: var(--border-color);
-  }
-
-  .paper-panel .table-container {
-    border: none;
   }
 
   .paper-panel .leaderboard-table th {
@@ -878,55 +790,9 @@
     }
   }
 
-  /* Jornadas sobre papel: partidos como pegatinas, marcadores y 1X2 en tinta. */
-  .paper-panel .md-match,
-  .paper-panel .home-match-card {
-    background: var(--panel-bg);
-    border: 1px solid var(--border-color);
-    border-radius: 12px;
-  }
-
-  .paper-panel .md-sign-btn,
-  .paper-panel .md-round-step,
-  .paper-panel .md-round-select {
-    background: transparent;
-    border: 1.5px solid var(--ink);
-    color: var(--ink);
-  }
-
-  .paper-panel .md-sign-btn.is-active {
-    background: var(--ink);
-    border-color: var(--ink);
-    color: var(--paper);
-  }
-
-  .paper-panel .home-hero {
-    background: transparent;
-    border: none;
-    padding: 0;
-  }
-
-  .paper-panel .home-hero-pill {
-    background: transparent;
-    border-color: var(--ink);
-    color: var(--ink);
-  }
-
   .paper-panel .home-link-btn,
-  .paper-panel .home-hero-rules,
   .paper-panel .home-list-header a {
     color: var(--marker-ink);
-  }
-
-  .paper-panel .home-match-score {
-    background: rgb(var(--ink-rgb) / 0.06);
-    color: var(--ink);
-  }
-
-  .paper-panel .lb-matchday-step {
-    background: transparent;
-    border-color: var(--ink);
-    color: var(--ink);
   }
 
   /* Barra inferior: la pestaña activa es una pegatina de papel, como el resto de pestañas. */
@@ -935,14 +801,9 @@
   }
 
   /* Jornadas y panel de jornada del ranking: todo lo que era blanco o cian pasa a tinta. */
-  .paper-panel .home-hero-title,
   .paper-panel .home-list-header h2,
-  .paper-panel .home-match-team,
   .paper-panel .md-page-header h1,
   .paper-panel .md-team-name,
-  .paper-panel .lb-matchday-select,
-  .paper-panel .lb-matchday-select option,
-  .paper-panel .lb-matchday-step,
   .paper-panel .md-round-select option {
     color: var(--ink);
   }
@@ -951,33 +812,7 @@
     color: var(--marker-ink);
   }
 
-  .paper-panel .lb-matchday-select {
-    background: var(--paper);
-    border-color: var(--ink);
-  }
-
-  .paper-panel .md-badge {
-    background: transparent;
-    border: 1px solid currentColor;
-    font-family: 'Anton', 'Arial Narrow', sans-serif;
-    font-weight: 400;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-  }
-
-  .paper-panel .md-badge.is-open {
-    color: var(--marker-ink);
-  }
-
-  .paper-panel .md-badge.is-finished {
-    color: var(--hit);
-  }
-
   .paper-panel .md-badge.is-locked {
-    color: var(--miss);
-  }
-
-  .paper-panel .home-match-score.is-live {
     color: var(--miss);
   }
 
@@ -1005,7 +840,6 @@
     background: rgb(var(--ink-rgb) / 0.08);
   }
 
-  .paper-panel .glass-btn.active,
   .paper-panel .primary-btn {
     background: var(--accent-fill) !important;
     border-color: var(--accent-fill) !important;

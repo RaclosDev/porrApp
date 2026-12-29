@@ -4,7 +4,6 @@
  * (papel, hoja y tinta de family.css y el amarillo de subrayar de landing-wall.css).
  */
 .landing-page {
-  --muro-highlight: #ffe68c;
   --muro-accent: #0b5f74;
   --muro-hover: rgba(17, 24, 39, 0.05);
   /* Las fichas de la app que la portada usa y cambian con su tema: aquí manda solo el del sistema. */
@@ -27,8 +26,6 @@ html[data-landing-theme='dark'] .landing-page .landing-poster {
   --ink: #f5f5f7;
   --ink-rgb: 255 255 255;
   --porra-pick-ink: #0c0d10;
-  --ink-soft: #d2d2d8;
-  --rule: rgba(245, 245, 247, 0.14);
   --marker-ink: #f5f5f7;
   --stamp-ink: #f5f5f7;
   --stamp-red: #ff8a7a;
@@ -38,9 +35,6 @@ html[data-landing-theme='dark'] .landing-page .landing-poster {
 }
 html[data-landing-theme='dark'] .landing-page .landing-net {
   border-top-color: var(--fam-ink);
-}
-html[data-landing-theme='dark'] .landing-page .landing-btn:not(.landing-btn-ink):hover {
-  background: rgba(245, 245, 247, 0.08);
 }
 
 /* Lo que sangra a todo el ancho (muro y cierre) no debe abrir scroll lateral. */
@@ -270,7 +264,6 @@ html:has(.landing-page) body {
   .match-wall {
     /* Abajo queda sitio para la nota: no se pinta encima de la última fila. */
     inset: 0 0 52px;
-    gap: 12px;
     justify-content: space-evenly;
   }
   .match-wall__row {
@@ -283,7 +276,6 @@ html:has(.landing-page) body {
     bottom: 16px;
     font-size: 0.72rem;
     /* Deja sitio a la flecha de la esquina. */
-    max-width: calc(100% - 136px);
   }
   .match-card {
     width: 206px;
@@ -798,7 +790,6 @@ html[data-landing-theme='dark'] .landing-page .landing-anatomy__panel .md-match 
   border-color: color-mix(in srgb, var(--fam-ink) 40%, transparent);
 }
 .fam-down:focus-visible {
-  outline: 3px solid var(--fam-accent);
   outline-offset: 3px;
 }
 .fam-down svg {

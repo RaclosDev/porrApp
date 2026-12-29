@@ -109,7 +109,6 @@
   .home-hero-title {
     margin: 0;
     font-size: clamp(1.35rem, 5vw, 1.7rem);
-    font-weight: 800;
     color: var(--text-main);
     line-height: 1.2;
     overflow-wrap: anywhere;
@@ -278,7 +277,6 @@
   .home-list-header h2 {
     margin: 0;
     font-size: 1rem;
-    font-weight: 700;
     color: var(--text-main);
     display: flex;
     align-items: center;
@@ -399,10 +397,6 @@
     width: 100%;
     display: block;
     text-align: left;
-    padding: 10px 12px;
-    border-radius: 12px;
-    background: var(--panel-bg);
-    border: 1px solid var(--border-color);
     cursor: pointer;
     font-family: inherit;
     color: inherit;
@@ -424,7 +418,6 @@
   }
 
   .home-match-open:focus-visible {
-    outline: 2px solid var(--marker-ink, currentColor);
     outline-offset: 2px;
   }
 
@@ -455,15 +448,7 @@
     justify-self: end;
   }
 
-  @media (hover: hover) and (pointer: fine) {
-    .home-match-card:hover {
-      border-color: color-mix(in srgb, var(--accent-cyan) 45%, transparent);
-      background: var(--panel-bg);
-    }
-  }
-
   .home-match-card.is-live {
-    border-color: rgba(185, 28, 28, 0.5);
     box-shadow: none;
   }
 
@@ -544,7 +529,6 @@
     min-width: 52px;
     padding: 4px 8px;
     border-radius: 8px;
-    background: rgb(var(--ink-rgb) / 0.07);
     color: var(--text-main);
     font-weight: 800;
     font-size: 0.9375rem;
@@ -566,7 +550,6 @@
   }
 
   .home-match-score.is-pending {
-    background: transparent;
     font-size: 0.8125rem;
     color: var(--text-muted);
     min-width: 44px;
@@ -681,9 +664,6 @@
   background: none;
 }
 /* Dentro de la caja de la jornada, cada partido es una tarjeta hundida, no otra hoja encima. */
-.home-matches.flat-panel .home-match-card {
-  background: rgb(var(--ink-rgb) / 0.04);
-}
 .home-hero.flat-panel {
   margin-bottom: 14px;
 }
@@ -692,12 +672,6 @@
  * salir de ella por sí solo: la cabecera entera va por encima de las hojas que la siguen
  * (póker, carreras), como en las demás ligas.
  */
-.home-hero.album-sheet {
-  z-index: 1;
-}
-.flat-panel .home-match-card {
-  border-radius: 14px;
-}
 .flat-panel .home-match-score {
   background: rgb(var(--ink-rgb) / 0.08);
 }
@@ -735,7 +709,6 @@
 }
 .flat-panel .home-status-cta {
   border-color: var(--accent-fill);
-  border-radius: 10px;
   background: var(--accent-fill);
   color: var(--accent-on);
 }
@@ -745,23 +718,7 @@
 .home-status-cta:active {
   scale: 0.96;
 }
-.flat-panel .home-mini-row {
-  padding-inline: 4px;
-  border: 0;
-  border-bottom: 1px solid var(--border-color);
-  border-radius: 0;
-  background: none;
-}
 .flat-panel li:last-child > .home-mini-row,
 .flat-panel .home-mini-row:last-child {
   border-bottom: 0;
-}
-.flat-panel .home-mini-row.is-me {
-  padding-inline: 10px;
-  border: 0;
-  border-radius: 8px;
-  background: var(--accent-fill);
-  --text-main: var(--accent-on);
-  --text-muted: color-mix(in srgb, var(--accent-on) 70%, var(--accent-fill));
-  color: var(--accent-on);
 }

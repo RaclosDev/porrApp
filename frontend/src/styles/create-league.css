@@ -31,8 +31,6 @@
     min-height: 76px;
     padding: 14px 16px;
     border: 1.5px solid var(--border-color);
-    border-radius: 12px;
-    background: var(--panel-bg);
     color: var(--ink);
     font: inherit;
     text-align: left;
@@ -71,13 +69,11 @@
 
   @media (hover: hover) and (pointer: fine) {
     .create-league-kind:hover {
-      border-color: var(--ink);
       transform: translateY(-1px);
     }
   }
 
   .create-league-kind:focus-visible {
-    outline: 2px solid var(--marker-ink);
     outline-offset: 2px;
   }
 
@@ -135,14 +131,12 @@
   }
 
   .create-league-link:focus-visible {
-    outline: 2px solid currentColor;
     outline-offset: 2px;
   }
 
   /* Pasos: sellos numerados; el actual es una pegatina de papel, como la pestaña activa. */
   .create-league-steps {
     display: flex;
-    gap: 6px;
     margin: 0 0 16px;
     padding: 0;
     list-style: none;
@@ -173,13 +167,7 @@
     cursor: pointer;
   }
 
-  .create-league-step > button:hover .create-league-step-num {
-    border-color: var(--text-main);
-    color: var(--text-main);
-  }
-
   .create-league-step > button:focus-visible {
-    outline: 2px solid var(--accent-text);
     outline-offset: 2px;
     border-radius: 6px;
   }
@@ -188,26 +176,12 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 30px;
-    height: 30px;
-    border: 1.5px solid currentColor;
-    border-radius: 6px;
     font-weight: 800;
     font-size: 0.9375rem;
   }
 
   .create-league-step.is-done > * {
     color: var(--marker-ink);
-  }
-
-  .create-league-step.is-current {
-    flex-grow: 2;
-  }
-
-  .create-league-step.is-current .create-league-step-num {
-    border-color: var(--paper);
-    background: var(--paper);
-    color: var(--ink);
   }
 
   .create-league-step.is-current > * {
@@ -225,11 +199,6 @@
   /* En móvil solo se lee el nombre del paso actual; los demás quedan para el lector. */
   @media (max-width: 639px) {
     .create-league-step:not(.is-current) .create-league-step-label {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
       white-space: nowrap;
     }
   }
@@ -254,7 +223,6 @@
   }
 
   .create-league-title:focus-visible {
-    outline: 2px dashed var(--ink);
     outline-offset: 4px;
   }
 

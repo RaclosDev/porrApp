@@ -1,7 +1,6 @@
 @layer components {
   /* Jornadas: selector de ronda, filtros y tarjetas de partido */
   .md-page {
-    max-width: 900px;
     margin: 0 auto;
     padding: 4px 0 90px;
   }
@@ -18,8 +17,6 @@
   .md-page-header h1 {
     margin: 0;
     font-size: clamp(1.3rem, 5vw, 1.65rem);
-    font-weight: 800;
-    color: var(--text-main);
     line-height: 1.2;
   }
 
@@ -109,7 +106,6 @@
     height: 44px;
     min-height: 44px;
     padding: 0;
-    border-radius: 10px;
     font-size: 1.25rem;
     line-height: 1;
   }
@@ -123,23 +119,12 @@
     flex: 1;
     min-width: 0;
     height: 42px;
-    border-radius: 10px;
     padding: 0 14px;
-    background-color: rgb(var(--ink-rgb) / 0.05);
-    color: var(--text-main);
-    border: 1px solid var(--border-color);
     font-family: inherit;
     font-size: 0.9375rem;
     font-weight: 700;
     text-overflow: ellipsis;
     cursor: pointer;
-  }
-
-  .md-match {
-    padding: 12px 14px;
-    border-radius: 14px;
-    background: var(--panel-bg-translucent);
-    border: 1px solid var(--border-color);
   }
 
   .md-match.is-locked {
@@ -198,29 +183,10 @@
 
   .md-badge {
     flex-shrink: 0;
-    padding: 2px 8px;
-    border-radius: 8px;
-    font-weight: 700;
-  }
-
-  .md-badge.is-finished {
-    background: rgba(46, 204, 113, 0.18);
-    color: var(--hit);
-  }
-
-  .md-badge.is-live {
-    background: rgba(231, 76, 60, 0.15);
-    color: var(--miss);
-  }
-
-  .md-badge.is-locked {
-    background: rgba(231, 76, 60, 0.15);
-    color: var(--miss);
   }
 
   /* Le falta un rival: no está cerrado por la hora, sino a la espera de los dos equipos. */
   .md-badge.is-pending {
-    background: rgb(var(--ink-rgb) / 0.08);
     color: var(--text-muted);
   }
 
@@ -228,11 +194,6 @@
     margin: 8px 0 0;
     font-size: 0.875rem;
     color: var(--text-muted);
-  }
-
-  .md-badge.is-open {
-    background: color-mix(in srgb, var(--accent-cyan) 15%, transparent);
-    color: var(--accent-cyan);
   }
 
   .md-team-rows {
@@ -262,14 +223,12 @@
     min-width: 0;
     font-size: 0.9375rem;
     font-weight: 700;
-    color: var(--text-main);
     line-height: 1.25;
   }
 
   /* Tenis: quien pierde el partido, más apagado, y los juegos de cada set a la derecha. */
   .md-team-name.is-loser {
     font-weight: 500;
-    color: var(--text-muted);
   }
 
   .md-set-games {
@@ -338,13 +297,9 @@
   .md-sign-btn {
     min-height: 44px;
     padding: 0;
-    border-radius: 8px;
     font-family: inherit;
     font-size: 0.875rem;
     font-weight: 800;
-    background: rgb(var(--ink-rgb) / 0.04);
-    color: var(--text-muted);
-    border: 1px solid var(--border-color);
     cursor: pointer;
     transition:
       background-color 0.15s ease-out,
@@ -355,16 +310,6 @@
 
   .md-sign-btn:active:not(:disabled) {
     scale: 0.96;
-  }
-
-  .md-sign-btn:not(.is-active):active:not(:disabled) {
-    background: rgb(var(--ink-rgb) / 0.1);
-  }
-
-  .md-sign-btn.is-active {
-    background: var(--ink);
-    color: var(--paper);
-    border-color: var(--accent-cyan);
   }
 
   /* Recién elegido: un salto corto y una marca que aparece y se va. */
@@ -435,22 +380,6 @@
   }
 
   /* Partido terminado: el signo real se marca en verde; la predicción fallada, tachada. */
-  .md-sign-btn.is-result,
-  .paper-panel .md-sign-btn.is-result {
-    opacity: 1;
-    border-color: var(--hit);
-    box-shadow: inset 0 0 0 2px var(--hit);
-  }
-
-  .md-sign-btn.is-active.is-result,
-  .paper-panel .md-sign-btn.is-active.is-result {
-    background: var(--hit);
-    color: var(--paper);
-  }
-
-  .md-sign-btn.is-miss {
-    text-decoration: line-through;
-  }
 
   /* Superviviente: dos botones con el nombre del equipo en vez de 1X2. */
   .md-signs.md-survivor {
@@ -508,9 +437,7 @@
   .md-goals-value {
     min-width: 34px;
     padding: 4px 6px;
-    border: 1.5px solid var(--border-color);
     border-radius: 8px;
-    font-size: 1.0625rem;
     font-weight: 800;
     font-variant-numeric: tabular-nums;
     line-height: 1.3;
@@ -546,14 +473,8 @@
     gap: 6px 12px;
     margin: 0 0 12px;
     padding: 10px 12px;
-    border: 1px solid var(--border-color);
-    border-radius: 8px;
     font-size: 0.875rem;
     color: var(--text-main);
-  }
-
-  .md-survivor-status.is-out {
-    border-color: var(--miss);
   }
 
   .md-survivor-status strong {
@@ -658,15 +579,10 @@
   }
 
   .md-badge.is-cancelled {
-    background: rgb(var(--ink-rgb) / 0.08);
     color: var(--text-muted);
   }
 
   @media (max-width: 480px) {
-    .md-match {
-      padding: 12px;
-    }
-
     .md-match-top {
       gap: 6px;
       font-size: 0.6875rem;
@@ -674,11 +590,6 @@
 
     .md-match-status-actions {
       gap: 5px;
-    }
-
-    .md-badge {
-      padding: 3px 6px;
-      font-size: 0.6875rem;
     }
 
     .md-team-row {

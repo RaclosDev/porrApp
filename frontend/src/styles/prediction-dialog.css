@@ -19,7 +19,6 @@
     align-items: center;
     justify-content: center;
     padding: 16px;
-    background: rgba(2, 6, 23, 0.78);
     backdrop-filter: blur(var(--overlay-blur));
   }
 
@@ -148,7 +147,6 @@
   .friends-predictions-list {
     display: flex;
     flex-direction: column;
-    gap: 8px;
     padding: 0 16px 16px;
     overflow-y: auto;
   }
@@ -158,14 +156,6 @@
     align-items: center;
     gap: 10px;
     padding: 10px 12px;
-    border: 1px solid var(--border-color);
-    border-radius: 14px;
-    background: rgb(var(--ink-rgb) / 0.03);
-  }
-
-  .friends-prediction.is-caller {
-    border-color: color-mix(in srgb, var(--accent-cyan) 28%, transparent);
-    background: color-mix(in srgb, var(--accent-cyan) 7%, transparent);
   }
 
   .friends-prediction-main {
@@ -193,7 +183,6 @@
     padding: 1px 6px;
     border-radius: 999px;
     background: var(--accent-cyan);
-    color: var(--paper);
     font-size: 0.625rem;
     font-weight: 800;
   }
@@ -225,10 +214,6 @@
     color: var(--text-main);
     font-size: 0.9375rem;
     font-weight: 900;
-  }
-
-  .friends-predictions-list .match-voters-group {
-    gap: 6px;
   }
 
   .friends-prediction-points {
@@ -411,13 +396,6 @@
   .match-voters-group {
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    padding: 10px 0;
-    border-bottom: 1px solid var(--border-color);
-  }
-
-  .match-voters-group:last-child {
-    border-bottom: 0;
   }
 
   .match-voters-heading {
@@ -425,17 +403,12 @@
     align-items: center;
     gap: 8px;
     margin: 0;
-    font-size: 0.9375rem;
   }
 
   .match-voters-sign {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 26px;
-    height: 26px;
-    border: 2px solid var(--ink);
-    border-radius: 6px;
     font-weight: 800;
     flex-shrink: 0;
   }

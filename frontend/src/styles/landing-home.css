@@ -173,7 +173,6 @@
 .landing-sport-row:focus-visible,
 .landing-more:focus-visible,
 .landing-faq__item summary:focus-visible {
-  outline: 3px solid var(--fam-accent);
   outline-offset: 2px;
 }
 

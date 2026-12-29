@@ -249,7 +249,6 @@
 
 @layer components {
   .mobile-bottom-nav {
-    background: var(--bg-color);
     border: 1px solid rgb(var(--ink-rgb) / 0.3);
     border-radius: 999px;
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
@@ -286,11 +285,6 @@
       opacity: 1;
       transform: translateY(0);
     }
-  }
-
-  .paper-panel .lb-matchday-select option {
-    background: var(--paper);
-    color: var(--ink);
   }
 
   .paper-panel .standings-title,
@@ -378,14 +372,10 @@
 @layer components {
   .paper-panel .md-badge {
     border: none;
-    background: transparent;
-    padding: 0;
     rotate: none;
     transform: none;
     font-family: 'Inter', sans-serif;
-    font-size: 0.6875rem;
     font-weight: 600;
-    letter-spacing: 0;
     display: inline-flex;
     align-items: center;
     gap: 5px;
@@ -432,7 +422,6 @@
   }
 
   .md-friends-btn:focus-visible {
-    outline: 2px solid var(--marker-ink);
     outline-offset: 2px;
   }
 }

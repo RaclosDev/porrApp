@@ -1,7 +1,6 @@
 @layer components {
   /* Competition standings */
   .standings-page {
-    max-width: 980px;
     margin: 0 auto;
     padding: 16px;
   }
@@ -16,29 +15,17 @@
   }
 
   .standings-title {
-    font-family: 'Inter', sans-serif;
     font-size: 1.75rem;
     line-height: 1.15;
-    color: var(--text-main);
   }
 
   .standings-toggle {
     display: inline-flex;
-    gap: 4px;
-    padding: 4px;
-    border-radius: 12px;
-    border: 1px solid var(--border-color);
-    background: var(--panel-bg);
-    box-shadow: inset 0 1px 0 rgb(var(--ink-rgb) / 0.05);
   }
 
   .standings-toggle button {
-    border: 0;
-    border-radius: 9px;
     padding: 8px 14px;
     min-height: 38px;
-    background: transparent;
-    color: var(--text-muted);
     font-family: inherit;
     font-size: 0.8125rem;
     font-weight: 700;
@@ -47,17 +34,6 @@
       background 0.18s ease,
       color 0.18s ease,
       box-shadow 0.18s ease;
-  }
-
-  .standings-toggle button:hover {
-    color: var(--text-main);
-    background: rgb(var(--ink-rgb) / 0.06);
-  }
-
-  .standings-toggle button.is-active {
-    background: var(--ink);
-    color: var(--paper);
-    box-shadow: none;
   }
 
   .standings-card {
@@ -121,10 +97,6 @@
 
   .standings-row {
     transition: background 0.15s ease;
-  }
-
-  .standings-row:hover {
-    background: rgb(var(--ink-rgb) / 0.045);
   }
 
   .standings-rank-cell {
@@ -224,7 +196,6 @@
 
   .standings-team-name {
     font-weight: 600;
-    color: var(--text-main);
     overflow: hidden;
     text-overflow: ellipsis;
     line-height: 1.15;
@@ -257,8 +228,6 @@
 
   .standings-table.is-complete .standings-team-cell {
     min-width: 180px;
-    padding-left: 8px;
-    padding-right: 8px;
   }
 
   .standings-points-cell {
@@ -266,7 +235,6 @@
     text-align: center;
     font-weight: 800;
     font-size: 1rem;
-    color: var(--text-main);
     white-space: nowrap;
   }
 
@@ -279,14 +247,12 @@
   .standings-win-cell {
     padding: 10px 8px;
     text-align: center;
-    color: var(--hit);
     font-weight: 600;
   }
 
   .standings-loss-cell {
     padding: 10px 8px;
     text-align: center;
-    color: var(--miss);
   }
 
   .standings-diff-cell {
@@ -294,14 +260,6 @@
     text-align: center;
     font-weight: 700;
     color: var(--text-muted);
-  }
-
-  .standings-diff-cell.is-positive {
-    color: var(--hit);
-  }
-
-  .standings-diff-cell.is-negative {
-    color: var(--miss);
   }
 
   .standings-legend {
@@ -346,7 +304,6 @@
   .standings-empty-title {
     margin: 0;
     font-size: 1rem;
-    color: var(--text-main);
     font-weight: 600;
   }
 

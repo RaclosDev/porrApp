@@ -90,7 +90,6 @@
   .league-admin-title {
     margin: 3px 0 0;
     font-size: 1.125rem;
-    font-weight: 800;
     line-height: 1.25;
     color: var(--text-main);
     overflow-wrap: anywhere;
@@ -160,7 +159,6 @@
   }
 
   .league-admin-card.is-danger {
-    border-color: rgba(185, 28, 28, 0.25);
     background: rgba(185, 28, 28, 0.04);
   }
 
@@ -221,7 +219,6 @@
   }
 
   .league-admin-fee-toggle input:focus-visible {
-    outline: 2px solid var(--accent-fill);
     outline-offset: 2px;
   }
 
