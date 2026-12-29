@@ -2,6 +2,7 @@ import LoadError from '../LoadError';
 import { UserPlus } from 'lucide-react';
 import { useMemo } from 'react';
 import { confirmAction } from '../../utils/confirmAction';
+import { ignoreDoubleTap } from '../../utils/ignoreDoubleTap';
 import AnimatedNumber from '../AnimatedNumber';
 import { useSlideDirection } from '../../hooks/useSlideDirection';
 import { Link } from 'react-router-dom';
@@ -275,7 +276,10 @@ export default function PokerHome({
                   type="button"
                   className={attending ? 'glass-btn' : 'glass-btn primary-btn'}
                   disabled={busy || (!attending && current.entries.length >= maxEntries(league))}
-                  onClick={() => onAttend(current, !attending)}
+                  onClick={(event) => {
+                    ignoreDoubleTap(event);
+                    onAttend(current, !attending);
+                  }}
                 >
                   {attending ? 'Desapuntarme' : 'Apuntarme al torneo'}
                 </button>

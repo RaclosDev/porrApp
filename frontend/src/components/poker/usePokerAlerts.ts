@@ -136,6 +136,13 @@ export function usePokerAlerts({
     const previous = lastOut.current;
     lastOut.current = new Set(eliminations);
     if (!previous) return;
+    // Deshecha antes de que le tocara el turno: su cartel ya no sale.
+    setAlerts((queue) =>
+      queue.filter(
+        ({ kind, playerId }, index) =>
+          index === 0 || kind !== 'out' || eliminations.includes(playerId as number),
+      ),
+    );
     for (const playerId of eliminations) {
       if (previous.has(playerId)) continue;
       const entry = lastCounts.current?.get(playerId);

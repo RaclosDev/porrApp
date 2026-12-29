@@ -19,6 +19,7 @@ type Props = {
   onBreak: boolean;
   remainingMs: number;
   entries?: { playerId: number; name: string; rebuys: number; addOns: number }[];
+  eliminations?: number[];
   tv?: boolean;
 };
 
@@ -109,6 +110,19 @@ describe('usePokerAlerts', () => {
     play.mockClear();
     rerender({ ...base, entries: [ana(2, 1)] });
     expect(play).not.toHaveBeenCalled();
+    vi.useRealTimers();
+  });
+
+  it('una eliminación deshecha mientras esperaba su turno no se anuncia', () => {
+    vi.useFakeTimers();
+    const base = { level: 0, onBreak: false, remainingMs: 600_000 };
+    const { result, rerender } = render({ ...base, entries: [ana(0, 0)], eliminations: [] });
+    rerender({ ...base, entries: [ana(1, 0)], eliminations: [] });
+    rerender({ ...base, entries: [ana(1, 0)], eliminations: [7] });
+    rerender({ ...base, entries: [ana(1, 0)], eliminations: [] });
+    expect(result.current.alert).toMatchObject({ kind: 'rebuy' });
+    act(() => vi.advanceTimersByTime(POKER_ALERT_MS));
+    expect(result.current.alert).toBeNull();
     vi.useRealTimers();
   });
 

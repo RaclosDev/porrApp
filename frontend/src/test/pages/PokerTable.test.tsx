@@ -250,6 +250,21 @@ it('«Deshacer» lleva cómo quedó el jugador tras la marca, no cómo está al 
   });
 });
 
+it('al abrir el cierre se quita el aviso de deshacer, que taparía «Cerrar y guardar»', async () => {
+  vi.mocked(toast.success).mockReturnValue('UNDO_ELIMINATION-2');
+  league = leagueWith([{ ...live, eliminations: [3] }]);
+  show();
+  const out = await button('Eliminar a Luis');
+  league = leagueWith([{ ...live, revision: 8, eliminations: [3, 2] }]);
+  await act(async () => void fireEvent.click(out));
+  const close = await button(/^Cerrar torneo/);
+  expect(toast.success).toHaveBeenCalled();
+  expect(toast.dismiss).not.toHaveBeenCalledWith('UNDO_ELIMINATION-2');
+  fireEvent.click(close);
+  expect(await button('Cerrar y guardar')).toBeInTheDocument();
+  expect(toast.dismiss).toHaveBeenCalledWith('UNDO_ELIMINATION-2');
+});
+
 it('tras cambiar de apodo, Datos, el podio y la ficha dicen el nombre de ahora', async () => {
   league = leagueWith([], { players: [{ id: 1, name: 'Anita', guest: false }] });
   history = [closed];

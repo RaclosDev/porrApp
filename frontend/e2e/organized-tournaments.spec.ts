@@ -121,8 +121,11 @@ test('organizer creates, generates, scores and shares a tournament on mobile', a
   }
   await page.getByRole('button', { name: /^Formato: / }).click();
   await page.locator('[role="menuitemradio"][data-value="KNOCKOUT"]').click();
+  // A ritmo de persona: el segundo toque de uno doble no pulsa lo que había detrás del menú.
+  await page.waitForTimeout(600);
   await page.getByRole('button', { name: /^Crear cuadro: / }).click();
   await page.locator('[role="menuitemradio"][data-value="MANUAL"]').click();
+  await page.waitForTimeout(600);
   await page.getByRole('button', { name: 'Generar cuadro' }).click();
   await expect(page.getByRole('button', { name: 'Borrar calendario y recolocar' })).toBeVisible();
   await page.getByRole('tab', { name: 'Resultados' }).click();

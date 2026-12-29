@@ -232,7 +232,11 @@ test('el asistente enseña a una competición propia de LoL sus reglas, no las s
     },
   });
   await page.goto('/crear-liga?paso=1');
-  const next = () => page.getByRole('button', { name: 'Siguiente' }).click();
+  const next = async () => {
+    // A ritmo de persona: el segundo toque de uno doble en «Siguiente» no cuenta.
+    await page.waitForTimeout(600);
+    await page.getByRole('button', { name: 'Siguiente' }).click();
+  };
 
   // Tocar el deporte o una competición oficial ya pasa al paso siguiente.
   await page.getByRole('radio', { name: 'League of Legends' }).click();

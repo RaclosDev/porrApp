@@ -146,6 +146,25 @@ it('crea una liga por jornadas paso a paso y deja el código para invitar', asyn
   expect(localStorage.getItem('createLeagueDraft')).toBeNull();
 });
 
+it('un doble toque en «Siguiente» se queda en el resumen y no crea la liga', async () => {
+  renderAt();
+  fireEvent.click(await screen.findByRole('radio', { name: 'Fútbol' }));
+  next();
+  fireEvent.click(screen.getByRole('radio', { name: 'LaLiga' }));
+  next();
+  fireEvent.click(screen.getByRole('radio', { name: 'Por jornadas' }));
+  next();
+  fireEvent.change(screen.getByLabelText('Nombre de la liga'), { target: { value: 'Amigos' } });
+  const button = screen.getByRole('button', { name: 'Siguiente' });
+  for (let i = 0; i < 2; i++) {
+    fireEvent.pointerDown(button);
+    fireEvent.click(button, { detail: 1 });
+  }
+  expect(screen.getByRole('heading', { level: 2, name: 'Revisa y crea' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Crear liga' })).toBeEnabled();
+  expect(createGroup).not.toHaveBeenCalled();
+});
+
 describe('crear con pocos toques', () => {
   /** Un toque de verdad (`detail` 1); las flechas del teclado mandan 0. */
   const tap = (name: string) => fireEvent.click(screen.getByRole('radio', { name }), { detail: 1 });

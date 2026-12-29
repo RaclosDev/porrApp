@@ -1,4 +1,5 @@
 import { Flag, Maximize, Pause, Play, SkipForward, Volume2, VolumeX } from 'lucide-react';
+import { ignoreDoubleTap } from '../../../utils/ignoreDoubleTap';
 import type { LiveClock, SendCommand } from './liveTypes';
 
 interface Props {
@@ -63,7 +64,10 @@ export default function PokerClockTools({
               type="button"
               className={clock.endsAt === null ? 'poker-tool is-primary' : 'poker-tool'}
               disabled={busy || clock.remainingMs === 0}
-              onClick={() => void onCommand(clock.endsAt === null ? 'RESUME' : 'PAUSE')}
+              onClick={(event) => {
+                ignoreDoubleTap(event);
+                void onCommand(clock.endsAt === null ? 'RESUME' : 'PAUSE');
+              }}
             >
               <span className="poker-tool-icon icon-swap">
                 {clock.endsAt === null ? (
@@ -81,7 +85,10 @@ export default function PokerClockTools({
             type="button"
             className="poker-tool"
             disabled={busy || clock.level + 1 >= levelCount}
-            onClick={() => void onCommand('NEXT_LEVEL')}
+            onClick={(event) => {
+              ignoreDoubleTap(event);
+              void onCommand('NEXT_LEVEL');
+            }}
           >
             <span className="poker-tool-icon">
               <SkipForward aria-hidden="true" />

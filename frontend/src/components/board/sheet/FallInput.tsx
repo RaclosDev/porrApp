@@ -1,4 +1,3 @@
-import { ignoreDoubleTap } from '../../../utils/ignoreDoubleTap';
 import SideFaces from './SideFaces';
 import { sendEntry } from './entryValues';
 import type { EntryInputProps } from './sheetTypes';
@@ -30,11 +29,7 @@ export default function FallInput(props: EntryInputProps) {
             type="button"
             className="glass-btn board-winner-btn"
             disabled={actions.busy}
-            onClick={(event) => {
-              // El segundo toque caería en quien ocupa el hueco.
-              ignoreDoubleTap(event);
-              fall(side.id);
-            }}
+            onClick={() => fall(side.id)}
           >
             <SideFaces side={side} size={36} />
             {label(side)}

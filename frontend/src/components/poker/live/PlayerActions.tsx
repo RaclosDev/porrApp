@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import toast from 'react-hot-toast';
 import type { PokerAction, PokerExtra, PokerSession } from '../../../services/endpoints/poker';
+import { ignoreDoubleTap } from '../../../utils/ignoreDoubleTap';
 import { undoToast } from '../../../utils/undoToast';
 import { BagIcon, BulletIcon, SkullIcon } from '../PokerBadges';
 import { buyOpen } from './liveTable';
@@ -61,7 +62,8 @@ export default function PlayerActions({
       disabled={busy || Boolean(spent)}
       aria-label={label}
       title={spent ?? label}
-      onClick={() => {
+      onClick={(event) => {
+        ignoreDoubleTap(event);
         // Hecha la acción, el panel del jugador se cierra solo.
         onActed();
         void onCommand(action, entry.playerId).then((saved) => {
