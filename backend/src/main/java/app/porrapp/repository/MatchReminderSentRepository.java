@@ -15,6 +15,8 @@ public interface MatchReminderSentRepository extends JpaRepository<MatchReminder
     @Query("SELECT r.id FROM MatchReminderSent r WHERE r.id.matchId IN :matchIds")
     List<MatchReminderSent.Key> findKeysByMatchIdIn(@Param("matchIds") Collection<Long> matchIds);
 
+    List<MatchReminderSent> findByIdMatchId(Long matchId);
+
     /** Si a esa persona ya le salió un recordatorio por ese camino desde entonces. */
     @Query("SELECT COUNT(r) > 0 FROM MatchReminderSent r WHERE r.id.userId = :userId"
             + " AND r.channel = :channel AND r.sentAt > :since")

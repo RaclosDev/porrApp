@@ -11,7 +11,8 @@ const state = vi.hoisted(() => ({
   locked: [] as string[],
 }));
 vi.mock('../../context/leagueData', () => import('../context/leagueDataMock'));
-vi.mock('../../hooks/useCustomLock', () => ({
+vi.mock('../../hooks/useCustomLock', async (original) => ({
+  ...(await original<object>()),
   useLateEntryClosed: () => state.late,
   useCustomLock: () => ({
     configured: state.configured,

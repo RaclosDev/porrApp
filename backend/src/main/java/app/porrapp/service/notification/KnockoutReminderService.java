@@ -195,7 +195,10 @@ public class KnockoutReminderService {
                 .stream().collect(Collectors.groupingBy(MatchDateChange::getUserId,
                         Collectors.mapping(MatchDateChange::getMatchId, Collectors.toSet())));
         Map<Long, PredictionDataDTO> picks = picks(edition);
-        Set<MatchReminderSent.Key> alreadySent = new HashSet<>(reminderRepository.findKeysByMatchIdIn(List.of(first.getId())));
+        // Solo cuenta lo avisado de este cierre: si después se aplazó, el nuevo se recuerda también.
+        Set<MatchReminderSent.Key> alreadySent = reminderRepository.findByIdMatchId(first.getId()).stream()
+                .filter(sent -> !sent.getSentAt().isBefore(lockAt.minus(LEAD)))
+                .map(MatchReminderSent::getId).collect(Collectors.toSet());
         return members.stream()
                 .filter(user -> !alreadySent.contains(new MatchReminderSent.Key(user.getId(), first.getId())))
                 .filter(user -> missing(picks.get(user.getId()), lockService.stateAt(edition, all,
@@ -210,14 +213,18 @@ public class KnockoutReminderService {
         if (data == null) return !open.anyLocked();
         if (closing.groups().stream().anyMatch(group -> !open.groupLocked(group)
                 && (data.getGroups() == null || !data.getGroups().containsKey(group)))) return true;
-        // El cuadro se guarda entero: con un cruce ya cerrado no se puede completar.
-        if (open.picks().stream().flatMap(List::stream).anyMatch(Boolean::booleanValue)) return false;
+        // El cuadro se guarda entero: desde que se cierra el primer cruce no se puede completar, falte el que falte.
+        if (someTieLocked(open) || !someTieLocked(closing)) return false;
         for (int round = 0; round < closing.picks().size(); round++) {
             for (int index = 0; index < closing.picks().get(round).size(); index++) {
-                if (closing.pickLocked(round, index) && !picked(data, round, index)) return true;
+                if (!picked(data, round, index)) return true;
             }
         }
         return false;
+    }
+
+    private static boolean someTieLocked(CustomLockService.LockState state) {
+        return state.picks().stream().flatMap(List::stream).anyMatch(Boolean::booleanValue);
     }
 
     /** Miembros de la liga que quieren recordatorios de predicción. */

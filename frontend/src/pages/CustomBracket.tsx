@@ -512,6 +512,7 @@ function CustomBracketEditor({
     'Tu predicción no cuenta hasta completar el cuadro. Lo elegido se queda en este dispositivo.',
   );
 
+  const closes = pickable && nextLockText(lock.state, saved);
   const missing =
     (revision > 0 || unfinished) && pickable && !bracketMissed && !loadError && !completeData
       ? missingCustomPicks({ firstRound, picks, groups, teamsByGroup: openTeams, isFullBracket })
@@ -527,9 +528,7 @@ function CustomBracketEditor({
 
   return (
     <section className="view-section active block" aria-label={`Predicción de ${activeGroupName}`}>
-      {pickable && lock.state?.nextLockAt && (
-        <p className="text-center text-muted text-[0.875rem] m-0">{nextLockText(lock.state)}</p>
-      )}
+      {closes && <p className="text-center text-muted text-[0.875rem] m-0">{closes}</p>}
       {pickable && (firstRound.length > 0 || hasGroups) && (
         <p className="text-center text-muted text-[0.875rem] mb-[15px] min-h-[1.5em]" role="status">
           <BracketSaveStatus fixed {...autosave} status={settled ? autosave.status : 'saving'} />
