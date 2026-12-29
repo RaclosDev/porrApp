@@ -173,6 +173,8 @@ it('con la liga creada, «Atrás» vuelve a ella y luego a la pantalla de antes,
         </BrowserRouter>
       </QueryClientProvider>,
     );
+  // La hoja «Invitar» de la prueba anterior aún puede estar quitando su entrada del historial.
+  await waitFor(() => expect(window.history.state?.porrappDialog).toBeUndefined());
   window.history.replaceState(null, '', '/mis-ligas');
   const view = app();
   fireEvent.click(screen.getByRole('link', { name: 'Crear' }));
