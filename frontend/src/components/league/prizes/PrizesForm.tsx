@@ -3,11 +3,12 @@ import type { MatchdayPoints } from '../../../types/api';
 import type { PrizesConfig } from '../../../services/endpoints/prizes';
 import { displayRoundLabel } from '../../../utils/matchday';
 import { parseEuros, type PrizePeriod } from '../../../utils/prizes';
+import { useUnsavedChanges } from '../../../utils/unsavedChanges';
 import { MONEY_NOTE } from '../../poker/pokerFormat';
 import Field from '../../Field';
 import SelectMenu from '../../SelectMenu';
 import Tabs from '../../Tabs';
-import { money } from './prizeText';
+import { money, UNSAVED_PRIZES } from './prizeText';
 
 type Frequency = 'round' | 'block' | 'whole';
 type Award = 'round' | 'final' | 'both';
@@ -20,6 +21,8 @@ const isCount = (text: string, max: number) =>
 
 interface Props {
   config: PrizesConfig | null;
+  /** Lo que se rellena ya trae cambios sin guardar (tras un choque). */
+  changed: boolean;
   rounds: MatchdayPoints[];
   noun: string;
   /** El pago que quedaría en curso con esos ajustes. */
@@ -35,6 +38,7 @@ interface Props {
 /** Ajustes de los premios: cuota, cada cuánto se paga, qué jornadas cubre y cómo se reparte el bote. */
 export default function PrizesForm({
   config,
+  changed,
   rounds,
   noun,
   preview,
@@ -66,6 +70,10 @@ export default function PrizesForm({
     String(config && config.roundPercent % 100 ? config.roundPercent : 50),
   );
   const [shares, setShares] = useState((config?.shares ?? SHARES[1]).map(String));
+
+  const written = JSON.stringify([fee, frequency, block, from, to, award, percent, shares]);
+  const [opened] = useState(written);
+  useUnsavedChanges(changed || written !== opened, UNSAVED_PRIZES);
 
   const feeCents = parseEuros(fee);
   const sharesTotal = shares.reduce((sum, share) => sum + (Number(share) || 0), 0);

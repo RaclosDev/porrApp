@@ -1,9 +1,9 @@
 import { act, render } from '@testing-library/react';
-import { createBrowserRouter } from 'react-router-dom';
+import { createBrowserRouter, RouterProvider } from 'react-router-dom';
 import { expect, it } from 'vitest';
 import { useBackToClose } from '../../hooks/useBackToClose';
 import { connectDialogHistory } from '../../services/dialogHistory';
-import { keepRound, keptRound } from '../../utils/keptRound';
+import { keepRound, keptRound, useKeepRound } from '../../utils/keptRound';
 
 const Menu = ({ open }: { open: boolean }) => {
   useBackToClose(() => {}, open);
@@ -52,5 +52,25 @@ it('también en la primera pantalla que se abre, cuya entrada aún no tiene clav
   view.rerender(<Menu open={false} />);
   await settle();
   expect(keptRound('10')).toBe('Jornada 5');
+  router.dispose();
+});
+
+it('sigue guardada si la pantalla cambia su dirección, y `null` la olvida', async () => {
+  window.history.replaceState(null, '');
+  let label: string | null | undefined = undefined;
+  const Page = () => {
+    useKeepRound('10', label);
+    return null;
+  };
+  const router = createBrowserRouter([{ path: '*', element: <Page /> }]);
+  const go = (search: string) => act(() => router.navigate({ search }, { replace: true }));
+  render(<RouterProvider router={router} />);
+  keepRound('10', 'Jornada 12');
+  label = 'Jornada 12';
+  await go('?fase=jornadas');
+  expect(keptRound('10')).toBe('Jornada 12');
+  label = null;
+  await go('');
+  expect(keptRound('10')).toBeNull();
   router.dispose();
 });

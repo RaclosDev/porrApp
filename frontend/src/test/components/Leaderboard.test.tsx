@@ -285,6 +285,12 @@ describe('Leaderboard Component', () => {
 
     expect(changeGroup).toHaveBeenCalledWith(7);
     expect(getSelectMenu('Seleccionar jornada')).toHaveAttribute('data-value', 'Jornada 1');
+    // Se recuerda para volver atrás, también la que se ve con la pestaña de la jornada.
+    expect(window.history.state).toMatchObject({ round: { group: '1', label: 'Jornada 1' } });
+    fireEvent.click(screen.getByRole('tab', { name: 'General' }));
+    expect(window.history.state.round).toBeUndefined();
+    fireEvent.click(screen.getByRole('tab', { name: 'Jornada 1' }));
+    expect(window.history.state).toMatchObject({ round: { label: 'Jornada 1' } });
   });
 
   it('ordena por la jornada seleccionada al pulsar su columna', () => {

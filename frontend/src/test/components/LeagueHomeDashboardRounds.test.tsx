@@ -113,7 +113,7 @@ it('un adelantado de otra jornada abre la suya, no la actual', () => {
   fireEvent.click(screen.getByRole('button', { name: /Barcelona contra Atlético/ }));
 
   expect(navigate).toHaveBeenCalledWith('/jornadas', {
-    state: { round: 'Jornada 23', match: 840 },
+    state: { group: '10', round: 'Jornada 23', match: 840 },
   });
 });
 
@@ -123,7 +123,7 @@ it('un aplazado de otra jornada también abre la suya', () => {
   fireEvent.click(screen.getByRole('button', { name: /Rayo contra Athletic/ }));
 
   expect(navigate).toHaveBeenCalledWith('/jornadas', {
-    state: { round: 'Jornada 8', match: 515 },
+    state: { group: '10', round: 'Jornada 8', match: 515 },
   });
 });
 
@@ -133,7 +133,7 @@ it('un partido de la jornada actual abre la actual en ese partido', () => {
   fireEvent.click(screen.getByRole('button', { name: /Betis contra Sevilla/ }));
 
   expect(navigate).toHaveBeenCalledWith('/jornadas', {
-    state: { round: 'Jornada 15', match: 750 },
+    state: { group: '10', round: 'Jornada 15', match: 750 },
   });
 });
 

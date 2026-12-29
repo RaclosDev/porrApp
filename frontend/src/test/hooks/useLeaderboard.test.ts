@@ -2,6 +2,7 @@ import { appState, type AppState } from '../context/leagueDataMock';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { useLeaderboard } from '../../hooks/useLeaderboard';
+import { keepRound } from '../../utils/keptRound';
 import { drawRanking } from '../../components/leaderboard/rankingImage';
 
 vi.mock('../../components/leaderboard/rankingImage', () => ({ drawRanking: vi.fn() }));
@@ -60,7 +61,7 @@ describe('useLeaderboard hook', () => {
     });
   });
 
-  it('al volver atrás conserva la jornada elegida, y en otra liga o tras pasar a la general, no', () => {
+  it('al volver atrás conserva la jornada elegida, y en otra liga, no', () => {
     const day = (label: string, current: boolean) => ({
       label,
       current,
@@ -71,23 +72,16 @@ describe('useLeaderboard hook', () => {
       ...appState(),
       leaderboardMatchdays: [day('Jornada 1', false), day('Jornada 2', true)],
     };
-    mockAppContext(state);
+    mockAppContext({ ...state, activeGroupId: String(state.activeGroupId) });
     const open = () => renderHook(() => useLeaderboard());
-    const first = open();
-    act(() => first.result.current.handleSelectMatchday('Jornada 1'));
-    first.unmount();
+    // La guarda la página (`useKeepRound`).
+    keepRound(String(state.activeGroupId), 'Jornada 1');
 
     const back = open();
     expect(back.result.current.selectedMatchday).toBe('Jornada 1');
     expect(back.result.current.sortColumn).toBe('matchday');
     back.unmount();
     mockAppContext({ ...state, activeGroupId: 11 });
-    expect(open().result.current.selectedMatchday).toBe('Jornada 2');
-
-    mockAppContext(state);
-    const again = open();
-    act(() => again.result.current.handleRankingView('general'));
-    again.unmount();
     expect(open().result.current.selectedMatchday).toBe('Jornada 2');
   });
 

@@ -109,7 +109,7 @@ export default function MatchesPanel({
                   matches.lateRounds?.get(match.id) ??
                   matches.round;
                 // Por jugar, Jornadas se coloca en ese partido.
-                const at = match.finished ? { round } : { round, match: match.id };
+                const at = { group: groupId, round, match: match.finished ? undefined : match.id };
                 void navigate(matches.to, round ? { state: at } : undefined);
               }}
               voters={voters.get(match.id)}

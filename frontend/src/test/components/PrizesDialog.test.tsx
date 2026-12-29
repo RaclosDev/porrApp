@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import PrizesDialog from '../../components/league/prizes/PrizesDialog';
 import { ApiError } from '../../services/apiError';
 import type { Group } from '../../types/api';
+import { confirmAction } from '../../utils/confirmAction';
 
 const api = vi.hoisted(() => ({
   fetchLeaguePrizes: vi.fn(),
@@ -26,6 +27,7 @@ const day = (number: number, finished: boolean, pointsByPrediction: Record<strin
 });
 
 vi.mock('../../services/api', async (original) => ({ ...(await original<object>()), ...api }));
+vi.mock('../../utils/confirmAction', () => ({ confirmAction: vi.fn() }));
 vi.mock('react-hot-toast', () => ({ default: { error: vi.fn(), success: vi.fn() } }));
 vi.mock('../../context/leagueData', () => import('../context/leagueDataMock'));
 appState.mockImplementation(
@@ -50,12 +52,12 @@ const config = {
   shares: [100],
   excluded: {},
 };
-const setup = (administers: boolean) =>
+const setup = (administers: boolean, onClose = vi.fn()) =>
   render(
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
-      <PrizesDialog league={league} administers={administers} onClose={vi.fn()} />
+      <PrizesDialog league={league} administers={administers} onClose={onClose} />
     </QueryClientProvider>,
   );
 
@@ -82,6 +84,29 @@ it('quien administra pone los premios y ve quién va ganando', async () => {
     ),
   );
   expect(await screen.findByText('Bote')).toBeInTheDocument();
+});
+
+it('cerrar con algo escrito sin guardar pregunta antes; sin nada escrito, no', async () => {
+  const onClose = vi.fn();
+  api.fetchLeaguePrizes.mockResolvedValue({ config: null, version: 0 });
+  setup(true, onClose);
+  const fee = await screen.findByLabelText('Cuota por persona');
+  const close = () => fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
+  fireEvent.change(fee, { target: { value: '12' } });
+  vi.mocked(confirmAction).mockResolvedValueOnce(false);
+  close();
+  await waitFor(() => expect(confirmAction).toHaveBeenCalledTimes(1));
+  expect(onClose).not.toHaveBeenCalled();
+  expect(fee).toHaveValue('12');
+
+  vi.mocked(confirmAction).mockResolvedValueOnce(true);
+  close();
+  await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+
+  fireEvent.change(fee, { target: { value: '' } });
+  close();
+  await waitFor(() => expect(onClose).toHaveBeenCalledTimes(2));
+  expect(confirmAction).toHaveBeenCalledTimes(2);
 });
 
 it('un miembro ve los premios sin poder cambiarlos', async () => {

@@ -256,6 +256,84 @@ describe('cola de predicciones: toda la liga', () => {
   });
 });
 
+describe('superviviente: volver al equipo de antes', () => {
+  /** El servidor deja un equipo por jornada y apunta cuándo se eligió. */
+  const pickOne = (items: MatchdayPredictionInput[]) => {
+    items.forEach((item) => {
+      const round = server.find((f) => f.matchId === item.matchId)?.round;
+      server = server.map((f) =>
+        f.round === round ? { ...f, predSign: null, predChosenAt: null } : f,
+      );
+      change(item.matchId, { predSign: item.sign, predChosenAt: Date.now() });
+    });
+    return saved;
+  };
+  const undo = async () => {
+    const aviso = vi.mocked(toast.success).mock.calls.at(-1)![0] as (shown: object) => ReactElement;
+    render(aviso({ id: 'x' }));
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Deshacer' })));
+  };
+  const agree = async (hook: Awaited<ReturnType<typeof open>>, matchId: number) => {
+    await waitFor(() => expect(signs()).toEqual({ [matchId]: '1' }));
+    await waitFor(() => expect(stored()).toEqual({}));
+    expect(hook.result.current.predictionFor(matchId).sign).toBe('1');
+    expect(hook.result.current.predictionFor(matchId === 1 ? 2 : 1).sign).toBe('');
+    expect(toast).not.toHaveBeenCalled();
+  };
+
+  beforeEach(() => {
+    context.activeGroupPoolFormat = 'SURVIVOR';
+    // La hora del servidor llega en segundos enteros: hasta 1 s por detrás.
+    noteServerDate(new Date(Date.now() - 1000).toUTCString());
+    change(1, { predSign: '1', predChosenAt: Date.now() - 60_000 });
+    vi.mocked(api.submitMatchdayPredictions).mockImplementation(async (_group, items) =>
+      pickOne(items),
+    );
+  });
+
+  it('mientras se guarda el otro', async () => {
+    let answer = () => {};
+    vi.mocked(api.submitMatchdayPredictions).mockImplementationOnce(
+      (_group, items) => new Promise((resolve) => (answer = () => resolve(pickOne(items)))),
+    );
+    const hook = await open();
+    await waitFor(() => expect(hook.result.current.settled).toBe(true));
+    act(() => hook.result.current.handleSurvivorPick(2, '1'));
+    await waitFor(() => expect(api.submitMatchdayPredictions).toHaveBeenCalled());
+    act(() => hook.result.current.handleSurvivorPick(1, '1'));
+    await act(async () => answer());
+    await agree(hook, 1);
+  });
+
+  it.each(['tocándolo', 'con «Deshacer»'])('recién guardado el otro, %s', async (how) => {
+    const hook = await open();
+    await waitFor(() => expect(hook.result.current.settled).toBe(true));
+    // Los partidos tardan en volver a llegar.
+    let arrive = () => {};
+    vi.mocked(api.fetchMatchdayFixtures).mockImplementationOnce(
+      (_group, round) =>
+        new Promise((resolve) => (arrive = () => resolve(server.filter((f) => f.round === round)))),
+    );
+    act(() => hook.result.current.handleSurvivorPick(2, '1'));
+    await waitFor(() => expect(signs()).toEqual({ 2: '1' }));
+    await waitFor(() => expect(stored()).toEqual({}));
+    if (how === 'tocándolo') act(() => hook.result.current.handleSurvivorPick(1, '1'));
+    else await undo();
+    await act(async () => arrive());
+    await agree(hook, 1);
+  });
+
+  it('un hueco que quedó en el borrador no tapa lo guardado', async () => {
+    localStorage.setItem(
+      DRAFT_KEY,
+      JSON.stringify({ 1: { homeScore: '', awayScore: '', sign: '', known: ['||1||'] } }),
+    );
+    const { result } = await open();
+    await waitFor(() => expect(result.current.settled).toBe(true));
+    expect(result.current.predictionFor(1).sign).toBe('1');
+  });
+});
+
 describe('superviviente: elecciones que el servidor ya no admite', () => {
   const pick = { homeScore: '', awayScore: '', sign: '1' };
   const alive = { eliminated: false, survived: 0, eliminatedRound: null, missed: false, picks: [] };

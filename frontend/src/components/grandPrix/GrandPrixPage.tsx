@@ -222,6 +222,9 @@ function GrandPrixCard({
   // Desde Inicio se llega con una carrera elegida: se abre esa, a la vista.
   const wanted = (useLocation().state as { gp?: number } | null)?.gp === gp.id;
   const [open, setOpen] = useState(defaultOpen || wanted);
+  // Plegada sigue ahí, escondida: lo elegido sin guardar no se pierde y al salir se pregunta.
+  const [opened, setOpened] = useState(open);
+  if (open && !opened) setOpened(true);
   const card = useRef<HTMLElement>(null);
   useEffect(() => {
     if (wanted && !defaultOpen) card.current?.scrollIntoView({ block: 'start' });
@@ -274,8 +277,8 @@ function GrandPrixCard({
         </span>
       </button>
 
-      {open && (
-        <div id={bodyId} className="gp-card-body panel-in">
+      {opened && (
+        <div id={bodyId} className="gp-card-body panel-in" hidden={!open}>
           {gp.status === 'CANCELLED' ? (
             <p className="gp-note">Este Gran Premio se ha cancelado: no cuenta para la liga.</p>
           ) : gp.locked ? (

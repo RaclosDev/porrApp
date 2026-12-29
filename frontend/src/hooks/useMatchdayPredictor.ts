@@ -61,7 +61,7 @@ import {
   withoutSaved,
   withSent,
 } from '../utils/unsentMatchday';
-import { keepRound, keptRound } from '../utils/keptRound';
+import { keptRound, stateIn, useKeepRound } from '../utils/keptRound';
 import { wantsPending } from '../utils/toPending';
 import { isNbaRegularSeason } from '../utils/nbaPlayoffs';
 import { MATCH_KINDS } from '../context/leagueKind';
@@ -149,18 +149,20 @@ export function useMatchdayPredictor() {
 
   // Se abre en la jornada que pide quien enlaza (la portada, con un adelantado de la 23 que se juega en
   // la 15, abre la 23); si no, en la actual.
+  const [cameWith] = useState(() => stateIn(location.state, activeGroupId));
   const [kept] = useState(() => keptRound(activeGroupId));
-  const [selectedRound, setSelectedRound] = useState<string | null>(
-    () => kept ?? requestedRoundIn(location.state),
-  );
+  /** La jornada pedida o elegida, no la que sale sola: es la que se recuerda. */
+  const [chosenRound, setChosenRound] = useState(() => kept ?? requestedRoundIn(cameWith));
+  useKeepRound(activeGroupId, chosenRound);
+  const [selectedRound, setSelectedRound] = useState(chosenRound);
   // Al entrar desde el menú (sin jornada ni persona que mirar) también se busca, pero solo si en la actual no hay nada que ver tuyo.
-  const [toPending] = useState(() => wantsPending(location.state));
-  const [seeking, setSeeking] = useState(() => !kept && (toPending || location.state == null));
+  const [toPending] = useState(() => wantsPending(cameWith));
+  const [seeking, setSeeking] = useState(() => !kept && (toPending || cameWith == null));
   /** Elegir una jornada a mano para la búsqueda. */
   const chooseRound = (round: string | null) => {
     setSeeking(false);
     setSelectedRound(round);
-    keepRound(activeGroupId, round);
+    setChosenRound(round);
   };
   const [statusFilter, setStatusFilterState] = useState<StatusFilter>('UPCOMING');
   // Jornada en la que se pulsó «Por jugar» a mano: ahí se respeta aunque esté vacía.
@@ -391,7 +393,7 @@ export function useMatchdayPredictor() {
       await queryClient.cancelQueries({ queryKey: queryKeys.matchdayFixtures(groupId) });
       queryClient.setQueriesData(
         { queryKey: queryKeys.matchdayFixtures(groupId) },
-        withSent(items),
+        withSent(items, isSurvivor),
       );
       // En superviviente, qué elección ha sustituido lo dice el servidor.
       if (cut || isSurvivor) void refreshFixtures();
@@ -710,7 +712,9 @@ export function useMatchdayPredictor() {
       `Solo vale una elección por ${weeks ? 'semana' : 'jornada'}: se ha quitado la anterior.`,
       () => {
         const restored: Draft = { ...before, [matchId]: previousPick };
-        persistDraft(editDraft(readStored(), fixtures, restored));
+        // Los partidos de ahora: entre tanto se ha podido guardar el cambio.
+        const now = queryClient.getQueryData<MatchdayFixture[]>(fixturesKey) ?? fixtures;
+        persistDraft(editDraft(readStored(), now, restored));
         setLocalPredictions((previous) => ({ ...previous, ...restored }));
         queueSave();
       },

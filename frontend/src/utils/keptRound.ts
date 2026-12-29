@@ -1,3 +1,5 @@
+import { useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import { patchPageState } from '../services/dialogHistory';
 
 /**
@@ -26,3 +28,20 @@ export function kept(name: string, group: string | null): string | null {
 export const keepRound = (group: string | null, label: string | null) =>
   keep('round', group, label);
 export const keptRound = (group: string | null) => kept('round', group);
+
+/**
+ * Recuerda la jornada elegida mientras la pantalla esté abierta, también si cambia su dirección (`replace`), que
+ * reescribe la entrada del historial. `null` la olvida; `undefined`, aún no se sabe y no se toca nada.
+ */
+export function useKeepRound(group: string | null, label: string | null | undefined): void {
+  const { key } = useLocation();
+  useEffect(() => {
+    if (label !== undefined && keptRound(group) !== label) keepRound(group, label);
+  }, [key, group, label]);
+}
+
+/** Lo que traía el enlace (jornada, persona), si no es de otra liga: tras cambiar de liga se puede volver atrás. */
+export function stateIn(state: unknown, group: string | null): unknown {
+  const from = (state as { group?: unknown } | null)?.group;
+  return from === undefined || from === group ? state : null;
+}
