@@ -31,6 +31,8 @@ describe('MatchdayStatsView', () => {
     vi.mocked(fetchMatchdayStats).mockResolvedValue({ members: 3, matches: [] });
     fireEvent.click(retry);
     expect(await screen.findByText(EMPTY)).toBeInTheDocument();
+    // Con margen se ven antes de empezar.
+    expect(screen.getByText('Se ven cuando se cierra cada partido.')).toBeInTheDocument();
 
     vi.mocked(fetchMatchdayStats).mockRejectedValue(new Error('Servidor ocupado'));
     await act(async () => {

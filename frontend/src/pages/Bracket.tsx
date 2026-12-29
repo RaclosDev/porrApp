@@ -14,6 +14,7 @@ import { useBracket } from '../hooks/useBracket';
 import { useCompetitionPlayers } from '../hooks/useScorerPick';
 import ScorerInput from '../components/matchday/ScorerInput';
 import { useActiveLeague, useSession } from '../context/leagueData';
+import { nextLockText, useCustomLock } from '../hooks/useCustomLock';
 import { useMyLeaguePrediction } from '../hooks/useLeaguePredictions';
 import { hasBracketEdits } from '../utils/bracketEdits';
 import { isMathematicallyQualified } from '../utils/groupStatus';
@@ -62,7 +63,7 @@ function Bracket() {
  * si no, o al editar, el asistente de grupos y cruces.
  */
 function GroupStageBracket() {
-  const { userId } = useSession();
+  const { userId, isDemoMode } = useSession();
   const { activeCompetitionId, activeGroupLockDate } = useActiveLeague();
   const myPred = useMyLeaguePrediction();
   const {
@@ -117,10 +118,16 @@ function GroupStageBracket() {
   const stepSlide = useSlideDirection(mobileStep === 'bracket' ? 0 : 1);
 
   const effectivePredictionId = savedPredictionId || myPred?.key;
+  const lock = useCustomLock(isDemoMode ? null : activeGroupId).state;
+  const closes = !activeGroupIsLocked && nextLockText(lock, myPred);
+  const closesLine = closes && (
+    <p className="text-center text-muted text-[0.875rem] mt-0 mb-2">{closes}</p>
+  );
 
   if (effectivePredictionId && (!isEditing || activeGroupIsLocked)) {
     return (
       <>
+        {closesLine}
         {unsent && (
           <p className="text-center text-muted mt-0 mb-5">Cuenta esta, sin los últimos cambios.</p>
         )}
@@ -292,6 +299,7 @@ function GroupStageBracket() {
           </button>
         </div>
       )}
+      {isInitialState && closesLine}
       {isInitialState ? (
         <GroupStage
           groupOdds={groupOdds}
@@ -315,6 +323,8 @@ function GroupStageBracket() {
             <p className="text-muted mt-2 text-[0.9375rem]">
               Pulsa un equipo para pasarlo a la siguiente ronda
             </p>
+            {/* Aquí y no arriba: lo que falta va fijo bajo la cabecera y lo taparía. */}
+            {closesLine}
             {!isKnockoutsOnly && (
               <button
                 type="button"

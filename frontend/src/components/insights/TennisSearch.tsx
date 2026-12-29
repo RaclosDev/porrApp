@@ -83,7 +83,7 @@ export default function TennisSearch({
   if (players.length === 0) {
     return (
       <InsightsNotice title="Todavía no hay partidos que mostrar">
-        Se ven cuando empieza cada partido.
+        Se ven cuando se cierra cada partido.
       </InsightsNotice>
     );
   }

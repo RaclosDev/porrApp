@@ -73,6 +73,28 @@ class KnockoutReminderServiceTest {
         assertFalse(KnockoutReminderService.missing(gap, open, firstTie));
     }
 
+    @Test
+    @DisplayName("Una porra del Mundial está sin acabar si no se envió, si va solo con grupos o si le falta un ganador")
+    void aGroupTournamentBracketIsUnfinishedUntilEveryWinnerIsPicked() {
+        var data = new app.porrapp.dto.PredictionDataDTO();
+        assertTrue(KnockoutReminderService.unfinished(null));
+        assertTrue(KnockoutReminderService.unfinished(data));
+        // La primera ronda ya viene dada: un hueco ahí no es un cruce sin ganador.
+        data.setQf(List.of(java.util.Arrays.asList("Uno", null), List.of("Tres", "Cuatro")));
+        data.setSf(List.of(List.of("Uno", "Tres")));
+        data.setFinalMatch(List.of("Uno", "Tres"));
+        data.setThirdPlaceMatch(List.of("Dos", "Cuatro"));
+        data.setThirdPlaceWinner("Dos");
+        data.setChampion("Uno");
+        assertFalse(KnockoutReminderService.unfinished(data));
+
+        data.setSf(List.of(java.util.Arrays.asList("Uno", null)));
+        assertTrue(KnockoutReminderService.unfinished(data));
+        data.setSf(List.of(List.of("Uno", "Tres")));
+        data.setThirdPlaceWinner(null);
+        assertTrue(KnockoutReminderService.unfinished(data));
+    }
+
     private static app.porrapp.service.prediction.CustomLockService.LockState ties(List<String> groups, boolean first) {
         return new app.porrapp.service.prediction.CustomLockService.LockState(PredictionLockMode.PER_MATCH, 0, null,
                 groups, List.of(List.of(first, false), List.of(false)), first || !groups.isEmpty(), false, null);

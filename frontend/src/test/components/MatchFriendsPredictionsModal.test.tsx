@@ -160,7 +160,7 @@ describe('MatchFriendsPredictionsModal', () => {
     expect(screen.queryByText('2 - 1')).not.toBeInTheDocument();
     // Tras el cierre la hora cambia al puntuar: no se enseña.
     expect(screen.queryByText(/21:03/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/se ven al empezar/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/se ven al cerrarse/)).not.toBeInTheDocument();
   });
 
   it('en una pelea de la UFC terminada pinta W y L y cómo acabó, sin marcador', async () => {
@@ -239,13 +239,10 @@ describe('MatchFriendsPredictionsModal', () => {
     expect(screen.queryByText('Sin predicción')).not.toBeInTheDocument();
   });
 
-  it.each([
-    ['2026-10-28T08:16:00', /se ven al cerrarse el partido/],
-    ['2026-10-28T09:16:00', /se ven al empezar el partido/],
-  ])('con el cierre a las %s dice cuándo se ven', async (lockAt, text) => {
+  it('dice que se ven al cerrarse, que con margen es antes de empezar', async () => {
     vi.mocked(fetchMatchdayFriendPredictions).mockResolvedValue([]);
-    renderModal({ lockAt });
-    expect(await screen.findByText(text)).toBeInTheDocument();
+    renderModal({ lockAt: '2026-10-28T08:16:00' });
+    expect(await screen.findByText(/se ven al cerrarse el partido/)).toBeInTheDocument();
   });
 
   it('si falla, se puede reintentar', async () => {

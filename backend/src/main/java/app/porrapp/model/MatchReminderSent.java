@@ -29,6 +29,11 @@ public class MatchReminderSent {
         return "SURVIVOR:" + leagueId;
     }
 
+    /** Aviso de porra sin rellenar en una liga de cuadro de un torneo oficial: sus partidos son de muchas ligas. */
+    public static String bracket(Long leagueId) {
+        return "BRACKET:" + leagueId;
+    }
+
     @EmbeddedId
     private Key id;
 

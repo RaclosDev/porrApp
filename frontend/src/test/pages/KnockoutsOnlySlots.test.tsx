@@ -20,6 +20,7 @@ vi.mock('../../hooks/useLeaguePredictions', () => ({ useMyLeaguePrediction: () =
 vi.mock('../../hooks/useScorerPick', () => ({ useCompetitionPlayers: () => ({ players: [] }) }));
 vi.mock('../../services/api', () => ({
   createPrediction: vi.fn(),
+  fetchCustomLockState: vi.fn(),
   fetchMyPredictions: vi.fn(),
   getAuthToken: () => 'jwt',
 }));
@@ -77,6 +78,12 @@ beforeEach(() => {
   localStorage.clear();
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
   vi.mocked(api.fetchMyPredictions).mockResolvedValue([]);
+  vi.mocked(api.fetchCustomLockState).mockResolvedValue({
+    lockedGroups: [],
+    lockedPicks: [],
+    anyLocked: false,
+    nextLockAt: '2026-06-10T20:00:00',
+  } as never);
   appState.mockImplementation(
     () =>
       ({
@@ -95,6 +102,11 @@ beforeEach(() => {
 });
 
 const EMPTY = /^Seleccionar equipo clasificado/;
+
+it('dice cuándo se cierra donde se rellena', async () => {
+  await open();
+  expect(await screen.findByText('Cierra mié 10 jun, 20:00')).toBeInTheDocument();
+});
 
 it('no ofrece los equipos que ya están en el cuadro', async () => {
   await open();

@@ -92,7 +92,7 @@ function roundStatus(
     const missing =
       pending > 0 ? ` ${pending === 1 ? 'Falta' : 'Faltan'} ${pending} por decidir.` : '';
     return editable
-      ? `Cada ${round.bestOf === 1 ? 'partido' : 'serie'} se cierra al empezar.${missing}`
+      ? `${nextLock ? `${underway ? 'Próximo cierre' : 'Cierra'} ${formatDate(nextLock)}` : 'Fecha por confirmar'}.${missing}`
       : `${underway ? 'En juego' : firstDate ? `Empieza el ${formatDate(firstDate)}` : 'Fecha por confirmar'}.${missing}`;
   }
   // Con el margen de la liga ya descontado, y con cruces empezados, el siguiente que cierra.

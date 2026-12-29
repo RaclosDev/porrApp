@@ -180,7 +180,22 @@ it.each([
     true,
     [['Betis', 'Rayo'], ['Rayo']],
   ],
-])('torneo propio, cuándo cierra: %s', async (_, over, shown, customRounds?: unknown) => {
+  ['en el Mundial también', { nextLockAt: '2026-12-02T17:00:00Z' }, true, undefined, 'groupStage'],
+  ['y en los Worlds', { nextLockAt: '2026-12-02T17:00:00Z' }, true, undefined, 'ownBracket'],
+  ['el Mundial, a la hora de un partido, no', {}, false, undefined, 'groupStage'],
+  [
+    'en la Copa, a medias y con cruces cerrados, dice el próximo',
+    {
+      nextLockAt: '2026-12-02T17:00:00Z',
+      anyLocked: true,
+      lockedPicks: [[true, false], [false]],
+      knockoutRounds: [],
+    },
+    true,
+    [['Betis', null], [null]],
+    'knockoutDraw',
+  ],
+])('cuadro, cuándo cierra: %s', async (_, over, shown, customRounds?: unknown, kind?: string) => {
   mine.list = customRounds ? [{ groupId: 10, data: { customRounds } }] : [];
   useAppStore.setState({ activeGroupId: '10', isAuthenticated: true });
   lock.state = {
@@ -191,7 +206,7 @@ it.each([
     ...over,
   };
   league({
-    leagueKind: 'customBracket',
+    leagueKind: kind ?? 'customBracket',
     isAuthenticated: true,
     leaderboardData: [{ userId: 7, name: 'Ana', total: 0 }],
   });

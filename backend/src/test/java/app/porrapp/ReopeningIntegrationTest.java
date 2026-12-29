@@ -334,6 +334,41 @@ class ReopeningIntegrationTest {
         assertThat(reminded(league, later.minus(20, ChronoUnit.MINUTES))).containsExactly(member.getId());
     }
 
+    @Test
+    @DisplayName("Mundial y Worlds: se recuerda la porra una hora antes, una vez, sin callar por el aviso del partido, y si se aplaza")
+    void theOfficialBracketIsReminded() {
+        for (String externalId : List.of("fifa.world", "lol.worlds")) {
+            Competition competition = competitions.findByExternalId(externalId).orElseGet(() -> competitions.save(
+                    Competition.builder().name(externalId).externalId(externalId).formatType("TOURNAMENT").build()));
+            Match opening = officialMatch(competition, "r16", tomorrow.plus(3, ChronoUnit.HOURS));
+            League league = leagueService.createLeague(new NewLeague("Oficial", admin.getGoogleEmail(), competition.getId(),
+                    PoolFormat.KNOCKOUTS_ONLY, false, null, null));
+            membershipService.join(league.getId(), member.getGoogleEmail());
+            closeAt(league, tomorrow);
+
+            assertThat(reminded(league, tomorrow.minus(2, ChronoUnit.HOURS))).isEmpty();
+            assertThat(reminded(league, tomorrow.plus(1, ChronoUnit.MINUTES))).isEmpty();
+            Instant now = tomorrow.minus(30, ChronoUnit.MINUTES);
+            remindedAt(opening.getId(), now);
+            assertThat(reminded(league, now)).as(externalId).containsExactlyInAnyOrder(admin.getId(), member.getId());
+
+            remindersSent.save(new app.porrapp.model.MatchReminderSent(new app.porrapp.model.MatchReminderSent.Key(
+                    admin.getId(), opening.getId(), app.porrapp.model.MatchReminderSent.bracket(league.getId())), now));
+            assertThat(reminded(league, now)).containsExactly(member.getId());
+
+            closeAt(league, tomorrow.plus(2, ChronoUnit.HOURS));
+            assertThat(reminded(league, tomorrow.plus(90, ChronoUnit.MINUTES)))
+                    .containsExactlyInAnyOrder(admin.getId(), member.getId());
+        }
+    }
+
+    private void closeAt(League league, Instant at) {
+        Edition edition = editions.findByLeagueIdAndStatus(league.getId(), "ACTIVE").orElseThrow();
+        edition.setLockMode(PredictionLockMode.FIXED_DATE);
+        edition.setLockDate(at);
+        editions.save(edition);
+    }
+
     private void remindedAt(Long match, Instant at) {
         remindersSent.save(new app.porrapp.model.MatchReminderSent(
                 new app.porrapp.model.MatchReminderSent.Key(admin.getId(), match), at));

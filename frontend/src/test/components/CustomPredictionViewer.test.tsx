@@ -141,6 +141,29 @@ it.each([true, false])(
   },
 );
 
+it('temporada: las zonas ajenas aún ocultas se ven al cerrarse, no al empezar', async () => {
+  const state = appState.getMockImplementation()!;
+  appState.mockImplementation(
+    () =>
+      ({
+        ...state(),
+        activeGroupId: '10',
+        leagueKind: 'season',
+        activeGroupSeasonPhases: ['STANDINGS'],
+      }) as never,
+  );
+  const client = new QueryClient();
+  client.setQueryData(queryKeys.seasonStandings('10'), { lockAt: null, locked: false, tables: [] });
+  vi.mocked(fetchPrediction).mockResolvedValue({ standings: null } as never);
+  render(
+    <QueryClientProvider client={client}>
+      <CustomPredictionViewer predictionId={4} onClose={vi.fn()} />
+    </QueryClientProvider>,
+  );
+  expect(await screen.findByText('Se verá cuando se cierre.')).toBeInTheDocument();
+  appState.mockImplementation(state);
+});
+
 it('cuadro completo ajeno: un grupo que no llega sale como «Aún oculto»', async () => {
   const state = appState.getMockImplementation()!;
   appState.mockImplementation(

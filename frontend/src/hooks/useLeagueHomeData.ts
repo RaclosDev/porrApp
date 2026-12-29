@@ -90,8 +90,8 @@ export interface LeagueHomeData {
     action: string;
     allTo: string;
     empty: string;
-    /** Hay cruces, pero ninguno con fecha: es lo que le falta poner a quien administra. */
-    undated?: boolean;
+    /** Lo que le falta poner a quien administra: la fecha de los cruces o los resultados. */
+    manage?: string;
   };
   standings: { title: string; to: string; rows: MiniStandingRow[]; previewLimit?: number } | null;
   /** Aún falta la tabla de equipos (o los equipos de la competición personalizada). */
@@ -297,6 +297,10 @@ export function useLeagueHomeData(): LeagueHomeData {
       knockoutDraw ? undefined : Infinity,
     );
     const groupName = nextGroupName(allGames);
+    // Cuadro propio sin nada que enseñar: si alguno tiene fecha, ya ha pasado y falta apuntar el resultado.
+    const waiting = allGames.filter((match) => format === 'custom' && !match.finished);
+    const awaitingResult = waiting.some((match) => match.date);
+    const undated = waiting.length > 0 && !awaitingResult;
     let standings: LeagueHomeData['standings'] = null;
 
     if (format === 'groupStage' && groupName && sortedGroups[groupName]) {
@@ -355,15 +359,17 @@ export function useLeagueHomeData(): LeagueHomeData {
         to: '/bracket',
         action: 'ver resultados',
         allTo: '/bracket',
-        undated: format === 'custom' && allGames.length > 0,
+        manage: awaitingResult ? 'Poner resultados' : undated ? 'Poner fecha' : undefined,
         // Antes del sorteo no hay cruces: se explica cuándo empiezan, no que no haya partidos. La NBA no sortea.
         empty: playoffsStart
           ? `Los playoffs empiezan el ${dayAndMonth(playoffsStart)}.`
           : knockoutDraw && !nbaPlayoffs
             ? knockoutDrawPendingText(activeCompetitionExternalId)
-            : format === 'custom' && allGames.length > 0
-              ? 'Los cruces aún no tienen fecha.'
-              : 'Aún no hay partidos programados.',
+            : awaitingResult
+              ? 'Partidos pendientes de resultado.'
+              : undated
+                ? 'Los cruces aún no tienen fecha.'
+                : 'Aún no hay partidos programados.',
       },
       standings,
     };

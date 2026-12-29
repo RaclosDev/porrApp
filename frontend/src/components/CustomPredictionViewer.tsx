@@ -168,7 +168,7 @@ export default function CustomPredictionViewer({
                   Clasificación
                 </h3>
                 {prediction.standings == null ? (
-                  <p className="custom-viewer-hidden">Se verá cuando empiece la competición.</p>
+                  <p className="custom-viewer-hidden">Se verá cuando se cierre.</p>
                 ) : (
                   <div className="custom-viewer-grid">
                     {season.tables.flatMap((table) => {
