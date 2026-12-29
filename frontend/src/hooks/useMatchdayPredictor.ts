@@ -60,7 +60,7 @@ import {
   sendableDraft,
   withoutSaved,
 } from '../utils/unsentMatchday';
-import { keptRound, stateIn, useKeepRound } from '../utils/keptRound';
+import { carriedRound, keptRound, stateIn, useKeepRound } from '../utils/keptRound';
 import { wantsPending } from '../utils/toPending';
 import { isNbaRegularSeason } from '../utils/nbaPlayoffs';
 import { MATCH_KINDS } from '../context/leagueKind';
@@ -150,7 +150,9 @@ export function useMatchdayPredictor() {
   // Se abre en la jornada que pide quien enlaza (la portada, con un adelantado de la 23 que se juega en
   // la 15, abre la 23); si no, en la actual.
   const [cameWith] = useState(() => stateIn(location.state, activeGroupId));
-  const [kept] = useState(() => keptRound(activeGroupId));
+  const [kept] = useState(
+    () => keptRound(activeGroupId) ?? carriedRound(location.state, activeGroupId),
+  );
   /** La jornada pedida o elegida, no la que sale sola: es la que se recuerda. */
   const [chosenRound, setChosenRound] = useState(() => kept ?? requestedRoundIn(cameWith));
   useKeepRound(activeGroupId, chosenRound);
@@ -188,10 +190,11 @@ export function useMatchdayPredictor() {
   const inFlightRef = useRef(false);
   const queuedRef = useRef(false);
   const mountedRef = useRef(true);
-  /** El `resume` del último pintado, para quien espera a que acabe otro envío. */
-  const resendRef = useRef(() => {});
-  const reloadRef = useRef(() => {});
-  const sendNowRef = useRef(() => {});
+  /**
+   * Las acciones del último pintado. Lo que continúa después de una espera (una respuesta, un temporizador,
+   * «Deshacer») pasa siempre por aquí: entre tanto se ha podido cambiar de jornada, y las suyas pintarían la anterior.
+   */
+  const latest = useRef({ reloadSaved, sendNow, saveDraft, waitForQuota, resend });
   const online = useOnline();
   // El borrador es de cada usuario: en un dispositivo compartido no se ve el de otro.
   const draftUser = userId || userName;
@@ -213,7 +216,7 @@ export function useMatchdayPredictor() {
       // Lo que estaba a la espera lo envía ahora `pendingDrafts`, al soltar el borrador.
       clearTimeout(saving.timer);
       saving.timer = undefined;
-      if (reloading.due) reloadRef.current();
+      if (reloading.due) latest.current.reloadSaved();
     };
   }, []);
 
@@ -329,6 +332,8 @@ export function useMatchdayPredictor() {
   const [synced, setSynced] = useState<MatchdayFixture[] | null>(null);
   /** El borrador local manda en los partidos abiertos y el servidor en los cerrados. */
   const syncDraft = (repaint = true) => {
+    // Con la jornada aún sin llegar no hay nada que mezclar: se hace al recibirla.
+    if (serverFixtures.length === 0) return;
     const all = mergeDraftWithServer(serverFixtures, readStored(), {
       saving: inFlightRef.current,
       leagueLocked: activeGroupIsLocked,
@@ -352,7 +357,7 @@ export function useMatchdayPredictor() {
   };
   const syncOnData = useEffectEvent(() => syncDraft());
   useEffect(() => {
-    if (serverFixtures.length > 0) syncOnData();
+    syncOnData();
   }, [serverFixtures, provisional, storageKey, activeGroupIsLocked]);
 
   const roundList = useMemo(
@@ -407,7 +412,7 @@ export function useMatchdayPredictor() {
       inFlightRef.current = false;
       if (queuedRef.current) {
         queuedRef.current = false;
-        saveDraft();
+        latest.current.saveDraft();
       } else scheduleReload();
     },
   });
@@ -427,7 +432,7 @@ export function useMatchdayPredictor() {
     if (!reload.current.due) return;
     clearTimeout(reload.current.timer);
     if (mountedRef.current)
-      reload.current.timer = setTimeout(() => reloadRef.current(), SAVE_EVERY_MS);
+      reload.current.timer = setTimeout(() => latest.current.reloadSaved(), SAVE_EVERY_MS);
     else reloadSaved();
   }
 
@@ -443,7 +448,7 @@ export function useMatchdayPredictor() {
 
   function sendAfter(ms: number) {
     clearTimeout(pause.current.timer);
-    pause.current.timer = setTimeout(() => sendNowRef.current(), ms);
+    pause.current.timer = setTimeout(() => latest.current.sendNow(), ms);
     // Esperando a que pase el límite ya no es una pausa: sale «Sin enviar».
     setPaused(ms <= SAVE_EVERY_MS);
   }
@@ -464,7 +469,7 @@ export function useMatchdayPredictor() {
     clearTimeout(reload.current.timer);
     const ms = Math.min(nextWait(pause.current), untilClosing());
     if (ms <= 0 || !onlineManager.isOnline()) {
-      sendNow();
+      latest.current.sendNow();
       return;
     }
     setSaveStatus((status) => (status === 'saved' ? 'idle' : status));
@@ -540,8 +545,14 @@ export function useMatchdayPredictor() {
     inFlightRef.current = false;
     queuedRef.current = false;
     if (!mountedRef.current) return;
-    if (!failure) saveDraft();
-    else if (!waitForQuota(failure)) showSaveError(failure);
+    if (!failure) latest.current.saveDraft();
+    else if (!latest.current.waitForQuota(failure)) showSaveError(failure);
+  }
+
+  /** Al acabar otro envío: lo que quede, o lo que haya dejado en el servidor. */
+  function resend() {
+    if (unsentCount(readStored()) > 0) void resume();
+    else saveDraft();
   }
 
   const slow = useSlow(unsent.length > 0 && !paused);
@@ -592,9 +603,9 @@ export function useMatchdayPredictor() {
     const flight = draftInFlight(storageKey);
     if (flight) {
       const next = () => {
-        if (mountedRef.current) resendRef.current();
+        if (mountedRef.current) latest.current.resend();
         // «Deshacer» desde otra pantalla, con el cambio aún enviándose.
-        else if (unsentCount(readStored()) > 0) sendNowRef.current();
+        else if (unsentCount(readStored()) > 0) latest.current.sendNow();
       };
       flight.then(next, next);
       return;
@@ -621,9 +632,7 @@ export function useMatchdayPredictor() {
     if (pause.current.timer === undefined) void resume();
   });
   useEffect(() => {
-    reloadRef.current = reloadSaved;
-    sendNowRef.current = sendNow;
-    resendRef.current = () => (unsentCount(readStored()) > 0 ? void resume() : saveDraft());
+    latest.current = { reloadSaved, sendNow, saveDraft, waitForQuota, resend };
   });
   useEffect(() => {
     if (online && !provisional && serverFixtures.length > 0) resumeSave();
@@ -632,7 +641,7 @@ export function useMatchdayPredictor() {
   // Al ocultar o cerrar la app no se espera a que se deje de tocar.
   useEffect(() => {
     const onHidden = () => {
-      if (document.hidden && pause.current.timer !== undefined) sendNowRef.current();
+      if (document.hidden && pause.current.timer !== undefined) latest.current.sendNow();
     };
     document.addEventListener('visibilitychange', onHidden);
     return () => document.removeEventListener('visibilitychange', onHidden);

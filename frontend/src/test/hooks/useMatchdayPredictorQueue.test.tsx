@@ -830,3 +830,40 @@ describe('cola de predicciones: red', () => {
     expect(api.submitMatchdayPredictions).not.toHaveBeenCalled();
   });
 });
+
+it('al recargar justo tras elegir, la jornada a la que pasa sola se ve con lo guardado', async () => {
+  // La 12 es la actual y ya no admite nada; la 13 está entera en el servidor, también lo del borrador.
+  server = [
+    match(9, 'Jornada 12', { locked: true }),
+    match(1, 'Jornada 13', { predSign: '1' }),
+    match(2, 'Jornada 13', { predSign: 'X' }),
+  ];
+  vi.mocked(api.fetchLeaderboardMatchdays).mockResolvedValue(
+    ['Jornada 12', 'Jornada 13'].map(
+      (label, index) => ({ label, current: index === 0, pointsByPrediction: {} }) as MatchdayPoints,
+    ),
+  );
+  localStorage.setItem(
+    DRAFT_KEY,
+    JSON.stringify({ 1: { homeScore: '', awayScore: '', sign: '1' } }),
+  );
+  // Lo que se pide para enviar lo pendiente contesta cuando ya se está viendo la 13.
+  let answer = () => {};
+  const late = new Promise<void>((resolve) => (answer = resolve));
+  vi.mocked(api.fetchMatchdayFixtures).mockImplementation(async (_group, round) => {
+    if (!round) await late;
+    return server.filter((f) => !round || f.round === round);
+  });
+  const { result } = await open();
+  await waitFor(() => expect(result.current.activeRound).toBe('Jornada 13'));
+  await waitFor(() => expect(result.current.predictionFor(2).sign).toBe('X'));
+
+  await act(async () => answer());
+  await waitFor(() => expect(result.current.unsent).toBe(0));
+  await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+
+  expect(result.current.activeRound).toBe('Jornada 13');
+  expect(result.current.predictionFor(1).sign).toBe('1');
+  expect(result.current.predictionFor(2).sign).toBe('X');
+  expect(result.current.counts.pending).toBe(0);
+});
