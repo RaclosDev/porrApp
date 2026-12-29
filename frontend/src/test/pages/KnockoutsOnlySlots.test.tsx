@@ -108,6 +108,14 @@ it('dice cuándo se cierra donde se rellena', async () => {
   expect(await screen.findByText('Cierra mié 10 jun, 20:00')).toBeInTheDocument();
 });
 
+it('la hora del cierre sale con la pantalla, sin esperar al estado del cierre', async () => {
+  vi.mocked(api.fetchCustomLockState).mockReturnValue(new Promise(() => {}));
+  const league = appState();
+  appState.mockImplementation(() => ({ ...league, activeGroupLockDate: '2026-06-10T20:00:00' }));
+  await open();
+  expect(screen.getByText('Cierra mié 10 jun, 20:00')).toBeInTheDocument();
+});
+
 it('no ofrece los equipos que ya están en el cuadro', async () => {
   await open();
   const names = options(EMPTY).map((option) => option.textContent);

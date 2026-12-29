@@ -26,8 +26,9 @@ export const closedSince = (lockAt: string | null | undefined, askedAt: number) 
 
 /** Cada minuto y, si algo se cierra antes, un segundo después de su hora. */
 export function untilNextLook(nextLockAt: string | null | undefined): number {
-  const left = nextLockAt ? Date.parse(nextLockAt) - (serverNow() ?? Date.now()) : 0;
-  return left > 0 ? Math.min(left + 1000, REFRESH_MS) : REFRESH_MS;
+  // Ese segundo cuenta: si se repinta en medio, el aviso que faltaba no se retrasa un minuto.
+  const left = nextLockAt ? Date.parse(nextLockAt) + 1000 - (serverNow() ?? Date.now()) : 0;
+  return left > 0 ? Math.min(left, REFRESH_MS) : REFRESH_MS;
 }
 
 /**
@@ -80,20 +81,29 @@ export const hasPendingPicks = (saved: PredictionSummary): boolean =>
 const someTieLocked = (state: CustomLockState) =>
   state.lockedPicks.some((round) => round.some(Boolean));
 
+const closingLine = (verb: string, at: string) => `${verb} ${formatMatchDate(at).replace(',', '')}`;
+
 /**
  * «Cierra mar 29 dic, 19:26», o «Próximo cierre…» con algo ya cerrado; null si no queda nada con hora o si esa
  * persona ya no puede cambiar nada: sin porra, desde el primer cierre; con el cuadro a medias, desde el primer cruce.
- * En unas eliminatorias sorteadas siempre se puede seguir con lo que quede abierto.
+ * En unas eliminatorias sorteadas siempre se puede seguir con lo que quede abierto. Mientras no llega el estado,
+ * vale `lockDate`, la hora que ya trae la liga: si no, la línea saldría después y movería la pantalla.
  */
 export const nextLockText = (
   state: CustomLockState | undefined,
   saved: PredictionSummary | null | undefined,
-): string | null =>
-  state?.nextLockAt &&
-  (state.knockoutRounds ||
-    (saved ? !someTieLocked(state) || !hasPendingPicks(saved) : !state.anyLocked))
-    ? `${state.anyLocked || state.lockedGroups.length ? 'Próximo cierre' : 'Cierra'} ${formatMatchDate(state.nextLockAt).replace(',', '')}`
+  lockDate?: string | null,
+): string | null => {
+  if (!state) return lockDate ? closingLine('Cierra', lockDate) : null;
+  return state.nextLockAt &&
+    (state.knockoutRounds ||
+      (saved ? !someTieLocked(state) || !hasPendingPicks(saved) : !state.anyLocked))
+    ? closingLine(
+        state.anyLocked || state.lockedGroups.length ? 'Próximo cierre' : 'Cierra',
+        state.nextLockAt,
+      )
     : null;
+};
 
 /**
  * Si quien no tiene porra ya no puede entrar: en los cuadros propios, desde que se cierra el primer

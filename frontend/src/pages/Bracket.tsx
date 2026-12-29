@@ -119,7 +119,7 @@ function GroupStageBracket() {
 
   const effectivePredictionId = savedPredictionId || myPred?.key;
   const lock = useCustomLock(isDemoMode ? null : activeGroupId).state;
-  const closes = !activeGroupIsLocked && nextLockText(lock, myPred);
+  const closes = !activeGroupIsLocked && nextLockText(lock, myPred, activeGroupLockDate);
   const closesLine = closes && (
     <p className="text-center text-muted text-[0.875rem] mt-0 mb-2">{closes}</p>
   );

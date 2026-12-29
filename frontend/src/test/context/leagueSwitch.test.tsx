@@ -192,4 +192,30 @@ describe('league switching', () => {
     useAppStore.getState().changeGroup('10');
     expect(useAppStore.getState().bracketState.champion?.name).toBe('España');
   });
+
+  it('al llegar el cierre, la liga pasa sola a cerrada con una sola petición; si se aplaza, sigue abierta', async () => {
+    vi.useFakeTimers();
+    const at = (ms: number) => new Date(Date.now() + ms).toISOString();
+    const liga = (lockDate: string, isLocked = false) =>
+      group({ id: 10, competitionId: 2, poolFormat: 'FULL_BRACKET', lockDate, isLocked });
+    const first = at(10_000);
+    const later = at(100_000);
+    vi.mocked(api.fetchGroup)
+      .mockReset()
+      .mockResolvedValueOnce(liga(first))
+      .mockResolvedValueOnce(liga(later))
+      .mockResolvedValue(liga(later, true));
+    const { result, unmount } = mount();
+    await act(() => vi.advanceTimersByTimeAsync(9_000));
+    expect(api.fetchGroup).toHaveBeenCalledTimes(1);
+    await act(() => vi.advanceTimersByTimeAsync(3_000));
+    expect(result.current.activeGroupIsLocked).toBe(false);
+    expect(api.fetchGroup).toHaveBeenCalledTimes(2);
+    await act(() => vi.advanceTimersByTimeAsync(90_000));
+    expect(result.current.activeGroupIsLocked).toBe(true);
+    await act(() => vi.advanceTimersByTimeAsync(600_000));
+    expect(api.fetchGroup).toHaveBeenCalledTimes(3);
+    unmount();
+    vi.useRealTimers();
+  });
 });

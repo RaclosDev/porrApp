@@ -26,11 +26,14 @@ it('mira el cierre justo cuando toca, sin esperar al minuto', async () => {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
-  const { result, unmount } = renderHook(() => useCustomLock('7'), { wrapper });
+  const { result, rerender, unmount } = renderHook(() => useCustomLock('7'), { wrapper });
 
   await act(() => vi.advanceTimersByTimeAsync(9_000));
   expect(result.current.pickLocked(0, 0)).toBe(false);
-  await act(() => vi.advanceTimersByTimeAsync(3_000));
+  // Un repintado entre la hora y el segundo de margen no lo retrasa.
+  await act(() => vi.advanceTimersByTimeAsync(1_500));
+  rerender();
+  await act(() => vi.advanceTimersByTimeAsync(1_500));
   expect(result.current.pickLocked(0, 0)).toBe(true);
   await act(() => vi.advanceTimersByTimeAsync(30_000));
   expect(fetchCustomLockState).toHaveBeenCalledTimes(2);
