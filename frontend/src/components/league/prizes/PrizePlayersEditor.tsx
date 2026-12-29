@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import type { PrizePlayer } from '../../../utils/prizes';
+import { useUnsavedChanges } from '../../../utils/unsavedChanges';
 import { UserAvatar } from '../../Avatar';
+import { UNSAVED_PRIZES } from './prizeText';
 
 interface Props {
   players: PrizePlayer[];
@@ -29,6 +31,11 @@ export default function PrizePlayersEditor({
       if (!next.delete(key)) next.add(key);
       return next;
     });
+
+  useUnsavedChanges(
+    players.some(({ key }) => selected.has(key) !== opened.has(key)),
+    UNSAVED_PRIZES,
+  );
 
   return (
     <>

@@ -19,7 +19,8 @@ export default function SheetDialog({
 }: {
   title: ReactNode;
   subtitle?: ReactNode;
-  onClose: () => void;
+  /** `false`, al acabar: no se ha cerrado (quedaba algo sin guardar). */
+  onClose: () => unknown;
   /** Clase extra del panel, para ajustes de una hoja concreta. */
   className?: string;
   children: ReactNode;
@@ -36,7 +37,7 @@ export default function SheetDialog({
     if (panelRef.current?.style.transform) {
       panelRef.current.parentElement?.setAttribute('data-dismissed', '');
     }
-    onClose();
+    return onClose();
   });
 
   return createPortal(

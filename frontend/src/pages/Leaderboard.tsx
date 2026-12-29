@@ -19,6 +19,7 @@ import {
   useLeagueMatches,
   useLeagueRanking,
   usePredictionViewer,
+  useSession,
 } from '../context/leagueData';
 import { useRequestedGroup } from '../hooks/useRequestedGroup';
 import { useSlideDirection } from '../hooks/useSlideDirection';
@@ -27,6 +28,7 @@ import { displayRoundLabel } from '../utils/matchday';
 import type { LeagueKind } from '../context/leagueKind';
 import { LEAGUE_INSIGHTS } from '../context/leagueInsights';
 import { celebrate } from '../utils/celebrate';
+import { useKeepRound } from '../utils/keptRound';
 
 /** Solo lo abren las ligas de juegos de mesa: las demás no descargan su código. */
 const BoardRanking = lazyPage(() => import('./BoardRanking'));
@@ -122,7 +124,7 @@ function useRequestedMatchday(
 }
 
 /** Clasificación de la liga activa (tabla y gráfica). */
-function Leaderboard() {
+function LeagueLeaderboard() {
   const {
     results,
     loading,
@@ -170,6 +172,10 @@ function Leaderboard() {
   const [showDetail, setShowDetail] = useState(false);
   const switchingGroup = useRequestedGroup();
   useRequestedMatchday(switchingGroup || loading, matchdays, handleSelectMatchday);
+  useKeepRound(
+    activeGroupId,
+    switchingGroup || loading ? undefined : sortColumn === 'matchday' ? selectedMatchday : null,
+  );
 
   // Hito raro (O6): ganar una jornada ya terminada. Una vez por liga, persona y jornada.
   const wonMatchdayLabel =
@@ -221,6 +227,7 @@ function Leaderboard() {
           viewMatchday
             ? {
                 state: {
+                  group: activeGroupId,
                   round: viewMatchday.label,
                   focus: row.userId != null ? { userId: row.userId, name: row.name } : undefined,
                 },
@@ -229,7 +236,7 @@ function Leaderboard() {
         );
       }
     },
-    [layout, viewMatchday, navigate, setViewerPredictionId],
+    [layout, viewMatchday, navigate, setViewerPredictionId, activeGroupId],
   );
 
   if (loading || switchingGroup) return <LeaderboardSkeleton />;
@@ -421,4 +428,8 @@ function Leaderboard() {
   );
 }
 
-export default Leaderboard;
+/** Cada liga con lo suyo: la jornada elegida en una no vale en otra. */
+export default function Leaderboard() {
+  const { activeGroupId } = useSession();
+  return <LeagueLeaderboard key={activeGroupId} />;
+}

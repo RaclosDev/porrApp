@@ -495,7 +495,10 @@ async function sendMatchday({ groupId, user, check }: Sending) {
       await submitMatchdayPredictions(groupId, part);
       check();
       write(withoutSaved(readMatchday(groupId, user), part));
-      queryClient.setQueriesData({ queryKey: queryKeys.matchdayFixtures(groupId) }, withSent(part));
+      queryClient.setQueriesData(
+        { queryKey: queryKeys.matchdayFixtures(groupId) },
+        withSent(part, survivor),
+      );
     }
     void queryClient.invalidateQueries({ queryKey: queryKeys.matchdayFixtures(groupId) });
     void queryClient.invalidateQueries({ queryKey: queryKeys.leaderboard(groupId) });

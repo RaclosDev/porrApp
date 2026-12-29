@@ -28,6 +28,7 @@ import { useRequestedGroup } from '../hooks/useRequestedGroup';
 import { NoLeagueState, UnsupportedLeagueState } from '../components/NoLeagueState';
 import type { LeagueKind } from '../context/leagueKind';
 import { useScrollToPending } from '../hooks/useScrollToPending';
+import { stateIn } from '../utils/keptRound';
 import { matchDayLabel, survivorUsedTeams, type StatusFilter } from '../utils/matchday';
 
 /** Qué decir cuando la pestaña elegida no tiene partidos, en vez de dejar la lista en blanco. */
@@ -115,7 +116,7 @@ function MatchdayLeague() {
   const location = useLocation();
   const navigate = useNavigate();
   const [focus, setFocus] = useState(() => {
-    const person = focusIn(location.state);
+    const person = focusIn(stateIn(location.state, activeGroupId));
     // Mirarse a uno mismo es ver lo propio de siempre.
     return person && String(person.userId) !== String(userId) ? person : null;
   });
@@ -235,10 +236,14 @@ function MatchdayLeague() {
               onClick={() => {
                 setFocus(null);
                 md.setSelectedRound(null);
-                // Recargar o volver atrás no debe enseñar otra vez a esa persona.
+                // Recargar o volver atrás no debe enseñar otra vez a esa persona ni su jornada.
                 navigate(location.pathname + location.search, {
                   replace: true,
-                  state: { ...(location.state as object | null), focus: undefined },
+                  state: {
+                    ...(location.state as object | null),
+                    focus: undefined,
+                    round: undefined,
+                  },
                 });
               }}
             >

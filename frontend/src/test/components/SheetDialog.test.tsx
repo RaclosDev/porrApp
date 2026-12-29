@@ -46,6 +46,18 @@ describe('SheetDialog', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it('vuelve a subir si al cerrarla se decide seguir, y se puede deslizar otra vez', async () => {
+    vi.useFakeTimers();
+    const { onClose, dialog } = renderSheet(vi.fn().mockResolvedValueOnce(false));
+    swipe(dialog, 100, 400);
+    await act(() => vi.runAllTimersAsync());
+    expect(dialog.style.transform).toBe('');
+    expect(dialog.parentElement).not.toHaveAttribute('data-dismissed');
+    swipe(dialog, 100, 400);
+    await act(() => vi.runAllTimersAsync());
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
   it('vuelve a su sitio si el gesto es corto', () => {
     vi.useFakeTimers();
     const { onClose, dialog } = renderSheet();

@@ -114,7 +114,10 @@ describe('matchday editing and navigation', () => {
       <QueryClientProvider client={client}>
         <MemoryRouter
           initialEntries={[
-            { pathname: '/jornadas', state: { focus: { userId: 9, name: 'Dani' }, otro: 1 } },
+            {
+              pathname: '/jornadas',
+              state: { focus: { userId: 9, name: 'Dani' }, round: 'Jornada 10', otro: 1 },
+            },
           ]}
         >
           <MatchdayPredictor />
@@ -126,6 +129,26 @@ describe('matchday editing and navigation', () => {
 
     expect(screen.queryByRole('button', { name: 'Volver' })).toBeNull();
     expect(document.querySelector('output')).toHaveTextContent(/^{"otro":1}$/);
+  });
+
+  it('lo que traía el enlace de otra liga no vale en esta', async () => {
+    const at = (group: string) => (
+      <QueryClientProvider client={client}>
+        <MemoryRouter
+          key={group}
+          initialEntries={[
+            { pathname: '/jornadas', state: { group, focus: { userId: 9, name: 'Dani' } } },
+          ]}
+        >
+          <MatchdayPredictor />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    const view = render(at('20'));
+    await screen.findByRole('button', { name: signA('1') });
+    expect(screen.queryByRole('button', { name: 'Volver' })).not.toBeInTheDocument();
+    view.rerender(at('10'));
+    expect(await screen.findByRole('button', { name: 'Volver' })).toBeInTheDocument();
   });
 
   it('only offers 1X2 picks, without score inputs', async () => {

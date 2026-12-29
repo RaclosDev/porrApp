@@ -177,26 +177,33 @@ export function withoutSaved(draft: Draft, saved: MatchdayPredictionInput[]): Dr
 
 /**
  * Los partidos con lo que se acaba de guardar, sin esperar a pedirlos otra vez: si se corta la red justo
- * entonces, lo siguiente que se elija parte de lo que de verdad hay en el servidor.
+ * entonces, lo siguiente que se elija parte de lo que de verdad hay en el servidor. En superviviente, guardar
+ * un equipo quita el que hubiera en su jornada.
  */
 export const withSent =
-  (items: MatchdayPredictionInput[]) =>
-  (fixtures: unknown): unknown =>
-    Array.isArray(fixtures)
-      ? (fixtures as MatchdayFixture[]).map((fixture) => {
-          const item = items.find(({ matchId }) => matchId === fixture.matchId);
-          if (!item) return fixture;
-          return {
-            ...fixture,
-            predSign: item.sign,
-            predHomeScore: item.homeScore,
-            predAwayScore: item.awayScore,
-            ...(item.method === undefined
-              ? {}
-              : { predMethod: item.method, predRound: item.round ?? null }),
-          };
-        })
-      : fixtures;
+  (items: MatchdayPredictionInput[], survivor = false) =>
+  (fixtures: unknown): unknown => {
+    if (!Array.isArray(fixtures)) return fixtures;
+    const all = fixtures as MatchdayFixture[];
+    const sent = new Map(items.map((item) => [item.matchId, item]));
+    const replaced = new Set(
+      survivor ? all.filter((f) => sent.get(f.matchId)?.sign).map(roundLabelFor) : [],
+    );
+    return all.map((fixture) => {
+      const item = sent.get(fixture.matchId);
+      if (!item)
+        return replaced.has(roundLabelFor(fixture)) ? { ...fixture, predSign: null } : fixture;
+      return {
+        ...fixture,
+        predSign: item.sign,
+        predHomeScore: item.homeScore,
+        predAwayScore: item.awayScore,
+        ...(item.method === undefined
+          ? {}
+          : { predMethod: item.method, predRound: item.round ?? null }),
+      };
+    });
+  };
 
 /** Aviso de lo que no llegó a guardarse; `removed`, las de partidos que han quitado de la liga. */
 export const discardedText = (count: number, removed = 0) => {
@@ -261,6 +268,17 @@ export function onePickPerRound(fixtures: MatchdayFixture[], merged: MergedDraft
     const previous = kept.get(round);
     if (previous) cleared[previous.matchId] = EMPTY_PREDICTION;
     kept.set(round, fixture);
+  }
+  // Los huecos de una jornada en la que ya no queda nada por enviar taparían lo guardado.
+  const gaps = fixtures.filter((f) => merged.draft[f.matchId] && !kept.has(roundLabelFor(f)));
+  if (gaps.length > 0) {
+    const draft = { ...merged.draft };
+    const predictions = { ...merged.predictions };
+    for (const f of gaps) {
+      delete draft[f.matchId];
+      predictions[f.matchId] = savedPrediction(f);
+    }
+    merged = { ...merged, draft, predictions };
   }
   if (Object.keys(cleared).length === 0) return merged;
   return {
