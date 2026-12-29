@@ -255,6 +255,18 @@ it('«Deshacer» lleva cómo quedó el jugador tras la marca, no cómo está al 
   });
 });
 
+it('al abrir la pantalla completa se quita el aviso de deshacer, que taparía «Cerrar»', async () => {
+  vi.mocked(toast.success).mockReturnValue('UNDO_REBUY-2');
+  league = leagueWith([live]);
+  show();
+  const rebuy = await button('Recompra de Luis');
+  await act(async () => void fireEvent.click(rebuy));
+  await waitFor(() => expect(toast.success).toHaveBeenCalled());
+  expect(toast.dismiss).not.toHaveBeenCalledWith('UNDO_REBUY-2');
+  fireEvent.click(await button('Pantalla completa'));
+  expect(toast.dismiss).toHaveBeenCalledWith('UNDO_REBUY-2');
+});
+
 it('al abrir el cierre se quita el aviso de deshacer, que taparía «Cerrar y guardar»', async () => {
   vi.mocked(toast.success).mockReturnValue('UNDO_ELIMINATION-2');
   league = leagueWith([{ ...live, eliminations: [3] }]);
