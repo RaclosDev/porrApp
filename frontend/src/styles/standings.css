@@ -1,7 +1,6 @@
 @layer components {
   /* Competition standings */
   .standings-page {
-    max-width: 980px;
     margin: 0 auto;
     padding: 16px;
   }
@@ -16,7 +15,6 @@
   }
 
   .standings-title {
-    font-family: 'Inter', sans-serif;
     font-size: 1.75rem;
     line-height: 1.15;
     color: var(--text-main);
@@ -257,8 +255,6 @@
 
   .standings-table.is-complete .standings-team-cell {
     min-width: 180px;
-    padding-left: 8px;
-    padding-right: 8px;
   }
 
   .standings-points-cell {

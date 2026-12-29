@@ -93,7 +93,6 @@
   }
 
   .sheet-dialog-close:focus-visible {
-    outline: 2px solid var(--marker-ink);
     outline-offset: 2px;
   }
 
@@ -148,7 +147,6 @@
   }
 
   .sheet-person-photo:focus-visible {
-    outline: 2px solid var(--ink);
     outline-offset: 2px;
   }
 
@@ -490,7 +488,6 @@
   }
 
   .match-voters-search:focus-visible {
-    outline: 2px solid var(--marker-ink);
     outline-offset: 1px;
   }
 
@@ -501,7 +498,6 @@
       padding-bottom: env(safe-area-inset-bottom);
       border-bottom: 0;
       border-radius: 16px 16px 0 0;
-      animation: sheet-dialog-up 0.26s cubic-bezier(0.32, 0.72, 0, 1);
       touch-action: pan-y;
     }
 
@@ -621,7 +617,6 @@
   }
 
   .sticker-zoomable:focus-visible {
-    outline: 3px solid var(--ink);
     outline-offset: 3px;
   }
 
@@ -692,7 +687,6 @@
   }
 
   .player-link:focus-visible {
-    outline: 2px solid var(--ink);
     outline-offset: 2px;
     border-radius: 4px;
   }

@@ -77,7 +77,6 @@
   }
 
   .create-league-kind:focus-visible {
-    outline: 2px solid var(--marker-ink);
     outline-offset: 2px;
   }
 
@@ -135,14 +134,12 @@
   }
 
   .create-league-link:focus-visible {
-    outline: 2px solid currentColor;
     outline-offset: 2px;
   }
 
   /* Pasos: sellos numerados; el actual es una pegatina de papel, como la pestaña activa. */
   .create-league-steps {
     display: flex;
-    gap: 6px;
     margin: 0 0 16px;
     padding: 0;
     list-style: none;
@@ -179,7 +176,6 @@
   }
 
   .create-league-step > button:focus-visible {
-    outline: 2px solid var(--accent-text);
     outline-offset: 2px;
     border-radius: 6px;
   }
@@ -198,10 +194,6 @@
 
   .create-league-step.is-done > * {
     color: var(--marker-ink);
-  }
-
-  .create-league-step.is-current {
-    flex-grow: 2;
   }
 
   .create-league-step.is-current .create-league-step-num {
@@ -254,7 +246,6 @@
   }
 
   .create-league-title:focus-visible {
-    outline: 2px dashed var(--ink);
     outline-offset: 4px;
   }
 

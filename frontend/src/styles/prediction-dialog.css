@@ -19,7 +19,6 @@
     align-items: center;
     justify-content: center;
     padding: 16px;
-    background: rgba(2, 6, 23, 0.78);
     backdrop-filter: blur(var(--overlay-blur));
   }
 
@@ -148,7 +147,6 @@
   .friends-predictions-list {
     display: flex;
     flex-direction: column;
-    gap: 8px;
     padding: 0 16px 16px;
     overflow-y: auto;
   }
@@ -158,14 +156,6 @@
     align-items: center;
     gap: 10px;
     padding: 10px 12px;
-    border: 1px solid var(--border-color);
-    border-radius: 14px;
-    background: rgb(var(--ink-rgb) / 0.03);
-  }
-
-  .friends-prediction.is-caller {
-    border-color: color-mix(in srgb, var(--accent-cyan) 28%, transparent);
-    background: color-mix(in srgb, var(--accent-cyan) 7%, transparent);
   }
 
   .friends-prediction-main {

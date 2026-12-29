@@ -5,10 +5,7 @@
  */
 @layer components {
   .poster-title {
-    font-family: 'Anton', 'Arial Narrow', sans-serif;
-    font-weight: 400;
     text-transform: uppercase;
-    letter-spacing: 0.01em;
   }
 
   .marker-ink {
@@ -252,10 +249,7 @@
   .home-hero-title,
   .standings-title,
   .league-admin-title {
-    font-family: 'Anton', 'Arial Narrow', sans-serif;
-    font-weight: 400;
     text-transform: uppercase;
-    letter-spacing: 0.01em;
   }
 
   /*
@@ -510,7 +504,6 @@
   }
 
   .ranking-podium:has(> :nth-child(2):last-child)::after {
-    content: '';
     flex: 0 1 180px;
     order: 3;
   }
@@ -582,12 +575,9 @@
 
   .album-sheet-title {
     margin: 0 0 10px;
-    font-family: 'Anton', 'Arial Narrow', sans-serif;
-    font-weight: 400;
     font-size: 1.25rem;
     line-height: 1.1;
     text-transform: uppercase;
-    letter-spacing: 0.01em;
     color: var(--ink);
   }
 
@@ -599,7 +589,6 @@
     align-items: center;
     justify-content: center;
     padding: 24px 16px;
-    background: rgba(0, 0, 0, 0.75);
     backdrop-filter: blur(8px);
   }
 
@@ -675,8 +664,6 @@
   }
 
   .paper-panel .standings-toggle button.is-active {
-    background: var(--ink);
-    color: var(--paper);
     box-shadow: none;
   }
 
@@ -886,20 +873,6 @@
     border-radius: 12px;
   }
 
-  .paper-panel .md-sign-btn,
-  .paper-panel .md-round-step,
-  .paper-panel .md-round-select {
-    background: transparent;
-    border: 1.5px solid var(--ink);
-    color: var(--ink);
-  }
-
-  .paper-panel .md-sign-btn.is-active {
-    background: var(--ink);
-    border-color: var(--ink);
-    color: var(--paper);
-  }
-
   .paper-panel .home-hero {
     background: transparent;
     border: none;
@@ -923,12 +896,6 @@
     color: var(--ink);
   }
 
-  .paper-panel .lb-matchday-step {
-    background: transparent;
-    border-color: var(--ink);
-    color: var(--ink);
-  }
-
   /* Barra inferior: la pestaña activa es una pegatina de papel, como el resto de pestañas. */
   .mobile-bottom-nav .mobile-nav-indicator {
     background: var(--paper);
@@ -949,28 +916,6 @@
 
   .paper-panel .lb-matchday-cell:not(th) {
     color: var(--marker-ink);
-  }
-
-  .paper-panel .lb-matchday-select {
-    background: var(--paper);
-    border-color: var(--ink);
-  }
-
-  .paper-panel .md-badge {
-    background: transparent;
-    border: 1px solid currentColor;
-    font-family: 'Anton', 'Arial Narrow', sans-serif;
-    font-weight: 400;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-  }
-
-  .paper-panel .md-badge.is-open {
-    color: var(--marker-ink);
-  }
-
-  .paper-panel .md-badge.is-finished {
-    color: var(--hit);
   }
 
   .paper-panel .md-badge.is-locked {

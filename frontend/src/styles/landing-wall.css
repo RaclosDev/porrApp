@@ -80,8 +80,6 @@ html .fam {
   /* Hoja: papel casi blanco, borde de tinta y sombra dura, sin el giro del cartel callejero. */
   .landing-page .landing-poster::before {
     background: var(--sheet);
-    border: 2px solid var(--ink);
-    box-shadow: 6px 8px 0 rgba(17, 24, 39, 0.16);
     transform: none;
   }
 
@@ -196,9 +194,7 @@ html:has(.fam) .cookie-consent {
 
 /* La cara del botón de Google sigue al resto de botones al pasar el puntero (el clic lo recibe el de Google). */
 .fam .fam-google:hover .fam-google__face {
-  transform: translateY(-1px);
   background: color-mix(in srgb, var(--fam-ink) 5%, var(--fam-sheet));
-  box-shadow: 0 10px 24px -14px color-mix(in srgb, var(--fam-ink) 70%, transparent);
 }
 
 /* Campos y botones sueltos de las páginas públicas (hoja de puntos de prueba, privacidad), como en la

@@ -270,7 +270,6 @@ html:has(.landing-page) body {
   .match-wall {
     /* Abajo queda sitio para la nota: no se pinta encima de la última fila. */
     inset: 0 0 52px;
-    gap: 12px;
     justify-content: space-evenly;
   }
   .match-wall__row {
@@ -283,7 +282,6 @@ html:has(.landing-page) body {
     bottom: 16px;
     font-size: 0.72rem;
     /* Deja sitio a la flecha de la esquina. */
-    max-width: calc(100% - 136px);
   }
   .match-card {
     width: 206px;
@@ -798,7 +796,6 @@ html[data-landing-theme='dark'] .landing-page .landing-anatomy__panel .md-match 
   border-color: color-mix(in srgb, var(--fam-ink) 40%, transparent);
 }
 .fam-down:focus-visible {
-  outline: 3px solid var(--fam-accent);
   outline-offset: 3px;
 }
 .fam-down svg {

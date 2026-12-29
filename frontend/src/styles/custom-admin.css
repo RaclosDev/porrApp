@@ -56,10 +56,6 @@
     list-style: none;
   }
 
-  .custom-admin-list .league-admin-member {
-    flex-wrap: wrap;
-  }
-
   .custom-admin-group + .custom-admin-group {
     margin-top: 14px;
   }

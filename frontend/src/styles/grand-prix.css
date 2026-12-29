@@ -73,7 +73,6 @@
   }
 
   .gp-card-head:focus-visible {
-    outline: 2px solid var(--accent-text);
     outline-offset: -2px;
   }
 
@@ -133,12 +132,7 @@
     font-size: 0.75rem;
     font-weight: 700;
     color: var(--hit);
-    border: 1px solid currentColor;
     white-space: nowrap;
-  }
-
-  .gp-badge.is-pending {
-    color: var(--miss);
   }
 
   .gp-card-body {
@@ -173,7 +167,6 @@
   }
 
   .gp-select:focus-visible {
-    outline: 2px solid var(--accent-text);
     outline-offset: 1px;
   }
 
@@ -429,7 +422,6 @@
 
   button.gp-next:focus-visible,
   button.gp-done:focus-visible {
-    outline: 2px solid var(--accent-text);
     outline-offset: 2px;
   }
 

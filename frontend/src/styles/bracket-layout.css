@@ -43,7 +43,6 @@
 .bracket-finale .mb-match-card {
   background: var(--surface-raised);
   border: 1px solid var(--ink);
-  border-radius: 8px;
   overflow: hidden;
 }
 
@@ -63,7 +62,6 @@
 .finale-final {
   text-align: center;
   border: 1px solid var(--ink);
-  border-radius: 10px;
   padding: 24px 16px;
   background: var(--surface-raised);
 }
