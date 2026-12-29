@@ -119,6 +119,33 @@ describe('evolutionData', () => {
     });
   });
 
+  it('en «Solo eliminatorias» empieza en dieciseisavos, por rondas y partido a partido', () => {
+    const rows = [
+      row(1, 'Ana', {
+        r32: 10,
+        total: 10,
+        log: [{ stage: 'r32', amount: 10, msg: 'Ana1' }] as never,
+      }),
+    ];
+    const games = [
+      {
+        id: 1,
+        home: 'Ana1',
+        away: 'B',
+        round: 'r32',
+        date: '2026-06-28T19:00:00Z',
+        finished: true,
+      },
+    ] as unknown as Match[];
+    for (const scale of ['rounds', 'matches'] as const) {
+      const stages = buildStages(scale, rows, games, undefined, null, true);
+      expect(stages.map((s) => s.key)).not.toContain('r1');
+      const { users } = buildEvolution(rows, 'Ana', scale, stages, {});
+      expect(users[0].pointsEvolution).toHaveLength(stages.length);
+      expect(users[0].pointsEvolution[0]).toBe(10);
+    }
+  });
+
   it('el Mundial conserva sus 32 partidos de eliminatoria y el total tras el último', () => {
     const worldCup = (played: number): Match[] =>
       Array.from({ length: 32 }, (_, index) => ({

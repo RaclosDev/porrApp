@@ -10,6 +10,7 @@ import Bracket from '../../pages/Bracket';
 import * as api from '../../services/api';
 import { defaultBracketState, type BracketState } from '../../store/useAppStore';
 import type { GroupOdds } from '../../types/api';
+import { markBracketEdited } from '../../utils/bracketEdits';
 import { firstRoundMatches } from '../../utils/bracketTransitions';
 import { standing } from '../fixtures';
 
@@ -141,4 +142,43 @@ it('un borrador con un repetido se arregla sin perder el resto', async () => {
     fireEvent.click(screen.getByRole('button', { name: 'Guardar porra' }));
   });
   expect(api.createPrediction).toHaveBeenCalledTimes(1);
+});
+
+it.each(['KNOCKOUTS_ONLY', 'FULL_BRACKET'])(
+  'cerrada y sin porra (%s), dice que está cerrada en vez de dejar rellenarla',
+  async (activeGroupPoolFormat) => {
+    const league = {
+      ...appState(),
+      activeGroupPoolFormat,
+      activeGroupIsLocked: true,
+      activeGroupLockDate: '2026-06-11T21:00:00+02:00',
+    } as AppState;
+    appState.mockImplementation(() => league);
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <Page start={defaultBracketState} />
+      </QueryClientProvider>,
+      { wrapper: MemoryRouter },
+    );
+    expect(await screen.findByText('Predicción cerrada')).toBeVisible();
+    expect(screen.getByText(/^Se cerró el 11 de junio/)).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Ver resultados' })).toHaveAttribute(
+      'href',
+      '/bracket',
+    );
+    expect(screen.queryByText(/^Paso \d/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Seleccionar|Guardar/ })).not.toBeInTheDocument();
+  },
+);
+
+it('si se cierra con cambios sin guardar, lo tocado sigue a la vista', async () => {
+  markBracketEdited('10', '7');
+  const league = { ...appState(), activeGroupIsLocked: true } as AppState;
+  appState.mockImplementation(() => league);
+  const touched = structuredClone(defaultBracketState);
+  touched.r16.left[0].home = { name: 'E1' };
+  await open(touched);
+  expect(screen.getByText('Predicción cerrada')).toBeVisible();
+  expect(screen.getByRole('heading', { name: 'Paso 2: Eliminatorias' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Plazo cerrado' })).toBeDisabled();
 });

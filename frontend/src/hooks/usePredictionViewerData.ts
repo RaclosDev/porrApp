@@ -166,7 +166,7 @@ export function usePredictionViewerData(
         part,
         points,
       ),
-    getCenterPointsTotal: () => centerPointsTotal(points),
+    getCenterPointsTotal: (thirdPlace?: boolean) => centerPointsTotal(points, thirdPlace),
     getGroupTeamData: (groupName: string, teamName: string, expectedPos: number) =>
       groupTeamData(groupName, teamName, expectedPos, points, officialPoints, groupOdds),
   };

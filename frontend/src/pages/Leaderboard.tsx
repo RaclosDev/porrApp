@@ -131,6 +131,7 @@ function LeagueLeaderboard() {
     activeGroupId,
     activeGroupPichichi,
     activeGroupScorerPick,
+    activeGroupPoolFormat,
     userId,
     userName,
     sharing,
@@ -188,6 +189,7 @@ function LeagueLeaderboard() {
   }, [wonMatchdayLabel, activeGroupId, userId, loading, switchingGroup]);
 
   const layout = RANKING_LAYOUT[leagueKind];
+  const knockoutsOnly = leagueKind === 'groupStage' && activeGroupPoolFormat === 'KNOCKOUTS_ONLY';
   const isMatchday = layout.byRound;
   const summaryMatchday = selectedMatchdayInfo || currentMatchday;
   // La tabla y el podio van un instante por detrás de las pestañas (`view`): lo suyo sale de ahí, y
@@ -205,6 +207,7 @@ function LeagueLeaderboard() {
         selectedMatchday: viewLabel,
         roundPointsColumn: layout.roundPointsColumn,
         tournament: activeTournamentRounds,
+        knockoutsOnly,
         seasonPhases: layout.season ? activeGroupSeasonPhases : undefined,
       }),
     [
@@ -214,6 +217,7 @@ function LeagueLeaderboard() {
       ownBracketHasGroupPoints,
       viewLabel,
       activeTournamentRounds,
+      knockoutsOnly,
       activeGroupSeasonPhases,
     ],
   );
@@ -377,6 +381,7 @@ function LeagueLeaderboard() {
                   allGames={allGames}
                   tournament={activeTournamentRounds}
                   leagueKind={leagueKind}
+                  knockoutsOnly={knockoutsOnly}
                   seasonPhases={activeGroupSeasonPhases}
                 />
               </Suspense>
