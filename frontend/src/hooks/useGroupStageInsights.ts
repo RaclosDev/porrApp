@@ -61,7 +61,7 @@ export function useGroupStageInsights() {
     /** Predicciones enviadas, se vean ya o no. */
     sentCount: predictions.data?.length ?? 0,
     nobodySent: activeGroupIsLocked && predictions.data?.length === 0,
-    nextLockAt: hidden ? activeGroupLockDate : null,
+    nextLockAt: activeGroupIsLocked ? null : activeGroupLockDate,
     loading: hasLeague && (predictions.isPending || official.isPending),
     error: predictions.isLoadingError,
     retry: predictions.refetch,

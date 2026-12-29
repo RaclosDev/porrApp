@@ -73,6 +73,7 @@ beforeEach(() => {
 
 describe('useGroupStageInsights', () => {
   it('lee las predicciones de la liga como un cuadro con la fase de grupos de primera ronda', async () => {
+    league({ activeGroupIsLocked: true });
     vi.mocked(fetchPredictions).mockResolvedValue([
       prediction('1', bracket),
       prediction('2', bracket),
@@ -110,6 +111,14 @@ describe('useGroupStageInsights', () => {
     expect(result.entries).toEqual([]);
     expect(result.sentCount).toBe(2);
     expect(result.nextLockAt).toBe('2026-06-11T18:00:00Z');
+  });
+
+  it('sin ninguna enviada dice cuándo cierra; ya cerrada, no', async () => {
+    vi.mocked(fetchPredictions).mockResolvedValue([]);
+    expect((await insights()).nextLockAt).toBe('2026-06-11T18:00:00Z');
+
+    league({ activeGroupIsLocked: true });
+    expect((await insights()).nextLockAt).toBeNull();
   });
 
   it('en una liga de solo eliminatorias el cuadro empieza en dieciseisavos', async () => {
