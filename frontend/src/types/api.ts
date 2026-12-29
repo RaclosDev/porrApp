@@ -309,6 +309,8 @@ export interface PredictionData {
   /** Solo al enviar: cuándo se eligió, si fue antes, y lo que se creía guardado, para no pisar otros cruces. */
   chosenAt?: number;
   knownRounds?: (string | null)[][];
+  /** Solo al enviar el cuadro del Mundial: guardados (su `chosenAt`) sobre los que se ha editado. */
+  knownSaves?: number[];
   knownSeriesGames?: (number | null)[][];
   knownGroups?: Record<string, string[]>;
   knownStandings?: Record<string, Record<string, number[]>>;
@@ -334,6 +336,8 @@ export interface PredictionSaved {
   participantName?: string;
   groupId?: string;
   status: 'creada_con_exito';
+  /** Fecha de este guardado, como la de `PredictionSummary`. */
+  chosenAt?: number;
 }
 
 // --- Clasificación ---

@@ -22,8 +22,10 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
@@ -88,6 +90,64 @@ class PredictionPersistenceTest {
         assertThat(reloaded.getPaymentAmount()).isEqualByComparingTo("10.00");
         assertThat(reloaded.getScoreCalculatedAt()).isNull();
         assertThat(repository.findByEditionLeagueId(league.getId())).hasSize(1);
+    }
+
+    /** Dos móviles con el mismo cuadro: el que no ha visto el último guardado no lo pisa. */
+    @Test
+    void aBracketEditedOverAnOlderSaveIsRejected() {
+        UserAccount owner = em.persist(UserAccount.builder().googleEmail("dos-moviles@test.invalid")
+                .googleName("Ana").participantName("Ana").build());
+        Competition competition = em.getEntityManager().createQuery(
+                "select c from Competition c where c.externalId = :id", Competition.class)
+                .setParameter("id", Competition.WORLD_CUP_EXTERNAL_ID).getSingleResult();
+        League league = em.persist(League.builder().name("Dos").joinCode("TESTTWO234").adminUser(owner).build());
+        em.persist(Edition.builder().league(league).competition(competition)
+                .poolFormat(PoolFormat.KNOCKOUTS_ONLY).build());
+        em.persist(Membership.builder().id(new Membership.MembershipId(owner.getId(), league.getId()))
+                .user(owner).league(league).build());
+        em.flush();
+        long now = Instant.now().toEpochMilli();
+        long first = now - 5000;
+        long other = now - 4000;
+
+        assertThat(save(owner, league, "Primera", first, List.of())).isEqualTo(first);
+        assertThat(save(owner, league, "Otro móvil", other, List.of(first))).isEqualTo(other);
+        assertThatThrownBy(() -> save(owner, league, "Vieja", now - 3000, List.of(first)))
+                .isInstanceOfSatisfying(app.porrapp.exception.BusinessException.class,
+                        e -> assertThat(e.getStatus().value()).isEqualTo(409));
+        assertThat(name(league)).isEqualTo("Otro móvil");
+
+        // Sabiendo que existe el otro, o repitiendo un envío propio cuya respuesta se perdió, se guarda.
+        long mine = save(owner, league, "La mía", now - 2000, List.of(other));
+        assertThat(save(owner, league, "Repetida", now - 1000, List.of(other, mine))).isEqualTo(now - 1000);
+        // Una copia antigua de la web no manda nada: como siempre.
+        save(owner, league, "Antigua", null, null);
+        assertThat(name(league)).isEqualTo("Antigua");
+
+        // Un guardado de antes de apuntarse la fecha es el cero.
+        repository.findByEditionLeagueId(league.getId()).getFirst().setBracketChosenAt(null);
+        em.flush();
+        assertThatThrownBy(() -> save(owner, league, "Sin ver", now, List.of(mine)))
+                .isInstanceOf(app.porrapp.exception.BusinessException.class);
+        save(owner, league, "Vista", now, List.of(0L));
+        assertThat(name(league)).isEqualTo("Vista");
+    }
+
+    private long save(UserAccount owner, League league, String name, Long chosenAt, List<Long> knownSaves) {
+        PredictionDataDTO data = new PredictionDataDTO();
+        data.setChosenAt(chosenAt);
+        data.setKnownSaves(knownSaves);
+        Prediction saved = predictions.createPrediction(owner.getGoogleEmail(), name, data, league.getId());
+        long at = saved.getBracketChosenAt().toEpochMilli();
+        em.flush();
+        em.clear();
+        assertThat(repository.findById(saved.getId()).orElseThrow().getBracketChosenAt().toEpochMilli()).isEqualTo(at);
+        return at;
+    }
+
+    private String name(League league) {
+        em.clear();
+        return repository.findByEditionLeagueId(league.getId()).getFirst().getName();
     }
 
     @Test

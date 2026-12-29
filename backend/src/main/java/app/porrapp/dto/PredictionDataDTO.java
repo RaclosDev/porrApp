@@ -88,6 +88,13 @@ public class PredictionDataDTO {
     private Map<String, Map<String, List<Long>>> knownStandings;
 
     /**
+     * Guardados ({@code chosenAt} de la respuesta) sobre los que se editó un cuadro que se guarda entero, con los
+     * intentos propios sin respuesta. Si el actual no está, se rechaza (409). Sin ellos (una copia antigua) no se mira.
+     */
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+    private List<Long> knownSaves;
+
+    /**
      * Lo que falta respecto a {@link #knownRounds} se ha quitado a propósito. Las webs de antes del 29-12-2026 no lo
      * envían y podían mandar un cruce suelto sin haber cargado los demás. Solo de entrada.
      */

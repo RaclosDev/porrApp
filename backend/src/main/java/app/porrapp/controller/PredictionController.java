@@ -60,7 +60,8 @@ public class PredictionController {
         String name = body.getPrediction() != null ? body.getPrediction() : body.getUser();
         Prediction prediction = predictionService.createPrediction(email, name, body, groupId);
         webSocketService.notifyPredictionsChanged(groupId);
-        return PredictionSavedResponse.created(prediction.getId(), prediction.getParticipantName(), prediction.getGroupId());
+        return PredictionSavedResponse.created(prediction.getId(), prediction.getParticipantName(), prediction.getGroupId(),
+                prediction.getBracketChosenAt());
     }
 
     @GetMapping("/{id}")

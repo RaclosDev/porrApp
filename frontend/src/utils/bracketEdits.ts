@@ -6,22 +6,86 @@ import { serverNow } from '../services/serverClock';
 import type { BracketState } from '../store/useAppStore';
 import type { GroupSelection } from './bracketDraft';
 import { chosenNow, type Choice } from './chosenAt';
-import { readJsonDraft, writeDraft } from './drafts';
+import { readDraft, readJsonDraft, writeDraft } from './drafts';
 import { BRACKET_ROUNDS } from './firstKnockoutRound';
 
 export interface BracketWork {
   bracket: BracketState;
   groups: Record<string, GroupSelection>;
   thirds: string[];
+  scorer: string;
+  name: string;
 }
 
+/** Pichichi y nombre de la porra tal como están aquí. */
+export type BracketExtra = Pick<BracketWork, 'scorer' | 'name'>;
+
+export const readBracketExtra = (groupId: string, userId: string) =>
+  readJsonDraft('bracketextra', groupId, userId) as BracketExtra | null | undefined;
+
+/**
+ * Lo que se sabe de la copia de aquí. Con hora (`Choice`), tiene cambios sin guardar; `device: 0`, los
+ * tiene y no se sabe de cuándo. `saves`: guardados del servidor en los que se apoya, por su fecha, con los
+ * intentos propios que se quedaron sin respuesta. `sending`: lo que se envió, sin
+ * tocar después. `null`: sin cambios (copias anteriores).
+ */
+type BracketMark = Choice & { saves?: number[]; sending?: boolean };
+
+const readMark = (groupId: string, userId: string) =>
+  readJsonDraft('bracketedited', groupId, userId) as BracketMark | null | undefined;
+
+const isEdited = (mark: BracketMark | null | undefined) =>
+  mark?.at !== undefined || mark?.device !== undefined;
+
+/** Guardados en los que se apoya la copia de aquí. */
+export const savesBehind = (groupId: string, userId: string) =>
+  readMark(groupId, userId)?.saves ?? [];
+
+/** Hay algo del usuario sin guardar, tocado ahora o en otra visita. */
+export const hasBracketEdits = (groupId: string, userId: string) =>
+  isEdited(readMark(groupId, userId));
+
 /** El usuario acaba de tocar aquí el cuadro, los grupos o los terceros. */
-export const markBracketEdited = (groupId: string, userId: string) =>
-  writeDraft('bracketedited', groupId, userId, chosenNow());
+export const markBracketEdited = (groupId: string, userId: string, saves: number[] = []) =>
+  writeDraft('bracketedited', groupId, userId, { ...chosenNow(), saves });
 
 /** Aquí no hay nada del usuario que no esté guardado. */
-export const markBracketSaved = (groupId: string, userId: string) =>
-  writeDraft('bracketedited', groupId, userId, null);
+export const markBracketSaved = (groupId: string, userId: string, saves: number[] = []) =>
+  writeDraft('bracketedited', groupId, userId, { saves });
+
+/** Ha elegido seguir con lo de aquí sabiendo que existe ese guardado: no se vuelve a preguntar por él. */
+export function keepBracketOver(groupId: string, userId: string, saves: number[]) {
+  const mark = readMark(groupId, userId);
+  const edited = isEdited(mark) ? mark : { device: 0 };
+  writeDraft('bracketedited', groupId, userId, { ...edited, saves });
+}
+
+/** Fecha del próximo guardado: posterior a los conocidos, para reconocerlo si se pierde la respuesta. */
+export function nextSaveAt(saves: number[]): number | undefined {
+  const now = serverNow();
+  return now === null ? undefined : Math.max(now, ...saves.map((at) => at + 1));
+}
+
+/** Apunta un envío que sale, para saber si entre tanto se toca algo y dejarlo bien al guardarse. */
+export function bracketSending(groupId: string, userId: string, saves: number[]) {
+  writeDraft('bracketedited', groupId, userId, {
+    ...readMark(groupId, userId),
+    saves,
+    sending: true,
+  });
+  const sent = readDraft('bracketedited', groupId, userId);
+  const isTouched = () => readDraft('bracketedited', groupId, userId) !== sent;
+  /** `dirty`: ya se había tocado algo en un intento anterior del mismo envío. */
+  const onSaved = (savedAt: number | undefined, dirty: boolean) => {
+    const touched = dirty || isTouched();
+    const later = savesBehind(groupId, userId).filter((at) => at > (savedAt ?? 0));
+    const known = savedAt === undefined ? later : [savedAt, ...later];
+    if (touched) keepBracketOver(groupId, userId, known);
+    else markBracketSaved(groupId, userId, known);
+    return { touched, saves: known };
+  };
+  return { isTouched, onSaved };
+}
 
 const realName = (team: { name?: string } | null | undefined) =>
   team?.name && !team.name.includes('º') ? team.name : null;
@@ -52,6 +116,8 @@ const groupPicks = ({ groups, thirds }: BracketWork): string | null => {
 function addsTo(local: BracketWork, saved: BracketWork, playsGroups: boolean): boolean {
   const bracket = bracketPicks(local.bracket);
   if (bracket && bracket !== bracketPicks(saved.bracket)) return true;
+  if (local.scorer && local.scorer !== saved.scorer) return true;
+  if (local.name && local.name !== saved.name) return true;
   const groups = playsGroups ? groupPicks(local) : null;
   return groups !== null && groups !== groupPicks(saved);
 }
@@ -66,10 +132,17 @@ const CLOCK_SLACK_MS = 5000;
 export function bracketToShow(
   local: BracketWork,
   saved: BracketWork,
-  { savedAt, playsGroups, groupId, userId }: BracketScope,
+  { savedAt, playsGroups, groupId, userId, conflict }: BracketScope,
 ): 'saved' | 'local' | 'ask' {
-  const edited = readJsonDraft('bracketedited', groupId, userId) as Choice | null | undefined;
-  if (edited === null || !addsTo(local, saved, playsGroups)) return 'saved';
+  const adds = addsTo(local, saved, playsGroups);
+  if (conflict) return adds ? 'ask' : 'saved';
+  const edited = readMark(groupId, userId);
+  const saves = edited?.saves ?? [];
+  // La respuesta es de antes del último guardado hecho aquí: aún no lo trae.
+  const outdated = saves.some((at) => at > (savedAt ?? 0));
+  if (edited !== undefined && !isEdited(edited)) return outdated ? 'local' : 'saved';
+  if (!adds) return 'saved';
+  if (saves.includes(savedAt ?? 0)) return 'local';
   const now = serverNow();
   const at = edited?.at ?? (edited?.device && now ? edited.device + now - Date.now() : undefined);
   if (!at || savedAt == null || (now && at > now + CLOCK_SLACK_MS)) return 'ask';
@@ -83,4 +156,6 @@ interface BracketScope {
   playsGroups: boolean;
   groupId: string;
   userId: string;
+  /** El servidor no ha aceptado lo de aquí: se editó sobre otro guardado. */
+  conflict?: boolean;
 }

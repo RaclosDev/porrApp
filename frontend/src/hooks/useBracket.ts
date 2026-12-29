@@ -19,11 +19,18 @@ import {
 } from '../store/useAppStore';
 import { errorMessage } from '../utils/errors';
 import { dismissUndoToasts, undoToast } from '../utils/undoToast';
-import { markBracketEdited, markBracketSaved } from '../utils/bracketEdits';
+import {
+  bracketSending,
+  markBracketEdited,
+  markBracketSaved,
+  nextSaveAt,
+  type BracketExtra,
+} from '../utils/bracketEdits';
+import { isApiError } from '../services/apiError';
+import type { PredictionSummary } from '../types/api';
 import { celebrate } from '../utils/celebrate';
 import { WORLD_CUP_2026_FORMAT } from '../utils/firstKnockoutRound';
 import {
-  readDraft,
   readGroupsDraft,
   readJsonDraft,
   readThirdsDraft,
@@ -51,8 +58,11 @@ import { useSavedBracketHydration } from './useSavedBracketHydration';
 
 type Side = 'left' | 'right';
 
-/** Estado y acciones del editor del cuadro (grupos, cruces y guardado). */
-export function useBracket() {
+/**
+ * Estado y acciones del editor del cuadro (grupos, cruces y guardado).
+ * @param latestSaved - La porra guardada según «mis predicciones», para enterarse de los cambios.
+ */
+export function useBracket(latestSaved?: PredictionSummary) {
   const { bracketState, setBracketState, topScorer, setTopScorer } = useBracketDraft();
   const { userName, setUserName, userId, isAuthenticated, activeGroupId } = useSession();
   const { activeGroupPoolFormat, activeGroupPichichi, activeGroupIsLocked, activeGroupLockDate } =
@@ -119,12 +129,15 @@ export function useBracket() {
     userId,
     userName,
     topScorer,
+    predictionName,
     bracketState,
     groupOdds,
     format: loadingFormat ? null : format,
     playsGroups: !isKnockoutsOnly,
     isLocked: activeGroupIsLocked,
     participantsHashes,
+    latestSaved,
+    busy: hasUnsavedChanges || saving,
     setBracketState,
     setTopScorer,
     setUserName,
@@ -134,14 +147,14 @@ export function useBracket() {
     setSavedThirdsDraft,
   });
 
-  const bracketPending = hydration.pending;
+  const { pending: bracketPending, savesRef, shownScopeRef } = hydration;
 
   // Después de saber qué hay guardado: los clasificados que se ponen solos no son cambios del usuario.
   useEffect(() => {
     if (!isKnockoutsOnly || bracketPending) return;
     const filled = fillKnownQualifiers(bracketState, officialPoints, groupOdds);
     if (!filled) return;
-    if (isEmptyBracket(bracketState)) markBracketSaved(activeGroupId, userId);
+    if (isEmptyBracket(bracketState)) markBracketSaved(activeGroupId, userId, savesRef.current);
     setBracketState(filled);
   }, [
     officialPoints,
@@ -152,10 +165,14 @@ export function useBracket() {
     bracketPending,
     activeGroupId,
     userId,
+    savesRef,
   ]);
 
-  const markEdited = () => {
-    markBracketEdited(activeGroupId, userId);
+  /** Se ha tocado algo: el pichichi y el nombre van con el cuadro, para que valga entero. */
+  const markEdited = (extra?: Partial<BracketExtra>) => {
+    markBracketEdited(activeGroupId, userId, savesRef.current);
+    const current = { scorer: topScorer, name: predictionName, ...extra };
+    writeDraft('bracketextra', activeGroupId, userId, current);
     setHasUnsavedChanges(true);
   };
 
@@ -252,17 +269,36 @@ export function useBracket() {
     if (saving) return;
     setSaving(true);
     dismissUndoToasts();
-    const sent = readDraft('bracketedited', activeGroupId, userId);
+    /** Envía la porra; si entre tanto se guardó otra, pregunta cuál vale. */
+    const send = async (dirty = false): Promise<boolean> => {
+      const knownSaves = savesRef.current;
+      const chosenAt = nextSaveAt(knownSaves);
+      savesRef.current = chosenAt === undefined ? knownSaves : [...knownSaves, chosenAt];
+      const { isTouched, onSaved } = bracketSending(activeGroupId, userId, savesRef.current);
+      try {
+        const saved = await createPrediction(
+          { ...predictionData, chosenAt, knownSaves },
+          activeGroupId,
+        );
+        const { touched, saves } = onSaved(saved?.chosenAt ?? chosenAt, dirty);
+        // Lo tocado mientras se guardaba no va en lo guardado: sigue siendo de aquí.
+        if (shownScopeRef.current === draftScope) {
+          savesRef.current = saves;
+          setHasUnsavedChanges(touched);
+        }
+        return true;
+      } catch (e) {
+        if (!isApiError(e, 409)) throw e;
+        const touched = dirty || isTouched();
+        const chosen = await hydration.resolveConflict(activeGroupId);
+        if (!chosen) throw e;
+        if (chosen === 'local') return send(touched);
+        setHasUnsavedChanges(false);
+        return chosen === 'same';
+      }
+    };
     try {
-      await createPrediction(predictionData, activeGroupId);
-      // Lo tocado mientras se guardaba no va en lo guardado: sigue siendo de aquí.
-      const mark =
-        readDraft('bracketedited', activeGroupId, userId) === sent
-          ? markBracketSaved
-          : markBracketEdited;
-      mark(activeGroupId, userId);
-      toast.success('Porra guardada.');
-      setHasUnsavedChanges(false);
+      if (await send()) toast.success('Porra guardada.');
       fetchData();
     } catch (e) {
       toast.error(errorMessage(e, 'No se pudo guardar la porra. Inténtalo de nuevo.'));
@@ -294,11 +330,12 @@ export function useBracket() {
   const handleResetToGroupStage = () => {
     // Antes de vaciar el cuadro se guardan los grupos que se deducen de él.
     if (!hasValidGroupSelections(savedGroupsDraft)) storeGroupsFromBracket();
-    const kinds = ['groups', 'advancing', 'bracketedited'] as const;
+    const kinds = ['groups', 'advancing', 'bracketedited', 'bracketextra'] as const;
     const previous = kinds.map(
       (kind) => [kind, readJsonDraft(kind, activeGroupId, userId)] as const,
     );
     const previousBracket = bracketState;
+    const previousSaves = savesRef.current;
     const hadUnsavedChanges = hasUnsavedChanges;
     setBracketState(getDefaultBracketState(bracketState.topologyVersion, format));
     removeDraft('bracket', activeGroupId, userId);
@@ -317,6 +354,7 @@ export function useBracket() {
         }
         // En otra liga, el cuadro recuperado espera en su borrador.
         if (now.activeGroupId !== activeGroupId) return;
+        savesRef.current = previousSaves;
         setBracketState(previousBracket);
         setSavedGroupsDraft(readGroupsDraft(activeGroupId, userId));
         setSavedThirdsDraft(readThirdsDraft(activeGroupId, userId));
@@ -337,12 +375,12 @@ export function useBracket() {
     topScorer,
     setTopScorer: (value: string) => {
       setTopScorer(value);
-      setHasUnsavedChanges(true);
+      markEdited({ scorer: value });
     },
     predictionName,
     setPredictionName: (value: string) => {
       setPredictionName(value);
-      setHasUnsavedChanges(true);
+      markEdited({ name: value });
     },
     hydrationFailed: hydration.failed,
     hydrationPending: bracketPending,
@@ -362,6 +400,7 @@ export function useBracket() {
     setR32Team,
     firstRoundSlot,
     advanceTeam,
+    markEdited: () => markEdited(),
     handleGroupStageComplete,
     generatePredictionData,
     getTeamStatus,

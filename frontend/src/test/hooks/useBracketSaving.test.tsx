@@ -15,7 +15,7 @@ import {
 } from '../../store/useAppStore';
 import type { GroupOdds, PredictionSummary, TournamentFormat } from '../../types/api';
 import { buildR32FromGroups } from '../../utils/bracketDraft';
-import { markBracketEdited } from '../../utils/bracketEdits';
+import { hasBracketEdits, markBracketEdited } from '../../utils/bracketEdits';
 import { readGroupsDraft, readJsonDraft, readThirdsDraft, writeDraft } from '../../utils/drafts';
 import { noteServerDate } from '../../services/serverClock';
 import { undoToast } from '../../utils/undoToast';
@@ -337,18 +337,17 @@ describe('useBracket: lo tocado mientras se guarda', () => {
     vi.mocked(api.createPrediction).mockReturnValue(
       new Promise((resolve) => (finish = () => resolve(undefined as never))),
     );
-    markBracketEdited('10', '7');
     const { result } = namedEditor();
     let saving!: Promise<void>;
     act(() => void (saving = result.current.generatePredictionData()));
-    if (touch) writeDraft('bracketedited', '10', '7', { at: 1 });
+    if (touch) act(() => result.current.setTopScorer('Otro'));
     await act(async () => {
       finish();
       await saving;
     });
-    const mark = readJsonDraft('bracketedited', '10', '7');
-    if (touch) expect(mark).toEqual(expect.any(Object));
-    else expect(mark).toBeNull();
+    expect(hasBracketEdits('10', '7')).toBe(touch);
+    // Al salir se avisa solo si queda algo por guardar.
+    expect(result.current.hasUnsavedChanges).toBe(touch);
   });
 });
 
@@ -407,7 +406,7 @@ describe('useBracket: estado del editor', () => {
     // Hasta saber si hay porra guardada no se rellena nada: parecería un cambio del usuario.
     expect(setBracketState).not.toHaveBeenCalled();
     await waitFor(() => expect(setBracketState).toHaveBeenCalled());
-    expect(readJsonDraft('bracketedited', '10', '7')).toBeNull();
+    expect(hasBracketEdits('10', '7')).toBe(false);
 
     const names = [...lastBracket().r32.left, ...lastBracket().r32.right].flatMap((match) => [
       match.home?.name,
@@ -568,7 +567,7 @@ describe('useBracket: porra guardada de la liga', () => {
     expect(setTopScorer).not.toHaveBeenCalled();
   });
 
-  it('no cambia el nombre ni el pichichi que el usuario ya tiene puestos', async () => {
+  it('no cambia el nombre del usuario; el pichichi viene con la porra guardada', async () => {
     context.bracketState = defaultBracketState;
     vi.mocked(api.fetchMyPredictions).mockResolvedValue([
       saved({ participantName: 'Otro nombre', data: { scorer: 'Haaland', champion: 'Brasil' } }),
@@ -578,7 +577,7 @@ describe('useBracket: porra guardada de la liga', () => {
     await waitFor(() => expect(result.current.savedPredictionId).toBe('p10'));
 
     expect(setUserName).not.toHaveBeenCalled();
-    expect(setTopScorer).not.toHaveBeenCalled();
+    expect(setTopScorer).toHaveBeenCalledWith('Haaland');
   });
 
   it('a un invitado con token le encuentra su porra por el nombre, sin distinguir mayúsculas', async () => {
@@ -623,7 +622,8 @@ describe('useBracket: porra guardada de la liga', () => {
     expect(result.current.savedPredictionId).toBeNull();
 
     // Llega la sesión confirmada: el efecto vuelve a ejecutarse para la misma liga.
-    context = { ...context, setTopScorer: vi.fn() };
+    context = { ...context, isAuthenticated: false };
+    vi.mocked(api.getAuthToken).mockReturnValue('jwt');
     rerender();
 
     await waitFor(() => expect(result.current.savedPredictionId).toBe('p10'));

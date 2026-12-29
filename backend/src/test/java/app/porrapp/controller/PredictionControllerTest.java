@@ -93,6 +93,7 @@ class PredictionControllerTest {
                 .id(2L)
                 .user(UserAccount.builder().participantName("Ana").build())
                 .name("Mi Porra")
+                .bracketChosenAt(java.time.Instant.ofEpochMilli(1_800_000_000_123L))
                 .build();
 
         Mockito.when(predictionService.createPrediction(anyString(), anyString(), any(PredictionDataDTO.class), any())).thenReturn(saved);
@@ -103,6 +104,7 @@ class PredictionControllerTest {
                         .content(objectMapper.writeValueAsString(body)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(2))
+                .andExpect(jsonPath("$.chosenAt").value(1_800_000_000_123L))
                 .andExpect(jsonPath("$.participantName").value("Ana"));
     }
 

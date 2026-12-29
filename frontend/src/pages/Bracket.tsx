@@ -97,7 +97,8 @@ function GroupStageBracket() {
     hydrationFailed,
     hydrationPending,
     retryHydration,
-  } = useBracket();
+    markEdited,
+  } = useBracket(myPred);
   const { players: scorerPlayers } = useCompetitionPlayers(
     activeCompetitionId,
     activeGroupPichichi && !activeGroupIsLocked,
@@ -258,6 +259,7 @@ function GroupStageBracket() {
         <GroupStage
           groupOdds={groupOdds}
           onComplete={handleGroupStageComplete}
+          onEdit={markEdited}
           activeGroupId={activeGroupId}
           userId={userId}
           initialSelections={savedGroupsDraft}
