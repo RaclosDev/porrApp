@@ -369,10 +369,7 @@ export default function CreateLeague() {
             <button
               type="button"
               className="glass-btn create-league-nav-btn"
-              onClick={(event) => {
-                ignoreDoubleTap(event);
-                goBack();
-              }}
+              onClick={goBack}
               disabled={submitting}
             >
               Atrás
