@@ -1,5 +1,5 @@
 import { buildBracketData, slotName, type BracketSlot } from '../../utils/bracketBuilder';
-import { TeamSlot, type OfficialSlotContext } from '../BracketCanvas';
+import type { OfficialSlotContext } from '../BracketCanvas';
 import { BracketFinalMatch } from '../BracketFinale';
 import type { ReactNode } from 'react';
 
@@ -23,13 +23,8 @@ export default function OfficialMobileCenter({
       expandedThirdPlace={expandedThirdPlace}
       home={renderSlot(part.final?.[0], { side: 'center', roundIndex: 'final', isHome: true })}
       away={renderSlot(part.final?.[1], { side: 'center', roundIndex: 'final', isHome: false })}
-      champion={
-        <TeamSlot
-          name={getName(part.champion)}
-          slotStyle={getIsProv(part.champion) ? { borderStyle: 'dashed' } : {}}
-        />
-      }
-      thirdWinner={getName(part.thirdPlaceWinner)}
+      champion={renderSlot(part.champion)}
+      thirdWinner={getIsProv(part.thirdPlaceWinner) ? null : getName(part.thirdPlaceWinner)}
       thirdPlace={
         part.thirdPlaceMatch ? (
           <>

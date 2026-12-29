@@ -55,7 +55,7 @@ export function BracketFinalMatch({
   champion: ReactNode;
   /** Sin él no hay partido por el tercer puesto. */
   thirdPlace?: ReactNode;
-  thirdWinner?: string | null;
+  thirdWinner?: ReactNode;
   footer?: ReactNode;
   editable?: boolean;
   description?: string;

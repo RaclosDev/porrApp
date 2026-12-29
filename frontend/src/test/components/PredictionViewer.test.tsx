@@ -77,6 +77,9 @@ it('en «Solo eliminatorias» enseña solo el cuadro: los grupos no los predijo 
   expect(screen.queryByRole('tab', { name: 'Grupos' })).toBeNull();
   expect(screen.queryByRole('tab', { name: 'Terceros' })).toBeNull();
   expect(screen.queryByText('Grupo A')).toBeNull();
+  // El mismo visor enseña la porra de los demás.
+  expect(screen.getAllByText('Puntos obtenidos')[0]).toBeInTheDocument();
+  expect(screen.queryByText(/tu predicción/)).toBeNull();
 });
 
 it('una porra antigua con grupos que guardó solo los dieciseisavos sigue enseñándolos', () => {

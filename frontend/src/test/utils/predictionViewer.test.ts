@@ -181,8 +181,7 @@ describe('round and center totals', () => {
     expect(roundFooterTotal([], 0, part, points)).toBe(0);
   });
 
-  it('uses the finals total or adds the finals log', () => {
-    expect(centerPointsTotal(pointsWith([], { finals: 7 }))).toBe(7);
+  it('adds the finals log', () => {
     const log = [
       { stage: 'finals', amount: 2, msg: 'a' },
       { stage: 'finals', amount: 3, msg: 'b' },

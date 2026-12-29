@@ -16,6 +16,7 @@ import {
   buildBracketData,
   isMatchInRound,
   matchTeamNames,
+  matchWinner,
   nextKnockoutMatch,
   slotName,
   type BracketSlot,
@@ -123,7 +124,8 @@ function GroupStageOfficialBracket() {
     const name = slotName(teamOrObj);
     const isProv = isObj ? teamOrObj.isProvisional : false;
 
-    const style: CSSProperties = isProv ? { border: '1px dashed var(--miss)' } : {};
+    // Va ganando un partido en juego: como «Por definir», aún no es definitivo.
+    const style: CSSProperties = isProv ? { fontStyle: 'italic', opacity: 0.6 } : {};
 
     let scoreContent: ReactNode = null;
     let outcomeClass = '';
@@ -171,14 +173,10 @@ function GroupStageOfficialBracket() {
         const isHomeInMatch = matchTeamNames(m.home, name);
         const score = isHomeInMatch ? m.home_score : m.away_score;
 
-        let isWinner = false;
-        if (m.winner) {
-          isWinner = matchTeamNames(m.winner, name);
-        } else if (!isProv) {
-          isWinner = isHomeInMatch ? m.home_score > m.away_score : m.away_score > m.home_score;
-        }
-
-        const decided = Boolean(m.winner) || (!isProv && m.home_score !== m.away_score);
+        // Quien va ganando un partido en juego aún no ha pasado.
+        const winner = m.finished ? matchWinner(m) : null;
+        const isWinner = matchTeamNames(winner, name);
+        const decided = Boolean(winner);
         if (decided) outcomeClass = isWinner ? 'is-won' : 'is-out';
         scoreContent = (
           <>

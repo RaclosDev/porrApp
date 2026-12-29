@@ -59,6 +59,8 @@ export interface EvolutionChartProps {
   /** Rondas del torneo con grupos de la liga; sin el dato, las del Mundial 2026. */
   tournament?: TournamentRounds | null;
   leagueKind?: LeagueKind;
+  /** «Solo eliminatorias» de un torneo con grupos: la gráfica empieza en su primera ronda. */
+  knockoutsOnly?: boolean;
   /** Temporada completa: las fases que juega la liga. */
   seasonPhases?: readonly SeasonPhase[];
 }
@@ -338,12 +340,15 @@ export function buildStages(
   allGames: Match[],
   tournament: TournamentRounds = WORLD_CUP_2026_FORMAT,
   drawn?: DrawnBracket | null,
+  knockoutsOnly = false,
 ): ChartStage[] {
   if (drawn) return drawnStages(timeScale, validResults, allGames, drawn);
   if (allGames?.some((game) => customRoundNumber(game) != null))
     return customStages(timeScale, allGames);
   if (timeScale === 'rounds') {
-    const allRounds = STAGES.filter((st) => playsRound(tournament, st.key)).map((st) => ({
+    const allRounds = STAGES.filter(
+      (st) => playsRound(tournament, st.key) && !(knockoutsOnly && st.key === 'r1'),
+    ).map((st) => ({
       ...st,
       showLabel: true,
       roundName:
@@ -360,7 +365,7 @@ export function buildStages(
     }));
     if (!validResults || validResults.length === 0) return allRounds.slice(0, 1);
 
-    let lastPlayedIdx = 0; // F.Grupos por defecto (índice 0)
+    let lastPlayedIdx = 0; // La primera por defecto
     allRounds.forEach((st, idx) => {
       if (idx === 0) return;
       const hasPts = validResults.some((r) => Number(r.points[st.prop]) > 0);
@@ -401,7 +406,7 @@ export function buildStages(
   }
 
   // Partido a partido: empieza en Grupos, sin punto inicial.
-  const list: ChartStage[] = [
+  const groups: ChartStage[] = [
     {
       key: 'r1',
       label: 'Grupos',
@@ -412,6 +417,7 @@ export function buildStages(
       matchTime: '',
     },
   ];
+  const list = knockoutsOnly ? [] : groups;
 
   const ko = (allGames || [])
     .filter((g) => g && g.round !== 'group' && g.round !== 'r1')
@@ -575,8 +581,8 @@ export function buildEvolution(
     });
   } else {
     validResults.forEach((r) => {
-      const ptsList = [Number(r.points.r1) || 0];
-      let currentKoCum = ptsList[0];
+      let currentKoCum = Number(r.points.r1) || 0;
+      const ptsList = activeStages[0]?.key === 'r1' ? [currentKoCum] : [];
 
       const koStages = activeStages.filter((st) => st.key !== 'r1' && st.key !== 'total');
       const logs = (r.points.log || []).map((l) => ({ ...l, used: false }));

@@ -9,7 +9,7 @@ import {
 } from './firstKnockoutRound';
 import { alignOfficialRound, nextPools } from './officialBracketLayout';
 
-/** Equipo clasificado según el marcador; provisional si el partido no ha terminado. */
+/** Equipo que ahora mismo ocupa el hueco; provisional si su partido o su grupo no ha terminado. */
 type ProvisionalTeam = {
   name: string;
   isProvisional: boolean;
@@ -126,6 +126,8 @@ export function buildBracketData(
   const realName = (key: string) => sanitizedToReal[key] || key;
 
   const guaranteed: Record<string, Record<string, string>> = {};
+  // Puestos de grupo que ya no pueden cambiar.
+  const settled = new Set<string>();
   if (points && typeof points === 'object') {
     Object.keys(points).forEach((group) => {
       guaranteed[group] = {};
@@ -138,6 +140,11 @@ export function buildBracketData(
             return posA - posB;
           })
           .map(([name]) => realName(name));
+        const teams = Object.values(groupTeams);
+        const closed = teams.every((t) => (t.mp ?? 0) + (t.cancelled ?? 0) >= teams.length - 1);
+        Object.entries(groupTeams).forEach(([name, { pos, status }]) => {
+          if (closed || (status && status === pos)) settled.add(realName(name));
+        });
         if (sortedTeams.length >= 1) guaranteed[group]['1'] = sortedTeams[0];
         if (sortedTeams.length >= 2) guaranteed[group]['2'] = sortedTeams[1];
       }
@@ -243,7 +250,15 @@ export function buildBracketData(
 
   // Cada ronda se alinea con los equipos que pueden llegar a cada hueco desde la anterior, y lo que
   // el proveedor aún no ha publicado se rellena con los ganadores que ya se conocen.
-  const built: Partial<Record<BracketRound, BracketSlot[][]>> = { [rounds[0]]: firstRound };
+  const built: Partial<Record<BracketRound, BracketSlot[][]>> = {
+    [rounds[0]]: firstRound.map((pair) =>
+      pair.map((name) =>
+        name.includes('º') || settled.has(name) || opponentMap[name]
+          ? name
+          : { name, isProvisional: true },
+      ),
+    ),
+  };
   let pools = firstRound.map((pair) => pair.filter((name) => name && !name.includes('º')));
   let previous: BracketSlot[][] = firstRound;
   rounds.slice(1).forEach((round, index) => {

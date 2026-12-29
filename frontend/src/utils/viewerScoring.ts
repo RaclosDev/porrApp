@@ -188,11 +188,10 @@ export function roundFooterTotal(
   return total;
 }
 
-/** Puntos de la final, el campeón y el tercer puesto. */
-export function centerPointsTotal(points: ViewerPoints): number {
-  if (typeof points.finals === 'number' && points.finals > 0) return points.finals;
+/** Puntos de la final y el campeón, o los del partido por el tercer puesto. */
+export function centerPointsTotal(points: ViewerPoints, thirdPlace = false): number {
   return (points.log || [])
-    .filter((l) => l.stage === 'finals')
+    .filter((l) => l.stage === 'finals' && l.msg.startsWith('3º/4º') === thirdPlace)
     .reduce((sum, l) => sum + (l.amount || 0), 0);
 }
 
