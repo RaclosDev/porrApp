@@ -455,4 +455,29 @@ class PredictionServiceTest {
                 () -> predictionService.createPrediction("owner@test.com", "Tarde", new PredictionDataDTO(), 100L));
         verify(predictionRepository, never()).save(any());
     }
+
+    @Test
+    @DisplayName("Una ronda, un grupo o una zona a null se rechaza antes de guardar nada")
+    void rejectsNullPartsInsteadOfSavingThem() {
+        List<java.util.function.Consumer<PredictionDataDTO>> bodies = List.of(
+                data -> data.setCustomRounds(java.util.Arrays.asList(List.of("Betis"), null)),
+                data -> data.setCustomSeriesGames(java.util.Collections.singletonList(null)),
+                data -> data.setR16(java.util.Collections.singletonList(null)),
+                data -> data.setSf(java.util.Collections.singletonList(null)),
+                data -> data.setGroups(java.util.Collections.singletonMap("A", null)),
+                data -> data.setStandings(java.util.Collections.singletonMap("", null)),
+                data -> data.setStandings(java.util.Map.of("", java.util.Collections.singletonMap("top", null))));
+        when(userAccountRepository.findByGoogleEmail("owner@test.com")).thenReturn(Optional.of(owner));
+        for (var body : bodies) {
+            PredictionDataDTO data = new PredictionDataDTO();
+            body.accept(data);
+            BusinessException error = assertThrows(BusinessException.class, () ->
+                    predictionService.createPrediction("owner@test.com", "Mía", data, 100L));
+            assertEquals(org.springframework.http.HttpStatus.BAD_REQUEST, error.getStatus());
+        }
+        PredictionDataDTO unfinished = new PredictionDataDTO();
+        unfinished.setCustomRounds(List.of(java.util.Arrays.asList("Betis", null), List.of()));
+        org.junit.jupiter.api.Assertions.assertFalse(unfinished.hasNullParts());
+        verify(predictionRepository, never()).save(any());
+    }
 }

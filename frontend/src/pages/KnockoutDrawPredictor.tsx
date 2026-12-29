@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useActiveLeague, useLeagueMatches, useSession } from '../context/leagueData';
 import { useMyLeaguePrediction, useMyPredictionLoad } from '../hooks/useLeaguePredictions';
@@ -82,8 +82,8 @@ function KnockoutDrawEditor({ onMerged }: { onMerged: () => void }) {
   const ready = settled && !savedLoad.loading && !savedLoad.failed;
 
   // Se cargan las elecciones guardadas una vez se conocen los cruces, sin pisar lo que se esté cambiando.
-  // Lo que se eligió sin red y no llegó a guardarse va por encima.
-  useEffect(() => {
+  // Lo que se eligió sin red y no llegó a guardarse va por encima. Antes de pintar: de ellas sale la ronda que se abre.
+  useLayoutEffect(() => {
     if (!ready || revision > 0 || rounds.length === 0) return;
     const ties = rounds.map((round) => round.ties.length).join(',');
     if (loaded && loaded.saved === saved && loaded.ties === ties) return;
@@ -246,7 +246,7 @@ function KnockoutDrawEditor({ onMerged }: { onMerged: () => void }) {
           rounds={rounds}
           matches={allGames}
           logos={logos}
-          picks={picks}
+          picks={loaded ? picks : undefined}
           onPick={editable ? choose : undefined}
           games={games}
           onGames={editable ? setSeriesGames : undefined}

@@ -95,7 +95,7 @@ describe('KnockoutDrawPredictor', () => {
     vi.mocked(api.fetchCustomLockState).mockResolvedValue(lockState());
     renderPredictor();
 
-    expect(await screen.findByRole('tab', { name: 'Playoff' })).toHaveAttribute(
+    expect(await screen.findByRole('tab', { name: /^Playoff/ })).toHaveAttribute(
       'aria-selected',
       'true',
     );
@@ -126,7 +126,7 @@ describe('KnockoutDrawPredictor', () => {
     localStorage.clear();
     vi.mocked(api.fetchCustomLockState).mockResolvedValue(lockState());
     const first = renderPredictor();
-    await screen.findByRole('tab', { name: 'Playoff' });
+    await screen.findByRole('tab', { name: /^Playoff/ });
     act(() => onlineManager.setOnline(false));
     fireEvent.click(screen.getByRole('button', { name: 'Pasar a Real Madrid' }));
     expect(await screen.findByText('Sin enviar')).toBeInTheDocument();
@@ -169,7 +169,7 @@ describe('KnockoutDrawPredictor', () => {
 
     it('lo quita, lo dice y guarda los demás cambios', async () => {
       renderShared();
-      await screen.findByRole('tab', { name: 'Playoff' });
+      await screen.findByRole('tab', { name: /^Playoff/ });
       closed = true;
       fireEvent.click(screen.getByRole('button', { name: 'Pasar a Juventus' }));
       fireEvent.click(screen.getByRole('button', { name: 'Pasar a Real Madrid' }));
@@ -197,7 +197,7 @@ describe('KnockoutDrawPredictor', () => {
 
     it('si se cierra todo, vuelve a lo guardado y lo dice', async () => {
       renderShared();
-      await screen.findByRole('tab', { name: 'Playoff' });
+      await screen.findByRole('tab', { name: /^Playoff/ });
       vi.mocked(api.createPrediction).mockRejectedValue(new ApiError(409, 'Cerrada'));
       vi.mocked(api.fetchCustomLockState).mockResolvedValue({
         ...lockState([[true, true], []]),
@@ -262,7 +262,7 @@ describe('KnockoutDrawPredictor', () => {
       vi.mocked(api.fetchCustomLockState).mockResolvedValue(nbaState);
       renderPredictor();
 
-      expect(await screen.findByRole('tab', { name: '1.ª ronda' })).toBeInTheDocument();
+      expect(await screen.findByRole('tab', { name: /^1\.ª ronda/ })).toBeInTheDocument();
       expect(screen.getByText('Conferencia Este')).toBeInTheDocument();
       expect(screen.getByText('Conferencia Oeste')).toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: 'Pasar a Thunder' }));
@@ -367,7 +367,7 @@ describe('KnockoutDrawPredictor', () => {
     );
     const { rerender } = render(page());
     const pressed = (name: string) => screen.getByRole('button', { name: new RegExp(name) });
-    await screen.findByRole('tab', { name: 'Playoff' });
+    await screen.findByRole('tab', { name: /^Playoff/ });
     expect(pressed('Benfica')).toHaveAttribute('aria-pressed', 'true');
 
     vi.mocked(leaguePredictions.useMyLeaguePrediction).mockReturnValue(prediction('Real Madrid'));
@@ -393,7 +393,7 @@ describe('KnockoutDrawPredictor', () => {
     });
     renderPredictor();
     const pressed = (name: string) => screen.getByRole('button', { name: new RegExp(name) });
-    await screen.findByRole('tab', { name: 'Playoff' });
+    await screen.findByRole('tab', { name: /^Playoff/ });
     fireEvent.click(pressed('Benfica'));
 
     await waitFor(() => expect(pressed('Galatasaray')).toHaveAttribute('aria-pressed', 'true'));

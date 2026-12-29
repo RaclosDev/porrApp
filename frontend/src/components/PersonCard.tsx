@@ -10,7 +10,8 @@ interface Stat {
 
 interface RecentResult {
   key: string | number;
-  place: number;
+  /** `null` si no hay puesto que enseñar: nadie puntuó. Va con `detail`. */
+  place: number | null;
   /** El puesto lleva medalla (oro, plata o bronce). */
   podium: boolean;
   title: string;
@@ -87,7 +88,7 @@ export default function PersonCard({
                     >
                       {entry.detail ? (
                         <>
-                          <b>{entry.place}.º</b>
+                          {entry.place !== null && <b>{entry.place}.º</b>}
                           <span>{entry.detail}</span>
                         </>
                       ) : (

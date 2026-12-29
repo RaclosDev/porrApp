@@ -1,8 +1,12 @@
 package app.porrapp.dto;
 
 import lombok.Data;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Stream;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -135,6 +139,51 @@ public class PredictionDataDTO {
         return flatten(sf);
     }
     
+    /** Trae una ronda, un grupo o una zona a {@code null} en vez de vacíos: la web nunca lo envía. */
+    public boolean hasNullParts() {
+        return Stream.<List<? extends List<?>>>of(orEmpty(customRounds), orEmpty(customSeriesGames), orEmpty(r32),
+                        orEmpty(r16), orEmpty(qf), orEmpty(sf)).anyMatch(rounds -> rounds.stream().anyMatch(Objects::isNull))
+                || groups != null && groups.values().stream().anyMatch(Objects::isNull)
+                || standings != null && standings.values().stream().anyMatch(zones -> zones == null
+                        || zones.values().stream().anyMatch(teams -> teams == null || teams.stream().anyMatch(Objects::isNull)));
+    }
+
+    /** Deja vacío lo que {@link #hasNullParts} encuentra a null, para leer lo que se guardó así. */
+    public void fillNullParts() {
+        if (!hasNullParts()) return;
+        customRounds = filled(customRounds);
+        customSeriesGames = filled(customSeriesGames);
+        r32 = filled(r32);
+        r16 = filled(r16);
+        qf = filled(qf);
+        sf = filled(sf);
+        if (groups != null) {
+            groups = new LinkedHashMap<>(groups);
+            groups.values().removeIf(Objects::isNull);
+        }
+        if (standings != null) {
+            Map<String, Map<String, List<Long>>> tables = new LinkedHashMap<>();
+            standings.forEach((table, zones) -> {
+                Map<String, List<Long>> kept = new LinkedHashMap<>();
+                if (zones != null) zones.forEach((zone, teams) -> kept.put(zone, teams == null ? new ArrayList<>()
+                        : new ArrayList<>(teams.stream().filter(Objects::nonNull).toList())));
+                tables.put(table, kept);
+            });
+            standings = tables;
+        }
+    }
+
+    private static <T> List<List<T>> orEmpty(List<List<T>> rounds) {
+        return rounds == null ? List.of() : rounds;
+    }
+
+    private static <T> List<List<T>> filled(List<List<T>> rounds) {
+        if (rounds == null) return null;
+        List<List<T>> copy = new ArrayList<>();
+        rounds.forEach(row -> copy.add(row == null ? new ArrayList<>() : row));
+        return copy;
+    }
+
     private List<String> flatten(List<List<String>> nested) {
         if (nested == null) return java.util.Collections.emptyList();
         return nested.stream().flatMap(List::stream).filter(java.util.Objects::nonNull).collect(java.util.stream.Collectors.toList());

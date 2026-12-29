@@ -41,7 +41,10 @@ public class PredictionDataConverter implements AttributeConverter<PredictionDat
         }
         try {
             String sanitized = app.porrapp.util.TextSanitizer.fixBracketDataJson(dbData);
-            return objectMapper.readValue(sanitized, PredictionDataDTO.class);
+            PredictionDataDTO data = objectMapper.readValue(sanitized, PredictionDataDTO.class);
+            // Una ronda guardada a null dejaba sin predicciones a toda la liga.
+            if (data != null) data.fillNullParts();
+            return data;
         } catch (JacksonException e) {
             log.error("Error deserializando JSON a PredictionDataDTO", e);
             return null;
