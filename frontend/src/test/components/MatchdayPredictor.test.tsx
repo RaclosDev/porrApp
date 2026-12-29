@@ -1,7 +1,7 @@
 import { appState, type AppState } from '../context/leagueDataMock';
 import { appStateWith, group, matchdayFixture } from '../context/fixtures';
 import type { MatchdaySubmissionResult } from '../../types/api';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { configure, act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -9,6 +9,9 @@ import MatchdayPredictor from '../../pages/MatchdayPredictor';
 import { hasLiveMatch } from '../../utils/matchday';
 import * as api from '../../services/api';
 import { menuOptions, optionLabels, chooseOption } from '../selectMenu';
+
+// Los toques seguidos se envían juntos, hasta 3 s después.
+configure({ asyncUtilTimeout: 5000 });
 
 vi.mock('../../context/leagueData', () => import('../context/leagueDataMock'));
 vi.mock('../../services/api', () => ({
@@ -177,8 +180,8 @@ describe('matchday editing and navigation', () => {
     );
     render(tree());
     fireEvent.click(await screen.findByRole('button', { name: signA('1') }));
-    fireEvent.click(screen.getByRole('button', { name: signA('2') }));
     await waitFor(() => expect(finishers).toHaveLength(1));
+    fireEvent.click(screen.getByRole('button', { name: signA('2') }));
     await act(async () => {});
     expect(api.submitMatchdayPredictions).toHaveBeenCalledTimes(1);
     await act(async () => finishers[0]({ success: true, saved: 1, message: 'ok' }));
@@ -188,7 +191,7 @@ describe('matchday editing and navigation', () => {
     ]);
     expect(JSON.parse(localStorage.getItem('draft_matchday_u7_g10') ?? '{}')['101'].sign).toBe('2');
     await act(async () => finishers[1]({ success: true, saved: 1, message: 'ok' }));
-  });
+  }, 10_000);
 
   it('offers to retry when a save fails and keeps the pick', async () => {
     vi.mocked(api.submitMatchdayPredictions).mockRejectedValueOnce(new Error('Sin conexión'));

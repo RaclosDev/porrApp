@@ -547,7 +547,7 @@
 
 /* Con el aviso puesto, el último partido se puede subir por encima. */
 .app-container .md-page:has(> .md-save-notice.is-fixed) {
-  padding-bottom: 200px;
+  padding-bottom: 130px;
 }
 
 /* Cargando sin red: ni esqueleto ni error. */
