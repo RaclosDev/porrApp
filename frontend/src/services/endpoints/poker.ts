@@ -178,7 +178,7 @@ export type PokerAction =
   | 'CANCEL';
 
 /** Cómo se veía a un jugador al marcarlo: si ya no está así, el servidor rechaza la marca. */
-interface PokerSeen {
+export interface PokerSeen {
   rebuys: number;
   addOns: number;
   out: boolean;
@@ -308,7 +308,7 @@ export const setPokerAttendance = (
   });
 
 /** Lo que apunta cualquiera de un jugador: vale si ese jugador sigue como se veía, cambie lo que cambie el resto. */
-const PLAYER_MARKS: ReadonlySet<PokerAction> = new Set<PokerAction>([
+export const PLAYER_MARKS: ReadonlySet<PokerAction> = new Set<PokerAction>([
   'REBUY',
   'ADD_ON',
   'UNDO_REBUY',
@@ -317,7 +317,7 @@ const PLAYER_MARKS: ReadonlySet<PokerAction> = new Set<PokerAction>([
   'UNDO_ELIMINATION',
 ]);
 
-function seenOf(
+export function seenOf(
   session: PokerSession,
   action: PokerAction,
   playerId?: number,

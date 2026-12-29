@@ -445,7 +445,6 @@ export default function PokerLive({
           <PokerSeats
             session={session}
             clock={clock}
-            busy={busy}
             lastWinnerIds={lastWinnerIds}
             selectedPlayerId={selectedPlayerId}
             onSelect={setSelectedPlayerId}
@@ -499,7 +498,6 @@ export default function PokerLive({
             clock={clock}
             active={active}
             decided={winner !== null}
-            busy={busy}
             onCommand={sendFromRoster}
             onActed={() => setSelectedPlayerId(null)}
           />

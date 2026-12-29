@@ -17,7 +17,12 @@ import { confirmAction } from '../../utils/confirmAction';
 
 vi.mock('../../services/http', () => ({ request: vi.fn() }));
 vi.mock('react-hot-toast', () => ({
-  default: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn(), dismiss: vi.fn() }),
+  default: Object.assign(vi.fn(), {
+    success: vi.fn(),
+    error: vi.fn(),
+    dismiss: vi.fn(),
+    remove: vi.fn(),
+  }),
 }));
 vi.mock('../../utils/confirmAction', () => ({ confirmAction: vi.fn() }));
 

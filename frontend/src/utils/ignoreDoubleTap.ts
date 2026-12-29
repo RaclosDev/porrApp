@@ -1,5 +1,5 @@
 /** Lo que puede tardar el segundo toque de uno doble y lo que se puede mover el dedo entre los dos. */
-const DOUBLE_TAP_MS = 500;
+const DOUBLE_TAP_MS = 400;
 const DOUBLE_TAP_PX = 30;
 
 const EVENTS = ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'] as const;

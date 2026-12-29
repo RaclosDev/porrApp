@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
-import toast from 'react-hot-toast';
+import toast, { type ToastOptions } from 'react-hot-toast';
 import { errorMessage } from './errors';
 
-interface UndoToastOptions {
+interface UndoToastOptions extends Pick<ToastOptions, 'position' | 'style'> {
   /** Cuánto tiempo se puede deshacer. Ocho segundos dan para leerlo y reaccionar. */
   duration?: number;
   /** Aviso cuando se ha deshecho bien; sin él, el aviso solo se cierra. */
@@ -27,7 +27,7 @@ export function dismissUndoToasts() {
 export function undoToast(
   message: ReactNode,
   onUndo: () => unknown,
-  { duration = 8000, undoneMessage, id }: UndoToastOptions = {},
+  { duration = 8000, undoneMessage, ...options }: UndoToastOptions = {},
 ) {
   const undo = async (id: string) => {
     toast.dismiss(id);
@@ -52,7 +52,7 @@ export function undoToast(
         />
       </span>
     ),
-    { duration, id },
+    { duration, ...options },
   );
   shownIds.add(shownId);
   return shownId;

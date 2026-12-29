@@ -9,12 +9,12 @@ import {
 } from '../../services/endpoints/poker';
 import { useCloseWhen } from '../../hooks/useCloseWhen';
 import { confirmAction } from '../../utils/confirmAction';
-import { undoToast } from '../../utils/undoToast';
 import PokerLateEntry from './PokerLateEntry';
 import SheetDialog from '../SheetDialog';
 import TrackerAddPlayer from '../tracker/TrackerAddPlayer';
 import type { PokerEditCommand } from './PokerEditMode';
 import { openSessions, withExtras } from './pokerOptimistic';
+import { listUndoToast } from '../../utils/listUndoToast';
 import { RosterAvatar } from '../RosterFaces';
 import { euros, playerNote } from './pokerFormat';
 
@@ -60,21 +60,25 @@ export default function PokerLivePlayers({ league, session, busy, change, editor
       return data;
     });
     if (removed && restorable) {
-      undoToast(`${name} fuera de la mesa`, async () => {
-        await change(async () => {
-          const data = await setPokerAttendance(league.id, session.id, true, playerId);
-          const back = tableOf(data);
-          // Vuelven con él, salvo que alguien haya cambiado el reparto entre medias.
-          const lost =
-            amounts &&
-            back &&
-            !back.settings.prizeAmounts &&
-            JSON.stringify(back.settings) === JSON.stringify(without);
-          return lost
-            ? pokerCommand(league.id, back, 'SET_PRIZES', undefined, { prizeAmounts: amounts })
-            : data;
-        });
-      });
+      listUndoToast(
+        `${name} fuera de la mesa`,
+        async () => {
+          await change(async () => {
+            const data = await setPokerAttendance(league.id, session.id, true, playerId);
+            const back = tableOf(data);
+            // Vuelven con él, salvo que alguien haya cambiado el reparto entre medias.
+            const lost =
+              amounts &&
+              back &&
+              !back.settings.prizeAmounts &&
+              JSON.stringify(back.settings) === JSON.stringify(without);
+            return lost
+              ? pokerCommand(league.id, back, 'SET_PRIZES', undefined, { prizeAmounts: amounts })
+              : data;
+          });
+        },
+        `SIT-${playerId}`,
+      );
     }
   }
 
@@ -175,7 +179,7 @@ export default function PokerLivePlayers({ league, session, busy, change, editor
                           <button
                             type="button"
                             aria-label={`${one} menos a ${entry.name}`}
-                            disabled={busy || entry[field] === 0}
+                            disabled={entry[field] === 0}
                             onClick={() => void setExtras(entry.playerId, field, entry[field] - 1)}
                           >
                             <Minus size={18} strokeWidth={2} aria-hidden="true" />
@@ -184,7 +188,7 @@ export default function PokerLivePlayers({ league, session, busy, change, editor
                           <button
                             type="button"
                             aria-label={`${one} más a ${entry.name}`}
-                            disabled={busy || !allowed || entry[field] >= MAX_EXTRAS}
+                            disabled={!allowed || entry[field] >= MAX_EXTRAS}
                             onClick={() => void setExtras(entry.playerId, field, entry[field] + 1)}
                           >
                             <Plus size={18} strokeWidth={2} aria-hidden="true" />

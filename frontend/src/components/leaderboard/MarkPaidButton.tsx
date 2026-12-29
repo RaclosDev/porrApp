@@ -4,7 +4,7 @@ import toast from 'react-hot-toast';
 import { toggleGroupMemberPayment } from '../../services/api';
 import { queryKeys } from '../../services/queryKeys';
 import { errorMessage } from '../../utils/errors';
-import { undoToast } from '../../utils/undoToast';
+import { listUndoToast } from '../../utils/listUndoToast';
 
 interface Props {
   groupId: number | string;
@@ -27,13 +27,14 @@ export default function MarkPaidButton({ groupId, userId, name }: Props) {
   const markPaid = useMutation({
     mutationFn: () => toggleGroupMemberPayment(groupId, userId, 'PAID'),
     onSuccess: () => {
-      undoToast(
+      listUndoToast(
         `${name} figura como pagado`,
         async () => {
           await toggleGroupMemberPayment(groupId, userId, 'PENDING');
           void refresh();
         },
-        { undoneMessage: `${name} vuelve a estar sin pagar` },
+        `paid-${userId}`,
+        `${name} vuelve a estar sin pagar`,
       );
       return refresh();
     },

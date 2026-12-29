@@ -50,10 +50,14 @@ import PokerEditMode from '../components/poker/PokerEditMode';
 import {
   claimPokerPlayer,
   deletePokerResult,
+  PLAYER_MARKS,
   pokerCommand,
   reopenPokerSession,
   savePokerSession,
+  seenOf,
   setPokerAttendance,
+  type PokerAction,
+  type PokerCommandExtra,
   type PokerLeagueData,
   type PokerSession,
 } from '../services/endpoints/poker';
@@ -63,8 +67,10 @@ import { applyOptimistic, type OptimisticChange } from '../services/optimistic';
 import {
   openSessions,
   withAttendance,
+  withMark,
   type PokerPreview,
 } from '../components/poker/pokerOptimistic';
+import { usePokerQueue } from '../components/poker/usePokerQueue';
 import { useCloseWhen } from '../hooks/useCloseWhen';
 import { useLivePollInterval } from '../services/socketStatus';
 import { errorMessage } from '../utils/errors';
@@ -162,7 +168,18 @@ export default function PokerLeague({
       (query.data !== undefined && pick(query.data)?.startedAt !== null),
     refetchInterval: view === 'table' ? false : pollInterval,
   });
-  const sending = useRef(false);
+  /** El cambio que se está mandando, con lo que conteste (null si falla): las marcas esperan detrás. */
+  const sending = useRef<Promise<PokerLeagueData | null> | null>(null);
+  function keepAnswer(data: PokerLeagueData, painted = data) {
+    const previous = client.getQueryData<PokerLeagueData>(key);
+    client.setQueryData(key, painted);
+    // Un torneo que desaparece de los abiertos se ha cerrado (o cancelado): refresca el histórico.
+    const open = new Set(openSessions(data).map((session) => session.id));
+    if (openSessions(previous).some((session) => !open.has(session.id))) {
+      void client.invalidateQueries({ queryKey: historyKey });
+    }
+  }
+  const marks = usePokerQueue(key, keepAnswer);
   const mutation = useMutation<
     PokerLeagueData,
     Error,
@@ -181,14 +198,8 @@ export default function PokerLeague({
       return undefined;
     },
     onSuccess: (data, _variables, change) => {
-      const previous = client.getQueryData<PokerLeagueData>(key);
-      client.setQueryData(key, data);
+      keepAnswer(data);
       change?.release();
-      // Un torneo que desaparece de los abiertos se ha cerrado (o cancelado): refresca el histórico.
-      const open = new Set(openSessions(data).map((session) => session.id));
-      if (openSessions(previous).some((session) => !open.has(session.id))) {
-        void client.invalidateQueries({ queryKey: historyKey });
-      }
     },
     onError: (reason, _variables, change) => {
       if (!(reason instanceof SaidInForm)) {
@@ -270,7 +281,7 @@ export default function PokerLeague({
   const league = query.data;
   const upcoming = openSessions(league);
   const current = pick(league);
-  const busy = mutation.isPending;
+  const busy = mutation.isPending || marks.pending;
   // Si se reabre, deja de estar terminado aunque el histórico guardado aún lo enseñe.
   const reopened = upcoming.some(({ id }) => id === finishedId);
   const finished = reopened ? null : (history.data?.find(({ id }) => id === finishedId) ?? null);
@@ -291,16 +302,40 @@ export default function PokerLeague({
 
   async function change(request: () => Promise<PokerLeagueData>, preview?: PokerPreview) {
     // `busy` solo cambia al repintar: un segundo toque en el mismo instante tampoco envía nada.
-    if (busy || sending.current) return false;
-    sending.current = true;
-    try {
-      await mutation.mutateAsync({ request, preview });
-      return true;
-    } catch {
-      return false;
-    } finally {
-      sending.current = false;
-    }
+    if (busy || sending.current || marks.isRunning()) return false;
+    sending.current = mutation.mutateAsync({ request, preview }).catch(() => null);
+    const saved = await sending.current;
+    sending.current = null;
+    return saved !== null;
+  }
+
+  /** Lo que se apunta de un jugador no espera a que conteste lo anterior: va a la fila. */
+  function markPlayer(
+    session: PokerSession,
+    action: PokerAction,
+    playerId: number,
+    extra?: PokerCommandExtra,
+    preview?: PokerPreview,
+  ) {
+    const seen = extra?.seen ?? seenOf(session, action, playerId);
+    const sent = seen ? { ...extra, seen } : extra;
+    return marks.add(
+      {
+        id: JSON.stringify([session.id, action, playerId, sent]),
+        name: session.entries.find((entry) => entry.playerId === playerId)?.name ?? '',
+        send: (answered) =>
+          pokerCommand(
+            league.id,
+            openSessions(answered).find(({ id }) => id === session.id) ?? session,
+            action,
+            playerId,
+            sent,
+          ),
+        preview:
+          preview ?? ((data) => (seen ? withMark(session.id, playerId, action, seen)(data) : data)),
+      },
+      sending.current,
+    );
   }
 
   return (
@@ -555,10 +590,12 @@ export default function PokerLeague({
                         busy={busy}
                         change={change}
                         edit={(action, playerId, extra, preview) =>
-                          change(
-                            () => pokerCommand(league.id, edited, action, playerId, extra),
-                            preview,
-                          )
+                          action === 'SET_EXTRAS' && playerId !== undefined
+                            ? markPlayer(edited, action, playerId, extra, preview)
+                            : change(
+                                () => pokerCommand(league.id, edited, action, playerId, extra),
+                                preview,
+                              )
                         }
                         onClose={() => setForm(null)}
                         rules={settingsForm}
@@ -593,7 +630,9 @@ export default function PokerLeague({
                       lastWinnerIds={lastWinnerIds(history.data)}
                       onEdit={() => setForm(current)}
                       onCommand={async (action, playerId, extra) => {
-                        // «Deshacer» sale segundos después: con la revisión de ahora, no la de entonces.
+                        if (PLAYER_MARKS.has(action) && playerId !== undefined) {
+                          return markPlayer(current, action, playerId, extra);
+                        }
                         const saved = await change(() => {
                           const latest = openSessions(client.getQueryData<PokerLeagueData>(key));
                           // El cierre lleva el reparto que se ha visto: si la mesa es otra, que no entre.
