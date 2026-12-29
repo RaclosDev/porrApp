@@ -120,11 +120,12 @@ function GroupStageStatsPage() {
   const insights = useGroupStageInsights();
   const { entries, tournament } = insights;
   const count = entries.length;
+  // Recién empezado, los datos del torneo aún no lo dicen: no se afirma que no lo haya hecho.
   const progress = tournament.finished
-    ? 'Torneo terminado'
+    ? ' · Torneo terminado'
     : tournament.started
-      ? 'Torneo en juego'
-      : 'El torneo no ha empezado';
+      ? ' · Torneo en juego'
+      : '';
 
   return (
     <section id="view-stats" className="view-section block paper-panel album-sheet">
@@ -132,7 +133,7 @@ function GroupStageStatsPage() {
         leagueName={insights.leagueName}
         summary={
           count > 0
-            ? `${count} ${count === 1 ? 'predicción' : 'predicciones'} · ${progress}`
+            ? `${count} ${count === 1 ? 'predicción' : 'predicciones'}${progress}`
             : undefined
         }
       />

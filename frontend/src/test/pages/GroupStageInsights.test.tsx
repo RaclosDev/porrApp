@@ -73,8 +73,12 @@ const predictions = [
   ),
 ];
 
-const league = ({ knockoutsOnly = false, pichichi = true } = {}) => {
-  const tournament = groupStageTournament(official, standings, knockoutsOnly);
+const league = ({ knockoutsOnly = false, pichichi = true, results = true } = {}) => {
+  const tournament = groupStageTournament(
+    results ? official : {},
+    results ? standings : {},
+    knockoutsOnly,
+  );
   vi.mocked(useGroupStageInsights).mockReturnValue({
     entries: toGroupStageEntries(predictions, knockoutsOnly),
     field: tournament.field,
@@ -149,6 +153,13 @@ describe('Más elegidos de un torneo con fase de grupos', () => {
     expect(finals).toHaveTextContent('Real: España - Francia');
     expect(within(finals).getAllByRole('listitem')[0]).toHaveTextContent('2 de 3');
     expect(within(finals).getAllByRole('listitem')[0]).toHaveTextContent('Fue la final');
+  });
+
+  it('sin resultados aún no dice que el torneo no ha empezado: puede estar en juego', () => {
+    league({ results: false });
+    open('/stats');
+    expect(screen.getAllByText(/3 predicciones/).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/no ha empezado/)).toBeNull();
   });
 
   it('añade lo que no es del cuadro: el pichichi y el primero de cada grupo', () => {
