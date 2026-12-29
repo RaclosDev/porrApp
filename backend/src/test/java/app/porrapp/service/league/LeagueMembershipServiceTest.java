@@ -175,7 +175,7 @@ class LeagueMembershipServiceTest {
 
     @Test
     void paymentRouteDelegatesToTheSharedMembershipPaymentService() {
-        when(leagueRepository.findById(league.getId())).thenReturn(Optional.of(league));
+        when(leagueRepository.findWithLockById(league.getId())).thenReturn(Optional.of(league));
         when(userAccountRepository.findByGoogleEmail(admin.getGoogleEmail())).thenReturn(Optional.of(admin));
         membershipService.setPayment(league.getId(), member.getId(), admin.getGoogleEmail(), "PAID");
         verify(paymentService).setPayment(league.getId(), member.getId(), "PAID", admin);

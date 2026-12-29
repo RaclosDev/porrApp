@@ -166,7 +166,8 @@ public class LeagueMembershipService {
     @Transactional
     @org.springframework.cache.annotation.CacheEvict(value = "leaderboard", key = "#groupId")
     public void setPayment(Long groupId, Long targetUserId, String email, String status) {
-        LeagueAdmins.require(leagueRepository, groupId, email);
+        // Bloqueada, como al expulsar: los dos tocan la membresía y la porra, y en distinto orden.
+        LeagueAdmins.requireLocked(leagueRepository, groupId, email);
 
         UserAccount admin = userAccountRepository.findByGoogleEmail(email)
                 .orElseThrow(() -> BusinessException.notFound("Usuario no encontrado"));
