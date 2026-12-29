@@ -218,3 +218,22 @@ it.each([
     expect(screen.queryByText(/ierr[ae] /)).toBeNull();
   }
 });
+
+it.each([
+  ['groupStage', '2026-12-02T17:00:00Z', true],
+  ['groupStage', '2026-12-02T20:00:00Z', false],
+  ['customBracket', '2026-12-02T17:00:00Z', false],
+])('mientras llega el cierre vale el de la liga: %s, %s', async (kind, lockDate, shown) => {
+  mine.list = [];
+  useAppStore.setState({ activeGroupId: '10', isAuthenticated: true });
+  lock.state = new Promise(() => {});
+  league({
+    leagueKind: kind,
+    activeGroupLockDate: lockDate,
+    isAuthenticated: true,
+    leaderboardData: [{ userId: 7, name: 'Ana', total: 0 }],
+  });
+  renderDashboard();
+  await screen.findByText('Tu puesto');
+  expect(screen.queryAllByText(/^Cierra mié 2 dic, /)).toHaveLength(shown ? 1 : 0);
+});

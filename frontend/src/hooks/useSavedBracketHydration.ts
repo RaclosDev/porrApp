@@ -280,8 +280,8 @@ export function useSavedBracketHydration(input: HydrationInput) {
     /** Aún no se sabe qué hay guardado: lo que se tocara ahora lo taparía. */
     pending:
       (isAuthenticated || Boolean(getAuthToken())) && Boolean(activeGroupId) && readyView !== view,
-    /** Cerrada, y los últimos cambios de aquí no entraron en la porra enviada. */
-    unsent: input.isLocked && unsentScope === scope,
+    /** Cerrada, y los últimos cambios de aquí no entraron en la porra enviada (un guardado al filo sí puede entrar). */
+    unsent: input.isLocked && unsentScope === scope && hasBracketEdits(activeGroupId, userId),
     retry: useCallback(() => setAttempt((value) => value + 1), []),
     savesRef,
     shownScopeRef,
