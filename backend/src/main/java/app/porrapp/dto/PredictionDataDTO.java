@@ -87,6 +87,13 @@ public class PredictionDataDTO {
     @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     private Map<String, Map<String, List<Long>>> knownStandings;
 
+    /**
+     * Lo que falta respecto a {@link #knownRounds} se ha quitado a propósito. Las webs de antes del 29-12-2026 no lo
+     * envían y podían mandar un cruce suelto sin haber cargado los demás. Solo de entrada.
+     */
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+    private Boolean removalsMeant;
+
     /** Id en el proveedor del pichichi, si se eligió de la lista de jugadores; null si se escribió a mano. */
     private String scorerPlayerId;
 

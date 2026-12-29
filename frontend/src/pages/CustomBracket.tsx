@@ -1,4 +1,12 @@
-import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type Dispatch,
+  type RefObject,
+  type SetStateAction,
+} from 'react';
 import toast from 'react-hot-toast';
 import { useActiveLeague, useLeagueMatches, useSession } from '../context/leagueData';
 import { useMyLeaguePrediction, useMyPredictionLoad } from '../hooks/useLeaguePredictions';
@@ -72,8 +80,6 @@ interface StoredPicks extends BracketDraft {
  */
 export default function CustomBracket() {
   const { activeGroupId, userId, userName } = useSession();
-  // Uno por liga y persona: al cambiar no se arrastra lo elegido en la anterior.
-  const reconnections = useReconnections('custom', activeGroupId, userId || userName);
   const owner = `${userId || userName}:${activeGroupId}`;
   const undo = useRef<Undo>(null);
   const [undoToasts] = useState(() => new Set<string>());
@@ -86,10 +92,30 @@ export default function CustomBracket() {
     [undoToasts, owner],
   );
   return (
+    // Uno por liga y persona: al cambiar no se arrastra lo elegido en la anterior.
+    <LeagueCustomBracket key={owner} undo={undo} onUndoToast={(id) => undoToasts.add(id)} />
+  );
+}
+
+interface UndoProps {
+  undo: RefObject<Undo>;
+  onUndoToast: (id: string) => void;
+}
+
+/** Lo elegido sigue a la vista mientras el editor se abre otra vez al volver la red. */
+function LeagueCustomBracket(props: UndoProps) {
+  const { activeGroupId, userId, userName } = useSession();
+  const reconnections = useReconnections('custom', activeGroupId, userId || userName);
+  const [groups, setGroups] = useState<Record<string, string[]>>({});
+  const [picks, setPicks] = useState<string[][]>([]);
+  return (
     <CustomBracketEditor
-      key={`${owner}:${reconnections}`}
-      undo={undo}
-      onUndoToast={(id) => undoToasts.add(id)}
+      key={reconnections}
+      {...props}
+      groups={groups}
+      setGroups={setGroups}
+      picks={picks}
+      setPicks={setPicks}
     />
   );
 }
@@ -111,9 +137,15 @@ const withSlots = (picks: string[][], slots: Slots) => {
 function CustomBracketEditor({
   undo,
   onUndoToast,
-}: {
-  undo: RefObject<Undo>;
-  onUndoToast: (id: string) => void;
+  groups,
+  setGroups,
+  picks,
+  setPicks,
+}: UndoProps & {
+  groups: Record<string, string[]>;
+  setGroups: Dispatch<SetStateAction<Record<string, string[]>>>;
+  picks: string[][];
+  setPicks: Dispatch<SetStateAction<string[][]>>;
 }) {
   const { activeGroupId, userId, userName } = useSession();
   const {
@@ -129,14 +161,16 @@ function CustomBracketEditor({
   const customLock = useCustomLock(activeGroupId);
   // Un torneo oficial siempre tiene cierre (su fecha o sus partidos), aunque aún no se conozca la fecha.
   const lock = official ? { ...customLock, configured: true } : customLock;
-  const [groups, setGroups] = useState<Record<string, string[]>>({});
-  const [picks, setPicks] = useState<string[][]>([]);
   // Solo hay un pronóstico por persona: se guarda con el nombre que ya tuviera o el del participante.
   const [predictionName, setPredictionName] = useState('');
   const [revision, setRevision] = useState(0);
   // Lo último cargado, no su identificador: al volver la red es la misma predicción con otro contenido.
   const [loaded, setLoaded] = useState<typeof saved>();
   const [draftRead, setDraftRead] = useState(false);
+  // Abierto otra vez al volver la red: lo que había a la vista sigue ahí mientras se lee lo guardado.
+  const [reopened] = useState(picks.length > 0 || Object.keys(groups).length > 0);
+  const draftUser = userId || userName;
+  const settled = useDraftSettled('custom', activeGroupId, draftUser);
 
   const {
     matches,
@@ -147,13 +181,13 @@ function CustomBracketEditor({
   } = useCustomBracketData(activeGroupId, official, allGames);
 
   useEffect(() => {
-    if (!saved || saved === loaded) return;
+    // Con un envío en camino, lo leído es de antes: se enseñaría (y se enviaría) sin ese último cambio.
+    if (!settled || !saved || saved === loaded || revision > 0) return;
     setLoaded(saved);
-    if (revision > 0) return;
     setGroups(saved.data?.groups ?? {});
     setPicks(storedPicks(saved.data));
     setPredictionName(saved.predictionName ?? '');
-  }, [saved, loaded, revision]);
+  }, [settled, saved, loaded, revision, setGroups, setPicks]);
 
   const groupTeams = useMemo(() => teamsByGroup(teams), [teams]);
   const firstRound = useMemo(() => firstRoundPairs(matches, official), [matches, official]);
@@ -225,7 +259,8 @@ function CustomBracketEditor({
   }, [champion, loadingData, revision, editable, activeGroupId]);
 
   const selectWinner = (round: number, match: number, name: string) => {
-    if (picks[round]?.[match] === name) return;
+    // Hasta leer lo guardado y lo que faltaba por enviar no se toca nada: se pisaría.
+    if (!draftRead || picks[round]?.[match] === name) return;
     // El que deja de pasar tampoco sigue en las rondas siguientes: se avisa y se puede deshacer.
     const removed = picks[round]?.[match];
     const path: Slots = [];
@@ -284,6 +319,7 @@ function CustomBracketEditor({
 
   /** Coloca un equipo en un puesto del grupo y lo quita del puesto que ocupaba. */
   const selectGroupPosition = (group: string, position: number, name: string) => {
+    if (!draftRead) return;
     setRevision((current) => current + 1);
     setGroups((current) => {
       const size = groupTeams[group]?.length ?? 0;
@@ -348,8 +384,6 @@ function CustomBracketEditor({
   };
 
   // Lo elegido se queda en el dispositivo hasta que se guarda: a medias, una recarga lo perdía todo.
-  const draftUser = userId || userName;
-  const settled = useDraftSettled('custom', activeGroupId, draftUser);
   const ready =
     settled && !savedLoad.loading && !savedLoad.failed && !loadingData && Boolean(lock.state);
   useEffect(() => {
@@ -377,7 +411,17 @@ function CustomBracketEditor({
     // Un hueco en la lista se guarda como `null`.
     setPicks(draft.picks.map((round) => (round ?? []).map((pick) => pick ?? '')));
     setRevision((current) => current + 1);
-  }, [ready, activeGroupId, draftRead, draftUser, editable, bracketMissed, saved]);
+  }, [
+    ready,
+    activeGroupId,
+    draftRead,
+    draftUser,
+    editable,
+    bracketMissed,
+    saved,
+    setGroups,
+    setPicks,
+  ]);
 
   const completeData = useMemo(
     () =>
@@ -403,7 +447,7 @@ function CustomBracketEditor({
     revision: draftRead ? revision : 0,
     enabled: editable && lock.configured,
     data: completeData,
-    saved: saved?.data,
+    saved: loaded?.data,
     picks: { groups, picks },
   });
   useClosedParts({
@@ -455,12 +499,15 @@ function CustomBracketEditor({
     return <LoadError message="No se pudo cargar tu porra guardada." onRetry={savedLoad.retry} />;
   }
   if (savedLoad.loading) return <PaperLoading label="Cargando tu predicción…" />;
+  if (lock.failed)
+    return <LoadError message="No se pudo cargar el cierre del cuadro." onRetry={lock.retry} />;
+  if (!draftRead && !reopened) return <PaperLoading label="Cargando tu predicción…" />;
 
   return (
     <section className="view-section active block" aria-label={`Predicción de ${activeGroupName}`}>
       {editable && lock.configured && (firstRound.length > 0 || hasGroups) && (
         <p className="text-center text-muted text-[0.875rem] mb-[15px] min-h-[1.3em]" role="status">
-          <BracketSaveStatus {...autosave} />
+          <BracketSaveStatus {...autosave} status={settled ? autosave.status : 'saving'} />
         </p>
       )}
       {missing && (

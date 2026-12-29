@@ -206,4 +206,39 @@ class KnockoutMergeTest {
         KnockoutMerge.keepOtherZones(saved, incoming, (table, zone) -> 2);
         assertEquals(zones(List.of(1L, 4L), List.of(2L)), incoming.getStandings());
     }
+
+    @Test
+    @DisplayName("Una web antigua que envía un cruce sin haber cargado los demás no los borra")
+    void looseTieFromAnOldWebKeepsTheRest() {
+        PredictionDataDTO saved = data(List.of(List.of("Rayo", "Getafe", "Elche")), null);
+        PredictionDataDTO incoming = data(List.of(Arrays.asList(null, "Celta", null)), null);
+        incoming.setKnownRounds(List.of(List.of("Rayo", "Getafe", "Elche")));
+
+        KnockoutMerge.keepOthersInDraw(saved, incoming, 3);
+
+        assertEquals(List.of(List.of("Rayo", "Celta", "Elche")), incoming.getCustomRounds());
+    }
+
+    @Test
+    @DisplayName("Quitar elecciones a propósito las quita: una a una, todas, o casi todas con la web de ahora")
+    void meantRemovalsStay() {
+        PredictionDataDTO saved = data(List.of(List.of("Rayo", "Getafe", "Elche")), null);
+        List<List<String>> known = saved.getCustomRounds();
+
+        PredictionDataDTO some = data(List.of(Arrays.asList("Rayo", null, null)), null);
+        some.setKnownRounds(known);
+        KnockoutMerge.keepOthersInDraw(saved, some, 3);
+        assertEquals(List.of(Arrays.asList("Rayo", null, null)), some.getCustomRounds());
+
+        PredictionDataDTO none = data(List.of(), null);
+        none.setKnownRounds(known);
+        KnockoutMerge.keepOthersInDraw(saved, none, 3);
+        assertEquals(List.of(), none.getCustomRounds());
+
+        PredictionDataDTO meant = data(List.of(Arrays.asList(null, "Celta", null)), null);
+        meant.setKnownRounds(known);
+        meant.setRemovalsMeant(true);
+        KnockoutMerge.keepOthersInDraw(saved, meant, 3);
+        assertEquals(List.of(Arrays.asList(null, "Celta", null)), meant.getCustomRounds());
+    }
 }

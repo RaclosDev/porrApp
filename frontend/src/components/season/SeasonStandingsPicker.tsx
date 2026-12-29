@@ -45,10 +45,34 @@ import BracketSaveStatus from '../tournament/BracketSaveStatus';
  */
 export default function SeasonStandingsPicker() {
   const { activeGroupId, userId, userName } = useSession();
-  return <ZonesLoader key={useReconnections('zones', activeGroupId, userId || userName)} />;
+  // Una por liga: al cambiar de liga no se arrastra lo elegido en la anterior.
+  return <LeagueZones key={`${userId || userName}:${activeGroupId}`} />;
 }
 
-function ZonesLoader() {
+/** Lo que se está viendo sigue a la vista mientras se vuelve a leer lo guardado al volver la red. */
+interface ZonesView {
+  shown: ZonePicks | null;
+  onShown: (picks: ZonePicks) => void;
+  zone: string | null;
+  setZone: (zone: string) => void;
+}
+
+function LeagueZones() {
+  const { activeGroupId, userId, userName } = useSession();
+  const [shown, setShown] = useState<ZonePicks | null>(null);
+  const [zone, setZone] = useState<string | null>(null);
+  return (
+    <ZonesLoader
+      key={useReconnections('zones', activeGroupId, userId || userName)}
+      shown={shown}
+      onShown={setShown}
+      zone={zone}
+      setZone={setZone}
+    />
+  );
+}
+
+function ZonesLoader(view: ZonesView) {
   const { activeGroupId, userId, userName, isAuthenticated } = useSession();
   const user = userId || userName;
   const settled = useDraftSettled('zones', activeGroupId, user);
@@ -63,7 +87,8 @@ function ZonesLoader() {
         onRetry={() => Promise.all([refetch(), mine.refetch()])}
       />
     );
-  if (!data || mine.isLoading || !settled) return <PaperLoading label="Cargando equipos…" />;
+  if (!data || mine.isLoading || (!settled && !view.shown))
+    return <PaperLoading label="Cargando equipos…" />;
   if (data.tables.length === 0) {
     return (
       <p className="paper-panel album-sheet p-5 text-center max-w-145 mx-auto">
@@ -71,8 +96,10 @@ function ZonesLoader() {
       </p>
     );
   }
-  // Una por liga: al cambiar de liga no se arrastra lo elegido en la anterior.
-  return <ZonesPicker key={`${user}:${activeGroupId}`} data={data} user={user} />;
+  // Al acabar el envío en camino se abre otra vez, con lo guardado; hasta entonces no se puede tocar.
+  return (
+    <ZonesPicker key={String(settled)} data={data} user={user} settled={settled} view={view} />
+  );
 }
 
 /** Las zonas elegidas sin red que aún no se han guardado; si se cambiaron desde otro sitio, no valen. */
@@ -89,23 +116,37 @@ function unsentZones(
   return draft.zones;
 }
 
-function ZonesPicker({ data, user }: { data: SeasonStandingsPickerData; user: string }) {
+function ZonesPicker({
+  data,
+  user,
+  settled,
+  view: { shown, onShown, zone, setZone },
+}: {
+  data: SeasonStandingsPickerData;
+  user: string;
+  settled: boolean;
+  view: ZonesView;
+}) {
   const { activeGroupId, userName } = useSession();
   const saved = useMyLeaguePrediction();
+  // De donde sale lo que hay en pantalla: lo que se cambie luego en otro dispositivo, el servidor lo conserva.
+  const [opened] = useState(saved);
   const { tables } = data;
-  const [unsent] = useState(() => unsentZones(activeGroupId, user, data.locked, saved));
+  const [unsent] = useState(() =>
+    settled ? unsentZones(activeGroupId, user, data.locked, saved) : null,
+  );
   const [picks, setPicks] = useState<ZonePicks>(() =>
-    cleanZonePicks(unsent ?? saved?.data?.standings ?? {}, tables),
+    cleanZonePicks((settled ? unsent : shown) ?? saved?.data?.standings ?? {}, tables),
   );
   useEffect(() => {
-    if (unsent) return;
+    if (!settled || unsent) return;
     if (readJsonDraft('zones', activeGroupId, user)) {
       if (data.locked) toast.error(CLOSED_TEXT);
       else toast(OVERRIDDEN_TEXT, { id: 'overridden' });
     }
     removeDraft('zones', activeGroupId, user);
-  }, [unsent, data.locked, activeGroupId, user]);
-  const [zone, setZone] = useState<string | null>(null);
+  }, [settled, unsent, data.locked, activeGroupId, user]);
+  useEffect(() => onShown(picks), [onShown, picks]);
   const [notice, setNotice] = useState('');
   const [revision, setRevision] = useState(unsent ? 1 : 0);
 
@@ -115,7 +156,7 @@ function ZonesPicker({ data, user }: { data: SeasonStandingsPickerData; user: st
   const clean = useMemo(() => cleanZonePicks(picks, tables), [picks, tables]);
 
   const toggle = (table: SeasonStandingsTable, teamId: number) => {
-    if (!editable || !activeZone) return;
+    if (!settled || !editable || !activeZone) return;
     const result = assignZone(picks, table, teamId, activeZone);
     if (result.full) {
       const label = table.zones.find((item) => item.key === activeZone)?.label ?? '';
@@ -143,7 +184,7 @@ function ZonesPicker({ data, user }: { data: SeasonStandingsPickerData; user: st
     revision,
     enabled: editable,
     data: prediction,
-    saved: saved?.data,
+    saved: opened?.data,
     picks: { zones: clean },
     failText: 'No se pudo guardar la clasificación',
   });
@@ -178,7 +219,7 @@ function ZonesPicker({ data, user }: { data: SeasonStandingsPickerData; user: st
             {!autosave.error && (notice || data.lockAt) && (
               <span>{notice || `Cierra ${formatMatchDate(data.lockAt).replace(',', '')}`}</span>
             )}
-            <BracketSaveStatus {...autosave} />
+            <BracketSaveStatus {...autosave} status={settled ? autosave.status : 'saving'} />
           </p>
         </div>
       )}
