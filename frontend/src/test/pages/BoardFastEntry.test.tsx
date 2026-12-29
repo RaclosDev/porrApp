@@ -264,7 +264,7 @@ it('rondas de un toque: tres seguidas entran las tres, en orden; dos iguales a l
   expect(sheet.entries).toHaveLength(3);
 });
 
-it('si una falla, las que esperaban detrás no se mandan y se dice', async () => {
+it('si una falla, las que esperaban detrás no se mandan y la hoja lo dice, con un solo aviso', async () => {
   sheet = empty('ROUND_WINS');
   show('/partida?m=501');
   await screen.findByText('¿Quién gana esta ronda?');
@@ -272,10 +272,10 @@ it('si una falla, las que esperaban detrás no se mandan y se dice', async () =>
   fireEvent.click(tapped()[1]);
   await settle();
   gates[0].fail();
-  await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(2));
+  expect(await screen.findByText('Falta la ronda 1: Ana')).toBeInTheDocument();
+  expect(await screen.findByText('Falta la ronda 2: Bea')).toBeInTheDocument();
   expect(rounds()).toHaveLength(1);
-  expect(screen.getByText('Falta la ronda 1: Ana')).toBeInTheDocument();
-  expect(screen.getByText('Falta la ronda 2: Bea')).toBeInTheDocument();
+  expect(toast.error).toHaveBeenCalledTimes(1);
   await waitFor(() => expect(button('Reintentar')).toBeEnabled());
   fireEvent.click(button('Reintentar'));
   await open(1);

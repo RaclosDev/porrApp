@@ -90,7 +90,7 @@ export function useBoardLeague(leagueId: string | null) {
       queryClient.setQueryData(queryKeys.tracker(id), next),
     );
 
-  const changeMatch = async (action: () => Promise<BoardMatch>, failure: string) => {
+  const changeMatch = async (action: () => Promise<BoardMatch | null>, failure: string) => {
     const next = await run(action, failure);
     if (next) {
       const sheet = queryKeys.boardMatch(id, next.id);

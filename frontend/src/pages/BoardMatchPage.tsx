@@ -209,11 +209,14 @@ function SheetView({
     action: (version: number) => Promise<BoardMatch>,
     failure: string,
     batch?: object,
+    quiet = false,
   ) =>
     board.changeMatch(
       () =>
         enqueue(async () => {
+          // Ha fallado la de delante: esta no sale. Si es una ronda, la hoja ya dice que falta.
           if (batch && line.current.batch !== batch) {
+            if (quiet) return null;
             throw new ApiError(409, 'Lo siguiente tampoco se ha apuntado: revisa la hoja');
           }
           try {
@@ -268,6 +271,7 @@ function SheetView({
         },
         'No se pudo apuntar',
         batch,
+        !!sentId,
       );
       line.current.ahead -= 1;
       setAdding((count) => count - 1);
