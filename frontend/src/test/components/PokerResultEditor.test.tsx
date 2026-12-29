@@ -67,6 +67,18 @@ describe('PokerResultEditor', () => {
     });
   });
 
+  it('«Cancelar» también pregunta si hay algo corregido', async () => {
+    const onClose = vi.fn();
+    render(
+      <PokerResultEditor session={session(null)} busy={false} onSave={vi.fn()} onClose={onClose} />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Bajar a Kike' }));
+    vi.mocked(confirmAction).mockResolvedValueOnce(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    await vi.waitFor(() => expect(confirmAction).toHaveBeenCalledTimes(1));
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it('quita las fichas si no se contaron', async () => {
     const onSave = vi.fn().mockResolvedValue(true);
     render(

@@ -176,6 +176,76 @@ describe('apuntarse a un torneo sin empezar', () => {
     );
     expect(toast.error).toHaveBeenCalledWith('Error del servidor');
   });
+
+  const box = (name: string) => screen.getByRole('checkbox', { name });
+  const tap = (name: string) => act(async () => void fireEvent.click(box(name)));
+  const paz = { playerId: 3, name: 'Paz', rebuys: 0, addOns: 0 };
+
+  it('con la red lenta, los toques seguidos en «Jugadores» entran todos y de uno en uno', async () => {
+    fireEvent.click(await show('table'));
+    await tap('Ana');
+    await tap('Paz (invitado)');
+    await tap('Luis (invitado)');
+    await waitFor(() => expect(box('Ana')).toBeChecked());
+    await waitFor(() => expect(box('Paz (invitado)')).toBeChecked());
+    await waitFor(() => expect(box('Luis (invitado)')).not.toBeChecked());
+    expect(puts).toEqual([{ attending: true, playerId: 1 }]);
+    await accept(leagueWith(session([luis, ana])));
+    await waitFor(() => expect(puts).toHaveLength(2));
+    // La respuesta de la primera no despinta las que esperan.
+    await waitFor(() => expect(box('Paz (invitado)')).toBeChecked());
+    await waitFor(() => expect(box('Luis (invitado)')).not.toBeChecked());
+    await accept(leagueWith(session([luis, ana, paz])));
+    await waitFor(() => expect(puts).toHaveLength(3));
+    await accept(leagueWith(session([ana, paz])));
+    expect(puts.slice(1)).toEqual([
+      { attending: true, playerId: 3 },
+      { attending: false, playerId: 2 },
+    ]);
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it('con la mesa llena por otro organizador, vuelve a lo del servidor y dice a quién revisar', async () => {
+    fireEvent.click(await show('table'));
+    await tap('Ana');
+    await tap('Paz (invitado)');
+    await reject(409, 'El plan Gratis admite hasta 10 jugadores por torneo');
+    await waitFor(() => expect(box('Ana')).not.toBeChecked());
+    await waitFor(() => expect(box('Paz (invitado)')).not.toBeChecked());
+    expect(puts).toHaveLength(1);
+    expect(toast.error).toHaveBeenCalledWith(
+      'El plan Gratis admite hasta 10 jugadores por torneo. Revisa a Ana y Paz',
+    );
+  });
+
+  it('las plazas cuentan los toques que aún esperan: llena, no deja marcar a otro', async () => {
+    served = { ...served, maxEntries: 2 };
+    fireEvent.click(await show('table'));
+    await tap('Ana');
+    await waitFor(() => expect(box('Paz (invitado)')).toBeDisabled());
+    await waitFor(() => expect(box('Luis (invitado)')).toBeEnabled());
+  });
+
+  it('a quien le quitan el papel con «Preparar torneo» abierto se le dice', async () => {
+    served = { ...served, current: null, upcoming: [] };
+    client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/poker/mesa?nuevo=1']}>
+          <PokerLeague leagueId="8" view="table" />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await screen.findByRole('heading', { name: 'Preparar torneo' });
+    served = { ...served, owner: false, admin: false };
+    await act(async () => void client.invalidateQueries({ queryKey: queryKeys.poker('8') }));
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith('Ya no organizas los torneos de esta liga', {
+        id: 'Ya no organizas los torneos de esta liga',
+      }),
+    );
+    expect(screen.queryByRole('heading', { name: 'Preparar torneo' })).not.toBeInTheDocument();
+  });
 });
 
 describe('withAttendance', () => {

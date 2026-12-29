@@ -6,7 +6,7 @@ import type {
   PokerSettings,
 } from '../../../services/endpoints/poker';
 import { isoDay } from '../../../utils/format';
-import { euros, playLevelNumber, shortDate, withBreakAfterCutoff } from '../pokerFormat';
+import { buyUntil, euros, playLevelNumber, shortDate, withBreakAfterCutoff } from '../pokerFormat';
 
 /** Niveles que admite un torneo, descansos incluidos. */
 export const MAX_LEVELS = 30;
@@ -50,21 +50,94 @@ export const newFormat = (settings: PokerSettings): PokerSettings => ({
   ...(settings.pointsByEntries && { prizesByEntries: true, pointsByEntries: null }),
 });
 
+/** Nivel en el formulario; `addedFor`, el descanso que puso él solo tras el corte de ese extra. No se envía. */
+type DraftLevel = BlindLevel & { addedFor?: 'rebuy' | 'addOn' };
+
+/** Deja un descanso tras el corte y apunta que no lo puso la persona, para quitarlo si el corte se mueve. */
+function withOwnBreak(settings: PokerSettings, key: 'rebuy' | 'addOn'): PokerSettings {
+  const next = withBreakAfterCutoff(settings, key);
+  if (next === settings) return settings;
+  const added = settings[key]?.throughLevel;
+  const levels: DraftLevel[] = next.levels.map((level, index) =>
+    index === added ? { ...level, addedFor: key } : level,
+  );
+  return { ...next, levels };
+}
+
 /** Ajustes de partida del formulario, con el descanso tras cada corte de compra. */
 export const draftFrom = (settings: PokerSettings) =>
-  withBreakAfterCutoff(withBreakAfterCutoff(settings, 'rebuy'), 'addOn');
+  withOwnBreak(withOwnBreak(settings, 'rebuy'), 'addOn');
+
+/** Un nivel cambiado a mano: si era un descanso puesto solo, desde ahora es de la persona. */
+export function editedLevel(level: DraftLevel, changes: Partial<BlindLevel>): BlindLevel {
+  const { minutes, small, big, ante } = { ...level, ...changes };
+  return { minutes, small, big, ante };
+}
+
+/**
+ * Lo que se guarda del formulario: lo que un interruptor deja oculto no va, aunque se escribiera antes de
+ * apagarlo. El reparto oculto vuelve al de `shares`, el que traía el torneo, porque el servidor siempre pide uno.
+ */
+export function settingsToSave(
+  draft: PokerSettings,
+  {
+    anteEnabled,
+    showPoints,
+    playing,
+    shares,
+  }: { anteEnabled: boolean; showPoints: boolean; playing: boolean; shares: number[] },
+): PokerSettings {
+  const byEntries = Boolean(draft.prizesByEntries);
+  const hidesPoints = !showPoints || byEntries || draft.pointsByEntries;
+  return {
+    ...draft,
+    prizeShares: byEntries ? shares : draft.prizeShares,
+    // Aquí el reparto va por porcentajes; las cantidades fijas solo se fijan en juego y no deben
+    // heredarse del torneo anterior, cuyo bote era otro. En juego se conservan.
+    prizeAmounts: playing && !byEntries ? draft.prizeAmounts : null,
+    prizePoints: hidesPoints ? draft.prizePoints && null : draft.prizePoints,
+    levels: draft.levels.map((level) =>
+      editedLevel(level, { ante: anteEnabled && level.big > 0 ? level.ante : 0 }),
+    ),
+  };
+}
 
 export const hasAnte = (settings: PokerSettings) => settings.levels.some((level) => level.ante > 0);
 
-/** Al activar un extra o mover su corte se añade un descanso detrás para comprar en él. */
+/**
+ * Al activar un extra o mover su corte se añade un descanso detrás para comprar en él, y se quita el que se
+ * hubiera añadido para el corte de antes. Los que ha puesto la persona se quedan.
+ */
 export function withExtra(
   settings: PokerSettings,
   key: 'rebuy' | 'addOn',
   extra: PokerExtra | null,
 ): PokerSettings {
-  const next = { ...settings, [key]: extra };
-  const moved = extra && extra.throughLevel !== settings[key]?.throughLevel;
-  return moved ? withBreakAfterCutoff(next, key) : next;
+  const next: PokerSettings = { ...settings, [key]: extra };
+  if (extra && extra.throughLevel === settings[key]?.throughLevel) return next;
+  const kept = withoutOwnBreak(next, key);
+  return extra ? withOwnBreak(kept, key) : kept;
+}
+
+/** Quita el descanso puesto para el corte anterior de `key`, si no lo aprovecha nadie. */
+function withoutOwnBreak(settings: PokerSettings, key: 'rebuy' | 'addOn'): PokerSettings {
+  const levels: DraftLevel[] = settings.levels;
+  const index = levels.findIndex((level) => level.addedFor === key);
+  if (index < 0) return settings;
+  /** El corte cae en ese descanso o justo delante: se compra en él. */
+  const uses = (extra: PokerExtra | null) =>
+    extra !== null &&
+    (extra.throughLevel === index + 1 ||
+      (extra.throughLevel <= index && buyUntil(levels, extra.throughLevel) > index));
+  if (uses(settings[key])) return settings;
+  const other = key === 'rebuy' ? 'addOn' : 'rebuy';
+  if (uses(settings[other])) {
+    const handed: DraftLevel[] = levels.map((level, i) =>
+      i === index ? { ...level, addedFor: other } : level,
+    );
+    return { ...settings, levels: handed };
+  }
+  return withoutLevel(settings, index);
 }
 
 /** Añade al final un descanso o un nivel como el último que se juega. */

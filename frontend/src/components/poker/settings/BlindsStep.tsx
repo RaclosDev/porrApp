@@ -2,7 +2,14 @@ import type { BlindLevel, PokerSettings } from '../../../services/endpoints/poke
 import { playLevelNumber } from '../pokerFormat';
 import ExtraFields from './ExtraFields';
 import NumberField from './NumberField';
-import { MAX_LEVELS, structureText, withExtra, withNewLevel, withoutLevel } from './settingsDraft';
+import {
+  editedLevel,
+  MAX_LEVELS,
+  structureText,
+  withExtra,
+  withNewLevel,
+  withoutLevel,
+} from './settingsDraft';
 
 interface Props {
   draft: PokerSettings;
@@ -25,7 +32,7 @@ export default function BlindsStep({
   const updateLevels = (update: (level: BlindLevel, index: number) => BlindLevel) =>
     onChange((previous) => ({ ...previous, levels: previous.levels.map(update) }));
   const updateLevel = (index: number, changes: Partial<BlindLevel>) =>
-    updateLevels((level, i) => (i === index ? { ...level, ...changes } : level));
+    updateLevels((level, i) => (i === index ? editedLevel(level, changes) : level));
   const appendLevel = (breakLevel: boolean) =>
     onChange((previous) => withNewLevel(previous, breakLevel, anteEnabled));
   const toggleAnte = (enabled: boolean) => {
