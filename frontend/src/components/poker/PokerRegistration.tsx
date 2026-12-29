@@ -8,7 +8,6 @@ import TrackerAddPlayer from '../tracker/TrackerAddPlayer';
 import {
   addPokerGuest,
   pokerCommand,
-  setPokerAttendance,
   type PokerLeagueData,
   type PokerSession,
 } from '../../services/endpoints/poker';
@@ -17,17 +16,26 @@ import { RosterAvatar } from '../RosterFaces';
 import { chips, euros, eurosRounded, maxEntries, playerNote } from './pokerFormat';
 import PokerWhen from './PokerWhen';
 import { prizePercents } from './pokerPayouts';
-import { withAttendance, type PokerChange } from './pokerOptimistic';
+import type { PokerChange } from './pokerOptimistic';
 
 interface Props {
   league: PokerLeagueData;
   session: PokerSession;
   busy: boolean;
   change: PokerChange;
+  /** Apunta o quita a un jugador; cada toque espera su turno, sin apagar los demás. */
+  onAttend: (playerId: number, attending: boolean) => void;
   onEdit: () => void;
 }
 
-export default function PokerRegistration({ league, session, busy, change, onEdit }: Props) {
+export default function PokerRegistration({
+  league,
+  session,
+  busy,
+  change,
+  onAttend,
+  onEdit,
+}: Props) {
   const [addingGuest, setAddingGuest] = useState(false);
   const [managing, setManaging] = useState(false);
   const confirmed = new Set(session.entries.map((entry) => entry.playerId));
@@ -192,14 +200,8 @@ export default function PokerRegistration({ league, session, busy, change, onEdi
                       type="checkbox"
                       aria-label={player.guest ? `${player.name} (invitado)` : player.name}
                       checked={confirmed.has(player.id)}
-                      disabled={busy || (full && !confirmed.has(player.id))}
-                      onChange={(event) => {
-                        const attending = event.target.checked;
-                        void change(
-                          () => setPokerAttendance(league.id, session.id, attending, player.id),
-                          withAttendance(session.id, player.id, attending),
-                        );
-                      }}
+                      disabled={full && !confirmed.has(player.id)}
+                      onChange={(event) => onAttend(player.id, event.target.checked)}
                     />
                     <RosterAvatar playerId={player.id} name={player.name} size={40} />
                     <span>
