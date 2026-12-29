@@ -36,6 +36,12 @@ describe('shareOrDownload', () => {
     expect(click).not.toHaveBeenCalled();
   });
 
+  it('un segundo toque con el menú abierto no descarga nada', async () => {
+    withShare(() => Promise.reject(new DOMException('ya abierto', 'InvalidStateError')));
+    expect(await shareOrDownload(blob, 'tarjeta.png')).toBe('cancelled');
+    expect(click).not.toHaveBeenCalled();
+  });
+
   it('descarga si no se pueden compartir archivos o el navegador se niega', async () => {
     expect(await shareOrDownload(blob, 'tarjeta.png')).toBe('downloaded');
     withShare(() => Promise.reject(new Error('no permitido')));
