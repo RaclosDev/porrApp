@@ -15,7 +15,7 @@ import PokerLiveRoster from './live/PokerLiveRoster';
 import PokerSeats from './live/PokerSeats';
 import PokerWinnerCard from './live/PokerWinnerCard';
 import WallBlinds from './live/WallBlinds';
-import { clearFinish, loadFinish, sameStop, saveFinish } from './live/finishDraft';
+import { clearFinish, loadFinish, reopenedAt, sameStop, saveFinish } from './live/finishDraft';
 import { buyTimersOf, closingStandings } from './live/liveTable';
 import type { SendCommand } from './live/liveTypes';
 import { useFinalStacks } from './live/useFinalStacks';
@@ -240,9 +240,11 @@ export default function PokerLive({
     if (finishView && !paused && session.clock?.endsAt === null) setPaused(session.clock);
   }, [finishView, paused, session.clock]);
   const { typed } = stacks;
+  const reopened = reopenedAt(session);
   useEffect(() => {
-    if (finishView) saveFinish(session.id, { stopped, paused, countChips, stacks: typed });
-  }, [finishView, session.id, stopped, paused, countChips, typed]);
+    if (finishView)
+      saveFinish(session.id, { stopped, paused, countChips, stacks: typed, reopened });
+  }, [finishView, session.id, stopped, paused, countChips, typed, reopened]);
 
   function startFinishing() {
     setSelectedPlayerId(null);

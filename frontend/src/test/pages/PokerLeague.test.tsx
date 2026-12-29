@@ -942,9 +942,9 @@ it('copia el formato de cualquier torneo jugado sin tocar la fecha ni heredar im
 /** La mesa con el reloj en marcha; `clock` la repinta como la deja otro cambio. */
 function liveTable(id = session.id) {
   const command = vi.fn().mockResolvedValue(true);
-  const table = (clock: PokerSession['clock'], busy = false) => (
+  const table = (clock: PokerSession['clock'], busy = false, edits?: PokerSession['edits']) => (
     <PokerLive
-      session={{ ...session, id, startedAt: 1, clock }}
+      session={{ ...session, id, startedAt: 1, clock, edits }}
       owner
       busy={busy}
       serverNow={1000}
@@ -1043,6 +1043,20 @@ it('al recargar no vuelve a finalizar si la mesa ha seguido jugando', () => {
   clock(stoppedClock);
   view.unmount();
   render(table({ level: 0, endsAt: 90_000, remainingMs: 59_000 }));
+  expect(screen.getByRole('button', { name: 'Finalizar torneo' })).toBeVisible();
+});
+
+it('si otro lo cierra y lo reabre, la mesa no sigue finalizando', () => {
+  const { clock, view, table } = liveTable();
+  click('Finalizar torneo');
+  clock(stoppedClock);
+  view.unmount();
+  const edit = (at: number, text: string) => ({ at, by: 'Berto', text });
+  // Otro cambio cualquiera no lo descarta.
+  const again = render(table(stoppedClock, false, [edit(1, 'apuntó una recompra a Ana')]));
+  expect(screen.getByRole('button', { name: 'Volver a la mesa' })).toBeVisible();
+  again.unmount();
+  render(table(stoppedClock, false, [edit(2, 'reabrió el torneo')]));
   expect(screen.getByRole('button', { name: 'Finalizar torneo' })).toBeVisible();
 });
 

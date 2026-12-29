@@ -8,6 +8,8 @@ export interface FinishDraft {
   paused: BlindClock | null;
   countChips: boolean;
   stacks: Record<number, string>;
+  /** La última vez que se había reabierto el torneo. */
+  reopened?: number;
 }
 
 const keyOf = (sessionId: number) => `porrapp:finalizar-torneo:${sessionId}`;
@@ -16,11 +18,17 @@ const keyOf = (sessionId: number) => `porrapp:finalizar-torneo:${sessionId}`;
 export const sameStop = (now: BlindClock | null, then: BlindClock | null) =>
   now?.endsAt == null && now?.level === then?.level && now?.remainingMs === then?.remainingMs;
 
-/** Lo que quedó a medias, salvo que la mesa haya seguido jugando. */
-export function loadFinish({ id, clock }: PokerSession): FinishDraft | null {
+/** Cuándo se reabrió por última vez: solo queda en el registro de cambios, con el texto del servidor. */
+export const reopenedAt = ({ edits }: PokerSession) =>
+  edits?.filter(({ text }) => text === 'reabrió el torneo').at(-1)?.at;
+
+/** Lo que quedó a medias, salvo que la mesa haya seguido jugando o se haya cerrado y reabierto. */
+export function loadFinish(session: PokerSession): FinishDraft | null {
+  const { id, clock } = session;
   try {
     const saved = JSON.parse(sessionStorage.getItem(keyOf(id)) ?? 'null') as FinishDraft | null;
     if (!saved?.stacks || clock?.endsAt != null) return null;
+    if (saved.reopened !== reopenedAt(session)) return null;
     return !saved.paused || sameStop(clock, saved.paused) ? saved : null;
   } catch {
     return null;
