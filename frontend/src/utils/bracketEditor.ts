@@ -146,12 +146,20 @@ export function fillKnownQualifiers(
       m.home?.name,
       m.away?.name,
     ]);
-    // Primero se vacían todos: dos equipos pueden cambiarse el hueco.
-    for (const slot of slots) {
-      const known = slot?.auto && knownIn(slot.auto);
-      if (!slot?.auto || !known || known === slot.name || advanced.includes(slot.name)) continue;
-      slot.name = slot.auto;
-    }
+    const wanted = slots.map((slot) =>
+      slot?.auto && !advanced.includes(slot.name) ? (knownIn(slot.auto) ?? slot.name) : slot?.name,
+    );
+    // Varios pueden cambiarse el hueco entre sí; si el que toca se queda en otro, sigue el de antes.
+    const clash = () =>
+      wanted.findIndex(
+        (name, index) =>
+          name !== before[index] &&
+          wanted.some((other, otherIndex) => otherIndex !== index && other === name),
+      );
+    for (let index = clash(); index >= 0; index = clash()) wanted[index] = before[index];
+    slots.forEach((slot, index) => {
+      if (slot) slot.name = wanted[index] ?? slot.name;
+    });
   }
   const placed = new Set(firstRoundTeams(next));
   for (const slot of slots) {
@@ -161,12 +169,6 @@ export function fillKnownQualifiers(
     slot.name = known;
     placed.add(known);
   }
-  slots.forEach((slot, index) => {
-    // El que tocaba está en otro hueco que no se cambia: se queda el de antes.
-    const previous = before[index];
-    if (slot?.auto && slot.auto === slot.name && previous && !placed.has(previous))
-      slot.name = previous;
-  });
   return slots.some((slot, index) => slot?.name !== before[index]) ? next : null;
 }
 
@@ -285,7 +287,7 @@ export function buildBracketPrediction({
   return {
     topologyVersion: topologyVersion(state.topologyVersion),
     user: userName,
-    prediction: predictionName,
+    prediction: predictionName.trim() || userName || 'Mi predicción',
     r1: r32,
     r32,
     r16: played('r16'),

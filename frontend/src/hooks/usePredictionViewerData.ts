@@ -26,6 +26,10 @@ import type {
 } from '../types/api';
 import { errorMessage } from '../utils/errors';
 import { WORLD_CUP_2026_FORMAT } from '../utils/firstKnockoutRound';
+import { knownThirds } from '../utils/bracketEditor';
+
+/** Estado de un equipo que ya pasa de grupos (ver `groupStatus.ts`). */
+const QUALIFIED = 5;
 
 export type { RoundRef } from '../utils/predictionViewer';
 
@@ -147,6 +151,11 @@ export function usePredictionViewerData(
     [part, format],
   );
 
+  const qualifiedThirds = useMemo(
+    () => Object.values(knownThirds(officialPoints, groupOdds, allGames, format)),
+    [officialPoints, groupOdds, allGames, format],
+  );
+
   const slotContext = { part, points, officialBracket, officialPoints, allGames };
 
   return {
@@ -167,7 +176,16 @@ export function usePredictionViewerData(
         points,
       ),
     getCenterPointsTotal: (thirdPlace?: boolean) => centerPointsTotal(points, thirdPlace),
-    getGroupTeamData: (groupName: string, teamName: string, expectedPos: number) =>
-      groupTeamData(groupName, teamName, expectedPos, points, officialPoints, groupOdds),
+    getGroupTeamData: (groupName: string, teamName: string, expectedPos: number) => {
+      const team = groupTeamData(
+        groupName,
+        teamName,
+        expectedPos,
+        points,
+        officialPoints,
+        groupOdds,
+      );
+      return qualifiedThirds.includes(teamName) ? { ...team, status: QUALIFIED } : team;
+    },
   };
 }

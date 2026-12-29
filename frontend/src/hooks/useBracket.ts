@@ -271,10 +271,6 @@ export function useBracket(latestSaved?: PredictionSummary) {
   );
 
   const generatePredictionData = async () => {
-    if (!predictionName.trim()) {
-      toast.error('Ponle nombre a tu porra.');
-      return;
-    }
     if (!isAuthenticated && (!userName || !bracketState.champion)) {
       toast.error('Pon tu nombre y completa el cuadro hasta el campeón.');
       return;
