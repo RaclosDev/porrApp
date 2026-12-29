@@ -214,8 +214,9 @@ export default function GroupsDashboard() {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        // Los modales llevan su propio Escape.
         setShowJoinModal(false);
+        // El modal de administración gestiona su propio Escape para proteger cambios sin guardar.
+        setSelectedGroupForRules(null);
       }
     };
     window.addEventListener('keydown', handleKeyDown);

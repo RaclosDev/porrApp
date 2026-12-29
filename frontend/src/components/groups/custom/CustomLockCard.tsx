@@ -25,10 +25,33 @@ import {
   type LockUnit,
 } from './lockModes';
 import SelectMenu from '../../SelectMenu';
-import { plural } from '../../../utils/format';
 import Field from '../../Field';
 import LoadError from '../../LoadError';
 import { useSectionDraft } from '../../league/sectionDraft';
+
+function describe(
+  mode: CustomLockMode,
+  offsetMinutes: number,
+  matchday: boolean,
+  knockoutDraw = false,
+  multiCompetition = false,
+  fightNights = false,
+  series = false,
+  competitionExternalId: string | null = null,
+): string {
+  if (mode === 'FIXED_DATE') return 'Fecha fija';
+  const margin = offsetMinutes ? ` · ${describeLockOffset(offsetMinutes)}` : '';
+  const modes = matchday
+    ? fightNights
+      ? FIGHT_NIGHT_LOCK_MODES
+      : matchdayLockModes(multiCompetition, competitionExternalId)
+    : series
+      ? SERIES_LOCK_MODES
+      : knockoutDraw
+        ? DRAWN_KNOCKOUT_LOCK_MODES
+        : BRACKET_LOCK_MODES;
+  return `${modes.find((item) => item.value === mode)?.label ?? mode}${margin}`;
+}
 
 /** Lo que el cierre nuevo cierra en el momento, o vacío si nada. */
 function closingText({
@@ -39,7 +62,7 @@ function closingText({
   reversible,
 }: Awaited<ReturnType<typeof fetchLockClosing>>): string {
   const some = (count: number, one: string, many: string) =>
-    count > 0 ? [plural(count, one, many)] : [];
+    count > 0 ? [`${count} ${count === 1 ? one : many}`] : [];
   const parts = [
     ...some(matches, 'partido', 'partidos'),
     ...some(ties, 'cruce', 'cruces'),
@@ -124,18 +147,30 @@ export default function CustomLockCard({
 
   let status = 'Sin fijar';
   if (!current) status = lock.failed ? 'No disponible' : 'Cargando…';
-  const describe = ({ mode, offsetMinutes }: NonNullable<typeof current>) =>
-    mode === 'FIXED_DATE'
-      ? 'Fecha fija'
-      : [
-          modes.find((item) => item.value === mode)?.label ?? 'Al empezar',
-          describeLockOffset(offsetMinutes),
-        ]
-          .filter(Boolean)
-          .join(' · ');
-  if (current && (season || matchday)) status = describe(current);
-  else if (current && lock.configured) {
-    status = describe(current);
+  if (current && season) {
+    const label = modes.find((item) => item.value === current.mode)?.label ?? 'Al empezar';
+    status = [label, describeLockOffset(current.offsetMinutes)].filter(Boolean).join(' · ');
+  } else if (current && matchday) {
+    status = describe(
+      current.mode,
+      current.offsetMinutes,
+      true,
+      false,
+      Boolean(group.multiCompetition),
+      fightNights,
+      false,
+      group.competitionExternalId,
+    );
+  } else if (current && lock.configured) {
+    status = describe(
+      current.mode,
+      current.offsetMinutes,
+      false,
+      group.knockoutDraw,
+      false,
+      false,
+      series,
+    );
     if (current.fullyLocked) status += ' · cerrado';
     else if (current.mode === 'FIXED_DATE' || current.mode === 'FIRST_MATCH') {
       status += current.lockDate ? ` · ${formatMatchDate(current.lockDate)}` : '';
