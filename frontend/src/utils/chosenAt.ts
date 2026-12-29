@@ -26,6 +26,32 @@ export function chosenTime(choice: Choice | undefined): number | undefined {
 export const chosenLater = (choice: Choice | undefined, saved: number | null | undefined) =>
   saved != null && (chosenTime(choice) ?? -1) > saved;
 
+/** Lo que se sabía guardado al empezar a cambiarlo y lo que se intentó enviar sin confirmar. */
+interface Attempts {
+  base: string;
+  /** Fecha de lo guardado en `base`; cero si no había nada. */
+  baseAt?: number;
+  sent?: string[];
+}
+
+/**
+ * Un envío se quedó sin respuesta y en el servidor vuelve a estar lo de antes, guardado después: llegó, y en otro
+ * dispositivo se deshizo. Si cambió algo más no se puede saber, y se envía lo de aquí.
+ */
+export const undoneElsewhere = (
+  { base, baseAt, sent }: Attempts,
+  server: string,
+  saved: number | null | undefined,
+): boolean =>
+  baseAt !== undefined &&
+  (saved ?? 0) > baseAt &&
+  server === base &&
+  Boolean(sent?.some((one) => one !== base));
+
+/** Se eligió antes de lo guardado; si no se sabe la hora, no cuenta. */
+export const chosenBefore = (choice: Choice | undefined, saved: number | null | undefined) =>
+  (chosenTime(choice) ?? Infinity) < (saved ?? 0);
+
 /** La hora que se manda con lo que se envía tarde; lo recién elegido no la necesita. */
 export function lateChoice(choice: Choice | undefined): { chosenAt?: number } {
   const at = chosenTime(choice);

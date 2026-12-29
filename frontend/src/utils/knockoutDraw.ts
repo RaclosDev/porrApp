@@ -1,4 +1,4 @@
-import { chosenLater, chosenNow, type Choice } from './chosenAt';
+import { chosenBefore, chosenLater, chosenNow, undoneElsewhere, type Choice } from './chosenAt';
 import type { KnockoutRound, KnockoutTie } from '../services/api';
 import type { Match, PredictionData } from '../types/api';
 import { seriesLengths, seriesRoundTitle } from './nbaPlayoffs';
@@ -52,6 +52,8 @@ export function gamesFromSaved(
 /** Elecciones sin enviar. `base` y `sent`: las rondas y los partidos del servidor, en JSON. */
 export interface KnockoutDraft {
   base: string;
+  /** Fecha de lo guardado en `base`. */
+  baseAt?: number;
   sent?: string[];
   picks: KnockoutPicks;
   games: SeriesGames;
@@ -140,6 +142,12 @@ export function mergeKnockoutDraft(
   const mine = alignedWith(rounds, draft.picks, draft.games);
   const base = parse(draft.base);
   const known = [base, ...(draft.sent ?? []).map(parse)];
+  const text = ({ picks, games }: typeof mine) => JSON.stringify([picks, games]);
+  const undone = undoneElsewhere(
+    { base: text(base), baseAt: draft.baseAt, sent: known.map(text) },
+    text(server),
+    savedAt,
+  );
   const picks = server.picks.map((row) => [...row]);
   const games = server.games.map((row) => [...row]);
   let changed = false;
@@ -150,9 +158,14 @@ export function mergeKnockoutDraft(
       const same = (a: typeof mine, b: typeof mine) =>
         a.picks[i][j] === b.picks[i][j] && a.games[i][j] === b.games[i][j];
       if (same(mine, server)) return;
+      const choice = draft.times?.[`${i}.${j}`];
+      if (undone && known.some((one) => !same(one, base)) && chosenBefore(choice, savedAt)) {
+        overridden++;
+        return;
+      }
       if (
         !known.some((one) => same(server, one)) &&
-        (same(mine, base) || !chosenLater(draft.times?.[`${i}.${j}`], savedAt))
+        (same(mine, base) || !chosenLater(choice, savedAt))
       ) {
         if (!same(mine, base)) overridden++;
         return;
