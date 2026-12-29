@@ -8,6 +8,10 @@ import { useActiveLeague, useSession } from '../context/leagueData';
 
 const REFRESH_MS = 60_000;
 
+/** El cierre de todos: a quien movió un partido se le cierra antes, y lo de los demás sigue oculto. */
+const everyone = <T extends CustomLockState | undefined>(state: T): CustomLockState | T =>
+  state?.shared ?? state;
+
 /** Cuánto hay cerrado: solo cambia cuando algo se cierra o se reabre. */
 const closedParts = (state: CustomLockState) =>
   [state.lockedGroups, state.lockedPicks.flat().filter(Boolean)].map((parts) => parts.length) +
@@ -38,19 +42,19 @@ export function useCustomLock(groupId: string | null | undefined) {
       const state = await fetchCustomLockState(Number(groupId));
       // Las predicciones ajenas pedidas antes del cierre no traen lo que ahora se ve: con el cierre nuevo
       // parecería que nadie eligió. Se vacían, y lo que está en pantalla se vuelve a pedir.
-      if (before && closedParts(before) !== closedParts(state)) {
+      if (before && closedParts(everyone(before)) !== closedParts(everyone(state))) {
         void client.resetQueries({ queryKey: queryKeys.predictions(groupId ?? undefined) });
         void client.resetQueries({ queryKey: queryKeys.predictionViewer() });
       }
       return state;
     },
     staleTime: ({ state }) =>
-      closedSince(state.data?.nextLockAt, state.dataUpdatedAt) ? 0 : 300_000,
+      closedSince(everyone(state.data)?.nextLockAt, state.dataUpdatedAt) ? 0 : 300_000,
     enabled: Boolean(groupId),
     refetchInterval: ({ state }) =>
-      state.data?.fullyLocked ? false : untilNextLook(state.data?.nextLockAt),
+      everyone(state.data)?.fullyLocked ? false : untilNextLook(everyone(state.data)?.nextLockAt),
     // En segundo plano no se mira: al volver a la app puede haber empezado algo.
-    refetchOnWindowFocus: ({ state }) => (state.data?.fullyLocked ? false : 'always'),
+    refetchOnWindowFocus: ({ state }) => (everyone(state.data)?.fullyLocked ? false : 'always'),
   });
   const progressive = data?.mode === 'PER_ROUND' || data?.mode === 'PER_MATCH';
   return {

@@ -50,7 +50,7 @@ export default function MatchdayStatsView({ groupId }: { groupId: string }) {
   if (!selected) {
     return (
       <InsightsNotice title="Todavía no hay partidos que mostrar">
-        Se ven cuando empieza cada partido.
+        Se ven cuando se cierra cada partido.
       </InsightsNotice>
     );
   }

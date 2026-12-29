@@ -75,10 +75,28 @@ describe('useLeagueHomeData', () => {
     const undated = { ...competitionMatch(1, 'bracket-1', ''), date: null } as unknown as Match;
     expect(home([undated])).toMatchObject({
       items: [],
-      undated: true,
+      manage: 'Poner fecha',
       empty: 'Los cruces aún no tienen fecha.',
     });
-    expect(home([])).toMatchObject({ undated: false, empty: 'Aún no hay partidos programados.' });
+    expect(home([])).toMatchObject({
+      manage: undefined,
+      empty: 'Aún no hay partidos programados.',
+    });
+
+    // Empezados y sin apuntar: tienen fecha, falta el resultado.
+    const started = competitionMatch(2, 'bracket-1', '2020-01-01T18:00:00Z');
+    const waiting = {
+      items: [],
+      manage: 'Poner resultados',
+      empty: 'Partidos pendientes de resultado.',
+    };
+    expect(home([started])).toMatchObject(waiting);
+    expect(home([started, undated])).toMatchObject(waiting);
+    expect(home([{ ...started, round: 'group', groupName: 'A' }])).toMatchObject(waiting);
+    // Jugados, con o sin la ronda siguiente: los resultados.
+    const played = { ...started, finished: true };
+    expect(home([played])).toMatchObject({ title: 'Últimos resultados', items: [played] });
+    expect(home([played, { ...started, id: 3 }])).toMatchObject({ title: 'Últimos resultados' });
   });
 
   it('la tabla de un grupo propio lleva a sus grupos, no al cuadro', async () => {

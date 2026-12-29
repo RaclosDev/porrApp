@@ -125,10 +125,7 @@ export default function MatchesPanel({
       ) : (
         <div className="py-6 text-center text-muted text-[0.875rem]">
           <p className="m-0">{matches.empty}</p>
-          <ManageCompetitionLink
-            className="home-status-cta"
-            label={matches.undated ? 'Poner fecha' : undefined}
-          />
+          <ManageCompetitionLink className="home-status-cta" label={matches.manage} />
         </div>
       )}
     </div>

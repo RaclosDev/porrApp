@@ -57,6 +57,7 @@ describe('RoundParticipants', () => {
     expect(within(dialog).getByText('Partidos Jornada 12')).toBeInTheDocument();
     expect(within(dialog).getAllByRole('listitem')).toHaveLength(1);
     expect(within(dialog).getByText('Ana')).toBeInTheDocument();
+    expect(within(dialog).getByText(/se verán cuando se cierre cada partido/)).toBeInTheDocument();
 
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
