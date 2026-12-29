@@ -105,7 +105,7 @@ export default function RoundParticipants({
         <PeopleListDialog
           title="Ya han hecho su predicción"
           subtitle={roundLabel}
-          intro={`${participantsSummary(count)}. Sus predicciones se verán cuando empiece cada partido.`}
+          intro={`${participantsSummary(count)}. Sus predicciones se verán cuando se cierre cada partido.`}
           people={participants}
           onClose={() => setOpen(false)}
         />

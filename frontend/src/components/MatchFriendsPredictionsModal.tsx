@@ -141,9 +141,6 @@ export default function MatchFriendsPredictionsModal({
 
   if (!match) return null;
 
-  // Con margen, o cerrando por días o jornadas, se ven antes de que empiece.
-  const closesEarly =
-    match.lockAt && match.matchDate && Date.parse(match.lockAt) < Date.parse(match.matchDate);
   const predictedCount = predictions.filter((prediction) => prediction.hasPredicted).length;
   const progress = predictions.length ? Math.round((predictedCount / predictions.length) * 100) : 0;
   const matchDate = formatTimestamp(match.matchDate);
@@ -293,8 +290,7 @@ export default function MatchFriendsPredictionsModal({
       {!isMatchLocked && (
         <div className="friends-predictions-foot">
           <span>
-            Las predicciones de los demás se ven al {closesEarly ? 'cerrarse' : 'empezar'}{' '}
-            {isFight ? 'la pelea' : 'el partido'}.
+            Las predicciones de los demás se ven al cerrarse {isFight ? 'la pelea' : 'el partido'}.
           </span>
         </div>
       )}

@@ -122,7 +122,7 @@ describe('con la primera ronda de la NBA casi acabada y series de la siguiente y
       ties: [{ home: 'Spurs', away: 'Thunder', winner: null, matchIds: [4] }],
     },
   ] as KnockoutRound[];
-  const board = (picks: (string | null)[][], onPick?: () => void) => (
+  const board = (picks: (string | null)[][], onPick?: () => void, nextLockAt?: string) => (
     <KnockoutDrawBoard
       rounds={nba}
       matches={[]}
@@ -130,6 +130,7 @@ describe('con la primera ronda de la NBA casi acabada y series de la siguiente y
       picks={picks}
       onPick={onPick}
       isLocked={(round) => round === 0}
+      nextLockAt={nextLockAt}
     />
   );
   const open = () => screen.getByRole('tab', { selected: true }).textContent;
@@ -158,6 +159,11 @@ describe('con la primera ronda de la NBA casi acabada y series de la siguiente y
     fireEvent.click(screen.getByRole('tab', { name: '1.ª ronda' }));
     rerender(board([[], [null], [null]], () => {}));
     expect(open()).toBe('1.ª ronda');
+  });
+
+  it('una serie dice su cierre, que con margen es antes de empezar', () => {
+    render(board([[], [null], [null]], () => {}, '2027-04-20T21:00:00+02:00'));
+    expect(screen.getByRole('status')).toHaveTextContent(/^Cierra .*20 abr.*Falta 1 por decidir/);
   });
 
   it('con una sola serie por conocer dice «Falta 1»', () => {
