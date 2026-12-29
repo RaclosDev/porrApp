@@ -96,6 +96,30 @@ describe('GrandPrixPage sin conexión', () => {
     expect(draft()).toBeNull();
   });
 
+  it('dos carreras guardadas seguidas salen una tras otra', async () => {
+    const second = { ...(board(pick) as { grandsPrix: object[] }).grandsPrix[0], id: 6 };
+    const both = { ...(board(pick) as object), grandsPrix: [] as object[] };
+    both.grandsPrix = [
+      { ...second, id: 5 },
+      { ...second, name: 'GP de Japón' },
+    ];
+    vi.mocked(api.fetchGrandPrixBoard).mockResolvedValue(both as never);
+    let answer = () => {};
+    vi.mocked(api.saveGrandPrixPick).mockImplementation(
+      () => new Promise((resolve) => (answer = () => resolve(both as never))),
+    );
+    await open();
+    fireEvent.click(screen.getByRole('button', { name: /GP de Japón/ }));
+    for (const menu of screen.getAllByRole('button', { name: /^Pole/ })) chooseOption(menu, '1');
+    for (const button of screen.getAllByRole('button', { name: 'Cambiar predicción' }))
+      fireEvent.click(button);
+
+    await waitFor(() => expect(api.saveGrandPrixPick).toHaveBeenCalledTimes(1));
+    await act(async () => answer());
+    await waitFor(() => expect(api.saveGrandPrixPick).toHaveBeenCalledTimes(2));
+    await act(async () => answer());
+  });
+
   it('salir sin guardar descarta lo elegido: no se envía al volver la red', async () => {
     const view = await open();
     act(() => onlineManager.setOnline(false));

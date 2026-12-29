@@ -76,7 +76,17 @@ export async function drawRanking({
   /** Reparte el texto en líneas que caben en `width`. */
   const wrap = (text: string, font: string, width: number) => {
     ctx.font = font;
-    return text.split(' ').reduce<string[]>((lines, word) => {
+    // Una palabra más ancha que la tarjeta se parte.
+    const words = text.split(' ').flatMap((word) => {
+      const parts = [''];
+      for (const letter of word) {
+        const last = parts[parts.length - 1];
+        if (last && ctx.measureText(last + letter).width > width) parts.push(letter);
+        else parts[parts.length - 1] = last + letter;
+      }
+      return parts;
+    });
+    return words.reduce<string[]>((lines, word) => {
       const longer = lines.length ? `${lines[lines.length - 1]} ${word}` : word;
       if (!lines.length || ctx.measureText(longer).width > width) lines.push(word);
       else lines[lines.length - 1] = longer;

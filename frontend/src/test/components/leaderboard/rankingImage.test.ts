@@ -66,3 +66,12 @@ it('sin puntos no hay podio, y una liga enorme no pasa del tope de Safari', asyn
   expect(texts).toContain('Jugador 399');
   expect(canvas.width * canvas.height).toBeLessThanOrEqual(16_000_000);
 });
+
+it('un nombre largo sin espacios se parte y no se sale de su cromo', async () => {
+  const name = 'Supercalifragilisticoespialidoso';
+  await draw([row(1, name, 150, 1), row(2, 'Elena', 120, 2)]);
+  const pieces = texts.filter((text) => text.length > 2 && name.toUpperCase().includes(text));
+  expect(pieces.join('')).toBe(name.toUpperCase());
+  // El primero mide 220 con 34 de margen, y cada letra de la prueba, 10.
+  pieces.forEach((piece) => expect(piece.length * 10).toBeLessThanOrEqual(186));
+});

@@ -105,6 +105,11 @@ describe('predicción de zonas', () => {
     open();
     fireEvent.click(team('Porto'));
     expect(screen.getByRole('status')).toHaveTextContent('«Octavos» está llena');
+    // Sin tapar cómo va el guardado.
+    fireEvent.click(team('Betis'));
+    fireEvent.click(team('Betis'));
+    fireEvent.click(team('Porto'));
+    expect(screen.getByRole('status')).toHaveTextContent(/está llena.*(Guardando|Guardado)/);
 
     fireEvent.click(screen.getByRole('tab', { name: /Playoff/ }));
     fireEvent.click(team('Porto'));
@@ -115,5 +120,16 @@ describe('predicción de zonas', () => {
     open(picker({ locked: true }));
     expect(screen.getByText('Predicción cerrada')).toBeInTheDocument();
     expect(team('Betis')).toBeDisabled();
+  });
+
+  it('terminada la fase regular dice qué equipos acertaste, también el deducido', () => {
+    const data = picker({ locked: true });
+    const [table] = data.tables;
+    const finals = ['direct', 'out', 'playoff'];
+    table.teams = table.teams.map((item, index) => ({ ...item, finalZone: finals[index] }));
+    open(data);
+    expect(team('Betis')).toHaveTextContent('Octavos, acertada');
+    // Sin las demás zonas completas no se deduce ninguna.
+    expect(team('Porto')).not.toHaveTextContent(/acertada|fallada/);
   });
 });

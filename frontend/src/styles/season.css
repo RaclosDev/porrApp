@@ -162,6 +162,9 @@
   }
 
   .season-zones-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
     padding: 2px 8px;
     border-radius: 999px;
     font-size: 0.75rem;
@@ -184,5 +187,12 @@
 
   .season-zones-team[data-deduced='true'] .season-zones-tag {
     font-style: italic;
+  }
+
+  /* Zona fallada: en gris, para que destaquen las acertadas. */
+  .season-zones-team[data-hit='false'] .season-zones-tag {
+    color: var(--text-muted);
+    background: none;
+    box-shadow: inset 0 0 0 1px var(--border-color);
   }
 }

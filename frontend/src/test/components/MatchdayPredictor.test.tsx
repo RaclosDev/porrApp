@@ -3,7 +3,7 @@ import { appStateWith, group, matchdayFixture } from '../context/fixtures';
 import type { MatchdaySubmissionResult } from '../../types/api';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import MatchdayPredictor from '../../pages/MatchdayPredictor';
 import { hasLiveMatch } from '../../utils/matchday';
@@ -103,6 +103,26 @@ describe('matchday editing and navigation', () => {
         'true',
       ),
     );
+  });
+
+  it('«Volver» de las predicciones de otra persona no la deja en el historial', async () => {
+    const Where = () => <output>{JSON.stringify(useLocation().state)}</output>;
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter
+          initialEntries={[
+            { pathname: '/jornadas', state: { focus: { userId: 9, name: 'Dani' }, otro: 1 } },
+          ]}
+        >
+          <MatchdayPredictor />
+          <Where />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Volver' }));
+
+    expect(screen.queryByRole('button', { name: 'Volver' })).toBeNull();
+    expect(document.querySelector('output')).toHaveTextContent(/^{"otro":1}$/);
   });
 
   it('only offers 1X2 picks, without score inputs', async () => {

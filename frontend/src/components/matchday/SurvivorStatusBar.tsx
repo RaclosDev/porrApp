@@ -38,7 +38,7 @@ export default function SurvivorStatusBar({
     ) : null;
   const unit = weeks ? 'semana' : 'jornada';
   const survived = status.survived;
-  const used = status.picks.map((pick) => pick.teamName).filter(Boolean);
+  const used = status.picks.map((pick) => !pick.cancelled && pick.teamName).filter(Boolean);
   const round = status.eliminatedRound;
   const lives = status.lives ?? 1;
   const livesLeft = status.livesLeft ?? lives;

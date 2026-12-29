@@ -142,4 +142,13 @@ describe('FixtureCard de tenis', () => {
     expect(screen.getByText('En juego')).toBeInTheDocument();
     expect(screen.getByLabelText('Juegos de Carlos Alcaraz por set')).toHaveTextContent('42');
   });
+
+  it('deja sitio a un tie-break de dos cifras en las dos filas', () => {
+    renderCard({ finished: true, winnerSign: '1', displayClock: '7-6(12) 6-4' }, EMPTY, true);
+    for (const name of ['Jannik Sinner', 'Carlos Alcaraz']) {
+      const [first, second] = screen.getByLabelText(`Juegos de ${name} por set`).children;
+      expect(first).toHaveClass('has-long-tiebreak');
+      expect(second).not.toHaveClass('has-long-tiebreak');
+    }
+  });
 });

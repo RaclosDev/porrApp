@@ -74,3 +74,23 @@ describe('reglas de superviviente', () => {
     expect(screen.getByText(/Un ganador por jornada, sin repetir/)).toBeInTheDocument();
   });
 });
+
+it('avisa si clavar el marcador da menos que el signo, solo al editar y sin impedirlo', () => {
+  const scoring: LeagueScoring = { ...survivor(), poolFormat: 'MATCH_DAY' };
+  const draft = { ...toDraft(DEFAULT_SCORING), exactScorePoints: '2', correctSignPoints: '3' };
+  const warning = 'Vale menos que acertar solo el signo.';
+  const view = (value: typeof draft) => (
+    <ScoringRulesPanel scoring={scoring} draft={value} onChange={vi.fn()} />
+  );
+  const { rerender } = render(view(draft));
+  expect(screen.getByText(warning)).toBeInTheDocument();
+  expect(draftToRules(draft, 1000)).not.toBeNull();
+
+  rerender(view({ ...draft, exactScorePoints: '3' }));
+  expect(screen.queryByText(warning)).toBeNull();
+  // Solo a 1X2 el exacto no cuenta.
+  rerender(view({ ...draft, scorePrediction: '0' }));
+  expect(screen.queryByText(warning)).toBeNull();
+  rerender(<ScoringRulesPanel scoring={{ ...scoring, rules: draftToRules(draft, 1000)! }} />);
+  expect(screen.queryByText(warning)).toBeNull();
+});

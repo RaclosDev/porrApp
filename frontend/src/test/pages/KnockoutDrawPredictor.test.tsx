@@ -300,4 +300,29 @@ describe('KnockoutDrawPredictor', () => {
     await waitFor(() => expect(pressed('Real Madrid')).toHaveAttribute('aria-pressed', 'true'));
     expect(pressed('Benfica')).toHaveAttribute('aria-pressed', 'false');
   });
+
+  it('al guardar enseña el cruce que otro dispositivo cambió mientras tanto', async () => {
+    localStorage.clear();
+    const prediction = (picks: (string | null)[]) =>
+      ({ key: '7', data: { customRounds: [picks], champion: null } }) as never;
+    vi.mocked(api.fetchCustomLockState).mockResolvedValue(lockState());
+    vi.mocked(leaguePredictions.useMyLeaguePrediction).mockReturnValue(
+      prediction(['Juventus', null]),
+    );
+    // El otro dispositivo puso al Galatasaray y el servidor mezcla cruce a cruce.
+    vi.mocked(api.createPrediction).mockImplementation(async () => {
+      vi.mocked(leaguePredictions.useMyLeaguePrediction).mockReturnValue(
+        prediction(['Galatasaray', 'Benfica']),
+      );
+      return undefined as never;
+    });
+    renderPredictor();
+    const pressed = (name: string) => screen.getByRole('button', { name: new RegExp(name) });
+    await screen.findByRole('tab', { name: 'Playoff' });
+    fireEvent.click(pressed('Benfica'));
+
+    await waitFor(() => expect(pressed('Galatasaray')).toHaveAttribute('aria-pressed', 'true'));
+    expect(pressed('Benfica')).toHaveAttribute('aria-pressed', 'true');
+    expect(api.createPrediction).toHaveBeenCalledTimes(1);
+  });
 });

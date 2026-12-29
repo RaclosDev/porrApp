@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   clearAllDrafts,
+  clearGroupDrafts,
   draftKey,
   readDraft,
   readJsonDraft,
@@ -10,6 +11,18 @@ import {
 import { defaultBracketState, useAppStore } from '../../store/useAppStore';
 
 describe('borradores por usuario', () => {
+  it('salir de una liga no borra los borradores de otra cuenta', () => {
+    writeDraft('knockout', '5', '1', { a: 1 });
+    writeDraft('knockout', '5', '2', { b: 1 });
+    writeDraft('knockout', '15', '1', { c: 1 });
+
+    clearGroupDrafts('5', '1');
+
+    expect(readDraft('knockout', '5', '1')).toBeNull();
+    expect(readDraft('knockout', '5', '2')).not.toBeNull();
+    expect(readDraft('knockout', '15', '1')).not.toBeNull();
+  });
+
   beforeEach(() => {
     localStorage.clear();
   });

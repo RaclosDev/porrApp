@@ -467,12 +467,14 @@
     flex-wrap: wrap;
   }
 
+  /* El podio siempre en su línea: en la misma que el nombre solo cabía a veces. */
   .gp-done-copy {
-    flex: 1 1 140px;
+    flex: 1 0 100%;
   }
 
   .gp-done-podium {
     display: flex;
+    flex: 1;
     flex-wrap: wrap;
     align-items: center;
     gap: 6px 10px;

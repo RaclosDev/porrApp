@@ -51,7 +51,7 @@ export default function MatchdaySummary({
         onChange={onSelect}
         items={matchdays.map((option) => ({
           value: option.label,
-          label: `${displayRoundLabel(option.label)}${option.current ? ' · actual' : ''}`,
+          label: `${displayRoundLabel(option.label)}${option.current && !option.finished ? ' · actual' : ''}`,
         }))}
       />
 

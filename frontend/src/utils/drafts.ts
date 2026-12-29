@@ -64,11 +64,11 @@ const draftKeys = () => safeLocal.keys().filter((key) => key.startsWith(DRAFT_PR
 export const hasUnsentDrafts = (userId: string): boolean =>
   draftKeys().some((key) => key.includes(`_u${userId}_g`) && !/bracket|groups|adv/.test(key));
 
-/** Borra los borradores de una liga, de cualquier usuario (al salir de ella o si se borra). */
-export function clearGroupDrafts(groupId: string): void {
+/** Borra los borradores de `userId` en una liga (al salir de ella o si se borra); los de otra cuenta no se tocan. */
+export function clearGroupDrafts(groupId: string, userId: string): void {
   if (!groupId) return;
   draftKeys()
-    .filter((key) => key.endsWith(`_g${groupId}`))
+    .filter((key) => key.endsWith(`_u${userId || ANONYMOUS}_g${groupId}`))
     .forEach((key) => safeLocal.removeItem(key));
   (['matchday', 'bracket', 'groups', 'advancing'] as const).forEach((kind) =>
     safeLocal.removeItem(legacyDraftKey(kind, groupId)),

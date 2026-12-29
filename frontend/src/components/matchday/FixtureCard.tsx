@@ -273,7 +273,10 @@ export default function FixtureCard({
                   const own = side === 'home' ? set.home : set.away;
                   const rival = side === 'home' ? set.away : set.home;
                   return (
-                    <span key={index} className={`md-set-game${own > rival ? ' is-won' : ''}`}>
+                    <span
+                      key={index}
+                      className={`md-set-game${own > rival ? ' is-won' : ''}${(set.tiebreak ?? 0) > 9 ? ' has-long-tiebreak' : ''}`}
+                    >
                       {own}
                       {set.tiebreak != null && own < rival && <sup>{set.tiebreak}</sup>}
                     </span>

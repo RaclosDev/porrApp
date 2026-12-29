@@ -65,3 +65,15 @@ it('sin empezar da la fecha; con algo jugado dice «En juego» y cómo se decidi
   expect(screen.getByRole('status')).toHaveTextContent('En juego.');
   expect(screen.getByText('4-2 en penaltis')).toBeInTheDocument();
 });
+
+it('sin fecha dice solo que está por confirmar', () => {
+  const open = [{ ...rounds[0], ties: rounds[0].ties.map((tie) => ({ ...tie, winner: null })) }];
+  const undated = [1, 2, 3, 4].map((id) => leg(id, { date: null }));
+  const board = (onPick?: () => void) => (
+    <KnockoutDrawBoard rounds={open} matches={undated} logos={{}} onPick={onPick} />
+  );
+  const { rerender } = render(board(() => {}));
+  expect(screen.getByRole('status')).toHaveTextContent(/^Fecha por confirmar$/);
+  rerender(board());
+  expect(screen.getByRole('status')).toHaveTextContent(/^Fecha por confirmar$/);
+});

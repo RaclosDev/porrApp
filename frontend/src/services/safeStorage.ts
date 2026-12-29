@@ -3,6 +3,17 @@
  * se queda en memoria hasta cerrar la página, así que la app arranca y se puede entrar igual.
  */
 const memory = new Map<string, string>();
+let changed = () => {};
+
+/** Avisa (a un solo sitio) cuando algo se queda en memoria o deja de estarlo. */
+export const onMemoryChange = (listener: () => void) => {
+  changed = listener;
+  return () => {
+    changed = () => {};
+  };
+};
+/** Hay borradores que se perderán al cerrar la app. */
+export const hasUnkeptDrafts = () => [...memory.keys()].some((key) => key.startsWith('draft_'));
 
 /** El almacenamiento del navegador, o null si está bloqueado (solo leer la propiedad ya lanza). */
 function browserStorage(): Storage | null {
@@ -29,16 +40,17 @@ export const safeLocal = {
       const storage = browserStorage();
       if (storage) {
         storage.setItem(key, value);
-        memory.delete(key);
+        if (memory.delete(key)) changed();
         return;
       }
     } catch {
       /* lleno o bloqueado: a memoria */
     }
     memory.set(key, value);
+    changed();
   },
   removeItem(key: string): void {
-    memory.delete(key);
+    if (memory.delete(key)) changed();
     try {
       browserStorage()?.removeItem(key);
     } catch {
