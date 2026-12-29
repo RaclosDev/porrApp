@@ -88,6 +88,35 @@ it('al cerrarse algo olvida las predicciones ajenas pedidas antes', async () => 
   unmount();
 });
 
+it('quien movió un partido, cerrado ya para él, las vuelve a pedir cuando se cierra para todos', async () => {
+  vi.useFakeTimers();
+  const lock = (locked: boolean, nextLockAt: string | null) => ({
+    mode: 'PER_MATCH',
+    lockedGroups: [],
+    lockedPicks: [[locked]],
+    fullyLocked: locked,
+    nextLockAt,
+  });
+  const soon = new Date(Date.now() + 10_000).toISOString();
+  vi.mocked(fetchCustomLockState)
+    .mockReset()
+    .mockResolvedValueOnce({ ...lock(true, null), shared: lock(false, soon) } as never)
+    .mockResolvedValue({ ...lock(true, null), shared: null } as never);
+  const client = new QueryClient();
+  const key = queryKeys.predictions('7');
+  client.setQueryData(key, ['antes']);
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  const { unmount } = renderHook(() => useCustomLock('7'), { wrapper });
+
+  await act(() => vi.advanceTimersByTimeAsync(9_000));
+  expect(client.getQueryData(key)).toEqual(['antes']);
+  await act(() => vi.advanceTimersByTimeAsync(3_000));
+  expect(client.getQueryData(key)).toBeUndefined();
+  unmount();
+});
+
 it('si se cerró algo con la pantalla cerrada, al volver no espera al minuto', async () => {
   const state = (nextLockAt: string | null) =>
     ({ mode: 'PER_MATCH', lockedGroups: [], lockedPicks: [[!nextLockAt]], nextLockAt }) as never;
