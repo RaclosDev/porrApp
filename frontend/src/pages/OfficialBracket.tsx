@@ -244,21 +244,7 @@ function GroupStageOfficialBracket() {
         <div key="cuadro" className={tabSlide}>
           {featuredMatch && <FeaturedMatchBanner featuredMatch={featuredMatch} />}
 
-          <div className="flex flex-col items-center mb-2.5 relative z-[50]">
-            {activePanel && (
-              <BracketInfoPanel
-                activePanel={activePanel}
-                setActivePanel={setActivePanel}
-                matchRadar={matchRadar}
-                topScorers={topScorers}
-                topScorersLoading={topScorersLoading}
-                topScorersError={topScorersError}
-                refreshTopScorers={refreshTopScorers}
-              />
-            )}
-          </div>
-
-          <div>
+          <div className="pt-2.5">
             <BracketCanvas
               roundLabels={KNOCKOUT_ROUND_LABELS}
               leftRounds={leftRounds}
@@ -277,6 +263,18 @@ function GroupStageOfficialBracket() {
             />
           </div>
         </div>
+      )}
+
+      {activePanel && (
+        <BracketInfoPanel
+          activePanel={activePanel}
+          setActivePanel={setActivePanel}
+          matchRadar={matchRadar}
+          topScorers={topScorers}
+          topScorersLoading={topScorersLoading}
+          topScorersError={topScorersError}
+          refreshTopScorers={refreshTopScorers}
+        />
       )}
     </section>
   );

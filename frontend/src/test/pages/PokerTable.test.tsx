@@ -186,6 +186,58 @@ it('apuntarse desde el enlace a un torneo en curso da un solo aviso', async () =
   expect(screen.queryByRole('dialog', { name: 'Te invitan a un torneo' })).toBeNull();
 });
 
+it('una casilla vacía de «Preparar torneo» sigue vacía al recargar', async () => {
+  league = leagueWith([]);
+  const first = show('/poker/mesa?nuevo=1');
+  setValue(await screen.findByLabelText('Entrada (€)'), '');
+  first.unmount();
+  const second = show('/poker/mesa?nuevo=1');
+  const buyIn = await screen.findByLabelText('Entrada (€)');
+  expect(buyIn).toHaveValue('');
+  expect(buyIn).toBeInvalid();
+  setValue(buyIn, '5');
+  fireEvent.click(await button('Siguiente'));
+  const unlimited = () => screen.findByLabelText('Recompras sin límite');
+  if (!(screen.getByLabelText('Activar recompras') as HTMLInputElement).checked) {
+    fireEvent.click(screen.getByLabelText('Activar recompras'));
+  }
+  if (((await unlimited()) as HTMLInputElement).checked) fireEvent.click(await unlimited());
+  setValue(screen.getByLabelText('Recompras por jugador'), '');
+  setValue(screen.getAllByLabelText('Importe (€)')[0], '');
+  expect(screen.getByText(/^– € → /)).toBeInTheDocument();
+  second.unmount();
+  show('/poker/mesa?nuevo=1');
+  expect(await unlimited()).not.toBeChecked();
+  expect(screen.getByLabelText('Recompras por jugador')).toBeInvalid();
+});
+
+it.each([
+  ['el lápiz', () => screen.getByRole('button', { name: 'Editar el torneo' })],
+  ['la pestaña de otro torneo', () => screen.getAllByRole('tab')[1]],
+])('con el reparto a medio cambiar, %s pregunta antes de perderlo', async (_, target) => {
+  league = leagueWith([live, { ...live, id: live.id + 1 }]);
+  show();
+  fireEvent.click(await button('Cambiar reparto'));
+  const first = () => screen.queryByLabelText('Puesto 1 (%)');
+  setValue(first()!, '61');
+  vi.mocked(confirmAction).mockResolvedValueOnce(false);
+  await act(async () => void fireEvent.click(target()));
+  expect(confirmAction).toHaveBeenCalledOnce();
+  expect(first()).toHaveValue(61);
+  vi.mocked(confirmAction).mockResolvedValueOnce(true);
+  await act(async () => void fireEvent.click(target()));
+  await waitFor(() => expect(first()).toBeNull());
+});
+
+it('sin cambios en el reparto, el lápiz abre la edición sin preguntar', async () => {
+  league = leagueWith([live]);
+  show();
+  fireEvent.click(await button('Cambiar reparto'));
+  fireEvent.click(await button('Editar el torneo'));
+  expect(await screen.findByRole('heading', { name: 'Editar torneo en juego' })).toBeVisible();
+  expect(confirmAction).not.toHaveBeenCalled();
+});
+
 it('recargar a mitad de «Preparar torneo» conserva lo escrito y el paso, y «Volver» lo borra', async () => {
   league = leagueWith([]);
   const first = show('/poker/mesa?nuevo=1');

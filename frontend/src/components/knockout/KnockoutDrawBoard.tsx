@@ -1,4 +1,6 @@
-import { Fragment, useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useMemo, type ReactNode } from 'react';
+import { useSession } from '../../context/leagueData';
+import { useKeptChoice } from '../../hooks/useKeptChoice';
 import type { KnockoutRound, KnockoutTie } from '../../services/api';
 import type { Match } from '../../types/api';
 import { TeamSlot } from '../BracketCanvas';
@@ -111,8 +113,10 @@ export default function KnockoutDrawBoard({
   nextLockAt = null,
   ownPicks = true,
 }: Props) {
-  const [selected, setSelected] = useState<number | null>(null);
-  const active = Math.min(selected ?? defaultKnockoutRound(rounds), Math.max(0, rounds.length - 1));
+  const { activeGroupId } = useSession();
+  const [chosenRound, setChosenRound] = useKeptChoice('ronda', activeGroupId);
+  const chosen = rounds.findIndex((item) => item.round === chosenRound);
+  const active = chosen >= 0 ? chosen : defaultKnockoutRound(rounds);
   // La ronda entra por el lado hacia el que se navega.
   const slide = useSlideDirection(active);
   const byId = useMemo(() => new Map(matches.map((match) => [match.id, match])), [matches]);
@@ -299,7 +303,7 @@ export default function KnockoutDrawBoard({
           label: knockoutRoundTitle(item.round, isSeriesRound(item), true),
         }))}
         value={round.round}
-        onChange={(id) => setSelected(rounds.findIndex((item) => item.round === id))}
+        onChange={setChosenRound}
       />
 
       <section

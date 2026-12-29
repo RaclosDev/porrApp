@@ -29,6 +29,14 @@ const FILTERS: { id: ResultFilter; label: string }[] = [
   { id: 'ALL', label: 'Todos' },
 ];
 
+/** Lo tecleado en un partido y aún sin guardar. */
+interface TypedResult {
+  home?: string;
+  away?: string;
+  winnerId?: string;
+}
+const NOTHING_TYPED: TypedResult = {};
+
 /** Marcador de cada partido y, en eliminatorias empatadas, el ganador del desempate. */
 export default function CustomResultsTab({
   group,
@@ -80,6 +88,12 @@ export default function CustomResultsTab({
       : null;
   };
   const [filter, setFilter] = useState<ResultFilter>(pending ? 'PENDING' : 'ALL');
+  // Aquí y no en cada fila: al cambiar el filtro, la fila se va y lo escrito tiene que seguir.
+  const [typed, setTyped] = useState<Record<number, TypedResult>>({});
+  useSectionDraft(
+    'results',
+    playable.some((match) => Object.keys(typed[match.id] ?? NOTHING_TYPED).length > 0),
+  );
   const visible = playable.filter((match) =>
     filter === 'ALL' ? true : filter === 'DONE' ? match.finished : !match.finished,
   );
@@ -149,6 +163,8 @@ export default function CustomResultsTab({
                     key={match.id}
                     group={group}
                     match={match}
+                    typed={typed[match.id] ?? NOTHING_TYPED}
+                    setTyped={(next) => setTyped((all) => ({ ...all, [match.id]: next }))}
                     predicted={predicted}
                     beforeSaving={beforeSaving}
                     save={save}
@@ -166,12 +182,17 @@ export default function CustomResultsTab({
 function ResultRow({
   group,
   match,
+  typed,
+  setTyped,
   predicted,
   beforeSaving,
   save,
 }: {
   group: Group;
   match: Match;
+  /** Solo lo tecleado aquí: lo demás es lo del servidor, que puede cambiar otro administrador. */
+  typed: TypedResult;
+  setTyped: (typed: TypedResult) => void;
   predicted: boolean;
   /** Pregunta de lo que no se ve al guardar ese resultado, o null si no hay nada que avisar. */
   beforeSaving: (match: Match, home: number, away: number) => Promise<boolean> | null;
@@ -179,9 +200,6 @@ function ResultRow({
 }) {
   const savedWinner =
     match.winner && match.winner === match.away ? match.away_team_id : match.home_team_id;
-  // Solo lo tecleado aquí: lo demás es lo del servidor, que puede cambiar otro administrador.
-  const [typed, setTyped] = useState<{ home?: string; away?: string; winnerId?: string }>({});
-  useSectionDraft(`result-${match.id}`, Object.keys(typed).length > 0);
   const [confirming, setConfirming] = useState(false);
   const saved = {
     home: match.homeScore?.toString() ?? '',
@@ -192,7 +210,7 @@ function ResultRow({
         : '',
   };
   const { home, away, winnerId } = { ...saved, ...typed };
-  const edit = (change: typeof typed) => {
+  const edit = (change: TypedResult) => {
     const next = { ...saved, ...typed, ...change };
     const same = (Object.keys(saved) as (keyof typeof saved)[]).every(
       (field) => next[field] === saved[field],

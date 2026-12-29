@@ -1,6 +1,7 @@
-import { render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { expect, it } from 'vitest';
 import KnockoutDrawBoard from '../../components/knockout/KnockoutDrawBoard';
+import { useAppStore } from '../../store/useAppStore';
 import type { KnockoutRound } from '../../services/api';
 import type { Match } from '../../types/api';
 
@@ -76,4 +77,20 @@ it('sin fecha dice solo que está por confirmar', () => {
   expect(screen.getByRole('status')).toHaveTextContent(/^Fecha por confirmar$/);
   rerender(board());
   expect(screen.getByRole('status')).toHaveTextContent(/^Fecha por confirmar$/);
+});
+
+it('al recargar o volver atrás sigue en la ronda elegida; al entrar de nuevo, en la suya', () => {
+  const two = [...rounds, { round: 'r16', drawn: false, expectedTies: 1, ties: [] }];
+  const board = () => {
+    cleanup();
+    render(<KnockoutDrawBoard rounds={two as KnockoutRound[]} matches={[]} logos={{}} />);
+    return screen.getAllByRole('tab').map((tab) => tab.getAttribute('aria-selected'));
+  };
+  useAppStore.setState({ activeGroupId: '7' });
+  window.history.replaceState(null, '');
+  expect(board()).toEqual(['true', 'false']);
+  fireEvent.click(screen.getAllByRole('tab')[1]);
+  expect(board()).toEqual(['false', 'true']);
+  window.history.replaceState(null, '');
+  expect(board()).toEqual(['true', 'false']);
 });
