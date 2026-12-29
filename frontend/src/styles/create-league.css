@@ -302,6 +302,14 @@
     }
   }
 
+  /* A 320 ni así: la ilustración pasa encima del nombre. */
+  @media (max-width: 349px) {
+    .create-league-sport {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+  }
+
   .create-league-sport-body {
     display: flex;
     flex-direction: column;

@@ -11,9 +11,11 @@ import {
 import { errorMessage } from '../../utils/errors';
 import { isAndroidApp } from '../../services/androidApp';
 import {
+  isNativeActivationPending,
   NATIVE_PUSH_CHANGED,
   nativePushActive,
   openAppNotificationSettings,
+  settleNativeActivation,
 } from '../../services/nativePush';
 import {
   pushPromptDue,
@@ -22,6 +24,16 @@ import {
 } from '../../services/pushPrompt';
 
 export const PUSH_CONFIG_QUERY_KEY = ['push-config'] as const;
+
+/** Al volver de activar los avisos en la app, dice una vez si el móvil ha quedado registrado. */
+function reportActivation(registered: boolean): void {
+  if (!isNativeActivationPending()) return;
+  settleNativeActivation();
+  // Estas dos pantallas ya lo dicen ellas.
+  if (/^\/(activar-avisos|tester-android)\/?$/.test(window.location.pathname)) return;
+  if (registered) toast.success('Avisos activados en este móvil.');
+  else toast.error('El móvil no ha quedado registrado. Inténtalo otra vez en Cuenta → Avisos.');
+}
 
 /**
  * Recordatorios de predicción: los avisos vienen activados en la cuenta, pero el navegador exige
@@ -134,7 +146,7 @@ export default function PushReminderPrompt({
     };
   }, []);
   useEffect(() => {
-    if (!enabled || !publicKey) return;
+    if (!publicKey || (!enabled && !isNativeActivationPending())) return;
     let disposed = false;
     let inFlight = false;
     let lastSuccess: number | null = null;
@@ -159,9 +171,12 @@ export default function PushReminderPrompt({
       inFlight = true;
       try {
         // Sin registrar (la app aún no tiene su token) se vuelve a probar al volver a ella.
-        if (await syncThisDevice(publicKey)) lastSuccess = Date.now();
+        const registered = await syncThisDevice(publicKey);
+        if (registered) lastSuccess = Date.now();
         retryDelay = 30_000;
+        reportActivation(registered);
       } catch {
+        reportActivation(false);
         // Una caída de red no debe dejar el dispositivo sin registrar toda la sesión.
         if (!disposed) {
           retryTimer = setTimeout(() => void sync(), retryDelay);

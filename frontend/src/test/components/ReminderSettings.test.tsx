@@ -5,6 +5,7 @@ import ReminderSettings from '../../components/ReminderSettings';
 import { fetchPushConfig, setPushPreferences } from '../../services/api';
 import { enablePush, needsIosInstall, notificationPermission, testPush } from '../../services/push';
 import { isAndroidApp, openAndroidNotificationSettings } from '../../services/androidApp';
+import { nativePushActive } from '../../services/nativePush';
 
 vi.mock('../../services/androidApp', () => ({
   isAndroidApp: vi.fn(() => false),
@@ -14,7 +15,7 @@ vi.mock('../../services/nativePush', async () => {
   const android = await import('../../services/androidApp');
   return {
     NATIVE_PUSH_CHANGED: 'porrapp:avisos-nativos',
-    nativePushActive: () => false,
+    nativePushActive: vi.fn(() => false),
     syncNativeDevice: vi.fn(),
     openAppNotificationSettings: () =>
       (
@@ -47,6 +48,68 @@ beforeEach(() => {
   });
   vi.mocked(setPushPreferences).mockResolvedValue(undefined);
   vi.mocked(isAndroidApp).mockReturnValue(false);
+  vi.mocked(nativePushActive).mockReturnValue(false);
+});
+
+const allOn = {
+  publicKey: 'KEY',
+  remindersEnabled: true,
+  memberJoinedEnabled: true,
+  matchdayFinishedEnabled: true,
+  pokerEnabled: true,
+  boardGamesEnabled: true,
+};
+const show = () =>
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ReminderSettings />
+    </QueryClientProvider>,
+  );
+
+it.each(['denied', 'unsupported'] as const)(
+  'el recordatorio, que también va por correo, se guarda con los avisos %s',
+  async (permission) => {
+    vi.mocked(notificationPermission).mockReturnValue(permission);
+    vi.mocked(fetchPushConfig).mockResolvedValue({ ...allOn, remindersEnabled: false });
+    show();
+    const reminder = await screen.findByRole('checkbox', { name: /^Recordarme/ });
+    expect(screen.queryByText(/va a tu correo/)).toBeNull();
+
+    fireEvent.click(reminder);
+
+    await waitFor(() =>
+      expect(setPushPreferences).toHaveBeenCalledWith({ remindersEnabled: true }),
+    );
+    expect(reminder).toBeChecked();
+    expect(screen.getByText(/va a tu correo/)).toBeInTheDocument();
+    expect(enablePush).not.toHaveBeenCalled();
+  },
+);
+
+it('si el recordatorio no se puede guardar, la casilla vuelve atrás', async () => {
+  vi.mocked(notificationPermission).mockReturnValue('denied');
+  vi.mocked(setPushPreferences).mockRejectedValueOnce(new Error('caído'));
+  vi.mocked(fetchPushConfig).mockResolvedValue({ ...allOn, remindersEnabled: false });
+  show();
+  const reminder = await screen.findByRole('checkbox', { name: /^Recordarme/ });
+
+  fireEvent.click(reminder);
+
+  await waitFor(() => expect(reminder).not.toBeChecked());
+});
+
+it('en la app guarda la casilla antes de ir a dar el permiso, que recarga la página', async () => {
+  vi.mocked(isAndroidApp).mockReturnValue(true);
+  vi.mocked(nativePushActive).mockReturnValue(true);
+  vi.mocked(notificationPermission).mockReturnValue('default');
+  vi.mocked(enablePush).mockReturnValueOnce(new Promise<boolean>(() => {}));
+  vi.mocked(fetchPushConfig).mockResolvedValue({ ...allOn, pokerEnabled: false });
+  show();
+
+  fireEvent.click(await screen.findByRole('checkbox', { name: /póker/ }));
+
+  await waitFor(() => expect(setPushPreferences).toHaveBeenCalledWith({ pokerEnabled: true }));
+  expect(enablePush).toHaveBeenCalledWith('KEY');
 });
 
 it('in the Android app with notifications off, opens the phone settings', async () => {
@@ -78,6 +141,7 @@ it('in the Android app with notifications off, opens the phone settings', async 
   fireEvent.click(screen.getByRole('checkbox', { name: /cuando alguien/i }));
   await waitFor(() => expect(openAndroidNotificationSettings).toHaveBeenCalledTimes(2));
   expect(enablePush).not.toHaveBeenCalled();
+  expect(setPushPreferences).toHaveBeenCalledWith({ memberJoinedEnabled: true });
 });
 
 it('tests only this device and distinguishes acceptance from display', async () => {

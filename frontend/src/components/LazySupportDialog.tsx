@@ -1,6 +1,7 @@
-import { lazy, Suspense, useState, type ComponentProps } from 'react';
+import { Suspense, useState, type ComponentProps } from 'react';
+import { lazyPage } from '../services/chunkReload';
 
-const SupportDialog = lazy(() => import('./SupportDialog'));
+const SupportDialog = lazyPage(() => import('./SupportDialog'));
 
 /**
  * El diálogo de apoyo (escena del bar, crupier, mesa de póker y sus sonidos) pesa y casi nadie lo
