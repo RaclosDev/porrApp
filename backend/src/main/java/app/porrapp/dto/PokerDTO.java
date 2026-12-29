@@ -407,8 +407,12 @@ public final class PokerDTO {
         }
     }
 
-    /** {@code separable}: su cuenta ya dijo quién es y la administración puede corregirlo. */
-    public record Player(long id, String name, boolean guest, Long userId, String avatarUrl, boolean separable) {
+    /**
+     * {@code separable}: su cuenta ya dijo quién es y la administración puede corregirlo. {@code left}: tiene cuenta,
+     * pero ya no está en la liga (se fue o lo expulsaron).
+     */
+    public record Player(long id, String name, boolean guest, Long userId, String avatarUrl, boolean separable,
+                         boolean left) {
     }
 
     public record Result(long playerId, String name, int place, long paidCents, long prizeCents,

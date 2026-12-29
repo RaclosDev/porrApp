@@ -35,6 +35,26 @@ class PokerClockNotificationsTest {
     }
 
     @Test
+    void theNewTournamentNoticeOpensThatTournament() {
+        var admin = UserAccount.builder().id(7L).googleEmail("admin@example.invalid").build();
+        var league = League.builder().id(1L).name("Sábados").kind(League.KIND_POKER).adminUser(admin).build();
+        when(users.findByGoogleEmail(admin.getGoogleEmail())).thenReturn(Optional.of(admin));
+        when(memberships.existsById(new Membership.MembershipId(7L, 1L))).thenReturn(true);
+        when(leagues.findWithLockById(1L)).thenReturn(Optional.of(league));
+        when(sessions.save(org.mockito.ArgumentMatchers.any())).thenAnswer(call -> {
+            call.<PokerSession>getArgument(0).setId(3L);
+            return call.getArgument(0);
+        });
+
+        service.schedule(admin.getGoogleEmail(), 1L, new CreateSession(java.time.LocalDate.now(),
+                new Settings(1000, 10000, null, null, List.of(100), List.of(new BlindLevel(15, 25, 50, 0)))));
+
+        var event = ArgumentCaptor.forClass(PokerNotificationEvent.class);
+        verify(events).publishEvent(event.capture());
+        assertThat(event.getValue().message().url()).isEqualTo("/?group=1&torneo=3");
+    }
+
+    @Test
     void startingNotifiesConfirmedMembersWithDirectTableLinkOnlyOnce() {
         var admin = UserAccount.builder().id(7L).googleEmail("admin@example.invalid").build();
         var member = UserAccount.builder().id(2L).build();
@@ -50,7 +70,7 @@ class PokerClockNotificationsTest {
         when(memberships.existsById(new Membership.MembershipId(7L, 1L))).thenReturn(true);
         when(leagues.findWithLockById(1L)).thenReturn(Optional.of(league));
         when(sessions.findByIdAndLeagueId(3L, 1L)).thenReturn(Optional.of(session));
-        when(sessions.findByLeagueIdAndClosedAtIsNullOrderByScheduledOnAscIdAsc(1L)).thenReturn(List.of(session));
+        when(sessions.findByLeagueIdAndClosedAtIsNullOrderByScheduledOnAscStartTimeAscIdAsc(1L)).thenReturn(List.of(session));
         when(memberships.findByLeagueId(1L)).thenReturn(List.of(Membership.builder().user(member).build()));
         when(players.findByLeagueIdOrderByPositionAsc(1L)).thenReturn(List.of(
                 ScoreTrackerPlayer.builder().id(4L).name("Ana").userId(2L).build(),
@@ -82,7 +102,7 @@ class PokerClockNotificationsTest {
         session.setEntries(List.of(new Entry(4L, "Ana", 0, 0)));
         session.setBlindClock(new BlindClock(0, System.currentTimeMillis() - 1000, 60000));
         when(leagues.findWithLockById(1L)).thenReturn(Optional.of(league));
-        when(sessions.findByLeagueIdAndClosedAtIsNullOrderByScheduledOnAscIdAsc(1L)).thenReturn(List.of(session));
+        when(sessions.findByLeagueIdAndClosedAtIsNullOrderByScheduledOnAscStartTimeAscIdAsc(1L)).thenReturn(List.of(session));
         when(memberships.findByLeagueId(1L)).thenReturn(List.of(Membership.builder().user(user).build()));
         when(players.findByLeagueIdOrderByPositionAsc(1L)).thenReturn(List.of(
                 ScoreTrackerPlayer.builder().id(4L).userId(2L).build(),
