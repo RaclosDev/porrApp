@@ -17,17 +17,12 @@ export default function ThirdsView({
 }: ThirdsViewProps) {
   return (
     <div className="mt-2.5">
-      <div className="mb-5">
-        <h4 className="album-sheet-title mb-1">
-          Mejores terceros{' '}
-          <span className="marker-ink normal-case">
-            {advancingThirds.length} de 8 a dieciseisavos
-          </span>
-        </h4>
-        <p className="m-0 text-[0.9375rem] text-muted">
-          De los 12 terceros de grupo, estos son los 8 que elegiste para pasar al cuadro.
-        </p>
-      </div>
+      <h4 className="album-sheet-title mb-5">
+        Mejores terceros{' '}
+        <span className="marker-ink normal-case">
+          {advancingThirds.length} de 8 a dieciseisavos
+        </span>
+      </h4>
 
       {allThirdTeams.length === 0 ? (
         <p className="text-center text-muted p-7.5">
