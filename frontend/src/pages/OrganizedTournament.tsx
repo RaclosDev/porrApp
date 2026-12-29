@@ -18,6 +18,7 @@ import TournamentSetup from '../components/tournament/TournamentSetup';
 import MatchEditor, { type TournamentUpdate } from '../components/tournament/MatchEditor';
 import { isApiError } from '../services/apiError';
 import { errorMessage } from '../utils/errors';
+import { resultAlreadySaved, tournamentConflict } from '../utils/tournamentConflict';
 import SelectMenu from '../components/SelectMenu';
 import Tabs from '../components/Tabs';
 import AnimatedNumber from '../components/AnimatedNumber';
@@ -30,6 +31,11 @@ import '../styles/organized-tournament.css';
 import Field from '../components/Field';
 
 type TournamentTab = 'results' | 'setup';
+
+/** Reintentos si otro organizador guarda a la vez. */
+const MAX_RETRIES = 3;
+
+const editButtonId = (matchId: string) => `edit-match-${matchId}`;
 
 /** Ganador de la final de una eliminatoria, o null si aún no hay. */
 function knockoutWinner(t: OrganizedTournamentData) {
@@ -52,19 +58,33 @@ export default function OrganizedTournament({ publicView = false }: { publicView
   const params = useParams();
   const id = (publicView ? params.publicId : params.id) ?? '';
   const client = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [selection, setSelection] = useState<{ id: string; tab: TournamentTab } | null>(null);
   const query = useQuery({
     queryKey: tournamentKey(id, publicView),
     queryFn: () => fetchOrganizedTournament(id, publicView),
     retry: 1,
-    refetchInterval: publicView ? 30000 : false,
+    // Lo que apunta otro organizador llega solo, salvo mientras se cambia algo aquí.
+    refetchInterval: !publicView && (busy || editing || selection?.tab === 'setup') ? false : 30000,
   });
-  const [busy, setBusy] = useState(false);
   const saving = useRef(false);
   const [error, setError] = useState('');
+  // El aviso cuenta un cambio de otro organizador y ya se está viendo lo último.
+  const [conflict, setConflict] = useState(false);
   const [notice, setNotice] = useState('');
-  const [editing, setEditing] = useState<string | null>(null);
   const [round, setRound] = useState(1);
-  const [selection, setSelection] = useState<{ id: string; tab: TournamentTab } | null>(null);
+  // Desde qué partido se abrió la edición y a qué altura estaba, para volver ahí al cerrarla.
+  const openedFrom = useRef<{ matchId: string; top: number } | null>(null);
+  useLayoutEffect(() => {
+    const from = openedFrom.current;
+    if (editing || !from) return;
+    openedFrom.current = null;
+    const button = document.getElementById(editButtonId(from.matchId));
+    if (!button) return;
+    window.scrollBy({ top: button.getBoundingClientRect().top - from.top, behavior: 'instant' });
+    button.focus({ preventScroll: true });
+  }, [editing]);
   const t = query.data;
   // Animaciones: la sección y la jornada entran por el lado hacia el que se navega, la tabla
   // reordena sus filas deslizándolas y el botón de copiar confirma con «Copiado».
@@ -81,28 +101,48 @@ export default function OrganizedTournament({ publicView = false }: { publicView
     const pending = t.matches.filter((m) => !m.outcome && !m.bye).map((m) => m.round);
     setRound(pending.length ? Math.min(...pending) : Math.max(1, ...t.matches.map((m) => m.round)));
   }
-  // La revisión más reciente, para encadenar guardados (por ejemplo, deshacer) sin esperar al repintado.
-  const revision = useRef<number | undefined>(undefined);
-  useLayoutEffect(() => {
-    revision.current = t?.revision;
-  });
-  const updateTournament: TournamentUpdate = async (path, method, data) => {
+  const updateTournament: TournamentUpdate = async (path, method, data, seenMatch) => {
     if (!t || saving.current || !canEdit) return false;
     saving.current = true;
     setBusy(true);
     setError('');
+    setConflict(false);
     setNotice('');
-    try {
-      const result = await changeTournament(
-        t.id,
-        path,
-        method,
-        method === 'DELETE' ? undefined : { ...data, revision: revision.current ?? t.revision },
-      );
-      revision.current = result.revision;
-      client.setQueryData(tournamentKey(id, false), result);
+    const key = tournamentKey(id, false);
+    // Una lectura a medias no puede dejar encima lo de antes de guardar.
+    void client.cancelQueries({ queryKey: key });
+    const finish = (result: OrganizedTournamentData) => {
+      client.setQueryData(key, result);
       setNotice('Cambios guardados.');
       return true;
+    };
+    try {
+      // Lo más reciente, para encadenar guardados (por ejemplo, deshacer) sin esperar al repintado.
+      const seen = client.getQueryData<OrganizedTournamentData>(key) ?? t;
+      let now = seen;
+      for (let attempt = 0; ; attempt++) {
+        const clash = tournamentConflict(path, seen, now, seenMatch);
+        if (clash) {
+          client.setQueryData(key, now);
+          setConflict(true);
+          setError(clash);
+          return false;
+        }
+        const { revision } = now;
+        try {
+          return finish(
+            await (method === 'DELETE'
+              ? changeTournament(t.id, `${path}?revision=${revision}`, method)
+              : changeTournament(t.id, path, method, { ...data, revision })),
+          );
+        } catch (reason) {
+          if (!isApiError(reason, 409) || attempt === MAX_RETRIES) throw reason;
+          now = await fetchOrganizedTournament(id, false);
+          // Sin cambios de nadie, el rechazo es por otra cosa: repetirlo no sirve.
+          if (now.revision === revision) throw reason;
+          if (resultAlreadySaved(path, data, now)) return finish(now);
+        }
+      }
     } catch (reason) {
       setError(errorMessage(reason, 'No se pudieron guardar los cambios.'));
       return false;
@@ -159,19 +199,20 @@ export default function OrganizedTournament({ publicView = false }: { publicView
   const feedback = error && (
     <div className="tournament-feedback" role="alert">
       <p>{error}</p>
-      <button
-        className="glass-btn"
-        type="button"
-        disabled={busy}
-        onClick={() =>
-          void query.refetch().then(() => {
-            setEditing(null);
-            setError('');
-          })
-        }
-      >
-        Actualizar datos
-      </button>
+      {!(conflict && editingNow) && (
+        <button
+          className="glass-btn"
+          type="button"
+          disabled={busy}
+          onClick={() =>
+            void query.refetch().then(({ isSuccess }) => {
+              if (isSuccess) setError('');
+            })
+          }
+        >
+          Actualizar datos
+        </button>
+      )}
     </div>
   );
   function roundTitle(number: number) {
@@ -226,8 +267,13 @@ export default function OrganizedTournament({ publicView = false }: { publicView
           <button
             className="glass-btn"
             disabled={busy}
+            id={editButtonId(match.id)}
             aria-expanded={editing === match.id}
-            onClick={() => {
+            onClick={(event) => {
+              openedFrom.current = {
+                matchId: match.id,
+                top: event.currentTarget.getBoundingClientRect().top,
+              };
               setError('');
               setEditing(match.id);
             }}
@@ -384,6 +430,7 @@ export default function OrganizedTournament({ publicView = false }: { publicView
                 busy={busy}
                 close={() => {
                   setError('');
+                  setRound(currentMatch.round);
                   setEditing(null);
                 }}
                 feedback={feedback}

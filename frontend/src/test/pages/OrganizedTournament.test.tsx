@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import OrganizedTournamentPage from '../../pages/OrganizedTournament';
 import CreateTournament from '../../pages/CreateTournament';
 import TournamentSetup from '../../components/tournament/TournamentSetup';
@@ -22,6 +22,7 @@ vi.mock('../../services/endpoints/organizedTournaments', async (original) => ({
   changeTournament: vi.fn(),
 }));
 vi.mock('../../components/InviteQr', () => ({ default: () => <p>QR del torneo</p> }));
+beforeEach(() => void vi.spyOn(window, 'scrollBy').mockImplementation(() => undefined));
 afterEach(() => vi.resetAllMocks());
 
 const fixture = (): OrganizedTournament => ({
@@ -168,7 +169,7 @@ it('opens an empty tournament directly in setup', async () => {
   expect(screen.getByRole('textbox', { name: 'Nombre del participante' })).toBeVisible();
 });
 
-it('keeps a rejected result visible and reloads after a conflict', async () => {
+it('un resultado rechazado y lo escrito siguen ahí al actualizar los datos', async () => {
   vi.mocked(fetchOrganizedTournament).mockResolvedValue(fixture());
   vi.mocked(changeTournament).mockRejectedValue(new Error('El torneo ha cambiado.'));
   renderPage();
@@ -178,7 +179,8 @@ it('keeps a rejected result visible and reloads after a conflict', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent('El torneo ha cambiado');
   expect(screen.getByLabelText('Marcador de Ana')).toHaveValue(14);
   fireEvent.click(screen.getByRole('button', { name: 'Actualizar datos' }));
-  await waitFor(() => expect(screen.queryByLabelText('Marcador de Ana')).not.toBeInTheDocument());
+  await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+  expect(screen.getByLabelText('Marcador de Ana')).toHaveValue(14);
 });
 
 it('shows the winner and automatic byes in a public knockout', async () => {
@@ -233,7 +235,7 @@ it('adds, renames, reorders and removes participants before generating a seeded 
   fireEvent.click(screen.getByRole('button', { name: 'Bajar a Ana' }));
   expect(update).toHaveBeenLastCalledWith('order', 'PUT', { participantIds: ['b', 'a'] });
   fireEvent.click(screen.getByRole('button', { name: 'Quitar a Bea' }));
-  expect(update).toHaveBeenLastCalledWith('participants/b?revision=3', 'DELETE');
+  expect(update).toHaveBeenLastCalledWith('participants/b', 'DELETE');
   setValue(screen.getByLabelText('Formato'), 'KNOCKOUT');
   setValue(screen.getByLabelText('Crear cuadro'), 'SEEDED');
   fireEvent.click(screen.getByRole('button', { name: 'Generar cuadro' }));
@@ -276,17 +278,27 @@ it('supports results without a score, dates and deliberate result clearing', asy
   setValue(screen.getByLabelText('Resultado'), 'AWAY');
   fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
   await waitFor(() => expect(close).toHaveBeenCalled());
-  expect(update).toHaveBeenLastCalledWith('matches/m/result', 'PUT', {
-    homeScore: null,
-    awayScore: null,
-    outcome: 'AWAY',
-  });
+  expect(update).toHaveBeenLastCalledWith(
+    'matches/m/result',
+    'PUT',
+    {
+      homeScore: null,
+      awayScore: null,
+      outcome: 'AWAY',
+    },
+    t.matches[0],
+  );
   fireEvent.click(screen.getByRole('button', { name: 'Borrar resultado' }));
-  expect(update).toHaveBeenLastCalledWith('matches/m/result', 'PUT', {
-    homeScore: null,
-    awayScore: null,
-    outcome: null,
-  });
+  expect(update).toHaveBeenLastCalledWith(
+    'matches/m/result',
+    'PUT',
+    {
+      homeScore: null,
+      awayScore: null,
+      outcome: null,
+    },
+    t.matches[0],
+  );
 });
 
 it('shows the private tournament to invited members without editing or publishing controls', async () => {
@@ -393,4 +405,168 @@ it('el editor abierto enseña lo que cambia por fuera sin pisar lo que se escrib
   view.rerender(editor(match));
   expect(screen.getByLabelText('Marcador de Ana')).toHaveValue(13);
   expect(screen.getByLabelText('Lugar o mesa')).toHaveValue('Pista 2');
+});
+
+/** Un servidor con su revisión, como el de verdad, donde también guarda otro organizador. */
+function sharedServer(start: OrganizedTournament) {
+  const server = { now: start };
+  const other = (id: string, change: Partial<OrganizedTournament['matches'][number]>) => {
+    server.now = {
+      ...server.now,
+      revision: server.now.revision + 1,
+      matches: server.now.matches.map((m) => (m.id === id ? { ...m, ...change } : m)),
+    };
+  };
+  vi.mocked(fetchOrganizedTournament).mockImplementation(() => Promise.resolve(server.now));
+  vi.mocked(changeTournament).mockImplementation((_id, path, _method, data) => {
+    const { revision, ...sent } = data as { revision: number; homeScore?: number };
+    if (revision !== server.now.revision)
+      return Promise.reject(new ApiError(409, 'El torneo ha cambiado.'));
+    const [, id = '', isResult] = path.split('/');
+    other(id, isResult && sent.homeScore != null ? { ...sent, outcome: 'HOME' } : sent);
+    return Promise.resolve(server.now);
+  });
+  const match = (id: string) => server.now.matches.find((m) => m.id === id);
+  return { other, match };
+}
+const noResult = { homeScore: null, awayScore: null, outcome: null };
+const sixFive = { homeScore: 6, awayScore: 5, outcome: 'HOME' } as const;
+
+async function openLast(score?: [string, string]) {
+  renderPage();
+  fireEvent.click(await screen.findByRole('button', { name: /Editar encuentro/ }));
+  if (!score) return;
+  fireEvent.change(screen.getByLabelText('Marcador de Ana'), { target: { value: score[0] } });
+  fireEvent.change(screen.getByLabelText('Marcador de Bea'), { target: { value: score[1] } });
+}
+const save = () => fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+const closed = () =>
+  waitFor(() => expect(screen.queryByLabelText('Marcador de Ana')).not.toBeInTheDocument());
+
+it('dos organizadores en partidos distintos: se guardan los dos sin avisos', async () => {
+  const { other, match } = sharedServer(threeRounds());
+  await openLast(['8', '7']);
+  other('m1', sixFive);
+  save();
+  await closed();
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  expect(match('m1')).toMatchObject(sixFive);
+  expect(match('m3')).toMatchObject({ homeScore: 8, awayScore: 7 });
+});
+
+it('en el mismo partido no pisa al otro: lo dice, conserva lo escrito y deja guardar después', async () => {
+  const { other, match } = sharedServer(threeRounds());
+  await openLast(['8', '7']);
+  other('m3', sixFive);
+  save();
+  expect(await screen.findByRole('alert')).toHaveTextContent('Otro organizador ha puesto 6–5');
+  expect(match('m3')).toMatchObject(sixFive);
+  expect(screen.getByLabelText('Marcador de Ana')).toHaveValue(8);
+  expect(screen.getByLabelText('Marcador de Bea')).toHaveValue(7);
+  save();
+  await closed();
+  expect(match('m3')).toMatchObject({ homeScore: 8, awayScore: 7 });
+});
+
+it('si el otro ya ha puesto el mismo resultado, se da por guardado', async () => {
+  const { other } = sharedServer(threeRounds());
+  await openLast(['6', '5']);
+  other('m3', sixFive);
+  save();
+  await closed();
+  expect(changeTournament).toHaveBeenCalledTimes(1);
+});
+
+it('el otro borra el resultado mientras se corrige: avisa y no lo vuelve a poner solo', async () => {
+  const { other, match } = sharedServer(fixture());
+  await openLast(['14', '8']);
+  other('m', noResult);
+  save();
+  expect(await screen.findByRole('alert')).toHaveTextContent('ha borrado el resultado');
+  expect(match('m')).toMatchObject(noResult);
+  expect(screen.getByLabelText('Marcador de Ana')).toHaveValue(14);
+});
+
+it('borrar un resultado que el otro acaba de corregir no lo borra a ciegas', async () => {
+  const { other, match } = sharedServer(fixture());
+  await openLast();
+  other('m', sixFive);
+  fireEvent.click(screen.getByRole('button', { name: 'Borrar resultado' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('puesto 6–5');
+  expect(match('m')).toMatchObject(sixFive);
+  // Sin nada escrito, el editor enseña lo nuevo.
+  expect(screen.getByLabelText('Marcador de Ana')).toHaveValue(6);
+});
+
+it('la fecha que cambia el otro no se pisa al guardar solo el lugar', async () => {
+  const { other, match } = sharedServer(threeRounds());
+  await openLast();
+  fireEvent.change(screen.getByLabelText('Lugar o mesa'), { target: { value: 'Pista 2' } });
+  other('m3', { scheduledAt: '2026-11-12T19:00:00Z' });
+  save();
+  expect(await screen.findByRole('alert')).toHaveTextContent('la fecha o el lugar');
+  save();
+  await closed();
+  expect(match('m3')).toMatchObject({
+    scheduledAt: '2026-11-12T19:00:00.000Z',
+    venue: 'Pista 2',
+  });
+});
+
+it('un rechazo por otra causa no se repite', async () => {
+  vi.mocked(fetchOrganizedTournament).mockResolvedValue(fixture());
+  vi.mocked(changeTournament).mockRejectedValue(
+    new ApiError(409, 'Hay un resultado en una ronda posterior.'),
+  );
+  await openLast(['1', '8']);
+  save();
+  expect(await screen.findByRole('alert')).toHaveTextContent('ronda posterior');
+  expect(changeTournament).toHaveBeenCalledTimes(1);
+});
+
+it('si siempre se adelanta otro, deja de reintentar', async () => {
+  const { other } = sharedServer(threeRounds());
+  vi.mocked(changeTournament).mockImplementation(() => {
+    other('m1', {});
+    return Promise.reject(new ApiError(409, 'El torneo ha cambiado.'));
+  });
+  await openLast(['8', '7']);
+  save();
+  expect(await screen.findByRole('alert')).toHaveTextContent('El torneo ha cambiado');
+  expect(changeTournament).toHaveBeenCalledTimes(4);
+});
+
+it.each(['Guardar', 'Borrar resultado', 'Cerrar edición'])(
+  'con «%s» se vuelve al partido editado, a la misma altura',
+  async (action) => {
+    sharedServer(fixture());
+    renderPage();
+    const button = await screen.findByRole('button', { name: /Editar encuentro/ });
+    const top = vi.spyOn(button, 'getBoundingClientRect');
+    top.mockReturnValue({ top: 300 } as DOMRect);
+    fireEvent.click(button);
+    top.mockReturnValue({ top: 1200 } as DOMRect);
+    fireEvent.click(screen.getByRole('button', { name: action }));
+    await closed();
+    expect(button).toHaveFocus();
+    expect(window.scrollBy).toHaveBeenCalledWith({ top: 900, behavior: 'instant' });
+  },
+);
+
+it('lo que apunta otro organizador llega solo, pero no mientras se edita', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    const { other } = sharedServer(fixture());
+    renderPage();
+    await screen.findByRole('button', { name: /Editar encuentro/ });
+    other('m', { venue: 'Pista 7' });
+    await act(() => vi.advanceTimersByTimeAsync(31000));
+    expect(screen.getByText(/Pista 7/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Editar encuentro/ }));
+    const reads = vi.mocked(fetchOrganizedTournament).mock.calls.length;
+    await act(() => vi.advanceTimersByTimeAsync(61000));
+    expect(fetchOrganizedTournament).toHaveBeenCalledTimes(reads);
+  } finally {
+    vi.useRealTimers();
+  }
 });
