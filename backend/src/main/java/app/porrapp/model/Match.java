@@ -126,16 +126,27 @@ public class Match {
     /** El proveedor cambia la fecha: se apunta la que tenía, por si el partido ya se había cerrado con ella. */
     public void moveByProvider(Instant date, Instant now) {
         if (Objects.equals(matchDate, date)) return;
-        if (id != null && matchDate != null && matchDate.isBefore(now.plus(DATES_KEPT_FROM))) {
-            List<DateChange> changes = new ArrayList<>(dateChanges());
-            changes.add(new DateChange(matchDate, now));
-            StringBuilder text = new StringBuilder();
-            for (DateChange change : changes.subList(Math.max(0, changes.size() - MAX_PAST_DATES), changes.size())) {
-                text.append(change.date().toEpochMilli()).append('@').append(change.changedAt().toEpochMilli()).append(';');
-            }
-            pastDates = text.toString();
-        }
+        if (id != null && matchDate != null && matchDate.isBefore(now.plus(DATES_KEPT_FROM))) keepDate(matchDate, now);
         matchDate = date;
+    }
+
+    /**
+     * El proveedor lo cancela. Si ya se jugaba antes de su hora (o sin tenerla), sus predicciones se han visto: se
+     * apunta que empezó, para que siga cerrado.
+     */
+    public void cancelledByProvider(Instant now) {
+        boolean seen = status != null && status != MatchStatusNormalized.CANCELLED && !status.isOpenForPrediction();
+        if (id != null && seen && (matchDate == null || matchDate.isAfter(now))) keepDate(now, now);
+    }
+
+    private void keepDate(Instant date, Instant now) {
+        List<DateChange> changes = new ArrayList<>(dateChanges());
+        changes.add(new DateChange(date, now));
+        StringBuilder text = new StringBuilder();
+        for (DateChange change : changes.subList(Math.max(0, changes.size() - MAX_PAST_DATES), changes.size())) {
+            text.append(change.date().toEpochMilli()).append('@').append(change.changedAt().toEpochMilli()).append(';');
+        }
+        pastDates = text.toString();
     }
 
     /** Fechas anteriores del partido, de la más antigua a la última. */

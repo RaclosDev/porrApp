@@ -459,4 +459,52 @@ class CustomLockServiceTest {
         match("bracket-1", null, "B", "D", NOW.minus(1, ChronoUnit.MINUTES));
         assertTrue(service.state(edition).fullyLocked(), "empezado el primer cruce ya no hay nada que predecir");
     }
+
+    @Test
+    void aMatchCancelledBeforeItsHourDoesNotCloseItsGroupOrRound() {
+        for (PredictionLockMode mode : List.of(PredictionLockMode.PER_MATCH, PredictionLockMode.PER_ROUND)) {
+            fixtures.clear();
+            Match group = match("group", "A", "A", "B", NOW.plus(2, ChronoUnit.HOURS));
+            match("group", "A", "C", "D", NOW.plus(1, ChronoUnit.DAYS));
+            Match tie = match("bracket-1", null, "A", "C", NOW.plus(3, ChronoUnit.HOURS));
+            match("bracket-1", null, "B", "D", NOW.plus(2, ChronoUnit.DAYS));
+            for (Match cancelled : List.of(group, tie)) {
+                cancelled.cancelledByProvider(NOW);
+                cancelled.setStatus(MatchStatusNormalized.CANCELLED);
+            }
+
+            var state = service.state(edition(mode, 0));
+            assertEquals(List.of(), state.groups());
+            assertEquals(List.of(false, false), state.picks().get(0));
+            // El cierre sigue siendo el anunciado: llega con su hora, aunque no se juegue.
+            assertEquals(NOW.plus(2, ChronoUnit.HOURS), state.nextLockAt());
+            group.setMatchDate(NOW);
+            assertEquals(List.of("A"), service.state(edition(mode, 0)).groups());
+        }
+    }
+
+    @Test
+    void whatWasAlreadySeenStaysClosedWhenItsMatchIsCancelled() {
+        Edition edition = edition(PredictionLockMode.PER_MATCH, 0);
+        edition.setCreatedAt(NOW.minus(30, ChronoUnit.DAYS));
+        Match early = match("group", "A", "A", "B", NOW.plus(5, ChronoUnit.MINUTES));
+        early.setStatus(MatchStatusNormalized.LIVE);
+        Match moved = match("group", "B", "C", "D", NOW.minus(1, ChronoUnit.HOURS));
+        match("group", "C", "E", "F", NOW.minus(1, ChronoUnit.HOURS)).setStatus(MatchStatusNormalized.CANCELLED);
+        Match walkover = match("group", "D", "G", "H", NOW.plus(1, ChronoUnit.DAYS));
+        walkover.setWinnerTeam(walkover.getHomeTeam());
+        walkover.setStatus(MatchStatusNormalized.CANCELLED);
+        List<String> closed = List.of("A", "B", "C", "D");
+        assertEquals(closed, service.state(edition).groups());
+
+        // Empezó antes de su hora y se cancela; y uno ya empezado, al que además le cambian la fecha.
+        early.cancelledByProvider(NOW);
+        early.setStatus(MatchStatusNormalized.CANCELLED);
+        moved.moveByProvider(NOW.plus(9, ChronoUnit.DAYS), NOW);
+        moved.setStatus(MatchStatusNormalized.CANCELLED);
+        assertEquals(closed, service.state(edition).groups());
+
+        early.setStatus(MatchStatusNormalized.SCHEDULED);
+        assertTrue(service.state(edition).groupLocked("A"), "aunque se recupere a su hora");
+    }
 }

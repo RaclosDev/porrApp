@@ -111,7 +111,10 @@ public class MatchEventProcessor {
                     && (changes.teams() || changes.finished() && match.getWinnerTeam() == null)) {
                 batch.qualifiersPending = true;
             }
-            if (changes.affectResults(status)) batch.markResultsChanged();
+            // Un cancelado que vuelve a jugarse deja otra vez abierto su grupo.
+            if (changes.affectResults(status) || changes.status() && previousStatus == MatchStatusNormalized.CANCELLED) {
+                batch.markResultsChanged();
+            }
             if (changes.score()) notifyScore(match, scores, status.normalized(), batch);
         } else if (changes.clock()) {
             matchRepository.save(match);
@@ -157,6 +160,7 @@ public class MatchEventProcessor {
         updated |= teamsChanged | winnerChanged;
         updated |= setIfChanged(match.getHomeScore(), scores.home(), match::setHomeScore);
         updated |= setIfChanged(match.getAwayScore(), scores.away(), match::setAwayScore);
+        if (status.normalized() == MatchStatusNormalized.CANCELLED) match.cancelledByProvider(Instant.now());
         // Sin fecha, el partido se quedaría sin cierre: se conserva la que había.
         if (event.date() != null) {
             updated |= setIfChanged(match.getMatchDate(), event.date(), date -> {

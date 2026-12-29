@@ -5,6 +5,7 @@ import app.porrapp.exception.BusinessException;
 import app.porrapp.model.Competition;
 import app.porrapp.model.Edition;
 import app.porrapp.model.Match;
+import app.porrapp.model.MatchStatusNormalized;
 import app.porrapp.model.PredictionLockMode;
 import app.porrapp.model.PoolFormat;
 import app.porrapp.model.Team;
@@ -512,11 +513,19 @@ public class CustomLockService {
         return locked;
     }
 
-    /** Un cruce con descanso no se juega; el resto se cierra al empezar, al jugarse o al llegar su hora. */
+    /**
+     * Un cruce con descanso no se juega; el resto se cierra al empezar, al jugarse o al llegar su hora. Uno cancelado
+     * no cierra nada antes de su hora, salvo que ya tuviera ganador o se hubiera cerrado antes: lo recuerdan sus
+     * fechas ({@link Match#cancelledByProvider}).
+     */
     private static boolean started(Edition edition, Match match, int offset, Instant now) {
         if (match.getAwayTeam() == null) return false;
-        if (Boolean.TRUE.equals(match.getFinished())
-                || match.getStatus() != null && !match.getStatus().isOpenForPrediction()) {
+        if (Boolean.TRUE.equals(match.getFinished())) return true;
+        if (match.getStatus() == MatchStatusNormalized.CANCELLED) {
+            boolean seen = match.dateChanges().stream()
+                    .anyMatch(past -> !past.date().minus(offset, ChronoUnit.MINUTES).isAfter(past.changedAt()));
+            if (seen || match.getWinnerTeam() != null) return true;
+        } else if (match.getStatus() != null && !match.getStatus().isOpenForPrediction()) {
             return true;
         }
         if (match.getMatchDate() == null) return false;

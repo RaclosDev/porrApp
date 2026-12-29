@@ -191,8 +191,9 @@ class EndpointQueryCountTest {
         long calendar = count(() -> matchController.getMatches(worldCup.getId()));
         report("Cuadro", "cuadro oficial " + officialBracket + ", grupos " + groups + ", partidos " + calendar);
 
-        assertThat(officialBracket).as("cuadro oficial").isLessThanOrEqualTo(4);
-        assertThat(groups).as("grupos").isLessThanOrEqualTo(2);
+        // En los dos, una es la de los partidos cancelados; con la caché caliente no se hace ninguna.
+        assertThat(officialBracket).as("cuadro oficial").isLessThanOrEqualTo(5);
+        assertThat(groups).as("grupos").isLessThanOrEqualTo(3);
         assertThat(calendar).as("partidos del torneo").isLessThanOrEqualTo(4);
     }
 
