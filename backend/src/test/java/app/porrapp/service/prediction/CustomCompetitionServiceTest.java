@@ -156,6 +156,32 @@ class CustomCompetitionServiceTest {
     }
 
     @Test
+    void theSameGroupMatchIsNotCreatedTwiceButTheReturnLegIs() {
+        lenient().when(editions.findByLeagueIdAndStatus(leagueId, "ACTIVE")).thenReturn(Optional.of(
+                Edition.builder().league(competition.getOwnerLeague()).competition(competition)
+                        .poolFormat(app.porrapp.model.PoolFormat.FULL_BRACKET).build()));
+        for (long id = 1; id <= 2; id++) {
+            when(teams.findById(id)).thenReturn(Optional.of(
+                    Team.builder().id(id).name("Equipo " + id).competition(competition).build()));
+        }
+        when(competitionTeams.groupByTeamId(9L)).thenReturn(java.util.Map.of(1L, "Norte", 2L, "Norte"));
+        java.util.List<Match> created = new java.util.ArrayList<>();
+        when(matches.findByCompetitionId(9L)).thenReturn(created);
+        when(matches.save(any(Match.class))).thenAnswer(invocation -> {
+            created.add(invocation.getArgument(0));
+            return invocation.getArgument(0);
+        });
+        LocalDateTime date = LocalDateTime.now().plusDays(1);
+
+        service.addMatch(leagueId, "admin@example.com", new CustomMatchRequest(1L, 2L, date, "group"));
+
+        assertThrows(BusinessException.class, () -> service.addMatch(leagueId, "admin@example.com",
+                new CustomMatchRequest(1L, 2L, date, "group")));
+        service.addMatch(leagueId, "admin@example.com", new CustomMatchRequest(2L, 1L, date.plusDays(7), "group"));
+        assertEquals(2, created.size());
+    }
+
+    @Test
     void rejectsRoundsBeyondTheFinalAndExtraMatchesInARound() {
         bracketEdition();
         Team home = Team.builder().id(1L).name("Azules").competition(competition).build();

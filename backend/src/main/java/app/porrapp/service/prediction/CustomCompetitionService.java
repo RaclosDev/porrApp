@@ -428,6 +428,12 @@ public class CustomCompetitionService {
         if (request.matchDate() != null && AppTime.fromLocal(request.matchDate()).isBefore(Instant.now().minus(365, ChronoUnit.DAYS))) {
             throw BusinessException.badRequest("La fecha del partido no es válida");
         }
+        // Dos administradores a la vez: ida y vuelta sí, el mismo partido dos veces no.
+        Instant date = AppTime.fromLocal(request.matchDate());
+        if (!bracket && matchRepository.findByCompetitionId(competition.getId()).stream()
+                .anyMatch(existing -> date.equals(existing.getMatchDate()) && plays(existing, home) && plays(existing, away))) {
+            throw BusinessException.conflict("Ese partido ya está creado");
+        }
         Match match = matchRepository.save(Match.builder()
                 .competition(competition).homeTeam(home).awayTeam(away)
                 .matchDate(AppTime.fromLocal(request.matchDate())).round(round)

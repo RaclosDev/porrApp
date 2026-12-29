@@ -742,7 +742,9 @@ describe('CustomBracket', () => {
       lockNow([[true, true, true, true], [true, true], [true]], true);
       await act(() => queryClient.invalidateQueries());
       await waitFor(() =>
-        expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('ya estaba cerrado')),
+        expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('ya estaba cerrado'), {
+          id: 'closed-10',
+        }),
       );
       expect(screen.queryByText(/Sin guardar/)).toBeNull();
       expect(api.createPrediction).not.toHaveBeenCalled();

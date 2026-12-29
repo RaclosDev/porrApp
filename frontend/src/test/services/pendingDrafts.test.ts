@@ -393,6 +393,78 @@ describe('cuadros', () => {
     expect(get('draft_custom_u2_g7')).toBeNull();
   });
 
+  describe('cuadro propio con un cruce ya empezado', () => {
+    const lock = (tie: number) =>
+      vi
+        .mocked(api.fetchCustomLockState)
+        .mockResolvedValue(
+          lockState([[0, 1, 2, 3].map((one) => one === tie), [false, false], [false]]),
+        );
+
+    it('lo repone, envía el resto y lo dice una vez', async () => {
+      put('draft_custom_u2_g7', own([['Uno', 'Cuatro', 'Cinco', 'Ocho'], ...BASE.slice(1)]));
+      saved(BASE);
+      lock(1);
+
+      await sendPendingDrafts();
+
+      expect(api.createPrediction).toHaveBeenCalledTimes(1);
+      expect(vi.mocked(api.createPrediction).mock.calls[0][0]).toMatchObject({
+        customRounds: OCHO,
+        champion: 'Uno',
+      });
+      expect(toast).toHaveBeenCalledTimes(1);
+      expect(toast.error).not.toHaveBeenCalled();
+      expect(get('draft_custom_u2_g7')).toBeNull();
+    });
+
+    it('si solo se había cambiado ese, no envía nada', async () => {
+      put('draft_custom_u2_g7', own([['Uno', 'Cuatro', 'Cinco', 'Siete'], ...BASE.slice(1)]));
+      saved(BASE);
+      lock(1);
+
+      await sendPendingDrafts();
+
+      expect(api.createPrediction).not.toHaveBeenCalled();
+      expect(toast).toHaveBeenCalledTimes(1);
+      expect(get('draft_custom_u2_g7')).toBeNull();
+    });
+
+    it('si lo cambió otro dispositivo, se suma sin avisar', async () => {
+      const theirs = [['Dos', 'Tres', 'Cinco', 'Siete'], ['Dos', 'Cinco'], ['Dos']];
+      put('draft_custom_u2_g7', own(OCHO));
+      saved(theirs);
+      lock(0);
+
+      await sendPendingDrafts();
+
+      expect(vi.mocked(api.createPrediction).mock.calls[0][0]).toMatchObject({
+        customRounds: [['Dos', 'Tres', 'Cinco', 'Ocho'], ...theirs.slice(1)],
+      });
+      expect(toast).not.toHaveBeenCalled();
+    });
+
+    it('si queda a medias, guarda el borrador, no envía y lo dice una vez', async () => {
+      const customRounds = [['Uno', 'Tres', 'Cinco', 'Siete'], ['Tres', 'Cinco'], ['Tres']];
+      put('draft_custom_u2_g7', {
+        ...own([['Dos', 'Cuatro', 'Cinco', 'Siete'], ['Dos', 'Cinco'], ['Dos']]),
+        base: baseOf('custom', { customRounds }),
+      });
+      saved(customRounds);
+      lock(0);
+
+      await sendPendingDrafts();
+      await sendPendingDrafts();
+
+      expect(api.createPrediction).not.toHaveBeenCalled();
+      expect(toast).toHaveBeenCalledTimes(1);
+      expect(get('draft_custom_u2_g7')).toMatchObject({
+        picks: [['Uno', 'Cuatro', 'Cinco', 'Siete'], ['', 'Cinco'], ['']],
+        data: null,
+      });
+    });
+  });
+
   it('con el cuadro abierto, al volver la red se mira antes lo guardado', async () => {
     put('draft_knockout_u2_g7', cup(['Rayo', 'Athletic'], [['Betis', 'Athletic']]));
     const leave = ownDraft('draft_knockout_u2_g7');
@@ -456,7 +528,7 @@ describe('cuadros', () => {
       new ApiError(409, 'El plazo ha finalizado.'),
     );
     await sendPendingDrafts();
-    expect(toast.error).toHaveBeenCalledWith('El plazo ha finalizado.');
+    expect(toast.error).toHaveBeenCalledWith('El plazo ha finalizado.', { id: 'closed-14' });
     expect(get('draft_custom_u2_g14')).toBeNull();
   });
 });
