@@ -82,6 +82,7 @@ const league = ({ knockoutsOnly = false, pichichi = true } = {}) => {
     officialBracket: official,
     retry: vi.fn(),
     sentCount: predictions.length,
+    nobodySent: false,
     nextLockAt: null,
     loading: false,
     error: false,
