@@ -43,3 +43,21 @@ it('en Copa sigue diciendo los penaltis', () => {
   card({ round: 'sf', displayClock: 'PEN 4-2' });
   expect(screen.getByText('4-2 en penaltis')).toBeInTheDocument();
 });
+
+it('en tenis dice la retirada y el W.O. en vez de la hora', () => {
+  const tennis = { round: 'r16', winner: null, date: '2027-01-20T10:00:00Z' };
+  const { unmount } = card({
+    ...tennis,
+    home_score: 1,
+    away_score: 0,
+    displayClock: '6-4 2-1 RET',
+  });
+  expect(screen.getByText('1 - 0')).toBeInTheDocument();
+  expect(screen.getByText('Retirada')).toBeInTheDocument();
+  unmount();
+
+  card({ ...tennis, home_score: null, away_score: null, displayClock: 'WO' });
+  expect(screen.getByText('W.O.')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /\(W\.O\.\)/ })).toBeInTheDocument();
+  expect(screen.queryByText(/\d\d:\d\d/)).toBeNull();
+});

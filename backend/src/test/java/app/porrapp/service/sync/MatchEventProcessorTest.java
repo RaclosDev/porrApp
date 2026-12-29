@@ -171,6 +171,23 @@ class MatchEventProcessorTest {
         verify(matchRepository).setScoringPending(5L, false);
     }
 
+    @Test
+    @DisplayName("De en juego a sin empezar pierde los puntos provisionales; uno que no había empezado no se toca")
+    void goingBackToScheduledClearsTheProvisionalPoints() throws Exception {
+        Match match = Match.builder().id(5L).externalId("401").competition(worldCup).homeTeam(spain).awayTeam(uruguay)
+                .homeScore(1).awayScore(0).finished(false).status(MatchStatusNormalized.LIVE).build();
+        when(matchRepository.findByExternalId("401")).thenReturn(Optional.of(match));
+        var event = event("pre", false, "Group H", "0", "0", "Spain", "164", "Uruguay", "212", "[]");
+
+        processor.process(event, cache, new SyncBatch(worldCup));
+        assertEquals(MatchStatusNormalized.SCHEDULED, match.getStatus());
+        verify(matchPointsService).clearMatchPoints(match);
+
+        processor.process(event, cache, new SyncBatch(worldCup));
+        verify(matchPointsService, org.mockito.Mockito.times(1)).clearMatchPoints(match);
+        verify(matchPointsService, never()).evaluatePredictionsForMatch(any());
+    }
+
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.CsvSource({"STATUS_CANCELED,CANCELLED", "STATUS_POSTPONED,POSTPONED", "STATUS_SUSPENDED,SUSPENDED", "STATUS_ABANDONED,ABANDONED"})
     void preservesProviderInterruptionStatus(String external, MatchStatusNormalized expected) throws Exception {

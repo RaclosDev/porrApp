@@ -83,6 +83,25 @@ class DefaultScoringStrategyTest {
     class GroupStage {
 
         @Test
+        void aGroupWithoutMatchesPlayedDoesNotScoreItsStartingOrder() {
+            Scenario s = new Scenario();
+            s.participant.setGroups(Map.of("A", GROUP_A, "B", List.of("Francia", "Perú", "Ghana", "Corea")));
+            s.participant.setThirds(List.of("Japón", "Ghana"));
+            s.standings.put("B", List.of("Francia", "Perú", "Ghana", "Corea"));
+            s.bestThirds.addAll(List.of("Japón", "Ghana"));
+            s.official.setGroups(s.standings);
+            Map<String, Integer> none = Map.of("mp", 0);
+            s.officialPoints.put("B", Map.of("Francia", none, "Perú", none, "Ghana", none, "Corea", none));
+
+            // Solo puntúa el grupo A, el que ha empezado.
+            assertThat(s.score(strategy).getR1()).isEqualTo(60);
+
+            // Con un partido jugado en el grupo B, su clasificación provisional ya cuenta.
+            s.officialPoints.put("B", Map.of("Francia", Map.of("mp", 1), "Perú", none, "Ghana", none, "Corea", Map.of("mp", 1)));
+            assertThat(s.score(strategy).getR1()).isEqualTo(120);
+        }
+
+        @Test
         void exactFirstAndSecondEarnTwentyEach() {
             Scenario s = new Scenario();
             s.participant.setGroups(Map.of("A", GROUP_A));

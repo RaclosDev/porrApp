@@ -41,10 +41,17 @@ export default function KnockoutDrawPredictor() {
   const { activeGroupId, userId, userName } = useSession();
   // Una por liga y persona: al cambiar no se arrastra lo elegido en la anterior.
   const reconnections = useReconnections('knockout', activeGroupId, userId || userName);
-  return <KnockoutDrawEditor key={`${userId || userName}:${activeGroupId}:${reconnections}`} />;
+  // Y se abre otra vez si al guardar había cruces cambiados desde otro dispositivo.
+  const [merges, setMerges] = useState(0);
+  return (
+    <KnockoutDrawEditor
+      key={`${userId || userName}:${activeGroupId}:${reconnections}:${merges}`}
+      onMerged={() => setMerges((value) => value + 1)}
+    />
+  );
 }
 
-function KnockoutDrawEditor() {
+function KnockoutDrawEditor({ onMerged }: { onMerged: () => void }) {
   const { activeGroupId, userId, userName } = useSession();
   const user = userId || userName;
   const { activeGroupName, activeGroupIsLocked, activeCompetitionExternalId, leagueKind } =
@@ -62,6 +69,8 @@ function KnockoutDrawEditor() {
   const [revision, setRevision] = useState(0);
   // Lo último cargado, no su identificador: al volver la red es la misma predicción con otro contenido.
   const [loaded, setLoaded] = useState<{ saved: typeof saved; ties: string }>();
+  /** Lo que había guardado al hacer el último cambio. */
+  const [before, setBefore] = useState(saved);
   const editable = !activeGroupIsLocked && !lock.fullyLocked;
   const settled = useDraftSettled('knockout', activeGroupId, user);
   const ready = settled && !savedLoad.loading && !savedLoad.failed;
@@ -98,6 +107,7 @@ function KnockoutDrawEditor() {
   );
 
   const choose = (round: number, tie: number, team: string | null) => {
+    setBefore(saved);
     setRevision((value) => value + 1);
     setPicks((current) => {
       const next = rounds.map((item, index) =>
@@ -111,7 +121,10 @@ function KnockoutDrawEditor() {
   };
 
   const setSeriesGames = (round: number, tie: number, value: number | null, bump = true) => {
-    if (bump) setRevision((current) => current + 1);
+    if (bump) {
+      setBefore(saved);
+      setRevision((current) => current + 1);
+    }
     setGames((current) => {
       const next = rounds.map((item, index) =>
         item.ties.map((_, position) => current[index]?.[position] ?? null),
@@ -131,6 +144,20 @@ function KnockoutDrawEditor() {
     saved: saved?.data,
     picks: { picks, games },
   });
+
+  // El servidor respeta los cruces que otro dispositivo cambió mientras tanto: se enseñan los suyos.
+  const merged =
+    revision > 0 &&
+    autosave.status === 'saved' &&
+    saved !== before &&
+    rounds.some((round, at) => {
+      const now = picksFromSaved(rounds, saved?.data?.customRounds)[at];
+      return round.ties.some((_, tie) => (now?.[tie] ?? null) !== (picks[at]?.[tie] ?? null));
+    });
+  useEffect(() => {
+    if (merged) onMerged();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [merged]);
 
   if (savedLoad.failed) {
     return <LoadError message="No se pudo cargar tu porra guardada." onRetry={savedLoad.retry} />;

@@ -476,7 +476,8 @@ export function formatMatchDate(
 
 /**
  * Superviviente: equipos ya elegidos en otras jornadas (no se pueden repetir), con la jornada en
- * que se usaron. La elección de la jornada abierta se puede cambiar, así que no cuenta. Lo del borrador
+ * que se usaron. La elección de la jornada abierta se puede cambiar, así que no cuenta; la de un partido
+ * cancelado, tampoco. Lo del borrador
  * (`draft`) manda sobre lo del servidor en los partidos abiertos de `fixtures`: sin red aún no lo sabe.
  */
 export function survivorUsedTeams(
@@ -490,7 +491,12 @@ export function survivorUsedTeams(
   );
   const used = new Map<number, string>();
   status?.picks.forEach((pick) => {
-    if (pick.teamId != null && pick.round !== activeRound && !changed.has(pick.matchId))
+    if (
+      pick.teamId != null &&
+      !pick.cancelled &&
+      pick.round !== activeRound &&
+      !changed.has(pick.matchId)
+    )
       used.set(pick.teamId, pick.round);
   });
   fixtures.forEach((fixture) => {

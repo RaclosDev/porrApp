@@ -45,6 +45,13 @@ export default function ScoringRulesPanel({
       ? fields.filter(({ key }) => key !== 'exactScorePoints' && key !== 'goalDiffBonusPoints')
       : fields;
 
+  /** Clavar el marcador da menos que acertar solo el signo: se deja, pero se avisa. */
+  const exactBelowSign = (fields: (typeof sections)[number]['fields'], key: ScoringRuleKey) =>
+    editing &&
+    key === 'exactScorePoints' &&
+    fields.some((field) => field.key === 'scorePrediction') &&
+    Number(current('exactScorePoints')) < Number(current('correctSignPoints'));
+
   return (
     <div className="scoring-panel">
       {scoring.poolFormat === 'SURVIVOR' && (
@@ -96,6 +103,11 @@ export default function ScoringRulesPanel({
                     {error && (
                       <span className="field-error" id={`${inputId}-error`}>
                         {error}
+                      </span>
+                    )}
+                    {!error && exactBelowSign(section.fields, key) && (
+                      <span className="field-error" role="status">
+                        Vale menos que acertar solo el signo.
                       </span>
                     )}
                     {changedFromDefault && (

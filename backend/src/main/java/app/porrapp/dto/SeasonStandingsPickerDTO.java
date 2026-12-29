@@ -23,7 +23,8 @@ public record SeasonStandingsPickerDTO(Instant lockAt, boolean locked, List<Tabl
      */
     public record Table(String key, String title, List<Team> teams, List<Zone> zones, Zone deducedZone) {}
 
-    public record Team(Long id, String name, String shortName, String logo, int rank) {}
+    /** @param finalZone zona en la que acabó; null mientras no termina la fase regular */
+    public record Team(Long id, String name, String shortName, String logo, int rank, String finalZone) {}
 
     /** Zona con sus plazas en esta tabla. */
     public record Zone(String key, String label, String tone, int places) {}

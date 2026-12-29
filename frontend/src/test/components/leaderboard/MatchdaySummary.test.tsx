@@ -52,4 +52,20 @@ describe('MatchdaySummary', () => {
     expect(getSelectMenu('Seleccionar velada')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Velada anterior' })).toBeInTheDocument();
   });
+
+  it('con la competición terminada la última ya no es la actual', () => {
+    const last = { ...matchday, finished: true };
+    render(
+      <MatchdaySummary
+        matchday={last}
+        matchdays={[last]}
+        selectedLabel="Jornada 12"
+        canGoPrev={false}
+        canGoNext={false}
+        onSelect={vi.fn()}
+        onStep={vi.fn()}
+      />,
+    );
+    expect(getSelectMenu('Seleccionar jornada')).not.toHaveTextContent('actual');
+  });
 });

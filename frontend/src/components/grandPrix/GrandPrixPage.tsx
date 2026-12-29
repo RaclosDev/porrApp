@@ -310,6 +310,8 @@ function PickForm({
   const save = useMutation({
     // Sin red falla al momento y se queda «Sin enviar», en vez de esperar guardando.
     networkMode: 'always',
+    // Dos carreras seguidas se guardan una tras otra: con las respuestas cruzadas se perdía de vista la segunda.
+    scope: { id: draftKey('race', groupId, userId) },
     mutationFn: (value: GrandPrixPicks) =>
       trackDraft(draftKey('race', groupId, userId), submitRace(groupId, userId, gp.id, value)),
     onSuccess: () => toast.success(`Predicción del ${gp.name} guardada`, { id: `gp-${gp.id}` }),

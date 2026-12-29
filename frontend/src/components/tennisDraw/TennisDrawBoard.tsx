@@ -130,7 +130,10 @@ function MatchCard({ slot, view }: { slot: DrawSlot; view: DrawView }) {
                         const own = side === 'home' ? set.home : set.away;
                         const rival = side === 'home' ? set.away : set.home;
                         return (
-                          <span key={index} className={own > rival ? 'is-won' : undefined}>
+                          <span
+                            key={index}
+                            className={`${own > rival ? 'is-won' : ''}${(set.tiebreak ?? 0) > 9 ? ' has-long-tiebreak' : ''}`}
+                          >
                             <AnimatedNumber value={own} />
                             {set.tiebreak != null && own < rival && <sup>{set.tiebreak}</sup>}
                           </span>

@@ -86,9 +86,10 @@ function roundStatus(
     const missing = pending > 0 ? ` Faltan ${pending} por decidir.` : '';
     return editable
       ? `Cada ${round.bestOf === 1 ? 'partido' : 'serie'} se cierra al empezar.${missing}`
-      : `${underway ? 'En juego' : `Empieza el ${formatDate(firstDate)}`}.${missing}`;
+      : `${underway ? 'En juego' : firstDate ? `Empieza el ${formatDate(firstDate)}` : 'Fecha por confirmar'}.${missing}`;
   }
   // Con el margen de la liga ya descontado, y con cruces empezados, el siguiente que cierra.
+  if (!(editable ? nextLock : underway || firstDate)) return 'Fecha por confirmar';
   if (editable) return `${underway ? 'Próximo cierre' : 'Cierra'} ${formatDate(nextLock)}`;
   return underway ? 'En juego.' : `Empieza ${formatDate(firstDate)}`;
 }

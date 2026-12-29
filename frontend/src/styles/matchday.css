@@ -301,6 +301,11 @@
     font-size: 0.62em;
   }
 
+  /* Un tie-break de dos cifras (14-12) necesita sitio antes del set siguiente, en las dos filas. */
+  .md-set-game.has-long-tiebreak {
+    margin-right: 0.45em;
+  }
+
   /* Puntos del partido terminado: qué pasó a la izquierda y los puntos a la derecha, en una línea. */
   .md-points {
     display: flex;

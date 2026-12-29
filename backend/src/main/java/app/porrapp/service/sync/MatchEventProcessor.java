@@ -118,9 +118,10 @@ public class MatchEventProcessor {
             batch.clockUpdated++;
         }
 
-        // Suspendido, aplazado, cancelado o abandonado: los puntos provisionales dejan de contar hasta que
-        // se reanude o se acabe.
-        if (changes.status() && previousStatus != null && voidsPoints(status.normalized())) {
+        // Suspendido, aplazado, cancelado, abandonado o de vuelta a «sin empezar»: los puntos provisionales dejan
+        // de contar hasta que se reanude o se acabe.
+        if (changes.status() && previousStatus != null && (voidsPoints(status.normalized())
+                || previousStatus.isLive() && status.normalized() == MatchStatusNormalized.SCHEDULED)) {
             matchPointsService.clearMatchPoints(match);
             batch.markResultsChanged();
         }

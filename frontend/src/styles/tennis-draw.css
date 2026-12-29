@@ -176,6 +176,10 @@
   text-align: center;
 }
 
+.tennis-draw-games > .has-long-tiebreak {
+  margin-right: 0.55em;
+}
+
 .tennis-draw-games > .is-won {
   font-weight: 800;
   color: var(--ink, #111827);

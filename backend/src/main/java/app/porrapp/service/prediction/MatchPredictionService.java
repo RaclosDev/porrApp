@@ -310,7 +310,7 @@ public class MatchPredictionService {
                             team != null ? team.getId() : null,
                             team != null ? team.getName() : null,
                             team != null ? team.getLogoUrl() : null,
-                            result);
+                            result, pick.getMatch().getStatus() == MatchStatusNormalized.CANCELLED);
                 })
                 .toList();
         return new SurvivorStatusDTO(standing.eliminated(), standing.survived(),
@@ -532,6 +532,8 @@ public class MatchPredictionService {
                 picks.remove(other);
                 continue;
             }
+            // En un partido cancelado su equipo no llegó a jugar: se puede volver a elegir.
+            if (otherMatch.getStatus() == MatchStatusNormalized.CANCELLED) continue;
             Team used = SurvivorRules.pickedTeam(other);
             if (used != null && Objects.equals(used.getId(), team.getId())) {
                 String usedRound = MatchRound.label(otherMatch);

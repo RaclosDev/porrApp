@@ -1,7 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../services/queryKeys';
 import type { BoardSummary } from '../services/endpoints/board';
-import { forgetGroupVisit, readGroupVisits } from '../store/useAppStore';
+import { forgetGroupVisit, readGroupVisits, useAppStore } from '../store/useAppStore';
 import type { Group } from '../types/api';
 import { clearGroupDrafts } from '../utils/drafts';
 
@@ -72,7 +72,7 @@ export function forgetLeague(queryClient: QueryClient, groupId: string | number)
   void queryClient.invalidateQueries({ queryKey: queryKeys.myPredictions() });
   void queryClient.invalidateQueries({ queryKey: queryKeys.predictionScore() });
   void queryClient.invalidateQueries({ queryKey: queryKeys.myLeagueSummaries() });
-  clearGroupDrafts(id);
+  clearGroupDrafts(id, useAppStore.getState().userId);
   forgetGroupVisit(id);
 }
 

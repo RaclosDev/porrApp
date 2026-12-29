@@ -399,6 +399,30 @@ class CustomLockServiceTest {
     }
 
     @Test
+    void aGroupAlreadySeenStaysClosedWhenTheMatchThatClosedItIsPostponed() {
+        for (PredictionLockMode mode : List.of(PredictionLockMode.PER_MATCH, PredictionLockMode.PER_ROUND)) {
+            fixtures.clear();
+            Match first = match("group", "A", "A", "B", NOW.minus(2, ChronoUnit.HOURS));
+            match("group", "A", "C", "D", NOW.plus(1, ChronoUnit.DAYS));
+            match("group", "B", "E", "F", NOW.plus(2, ChronoUnit.DAYS));
+            Edition edition = edition(mode, 0);
+            edition.setCreatedAt(NOW.minus(30, ChronoUnit.DAYS));
+            assertEquals(List.of("A"), service.state(edition).groups());
+
+            first.moveByProvider(NOW.plus(3, ChronoUnit.DAYS), NOW.minus(1, ChronoUnit.HOURS));
+            assertEquals(List.of("A"), service.state(edition).groups());
+            assertEquals(NOW.plus(2, ChronoUnit.DAYS), service.state(edition).nextLockAt());
+
+            // Movido antes de cerrarse no se había visto: el grupo sigue abierto.
+            fixtures.clear();
+            match("group", "A", "A", "B", NOW.plus(2, ChronoUnit.HOURS))
+                    .moveByProvider(NOW.plus(3, ChronoUnit.DAYS), NOW.minus(1, ChronoUnit.HOURS));
+            match("group", "A", "C", "D", NOW.plus(1, ChronoUnit.DAYS));
+            assertEquals(List.of(), service.state(edition).groups());
+        }
+    }
+
+    @Test
     void withAFixedDateAGroupAlreadyStartedIsLocked() {
         match("group", "A", "A", "B", NOW.minus(1, ChronoUnit.HOURS));
         match("group", "B", "C", "D", NOW.plus(1, ChronoUnit.HOURS));

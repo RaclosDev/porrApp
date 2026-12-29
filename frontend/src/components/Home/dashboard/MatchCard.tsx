@@ -7,6 +7,7 @@ import {
 } from '../../../utils/fights';
 import { hasShownScore, isLiveMatch } from '../../../utils/homeMatches';
 import { displayRoundLabel, liveClock, resultNote } from '../../../utils/matchday';
+import { parseTennisScore, tennisEndingLabel } from '../../../utils/tennisScore';
 import { FightBadge, FightResultLine, FightTitleTag } from '../../fight/FightResult';
 import Flag from '../../Flag';
 import InkStamp from '../../InkStamp';
@@ -64,9 +65,11 @@ export default function MatchCard({
     match.round?.startsWith('bracket-') && match.home_score === match.away_score
       ? match.winner
       : null;
+  // Tenis: «retirada» o «W.O.», que no llega a tener marcador.
+  const ending = match.finished ? tennisEndingLabel(parseTennisScore(match.displayClock)) : null;
   const note =
     hasScore && match.finished
-      ? (resultNote(match.displayClock) ?? (drawWinner && `Pasa ${drawWinner}`))
+      ? (ending ?? resultNote(match.displayClock) ?? (drawWinner && `Pasa ${drawWinner}`))
       : null;
   // Las fotos van dentro de la tarjeta: bajo cada equipo y, en las jornadas, el empate bajo el marcador.
   const voterStack = (list: MatchVoter[], label: string) =>
@@ -93,7 +96,7 @@ export default function MatchCard({
         type="button"
         className="home-match-open"
         onClick={onOpen}
-        aria-label={`${home} contra ${away}${result ? ` (${result})` : ''}${note ? ` (${note})` : ''}, ${action}`}
+        aria-label={`${home} contra ${away}${result ? ` (${result})` : ''}${(note ?? ending) ? ` (${note ?? ending})` : ''}, ${action}`}
       />
       {/* El día va en el rótulo de la lista y la hora, entre los equipos: aquí solo lo que se sale de lo normal. */}
       {(tags.length > 0 || isLive || match.fight) && (
@@ -141,7 +144,7 @@ export default function MatchCard({
                 ? `${match.home_score} - ${match.away_score}`
                 : outcomes
                   ? 'Final'
-                  : formatKickOff(match.date)}
+                  : (ending ?? formatKickOff(match.date))}
             </div>
             {outcomes && <FightBadge outcome={outcomes.away} size="sm" />}
           </div>

@@ -17,8 +17,10 @@ public record SurvivorStatusDTO(boolean eliminated, int survived, String elimina
 
     /**
      * @param result WON (superó la jornada), LOST (no la superó: vida perdida o eliminado) o PENDING
+     * @param cancelled su partido se canceló: el equipo no cuenta como usado
      */
-    public record Pick(Long matchId, String round, Long teamId, String teamName, String teamLogo, String result) {}
+    public record Pick(Long matchId, String round, Long teamId, String teamName, String teamLogo, String result,
+                       boolean cancelled) {}
 
     public static SurvivorStatusDTO empty() {
         return new SurvivorStatusDTO(false, 0, null, false, List.of(), 1, 1, false);

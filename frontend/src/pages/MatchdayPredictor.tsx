@@ -5,7 +5,7 @@ import ManageCompetitionLink from '../components/league/ManageCompetitionLink';
 import LeagueLoadState from '../components/LeagueLoadState';
 import { type ReactNode } from 'react';
 import { Fragment, useEffect, useRef, useState } from 'react';
-import { Navigate, useLocation } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useActiveLeague, useSession } from '../context/leagueData';
 import MatchFriendsPredictionsModal from '../components/MatchFriendsPredictionsModal';
 import MatchdayHeader from '../components/matchday/MatchdayHeader';
@@ -114,6 +114,7 @@ function MatchdayLeague() {
   useScrollToPending(md.firstPendingId, md.settled);
   // Desde el ranking se llega mirando a una persona: su signo se marca en cada partido cerrado.
   const location = useLocation();
+  const navigate = useNavigate();
   const [focus, setFocus] = useState(() => {
     const person = focusIn(location.state);
     // Mirarse a uno mismo es ver lo propio de siempre.
@@ -236,6 +237,11 @@ function MatchdayLeague() {
               onClick={() => {
                 setFocus(null);
                 md.setSelectedRound(null);
+                // Recargar o volver atrás no debe enseñar otra vez a esa persona.
+                navigate(location.pathname + location.search, {
+                  replace: true,
+                  state: { ...(location.state as object | null), focus: undefined },
+                });
               }}
             >
               Volver

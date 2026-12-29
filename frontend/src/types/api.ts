@@ -898,6 +898,8 @@ interface SurvivorPick {
   teamLogo: string | null;
   /** WON: su equipo ganó; LOST: no ganó (eliminado); PENDING: por jugar o en juego. */
   result: 'WON' | 'LOST' | 'PENDING';
+  /** Su partido se canceló: el equipo no cuenta como usado. */
+  cancelled?: boolean;
 }
 
 /** Otra liga propia en la que caben las predicciones de la jornada, y cuántas le faltan. */
@@ -1170,6 +1172,8 @@ export interface SeasonStandingsTable {
     shortName: string | null;
     logo: string | null;
     rank: number;
+    /** Zona en la que acabó; null hasta que termina la fase regular. */
+    finalZone?: string | null;
   }[];
   /** Zonas que se eligen, de arriba abajo, con sus plazas. */
   zones: SeasonStandingsZone[];

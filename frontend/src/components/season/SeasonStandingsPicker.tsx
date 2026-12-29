@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
-import { Plus } from 'lucide-react';
+import { Check, Plus, X } from 'lucide-react';
 import { useSession } from '../../context/leagueData';
 import { useMyLeaguePrediction } from '../../hooks/useLeaguePredictions';
 import {
@@ -178,7 +178,7 @@ function ZonesPicker({ data, user }: { data: SeasonStandingsPickerData; user: st
             {!autosave.error && (notice || data.lockAt) && (
               <span>{notice || `Cierra ${formatMatchDate(data.lockAt).replace(',', '')}`}</span>
             )}
-            {(autosave.error || !notice) && <BracketSaveStatus {...autosave} />}
+            <BracketSaveStatus {...autosave} />
           </p>
         </div>
       )}
@@ -237,6 +237,8 @@ function ZoneTable({ table, picks, editable, activeZone, showTitle, onToggle }: 
           const picked = pickedZone(picks, table.key, team.id);
           const zone = picked ? zoneByKey.get(picked) : complete ? table.deducedZone : null;
           const inActive = picked != null && picked === activeZone;
+          // Terminada la fase regular, si acabó en la zona predicha.
+          const hit = zone && team.finalZone ? zone.key === team.finalZone : null;
           return (
             <li key={team.id}>
               <button
@@ -244,6 +246,7 @@ function ZoneTable({ table, picks, editable, activeZone, showTitle, onToggle }: 
                 className="season-zones-team"
                 data-zone={zone?.tone}
                 data-deduced={!picked && zone ? 'true' : undefined}
+                data-hit={hit ?? undefined}
                 aria-pressed={editable ? inActive : undefined}
                 disabled={!editable}
                 onClick={() => onToggle(team.id)}
@@ -257,6 +260,16 @@ function ZoneTable({ table, picks, editable, activeZone, showTitle, onToggle }: 
                   <span className="season-zones-tag">
                     <span className="sr-only">Zona: </span>
                     {zone.label}
+                    {hit != null && (
+                      <>
+                        <span className="sr-only">{hit ? ', acertada' : ', fallada'}</span>
+                        {hit ? (
+                          <Check size={14} aria-hidden="true" />
+                        ) : (
+                          <X size={14} aria-hidden="true" />
+                        )}
+                      </>
+                    )}
                   </span>
                 ) : (
                   <span className="season-zones-add">

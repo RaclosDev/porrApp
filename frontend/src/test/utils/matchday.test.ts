@@ -335,6 +335,21 @@ describe('survivorUsedTeams', () => {
     result: 'PENDING' as const,
   });
 
+  it('un equipo cuyo partido se canceló se puede volver a elegir', () => {
+    const used = survivorUsedTeams(
+      {
+        eliminated: false,
+        survived: 0,
+        eliminatedRound: null,
+        missed: false,
+        picks: [{ ...pick('Jornada 1', 7), cancelled: true }, pick('Jornada 2', 8)],
+      },
+      'Jornada 3',
+    );
+
+    expect([...used.keys()]).toEqual([8]);
+  });
+
   it('cuenta los equipos de otras jornadas, no el de la jornada abierta', () => {
     const used = survivorUsedTeams(
       {
