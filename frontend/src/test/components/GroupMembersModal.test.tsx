@@ -195,10 +195,11 @@ describe('GroupMembersModal', () => {
     fireEvent.click(screen.getByRole('button', { name: /Guardar cambios/i }));
 
     await waitFor(() =>
-      expect(api.updateLeagueScoring).toHaveBeenCalledWith(1, {
-        ...DEFAULT_SCORING,
-        championPoints: 300,
-      }),
+      expect(api.updateLeagueScoring).toHaveBeenCalledWith(
+        1,
+        { ...DEFAULT_SCORING, championPoints: 300 },
+        DEFAULT_SCORING,
+      ),
     );
     expect(onSaveSettings).not.toHaveBeenCalled();
     await waitFor(() =>
@@ -423,6 +424,47 @@ describe('GroupMembersModal', () => {
     fireEvent.submit(importe.closest('form')!);
     expect(await screen.findByText('Sin conexión')).toBeInTheDocument();
     expect(importe).toHaveValue('5 € a Ana');
+  });
+
+  it('al guardar la puntuación, el foco pasa a su pestaña', async () => {
+    api.updateLeagueScoring.mockResolvedValue(
+      leagueScoring({ rules: { ...DEFAULT_SCORING, championPoints: 300 } }),
+    );
+    setup();
+    fireEvent.click(await screen.findByRole('tab', { name: /Puntuación/ }));
+    fireEvent.change(await screen.findByLabelText(/Campeón/), { target: { value: '300' } });
+    const save = screen.getByRole('button', { name: 'Guardar cambios' });
+    save.focus();
+    fireEvent.click(save);
+
+    await waitFor(() => expect(save).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('tab', { name: /Puntuación/ })).toHaveFocus());
+  });
+
+  it('al quitar la cuota y al guardar el importe, el foco no se pierde', async () => {
+    let finish!: () => void;
+    const pending = () => new Promise<object>((resolve) => (finish = () => resolve({})));
+    api.updateGroupEntryFee.mockReset().mockImplementation(pending);
+    api.updateGroupEntryFeeNote.mockReset().mockImplementation(pending);
+    setup({ entryFeeNote: '' });
+    const input = await screen.findByLabelText('Importe y cómo pagar');
+    fireEvent.change(input, { target: { value: '5 €' } });
+    const save = screen.getByRole('button', { name: 'Guardar' });
+    save.focus();
+    fireEvent.click(save);
+    await waitFor(() => expect(save).toBeDisabled());
+    // El navegador quita el foco de un botón apagado; jsdom, no.
+    save.blur();
+    await act(async () => finish());
+    await waitFor(() => expect(input.closest('form')).toHaveFocus());
+
+    const fee = screen.getByRole('switch', { name: /Cuota de inscripción/ });
+    fee.focus();
+    fireEvent.click(fee);
+    await waitFor(() => expect(fee).toBeDisabled());
+    fee.blur();
+    await act(async () => finish());
+    await waitFor(() => expect(fee).toHaveFocus());
   });
 
   it('al cambiar los permisos, el foco vuelve al menú', async () => {

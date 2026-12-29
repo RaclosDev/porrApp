@@ -4,6 +4,7 @@ import app.porrapp.service.league.LeagueService;
 import app.porrapp.service.league.LeagueMembershipService;
 import app.porrapp.service.league.LeaguePrizesService;
 import app.porrapp.service.league.ScoreboardRoster;
+import app.porrapp.dto.AccountDeletionPreview;
 import app.porrapp.exception.BusinessException;
 import app.porrapp.model.League;
 import app.porrapp.model.Membership;
@@ -47,6 +48,21 @@ public class AccountDeletionService {
     private final LeaguePrizesService prizesService;
     private final ScoreboardRoster scoreboardRoster;
 
+    /** Las ligas que se borrarían con la cuenta, para decirlo antes de confirmar. */
+    @Transactional(readOnly = true)
+    public AccountDeletionPreview preview(String email) {
+        UserAccount user = userAccountRepository.findByGoogleEmail(email)
+                .orElseThrow(() -> BusinessException.notFound("Usuario no encontrado"));
+        return new AccountDeletionPreview(leagueRepository.findByAdminUserId(user.getId()).stream()
+                .filter(league -> !isShared(league))
+                .map(League::getName)
+                .toList());
+    }
+
+    private boolean isShared(League league) {
+        return membershipRepository.countByLeagueId(league.getId()) > 1;
+    }
+
     @Transactional
     @CacheEvict(value = {"userGroups", "groupById", "groupByCode", "leaderboard"}, allEntries = true)
     public void deleteAccount(String email) {
@@ -55,7 +71,7 @@ public class AccountDeletionService {
 
         List<League> administered = leagueRepository.findByAdminUserId(user.getId());
         List<League> shared = administered.stream()
-                .filter(l -> membershipRepository.countByLeagueId(l.getId()) > 1)
+                .filter(this::isShared)
                 .toList();
         if (!shared.isEmpty()) {
             String names = shared.stream().map(League::getName).collect(Collectors.joining(", "));

@@ -302,11 +302,18 @@ export const leaveGroup = (id: number | string) =>
 export const fetchLeagueScoring = (groupId: number | string) =>
   request<LeagueScoring>(`/groups/${groupId}/scoring`);
 
-/** Cambia la puntuación de la liga; el servidor recalcula los puntos. Solo el administrador. */
-export const updateLeagueScoring = (groupId: number | string, rules: ScoringRules) =>
+/**
+ * Cambia la puntuación de la liga; el servidor recalcula los puntos. Solo el administrador. Con `seen`, las
+ * reglas que tenía delante, responde 409 si otro administrador las ha cambiado mientras tanto.
+ */
+export const updateLeagueScoring = (
+  groupId: number | string,
+  rules: ScoringRules,
+  seen: ScoringRules,
+) =>
   request<LeagueScoring>(`/groups/${groupId}/scoring`, {
     method: 'PUT',
-    json: rules,
+    json: { ...rules, seenRules: seen },
     fallbackError: 'No se pudo guardar la puntuación',
   });
 

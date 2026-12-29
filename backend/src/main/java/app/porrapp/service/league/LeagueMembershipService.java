@@ -232,7 +232,9 @@ public class LeagueMembershipService {
         membershipRepository.findById(new Membership.MembershipId(currentAdmin.getId(), groupId))
                 .ifPresent(m -> m.setRole("MEMBER"));
         group.setAdminUser(target.getUser());
+        eventPublisher.publishEvent(new LeagueTransferredEvent(groupId, targetUserId));
     }
+
     @Transactional
     @org.springframework.cache.annotation.CacheEvict(value = {"userGroups", "groupById", "groupByCode", "leaderboard"}, allEntries = true)
     public void setRole(Long groupId, Long targetUserId, String email, String role) {

@@ -274,6 +274,7 @@ class LeagueMembershipServiceTest {
         assertEquals(member, league.getAdminUser());
         assertEquals("ADMIN", memberMembership.getRole());
         assertEquals("MEMBER", adminMembership.getRole());
+        verify(eventPublisher).publishEvent(new LeagueTransferredEvent(10L, 2L));
     }
 
     @Test

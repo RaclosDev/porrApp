@@ -4,7 +4,7 @@ import Tabs from './Tabs';
 import { Bell, KeyRound, UserRound, UserCog } from 'lucide-react';
 import DialogBackdrop from './DialogBackdrop';
 import toast from 'react-hot-toast';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   updateMyProfile,
@@ -12,6 +12,7 @@ import {
   deleteMyAvatar,
   completeProfileSetup,
   deleteMyAccount,
+  fetchAccountDeletion,
   exportMyData,
 } from '../services/api';
 import { useAppStore } from '../store/useAppStore';
@@ -37,6 +38,17 @@ const TABS: { id: SettingsSection; label: string; icon: ReactNode }[] = [
   { id: 'passkeys', label: 'Acceso', icon: <KeyRound size={15} aria-hidden="true" /> },
   { id: 'account', label: 'Cuenta', icon: <UserCog size={15} aria-hidden="true" /> },
 ];
+
+/** Las ligas que se borran con la cuenta, en una línea; sin saberlas, que las hay. Vacío si ninguna. */
+function deletedLeaguesText(leagues: string[] | undefined): string {
+  if (!leagues) return 'También se borran las ligas en las que eres el único con cuenta.';
+  if (leagues.length === 0) return '';
+  const shown = leagues.length > 3 ? 2 : leagues.length;
+  const names = leagues.slice(0, shown).map((name) => `«${name}»`);
+  if (leagues.length > shown) names.push(`${leagues.length - shown} más`);
+  const verb = leagues.length === 1 ? 'borra' : 'borran';
+  return `También se ${verb} ${new Intl.ListFormat('es').format(names)}, donde solo tú tienes cuenta.`;
+}
 
 /**
  * Ajustes de cuenta en pestañas, como la administración de una liga: perfil (nombre y foto),
@@ -77,6 +89,13 @@ export default function ProfileSettingsModal({
   const askDelete = useRef<HTMLButtonElement>(null);
   useSwapFocus(confirmingDelete, cancelDelete, askDelete);
   const [deleteError, setDeleteError] = useState('');
+  const deletion = useQuery({
+    queryKey: ['accountDeletion'],
+    queryFn: fetchAccountDeletion,
+    enabled: currentTab === 'account',
+    staleTime: 0,
+    retry: false,
+  });
   const [exporting, setExporting] = useState(false);
   const navigate = useNavigate();
 
@@ -367,6 +386,11 @@ export default function ProfileSettingsModal({
                     Se borrarán tu perfil, tu foto, tus predicciones y tus avisos, y saldrás de
                     todas tus ligas. No se puede deshacer.
                   </p>
+                  {!deletion.isPending && deletedLeaguesText(deletion.data?.leagues) && (
+                    <p className="m-0 text-[0.875rem] font-bold">
+                      {deletedLeaguesText(deletion.data?.leagues)}
+                    </p>
+                  )}
                   <div className="flex gap-2 flex-wrap">
                     <button
                       ref={cancelDelete}
@@ -383,7 +407,7 @@ export default function ProfileSettingsModal({
                     <button
                       type="button"
                       className="glass-btn text-[0.8125rem] font-bold text-[var(--miss)]"
-                      disabled={deleting}
+                      disabled={deleting || deletion.isPending}
                       onClick={() => void deleteAccount()}
                     >
                       {deleting ? 'Borrando…' : 'Sí, borrar mi cuenta'}

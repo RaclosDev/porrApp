@@ -22,7 +22,7 @@ import java.util.stream.Collectors;
 
 /**
  * Envía por push los avisos comunes a cualquier liga (alguien se une, temporada nueva, nombramiento de
- * administrador) fuera de la petición y después de confirmar el cambio. Los propios de póker salen de
+ * administrador, cesión) fuera de la petición y después de confirmar el cambio. Los propios de póker salen de
  * {@link PokerAlertsNotifier} y los de juegos de mesa de {@link BoardGameAlertsNotifier}.
  */
 @Slf4j
@@ -39,9 +39,22 @@ public class MemberJoinedNotifier {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void onAdminGranted(LeagueAdminGrantedEvent event) {
+        notifyNewAdmin(event.leagueId(), event.userId(), "Permisos de administrador", "Ahora puedes administrar «%s».",
+                "league-admin-granted-");
+    }
+
+    @Async
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void onLeagueTransferred(LeagueTransferredEvent event) {
+        notifyNewAdmin(event.leagueId(), event.userId(), "Te han cedido una liga", "«%s» ahora es tuya: la administras tú.",
+                "league-transferred-");
+    }
+
+    private void notifyNewAdmin(Long leagueId, Long userId, String title, String body, String tag) {
         try {
             if (!delivery.isEnabled()) return;
-            Membership target = membershipRepository.findById(new Membership.MembershipId(event.userId(), event.leagueId()))
+            Membership target = membershipRepository.findById(new Membership.MembershipId(userId, leagueId))
                     .orElse(null);
             if (target == null || !"ADMIN".equals(target.getRole())) return;
             UserAccount user = target.getUser();
@@ -51,11 +64,10 @@ public class MemberJoinedNotifier {
 
             League league = target.getLeague();
             String url = league.isTournament() ? "/torneos/" + league.getId() : "/?group=" + league.getId();
-            delivery.deliver(Set.of(event.userId()), new PushMessage("Permisos de administrador",
-                    "Ahora puedes administrar «" + league.getName() + "».", url, "league-admin-granted-" + league.getId()));
+            delivery.deliver(Set.of(userId), new PushMessage(title, body.formatted(league.getName()), url,
+                    tag + league.getId()));
         } catch (RuntimeException e) {
-            log.error("No se pudo avisar del nombramiento de administrador de la liga {}: {}",
-                    event.leagueId(), e.getMessage(), e);
+            log.error("No se pudo avisar al nuevo administrador de la liga {}: {}", leagueId, e.getMessage(), e);
         }
     }
 

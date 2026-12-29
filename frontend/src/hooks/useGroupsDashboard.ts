@@ -223,6 +223,7 @@ export function useGroupsDashboard() {
         title: `¿Repetir «${group.name}»?`,
         message: `Se creará otra liga para la temporada ${group.nextSeason ?? 'nueva'} con los mismos miembros y ajustes. Los puntos empiezan de cero y esta se queda con su clasificación final.`,
         confirmLabel: 'Repetir liga',
+        tone: 'neutral',
       }))
     )
       return;
@@ -237,7 +238,9 @@ export function useGroupsDashboard() {
         `«${repeated.name}» ya tiene su liga de la temporada ${repeated.season ?? 'nueva'}.`,
       );
     } catch (e) {
-      setError(errorMessage(e, 'No se pudo repetir la liga'));
+      const message = errorMessage(e, 'No se pudo repetir la liga');
+      setError(message);
+      toast.error(message);
     }
   };
 
@@ -302,7 +305,7 @@ export function useGroupsDashboard() {
         message:
           group?.kind === 'POKER' || group?.kind === 'TOURNAMENT' || group?.kind === 'SCOREBOARD'
             ? 'Puedes volver a entrar con el enlace de invitación.'
-            : 'Perderás tus porras en esta liga.',
+            : 'Perderás tus predicciones en esta liga.',
         confirmLabel: 'Salir de la liga',
       }))
     )

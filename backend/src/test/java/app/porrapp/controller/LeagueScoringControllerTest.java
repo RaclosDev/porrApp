@@ -21,7 +21,9 @@ import java.security.Principal;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -91,7 +93,7 @@ class LeagueScoringControllerTest {
     @DisplayName("El administrador cambia la puntuación y se avisa a quien esté viendo la liga")
     void adminUpdatesTheScoring() throws Exception {
         ScoringRuleSet updated = ScoringRuleSet.builder().championPoints(300).scorePrediction(0).build();
-        when(leagueScoringService.updateScoring(eq(10L), any(), eq("admin@test.com"))).thenReturn(scoring(updated, true));
+        when(leagueScoringService.updateScoring(eq(10L), any(), isNull(), eq("admin@test.com"))).thenReturn(scoring(updated, true));
 
         // Las reglas que no se envían conservan su valor por defecto; el marcador, apagado.
         mockMvc.perform(put("/api/groups/10/scoring").principal(ADMIN)
@@ -102,14 +104,27 @@ class LeagueScoringControllerTest {
                 .andExpect(jsonPath("$.editable").value(true));
 
         ArgumentCaptor<ScoringRuleSet> sent = ArgumentCaptor.forClass(ScoringRuleSet.class);
-        verify(leagueScoringService).updateScoring(eq(10L), sent.capture(), eq("admin@test.com"));
+        verify(leagueScoringService).updateScoring(eq(10L), sent.capture(), isNull(), eq("admin@test.com"));
         assertEquals(updated, sent.getValue());
         verify(webSocketService).notifyLeagueChanged(10L);
     }
 
     @Test
+    @DisplayName("Las reglas que tenía delante llegan al servicio y no cuentan como reglas nuevas")
+    void passesTheRulesTheAdminWasLookingAt() throws Exception {
+        when(leagueScoringService.updateScoring(eq(10L), any(), any(), eq("admin@test.com")))
+                .thenThrow(BusinessException.conflict("Otro administrador ha cambiado la puntuación."));
+
+        putScoring(ADMIN, "{\"championPoints\":300,\"seenRules\":{\"championPoints\":50}}", 409);
+
+        verify(leagueScoringService).updateScoring(eq(10L), argThat(rules -> rules.getChampionPoints() == 300),
+                argThat(seen -> seen.get("championPoints").asInt() == 50), eq("admin@test.com"));
+        verifyNoInteractions(webSocketService);
+    }
+
+    @Test
     void nonAdminsGetForbiddenAndNothingIsBroadcast() throws Exception {
-        when(leagueScoringService.updateScoring(eq(10L), any(), eq("member@test.com")))
+        when(leagueScoringService.updateScoring(eq(10L), any(), isNull(), eq("member@test.com")))
                 .thenThrow(BusinessException.forbidden("Solo el administrador de la liga puede cambiar la puntuación."));
 
         putScoring(() -> "member@test.com", "{\"championPoints\":300}", 403);

@@ -16,6 +16,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
 
 
 /**
@@ -50,16 +51,26 @@ public class LeagueScoringService {
         return LeagueScoringDTO.of(edition, canEdit(league, email), bracketRounds(edition));
     }
 
+    /** Cambia las reglas sin comprobar cuáles había: la liga se está creando. */
+    @Transactional
+    public LeagueScoringDTO updateScoring(Long leagueId, ScoringRuleSet rules, String email) {
+        return updateScoring(leagueId, rules, null, email);
+    }
+
     /**
      * Cambia las reglas de la edición activa. Si cambian, vuelve a puntuar los partidos terminados
      * e invalida las puntuaciones guardadas para que la clasificación se recalcule.
      *
-     * @throws BusinessException si no es el administrador o las reglas no son válidas
+     * @param seen las reglas que veía quien las cambia (nombre y valor), o null si no lo dice: si otro
+     *             administrador las ha cambiado mientras tanto, no se pisan
+     * @throws BusinessException si no es el administrador, las reglas no son válidas o ya no son las que veía
      */
     @Transactional
-    public LeagueScoringDTO updateScoring(Long leagueId, ScoringRuleSet rules, String email) {
-        LeagueAdmins.require(leagueRepository, leagueId, email,
-                "Solo el administrador de la liga puede cambiar la puntuación.");
+    public LeagueScoringDTO updateScoring(Long leagueId, ScoringRuleSet rules, JsonNode seen, String email) {
+        // Con la liga bloqueada: dos administradores que guardan a la vez van de uno en uno.
+        League league = leagueRepository.findWithLockById(leagueId)
+                .orElseThrow(() -> BusinessException.notFound("Liga no encontrada"));
+        LeagueAdmins.require(league, email, "Solo el administrador de la liga puede cambiar la puntuación.");
         if (rules == null) {
             throw BusinessException.badRequest("Faltan las reglas de puntuación.");
         }
@@ -67,7 +78,12 @@ public class LeagueScoringService {
 
         Edition edition = activeEdition(leagueId);
         String newRules = rules.toJson();
-        if (!newRules.equals(ScoringRuleSet.forEdition(edition).toJson())) {
+        ScoringRuleSet current = ScoringRuleSet.forEdition(edition);
+        if (!newRules.equals(current.toJson())) {
+            if (!current.matches(seen)) {
+                throw BusinessException.conflict(
+                        "Otro administrador ha cambiado la puntuación. Revísala y vuelve a guardar.");
+            }
             edition.setScoringRulesJson(newRules);
             editionRepository.save(edition);
             int rescored = app.porrapp.model.PoolFormat.isRaceBased(edition.getPoolFormat())

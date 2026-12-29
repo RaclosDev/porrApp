@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { expect, it, vi } from 'vitest';
 import { useScoringEditor } from '../../hooks/useScoringEditor';
 import { fetchLeagueScoring, updateLeagueScoring } from '../../services/api';
+import { ApiError } from '../../services/apiError';
 import { leagueScoring, DEFAULT_SCORING } from '../fixtures';
 import type { LeagueScoring } from '../../types/api';
 import type { ReactNode } from 'react';
@@ -78,6 +79,30 @@ it('una liga por jornadas anterior no cuenta como personalizada por reglas que n
   expect(result.current.isDirty).toBe(false);
   // Lo guardado se enseña tal cual, sin pasar a los valores generales.
   expect(result.current.draft?.championPoints).toBe('200');
+});
+
+it('no pisa lo que guarda otro administrador: lo enseña y deja lo tocado para revisarlo', async () => {
+  const result = await editorFor(leagueScoring());
+  act(() => result.current.setValue('championPoints', '300'));
+  const theirs = leagueScoring({ rules: { ...DEFAULT_SCORING, runnerUpPoints: 77 } });
+  vi.mocked(updateLeagueScoring).mockReset();
+  vi.mocked(updateLeagueScoring).mockRejectedValueOnce(new ApiError(409, 'Otro administrador'));
+  vi.mocked(fetchLeagueScoring).mockResolvedValue(theirs);
+
+  await act(async () => {
+    await expect(result.current.save()).rejects.toThrow('Otro administrador');
+  });
+  expect(vi.mocked(updateLeagueScoring).mock.calls[0][2]).toEqual(DEFAULT_SCORING);
+  await waitFor(() => expect(result.current.draft?.runnerUpPoints).toBe('77'));
+  expect(result.current.draft?.championPoints).toBe('300');
+
+  const both = { ...theirs.rules, championPoints: 300 };
+  vi.mocked(updateLeagueScoring).mockResolvedValueOnce(leagueScoring({ rules: both }));
+  await act(async () => {
+    await result.current.save();
+  });
+  expect(updateLeagueScoring).toHaveBeenLastCalledWith(1, both, theirs.rules);
+  await waitFor(() => expect(result.current.isDirty).toBe(false));
 });
 
 it('un cuadro anterior conserva sus valores hasta que su administrador restaura los de por defecto', async () => {
