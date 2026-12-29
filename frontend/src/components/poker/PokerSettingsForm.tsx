@@ -100,6 +100,8 @@ export default function PokerSettingsForm({
   const [step, setStep] = useState(() => (saved && STEPS[saved.step] ? saved.step : 0));
   const [showPoints, setShowPoints] = useState(saved?.showPoints ?? Boolean(settings.prizePoints));
   const [levelsOpen, setLevelsOpen] = useState(false);
+  /** Pasos que se dejaron con alguna casilla mal: al guardar se vuelve al primero. */
+  const [wrong, setWrong] = useState(saved?.wrong ?? []);
   // Se guarda al cambiar algo, no por abrir el formulario.
   const untouched = useRef(true);
   useEffect(() => {
@@ -108,9 +110,20 @@ export default function PokerSettingsForm({
       return;
     }
     if (draftKey)
-      saveDraft(draftKey, { schedule, draft, anteEnabled, templateId, showPoints, step });
-  }, [draftKey, schedule, draft, anteEnabled, templateId, showPoints, step]);
+      saveDraft(draftKey, { schedule, draft, anteEnabled, templateId, showPoints, step, wrong });
+  }, [draftKey, schedule, draft, anteEnabled, templateId, showPoints, step, wrong]);
   const stepRef = useRef<HTMLDivElement>(null);
+  const inputs = () => [...(stepRef.current?.querySelectorAll('input') ?? [])];
+  /** Al volver a un paso con algo mal, se señala la casilla. */
+  const pointOut = useRef(false);
+  useEffect(() => {
+    if (!pointOut.current) return;
+    const input = inputs().find((item) => !item.checkValidity());
+    // En los niveles plegados: se despliegan y, ya a la vista, se señala.
+    if (input?.closest('details:not([open])')) return;
+    pointOut.current = false;
+    input?.reportValidity();
+  }, [step, levelsOpen]);
   // Al pasar de paso, el contenido entra desde el lado hacia el que se avanza.
   const slide = useSlideDirection(step);
   /** Sustituye todos los ajustes por los de un torneo jugado; la fecha elegida se queda. */
@@ -119,6 +132,7 @@ export default function PokerSettingsForm({
     setDraft(draftFrom(newFormat(source.settings)));
     setAnteEnabled(hasAnte(source.settings));
     setShowPoints(Boolean(source.settings.prizePoints));
+    setWrong([]);
     setError('');
   }
   const patch = (changes: Partial<PokerSettings>) =>
@@ -130,13 +144,16 @@ export default function PokerSettingsForm({
   /** Cambia de paso; para avanzar, el paso actual tiene que estar bien. */
   function goTo(target: number) {
     if (target > step) {
-      const inputs = [...(stepRef.current?.querySelectorAll('input') ?? [])];
-      if (!inputs.every((input) => input.reportValidity())) return;
+      if (!inputs().every((input) => input.reportValidity())) return;
       if (step === 1 && badLevels) {
         setLevelsOpen(true);
         return setError(badLevels);
       }
     }
+    const right = inputs().every((input) => input.validity.valid);
+    setWrong((steps) =>
+      [...steps.filter((item) => item !== step), ...(right ? [] : [step])].sort(),
+    );
     setError('');
     setStep(target);
     // El paso de ciegas es largo: al cambiar, se vuelve al principio del formulario.
@@ -203,6 +220,12 @@ export default function PokerSettingsForm({
     event.preventDefault();
     if (busy) return;
     if (!editing && step < STEPS.length - 1) return goTo(step + 1);
+    const other = wrong.find((item) => item !== step);
+    if (other !== undefined) {
+      pointOut.current = true;
+      setError('');
+      return setStep(other);
+    }
     if (badLevels) {
       setStep(1);
       setLevelsOpen(true);

@@ -66,6 +66,8 @@ const league: PokerLeagueData = {
 
 beforeEach(async () => {
   await historySettled();
+  // Lo elegido en la prueba anterior (torneo, pestaña) se guarda en esta entrada.
+  window.history.replaceState(null, '');
   window.matchMedia = vi.fn().mockImplementation((query: string) => ({
     matches: false,
     media: query,

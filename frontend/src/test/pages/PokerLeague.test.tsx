@@ -72,6 +72,8 @@ const league: PokerLeagueData = {
 beforeEach(async () => {
   sessionStorage.clear();
   await historySettled();
+  // Lo elegido en la prueba anterior (torneo, pestaña) se guarda en esta entrada.
+  window.history.replaceState(null, '');
   // resetAllMocks vacía el mock global de matchMedia y los hooks de movimiento lo consultan.
   window.matchMedia = vi.fn().mockImplementation((query: string) => ({
     matches: false,
@@ -937,26 +939,156 @@ it('copia el formato de cualquier torneo jugado sin tocar la fecha ni heredar im
   );
 });
 
-it('volver a la mesa sin finalizar reanuda el reloj que se paró', () => {
+/** La mesa con el reloj en marcha; `clock` la repinta como la deja otro cambio. */
+function liveTable(id = session.id) {
   const command = vi.fn().mockResolvedValue(true);
-  render(
+  const table = (clock: PokerSession['clock']) => (
     <PokerLive
-      session={{
-        ...session,
-        startedAt: 1,
-        clock: { level: 0, endsAt: 61_000, remainingMs: 60_000 },
-      }}
+      session={{ ...session, id, startedAt: 1, clock }}
       owner
       busy={false}
       serverNow={1000}
       receivedAt={Date.now()}
       onCommand={command}
-    />,
+    />
   );
+  const view = render(table({ level: 0, endsAt: 61_000, remainingMs: 60_000 }));
+  return { command, view, clock: (now: PokerSession['clock']) => view.rerender(table(now)), table };
+}
+/** Lo abierto ya tiene su entrada en el historial, también tras negarse a cerrar. */
+const dialogEntered = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 200)));
+const stoppedClock = { level: 0, endsAt: null, remainingMs: 59_000 };
+
+it('volver a la mesa sin finalizar, también con «Atrás», reanuda el reloj que se paró', async () => {
+  const { command, clock } = liveTable();
   click('Finalizar torneo');
   expect(command).toHaveBeenLastCalledWith('PAUSE');
+  clock(stoppedClock);
   click('Volver a la mesa');
   expect(command).toHaveBeenLastCalledWith('RESUME');
+  clock({ level: 0, endsAt: 61_000, remainingMs: 59_000 });
+
+  await historySettled();
+  command.mockClear();
+  click('Finalizar torneo');
+  clock(stoppedClock);
+  await dialogEntered();
+  act(() => window.history.back());
+  await waitFor(() => expect(command).toHaveBeenLastCalledWith('RESUME'));
+  expect(screen.queryByRole('list', { name: 'Pasos para finalizar' })).toBeNull();
+});
+
+it.each([
+  ['lo ha reanudado', { level: 0, endsAt: 90_000, remainingMs: 59_000 }],
+  ['lo ha reanudado y parado', { level: 0, endsAt: null, remainingMs: 40_000 }],
+  ['ha cambiado de nivel', { level: 1, endsAt: null, remainingMs: 59_000 }],
+])('al volver a la mesa no toca el reloj si otro móvil %s', (_, now) => {
+  const { command, clock } = liveTable();
+  click('Finalizar torneo');
+  clock(stoppedClock);
+  clock(now);
+  click('Volver a la mesa');
+  expect(command).toHaveBeenCalledExactlyOnceWith('PAUSE');
+});
+
+it('un reloj que ya estaba en pausa sigue en pausa al volver a la mesa', () => {
+  const { command, clock } = liveTable();
+  clock(stoppedClock);
+  click('Finalizar torneo');
+  click('Volver a la mesa');
+  expect(command).not.toHaveBeenCalled();
+});
+
+it('al recargar sigue finalizando con las fichas escritas, y al volver a la mesa se olvidan', () => {
+  const first = liveTable();
+  click('Finalizar torneo');
+  first.clock(stoppedClock);
+  click('Contando fichas');
+  set('Fichas de Ana', '12000');
+  first.view.unmount();
+
+  const again = render(first.table(stoppedClock));
+  expect(screen.getByLabelText('Fichas de Ana')).toHaveValue(12000);
+  click('Volver a la mesa');
+  expect(first.command).toHaveBeenLastCalledWith('RESUME');
+  again.unmount();
+
+  render(first.table(stoppedClock));
+  expect(screen.getByRole('button', { name: 'Finalizar torneo' })).toBeVisible();
+});
+
+it('al recargar no vuelve a finalizar si la mesa ha seguido jugando', () => {
+  const { clock, view, table } = liveTable();
+  click('Finalizar torneo');
+  clock(stoppedClock);
+  view.unmount();
+  render(table({ level: 0, endsAt: 90_000, remainingMs: 59_000 }));
+  expect(screen.getByRole('button', { name: 'Finalizar torneo' })).toBeVisible();
+});
+
+it('«Atrás» con el reparto a medio cambiar pregunta antes de perderlo', async () => {
+  liveTable();
+  click('Cambiar reparto');
+  set('Puesto 1 (%)', '60');
+  await dialogEntered();
+  vi.mocked(confirmAction).mockResolvedValueOnce(false);
+  act(() => window.history.back());
+  await waitFor(() => expect(confirmAction).toHaveBeenCalledOnce());
+  await dialogEntered();
+  expect(screen.getByLabelText('Puesto 1 (%)')).toHaveValue(60);
+  vi.mocked(confirmAction).mockResolvedValueOnce(true);
+  act(() => window.history.back());
+  await waitFor(() => expect(screen.queryByLabelText('Puesto 1 (%)')).toBeNull());
+});
+
+it.each([
+  [null, 'sin límite'],
+  [3, 'máx. 3 por jugador'],
+])('dice cuántos add-ons admite cada jugador (%s)', (limit, text) => {
+  render(
+    <PokerLive
+      session={{
+        ...session,
+        startedAt: 1,
+        settings: { ...settings, addOn: { costCents: 500, chips: 5000, limit, throughLevel: 1 } },
+      }}
+      owner
+      busy={false}
+      serverNow={1000}
+      receivedAt={Date.now()}
+      onCommand={vi.fn()}
+    />,
+  );
+  expect(screen.getByText(/^Hasta el nivel 1/)).toHaveTextContent(text);
+});
+
+it('el torneo elegido en el histórico y la pestaña de Datos siguen al recargar', () => {
+  const closed = (id: number): PokerSession => ({ ...session, id, startedAt: 1, closedAt: id });
+  const history = <PokerHistory leagueId="8" sessions={[closed(22), closed(21)]} />;
+  const first = render(history);
+  click('Torneo anterior');
+  first.unmount();
+  const second = render(history);
+  expect(screen.getByRole('button', { name: 'Torneo anterior' })).toBeDisabled();
+  second.unmount();
+
+  const past = { ...closed(21), results: [] };
+  const played = {
+    ...past,
+    results: entries.map((entry, index) => ({
+      ...entry,
+      place: index + 1,
+      paidCents: 1000,
+      prizeCents: 0,
+      points: 0,
+    })),
+  };
+  const stats = <PokerStatistics leagueId="8" sessions={[played]} />;
+  const third = render(stats);
+  statsTab('Dinero');
+  third.unmount();
+  render(stats);
+  expect(screen.getByRole('tab', { name: 'Dinero' })).toHaveAttribute('aria-selected', 'true');
 });
 
 it('finaliza con las fichas de los supervivientes y deja ajustar el reparto antes de guardar', async () => {

@@ -9,6 +9,8 @@ export interface SavedDraft {
   templateId?: number;
   showPoints: boolean;
   step: number;
+  /** Pasos que se dejaron con alguna casilla mal. */
+  wrong?: number[];
 }
 
 /** Clave del borrador: por liga y por jugador, para que otra cuenta en la misma pestaña no lo vea. */

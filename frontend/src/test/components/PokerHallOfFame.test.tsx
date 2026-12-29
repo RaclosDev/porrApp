@@ -75,3 +75,19 @@ it('sin torneos suficientes explica por qué no hay títulos', () => {
   renderHall([]);
   expect(screen.getByText('Aún no hay títulos')).toBeVisible();
 });
+
+it('el periodo elegido sigue al recargar, y en otra liga no', () => {
+  const hall = (leagueId: string) => (
+    <MemoryRouter>
+      <PokerHallOfFame leagueId={leagueId} sessions={sessions} />
+    </MemoryRouter>
+  );
+  const first = render(hall('8'));
+  fireEvent.click(screen.getByRole('tab', { name: 'Este año' }));
+  first.unmount();
+  const again = render(hall('8'));
+  expect(screen.getByRole('tab', { name: 'Este año' })).toHaveAttribute('aria-selected', 'true');
+  again.unmount();
+  render(hall('9'));
+  expect(screen.getByRole('tab', { name: 'Siempre' })).toHaveAttribute('aria-selected', 'true');
+});
