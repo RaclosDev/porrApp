@@ -780,6 +780,23 @@ describe('CustomCompetitionEditor', () => {
     expect(screen.getByLabelText('Goles de Tigres')).toHaveValue(3);
   });
 
+  it('si otro administrador pone el resultado antes, manda el suyo y no se pregunta al cerrar', async () => {
+    api.fetchCustomMatches.mockResolvedValue([match({ id: 10 }), match({ id: 11 })]);
+    const { onClose } = setup();
+    await openTab(/Resultados/);
+    fireEvent.change((await screen.findAllByLabelText('Goles de Leones'))[0], {
+      target: { value: '6' },
+    });
+
+    api.fetchCustomMatches.mockResolvedValue([done({ id: 10 }), match({ id: 11 })]);
+    await act(() => queryClient.invalidateQueries({ queryKey: ['customMatches', '7'] }));
+    fireEvent.click(screen.getByRole('button', { name: 'Con resultado' }));
+    await waitFor(() => expect(screen.getByLabelText('Goles de Leones')).toHaveValue(2));
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar gestión de la competición' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(confirmAction).not.toHaveBeenCalled();
+  });
+
   it('quita un resultado y, con predicciones hechas, lo confirma antes', async () => {
     api.fetchCustomMatches.mockResolvedValue([done(), match({ id: 11, home: 'Osos' })]);
     setup();

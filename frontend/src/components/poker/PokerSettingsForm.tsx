@@ -80,10 +80,11 @@ export default function PokerSettingsForm({
 }: Props) {
   const playing = Boolean(live) || inPlay;
   const [saved] = useState(() => loadDraft(draftKey));
+  /** Un borrador de otro día no deja puesta una fecha ya pasada: se cambia y se abre por ella. */
+  const [expired] = useState(() => saved !== null && saved.schedule.day < date);
   const [schedule, setSchedule] = useState<Schedule>(() =>
     saved
-      ? // Un borrador de otro día no deja puesta una fecha ya pasada.
-        { ...saved.schedule, day: saved.schedule.day < date ? date : saved.schedule.day }
+      ? { ...saved.schedule, day: expired ? date : saved.schedule.day }
       : scheduleOf({ date, settings, place, time }),
   );
   const [opened, setOpened] = useState<TournamentFormat>({ date, settings, place, time });
@@ -97,7 +98,7 @@ export default function PokerSettingsForm({
     saved ? saved.templateId : templates.find((session) => session.settings === settings)?.id,
   );
   const [error, setError] = useState('');
-  const [step, setStep] = useState(() => (saved && STEPS[saved.step] ? saved.step : 0));
+  const [step, setStep] = useState(() => (saved && !expired && STEPS[saved.step] ? saved.step : 0));
   const [showPoints, setShowPoints] = useState(saved?.showPoints ?? Boolean(settings.prizePoints));
   const [levelsOpen, setLevelsOpen] = useState(false);
   /** Pasos que se dejaron con alguna casilla mal: al guardar se vuelve al primero. */
