@@ -19,7 +19,13 @@ export default function AppToaster() {
     <Toaster
       position="bottom-center"
       gutter={8}
-      containerStyle={{ bottom: 'var(--toast-offset)', left: 12, right: 12, zIndex: 100003 }}
+      containerStyle={{
+        top: 'calc(env(safe-area-inset-top, 0px) + 5px)',
+        bottom: 'var(--toast-offset)',
+        left: 12,
+        right: 12,
+        zIndex: 100003,
+      }}
       toastOptions={{
         className: 'app-toast',
         // ToastBar pone sus estilos en línea: solo así se sustituyen.
@@ -39,7 +45,8 @@ export default function AppToaster() {
       }}
     >
       {(t) => (
-        <ToastBar toast={t}>
+        // Al irse sigue un segundo en la página, ya invisible: que no se quede con los toques.
+        <ToastBar toast={t} style={t.visible ? undefined : { pointerEvents: 'none' }}>
           {({ message }) => {
             const Icon = ICONS[t.type];
             return (

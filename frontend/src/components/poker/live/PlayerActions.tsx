@@ -2,10 +2,10 @@ import type { ReactNode } from 'react';
 import toast from 'react-hot-toast';
 import type { PokerAction, PokerExtra, PokerSession } from '../../../services/endpoints/poker';
 import { ignoreDoubleTap } from '../../../utils/ignoreDoubleTap';
-import { undoToast } from '../../../utils/undoToast';
 import { BagIcon, BulletIcon, SkullIcon } from '../PokerBadges';
 import { buyOpen } from './liveTable';
 import type { LiveClock, LiveEntry, SendCommand } from './liveTypes';
+import { listUndoToast } from '../../../utils/listUndoToast';
 
 /** Lo que se puede deshacer al momento en la mesa y la orden que lo revierte. «Corregir» queda aparte. */
 const UNDOABLE: Partial<
@@ -16,16 +16,12 @@ const UNDOABLE: Partial<
   ADD_ON: { message: (name) => `Add-on de ${name}`, command: 'UNDO_ADD_ON' },
 };
 
-/** Aviso de la última marca: el siguiente lo quita para no amontonarse; en la fila se sigue pudiendo deshacer. */
-let lastUndo: string | null = null;
-
 const atLimit = (extra: PokerExtra, used: number) => extra.limit !== null && used >= extra.limit;
 
 interface Props {
   entry: LiveEntry;
   session: PokerSession;
   clock: LiveClock | null | undefined;
-  busy: boolean;
   /** Solo los iconos. */
   compact?: boolean;
   onCommand: SendCommand;
@@ -38,7 +34,6 @@ export default function PlayerActions({
   entry,
   session,
   clock,
-  busy,
   compact = false,
   onCommand,
   onActed,
@@ -59,7 +54,7 @@ export default function PlayerActions({
       className={[className, compact && 'poker-icon-btn', spent && 'is-spent']
         .filter(Boolean)
         .join(' ')}
-      disabled={busy || Boolean(spent)}
+      disabled={Boolean(spent)}
       aria-label={label}
       title={spent ?? label}
       onClick={(event) => {
@@ -70,19 +65,16 @@ export default function PlayerActions({
           // Hecho al momento; el aviso deja deshacerlo con la orden contraria (T13).
           const undo = UNDOABLE[action];
           if (saved && undo) {
-            const id = `${undo.command}-${entry.playerId}`;
-            if (lastUndo && lastUndo !== id) toast.dismiss(lastUndo);
-            lastUndo = id;
             // Cómo quedó con la marca: si alguien lo ha cambiado desde entonces, ya no hay qué deshacer.
             const seen = {
               rebuys: entry.rebuys + Number(action === 'REBUY'),
               addOns: entry.addOns + Number(action === 'ADD_ON'),
               out: action === 'ELIMINATE',
             };
-            undoToast(
+            listUndoToast(
               undo.message(entry.name),
               () => onCommand(undo.command, entry.playerId, { seen }),
-              { id },
+              `${undo.command}-${entry.playerId}`,
             );
           }
           // Deshecho desde su botón: el aviso que lo ofrecía ya no pinta nada.

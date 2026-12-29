@@ -27,7 +27,8 @@ export function usePokerMilestones(sessionId: number, playersLeft: number, prize
       milestone === 'bubble'
         ? 'Burbuja: quien caiga ahora se queda sin premio'
         : 'Ya estáis todos en premios',
-      { id: MILESTONE_TOAST },
+      // Sale sobre la lista: sin nada que pulsar, deja pasar los toques.
+      { id: MILESTONE_TOAST, style: { pointerEvents: 'none' } },
     );
   }, [playersLeft, prizePlaces, sessionId]);
 }

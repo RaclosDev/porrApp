@@ -9,7 +9,6 @@ import type { LiveClock, SendCommand } from './liveTypes';
 interface Props {
   session: PokerSession;
   clock: LiveClock | null | undefined;
-  busy: boolean;
   lastWinnerIds: number[];
   selectedPlayerId: number | null;
   onSelect: (playerId: number | null) => void;
@@ -20,7 +19,6 @@ interface Props {
 export default function PokerSeats({
   session,
   clock,
-  busy,
   lastWinnerIds,
   selectedPlayerId,
   onSelect,
@@ -42,7 +40,6 @@ export default function PokerSeats({
               aria-label={`Acciones de ${entry.name}`}
               aria-expanded={selectedPlayerId === entry.playerId}
               aria-controls="poker-seat-actions"
-              disabled={busy}
               onClick={() => onSelect(selectedPlayerId === entry.playerId ? null : entry.playerId)}
             >
               <RosterAvatar playerId={entry.playerId} name={entry.name} size={44} />
@@ -79,7 +76,6 @@ export default function PokerSeats({
                 entry={selectedPlayer}
                 session={session}
                 clock={clock}
-                busy={busy}
                 onCommand={onCommand}
                 onActed={() => onSelect(null)}
               />

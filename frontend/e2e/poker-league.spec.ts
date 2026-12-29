@@ -108,6 +108,10 @@ async function mockLeague(page: Page, owner = true, existing = true) {
       }
       if (action === 'PAUSE') current.clock = { level: 0, endsAt: null, remainingMs: 899_000 };
       if (action === 'ELIMINATE') current.eliminations.push(playerId);
+      if (action === 'REBUY' || action === 'UNDO_REBUY') {
+        const entry = current.entries.find((one) => one.playerId === playerId)!;
+        entry.rebuys += action === 'REBUY' ? 1 : -1;
+      }
       if (action === 'CLOSE') {
         current.closedAt = league.serverNow;
         current.results = current.entries
@@ -431,4 +435,52 @@ test('«¿Quién eres?» y «No es ese jugador» preguntan antes y se leen enter
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   );
+});
+
+test('recompra a toda la mesa, un toque por jugador: el aviso de deshacer no se queda con ninguno', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const league = await mockLeague(page);
+  const names = ['Ana', 'Bea', 'Caro', 'Dani', 'Eva', 'Fran', 'Gema', 'Hugo'];
+  league.players = names.map((name, index) => ({ id: 11 + index, name, guest: index > 0 }));
+  league.current = {
+    id: 1,
+    revision: 1,
+    date: '2026-12-29',
+    settings: {
+      buyInCents: 1000,
+      startingChips: 10_000,
+      rebuy: { costCents: 1000, chips: 10_000, limit: null, throughLevel: 1 },
+      addOn: null,
+      prizeShares: [100],
+      levels: [{ small: 25, big: 50, ante: 0, minutes: 15 }],
+    },
+    startedAt: Date.now(),
+    closedAt: null,
+    entries: league.players.map(({ id, name }) => ({ playerId: id, name, rebuys: 0, addOns: 0 })),
+    eliminations: [],
+    clock: { level: 0, endsAt: null, remainingMs: 800_000 },
+    potCents: 8000,
+    prizes: [8000],
+    results: [],
+  };
+  await page.goto('/poker/mesa');
+  const last = page.getByRole('button', { name: 'Recompra de Hugo' });
+  await last.waitFor();
+  // La última fila, justo encima de la barra de abajo: donde salen los demás avisos.
+  await last.evaluate((button) =>
+    scrollBy({ top: button.getBoundingClientRect().bottom - innerHeight + 95 }),
+  );
+  for (const name of names) {
+    const box = (await page.getByRole('button', { name: `Recompra de ${name}` }).boundingBox())!;
+    // Por coordenadas: si algo tapa el botón, el toque se lo lleva.
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await page.waitForTimeout(450);
+  }
+  await expect
+    .poll(() => league.current!.entries.map(({ rebuys }) => rebuys))
+    .toEqual(names.map(() => 1));
+  await page.getByRole('button', { name: 'Deshacer' }).click();
+  await expect.poll(() => league.current!.entries.at(-1)!.rebuys).toBe(0);
 });

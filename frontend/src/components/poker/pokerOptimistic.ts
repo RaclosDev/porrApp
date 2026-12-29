@@ -1,4 +1,9 @@
-import type { PokerLeagueData, PokerSession } from '../../services/endpoints/poker';
+import type {
+  PokerAction,
+  PokerLeagueData,
+  PokerSeen,
+  PokerSession,
+} from '../../services/endpoints/poker';
 
 /** Torneos abiertos; si el servidor aún no envía la lista, al menos el actual. */
 export const openSessions = (data: PokerLeagueData | undefined) =>
@@ -79,6 +84,37 @@ export const withExtras = (
         (addOns - entry.addOns) * (addOn?.costCents ?? 0),
     };
   });
+
+/** Lo que deja una marca en un jugador que se veía como `seen`; el dinero de cada premio lo recalcula el servidor. */
+export const withMark = (
+  sessionId: number,
+  playerId: number,
+  action: PokerAction,
+  seen: PokerSeen,
+): PokerPreview => {
+  const plus = (add: PokerAction, undo: PokerAction) =>
+    Number(action === add) - Number(action === undo);
+  const extras = withExtras(
+    sessionId,
+    playerId,
+    seen.rebuys + plus('REBUY', 'UNDO_REBUY'),
+    seen.addOns + plus('ADD_ON', 'UNDO_ADD_ON'),
+  );
+  // Quien ha caído y recompra vuelve a la mesa.
+  const out =
+    action === 'ELIMINATE' || (seen.out && action !== 'UNDO_ELIMINATION' && action !== 'REBUY');
+  const place = onSession(sessionId, (session) =>
+    session.eliminations.includes(playerId) === out
+      ? session
+      : {
+          ...session,
+          eliminations: out
+            ? [...session.eliminations, playerId]
+            : session.eliminations.filter((id) => id !== playerId),
+        },
+  );
+  return (league) => place(extras(league));
+};
 
 /** Edición del organizador: el reloj va a otro nivel con el tiempo dicho, parado o en marcha como estaba. */
 export const withClock = (sessionId: number, level: number, remainingMs: number): PokerPreview =>

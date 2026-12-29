@@ -1199,21 +1199,27 @@
 
   .poker-champion {
     display: flex;
+    /* Con muchos empatados en cabeza, el texto baja debajo de las caras. */
+    flex-wrap: wrap;
     align-items: center;
     gap: 0.85rem;
     margin-top: 0.6rem;
   }
 
   .poker-champion > div {
+    flex: 1 1 10rem;
     min-width: 0;
   }
 
   .poker-champion-faces {
     display: flex;
+    flex-flow: row wrap;
     flex-shrink: 0;
+    max-width: 100%;
+    padding-left: 0.6rem;
   }
 
-  .poker-champion-faces > * + * {
+  .poker-champion-faces > * {
     margin-left: -0.6rem;
   }
 

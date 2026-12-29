@@ -14,7 +14,6 @@ interface Props {
   active: LiveEntry[];
   /** Con un solo jugador en pie ya no hay acciones, solo correcciones. */
   decided: boolean;
-  busy: boolean;
   onCommand: SendCommand;
   onActed: () => void;
 }
@@ -25,7 +24,6 @@ export default function PokerLiveRoster({
   clock,
   active,
   decided,
-  busy,
   onCommand,
   onActed,
 }: Props) {
@@ -48,7 +46,6 @@ export default function PokerLiveRoster({
       entry={entry}
       session={session}
       clock={clock}
-      busy={busy}
       compact
       onCommand={onCommand}
       onActed={onActed}
@@ -125,7 +122,6 @@ export default function PokerLiveRoster({
                       <button
                         type="button"
                         className="glass-btn"
-                        disabled={busy}
                         aria-label={`Quitar una recompra a ${entry.name} (${entry.rebuys})`}
                         onClick={(event) => {
                           ignoreDoubleTap(event);
@@ -139,7 +135,6 @@ export default function PokerLiveRoster({
                       <button
                         type="button"
                         className="glass-btn"
-                        disabled={busy}
                         aria-label={`Quitar un add-on a ${entry.name} (${entry.addOns})`}
                         onClick={(event) => {
                           ignoreDoubleTap(event);
@@ -153,7 +148,6 @@ export default function PokerLiveRoster({
                       <button
                         type="button"
                         className="glass-btn"
-                        disabled={busy}
                         aria-label={`Quitar la eliminación de ${entry.name}`}
                         onClick={() => void onCommand('UNDO_ELIMINATION', entry.playerId)}
                       >
