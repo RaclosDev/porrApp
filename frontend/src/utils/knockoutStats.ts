@@ -49,6 +49,8 @@ export interface KnockoutEntry {
   userId: number | null;
   /** Por ronda, quién gana cada cruce; null en lo que aún no está cerrado o no se eligió. */
   picks: (string | null)[][];
+  /** Equipos que puso en la primera ronda, si los elige él: a los demás no los deja fuera en ninguna. */
+  teams?: string[];
 }
 
 /** Lo que hace falta del estado de cierre para saber qué elecciones se pueden mostrar. */
@@ -380,7 +382,7 @@ export function teamRounds(
 export interface RoundPickers {
   /** Quienes hacen pasar al equipo esa ronda. */
   yes: KnockoutEntry[];
-  /** El resto de los que eligieron en su cruce, con la ronda en la que lo dejan fuera. */
+  /** El resto de los que eligieron en su cruce, con la ronda en la que lo dejan fuera; vacía si no lo pusieron. */
   no: { entry: KnockoutEntry; note: string }[];
 }
 
@@ -397,6 +399,10 @@ export function roundPickers(
   for (const entry of askedEntries(entries, round, field.slots(team, round))) {
     if (hasTeam(entry, round, team)) {
       yes.push(entry);
+      continue;
+    }
+    if (entry.teams && !entry.teams.includes(team)) {
+      no.push({ entry, note: '', fall: -1 });
       continue;
     }
     // La primera ronda en la que eligió en el cruce del equipo y puso al rival.

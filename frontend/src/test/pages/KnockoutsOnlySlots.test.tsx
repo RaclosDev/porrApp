@@ -164,6 +164,64 @@ it('un borrador con un repetido se arregla sin perder el resto', async () => {
   expect(api.createPrediction).toHaveBeenCalledTimes(1);
 });
 
+/** Los cruces oficiales de 16avos con tercero que ya se saben: E1-A3 e I1-C3. */
+const drawnThirds = () => {
+  const league = appState();
+  const game = (home: string, away: string) => ({
+    home,
+    away,
+    round: 'r32',
+    date: '2026-06-29T21:00:00',
+  });
+  appState.mockImplementation(
+    () => ({ ...league, allGames: [game('E1', 'A3'), game('I1', 'C3')] }) as unknown as AppState,
+  );
+};
+const slotOf = (rival: string) => slots()[slots().indexOf(rival) + 1];
+
+it('los terceros con cruce conocido se colocan solos; los demás se siguen eligiendo', async () => {
+  drawnThirds();
+  await open();
+  await waitFor(() => expect(slotOf('E1')).toBe('A3'));
+  expect(slotOf('I1')).toBe('C3');
+  expect(slotOf('D1')).toMatch(/^3º /);
+  expect(screen.queryByRole('button', { name: /^Cambiar equipo: A3/ })).not.toBeInTheDocument();
+  expect(screen.queryByText(/ese cruce/)).not.toBeInTheDocument();
+});
+
+it('un tercero elegido que no juega ese cruce se conserva, se dice y se corrige', async () => {
+  drawnThirds();
+  const chosen = structuredClone(defaultBracketState);
+  chosen.r32.left[0].home = { name: 'E1' };
+  chosen.r32.left[0].away = { name: 'B3' };
+  chosen.r32.left[1].away = { name: 'A3' };
+  chosen.r16.left[0].home = { name: 'B3' };
+  await open(chosen);
+  expect(slotOf('E1')).toBe('B3');
+  expect(await screen.findByText('No juegan ese cruce: B3, A3.')).toBeVisible();
+
+  // A3 aún ocupa otro hueco: no se pone dos veces.
+  pick(/^Cambiar equipo: B3/, 'Quitar');
+  expect(slotOf('E1')).toMatch(/^3º /);
+  expect(current.r16.left[0].home).toBeNull();
+  pick(/^Cambiar equipo: A3/, 'Quitar');
+  await waitFor(() => expect(slotOf('E1')).toBe('A3'));
+  expect(slotOf('I1')).toBe('C3');
+  expect(screen.queryByText(/ese cruce/)).not.toBeInTheDocument();
+});
+
+it('al elegir o quitar un equipo, el foco se queda en su hueco', async () => {
+  drawnThirds();
+  const chosen = structuredClone(defaultBracketState);
+  chosen.r32.left[0].away = { name: 'B3' };
+  await open(chosen);
+  pick(EMPTY, 'D3');
+  expect(document.activeElement).toHaveAccessibleName(/^Cambiar equipo: D3/);
+  // Al quitarlo entra el oficial y el desplegable desaparece.
+  pick(/^Cambiar equipo: B3/, 'Quitar');
+  expect(document.activeElement).toHaveTextContent('A3');
+});
+
 it.each(['KNOCKOUTS_ONLY', 'FULL_BRACKET'])(
   'cerrada y sin porra (%s), dice que está cerrada en vez de dejar rellenarla',
   async (activeGroupPoolFormat) => {

@@ -1,6 +1,6 @@
 import LeagueLoadState from '../components/LeagueLoadState';
 import LoadError from '../components/LoadError';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import GroupStage from '../components/GroupStage';
 import { BracketFinalMatch } from '../components/BracketFinale';
@@ -28,6 +28,32 @@ import { useUnsavedChanges } from '../utils/unsavedChanges';
 import SelectMenu from '../components/SelectMenu';
 import Tabs from '../components/Tabs';
 import { useSlideDirection } from '../hooks/useSlideDirection';
+
+/** Hueco de 16avos: si al elegir desaparece el control que tenía el foco, el foco se queda en el hueco. */
+function FirstRoundSlot({ children }: { children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const picked = useRef(false);
+  useEffect(() => {
+    if (!picked.current) return;
+    picked.current = false;
+    if (!box.current?.contains(document.activeElement))
+      box.current?.querySelector('button')?.focus({ preventScroll: true });
+  });
+  return (
+    <div
+      ref={box}
+      className="first-round-slot flex items-center"
+      onClickCapture={(e) => {
+        // Una opción distinta de la que ya estaba.
+        picked.current = Boolean(
+          (e.target as Element).closest('[role="menuitemradio"][aria-checked="false"]'),
+        );
+      }}
+    >
+      {children}
+    </div>
+  );
+}
 
 /** «Mi porra»: dónde se rellena la predicción de cada clase de liga. */
 function Bracket() {
@@ -86,6 +112,7 @@ function GroupStageBracket() {
     activeGroupIsLocked,
     setR32Team,
     firstRoundSlot,
+    misplaced,
     advanceTeam,
     handleGroupStageComplete,
     generatePredictionData,
@@ -123,11 +150,17 @@ function GroupStageBracket() {
   const closesLine = closes && (
     <p className="text-center text-muted text-[0.875rem] mt-0 mb-2">{closes}</p>
   );
+  const misplacedLine = !activeGroupIsLocked && misplaced.length > 0 && (
+    <p className="text-center text-[0.875rem] mt-0 mb-2" role="status">
+      {misplaced.length > 1 ? 'No juegan ese cruce' : 'No juega ese cruce'}: {misplaced.join(', ')}.
+    </p>
+  );
 
   if (effectivePredictionId && (!isEditing || activeGroupIsLocked)) {
     return (
       <>
         {closesLine}
+        {misplacedLine}
         {unsent && (
           <p className="text-center text-muted mt-0 mb-5">Cuenta esta, sin los últimos cambios.</p>
         )}
@@ -209,6 +242,18 @@ function GroupStageBracket() {
     return picked?.name === team.name;
   };
 
+  const qualifiedStamp = (name: string | undefined, known = false) =>
+    name && !name.includes('º') && (known || isMathematicallyQualified(getTeamStatus(name))) ? (
+      <InkStamp
+        tone="ink"
+        size="sm"
+        label="Clasificado matemáticamente"
+        className="team-slot-sticker ml-1"
+      >
+        Clas.
+      </InkStamp>
+    ) : null;
+
   const renderSlot = (
     team: BracketTeam | null | undefined,
     { side, roundIndex, matchIndex, isHome }: SlotContext,
@@ -217,60 +262,44 @@ function GroupStageBracket() {
     if (roundIndex === 0 && isKnockoutsOnly) {
       const { label, official } = firstRoundSlot(side, matchIndex, isHome);
       const name = team?.name && !team.name.includes('º') ? team.name : '';
-      if (!name || name !== official) {
-        const placed = firstRoundTeams(bracketState);
-        const menu = (
-          <SelectMenu
-            label={name ? 'Cambiar equipo' : 'Seleccionar equipo clasificado'}
-            className={`glass-input h-10.5 py-0 px-2.5 text-[0.875rem] ${name ? 'w-10 [&>span]:hidden' : 'w-full'}`}
-            placeholder="Seleccionar…"
-            value={name}
-            onChange={(next) => next && setR32Team(next, side, matchIndex, isHome)}
-            items={[
-              ...(name ? [{ value: label, label: 'Quitar' }] : []),
-              ...allTeams
-                .filter((t) => t === name || !placed.includes(t))
-                .map((t) => ({ value: t, label: t })),
-            ]}
-          />
-        );
-        if (!name) return menu;
-        return (
-          <div className="flex items-center">
-            <div className="flex-1 min-w-0">
+      const placed = firstRoundTeams(bracketState);
+      return (
+        <FirstRoundSlot>
+          {name && (
+            <div key="team" className="flex-1 min-w-0">
               <TeamSlot
                 name={name}
+                rightContent={name === official ? qualifiedStamp(name, true) : null}
                 pressed={isPicked(team, side, roundIndex, matchIndex)}
                 onClick={() => advance(team, side, roundIndex, matchIndex)}
               />
             </div>
-            {menu}
-          </div>
-        );
-      }
+          )}
+          {name !== official && (
+            <SelectMenu
+              key="menu"
+              label={name ? 'Cambiar equipo' : 'Seleccionar equipo clasificado'}
+              className={`glass-input h-10.5 py-0 px-2.5 text-[0.875rem] ${name ? 'w-10 [&>span]:hidden' : 'w-full'}`}
+              placeholder="Seleccionar…"
+              value={name}
+              onChange={(next) => next && setR32Team(next, side, matchIndex, isHome)}
+              items={[
+                ...(name ? [{ value: label, label: 'Quitar' }] : []),
+                ...allTeams
+                  .filter((t) => t === name || !placed.includes(t))
+                  .map((t) => ({ value: t, label: t })),
+              ]}
+            />
+          )}
+        </FirstRoundSlot>
+      );
     }
     if (roundIndex === 0) {
-      let statusIndicator = null;
       const name = team?.name;
-      if (name && !name.includes('º')) {
-        const teamStatus = getTeamStatus(name);
-        if (isMathematicallyQualified(teamStatus)) {
-          statusIndicator = (
-            <InkStamp
-              tone="ink"
-              size="sm"
-              label="Clasificado matemáticamente"
-              className="team-slot-sticker ml-1"
-            >
-              Clas.
-            </InkStamp>
-          );
-        }
-      }
       return (
         <TeamSlot
           name={name}
-          rightContent={statusIndicator}
+          rightContent={qualifiedStamp(name)}
           pressed={isPicked(team, side, roundIndex, matchIndex)}
           onClick={() => advance(team, side, roundIndex, matchIndex)}
         />
@@ -325,6 +354,7 @@ function GroupStageBracket() {
             </p>
             {/* Aquí y no arriba: lo que falta va fijo bajo la cabecera y lo taparía. */}
             {closesLine}
+            {misplacedLine}
             {!isKnockoutsOnly && (
               <button
                 type="button"

@@ -88,6 +88,7 @@ export function toGroupStageEntries(
     const filled =
       data.scorer?.trim() || STAGES.some((stage) => passing(data, stage.key, true).length > 0);
     if (!filled) return [];
+    const drawn = knockoutsOnly ? passing(data, 'groups', false) : [];
     return [
       {
         id: prediction.key,
@@ -95,6 +96,7 @@ export function toGroupStageEntries(
         userId: prediction.userId,
         data,
         picks: stages.map((stage) => passing(data, stage.key, true)),
+        ...(drawn.length > 0 && { teams: drawn }),
       },
     ];
   });
