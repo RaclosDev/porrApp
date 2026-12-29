@@ -199,6 +199,16 @@ export const hasIncompleteR32 = (state: BracketState) =>
     (m) => !m.home?.name || m.home.name.includes('º') || !m.away?.name || m.away.name.includes('º'),
   );
 
+/** Equipos ya puestos en la primera ronda. */
+export const firstRoundTeams = (state: BracketState): string[] =>
+  r32Slots(state)
+    .flatMap((m) => [m.home?.name, m.away?.name])
+    .filter((name): name is string => isRealName(name));
+
+/** Equipo puesto en dos huecos de la primera ronda, si lo hay. */
+export const repeatedInFirstRound = (state: BracketState): string | undefined =>
+  firstRoundTeams(state).find((name, index, names) => names.indexOf(name) !== index);
+
 interface PredictionInput {
   state: BracketState;
   userName: string;

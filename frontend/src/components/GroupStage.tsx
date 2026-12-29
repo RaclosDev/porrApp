@@ -16,6 +16,7 @@ import {
   readThirdsDraft as getSavedThirds,
   writeDraft,
 } from '../utils/drafts';
+import { markBracketEdited } from '../utils/bracketEdits';
 
 type Selections = Record<string, GroupSelection>;
 
@@ -118,6 +119,7 @@ function GroupStageForm({
    * no se pueda poner al mismo equipo en 1º y en 2º a la vez.
    */
   const handleSelect = (group: string, pos: keyof GroupSelection, teamName: string) => {
+    markBracketEdited(activeGroupId, userId);
     const next = { ...selections };
     const currentGroup = { ...next[group] };
     if (teamName) {
@@ -137,6 +139,7 @@ function GroupStageForm({
    * Agrega o quita un equipo a la lista final de mejores terceros.
    */
   const toggleAdvancingThird = (team: string) => {
+    markBracketEdited(activeGroupId, userId);
     if (advancingThirds.includes(team)) saveThirds(advancingThirds.filter((x) => x !== team));
     else if (advancingThirds.length < bestThirds) saveThirds([...advancingThirds, team]);
   };
