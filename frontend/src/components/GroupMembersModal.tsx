@@ -115,6 +115,7 @@ export default function GroupMembersModal({
   const { confirmRegenerate, setConfirmRegenerate } = invite;
   const entryFeeNoteMutation = useMutation({
     mutationFn: (value: string) => updateGroupEntryFeeNote(groupId, value),
+    onMutate: () => setActionError(''),
     onSuccess: (_group, value) => {
       onEntryFeeNoteChanged?.(value.trim());
       queryClient.invalidateQueries({ queryKey: queryKeys.myGroups() });
@@ -126,6 +127,7 @@ export default function GroupMembersModal({
   });
   const entryFeeMutation = useMutation({
     mutationFn: (value: boolean) => updateGroupEntryFee(groupId, value),
+    onMutate: () => setActionError(''),
     onSuccess: (_group, value) => {
       onEntryFeeChanged?.(value);
       queryClient.invalidateQueries({ queryKey: queryKeys.groupMembers(groupId) });

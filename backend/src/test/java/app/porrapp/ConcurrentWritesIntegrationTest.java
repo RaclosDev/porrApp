@@ -8,6 +8,7 @@ import app.porrapp.model.Competition;
 import app.porrapp.model.Edition;
 import app.porrapp.model.League;
 import app.porrapp.model.Match;
+import app.porrapp.model.Membership;
 import app.porrapp.model.PoolFormat;
 import app.porrapp.model.Prediction;
 import app.porrapp.model.Team;
@@ -21,9 +22,12 @@ import app.porrapp.repository.MembershipRepository;
 import app.porrapp.repository.PredictionRepository;
 import app.porrapp.repository.TeamRepository;
 import app.porrapp.repository.UserAccountRepository;
+import app.porrapp.service.account.AccountDeletionService;
+import app.porrapp.service.board.BoardLeagueService;
 import app.porrapp.service.league.LeagueFactory;
 import app.porrapp.service.league.LeagueMembershipService;
 import app.porrapp.service.league.LeaguePaymentService;
+import app.porrapp.service.league.LeagueService;
 import app.porrapp.service.prediction.LeaderboardService;
 import app.porrapp.service.prediction.MatchPointsService;
 import app.porrapp.service.prediction.MatchPredictionService;
@@ -31,7 +35,10 @@ import app.porrapp.service.sync.SyncService;
 import app.porrapp.service.tournament.TopScorerService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
@@ -76,6 +83,9 @@ class ConcurrentWritesIntegrationTest {
     @Autowired private app.porrapp.service.prediction.FriendPredictionsService friendPredictions;
     @Autowired private LeaguePaymentService payments;
     @Autowired private LeagueMembershipService membershipService;
+    @Autowired private LeagueService leagueService;
+    @Autowired private AccountDeletionService accountDeletion;
+    @Autowired private BoardLeagueService boardLeagues;
     @Autowired private LeagueFactory leagueFactory;
     @Autowired private LeagueRepository leagues;
     @Autowired private CompetitionRepository competitions;
@@ -122,7 +132,7 @@ class ConcurrentWritesIntegrationTest {
             Future<List<ParticipantScoreDTO>> reading = new TransactionTemplate(transactions).execute(status -> {
                 jdbc.queryForList("SELECT id FROM predictions WHERE id = ? FOR UPDATE", predictionId);
                 Future<List<ParticipantScoreDTO>> started = pool.submit(() -> leaderboard.getLeaderboard(leagueId(edition)));
-                waitForABlockedUpdate();
+                waitForABlocked("update predictions%");
                 finish(second);
                 return started;
             });
@@ -304,17 +314,128 @@ class ConcurrentWritesIntegrationTest {
         assertThat(leagues.findByAdminUserId(admin.getId())).hasSize(1);
     }
 
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"sale de una porra", "sale de una liga de juegos", "lo expulsan"})
+    @DisplayName("A quien le están cediendo la liga no puede irse a la vez: la liga no se queda sin dueño dentro")
+    void theNewOwnerCannotLeaveWhileReceivingTheLeague(String how) throws Exception {
+        boolean board = how.endsWith("juegos");
+        League league = leagueFactory.create(admin, "Liga cedida", board ? League.KIND_SCOREBOARD : League.KIND_POOL, null);
+        if (!board) editions.save(Edition.builder().league(league).competition(competition)
+                .poolFormat(PoolFormat.MATCH_DAY).build());
+        Long id = league.getId();
+        UserAccount heir = user();
+        UserAccount helper = user();
+        membershipService.join(id, heir.getGoogleEmail());
+        membershipService.join(id, helper.getGoogleEmail());
+        membershipService.setRole(id, helper.getId(), admin.getGoogleEmail(), "ADMIN");
+
+        String answer = whileHolding(() -> membershipService.transferAdmin(id, heir.getId(), admin.getGoogleEmail()),
+                () -> {
+                    if (how.equals("lo expulsan")) membershipService.kick(id, heir.getId(), helper.getGoogleEmail());
+                    else if (board) boardLeagues.leave(heir.getGoogleEmail(), id);
+                    else membershipService.leave(id, heir.getGoogleEmail());
+                });
+
+        assertThat(answer).isNotEqualTo("ok");
+        assertThat(memberships.existsById(new Membership.MembershipId(heir.getId(), id))).isTrue();
+        assertThat(leagues.findById(id).orElseThrow().getAdminUserId()).isEqualTo(heir.getId());
+    }
+
+    @Test
+    @DisplayName("Borrar la liga espera a quien sale o es expulsado sin tener ya bloqueadas sus predicciones")
+    void deletingALeagueLocksItBeforeItsPredictions() throws Exception {
+        Edition edition = league(PoolFormat.MATCH_DAY);
+        UserAccount friend = user();
+        membershipService.join(leagueId(edition), friend.getGoogleEmail());
+        predict(edition, friend, pick(match("Jornada 1", soon), "1"));
+
+        // Quien borra ya está esperando cuando la baja llega a sus predicciones: en otro orden, se bloquearían.
+        try (var pool = Executors.newSingleThreadExecutor()) {
+            Future<String> deleting = new TransactionTemplate(transactions).execute(status -> {
+                leagues.findWithLockById(leagueId(edition)).orElseThrow();
+                Future<String> started = pool.submit(() -> attempt(() ->
+                        leagueService.deleteLeague(leagueId(edition), admin.getGoogleEmail())));
+                waitForABlocked("%leagues%");
+                membershipService.leave(leagueId(edition), friend.getGoogleEmail());
+                return started;
+            });
+            assertThat(deleting.get(30, TimeUnit.SECONDS)).isEqualTo("ok");
+        }
+        assertThat(leagues.existsById(leagueId(edition))).isFalse();
+    }
+
+    @RepeatedTest(3)
+    @DisplayName("Salir, expulsar, unirse, ceder, borrar la cuenta y borrar la liga a la vez no se bloquean entre sí")
+    void membershipChangesAtOnceDoNotDeadlock() throws Exception {
+        Edition edition = league(PoolFormat.MATCH_DAY);
+        Long id = leagueId(edition);
+        Match first = match("Jornada 1", soon);
+        List<UserAccount> friends = List.of(user(), user(), user(), user(), user());
+        for (UserAccount friend : friends.subList(0, 4)) {
+            membershipService.join(id, friend.getGoogleEmail());
+            predict(edition, friend, pick(first, "1"));
+        }
+        String owner = admin.getGoogleEmail();
+        List<Runnable> actions = List.of(
+                () -> membershipService.leave(id, friends.get(0).getGoogleEmail()),
+                () -> membershipService.kick(id, friends.get(1).getId(), owner),
+                () -> accountDeletion.deleteAccount(friends.get(2).getGoogleEmail()),
+                () -> membershipService.kick(id, friends.get(2).getId(), owner),
+                () -> membershipService.transferAdmin(id, friends.get(3).getId(), owner),
+                () -> membershipService.leave(id, friends.get(3).getGoogleEmail()),
+                () -> membershipService.join(id, friends.get(4).getGoogleEmail()),
+                () -> leagueService.deleteLeague(id, owner));
+        var next = new java.util.concurrent.atomic.AtomicInteger();
+
+        List<String> results = atOnce(actions.size(), () -> {
+            try {
+                return attempt(actions.get(next.getAndIncrement()));
+            } catch (org.springframework.dao.PessimisticLockingFailureException e) {
+                return "interbloqueo";
+            } catch (org.springframework.dao.DataAccessException e) {
+                // Dos bajas de la misma persona: la segunda ya no encuentra las filas.
+                return "repetida";
+            }
+        });
+
+        assertThat(results).doesNotContain("interbloqueo");
+
+        leagues.findById(id).ifPresent(league -> assertThat(memberships.existsById(
+                new Membership.MembershipId(league.getAdminUserId(), id))).isTrue());
+    }
+
+    /** Lanza {@code second} cuando {@code first} ya está hecho y sin confirmar; devuelve cómo acaba {@code second}. */
+    private String whileHolding(Runnable first, Runnable second) throws Exception {
+        try (var pool = Executors.newSingleThreadExecutor()) {
+            Future<String> started = new TransactionTemplate(transactions).execute(status -> {
+                first.run();
+                Future<String> call = pool.submit(() -> attempt(second));
+                try {
+                    // Si no espera, acaba enseguida: la comprobación de fuera dice que no debía.
+                    call.get(2, TimeUnit.SECONDS);
+                } catch (java.util.concurrent.TimeoutException e) {
+                    // Esperando a la fila de la liga.
+                } catch (Exception e) {
+                    throw new IllegalStateException(e);
+                }
+                return call;
+            });
+            return started.get(30, TimeUnit.SECONDS);
+        }
+    }
+
     private String friendSign(Edition edition, Match match, UserAccount friend) {
         return friendPredictions.getFriendPredictionsForMatch(admin.getGoogleEmail(), leagueId(edition), match.getId())
                 .stream().filter(row -> friend.getId().equals(row.getUserId())).findFirst().orElseThrow().getSign();
     }
 
-    private void waitForABlockedUpdate() {
+    /** Espera a que otra sesión se quede parada en un bloqueo con una orden que se parezca a {@code query}. */
+    private void waitForABlocked(String query) {
         for (int i = 0; i < 200; i++) {
             // Dentro de una transacción la lista de sesiones se queda congelada si no se pide otra.
             jdbc.execute("SELECT pg_stat_clear_snapshot()");
             Integer blocked = jdbc.queryForObject("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock'"
-                    + " AND query ILIKE 'update predictions%'", Integer.class);
+                    + " AND query ILIKE ?", Integer.class, query);
             if (blocked != null && blocked > 0) return;
             try {
                 Thread.sleep(50);
@@ -322,7 +443,7 @@ class ConcurrentWritesIntegrationTest {
                 throw new IllegalStateException(e);
             }
         }
-        throw new AssertionError("La clasificación no ha llegado a guardar sus puntos");
+        throw new AssertionError("Nadie se ha quedado esperando en: " + query);
     }
 
     private static void inAnotherThread(Runnable action) {

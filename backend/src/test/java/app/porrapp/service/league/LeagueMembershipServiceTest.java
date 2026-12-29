@@ -112,7 +112,7 @@ class LeagueMembershipServiceTest {
     @DisplayName("expulsar a alguien cambia el código de invitación que ya conocía")
     void kick_RotatesTheJoinCode() {
         Membership.MembershipId memId = new Membership.MembershipId(member.getId(), league.getId());
-        when(leagueRepository.findById(10L)).thenReturn(Optional.of(league));
+        when(leagueRepository.findWithLockById(10L)).thenReturn(Optional.of(league));
         when(membershipRepository.findById(memId)).thenReturn(Optional.of(Membership.builder()
                 .id(memId).user(member).league(league).role("MEMBER").build()));
         when(leagueRepository.findByJoinCode(any())).thenReturn(Optional.empty());
