@@ -7,7 +7,7 @@ import OfficialBracket from '../../pages/OfficialBracket';
 vi.mock('../../context/leagueData', () => import('../context/leagueDataMock'));
 
 /** Un cruce de dieciseisavos (2.º del A contra 2.º del B) que va 1-0. */
-function renderTie(match: { finished: boolean; winner: string | null }) {
+function renderTie(match: { finished: boolean; winner: string | null; displayClock?: string }) {
   appState.mockReturnValue({
     leagueKind: 'groupStage',
     activeGroupId: '1',
@@ -50,4 +50,9 @@ it('al terminar, sí', () => {
   renderTie({ finished: true, winner: 'Sudáfrica' });
   expect(screen.getAllByText('Clas.').length).toBeGreaterThan(0);
   expect(screen.getAllByText('Elim.').length).toBeGreaterThan(0);
+});
+
+it('un cruce decidido por penaltis lo dice, con los de quien pasa primero', () => {
+  renderTie({ finished: true, winner: 'Canadá', displayClock: 'PEN 3-4' });
+  expect(screen.getAllByText('4-3 en penaltis').length).toBeGreaterThan(0);
 });

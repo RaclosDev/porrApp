@@ -84,6 +84,12 @@ export const resultNote = (displayClock: string | null | undefined): string | nu
   return penalties ? `${penalties[1]}-${penalties[2]} en penaltis` : null;
 };
 
+/** Lo mismo en un cruce de cuadro: los penaltis, con los de quien pasa primero, juegue o no en casa. */
+export const tieNote = (displayClock: string | null | undefined) =>
+  resultNote(displayClock)?.replace(/^(\d+)-(\d+)/, (_, one, two) =>
+    [Number(one), Number(two)].sort((left, right) => right - left).join('-'),
+  );
+
 /**
  * «Final» o, si hubo prórroga o penaltis, «Final · prórroga». En el tenis, con los juegos de cada set:
  * «Final · 6-4 3-6 7-6(5)».
