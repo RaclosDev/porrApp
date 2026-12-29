@@ -18,6 +18,8 @@ interface DialogEntry {
   /** `key` del enrutador en la entrada de debajo, la de la pantalla. */
   key?: string;
   close?: () => void;
+  /** Lo que la pantalla ha apuntado en su entrada mientras estaba encima la del diálogo. */
+  pageState?: object;
 }
 
 interface HistoryState {
@@ -104,12 +106,19 @@ function occupyEntry(entry: DialogEntry) {
   if (current && !isOpen(current)) {
     // La del diálogo que se acaba de cerrar sirve para este.
     entry.key = current.key;
+    entry.pageState = current.pageState;
     window.history.replaceState(state, '');
   } else {
     entry.key = readState()?.key;
     window.history.pushState(state, '');
   }
   current = entry;
+}
+
+/** Apunta algo en la entrada de la pantalla (la jornada elegida), también desde un menú a medio cerrar. */
+export function patchPageState(patch: object): void {
+  window.history.replaceState({ ...readState(), ...patch }, '');
+  if (current) current.pageState = { ...current.pageState, ...patch };
 }
 
 function handlePopState() {
@@ -121,8 +130,9 @@ function handlePopState() {
 
   // Con el diálogo abierto la pantalla cambió su dirección (`replace`): el cambio pasa a la entrada
   // de debajo, que es la que queda. Va antes que el enrutador, que leerá ya la buena.
+  const samePage = left !== null && readState()?.key === left.key;
   const shown = router?.state.location;
-  if (left && shown && readState()?.key === left.key && shown.key !== left.key) {
+  if (samePage && shown && shown.key !== left.key) {
     window.history.replaceState(
       { ...readState(), usr: shown.state as unknown, key: shown.key },
       '',
@@ -130,7 +140,11 @@ function handlePopState() {
     );
   }
 
+  const pageState = samePage ? left.pageState : undefined;
+  if (pageState) window.history.replaceState({ ...readState(), ...pageState }, '');
+
   current = id ? (open.find((entry) => entry.id === id) ?? { id, key: readState()?.key }) : null;
+  if (current && pageState) current.pageState = { ...current.pageState, ...pageState };
   // Después de que el enrutador atienda este mismo evento: si no, anularía lo que navegue el cierre.
   setTimeout(() => {
     if (!ownMove && left && isOpen(left)) {
