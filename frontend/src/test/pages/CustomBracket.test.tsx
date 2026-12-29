@@ -11,7 +11,9 @@ import type { Match } from '../../types/api';
 
 vi.mock('../../services/api');
 vi.mock('../../context/leagueData', () => import('../context/leagueDataMock'));
-vi.mock('react-hot-toast', () => ({ default: Object.assign(vi.fn(), { success: vi.fn() }) }));
+vi.mock('react-hot-toast', () => ({
+  default: Object.assign(vi.fn(), { success: vi.fn(), dismiss: vi.fn() }),
+}));
 vi.mock('../../hooks/useLeaguePredictions', () => ({
   useMyLeaguePrediction: vi.fn(),
   useMyPredictionLoad: vi.fn(),
@@ -600,5 +602,77 @@ describe('CustomBracket', () => {
     vi.mocked(leaguePredictions.useMyLeaguePrediction).mockReturnValue(prediction('DK'));
     rerender(page());
     await waitFor(() => expect(picked('DK')).toBeGreaterThan(picked('T1')));
+  });
+
+  describe('al cambiar un ganador', () => {
+    const QUARTERS = [
+      ['Uno', 'Dos'],
+      ['Tres', 'Cuatro'],
+      ['Cinco', 'Seis'],
+      ['Siete', 'Ocho'],
+    ];
+    const ROUNDS = [['Uno', 'Tres', 'Cinco', 'Siete'], ['Uno', 'Cinco'], ['Uno']];
+    const open = async (lockedPicks: boolean[][]) => {
+      localStorage.clear();
+      vi.mocked(api.createPrediction).mockResolvedValue(undefined as never);
+      vi.mocked(api.fetchCustomMatches).mockResolvedValue(
+        QUARTERS.map(([home, away], index) => knockout(index + 1, home, away)),
+      );
+      vi.mocked(api.fetchCustomLockState).mockResolvedValue({
+        mode: 'PER_MATCH',
+        offsetMinutes: 0,
+        lockDate: null,
+        lockedGroups: [],
+        lockedPicks,
+        anyLocked: true,
+        fullyLocked: false,
+        nextLockAt: null,
+      });
+      vi.mocked(leaguePredictions.useMyLeaguePrediction).mockReturnValue({
+        key: '7',
+        data: { customRounds: ROUNDS, champion: 'Uno' },
+      } as never);
+      renderBracket();
+      await screen.findAllByRole('button', { name: 'Pasar a Ocho' });
+    };
+    const sent = () => vi.mocked(api.createPrediction).mock.lastCall?.[0].customRounds;
+
+    it('si no pasaba de ronda no se borra nada, aunque la otra mitad ya esté cerrada', async () => {
+      await open([[true, true, false, false], [true, false], [false]]);
+      pick('Ocho');
+      await waitFor(() =>
+        expect(sent()).toEqual([['Uno', 'Tres', 'Cinco', 'Ocho'], ['Uno', 'Cinco'], ['Uno']]),
+      );
+      expect(toast.success).not.toHaveBeenCalled();
+    });
+
+    it('borra solo su camino, y «Deshacer» lo devuelve', async () => {
+      await open([[false, false, false, false], [false, false], [false]]);
+      pick('Dos');
+      expect(await screen.findByText('faltan 2 cruces')).toBeInTheDocument();
+      expect(screen.getAllByRole('button', { name: 'Pasar a Cinco' })[1]).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      const [message] = vi.mocked(toast.success).mock.calls[0];
+      render((message as (shown: object) => React.ReactElement)({ id: 'x' }));
+      expect(screen.getByText('Se han borrado 2 elecciones posteriores')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Deshacer' }));
+      await waitFor(() => expect(sent()).toEqual(ROUNDS));
+    });
+
+    it('si ese equipo ya está en un cruce cerrado, lo dice y no cambia nada', async () => {
+      await open([[false, true, false, false], [true, false], [false]]);
+      pick('Dos');
+      expect(toast).toHaveBeenCalledWith(
+        'Uno ya está en un cruce cerrado: no se puede cambiar',
+        expect.anything(),
+      );
+      expect(screen.getAllByRole('button', { name: 'Pasar a Uno' })[0]).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      expect(screen.queryByText(/Sin guardar/)).toBeNull();
+    });
   });
 });

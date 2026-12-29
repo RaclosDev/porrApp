@@ -187,6 +187,8 @@ export function submitBracket(
   groupId: string,
   user: string,
   data: PredictionData,
+  /** En cuanto el servidor lo confirma, antes de volver a leer nada. */
+  onSaved?: () => void,
 ): Promise<void> {
   const key = draftKey(kind, groupId, user);
   const read = () => readJsonDraft(kind, groupId, user) as BracketDraft | undefined;
@@ -218,11 +220,10 @@ export function submitBracket(
             base: baseOf(kind, data),
             sent: undefined,
           });
-        await Promise.all([
-          queryClient.invalidateQueries({ queryKey: queryKeys.myPredictions() }),
-          queryClient.invalidateQueries({ queryKey: queryKeys.leaderboard(groupId) }),
-          queryClient.invalidateQueries({ queryKey: queryKeys.myLeagueSummaries() }),
-        ]);
+        onSaved?.();
+        void queryClient.invalidateQueries({ queryKey: queryKeys.leaderboard(groupId) });
+        void queryClient.invalidateQueries({ queryKey: queryKeys.myLeagueSummaries() });
+        await queryClient.invalidateQueries({ queryKey: queryKeys.myPredictions() });
         const stored = storedBase(kind, groupId);
         if (stored === undefined || stored === mine) return;
         // El servidor ha mezclado lo de otro dispositivo: la pantalla lo enseña si no se está cambiando nada más.

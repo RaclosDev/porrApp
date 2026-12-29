@@ -128,7 +128,7 @@ export function useBracketAutosave({
   const dirty =
     enabled &&
     revision > 0 &&
-    (fingerprint === null || fingerprint !== (lastSaved && JSON.stringify(lastSaved)));
+    (!data || !lastSaved || baseOf(kind, data) !== baseOf(kind, lastSaved));
   const failed = error?.revision === revision;
 
   useEffect(() => ownDraft(draftKey(kind, groupId, user)), [kind, groupId, user]);
@@ -182,16 +182,15 @@ export function useBracketAutosave({
       const sending = latest.current;
       if (!sending) return;
       setBusy(true);
-      submitBracket(kind, groupId, user, sending)
-        .then(
-          () => {
-            setLastSaved(sending);
-            setError(null);
-          },
-          (reason: unknown) => {
-            if (!wentOffline(reason)) setError({ revision, text: errorMessage(reason, failText) });
-          },
-        )
+      // Guardado en cuanto se confirma: al releerlo ya puede traer lo de otro dispositivo, y seguir dándolo por
+      // pendiente lo tomaría por algo que se ha cambiado aquí.
+      submitBracket(kind, groupId, user, sending, () => {
+        setLastSaved(sending);
+        setError(null);
+      })
+        .catch((reason: unknown) => {
+          if (!wentOffline(reason)) setError({ revision, text: errorMessage(reason, failText) });
+        })
         .finally(() => setBusy(false));
     }, SAVE_DELAY_MS);
     return () => window.clearTimeout(timer);

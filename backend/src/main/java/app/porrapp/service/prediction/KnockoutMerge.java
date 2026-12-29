@@ -48,7 +48,7 @@ final class KnockoutMerge {
 
     /**
      * Lo mismo en un cuadro propio, que se guarda entero: sus grupos y sus cruces. Si lo de los dos no encaja (uno
-     * tumbó a quien el otro hacía pasar), en esa rama vale lo que llega.
+     * tumbó a quien el otro hacía pasar), vale el equipo que llega y su camino.
      */
     static void keepOthersInBracket(PredictionDataDTO saved, PredictionDataDTO incoming) {
         keepOtherGroups(saved, incoming);
@@ -62,10 +62,13 @@ final class KnockoutMerge {
                 String pick = at(merged, round, tie);
                 if (Objects.equals(pick, at(merged, round - 1, tie * 2))
                         || Objects.equals(pick, at(merged, round - 1, tie * 2 + 1))) continue;
-                for (int below = round, first = tie, last = tie; below >= 0; below--, first *= 2, last = last * 2 + 1) {
-                    for (int i = first; i <= last && i < mine.get(below).size(); i++) {
-                        merged.get(below).set(i, mine.get(below).get(i));
-                    }
+                String team = at(mine, round, tie);
+                merged.get(round).set(tie, team);
+                // Hacia abajo por donde lo hacía pasar este móvil, hasta donde ya pasa.
+                for (int below = round - 1, slot = tie; below >= 0; below--) {
+                    slot = Objects.equals(at(mine, below, slot * 2), team) ? slot * 2 : slot * 2 + 1;
+                    if (slot >= merged.get(below).size() || Objects.equals(merged.get(below).get(slot), team)) break;
+                    merged.get(below).set(slot, team);
                 }
             }
         }
