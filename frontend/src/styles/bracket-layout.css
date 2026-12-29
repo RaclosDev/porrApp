@@ -515,7 +515,7 @@
   -webkit-line-clamp: 2;
   line-clamp: 2;
   white-space: normal;
-  line-height: 1.15;
+  line-height: 1.25;
 }
 
 .bracket-tree-match .team-slot .team-slot-name,
