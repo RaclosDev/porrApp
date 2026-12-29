@@ -360,9 +360,17 @@ describe('siguiente ronda por crear', () => {
     const rounds = computeCustomResultRounds([...quarters, semi]);
     expect(rounds[1].slots).toHaveLength(2);
     expect(rounds[2].slots[0]).toMatchObject({ home: 'C', away: null, isBye: false });
-    // Con un número impar, el último pasa directo.
+    // Con un número impar, el último pasa directo sin que haga falta crearlo.
     quarters[2] = tie(3, 1, 'E', 'F', 'F');
-    expect(nextCustomRound([...quarters, semi])?.pairs).toEqual([{ home: 'F', away: null }]);
+    expect(nextCustomRound(quarters)?.pairs).toEqual([
+      { home: 'A', away: 'C' },
+      { home: 'F', away: null },
+    ]);
+    expect(nextCustomRound([...quarters, semi])).toMatchObject({
+      title: 'Final',
+      pairs: [{ home: 'C', away: 'F' }],
+    });
+    expect(nextCustomRound([...quarters, semi, tie(6, 3, 'C', 'F', 'F')])).toBeNull();
     expect(nextCustomRound([...quarters, semi, tie(6, 2, 'F', null)])).toMatchObject({
       title: 'Final',
       pairs: [{ home: 'C', away: 'F' }],

@@ -13,13 +13,12 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.regex.Matcher;
+import java.util.TreeMap;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -131,16 +130,25 @@ public class LeagueClosure {
 
     /**
      * Cuadro de una competición personalizada (rondas «bracket-N», con fechas opcionales): se ha jugado su
-     * final si la última ronda es un solo cruce al que se llega desde dos.
+     * final si están creados los cruces de todas sus rondas. El último de una ronda impar pasa directo aunque su
+     * descanso no se haya creado, como se ve en Resultados.
      */
     private static boolean customFinalPlayed(List<Match> calendar) {
-        Map<Integer, Long> ties = calendar.stream()
-                .map(match -> CUSTOM_ROUND.matcher(match.getRound() == null ? "" : match.getRound()))
-                .filter(Matcher::matches)
-                .collect(Collectors.groupingBy(matcher -> Integer.parseInt(matcher.group(1)), Collectors.counting()));
+        TreeMap<Integer, List<Match>> ties = calendar.stream()
+                .filter(match -> match.getRound() != null && CUSTOM_ROUND.matcher(match.getRound()).matches())
+                .collect(Collectors.groupingBy(match -> Integer.parseInt(match.getRound().substring("bracket-".length())),
+                        TreeMap::new, Collectors.toList()));
         if (ties.isEmpty()) return false;
-        int lastRound = Collections.max(ties.keySet());
-        return ties.get(lastRound) == 1 && ties.getOrDefault(lastRound - 1, 2L) == 2;
+        int arriving = ties.firstEntry().getValue().size();
+        for (int round = ties.firstKey() + 1; arriving > 1 || round <= ties.lastKey(); round++) {
+            List<Match> created = ties.getOrDefault(round, List.of());
+            boolean restMissing = arriving % 2 == 1 && created.stream().noneMatch(LeagueClosure::bye);
+            int needed = (arriving + 1) / 2;
+            if (created.size() + (restMissing ? 1 : 0) < needed) return false;
+            // Puede haber más: equipos que entran en esta ronda.
+            arriving = Math.max(needed, created.size());
+        }
+        return true;
     }
 
     /**

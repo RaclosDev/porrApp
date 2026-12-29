@@ -397,11 +397,13 @@ interface NextCustomRound {
 
 /**
  * Cruces que faltan por crear y ya se conocen, en el orden del cuadro. Se paran en el primero sin
- * decidir.
+ * decidir. Un pase directo no hace falta crearlo: si es lo único que falta, no falta nada.
  */
 export function nextCustomRound(matches: Match[]): NextCustomRound | null {
   const rounds = computeCustomResultRounds(matches);
-  const round = rounds.find((candidate) => candidate.slots.some((slot) => !slot.match));
+  const round = rounds.find((candidate) =>
+    candidate.slots.some((slot) => !slot.match && !slot.isBye),
+  );
   if (!round) return null;
   // Tras una ronda con cruces de fuera del cuadro solo es seguro el que junta a los dos que quedan.
   if (rounds[round.roundIndex - 1]?.offBracket && round.slots.length > 1) return null;
