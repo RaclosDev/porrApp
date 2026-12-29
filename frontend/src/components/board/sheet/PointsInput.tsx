@@ -224,7 +224,7 @@ export default function PointsInput(props: EntryInputProps) {
               {match.sheet === 'SETS' && (
                 <button
                   type="button"
-                  className={`glass-btn create-league-small-btn${setWinner === side.id ? ' is-on' : ''}`}
+                  className={`glass-btn create-league-small-btn${setWinner === side.id ? ' primary-btn' : ''}`}
                   disabled={waiting || sending.has(side.id) || closed}
                   aria-pressed={editing ? setWinner === side.id : undefined}
                   onClick={(event) => {

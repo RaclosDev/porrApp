@@ -73,14 +73,19 @@ const predictions = [
   ),
 ];
 
-const league = ({ knockoutsOnly = false, pichichi = true, results = true } = {}) => {
+const league = ({
+  knockoutsOnly = false,
+  pichichi = true,
+  results = true,
+  sent = predictions,
+} = {}) => {
   const tournament = groupStageTournament(
     results ? official : {},
     results ? standings : {},
     knockoutsOnly,
   );
   vi.mocked(useGroupStageInsights).mockReturnValue({
-    entries: toGroupStageEntries(predictions, knockoutsOnly),
+    entries: toGroupStageEntries(sent, knockoutsOnly),
     field: tournament.field,
     tournament,
     officialBracket: official,
@@ -153,6 +158,31 @@ describe('Más elegidos de un torneo con fase de grupos', () => {
     expect(finals).toHaveTextContent('Real: España - Francia');
     expect(within(finals).getAllByRole('listitem')[0]).toHaveTextContent('2 de 3');
     expect(within(finals).getAllByRole('listitem')[0]).toHaveTextContent('Fue la final');
+  });
+
+  it('quien solo rellenó los grupos y el pichichi cuenta, y cada ronda va sobre quienes la rellenaron', () => {
+    const half = prediction('4', 'Dani', {
+      groups: { A: ['España', 'Italia', 'Chile'], B: ['Francia', 'Japón', 'Perú'] },
+      thirds: ['Chile'],
+      scorer: 'Harry Kane',
+    });
+    league({ sent: [...predictions, half] });
+    open('/stats');
+
+    expect(screen.getByText(/4 predicciones/)).toBeInTheDocument();
+    expect(card('Más elegidos por ronda')).toHaveTextContent('Semifinales · 3 predicciones');
+    expect(card('Pichichi más elegido')).toHaveTextContent(/Harry Kane.*67 %2 de 3/);
+    expect(card('Primero de grupo más elegido')).toHaveTextContent('3 de 4');
+  });
+
+  it('en el Buscador, quien solo rellenó los grupos sale en los puestos y no en las rondas', () => {
+    const half = prediction('4', 'Dani', { groups: { A: ['España', 'Italia', 'Chile'] } });
+    league({ sent: [...predictions, half] });
+    open('/search?team=España&round=first');
+
+    expect(screen.getByRole('button', { name: /Dani/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /1.º de grupo/ })).toHaveTextContent('3 de 4');
+    expect(screen.getByRole('button', { name: /Pasa de semifinales/ })).toHaveTextContent('3 de 3');
   });
 
   it('sin resultados aún no dice que el torneo no ha empezado: puede estar en juego', () => {
