@@ -10,10 +10,18 @@ import type {
   GrandPrixPicks,
   MatchdayPredictionInput,
   PredictionData,
+  PredictionSaved,
   PredictionSummary,
 } from '../types/api';
 import { samePick } from '../components/grandPrix/grandPrix';
-import { chosenLater, chosenNow, lateChoice, type Choice } from '../utils/chosenAt';
+import {
+  chosenBefore,
+  chosenLater,
+  chosenNow,
+  lateChoice,
+  undoneElsewhere,
+  type Choice,
+} from '../utils/chosenAt';
 import { keepClosed } from '../utils/customBracketPrediction';
 import { knockoutPrediction, mergeKnockoutDraft, type KnockoutDraft } from '../utils/knockoutDraw';
 import {
@@ -65,6 +73,8 @@ export type BracketDraftKind = Exclude<UnsentDraftKind, 'matchday' | 'race'>;
  */
 export interface BracketDraft extends Choice {
   base: string;
+  /** Fecha de lo guardado en `base`; cero si no había nada. */
+  baseAt?: number;
   /** Lo que se intentó enviar sin confirmar: si se perdió la respuesta, puede estar ya en el servidor. */
   sent?: string[];
   /** Lo que quedó en el servidor al guardar, si allí se le sumó lo de otro dispositivo. */
@@ -87,20 +97,22 @@ export const savedAt = (saved: PredictionSummary | null | undefined): number | u
 
 /**
  * Si el borrador vale sobre lo que hay en el servidor: es de aquí (lo de antes de empezar a cambiar o algo que se
- * envió) o se eligió antes que el borrador.
+ * envió) o se eligió antes que el borrador. Lo de antes no vale si se volvió a ello en otro dispositivo.
  */
 export const isOwnBase = (draft: BracketDraft, server: string, at?: number): boolean =>
-  server === draft.base ||
-  server === draft.stored ||
-  Boolean(draft.sent?.includes(server)) ||
-  chosenLater(draft, at);
+  !(undoneElsewhere(draft, server, at) && chosenBefore(draft, at)) &&
+  (server === draft.base ||
+    server === draft.stored ||
+    Boolean(draft.sent?.includes(server)) ||
+    chosenLater(draft, at));
 
 /**
  * Lo elegido aquí y lo que se guardó después en otro dispositivo caben en el mismo cuadro propio: cruces y grupos
  * distintos y todos los equipos llegan a donde se les hace pasar. El servidor los suma al enviarlo.
  */
 export function fitsSaved(kind: BracketDraftKind, draft: BracketDraft, server: string): boolean {
-  if (kind !== 'custom' || !draft.data) return false;
+  // Con lo mismo que al empezar no hay nada que sumar: lo decide `isOwnBase`.
+  if (kind !== 'custom' || !draft.data || server === draft.base) return false;
   const own = baseOf(kind, draft.data);
   // Con otro envío sin confirmar no se sabe de dónde se partía.
   if (draft.sent?.some((one) => one !== own)) return false;
@@ -243,6 +255,50 @@ function storedBase(kind: BracketDraftKind, groupId: string): string | undefined
   return mine?.data ? baseOf(kind, mine.data) : undefined;
 }
 
+/** Fecha de lo que se tiene por guardado en una liga: cero si no hay nada, sin dato si no se sabe. */
+export const knownSavedAt = (groupId: string): number | undefined => {
+  const mine = queryClient.getQueryData(myPredictionsQuery(true).queryKey);
+  if (!mine) return undefined;
+  const saved = mine.find((one) => String(one.groupId) === groupId);
+  return saved ? savedAt(saved) : 0;
+};
+
+/** Lo que el servidor acaba de confirmar pasa a ser lo guardado, aunque no haya red para volver a leerlo. */
+function noteSaved(
+  kind: BracketDraftKind,
+  groupId: string,
+  user: string,
+  data: PredictionData,
+  { id, participantName = '', chosenAt }: Partial<PredictionSaved>,
+) {
+  // Con otra cuenta ya abierta, lo que hay en la caché es suyo.
+  if (useAppStore.getState().userId !== user) return;
+  queryClient.setQueryData(myPredictionsQuery(true).queryKey, (mine) => {
+    if (!mine) return mine;
+    const old = mine.find((one) => String(one.groupId) === groupId);
+    if (!old && !id) return mine;
+    const saved: PredictionSummary = {
+      ...(old ?? {
+        key: String(id),
+        hash: String(id),
+        paid: false,
+        participantName,
+        userId: null,
+        predictionName: data.prediction ?? null,
+        groupId: Number(groupId),
+      }),
+      // En una temporada, los cruces y las zonas se guardan por separado.
+      data: {
+        ...old?.data,
+        ...data,
+        ...(kind === 'knockout' && { customSeriesGames: data.customSeriesGames }),
+      },
+      chosenAt,
+    };
+    return old ? mine.map((one) => (one === old ? saved : one)) : [...mine, saved];
+  });
+}
+
 /** Un fallo de red con el dispositivo sin conexión: se reintenta al volver, no hay nada que corregir. */
 export function wentOffline(error: unknown): boolean {
   if (!isApiError(error, 0) || navigator.onLine !== false) return false;
@@ -308,23 +364,24 @@ export function submitBracket(
   return trackDraft(
     key,
     createPrediction(body, groupId).then(
-      async () => {
+      async (result: Partial<PredictionSaved> = {}) => {
         const current = read();
         if (safeLocal.getItem(key) === sentDraft) removeDraft(kind, groupId, user);
         else if (current)
           writeDraft(kind, groupId, user, {
             ...current,
             base: baseOf(kind, data),
+            baseAt: result.chosenAt,
             sent: undefined,
           });
         onSaved?.();
+        noteSaved(kind, groupId, user, data, result);
         void queryClient.invalidateQueries({ queryKey: queryKeys.leaderboard(groupId) });
         void queryClient.invalidateQueries({ queryKey: queryKeys.myLeagueSummaries() });
         try {
           await whileOnline(queryClient.invalidateQueries({ queryKey: queryKeys.myPredictions() }));
         } catch {
-          // Guardado, pero sin red para releerlo: el borrador lo sigue enseñando y se comprueba al volver.
-          if (sentDraft !== null && !read()) safeLocal.setItem(key, sentDraft);
+          // Guardado, pero sin red para releerlo: no queda nada por enviar y la consulta sale al volver.
           return;
         }
         const stored = storedBase(kind, groupId);
@@ -433,6 +490,7 @@ async function sendBracket(kind: BracketDraftKind, target: Sending) {
     writeDraft(kind, groupId, user, {
       ...draft,
       base: baseOf(kind, saved?.data),
+      baseAt: saved ? savedAt(saved) : 0,
       picks: merged.picks,
       games: merged.games,
       data,
