@@ -50,6 +50,13 @@ describe('FixtureCard en superviviente', () => {
     expect(screen.getByRole('button', { name: 'Gana Betis' })).toBeEnabled();
   });
 
+  it('con la elección de la jornada cerrada no se puede tocar otro equipo', () => {
+    renderCard({}, '', { pickClosed: true });
+
+    expect(screen.getByRole('button', { name: 'Gana Sevilla' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Gana Betis' })).toBeDisabled();
+  });
+
   it('un eliminado ya no puede elegir', () => {
     renderCard({}, '', { eliminated: true });
 

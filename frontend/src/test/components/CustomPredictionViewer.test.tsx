@@ -4,6 +4,7 @@ import { render, screen } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import CustomPredictionViewer from '../../components/CustomPredictionViewer';
 import { fetchCustomLockState, fetchPrediction } from '../../services/api';
+import { queryKeys } from '../../services/queryKeys';
 import { ApiError } from '../../services/apiError';
 
 vi.mock('../../context/leagueData', () => import('../context/leagueDataMock'));
@@ -81,3 +82,60 @@ it('en la de otro, lo cerrado y vacío es «Sin elegir» y lo abierto sigue ocul
   expect(screen.getByText('Rayo')).toBeInTheDocument();
   appState.mockImplementation(state);
 });
+
+it.each([true, false])(
+  'temporada con las zonas cerradas (%s): dice cuáles acertó',
+  async (locked) => {
+    const state = appState.getMockImplementation()!;
+    appState.mockImplementation(
+      () =>
+        ({
+          ...state(),
+          activeGroupId: '10',
+          leagueKind: 'season',
+          activeGroupSeasonPhases: ['STANDINGS'],
+        }) as never,
+    );
+    const finals = ['direct', 'out', 'playoff', 'out'];
+    const client = new QueryClient();
+    client.setQueryData(queryKeys.seasonStandings('10'), {
+      lockAt: null,
+      locked,
+      tables: [
+        {
+          key: '',
+          title: null,
+          teams: ['Betis', 'Porto', 'Lille', 'Ajax'].map((name, index) => ({
+            id: index + 1,
+            name,
+            shortName: null,
+            logo: null,
+            rank: index + 1,
+            finalZone: finals[index],
+          })),
+          zones: [
+            { key: 'direct', label: 'Octavos', tone: 'top', places: 1 },
+            { key: 'playoff', label: 'Playoff', tone: 'middle', places: 1 },
+          ],
+          deducedZone: { key: 'out', label: 'Eliminado', tone: 'bottom', places: 2 },
+        },
+      ],
+    });
+    vi.mocked(fetchPrediction).mockResolvedValue({
+      standings: { '': { direct: [1], playoff: [2] } },
+    } as never);
+    render(
+      <QueryClientProvider client={client}>
+        <CustomPredictionViewer predictionId={4} onClose={vi.fn()} />
+      </QueryClientProvider>,
+    );
+    await screen.findByText('Betis');
+    const rows = screen.getAllByRole('listitem').map((item) => item.textContent);
+    expect(rows).toEqual(
+      locked
+        ? ['BetisAcertado', 'PortoFallado', 'LilleFallado', 'AjaxAcertado']
+        : ['Betis', 'Porto'],
+    );
+    appState.mockImplementation(state);
+  },
+);

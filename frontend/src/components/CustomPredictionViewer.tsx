@@ -1,7 +1,7 @@
 import LoadError from './LoadError';
 import { useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Trophy, X } from 'lucide-react';
+import { Check, Trophy, X } from 'lucide-react';
 import {
   useActiveLeague,
   useLeagueMatches,
@@ -16,6 +16,7 @@ import { errorMessage } from '../utils/errors';
 import { getCustomRoundTitle } from '../utils/customBracket';
 import { useDialogFocus } from '../hooks/useDialogFocus';
 import { useCustomLock } from '../hooks/useCustomLock';
+import { tableComplete } from '../utils/seasonStandings';
 import { knockoutRoundTitle } from '../utils/knockoutDraw';
 import { isSeriesRound, seriesScore } from '../utils/nbaPlayoffs';
 import Flag from './Flag';
@@ -144,9 +145,21 @@ export default function CustomPredictionViewer({
                   <p className="custom-viewer-hidden">Se verá cuando empiece la competición.</p>
                 ) : (
                   <div className="custom-viewer-grid">
-                    {season.tables.flatMap((table) =>
-                      table.zones.map((zone) => {
-                        const chosen = prediction.standings?.[table.key]?.[zone.key] ?? [];
+                    {season.tables.flatMap((table) => {
+                      const picks = prediction.standings ?? {};
+                      const placed = Object.values(picks[table.key] ?? {}).flat();
+                      // Terminada la fase regular también puntúa la zona que se deduce con el resto.
+                      const deduced =
+                        season.locked &&
+                        table.teams.some((team) => team.finalZone) &&
+                        tableComplete(picks, table)
+                          ? table.deducedZone
+                          : null;
+                      return [...table.zones, ...(deduced ? [deduced] : [])].map((zone) => {
+                        const chosen =
+                          zone === deduced
+                            ? table.teams.map(({ id }) => id).filter((id) => !placed.includes(id))
+                            : (picks[table.key]?.[zone.key] ?? []);
                         const names = new Map(table.teams.map((team) => [team.id, team]));
                         return (
                           <section key={`${table.key}:${zone.key}`} className="custom-viewer-card">
@@ -158,12 +171,32 @@ export default function CustomPredictionViewer({
                               <ul className="custom-viewer-list">
                                 {chosen.map((id) => {
                                   const team = names.get(id);
+                                  const hit =
+                                    season.locked && team?.finalZone
+                                      ? team.finalZone === zone.key
+                                      : null;
                                   return (
                                     <li key={id}>
                                       <span className="custom-viewer-team">
                                         <Flag team={team?.name} logo={team?.logo} />
                                         <span>{team?.name ?? 'Equipo'}</span>
                                       </span>
+                                      {hit != null && (
+                                        <span
+                                          className={
+                                            hit ? 'ml-auto' : 'custom-viewer-hidden ml-auto'
+                                          }
+                                        >
+                                          <span className="sr-only">
+                                            {hit ? 'Acertado' : 'Fallado'}
+                                          </span>
+                                          {hit ? (
+                                            <Check size={16} aria-hidden="true" />
+                                          ) : (
+                                            <X size={16} aria-hidden="true" />
+                                          )}
+                                        </span>
+                                      )}
                                     </li>
                                   );
                                 })}
@@ -173,8 +206,8 @@ export default function CustomPredictionViewer({
                             )}
                           </section>
                         );
-                      }),
-                    )}
+                      });
+                    })}
                   </div>
                 )}
               </section>

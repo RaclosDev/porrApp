@@ -321,6 +321,37 @@ class SurvivorModeTest {
         }
 
         @Test
+        void aCancelledPickStillClosesItsRound() {
+            Match cancelled = match(503, "Jornada 5", BARCA, SEVILLA, soon);
+            cancelled.setStatus(MatchStatusNormalized.CANCELLED);
+            existing(pick(prediction, cancelled, "1"));
+
+            BusinessException error = assertThrows(BusinessException.class, () -> save(501, "1"));
+            assertTrue(error.getMessage().contains("ya está cerrada"), error.getMessage());
+        }
+
+        @Test
+        void aTeamFreedInTheSameRequestCanBeUsedWhateverTheOrder() {
+            Match round6 = match(601, "Jornada 6", MADRID, SEVILLA, soon.plus(7, ChronoUnit.DAYS));
+            doReturn(List.of(round5, round6)).when(matchRepository).findAllById(any());
+            // Madrid estaba en la Jornada 6: pasa a la 5 y en la 6 entra el Sevilla.
+            MatchPrediction saved = pick(prediction, round6, "1");
+            existing(saved);
+            when(matchPredictionRepository.findByPredictionIdAndMatchIdIn(any(), any())).thenReturn(List.of(saved));
+
+            assertEquals(2, service.saveMatchdayPredictions("p@test.com", 10L, List.of(
+                    MatchPredictionItemDTO.builder().matchId(501L).sign("1").build(),
+                    MatchPredictionItemDTO.builder().matchId(601L).sign("2").build())));
+
+            // Pero el mismo equipo en las dos sigue sin valer.
+            saved.setPredictionSign("1");
+            existing(saved);
+            assertThrows(BusinessException.class, () -> service.saveMatchdayPredictions("p@test.com", 10L, List.of(
+                    MatchPredictionItemDTO.builder().matchId(501L).sign("1").build(),
+                    MatchPredictionItemDTO.builder().matchId(601L).sign("1").build())));
+        }
+
+        @Test
         void aTeamWhoseMatchWasCancelledCanBePickedAgain() {
             Match cancelled = match(401, "Jornada 4", BETIS, MADRID, Instant.now().minus(5, ChronoUnit.DAYS));
             cancelled.setStatus(MatchStatusNormalized.CANCELLED);
