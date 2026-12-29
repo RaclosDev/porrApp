@@ -20,6 +20,7 @@ import { clearAllDrafts, clearDraftsExceptOf } from '../../utils/drafts';
 import { shareResult } from '../../components/board/shareCard';
 import { finished, league, match, summary } from '../boardFixtures';
 import type {
+  BoardField,
   BoardLeague,
   BoardMatch,
   BoardStandings,
@@ -1069,6 +1070,7 @@ describe('Ajustes de la liga', () => {
     expect(sent('POST', '/players/14/merge')).toBeUndefined();
     fireEvent.click(screen.getByRole('button', { name: 'Juntar' }));
     await waitFor(() => expect(sent('POST', '/players/14/merge')).toBeDefined());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Bea' })).toHaveFocus());
 
     fireEvent.click(screen.getByRole('button', { name: 'Dani' }));
     fireEvent.click(screen.getByRole('button', { name: 'Quitar a Dani' }));
@@ -1164,6 +1166,58 @@ describe('Ajustes de la liga', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Guardar' })).toBeEnabled());
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
     await waitFor(() => expect(puts()[2]).toMatchObject({ expectedVersion: 2, name: 'Lo mío' }));
+  });
+
+  it('si lo guardado ya es lo que se manda (respuesta perdida), se da por guardado sin preguntar', async () => {
+    const [game, mus] = league().games;
+    state.league = league({ games: [{ ...game, version: 1 }, mus] });
+    show('/liga-juegos');
+    fireEvent.click(await screen.findByRole('button', { name: 'Chinchón' }));
+    fireEvent.change(screen.getByLabelText('Nombre'), { target: { value: 'Lo mío' } });
+    vi.mocked(confirmAction).mockClear();
+    vi.mocked(request).mockImplementation(async (path, options) => {
+      const { method, json } = (options ?? {}) as { method?: string; json?: object };
+      if (method !== 'PUT') return fakeServer(path, { method, json });
+      // Como lo devuelve el servidor: con todas las reglas, también las que no se dijeron.
+      const saved = {
+        ...game,
+        name: 'Lo mío',
+        version: 2,
+        rules: { teams: null, mode: null, start: null, fields: [], ...game.rules },
+      };
+      state.league = league({ games: [saved, mus] });
+      throw new ApiError(409, 'Alguien ha cambiado este juego a la vez');
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(screen.queryByLabelText('Nombre')).not.toBeInTheDocument());
+    expect(screen.getByRole('button', { name: 'Lo mío' })).toBeInTheDocument();
+    expect(confirmAction).not.toHaveBeenCalled();
+  });
+
+  it('si otro ha cambiado los datos extra, el aviso los nombra', async () => {
+    const [game, mus] = league().games;
+    const color = { key: 'color', label: 'Color', scope: 'PLAYER', type: 'TEXT' } as const;
+    const mazo = { ...color, key: 'mazo', label: 'Mazo' };
+    const withFields = (version: number, fields: BoardField[]) =>
+      league({ games: [{ ...game, version, rules: { ...game.rules, fields } }, mus] });
+    state.league = withFields(1, [color]);
+    show('/liga-juegos');
+    fireEvent.click(await screen.findByRole('button', { name: 'Chinchón' }));
+    vi.mocked(request).mockImplementation(async (path, options) => {
+      const { method, json } = (options ?? {}) as { method?: string; json?: object };
+      if (method !== 'PUT') return fakeServer(path, { method, json });
+      state.league = withFields(2, [{ ...color, type: 'CHOICE', options: ['Rojo'] }, mazo]);
+      throw new ApiError(409, 'Alguien ha cambiado este juego a la vez');
+    });
+    vi.mocked(confirmAction).mockResolvedValueOnce(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+    await waitFor(() =>
+      expect(confirmAction).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          details: expect.arrayContaining(['Datos extra: Color (cambiado), Mazo']),
+        }),
+      ),
+    );
   });
 
   it('buscar un juego que la liga ya tiene lo dice, y no lleva a crearlo', async () => {

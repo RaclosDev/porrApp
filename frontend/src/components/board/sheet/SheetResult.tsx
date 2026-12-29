@@ -28,25 +28,39 @@ export default function SheetResult({ match, names, label }: Props) {
     return side.leaguePoints ? `${total} · ${points}` : total;
   };
 
+  // Empatados con lo mismo, un solo cromo, como en los demás podios; con puntos distintos (a mano), cada uno el suyo.
+  const steps: BoardSide[][] = [];
+  for (const side of ranked) {
+    const last = steps.at(-1)?.[0];
+    if (last && last.placement === side.placement && resultValue(last) === resultValue(side)) {
+      steps.at(-1)!.push(side);
+    } else if ((side.placement ?? 1) <= 3 && steps.length < 3) steps.push([side]);
+    else break;
+  }
+  const rest = ranked.slice(steps.flat().length);
+
   return (
     <section className="board-result" aria-label="Resultado">
       <p className="marker-ink board-result-headline">{winnerText(match, names)}</p>
       <RosterPodium
         label="Podio de la partida"
-        places={ranked.slice(0, 3).map((side) => ({
-          playerId: side.playerIds[0],
-          place: side.placement ?? undefined,
-          name: label(side),
-          value: resultValue(side),
-          faces: side.playerIds.map((id, index) => ({
-            playerId: id,
-            name: side.playerNames[index] ?? '?',
-          })),
-        }))}
+        places={steps
+          .map((tied) => ({ side: tied[0], tied }))
+          .map(({ side, tied }) => ({
+            playerId: side.playerIds[0],
+            place: side.placement ?? undefined,
+            name: label(side),
+            value: resultValue(side),
+            faces: side.playerIds.map((id, index) => ({
+              playerId: id,
+              name: side.playerNames[index] ?? '?',
+            })),
+            tied: tied.map((one) => ({ playerId: one.playerIds[0], name: label(one) })),
+          }))}
       />
-      {ranked.length > 3 && (
-        <ol className="board-rest" start={4}>
-          {ranked.slice(3).map((side) => (
+      {rest.length > 0 && (
+        <ol className="board-rest" start={ranked.length - rest.length + 1}>
+          {rest.map((side) => (
             <li key={side.id}>
               <span className="poker-player">
                 <PlaceBadge place={side.placement ?? 0} />
