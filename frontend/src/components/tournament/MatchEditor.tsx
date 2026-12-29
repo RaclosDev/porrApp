@@ -5,6 +5,8 @@ import type {
 } from '../../services/endpoints/organizedTournaments';
 import SelectMenu from '../SelectMenu';
 import { undoToast } from '../../utils/undoToast';
+import { useBackToClose } from '../../hooks/useBackToClose';
+import { useUnsavedChanges } from '../../utils/unsavedChanges';
 import Field from '../Field';
 
 export type TournamentUpdate = (
@@ -34,6 +36,7 @@ export default function MatchEditor({
   update,
   busy,
   close,
+  leave,
   feedback,
 }: {
   match: TournamentMatch;
@@ -41,6 +44,8 @@ export default function MatchEditor({
   update: TournamentUpdate;
   busy: boolean;
   close: () => void;
+  /** Cierra sin guardar: con algo escrito, pregunta antes. */
+  leave: () => void;
   /** Por qué no se ha guardado: junto a los botones, que es donde se mira. */
   feedback?: ReactNode;
 }) {
@@ -66,6 +71,14 @@ export default function MatchEditor({
     (result.outcome ?? byScore(result.homeScore, result.awayScore)) !== saved.outcome;
   const dateChanged = scheduledAt !== localDate(saved.scheduledAt);
   const venueChanged = venue.trim() !== (saved.venue ?? '');
+  useUnsavedChanges(
+    resultChanged || dateChanged || venueChanged,
+    'El encuentro tiene cambios sin guardar.',
+  );
+  // Guardando no se cierra: «Atrás» espera a que acabe.
+  useBackToClose(() => {
+    if (!busy) leave();
+  });
   const showResult = (next: Pick<TournamentMatch, 'homeScore' | 'awayScore' | 'outcome'>) => {
     setHomeScore(scoreText(next.homeScore));
     setAwayScore(scoreText(next.awayScore));
@@ -209,7 +222,7 @@ export default function MatchEditor({
             Borrar resultado
           </button>
         )}
-        <button className="glass-btn" type="button" onClick={close} disabled={busy}>
+        <button className="glass-btn" type="button" onClick={leave} disabled={busy}>
           Cerrar edición
         </button>
       </div>

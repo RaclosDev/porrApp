@@ -201,14 +201,19 @@
 }
 
 .standings-toggle.has-slider,
-.knockout-series-options.has-slider,
 .match-voters-filters.has-slider {
   --slider-bg: var(--ink);
 }
 
-.knockout-series-options.has-slider,
 .match-voters-filters.has-slider {
   --slider-border: var(--ink);
+  --slider-radius: 999px;
+}
+
+/* Fuera de un panel, --ink es el color sobre el acento: aquí la tinta es la del texto. */
+.knockout-series-options.has-slider {
+  --slider-bg: var(--text-main);
+  --slider-border: var(--text-main);
   --slider-radius: 999px;
 }
 

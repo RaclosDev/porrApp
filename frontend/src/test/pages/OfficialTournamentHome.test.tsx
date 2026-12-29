@@ -51,8 +51,10 @@ const renderHome = () =>
 
 describe('OfficialTournamentHome', () => {
   beforeEach(() => {
+    window.history.replaceState(null, '');
     appState.mockReturnValue(
       appStateWith({
+        activeGroupId: '7',
         activeCompetitionName: 'Worlds',
         activeCompetitionExternalId: 'lol.worlds',
         allGames: games,
@@ -82,6 +84,17 @@ describe('OfficialTournamentHome', () => {
     expect(rows).toHaveLength(2);
     expect(rows[0]).toContain('T1');
     expect(rows[1]).toContain('G2');
+  });
+
+  it('al recargar o volver atrás sigue en la pestaña elegida', () => {
+    const { unmount } = renderHome();
+    fireEvent.click(screen.getByRole('tab', { name: 'Fase suiza' }));
+    unmount();
+    renderHome();
+    expect(screen.getByRole('tab', { name: 'Fase suiza' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
   });
 
   it('lista los enfrentamientos de la fase suiza por día junto a la tabla', () => {

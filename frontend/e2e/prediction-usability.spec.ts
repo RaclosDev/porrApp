@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { realFonts } from './fonts';
+import { withLeagueKind } from './leagueKind';
 import { LEAGUES, mockPredictionApp } from './predictionMocks';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
@@ -134,3 +135,78 @@ test.describe('cuadro propio en móvil', () => {
     await expect(page.getByRole('alertdialog')).toHaveCount(0);
   });
 });
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`el resultado elegido de una serie de la NBA se lee en ${theme === 'light' ? 'claro' : 'oscuro'}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await mockPredictionApp(page, LEAGUES.custom);
+    await page.addInitScript((value) => localStorage.setItem('porrapp-theme', value), theme);
+    const nba = withLeagueKind('knockoutDraw', {
+      id: 2,
+      name: 'Playoffs',
+      adminUserId: 7,
+      competitionId: 19,
+      competitionName: 'NBA · Playoffs',
+      competitionExternalId: 'nba',
+      knockoutDraw: true,
+      formatType: 'TOURNAMENT',
+      poolFormat: 'KNOCKOUTS_ONLY',
+      pichichi: false,
+      isLocked: false,
+    });
+    await page.route('**/api/groups/2', (route) => route.fulfill({ json: nba }));
+    await page.route('**/api/groups/mine', (route) => route.fulfill({ json: [nba] }));
+    await page.route('**/api/groups/2/competition/lock-state', (route) =>
+      route.fulfill({
+        json: {
+          mode: 'PER_MATCH',
+          offsetMinutes: 0,
+          lockDate: null,
+          lockedGroups: [],
+          lockedPicks: [[false]],
+          anyLocked: false,
+          fullyLocked: false,
+          nextLockAt: null,
+          knockoutRounds: [
+            {
+              round: 'final',
+              drawn: true,
+              expectedTies: 1,
+              bestOf: 7,
+              ties: [
+                { home: 'Knicks', away: 'Lakers', winner: null, matchIds: [], conference: null },
+              ],
+            },
+          ],
+        },
+      }),
+    );
+    await page.goto('/prediction');
+    await page.getByRole('button', { name: /Knicks/ }).click();
+    const chosen = page.getByRole('button', { name: /4-1/ });
+    await chosen.click();
+    await expect(chosen).toHaveAttribute('aria-pressed', 'true');
+    // El fondo de la elegida lo pinta el resalte que se desliza, no el botón.
+    const contrast = () =>
+      chosen.evaluate((button) => {
+        const light = (color: string) => {
+          const [r, g, b] = (color.match(/[\d.]+/g) ?? []).slice(0, 3).map((value) => {
+            const channel = Number(value) / 255;
+            return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+          });
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        };
+        const sliding = button.parentElement!.classList.contains('has-slider');
+        const back = sliding
+          ? getComputedStyle(button.parentElement!, '::before')
+          : getComputedStyle(button);
+        const [low, high] = [getComputedStyle(button).color, back.backgroundColor]
+          .map(light)
+          .sort((a, b) => a - b);
+        return (high + 0.05) / (low + 0.05);
+      });
+    await expect.poll(contrast).toBeGreaterThan(4.5);
+  });
+}
