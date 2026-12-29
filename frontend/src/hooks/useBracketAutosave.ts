@@ -128,7 +128,7 @@ export function useBracketAutosave({
   const online = useOnline();
   const [busy, setBusy] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const [error, setError] = useState<{ revision: number; text: string } | null>(null);
+  const [error, setError] = useState<{ sent: string; text: string } | null>(null);
   const [lastSaved, setLastSaved] = useState<PredictionData | null>(null);
 
   const fingerprint = data && JSON.stringify(data);
@@ -136,7 +136,9 @@ export function useBracketAutosave({
     enabled &&
     revision > 0 &&
     (!data || !lastSaved || baseOf(kind, data) !== baseOf(kind, lastSaved));
-  const failed = error?.revision === revision;
+  // De lo que se envió: con otros cruces u otra elección ya no vale.
+  const attempted = `${revision}:${fingerprint}`;
+  const failed = error?.sent === attempted;
 
   useEffect(() => ownDraft(draftKey(kind, groupId, user)), [kind, groupId, user]);
 
@@ -197,12 +199,13 @@ export function useBracketAutosave({
         setError(null);
       })
         .catch((reason: unknown) => {
-          if (!wentOffline(reason)) setError({ revision, text: errorMessage(reason, failText) });
+          if (!wentOffline(reason))
+            setError({ sent: attempted, text: errorMessage(reason, failText) });
         })
         .finally(() => setBusy(false));
     }, SAVE_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [kind, groupId, user, revision, attempt, dirty, fingerprint, busy, failed, online, failText]);
+  }, [kind, groupId, user, attempted, attempt, dirty, fingerprint, busy, failed, online, failText]);
 
   // Un fallo de antes del corte se vuelve a intentar al recuperar la red.
   const [wasOnline, setWasOnline] = useState(online);

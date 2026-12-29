@@ -41,7 +41,8 @@ export default function ConfirmDialog() {
             ))}
           </ul>
         )}
-        <div className="league-admin-confirm-actions">
+        {/* Si otra pregunta ocupa el sitio con el dedo ya bajando, el toque no la contesta. */}
+        <div key={request.title} className="league-admin-confirm-actions">
           <button
             type="button"
             className="league-admin-btn is-ghost"

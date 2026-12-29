@@ -16,6 +16,8 @@ export interface ConfirmOptions {
 
 interface ConfirmRequest extends ConfirmOptions {
   resolve: (answer: boolean | null) => void;
+  /** Lo que se pasó al abrirla: identifica de quién es (`closeConfirm`). */
+  asked: ConfirmOptions;
 }
 
 export const useConfirmStore = create<{ request: ConfirmRequest | null }>(() => ({
@@ -24,7 +26,7 @@ export const useConfirmStore = create<{ request: ConfirmRequest | null }>(() => 
 
 const ask = (options: ConfirmOptions, resolve: ConfirmRequest['resolve']) => {
   useConfirmStore.getState().request?.resolve(null);
-  useConfirmStore.setState({ request: { ...options, resolve } });
+  useConfirmStore.setState({ request: { ...options, resolve, asked: options } });
 };
 
 /** Pregunta con dos respuestas que hacen algo: cerrarla sin pulsar ninguna resuelve `null`. */
@@ -38,10 +40,15 @@ export const askChoice = (options: ConfirmOptions) =>
 export const confirmAction = (options: ConfirmOptions) =>
   new Promise<boolean>((resolve) => ask(options, (answer) => resolve(answer === true)));
 
-/** `null`: se cierra sin contestar (Atrás, Escape o tocar fuera). */
+/** Solo para el diálogo. `null`: se cierra sin contestar (Atrás, Escape o tocar fuera). */
 export function answerConfirm(answer: boolean | null) {
   const { request } = useConfirmStore.getState();
   if (!request) return;
   useConfirmStore.setState({ request: null });
   request.resolve(answer);
+}
+
+/** Quien abrió una pregunta la retira, sin contestar. Si en pantalla hay otra, no se toca. */
+export function closeConfirm(asked: ConfirmOptions) {
+  if (useConfirmStore.getState().request?.asked === asked) answerConfirm(null);
 }
