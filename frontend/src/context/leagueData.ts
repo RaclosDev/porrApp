@@ -13,6 +13,7 @@ import {
 } from '../services/api';
 import { isApiError } from '../services/apiError';
 import { queryKeys } from '../services/queryKeys';
+import { serverNow } from '../services/serverClock';
 import {
   leaderboardQuery,
   leaguePredictionsQuery,
@@ -73,12 +74,28 @@ const isTournamentFormat = (value: unknown): value is TournamentFormat =>
 const isObject = (value: unknown): value is object =>
   Boolean(value) && typeof value === 'object' && typeof value !== 'function';
 
-/** La liga activa; sin ninguna elegida, solo el nombre que lo dice. */
+/** Lo que falta para un segundo después de cerrarse la liga entera, o null si ya consta cerrada o no tiene hora. */
+const untilLock = (group: Partial<Group> | undefined): number | null =>
+  group?.lockDate && !group.isLocked
+    ? Date.parse(group.lockDate) + 1000 - (serverNow() ?? Date.now())
+    : null;
+
+/**
+ * La liga activa; sin ninguna elegida, solo el nombre que lo dice. Al llegar su cierre se vuelve a pedir, y con
+ * ella pasan a cerrado todas las pantallas.
+ */
 export const activeGroupQuery = (activeGroupId: string) =>
   queryOptions<Partial<Group>>({
     queryKey: queryKeys.group(activeGroupId),
     queryFn: () =>
       activeGroupId ? fetchGroup(activeGroupId) : Promise.resolve({ name: NO_GROUP_NAME }),
+    refetchInterval: ({ state }) => {
+      const left = untilLock(state.data);
+      // Un temporizador de más de 24 días salta al momento: como mucho, un día.
+      return left !== null && (left > 0 ? Math.min(left, 86_400_000) : 60_000);
+    },
+    // Con la app en segundo plano no se mira: puede haberse cerrado mientras tanto.
+    refetchOnWindowFocus: ({ state }) => (untilLock(state.data) ?? 1) <= 0 && 'always',
   });
 
 /** Quién usa la app y qué liga tiene abierta. */

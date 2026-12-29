@@ -596,6 +596,16 @@ describe('useBracket: hidratación desde fetchMyPredictions', () => {
       expect(api.fetchMyPredictions).toHaveBeenCalledTimes(2);
     });
 
+    it('guardada al filo del cierre: al llegar la respuesta ya no dice que falta', async () => {
+      arrange({ groups: half, edited: AFTER, locked: true });
+      vi.mocked(api.fetchMyPredictions).mockResolvedValue([stored()]);
+      const { result, rerender } = renderHook(() => useBracket(), { wrapper });
+      await waitFor(() => expect(result.current.unsent).toBe(true));
+      writeDraft('bracketedited', '10', '7', { saves: [NOW] });
+      rerender();
+      expect(result.current.unsent).toBe(false);
+    });
+
     it.each([
       ['a medias', { groups: half, edited: AFTER }],
       ['completo', { groups: groupsWith(), thirds: bestThirds, bracket: completedBracket() }],
