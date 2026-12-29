@@ -1,6 +1,6 @@
 import { appState } from '../context/leagueDataMock';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import CustomPredictionViewer from '../../components/CustomPredictionViewer';
 import { fetchCustomLockState, fetchCustomTeams, fetchPrediction } from '../../services/api';
@@ -173,5 +173,50 @@ it('cuadro completo ajeno: un grupo que no llega sale como «Aún oculto»', asy
   expect(await screen.findByRole('heading', { name: 'Grupo B' })).toBeInTheDocument();
   expect(screen.getAllByText('Aún oculto')).toHaveLength(1);
   expect(screen.queryByText('Betis')).toBeNull();
+  appState.mockImplementation(state);
+});
+
+it('una ronda entera sin elegir lo dice, también si falta al final; la porra vacía, igual', async () => {
+  const state = appState.getMockImplementation()!;
+  appState.mockImplementation(
+    () => ({ ...state(), activeGroupId: '10', leagueKind: 'knockoutDraw' }) as never,
+  );
+  const tie = { home: 'Rayo', away: 'Betis', winner: null, matchIds: [1] };
+  const round = (name: string) => ({ round: name, drawn: true, expectedTies: 1, ties: [tie] });
+  vi.mocked(fetchCustomLockState).mockResolvedValue({
+    mode: 'PER_ROUND',
+    lockedPicks: [[true], [true], [true], [false]],
+    lockedGroups: [],
+    anyLocked: true,
+    fullyLocked: false,
+    knockoutRounds: ['r16', 'qf', 'sf', 'final'].map(round),
+  } as never);
+  const open = (customRounds: unknown, id = 4) => {
+    cleanup();
+    vi.mocked(fetchPrediction).mockResolvedValue({ customRounds } as never);
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <CustomPredictionViewer predictionId={id} onClose={vi.fn()} />
+      </QueryClientProvider>,
+    );
+  };
+  open([[], ['Rayo']]);
+  expect(await screen.findByText('Semifinales')).toBeInTheDocument();
+  expect(screen.getAllByText('Sin elegir')).toHaveLength(2);
+  expect(screen.queryByText('Final')).not.toBeInTheDocument();
+
+  open([[], ['Rayo'], ['Rayo'], []]);
+  expect(await screen.findByText('Aún oculto')).toBeInTheDocument();
+
+  vi.mocked(fetchCustomLockState).mockResolvedValue({
+    mode: 'PER_ROUND',
+    lockedPicks: [[false]],
+    lockedGroups: [],
+    anyLocked: false,
+    fullyLocked: false,
+    knockoutRounds: [round('r16')],
+  } as never);
+  open([], 5);
+  expect(await screen.findByText('Sin elegir')).toBeInTheDocument();
   appState.mockImplementation(state);
 });

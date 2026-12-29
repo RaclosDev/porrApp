@@ -86,7 +86,20 @@ export default function CustomPredictionViewer({
     ...seasonStandingsQuery(activeGroupId),
     enabled: Boolean(activeGroupId) && seasonZones,
   });
-  const rounds = prediction?.customRounds ?? [];
+  const saved = prediction?.customRounds ?? [];
+  // Las rondas ya cerradas en las que no se eligió nada no vienen al final de la lista.
+  const closedRounds =
+    prediction && knockoutRounds
+      ? knockoutRounds.reduce(
+          (last, round, index) =>
+            round.ties.some((_, position) => lock.pickLocked(index, position)) ? index + 1 : last,
+          0,
+        )
+      : 0;
+  const rounds: (string | null)[][] = Array.from(
+    { length: Math.max(saved.length, closedRounds) },
+    (_, index) => saved[index] ?? [],
+  );
 
   // Al administrador que movió un cruce se le cierra a él, pero lo de los demás sigue oculto.
   const mayDiffer =
@@ -261,6 +274,10 @@ export default function CustomPredictionViewer({
               </section>
             )}
 
+            {rounds.length === 0 && groups.length === 0 && !prediction.champion && !seasonZones && (
+              <p className="custom-viewer-hidden">{emptyText(lock.anyLocked)}</p>
+            )}
+
             {rounds.length > 0 && (
               <section
                 className="custom-viewer-section"
@@ -280,6 +297,15 @@ export default function CustomPredictionViewer({
                             )
                           : getCustomRoundTitle(index, rounds.length)}
                       </h4>
+                      {round.length === 0 && (
+                        <p className="custom-viewer-hidden">
+                          {emptyText(
+                            knockoutRounds?.[index]?.ties.every((_, position) =>
+                              lock.pickLocked(index, position),
+                            ) ?? false,
+                          )}
+                        </p>
+                      )}
                       <ol className="custom-viewer-list">
                         {round.map((winner, position) => {
                           const tie = knockoutRounds?.[index]?.ties[position];

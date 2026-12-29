@@ -167,4 +167,14 @@ class MatchPredictionValidationTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("Debes enviar al menos una predicción"));
     }
+
+    @Test
+    @DisplayName("submitMatchdayPredictions rechaza una predicción a null")
+    void rejectsNullPrediction() throws Exception {
+        mockMvc.perform(post("/api/predictions/matchday").principal(mockPrincipal)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"groupId\":1,\"predictions\":[null]}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Falta una predicción"));
+    }
 }

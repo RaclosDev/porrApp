@@ -151,6 +151,34 @@ describe('groupStage', () => {
     expect(qualifiedKeys(pa, semis, 'predictions').size).toBe(2);
   });
 
+  it('con un suplente en lugar de un retirado también separa los grupos y pasan dos de cada uno', () => {
+    const fixtures = [
+      match('Fase de grupos', 'Alcaraz', 'De Minaur', won([2, 0])),
+      match('Fase de grupos', 'Djokovic', 'Fritz', won([2, 0])),
+      match('Fase de grupos', 'Alcaraz', 'Suplente', won([2, 0])),
+      match('Fase de grupos', 'Djokovic', 'De Minaur', won([2, 0])),
+      ...group.filter((f) => !['Alcaraz', 'Fritz'].includes(f.homeTeam)),
+      ...third.filter((f) => !['Alcaraz', 'Musetti'].includes(f.homeTeam)),
+    ];
+    const groups = groupStage(fixtures, 'results');
+    expect(groups.map((g) => g.rows.length).sort()).toEqual([4, 5]);
+    expect(groups.map((g) => qualifiedKeys(g, [], 'results').size)).toEqual([2, 2]);
+    expect(
+      groups
+        .find((g) => g.rows.length === 5)!
+        .rows.slice(0, 2)
+        .map((r) => r.name)
+        .sort(),
+    ).toEqual(['Alcaraz', 'Djokovic']);
+  });
+
+  it('en la tabla única no se dice quién pasa hasta conocer las semifinales', () => {
+    const [only] = groupStage(group, 'results');
+    expect(qualifiedKeys(only, [], 'results').size).toBe(0);
+    const semis = [match('Semifinales', 'Alcaraz', 'Sinner')];
+    expect(qualifiedKeys(only, semis, 'results').size).toBe(2);
+  });
+
   it('dos empatados a victorias los desempata su duelo', () => {
     const fixtures = [
       match('Fase de grupos', 'A', 'B', won([2, 1])),

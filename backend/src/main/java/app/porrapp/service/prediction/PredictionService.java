@@ -69,6 +69,9 @@ public class PredictionService {
         if (groupId == null) {
             throw BusinessException.badRequest("Falta la liga");
         }
+        if (predictionData != null && predictionData.hasNullParts()) {
+            throw BusinessException.badRequest("La predicción no tiene un formato válido");
+        }
         Edition edition = editionRepository.findByLeagueIdAndStatus(groupId, "ACTIVE")
                 .orElseThrow(() -> BusinessException.notFound("No hay una edición activa para esta liga"));
 
