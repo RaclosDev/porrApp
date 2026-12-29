@@ -411,6 +411,20 @@ describe('hoja de una partida', () => {
     expect(sheet.deleteMatch).toHaveBeenCalled();
   });
 
+  it('«Gana el juego» con doble toque apunta un solo juego', async () => {
+    const sheet = actions();
+    render(<MatchSheet match={match('SETS')} names={names} actions={sheet} />);
+    const win = screen.getAllByRole('button', { name: 'Gana el juego' })[0];
+    // En otro punto que las demás pruebas: cuentan los toques de todas.
+    const at = { clientX: 300, clientY: 300 };
+    for (let i = 0; i < 2; i++) {
+      fireEvent.pointerDown(win, at);
+      fireEvent.click(win, { ...at, detail: i + 1 });
+      await waitFor(() => expect(sheet.add).toHaveBeenCalled());
+    }
+    expect(sheet.add).toHaveBeenCalledTimes(1);
+  });
+
   it('«Compartir» con doble toque comparte una sola vez', () => {
     const sheet = actions();
     render(<MatchSheet match={finished(match('ROUND_POINTS'))} names={names} actions={sheet} />);

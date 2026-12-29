@@ -248,8 +248,8 @@ export default function BoardTournament({ leagueId }: { leagueId: string }) {
           </div>
           {!knockout && (
             <p className="poker-note">
-              Ganar da 3 puntos y empatar, 1. A igualdad, va delante quien ha jugado contra rivales
-              más fuertes.
+              Ganar da 3 puntos y empatar, 1. A igualdad, primero cuentan los rivales más fuertes y
+              después la diferencia de puntos.
             </p>
           )}
           {!data.finished && !data.roundOpen && tied && (
