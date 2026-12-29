@@ -84,11 +84,7 @@ export function useLeagueMembersAdmin(groupId: number, setActionError: (message:
       setActionError(message);
       toast.error(message);
     },
-    onSuccess: (_data, { status }) => {
-      toast.success(
-        status === 'PAID' ? 'Pago marcado como recibido' : 'Pago marcado como pendiente',
-      );
-    },
+    // Sin aviso al acertar: la fila ya lo dice y taparía la siguiente, que se marca seguida.
     onSettled: (_data, _error, { userId }) => {
       paymentRequests.current.delete(userId);
       setPendingPaymentIds(new Set(paymentRequests.current));
