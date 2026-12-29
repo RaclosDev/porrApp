@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import type { PokerSession } from '../../../services/endpoints/poker';
+import type { PokerExtra, PokerSession } from '../../../services/endpoints/poker';
+import { useBackToClose } from '../../../hooks/useBackToClose';
 import { confirmAction } from '../../../utils/confirmAction';
+import { leaveDialog, useUnsavedChanges } from '../../../utils/unsavedChanges';
 import AnimatedNumber from '../../AnimatedNumber';
 import { RosterAvatar } from '../../RosterFaces';
 import { BagIcon, BulletIcon } from '../PokerBadges';
@@ -15,6 +17,11 @@ import PokerPrizeShares, {
 import { chips, cutoffText, euros, eurosRounded } from '../pokerFormat';
 import { prizePercents } from '../pokerPayouts';
 import type { LiveEntry, SendCommand } from './liveTypes';
+
+const UNSAVED = 'El reparto que has cambiado no se ha guardado.';
+
+const limitText = ({ limit }: PokerExtra) =>
+  limit === null ? 'sin límite' : `máx. ${limit} por jugador`;
 
 interface Props {
   session: PokerSession;
@@ -57,6 +64,20 @@ export default function PokerLivePrizes({
 
   /** El reparto del que parte lo que se está cambiando. */
   const [opened, setOpened] = useState(() => splitOf(session));
+  const draftNow = () => draftFromSettings(session.settings, session.prizes, true);
+  const [start, setStart] = useState(draftNow);
+  const dirty = draft !== null && JSON.stringify(draft) !== JSON.stringify(start);
+  useUnsavedChanges(dirty, UNSAVED);
+  const asking = useRef(false);
+  /** Deja el reparto como está; con algo cambiado, pregunta antes. */
+  async function leave() {
+    if (asking.current || busy) return;
+    asking.current = dirty;
+    const go = !dirty || (await confirmAction(leaveDialog(UNSAVED)));
+    asking.current = false;
+    if (go) onDraft(null);
+  }
+  useBackToClose(() => void leave(), draft !== null);
   const latest = useRef(session);
   useEffect(() => {
     latest.current = session;
@@ -147,8 +168,7 @@ export default function PokerLivePrizes({
               <span>
                 <strong>Recompra</strong> {euros(rebuy.costCents)} → {chips(rebuy.chips)} fichas
                 <small>
-                  Hasta el {cutoffText(levels, rebuy.throughLevel)} ·{' '}
-                  {rebuy.limit === null ? 'sin límite' : `máx. ${rebuy.limit} por jugador`}
+                  Hasta el {cutoffText(levels, rebuy.throughLevel)} · {limitText(rebuy)}
                 </small>
               </span>
             </li>
@@ -158,7 +178,9 @@ export default function PokerLivePrizes({
               <BagIcon />
               <span>
                 <strong>Add-on</strong> {euros(addOn.costCents)} → {chips(addOn.chips)} fichas
-                <small>Hasta el {cutoffText(levels, addOn.throughLevel)} · uno por jugador</small>
+                <small>
+                  Hasta el {cutoffText(levels, addOn.throughLevel)} · {limitText(addOn)}
+                </small>
               </span>
             </li>
           )}
@@ -198,7 +220,7 @@ export default function PokerLivePrizes({
                 type="button"
                 className="glass-btn"
                 disabled={busy}
-                onClick={() => onDraft(null)}
+                onClick={() => void leave()}
               >
                 Cancelar
               </button>
@@ -211,7 +233,9 @@ export default function PokerLivePrizes({
             disabled={busy}
             onClick={() => {
               setOpened(splitOf(session));
-              onDraft(draftFromSettings(session.settings, session.prizes, true));
+              const now = draftNow();
+              setStart(now);
+              onDraft(now);
             }}
           >
             Cambiar reparto

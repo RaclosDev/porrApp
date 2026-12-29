@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useRef } from 'react';
+import { useCallback, useEffect, useReducer, useRef } from 'react';
 import type { BoardMatch } from '../../../services/endpoints/board';
 import { confirmAction } from '../../../utils/confirmAction';
 import { keptEntry } from './draft';
@@ -13,6 +13,17 @@ export const roundName = (match: BoardMatch) =>
 /** «La ronda 1 ya está apuntada»: la última de la hoja. */
 export const takenText = (match: BoardMatch) =>
   `La ${roundName(match)} ${match.entries[match.entries.length - 1]?.number} ya está apuntada`;
+
+/** Pregunta si se apunta de todos modos, con la última ronda ya en la hoja. */
+export const confirmAnother = (match: BoardMatch) => {
+  const next = (match.entries[match.entries.length - 1]?.number ?? 0) + 1;
+  return confirmAction({
+    title: takenText(match),
+    message: `Esto se sumará como ${roundName(match)} ${next}.`,
+    confirmLabel: `Apuntar ${roundName(match)} ${next}`,
+    tone: 'neutral',
+  });
+};
 
 interface Rounds {
   /** Las rondas de la hoja la última vez que se miró. */
@@ -91,6 +102,15 @@ export function useLateRound(props: EntryInputProps, dirty: boolean) {
     if (foreign > 0) arrivedAt.current = Date.now();
   }, [foreign]);
 
+  const track = useCallback(async (send: () => Promise<boolean>) => {
+    dispatch({ type: 'sent' });
+    const ok = await send();
+    if (!ok) dispatch({ type: 'failed' });
+    return ok;
+  }, []);
+  const { follow } = actions;
+  useEffect(() => (editing ? undefined : follow(track)), [editing, follow, track]);
+
   return {
     late,
     /** La que toca apuntar, contando las propias que van de camino. */
@@ -99,13 +119,7 @@ export function useLateRound(props: EntryInputProps, dirty: boolean) {
     doubtful: (oneTap = false) =>
       late || (oneTap && !editing && Date.now() - arrivedAt.current < JUST_ARRIVED_MS),
     confirm: async () => {
-      const next = (match.entries[count - 1]?.number ?? 0) + 1;
-      const sure = await confirmAction({
-        title: takenText(match),
-        message: `Esto se sumará como ${roundName(match)} ${next}.`,
-        confirmLabel: `Apuntar ${roundName(match)} ${next}`,
-        tone: 'neutral',
-      });
+      const sure = await confirmAnother(match);
       if (sure) {
         arrivedAt.current = 0;
         dispatch({ type: 'accepted' });
@@ -118,11 +132,6 @@ export function useLateRound(props: EntryInputProps, dirty: boolean) {
       return () => dispatch({ type: 'back', offset });
     },
     /** Envía sabiendo que la ronda que aparezca es la propia, salvo que falle. */
-    track: async (send: () => Promise<boolean>) => {
-      dispatch({ type: 'sent' });
-      const ok = await send();
-      if (!ok) dispatch({ type: 'failed' });
-      return ok;
-    },
+    track,
   };
 }

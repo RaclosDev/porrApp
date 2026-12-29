@@ -34,9 +34,7 @@ export default function PrizesStep({ draft, onPatch, showPoints, onShowPoints }:
           role="switch"
           className="poker-switch"
           checked={Boolean(draft.prizesByEntries)}
-          onChange={(event) =>
-            onPatch({ prizesByEntries: event.currentTarget.checked, pointsByEntries: null })
-          }
+          onChange={(event) => onPatch({ prizesByEntries: event.currentTarget.checked })}
         />
       </div>
       {!draft.prizesByEntries && (

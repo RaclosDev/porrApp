@@ -209,11 +209,14 @@ function SheetView({
     action: (version: number) => Promise<BoardMatch>,
     failure: string,
     batch?: object,
+    quiet = false,
   ) =>
     board.changeMatch(
       () =>
         enqueue(async () => {
+          // Ha fallado la de delante: esta no sale. Si es una ronda, la hoja ya dice que falta.
           if (batch && line.current.batch !== batch) {
+            if (quiet) return null;
             throw new ApiError(409, 'Lo siguiente tampoco se ha apuntado: revisa la hoja');
           }
           try {
@@ -234,12 +237,12 @@ function SheetView({
     busy: board.busy || adding > 0,
     adding,
     kept,
-    add: async (values, seen) => {
+    add: async (values, seen, sentId) => {
       // Con el apunte ya a la vista, repetirlo es otra mano y no un reintento.
       const { ahead, batch } = line.current;
       const content = JSON.stringify([current.entries.length + ahead, values]);
       const clientRequestId =
-        failedAdd.current?.content === content ? failedAdd.current.id : newRequestId();
+        sentId ?? (failedAdd.current?.content === content ? failedAdd.current.id : newRequestId());
       line.current.ahead += 1;
       setAdding((count) => count + 1);
       const added = await write(
@@ -268,6 +271,7 @@ function SheetView({
         },
         'No se pudo apuntar',
         batch,
+        !!sentId,
       );
       line.current.ahead -= 1;
       setAdding((count) => count - 1);

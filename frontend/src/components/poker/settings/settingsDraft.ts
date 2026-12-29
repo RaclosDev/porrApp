@@ -96,6 +96,7 @@ export function settingsToSave(
     // heredarse del torneo anterior, cuyo bote era otro. En juego se conservan.
     prizeAmounts: playing && !byEntries ? draft.prizeAmounts : null,
     prizePoints: hidesPoints ? draft.prizePoints && null : draft.prizePoints,
+    pointsByEntries: byEntries ? draft.pointsByEntries && null : draft.pointsByEntries,
     levels: draft.levels.map((level) =>
       editedLevel(level, { ante: anteEnabled && level.big > 0 ? level.ante : 0 }),
     ),

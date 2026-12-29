@@ -14,7 +14,9 @@ import SheetScore from './sheet/SheetScore';
 import { entryKey, useDrafts, useFormKey } from './sheet/draft';
 import { finishedText } from './sheet/finishedText';
 import { roundName } from './sheet/lateRound';
-import type { SheetActions, SheetForm } from './sheet/sheetTypes';
+import type { RoundActions, SheetActions, SheetForm } from './sheet/sheetTypes';
+import KeptDraft from './sheet/KeptDraft';
+import { roundTexts, useUnsentRounds } from './sheet/unsentRounds';
 
 interface Props {
   match: BoardMatch;
@@ -34,6 +36,7 @@ export default function MatchSheet({ match, names, actions: doing, onUnsaved }: 
   const editable = !!doing && match.canEdit && playing;
   const label = (side: BoardSide) => sideName(side, (id) => names.get(id) ?? '?');
   const single = isSingleShot(match.sheet, match.rules);
+  const unsent = useUnsentRounds(match, doing);
   // «Gana el juego» apunta de un toque: unos segundos para deshacerlo si fue sin querer.
   const [undoWin, setUndoWin] = useState<{ name: string; entries: number } | null>(null);
   useEffect(() => {
@@ -65,7 +68,7 @@ export default function MatchSheet({ match, names, actions: doing, onUnsaved }: 
   // Con algo escrito sin guardar, el formulario sigue siendo el mismo aunque otro cierre la partida o la reabra.
   const { pending, on } = useDrafts(doing?.kept);
   const inputKey = useFormKey(pending.entry, entryKey(reopened));
-  const unsaved = !!pending.entry || !!pending.edit;
+  const unsaved = !!pending.entry || !!pending.edit || unsent.missing.length > 0;
   useEffect(() => onUnsaved?.(unsaved), [unsaved, onUnsaved]);
   // «Terminar sin ella»: al cerrarse la partida, lo escrito se va en vez de quedarse con su aviso.
   const [dropped, setDropped] = useState(false);
@@ -83,11 +86,16 @@ export default function MatchSheet({ match, names, actions: doing, onUnsaved }: 
         confirmLabel: 'Seguir',
       }));
     if (!sure) return;
-    if (written) forget('entry', 'edit', 'points', 'fields');
+    if (written) {
+      forget('entry', 'edit', 'points', 'fields');
+      unsent.discard();
+    }
     go();
   };
-  const actions: SheetActions | undefined = doing && {
+  const actions: RoundActions | undefined = doing && {
     ...doing,
+    send: unsent.send,
+    follow: unsent.follow,
     finish: async (points) => {
       if (unsaved) {
         const correcting = pending.edit || !!reopened;
@@ -103,7 +111,10 @@ export default function MatchSheet({ match, names, actions: doing, onUnsaved }: 
       }
       const ok = (await doing.finish(points)) !== false;
       if (!ok) setDropped(false);
-      else if (unsaved) forget('entry', 'edit');
+      else if (unsaved) {
+        forget('entry', 'edit');
+        unsent.discard();
+      }
       return ok;
     },
     rematch: () => void leave(doing.rematch),
@@ -148,6 +159,18 @@ export default function MatchSheet({ match, names, actions: doing, onUnsaved }: 
           onInstantWin={(name, entries) => setUndoWin({ name, entries })}
           onDraft={on.entry}
           closed={!canNote}
+        />
+      )}
+
+      {actions && unsent.missing.length > 0 && (
+        <KeptDraft
+          text={roundTexts(match, label, unsent.missing).map(
+            (text) => `${canNote ? 'Falta la' : 'Ya decidida, sin la'} ${text}`,
+          )}
+          onRetry={canNote ? unsent.retry : undefined}
+          disabled={actions.busy}
+          clearLabel="Descartar"
+          onClear={unsent.discard}
         />
       )}
 

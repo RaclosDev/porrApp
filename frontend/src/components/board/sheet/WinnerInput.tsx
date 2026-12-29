@@ -30,17 +30,8 @@ export default function WinnerInput(props: EntryInputProps) {
     if (late.doubtful(true) && !(await late.confirm())) return;
     const values = extras.map((own) => ({ ...own, won: own.sideId === winner }));
     if (!inLine) return void (await late.track(() => sendEntry(props, values, clear)));
-    const written = counters.all;
-    const back = late.mark();
     await sending.run(winner, () =>
-      draft.send(
-        () => late.track(() => sendEntry(props, values)),
-        clear,
-        () => {
-          counters.put(written);
-          back();
-        },
-      ),
+      late.track(() => draft.send({ number: late.next, values }, clear)),
     );
   };
   const notice = draft.notice ?? (late.late ? `${takenText(match)}.` : null);

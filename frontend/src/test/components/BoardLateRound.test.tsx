@@ -47,7 +47,7 @@ describe('dos móviles apuntan la misma ronda', () => {
 
     vi.mocked(confirmAction).mockResolvedValue(true);
     press('Apuntar');
-    await waitFor(() => expect(add).toHaveBeenCalledWith(expect.anything(), 1));
+    await waitFor(() => expect(add).toHaveBeenCalledWith(expect.anything(), 1, expect.any(String)));
     await waitFor(() => expect(screen.getByLabelText('Puntos de Ana')).toHaveValue(''));
   });
 

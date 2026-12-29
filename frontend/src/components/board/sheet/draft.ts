@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { BoardEntry, BoardValue } from '../../../services/endpoints/board';
+import { isSingleShot } from '../boardFormat';
 import type { EntryInputProps, KeptForms, SheetForm } from './sheetTypes';
 
 /** Lo que la hoja sabe de sus formularios: cuáles tienen algo escrito sin guardar. */
@@ -78,8 +79,6 @@ interface DraftOptions {
   closed?: boolean;
   /** Con un envío en vuelo, lo que cambia puede ser lo propio. */
   busy: boolean;
-  /** Lo enviado ya no está en las casillas, pero aún puede fallar: se sigue guardando. */
-  holding?: boolean;
   closedText: string;
   onDraft?: (written: boolean) => void;
 }
@@ -90,7 +89,6 @@ interface DraftOptions {
  */
 export function useDraft(options: DraftOptions) {
   const { content, saved = '', same, closed = false, busy, closedText, onDraft } = options;
-  const { holding = false } = options;
   const { kept, form, value = content, since, editing } = options;
   const now = asText(content);
   const [before] = useState(() => keptForm(kept, form, editing));
@@ -101,13 +99,11 @@ export function useDraft(options: DraftOptions) {
   const hidden = closed && same;
   const written = touched && !hidden;
   useEffect(() => {
-    onDraft?.(written || holding);
-  }, [written, holding, onDraft]);
+    onDraft?.(written);
+  }, [written, onDraft]);
   useEffect(() => () => onDraft?.(false), [onDraft]);
   const record = JSON.stringify({ value, base, saved: startedWith, since, editing });
-  useEffect(() => {
-    if (written || !holding) kept?.write(form, written ? record : null);
-  }, [kept, form, written, holding, record]);
+  useEffect(() => kept?.write(form, written ? record : null), [kept, form, written, record]);
 
   let notice: string | null = null;
   if (written && !same) {
@@ -119,7 +115,7 @@ export function useDraft(options: DraftOptions) {
   return {
     touched,
     written,
-    hidden: hidden || (closed && holding && !touched),
+    hidden,
     notice,
     /** Las casillas se dejan en blanco: ya no hay nada escrito. */
     done: () => setBase(''),
@@ -127,7 +123,7 @@ export function useDraft(options: DraftOptions) {
 }
 
 /** Si un apunte dice lo mismo que se iba a guardar; lo que no se dice (`undefined`) no se compara. */
-const sameValues = (mine: BoardValue[], theirs: BoardValue[]) =>
+export const sameValues = (mine: BoardValue[], theirs: BoardValue[]) =>
   mine.length > 0 &&
   mine.every((value) => {
     const other = theirs.find((item) => item.sideId === value.sideId);
@@ -145,7 +141,6 @@ export function useEntryDraft(props: EntryInputProps, content: unknown, values: 
   const count = match.entries.length;
   // Los apuntes que había al empezar a escribir: solo uno que llegue después puede ser el propio.
   const [since, setSince] = useState(() => keptEntry(props)?.since ?? count);
-  const [sending, setSending] = useState(0);
   const removed = !!editing && !match.entries.some((entry) => entry.id === editing.id);
   const saved = editing ?? (count > since ? match.entries[count - 1] : undefined);
   const draft = useDraft({
@@ -158,37 +153,44 @@ export function useEntryDraft(props: EntryInputProps, content: unknown, values: 
     same: !!saved && !removed && sameValues(values, saved.values),
     closed,
     busy: actions.busy,
-    holding: sending > 0,
     closedText: removed
       ? 'Otro ha borrado este apunte: esto no está guardado.'
-      : match.status === 'PLAYING' || match.entries.length === 1
-        ? 'Otro ya ha guardado el resultado: esto no está guardado.'
-        : 'La partida ya ha acabado: esto no está guardado.',
+      : match.status !== 'PLAYING' && match.entries.length !== 1
+        ? 'La partida ya ha acabado: esto no está guardado.'
+        : isSingleShot(match.sheet, match.rules)
+          ? 'Otro ya ha guardado el resultado: esto no está guardado.'
+          : 'La partida ya está decidida: esto no está guardado.',
     onDraft,
   });
   if (!draft.touched && since !== count) setSince(count);
-  const touched = useRef(draft.touched);
+  // Casillas vacías, abiertas y a la vista: solo entonces puede volver a ellas una ronda que ha fallado.
+  const free = useRef(false);
   useEffect(() => {
-    touched.current = draft.touched;
-  }, [draft.touched]);
+    free.current = !draft.touched && !closed;
+    return () => {
+      free.current = false;
+    };
+  }, [draft.touched, closed]);
   return {
     ...draft,
     /**
-     * Envía una ronda y deja ya las casillas en blanco para la siguiente. Si falla, lo escrito vuelve, salvo que
-     * se esté escribiendo otra cosa.
+     * Envía una ronda y deja ya las casillas en blanco para la siguiente. Si falla, `restore` la devuelve a las
+     * casillas; con el foco en ellas no, que lo que se teclee se juntaría con lo que vuelve.
      */
-    send: async (send: () => Promise<boolean>, clear: () => void, restore: () => void) => {
-      setSending((current) => current + 1);
-      touched.current = false;
+    send: (
+      round: { number: number; values: BoardValue[] },
+      clear: () => void,
+      restore?: () => void,
+    ) => {
       clear();
-      const ok = await send();
-      setSending((current) => current - 1);
-      if (!ok && !touched.current) {
-        touched.current = true;
+      return actions.send(round, () => {
+        if (!restore || !free.current) return false;
+        if (document.activeElement?.matches('.board-input input')) return false;
+        free.current = false;
         restore();
         setSince(since);
-      }
-      return ok;
+        return true;
+      });
     },
   };
 }
