@@ -294,6 +294,14 @@
       transform 0.15s ease;
   }
 
+  /* En los móviles más estrechos, «Baloncesto» no cabía por poco y se partía. */
+  @media (max-width: 374px) {
+    .create-league-sport {
+      gap: 6px;
+      padding-inline: 8px 6px;
+    }
+  }
+
   .create-league-sport-body {
     display: flex;
     flex-direction: column;

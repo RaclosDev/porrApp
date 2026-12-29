@@ -141,6 +141,12 @@ export function UserAvatar({
   );
 }
 
+/** La primera letra o el primer emoji entero: hay emojis (banderas, familias) de varios caracteres. */
+function firstSymbol(name: string) {
+  if (typeof Intl.Segmenter !== 'function') return Array.from(name)[0];
+  return [...new Intl.Segmenter('es').segment(name)][0]?.segment;
+}
+
 /**
  * Imagen de liga. Sin imagen muestra la bandera de su competición si la tiene y, si no, la
  * inicial de la liga como monograma en letra de cartel.
@@ -156,7 +162,7 @@ export function LeagueAvatar({
   name?: string | null;
   size?: number;
 }) {
-  const monogram = name?.trim().charAt(0).toLocaleUpperCase('es') || 'P';
+  const monogram = firstSymbol(name?.trim() ?? '')?.toLocaleUpperCase('es') || 'P';
   return (
     <Img
       src={url}

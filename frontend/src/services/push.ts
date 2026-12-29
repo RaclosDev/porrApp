@@ -152,17 +152,20 @@ export async function syncPushSubscription(publicKey: string): Promise<void> {
  * En la app de Android es el registro nativo. Si la app no ha dado su token (Firebase aún no ha
  * contestado) o Google ya no lo admite, el móvil se queda con los avisos de Chrome en vez de sin
  * ninguno: cuando llegue un token que valga, el registro nativo da de baja la suscripción de Chrome.
+ * @return si ha quedado registrado: sin token ni permiso de Chrome no llegaría ningún aviso
  */
-export async function syncThisDevice(publicKey: string): Promise<void> {
-  if (!nativePushActive()) return syncPushSubscription(publicKey);
-  if (await syncNativeDevice()) return;
-  if (
-    nativePermission() === 'granted' &&
-    isPushSupported() &&
-    Notification.permission === 'granted'
-  ) {
-    await syncPushSubscription(publicKey);
+export async function syncThisDevice(publicKey: string): Promise<boolean> {
+  if (nativePushActive()) {
+    if (await syncNativeDevice()) return true;
+    if (
+      nativePermission() !== 'granted' ||
+      !isPushSupported() ||
+      Notification.permission !== 'granted'
+    )
+      return false;
   }
+  await syncPushSubscription(publicKey);
+  return true;
 }
 
 /**

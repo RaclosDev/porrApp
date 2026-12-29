@@ -158,8 +158,8 @@ export default function PushReminderPrompt({
       clearTimeout(retryTimer);
       inFlight = true;
       try {
-        await syncThisDevice(publicKey);
-        lastSuccess = Date.now();
+        // Sin registrar (la app aún no tiene su token) se vuelve a probar al volver a ella.
+        if (await syncThisDevice(publicKey)) lastSuccess = Date.now();
         retryDelay = 30_000;
       } catch {
         // Una caída de red no debe dejar el dispositivo sin registrar toda la sesión.
