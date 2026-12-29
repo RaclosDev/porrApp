@@ -7,10 +7,12 @@ import {
   type PokerLeagueData,
   type PokerSession,
 } from '../../services/endpoints/poker';
+import { useUnsavedChanges } from '../../utils/unsavedChanges';
 import Tabs from '../Tabs';
 import PokerEditLog from './PokerEditLog';
 import PokerEditOrder from './PokerEditOrder';
 import PokerLivePlayers from './PokerLivePlayers';
+import { FormDirty, leaveDraft, UNSAVED_FORMAT } from './leaveDraft';
 import { levelHeading, timeLabel } from './pokerFormat';
 import { withClock, type PokerPreview } from './pokerOptimistic';
 
@@ -57,8 +59,12 @@ export default function PokerEditMode({
   rules,
 }: Props) {
   const [tab, setTab] = useState<Tab>('players');
+  // Las reglas a medias siguen contando desde las otras pestañas: ocultas, su propio aviso no está puesto.
+  const [dirty, setDirty] = useState(false);
+  useUnsavedChanges(dirty && tab !== 'rules', UNSAVED_FORMAT);
+  const finish = () => void leaveDraft(onClose);
   // «Atrás» termina la edición en vez de salir de la mesa; en las reglas lo atiende su formulario.
-  useBackToClose(onClose, tab !== 'rules');
+  useBackToClose(finish, tab !== 'rules');
   return (
     <section className="paper-panel album-sheet poker-panel poker-edit">
       <p className="poker-edit-banner" role="status">
@@ -91,12 +97,14 @@ export default function PokerEditMode({
         )}
         {tab === 'clock' && <ClockEditor session={session} busy={busy} edit={edit} />}
         {/* Oculto, no desmontado: al volver de otra pestaña sigue lo escrito. */}
-        <Activity mode={tab === 'rules' ? 'visible' : 'hidden'}>{rules}</Activity>
+        <Activity mode={tab === 'rules' ? 'visible' : 'hidden'}>
+          <FormDirty value={setDirty}>{rules}</FormDirty>
+        </Activity>
         {tab === 'log' && <PokerEditLog edits={session.edits ?? []} />}
         {/* Las reglas llevan sus propios botones de guardar y volver. */}
         {tab !== 'rules' && (
           <div className="poker-actions">
-            <button type="button" className="glass-btn" onClick={onClose}>
+            <button type="button" className="glass-btn" onClick={finish}>
               Terminar edición
             </button>
           </div>

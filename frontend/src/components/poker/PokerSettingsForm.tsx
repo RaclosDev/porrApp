@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useBackToClose } from '../../hooks/useBackToClose';
 import { useSlideDirection } from '../../hooks/useSlideDirection';
 import { confirmAction } from '../../utils/confirmAction';
 import { leaveDialog, useUnsavedChanges } from '../../utils/unsavedChanges';
+import { FormDirty, UNSAVED_FORMAT } from './leaveDraft';
 import type { PokerPlace, PokerSession, PokerSettings } from '../../services/endpoints/poker';
 import toast from 'react-hot-toast';
 import { FormError } from '../Field';
@@ -60,8 +61,6 @@ interface Props {
     opened?: TournamentFormat,
   ) => Promise<boolean | TournamentFormat | string>;
 }
-
-const UNSAVED = 'Los cambios del torneo no se han guardado.';
 
 export default function PokerSettingsForm({
   date,
@@ -170,13 +169,15 @@ export default function PokerSettingsForm({
         hasAnte(opened.settings),
         Boolean(opened.settings.prizePoints),
       ]);
-  useUnsavedChanges(dirty, UNSAVED);
+  useUnsavedChanges(dirty, UNSAVED_FORMAT);
+  const onDirty = useContext(FormDirty);
+  useEffect(() => onDirty?.(dirty), [onDirty, dirty]);
   const asking = useRef(false);
   /** Sale del formulario; al editar, con cambios sin guardar, pregunta antes. */
   async function leave() {
     if (asking.current) return;
     asking.current = dirty;
-    const go = !dirty || (await confirmAction(leaveDialog(UNSAVED)));
+    const go = !dirty || (await confirmAction(leaveDialog(UNSAVED_FORMAT)));
     asking.current = false;
     if (go) onCancel();
   }
