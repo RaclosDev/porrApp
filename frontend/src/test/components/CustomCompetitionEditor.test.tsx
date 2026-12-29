@@ -499,6 +499,36 @@ describe('CustomCompetitionEditor', () => {
     await waitFor(() => expect(api.deleteCustomMatch).toHaveBeenCalledWith(7, 12));
   });
 
+  it('al borrar un partido jugado con predicciones avisa de que se van sus puntos', async () => {
+    api.fetchPredictions.mockResolvedValue([{ id: 1 }]);
+    api.fetchCustomMatches.mockResolvedValue([
+      match({ id: 10, finished: true, homeScore: 2, awayScore: 1 }),
+      match({ id: 11, home: 'Tigres', away: 'Leones' }),
+    ]);
+    setup();
+    fireEvent.click(await screen.findByRole('tab', { name: /Partidos/ }));
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Eliminar el partido Leones – Tigres' }),
+    );
+    expect(await screen.findByText('¿Quitar el resultado y sus puntos?')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'No' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Eliminar el partido Tigres – Leones' }));
+    expect(screen.getByText('¿Eliminar?')).toBeInTheDocument();
+  });
+
+  it('si otro administrador ya ha borrado el equipo, tras el error desaparece de la lista', async () => {
+    setup();
+    fireEvent.click(await screen.findByRole('tab', { name: /Equipos/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Eliminar equipo Osos' }));
+    api.fetchCustomTeams.mockResolvedValue(TEAMS.slice(0, 2));
+    api.deleteCustomTeam.mockRejectedValue(new Error('El equipo no pertenece a esta competición'));
+    fireEvent.click(screen.getByRole('button', { name: 'Sí' }));
+
+    expect(await screen.findByText(/no pertenece a esta competición/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText('Osos')).not.toBeInTheDocument());
+  });
+
   it('permite poner fecha a un cruce ya creado sin cambiar sus equipos', async () => {
     api.fetchCustomMatches.mockResolvedValue([
       match({ id: 20, round: 'bracket-1', groupName: null, date: null }),

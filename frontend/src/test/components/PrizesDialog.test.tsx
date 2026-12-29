@@ -86,6 +86,21 @@ it('quien administra pone los premios y ve quién va ganando', async () => {
   expect(await screen.findByText('Bote')).toBeInTheDocument();
 });
 
+it('un reparto que suma 100 con un puesto a 0 dice por qué no se puede guardar', async () => {
+  api.fetchLeaguePrizes.mockResolvedValue({ config: null, version: 0 });
+  setup(true);
+  fireEvent.change(await screen.findByLabelText('Cuota por persona'), { target: { value: '5' } });
+  fireEvent.click(screen.getByRole('tab', { name: '1.º a 3.º' }));
+  const save = screen.getByRole('button', { name: 'Guardar' });
+  expect(save).toBeEnabled();
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  ['70', '30', '0'].forEach((value, index) =>
+    fireEvent.change(screen.getByLabelText(`Porcentaje del ${index + 1}.º`), { target: { value } }),
+  );
+  expect(save).toBeDisabled();
+  expect(screen.getByRole('alert')).toHaveTextContent('Cada puesto, del 1 al 100 %');
+});
+
 it('cerrar con algo escrito sin guardar pregunta antes; sin nada escrito, no', async () => {
   const onClose = vi.fn();
   api.fetchLeaguePrizes.mockResolvedValue({ config: null, version: 0 });

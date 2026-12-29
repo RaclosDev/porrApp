@@ -234,8 +234,13 @@ export function tieAggregate(
   return played ? { home, away } : null;
 }
 
-/** Ronda que se abre al entrar: la primera sorteada con algún cruce sin decidir, o la última sorteada. */
-export function defaultKnockoutRound(rounds: KnockoutRound[]): number {
+/**
+ * Ronda que se abre al entrar: la primera con algo por elegir (`pending`) o, si no hay, la primera sorteada con
+ * algún cruce sin decidir, o la última sorteada.
+ */
+export function defaultKnockoutRound(rounds: KnockoutRound[], pending: boolean[] = []): number {
+  const toPick = pending.indexOf(true);
+  if (toPick >= 0) return toPick;
   const open = rounds.findIndex((round) => round.drawn && round.ties.some((tie) => !tie.winner));
   if (open >= 0) return open;
   for (let index = rounds.length - 1; index >= 0; index--) {

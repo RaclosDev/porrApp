@@ -417,6 +417,9 @@ public class CustomCompetitionService {
             if (created >= remaining) {
                 throw BusinessException.conflict("La ronda ya tiene todos sus cruces");
             }
+            if (away == null && !restsIn(configuredMatches, home, roundNumber)) {
+                throw BusinessException.badRequest(home.getName() + " no descansa en esa ronda: le toca rival");
+            }
             if (away != null && sameTie(configuredMatches, home, away, roundNumber)) {
                 throw BusinessException.conflict(home.getName() + " y " + away.getName()
                         + " salen del mismo cruce: solo pasa uno");
@@ -463,6 +466,26 @@ public class CustomCompetitionService {
         int one = slot(first, home);
         int other = slot(first, away);
         return one >= 0 && other >= 0 && one >> (round - 2) == other >> (round - 2);
+    }
+
+    /**
+     * Desde la segunda ronda solo descansa uno, y solo si llegan impares: el que sale del último cruce. Si ese ya
+     * juega la ronda, o las anteriores no siguen el cuadro, vale el que quede.
+     */
+    private static boolean restsIn(List<Match> all, Team team, int round) {
+        List<Match> first = firstRound(all);
+        int arriving = first.size();
+        for (int number = 2; number < round; number++) arriving = (arriving + 1) / 2;
+        List<Match> created = all.stream().filter(tie -> isBracket(tie) && roundNumber(tie.getRound()) == round).toList();
+        if (arriving % 2 == 0 || created.stream().anyMatch(tie -> tie.getAwayTeam() == null)) return false;
+        int last = arriving - 1;
+        java.util.function.Predicate<Team> fromLast = one -> slot(first, one) >> (round - 2) == last;
+        if (fromLast.test(team) || created.stream().anyMatch(tie -> fromLast.test(tie.getHomeTeam())
+                || fromLast.test(tie.getAwayTeam()))) return true;
+        return all.stream().filter(tie -> isBracket(tie) && tie.getAwayTeam() != null)
+                .filter(tie -> roundNumber(tie.getRound()) > 1 && roundNumber(tie.getRound()) < round)
+                .anyMatch(tie -> slot(first, tie.getHomeTeam()) >> (roundNumber(tie.getRound()) - 1)
+                        != slot(first, tie.getAwayTeam()) >> (roundNumber(tie.getRound()) - 1));
     }
 
     private static int slot(List<Match> firstRound, Team team) {

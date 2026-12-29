@@ -99,6 +99,15 @@ describe('Cromo de jugador: jornadas a cero y duelo', () => {
     expect(card.getByRole('list', { name: /últimas jornadas/ })).toHaveTextContent('0 pts');
   });
 
+  it('si nadie ha puntuado, ni en la jornada ni en la liga, no hay primer puesto', () => {
+    const card = openCard('Ana', 1, {
+      leaderboardData: [score(10, 1, 'Ana', 0), score(11, 2, 'Luis', 0)],
+      leaderboardMatchdays: [round('Jornada 1', {})],
+    });
+    expect(card.getByText('Puesto').nextElementSibling).toHaveTextContent('—');
+    expect(card.queryByText('1.º')).not.toBeInTheDocument();
+  });
+
   it('a otra persona le enseña el duelo desde que puntuaron los dos, sin contar empates', () => {
     expect(
       openCard('Luis', 2).getByText('Jornadas ganadas entre los dos: tú 1, Luis 2'),

@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, expect, it, vi } from 'vitest';
+import toast from 'react-hot-toast';
 import ReminderSettings from '../../components/ReminderSettings';
 import { fetchPushConfig, setPushPreferences } from '../../services/api';
 import { enablePush, needsIosInstall, notificationPermission, testPush } from '../../services/push';
@@ -145,6 +146,26 @@ it('encender y apagar seguido se guarda en orden, sin dos peticiones de la misma
   expect(setPushPreferences).toHaveBeenCalledTimes(2);
   expect(setPushPreferences).toHaveBeenLastCalledWith({ remindersEnabled: false });
   expect(reminder).not.toBeChecked();
+});
+
+it('quitar y volver a poner una casilla sin que se guarde ninguna de las dos la deja como estaba', async () => {
+  vi.mocked(setPushPreferences)
+    .mockRejectedValueOnce(new Error('caído'))
+    .mockRejectedValueOnce(new Error('caído'));
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ReminderSettings />
+    </QueryClientProvider>,
+  );
+  const checkbox = await screen.findByRole('checkbox', {
+    name: 'Avisarme de los torneos y del reloj de mis ligas de póker',
+  });
+  const failed = vi.spyOn(toast, 'error');
+  fireEvent.click(checkbox);
+  fireEvent.click(checkbox);
+  await waitFor(() => expect(setPushPreferences).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(failed).toHaveBeenCalledTimes(2));
+  expect(checkbox).toBeChecked();
 });
 
 it('in the Android app with notifications off, opens the phone settings', async () => {

@@ -1,4 +1,4 @@
-import { Fragment, useMemo, type ReactNode } from 'react';
+import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import { useSession } from '../../context/leagueData';
 import { useKeptChoice } from '../../hooks/useKeptChoice';
 import type { KnockoutRound, KnockoutTie } from '../../services/api';
@@ -23,6 +23,7 @@ import {
   seriesWins,
 } from '../../utils/nbaPlayoffs';
 import { resultNote } from '../../utils/matchday';
+import { isUnpickedTie } from '../../utils/knockoutRounds';
 
 const SPAIN = 'Europe/Madrid';
 const DATE = new Intl.DateTimeFormat('es-ES', {
@@ -85,7 +86,8 @@ function roundStatus(
   if (pending === 0 && round.ties.every((tie) => tie.winner)) return 'Ronda terminada.';
   if (roundLocked) return 'Cerrada.';
   if (series) {
-    const missing = pending > 0 ? ` Faltan ${pending} por decidir.` : '';
+    const missing =
+      pending > 0 ? ` ${pending === 1 ? 'Falta' : 'Faltan'} ${pending} por decidir.` : '';
     return editable
       ? `Cada ${round.bestOf === 1 ? 'partido' : 'serie'} se cierra al empezar.${missing}`
       : `${underway ? 'En juego' : firstDate ? `Empieza el ${formatDate(firstDate)}` : 'Fecha por confirmar'}.${missing}`;
@@ -116,7 +118,20 @@ export default function KnockoutDrawBoard({
   const { activeGroupId } = useSession();
   const [chosenRound, setChosenRound] = useKeptChoice('ronda', activeGroupId);
   const chosen = rounds.findIndex((item) => item.round === chosenRound);
-  const active = chosen >= 0 ? chosen : defaultKnockoutRound(rounds);
+  // Rondas en las que aún se puede elegir algo.
+  const pending = rounds.map(
+    (item, at) =>
+      Boolean(onPick && picks && item.drawn) &&
+      item.ties.some(
+        (tie, index) => !isLocked(at, index) && isUnpickedTie(tie, picks?.[at]?.[index]),
+      ),
+  );
+  // Al elegir el último cruce de la ronda se sigue en ella, no se salta a la siguiente con huecos.
+  const [touched, setTouched] = useState<string | null>(null);
+  const held = rounds.findIndex(
+    (item, at) => item.round === touched && item.ties.some((_, index) => !isLocked(at, index)),
+  );
+  const active = chosen >= 0 ? chosen : held >= 0 ? held : defaultKnockoutRound(rounds, pending);
   // La ronda entra por el lado hacia el que se navega.
   const slide = useSlideDirection(active);
   const byId = useMemo(() => new Map(matches.map((match) => [match.id, match])), [matches]);
@@ -179,7 +194,14 @@ export default function KnockoutDrawBoard({
         className={[outcome ? `is-${outcome}` : '', eliminated ? 'is-out' : '']
           .filter(Boolean)
           .join(' ')}
-        onClick={open ? () => onPick?.(active, index, picked ? null : name) : undefined}
+        onClick={
+          open
+            ? () => {
+                setTouched(round.round);
+                onPick?.(active, index, picked ? null : name);
+              }
+            : undefined
+        }
         rightContent={
           <>
             {outcome && (
@@ -298,8 +320,9 @@ export default function KnockoutDrawBoard({
         fill
         idPrefix="knockout-tab"
         panelId={() => 'knockout-round-panel'}
-        items={rounds.map((item) => ({
+        items={rounds.map((item, at) => ({
           id: item.round,
+          dot: pending[at] ? 'por completar' : undefined,
           label: knockoutRoundTitle(item.round, isSeriesRound(item), true),
         }))}
         value={round.round}

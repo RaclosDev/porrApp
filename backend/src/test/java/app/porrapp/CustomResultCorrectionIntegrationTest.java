@@ -143,6 +143,39 @@ class CustomResultCorrectionIntegrationTest {
     }
 
     @Test
+    @DisplayName("Desde la segunda ronda solo descansa quien sale del último cruce, y solo si llegan impares")
+    void byesOnlyWhereTheBracketHasThem() {
+        // Con tres equipos, el que descansó juega la final: no puede volver a descansar.
+        league(PoolFormat.KNOCKOUTS_ONLY);
+        match(uno, dos, "bracket-1");
+        match(tres, null, "bracket-1");
+        assertThatThrownBy(() -> match(tres, null, "bracket-2"))
+                .isInstanceOf(BusinessException.class).hasMessage("Tres no descansa en esa ronda: le toca rival");
+        match(uno, tres, "bracket-2");
+
+        // Con cinco, en la segunda ronda descansa el quinto; en la final, nadie.
+        league(PoolFormat.KNOCKOUTS_ONLY);
+        Long quinto = team("Cinco");
+        match(uno, dos, "bracket-1");
+        match(tres, cuatro, "bracket-1");
+        match(quinto, null, "bracket-1");
+        assertThatThrownBy(() -> match(uno, null, "bracket-2")).isInstanceOf(BusinessException.class);
+        match(quinto, null, "bracket-2");
+        match(uno, tres, "bracket-2");
+        assertThatThrownBy(() -> match(quinto, null, "bracket-3")).isInstanceOf(BusinessException.class);
+        match(uno, quinto, "bracket-3");
+
+        // Si el del último cruce ya juega la ronda, descansa el que queda.
+        league(PoolFormat.KNOCKOUTS_ONLY);
+        Long otro = team("Cinco");
+        match(uno, dos, "bracket-1");
+        match(tres, cuatro, "bracket-1");
+        match(otro, null, "bracket-1");
+        match(uno, otro, "bracket-2");
+        match(tres, null, "bracket-2");
+    }
+
+    @Test
     @DisplayName("Quitar un resultado lo deja sin jugar y sin puntos, salvo con la ronda siguiente jugada")
     void clearingAResult() {
         List<Long> semis = bracketLeague();

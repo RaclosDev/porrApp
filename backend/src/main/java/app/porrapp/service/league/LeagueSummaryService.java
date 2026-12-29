@@ -22,7 +22,8 @@ import app.porrapp.util.AppTime;
 import app.porrapp.util.MatchRound;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -72,6 +73,7 @@ public class LeagueSummaryService {
     private final LeagueClosure leagueClosure;
     private final SeasonStandingsService seasonStandingsService;
     private final PokerSessionRepository pokerSessionRepository;
+    private final PlatformTransactionManager transactions;
 
     /**
      * Una liga cuyos partidos son los de su única competición, sin elegir ninguno: lo habitual. Sus consultas
@@ -87,10 +89,25 @@ public class LeagueSummaryService {
         return !(league.isScoreboard() || league.isTournament() || league.isPoker());
     }
 
-    @Transactional(readOnly = true)
+    /**
+     * Las clasificaciones se piden antes y fuera de la transacción del resumen: dentro, Hibernate les daría las porras
+     * y partidos que el resumen ya hubiera leído, y con un resultado guardado entre medias quedarían en la caché de
+     * toda la liga con los puntos de antes. Así, además, nunca hace falta más de una conexión para las dos cosas.
+     */
     public List<LeagueSummaryDTO> summaries(String email) {
         List<League> leagues = leagueService.getUserLeagues(email);
         if (leagues.isEmpty()) return List.of();
+        Map<Long, List<ParticipantScoreDTO>> rankings = new HashMap<>();
+        for (League league : leagues) {
+            if (pool(league)) rankings.put(league.getId(), leaderboardService.getLeaderboard(league.getId()));
+        }
+        TransactionTemplate readOnly = new TransactionTemplate(transactions);
+        readOnly.setReadOnly(true);
+        return readOnly.execute(status -> summaries(email, leagues, rankings));
+    }
+
+    private List<LeagueSummaryDTO> summaries(String email, List<League> leagues,
+                                             Map<Long, List<ParticipantScoreDTO>> rankings) {
         List<Long> ids = leagues.stream().map(League::getId).toList();
         Map<Long, Edition> editions = editionRepository.findByLeagueIdInAndStatus(ids, "ACTIVE").stream()
                 .collect(Collectors.toMap(e -> e.getLeague().getId(), Function.identity(), (a, b) -> a));
@@ -178,7 +195,7 @@ public class LeagueSummaryService {
                             nextPoker.get(league.getId()));
                     Edition edition = editions.get(league.getId());
                     Prediction prediction = predictions.get(league.getId());
-                    List<ParticipantScoreDTO> ranking = leaderboardService.getLeaderboard(league.getId());
+                    List<ParticipantScoreDTO> ranking = rankings.get(league.getId());
                     ParticipantScoreDTO mine = prediction == null ? null : ranking.stream()
                             .filter(row -> Objects.equals(row.getId(), prediction.getId()))
                             .findFirst().orElse(null);
