@@ -78,6 +78,8 @@ interface ColumnOptions {
    * saldría siempre a 0. Sin el dato, las del Mundial 2026.
    */
   tournament?: TournamentRounds | null;
+  /** «Solo eliminatorias»: ni la fase de grupos ni sus partidos se predicen. */
+  knockoutsOnly?: boolean;
   /** Temporada completa: las fases que juega la liga, cada una con su columna. */
   seasonPhases?: readonly SeasonPhase[];
 }
@@ -91,6 +93,7 @@ export function leaderboardColumns({
   selectedMatchday,
   roundPointsColumn = true,
   tournament,
+  knockoutsOnly = false,
   seasonPhases,
 }: ColumnOptions): LeaderboardColumn[] {
   if (seasonPhases) {
@@ -156,5 +159,8 @@ export function leaderboardColumns({
     ...scorerColumn,
   ];
   const rounds = tournament ?? WORLD_CUP_2026_FORMAT;
-  return groupTournamentColumns.filter((column) => playsRound(rounds, column.key));
+  return groupTournamentColumns.filter(
+    ({ key }) =>
+      playsRound(rounds, key) && !(knockoutsOnly && (key === 'matchPoints' || key === 'r1')),
+  );
 }

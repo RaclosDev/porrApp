@@ -26,6 +26,7 @@ export default function EvolutionChart({
   groupId,
   tournament,
   leagueKind,
+  knockoutsOnly,
   seasonPhases,
 }: EvolutionChartProps) {
   const [mode, setMode] = useState<'rank' | 'points'>('rank');
@@ -137,8 +138,9 @@ export default function EvolutionChart({
   };
 
   const activeStages = useMemo(
-    () => buildStages(timeScale, validResults, allGames, tournament ?? undefined, drawn),
-    [timeScale, allGames, validResults, tournament, drawn],
+    () =>
+      buildStages(timeScale, validResults, allGames, tournament ?? undefined, drawn, knockoutsOnly),
+    [timeScale, allGames, validResults, tournament, drawn, knockoutsOnly],
   );
 
   const evolutionData = useMemo(

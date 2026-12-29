@@ -51,6 +51,17 @@ describe('leaderboardColumns', () => {
     );
   });
 
+  it('leaves out groups and matchdays when the league only predicts the knockouts', () => {
+    expect(keys({ ...base, knockoutsOnly: true })).toEqual([
+      'total',
+      'r32',
+      'r16',
+      'qf',
+      'sf',
+      'finals',
+    ]);
+  });
+
   it('shows groups in an own bracket only when someone scored there', () => {
     expect(keys({ ...base, ownBracket: true })).toEqual(['total', 'r32']);
     expect(keys({ ...base, ownBracket: true, ownBracketHasGroupPoints: true })).toEqual([
