@@ -168,7 +168,9 @@ export function useBracket(latestSaved?: PredictionSummary) {
   // Después de saber qué hay guardado: los clasificados que se ponen solos no son cambios del usuario.
   useEffect(() => {
     if (!isKnockoutsOnly || bracketPending) return;
-    const filled = fillKnownQualifiers(bracketState, officialPoints, groupOdds, thirds);
+    // Con la porra ya enviada no se cambia nada: se avisa.
+    const refresh = savesRef.current.length === 0;
+    const filled = fillKnownQualifiers(bracketState, officialPoints, groupOdds, thirds, refresh);
     if (!filled) return;
     if (isEmptyBracket(bracketState)) markBracketSaved(activeGroupId, userId, savesRef.current);
     setBracketState(filled);
@@ -366,7 +368,11 @@ export function useBracket(latestSaved?: PredictionSummary) {
         .flatMap((team, index) => {
           const official = officialSlots[index]?.name ?? 'º';
           const name = team?.name ?? 'º';
-          return name.includes('º') || official.includes('º') || name === official ? [] : [name];
+          if (name.includes('º') || name === official) return [];
+          // El hueco ya tiene a otro, o el equipo ya tiene otro hueco.
+          const known =
+            !official.includes('º') || officialSlots.some((slot) => slot?.name === name);
+          return known ? [name] : [];
         })
     : [];
 
