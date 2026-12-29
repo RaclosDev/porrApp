@@ -10,6 +10,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Caso 43: el mismo cuadro a la vista en dos dispositivos. */
 class KnockoutMergeTest {
@@ -88,6 +89,75 @@ class KnockoutMergeTest {
 
         assertEquals(bracket("A C E H", "A E", "A").getCustomRounds(), incoming.getCustomRounds());
         assertEquals("A", incoming.getChampion());
+    }
+
+    @Test
+    @DisplayName("Cuadro propio: si no encaja la final, solo se repone el camino de ese equipo")
+    void ownBracketOnlyRestoresTheClashingPath() {
+        PredictionDataDTO saved = bracket("A D F G", "A F", "A");
+        PredictionDataDTO incoming = bracket("A C E G", "A E", "E");
+        incoming.setKnownRounds(bracket("A C E G", "A E", "A").getCustomRounds());
+
+        KnockoutMerge.keepOthersInBracket(saved, incoming);
+
+        assertEquals(bracket("A D E G", "A E", "E").getCustomRounds(), incoming.getCustomRounds());
+        assertEquals("E", incoming.getChampion());
+    }
+
+    @Test
+    @DisplayName("Cuadro propio, al azar: siempre posible, con lo de este móvil, y lo del otro solo cede si choca")
+    void ownBracketAtRandom() {
+        java.util.Random random = new java.util.Random(43);
+        for (int run = 0; run < 20_000; run++) {
+            int ties = 2 + random.nextInt(7);
+            List<List<String>> base = randomBracket(random, ties, null);
+            List<List<String>> theirs = randomBracket(random, ties, base);
+            List<List<String>> mine = randomBracket(random, ties, base);
+            PredictionDataDTO incoming = data(mine, mine.getLast().getFirst());
+            incoming.setKnownRounds(base);
+
+            KnockoutMerge.keepOthersInBracket(data(theirs, theirs.getLast().getFirst()), incoming);
+
+            List<List<String>> merged = incoming.getCustomRounds();
+            String detail = base + " otro " + theirs + " este " + mine + " queda " + merged;
+            assertEquals(merged.getLast().getFirst(), incoming.getChampion(), detail);
+            for (int round = 0; round < merged.size(); round++) {
+                for (int tie = 0; tie < merged.get(round).size(); tie++) {
+                    String pick = merged.get(round).get(tie);
+                    assertTrue(entrants(merged, ties, round, tie).contains(pick), detail);
+                    String here = mine.get(round).get(tie);
+                    if (!here.equals(base.get(round).get(tie))) {
+                        assertEquals(here, pick, detail);
+                        continue;
+                    }
+                    String other = theirs.get(round).get(tie);
+                    boolean climbs = round + 1 < merged.size() && merged.get(round + 1).get(tie / 2).equals(pick);
+                    assertTrue(pick.equals(other) || climbs || !entrants(merged, ties, round, tie).contains(other), detail);
+                }
+            }
+        }
+    }
+
+    /** Los que juegan un cruce; en la primera ronda, «cruce.0» y «cruce.1», con un descanso si son impares. */
+    private static List<String> entrants(List<List<String>> rounds, int ties, int round, int tie) {
+        if (round == 0) return ties % 2 == 1 && tie == ties - 1 ? List.of(tie + ".0") : List.of(tie + ".0", tie + ".1");
+        List<String> before = rounds.get(round - 1);
+        return before.subList(tie * 2, Math.min(tie * 2 + 2, before.size()));
+    }
+
+    /** Un cuadro posible; con {@code near}, parecido a ese. */
+    private static List<List<String>> randomBracket(java.util.Random random, int ties, List<List<String>> near) {
+        List<List<String>> rounds = new java.util.ArrayList<>();
+        for (int count = ties, round = 0; ; count = (count + 1) / 2, round++) {
+            List<String> row = new java.util.ArrayList<>();
+            for (int tie = 0; tie < count; tie++) {
+                List<String> teams = entrants(rounds, ties, round, tie);
+                String same = near == null || random.nextInt(4) == 0 ? null : near.get(round).get(tie);
+                row.add(same != null && teams.contains(same) ? same : teams.get(random.nextInt(teams.size())));
+            }
+            rounds.add(row);
+            if (count == 1) return rounds;
+        }
     }
 
     @Test

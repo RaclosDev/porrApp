@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import toast from 'react-hot-toast';
 import { useActiveLeague, useLeagueMatches, useSession } from '../context/leagueData';
 import { useMyLeaguePrediction, useMyPredictionLoad } from '../hooks/useLeaguePredictions';
@@ -65,10 +65,23 @@ export default function CustomBracket() {
   const { activeGroupId, userId, userName } = useSession();
   // Uno por liga y persona: al cambiar no se arrastra lo elegido en la anterior.
   const reconnections = useReconnections('custom', activeGroupId, userId || userName);
-  return <CustomBracketEditor key={`${userId || userName}:${activeGroupId}:${reconnections}`} />;
+  const owner = `${userId || userName}:${activeGroupId}`;
+  const undo = useRef<Undo>(null);
+  return <CustomBracketEditor key={`${owner}:${reconnections}`} owner={owner} undo={undo} />;
 }
 
-function CustomBracketEditor() {
+/** Elecciones que se vuelven a poner al deshacer. */
+type Slots = { round: number; tie: number; name: string }[];
+/** El cuadro a la vista: se abre de nuevo al sumar lo de otro móvil, y «Deshacer» tiene que llegar a él. */
+type Undo = { owner: string; restore: (slots: Slots) => void } | null;
+
+const withSlots = (picks: string[][], slots: Slots) => {
+  const next = picks.map((row) => [...(row ?? [])]);
+  for (const { round, tie, name } of slots) (next[round] ??= [])[tie] = name;
+  return next;
+};
+
+function CustomBracketEditor({ owner, undo }: { owner: string; undo: RefObject<Undo> }) {
   const { activeGroupId, userId, userName } = useSession();
   const {
     activeGroupPoolFormat,
@@ -180,31 +193,54 @@ function CustomBracketEditor() {
 
   const selectWinner = (round: number, match: number, name: string) => {
     if (picks[round]?.[match] === name) return;
-    // Cambiar un ganador borra las elecciones de las rondas siguientes: se avisa y se puede deshacer.
-    const dropped = picks
-      .slice(round + 1)
-      .reduce((sum, items) => sum + items.filter(Boolean).length, 0);
-    if (dropped > 0) {
-      const before = picks;
+    // El que deja de pasar tampoco sigue en las rondas siguientes: se avisa y se puede deshacer.
+    const removed = picks[round]?.[match];
+    const path: Slots = [];
+    for (
+      let next = round + 1, tie = match >> 1;
+      removed && next < picks.length;
+      next++, tie >>= 1
+    ) {
+      if (picks[next]?.[tie] === removed) path.push({ round: next, tie, name: removed });
+    }
+    // Donde ya está cerrado no se puede quitar, y sin él aquí el cuadro sería imposible.
+    if (removed && path.some((slot) => lock.pickLocked(slot.round, slot.tie))) {
+      toast(`${removed} ya está en un cruce cerrado: no se puede cambiar`, { id: 'closed-path' });
+      return;
+    }
+    const dropped = path.filter(
+      (slot) => !displayRounds[slot.round]?.matches[slot.tie]?.isBye,
+    ).length;
+    if (removed && dropped > 0) {
       undoToast(
         dropped === 1
           ? 'Se ha borrado 1 elección posterior'
           : `Se han borrado ${dropped} elecciones posteriores`,
         () => {
-          setRevision((current) => current + 1);
-          setPicks(before);
+          if (undo.current?.owner !== owner) return;
+          undo.current.restore([{ round, tie: match, name: removed }, ...path]);
         },
         { undoneMessage: 'Elecciones recuperadas' },
       );
     }
     setRevision((current) => current + 1);
-    setPicks((previous) => {
-      const next = previous.slice(0, round + 1).map((items) => [...items]);
-      next[round] ??= [];
-      next[round][match] = name;
-      return next;
-    });
+    setPicks((current) =>
+      withSlots(current, [
+        { round, tie: match, name },
+        ...path.map((slot) => ({ ...slot, name: '' })),
+      ]),
+    );
   };
+  useEffect(() => {
+    if (!draftRead) return;
+    undo.current = {
+      owner,
+      restore: (slots) => {
+        setRevision((current) => current + 1);
+        setPicks((current) => withSlots(current, slots));
+      },
+    };
+  }, [undo, owner, draftRead]);
 
   /** Coloca un equipo en un puesto del grupo y lo quita del puesto que ocupaba. */
   const selectGroupPosition = (group: string, position: number, name: string) => {
