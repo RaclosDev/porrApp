@@ -1,21 +1,13 @@
 import { RotateCcw } from 'lucide-react';
 import ScoringRulesPanel from '../league/ScoringRulesPanel';
-import type { LeagueScoring, TournamentRounds } from '../../types/api';
-import { SCORING_MAX_POINTS, defaultScoringRules, toDraft } from '../../utils/scoringRules';
+import { toDraft } from '../../utils/scoringRules';
 import { LOCK_UNIT_ITEMS, seasonLockText, type LockUnit } from '../groups/custom/lockModes';
 import Field from '../Field';
 import SelectMenu from '../SelectMenu';
 import { undoToast } from '../../utils/undoToast';
-import {
-  isFightNights,
-  isKnockoutDraw,
-  isNbaDraft,
-  pichichiApplies,
-  rulesSport,
-  scoringEditable,
-  selectedCompetition,
-} from './draft/leagueDraft';
+import { isFightNights, pichichiApplies, scoringEditable } from './draft/leagueDraft';
 import { lockModesFor } from './draft/lock';
+import { draftScoring } from './draft/scoring';
 import { errorId, FIELD_IDS } from './draft/validation';
 import { toMadridLocal } from '../../utils/madridTime';
 import { FieldError, OptionCard, StepSection } from './parts';
@@ -110,27 +102,9 @@ function LockSection({ draft, update, errors, ctx }: StepProps) {
   );
 }
 
-const OWN_BRACKET_ROUNDS: TournamentRounds = { firstRound: 'r32', thirdPlaceMatch: false };
-
 function ScoringSection({ draft, update, errors, ctx }: StepProps) {
   if (!scoringEditable(draft)) return null;
-  const defaults = defaultScoringRules(draft.sport);
-  const scoring: LeagueScoring = {
-    poolFormat: draft.poolFormat,
-    pichichi: draft.pichichi,
-    knockoutDraw: isKnockoutDraw(draft, ctx) && draft.poolFormat === 'KNOCKOUTS_ONLY',
-    seasonPhases: draft.poolFormat === 'SEASON' ? draft.seasonPhases : undefined,
-    fights: isFightNights(draft, ctx),
-    nbaSeries: isNbaDraft(draft, ctx) && draft.poolFormat === 'KNOCKOUTS_ONLY',
-    // En una competición propia, las reglas genéricas: no las de las series del LoL o la NFL.
-    sport: rulesSport(draft),
-    // Un cuadro propio no juega el tercer puesto, y al crearlo aún no se sabe cuántas rondas tendrá.
-    tournamentRounds: selectedCompetition(draft, ctx)?.tournamentRounds ?? OWN_BRACKET_ROUNDS,
-    editable: draft.customScoring,
-    maxPoints: SCORING_MAX_POINTS,
-    rules: defaults,
-    defaults,
-  };
+  const scoring = draftScoring(draft, ctx);
   return (
     <div
       id={FIELD_IDS.scoring}
@@ -181,7 +155,7 @@ function ScoringSection({ draft, update, errors, ctx }: StepProps) {
           className="glass-btn create-league-small-btn"
           onClick={() => {
             const previous = draft.scoring;
-            update({ scoring: toDraft(defaults) });
+            update({ scoring: toDraft(scoring.defaults) });
             undoToast('Puntuación restablecida', () => update({ scoring: previous }));
           }}
         >

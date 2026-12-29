@@ -1,7 +1,7 @@
 import { LeagueAvatar } from './Avatar';
 import DialogBackdrop from './DialogBackdrop';
 import { Check, Loader2, ScrollText, Settings2, Trophy, Users, X } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Tabs, { type TabItem } from './Tabs';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
@@ -11,7 +11,7 @@ import LeagueGuestsSection from './league/LeagueGuestsSection';
 import LeagueSettingsTab, { type LeagueSettingsSection } from './league/LeagueSettingsTab';
 import ScorerPicksReview from './league/ScorerPicksReview';
 import LeaveConfirmDialog from './league/LeaveConfirmDialog';
-import { SectionDraftContext } from './league/sectionDraft';
+import { SectionDraftContext, useSectionDrafts } from './league/sectionDraft';
 import PokerOrganizingSwitch from './poker/PokerOrganizingSwitch';
 import { useSeparatePlayer } from './league/useSeparatePlayer';
 import { useInviteCode } from './league/useInviteCode';
@@ -141,16 +141,7 @@ export default function GroupMembersModal({
   const settingsDirty = nameDirty || rulesDirty;
   const isDirty = settingsDirty || scoringEditor.isDirty;
   // Lo que se guarda con su propio botón (cuota, cierre): se pierde al cerrar y al cambiar de pestaña.
-  const [sectionDrafts, setSectionDrafts] = useState<readonly string[]>([]);
-  const reportDraft = useCallback(
-    (section: string, dirty: boolean) =>
-      setSectionDrafts((current) => {
-        const others = current.filter((item) => item !== section);
-        return dirty ? [...others, section] : others;
-      }),
-    [],
-  );
-  const hasSectionDraft = sectionDrafts.length > 0;
+  const [hasSectionDraft, reportDraft] = useSectionDrafts();
   const losesChanges = isDirty || hasSectionDraft;
 
   const changeTab = async (next: AdminTab) => {

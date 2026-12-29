@@ -202,14 +202,18 @@ export function toggleMatch(
   return { ...value, included, excluded };
 }
 
+/** Al quitar un equipo se olvidan los partidos suyos que se habían desmarcado: con otro equipo vuelven a entrar. */
 export function toggleTeam(
   value: SelectionValue,
   teamId: number,
   checked: boolean,
+  matches: SelectableMatch[],
 ): SelectionValue {
   const teamIds = without(value.teamIds, teamId);
-  if (checked) teamIds.push(teamId);
-  return { ...value, teamIds };
+  if (checked) return { ...value, teamIds: [...teamIds, teamId] };
+  const next = { ...value, teamIds };
+  const gone = new Set(matches.filter((match) => !followed(next, match)).map((match) => match.id));
+  return { ...next, excluded: value.excluded.filter((id) => !gone.has(id)) };
 }
 
 /** Al pasar de equipos a elegir a mano se conservan los partidos que ya entraban. */

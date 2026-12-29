@@ -102,6 +102,20 @@ describe('LeagueLockSection', () => {
     expect(amount).toHaveValue(5);
   });
 
+  it('un margen demasiado largo lo dice, y con fecha fija ya no estorba', async () => {
+    setup('lol.worlds');
+    fireEvent.click(await screen.findByRole('radio', { name: 'Por partidos' }));
+    fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '1000' } });
+    expect(screen.getByText('El margen máximo es de 30 días.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Guardar cierre' })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole('radio', { name: /fecha/i }));
+    fireEvent.change(screen.getByLabelText('Fecha y hora de cierre'), {
+      target: { value: '2027-05-01T20:00' },
+    });
+    expect(screen.getByRole('button', { name: 'Guardar cierre' })).toBeEnabled();
+  });
+
   it('si se cierra mientras cuenta lo que cerraría, no lo envía ni pregunta', async () => {
     const { unmount } = setup('lol.worlds');
     fireEvent.click(await screen.findByRole('radio', { name: 'Por partidos' }));

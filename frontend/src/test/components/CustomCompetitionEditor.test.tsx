@@ -96,6 +96,8 @@ describe('CustomCompetitionEditor', () => {
 
   beforeEach(() => {
     queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    window.history.replaceState(null, '');
+    vi.mocked(confirmAction).mockReset();
     Object.values(api).forEach((fn) => fn.mockReset().mockResolvedValue(undefined));
     api.fetchCustomTeams.mockResolvedValue(TEAMS);
     api.fetchCustomMatches.mockResolvedValue([]);
@@ -191,6 +193,56 @@ describe('CustomCompetitionEditor', () => {
 
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it('con algo a medias pregunta antes de cerrar o de cambiar de pestaña', async () => {
+    vi.mocked(confirmAction).mockResolvedValue(false);
+    const { onClose } = setup();
+    fireEvent.click(await screen.findByRole('radio', { name: 'Por partidos' }));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await openTab(/Equipos/);
+    await waitFor(() => expect(confirmAction).toHaveBeenCalledTimes(2));
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole('tab', { name: /Resumen/ })).toHaveAttribute('aria-selected', 'true');
+
+    vi.mocked(confirmAction).mockResolvedValue(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar gestión de la competición' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+  });
+
+  it('con un marcador escrito sin guardar también pregunta, y al borrarlo ya no', async () => {
+    vi.mocked(confirmAction).mockResolvedValue(false);
+    api.fetchCustomMatches.mockResolvedValue([match({ id: 10 })]);
+    const { onClose } = setup();
+    await openTab(/Resultados/);
+    const goals = await screen.findByLabelText('Goles de Leones');
+    fireEvent.change(goals, { target: { value: '2' } });
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(confirmAction).toHaveBeenCalledOnce());
+    expect(onClose).not.toHaveBeenCalled();
+
+    fireEvent.change(goals, { target: { value: '' } });
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(confirmAction).toHaveBeenCalledOnce();
+  });
+
+  it('al recargar sigue en la misma pestaña, y al volver a abrirla empieza por «Resumen»', async () => {
+    setup();
+    await openTab(/Partidos/);
+    cleanup();
+    setup();
+    expect(await screen.findByRole('tab', { name: /Partidos/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    fireEvent.keyDown(document, { key: 'Escape' });
+    cleanup();
+    setup();
+    expect(await screen.findByRole('tab', { name: /Resumen/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
   });
 
   it('guarda el cierre de pronósticos y refresca la liga', async () => {
@@ -656,6 +708,7 @@ describe('CustomCompetitionEditor', () => {
 
     cleanup();
     queryClient.clear();
+    window.history.replaceState(null, '');
     api.fetchPredictions.mockResolvedValue([{ key: '1' }]);
     setup();
     await openTab(/Resultados/);

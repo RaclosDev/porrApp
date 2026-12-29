@@ -175,3 +175,31 @@ test('con cambios sin guardar, «Atrás» pregunta; otra vez «Atrás» se queda
   await question.getByRole('button', { name: 'Salir' }).click();
   await expect(page).toHaveURL(/\/ranking$/);
 });
+
+test('con la pregunta de unos ajustes a medias, «Atrás» la cierra y los ajustes siguen', async ({
+  page,
+}) => {
+  await openHome(page);
+  await page.getByRole('button', { name: 'Menú de usuario' }).click();
+  await page.getByRole('button', { name: /^Ajustes/ }).click();
+  const settings = page.getByRole('dialog', { name: 'Ajustes de cuenta' });
+  await settings.getByRole('textbox').first().fill('Otro nombre');
+  const question = page.getByRole('alertdialog', { name: '¿Salir sin guardar?' });
+
+  for (let round = 0; round < 2; round += 1) {
+    await page.goBack();
+    await expect(question).toBeVisible();
+    // La hoja vuelve a ocupar su entrada un momento después de preguntar.
+    await page.waitForFunction(() => window.history.state?.porrappDepth === 2);
+    await page.goBack();
+    await expect(question).toHaveCount(0);
+    await expect(settings).toBeVisible();
+    await page.waitForFunction(() => window.history.state?.porrappDepth === 1);
+  }
+  await page.goBack();
+  await question.getByRole('button', { name: 'Salir' }).click();
+  await expect(settings).toHaveCount(0);
+  await page.waitForFunction(() => !window.history.state?.porrappDialog);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/ranking$/);
+});

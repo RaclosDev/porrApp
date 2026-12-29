@@ -104,6 +104,8 @@ export default function CustomLockCard({
   const [unit, setUnit] = useState<LockUnit>('hours');
 
   const offsetMinutes = Math.max(0, Math.round(amount)) * LOCK_UNIT_MINUTES[unit];
+  // Con fecha fija el margen ni se ve ni se guarda.
+  const marginTooLong = mode !== 'FIXED_DATE' && offsetMinutes > MAX_LOCK_OFFSET_MINUTES;
   const differsFrom = (state: NonNullable<typeof current>) =>
     mode !== state.mode ||
     (mode === 'FIXED_DATE'
@@ -276,6 +278,7 @@ export default function CustomLockCard({
                   : 'Margen antes del primer partido'
               }
               hint="0 = justo al empezar. Máximo 30 días."
+              error={marginTooLong ? 'El margen máximo es de 30 días.' : undefined}
             >
               {(control) => (
                 <div className="flex gap-2">
@@ -303,7 +306,7 @@ export default function CustomLockCard({
           <button
             type="submit"
             className="league-admin-btn is-primary"
-            disabled={(mode === 'FIXED_DATE' && !date) || offsetMinutes > MAX_LOCK_OFFSET_MINUTES}
+            disabled={(mode === 'FIXED_DATE' && !date) || marginTooLong}
           >
             Guardar cierre
           </button>

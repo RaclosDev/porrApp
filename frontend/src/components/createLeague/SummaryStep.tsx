@@ -39,7 +39,7 @@ function describeLock(draft: LeagueDraft, ctx: DraftContext) {
 }
 
 function describeScoring(draft: LeagueDraft, ctx: DraftContext) {
-  const rules = customScoringRules(draft);
+  const rules = customScoringRules(draft, ctx);
   if (draft.poolFormat === 'SURVIVOR') {
     // En superviviente lo que importa son las vidas y el empate, más que los puntos.
     const points = rules?.survivorRoundPoints ?? 1;

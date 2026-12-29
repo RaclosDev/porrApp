@@ -50,7 +50,7 @@ const calendar = [
 
 describe('selección de partidos', () => {
   it('con equipos entran sus partidos y se pueden quitar o añadir a mano', () => {
-    let value = toggleTeam(switchMode(ALL_MATCHES, 'TEAMS', calendar), 10, true);
+    let value = toggleTeam(switchMode(ALL_MATCHES, 'TEAMS', calendar), 10, true, calendar);
     expect(calendar.filter((m) => isSelected(value, m)).map((m) => m.id)).toEqual([1, 2]);
 
     value = toggleMatch(value, calendar[1], false);
@@ -149,9 +149,23 @@ describe('varias competiciones', () => {
     });
   });
 
+  it('al quitar un equipo se olvida el partido que se le había desmarcado', () => {
+    let value = toggleTeam(switchMode(ALL_MATCHES, 'TEAMS', calendar), 10, true, calendar);
+    value = toggleMatch(value, calendar[0], false);
+    const rival = calendar[0].awayTeamId!;
+
+    // Con el rival también elegido sigue desmarcado: aún es de un equipo de la liga.
+    const both = toggleTeam(value, rival, true, calendar);
+    expect(isSelected(toggleTeam(both, 10, false, calendar), calendar[0])).toBe(false);
+
+    value = toggleTeam(value, 10, false, calendar);
+    expect(value.excluded).toEqual([]);
+    expect(isSelected(toggleTeam(value, rival, true, calendar), calendar[0])).toBe(true);
+  });
+
   it('un equipo seguido aporta sus partidos de cada competición, y quitar una descarta lo suyo', () => {
     let value = toggleCompetition(ALL_MATCHES, 1, 2, true, calendar);
-    value = toggleTeam(switchMode(value, 'TEAMS', calendar), 10, true);
+    value = toggleTeam(switchMode(value, 'TEAMS', calendar), 10, true, calendar);
     expect([...calendar, champions].filter((m) => isSelected(value, m)).map((m) => m.id)).toEqual([
       1, 2, 7,
     ]);

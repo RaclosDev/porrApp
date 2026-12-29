@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useSectionDraft } from '../../league/sectionDraft';
 import { Check, Trophy, Undo2 } from 'lucide-react';
 import { clearCustomResult, setCustomResult } from '../../../services/api';
 import type { CustomTeam } from '../../../services/api';
@@ -180,6 +181,7 @@ function ResultRow({
     match.winner && match.winner === match.away ? match.away_team_id : match.home_team_id;
   // Solo lo tecleado aquí: lo demás es lo del servidor, que puede cambiar otro administrador.
   const [typed, setTyped] = useState<{ home?: string; away?: string; winnerId?: string }>({});
+  useSectionDraft(`result-${match.id}`, Object.keys(typed).length > 0);
   const [confirming, setConfirming] = useState(false);
   const saved = {
     home: match.homeScore?.toString() ?? '',
