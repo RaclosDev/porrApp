@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import KnockoutDrawBoard from '../../components/knockout/KnockoutDrawBoard';
 import { useAppStore } from '../../store/useAppStore';
 import type { KnockoutRound } from '../../services/api';
@@ -93,4 +93,75 @@ it('al recargar o volver atrás sigue en la ronda elegida; al entrar de nuevo, e
   expect(board()).toEqual(['false', 'true']);
   window.history.replaceState(null, '');
   expect(board()).toEqual(['true', 'false']);
+});
+
+describe('con la primera ronda de la NBA casi acabada y series de la siguiente ya abiertas', () => {
+  const nba = [
+    {
+      round: 'r16',
+      drawn: true,
+      expectedTies: 2,
+      bestOf: 7,
+      ties: [
+        { home: 'Celtics', away: 'Heat', winner: 'Celtics', matchIds: [1] },
+        { home: 'Cavaliers', away: 'Raptors', winner: null, matchIds: [2] },
+      ],
+    },
+    {
+      round: 'qf',
+      drawn: true,
+      expectedTies: 2,
+      bestOf: 7,
+      ties: [{ home: 'Knicks', away: 'Celtics', winner: null, matchIds: [3] }],
+    },
+    {
+      round: 'sf',
+      drawn: true,
+      expectedTies: 1,
+      bestOf: 7,
+      ties: [{ home: 'Spurs', away: 'Thunder', winner: null, matchIds: [4] }],
+    },
+  ] as KnockoutRound[];
+  const board = (picks: (string | null)[][], onPick?: () => void) => (
+    <KnockoutDrawBoard
+      rounds={nba}
+      matches={[]}
+      logos={{}}
+      picks={picks}
+      onPick={onPick}
+      isLocked={(round) => round === 0}
+    />
+  );
+  const open = () => screen.getByRole('tab', { selected: true }).textContent;
+  beforeEach(() => {
+    useAppStore.setState({ activeGroupId: '7' });
+    window.history.replaceState(null, '');
+  });
+
+  it('se abre donde queda algo por elegir y lo marca; en Resultados, la que está en juego', () => {
+    render(board([[], [null], ['Spurs']], () => {}));
+    expect(open()).toContain('Semis conf.');
+    expect(screen.getAllByRole('img', { name: 'por completar' })).toHaveLength(1);
+    cleanup();
+    render(board([[], ['Knicks'], ['Spurs']], () => {}));
+    expect(open()).toBe('1.ª ronda');
+    cleanup();
+    render(board([]));
+    expect(open()).toBe('1.ª ronda');
+  });
+
+  it('manda la ronda elegida a mano, y al completar una se sigue en ella', () => {
+    const { rerender } = render(board([[], [null], [null]], () => {}));
+    fireEvent.click(screen.getByRole('button', { name: /Knicks/ }));
+    rerender(board([[], ['Knicks'], [null]], () => {}));
+    expect(open()).toBe('Semis conf.');
+    fireEvent.click(screen.getByRole('tab', { name: '1.ª ronda' }));
+    rerender(board([[], [null], [null]], () => {}));
+    expect(open()).toBe('1.ª ronda');
+  });
+
+  it('con una sola serie por conocer dice «Falta 1»', () => {
+    render(board([[], [null], [null]], () => {}));
+    expect(screen.getByRole('status')).toHaveTextContent('Falta 1 por decidir.');
+  });
 });

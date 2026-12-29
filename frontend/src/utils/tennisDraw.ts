@@ -171,7 +171,9 @@ export function qualifiedKeys(group: DrawGroup, semifinals: MatchdayFixture[], v
     const inGroup = group.rows.filter((row) => known.has(row.key)).map((row) => row.key);
     if (inGroup.length > 0) return new Set(inGroup);
   }
-  return new Set(group.complete ? group.rows.slice(0, 2).map((row) => row.key) : []);
+  // En la tabla única no se sabe quiénes son los dos primeros de cada grupo.
+  const complete = group.complete && group.name !== GROUP_STAGE;
+  return new Set(complete ? group.rows.slice(0, 2).map((row) => row.key) : []);
 }
 
 /** Sets del partido en la vista; una retirada o un W.O. no tienen. */
@@ -297,8 +299,14 @@ export function groupStage(fixtures: MatchdayFixture[], view: DrawView): DrawGro
   });
   const groups = [...components.values()];
   const players = (list: MatchdayFixture[]) =>
-    new Set(list.flatMap((f) => [homeKey(f), awayKey(f)])).size;
-  const separated = groups.length === 2 && groups.every((list) => players(list) === 4);
+    new Set(
+      list.flatMap((f) => [
+        ...(isPlayer(f.homeTeam) ? [homeKey(f)] : []),
+        ...(isPlayer(f.awayTeam) ? [awayKey(f)] : []),
+      ]),
+    ).size;
+  // Con un suplente en lugar de un retirado, el grupo tiene cinco.
+  const separated = groups.length === 2 && groups.every((list) => players(list) >= 4);
   if (!separated) return [make(GROUP_STAGE, matches)];
   // El grupo del primer partido es el A.
   return groups.map((list, i) => make(`Grupo ${String.fromCharCode(65 + i)}`, list));
