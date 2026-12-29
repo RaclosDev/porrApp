@@ -14,6 +14,7 @@ import { queryKeys } from '../services/queryKeys';
 import { isApiError } from '../services/apiError';
 import { errorMessage } from '../utils/errors';
 import { getCustomRoundTitle } from '../utils/customBracket';
+import { teamsByGroup } from '../utils/customBracketPrediction';
 import { useDialogFocus } from '../hooks/useDialogFocus';
 import { useCustomLock } from '../hooks/useCustomLock';
 import { tableComplete } from '../utils/seasonStandings';
@@ -33,6 +34,7 @@ export default function CustomPredictionViewer({
   const { activeGroupId, userId } = useSession();
   const {
     activeGroupCustomCompetition,
+    activeGroupPoolFormat,
     activeGroupSeasonPhases,
     activeGroupIsLocked,
     activeGroupAdminIds,
@@ -84,18 +86,24 @@ export default function CustomPredictionViewer({
     ...seasonStandingsQuery(activeGroupId),
     enabled: Boolean(activeGroupId) && seasonZones,
   });
-  const groups = Object.entries(prediction?.groups ?? {});
   const rounds = prediction?.customRounds ?? [];
 
   // Al administrador que movió un cruce se le cierra a él, pero lo de los demás sigue oculto.
   const mayDiffer =
     !knockoutDraw && activeGroupAdminIds?.some((id) => String(id) === String(userId));
-  /** Por qué no hay nada en un cruce: con él cerrado, es que no se eligió. */
-  const emptyText = (round: number, tie: number) => {
+  /** Por qué no hay nada en un cruce o un grupo: con él cerrado, es que no se eligió. */
+  const emptyText = (closed: boolean) => {
     if (mine || activeGroupIsLocked || lock.fullyLocked) return 'Sin elegir';
-    if (!lock.pickLocked(round, tie)) return 'Aún oculto';
+    if (!closed) return 'Aún oculto';
     return mayDiffer ? 'Sin elegir u oculto' : 'Sin elegir';
   };
+
+  // Los grupos que aún no se enseñan no llegan: se sabe cuáles hay por los equipos.
+  const allGroups =
+    activeGroupPoolFormat === 'FULL_BRACKET' ? Object.keys(teamsByGroup(teams)) : [];
+  const groups = [...new Set([...allGroups, ...Object.keys(prediction?.groups ?? {})])].map(
+    (group) => [group, prediction?.groups?.[group] ?? []] as const,
+  );
 
   const teamName = (name: string | null | undefined, hidden = 'Sin elegir') =>
     name ? (
@@ -235,14 +243,18 @@ export default function CustomPredictionViewer({
                   {groups.map(([group, order]) => (
                     <section key={group} className="custom-viewer-card">
                       <h4 className="album-sheet-title">Grupo {group}</h4>
-                      <ol className="custom-viewer-list">
-                        {order.map((team, index) => (
-                          <li key={`${group}-${index}`}>
-                            <span className="custom-viewer-index">{index + 1}.º</span>
-                            {teamName(team)}
-                          </li>
-                        ))}
-                      </ol>
+                      {order.length ? (
+                        <ol className="custom-viewer-list">
+                          {order.map((team, index) => (
+                            <li key={`${group}-${index}`}>
+                              <span className="custom-viewer-index">{index + 1}.º</span>
+                              {teamName(team)}
+                            </li>
+                          ))}
+                        </ol>
+                      ) : (
+                        <p className="custom-viewer-hidden">{emptyText(lock.groupLocked(group))}</p>
+                      )}
                     </section>
                   ))}
                 </div>
@@ -279,7 +291,7 @@ export default function CustomPredictionViewer({
                               <span className="custom-viewer-tie-label">
                                 {tie.home ?? '?'} – {tie.away ?? '?'}
                               </span>
-                              {teamName(winner, emptyText(index, position))}
+                              {teamName(winner, emptyText(lock.pickLocked(index, position)))}
                               {winner && games != null && bestOf > 1 && (
                                 <span className="custom-viewer-series">
                                   {seriesScore(games, bestOf)}
@@ -289,7 +301,7 @@ export default function CustomPredictionViewer({
                           ) : (
                             <li key={position}>
                               <span className="custom-viewer-index">C{position + 1}</span>
-                              {teamName(winner, emptyText(index, position))}
+                              {teamName(winner, emptyText(lock.pickLocked(index, position)))}
                             </li>
                           );
                         })}

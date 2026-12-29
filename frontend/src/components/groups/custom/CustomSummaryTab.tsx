@@ -175,7 +175,7 @@ export default function CustomSummaryTab({
             {overdue === 1
               ? '1 partido ya jugado espera resultado'
               : `${overdue} partidos ya jugados esperan resultado`}
-            <ArrowRight size={14} aria-hidden="true" />
+            <ArrowRight size={14} className="shrink-0" aria-hidden="true" />
           </button>
         )}
       </section>

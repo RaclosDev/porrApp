@@ -91,6 +91,43 @@ export const isOwnBase = (draft: BracketDraft, server: string, at?: number): boo
   Boolean(draft.sent?.includes(server)) ||
   chosenLater(draft, at);
 
+/**
+ * Lo elegido aquí y lo que se guardó después en otro dispositivo caben en el mismo cuadro propio: cruces y grupos
+ * distintos y todos los equipos llegan a donde se les hace pasar. El servidor los suma al enviarlo.
+ */
+export function fitsSaved(kind: BracketDraftKind, draft: BracketDraft, server: string): boolean {
+  if (kind !== 'custom' || !draft.data) return false;
+  const own = baseOf(kind, draft.data);
+  // Con otro envío sin confirmar no se sabe de dónde se partía.
+  if (draft.sent?.some((one) => one !== own)) return false;
+  type Bracket = [[string, string[]][], (string | null)[][]];
+  const [base, mine, saved] = [draft.base, own, server].map((one) => JSON.parse(one) as Bracket);
+  const clash = (before: unknown, here: unknown, there: unknown) => {
+    const [a, b, c] = [before, here, there].map((one) => JSON.stringify(one));
+    return a !== b && a !== c && b !== c;
+  };
+  const [groups, myGroups, savedGroups] = [base, mine, saved].map(([one]) => new Map(one));
+  if (
+    [...myGroups.keys()].some((name) =>
+      clash(groups.get(name), myGroups.get(name), savedGroups.get(name)),
+    )
+  )
+    return false;
+  const shape = ([, rounds]: Bracket) => rounds.map((round) => round.length).join();
+  if (shape(base) !== shape(mine) || shape(saved) !== shape(mine)) return false;
+  const merged = mine[1].map((round, i) =>
+    round.map((pick, j) => (pick === base[1][i][j] ? saved[1][i][j] : pick)),
+  );
+  return merged.every((round, i) =>
+    round.every(
+      (pick, j) =>
+        pick !== null &&
+        !clash(base[1][i][j], mine[1][i][j], saved[1][i][j]) &&
+        (i === 0 || pick === merged[i - 1][j * 2] || pick === merged[i - 1][j * 2 + 1]),
+    ),
+  );
+}
+
 const sorted = (value: object | null | undefined) =>
   Object.entries(value ?? {}).sort(([a], [b]) => a.localeCompare(b));
 
@@ -232,7 +269,17 @@ export function submitBracket(
         else merges.forEach((listener) => listener(key));
       },
       (error: unknown) => {
-        if (isApiError(error, 409)) removeDraft(kind, groupId, user);
+        if (isApiError(error, 409)) {
+          void queryClient.invalidateQueries({ queryKey: queryKeys.customLockState(groupId) });
+          const current = kind === 'custom' && owned.has(key) && read();
+          // Con el cuadro propio abierto, la pantalla quita solo lo cerrado y envía el resto.
+          if (current)
+            writeDraft(kind, groupId, user, {
+              ...current,
+              sent: current.sent?.filter((one) => one !== mine),
+            });
+          else removeDraft(kind, groupId, user);
+        }
         throw error;
       },
     ),
@@ -306,7 +353,8 @@ async function sendBracket(kind: BracketDraftKind, { groupId, user, check }: Sen
     const now = baseOf(kind, saved?.data);
     // Ya está guardado, o se eligió más tarde desde otro dispositivo: manda lo del servidor.
     const same = now === baseOf(kind, data);
-    if (same || !isOwnBase(draft, now, savedAt(saved))) {
+    const ours = isOwnBase(draft, now, savedAt(saved)) || fitsSaved(kind, draft, now);
+    if (same || !ours) {
       if (!same) toast(OVERRIDDEN_TEXT, { id: 'overridden' });
       return removeDraft(kind, groupId, user);
     }

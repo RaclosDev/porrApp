@@ -74,6 +74,61 @@ interface PredictionInput {
   predictionName: string;
 }
 
+interface Closed {
+  firstRound: CustomPair[];
+  picks: string[][];
+  groups: Record<string, string[]>;
+  saved: Partial<PredictionData> | null | undefined;
+  pickLocked: (round: number, tie: number) => boolean;
+  groupLocked: (group: string) => boolean;
+}
+
+/**
+ * Repone lo guardado en los grupos y cruces ya cerrados y deja el resto como se ha elegido. Donde ya no
+ * llega el elegido, o se borró al cambiar el cruce, vale lo guardado si encaja; si no, queda por elegir. Null si no cambia nada cerrado.
+ */
+export function keepClosed({ firstRound, picks, groups, saved, pickLocked, groupLocked }: Closed) {
+  let changed = false;
+  const nextGroups = { ...groups };
+  for (const [group, order] of Object.entries(groups)) {
+    const before = saved?.groups?.[group];
+    if (!groupLocked(group) || order.every((name, index) => name === (before?.[index] ?? '')))
+      continue;
+    changed = true;
+    if (before) nextGroups[group] = before;
+    else delete nextGroups[group];
+  }
+  const stored = saved?.customRounds ?? [];
+  const next = picks.map((round) => [...(round ?? [])]);
+  const put = (round: number, tie: number, name: string) => {
+    (next[round] ??= [])[tie] = name;
+  };
+  computeCustomBracketRounds(firstRound, picks).forEach(({ matches }, round) =>
+    matches.forEach(({ isBye }, tie) => {
+      const team = stored[round]?.[tie] ?? '';
+      if (isBye || !pickLocked(round, tie) || (next[round]?.[tie] ?? '') === team) return;
+      changed = true;
+      put(round, tie, team);
+      // Hacia abajo por donde pasaba en lo guardado, o no llegaría a ese cruce.
+      for (let below = round - 1, slot = tie; team && below >= 0; below--) {
+        slot = stored[below]?.[slot * 2] === team ? slot * 2 : slot * 2 + 1;
+        put(below, slot, team);
+      }
+    }),
+  );
+  if (!changed) return null;
+  for (let round = 1; round < stored.length; round++) {
+    computeCustomBracketRounds(firstRound, next)[round]?.matches.forEach((match, tie) => {
+      const fits = (name: string | null | undefined) => name === match.home || name === match.away;
+      const pick = next[round]?.[tie];
+      if (match.isBye || (pick && fits(pick))) return;
+      const before = stored[round]?.[tie];
+      put(round, tie, before && fits(before) ? before : '');
+    });
+  }
+  return { groups: nextGroups, picks: next };
+}
+
 /** Si el orden elegido tiene a todos los equipos del grupo, cada uno una vez. */
 const isGroupOrdered = (order: string[], members: string[]) =>
   order.length === members.length &&

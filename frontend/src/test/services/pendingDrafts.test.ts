@@ -352,6 +352,46 @@ describe('cuadros', () => {
     expect(get('draft_custom_u2_g7')).toBeNull();
   });
 
+  const BASE = [['Uno', 'Tres', 'Cinco', 'Siete'], ['Uno', 'Cinco'], ['Uno']];
+  const own = (customRounds: string[][], sent?: string[]) => ({
+    base: baseOf('custom', { customRounds: BASE }),
+    sent,
+    at: 1,
+    data: { user: 'Ana', prediction: 'Ana', r16: [], customRounds },
+  });
+  const OCHO = [['Uno', 'Tres', 'Cinco', 'Ocho'], ['Uno', 'Cinco'], ['Uno']];
+
+  it('cuadro propio: si en otro dispositivo se cambió otro cruce, se envía para que se sumen', async () => {
+    put('draft_custom_u2_g7', own(OCHO));
+    saved([['Uno', 'Cuatro', 'Cinco', 'Siete'], ['Uno', 'Cinco'], ['Uno']]);
+
+    await sendPendingDrafts();
+
+    // El servidor deja lo del otro en los cruces que aquí siguen como se conocían.
+    expect(vi.mocked(api.createPrediction).mock.calls[0][0]).toMatchObject({
+      customRounds: OCHO,
+      knownRounds: BASE,
+    });
+    expect(toast).not.toHaveBeenCalled();
+    expect(get('draft_custom_u2_g7')).toBeNull();
+  });
+
+  const SEMI = [['Uno', 'Tres', 'Cinco', 'Siete'], ['Uno', 'Siete'], ['Uno']];
+  it.each([
+    ['el mismo cruce', SEMI, [['Uno', 'Tres', 'Seis', 'Siete'], ['Uno', 'Seis'], ['Uno']]],
+    ['un cuadro imposible', SEMI, [['Uno', 'Tres', 'Cinco', 'Siete'], ['Uno', 'Cinco'], ['Cinco']]],
+    ['otros cruces', OCHO, [['Uno', 'Tres'], ['Uno']]],
+  ])('cuadro propio: con %s manda lo guardado después, y se dice', async (_, mine, theirs) => {
+    put('draft_custom_u2_g7', own(mine));
+    saved(theirs);
+
+    await sendPendingDrafts();
+
+    expect(api.createPrediction).not.toHaveBeenCalled();
+    expect(toast).toHaveBeenCalledTimes(1);
+    expect(get('draft_custom_u2_g7')).toBeNull();
+  });
+
   it('con el cuadro abierto, al volver la red se mira antes lo guardado', async () => {
     put('draft_knockout_u2_g7', cup(['Rayo', 'Athletic'], [['Betis', 'Athletic']]));
     const leave = ownDraft('draft_knockout_u2_g7');
