@@ -77,6 +77,12 @@ export default function PrizesForm({
 
   const feeCents = parseEuros(fee);
   const sharesTotal = shares.reduce((sum, share) => sum + (Number(share) || 0), 0);
+  const sharesError =
+    sharesTotal !== 100
+      ? `Suma ${sharesTotal} %: tiene que ser 100 %.`
+      : shares.every((share) => isCount(share, 100))
+        ? null
+        : 'Cada puesto, del 1 al 100 %, sin decimales.';
   const labels = rounds.map((round) => round.label);
   const start = Math.max(0, labels.indexOf(from));
   const end = to ? labels.indexOf(to) : -1;
@@ -96,8 +102,7 @@ export default function PrizesForm({
     feeCents <= 1_000_000 &&
     (frequency !== 'block' || isCount(block, 100)) &&
     (award !== 'both' || !splitsRounds || isCount(percent, 99)) &&
-    shares.every((share) => isCount(share, 100)) &&
-    sharesTotal === 100;
+    sharesError === null;
 
   const next: PrizesConfig | null = valid
     ? {
@@ -285,9 +290,9 @@ export default function PrizesForm({
             ))}
           </div>
         )}
-        {sharesTotal !== 100 ? (
+        {sharesError ? (
           <p className="field-error" role="alert">
-            Suma {sharesTotal} %: tiene que ser 100 %.
+            {sharesError}
           </p>
         ) : (
           <p className="field-hint">Los empates se reparten el premio.</p>
