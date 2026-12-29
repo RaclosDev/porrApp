@@ -124,6 +124,8 @@ public class PokerLeagueService {
         PokerSession session = openSession(leagueId, sessionId);
         requireSeat(league, session);
         ScoreTrackerPlayer guest = createGuest(leagueId, name);
+        // Si ya estaba en este torneo (se quitó de la liga y se ha reabierto), ha recuperado su sitio.
+        if (hasSeat(session, guest.getId())) return changed(league, userId, session);
         List<Entry> entries = new ArrayList<>(session.getEntries());
         entries.add(new Entry(guest.getId(), guest.getName(), 0, 0));
         PokerTournament.seat(session, entries, System.currentTimeMillis());
@@ -483,6 +485,11 @@ public class PokerLeagueService {
                         .filter(candidate -> candidate.getLeagueId().equals(leagueId))
                         .orElseThrow(() -> BusinessException.notFound("Jugador no encontrado"))
                 : createGuest(leagueId, command.guestName());
+        // El invitado nuevo ha recuperado su sitio en este torneo: o era él mismo, o ya estaba en la mesa.
+        if (hasSeat(session, replacement.getId())) {
+            if (hasSeat(session, command.playerId())) throw BusinessException.conflict("Ese jugador ya está en la mesa");
+            return replacement.getName();
+        }
         PokerTournament.swapPlayer(session, command.playerId(), replacement.getId(), replacement.getName());
         return replacement.getName();
     }

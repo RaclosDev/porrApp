@@ -1061,6 +1061,27 @@ class PokerLeagueIntegrationTest {
     }
 
     @Test
+    void aGuestRemovedFromTheLeagueIsNotSeatedTwiceInAReopenedTournament() throws Exception {
+        var creator = user("Reabren");
+        var league = decode(send("POST", "/api/poker", creator, new CreateLeague("Reabren", UUID.randomUUID())), 201);
+        String path = "/api/poker/" + league.id();
+        long before = playAndClose(path, creator, "Kike");
+        decode(send("DELETE", path + "/players/" + before, creator, null), 200);
+        var closed = history(send("GET", path + "/history", creator, null)).getFirst();
+        var reopened = decode(send("POST", path + "/history/" + closed.id() + "/reopen", creator,
+                new Reopen(closed.revision())), 200).current();
+        String tournament = path + "/sessions/" + closed.id();
+
+        // Cambiar a otro por él tampoco lo sienta dos veces.
+        assertThat(send("POST", tournament + "/commands", creator, new Command(Action.SWAP_PLAYER, reopened.revision(),
+                reopened.entries().getFirst().playerId(), null, null, null, null, null, "Kike", null, null, null, null, null)).statusCode()).isEqualTo(409);
+        var again = decode(send("POST", tournament + "/guests", creator, new Guest("Kike")), 201).current();
+
+        assertThat(again.entries()).extracting(Entry::name).containsExactlyInAnyOrder("Reabren", "Kike");
+        assertThat(again.entries()).extracting(Entry::playerId).doesNotContain(before);
+    }
+
+    @Test
     void openTournamentsOfTheSameDayGoByTimeAndClosedOnesByWhenTheyWereClosed() throws Exception {
         var creator = user("Horas");
         var league = decode(send("POST", "/api/poker", creator, new CreateLeague("Horas", UUID.randomUUID())), 201);
