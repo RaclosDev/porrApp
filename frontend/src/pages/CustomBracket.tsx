@@ -512,7 +512,7 @@ function CustomBracketEditor({
     'Tu predicción no cuenta hasta completarla. Lo elegido se queda en este dispositivo.',
   );
 
-  const closes = pickable && nextLockText(lock.state, saved);
+  const closes = pickable && nextLockText(lock.state, saved, null, true);
   const missing =
     (revision > 0 || unfinished) && pickable && !bracketMissed && !loadError && !completeData
       ? missingCustomPicks({ firstRound, picks, groups, teamsByGroup: openTeams, isFullBracket })

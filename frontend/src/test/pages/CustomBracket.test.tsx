@@ -194,6 +194,24 @@ describe('CustomBracket', () => {
     expect(await screen.findByText(text)).toBeInTheDocument();
   });
 
+  it('sin fechas, dice que cada ronda se cierra con su primer resultado', async () => {
+    vi.mocked(api.fetchCustomMatches).mockResolvedValue([knockout(1, 'T1', 'Gen.G')]);
+    vi.mocked(api.fetchCustomLockState).mockResolvedValue({
+      mode: 'PER_ROUND',
+      offsetMinutes: 0,
+      lockDate: null,
+      lockedGroups: [],
+      lockedPicks: [[false]],
+      anyLocked: false,
+      fullyLocked: false,
+      nextLockAt: null,
+    });
+    renderBracket();
+    expect(
+      await screen.findByText('Cada ronda se cierra con su primer resultado'),
+    ).toBeInTheDocument();
+  });
+
   it.each([
     [false, 'ya no puedes enviar la tuya.'],
     [true, 'ahí ya no puedes cambiar la tuya.'],

@@ -1,8 +1,8 @@
 import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { afterEach, expect, it, vi } from 'vitest';
-import { useCustomLock } from '../../hooks/useCustomLock';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { nextLockText, useCustomLock } from '../../hooks/useCustomLock';
 import { queryKeys } from '../../services/queryKeys';
 import { fetchCustomLockState } from '../../services/api';
 
@@ -136,4 +136,42 @@ it('si se cerró algo con la pantalla cerrada, al volver no espera al minuto', a
   const { result, unmount } = renderHook(() => useCustomLock('7'), { wrapper });
   await vi.waitFor(() => expect(result.current.pickLocked(0, 0)).toBe(true));
   unmount();
+});
+
+describe('torneo propio con algo abierto y sin hora de cierre', () => {
+  const state = (mode: string, change = {}) =>
+    ({
+      mode,
+      lockedGroups: [],
+      lockedPicks: [[false, false], [false]],
+      anyLocked: false,
+      fullyLocked: false,
+      nextLockAt: null,
+      knockoutRounds: null,
+      ...change,
+    }) as never;
+  const started = { lockedPicks: [[true, true], [false]], anyLocked: true };
+  const saved = (...customRounds: string[][]) => ({ data: { customRounds } }) as never;
+  const complete = saved(['Ana', 'Dani'], ['Ana']);
+  const text = 'Cada ronda se cierra con su primer resultado';
+
+  it.each([
+    ['por rondas', state('PER_ROUND'), null, text],
+    ['por partidos', state('PER_MATCH'), null, 'Cada cruce se cierra con su resultado'],
+    ['con la primera ronda cerrada', state('PER_ROUND', started), complete, text],
+    ['sin porra y ya empezado', state('PER_ROUND', started), null, null],
+    ['a medias y ya empezado', state('PER_ROUND', started), saved(['Ana', '']), null],
+    ['todo cerrado', state('PER_ROUND', { ...started, fullyLocked: true }), complete, null],
+    ['sin cruces', state('PER_ROUND', { lockedPicks: [] }), null, null],
+    ['al primer partido', state('FIRST_MATCH'), null, null],
+    ['fecha fija sin poner', state('FIXED_DATE'), null, null],
+  ])('%s', (_, lock, mine, expected) => {
+    expect(nextLockText(lock, mine, null, true)).toBe(expected);
+  });
+
+  it('con hora manda la hora, y en un torneo oficial no se dice', () => {
+    const dated = state('PER_ROUND', { nextLockAt: '2026-11-07T00:00:00' });
+    expect(nextLockText(dated, null, null, true)).toBe('Cierra sáb 7 nov, 00:00');
+    expect(nextLockText(state('PER_ROUND'), null)).toBeNull();
+  });
 });
