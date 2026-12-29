@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useEffectEvent,
   useMemo,
   useRef,
   useState,
@@ -108,10 +109,13 @@ function LeagueCustomBracket(props: UndoProps) {
   const reconnections = useReconnections('custom', activeGroupId, userId || userName);
   const [groups, setGroups] = useState<Record<string, string[]>>({});
   const [picks, setPicks] = useState<string[][]>([]);
+  const [guided, setGuided] = useState(false);
   return (
     <CustomBracketEditor
       key={reconnections}
       {...props}
+      guided={guided}
+      onGuide={() => setGuided(true)}
       groups={groups}
       setGroups={setGroups}
       picks={picks}
@@ -141,11 +145,16 @@ function CustomBracketEditor({
   setGroups,
   picks,
   setPicks,
+  guided,
+  onGuide,
 }: UndoProps & {
   groups: Record<string, string[]>;
   setGroups: Dispatch<SetStateAction<Record<string, string[]>>>;
   picks: string[][];
   setPicks: Dispatch<SetStateAction<string[][]>>;
+  /** Ya se ha enseñado cómo se rellena: sigue ahí hasta salir, o el cuadro subiría bajo el dedo. */
+  guided: boolean;
+  onGuide: () => void;
 }) {
   const { activeGroupId, userId, userName } = useSession();
   const {
@@ -238,6 +247,12 @@ function CustomBracketEditor({
   }, [groupTeams, missed]);
   const bracketMissed =
     unfinished && Boolean(lock.state?.lockedPicks.some((round) => round.some(Boolean)));
+  const guide =
+    editable && !bracketMissed && firstRound.length > 0 && (guided || !saved || unfinished);
+  const keepGuide = useEffectEvent(onGuide);
+  useEffect(() => {
+    if (guide && draftRead) keepGuide();
+  }, [guide, draftRead]);
   const finalRoundIndex = displayRounds.length - 1;
   const finalPick = picks[finalRoundIndex]?.[0];
   const champion =
@@ -506,7 +521,7 @@ function CustomBracketEditor({
   return (
     <section className="view-section active block" aria-label={`Predicción de ${activeGroupName}`}>
       {editable && lock.configured && (firstRound.length > 0 || hasGroups) && (
-        <p className="text-center text-muted text-[0.875rem] mb-[15px] min-h-[1.3em]" role="status">
+        <p className="text-center text-muted text-[0.875rem] mb-[15px] min-h-[1.5em]" role="status">
           <BracketSaveStatus {...autosave} status={settled ? autosave.status : 'saving'} />
         </p>
       )}
@@ -551,15 +566,11 @@ function CustomBracketEditor({
         <>
           <div className="section-header mb-7.5 text-center">
             <h1 className="m-0 poster-title">Eliminatorias</h1>
-            {editable &&
-              !bracketMissed &&
-              firstRound.length > 0 &&
-              (!saved || unfinished) &&
-              revision === 0 && (
-                <p className="text-muted mt-2 text-[0.9375rem]">
-                  Pulsa un equipo para pasarlo a la siguiente ronda
-                </p>
-              )}
+            {guide && (
+              <p className="text-muted mt-2 text-[0.9375rem]">
+                Pulsa un equipo para pasarlo a la siguiente ronda
+              </p>
+            )}
             {/* Lo elegido ya se ve en el cuadro; la leyenda solo explica los colores de acierto. */}
             {picks.some((round) => round.some(Boolean)) && decidedRounds.some(Boolean) && (
               <ul className="pick-legend" aria-label="Leyenda del cuadro">
