@@ -83,6 +83,7 @@ function GroupStagePredictionViewer({
   onClose = null,
 }: PredictionViewerProps) {
   const { viewerPredictionId, setViewerPredictionId } = usePredictionViewer();
+  const { activeGroupPoolFormat } = useActiveLeague();
   const { allGames } = useLeagueMatches();
   const { participantsHashes, leaderboardData } = useLeagueRanking();
   // Sin forma del servidor, la del Mundial: la de todos los cuadros anteriores.
@@ -229,7 +230,10 @@ function GroupStagePredictionViewer({
   const thirdWinnerName = part.thirdPlaceWinner ?? null;
   const [finalHome = null, finalAway = null] = part.final ?? [];
   const [thirdHome = null, thirdAway = null] = part.thirdPlaceMatch ?? [];
-  const hasGroups = Boolean(part.groups && Object.keys(part.groups).length > 0);
+  // En «Solo eliminatorias» no se predicen: los que trae `part` están deducidos de los dieciseisavos.
+  const hasGroups =
+    activeGroupPoolFormat !== 'KNOCKOUTS_ONLY' &&
+    Boolean(part.groups && Object.keys(part.groups).length > 0);
 
   const showBracket = !hasGroups || activeTab === 'bracket';
 
