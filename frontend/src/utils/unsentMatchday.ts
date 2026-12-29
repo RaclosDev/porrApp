@@ -219,7 +219,7 @@ export const discardedText = (count: number, removed = 0) => {
 };
 
 /** Jornadas del borrador con otro partido elegido más tarde desde otro dispositivo. */
-export function newerInRound(fixtures: MatchdayFixture[], draft: Draft): Set<string> {
+function newerInRound(fixtures: MatchdayFixture[], draft: Draft): Set<string> {
   const rounds = new Set<string>();
   for (const id of unsentIds(draft)) {
     const mine = fixtures.find((f) => String(f.matchId) === id);
