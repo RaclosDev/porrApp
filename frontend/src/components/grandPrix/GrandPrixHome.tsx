@@ -78,7 +78,7 @@ export default function GrandPrixHome({ afterHero }: { afterHero?: ReactNode }) 
     );
   }
   if (board.isPending) return <PaperLoading label="Cargando las carreras" />;
-  if (board.isError) {
+  if (board.isLoadingError) {
     return (
       <section className="gp-page md-page paper-panel album-sheet">
         <LoadError message="No se pudieron cargar las carreras." onRetry={board.refetch} />

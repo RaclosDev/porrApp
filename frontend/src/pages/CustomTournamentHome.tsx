@@ -5,6 +5,7 @@ import { useActiveLeague, useSession } from '../context/leagueData';
 import { fetchCustomTeams, fetchCustomMatches } from '../services/api';
 import { queryKeys } from '../services/queryKeys';
 import { errorMessage } from '../utils/errors';
+import { firstLoadError } from '../hooks/useCustomBracketData';
 import {
   computeCustomGroupTables,
   computeCustomResultRounds,
@@ -75,7 +76,7 @@ export default function CustomTournamentHome() {
   const groupRadar = useMemo(() => customMatchRadar(groupMatches), [groupMatches]);
 
   const loading = teamsQuery.isPending || matchesQuery.isPending;
-  const loadError = teamsQuery.error ?? matchesQuery.error;
+  const loadError = firstLoadError(teamsQuery, matchesQuery);
   const hasGroups = Object.keys(groupTables).length > 0;
   // Mientras se juegan los grupos y no hay cruces, lo que hay que ver son los grupos.
   const activeTab = chosenTab ?? (hasGroups && !layout.final ? 'grupos' : 'cuadro');

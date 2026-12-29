@@ -48,6 +48,7 @@ import {
 import { useCustomBracketData } from '../hooks/useCustomBracketData';
 import CustomGroupsPicker from '../components/customBracket/CustomGroupsPicker';
 import { useCustomLock } from '../hooks/useCustomLock';
+import ManageCompetitionLink from '../components/league/ManageCompetitionLink';
 import LoadError from '../components/LoadError';
 import PaperLoading from '../components/PaperLoading';
 import InkStamp from '../components/InkStamp';
@@ -169,7 +170,9 @@ function CustomBracketEditor({
     activeGroupName,
     activeGroupIsLocked,
     activeGroupCustomCompetition,
+    activeGroupAdminIds,
   } = useActiveLeague();
+  const administers = activeGroupAdminIds?.some((id) => String(id) === String(userId));
   const { allGames } = useLeagueMatches();
   const official = !activeGroupCustomCompetition;
   const saved = useMyLeaguePrediction();
@@ -233,6 +236,8 @@ function CustomBracketEditor({
   // Quien no tiene pronóstico no puede entrar cuando la competición ya ha empezado a cerrarse.
   const lateEntry = lock.anyLocked && !saved;
   const editable = !activeGroupIsLocked && !lock.fullyLocked && !lateEntry;
+  // Sin cierre el servidor no guarda nada: no se elige hasta que lo haya.
+  const pickable = editable && lock.configured;
   // Se guardó antes de que estuvieran todos los cruces: falta el cuadro, y solo hasta que empiece.
   const unfinished =
     !official &&
@@ -255,7 +260,7 @@ function CustomBracketEditor({
   const bracketMissed =
     unfinished && Boolean(lock.state?.lockedPicks.some((round) => round.some(Boolean)));
   const guide =
-    editable && !bracketMissed && firstRound.length > 0 && (guided || !saved || unfinished);
+    pickable && !bracketMissed && firstRound.length > 0 && (guided || !saved || unfinished);
   const keepGuide = useEffectEvent(onGuide);
   useEffect(() => {
     if (guide && draftRead) keepGuide();
@@ -329,7 +334,7 @@ function CustomBracketEditor({
       const [{ round, tie, name }] = slots;
       const match = displayRounds[round]?.matches[tie];
       const closed = slots.some((slot) => lock.pickLocked(slot.round, slot.tie));
-      if (!editable || closed || (match?.home !== name && match?.away !== name)) return false;
+      if (!pickable || closed || (match?.home !== name && match?.away !== name)) return false;
       setRevision((current) => current + 1);
       setPicks((current) => withSlots(current, slots));
       return true;
@@ -385,7 +390,7 @@ function CustomBracketEditor({
         pressed={picked}
         className={classes}
         onClick={
-          editable &&
+          pickable &&
           !bracketMissed &&
           name &&
           !slot.isBye &&
@@ -467,7 +472,7 @@ function CustomBracketEditor({
     groupId: activeGroupId,
     user: draftUser,
     revision: draftRead ? revision : 0,
-    enabled: editable && lock.configured,
+    enabled: pickable,
     data: completeData,
     saved: loaded?.data,
     picks: { groups, picks },
@@ -503,17 +508,12 @@ function CustomBracketEditor({
   });
   // Completo se guarda solo, ahora o al volver la red; a medias, al salir no cuenta.
   useUnsavedChanges(
-    editable && lock.configured && revision > 0 && !completeData,
+    pickable && revision > 0 && !completeData,
     'Tu predicción no cuenta hasta completar el cuadro. Lo elegido se queda en este dispositivo.',
   );
 
   const missing =
-    (revision > 0 || unfinished) &&
-    editable &&
-    !bracketMissed &&
-    !loadError &&
-    lock.configured &&
-    !completeData
+    (revision > 0 || unfinished) && pickable && !bracketMissed && !loadError && !completeData
       ? missingCustomPicks({ firstRound, picks, groups, teamsByGroup: openTeams, isFullBracket })
       : '';
 
@@ -527,7 +527,7 @@ function CustomBracketEditor({
 
   return (
     <section className="view-section active block" aria-label={`Predicción de ${activeGroupName}`}>
-      {editable && lock.configured && (firstRound.length > 0 || hasGroups) && (
+      {pickable && (firstRound.length > 0 || hasGroups) && (
         <p className="text-center text-muted text-[0.875rem] mb-[15px] min-h-[1.5em]" role="status">
           <BracketSaveStatus fixed {...autosave} status={settled ? autosave.status : 'saving'} />
         </p>
@@ -536,6 +536,28 @@ function CustomBracketEditor({
         <p className="custom-bracket-missing content-in" role="status">
           <strong>{revision > 0 ? 'Sin guardar:' : 'Tu cuadro:'}</strong> {missing}
         </p>
+      )}
+      {editable && lock.state && !pickable && (firstRound.length > 0 || hasGroups) && (
+        <div className="paper-panel album-sheet p-4 mb-6 max-w-145 mx-auto text-center">
+          <p className="m-0" role="status">
+            {lock.state.mode === 'FIRST_MATCH'
+              ? administers
+                ? 'Se abre al poner fecha al primer partido.'
+                : 'Se abre cuando el administrador ponga fecha al primer partido.'
+              : administers
+                ? 'Se abre al elegir cuándo se cierra.'
+                : 'Se abre cuando el administrador elija cuándo se cierra.'}
+          </p>
+          <ManageCompetitionLink
+            label={
+              lock.state.mode !== 'FIRST_MATCH'
+                ? 'Elegir cierre'
+                : matches.length > 0
+                  ? 'Poner fecha'
+                  : undefined
+            }
+          />
+        </div>
       )}
       {lateEntry && !lock.fullyLocked && (
         <p className="paper-panel album-sheet p-4 mb-6 max-w-145 mx-auto text-center" role="status">
@@ -564,7 +586,7 @@ function CustomBracketEditor({
           teamsByGroup={groupTeams}
           groups={groups}
           logos={logos}
-          canEdit={(group) => editable && !bracketMissed && !lock.groupLocked(group)}
+          canEdit={(group) => pickable && !bracketMissed && !lock.groupLocked(group)}
           onSelect={selectGroupPosition}
         />
       )}
@@ -622,7 +644,7 @@ function CustomBracketEditor({
               }
               renderFinal={() => (
                 <BracketFinalMatch
-                  editable={editable && !bracketMissed}
+                  editable={pickable && !bracketMissed}
                   home={renderPickSlot(layout.final, finalRoundIndex, 0, true)}
                   away={renderPickSlot(layout.final, finalRoundIndex, 0, false)}
                   champion={
@@ -635,12 +657,6 @@ function CustomBracketEditor({
                 />
               )}
             />
-          )}
-
-          {lock.state && !lock.configured && (
-            <p className="paper-panel album-sheet p-5 mt-7.5 text-center max-w-145 mx-auto">
-              El administrador debe fijar el cierre antes de que se puedan guardar predicciones.
-            </p>
           )}
         </>
       )}

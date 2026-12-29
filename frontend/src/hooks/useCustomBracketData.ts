@@ -5,6 +5,10 @@ import { queryKeys } from '../services/queryKeys';
 import { officialBracketMatches } from '../utils/officialTournament';
 import type { Match } from '../types/api';
 
+/** El fallo de lo que no ha llegado nunca: si falla al releerse, manda lo que ya está en pantalla. */
+export const firstLoadError = (...queries: { isLoadingError: boolean; error: Error | null }[]) =>
+  queries.find((query) => query.isLoadingError)?.error ?? null;
+
 /**
  * Equipos y partidos del cuadro que se pronostica: los de la competición personalizada de la liga
  * o, en un torneo oficial con cuadro propio, los de sus partidos sincronizados.
@@ -56,6 +60,6 @@ export function useCustomBracketData(
     matches,
     logos,
     loading: !official && (teamsQuery.isPending || matchesQuery.isPending),
-    error: official ? null : (teamsQuery.error ?? matchesQuery.error),
+    error: official ? null : firstLoadError(teamsQuery, matchesQuery),
   };
 }

@@ -294,7 +294,7 @@ export default function UfcCardBoard() {
   );
 
   const loading = matchdaysQuery.isPending || (round != null && fixturesQuery.isPending);
-  const failed = matchdaysQuery.isError || fixturesQuery.isError;
+  const failed = matchdaysQuery.isLoadingError || fixturesQuery.isLoadingError;
 
   return (
     <section className="standings-page paper-panel album-sheet ufc-card-page">

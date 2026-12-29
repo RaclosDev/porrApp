@@ -51,7 +51,8 @@ export default function CustomSummaryTab({
   const steps: Step[] = [];
   if (!matchDay) {
     steps.push({
-      done: lock.configured || Boolean(lockDate),
+      // «Al empezar el primer partido» ya está elegido: lo que falta es la fecha, y va en su propio paso.
+      done: lock.configured || Boolean(lockDate) || lock.state?.mode === 'FIRST_MATCH',
       label: 'Elige cuándo se cierran las predicciones',
       hint: 'Puedes cambiar el criterio más adelante, aunque ya haya predicciones cerradas.',
       tab: 'summary',

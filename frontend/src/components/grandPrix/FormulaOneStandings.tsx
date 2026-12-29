@@ -42,7 +42,7 @@ export default function FormulaOneStandings() {
     );
   }
   if (standings.isPending) return <PaperLoading label="Cargando el Mundial" />;
-  if (standings.isError) {
+  if (standings.isLoadingError) {
     return (
       <section className="gp-page md-page paper-panel album-sheet">
         <LoadError message="No se pudo cargar el Mundial." onRetry={standings.refetch} />

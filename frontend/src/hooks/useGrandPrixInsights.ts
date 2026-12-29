@@ -44,6 +44,6 @@ export function useGrandPrixInsights() {
     groupId: activeGroupId,
     hasLeague,
     loading: hasLeague && (board.isPending || season.isPending),
-    error: board.isError || season.isError,
+    error: board.isLoadingError || season.isLoadingError,
   };
 }

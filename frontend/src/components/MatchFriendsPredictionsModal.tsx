@@ -130,7 +130,7 @@ export default function MatchFriendsPredictionsModal({
   const {
     data: predictions = [],
     isLoading,
-    error,
+    isLoadingError: error,
     refetch,
   } = useQuery({
     queryKey: queryKeys.matchFriendPredictions(groupId, matchId),

@@ -277,7 +277,7 @@ export function useMatchdayPredictor() {
     [matchdaysQuery.data],
   );
   const wholeSeason =
-    matchdaysQuery.isError || (matchdaysQuery.isSuccess && !matchdaysQuery.data.length);
+    matchdaysQuery.isLoadingError || (matchdaysQuery.isSuccess && !matchdaysQuery.data.length);
   const requestedRound = summaryRounds ? resolveRound(selectedRound, summaryRounds) : null;
 
   // La portada ya pidió la jornada en curso: se enseña mientras llega la respuesta de esta pantalla.
@@ -853,7 +853,7 @@ export function useMatchdayPredictor() {
     activeRound,
     roundFixtures,
     isLoading: matchdaysQuery.isLoading || fixturesQuery.isLoading,
-    isError: fixturesQuery.isError,
+    isError: fixturesQuery.isLoadingError,
     refetch: fixturesQuery.refetch,
     availableRounds,
     selectedRound,

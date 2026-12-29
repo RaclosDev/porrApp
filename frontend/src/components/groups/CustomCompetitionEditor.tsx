@@ -26,6 +26,7 @@ import CustomResultsTab from './custom/CustomResultsTab';
 import AnimatedNumber from '../AnimatedNumber';
 import Tabs from '../Tabs';
 import { isBye, type CustomTab, type SaveAction } from './custom/customCompetition';
+import { firstLoadError } from '../../hooks/useCustomBracketData';
 import { useCustomLock } from '../../hooks/useCustomLock';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { FormError } from '../Field';
@@ -85,7 +86,7 @@ export default function CustomCompetitionEditor({
   const { data: predictions } = useQuery(leaguePredictionsQuery(groupKey));
   const predicted = Array.isArray(predictions) && predictions.length > 0;
   const loading = teamsQuery.isLoading || matchesQuery.isLoading;
-  const loadError = teamsQuery.error ?? matchesQuery.error;
+  const loadError = firstLoadError(teamsQuery, matchesQuery);
   const results = matches.filter((match) => !isBye(match) && match.finished).length;
 
   useBodyScrollLock();

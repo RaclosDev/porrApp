@@ -142,7 +142,7 @@ export default function LeagueMatchesSection({ group }: { group: Group }) {
   };
 
   let status = 'Cargando…';
-  if (selection.isError) status = 'No disponible';
+  if (selection.isLoadingError) status = 'No disponible';
   else if (view && saved) {
     status = describeSelection(saved, view.teams, view.matches);
     if (view.competitions.length > 1)
@@ -158,7 +158,7 @@ export default function LeagueMatchesSection({ group }: { group: Group }) {
         </h3>
         <span className="league-admin-card-meta">{status}</span>
       </div>
-      {selection.isError && (
+      {selection.isLoadingError && (
         <LoadError
           message={errorMessage(selection.error, 'No se pudo cargar el calendario.')}
           onRetry={selection.refetch}

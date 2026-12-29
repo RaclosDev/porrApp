@@ -63,7 +63,7 @@ export default function RaceClassificationSheet({
     <SheetDialog title={gp.name} subtitle="Clasificación de la carrera" onClose={onClose}>
       <div className="sheet-dialog-body">
         {classification.isPending && <PaperLoading label="Cargando la clasificación" embedded />}
-        {classification.isError && (
+        {classification.isLoadingError && (
           <LoadError
             message="No se pudo cargar la clasificación."
             onRetry={classification.refetch}

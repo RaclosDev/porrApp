@@ -41,7 +41,7 @@ const PAYMENT_FILTERS: { id: PaymentFilter; label: string }[] = [
 interface LeagueMembersTabProps {
   members: GroupMember[];
   isLoading: boolean;
-  error: Error | null;
+  error: boolean;
   retryMembers: () => unknown;
   /** Miembro con sus acciones a la vista: permisos, ceder la liga y expulsar. */
   openMemberId: number | null;

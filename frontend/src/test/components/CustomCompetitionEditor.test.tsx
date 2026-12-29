@@ -786,11 +786,25 @@ describe('CustomCompetitionEditor', () => {
       expect(await pending('FIRST_MATCH', [...none, final])).toEqual([
         'Pon fecha a los cruces de semifinales',
       ]);
+      // Cuándo se cierra ya está elegido: solo falta la fecha.
+      expect(screen.getByText('Falta 1 paso')).toBeInTheDocument();
     });
   });
 
   const done = (fields: Partial<Match> = {}) =>
     match({ finished: true, homeScore: 2, awayScore: 1, ...fields });
+
+  it('si falla al releer, sigue el formulario con lo tecleado', async () => {
+    api.fetchCustomMatches.mockResolvedValue([match({})]);
+    setup();
+    await openTab(/Resultados/);
+    fireEvent.change(screen.getByLabelText('Goles de Leones'), { target: { value: '3' } });
+    api.fetchCustomMatches.mockRejectedValue(new Error('Servidor ocupado'));
+    api.fetchCustomTeams.mockRejectedValue(new Error('Servidor ocupado'));
+    await act(() => queryClient.invalidateQueries());
+    expect(screen.queryByText('No se pudo cargar la competición')).toBeNull();
+    expect(screen.getByLabelText('Goles de Leones')).toHaveValue(3);
+  });
 
   it('la fila enseña el resultado de otro administrador, salvo si se está cambiando', async () => {
     api.fetchCustomMatches.mockResolvedValue([done()]);

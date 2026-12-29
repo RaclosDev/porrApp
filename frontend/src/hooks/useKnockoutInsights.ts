@@ -67,7 +67,7 @@ export function useKnockoutInsights() {
     sentCount: predictions.data?.length ?? 0,
     nextLockAt: lock.state?.nextLockAt ?? null,
     loading: hasLeague && (predictions.isPending || !lock.state || bracket.loading),
-    error: predictions.isError || Boolean(bracket.error),
+    error: predictions.isLoadingError || Boolean(bracket.error),
     hasLeague,
     groupId: activeGroupId,
     leagueName: activeGroupName,
