@@ -1,6 +1,6 @@
 import { appState, type AppState } from '../context/leagueDataMock';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useGroupStageInsights } from '../../hooks/useGroupStageInsights';
@@ -143,4 +143,25 @@ describe('useGroupStageInsights', () => {
     expect(result.current.hasLeague).toBe(false);
     expect(result.current.loading).toBe(false);
   });
+});
+
+it('al llegar el cierre vuelve a pedir las predicciones sin salir de la pantalla', async () => {
+  vi.useFakeTimers();
+  league({ activeGroupLockDate: new Date(Date.now() + 10_000).toISOString() });
+  vi.mocked(fetchPredictions)
+    .mockResolvedValueOnce([prediction('1', null)])
+    .mockResolvedValue([prediction('1', bracket)]);
+  const client = new QueryClient();
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  const { result, unmount } = renderHook(() => useGroupStageInsights(), { wrapper });
+  await act(() => vi.advanceTimersByTimeAsync(5_000));
+  expect(result.current.entries).toEqual([]);
+  await act(() => vi.advanceTimersByTimeAsync(7_000));
+  expect(result.current.entries).toHaveLength(1);
+  await act(() => vi.advanceTimersByTimeAsync(120_000));
+  expect(fetchPredictions).toHaveBeenCalledTimes(2);
+  unmount();
+  vi.useRealTimers();
 });

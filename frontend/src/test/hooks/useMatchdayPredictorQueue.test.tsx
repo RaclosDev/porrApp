@@ -603,10 +603,13 @@ describe('cola de predicciones: partidos cerrados', () => {
     change(1, { lockAt: new Date(serverTime + 60_000).toISOString() });
     const { result } = await open();
     expect(result.current.fixtures[0].locked).toBe(false);
+    act(() => result.current.setSelectedMatchForFriends(result.current.fixtures[0]));
 
     await act(() => vi.advanceTimersByTimeAsync(62_000));
 
     expect(result.current.fixtures[0].locked).toBe(true);
+    // También el de la hoja de predicciones que estaba abierta.
+    expect(result.current.selectedMatchForFriends?.locked).toBe(true);
     expect(result.current.fixtures[1].locked).toBe(false);
   });
 

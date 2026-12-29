@@ -25,6 +25,15 @@ const match = {
 } as MatchStats;
 
 describe('MatchStatsCard', () => {
+  it.each([
+    [3_600_000, 'Cerrado'],
+    [-60_000, 'Empezado'],
+  ])('cerrado y sin terminar, a %i ms de su hora dice «%s»', (ms, text) => {
+    const matchDate = new Date(Date.now() + ms).toISOString();
+    render(<MatchStatsCard match={{ ...match, finished: false, matchDate }} members={6} />);
+    expect(screen.getByRole('article')).toHaveTextContent(text);
+  });
+
   it('en fútbol reparte 1X2', () => {
     render(<MatchStatsCard match={match} members={6} />);
     expect(screen.getByText('Gana local')).toBeInTheDocument();
