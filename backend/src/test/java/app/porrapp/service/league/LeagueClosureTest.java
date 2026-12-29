@@ -213,6 +213,19 @@ class LeagueClosureTest {
     }
 
     @Test
+    @DisplayName("Si en la segunda ronda entran equipos nuevos, la liga espera a la final")
+    void teamsEnteringLaterStillNeedAFinal() {
+        Competition custom = Competition.builder().id(9L).formatType("TOURNAMENT")
+                .ownerLeague(League.builder().id(1L).build()).build();
+        List<Match> ties = new ArrayList<>();
+        for (String round : List.of("bracket-1", "bracket-1", "bracket-2", "bracket-2")) ties.add(tie(custom, round, true, true));
+
+        assertThat(LeagueClosure.isFinished(edition(custom), ties, NOW)).isFalse();
+        ties.add(tie(custom, "bracket-3", true, true));
+        assertThat(LeagueClosure.isFinished(edition(custom), ties, NOW)).isTrue();
+    }
+
+    @Test
     @DisplayName("Un cruce oficial sin rival todavía mantiene abierta la liga")
     void anOfficialTieWaitingForItsRivalKeepsItOpen() {
         Competition cup = competition("esp.copa_del_rey", "TOURNAMENT");
