@@ -143,8 +143,8 @@ export function shownTotal(rules: BoardRules, total: number): string {
 /** Resumen corto de las reglas: «gana quien menos · fuera al pasar de 100». */
 export function rulesSummary(sheet: BoardSheet, rules: BoardRules): string {
   const parts: string[] = [formOf(sheet, rules).label];
-  if (rules.teams === 'TEAMS') parts.push('por parejas o equipos');
-  if (rules.teams === 'FACTIONS') parts.push('por bandos');
+  if (sheet !== 'COOP' && rules.teams === 'TEAMS') parts.push('por parejas o equipos');
+  if (sheet !== 'COOP' && rules.teams === 'FACTIONS') parts.push('por bandos');
   if (rules.mode === 'ELIMINATION') parts.push('gana el último en pie');
   else if (rules.mode === 'COUNTDOWN') {
     parts.push(`desde ${rules.start ?? '?'}`);
@@ -158,7 +158,8 @@ export function rulesSummary(sheet: BoardSheet, rules: BoardRules): string {
     if (sheet === 'ROUND_POINTS' || sheet === 'FINAL') {
       parts.push(rules.direction === 'LOW' ? 'gana quien menos' : 'gana quien más');
     }
-    if (rules.target) {
+    // En las de un solo resultado, un objetivo que quedara de otra manera de apuntar no cuenta.
+    if (rules.target && sheet !== 'WINNER' && sheet !== 'FINAL' && sheet !== 'COOP') {
       if (sheet === 'ROUND_POINTS') {
         parts.push(
           rules.atTarget === 'OUT'

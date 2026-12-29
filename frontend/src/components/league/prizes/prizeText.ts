@@ -33,3 +33,5 @@ export function periodTitle(labels: string[]): string {
   if (a && b && a[1] === b[1]) return `${a[1]}s ${a[2]}–${b[2]}`;
   return `${displayRoundLabel(first)} – ${displayRoundLabel(last)}`;
 }
+
+export const UNSAVED_PRIZES = 'Los cambios de los premios no se han guardado.';

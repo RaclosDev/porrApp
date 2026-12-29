@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import type { Group } from '../../../types/api';
@@ -9,6 +9,11 @@ import { queryKeys } from '../../../services/queryKeys';
 import { leaderboardMatchdaysQuery, myLeagueSummariesQuery } from '../../../services/queries';
 import { confirmAction } from '../../../utils/confirmAction';
 import { errorMessage } from '../../../utils/errors';
+import {
+  leaveDialog,
+  unsavedChangesMessage,
+  useUnsavedChangesStore,
+} from '../../../utils/unsavedChanges';
 import {
   mergePrizes,
   previewPeriod,
@@ -118,6 +123,21 @@ export default function PrizesDialog({ league, administers, onClose }: Props) {
     if (confirmed) remove.mutate();
   };
 
+  const asking = useRef(false);
+  /** Con algo escrito sin guardar, pregunta antes de cerrar. Dice si se ha cerrado. */
+  const close = async () => {
+    const message = unsavedChangesMessage(useUnsavedChangesStore.getState());
+    if (message !== null) {
+      if (asking.current) return false;
+      asking.current = true;
+      const leave = await confirmAction(leaveDialog(message));
+      asking.current = false;
+      if (!leave) return false;
+    }
+    onClose();
+    return true;
+  };
+
   const config = data?.config ?? null;
 
   // Solo la primera carga tapa el contenido: si el ranking se vuelve a pedir, lo escrito no se pierde.
@@ -152,6 +172,7 @@ export default function PrizesDialog({ league, administers, onClose }: Props) {
         // Tras un choque se rellena de nuevo.
         key={JSON.stringify(form.draft)}
         config={form.draft}
+        changed={form.draft !== form.saved}
         rounds={rounds}
         noun={noun}
         preview={(mine) => previewPeriod(season, form.saved, mine)}
@@ -188,7 +209,7 @@ export default function PrizesDialog({ league, administers, onClose }: Props) {
     <SheetDialog
       title="Premios"
       subtitle={league.name}
-      onClose={onClose}
+      onClose={close}
       // Con pestañas, siempre del mismo alto: si no, se mueven al cambiar de una a otra.
       className={config || form ? 'h-[85dvh]' : undefined}
     >

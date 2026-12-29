@@ -10,7 +10,15 @@ import { safeLocal } from '../services/safeStorage';
 
 /** Borradores que se envían solos (`services/pendingDrafts`); el resto espera a que se pulse guardar. */
 export type UnsentDraftKind = 'matchday' | 'custom' | 'knockout' | 'zones' | 'race';
-type DraftKind = UnsentDraftKind | 'board' | 'bracket' | 'bracketsaved' | 'groups' | 'advancing';
+type DraftKind =
+  | UnsentDraftKind
+  | 'board'
+  | 'boardmatch'
+  | 'boardtournament'
+  | 'bracket'
+  | 'bracketsaved'
+  | 'groups'
+  | 'advancing';
 
 const DRAFT_PREFIX = 'draft_';
 const ANONYMOUS = 'anon';

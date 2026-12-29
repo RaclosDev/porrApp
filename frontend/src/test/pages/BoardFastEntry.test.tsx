@@ -358,6 +358,15 @@ it('con el foco en una casilla vacía no vuelve sola; apuntar otra igual no la d
     ),
   );
   expect(sent).toHaveLength(2);
+  // Puede ser la misma, escrita de nuevo: reintentarla pregunta antes de sumarla otra vez.
+  fireEvent.click(button('Reintentar'));
+  await waitFor(() =>
+    expect(confirmAction).toHaveBeenLastCalledWith(
+      expect.objectContaining({ title: 'La ronda 1 ya está apuntada' }),
+    ),
+  );
+  await settle();
+  expect(sent).toHaveLength(2);
   fireEvent.click(button('Descartar'));
   expect(screen.queryByText(/Falta la/)).not.toBeInTheDocument();
 });

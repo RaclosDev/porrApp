@@ -29,9 +29,13 @@ function prefersReducedMotion() {
  * Cierra una hoja al deslizarla hacia abajo con el dedo, como las hojas nativas de iOS y Android.
  * La hoja sigue al dedo; al soltar se cierra si ha bajado lo bastante o deprisa, y si no vuelve a
  * su sitio. Si el dedo empieza en una lista que no está arriba del todo, el gesto desplaza la lista.
- * El fondo (el padre de la hoja) se aclara a medida que baja.
+ * El fondo (el padre de la hoja) se aclara a medida que baja. Si `onDismiss` acaba en `false` (quedaba algo sin
+ * guardar y se sigue aquí), la hoja vuelve a subir.
  */
-export function useSwipeToDismiss(panelRef: RefObject<HTMLElement | null>, onDismiss: () => void) {
+export function useSwipeToDismiss(
+  panelRef: RefObject<HTMLElement | null>,
+  onDismiss: () => unknown,
+) {
   const onDismissRef = useRef(onDismiss);
   useEffect(() => {
     onDismissRef.current = onDismiss;
@@ -63,6 +67,14 @@ export function useSwipeToDismiss(panelRef: RefObject<HTMLElement | null>, onDis
     const setTransition = (value: string) => {
       panel.style.transition = value;
       if (backdrop) backdrop.style.transition = value === 'none' ? 'none' : 'opacity 0.2s ease';
+    };
+
+    const dismiss = async () => {
+      if ((await onDismissRef.current()) !== false) return;
+      closing = false;
+      backdrop?.removeAttribute('data-dismissed');
+      setTransition('transform 0.2s ease-out');
+      setOffset(0);
     };
 
     const onTouchStart = (event: TouchEvent) => {
@@ -111,12 +123,12 @@ export function useSwipeToDismiss(panelRef: RefObject<HTMLElement | null>, onDis
       if (offset > CLOSE_DISTANCE || (quick && offset > SLOP * 4)) {
         closing = true;
         if (prefersReducedMotion()) {
-          onDismissRef.current();
+          void dismiss();
           return;
         }
         setTransition(`transform ${CLOSE_MS}ms ease-in`);
         setOffset(panel.offsetHeight + offset || window.innerHeight);
-        closeTimer = setTimeout(() => onDismissRef.current(), CLOSE_MS);
+        closeTimer = setTimeout(() => void dismiss(), CLOSE_MS);
         return;
       }
       setTransition('transform 0.2s ease-out');

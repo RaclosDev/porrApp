@@ -16,7 +16,8 @@ import { ApiError } from '../../services/apiError';
 import { LIVE_OFFLINE_POLL_MS, setSocketConnected } from '../../services/socketStatus';
 import { useAppStore } from '../../store/useAppStore';
 import { confirmAction } from '../../utils/confirmAction';
-import { clearAllDrafts, clearDraftsExceptOf } from '../../utils/drafts';
+import { clearAllDrafts, clearDraftsExceptOf, writeDraft } from '../../utils/drafts';
+import { unsavedChangesMessage, useUnsavedChangesStore } from '../../utils/unsavedChanges';
 import { shareResult } from '../../components/board/shareCard';
 import { finished, league, match, summary } from '../boardFixtures';
 import type {
@@ -470,7 +471,8 @@ describe('Nueva partida', () => {
       if (option) fireEvent.click(option);
     }
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Cancelar' }));
+    await screen.findByLabelText('Buscar juego');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
     expect(screen.queryByLabelText('Buscar juego')).not.toBeInTheDocument();
   });
 });
@@ -795,6 +797,48 @@ describe('Hoja de la partida', () => {
 });
 
 describe('Ranking, historial, ficha y torneo', () => {
+  it('el juego, la temporada y el orden elegidos siguen al volver; un juego borrado, no', async () => {
+    const asked = () => calls.filter((call) => call.path.includes('/standings')).at(-1)?.path;
+    const mus = { ...standings.games[0], gameId: 302, name: 'Mus' };
+    vi.mocked(request).mockImplementation(async (path, options) => {
+      const answer = fakeServer(path, options as { method?: string });
+      return answer === standings
+        ? { ...standings, games: [...standings.games, mus], mode: 'AVERAGE' }
+        : answer;
+    });
+    const { unmount } = show('/ranking');
+    await screen.findByRole('heading', { name: 'Ranking', level: 2 });
+    chooseOption(getSelectMenu('Juego'), '301');
+    chooseOption(getSelectMenu('Temporada'), '2025');
+    chooseOption(getSelectMenu('Orden del ranking'), 'AVERAGE');
+    await waitFor(() => expect(asked()).toMatch(/AVERAGE.*game=301.*2025/));
+    const wanted = asked();
+    unmount();
+    calls.length = 0;
+    const again = show('/ranking');
+    await screen.findByRole('heading', { name: 'Ranking', level: 2 });
+    expect(asked()).toBe(wanted);
+    again.unmount();
+    state.league = league({ games: [league().games[1]] });
+    show('/ranking');
+    await screen.findByRole('heading', { name: 'Ranking', level: 2 });
+    await waitFor(() => expect(asked()).not.toContain('301'));
+    window.history.replaceState(null, '');
+  });
+
+  it('torneo con la liga caída: «Reintentar» vuelve a pedir la liga', async () => {
+    let down = true;
+    vi.mocked(request).mockImplementation(async (path, options) => {
+      if (down && path === '/board/9') throw new ApiError(500, 'Falla el servidor');
+      return fakeServer(path, options as { method?: string });
+    });
+    show('/torneo?n=1');
+    const retry = await screen.findByRole('button', { name: 'Reintentar' });
+    down = false;
+    fireEvent.click(retry);
+    expect(await screen.findByRole('heading', { name: 'Torneo de Magic' })).toBeInTheDocument();
+  });
+
   it('ranking por puntos con podio, sin Elo, por juego y por temporada', async () => {
     show('/ranking');
     expect(
@@ -1058,6 +1102,92 @@ describe('Ranking, historial, ficha y torneo', () => {
   });
 });
 
+describe('lo elegido y sin empezar sigue ahí al volver', () => {
+  beforeEach(() => useAppStore.setState({ userId: '7' }));
+  afterEach(() => {
+    clearAllDrafts();
+    useAppStore.setState({ userId: '' });
+  });
+  const pressed = (name: string) =>
+    expect(screen.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'true');
+
+  it('nueva partida: juego, jugadores y equipos; al empezar se olvida', async () => {
+    const first = show('/partida');
+    fireEvent.click(await screen.findByRole('radio', { name: 'Mus' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Carlos' }));
+    fireEvent.change(screen.getByLabelText('Nombre del equipo 1'), { target: { value: 'Rojos' } });
+    first.unmount();
+    const second = show('/partida');
+    expect(await screen.findByRole('radio', { name: 'Mus' })).toBeChecked();
+    pressed('Carlos');
+    expect(screen.getByLabelText('Nombre del equipo 1')).toHaveValue('Rojos');
+    fireEvent.click(screen.getByRole('button', { name: 'Empezar' }));
+    expect(await screen.findByRole('heading', { name: 'Chinchón' })).toBeInTheDocument();
+    second.unmount();
+    show('/partida');
+    expect(await screen.findByRole('radio', { name: 'Chinchón' })).toBeChecked();
+  });
+
+  it('nueva partida: sin el juego ni la gente que ya no están', async () => {
+    const first = show('/partida');
+    fireEvent.click(await screen.findByRole('radio', { name: 'Mus' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Carlos' }));
+    first.unmount();
+    const { games, players } = league();
+    state.league = league({ games: [games[0]], players: players.filter(({ id }) => id !== 13) });
+    show('/partida');
+    expect(await screen.findByRole('radio', { name: 'Chinchón' })).toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: 'Empezar' }));
+    await waitFor(() => expect(sent('POST', '/board/9/matches')).toBeDefined());
+    expect(sent('POST', '/board/9/matches')?.json).toMatchObject({
+      gameId: 301,
+      sides: [[11], [12]],
+    });
+  });
+
+  it('torneo: el formulario vuelve abierto, sin quien ya no está; cancelado, no', async () => {
+    const people = [...league().players, { ...league().players[2], id: 14, name: 'Dani' }];
+    state.league = league({ players: people });
+    const first = show('/liga-juegos');
+    fireEvent.click(await screen.findByRole('button', { name: 'Empezar un torneo hoy' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Eliminatoria' }));
+    chooseOption(getSelectMenu('Juego'), '301');
+    for (const name of ['Ana', 'Bea', 'Dani'])
+      fireEvent.click(
+        within(screen.getByRole('group', { name: 'Jugadores del torneo' })).getByRole('button', {
+          name,
+        }),
+      );
+    first.unmount();
+    state.league = league();
+    const second = show('/liga-juegos');
+    const format = await screen.findByRole('radio', { name: 'Eliminatoria' });
+    expect(format).toBeChecked();
+    expect(format).not.toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Emparejar la primera ronda' })).toBeDisabled();
+    const group = screen.getByRole('group', { name: 'Jugadores del torneo' });
+    fireEvent.click(within(group).getByRole('button', { name: 'Carlos' }));
+    expect(screen.getByRole('button', { name: 'Emparejar la primera ronda' })).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    second.unmount();
+    show('/liga-juegos');
+    expect(
+      await screen.findByRole('button', { name: 'Empezar un torneo hoy' }),
+    ).toBeInTheDocument();
+  });
+
+  it('lo de otra noche ya no se pone', async () => {
+    writeDraft('boardtournament', '9', '7', {
+      day: '2020-01-01',
+      value: { format: 'LEAGUE', gameId: 301, players: [11] },
+    });
+    show('/liga-juegos');
+    expect(
+      await screen.findByRole('button', { name: 'Empezar un torneo hoy' }),
+    ).toBeInTheDocument();
+  });
+});
+
 describe('Ajustes de la liga', () => {
   it('jugadores: renombrar, juntar, quitar y añadir', async () => {
     state.league = league({
@@ -1150,6 +1280,51 @@ describe('Ajustes de la liga', () => {
     fireEvent.click(await screen.findByText('Eurogames'));
     fireEvent.click(await screen.findByRole('button', { name: /^Catán/ }));
     await waitFor(() => expect(sent('POST', '/board/9/games')).toBeDefined());
+  });
+
+  it('con cambios en un juego, abrir otro, «Cancelar» o «Atrás» preguntan antes de perderlos', async () => {
+    show('/liga-juegos');
+    fireEvent.click(await screen.findByRole('button', { name: 'Chinchón' }));
+    vi.mocked(confirmAction).mockClear();
+    fireEvent.change(screen.getByLabelText('Nombre'), { target: { value: 'Lo mío' } });
+    const leaving = expect.objectContaining({ title: '¿Salir sin guardar?' });
+    vi.mocked(confirmAction).mockResolvedValue(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Mus' }));
+    await waitFor(() => expect(confirmAction).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    await waitFor(() => expect(confirmAction).toHaveBeenCalledTimes(2));
+    act(() => window.history.back());
+    await waitFor(() => expect(confirmAction).toHaveBeenCalledTimes(3));
+    expect(confirmAction).toHaveBeenLastCalledWith(leaving);
+    expect(screen.getByLabelText('Nombre')).toHaveValue('Lo mío');
+    expect(unsavedChangesMessage(useUnsavedChangesStore.getState())).not.toBeNull();
+
+    vi.mocked(confirmAction).mockResolvedValue(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Mus' }));
+    await waitFor(() => expect(screen.getByLabelText('Nombre')).toHaveValue('Mus'));
+    // Sin cambios, se cierra sin preguntar.
+    vi.mocked(confirmAction).mockClear();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    await waitFor(() => expect(screen.queryByLabelText('Nombre')).not.toBeInTheDocument());
+    expect(confirmAction).not.toHaveBeenCalled();
+  });
+
+  it('lo que la manera de apuntar elegida no usa no se guarda', async () => {
+    show('/liga-juegos');
+    fireEvent.click(await screen.findByRole('button', { name: 'Chinchón' }));
+    fireEvent.click(screen.getByRole('radio', { name: /^Resultado final/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(sent('PUT', '/games/301')).toBeDefined());
+    expect(sent('PUT', '/games/301')?.json).toMatchObject({
+      rules: { target: null, atTarget: null, direction: 'LOW' },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Mus' }));
+    fireEvent.click(await screen.findByRole('radio', { name: /^Cooperativo/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(sent('PUT', '/games/302')).toBeDefined());
+    expect(sent('PUT', '/games/302')?.json).toMatchObject({
+      rules: { teams: null, target: null, setPoints: null },
+    });
   });
 
   it('dos editan el mismo juego: se avisa y no se pisa sin decirlo', async () => {

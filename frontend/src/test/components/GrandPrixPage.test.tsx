@@ -135,6 +135,27 @@ describe('GrandPrixPage sin conexión', () => {
   });
 });
 
+it('plegar la carrera conserva lo elegido y sigue avisando al salir', async () => {
+  queryClient.clear();
+  appState.mockReturnValue(
+    appStateWith({
+      activeGroupId: '64',
+      userId: '3',
+      isAuthenticated: true,
+      leagueKind: 'grandPrix',
+    }),
+  );
+  vi.mocked(api.fetchGrandPrixBoard).mockResolvedValue(board());
+  await open();
+  chooseOption(getSelectMenu('Pole'), '2');
+  const head = screen.getByRole('button', { name: /GP de Baréin/ });
+  fireEvent.click(head);
+  expect(screen.queryByRole('button', { name: /^Pole/ })).not.toBeInTheDocument();
+  expect(unsaved()).toMatch(/cambios sin guardar/);
+  fireEvent.click(head);
+  expect(getSelectMenu('Pole')).toHaveTextContent('Piloto 2');
+});
+
 describe('GrandPrixPage con otro dispositivo', () => {
   const other = { ...pick, first: 4, pole: 1 };
   const refresh = (value: unknown) =>
