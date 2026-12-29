@@ -387,6 +387,9 @@ public class MatchPredictionService {
         Map<Long, Fight> fights = MatchPointsService.fightsOf(fightRepository, new ArrayList<>(matchesById.values()));
         Set<MatchPrediction> created = new LinkedHashSet<>();
         Set<Long> frozen = reopeningGuard.frozenFor(user.getId(), edition);
+        // Superviviente: jornadas de este envío aún sin repasar; su elección guardada está a punto de cambiar.
+        Set<String> waitingRounds = !survivor ? Set.of()
+                : matchesById.values().stream().map(MatchRound::label).collect(Collectors.toCollection(HashSet::new));
 
         for (MatchPredictionItemDTO item : items) {
             if (item.getMatchId() == null) continue;
@@ -416,7 +419,8 @@ public class MatchPredictionService {
                 if (!survivorRounds.add(MatchRound.label(match))) {
                     throw BusinessException.badRequest("Solo puedes elegir un equipo por " + roundWord(match) + ".");
                 }
-                checkSurvivorPick(edition, match, sign, survivorPicks, calendar, frozen, now);
+                waitingRounds.remove(MatchRound.label(match));
+                checkSurvivorPick(edition, match, sign, survivorPicks, waitingRounds, calendar, frozen, now);
             }
 
             MatchPrediction pick = existingByMatchId.computeIfAbsent(match.getId(), id -> MatchPrediction.builder()
@@ -512,7 +516,7 @@ public class MatchPredictionService {
      * la elección anterior, salvo que su partido ya esté cerrado.
      */
     private void checkSurvivorPick(Edition edition, Match match, String sign, List<MatchPrediction> picks,
-                                   List<Match> calendar, Set<Long> frozen, Instant now) {
+                                   Set<String> waitingRounds, List<Match> calendar, Set<Long> frozen, Instant now) {
         Team team = SurvivorRules.pickedTeam(sign, match);
         if (team == null || team.getId() == null || Team.isPlaceholder(team)) {
             throw BusinessException.badRequest("Ese equipo aún no está definido.");
@@ -532,6 +536,8 @@ public class MatchPredictionService {
                 picks.remove(other);
                 continue;
             }
+            // Cambia en este mismo envío: se comprueba al llegar a ella, ya con esta elección.
+            if (waitingRounds.contains(MatchRound.label(otherMatch))) continue;
             // En un partido cancelado su equipo no llegó a jugar: se puede volver a elegir.
             if (otherMatch.getStatus() == MatchStatusNormalized.CANCELLED) continue;
             Team used = SurvivorRules.pickedTeam(other);

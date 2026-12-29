@@ -71,6 +71,7 @@ beforeEach(() => {
   vi.mocked(api.fetchMe).mockResolvedValue({ userId: 2 } as never);
   vi.mocked(api.fetchMyPredictions).mockResolvedValue([]);
   vi.mocked(api.fetchMyGroups).mockResolvedValue([]);
+  vi.mocked(api.fetchSurvivorStatus).mockResolvedValue({ eliminated: false } as never);
   vi.mocked(api.createPrediction).mockResolvedValue({} as never);
   vi.mocked(api.submitMatchdayPredictions).mockResolvedValue({} as never);
   vi.mocked(api.fetchCustomLockState).mockResolvedValue(lockState());
@@ -144,6 +145,49 @@ describe('envío de lo pendiente al abrir la app', () => {
       [2, 3],
     ]);
     expect(get('draft_matchday_u2_g60')).toBeNull();
+  });
+
+  it.each([
+    [
+      'con la elección de la jornada cerrada',
+      { locked: true, status: 'LIVE', predSign: '1' },
+      'A no se guardó: tu elección de Jornada 1 ya estaba cerrada.',
+    ],
+    [
+      'con el equipo usado en otra jornada',
+      { round: 'Jornada 3', predSign: '1' },
+      'A no se guardó: ya lo elegiste en Jornada 3.',
+    ],
+  ])('superviviente %s: se descarta solo esa, se dice y sale el resto', async (_, other, text) => {
+    put('draft_matchday_u2_g60', { 2: sign('1'), 3: sign('1') });
+    vi.mocked(api.fetchMatchdayFixtures).mockResolvedValue([
+      fixture(1, { homeTeamId: 10, ...other }),
+      fixture(2, { homeTeamId: 10 }),
+      fixture(3, { round: 'Jornada 2', homeTeamId: 30 }),
+    ]);
+    vi.mocked(api.submitMatchdayPredictions).mockRejectedValueOnce(new ApiError(409, 'no'));
+    vi.mocked(api.fetchGroup).mockResolvedValue({ poolFormat: 'SURVIVOR' } as never);
+    vi.mocked(api.fetchSurvivorStatus).mockResolvedValue({ eliminated: false } as never);
+
+    await sendPendingDrafts();
+
+    const sent = vi.mocked(api.submitMatchdayPredictions).mock.calls;
+    expect(sent.map(([, items]) => items.map((item) => item.matchId))).toEqual([[2, 3], [3]]);
+    expect(get('draft_matchday_u2_g60')).toBeNull();
+    expect(vi.mocked(toast.error).mock.calls).toEqual([[text]]);
+  });
+
+  it('superviviente ya eliminado: lo pendiente se quita y se dice', async () => {
+    put('draft_matchday_u2_g60', { 1: sign('1') });
+    vi.mocked(api.fetchMatchdayFixtures).mockResolvedValue([fixture(1)]);
+    vi.mocked(api.submitMatchdayPredictions).mockRejectedValueOnce(new ApiError(409, 'no'));
+    vi.mocked(api.fetchGroup).mockResolvedValue({ poolFormat: 'SURVIVOR' } as never);
+    vi.mocked(api.fetchSurvivorStatus).mockResolvedValue({ eliminated: true } as never);
+
+    await sendPendingDrafts();
+
+    expect(get('draft_matchday_u2_g60')).toBeNull();
+    expect(toast.error).toHaveBeenCalledWith('A no se guardó: ya estás eliminado.');
   });
 
   it('lo de un partido cerrado se descarta avisando y el resto se envía', async () => {

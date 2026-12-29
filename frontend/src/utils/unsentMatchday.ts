@@ -2,6 +2,7 @@
 import type { FightMethod, MatchdayFixture, MatchdayPredictionInput } from '../types/api';
 import { chosenLater, chosenNow, chosenTime, lateChoice } from './chosenAt';
 import {
+  displayRoundLabel,
   EMPTY_PREDICTION,
   hasPrediction,
   isSendable,
@@ -44,6 +45,8 @@ export interface MergedDraft {
   removed?: number;
   /** Las que no se envían porque después se cambiaron en otro dispositivo. */
   overridden: number;
+  /** Superviviente: por qué se pierde cada elección que el servidor ya no admite. */
+  rejected?: string[];
 }
 
 /**
@@ -274,4 +277,75 @@ export function withoutClosed(season: MatchdayFixture[], draft: Draft): MergedDr
   const rest = Object.fromEntries(Object.entries(merged.draft).filter(([id]) => inLeague.has(id)));
   const removed = unsentCount(merged.draft) - unsentCount(rest);
   return { ...merged, draft: rest, discarded: merged.discarded + removed, removed };
+}
+
+/** Superviviente: la elección guardada de cada jornada ya cerrada; en esa jornada no se admite otra. */
+export const closedPick = (fixtures: MatchdayFixture[], round: string) =>
+  fixtures.find((f) => f.locked && roundLabelFor(f) === round && hasPrediction(savedPrediction(f)));
+
+/**
+ * Superviviente: el borrador sin las elecciones que el servidor rechazaría, y con ellas el envío entero: las de
+ * una jornada con la elección ya cerrada, las de un equipo usado en otra y, si ya ha caído, todas. En su jornada
+ * vuelve a verse lo guardado.
+ */
+export function withoutRejected(
+  fixtures: MatchdayFixture[],
+  merged: MergedDraft,
+  eliminated = false,
+): MergedDraft {
+  const unsent = new Set(unsentIds(merged.draft));
+  const picks = fixtures
+    .filter((f) => unsent.has(String(f.matchId)))
+    .map((f) => {
+      const home = merged.draft[f.matchId].sign === '1';
+      return {
+        round: roundLabelFor(f),
+        teamId: home ? f.homeTeamId : f.awayTeamId,
+        team: home ? f.homeTeam : f.awayTeam,
+      };
+    });
+  const rejected = new Map<string, string>();
+  for (const { round, team } of picks) {
+    if (eliminated) rejected.set(round, `${team} no se guardó: ya estás eliminado.`);
+    else if (closedPick(fixtures, round))
+      rejected.set(
+        round,
+        `${team} no se guardó: tu elección de ${displayRoundLabel(round)} ya estaba cerrada.`,
+      );
+  }
+  // Quitar una elección devuelve la guardada de su jornada, que puede chocar con otra: se repasa hasta el final.
+  for (let again = true; again;) {
+    again = false;
+    const kept = picks.filter(({ round }) => !rejected.has(round));
+    const changing = new Set(kept.map(({ round }) => round));
+    const used = new Map<number, string>();
+    for (const f of fixtures) {
+      const teamId = f.predSign === '1' ? f.homeTeamId : f.predSign === '2' ? f.awayTeamId : null;
+      const round = roundLabelFor(f);
+      if (teamId != null && f.status !== 'CANCELLED' && !changing.has(round))
+        used.set(teamId, round);
+    }
+    for (const { round, team, teamId } of kept) {
+      if (teamId == null) continue;
+      const usedIn = used.get(teamId);
+      if (usedIn === undefined) used.set(teamId, round);
+      else {
+        rejected.set(
+          round,
+          `${team} no se guardó: ya lo elegiste en ${displayRoundLabel(usedIn)}.`,
+        );
+        again = true;
+        break;
+      }
+    }
+  }
+  if (rejected.size === 0) return merged;
+  const lost = fixtures.filter((f) => rejected.has(roundLabelFor(f)));
+  const draft = { ...merged.draft };
+  const predictions = { ...merged.predictions };
+  lost.forEach((f) => {
+    delete draft[f.matchId];
+    predictions[f.matchId] = savedPrediction(f);
+  });
+  return { ...merged, draft, predictions, rejected: [...rejected.values()] };
 }

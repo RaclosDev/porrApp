@@ -62,6 +62,8 @@ interface FixtureCardProps {
 }
 
 export interface SurvivorOptions {
+  /** La elección de esta jornada ya está cerrada: no se puede cambiar por otra. */
+  pickClosed?: boolean;
   /** Equipos ya usados en otras jornadas, con la jornada en que se eligieron. */
   usedTeams: Map<number, string>;
   /** Eliminado: ya no puede elegir. */
@@ -567,7 +569,8 @@ function SurvivorPick({ fixture, sign, resultSign, locked, watching, options }: 
         const isSelected = sign === s;
         const usedIn = teamId != null ? options.usedTeams.get(teamId) : undefined;
         const isResult = resultSign === s && (!watching || isSelected);
-        const disabled = locked || options.eliminated || (Boolean(usedIn) && !isSelected);
+        const disabled =
+          locked || options.eliminated || options.pickClosed || (Boolean(usedIn) && !isSelected);
         return (
           <button
             key={s}
