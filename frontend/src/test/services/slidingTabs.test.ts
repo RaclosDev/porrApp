@@ -66,6 +66,24 @@ describe('installSlidingTabs', () => {
     expect(first?.classList.contains('slider-active')).toBe(false);
   });
 
+  it('una vez colocado no vuelve a tocar nada, tampoco en un grupo oculto', async () => {
+    document.body.innerHTML = `
+      <div class="tabs"><button class="is-active">Uno</button><button>Dos</button></div>
+      <div class="tabs"><button>Uno</button><button>Dos</button></div>`;
+    for (let i = 0; i < 5; i++) await settle();
+    const seen: MutationRecord[] = [];
+    const watcher = new MutationObserver((records) => seen.push(...records));
+    watcher.observe(document.body, { attributes: true, subtree: true });
+    // Un cambio de verdad recoloca los dos grupos una vez; a partir de ahí, nada.
+    document.querySelectorAll('.tabs').forEach((group) => group.lastElementChild?.remove());
+    for (let i = 0; i < 5; i++) await settle();
+    seen.length = 0;
+    for (let i = 0; i < 5; i++) await settle();
+    watcher.disconnect();
+    expect(seen).toHaveLength(0);
+    expect(frames).toHaveLength(0);
+  });
+
   it('prefiere la pestaña seleccionada a los conmutadores pulsados y se aparta si no hay una clara', async () => {
     document.body.innerHTML = `
       <div class="tabs" role="tablist">
