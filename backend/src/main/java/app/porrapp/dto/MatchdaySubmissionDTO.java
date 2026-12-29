@@ -25,5 +25,5 @@ public class MatchdaySubmissionDTO {
     @NotEmpty(message = "Debes enviar al menos una predicción")
     // Una jornada tiene unos pocos partidos; el tope solo frena peticiones desmesuradas.
     @Size(max = 200, message = "Demasiadas predicciones en una sola petición")
-    private List<@Valid MatchPredictionItemDTO> predictions;
+    private List<@NotNull(message = "Falta una predicción") @Valid MatchPredictionItemDTO> predictions;
 }
