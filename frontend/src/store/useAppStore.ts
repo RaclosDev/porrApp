@@ -25,6 +25,8 @@ import { safeLocal } from '../services/safeStorage';
 /** Equipo colocado en un hueco del cuadro (o la descripción del hueco, p. ej. "1º Grupo E"). */
 export interface BracketTeam {
   name: string;
+  /** Lo puso la app en un hueco de la primera ronda, no el usuario: el texto de ese hueco. */
+  auto?: string;
   [extra: string]: unknown;
 }
 

@@ -105,19 +105,17 @@ export function knownThirds(
 /**
  * En «solo eliminatorias», pone en los huecos los equipos que ya son primeros o segundos
  * matemáticamente y los terceros con cruce (`knownThirds`), salvo que ya estén en otro hueco.
- * Devuelve el cuadro nuevo, o null si no cambia nada.
+ * Con `refresh`, los que puso la app se cambian si se corrige quién pasa, salvo los ya elegidos para
+ * pasar de ronda. Devuelve el cuadro nuevo, o null si no cambia nada.
  */
 export function fillKnownQualifiers(
   state: BracketState,
   officialPoints: GroupStandings,
   groupOdds: GroupOdds | null | undefined,
   thirds: Record<string, string> = {},
+  refresh = false,
 ): BracketState | null {
   if (!officialPoints || Object.keys(officialPoints).length === 0) return null;
-  const hasAnyPlaceholder = r32Slots(state).some(
-    (m) => m.home?.name?.includes('º') || m.away?.name?.includes('º'),
-  );
-  if (!hasAnyPlaceholder) return null;
 
   const firstPlace: Record<string, string> = {};
   const secondPlace: Record<string, string> = {};
@@ -135,25 +133,41 @@ export function fillKnownQualifiers(
     });
   }
   const next = cloneBracket(state);
-  let changed = false;
-  const placed = new Set(firstRoundTeams(state));
-  const updateSlot = (slot: BracketTeam | null) => {
-    if (!slot?.name) return;
-    const group = slot.name.replace(/^[12]º Grupo /, '');
-    const known = slot.name.startsWith('1º Grupo ')
-      ? firstPlace[group]
-      : slot.name.startsWith('2º Grupo ')
-        ? secondPlace[group]
-        : thirds[slot.name];
-    if (!known || placed.has(known)) return;
-    slot.name = known;
-    changed = true;
+  const knownIn = (label: string): string | undefined => {
+    const group = label.replace(/^[12]º Grupo /, '');
+    if (label.startsWith('1º Grupo ')) return firstPlace[group];
+    return label.startsWith('2º Grupo ') ? secondPlace[group] : thirds[label];
   };
-  r32Slots(next).forEach((m) => {
-    updateSlot(m.home);
-    updateSlot(m.away);
+  const slots = r32Slots(next).flatMap((m) => [m.home, m.away]);
+  const before = slots.map((slot) => slot?.name);
+  if (refresh) {
+    const second = state[BRACKET_ROUNDS[firstRoundIndex(state) + 1]];
+    const advanced = [...(second?.left ?? []), ...(second?.right ?? [])].flatMap((m) => [
+      m.home?.name,
+      m.away?.name,
+    ]);
+    // Primero se vacían todos: dos equipos pueden cambiarse el hueco.
+    for (const slot of slots) {
+      const known = slot?.auto && knownIn(slot.auto);
+      if (!slot?.auto || !known || known === slot.name || advanced.includes(slot.name)) continue;
+      slot.name = slot.auto;
+    }
+  }
+  const placed = new Set(firstRoundTeams(next));
+  for (const slot of slots) {
+    const known = slot?.name && knownIn(slot.name);
+    if (!slot || !known || placed.has(known)) continue;
+    slot.auto = slot.name;
+    slot.name = known;
+    placed.add(known);
+  }
+  slots.forEach((slot, index) => {
+    // El que tocaba está en otro hueco que no se cambia: se queda el de antes.
+    const previous = before[index];
+    if (slot?.auto && slot.auto === slot.name && previous && !placed.has(previous))
+      slot.name = previous;
   });
-  return changed ? next : null;
+  return slots.some((slot, index) => slot?.name !== before[index]) ? next : null;
 }
 
 /** Coloca en la primera ronda a los clasificados de cada grupo y a los mejores terceros. */
