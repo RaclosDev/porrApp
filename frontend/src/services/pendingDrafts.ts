@@ -3,10 +3,15 @@
  * si no llega a guardarse, sale de aquí: al abrir la app, al volver la conexión y al salir de la pantalla,
  * sea de la liga que sea. Se carga aparte: el arranque no lo necesita.
  */
-import { onlineManager } from '@tanstack/react-query';
+import { onlineManager, type QueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { useAppStore } from '../store/useAppStore';
-import type { GrandPrixPicks, PredictionData, PredictionSummary } from '../types/api';
+import type {
+  GrandPrixPicks,
+  MatchdayPredictionInput,
+  PredictionData,
+  PredictionSummary,
+} from '../types/api';
 import { samePick } from '../components/grandPrix/grandPrix';
 import { chosenLater, chosenNow, lateChoice, type Choice } from '../utils/chosenAt';
 import { keepClosed } from '../utils/customBracketPrediction';
@@ -26,12 +31,9 @@ import {
   buildSubmission,
   discardedText,
   MAX_PER_REQUEST,
-  newerInRound,
-  onePickPerRound,
   OVERRIDDEN_TEXT,
+  sendableDraft,
   SURVIVOR_UNDO,
-  withoutClosed,
-  withoutRejected,
   withoutSaved,
   withSent,
 } from '../utils/unsentMatchday';
@@ -456,6 +458,32 @@ const readMatchday = (groupId: string, user: string): Draft => {
   }
 };
 
+/** Una elección por jornada: cambia qué se envía y qué queda guardado. Sin saberlo no se envía nada. */
+const isSurvivorLeague = async (groupId: string) =>
+  (
+    await queryClient.fetchQuery({
+      queryKey: queryKeys.group(groupId),
+      queryFn: () => fetchGroup(groupId),
+    })
+  ).poolFormat === 'SURVIVOR';
+
+/**
+ * Apunta en los partidos ya pedidos lo que el servidor acaba de guardar. Una petición de antes de guardar llegaría
+ * sin ello: se corta, y dice si la había, para pedir otra.
+ */
+export async function markSent(
+  client: QueryClient,
+  groupId: string,
+  items: MatchdayPredictionInput[],
+  survivor: boolean,
+): Promise<boolean> {
+  const queryKey = queryKeys.matchdayFixtures(groupId);
+  const cut = client.isFetching({ queryKey }) > 0;
+  await client.cancelQueries({ queryKey });
+  client.setQueriesData({ queryKey }, withSent(items, survivor));
+  return cut;
+}
+
 async function sendMatchday({ groupId, user, check }: Sending) {
   const write = (draft: Draft) => {
     // Superviviente: los huecos que dejó cambiar de partido no hace falta guardarlos.
@@ -467,21 +495,18 @@ async function sendMatchday({ groupId, user, check }: Sending) {
   };
   let lost = 0;
   let removed = 0;
-  let survivor = false;
   let eliminated = false;
   const send = async () => {
     if (unsentCount(readMatchday(groupId, user)) === 0) return;
-    const season = await fetchMatchdayFixtures(groupId, '');
+    const [season, survivor] = await Promise.all([
+      fetchMatchdayFixtures(groupId, ''),
+      isSurvivorLeague(groupId),
+    ]);
     check();
     if (season.length === 0) return;
-    const stored = readMatchday(groupId, user);
-    // Otro partido de la jornada elegido más tarde solo importa si vale uno por jornada.
-    if (!survivor && newerInRound(season, stored).size > 0) {
-      survivor = (await fetchGroup(groupId)).poolFormat === 'SURVIVOR';
-      check();
-    }
-    const all = withoutClosed(season, readMatchday(groupId, user));
-    const open = survivor ? withoutRejected(season, onePickPerRound(season, all), eliminated) : all;
+    const open = sendableDraft(season, readMatchday(groupId, user), { survivor, eliminated });
+    const refresh = () =>
+      queryClient.invalidateQueries({ queryKey: queryKeys.matchdayFixtures(groupId) });
     write(open.draft);
     lost += open.discarded;
     removed += open.removed ?? 0;
@@ -489,18 +514,19 @@ async function sendMatchday({ groupId, user, check }: Sending) {
     open.rejected?.forEach((text) => toast.error(text));
     if (open.overridden > 0) toast(OVERRIDDEN_TEXT, { id: 'overridden' });
     const items = buildSubmission(season, open.draft);
-    if (items.length === 0) return;
+    if (items.length === 0) {
+      // Manda lo del servidor, que puede no ser lo que se pidió la última vez.
+      void refresh();
+      return;
+    }
     for (let from = 0; from < items.length; from += MAX_PER_REQUEST) {
       const part = items.slice(from, from + MAX_PER_REQUEST);
       await submitMatchdayPredictions(groupId, part);
       check();
       write(withoutSaved(readMatchday(groupId, user), part));
-      queryClient.setQueriesData(
-        { queryKey: queryKeys.matchdayFixtures(groupId) },
-        withSent(part, survivor),
-      );
+      await markSent(queryClient, groupId, part, survivor);
+      void refresh();
     }
-    void queryClient.invalidateQueries({ queryKey: queryKeys.matchdayFixtures(groupId) });
     void queryClient.invalidateQueries({ queryKey: queryKeys.leaderboard(groupId) });
     void queryClient.invalidateQueries({ queryKey: queryKeys.myLeagueSummaries() });
   };
@@ -514,7 +540,7 @@ async function sendMatchday({ groupId, user, check }: Sending) {
       // superviviente, el borrador puede traer dos elecciones de una jornada u otra que ya no se admite.
       const league = await fetchGroup(groupId);
       check();
-      survivor = league.poolFormat === 'SURVIVOR';
+      const survivor = league.poolFormat === 'SURVIVOR';
       if (twoPicks && !survivor) throw error;
       if (survivor) {
         eliminated = (await fetchSurvivorStatus(groupId)).eliminated;

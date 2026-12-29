@@ -87,8 +87,17 @@ export default function PrizesDialog({ league, administers, onClose }: Props) {
   );
   const noun = roundNoun(rounds, leagueKind === 'fightCard');
 
+  /** Lo que se está guardando. */
+  const saving = useRef<Promise<unknown>>(undefined);
   const save = useMutation({
-    mutationFn: (change: PrizesChange) => savePrizes(queryClient, league.id, change),
+    mutationFn: (change: PrizesChange) => {
+      const request = savePrizes(queryClient, league.id, change);
+      saving.current = request;
+      return request;
+    },
+    onSettled: () => {
+      saving.current = undefined;
+    },
     onSuccess: (saved) => {
       queryClient.setQueryData(queryKey, saved);
       setForm(null);
@@ -124,8 +133,16 @@ export default function PrizesDialog({ league, administers, onClose }: Props) {
   };
 
   const asking = useRef(false);
-  /** Con algo escrito sin guardar, pregunta antes de cerrar. Dice si se ha cerrado. */
+  /** Con algo escrito sin guardar, pregunta antes de cerrar; si se está guardando, espera. Dice si se ha cerrado. */
   const close = async () => {
+    if (saving.current) {
+      const saved = await saving.current.then(
+        () => true,
+        () => false,
+      );
+      if (saved) onClose();
+      return saved;
+    }
     const message = unsavedChangesMessage(useUnsavedChangesStore.getState());
     if (message !== null) {
       if (asking.current) return false;
