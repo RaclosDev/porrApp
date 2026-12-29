@@ -271,8 +271,7 @@
     overflow-x: auto;
   }
 
-  .md-page.album-sheet,
-  .lb-matchday-panel.album-sheet {
+  .md-page.album-sheet {
     --paper-angle: 0.35deg;
   }
 
@@ -290,8 +289,7 @@
       --paper-angle: -0.2deg;
     }
 
-    .md-page.album-sheet,
-    .lb-matchday-panel.album-sheet {
+    .md-page.album-sheet {
       --paper-angle: 0.2deg;
     }
   }
@@ -646,15 +644,10 @@
     padding: 0;
   }
 
-  .paper-panel .table-container,
   .paper-panel .glass-panel,
   .paper-panel .last-match-card {
     background: transparent;
     border-color: var(--border-color);
-  }
-
-  .paper-panel .table-container {
-    border: none;
   }
 
   .paper-panel .leaderboard-table th {
@@ -828,28 +821,9 @@
     }
   }
 
-  /* Jornadas sobre papel: partidos como pegatinas, marcadores y 1X2 en tinta. */
-
-  .paper-panel .home-hero {
-    background: transparent;
-    border: none;
-    padding: 0;
-  }
-
-  .paper-panel .home-hero-pill {
-    background: transparent;
-    border-color: var(--ink);
-    color: var(--ink);
-  }
-
   .paper-panel .home-link-btn,
-  .paper-panel .home-hero-rules,
   .paper-panel .home-list-header a {
     color: var(--marker-ink);
-  }
-
-  .paper-panel .home-match-score {
-    color: var(--ink);
   }
 
   /* Barra inferior: la pestaña activa es una pegatina de papel, como el resto de pestañas. */
@@ -858,14 +832,9 @@
   }
 
   /* Jornadas y panel de jornada del ranking: todo lo que era blanco o cian pasa a tinta. */
-  .paper-panel .home-hero-title,
   .paper-panel .home-list-header h2,
-  .paper-panel .home-match-team,
   .paper-panel .md-page-header h1,
   .paper-panel .md-team-name,
-  .paper-panel .lb-matchday-select,
-  .paper-panel .lb-matchday-select option,
-  .paper-panel .lb-matchday-step,
   .paper-panel .md-round-select option {
     color: var(--ink);
   }
@@ -875,10 +844,6 @@
   }
 
   .paper-panel .md-badge.is-locked {
-    color: var(--miss);
-  }
-
-  .paper-panel .home-match-score.is-live {
     color: var(--miss);
   }
 
@@ -906,7 +871,6 @@
     background: rgb(var(--ink-rgb) / 0.08);
   }
 
-  .paper-panel .glass-btn.active,
   .paper-panel .primary-btn {
     background: var(--accent-fill) !important;
     border-color: var(--accent-fill) !important;

@@ -214,10 +214,6 @@
       display: flex;
       margin-top: 5px;
     }
-    .header-right > a {
-      order: 3;
-      margin: 0;
-    }
     .header-right > button {
       order: 4;
       margin: 0;
@@ -238,10 +234,6 @@
 
     .nav-links a {
       white-space: nowrap;
-    }
-
-    .nav-links button {
-      flex: 0 0 auto;
     }
 
     #view-bracket {

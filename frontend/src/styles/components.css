@@ -276,14 +276,6 @@
     z-index: 100;
   }
 
-  .top-bar h1 {
-    font-family: 'Inter', sans-serif;
-    font-size: 1.5rem;
-    font-weight: 800;
-    letter-spacing: 0.5px;
-    color: var(--text-main);
-  }
-
   .header-left {
     display: flex;
     align-items: center;
@@ -336,8 +328,7 @@
     display: none;
   }
 
-  .nav-links a,
-  .nav-links button {
+  .nav-links a {
     white-space: nowrap;
     flex-shrink: 0;
     border-radius: 10px;

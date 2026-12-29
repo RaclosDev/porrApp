@@ -287,11 +287,6 @@
     }
   }
 
-  .paper-panel .lb-matchday-select option {
-    background: var(--paper);
-    color: var(--ink);
-  }
-
   .paper-panel .standings-title,
   .paper-panel .standings-empty-title {
     color: var(--ink);

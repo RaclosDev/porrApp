@@ -672,9 +672,6 @@
  * salir de ella por sí solo: la cabecera entera va por encima de las hojas que la siguen
  * (póker, carreras), como en las demás ligas.
  */
-.home-hero.album-sheet {
-  z-index: 1;
-}
 .flat-panel .home-match-score {
   background: rgb(var(--ink-rgb) / 0.08);
 }
