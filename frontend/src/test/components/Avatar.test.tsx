@@ -57,6 +57,16 @@ describe('Avatar', () => {
     );
   });
 
+  it.each([
+    ['🍕 Amigos', '🍕'],
+    ['🇪🇸 Selección', '🇪🇸'],
+    ['ñoños', 'Ñ'],
+    ['', 'P'],
+  ])('sin imagen ni bandera, «%s» sale con su primer símbolo entero', (name, symbol) => {
+    render(<LeagueAvatar url={null} name={name} />);
+    expect(screen.getByText(symbol)).toBeInTheDocument();
+  });
+
   it('la imagen de liga cae al emoji de la competición', () => {
     render(<LeagueAvatar url={null} badge="🌍" />);
     expect(screen.getByText('🌍')).toBeInTheDocument();

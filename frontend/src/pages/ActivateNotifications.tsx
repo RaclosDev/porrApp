@@ -116,7 +116,10 @@ export default function ActivateNotifications() {
   useEffect(() => {
     if (!registering || !publicKey) return;
     syncThisDevice(publicKey).then(
-      () => setRegistered(true),
+      (done) =>
+        done
+          ? setRegistered(true)
+          : setError('El móvil aún no está listo para recibir avisos. Vuelve a intentarlo.'),
       (cause: unknown) => setError(errorMessage(cause, 'No se pudieron activar los avisos')),
     );
   }, [registering, publicKey]);

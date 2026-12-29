@@ -26,9 +26,9 @@ import java.util.List;
 public class PushNotificationLogService {
 
     static final Duration RETENTION = Duration.ofDays(30);
-    /** Con dos al día, taparían los que cuentan algo. */
-    private static final List<String> DAILY_NUDGES =
-            List.of(AndroidDailyNudge.LUNCH.title(), AndroidDailyNudge.EVENING.title());
+    /** Con dos al día, taparían los que cuentan algo. El último es el título que tuvo el de la noche. */
+    private static final List<String> DAILY_NUDGES = List.of(
+            AndroidDailyNudge.LUNCH.title(), AndroidDailyNudge.EVENING.title(), "Hoy aún no has entrado");
     private static final int MAX_TITLE = 255;
     private static final int MAX_BODY = 500;
 
