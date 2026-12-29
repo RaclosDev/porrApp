@@ -41,10 +41,15 @@ function positionNote(data: PredictionData, team: string): string {
   return 'Lo pone 4º';
 }
 
+/** Predicciones que rellenaron los grupos: sobre ellas se cuentan los puestos. */
+const withGroups = (entries: GroupStageEntry[]) =>
+  entries.filter((entry) => groupLists(entry.data).length > 0);
+
 export interface PositionRow {
   id: GroupPosition;
   label: string;
   count: number;
+  total: number;
   percent: number;
   status: RealStatus;
 }
@@ -55,13 +60,15 @@ export function positionRows(
   team: string,
   tournament: GroupStageTournament,
 ): PositionRow[] {
+  const asked = withGroups(entries);
   return GROUP_POSITIONS.map((position) => {
-    const count = entries.filter((entry) => hasPosition(entry.data, team, position)).length;
+    const count = asked.filter((entry) => hasPosition(entry.data, team, position)).length;
     return {
       id: position,
       label: POSITION_LABEL[position],
       count,
-      percent: percent(count, entries.length),
+      total: asked.length,
+      percent: percent(count, asked.length),
       status: tournament.positionStatus(team, position),
     };
   });
@@ -73,7 +80,7 @@ export function positionPickers(
   team: string,
   position: GroupPosition,
 ): { yes: GroupStageEntry[]; no: { entry: GroupStageEntry; note: string }[] } {
-  const sorted = [...entries].sort((a, b) => byName(a.name, b.name));
+  const sorted = withGroups(entries).sort((a, b) => byName(a.name, b.name));
   return {
     yes: sorted.filter((entry) => hasPosition(entry.data, team, position)),
     no: sorted
@@ -87,6 +94,8 @@ interface GroupWinnerPick {
   /** Primero más elegido del grupo. */
   team: string;
   count: number;
+  /** Predicciones que rellenaron el grupo. */
+  total: number;
   percent: number;
   /** 1º real, si el grupo ha terminado. */
   real: string | null;
@@ -108,14 +117,15 @@ export function groupWinnerPicks(
     }
   }
   return [...byGroup.keys()].sort(byName).map((group) => {
-    const [team, count] = [...byGroup.get(group)!].sort(
-      (a, b) => b[1] - a[1] || byName(a[0], b[0]),
-    )[0];
+    const counts = [...byGroup.get(group)!];
+    const total = counts.reduce((sum, [, count]) => sum + count, 0);
+    const [team, count] = counts.sort((a, b) => b[1] - a[1] || byName(a[0], b[0]))[0];
     return {
       group,
       team,
       count,
-      percent: percent(count, entries.length),
+      total,
+      percent: percent(count, total),
       real: tournament.groupWinner(group),
     };
   });

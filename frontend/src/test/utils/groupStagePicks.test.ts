@@ -64,9 +64,9 @@ const tournament = groupStageTournament(
 describe('puestos de la fase de grupos', () => {
   it('cuenta en cuántas predicciones acaba el equipo en cada puesto y si fue así', () => {
     expect(positionRows(entries, 'España', tournament)).toEqual([
-      { id: 'first', label: '1.º de grupo', count: 2, percent: 67, status: 'yes' },
-      { id: 'second', label: '2.º de grupo', count: 0, percent: 0, status: 'no' },
-      { id: 'third', label: 'Pasa como 3º', count: 1, percent: 33, status: 'no' },
+      { id: 'first', label: '1.º de grupo', count: 2, total: 3, percent: 67, status: 'yes' },
+      { id: 'second', label: '2.º de grupo', count: 0, total: 3, percent: 0, status: 'no' },
+      { id: 'third', label: 'Pasa como 3º', count: 1, total: 3, percent: 33, status: 'no' },
     ]);
     // Tercero que no está entre los que pasan: no cuenta como «pasa como 3º».
     expect(positionRows(entries, 'Perú', tournament)[2]).toMatchObject({ count: 0, status: 'no' });
@@ -91,8 +91,8 @@ describe('puestos de la fase de grupos', () => {
 
   it('elige el primero más votado de cada grupo y lo compara con el real', () => {
     expect(groupWinnerPicks(entries, tournament)).toEqual([
-      { group: 'A', team: 'España', count: 2, percent: 67, real: 'España' },
-      { group: 'B', team: 'Francia', count: 2, percent: 67, real: 'Francia' },
+      { group: 'A', team: 'España', count: 2, total: 3, percent: 67, real: 'España' },
+      { group: 'B', team: 'Francia', count: 2, total: 3, percent: 67, real: 'Francia' },
     ]);
     const unplayed = groupStageTournament(official, {}, false);
     expect(groupWinnerPicks(entries, unplayed).map((pick) => pick.real)).toEqual([null, null]);
@@ -122,8 +122,8 @@ describe('pichichi más elegido', () => {
   it('junta los que solo cambian en tildes y usa la grafía más repetida', () => {
     const scorers = rankScorers([...entries, { data: bracket({}) }, { data: { scorer: ' ' } }]);
     expect(scorers).toEqual([
-      { name: 'Kylian Mbappe', count: 3, percent: 60 },
-      { name: 'Harry Kane', count: 1, percent: 20 },
+      { name: 'Kylian Mbappe', count: 3, total: 4, percent: 75 },
+      { name: 'Harry Kane', count: 1, total: 4, percent: 25 },
     ]);
     expect(isRealScorer('kylian mbappe', ['Kylian Mbappé'])).toBe(true);
     expect(isRealScorer('Mbappé', ['Kylian Mbappé'])).toBe(false);

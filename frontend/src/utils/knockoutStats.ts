@@ -229,7 +229,7 @@ export function rankRound(
   for (const entry of entries) {
     (entry.picks[round] ?? []).forEach((team, position) => {
       if (!team || byes.has(team)) return;
-      const positions = slots.get(team) ?? new Set<number>();
+      const positions = slots.get(team) ?? new Set(field.slots(team, round));
       slots.set(team, positions.add(position));
     });
   }

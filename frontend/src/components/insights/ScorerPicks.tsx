@@ -37,7 +37,7 @@ export default function ScorerPicks({
               key={scorer.name}
               label={scorer.name}
               count={scorer.count}
-              total={entries.length}
+              total={scorer.total}
               percent={scorer.percent}
               status={finished ? (hit ? 'yes' : 'no') : 'pending'}
               statusText={{ yes: 'Fue el pichichi', no: 'No fue el pichichi' }}
