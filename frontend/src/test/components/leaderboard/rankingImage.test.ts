@@ -52,7 +52,7 @@ it('pone los tres primeros puestos en cromos, con los empates juntos, y el resto
   expect(texts).toEqual(expect.arrayContaining(['PORRA LALIGA', 'Clasificación: La Oficina']));
   expect(texts).toEqual(expect.arrayContaining(['CARLOS', '150 pts', '1.º', 'EMPATE', '120 pts']));
   // Los que empatan salen con su nombre y sus letras, no con las de «Empate».
-  expect(texts.join('|')).toMatch(/Elena ·.*Jokin/);
+  expect(texts.join('|')).toMatch(/Elena y Jokin/);
   expect(texts).toEqual(expect.arrayContaining(['El', 'Jo']));
   expect(texts).not.toContain('Em');
   // La fila larga se corta y conserva sus puntos en la misma línea.
@@ -74,4 +74,11 @@ it('un nombre largo sin espacios se parte y no se sale de su cromo', async () =>
   expect(pieces.join('')).toBe(name.toUpperCase());
   // El primero mide 220 con 34 de margen, y cada letra de la prueba, 10.
   pieces.forEach((piece) => expect(piece.length * 10).toBeLessThanOrEqual(186));
+});
+
+it('un empate de muchos cuenta los que no caben, como en pantalla', async () => {
+  await draw(Array.from({ length: 50 }, (_, i) => row(i, `P${i}`, 9, 1)));
+  expect(texts).toContain('+48');
+  expect(texts.join(' ')).toMatch(/P0, P1 y 48\s+más/);
+  expect(texts.join(' ')).not.toContain('P2');
 });
