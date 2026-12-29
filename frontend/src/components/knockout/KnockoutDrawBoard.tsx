@@ -22,7 +22,7 @@ import {
   seriesScore,
   seriesWins,
 } from '../../utils/nbaPlayoffs';
-import { resultNote } from '../../utils/matchday';
+import { tieNote } from '../../utils/matchday';
 import { isUnpickedTie } from '../../utils/knockoutRounds';
 
 const SPAIN = 'Europe/Madrid';
@@ -304,13 +304,7 @@ export default function KnockoutDrawBoard({
       when = legs[0] && <span>{formatDate(legs[0].date)}</span>;
     }
     // Un 1-1 con un equipo clasificado no se entiende sin decir cómo se decidió.
-    // La vuelta se juega en casa del otro: los penaltis, con los de quien pasa primero.
-    const note =
-      !series && tie.winner
-        ? resultNote(legs.at(-1)?.displayClock)?.replace(/^(\d+)-(\d+)/, (_, one, two) =>
-            [Number(one), Number(two)].sort((left, right) => right - left).join('-'),
-          )
-        : null;
+    const note = !series && tie.winner ? tieNote(legs.at(-1)?.displayClock) : null;
     return (
       <p className="knockout-tie-legs">
         {when}

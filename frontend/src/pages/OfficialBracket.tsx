@@ -1,4 +1,5 @@
 import PaperLoading from '../components/PaperLoading';
+import { tieNote } from '../utils/matchday';
 import { isLiveMatch } from '../utils/homeMatches';
 import LeagueLoadState from '../components/LeagueLoadState';
 import { useState, useMemo, type CSSProperties, type ReactNode } from 'react';
@@ -177,6 +178,8 @@ function GroupStageOfficialBracket() {
         const winner = m.finished ? matchWinner(m) : null;
         const isWinner = matchTeamNames(winner, name);
         const decided = Boolean(winner);
+        // Cómo se decidió, una vez por cruce y sobre la línea que separa a los dos: no quita sitio al nombre.
+        const note = decided && isHome && tieNote(m.displayClock);
         if (decided) outcomeClass = isWinner ? 'is-won' : 'is-out';
         scoreContent = (
           <>
@@ -184,6 +187,7 @@ function GroupStageOfficialBracket() {
             <span className="team-slot-score">
               <AnimatedNumber value={score} />
             </span>
+            {note && <small className="team-slot-note">{note}</small>}
           </>
         );
       }
