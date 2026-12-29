@@ -141,10 +141,11 @@ export function mergeKnockoutDraft(
   const server = alignedWith(rounds, saved?.customRounds, saved?.customSeriesGames);
   const mine = alignedWith(rounds, draft.picks, draft.games);
   const base = parse(draft.base);
-  const known = [base, ...(draft.sent ?? []).map(parse)];
+  const sent = (draft.sent ?? []).map(parse);
+  const known = [base, ...sent];
   const text = ({ picks, games }: typeof mine) => JSON.stringify([picks, games]);
   const undone = undoneElsewhere(
-    { base: text(base), baseAt: draft.baseAt, sent: known.map(text) },
+    { base: text(base), baseAt: draft.baseAt, sent: sent.map(text) },
     text(server),
     savedAt,
   );
