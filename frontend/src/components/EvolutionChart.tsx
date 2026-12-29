@@ -192,10 +192,11 @@ export default function EvolutionChart({
   if (drawsKnockouts && groupId != null && (loadingLogs || (!lock.state && !lock.failed)))
     return <PaperLoading embedded label="Cargando gráfica" />;
 
-  // Sin rondas ni puntos sería un punto suelto. En una temporada puede haber jornadas jugadas sin puntuar.
+  // Sin rondas ni puntos sería un punto suelto. Puede haber jornadas o cruces jugados sin puntuar.
   if (
     activeStages.length < 2 &&
     !activeStages[0]?.gameIds?.length &&
+    activeStages[0]?.mIdx == null &&
     rows.every((row) => !Number(row.points.total))
   )
     return (

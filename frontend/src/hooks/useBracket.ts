@@ -408,6 +408,7 @@ export function useBracket(latestSaved?: PredictionSummary) {
     },
     hydrationFailed: hydration.failed,
     hydrationPending: bracketPending,
+    unsent: hydration.unsent,
     retryHydration: hydration.retry,
     hasUnsavedChanges,
     saving,
