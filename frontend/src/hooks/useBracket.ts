@@ -28,6 +28,7 @@ import {
 } from '../utils/bracketEdits';
 import { isApiError } from '../services/apiError';
 import type { PredictionSummary } from '../types/api';
+import { missingBracketPicks } from '../utils/bracketMissing';
 import { celebrate } from '../utils/celebrate';
 import { WORLD_CUP_2026_FORMAT } from '../utils/firstKnockoutRound';
 import {
@@ -83,6 +84,8 @@ export function useBracket(latestSaved?: PredictionSummary) {
   const [savedPredictionId, setSavedPredictionId] = useState<string | null>(null);
   // Lo tocado desde la última vez que se guardó: el borrador local no llega a la liga hasta guardar.
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  // Ya se llegó al campeón: si después se vacía algo, se dice. Mientras se rellena, no.
+  const [crowned, setCrowned] = useState(false);
   const [savedGroupsDraft, setSavedGroupsDraft] = useState<Record<string, GroupSelection>>(() =>
     readGroupsDraft(activeGroupId, userId),
   );
@@ -99,6 +102,7 @@ export function useBracket(latestSaved?: PredictionSummary) {
     setPredictionName('');
     setSavedPredictionId(null);
     setHasUnsavedChanges(false);
+    setCrowned(false);
   }
   const navigate = useNavigate();
 
@@ -202,6 +206,7 @@ export function useBracket(latestSaved?: PredictionSummary) {
   const setR32Team = (teamName: string, side: Side, matchIndex: number, isHome: boolean) => {
     setBracketState(replaceR32Team(bracketState, teamName, side, matchIndex, isHome));
     markEdited();
+    if (bracketState.champion) setCrowned(true);
   };
 
   const advanceTeam = (
@@ -213,6 +218,7 @@ export function useBracket(latestSaved?: PredictionSummary) {
     const next = advanceBracketWinner(bracketState, team, side, roundIndex, matchIndex);
     setBracketState(next);
     markEdited();
+    if (bracketState.champion) setCrowned(true);
     // Quedar con campeón es el hito del cuadro: papelitos una vez por liga.
     if (next.champion && !bracketState.champion) {
       celebrate({ key: `bracket:${activeGroupId}:${userId}:champion` });
@@ -229,6 +235,23 @@ export function useBracket(latestSaved?: PredictionSummary) {
     markEdited();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+  const missing = useMemo(
+    () =>
+      missingBracketPicks(
+        buildBracketPrediction({
+          state: bracketState,
+          userName: '',
+          predictionName: '',
+          topScorer: '',
+          groups: {},
+          thirds: [],
+          knockoutsOnly: true,
+        }),
+        format.thirdPlaceMatch,
+      ),
+    [bracketState, format.thirdPlaceMatch],
+  );
 
   const generatePredictionData = async () => {
     if (!predictionName.trim()) {
@@ -299,7 +322,7 @@ export function useBracket(latestSaved?: PredictionSummary) {
       }
     };
     try {
-      if (await send()) toast.success('Porra guardada.');
+      if (await send()) toast.success(missing ? `Porra guardada. ${missing}.` : 'Porra guardada.');
       fetchData();
     } catch (e) {
       toast.error(errorMessage(e, 'No se pudo guardar la porra. Inténtalo de nuevo.'));
@@ -388,6 +411,8 @@ export function useBracket(latestSaved?: PredictionSummary) {
     retryHydration: hydration.retry,
     hasUnsavedChanges,
     saving,
+    /** Qué falta en un cuadro que ya se había guardado o completado; vacío mientras se rellena. */
+    missing: savedPredictionId || latestSaved?.data || crowned ? missing : '',
     isKnockoutsOnly,
     allTeams,
     isInitialState,

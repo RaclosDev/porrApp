@@ -193,6 +193,26 @@ describe('useBracket: guardar la porra', () => {
     await act(() => result.current.generatePredictionData());
 
     expect(vi.mocked(api.createPrediction).mock.calls[0][0].champion).toBeNull();
+    expect(toast.success).toHaveBeenCalledWith('Porra guardada. Falta el campeón.');
+  });
+
+  it('cambiar un cruce que vacía otros dice lo que falta, al tocar y al guardar', async () => {
+    const { result, rerender } = namedEditor();
+    expect(result.current.missing).toBe('');
+
+    act(() => result.current.advanceTeam({ name: 'left1' }, 'left', 0, 0));
+    context.bracketState = lastBracket();
+    rerender();
+    expect(result.current.missing).toBe('Faltan 3 cruces y el campeón');
+
+    await act(() => result.current.generatePredictionData());
+    expect(toast.success).toHaveBeenCalledWith('Porra guardada. Faltan 3 cruces y el campeón.');
+  });
+
+  it('mientras se rellena por primera vez no dice lo que falta', () => {
+    context.bracketState = { ...completedBracket(), champion: null };
+    const { result } = namedEditor();
+    expect(result.current.missing).toBe('');
   });
 
   it('pide el pichichi solo en las ligas que lo puntúan', async () => {

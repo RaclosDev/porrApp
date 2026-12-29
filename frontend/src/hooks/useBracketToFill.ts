@@ -1,5 +1,6 @@
 import { useActiveLeague, useLeagueMatches, useSession } from '../context/leagueData';
 import { BRACKET_KINDS } from '../context/leagueKind';
+import { missingBracketPicks } from '../utils/bracketMissing';
 import { isUnpickedTie, KNOCKOUT_ROUNDS } from '../utils/knockoutRounds';
 import { useCustomLock, useLateEntryClosed } from './useCustomLock';
 import { useMyLeaguePrediction, useMyPredictionLoad } from './useLeaguePredictions';
@@ -23,6 +24,10 @@ export function useBracketToFill(): boolean {
     leagueKind === 'customBracket' &&
     Boolean(prediction?.data) &&
     (!savedRounds?.length || savedRounds.some((round) => round.some((pick) => !pick)));
+  // Cuadro oficial: corregir un cruce vacía los siguientes, y se puede guardar así.
+  const halfDone =
+    leagueKind === 'groupStage' &&
+    Boolean(prediction?.data && missingBracketPicks(prediction.data));
   const lock = useCustomLock((drawn || unfinished) && prediction?.data ? activeGroupId : null);
   if (
     !isAuthenticated ||
@@ -33,7 +38,7 @@ export function useBracketToFill(): boolean {
     return false;
   if (loading || load.loading || load.failed) return false;
   // En la temporada completa la porra también son sus jornadas, que no van en el cuadro.
-  if (leagueKind === 'season' ? prediction : prediction?.data) {
+  if (!halfDone && (leagueKind === 'season' ? prediction : prediction?.data)) {
     if (unfinished)
       return (
         Boolean(lock.state) &&
