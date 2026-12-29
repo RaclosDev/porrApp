@@ -10,8 +10,8 @@ public interface PokerSessionRepository extends JpaRepository<PokerSession, Long
     @org.springframework.data.jpa.repository.Query("select distinct s.leagueId from PokerSession s where s.startedAt is not null and s.closedAt is null")
     List<Long> findRunningLeagueIds();
 
-    /** Del más reciente al más antiguo; el mismo día, por la hora anunciada (sin hora cuenta como el último del día). */
-    List<PokerSession> findByLeagueIdAndClosedAtIsNotNullOrderByScheduledOnDescStartTimeDescIdDesc(Long leagueId);
+    /** Del más reciente al más antiguo; el mismo día, por cuándo se cerraron. */
+    List<PokerSession> findByLeagueIdAndClosedAtIsNotNullOrderByScheduledOnDescClosedAtDescIdDesc(Long leagueId);
 
     List<PokerSession> findByLeagueIdAndClosedAtIsNullOrderByScheduledOnAscStartTimeAscIdAsc(Long leagueId);
 
@@ -36,5 +36,5 @@ public interface PokerSessionRepository extends JpaRepository<PokerSession, Long
             order by case when s.startedAt is null then 1 else 0 end, s.scheduledOn, s.startTime, s.id""")
     List<Object[]> findUpcoming(java.util.Collection<Long> leagueIds, java.time.LocalDate today);
 
-    List<PokerSession> findByLeagueIdInOrderByScheduledOnAscStartTimeAscIdAsc(java.util.Collection<Long> leagueIds);
+    List<PokerSession> findByLeagueIdInOrderByScheduledOnAscClosedAtAscStartTimeAscIdAsc(java.util.Collection<Long> leagueIds);
 }

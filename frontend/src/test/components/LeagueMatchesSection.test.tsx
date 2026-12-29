@@ -1,6 +1,6 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import LeagueMatchesSection from '../../components/groups/LeagueMatchesSection';
 import type { Group, MatchSelectionView, SelectableMatch } from '../../types/api';
 import { confirmAction } from '../../utils/confirmAction';
@@ -151,6 +151,46 @@ describe('LeagueMatchesSection', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Guardar partidos' }));
 
     await waitFor(() => expect(confirmAction).toHaveBeenCalled());
+    expect(api.saveMatchSelection).not.toHaveBeenCalled();
+  });
+
+  it('sin red lo dice enseguida, devuelve el foco y no lo envía al volver', async () => {
+    renderSection();
+    fireEvent.click(await screen.findByRole('button', { name: 'Elegir partidos' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /Local 3/ }));
+    const save = screen.getByRole('button', { name: 'Guardar partidos' });
+    onlineManager.setOnline(false);
+    let fail!: () => void;
+    api.fetchMatchSelection.mockImplementationOnce(
+      () => new Promise((_, reject) => (fail = () => reject(new Error('Sin conexión.')))),
+    );
+    try {
+      save.focus();
+      fireEvent.click(save);
+      await waitFor(() => expect(save).toBeDisabled());
+      // El navegador quita el foco de un botón apagado; jsdom, no.
+      save.blur();
+      act(() => fail());
+      expect(await screen.findByText('Sin conexión.')).toBeInTheDocument();
+      expect(save).toHaveFocus();
+    } finally {
+      await act(async () => onlineManager.setOnline(true));
+    }
+    expect(api.saveMatchSelection).not.toHaveBeenCalled();
+  });
+
+  it('si se cierra mientras lo comprueba, no lo envía', async () => {
+    const { unmount } = renderSection();
+    fireEvent.click(await screen.findByRole('button', { name: 'Elegir partidos' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /Local 3/ }));
+    let arrive!: () => void;
+    api.fetchMatchSelection.mockImplementationOnce(
+      () => new Promise((resolve) => (arrive = () => resolve(VIEW))),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar partidos' }));
+    unmount();
+    await act(async () => arrive());
+
     expect(api.saveMatchSelection).not.toHaveBeenCalled();
   });
 

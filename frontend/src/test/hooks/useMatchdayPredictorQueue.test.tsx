@@ -243,6 +243,88 @@ describe('cola de predicciones: toda la liga', () => {
   });
 });
 
+describe('superviviente: elecciones que el servidor ya no admite', () => {
+  const pick = { homeScore: '', awayScore: '', sign: '1' };
+  const alive = { eliminated: false, survived: 0, eliminatedRound: null, missed: false, picks: [] };
+  /** Como el servidor: rechaza el envío entero por una sola elección que no valga. */
+  const strict = (items: MatchdayPredictionInput[]) => {
+    for (const { matchId, sign } of items) {
+      const own = server.find((f) => f.matchId === matchId)!;
+      const teamOf = (f: MatchdayFixture, s: string | null) =>
+        s === '1' ? f.homeTeamId : s === '2' ? f.awayTeamId : null;
+      for (const f of server) {
+        if (f.matchId === matchId || !f.predSign) continue;
+        if (f.round === own.round && f.locked) throw new ApiError(409, 'ya está cerrada');
+        if (f.round !== own.round && teamOf(f, f.predSign) === teamOf(own, sign))
+          throw new ApiError(409, 'Ya elegiste ese equipo');
+      }
+    }
+    return save(items);
+  };
+  beforeEach(() => {
+    context.activeGroupPoolFormat = 'SURVIVOR';
+    server = server.map((f) => ({ ...f, homeTeamId: f.matchId * 10, awayTeamId: 99 }));
+    vi.mocked(api.fetchSurvivorStatus).mockResolvedValue(alive);
+    vi.mocked(api.submitMatchdayPredictions).mockImplementation(async (_id, items) =>
+      strict(items),
+    );
+  });
+
+  it.each(['LIVE', 'CANCELLED'])(
+    'con tu partido %s no se puede elegir otro, y uno atascado se descarta y sale el resto',
+    async (status) => {
+      change(1, { predSign: '1', locked: true, status });
+      localStorage.setItem(DRAFT_KEY, JSON.stringify({ 2: pick, 3: pick }));
+
+      const { result } = await open();
+
+      expect(result.current.survivorPickClosed).toBe(true);
+      await waitFor(() => expect(signs()).toEqual({ 1: '1', 3: '1' }));
+      await waitFor(() => expect(stored()).toEqual({}));
+      expect(result.current.predictionFor(2).sign).toBe('');
+      expect(result.current.saveStatus).not.toBe('error');
+      expect(toast.error).toHaveBeenCalledWith(
+        'Local 2 no se guardó: tu elección de Jornada 13 ya estaba cerrada.',
+      );
+      act(() => result.current.setSelectedRound('Jornada 14'));
+      await waitFor(() => expect(result.current.survivorPickClosed).toBe(false));
+    },
+  );
+
+  it('un equipo usado desde otro móvil se descarta con su motivo y sale el resto', async () => {
+    server.push(match(5, 'Jornada 15', { homeTeamId: 20, awayTeamId: 98 }));
+    const { result } = await open();
+    change(5, { predSign: '1' });
+    localStorage.setItem(DRAFT_KEY, JSON.stringify({ 3: pick }));
+    act(() => result.current.handleSurvivorPick(2, '1'));
+
+    await waitFor(() => expect(signs()).toEqual({ 3: '1', 5: '1' }));
+    await waitFor(() => expect(stored()).toEqual({}));
+    expect(toast.error).toHaveBeenCalledTimes(1);
+    expect(toast.error).toHaveBeenCalledWith('Local 2 no se guardó: ya lo elegiste en Jornada 15.');
+  });
+
+  it('eliminado desde otro sitio: se dice y no se queda atascado', async () => {
+    const { result } = await open();
+    vi.mocked(api.fetchSurvivorStatus).mockResolvedValue({ ...alive, eliminated: true });
+    vi.mocked(api.submitMatchdayPredictions).mockRejectedValue(new ApiError(409, 'eliminado'));
+    act(() => result.current.handleSurvivorPick(2, '1'));
+
+    await waitFor(() => expect(stored()).toEqual({}));
+    expect(toast.error).toHaveBeenCalledWith('Local 2 no se guardó: ya estás eliminado.');
+    await waitFor(() => expect(result.current.survivor?.eliminated).toBe(true));
+  });
+
+  it('si no se sabe por qué lo rechaza, la elección se conserva y se enseña el error', async () => {
+    const { result } = await open();
+    vi.mocked(api.submitMatchdayPredictions).mockRejectedValue(new ApiError(409, 'otro motivo'));
+    act(() => result.current.handleSurvivorPick(2, '1'));
+
+    await waitFor(() => expect(result.current.saveErrorMsg).toBe('otro motivo'));
+    expect(stored()).toMatchObject({ 2: { sign: '1' } });
+  });
+});
+
 describe('cola de predicciones: partidos cerrados', () => {
   it('un partido recién cerrado se descarta con aviso y los demás se guardan', async () => {
     const { result } = await open();

@@ -944,7 +944,9 @@ class PokerLeagueIntegrationTest {
         var opened = decode(send("POST", path + "/sessions", creator, first), 201).upcoming();
         assertThat(other.get()).isEqualTo(201);
         var corrected = new CreateSession(LocalDate.of(2026, 12, 19), settings, null, null, key);
-        var repeated = decode(send("POST", path + "/sessions", creator, corrected), 201).upcoming();
+        var answer = decode(send("POST", path + "/sessions", creator, corrected), 201);
+        var repeated = answer.upcoming();
+        assertThat(answer.openedId()).isEqualTo(opened.getFirst().id());
         assertThat(repeated).singleElement().satisfies(session -> {
             assertThat(session.id()).isEqualTo(opened.getFirst().id());
             assertThat(session.date()).isEqualTo(corrected.date());
@@ -958,8 +960,10 @@ class PokerLeagueIntegrationTest {
         });
         // Otra clave, o ninguna (web antigua), sí es otro torneo.
         decode(send("POST", path + "/sessions", creator, new CreateSession(corrected.date(), settings, null, null, UUID.randomUUID())), 201);
-        assertThat(decode(send("POST", path + "/sessions", creator, new CreateSession(corrected.date(), settings)), 201)
-                .upcoming()).hasSize(3);
+        var third = decode(send("POST", path + "/sessions", creator, new CreateSession(corrected.date(), settings)), 201);
+        assertThat(third.upcoming()).hasSize(3);
+        assertThat(third.openedId()).isEqualTo(third.upcoming().stream().mapToLong(Session::id).max().orElseThrow());
+        assertThat(decode(send("GET", path, creator, null), 200).openedId()).isNull();
     }
 
     @Test
@@ -1057,7 +1061,7 @@ class PokerLeagueIntegrationTest {
     }
 
     @Test
-    void theSameDayGoesByTimeNotByWhichWasCreatedFirst() throws Exception {
+    void openTournamentsOfTheSameDayGoByTimeAndClosedOnesByWhenTheyWereClosed() throws Exception {
         var creator = user("Horas");
         var league = decode(send("POST", "/api/poker", creator, new CreateLeague("Horas", UUID.randomUUID())), 201);
         String path = "/api/poker/" + league.id();
@@ -1069,7 +1073,8 @@ class PokerLeagueIntegrationTest {
         var open = decode(send("GET", path, creator, null), 200).upcoming();
         assertThat(open).extracting(Session::time)
                 .containsExactly(java.time.LocalTime.of(17, 0), java.time.LocalTime.of(22, 0), null);
-        for (var session : open) {
+        // Se cierran sin seguir la hora: primero el que no la tiene y al final el de las 17.
+        for (var session : List.of(open.get(2), open.get(1), open.get(0))) {
             String tournament = path + "/sessions/" + session.id();
             decode(send("PUT", tournament + "/attendance", creator, new Attendance(null, true)), 200);
             var ready = decode(send("POST", tournament + "/guests", creator, new Guest("Rival " + session.id())), 201)
@@ -1080,7 +1085,7 @@ class PokerLeagueIntegrationTest {
             send("POST", tournament + "/commands", creator, new Command(Action.CLOSE, won.revision(), null));
         }
         assertThat(history(send("GET", path + "/history", creator, null))).extracting(Session::time)
-                .containsExactly(null, java.time.LocalTime.of(22, 0), java.time.LocalTime.of(17, 0));
+                .containsExactly(java.time.LocalTime.of(17, 0), java.time.LocalTime.of(22, 0), null);
     }
 
     private String newTournament(String path, UserAccount creator) throws Exception {

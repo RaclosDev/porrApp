@@ -29,6 +29,7 @@ import {
   onePickPerRound,
   OVERRIDDEN_TEXT,
   withoutClosed,
+  withoutRejected,
   withoutSaved,
   withSent,
 } from '../utils/unsentMatchday';
@@ -39,6 +40,7 @@ import {
   fetchGroup,
   fetchMatchdayFixtures,
   fetchMe,
+  fetchSurvivorStatus,
   saveGrandPrixPick,
   submitMatchdayPredictions,
 } from './api';
@@ -185,6 +187,8 @@ export function submitBracket(
   groupId: string,
   user: string,
   data: PredictionData,
+  /** En cuanto el servidor lo confirma, antes de volver a leer nada. */
+  onSaved?: () => void,
 ): Promise<void> {
   const key = draftKey(kind, groupId, user);
   const read = () => readJsonDraft(kind, groupId, user) as BracketDraft | undefined;
@@ -216,11 +220,10 @@ export function submitBracket(
             base: baseOf(kind, data),
             sent: undefined,
           });
-        await Promise.all([
-          queryClient.invalidateQueries({ queryKey: queryKeys.myPredictions() }),
-          queryClient.invalidateQueries({ queryKey: queryKeys.leaderboard(groupId) }),
-          queryClient.invalidateQueries({ queryKey: queryKeys.myLeagueSummaries() }),
-        ]);
+        onSaved?.();
+        void queryClient.invalidateQueries({ queryKey: queryKeys.leaderboard(groupId) });
+        void queryClient.invalidateQueries({ queryKey: queryKeys.myLeagueSummaries() });
+        await queryClient.invalidateQueries({ queryKey: queryKeys.myPredictions() });
         const stored = storedBase(kind, groupId);
         if (stored === undefined || stored === mine) return;
         // El servidor ha mezclado lo de otro dispositivo: la pantalla lo enseña si no se está cambiando nada más.
@@ -331,6 +334,7 @@ async function sendMatchday({ groupId, user, check }: Sending) {
   let lost = 0;
   let removed = 0;
   let survivor = false;
+  let eliminated = false;
   const send = async () => {
     if (unsentCount(readMatchday(groupId, user)) === 0) return;
     const season = await fetchMatchdayFixtures(groupId, '');
@@ -343,10 +347,11 @@ async function sendMatchday({ groupId, user, check }: Sending) {
       check();
     }
     const all = withoutClosed(season, readMatchday(groupId, user));
-    const open = survivor ? onePickPerRound(season, all) : all;
+    const open = survivor ? withoutRejected(season, onePickPerRound(season, all), eliminated) : all;
     write(open.draft);
     lost += open.discarded;
     removed += open.removed ?? 0;
+    open.rejected?.forEach((text) => toast.error(text));
     if (open.overridden > 0) toast(OVERRIDDEN_TEXT, { id: 'overridden' });
     const items = buildSubmission(season, open.draft);
     if (items.length === 0) return;
@@ -368,11 +373,15 @@ async function sendMatchday({ groupId, user, check }: Sending) {
       const twoPicks = isApiError(error, 400);
       if (!twoPicks && !isApiError(error, 409)) throw error;
       // O se cerró un partido justo entonces (sin él, el resto se puede enviar) o la liga entera. En
-      // superviviente, el borrador puede traer dos elecciones de una jornada.
+      // superviviente, el borrador puede traer dos elecciones de una jornada u otra que ya no se admite.
       const league = await fetchGroup(groupId);
       check();
       survivor = league.poolFormat === 'SURVIVOR';
       if (twoPicks && !survivor) throw error;
+      if (survivor) {
+        eliminated = (await fetchSurvivorStatus(groupId)).eliminated;
+        check();
+      }
       if (league.isLocked) {
         lost += unsentCount(readMatchday(groupId, user));
         removeDraft('matchday', groupId, user);

@@ -51,6 +51,8 @@ import {
   MAX_PER_REQUEST,
   mergeDraftWithServer,
   type MergedDraft,
+  withoutRejected,
+  closedPick,
   onePickPerRound,
   OVERRIDDEN_TEXT,
   withoutClosed,
@@ -195,6 +197,8 @@ export function useMatchdayPredictor() {
       }));
     else toast.error(discardedText(count, removed));
   };
+  const reportRejected = ({ rejected }: MergedDraft) =>
+    rejected?.forEach((text) => toast.error(text));
   const reportOverridden = (count: number) => {
     if (count > 0) toast(OVERRIDDEN_TEXT, { id: 'overridden' });
   };
@@ -257,8 +261,9 @@ export function useMatchdayPredictor() {
   const fixtures = useClosedOnTime(serverFixtures, () => void refreshFixtures());
 
   // Superviviente: si sigue vivo y qué equipos ya ha gastado en otras jornadas.
+  const survivorKey = queryKeys.survivorStatus(activeGroupId, draftUser);
   const survivorQuery = useQuery({
-    queryKey: queryKeys.survivorStatus(activeGroupId, draftUser),
+    queryKey: survivorKey,
     queryFn: () => fetchSurvivorStatus(activeGroupId),
     enabled: enabled && isSurvivor && isAuthenticated,
   });
@@ -271,13 +276,16 @@ export function useMatchdayPredictor() {
       saving: inFlightRef.current,
       leagueLocked: activeGroupIsLocked,
     });
-    const merged = isSurvivor ? onePickPerRound(serverFixtures, all) : all;
+    const single = isSurvivor ? onePickPerRound(serverFixtures, all) : all;
+    const merged =
+      isSurvivor && !inFlightRef.current ? withoutRejected(serverFixtures, single) : single;
     if (repaint) setLocalPredictions(merged.predictions);
     // Con lo de la portada solo se pinta: qué se guardó y qué no lo dice la respuesta de verdad.
     if (provisional) return;
     setSynced(serverFixtures);
     persistDraft(merged.draft);
     reportDiscarded(merged);
+    reportRejected(merged);
     reportOverridden(merged.overridden);
     // Se perdió la respuesta, pero el servidor ya lo tiene: el aviso de error sobra.
     if (unsentCount(merged.draft) === 0) {
@@ -357,26 +365,32 @@ export function useMatchdayPredictor() {
    * quitado alguno.
    */
   async function dropClosed(): Promise<boolean> {
-    let season: MatchdayFixture[];
     try {
-      season = await fetchMatchdayFixtures(activeGroupId, '');
+      const [season, status] = await Promise.all([
+        fetchMatchdayFixtures(activeGroupId, ''),
+        isSurvivor ? fetchSurvivorStatus(activeGroupId) : null,
+      ]);
+      if (status) queryClient.setQueryData(survivorKey, status);
+      return checkDraft(season, status?.eliminated);
     } catch {
       return false;
     }
-    return checkDraft(season);
   }
 
   /** Quita del borrador lo que ya no se puede enviar, con la temporada recién pedida. Dice si ha quitado algo. */
-  function checkDraft(season: MatchdayFixture[]): boolean {
+  function checkDraft(season: MatchdayFixture[], eliminated = false): boolean {
     if (season.length === 0) return false;
     const draft = readStored();
     const open = withoutClosed(season, draft);
-    const merged = isSurvivor ? onePickPerRound(season, open) : open;
+    const merged = isSurvivor
+      ? withoutRejected(season, onePickPerRound(season, open), eliminated)
+      : open;
     if (merged === open && Object.keys(open.draft).length === Object.keys(draft).length)
       return false;
     persistDraft(merged.draft);
     setLocalPredictions((previous) => ({ ...previous, ...merged.predictions }));
     reportDiscarded(merged);
+    reportRejected(merged);
     reportOverridden(merged.overridden);
     void refreshFixtures();
     return true;
@@ -582,6 +596,10 @@ export function useMatchdayPredictor() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `readStored` lee el borrador, que cambia con `unsent`.
   }, [survivorQuery.data, activeRound, fixtures, unsent, isSurvivor, activeGroupId, draftUser]);
 
+  /** Superviviente: la elección de la jornada ya está cerrada (o su partido, cancelado) y no se admite otra. */
+  const survivorPickClosed =
+    isSurvivor && activeRound !== null && Boolean(closedPick(fixtures, activeRound));
+
   // Superviviente: con un equipo elegido, o ya eliminado, la jornada no tiene nada pendiente.
   const survivorPicked =
     isSurvivor &&
@@ -681,6 +699,7 @@ export function useMatchdayPredictor() {
     survivor: survivorQuery.data ?? null,
     survivorLoading: survivorQuery.isLoading,
     usedTeams,
+    survivorPickClosed,
     handleSurvivorPick,
     fixtures,
     activeRound,

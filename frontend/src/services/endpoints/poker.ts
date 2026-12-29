@@ -154,6 +154,8 @@ export interface PokerLeagueData {
   serverNow: number;
   /** Aún puedo decir qué invitado soy: mi jugador se creó al entrar y queda alguno que pueda ser. */
   canSayWho?: boolean;
+  /** Solo al abrir inscripciones: cuál es el torneo que se acaba de abrir. */
+  openedId?: number;
 }
 
 export type PokerAction =

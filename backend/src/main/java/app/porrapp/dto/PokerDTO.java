@@ -458,7 +458,13 @@ public final class PokerDTO {
                              boolean music, Long myPlayerId,
                              List<Player> players, Session current, List<Session> upcoming, long serverNow,
                              /** Aún puedo decir qué invitado soy: mi jugador lo creó la app al entrar y queda alguno que pueda ser. */
-                             boolean canSayWho) {
+                             boolean canSayWho,
+                             /** Solo al abrir inscripciones: cuál es el torneo que se acaba de abrir. */
+                             @JsonInclude(JsonInclude.Include.NON_NULL) Long openedId) {
+        public LeagueView opened(long sessionId) {
+            return new LeagueView(id, name, joinCode, owner, admin, editor, everyoneOrganizes, plan, maxEntries, music,
+                    myPlayerId, players, current, upcoming, serverNow, canSayWho, sessionId);
+        }
     }
 
     public record Track(String videoId, String title, String channel) {

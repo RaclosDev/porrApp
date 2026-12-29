@@ -24,6 +24,7 @@ import { FullPrizesTip } from './PokerCloseDialog';
 import {
   chips,
   euros,
+  lastClosedSession,
   percent,
   pokerStandings,
   type PokerNames,
@@ -79,7 +80,8 @@ export function PokerHistory({
   // Orden cronológico, como las jornadas: «anterior» lleva al torneo más antiguo.
   const ordered = [...sessions].reverse();
   const found = ordered.findIndex((session) => session.id === selectedId);
-  const index = found === -1 ? ordered.length - 1 : found;
+  const latest = lastClosedSession(sessions);
+  const index = found === -1 && latest ? ordered.indexOf(latest) : found;
   const session = ordered[index];
   // Una hoja abierta es del torneo con el que se abrió: si desaparece, no pasa a otro.
   const gone = sheet !== null && found === -1;

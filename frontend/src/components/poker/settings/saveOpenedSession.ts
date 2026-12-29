@@ -24,8 +24,8 @@ export interface EditOutcome {
 /** Lo mismo se dice al guardar los ajustes y al corregir un torneo cerrado. */
 export const CLASH = 'Otra persona ha cambiado el torneo. Revisa y guarda de nuevo.';
 
-/** El formulario del torneo lo dice junto a «Guardar cambios», no con un aviso que tape el botón. */
-export class EditClash extends Error {}
+/** El formulario del torneo lo dice junto a su botón, no con un aviso que lo tape. */
+export class SaidInForm extends Error {}
 
 interface Edit {
   /** Cómo estaba al abrir el formulario. */
@@ -53,7 +53,7 @@ export async function saveOpenedSession(
   for (let retried = false; ; retried = true) {
     if (latest && !sameFormat(opened, latest)) {
       outcome.clash = latest;
-      throw new EditClash(CLASH);
+      throw new SaidInForm(CLASH);
     }
     try {
       if (latest) return await savePokerSession(leagueId, date, settings, latest, place, time);

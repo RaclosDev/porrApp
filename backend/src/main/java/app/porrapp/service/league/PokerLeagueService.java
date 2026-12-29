@@ -65,7 +65,7 @@ public class PokerLeagueService {
     public List<Session> history(String email, Long leagueId) {
         visible(leagueId, account(email).getId(), false);
         long now = System.currentTimeMillis();
-        return sessions.findByLeagueIdAndClosedAtIsNotNullOrderByScheduledOnDescStartTimeDescIdDesc(leagueId).stream()
+        return sessions.findByLeagueIdAndClosedAtIsNotNullOrderByScheduledOnDescClosedAtDescIdDesc(leagueId).stream()
                 .map(session -> PokerTournament.view(session, now)).toList();
     }
 
@@ -331,7 +331,7 @@ public class PokerLeagueService {
                 fill(repeated, request);
                 live.changed(league);
             }
-            return view(league, userId);
+            return view(league, userId).opened(repeated.getId());
         }
         if (sessions.countByLeagueIdAndClosedAtIsNull(leagueId) >= MAX_OPEN_SESSIONS) {
             throw BusinessException.conflict("Ya hay " + MAX_OPEN_SESSIONS + " torneos programados en la liga");
@@ -353,7 +353,7 @@ public class PokerLeagueService {
                         "/?group=" + leagueId + "&torneo=" + session.getId(), "poker-scheduled-" + session.getId()),
                 System.currentTimeMillis() + 24 * 60 * 60 * 1000L));
         live.changed(league);
-        return view(league, userId);
+        return view(league, userId).opened(session.getId());
     }
 
     private static void fill(PokerSession session, CreateSession request) {
@@ -544,7 +544,7 @@ public class PokerLeagueService {
         League league = editor(leagueId, userId);
         PokerSession session = closedSession(league, sessionId);
         checkRevision(session, revision);
-        boolean latest = sessions.findByLeagueIdAndClosedAtIsNotNullOrderByScheduledOnDescStartTimeDescIdDesc(leagueId).stream()
+        boolean latest = sessions.findByLeagueIdAndClosedAtIsNotNullOrderByScheduledOnDescClosedAtDescIdDesc(leagueId).stream()
                 .allMatch(other -> other.getClosedAt() <= session.getClosedAt());
         if (!latest) throw BusinessException.conflict("Solo se puede reabrir el último torneo cerrado");
         if (System.currentTimeMillis() - session.getClosedAt() > REOPEN_WINDOW_MS) {
@@ -733,6 +733,6 @@ public class PokerLeagueService {
                         player.getUserId() != null && !player.isCreatedForAccount()
                                 && !player.getUserId().equals(league.getAdminUserId()),
                         player.getUserId() != null && !members.contains(player.getUserId()))).toList(),
-                current, upcoming, now, canSayWho(league, userId, mine, rosterEntries));
+                current, upcoming, now, canSayWho(league, userId, mine, rosterEntries), null);
     }
 }

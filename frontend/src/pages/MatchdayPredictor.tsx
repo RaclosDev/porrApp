@@ -317,6 +317,7 @@ function MatchdayLeague() {
                             ? survivorUsedTeams(survivorStatus, md.activeRound)
                             : md.usedTeams,
                           eliminated: Boolean(survivorStatus?.eliminated),
+                          pickClosed: md.survivorPickClosed,
                           drawSurvives: survivorStatus?.drawSurvives,
                           onPick: md.handleSurvivorPick,
                         }
